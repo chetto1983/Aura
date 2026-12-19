@@ -104,3 +104,43 @@ were moved to Trash in Posta.
   checked by the review in code, not live.
 - **The Telegram alert of 11:14** was sent by the tick; its delivery is to be confirmed by the
   operator.
+
+## Task 3: "Utile" and "Non utile" (2026-12-19)
+
+**Build.** Commits e8b618cea and dd65b81ea (migration 0179). They ran on `aura:lab-9f679d91d`, local
+master deployed by a peer session after the VM came back from a hard reset and an `apt upgrade`. No
+deploy of this task's own.
+
+**The alert.** One `[aura-misura]` mail, sent from Posta from the operator's Gmail address to their
+Outlook address at 12:56 UTC: "Contratto manutenzione: serve la tua firma entro lunedì", asking for
+a signature by Monday.
+- **The tick.** The 13:00 UTC tick read `inbox=22 new=14 alerted=1 quiet=6 skipped_list=7 asked=7
+  capped=0 dropped=0 tags=read failing=none`; the other 13 new mails were the night's real inbox
+  mail.
+- **Its row.** Ledger `ref` 61: `alerted`, probability 0.99, threshold 0.5.
+- **On Telegram.** Seen in Telegram Web, in the bot's chat: the alert line with the account kind
+  ("outlook"), the sender, the subject and "le hai già scritto", with two inline buttons, "Utile"
+  and "Non utile". No `pending_notifications` row held buttons: it went out at once.
+
+**The answers** (pressed by Claude in Telegram Web, with the operator's go-ahead).
+- **"Non utile".** Telegram showed the toast "Grazie, ne terrò conto". Row 61 read
+  `feedback = not_useful`.
+- **"Utile" on the same alert.** Row 61 read `feedback = useful`: the last press wins.
+
+**Alerts sent before Task 3** (12-18) carry no buttons, as expected.
+
+**Clean-up.** The received copy was moved to Trash in Posta. The sent copy in Gmail's Sent folder is
+still there: the VM rebooted again before it could be moved, and the cockpit is down until the
+pushed master reaches `aura:edge`. It gets moved at the next E2E.
+
+**Cards and approvals.** No approval card was raised or approved.
+
+**What this does not prove.**
+- **Another identity's chat.** A press from a chat linked to another identity, or on an unknown or
+  forged ref, was not tried live; it is pinned by tests, and the review traced the identity to the
+  chat's linked account only.
+- **The retune.** It needs at least 5 "yes" and 5 "no" points; one answer moves nothing. The
+  threshold stayed 0.5. Its tie rule and marks are proven by tests only, and the retune is not
+  measured against a fixed 0.5 (the live week and plan 2b do that).
+- **A deferred alert with buttons.** Quiet hours were off; Task 3b checks it live.
+- **A keyboard Telegram refuses.** The text-only fallback is proven by tests only.
