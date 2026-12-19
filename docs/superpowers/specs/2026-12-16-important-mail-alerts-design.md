@@ -130,7 +130,9 @@ they do for every task. **Quiet hours are per person (operator, 2026-12-18):** t
 for the whole appliance, off on the lab VM and invisible in the cockpit; each person now sets
 "Non disturbare" in Impostazioni (plan 2, Task 3b). Saving the window re-stamps the notices it
 holds: switched off, they go at once (operator, 2026-12-19); moved, they wait for the new end.
-Measured on the lab VM 2026-12-19: a held alert left 7 s after the switch went off. A tick:
+Measured on the lab VM 2026-12-19: a held alert left 7 s after the switch went off. The window is
+read on the time zone of the person's cockpit Profile (phase close 2026-12-19), the same zone every
+other time of theirs uses. A tick:
 
 1. **Read new mail.** Call Gofer's tools on the identity's `mail` mount, as
    `internal/agent/mcptools/address_book.go` does: the inbox of every account, newest first, back to
@@ -195,7 +197,8 @@ the task.
 As LibreChat's schedules do: if Gofer needs a person to re-authorize, the tick stops and one alert
 says so; if Gofer or the model is merely unreachable, the tick ends transient and a single alert
 fires after an hour of failures (the PIM watch's `failingAlarmAfter`, kept). The decision model
-failing for one mail leaves it unjudged for the next tick, never silently "no".
+down for one mail leaves it unjudged for the next tick, never silently "no" (a refusal of that mail
+is settled by the baseline, below).
 
 **Measured 2026-12-19 (operator ruling, plan 2 Task 4):** Gofer cannot tell an expired
 authorization from any other read failure (its account list carries only a sync error, no auth
@@ -203,8 +206,20 @@ flag), so there is no instant "re-authorize" alert. An account that fails to rea
 one-hour clock, and after an hour one alarm names it: "Non riesco a leggere l'account <kind> dalle
 HH:MM: se continua, riautorizzalo in Posta". Gofer itself unreachable, stopped or hung (a read that
 ends on the tick's deadline), and the decision model unreachable, feed the job-wide hour the same
-way. The alarm is an ordinary notice, so quiet hours defer it. After the first failed decide call a
-tick stops asking the model, so an outage costs about 12 attempts an hour. Checked live on the lab
+way, and so do the context reads (the Sent search, `read_message`, the decision-route read): a
+stretch keeps the cause it began with, and ends by that cause (an answer or the route switched off
+for the model, a read for Gofer, a gathered context for the reads). The alarm is an ordinary notice,
+so quiet hours defer it.
+
+**Refused versus down (phase close 2026-12-19, Rulings 13 and 19).** A decide call that fails for
+the route (transport, timeout, 5xx, 401, 402, 403, 404, 408, 429, any status not listed below)
+stops asking the model for the rest of the tick, so an outage costs about 12 attempts an hour of
+the 200/day cap, which counts attempts. A call refused for that one mail (400, 413, 422, or a
+malformed answer) settles the mail at once by the baseline, under its own verdict
+(`baseline_rejected`, migration 0182), and the tick goes on: asking again would get the same
+refusal. Every failure still counts for the hour clock, so a route that refuses every mail still
+alarms. A refused mail never becomes an example for later questions, so a "utile / non utile" on
+its alert is kept but not learned from. Checked live on the lab
 VM (verification file, Task 4): Gofer stopped and then frozen for an hour gave one alarm and, on
 recovery, the backlog mail alerted once. What it does not prove: a single failing account next to
 working ones, and the model outage, are proven by tests only. Cost: an expired token is told an hour
