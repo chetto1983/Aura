@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -128,7 +127,7 @@ func mailAlertDecideRoute(chat *chatEnv) func(ctx context.Context) (decide.Route
 
 // mailAlertTicker is the watch with the decision route read on every tick, as the cockpit may
 // change it at any time. A route that is off gives a nil Decide, so the baseline decides; one that
-// cannot be read fails the tick before any mail is read.
+// cannot be read fails the tick before any mail is read, and counts for the hour's alarm.
 type mailAlertTicker struct {
 	watch  *mailalert.Watch
 	route  func(ctx context.Context) (decide.Route, error)
@@ -138,7 +137,7 @@ type mailAlertTicker struct {
 func (t mailAlertTicker) Tick(ctx context.Context, identityID string) (mailalert.Outcome, error) {
 	d, err := t.decider(ctx)
 	if err != nil {
-		return mailalert.Outcome{}, fmt.Errorf("decision route: %w", err)
+		return t.watch.RouteUnreadable(ctx, identityID, err)
 	}
 	watch := *t.watch
 	watch.Decide = d

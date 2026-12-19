@@ -44,13 +44,26 @@ func TestTheMailAlertTickReadsTheRouteEachTick(t *testing.T) {
 		}
 	}
 	mail := &countingCaller{}
+	ledger := &failNoter{}
 	broken := mailAlertTicker{
-		watch: &mailalert.Watch{Mail: mail},
+		watch: &mailalert.Watch{Mail: mail, Ledger: ledger},
 		route: func(context.Context) (decide.Route, error) { return decide.Route{}, errors.New("settings down") },
 	}
-	if _, err := broken.Tick(context.Background(), alertOwner); err == nil || mail.calls != 0 {
-		t.Fatalf("err %v, mail calls %d", err, mail.calls)
+	if _, err := broken.Tick(context.Background(), alertOwner); !errors.Is(err, mailalert.ErrUnreachable) || mail.calls != 0 || ledger.failed != 1 {
+		t.Fatalf("err %v, mail calls %d, failures noted %d", err, mail.calls, ledger.failed)
 	}
+}
+
+// failNoter is a ledger that only notes failures: a route that cannot be read counts for the hour
+// clock before any mail is read (I3).
+type failNoter struct {
+	mailalert.Ledger
+	failed int
+}
+
+func (f *failNoter) Fail(context.Context, string, time.Time, time.Duration, string) (mailalert.Stretch, bool, error) {
+	f.failed++
+	return mailalert.Stretch{}, false, nil
 }
 
 func TestTheMailAlertSettingsAreKeptForThePerson(t *testing.T) {

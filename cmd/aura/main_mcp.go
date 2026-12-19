@@ -51,6 +51,15 @@ func buildRegistryWithMCP(
 	if pool != nil {
 		handles.Admins = identity.New(pool)
 	}
+	// The memory context always exists, a memory server or no MCP at all at boot: a memory mounted
+	// later (the late mount, OAuth after the listener, an install) hands it the client through
+	// setClient, and the turn preload and the alerts' memory arm, which hold this pointer from boot,
+	// both read it without a restart (Ruling 14).
+	handles.MemoryContext = newMemoryContextProvider(
+		nil,
+		cfg.MemoryPreloadTopK,
+		time.Duration(cfg.MemoryPreloadTimeoutMS)*time.Millisecond,
+	)
 	if len(mcpServers) == 0 && len(mcpPolicies) == 0 {
 		return reg, handles, nil, nil
 	}
@@ -68,20 +77,6 @@ func buildRegistryWithMCP(
 		serverNames = append(serverNames, name)
 	}
 	sort.Strings(serverNames)
-
-	// The memory preload exists whenever a memory server is configured, mounted or not: a
-	// mount that lands after boot (the late mount, or OAuth after the listener) hands it the
-	// client through setClient.
-	for _, server := range mcpPolicies {
-		if mcp.IsSharedAdminGoverned(server) {
-			handles.MemoryContext = newMemoryContextProvider(
-				nil,
-				cfg.MemoryPreloadTopK,
-				time.Duration(cfg.MemoryPreloadTimeoutMS)*time.Millisecond,
-			)
-			break
-		}
-	}
 
 	onMountFailed := onMountFailedFrom(ctx)
 	mountTimeout, retryPolicy := bootMountBudget(onMountFailed != nil)
