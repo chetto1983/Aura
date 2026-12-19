@@ -144,3 +144,50 @@ pushed master reaches `aura:edge`. It gets moved at the next E2E.
   measured against a fixed 0.5 (the live week and plan 2b do that).
 - **A deferred alert with buttons.** Quiet hours were off; Task 3b checks it live.
 - **A keyboard Telegram refuses.** The text-only fallback is proven by tests only.
+
+## Task 3b: "Non disturbare" for each person (2026-12-19)
+
+**Build.** `aura:lab-0a6fcaff1`, deployed by a peer session. It contains `d0a5e728e`, `0a9cdd878`, the
+rebuilt bundle `6d2e7b2b0` and the fix round `13ee0210f`. Migration head 180.
+
+**The section.** It is in Impostazioni → Il tuo profilo, below "Salva profilo": the switch, "Dalle",
+"Alle" and "Salva". It already held 22:00–07:30 for the operator's identity. Turning it off deleted
+the row, and turning it on again stored 22:00–07:00 at once.
+
+**A held alert follows the window's end.**
+- **The window.** Set in the cockpit at 15:15–15:50 local, stored as `915|950`.
+- **The mail.** "[aura-misura] Preventivo impianto: mi serve la tua conferma entro domani", sent
+  from Posta, Gmail to Outlook.
+- **The tick.** The 14:21 UTC tick judged it: ledger `ref` 96, `alerted`, probability 0.99. The log
+  read "notification deferred to quiet-hours window end". The `pending_notifications` row was
+  `pending` with `notify_after` 14:50 UTC (15:50 local), and its buttons were kept.
+- **Moving the end.** Changing "Alle" to 15:27 and saving re-stamped the held row to 14:27 UTC.
+- **The delivery.** The row went `delivered` at 14:27 UTC, and the operator confirmed the Telegram
+  message arrived then.
+
+**Switching off releases at once** (operator's ruling, 2026-12-19).
+- **Held.** The window went back to 15:15–15:50. A second mail, "[aura-misura] Fermo macchina dal
+  cliente: serve il tuo intervento oggi", was judged at 14:32 UTC: `ref` 97, `alerted`, 0.99. It was
+  held to 14:50 UTC with its buttons.
+- **Switched off.** At 14:33:27 UTC the switch was turned off: the row's `notify_after` became
+  14:33:27 at once.
+- **Delivered.** The row went `delivered` at 14:33:34 UTC, and the operator confirmed it "arrivata
+  subito".
+
+**Clean-up.**
+- The window is back to 22:00–07:30 (`1320|450`).
+- Moved to Trash in Posta: both received copies, both sent copies, and the Task 3 sent copy (3424)
+  left from the morning.
+
+**Cards and approvals.** No approval card was raised or approved.
+
+**What this does not prove.**
+- **A press on a released alert.** "Utile" and "Non utile" were not pressed on these two; Task 3
+  proved the press. The rows kept their buttons, and that the deferred messages showed them on
+  screen is the operator's to confirm.
+- **Isolation between identities.** Another identity's window was not tried live: only one
+  identity has a Telegram chat on the VM. It is pinned by the db_integration tests.
+- **Midnight, DST and the zone.** A window across midnight, a DST change, and a profile zone that
+  differs from the task's zone are proven by tests only.
+- **The race.** A save racing a deferral in the same instant can keep the old end; this was not
+  provoked.
