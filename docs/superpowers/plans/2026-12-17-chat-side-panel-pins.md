@@ -115,7 +115,7 @@
   - `usePins(frame: RefObject<HTMLIFrameElement | null>): { pins: readonly Pin[]; commenting: boolean; setCommenting(on: boolean): void; setNote(n: number, note: string): void; remove(n: number): void; clear(): void }`;
   - `ArtifactFrame({ assetId, fileName, annotate?, frameRef? })`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - Go, `asset_render_test.go`:
     - `TestPrepareArtifactHTML_AnnotateInjectsPicker`: with `annotate=true` the head holds the shim first and the picker second, and the output contains `Nous Research` and `aura-annotate`;
     - `TestPrepareArtifactHTML_WithoutAnnotateIsUnchanged`: with `annotate=false` the output equals today's output for the existing fixtures and contains no `aura-annotate`;
@@ -140,13 +140,13 @@
     - `a pick from the panel frame adds pin 1`;
     - `stops at 20 pins`.
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run, in WSL: `go test -race -count=1 -run 'TestPrepareArtifactHTML|TestAssetRender' ./internal/agui/`.
 Run, on Windows: `npx vitest run src/chat/artifacts/pins src/chat/artifacts/ArtifactPanelView.test.tsx`.
 Expected: FAIL. `prepareArtifactHTML` takes one argument, and the pins files do not exist.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
   - **The Go side.** Embed `artifact_picker.js`. `prepareArtifactHTML(raw string, annotate bool) (string, error)` inserts it as `newInlineScript` right after the shim. `handleAssetRender` passes `r.URL.Query().Get("annotate") == "1"`.
   - **The picker.** It follows the protocol and the "picking by the event target" decision above, as one IIFE that leaks no global. Its header carries the MIT notice and the source line from Global Constraints.
   - **The web side.**
@@ -166,12 +166,12 @@ Expected: FAIL. `prepareArtifactHTML` takes one argument, and the pins files do 
     | `artifacts.pins.send` | "Invia all'agente ({{count}})" | "Send to the agent ({{count}})" |
     | `artifacts.pins.full` | "Hai raggiunto 20 pin" | "20 pins reached" |
 
-- [ ] **Step 4: Run the tests, typecheck and lint**
+- [x] **Step 4: Run the tests, typecheck and lint**
 
 Run: the commands of Step 2, then `npm run typecheck` and `npx oxlint --type-aware --max-warnings=0` on the touched web files.
 Expected: PASS, and no output from oxlint.
 
-- [ ] **Step 5: Adversarial self-test, then build and commit**
+- [x] **Step 5: Adversarial self-test, then build and commit**
   - Before committing, try to break the channel:
     - a pick from `window` itself;
     - a pick from a second iframe of the same asset;
@@ -182,7 +182,7 @@ Expected: PASS, and no output from oxlint.
   - Each must be dropped or handled, never thrown.
   - Run `npm run build`, then commit the touched files and `internal/webui/dist`: "Pin points of an artifact in the side panel".
 
-- [ ] **Step 6: VM E2E and stop**
+- [x] **Step 6: VM E2E and stop**
   - Deploy with `scripts/lab_vm_deploy.sh all`.
   - In a conversation with a multi-version dashboard, open the newest version and press "Commenta".
   - Pick:
@@ -215,7 +215,7 @@ Expected: PASS, and no output from oxlint.
   - `SidePanelSlot.draftToComposer(text: string): void`;
   - `ComposerDraftPrompt.keepTyped?: boolean`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `packPins.test.ts`, `packs a file, its version, its delivered path and each pin`. The input is `dashboard-magazzino.html`, version 2 of 3, box path `/workspace/artifacts/dashboard-magazzino.html`, and pins 1 (element `h2`, text "Ordini in uscita", selector `main > section:nth-of-type(2) > h2`, note "più piccolo") and 3 (area 320×140, note "manca la legenda"). The result equals:
 
     ```
@@ -238,18 +238,18 @@ Expected: PASS, and no output from oxlint.
   - Composer: `keeps what the operator typed after the packed pins`. With "ciao" typed, a draft `{text:'X', keepTyped:true}` gives `X\n\nciao`. Without `keepTyped` the old replace still holds.
   - `ArtifactPanelView.test.tsx`: `Invia all'agente puts the packed pins in the composer and clears them`. `slot.draftToComposer` is called once with the packed text, the pin list is gone and "Commenta" is not pressed.
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `npx vitest run src/chat/artifacts/pins/packPins.test.ts src/chat/artifacts/ArtifactPanelView.test.tsx src/chat/__tests__/Composer.draftPrompt.test.tsx`.
 Expected: FAIL.
 
-- [ ] **Step 3: Implement** `packPins`, `keepTyped` in the composer's draft effect, `requestComposerDraft(text, keepTyped = false)`, `draftToComposer` in AppShell's provider value, and the enabled send button (pack, `draftToComposer`, `clear`, comment mode off). At 390 px the composer must be visible with the text after sending. If the drawer covers it, close the slot after packing on mobile.
+- [x] **Step 3: Implement** `packPins`, `keepTyped` in the composer's draft effect, `requestComposerDraft(text, keepTyped = false)`, `draftToComposer` in AppShell's provider value, and the enabled send button (pack, `draftToComposer`, `clear`, comment mode off). At 390 px the composer must be visible with the text after sending. If the drawer covers it, close the slot after packing on mobile.
 
-- [ ] **Step 4: Run the tests, typecheck and lint** as in Task 1. Expected: PASS.
+- [x] **Step 4: Run the tests, typecheck and lint** as in Task 1. Expected: PASS.
 
-- [ ] **Step 5: Build and commit** — "Send an artifact's pins to the agent through the composer".
+- [x] **Step 5: Build and commit** — "Send an artifact's pins to the agent through the composer".
 
-- [ ] **Step 6: VM E2E, the spec's measurement, and stop**
+- [x] **Step 6: VM E2E, the spec's measurement, and stop**
   - Deploy with `scripts/lab_vm_deploy.sh aura`.
   - On a real dashboard the agent built, run three rounds. Each round:
     1. Pin one element and write a request, for example "più piccolo", "cambia colore in verde" or "aggiungi la legenda".
@@ -277,7 +277,7 @@ Expected: FAIL.
 - Consumes: Task 1's `usePins`, plan 2's follow effect and stepper.
 - Produces: `useHeldClose(onClose: () => void): { guard: PreviewCloseGuard; requestClose: () => void }`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `ChatSidePanel.test.tsx`, `holds the first close from every route while pins are unsent`. With one pin:
     - ✕, desktop Escape, drawer Escape and the drawer backdrop each leave the tenant open the first time, with the held line shown;
     - the second one closes.
@@ -287,23 +287,23 @@ Expected: FAIL.
     - `follows a new version when no pin is unsent`, which is plan 2's behaviour and must still pass.
     - `a step with unsent pins is held once`.
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `npx vitest run src/shell/ChatSidePanel.test.tsx src/chat/artifacts/ArtifactPanelView.test.tsx src/chat/artifacts/PreviewModal.test.tsx`.
 Expected: the new tests FAIL, and `PreviewModal.test.tsx` passes.
 
-- [ ] **Step 3: Implement** the decisions "The close guard" and "Only the newest version takes pins". The strings:
+- [x] **Step 3: Implement** the decisions "The close guard" and "Only the newest version takes pins". The strings:
 
   | Key | Italian | English |
   |---|---|---|
   | `artifacts.pins.held` | "Hai {{count}} pin non inviati: ripeti per scartarli." | "You have {{count}} unsent pins: repeat to discard them." |
   | `artifacts.pins.newer` | "v{{n}} disponibile" | "v{{n}} available" |
 
-- [ ] **Step 4: Run the tests, typecheck and lint.** Expected: PASS.
+- [x] **Step 4: Run the tests, typecheck and lint.** Expected: PASS.
 
-- [ ] **Step 5: Build and commit** — "Hold the panel on its version while pins are unsent".
+- [x] **Step 5: Build and commit** — "Hold the panel on its version while pins are unsent".
 
-- [ ] **Step 6: VM E2E and stop**
+- [x] **Step 6: VM E2E and stop**
   - Deploy with `scripts/lab_vm_deploy.sh aura`.
   - Open the newest version and pin one element without sending it.
   - In the chat, ask the agent for an unrelated change to the same dashboard.
@@ -322,7 +322,7 @@ Every minor below was ledgered by a review and deferred to this plan. Fix each o
 - Modify: `web/src/shell/ChatSidePanel.tsx`, `web/src/chat/artifacts/ArtifactPanelView.tsx`, `web/src/a11y/focusTrap.ts`, `web/src/shell/Drawer.tsx`, `web/src/shell/useSidePanel.ts`, the browser-tenant files the plan-1 minors name, and `internal/agui/browser_live.go` for the takeover minors
 - Test: the matching `*.test.ts(x)` files and the Go tests of `internal/agui/browser_live.go`
 
-- [ ] **Step 1: Write the failing tests and fix each minor.**
+- [x] **Step 1: Write the failing tests and fix each minor.**
   - **From plan 2's reviews:**
     1. `useArtifactFocus` restores the opener in an effect that depends on effect order. Remove the dependency, or pin it with a test and a comment.
     2. `useStepFocus`'s `lastStep` stays stale after focus enters the iframe. Test: after focus moves from the stepper into the frame, a follow focuses the view root, not the stepper.
@@ -338,14 +338,14 @@ Every minor below was ledgered by a review and deferred to this plan. Fix each o
     11. The four takeover minors in `browser_live.go`, as that review file lists them.
   - **Not changed:** the old `$HOME/profiles/*` on the browser volumes, already recorded in prd.md §12 as "Left behind".
 
-- [ ] **Step 2: Run the touched tests, typecheck and lint.**
+- [x] **Step 2: Run the touched tests, typecheck and lint.**
   - Web: `npx vitest run` on each touched test file.
   - Go: `go test -race -count=1 -run '<names>' ./<pkg>/`.
   - Expected: PASS.
 
-- [ ] **Step 3: Build and commit** — "Sweep the side panel's deferred minors".
+- [x] **Step 3: Build and commit** — "Sweep the side panel's deferred minors".
 
-- [ ] **Step 4: VM E2E and stop**
+- [x] **Step 4: VM E2E and stop**
   - Deploy with `scripts/lab_vm_deploy.sh all`.
   - In the 804 px drawer:
     - Shift+Tab from the last version stays inside;

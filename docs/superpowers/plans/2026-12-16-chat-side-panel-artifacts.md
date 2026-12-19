@@ -89,7 +89,7 @@
   - `SidePanelSlot { shownSession; openBrowser; autoOpenBrowser; shownArtifactId: string | null; openArtifact(artifact: RendererProps, from: 'chat' | 'list'): void }`;
   - `ArtifactPanelView({ artifact: RendererProps; onClose: () => void })`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `useSidePanel.test.ts`:
     - `opens an artifact in the slot and replaces the browser` (after `open({kind:'browser',…})`, `open({kind:'artifact',…})` leaves `tenant.kind === 'artifact'` and `panelIds` ending in `'chat-artifact'`);
     - `never auto-opens an artifact` (`autoOpen({kind:'artifact',…})` on an empty slot leaves `tenant === null`);
@@ -106,12 +106,12 @@
     - `the expand button opens the panel` (inside a `SidePanelContext`, `openArtifact` is called with `from: 'chat'`);
     - `falls back to the dialog outside the shell`.
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `npx vitest run src/shell/useSidePanel.test.ts src/shell/ChatSidePanel.test.tsx src/chat/artifacts/ArtifactsPanel.test.tsx src/chat/artifacts/InlineHtmlArtifact.test.tsx`
 Expected: FAIL. The `artifact` kind does not exist yet.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
   - **The slot.** Add the tenant and `openArtifact` to `useSidePanel`. The `artifact` is dropped in `followConversation` like the browser. `autoOpen` ignores the `artifact` kind. `writeStored` already removes every tenant but list and worker.
   - **The context.** Rename it to `SidePanelSlot` / `useSidePanelSlot` and update `BrowserTurnCard`.
   - **The view.** `ArtifactPanelView` renders `<HtmlArtifactViewer {...artifact} expanded onClose={onClose} />` under `Suspense` with `PreviewLoading`, keyed by `assetId`.
@@ -119,16 +119,16 @@ Expected: FAIL. The `artifact` kind does not exist yet.
   - **The callers.** `InlineHtmlArtifact` and the `ArtifactsPanel` HTML rows call `openArtifact`.
   - **The removal.** Remove `ArtifactWorkspace` from `AppShell` and delete its files.
 
-- [ ] **Step 4: Run the tests and typecheck**
+- [x] **Step 4: Run the tests and typecheck**
 
 Run: the vitest command of Step 2, then `npm run typecheck` and `npx oxlint --type-aware --max-warnings=0` on the touched files.
 Expected: PASS, with no output from oxlint.
 
-- [ ] **Step 5: Build and commit**
+- [x] **Step 5: Build and commit**
 
 `npm run build`, then commit the touched `web/src` files, the deleted ones and `internal/webui/dist`: "Open an HTML artifact in the side panel, not over the chat".
 
-- [ ] **Step 6: VM E2E and stop**
+- [x] **Step 6: VM E2E and stop**
   - Deploy with `scripts/lab_vm_deploy.sh aura` and restore the overlay line.
   - Ask the agent: "[aura-misura] Costruisci una piccola dashboard HTML con tre KPI di vendite inventati e mandamela".
   - Expected:
@@ -156,18 +156,18 @@ Expected: PASS, with no output from oxlint.
   - `groupArtifactVersions(assets: readonly Asset[]): ArtifactGroup[]` (newest group first);
   - `versionOf(groups: readonly ArtifactGroup[], assetId: string): { group: ArtifactGroup; index: number } | null`.
 
-- [ ] **Step 1: Write the failing Go tests**
+- [x] **Step 1: Write the failing Go tests**
   - `TestIngestAgentFileRecordsTheCleanBoxPath` (`internal/assets`): `BoxPath: "/workspace/a//b/./bundle.html"` gives `asset.Metadata["box_path"] == "/workspace/a/b/bundle.html"`. An empty `BoxPath` leaves `Metadata` without the key.
   - `TestSendFileHandsTheBoxPathToTheDeliverer` (`internal/agent/tools`): a `send_file` of `/workspace/artifacts/kpi/bundle.html` through the box reaches `fakeDeliverer` with `BoxPath` equal to that path and `HostPath` the staged copy.
   - The adapter test (`cmd/aura`) passes `BoxPath` through to `AgentIngestRequest`.
   - The existing fakes (`fakeDeliverer`, `noAssetIDDeliverer`) and the adapter test move to the struct signature.
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `go test -race -count=1 -run 'TestIngestAgentFileRecordsTheCleanBoxPath|TestSendFileHandsTheBoxPathToTheDeliverer|TestSendFileAssetAdapter' ./internal/assets/ ./internal/agent/tools/ ./cmd/aura/`
 Expected: FAIL to compile on the new struct.
 
-- [ ] **Step 3: Implement the Go side**
+- [x] **Step 3: Implement the Go side**
   - Add the struct and the new signature.
   - `ingestForDelivery(ctx, deliverer, boxPath, hostPath, filename string, size int64)`.
   - `emitDelivery(ctx, boxPath, hostPath, caption string)`. `deliverFromBox` passes its `boxPath`, and `image_generate` passes `""`.
@@ -175,7 +175,7 @@ Expected: FAIL to compile on the new struct.
   - `IngestAgentFile` sets `metadata: {"box_path": path.Clean(req.BoxPath)}` when `BoxPath != ""`.
   - Update the doc comments of the seam that name the old parameters.
 
-- [ ] **Step 4: Write the failing web tests**
+- [x] **Step 4: Write the failing web tests**
 
 `artifactVersions.test.ts`:
 - `groups agent assets by box path, oldest version first`;
@@ -188,26 +188,26 @@ Expected: FAIL to compile on the new struct.
 
 `ArtifactsPanel.test.tsx`: `shows one row per artifact with its version count` (two deliveries of one box path show one row labelled `v2`).
 
-- [ ] **Step 5: Implement the web side**
+- [x] **Step 5: Implement the web side**
   - `Asset` gains `content_hash?: string` and `metadata?: Readonly<Record<string, unknown>>`.
   - `groupArtifactVersions` filters as `selectAgentArtifacts` does and reads `metadata.box_path` only when it is a non-empty string.
   - `ArtifactsPanel` renders one `ArtifactRow` per group, showing the newest version. `ArtifactRow` gains an optional `versionCount` and shows `v{n}` when it is above 1. Its accessible name says "version n of n" in both languages.
   - Download-all keeps every delivered file, as today.
 
-- [ ] **Step 6: The skill line**
+- [x] **Step 6: The skill line**
 
 In `web-artifacts-builder/SKILL.md`, Step 5 gains one sentence: "Rebuild in the same project folder and `send_file` the same `bundle.html` path: Aura then shows the new delivery as the next version of the same artifact."
 
-- [ ] **Step 7: Run every touched test and typecheck**
+- [x] **Step 7: Run every touched test and typecheck**
 
 Run the Go command of Step 2, `npx vitest run src/chat/artifacts/artifactVersions.test.ts src/chat/artifacts/ArtifactsPanel.test.tsx`, and `npm run typecheck`.
 Expected: PASS.
 
-- [ ] **Step 8: Build and commit**
+- [x] **Step 8: Build and commit**
 
 Commit the Go files first: "Record the box path a send_file delivery came from". Then `npm run build`, and commit the web files with `internal/webui/dist`: "Show an artifact's deliveries as one row with its version".
 
-- [ ] **Step 9: VM E2E and stop**
+- [x] **Step 9: VM E2E and stop**
   - Deploy and restore the overlay line.
   - In the Task 1 conversation, ask: "[aura-misura] Nella stessa dashboard aggiungi un grafico a barre delle vendite mensili e rimandamela".
   - Expected:
@@ -226,7 +226,7 @@ Commit the Go files first: "Record the box path a send_file delivery came from".
 - Consumes: `groupArtifactVersions`, `versionOf`, `useThreadArtifacts`'s query key `['assets', threadId]`, and the slot's `openArtifact`.
 - Produces: `HtmlArtifactViewer` gains `headerExtra?: ReactNode`, rendered after the file name when `expanded`.
 
-- [ ] **Step 1: Write the failing tests** (`ArtifactPanelView.test.tsx`, with a seeded QueryClient)
+- [x] **Step 1: Write the failing tests** (`ArtifactPanelView.test.tsx`, with a seeded QueryClient)
   - `shows the version stepper for a grouped artifact` (the text "v2 di 3" / "v2 of 3"; previous and next buttons labelled in both languages);
   - `opens the version the card delivered` (opened with the v1 asset id, it shows v1 of 2);
   - `steps to the next version` (next calls `openArtifact` with the v3 asset and the same `from`);
@@ -234,21 +234,21 @@ Commit the Go files first: "Record the box path a send_file delivery came from".
   - `follows a new version only from the newest` (the cache gains v3 while v2, the newest, is shown: `openArtifact` is called with v3. While v1 is shown, it is not called);
   - `hides the stepper for a single version`.
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `npx vitest run src/chat/artifacts/ArtifactPanelView.test.tsx`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
   - `ArtifactPanelView` reads the thread's assets with `useThreadArtifacts(threadId)`. `threadId` comes from the slot's `conversationId`, which `ChatSidePanel` passes down.
   - It finds the group with `versionOf` and renders the stepper through `headerExtra`.
   - **Following a new version.** Keep the id of the group's newest version in a ref. When the newest changes, and the shown asset was the previous newest, call `openArtifact` with the new newest. In plan 3 this rule gains the unsent-pins exception.
 
-- [ ] **Step 4: Run the tests, typecheck, build, commit**
+- [x] **Step 4: Run the tests, typecheck, build, commit**
 
 Run the vitest command of Step 2 and `npm run typecheck`. Then `npm run build` and commit with `internal/webui/dist`: "Step between an artifact's versions in the panel".
 
-- [ ] **Step 5: VM E2E, verification file, stop**
+- [x] **Step 5: VM E2E, verification file, stop**
   - Deploy and restore the overlay line.
   - Expected:
     - in the Task 2 conversation, the panel shows "v2 di 2" and steps back to v1, which renders the dashboard without the chart;
