@@ -51,12 +51,13 @@ same for its iteration budget.
 
 ## Design
 
-- **Where:** `internal/agent/llm_agent_dispatch.go`, the serial result loop, before
-  `a.hooks.AfterToolHistory`.
+- **Where:** `internal/agent/llm_agent_dispatch.go`, the serial result loop, on `run.Preview`
+  before the history message is built.
   - That is the only place that sees each call's tool name and builds the history message.
   - A tool's `Execute` cannot count: no context value carries a per-tool count.
-  - Appending before the hook means the persisted turn and the replayed history carry the same text,
-    so the cached prefix stays stable.
+  - The note goes on `run.Preview`, so the tool-result event the runner persists, the history and
+    the next request all carry the same text, and the cached prefix stays stable on the next turn.
+  - A call that never ran (vetoed, refused, suppressed as a duplicate) does not count.
 - **Counter:** an `int` on `LlmAgent`, next to `recoveryAttempts`, so it lives for one run.
   - It counts calls whose name is `document_search` or `web_search`.
   - The two names live in one small set in the agent package. They are Aura's own tools, not an MCP
