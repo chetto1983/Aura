@@ -140,11 +140,12 @@ func TestDocumentSearchFitsTheCap(t *testing.T) {
 
 	t.Run("a top document over 12,000 is kept whole", func(t *testing.T) {
 		t.Parallel()
-		result, out := runFitted(t, rankedDocuments(3, 15000), `{"query":"x"}`, 30000)
+		// Two 13,000-byte documents fit the 30,000 preview together but not 12,000.
+		result, out := runFitted(t, rankedDocuments(2, 13000), `{"query":"x"}`, 30000)
 		if result.Truncated || !slices.Equal(ids(out.Documents), []string{"doc_1"}) {
 			t.Fatalf("truncated %v, kept %v", result.Truncated, ids(out.Documents))
 		}
-		if len(out.Omitted) != 2 || out.Omitted[0].DocumentID != "doc_2" || out.Omitted[1].DocumentID != "doc_3" {
+		if len(out.Omitted) != 1 || out.Omitted[0].DocumentID != "doc_2" {
 			t.Fatalf("omitted %+v", out.Omitted)
 		}
 	})

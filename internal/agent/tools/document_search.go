@@ -102,8 +102,8 @@ func (t *DocumentSearch) Spec() Spec {
 			"says it answers first. " +
 			"A ranked search shows whole documents up to about 12,000 characters; the lowest-ranked ones past that are named in " +
 			"omitted_documents, with id, title and score, and their text is not shown: to read them, search " +
-			"again with the same query and document_ids set to those ids. A larger limit only adds names " +
-			"there. " +
+			"again with the same query and document_ids set to those ids. A larger limit adds names " +
+			"there, not text. " +
 			"Omit query to list up to " +
 			"limit of the documents type, counterparty, tags or a date bound admit, or of the whole library with no " +
 			"filter, most recently added first, with matching_documents saying how many there are in all: that is " +

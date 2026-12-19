@@ -14,13 +14,13 @@ type omittedDocument struct {
 }
 
 // marshalFitted encodes the result, moving whole documents from the bottom of the ranking to
-// omitted_documents until it fits previewCap (spec 2026-12-16-document-search-result-size,
+// omitted_documents until it fits fitCap bytes (spec 2026-12-16-document-search-result-size,
 // follow-up). Measured on the lab VM: 41 of 60 searches passed the 30,000-character cap and
 // were cut mid-passage, then paged back with read_tool_output. A single document that does
-// not fit on its own is left for the cap to cut, as before; previewCap 0 fits nothing.
-func marshalFitted(result documentSearchResult, previewCap int) ([]byte, error) {
+// not fit on its own is kept whole, and only the preview cap cuts it; fitCap 0 fits nothing.
+func marshalFitted(result documentSearchResult, fitCap int) ([]byte, error) {
 	out, err := json.Marshal(result)
-	for err == nil && previewCap > 0 && len(out) > previewCap && len(result.Documents) > 1 {
+	for err == nil && fitCap > 0 && len(out) > fitCap && len(result.Documents) > 1 {
 		last := result.Documents[len(result.Documents)-1]
 		result.Documents = result.Documents[:len(result.Documents)-1]
 		result.Omitted = append([]omittedDocument{{DocumentID: last.DocumentID, Title: last.Title, Score: last.Score}}, result.Omitted...)
@@ -33,7 +33,8 @@ func marshalFitted(result documentSearchResult, previewCap int) ([]byte, error) 
 	return out, nil
 }
 
-// documentSearchResultCap is the most a ranked search shows the model. Measured 2026-12-18 on the
+// documentSearchResultCap is the most a ranked search shows the model, in bytes like the preview
+// cap, so accented text shows a little less. Chosen, not tuned. Measured 2026-12-18 on the
 // lab VM: fitted to the 30,000-character preview cap a search kept 26,088 characters at the
 // median, and the fifteen searches of one question filled 226k of a 400k window (prd.md §11).
 const documentSearchResultCap = 12000

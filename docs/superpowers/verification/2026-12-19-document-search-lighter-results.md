@@ -38,7 +38,7 @@ Against 2026-12-18:
 | 0489 | rightly not found, ~15 searches + 1 shell grep, 226k, $0.79 (`943d6df42`); ~29 searches, 317k, $1.18 (`c26f70b87`) | rightly not found, 24 searches, 129.5k, $0.46 |
 | 0121 | hedged, 24 tool calls, 141 s | hedged, 35 tool calls, 70.7k, $0.19 |
 
-**Result sizes.** The 46 `document_search` results of the three counted runs reach at most 13,060 characters. Two are over 12,000 (12,976 and 13,060), and so is one in the 0121 run the restart cut (12,032). Each keeps one document whose own JSON is 11,344 to 11,922 characters and names the rest in `omitted_documents`. This is the spec's rule that a single document over the cap is kept whole. Every result with two or more documents kept is at or under 12,000.
+**Result sizes.** The 46 `document_search` results of the three counted runs reach at most 13,060 characters. Two are over 12,000 (12,976 and 13,060), and so is one in the 0121 run the restart cut (12,032). Each keeps one document whose own JSON is 11,337 to 11,922 characters and names the rest in `omitted_documents`. The document alone is under the cap; with the result's other fields it goes over. The fit never drops the last document (it stops at one), so such a result stays whole as the spec requires. Every result with two or more documents kept is at or under 12,000.
 
 **0489, the question that motivated the cap.** Its context went from 226k to 129.5k and its cost from $0.79 to $0.46. The model ran more searches (24 against about 15), but each costs less than half.
 

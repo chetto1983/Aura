@@ -3357,9 +3357,13 @@ median (p90 6,950); per-document metadata 19%, the top-level fields 5%. A ranked
 the smaller of the preview cap and 12,000 characters, with the same fit: whole documents from the
 top, the rest named in `omitted_documents`. A single document over 12,000 is kept whole, and the
 preview cap still cuts one past 30,000. A listing is unchanged
-(`docs/superpowers/specs/2026-12-19-document-search-lighter-results-design.md`).
+(`docs/superpowers/specs/2026-12-19-document-search-lighter-results-design.md`). On the VM the
+same day, qst_0489 stayed rightly "not found" at 129.5k and $0.46, with 24 searches; 0209 stayed
+right and 0121 hedged as before
+(`docs/superpowers/verification/2026-12-19-document-search-lighter-results.md`).
 
 What this does not establish:
+- that 12,000 is the right size: it was chosen, not tuned, and it counts bytes like the preview cap;
 - answer quality at the smaller size beyond the three questions the VM run checks;
 - the right size for a library whose documents are not one passage each, as most ERB ones are.
 
