@@ -3,9 +3,12 @@ package mailalert
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/chetto1983/aura/internal/decide"
 )
 
 const (
@@ -41,6 +44,7 @@ var (
 	errCapped = errors.New("the day's decision calls are spent")
 	errNoTime = errors.New("too little of the run is left for a decision call")
 	errDown   = errors.New("the decision model failed earlier in this tick")
+	errArm    = errors.New("an arm the person switched on failed")
 )
 
 // CleanSentence is the person's criterion as it is kept: on one line, with no control character,
@@ -89,10 +93,9 @@ type model struct {
 	// the last failure's: the tick's summary names it, and an hour of them alarms.
 	failures, answered int
 	class              string
-	// streak is the calls failed in a row that were not the answer's fault. At failsToStop the
-	// route is down, and the rest of the tick's mail waits unjudged for the next one instead of
-	// failing one call each.
-	streak int
+	// down is a failure that was the route's, not one question's: the rest of the tick's mail waits
+	// unjudged for the next one instead of failing one call each.
+	down bool
 }
 
 // model reads what the tick asks with. It runs the day's tag pass first, so its marks are in the
@@ -131,8 +134,9 @@ func startOfDay(now time.Time, loc *time.Location) time.Time {
 // judge decides each fresh mail and returns every row, an unjudged one included, so the next tick
 // asks again and a mail past the two days is dropped with a ledger line. The mails' work runs on a
 // context that ends settleGrace before the run, and neither a mail nor its decision call is started
-// with less than askMargin of it left: what was decided before the end is kept.
-func (w *Watch) judge(ctx context.Context, fresh []Mail, m *model, t *tally) ([]Row, []alert) {
+// with less than askMargin of it left: what was decided before the end is kept. reach says how far
+// the mail got, which the clock reads.
+func (w *Watch) judge(ctx context.Context, fresh []Mail, m *model, t *tally) ([]Row, []alert, reach) {
 	var work context.Context
 	var cancel context.CancelFunc
 	if deadline, ok := ctx.Deadline(); ok {
@@ -144,8 +148,9 @@ func (w *Watch) judge(ctx context.Context, fresh []Mail, m *model, t *tally) ([]
 	g := NewGatherer(w.Mail, w.CRM)
 	rows := make([]Row, 0, len(fresh))
 	var alerts []alert
+	var r reach
 	for _, mail := range fresh {
-		row, alerted := w.judgeOne(work, g, mail, m)
+		row, alerted := w.judgeOne(work, g, mail, m, &r)
 		t.count(row, alerted)
 		if alerted {
 			alerts = append(alerts, alert{row: row, kind: mail.Kind})
@@ -158,7 +163,7 @@ func (w *Watch) judge(ctx context.Context, fresh []Mail, m *model, t *tally) ([]
 			t.model = m.class
 		}
 	}
-	return rows, alerts
+	return rows, alerts, r
 }
 
 func hasTime(ctx context.Context) bool {
@@ -166,34 +171,45 @@ func hasTime(ctx context.Context) bool {
 	return ctx.Err() == nil && (!ok || time.Until(deadline) >= askMargin)
 }
 
-// judgeOne is one mail's row and whether it is alerted. List mail is skipped before any lookup. A
-// mail whose context, text, arm or decision could not be had stays unjudged, its text kept when
-// it was read: never quiet on a guess.
-func (w *Watch) judgeOne(ctx context.Context, g *Gatherer, mail Mail, m *model) (Row, bool) {
+// judgeOne is one mail's row and whether it is alerted, and how far it got in r. List mail is
+// skipped before any lookup, and a mail with no sender, who has nothing to look up, is settled by
+// the baseline at once (m7). A mail whose context, text, arm or decision could not be had stays
+// unjudged, its text kept when it was read: never quiet on a guess. A mail whose question the route
+// refused is settled by the baseline: the same question gets the same refusal (Ruling 13).
+func (w *Watch) judgeOne(ctx context.Context, g *Gatherer, mail Mail, m *model, r *reach) (Row, bool) {
 	row := Row{Key: mail.ledgerKey(), Received: mail.Received, Verdict: VerdictUnjudged}
-	if mail.Bulk {
+	switch {
+	case mail.Bulk:
 		row.Verdict = VerdictSkippedList
 		return row, false
-	}
-	if !hasTime(ctx) {
+	case bareAddress(mail.From) == "":
+		return settled(row, Baseline(Context{}))
+	case !hasTime(ctx):
 		return row, false
 	}
 	x, err := g.Gather(ctx, mail)
-	if err != nil {
-		return row, false
+	if err == nil {
+		row.Text, err = ReadText(ctx, w.Mail, mail)
 	}
-	if row.Text, err = ReadText(ctx, w.Mail, mail); err != nil {
-		return row, false
+	if err != nil {
+		return r.miss(ctx, row)
 	}
 	row.Reason = reasonLine(x)
 	if m == nil {
+		r.gathered++
 		return settled(row, Baseline(x))
 	}
 	p, err := m.ask(ctx, x, mail, row.Text)
-	if errors.Is(err, errCapped) {
-		return cappedRow(row, Baseline(x))
+	if errors.Is(err, errArm) {
+		return r.miss(ctx, row)
 	}
-	if err != nil {
+	r.gathered++
+	switch {
+	case errors.Is(err, errCapped):
+		return baselineRow(row, Baseline(x), VerdictBaselineCap, VerdictBaselineCapAlerted)
+	case decide.RequestRefused(err):
+		return baselineRow(row, Baseline(x), VerdictBaselineRejected, VerdictBaselineRejectedAlerted)
+	case err != nil:
 		return row, false
 	}
 	threshold := m.settings.Threshold
@@ -215,28 +231,39 @@ func settled(row Row, alerted bool) (Row, bool) {
 	return row, alerted
 }
 
-// cappedRow is a mail the baseline decided past the day's calls. Its row says whether it alerted, so
-// one it did not alert is an example of "no" (Task 2 m2).
-func cappedRow(row Row, alerted bool) (Row, bool) {
-	row.Verdict = VerdictBaselineCap
+// baselineRow is a mail the baseline decided in the model's place, past the day's calls or because
+// the route refused its question. Its row says which, and whether it alerted, so one it did not
+// alert past the cap is an example of "no" (Task 2 m2).
+func baselineRow(row Row, alerted bool, quiet, alert Verdict) (Row, bool) {
+	row.Verdict = quiet
 	if alerted {
-		row.Verdict = VerdictBaselineCapAlerted
+		row.Verdict = alert
 	}
 	return row, alerted
 }
 
+// miss is a mail whose context, text or arms could not be had: it stays unjudged, and counts for
+// the clock unless the run had already ended.
+func (r *reach) miss(ctx context.Context, row Row) (Row, bool) {
+	if ctx.Err() == nil {
+		r.missed++
+	}
+	return row, false
+}
+
 // ask is the model's probability of alert for the mail, with its examples from the pool and the
-// person's arms on the judged mail alone. It is errCapped once the day's calls are spent.
+// person's arms on the judged mail alone. It is errCapped once the day's calls are spent, errDown
+// once the route failed in this tick, and errArm when an arm fails.
 func (m *model) ask(ctx context.Context, x Context, mail Mail, text Text) (float64, error) {
 	if m.capped {
 		return 0, errCapped
 	}
-	if m.streak >= failsToStop {
+	if m.down {
 		return 0, errDown
 	}
 	background, err := m.background(ctx, mail, text)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("%w: %w", errArm, err)
 	}
 	text.Background = background
 	q, state := Ask(x, text, examplesFor(m.pool, mail), m.settings.Sentence)

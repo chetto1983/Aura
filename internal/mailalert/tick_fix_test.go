@@ -27,13 +27,13 @@ func TestTickJudgesWithoutACRMItDoesNotHave(t *testing.T) {
 	}
 }
 
-// A CRM that is there and fails still leaves the mail for the next tick.
+// A CRM that is there and fails still leaves the mail for the next tick, and counts for the clock.
 func TestACRMThatFailsIsNotAnAbsentCRM(t *testing.T) {
 	now := fixedNow()
 	g := tickWorld(now, row("1", "a1", "bob@x.it", now.Add(-2*time.Minute)))
 	ledger := newFakeLedger()
 	out, err := tickWatch(g, &fakeCRM{err: errors.New("crm down")}, ledger, now).Tick(context.Background(), tickOwner)
-	if err != nil || out.Notice != "" || len(ledger.rows) != 1 || ledger.verdicts()["1"] != VerdictUnjudged {
+	if !errors.Is(err, ErrUnreachable) || ledger.cause != causeContext || out.Notice != "" || len(ledger.rows) != 1 || ledger.verdicts()["1"] != VerdictUnjudged {
 		t.Fatalf("notice %q, rows %v, err %v", out.Notice, ledger.rows, err)
 	}
 }

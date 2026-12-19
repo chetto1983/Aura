@@ -7,10 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	openai "github.com/openai/openai-go/v3"
-
-	"github.com/chetto1983/aura/internal/decide"
 )
 
 // flakyGofer fails the first call of each tool, for each account and message, as one dropped
@@ -106,32 +102,5 @@ func TestAHungAccountFailsAloneAndTheOthersAreJudged(t *testing.T) {
 	}
 	if _, ok := ledger.accounts.Failing["a2"]; !ok || len(ledger.accounts.Failing) != 1 {
 		t.Fatalf("accounts on their own clock: %v", ledger.accounts.Failing)
-	}
-}
-
-// T4: a decision call the route refuses for one mail, or one 502, does not hold the mails after it
-// for a tick: the next mail is asked, and the refused one waits unjudged for the next tick.
-func TestOneFailedDecisionDoesNotHoldTheRest(t *testing.T) {
-	for _, status := range []int{400, 502} {
-		now := fixedNow()
-		g := tickWorld(now, row("1", "a1", "eve@y.it", now.Add(-time.Minute)), row("2", "a1", "eve@y.it", now.Add(-2*time.Minute)),
-			row("3", "a1", "eve@y.it", now.Add(-3*time.Minute)))
-		ledger := newFakeLedger()
-		answers := &fakeDecider{}
-		calls := 0
-		w := tickWatch(g, &fakeCRM{}, ledger, now)
-		w.Decide = func(ctx context.Context, state string, q decide.Question) (decide.Answer, error) {
-			if calls++; calls == 1 {
-				return decide.Answer{}, fmt.Errorf("choose: %w", &openai.Error{StatusCode: status})
-			}
-			return answers.decide(ctx, state, q)
-		}
-		out, err := w.Tick(context.Background(), tickOwner)
-		if err != nil || calls != 3 || ledger.calls != 3 || !strings.Contains(out.Summary, "unjudged=1 asked=3 ") {
-			t.Fatalf("%d: calls %d, counted %d, summary %q, err %v", status, calls, ledger.calls, out.Summary, err)
-		}
-		if v := ledger.verdicts(); v["1"] != VerdictUnjudged || v["2"] != VerdictQuiet || v["3"] != VerdictQuiet {
-			t.Fatalf("%d: verdicts %v", status, v)
-		}
 	}
 }

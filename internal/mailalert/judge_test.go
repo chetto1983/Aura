@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 	"testing"
 	"time"
@@ -183,17 +182,15 @@ func TestJudgeAlertsAtTheIdentityThreshold(t *testing.T) {
 	}
 }
 
-// A model that fails, or answers no usable probability, leaves the mail for the next tick: never
-// quiet on a guess, and never a lost row. The call was still made, so it is asked and counted (I1).
+// A route that fails leaves the mail for the next tick: never quiet on a guess, and never a lost
+// row. The call was still made, so it is asked and counted (I1). An answer with no usable
+// probability is a refusal of the one mail (TestAnAnswerWithNoAlertProbabilityIsSettledByTheBaseline).
 func TestJudgeFailureLeavesMailUnjudged(t *testing.T) {
 	now := fixedNow()
 	g := tickWorld(now, row("1", "a1", "eve@y.it", now.Add(-time.Minute)))
 	key := Key{Account: "a1", MessageID: "1"}
 	for name, d := range map[string]*tickDecider{
-		"error":        {err: errors.New("route down")},
-		"no alert":     {answer: &decide.Answer{Probabilities: map[string]float64{optionSkip: 1}}},
-		"NaN":          {answer: &decide.Answer{Probabilities: map[string]float64{optionAlert: math.NaN()}}},
-		"out of range": {answer: &decide.Answer{Probabilities: map[string]float64{optionAlert: 1.5}}},
+		"error": {err: errors.New("route down")},
 	} {
 		ledger := newFakeLedger()
 		out := tickDown(t, modelWatch(g, ledger, now, d, chosen("")))

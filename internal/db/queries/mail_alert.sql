@@ -110,7 +110,8 @@ WHERE identity_id = @identity_id AND verdict = 'unjudged' AND received_at < @bef
 -- The person's answer on one of their alerts; the last press wins. No row means the ref is not an
 -- alert of theirs: RLS and the identity both keep another person's row out of reach.
 UPDATE aura.mail_alert_ledger SET feedback = @feedback
-WHERE identity_id = @identity_id AND ref = @ref AND verdict IN ('alerted', 'baseline_cap_alerted');
+WHERE identity_id = @identity_id AND ref = @ref
+  AND verdict IN ('alerted', 'baseline_cap_alerted', 'baseline_rejected_alerted');
 
 -- name: MailAlertScored :many
 -- The rows the threshold is tuned on: mail the model gave a probability, received since @since.
@@ -127,11 +128,14 @@ VALUES (@identity_id, @threshold)
 ON CONFLICT (identity_id) DO UPDATE SET threshold = EXCLUDED.threshold, updated_at = now();
 
 -- name: MarkMailAlertFailing :exec
--- The mail or the model failed this tick: the stretch of failures starts now unless one is already
--- running, creating the person's settings row with its defaults if they never chose.
-INSERT INTO aura.mail_alert_settings AS s (identity_id, failing_since)
-VALUES (@identity_id, @now)
-ON CONFLICT (identity_id) DO UPDATE SET failing_since = COALESCE(s.failing_since, EXCLUDED.failing_since);
+-- The mail, the context or the model failed this tick: the stretch of failures starts now, under
+-- @cause, unless one is already running, which keeps its start and its cause. It creates the
+-- person's settings row with its defaults if they never chose.
+INSERT INTO aura.mail_alert_settings AS s (identity_id, failing_since, failing_cause)
+VALUES (@identity_id, @now, @cause::text)
+ON CONFLICT (identity_id) DO UPDATE SET
+    failing_cause = CASE WHEN s.failing_since IS NULL THEN EXCLUDED.failing_cause ELSE s.failing_cause END,
+    failing_since = COALESCE(s.failing_since, EXCLUDED.failing_since);
 
 -- name: ClaimMailAlertFailingAlarm :one
 -- The one alarm of a stretch of failures that began at or before @due. The UPDATE re-checks its WHERE
@@ -139,12 +143,14 @@ ON CONFLICT (identity_id) DO UPDATE SET failing_since = COALESCE(s.failing_since
 -- already told, or the stretch is younger than the hour.
 UPDATE aura.mail_alert_settings SET failing_alarmed = true
 WHERE identity_id = @identity_id AND failing_since IS NOT NULL AND failing_since <= @due AND NOT failing_alarmed
-RETURNING failing_since;
+RETURNING failing_since, failing_cause;
 
 -- name: ClearMailAlertFailing :exec
--- A tick read the mail and the model did not fail: the stretch is over, and a later one may alarm again.
-UPDATE aura.mail_alert_settings SET failing_since = NULL, failing_alarmed = false
-WHERE identity_id = @identity_id AND (failing_since IS NOT NULL OR failing_alarmed);
+-- A tick showed the cause the stretch began with working again: the stretch is over, and a later one
+-- may alarm again. A stretch begun under another cause runs on.
+UPDATE aura.mail_alert_settings SET failing_since = NULL, failing_cause = NULL, failing_alarmed = false
+WHERE identity_id = @identity_id AND (failing_since IS NOT NULL OR failing_alarmed)
+  AND (failing_cause IS NULL OR failing_cause = ANY(@causes::text[]));
 
 -- name: LockMailAlertAccountFailures :one
 -- The accounts that cannot be read, with since when, and those already named in an alarm; the row

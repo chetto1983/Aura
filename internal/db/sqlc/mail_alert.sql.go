@@ -13,7 +13,8 @@ import (
 
 const answerMailAlert = `-- name: AnswerMailAlert :execrows
 UPDATE aura.mail_alert_ledger SET feedback = $1
-WHERE identity_id = $2 AND ref = $3 AND verdict IN ('alerted', 'baseline_cap_alerted')
+WHERE identity_id = $2 AND ref = $3
+  AND verdict IN ('alerted', 'baseline_cap_alerted', 'baseline_rejected_alerted')
 `
 
 type AnswerMailAlertParams struct {
@@ -35,7 +36,7 @@ func (q *Queries) AnswerMailAlert(ctx context.Context, arg AnswerMailAlertParams
 const claimMailAlertFailingAlarm = `-- name: ClaimMailAlertFailingAlarm :one
 UPDATE aura.mail_alert_settings SET failing_alarmed = true
 WHERE identity_id = $1 AND failing_since IS NOT NULL AND failing_since <= $2 AND NOT failing_alarmed
-RETURNING failing_since
+RETURNING failing_since, failing_cause
 `
 
 type ClaimMailAlertFailingAlarmParams struct {
@@ -43,24 +44,36 @@ type ClaimMailAlertFailingAlarmParams struct {
 	Due        pgtype.Timestamptz `json:"due"`
 }
 
+type ClaimMailAlertFailingAlarmRow struct {
+	FailingSince pgtype.Timestamptz `json:"failing_since"`
+	FailingCause pgtype.Text        `json:"failing_cause"`
+}
+
 // The one alarm of a stretch of failures that began at or before @due. The UPDATE re-checks its WHERE
 // on the row's latest version, so two ticks racing claim it once between them: no row means it was
 // already told, or the stretch is younger than the hour.
-func (q *Queries) ClaimMailAlertFailingAlarm(ctx context.Context, arg ClaimMailAlertFailingAlarmParams) (pgtype.Timestamptz, error) {
+func (q *Queries) ClaimMailAlertFailingAlarm(ctx context.Context, arg ClaimMailAlertFailingAlarmParams) (ClaimMailAlertFailingAlarmRow, error) {
 	row := q.db.QueryRow(ctx, claimMailAlertFailingAlarm, arg.IdentityID, arg.Due)
-	var failing_since pgtype.Timestamptz
-	err := row.Scan(&failing_since)
-	return failing_since, err
+	var i ClaimMailAlertFailingAlarmRow
+	err := row.Scan(&i.FailingSince, &i.FailingCause)
+	return i, err
 }
 
 const clearMailAlertFailing = `-- name: ClearMailAlertFailing :exec
-UPDATE aura.mail_alert_settings SET failing_since = NULL, failing_alarmed = false
+UPDATE aura.mail_alert_settings SET failing_since = NULL, failing_cause = NULL, failing_alarmed = false
 WHERE identity_id = $1 AND (failing_since IS NOT NULL OR failing_alarmed)
+  AND (failing_cause IS NULL OR failing_cause = ANY($2::text[]))
 `
 
-// A tick read the mail and the model did not fail: the stretch is over, and a later one may alarm again.
-func (q *Queries) ClearMailAlertFailing(ctx context.Context, identityID pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, clearMailAlertFailing, identityID)
+type ClearMailAlertFailingParams struct {
+	IdentityID pgtype.UUID `json:"identity_id"`
+	Causes     []string    `json:"causes"`
+}
+
+// A tick showed the cause the stretch began with working again: the stretch is over, and a later one
+// may alarm again. A stretch begun under another cause runs on.
+func (q *Queries) ClearMailAlertFailing(ctx context.Context, arg ClearMailAlertFailingParams) error {
+	_, err := q.db.Exec(ctx, clearMailAlertFailing, arg.IdentityID, arg.Causes)
 	return err
 }
 
@@ -95,7 +108,7 @@ func (q *Queries) GetMailAlertKnownAccounts(ctx context.Context, identityID pgty
 }
 
 const getMailAlertSettings = `-- name: GetMailAlertSettings :one
-SELECT identity_id, sentence, memory, documents, threshold, updated_at, known_accounts, tags_read_at, model_calls, model_calls_since, failing_since, failing_alarmed, account_failing, alarmed_accounts FROM aura.mail_alert_settings WHERE identity_id = $1
+SELECT identity_id, sentence, memory, documents, threshold, updated_at, known_accounts, tags_read_at, model_calls, model_calls_since, failing_since, failing_alarmed, account_failing, alarmed_accounts, failing_cause FROM aura.mail_alert_settings WHERE identity_id = $1
 `
 
 func (q *Queries) GetMailAlertSettings(ctx context.Context, identityID pgtype.UUID) (AuraMailAlertSettings, error) {
@@ -116,6 +129,7 @@ func (q *Queries) GetMailAlertSettings(ctx context.Context, identityID pgtype.UU
 		&i.FailingAlarmed,
 		&i.AccountFailing,
 		&i.AlarmedAccounts,
+		&i.FailingCause,
 	)
 	return i, err
 }
@@ -261,20 +275,24 @@ func (q *Queries) MailAlertScored(ctx context.Context, arg MailAlertScoredParams
 }
 
 const markMailAlertFailing = `-- name: MarkMailAlertFailing :exec
-INSERT INTO aura.mail_alert_settings AS s (identity_id, failing_since)
-VALUES ($1, $2)
-ON CONFLICT (identity_id) DO UPDATE SET failing_since = COALESCE(s.failing_since, EXCLUDED.failing_since)
+INSERT INTO aura.mail_alert_settings AS s (identity_id, failing_since, failing_cause)
+VALUES ($1, $2, $3::text)
+ON CONFLICT (identity_id) DO UPDATE SET
+    failing_cause = CASE WHEN s.failing_since IS NULL THEN EXCLUDED.failing_cause ELSE s.failing_cause END,
+    failing_since = COALESCE(s.failing_since, EXCLUDED.failing_since)
 `
 
 type MarkMailAlertFailingParams struct {
 	IdentityID pgtype.UUID        `json:"identity_id"`
 	Now        pgtype.Timestamptz `json:"now"`
+	Cause      string             `json:"cause"`
 }
 
-// The mail or the model failed this tick: the stretch of failures starts now unless one is already
-// running, creating the person's settings row with its defaults if they never chose.
+// The mail, the context or the model failed this tick: the stretch of failures starts now, under
+// @cause, unless one is already running, which keeps its start and its cause. It creates the
+// person's settings row with its defaults if they never chose.
 func (q *Queries) MarkMailAlertFailing(ctx context.Context, arg MarkMailAlertFailingParams) error {
-	_, err := q.db.Exec(ctx, markMailAlertFailing, arg.IdentityID, arg.Now)
+	_, err := q.db.Exec(ctx, markMailAlertFailing, arg.IdentityID, arg.Now, arg.Cause)
 	return err
 }
 

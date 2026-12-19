@@ -2,7 +2,7 @@
 
 package mailalert
 
-//	go test -tags db_integration -run 'TestTheFailure|TestTwoTicksTellTheAlarm|TestADeferredTagPass' ./internal/mailalert/
+//	go test -tags db_integration -run 'TestTheFailure|TestTwoTicksTellTheAlarm|TestAStretchKeeps|TestADeferredTagPass' ./internal/mailalert/
 
 import (
 	"context"
@@ -11,6 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
+	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/dbtest/pgtest"
 )
 
@@ -67,14 +70,14 @@ func TestTwoTicksTellTheAlarmOnce(t *testing.T) {
 	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	store := NewStore(pool)
 	now := time.Now().UTC()
-	if _, _, err := store.Fail(ctx, owner, now.Add(-2*time.Hour), time.Hour); err != nil {
+	if _, _, err := store.Fail(ctx, owner, now.Add(-2*time.Hour), time.Hour, causeModel); err != nil {
 		t.Fatalf("first failure: %v", err)
 	}
 	var wg sync.WaitGroup
 	told := make(chan bool, 8)
 	for range 8 {
 		wg.Go(func() {
-			_, alarm, err := store.Fail(ctx, owner, now, time.Hour)
+			_, alarm, err := store.Fail(ctx, owner, now, time.Hour, causeMail)
 			if err != nil {
 				t.Errorf("Fail: %v", err)
 			}
@@ -91,6 +94,56 @@ func TestTwoTicksTellTheAlarmOnce(t *testing.T) {
 	}
 	if n != 1 {
 		t.Fatalf("the alarm was told %d times", n)
+	}
+}
+
+// m8 and Ruling 13 at the database: a stretch keeps the cause it began with, whatever cause a later
+// failure has; a tick that shows another cause working leaves it running; one that shows its own
+// cause working ends it, and the next stretch starts under its own cause.
+func TestAStretchKeepsTheCauseItBeganWith(t *testing.T) {
+	pool := pgtest.MigratedPool(t)
+	ctx := context.Background()
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
+	store := NewStore(pool)
+	t0 := time.Now().UTC().Truncate(time.Microsecond)
+	if _, alarm, err := store.Fail(ctx, owner, t0, time.Hour, causeContext); err != nil || alarm {
+		t.Fatalf("first: %v, %v", alarm, err)
+	}
+	if err := store.ClearFailing(ctx, owner, []string{causeMail, causeModel}); err != nil {
+		t.Fatal(err)
+	}
+	got, alarm, err := store.Fail(ctx, owner, t0.Add(time.Hour), time.Hour, causeModel)
+	if err != nil || !alarm || got.Cause != causeContext || !got.Since.Equal(t0) {
+		t.Fatalf("claim: %+v, %v, %v", got, alarm, err)
+	}
+	if err := store.ClearFailing(ctx, owner, []string{causeContext}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Fail(ctx, owner, t0.Add(2*time.Hour), time.Hour, causeMail); err != nil {
+		t.Fatal(err)
+	}
+	got, alarm, err = store.Fail(ctx, owner, t0.Add(3*time.Hour), time.Hour, causeModel)
+	if err != nil || !alarm || got.Cause != causeMail || !got.Since.Equal(t0.Add(2*time.Hour)) {
+		t.Fatalf("a new stretch: %+v, %v, %v", got, alarm, err)
+	}
+	// A stretch begun before 0182 kept no cause: it is told as the claiming tick's, and any cause
+	// shown working ends it.
+	err = db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE aura.mail_alert_settings SET failing_since = $1, failing_cause = NULL, failing_alarmed = false`, t0)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, alarm, err = store.Fail(ctx, owner, t0.Add(time.Hour), time.Hour, causeModel)
+	if err != nil || !alarm || got.Cause != causeModel || !got.Since.Equal(t0) {
+		t.Fatalf("a stretch with no cause: %+v, %v, %v", got, alarm, err)
+	}
+	if err := store.ClearFailing(ctx, owner, []string{causeMail}); err != nil {
+		t.Fatal(err)
+	}
+	if _, alarm, err := store.Fail(ctx, owner, t0.Add(2*time.Hour), time.Hour, causeModel); err != nil || alarm {
+		t.Fatalf("the causeless stretch was not ended: %v, %v", alarm, err)
 	}
 }
 

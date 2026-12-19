@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -48,10 +49,13 @@ type alert struct {
 }
 
 // tally counts one tick's mail for its summary: asked is the decision calls started, capped the mail
-// the baseline decided past the day's cap, dropped the mail no tick could judge in two days, tags the
-// day's tag pass when it ran, and retune the threshold the person's marks moved to, or "failed".
+// the baseline decided past the day's cap, rejected the mail it decided because the route refused
+// its question, dropped the mail no tick could judge in two days, undated the inbox rows skipped for
+// a date that could not be read, tags the day's tag pass when it ran, and retune the threshold the
+// person's marks moved to, or "failed".
 type tally struct {
 	inbox, fresh, alerted, quiet, list, unjudged, asked, capped, dropped int
+	rejected, undated                                                    int
 	tags, retune, model, down                                            string
 	failing                                                              []string
 }
@@ -67,8 +71,11 @@ func (t *tally) count(row Row, alerted bool) {
 	case !alerted:
 		t.quiet++
 	}
-	if row.Verdict == VerdictBaselineCap || row.Verdict == VerdictBaselineCapAlerted {
+	switch row.Verdict {
+	case VerdictBaselineCap, VerdictBaselineCapAlerted:
 		t.capped++
+	case VerdictBaselineRejected, VerdictBaselineRejectedAlerted:
+		t.rejected++
 	}
 }
 
@@ -78,13 +85,24 @@ func (t tally) String() string {
 		failing = strings.Join(t.failing, ", ")
 	}
 	var optional strings.Builder
-	for _, field := range []struct{ name, value string }{{"tags", t.tags}, {"retune", t.retune}, {"model", t.model}, {"down", t.down}} {
+	for _, field := range []struct{ name, value string }{
+		{"rejected", nonZero(t.rejected)}, {"undated", nonZero(t.undated)},
+		{"tags", t.tags}, {"retune", t.retune}, {"model", t.model}, {"down", t.down},
+	} {
 		if field.value != "" {
 			optional.WriteString(" " + field.name + "=" + field.value)
 		}
 	}
 	return fmt.Sprintf("inbox=%d new=%d alerted=%d quiet=%d skipped_list=%d unjudged=%d asked=%d capped=%d dropped=%d%s failing=%s",
 		t.inbox, t.fresh, t.alerted, t.quiet, t.list, t.unjudged, t.asked, t.capped, t.dropped, optional.String(), failing)
+}
+
+// nonZero is n for the summary's optional fields, "" when there is none.
+func nonZero(n int) string {
+	if n == 0 {
+		return ""
+	}
+	return strconv.Itoa(n)
 }
 
 // Tick judges the inbox mail the ledger has not settled. Every row is written before the notice is
@@ -113,7 +131,7 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 		err = ctx.Err()
 	}
 	if err != nil {
-		return w.unreachable(ctx, identityID, now, &t, err)
+		return w.unreachable(ctx, identityID, now, &t, causeMail, err)
 	}
 	known, err := w.Ledger.Known(ctx, identityID)
 	if err != nil {
@@ -125,7 +143,8 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 		return Outcome{}, err
 	}
 	t.inbox, t.fresh, t.failing = len(read.mails), len(fresh), kinds(read.failed)
-	rows, alerts := w.judge(ctx, fresh, m, &t)
+	t.undated = read.undated
+	rows, alerts, r := w.judge(ctx, fresh, m, &t)
 	write, cancel := settleContext(ctx)
 	defer cancel()
 	refs, err := w.Ledger.Record(write, identityID, append(rows, seenRows(backlog)...), learned)
@@ -135,7 +154,7 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 	told := written(alerts, refs)
 	t.alerted = len(told)
 	loc := w.zone(write, identityID)
-	alarm, transient := w.failures(write, identityID, now, loc, read, m)
+	alarm, transient := w.failures(write, identityID, now, loc, read, m, r)
 	out := Outcome{
 		Notice:  join(notice(told, now, loc), w.accountAlarms(write, identityID, now, loc, read.failed), alarm),
 		Buttons: answers(told),

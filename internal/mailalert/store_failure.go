@@ -14,34 +14,42 @@ import (
 	"github.com/chetto1983/aura/internal/db/sqlc"
 )
 
-// Fail notes the failing tick and claims the alarm in one transaction, and returns since when the
-// failures run. The claim is an UPDATE that re-checks its WHERE on the row's latest version, so two
-// ticks racing tell the alarm once between them, and one that crashed after the claim lost it rather
-// than telling it twice.
-func (s *Store) Fail(ctx context.Context, identityID string, now time.Time, after time.Duration) (time.Time, bool, error) {
-	var since time.Time
+// Fail notes the failing tick and claims the alarm in one transaction, and returns the stretch it
+// belongs to when it claims it. The claim is an UPDATE that re-checks its WHERE on the row's latest
+// version, so two ticks racing tell the alarm once between them, and one that crashed after the claim
+// lost it rather than telling it twice. A stretch begun before 0182 kept no cause: it is told as
+// this tick's.
+func (s *Store) Fail(ctx context.Context, identityID string, now time.Time, after time.Duration, cause string) (Stretch, bool, error) {
+	var stretch Stretch
 	alarm := false
 	err := s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
-		if err := q.MarkMailAlertFailing(ctx, sqlc.MarkMailAlertFailingParams{IdentityID: id, Now: pgTime(now)}); err != nil {
+		if err := q.MarkMailAlertFailing(ctx, sqlc.MarkMailAlertFailingParams{IdentityID: id, Now: pgTime(now), Cause: cause}); err != nil {
 			return err
 		}
 		claimed, err := q.ClaimMailAlertFailingAlarm(ctx, sqlc.ClaimMailAlertFailingAlarmParams{IdentityID: id, Due: pgTime(now.Add(-after))})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
-		since, alarm = claimed.Time, err == nil
-		return err
+		if err != nil {
+			return err
+		}
+		stretch, alarm = Stretch{Since: claimed.FailingSince.Time, Cause: cause}, true
+		if claimed.FailingCause.Valid {
+			stretch.Cause = claimed.FailingCause.String
+		}
+		return nil
 	})
 	if err != nil {
-		return time.Time{}, false, err
+		return Stretch{}, false, err
 	}
-	return since, alarm, nil
+	return stretch, alarm, nil
 }
 
-// ClearFailing ends the run of failures, so a later one counts its hour from its own start.
-func (s *Store) ClearFailing(ctx context.Context, identityID string) error {
+// ClearFailing ends the stretch of failures if it began with one of causes, so a later one counts
+// its hour from its own start.
+func (s *Store) ClearFailing(ctx context.Context, identityID string, causes []string) error {
 	return s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
-		return q.ClearMailAlertFailing(ctx, id)
+		return q.ClearMailAlertFailing(ctx, sqlc.ClearMailAlertFailingParams{IdentityID: id, Causes: causes})
 	})
 }
 

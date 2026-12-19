@@ -2,6 +2,7 @@ package mailalert
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 )
@@ -74,12 +75,23 @@ func (brokenCaller) Call(context.Context, string, map[string]any) (string, error
 	return "not json", nil
 }
 
-func TestInboxFailsClosedOnABadDateOrAnUnreadableAnswer(t *testing.T) {
+// m6: one inbox row with an unreadable or zero date is skipped and counted; the account's other mail
+// is read, and the account is not failing. An answer that cannot be read at all still fails closed.
+func TestInboxSkipsAndCountsARowWithABadDate(t *testing.T) {
+	now := fixedNow()
 	g := twoAccounts()
-	g.inbox["a1"] = []map[string]any{{"id": "1", "account_id": "a1", "date": "yesterday", "from": map[string]any{"email": "x@y.it"}}}
-	_, failed, err := Inbox(context.Background(), g, fixedNow().Add(-time.Hour))
-	if err != nil || len(failed) != 1 {
-		t.Fatalf("a bad date must fail the account: %+v, %v", failed, err)
+	g.inbox["a1"] = []map[string]any{
+		{"id": "1", "account_id": "a1", "date": "yesterday", "from": map[string]any{"email": "x@y.it"}},
+		{"id": "2", "account_id": "a1", "date": time.Time{}.Format(time.RFC3339), "from": map[string]any{"email": "x@y.it"}},
+		row("3", "a1", "eve@y.it", now.Add(-time.Minute)),
+	}
+	read, err := inboxSince(context.Background(), g, now.Add(-time.Hour))
+	if err != nil || len(read.failed) != 0 || read.undated != 2 || len(read.mails) != 1 || read.mails[0].ID != "3" {
+		t.Fatalf("read %+v, err %v", read, err)
+	}
+	out, err := tickWatch(g, &fakeCRM{}, newFakeLedger(), now).Tick(context.Background(), tickOwner)
+	if err != nil || !strings.Contains(out.Summary, " undated=2 ") {
+		t.Fatalf("summary %q, err %v", out.Summary, err)
 	}
 	if _, _, err := Inbox(context.Background(), brokenCaller{}, fixedNow()); err == nil {
 		t.Fatal("an unreadable list_accounts must be an error, not an empty inbox")

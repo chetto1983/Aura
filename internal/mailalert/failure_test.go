@@ -451,9 +451,9 @@ func TestTaggedReadsInWindowsAndOnceEach(t *testing.T) {
 	}
 }
 
-// m3: after two decision calls in a row that fail, the tick asks the model no more: the other mails
-// wait unjudged for the next tick, so an outage costs two calls per tick, not one per mail. One
-// failure alone does not stop it (TestOneFailedDecisionDoesNotHoldTheRest).
+// m3 and Ruling 13: after a decision call the route fails, the tick asks the model no more: the other
+// mails wait unjudged for the next tick, so an outage costs one call per tick, not one per mail. A
+// refusal of one mail does not stop it (TestARefusedMailIsSettledByTheBaselineAtOnce).
 func TestModelFailureStopsAskingForTheTick(t *testing.T) {
 	now := fixedNow()
 	var mails []map[string]any
@@ -466,7 +466,7 @@ func TestModelFailureStopsAskingForTheTick(t *testing.T) {
 	w := tickWatch(g, &fakeCRM{}, ledger, now)
 	w.Decide = d.decide
 	out, err := w.Tick(context.Background(), tickOwner)
-	if !errors.Is(err, ErrUnreachable) || d.calls != 2 || ledger.calls != 2 || !strings.Contains(out.Summary, "unjudged=5 asked=2 ") {
+	if !errors.Is(err, ErrUnreachable) || d.calls != 1 || ledger.calls != 1 || !strings.Contains(out.Summary, "unjudged=5 asked=1 ") {
 		t.Fatalf("calls %d, counted %d, summary %q, err %v", d.calls, ledger.calls, out.Summary, err)
 	}
 	for id, v := range ledger.verdicts() {

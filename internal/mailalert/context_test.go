@@ -79,8 +79,8 @@ func TestGatherRefusesAZeroDate(t *testing.T) {
 		t.Fatalf("ctx %+v, err %v", x, err)
 	}
 	g.inbox["a1"] = []map[string]any{{"id": "1", "account_id": "a1", "from": map[string]any{"email": "x@y.it"}}}
-	if _, failed, err := Inbox(context.Background(), g, time.Time{}); err != nil || len(failed) != 1 {
-		t.Fatalf("a row with no date must fail its account: %v %v", failed, err)
+	if mails, failed, err := Inbox(context.Background(), g, time.Time{}); err != nil || len(failed) != 0 || len(mails) != 0 {
+		t.Fatalf("an inbox row with no date is skipped, never read (m6): %v %v %v", mails, failed, err)
 	}
 }
 

@@ -40,8 +40,9 @@ func TestTheLedgerKeepsThePersonsAnswer(t *testing.T) {
 	alerted := Row{Account: "work", MessageID: "m1", Received: now, Verdict: VerdictAlerted}
 	capped := Row{Account: "work", MessageID: "m2", Received: now, Verdict: VerdictBaselineCapAlerted}
 	quiet := Row{Account: "work", MessageID: "m3", Received: now, Verdict: VerdictQuiet}
-	refs, err := store.Record(ctx, owner, []Row{alerted, capped, quiet}, nil)
-	if err != nil || len(refs) != 3 || refs[alerted.Key] == 0 || refs[alerted.Key] == refs[capped.Key] {
+	refused := Row{Account: "work", MessageID: "m4", Received: now, Verdict: VerdictBaselineRejectedAlerted}
+	refs, err := store.Record(ctx, owner, []Row{alerted, capped, quiet, refused}, nil)
+	if err != nil || len(refs) != 4 || refs[alerted.Key] == 0 || refs[alerted.Key] == refs[capped.Key] {
 		t.Fatalf("refs %v, %v", refs, err)
 	}
 	if again, err := store.Record(ctx, owner, []Row{{Key: alerted.Key, Received: now, Verdict: VerdictSeen}}, nil); err != nil || len(again) != 0 {
@@ -59,6 +60,12 @@ func TestTheLedgerKeepsThePersonsAnswer(t *testing.T) {
 	}
 	if err := store.Answer(ctx, owner, refs[capped.Key], true); err != nil {
 		t.Fatalf("answer on the baseline's alert past the cap: %v", err)
+	}
+	if err := store.Answer(ctx, owner, refs[refused.Key], true); err != nil {
+		t.Fatalf("answer on the baseline's alert of a refused mail: %v", err)
+	}
+	if got := readFeedback(t, pool, owner, refused.Key); got == nil || *got != FeedbackUseful {
+		t.Fatalf("feedback on the refused mail's alert %v", got)
 	}
 	for name, c := range map[string]struct {
 		identity string

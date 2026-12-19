@@ -38,9 +38,11 @@ type fakeLedger struct {
 	// another tick settles just before this one writes.
 	refs         map[Key]int64
 	settledFirst []Row
-	// failing is when the run of failures began, alarmed whether its alarm was told, accounts the
-	// accounts that cannot be read, deferred the retry times the tag pass was given.
+	// failing is when the run of failures began and cause what it began with, alarmed whether its
+	// alarm was told, accounts the accounts that cannot be read, deferred the retry times the tag
+	// pass was given.
 	failing  time.Time
+	cause    string
 	alarmed  bool
 	accounts accountState
 	deferred []time.Time
@@ -353,17 +355,18 @@ func TestLedgerWrittenBeforeTheNotice(t *testing.T) {
 }
 
 // A lookup that fails leaves the mail for the next tick: it is written unjudged, never quiet, and
-// never alerted on a guess. A ledger that cannot be read fails the tick before any lookup.
+// never alerted on a guess, and the tick, which weighed no mail, is transient (I3). A ledger that
+// cannot be read fails the tick before any lookup.
 func TestTickLeavesAMailItCouldNotJudgeForTheNextTick(t *testing.T) {
 	now := fixedNow()
 	g := tickWorld(now, row("1", "a1", "bob@x.it", now.Add(-time.Minute)))
 	ledger := newFakeLedger()
 	out, err := tickWatch(g, &fakeCRM{err: errors.New("crm down")}, ledger, now).Tick(context.Background(), tickOwner)
-	if err != nil || out.Notice != "" || ledger.verdicts()["1"] != VerdictUnjudged || !strings.Contains(out.Summary, "unjudged=1") {
+	if !errors.Is(err, ErrUnreachable) || out.Notice != "" || ledger.verdicts()["1"] != VerdictUnjudged || !strings.Contains(out.Summary, "unjudged=1") {
 		t.Fatalf("notice %q, rows %v, summary %q, err %v", out.Notice, ledger.rows, out.Summary, err)
 	}
 	g.failRead = true
-	if out, err := tickWatch(g, &fakeCRM{}, ledger, now).Tick(context.Background(), tickOwner); err != nil || out.Notice != "" || ledger.verdicts()["1"] != VerdictUnjudged {
+	if out, err := tickWatch(g, &fakeCRM{}, ledger, now).Tick(context.Background(), tickOwner); !errors.Is(err, ErrUnreachable) || out.Notice != "" || ledger.verdicts()["1"] != VerdictUnjudged {
 		t.Fatalf("an unread text: notice %q, rows %v, err %v", out.Notice, ledger.rows, err)
 	}
 	g.failRead = false

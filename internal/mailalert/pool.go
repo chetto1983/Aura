@@ -21,9 +21,10 @@ const (
 	tagsFailed  = "failed"
 )
 
-// poolEntry is a ledger row as an example, when its text was read and it carries a mark.
+// poolEntry is a ledger row as an example, when its text was read and it carries a mark. A mail the
+// route refused is never one: its text, shown in another mail's question, could be refused again.
 func poolEntry(r Row, tagged bool, feedback string) (Marked, bool) {
-	if r.Text == (Text{}) {
+	if r.Text == (Text{}) || r.Verdict == VerdictBaselineRejected || r.Verdict == VerdictBaselineRejectedAlerted {
 		return Marked{}, false
 	}
 	it := Marked{Mail: Mail{Account: r.Account, ID: r.MessageID, From: bareAddress(r.Text.From), Received: r.Received}, Text: r.Text}

@@ -426,8 +426,10 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0180 keeps each person's "Non disturbare" window.
 	// 0181 keeps what the mail alerts remember of their failures: when they began, whether the alarm
 	// was told, the accounts named as needing re-authorization.
-	if head != 181 {
-		t.Fatalf("MigrationHead=%d, want embedded head 181", head)
+	// 0182 settles a mail the decision route refused by the baseline, and keeps the cause a stretch
+	// of the mail alerts' failures began with.
+	if head != 182 {
+		t.Fatalf("MigrationHead=%d, want embedded head 182", head)
 	}
 }
 

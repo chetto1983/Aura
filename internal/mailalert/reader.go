@@ -202,8 +202,9 @@ func readPages(ctx context.Context, c Caller, tool string, args map[string]any, 
 	return fmt.Errorf("%s: more than %d pages", tool, maxPages)
 }
 
-// inboxOf reads one account's inbox, newest first, until visit stops it.
-func inboxOf(ctx context.Context, c Caller, account, after, before string, visit func(Mail) bool) error {
+// inboxOf reads one account's inbox, newest first, until visit stops it, and returns how many rows
+// it skipped for a date it could not read: one such row does not fail the account's mail (m6).
+func inboxOf(ctx context.Context, c Caller, account, after, before string, visit func(Mail) bool) (undated int, err error) {
 	args := map[string]any{"folder_id": "inbox", "account_id": account, "by_message": true}
 	if after != "" {
 		args["after"] = after
@@ -211,21 +212,25 @@ func inboxOf(ctx context.Context, c Caller, account, after, before string, visit
 	if before != "" {
 		args["before"] = before
 	}
-	return readPages(ctx, c, "list_messages", args, func(m wireMessage) (bool, error) {
+	err = readPages(ctx, c, "list_messages", args, func(m wireMessage) (bool, error) {
 		got, err := toMail(m)
 		if err != nil {
-			return false, err
+			undated++
+			return true, nil
 		}
 		return visit(got), nil
 	})
+	return undated, err
 }
 
 // accountsRead is the mail of every account that could be read, newest first, the ids of those
-// accounts, empty inboxes included, and one AccountError per account that could not.
+// accounts, empty inboxes included, one AccountError per account that could not, and the inbox rows
+// skipped for a date that could not be read.
 type accountsRead struct {
-	mails  []Mail
-	read   []string
-	failed []AccountError
+	mails   []Mail
+	read    []string
+	failed  []AccountError
+	undated int
 }
 
 // eachAccount runs read on every mail account, each bounded by timeout when it is not zero. An
@@ -300,23 +305,27 @@ func inboxBetween(ctx context.Context, c Caller, since, until time.Time, timeout
 	if !until.IsZero() {
 		before = until.Add(dayFilterSlack).UTC().Format(time.DateOnly)
 	}
-	return eachAccount(ctx, c, timeout, func(ctx context.Context, a wireAccount) ([]Mail, error) {
+	undated := 0
+	read, err := eachAccount(ctx, c, timeout, func(ctx context.Context, a wireAccount) ([]Mail, error) {
 		var got []Mail
-		err := inboxOf(ctx, c, a.ID, after, before, func(m Mail) bool {
+		skipped, err := inboxOf(ctx, c, a.ID, after, before, func(m Mail) bool {
 			if !m.Received.Before(since) && (until.IsZero() || !m.Received.After(until)) {
 				got = append(got, m)
 			}
 			return true
 		})
+		undated += skipped
 		return got, err
 	})
+	read.undated = undated
+	return read, err
 }
 
 // newest is the n newest inbox mails across the accounts, newest first.
 func newest(ctx context.Context, c Caller, n int) ([]Mail, []AccountError, error) {
 	read, err := eachAccount(ctx, c, 0, func(ctx context.Context, a wireAccount) ([]Mail, error) {
 		var got []Mail
-		err := inboxOf(ctx, c, a.ID, "", "", func(m Mail) bool {
+		_, err := inboxOf(ctx, c, a.ID, "", "", func(m Mail) bool {
 			got = append(got, m)
 			return len(got) < n
 		})

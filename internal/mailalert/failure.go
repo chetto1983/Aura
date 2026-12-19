@@ -19,10 +19,6 @@ const (
 	// tagRetryAfter is when a tag pass that failed is tried again: not at the next tick, which would
 	// re-read two months of mail every five minutes while Gofer is down.
 	tagRetryAfter = time.Hour
-	// failsToStop is how many decision calls in a row may fail before the tick asks no more. One is
-	// not enough: a route that rejects one mail, or one 502, would hold every mail after it for a
-	// tick. Two in a row is the route, at two calls a tick while it is down (24 an hour).
-	failsToStop = 2
 )
 
 // tagPassBudget is the time the day's tag pass has inside the tick's own: it reads the mail of
@@ -34,10 +30,12 @@ var tagPassBudget = time.Minute
 // is not a pausable kind) nor tell the run's error (the handler keeps it off the push).
 var ErrUnreachable = errors.New("the mail or the decision model is unreachable")
 
-// The two things a global alarm can say cannot be done.
+// The three things a global alarm can say cannot be done: read the mail, weigh it (its Sent search,
+// its text or an arm), or ask the model.
 const (
-	causeMail  = "mail"
-	causeModel = "model"
+	causeMail    = "mail"
+	causeContext = "context"
+	causeModel   = "model"
 )
 
 // AccountAlarm is an account that has not been readable since Since, and is named once.
@@ -58,8 +56,11 @@ func sinceText(since, now time.Time, loc *time.Location) string {
 
 func alarmText(cause string, since, now time.Time, loc *time.Location) string {
 	what := "leggere la posta"
-	if cause == causeModel {
+	switch cause {
+	case causeModel:
 		what = "chiedere al modello"
+	case causeContext:
+		what = "valutare la posta (contesto non disponibile)"
 	}
 	return "Non riesco a " + what + " " + sinceText(since, now, loc)
 }
@@ -82,50 +83,99 @@ func join(parts ...string) string {
 	return strings.Join(kept, "\n\n")
 }
 
-// unreachable ends a tick that could not read the mail, or that ran out of time doing it. The
-// failure is noted on a context that outlives the run, so a Gofer that hangs to the deadline still
-// starts its hour. One that cannot be noted fails the tick plainly, and the alarm is told by the
-// tick that claims it, which ends well so the scheduler tells it (a failed run's text is held back).
-func (w *Watch) unreachable(ctx context.Context, identityID string, now time.Time, t *tally, cause error) (Outcome, error) {
+// unreachable ends a tick that could do nothing for cause: Gofer could not be read, or ran out of
+// time, or the decision route could not be read. The failure is noted on a context that outlives the
+// run, so a Gofer that hangs to the deadline still starts its hour. One that cannot be noted fails
+// the tick plainly, and the alarm is told by the tick that claims it, which ends well so the
+// scheduler tells it (a failed run's text is held back).
+func (w *Watch) unreachable(ctx context.Context, identityID string, now time.Time, t *tally, cause string, err error) (Outcome, error) {
 	write, cancel := settleContext(ctx)
 	defer cancel()
-	since, alarm, err := w.Ledger.Fail(write, identityID, now, failingAlarmAfter)
-	if err != nil {
-		return Outcome{}, err
+	stretch, alarm, ferr := w.Ledger.Fail(write, identityID, now, failingAlarmAfter, cause)
+	if ferr != nil {
+		return Outcome{}, ferr
 	}
-	t.down = causeMail
+	t.down = cause
 	out := Outcome{Summary: t.String()}
 	if alarm {
-		out.Notice = alarmText(causeMail, since, now, w.zone(write, identityID))
+		out.Notice = alarmText(stretch.Cause, stretch.Since, now, w.zone(write, identityID))
 		return out, nil
 	}
-	return out, fmt.Errorf("%w (%s): %w", ErrUnreachable, causeMail, cause)
+	return out, fmt.Errorf("%w (%s): %w", ErrUnreachable, cause, err)
 }
 
-// failures settles the global clock of a tick that read the mail: it runs while the decision model
-// fails, and ends when it does not. It returns the alarm to tell, and the cause when the tick could
-// do nothing more than fail transiently, none when it read something. The rows are written by now,
-// so a ledger that cannot keep the failure only logs it: the clock runs from the next tick, and the
-// person's alerts are not held for it.
-func (w *Watch) failures(ctx context.Context, identityID string, now time.Time, loc *time.Location, read accountsRead, m *model) (alarm, transient string) {
+// RouteUnreadable ends a tick whose decision route could not be read, before any mail is read: the
+// baseline must not settle a mail in the model's place. It counts for the model's hour (I3).
+func (w *Watch) RouteUnreadable(ctx context.Context, identityID string, err error) (Outcome, error) {
+	ctx, serr := scoped(ctx, identityID)
+	if serr != nil {
+		return Outcome{}, serr
+	}
+	return w.unreachable(ctx, identityID, w.now(), &tally{}, causeModel, fmt.Errorf("decision route: %w", err))
+}
+
+// reach is how far a tick's fresh mail got: gathered the mails whose context, text and arms were
+// had, missed those a live run could not have them for.
+type reach struct{ gathered, missed int }
+
+// failing is the cause a tick that read the mail failed for, "" when it did not: the model asked and
+// never answering, a refusal of one mail included (Ruling 13), or fresh mail none of which could be
+// weighed (I3).
+func failing(m *model, r reach) string {
+	switch {
+	case m != nil && m.failures > 0 && m.answered == 0:
+		return causeModel
+	case r.missed > 0 && r.gathered == 0:
+		return causeContext
+	}
+	return ""
+}
+
+// working is the causes a tick that read the mail showed working: the mail when Gofer answered for
+// an account or had none to answer for, the context when a mail was weighed, the model when it
+// answered or the route is off. A capped tick, or one with nothing to ask, shows nothing of the model.
+func working(read accountsRead, m *model, r reach) []string {
+	var causes []string
+	if len(read.read) > 0 || len(read.failed) == 0 {
+		causes = append(causes, causeMail)
+	}
+	if r.gathered > 0 {
+		causes = append(causes, causeContext)
+	}
+	if m == nil || m.answered > 0 {
+		causes = append(causes, causeModel)
+	}
+	return causes
+}
+
+// failures settles the global clock of a tick that read the mail. A stretch whose first cause the
+// tick showed working ends; a failing tick then starts a stretch or runs on in one, which keeps the
+// cause it began with (m8). It returns the alarm to tell, and the cause when the tick could do
+// nothing more than fail transiently. The rows are written by now, so a ledger that cannot keep the
+// clock only logs it: the clock runs from the next tick, and the person's alerts are not held for it.
+func (w *Watch) failures(ctx context.Context, identityID string, now time.Time, loc *time.Location, read accountsRead, m *model, r reach) (alarm, transient string) {
+	cause := failing(m, r)
+	transient = cause
 	if len(read.read) == 0 && len(read.failed) > 0 {
 		transient = causeMail
 	}
-	if !m.failing() {
-		if err := w.Ledger.ClearFailing(ctx, identityID); err != nil {
+	if ended := working(read, m, r); len(ended) > 0 {
+		if err := w.Ledger.ClearFailing(ctx, identityID, ended); err != nil {
 			slog.Warn("mail alerts: the failure could not be cleared", "error", err)
 		}
+	}
+	if cause == "" {
 		return "", transient
 	}
-	since, told, err := w.Ledger.Fail(ctx, identityID, now, failingAlarmAfter)
+	stretch, told, err := w.Ledger.Fail(ctx, identityID, now, failingAlarmAfter, cause)
 	if err != nil {
 		slog.Warn("mail alerts: the failure could not be noted", "error", err)
-		return "", ""
+		return "", transient
 	}
 	if told {
-		alarm = alarmText(causeModel, since, now, loc)
+		alarm = alarmText(stretch.Cause, stretch.Since, now, loc)
 	}
-	return alarm, causeModel
+	return alarm, transient
 }
 
 // accountAlarms keeps the accounts that cannot be read, each with its own hour, and tells those
@@ -155,33 +205,22 @@ func (w *Watch) accountAlarms(ctx context.Context, identityID string, now time.T
 	return strings.Join(lines, "\n")
 }
 
-// failing is whether the model was asked this tick and never answered: a tick that got one answer
-// has a model that works, and the mail it failed on waits for the next tick.
-func (m *model) failing() bool { return m != nil && m.failures > 0 && m.answered == 0 }
-
 // answer asks the route and counts what came back. A call that fails on a run that has ended is not
-// the model's failure; one whose answer is not a probability is, by its class "malformed", but it
-// shows the route answering, so it breaks a streak rather than adding to it.
+// the model's failure. Every other failure counts for the clock; one that is not a refusal of this
+// one question is the route's, and the tick asks no more (Ruling 13).
 func (m *model) answer(ctx context.Context, state string, q decide.Question) (float64, error) {
 	got, err := m.decide(ctx, state, q)
-	class := ""
-	if err != nil {
-		class = decide.ErrorClass(err)
-	} else if p, perr := alertProbability(got); perr == nil {
-		m.answered++
-		m.streak = 0
-		return p, nil
-	} else {
-		err, class = perr, "malformed"
+	if err == nil {
+		var p float64
+		if p, err = alertProbability(got); err == nil {
+			m.answered++
+			return p, nil
+		}
 	}
 	if ctx.Err() == nil {
 		m.failures++
-		m.class = class
-		if class == "malformed" {
-			m.streak = 0
-		} else {
-			m.streak++
-		}
+		m.class = decide.ErrorClass(err)
+		m.down = m.down || !decide.RequestRefused(err)
 	}
 	return 0, err
 }

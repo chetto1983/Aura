@@ -511,6 +511,7 @@ type AuraMailAlertSettings struct {
 	FailingAlarmed  bool               `json:"failing_alarmed"`
 	AccountFailing  []byte             `json:"account_failing"`
 	AlarmedAccounts []string           `json:"alarmed_accounts"`
+	FailingCause    pgtype.Text        `json:"failing_cause"`
 }
 
 // Append-only MCP-config-mutation audit ledger (Phase 29, MCPW-02). aura_app has SELECT+INSERT only; UPDATE/DELETE raise via a row trigger and TRUNCATE via a statement trigger (Pitfall 3). One immutable row per MCP config mutation, written inside the mutation db.WithTx.

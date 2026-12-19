@@ -256,3 +256,33 @@ func TestAnErrorStatusIsOneRequestAndClassified(t *testing.T) {
 		assert.Zero(t, ErrorStatus(ErrNoCredential))
 	})
 }
+
+// Ruling 13: a refusal of this one request is 400, 413 or 422, or an answer that cannot be acted
+// on; every other failure, an unknown status included, is the route's and fails closed.
+func TestOnlyARequestRefusalIsTheRequests(t *testing.T) {
+	status := func(code int) error { return fmt.Errorf("choose: %w", &openai.Error{StatusCode: code}) }
+	for name, c := range map[string]struct {
+		err  error
+		want bool
+	}{
+		"400":           {status(400), true},
+		"413":           {status(413), true},
+		"422":           {status(422), true},
+		"malformed":     {fmt.Errorf("%w: no probabilities", ErrMalformed), true},
+		"401":           {status(401), false},
+		"402":           {status(402), false},
+		"403":           {status(403), false},
+		"404":           {status(404), false},
+		"408":           {status(408), false},
+		"418 unknown":   {status(418), false},
+		"429":           {status(429), false},
+		"500":           {status(500), false},
+		"loading":       {fmt.Errorf("%w (%w)", errLoading, &openai.Error{StatusCode: 503}), false},
+		"no credential": {ErrNoCredential, false},
+		"transport":     {errors.New("dial tcp: connection refused"), false},
+		"timeout":       {context.DeadlineExceeded, false},
+		"nil":           {nil, false},
+	} {
+		assert.Equal(t, c.want, RequestRefused(c.err), name)
+	}
+}

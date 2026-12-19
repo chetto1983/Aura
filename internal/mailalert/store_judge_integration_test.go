@@ -284,8 +284,9 @@ func TestTheTickJudgesOnWhatTheLedgerKeeps(t *testing.T) {
 	if alerted.verdict != "alerted" || *alerted.probability != 0.9 || *alerted.threshold != DefaultThreshold || alerted.reason != reasonSentence {
 		t.Fatalf("alerted row %+v", alerted)
 	}
-	if n := takesLeft(t, store, owner, startOfDay(now, time.UTC)); n != dailyModelCalls-4 {
-		t.Fatalf("the day has %d calls left after four, the two failed ones included", n)
+	// The route's failure stopped the first tick at its first call (Ruling 13): one failed, two answered.
+	if n := takesLeft(t, store, owner, startOfDay(now, time.UTC)); n != dailyModelCalls-3 {
+		t.Fatalf("the day has %d calls left after three, the failed one included", n)
 	}
 }
 

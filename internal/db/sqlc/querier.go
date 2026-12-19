@@ -87,7 +87,7 @@ type Querier interface {
 	// The one alarm of a stretch of failures that began at or before @due. The UPDATE re-checks its WHERE
 	// on the row's latest version, so two ticks racing claim it once between them: no row means it was
 	// already told, or the stretch is younger than the hour.
-	ClaimMailAlertFailingAlarm(ctx context.Context, arg ClaimMailAlertFailingAlarmParams) (pgtype.Timestamptz, error)
+	ClaimMailAlertFailingAlarm(ctx context.Context, arg ClaimMailAlertFailingAlarmParams) (ClaimMailAlertFailingAlarmRow, error)
 	ClaimMediaJobDelivery(ctx context.Context, arg ClaimMediaJobDeliveryParams) (AuraMediaJob, error)
 	ClaimMessageDraftSend(ctx context.Context, arg ClaimMessageDraftSendParams) (AuraMessageDrafts, error)
 	ClaimPIMWatchLabelDescriptions(ctx context.Context, identityID pgtype.UUID) (int64, error)
@@ -100,8 +100,9 @@ type Querier interface {
 	ClearActiveMCPProfile(ctx context.Context) error
 	ClearExpiredReplayBody(ctx context.Context, arg ClearExpiredReplayBodyParams) (int64, error)
 	ClearGatewayToolPolicy(ctx context.Context, arg ClearGatewayToolPolicyParams) (int64, error)
-	// A tick read the mail and the model did not fail: the stretch is over, and a later one may alarm again.
-	ClearMailAlertFailing(ctx context.Context, identityID pgtype.UUID) error
+	// A tick showed the cause the stretch began with working again: the stretch is over, and a later one
+	// may alarm again. A stretch begun under another cause runs on.
+	ClearMailAlertFailing(ctx context.Context, arg ClearMailAlertFailingParams) error
 	// An answer clears the last failure. It touches only a row that holds one, so a tick with nothing
 	// to clear writes nothing.
 	ClearPIMWatchDecideFailure(ctx context.Context, arg ClearPIMWatchDecideFailureParams) error
@@ -746,8 +747,9 @@ type Querier interface {
 	MarkFanoutNudged(ctx context.Context, arg MarkFanoutNudgedParams) ([]MarkFanoutNudgedRow, error)
 	MarkIdentityMCPOAuthRefused(ctx context.Context, arg MarkIdentityMCPOAuthRefusedParams) error
 	MarkInterruptedMessageDraftUncertain(ctx context.Context, arg MarkInterruptedMessageDraftUncertainParams) (AuraMessageDrafts, error)
-	// The mail or the model failed this tick: the stretch of failures starts now unless one is already
-	// running, creating the person's settings row with its defaults if they never chose.
+	// The mail, the context or the model failed this tick: the stretch of failures starts now, under
+	// @cause, unless one is already running, which keeps its start and its cause. It creates the
+	// person's settings row with its defaults if they never chose.
 	MarkMailAlertFailing(ctx context.Context, arg MarkMailAlertFailingParams) error
 	MarkMessageDraftOutcome(ctx context.Context, arg MarkMessageDraftOutcomeParams) (AuraMessageDrafts, error)
 	// A row outlives its push as a trail, but its text does not: a body can name a mail's sender and

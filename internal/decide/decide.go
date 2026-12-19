@@ -101,6 +101,17 @@ func ErrorStatus(err error) int {
 	return 0
 }
 
+// RequestRefused reports a failure of this one request rather than of the route: a 400, 413 or 422,
+// or an answer that cannot be acted on, which the same request gets again. Anything else, an
+// unknown status included, is the route's: a 402 on OpenRouter is no credits, a 404 no such model.
+func RequestRefused(err error) bool {
+	switch ErrorStatus(err) {
+	case http.StatusBadRequest, http.StatusRequestEntityTooLarge, http.StatusUnprocessableEntity:
+		return true
+	}
+	return errors.Is(err, ErrMalformed)
+}
+
 // ErrorClass names an error for a person, with no text from the answer:
 // "no_credential", "unreachable", "loading" (local 503), "rejected" (4xx), "upstream" (5xx), "malformed", "timeout".
 func ErrorClass(err error) string {
