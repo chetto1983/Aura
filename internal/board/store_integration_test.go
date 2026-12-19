@@ -13,17 +13,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
-	"github.com/chetto1983/aura/internal/dbtest"
-	"github.com/chetto1983/aura/internal/testenv"
+	"github.com/chetto1983/aura/internal/dbtest/pgtest"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Card reads one card back, or ErrNotFound when this identity cannot see it. Production
@@ -41,45 +38,6 @@ func (s *Store) Card(ctx context.Context, identityID, cardID string) (Card, erro
 	return card, nil
 }
 
-func migratedPool(t *testing.T) *pgxpool.Pool {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	pwd := testenv.Require(t, "POSTGRES_PASSWORD")
-	migrateURL := dbtest.MigrateURL(t, testenv.Require(t, "AURA_DB_MIGRATE_URL"))
-	appURL := testenv.Require(t, "AURA_DB_URL")
-	host, port := os.Getenv("PGHOST"), os.Getenv("PGPORT")
-	if host == "" {
-		host = "127.0.0.1"
-	}
-	if port == "" {
-		port = "5432"
-	}
-	if err := db.EnsureRoles(ctx, fmt.Sprintf("postgres://aura:%s@%s:%s/aura?sslmode=disable", pwd, host, port), pwd); err != nil {
-		t.Fatalf("EnsureRoles: %v", err)
-	}
-	if _, err := db.Migrate(ctx, migrateURL); err != nil {
-		t.Fatalf("Migrate: %v", err)
-	}
-	pool, err := db.Open(ctx, &db.Config{URL: appURL})
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	t.Cleanup(pool.Close)
-	return pool
-}
-
-func seedIdentity(t *testing.T, pool *pgxpool.Pool) string {
-	t.Helper()
-	id := uuid.NewString()
-	if _, err := pool.Exec(context.Background(),
-		`INSERT INTO aura.identities (id, name, kind) VALUES ($1, $2, 'user')`, id, "board-test-"+id[:8]); err != nil {
-		t.Fatalf("seed identity: %v", err)
-	}
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM aura.identities WHERE id = $1`, id) })
-	return id
-}
-
 func labels(cards []Card, column string) []string {
 	var out []string
 	for _, c := range cards {
@@ -91,9 +49,9 @@ func labels(cards []Card, column string) []string {
 }
 
 func TestBoardFirstUseAndCardLifecycle(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	s := New(pool)
-	id := seedIdentity(t, pool)
+	id := pgtest.SeedIdentity(t, pool, "board")
 	ctx := context.Background()
 
 	b, err := s.Board(ctx, id)
@@ -167,9 +125,9 @@ func TestBoardFirstUseAndCardLifecycle(t *testing.T) {
 // Many moves to the same slot crowd the positions together; the store must renumber and keep
 // the order the operator asked for.
 func TestBoardMoveRenumbersACrowdedColumn(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	s := New(pool)
-	id := seedIdentity(t, pool)
+	id := pgtest.SeedIdentity(t, pool, "board")
 	ctx := context.Background()
 	first, _ := s.AddCard(ctx, id, NewCard{Label: "first"}, SourceCockpit, ActorOperator)
 	last, _ := s.AddCard(ctx, id, NewCard{Label: "last"}, SourceCockpit, ActorOperator)
@@ -198,9 +156,9 @@ func TestBoardMoveRenumbersACrowdedColumn(t *testing.T) {
 }
 
 func TestBoardIsIdentityScoped(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	s := New(pool)
-	owner, other := seedIdentity(t, pool), seedIdentity(t, pool)
+	owner, other := pgtest.SeedIdentity(t, pool, "board"), pgtest.SeedIdentity(t, pool, "board")
 	ctx := context.Background()
 	c, _ := s.AddCard(ctx, owner, NewCard{Label: "private"}, SourceCockpit, ActorOperator)
 
@@ -230,9 +188,9 @@ func TestBoardIsIdentityScoped(t *testing.T) {
 // writes nothing (spec 2026-10-12). Board would: EnsureBoard's ON CONFLICT DO UPDATE rewrites
 // the row, which moves its xmin. Another identity's card stays invisible.
 func TestBoardCardOnBoardReadsWithoutWriting(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	s := New(pool)
-	owner, other := seedIdentity(t, pool), seedIdentity(t, pool)
+	owner, other := pgtest.SeedIdentity(t, pool, "board"), pgtest.SeedIdentity(t, pool, "board")
 	ctx := context.Background()
 	c, err := s.AddCard(ctx, owner, NewCard{Column: "done", Label: "Fattura fornitore"}, SourceCockpit, ActorOperator)
 	if err != nil {
@@ -266,9 +224,9 @@ func TestBoardCardOnBoardReadsWithoutWriting(t *testing.T) {
 }
 
 func TestBoardColumnsAndViews(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	s := New(pool)
-	id := seedIdentity(t, pool)
+	id := pgtest.SeedIdentity(t, pool, "board")
 	ctx := context.Background()
 	if _, err := s.AddCard(ctx, id, NewCard{Column: "doing", Label: "busy"}, SourceCockpit, ActorOperator); err != nil {
 		t.Fatal(err)
@@ -298,9 +256,9 @@ func TestBoardColumnsAndViews(t *testing.T) {
 }
 
 func TestBoardLinksAndCascade(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	s := New(pool)
-	id := seedIdentity(t, pool)
+	id := pgtest.SeedIdentity(t, pool, "board")
 	ctx := context.Background()
 	conv := uuid.NewString()
 	err := db.WithIdentityTxRaw(ctx, pool, id, func(tx pgx.Tx) error {
@@ -335,9 +293,9 @@ func TestBoardLinksAndCascade(t *testing.T) {
 // The widget draws a duplicate just below its source and saves the editor's whole card; the
 // store must put the copy in the same slot and must not stamp an untouched save.
 func TestBoardDuplicateAndUntouchedSave(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	s := New(pool)
-	id := seedIdentity(t, pool)
+	id := pgtest.SeedIdentity(t, pool, "board")
 	ctx := context.Background()
 	conv := uuid.NewString()
 	if err := db.WithIdentityTxRaw(ctx, pool, id, func(tx pgx.Tx) error {

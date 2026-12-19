@@ -21,7 +21,6 @@ type fakeLedger struct {
 	tagged     map[Key]bool
 	feedback   map[Key]string
 	records    int
-	pruned     []time.Time
 	marked     [][]Key
 	calls      int
 	callsDay   time.Time
@@ -81,7 +80,7 @@ func (f *fakeLedger) TakeModelCall(_ context.Context, identityID string, day tim
 	if f.failTake != nil {
 		return false, f.failTake
 	}
-	if f.callsDay.Before(day) {
+	if !day.Before(f.callsDay.Add(23 * time.Hour)) {
 		f.callsDay, f.calls = day, 0
 	}
 	if f.calls >= dailyModelCalls {
@@ -127,19 +126,6 @@ func (f *fakeLedger) Known(_ context.Context, identityID string) (map[string]boo
 	return maps.Clone(f.known), nil
 }
 
-func (f *fakeLedger) Learn(_ context.Context, identityID string, accounts []string) error {
-	if identityID != tickOwner {
-		return errors.New("another identity's ledger")
-	}
-	if f.failLearn != nil {
-		return f.failLearn
-	}
-	for _, a := range accounts {
-		f.known[a] = true
-	}
-	return nil
-}
-
 func (f *fakeLedger) Seen(_ context.Context, identityID string, keys []Key) (map[Key]bool, error) {
 	if identityID != tickOwner {
 		return nil, errors.New("another identity's ledger")
@@ -156,7 +142,9 @@ func (f *fakeLedger) Seen(_ context.Context, identityID string, keys []Key) (map
 	return out, nil
 }
 
-func (f *fakeLedger) Record(ctx context.Context, identityID string, rows []Row) (map[Key]int64, error) {
+// Record writes the rows and learns the accounts together: failLearn fails the one write, which
+// then keeps neither.
+func (f *fakeLedger) Record(ctx context.Context, identityID string, rows []Row, learned []string) (map[Key]int64, error) {
 	if identityID != tickOwner {
 		return nil, errors.New("another identity's ledger")
 	}
@@ -165,6 +153,12 @@ func (f *fakeLedger) Record(ctx context.Context, identityID string, rows []Row) 
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if len(learned) > 0 && f.failLearn != nil {
+		return nil, f.failLearn
+	}
+	for _, a := range learned {
+		f.known[a] = true
 	}
 	for _, r := range f.settledFirst {
 		f.rows[r.Key] = r
@@ -202,16 +196,6 @@ func (f *fakeLedger) Scored(_ context.Context, identityID string, since time.Tim
 		}
 	}
 	return out, nil
-}
-
-func (f *fakeLedger) Prune(_ context.Context, _ string, before time.Time) error {
-	f.pruned = append(f.pruned, before)
-	for k, r := range f.rows {
-		if r.Received.Before(before) {
-			delete(f.rows, k)
-		}
-	}
-	return nil
 }
 
 func (f *fakeLedger) verdicts() map[string]Verdict {
@@ -343,26 +327,6 @@ func TestMarkSeenFailsWhenAnAccountCannotBeRead(t *testing.T) {
 	}
 	if err := tickWatch(g, &fakeCRM{}, ledger, now).MarkSeen(context.Background(), ""); err == nil {
 		t.Fatal("a switch with no identity marked mail")
-	}
-}
-
-func TestTickPrunesRowsOlderThanSixtyDays(t *testing.T) {
-	now := fixedNow()
-	ledger := newFakeLedger()
-	old, kept := Key{Account: "a1", MessageID: "old"}, Key{Account: "a1", MessageID: "kept"}
-	ledger.rows[old] = Row{Key: old, Received: now.Add(-61 * 24 * time.Hour), Verdict: VerdictQuiet}
-	ledger.rows[kept] = Row{Key: kept, Received: now.Add(-59 * 24 * time.Hour), Verdict: VerdictQuiet}
-	if _, err := tickWatch(tickWorld(now), &fakeCRM{}, ledger, now).Tick(context.Background(), tickOwner); err != nil {
-		t.Fatalf("Tick: %v", err)
-	}
-	if len(ledger.pruned) != 1 || !ledger.pruned[0].Equal(now.Add(-60*24*time.Hour)) {
-		t.Fatalf("pruned before %v", ledger.pruned)
-	}
-	if _, gone := ledger.rows[old]; gone {
-		t.Fatal("a row older than sixty days stayed")
-	}
-	if _, ok := ledger.rows[kept]; !ok {
-		t.Fatal("a row younger than sixty days went")
 	}
 }
 

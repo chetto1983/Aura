@@ -10,14 +10,16 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/chetto1983/aura/internal/dbtest/pgtest"
 )
 
 // The run of failures lives in Postgres: a tick over a new Store, as after a restart, counts the
 // hour from the first failure; a good tick ends it; a later failure starts a new hour.
 func TestTheFailureStateSurvivesARestart(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	ctx := context.Background()
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	now := time.Now().UTC().Truncate(time.Second)
 	g := tickWorld(now)
 	g.failAccounts = true
@@ -60,9 +62,9 @@ func TestTheFailureStateSurvivesARestart(t *testing.T) {
 
 // Two ticks racing for the same alarm tell it once between them.
 func TestTwoTicksTellTheAlarmOnce(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	ctx := context.Background()
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	store := NewStore(pool)
 	now := time.Now().UTC()
 	if _, _, err := store.Fail(ctx, owner, now.Add(-2*time.Hour), time.Hour); err != nil {
@@ -96,9 +98,9 @@ func TestTwoTicksTellTheAlarmOnce(t *testing.T) {
 // forgotten when it reads again, and the map round-trips through jsonb and the list through text[]
 // as it was given, an empty one included.
 func TestTheFailureAccountsAreNamedOnce(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	ctx := context.Background()
-	owner, other := seedIdentity(t, pool), seedIdentity(t, pool)
+	owner, other := pgtest.SeedIdentity(t, pool, "mailalert"), pgtest.SeedIdentity(t, pool, "mailalert")
 	store := NewStore(pool)
 	t0 := time.Now().UTC().Truncate(time.Microsecond)
 	step := func(who string, at time.Duration, failing []string, want ...string) {
@@ -133,9 +135,9 @@ func TestTheFailureAccountsAreNamedOnce(t *testing.T) {
 // A failed tag pass is due again after the retry, not at the next tick; a pass the person's row
 // never had is created with the defaults.
 func TestADeferredTagPassIsDueInAnHour(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	ctx := context.Background()
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	store := NewStore(pool)
 	now := time.Now().UTC().Truncate(time.Second)
 	if err := store.DeferTags(ctx, owner, now.Add(tagRetryAfter)); err != nil {

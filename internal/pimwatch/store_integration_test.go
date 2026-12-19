@@ -8,13 +8,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chetto1983/aura/internal/dbtest/pgtest"
 	"github.com/google/uuid"
 )
 
 func TestAnotherIdentitySeesNothingOfAWatch(t *testing.T) {
 	r := newWatchRig(t)
 	ctx := context.Background()
-	other := seedIdentity(t, migratedPool(t))
+	other := pgtest.SeedIdentity(t, pgtest.MigratedPool(t), "pimwatch")
 	r.pim.page(ResourceMail, "start-mail", ChangesPage{Changes: []Change{r.urgentMail("m1")}, NextCursor: "c1"})
 	r.tick()
 	label, err := r.store.AddLabel(ctx, r.identity, LabelInput{Name: "Cliente"}, 0)

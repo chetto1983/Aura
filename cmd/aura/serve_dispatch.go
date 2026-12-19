@@ -103,11 +103,12 @@ func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, swe
 		// adapter — always non-nil once serve boots, so this registration is always safe.
 		cron.KindShareExpirySweep: handlers.NewShareExpiryHandler(chat.shareSvc),
 		// The caller's sweepers (the owner-export archives), the asset delete sweep, the trash
-		// purge, the
-		// watch's verdicts past their retention, the Telegram onboarding tokens a setup
-		// abandoned before consuming and the idempotency replay payloads past their retention.
+		// purge, the watch's verdicts past their retention, the Telegram onboarding tokens a setup
+		// abandoned before consuming, the idempotency replay payloads past their retention and the
+		// important-mail ledger past its sixty days.
 		cron.KindRetentionSweep: handlers.NewRetentionHandler(newRuntimeRetentionEngine(chat.cfg, chat.pool),
-			append(sweepers, buildAssetDeleteSweep(chat), buildDocumentTrashSweep(chat), watch.sweep, buildTelegramTokenSweep(chat), buildReplayBodySweep(chat))...),
+			append(sweepers, buildAssetDeleteSweep(chat), buildDocumentTrashSweep(chat), watch.sweep,
+				buildTelegramTokenSweep(chat), buildReplayBodySweep(chat), buildMailAlertSweep(chat))...),
 		// The scheduled caller for the vectors (serve_memory_backfill.go): it visits every
 		// identity's memory database and embeds the facts that have none. buildMemoryEmbedBackfill
 		// returns a bare nil when ArcadeDB or the embedding sidecar is unconfigured, which

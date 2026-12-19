@@ -821,7 +821,7 @@ type Querier interface {
 	// task that is not active (pending, already paused, cancelled, absent) maps to a miss.
 	PauseTaskRow(ctx context.Context, id pgtype.UUID) (int64, error)
 	PromoteAssetToLibrary(ctx context.Context, arg PromoteAssetToLibraryParams) (AuraAssets, error)
-	PruneMailAlertLedger(ctx context.Context, arg PruneMailAlertLedgerParams) error
+	PruneMailAlertLedger(ctx context.Context, arg PruneMailAlertLedgerParams) (int64, error)
 	// The D-06/D-07/D-08 durable steer/delegation-result queue. Push and Drain satisfy a
 	// LOCKED interface contract (Push(conv, source, text string) error /
 	// Drain(conv string) []Message) that carries neither an identity nor a context.Context,
@@ -1016,10 +1016,13 @@ type Querier interface {
 	SweepDueNotifications(ctx context.Context, arg SweepDueNotificationsParams) ([]SweepDueNotificationsRow, error)
 	TagMailAlertRow(ctx context.Context, arg TagMailAlertRowParams) error
 	// One decision call of the day that began at @day, taken before the call is made: no row when the
-	// day already holds @cap. ON CONFLICT DO UPDATE locks the person's row and re-checks the WHERE on
-	// its latest version, so two ticks racing never take more than @cap between them
-	// (https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT). A call of an earlier
-	// day, from a tick that began before midnight, counts on the newer day rather than going back.
+	// counted day already holds @cap. ON CONFLICT DO UPDATE locks the person's row and re-checks the
+	// WHERE on its latest version, so two ticks racing never take more than @cap between them
+	// (https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT). A new day starts only
+	// at a midnight at least 23 hours, the shortest day a clock change makes, after the counted one: a
+	// zone moved west mid-day would otherwise start a second day's calls hours after the first, and an
+	// earlier day, from a tick that began before midnight or in a zone moved east, counts on the
+	// counted day rather than going back.
 	TakeMailAlertModelCall(ctx context.Context, arg TakeMailAlertModelCallParams) (int32, error)
 	// A row still on an earlier day starts over at what this page told.
 	TallyPIMWatchAlerts(ctx context.Context, arg TallyPIMWatchAlertsParams) error

@@ -278,7 +278,7 @@ func (q *Queries) MarkMailAlertFailing(ctx context.Context, arg MarkMailAlertFai
 	return err
 }
 
-const pruneMailAlertLedger = `-- name: PruneMailAlertLedger :exec
+const pruneMailAlertLedger = `-- name: PruneMailAlertLedger :execrows
 DELETE FROM aura.mail_alert_ledger WHERE identity_id = $1 AND received_at < $2
 `
 
@@ -287,9 +287,12 @@ type PruneMailAlertLedgerParams struct {
 	Before     pgtype.Timestamptz `json:"before"`
 }
 
-func (q *Queries) PruneMailAlertLedger(ctx context.Context, arg PruneMailAlertLedgerParams) error {
-	_, err := q.db.Exec(ctx, pruneMailAlertLedger, arg.IdentityID, arg.Before)
-	return err
+func (q *Queries) PruneMailAlertLedger(ctx context.Context, arg PruneMailAlertLedgerParams) (int64, error) {
+	result, err := q.db.Exec(ctx, pruneMailAlertLedger, arg.IdentityID, arg.Before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const recordMailAlertRow = `-- name: RecordMailAlertRow :one
@@ -523,9 +526,9 @@ const takeMailAlertModelCall = `-- name: TakeMailAlertModelCall :one
 INSERT INTO aura.mail_alert_settings AS s (identity_id, model_calls, model_calls_since)
 VALUES ($1, 1, $2)
 ON CONFLICT (identity_id) DO UPDATE SET
-    model_calls = CASE WHEN s.model_calls_since >= $2 THEN s.model_calls + 1 ELSE 1 END,
-    model_calls_since = GREATEST(s.model_calls_since, $2)
-WHERE s.model_calls_since IS NULL OR s.model_calls_since < $2 OR s.model_calls < $3::integer
+    model_calls = CASE WHEN $2 < s.model_calls_since + interval '23 hours' THEN s.model_calls + 1 ELSE 1 END,
+    model_calls_since = CASE WHEN $2 < s.model_calls_since + interval '23 hours' THEN s.model_calls_since ELSE $2 END
+WHERE s.model_calls_since IS NULL OR $2 >= s.model_calls_since + interval '23 hours' OR s.model_calls < $3::integer
 RETURNING model_calls
 `
 
@@ -536,10 +539,13 @@ type TakeMailAlertModelCallParams struct {
 }
 
 // One decision call of the day that began at @day, taken before the call is made: no row when the
-// day already holds @cap. ON CONFLICT DO UPDATE locks the person's row and re-checks the WHERE on
-// its latest version, so two ticks racing never take more than @cap between them
-// (https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT). A call of an earlier
-// day, from a tick that began before midnight, counts on the newer day rather than going back.
+// counted day already holds @cap. ON CONFLICT DO UPDATE locks the person's row and re-checks the
+// WHERE on its latest version, so two ticks racing never take more than @cap between them
+// (https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT). A new day starts only
+// at a midnight at least 23 hours, the shortest day a clock change makes, after the counted one: a
+// zone moved west mid-day would otherwise start a second day's calls hours after the first, and an
+// earlier day, from a tick that began before midnight or in a zone moved east, counts on the
+// counted day rather than going back.
 func (q *Queries) TakeMailAlertModelCall(ctx context.Context, arg TakeMailAlertModelCallParams) (int32, error) {
 	row := q.db.QueryRow(ctx, takeMailAlertModelCall, arg.IdentityID, arg.Day, arg.Cap)
 	var model_calls int32

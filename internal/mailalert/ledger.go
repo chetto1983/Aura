@@ -39,10 +39,11 @@ type Row struct {
 }
 
 // Ledger is every mail an identity's alerts read. Seen answers which keys a tick already settled;
-// Record writes rows, never rewriting a settled one, and returns the refs of the rows it wrote;
-// Prune drops rows of mail received before before. Scored is the mail the person marked that the
-// model gave a probability, which the threshold is tuned on. Known is the accounts whose inbox the alerts already settled once, and Learn adds to
-// them: an account they do not know has a backlog, not news. Fail notes a tick that could not read
+// Record writes rows, never rewriting a settled one, and adds the learned accounts to the known
+// ones in the same write, and returns the refs of the rows it wrote. Known is the accounts whose
+// inbox the alerts already settled once: an account they do not know has a backlog, not news.
+// Scored is the mail the person marked that the model gave a probability, which the threshold is
+// tuned on. Fail notes a tick that could not read
 // the mail or ask the model, and says since when, and whether it is the one that tells the alarm: the
 // failures have run for after, and no tick has told it yet. ClearFailing ends the run of failures.
 // FailAccounts keeps each account that cannot be read with its own start, forgets those that read
@@ -50,10 +51,8 @@ type Row struct {
 // the day's tag pass due again at retryAt.
 type Ledger interface {
 	Seen(ctx context.Context, identityID string, keys []Key) (map[Key]bool, error)
-	Record(ctx context.Context, identityID string, rows []Row) (map[Key]int64, error)
-	Prune(ctx context.Context, identityID string, before time.Time) error
+	Record(ctx context.Context, identityID string, rows []Row, learned []string) (map[Key]int64, error)
 	Known(ctx context.Context, identityID string) (map[string]bool, error)
-	Learn(ctx context.Context, identityID string, accounts []string) error
 	Pool(ctx context.Context, identityID string, since time.Time) ([]Marked, error)
 	TakeModelCall(ctx context.Context, identityID string, day time.Time) (bool, error)
 	MarkTagged(ctx context.Context, identityID string, keys []Key) error

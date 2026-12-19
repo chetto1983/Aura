@@ -104,16 +104,18 @@ func TestTickMarksANewAccountSeenInsteadOfJudgingIt(t *testing.T) {
 }
 
 // An account that cannot be learned would be settled again at every tick, its news with it: the
-// tick fails before it tells anything.
+// tick fails before it tells anything, and its rows go with the account or not at all, so a crash
+// between the two cannot lose the account's next mail.
 func TestATickThatCannotLearnAnAccountTellsNothing(t *testing.T) {
 	now := fixedNow()
 	g := tickWorld(now, row("1", "a1", "bob@x.it", now.Add(-2*time.Minute)))
+	g.inbox["a2"] = []map[string]any{row("9", "a2", "eve@y.it", now.Add(-3*time.Minute))}
 	ledger := newFakeLedger()
 	delete(ledger.known, "a2")
 	ledger.failLearn = errors.New("postgres is down")
 	out, err := tickWatch(g, &fakeCRM{}, ledger, now).Tick(context.Background(), tickOwner)
-	if !errors.Is(err, ledger.failLearn) || out.Notice != "" {
-		t.Fatalf("notice %q, err %v", out.Notice, err)
+	if !errors.Is(err, ledger.failLearn) || out.Notice != "" || len(ledger.rows) != 0 || ledger.known["a2"] {
+		t.Fatalf("notice %q, err %v, rows %v, known %v", out.Notice, err, ledger.verdicts(), ledger.known)
 	}
 }
 

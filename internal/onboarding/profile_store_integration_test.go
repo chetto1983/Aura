@@ -15,49 +15,14 @@ package onboarding
 
 import (
 	"context"
-	"fmt"
-	"os"
 	"testing"
-	"time"
 
 	"github.com/chetto1983/aura/internal/db"
-	"github.com/chetto1983/aura/internal/dbtest"
-	"github.com/chetto1983/aura/internal/testenv"
+	"github.com/chetto1983/aura/internal/dbtest/pgtest"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-func migratedPool(t *testing.T) *pgxpool.Pool {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-
-	pwd := testenv.Require(t, "POSTGRES_PASSWORD")
-	migrateURL := dbtest.MigrateURL(t, testenv.Require(t, "AURA_DB_MIGRATE_URL"))
-	appURL := testenv.Require(t, "AURA_DB_URL")
-
-	host := os.Getenv("PGHOST")
-	if host == "" {
-		host = "127.0.0.1"
-	}
-	port := os.Getenv("PGPORT")
-	if port == "" {
-		port = "5432"
-	}
-	if err := db.EnsureRoles(ctx, fmt.Sprintf("postgres://aura:%s@%s:%s/aura?sslmode=disable", pwd, host, port), pwd); err != nil {
-		t.Fatalf("EnsureRoles: %v", err)
-	}
-	if _, err := db.Migrate(ctx, migrateURL); err != nil {
-		t.Fatalf("Migrate: %v", err)
-	}
-	pool, err := db.Open(ctx, &db.Config{URL: appURL})
-	if err != nil {
-		t.Fatalf("Open (aura_app): %v", err)
-	}
-	t.Cleanup(pool.Close)
-	return pool
-}
 
 // seedIdentity inserts a throwaway identity (identity_profiles is FK'd to it) and removes
 // it — and its profile, by ON DELETE CASCADE — afterwards, so re-runs start clean.
@@ -82,7 +47,7 @@ func seedIdentity(t *testing.T, pool *pgxpool.Pool) string {
 // The round trip the turn path depends on: what the operator typed comes back typed, and
 // the timezone is readable by SQL rather than by a similarity search.
 func TestProfileRoundTrip(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewProfileStore(pool)
 	id := seedIdentity(t, pool)
 	ctx := context.Background()
@@ -133,7 +98,7 @@ func TestProfileRoundTrip(t *testing.T) {
 // the profile editor saves the form it rendered, and a partially-loaded form would
 // otherwise delete the rest.
 func TestProfilePartialUpdateNeverErases(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewProfileStore(pool)
 	id := seedIdentity(t, pool)
 	ctx := context.Background()
@@ -163,7 +128,7 @@ func TestProfilePartialUpdateNeverErases(t *testing.T) {
 // The editor owns the channel and the onboarding merge never clears it: a seed form that
 // does not ask for it must not erase what the operator chose in the panel.
 func TestTheDefaultChannelRoundTripsAndOnboardingNeverErasesIt(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewProfileStore(pool)
 	id := seedIdentity(t, pool)
 	ctx := context.Background()
@@ -198,7 +163,7 @@ func TestDefaultNotifyIsEmptyWithoutAProfile(t *testing.T) {
 	if route := nilStore.DefaultNotify(context.Background(), "id"); route != "" {
 		t.Errorf("nil store: %q, want empty", route)
 	}
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewProfileStore(pool)
 	id := seedIdentity(t, pool)
 	if route := store.DefaultNotify(context.Background(), id); route != "" {
@@ -212,7 +177,7 @@ func TestDefaultNotifyIsEmptyWithoutAProfile(t *testing.T) {
 // The gate: never asked → asked → answered, plus the nudge record a channel keeps here so
 // it does not keep one of its own.
 func TestOnboardingGateTransitions(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewProfileStore(pool)
 	ctx := context.Background()
 
@@ -275,7 +240,7 @@ func TestOnboardingGateTransitions(t *testing.T) {
 // even to aura_app, so a forgotten WithIdentityTx cannot leak one operator's profile into
 // another's context.
 func TestProfileIsInvisibleWithoutIdentity(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewProfileStore(pool)
 	id := seedIdentity(t, pool)
 	ctx := context.Background()
@@ -309,7 +274,7 @@ func TestProfileIsInvisibleWithoutIdentity(t *testing.T) {
 // An unparsable identity is a programming error, not a degraded read: it must surface
 // rather than silently write nothing.
 func TestProfileRejectsMalformedIdentity(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewProfileStore(pool)
 	ctx := context.Background()
 

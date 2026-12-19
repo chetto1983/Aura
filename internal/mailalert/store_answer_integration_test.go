@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/chetto1983/aura/internal/db"
+	"github.com/chetto1983/aura/internal/dbtest/pgtest"
 )
 
 func readFeedback(t *testing.T, pool *pgxpool.Pool, identityID string, k Key) *string {
@@ -31,19 +32,19 @@ func readFeedback(t *testing.T, pool *pgxpool.Pool, identityID string, k Key) *s
 // that was not alerted or of no row at all changes nothing, and the write is the app role's, under
 // RLS.
 func TestTheLedgerKeepsThePersonsAnswer(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
 	ctx := context.Background()
-	owner, other := seedIdentity(t, pool), seedIdentity(t, pool)
+	owner, other := pgtest.SeedIdentity(t, pool, "mailalert"), pgtest.SeedIdentity(t, pool, "mailalert")
 	now := time.Now().UTC()
 	alerted := Row{Account: "work", MessageID: "m1", Received: now, Verdict: VerdictAlerted}
 	capped := Row{Account: "work", MessageID: "m2", Received: now, Verdict: VerdictBaselineCapAlerted}
 	quiet := Row{Account: "work", MessageID: "m3", Received: now, Verdict: VerdictQuiet}
-	refs, err := store.Record(ctx, owner, []Row{alerted, capped, quiet})
+	refs, err := store.Record(ctx, owner, []Row{alerted, capped, quiet}, nil)
 	if err != nil || len(refs) != 3 || refs[alerted.Key] == 0 || refs[alerted.Key] == refs[capped.Key] {
 		t.Fatalf("refs %v, %v", refs, err)
 	}
-	if again, err := store.Record(ctx, owner, []Row{{Key: alerted.Key, Received: now, Verdict: VerdictSeen}}); err != nil || len(again) != 0 {
+	if again, err := store.Record(ctx, owner, []Row{{Key: alerted.Key, Received: now, Verdict: VerdictSeen}}, nil); err != nil || len(again) != 0 {
 		t.Fatalf("a settled row is not written again, so it has no ref: %v, %v", again, err)
 	}
 
@@ -80,13 +81,13 @@ func TestTheLedgerKeepsThePersonsAnswer(t *testing.T) {
 }
 
 // The scored points are the mail with a probability and the pool's mark: the answer before the tag,
-// and "no" for a quiet mail nobody marked; the
-// threshold they tune is kept; a capped mail the baseline did not alert is an example of "no".
+// and "no" for a quiet mail nobody marked; the threshold they tune is kept; a capped mail the
+// baseline did not alert is an example of "no".
 func TestTheLedgerScoresWhatThePersonMarked(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
 	ctx := context.Background()
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	now := time.Now().UTC()
 	p := func(v float64) *float64 { return &v }
 	text := Text{From: "Ada <ada@x.it>", Subject: "s", Lead: "l"}
@@ -99,7 +100,7 @@ func TestTheLedgerScoresWhatThePersonMarked(t *testing.T) {
 		{Account: "a", MessageID: "old", Received: now.Add(-90 * 24 * time.Hour), Verdict: VerdictAlerted, Probability: p(0.9), Text: text},
 		{Account: "a", MessageID: "capped", Received: now, Verdict: VerdictBaselineCap, Text: text},
 	}
-	refs, err := store.Record(ctx, owner, rows)
+	refs, err := store.Record(ctx, owner, rows, nil)
 	if err != nil {
 		t.Fatalf("record: %v", err)
 	}

@@ -18,14 +18,15 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/chetto1983/aura/internal/db"
+	"github.com/chetto1983/aura/internal/dbtest/pgtest"
 )
 
 // Go → text → Go: 300 accented letters and 300 emoji are 300 characters for Postgres as for Go.
 func TestMailAlertSentenceRoundTrips(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
 	ctx := context.Background()
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	accented := string([]rune(strings.Repeat("Perché è già così? Clienti più urgenti, città. ", 10))[:SentenceRunes])
 	for _, sentence := range []string{accented, strings.Repeat("📬", SentenceRunes), "mail di Monica, clienti con problemi urgenti", ""} {
 		if utf8.RuneCountInString(sentence) > SentenceRunes || (sentence != "" && strings.TrimSpace(sentence) != sentence) {
@@ -45,7 +46,7 @@ func TestMailAlertSentenceRoundTrips(t *testing.T) {
 	if got, err := store.Get(ctx, owner); err != nil || got.Sentence != "" {
 		t.Fatalf("a refused sentence changed the kept one: %+v, %v", got, err)
 	}
-	other := seedIdentity(t, pool)
+	other := pgtest.SeedIdentity(t, pool, "mailalert")
 	if err := store.Apply(ctx, other, Change{Sentence: ptr("solo mia")}); err != nil {
 		t.Fatal(err)
 	}
@@ -57,10 +58,10 @@ func TestMailAlertSentenceRoundTrips(t *testing.T) {
 // The pool reads back every mark as pool_test.go's fake does, and MarkTagged sets the day's tags
 // whole: a mail untagged since the last pass loses its mark.
 func TestTheLedgerPoolsWhatThePersonMarked(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
 	ctx := context.Background()
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	now := time.Now().UTC().Truncate(time.Second)
 	text := Text{From: "Rossi, Ada <ada@x.it>", Subject: "Perché", Lead: "riga"}
 	p := 0.7
@@ -72,7 +73,7 @@ func TestTheLedgerPoolsWhatThePersonMarked(t *testing.T) {
 		{Account: "w", MessageID: "seen", Received: now.Add(-5 * time.Hour), Verdict: VerdictSeen},
 		{Account: "w", MessageID: "old", Received: now.Add(-10 * 24 * time.Hour), Verdict: VerdictQuiet, Text: text},
 	}
-	if _, err := store.Record(ctx, owner, rows); err != nil {
+	if _, err := store.Record(ctx, owner, rows, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
@@ -105,7 +106,7 @@ func TestTheLedgerPoolsWhatThePersonMarked(t *testing.T) {
 	if err != nil || time.Since(settings.TagsReadAt) > time.Minute {
 		t.Fatalf("the tag pass is stamped: %+v, %v", settings, err)
 	}
-	if other, err := store.Pool(ctx, seedIdentity(t, pool), time.Time{}); err != nil || len(other) != 0 {
+	if other, err := store.Pool(ctx, pgtest.SeedIdentity(t, pool, "mailalert"), time.Time{}); err != nil || len(other) != 0 {
 		t.Fatalf("another identity pools %v, %v", other, err)
 	}
 }
@@ -129,10 +130,10 @@ func takesLeft(t *testing.T, store *Store, identityID string, day time.Time) int
 // The counter starts each local day from none, counts a late tick's call on the newer day rather
 // than going back, and is one per identity.
 func TestTheLedgerCountsEveryCallOfTheDay(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
 	ctx := context.Background()
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	day := time.Date(2026, 12, 15, 23, 0, 0, 0, time.UTC)
 	if n := takesLeft(t, store, owner, day); n != dailyModelCalls {
 		t.Fatalf("a fresh day took %d calls", n)
@@ -146,7 +147,7 @@ func TestTheLedgerCountsEveryCallOfTheDay(t *testing.T) {
 	if n := takesLeft(t, store, owner, next); n != dailyModelCalls-2 {
 		t.Fatalf("the next day took %d more, want %d: a late call goes on the newer day", n, dailyModelCalls-2)
 	}
-	if n := takesLeft(t, store, seedIdentity(t, pool), next); n != dailyModelCalls {
+	if n := takesLeft(t, store, pgtest.SeedIdentity(t, pool, "mailalert"), next); n != dailyModelCalls {
 		t.Fatalf("another identity took %d calls", n)
 	}
 	if got, err := store.Get(ctx, owner); err != nil || got != defaultSettings {
@@ -157,9 +158,9 @@ func TestTheLedgerCountsEveryCallOfTheDay(t *testing.T) {
 // I1 on Postgres: two ticks racing on one identity never start more than the day's calls between
 // them, because each call is taken with one atomic upsert.
 func TestTwoTicksRacingNeverPassTheCap(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	day := time.Date(2026, 12, 15, 23, 0, 0, 0, time.UTC)
 	var mu sync.Mutex
 	var wg sync.WaitGroup
@@ -185,18 +186,47 @@ func TestTwoTicksRacingNeverPassTheCap(t *testing.T) {
 	}
 }
 
+// T2: a zone moved mid-day keeps the day the counter started in. Moved west, the person's new
+// midnight comes six hours after the counted one and starts no second day; the day after it does.
+// A 23-hour day, the one a clock change makes, is still a day of its own.
+func TestAZoneChangeKeepsTheDayItStartedIn(t *testing.T) {
+	pool := pgtest.MigratedPool(t)
+	store := NewStore(pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
+	rome := time.Date(2026, 12, 15, 23, 0, 0, 0, time.UTC) // 16 December begins in Rome
+	if n := takesLeft(t, store, owner, rome); n != dailyModelCalls {
+		t.Fatalf("a fresh day took %d calls", n)
+	}
+	newYork := rome.Add(6 * time.Hour) // 16 December begins in New York
+	if n := takesLeft(t, store, owner, newYork); n != 0 {
+		t.Fatalf("moving west six hours in started a second day of %d calls", n)
+	}
+	if n := takesLeft(t, store, owner, newYork.Add(24*time.Hour)); n != dailyModelCalls {
+		t.Fatalf("the next New York day took %d calls", n)
+	}
+
+	dst := pgtest.SeedIdentity(t, pool, "mailalert")
+	spring := time.Date(2027, 3, 27, 23, 0, 0, 0, time.UTC) // 28 March begins in Rome, a 23-hour day
+	if n := takesLeft(t, store, dst, spring); n != dailyModelCalls {
+		t.Fatalf("the short day took %d calls", n)
+	}
+	if n := takesLeft(t, store, dst, spring.Add(23*time.Hour)); n != dailyModelCalls {
+		t.Fatalf("the day after a 23-hour day took %d calls", n)
+	}
+}
+
 // The drop settles unjudged mail older than the window and leaves the younger to the next tick.
 func TestTheLedgerDropsWhatItCouldNotJudge(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
 	ctx := context.Background()
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	now := time.Now().UTC()
 	rows := []Row{
 		{Account: "w", MessageID: "old", Received: now.Add(-49 * time.Hour), Verdict: VerdictUnjudged},
 		{Account: "w", MessageID: "young", Received: now.Add(-47 * time.Hour), Verdict: VerdictUnjudged},
 	}
-	if _, err := store.Record(ctx, owner, rows); err != nil {
+	if _, err := store.Record(ctx, owner, rows, nil); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := store.DropUnjudged(ctx, owner, now.Add(-48*time.Hour)); err != nil || n != 1 {
@@ -214,15 +244,15 @@ func TestTheLedgerDropsWhatItCouldNotJudge(t *testing.T) {
 // pass writes the tagged mail it never saw and stamps itself, and the next tick asks again with the
 // person's sentence and that mail as its example. Every call of both ticks is on the day's counter.
 func TestTheTickJudgesOnWhatTheLedgerKeeps(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
 	ctx := context.Background()
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	now := time.Now().UTC().Truncate(time.Second)
 	g := tickWorld(now, row("1", "a1", "eve@y.it", now.Add(-time.Minute)), row("2", "a1", "ivo@y.it", now.Add(-2*time.Minute)))
 	g.all = []map[string]any{row("t", "a1", "eve@y.it", now.Add(-10*24*time.Hour), "avviso")}
 	g.read["t"] = map[string]any{"id": "t", "from": map[string]any{"name": "Eve", "email": "eve@y.it"}, "subject": "Rinnovo", "body": "scade"}
-	if err := store.Learn(ctx, owner, []string{"a1", "a2"}); err != nil {
+	if _, err := store.Record(ctx, owner, nil, []string{"a1", "a2"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Apply(ctx, owner, Change{Sentence: ptr("clienti con problemi urgenti")}); err != nil {
@@ -264,10 +294,10 @@ func ptr[T any](v T) *T { return &v }
 // Go → columns → Go: the two arms start off, each is kept on its own, and a change
 // refused whole keeps none of it.
 func TestMailAlertArmsRoundTripInPostgres(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
 	ctx := context.Background()
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	if got, err := store.Get(ctx, owner); err != nil || got.Memory || got.Documents {
 		t.Fatalf("a new identity: %+v, %v", got, err)
 	}

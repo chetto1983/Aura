@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/chetto1983/aura/internal/db/sqlc"
+	"github.com/chetto1983/aura/internal/dbtest/pgtest"
 )
 
 func TestAMailRowKeepsTheLaddersAnswerAfterACorrection(t *testing.T) {
@@ -127,9 +128,9 @@ func TestCorrectedAccountsListsTheAccountsWithCorrections(t *testing.T) {
 
 func TestLastDigestReadsWithoutWriting(t *testing.T) {
 	ctx := context.Background()
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
-	identity := seedIdentity(t, pool)
+	identity := pgtest.SeedIdentity(t, pool, "pimwatch")
 	if at, err := store.LastDigest(ctx, identity); err != nil || !at.IsZero() {
 		t.Fatalf("an identity with no watch: %v, %v", at, err)
 	}

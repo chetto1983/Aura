@@ -118,7 +118,7 @@ func (w *Watch) readTags(ctx context.Context, identityID string, now time.Time) 
 	// A pass that ran out of its budget still writes what it read, on a short context past it.
 	write, cancel := settleContext(ctx)
 	defer cancel()
-	if _, err := w.Ledger.Record(write, identityID, rows); err != nil {
+	if _, err := w.Ledger.Record(write, identityID, rows, nil); err != nil {
 		return 0, err
 	}
 	return unread, w.Ledger.MarkTagged(write, identityID, keys)

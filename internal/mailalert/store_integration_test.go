@@ -9,59 +9,16 @@ package mailalert
 import (
 	"context"
 	"errors"
-	"fmt"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/chetto1983/aura/internal/db"
-	"github.com/chetto1983/aura/internal/dbtest"
-	"github.com/chetto1983/aura/internal/testenv"
+	"github.com/chetto1983/aura/internal/dbtest/pgtest"
 )
-
-func migratedPool(t *testing.T) *pgxpool.Pool {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	pwd := testenv.Require(t, "POSTGRES_PASSWORD")
-	migrateURL := dbtest.MigrateURL(t, testenv.Require(t, "AURA_DB_MIGRATE_URL"))
-	appURL := testenv.Require(t, "AURA_DB_URL")
-	host, port := os.Getenv("PGHOST"), os.Getenv("PGPORT")
-	if host == "" {
-		host = "127.0.0.1"
-	}
-	if port == "" {
-		port = "5432"
-	}
-	if err := db.EnsureRoles(ctx, fmt.Sprintf("postgres://aura:%s@%s:%s/aura?sslmode=disable", pwd, host, port), pwd); err != nil {
-		t.Fatalf("EnsureRoles: %v", err)
-	}
-	if _, err := db.Migrate(ctx, migrateURL); err != nil {
-		t.Fatalf("Migrate: %v", err)
-	}
-	pool, err := db.Open(ctx, &db.Config{URL: appURL})
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	t.Cleanup(pool.Close)
-	return pool
-}
-
-func seedIdentity(t *testing.T, pool *pgxpool.Pool) string {
-	t.Helper()
-	id := uuid.NewString()
-	if _, err := pool.Exec(context.Background(),
-		`INSERT INTO aura.identities (id, name, kind) VALUES ($1, $2, 'user')`, id, "mailalert-test-"+id[:8]); err != nil {
-		t.Fatalf("seed identity: %v", err)
-	}
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM aura.identities WHERE id = $1`, id) })
-	return id
-}
 
 // storedRow is a ledger row as Postgres holds it.
 type storedRow struct {
@@ -90,10 +47,10 @@ func readRow(t *testing.T, pool *pgxpool.Pool, identityID string, k Key) (stored
 }
 
 func TestTheLedgerReadsBackWhatATickWrote(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
 	ctx := context.Background()
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	received := time.Date(2026, 12, 18, 9, 30, 15, 123456789, time.UTC)
 	probability, threshold := 0.73, 0.5
 	lead := strings.Repeat("è", leadRunes)
@@ -103,7 +60,7 @@ func TestTheLedgerReadsBackWhatATickWrote(t *testing.T) {
 		Text: Text{From: "Zoë <zoe@example.it>", Subject: "<b>*Perché*</b> [a](b)", Lead: lead},
 	}
 	seen := Row{Account: "work", MessageID: "m2", Received: received, Verdict: VerdictSeen}
-	if _, err := store.Record(ctx, owner, []Row{alerted, seen}); err != nil {
+	if _, err := store.Record(ctx, owner, []Row{alerted, seen}, nil); err != nil {
 		t.Fatalf("record: %v", err)
 	}
 
@@ -127,23 +84,23 @@ func TestTheLedgerReadsBackWhatATickWrote(t *testing.T) {
 	if err != nil || len(settled) != 2 || !settled[alerted.Key] || !settled[seen.Key] {
 		t.Fatalf("settled = %v, %v", settled, err)
 	}
-	if other, err := store.Seen(ctx, seedIdentity(t, pool), keys); err != nil || len(other) != 0 {
+	if other, err := store.Seen(ctx, pgtest.SeedIdentity(t, pool, "mailalert"), keys); err != nil || len(other) != 0 {
 		t.Fatalf("another identity sees %v, %v", other, err)
 	}
 }
 
 // Switching on twice marks the inbox seen twice: an alerted mail stays alerted and is not doubled.
 func TestTheLedgerNeverRewritesASettledVerdict(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
 	ctx := context.Background()
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	now := time.Now().UTC()
 	key := Key{Account: "work", MessageID: "m1"}
-	if _, err := store.Record(ctx, owner, []Row{{Key: key, Received: now, Verdict: VerdictAlerted}}); err != nil {
+	if _, err := store.Record(ctx, owner, []Row{{Key: key, Received: now, Verdict: VerdictAlerted}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Record(ctx, owner, []Row{{Key: key, Received: now, Verdict: VerdictSeen}}); err != nil {
+	if _, err := store.Record(ctx, owner, []Row{{Key: key, Received: now, Verdict: VerdictSeen}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := readRow(t, pool, owner, key); got.verdict != "alerted" {
@@ -157,13 +114,13 @@ func TestTheLedgerNeverRewritesASettledVerdict(t *testing.T) {
 	}
 
 	unjudged := Key{Account: "work", MessageID: "m2"}
-	if _, err := store.Record(ctx, owner, []Row{{Key: unjudged, Received: now, Verdict: VerdictUnjudged}}); err != nil {
+	if _, err := store.Record(ctx, owner, []Row{{Key: unjudged, Received: now, Verdict: VerdictUnjudged}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if settled, err := store.Seen(ctx, owner, []Key{unjudged}); err != nil || settled[unjudged] {
 		t.Fatalf("an unjudged mail is not settled: %v, %v", settled, err)
 	}
-	if _, err := store.Record(ctx, owner, []Row{{Key: unjudged, Received: now, Verdict: VerdictQuiet}}); err != nil {
+	if _, err := store.Record(ctx, owner, []Row{{Key: unjudged, Received: now, Verdict: VerdictQuiet}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := readRow(t, pool, owner, unjudged); got.verdict != "quiet" {
@@ -174,15 +131,15 @@ func TestTheLedgerNeverRewritesASettledVerdict(t *testing.T) {
 // A tick's rows land together or not at all: a row the schema refuses keeps the others out, so the
 // tick fails and alerts nothing.
 func TestTheLedgerWritesATickWholeOrNotAtAll(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
 	ctx := context.Background()
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	now := time.Now().UTC()
 	good := Row{Account: "work", MessageID: "m1", Received: now, Verdict: VerdictQuiet}
 	long := Row{Account: "work", MessageID: "m2", Received: now, Verdict: VerdictQuiet,
 		Text: Text{Lead: strings.Repeat("à", leadRunes+1)}}
-	if _, err := store.Record(ctx, owner, []Row{good, long}); err == nil {
+	if _, err := store.Record(ctx, owner, []Row{good, long}, nil); err == nil {
 		t.Fatal("a lead past 600 characters was written")
 	}
 	if _, ok := readRow(t, pool, owner, good.Key); ok {
@@ -190,19 +147,47 @@ func TestTheLedgerWritesATickWholeOrNotAtAll(t *testing.T) {
 	}
 }
 
-func TestTheLedgerForgetsMailOlderThanItsWindow(t *testing.T) {
-	pool := migratedPool(t)
+// A new account's settled backlog and the account itself land in one write: an account the
+// database refuses keeps none of the rows, so no crash between the two loses its next mail.
+func TestTheLedgerLearnsAnAccountWithItsRows(t *testing.T) {
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
 	ctx := context.Background()
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
+	backlog := Row{Account: "new", MessageID: "m1", Received: time.Now().UTC(), Verdict: VerdictSeen}
+	if _, err := store.Record(ctx, owner, []Row{backlog}, []string{"new", "bro\u0000ken"}); err == nil {
+		t.Fatal("an account Postgres refuses was learned")
+	}
+	if _, ok := readRow(t, pool, owner, backlog.Key); ok {
+		t.Fatal("the backlog was written without its account")
+	}
+	if known, err := store.Known(ctx, owner); err != nil || len(known) != 0 {
+		t.Fatalf("known = %v, %v", known, err)
+	}
+	if _, err := store.Record(ctx, owner, []Row{backlog}, []string{"new"}); err != nil {
+		t.Fatal(err)
+	}
+	if known, err := store.Known(ctx, owner); err != nil || !known["new"] {
+		t.Fatalf("known = %v, %v", known, err)
+	}
+	if _, ok := readRow(t, pool, owner, backlog.Key); !ok {
+		t.Fatal("the backlog was not written with its account")
+	}
+}
+
+func TestTheLedgerForgetsMailOlderThanItsWindow(t *testing.T) {
+	pool := pgtest.MigratedPool(t)
+	store := NewStore(pool)
+	ctx := context.Background()
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	now := time.Now().UTC()
 	old := Row{Account: "work", MessageID: "old", Received: now.Add(-ledgerKeep - time.Hour), Verdict: VerdictSeen}
 	kept := Row{Account: "work", MessageID: "kept", Received: now.Add(-ledgerKeep + time.Hour), Verdict: VerdictSeen}
-	if _, err := store.Record(ctx, owner, []Row{old, kept}); err != nil {
+	if _, err := store.Record(ctx, owner, []Row{old, kept}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Prune(ctx, owner, now.Add(-ledgerKeep)); err != nil {
-		t.Fatal(err)
+	if n, err := store.Prune(ctx, owner, now.Add(-ledgerKeep)); err != nil || n != 1 {
+		t.Fatalf("pruned %d, %v", n, err)
 	}
 	if _, ok := readRow(t, pool, owner, old.Key); ok {
 		t.Fatal("a row past the window was kept")
@@ -213,10 +198,10 @@ func TestTheLedgerForgetsMailOlderThanItsWindow(t *testing.T) {
 }
 
 func TestTheAlertSettingsDefaultUntilThePersonChooses(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
 	ctx := context.Background()
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	defaults := Settings{Threshold: DefaultThreshold}
 	if got, err := store.Get(ctx, owner); err != nil || got != defaults {
 		t.Fatalf("settings = %+v, %v", got, err)
@@ -232,17 +217,17 @@ func TestTheAlertSettingsDefaultUntilThePersonChooses(t *testing.T) {
 		got.Threshold != DefaultThreshold || !got.TagsReadAt.IsZero() {
 		t.Fatalf("settings = %+v, %v", got, err)
 	}
-	if got, err := store.Get(ctx, seedIdentity(t, pool)); err != nil || got != defaults {
+	if got, err := store.Get(ctx, pgtest.SeedIdentity(t, pool, "mailalert")); err != nil || got != defaults {
 		t.Fatalf("another identity reads %+v, %v", got, err)
 	}
 }
 
 // I2: a NUL in a subject reaches the ledger as a row, not as a failed tick.
 func TestTheLedgerWritesAMailWhoseSubjectHeldANul(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
 	ctx := context.Background()
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	g := twoAccounts()
 	g.read = map[string]map[string]any{"1": {
 		"id": "1", "from": map[string]any{"name": "Bo\u0000b", "email": "bob@x.it"},
@@ -253,7 +238,7 @@ func TestTheLedgerWritesAMailWhoseSubjectHeldANul(t *testing.T) {
 		t.Fatal(err)
 	}
 	row := Row{Account: "a1", MessageID: "1", Received: time.Now().UTC(), Verdict: VerdictQuiet, Text: text}
-	if _, err := store.Record(ctx, owner, []Row{row}); err != nil {
+	if _, err := store.Record(ctx, owner, []Row{row}, nil); err != nil {
 		t.Fatalf("record: %v", err)
 	}
 	if got, ok := readRow(t, pool, owner, row.Key); !ok || *got.subject != "Offerta" || *got.from != "Bob <bob@x.it>" || *got.lead != "Ciao a tutti" {
@@ -263,27 +248,23 @@ func TestTheLedgerWritesAMailWhoseSubjectHeldANul(t *testing.T) {
 
 // I4: the accounts the alerts know are a set, kept per person.
 func TestTheLedgerRemembersTheAccountsItKnows(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
 	ctx := context.Background()
-	owner := seedIdentity(t, pool)
+	owner := pgtest.SeedIdentity(t, pool, "mailalert")
 	if known, err := store.Known(ctx, owner); err != nil || len(known) != 0 {
 		t.Fatalf("known before any switch-on = %v, %v", known, err)
 	}
-	if err := store.Learn(ctx, owner, []string{"a1", "a2"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Learn(ctx, owner, []string{"a2", "a3"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Learn(ctx, owner, nil); err != nil {
-		t.Fatal(err)
+	for _, learned := range [][]string{{"a1", "a2"}, {"a2", "a3"}, nil} {
+		if _, err := store.Record(ctx, owner, nil, learned); err != nil {
+			t.Fatal(err)
+		}
 	}
 	known, err := store.Known(ctx, owner)
 	if err != nil || len(known) != 3 || !known["a1"] || !known["a2"] || !known["a3"] {
 		t.Fatalf("known = %v, %v", known, err)
 	}
-	if other, err := store.Known(ctx, seedIdentity(t, pool)); err != nil || len(other) != 0 {
+	if other, err := store.Known(ctx, pgtest.SeedIdentity(t, pool, "mailalert")); err != nil || len(other) != 0 {
 		t.Fatalf("another identity knows %v, %v", other, err)
 	}
 	defaults := Settings{Threshold: DefaultThreshold}

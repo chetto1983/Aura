@@ -24,7 +24,7 @@ ON CONFLICT (identity_id, account, message_id) DO UPDATE SET
 WHERE aura.mail_alert_ledger.verdict = 'unjudged'
 RETURNING ref;
 
--- name: PruneMailAlertLedger :exec
+-- name: PruneMailAlertLedger :execrows
 DELETE FROM aura.mail_alert_ledger WHERE identity_id = @identity_id AND received_at < @before;
 
 -- name: GetMailAlertSettings :one
@@ -73,16 +73,19 @@ WHERE identity_id = @identity_id AND received_at >= @since
 
 -- name: TakeMailAlertModelCall :one
 -- One decision call of the day that began at @day, taken before the call is made: no row when the
--- day already holds @cap. ON CONFLICT DO UPDATE locks the person's row and re-checks the WHERE on
--- its latest version, so two ticks racing never take more than @cap between them
--- (https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT). A call of an earlier
--- day, from a tick that began before midnight, counts on the newer day rather than going back.
+-- counted day already holds @cap. ON CONFLICT DO UPDATE locks the person's row and re-checks the
+-- WHERE on its latest version, so two ticks racing never take more than @cap between them
+-- (https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT). A new day starts only
+-- at a midnight at least 23 hours, the shortest day a clock change makes, after the counted one: a
+-- zone moved west mid-day would otherwise start a second day's calls hours after the first, and an
+-- earlier day, from a tick that began before midnight or in a zone moved east, counts on the
+-- counted day rather than going back.
 INSERT INTO aura.mail_alert_settings AS s (identity_id, model_calls, model_calls_since)
 VALUES (@identity_id, 1, @day)
 ON CONFLICT (identity_id) DO UPDATE SET
-    model_calls = CASE WHEN s.model_calls_since >= @day THEN s.model_calls + 1 ELSE 1 END,
-    model_calls_since = GREATEST(s.model_calls_since, @day)
-WHERE s.model_calls_since IS NULL OR s.model_calls_since < @day OR s.model_calls < @cap::integer
+    model_calls = CASE WHEN @day < s.model_calls_since + interval '23 hours' THEN s.model_calls + 1 ELSE 1 END,
+    model_calls_since = CASE WHEN @day < s.model_calls_since + interval '23 hours' THEN s.model_calls_since ELSE @day END
+WHERE s.model_calls_since IS NULL OR @day >= s.model_calls_since + interval '23 hours' OR s.model_calls < @cap::integer
 RETURNING model_calls;
 
 -- name: UntagMailAlertRows :exec

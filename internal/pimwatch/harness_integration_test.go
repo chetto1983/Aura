@@ -10,58 +10,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"testing"
 	"time"
 
-	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
-	"github.com/chetto1983/aura/internal/dbtest"
-	"github.com/chetto1983/aura/internal/testenv"
+	"github.com/chetto1983/aura/internal/dbtest/pgtest"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-func migratedPool(t *testing.T) *pgxpool.Pool {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	pwd := testenv.Require(t, "POSTGRES_PASSWORD")
-	migrateURL := dbtest.MigrateURL(t, testenv.Require(t, "AURA_DB_MIGRATE_URL"))
-	appURL := testenv.Require(t, "AURA_DB_URL")
-	host, port := os.Getenv("PGHOST"), os.Getenv("PGPORT")
-	if host == "" {
-		host = "127.0.0.1"
-	}
-	if port == "" {
-		port = "5432"
-	}
-	if err := db.EnsureRoles(ctx, fmt.Sprintf("postgres://aura:%s@%s:%s/aura?sslmode=disable", pwd, host, port), pwd); err != nil {
-		t.Fatalf("EnsureRoles: %v", err)
-	}
-	if _, err := db.Migrate(ctx, migrateURL); err != nil {
-		t.Fatalf("Migrate: %v", err)
-	}
-	pool, err := db.Open(ctx, &db.Config{URL: appURL})
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	t.Cleanup(pool.Close)
-	return pool
-}
-
-func seedIdentity(t *testing.T, pool *pgxpool.Pool) string {
-	t.Helper()
-	id := uuid.NewString()
-	if _, err := pool.Exec(context.Background(),
-		`INSERT INTO aura.identities (id, name, kind) VALUES ($1, $2, 'user')`, id, "pimwatch-test-"+id[:8]); err != nil {
-		t.Fatalf("seed identity: %v", err)
-	}
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM aura.identities WHERE id = $1`, id) })
-	return id
-}
 
 // fakePIM answers from scripted pages. An unscripted cursor is an empty page that keeps the cursor.
 type fakePIM struct {
@@ -150,14 +107,14 @@ const rigAccount = "work"
 
 func newWatchRig(t *testing.T) *watchRig {
 	t.Helper()
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := NewStore(pool)
 	pim := newFakePIM()
 	ledger := &fakeLedger{completed: map[string]bool{}}
 	// The future, so the rows the database stamps with now() are always in the past.
 	c := &clock{at: time.Now().UTC().Add(24 * time.Hour)}
 	r := &watchRig{
-		t: t, store: store, pim: pim, ledger: ledger, clock: c, identity: seedIdentity(t, pool),
+		t: t, store: store, pim: pim, ledger: ledger, clock: c, identity: pgtest.SeedIdentity(t, pool, "pimwatch"),
 		watcher: &Watcher{Store: store, PIM: pim, Ledger: ledger, Locale: fakeLocale{LangEN, time.UTC}, Now: c.now},
 	}
 	if _, err := store.Settings(context.Background(), r.identity); err != nil {

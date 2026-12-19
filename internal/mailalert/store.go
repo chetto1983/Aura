@@ -57,12 +57,13 @@ func (s *Store) Seen(ctx context.Context, identityID string, keys []Key) (map[Ke
 	return seen, nil
 }
 
-// Record writes the rows in one transaction, a tick's verdicts landing together or not at all, and
-// returns the ref of each row it wrote. A row already settled is left as it is and has none: the
-// upsert returns no row for it, which ends no transaction.
-func (s *Store) Record(ctx context.Context, identityID string, rows []Row) (map[Key]int64, error) {
+// Record writes the rows and learns the accounts in one transaction, a tick's verdicts and the
+// accounts whose backlog they settle landing together or not at all, and returns the ref of each
+// row it wrote. A row already settled is left as it is and has none: the upsert returns no row for
+// it, which ends no transaction.
+func (s *Store) Record(ctx context.Context, identityID string, rows []Row, learned []string) (map[Key]int64, error) {
 	refs := map[Key]int64{}
-	if len(rows) == 0 {
+	if len(rows) == 0 && len(learned) == 0 {
 		return refs, nil
 	}
 	err := s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
@@ -76,7 +77,10 @@ func (s *Store) Record(ctx context.Context, identityID string, rows []Row) (map[
 			}
 			refs[r.Key] = ref
 		}
-		return nil
+		if len(learned) == 0 {
+			return nil
+		}
+		return q.LearnMailAlertAccounts(ctx, sqlc.LearnMailAlertAccountsParams{IdentityID: id, Accounts: learned})
 	})
 	if err != nil {
 		return nil, err
@@ -84,11 +88,15 @@ func (s *Store) Record(ctx context.Context, identityID string, rows []Row) (map[
 	return refs, nil
 }
 
-// Prune forgets the mail received before before.
-func (s *Store) Prune(ctx context.Context, identityID string, before time.Time) error {
-	return s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
-		return q.PruneMailAlertLedger(ctx, sqlc.PruneMailAlertLedgerParams{IdentityID: id, Before: pgTime(before)})
+// Prune forgets the mail received before before, and counts the rows it forgot.
+func (s *Store) Prune(ctx context.Context, identityID string, before time.Time) (int, error) {
+	var pruned int64
+	err := s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
+		var err error
+		pruned, err = q.PruneMailAlertLedger(ctx, sqlc.PruneMailAlertLedgerParams{IdentityID: id, Before: pgTime(before)})
+		return err
 	})
+	return int(pruned), err
 }
 
 // Known is the accounts the alerts have settled once; a person who never switched on knows none.
@@ -111,16 +119,6 @@ func (s *Store) Known(ctx context.Context, identityID string) (map[string]bool, 
 		return nil, err
 	}
 	return known, nil
-}
-
-// Learn adds accounts to the known ones.
-func (s *Store) Learn(ctx context.Context, identityID string, accounts []string) error {
-	if len(accounts) == 0 {
-		return nil
-	}
-	return s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
-		return q.LearnMailAlertAccounts(ctx, sqlc.LearnMailAlertAccountsParams{IdentityID: id, Accounts: accounts})
-	})
 }
 
 // Get reads the person's choices; a person who never chose has the defaults.

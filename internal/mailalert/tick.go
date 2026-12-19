@@ -98,9 +98,6 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 		return Outcome{}, err
 	}
 	now := w.now()
-	if err := w.Ledger.Prune(ctx, identityID, now.Add(-ledgerKeep)); err != nil {
-		return Outcome{}, err
-	}
 	dropped, err := w.Ledger.DropUnjudged(ctx, identityID, now.Add(-inboxLookback))
 	if err != nil {
 		return Outcome{}, err
@@ -131,7 +128,7 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 	rows, alerts := w.judge(ctx, fresh, m, &t)
 	write, cancel := settleContext(ctx)
 	defer cancel()
-	refs, err := w.settle(write, identityID, append(rows, seenRows(backlog)...), learned)
+	refs, err := w.Ledger.Record(write, identityID, append(rows, seenRows(backlog)...), learned)
 	if err != nil {
 		return Outcome{}, err
 	}
@@ -170,17 +167,6 @@ func settleContext(ctx context.Context) (context.Context, context.CancelFunc) {
 		return ctx, func() {}
 	}
 	return context.WithTimeout(context.WithoutCancel(ctx), settleGrace)
-}
-
-// settle writes the rows, then learns the accounts, and returns the refs of the rows it wrote. An
-// account whose backlog was written but which was not learned is settled again by the next tick, its
-// news with it, so a failed Learn fails the tick and tells nothing.
-func (w *Watch) settle(ctx context.Context, identityID string, rows []Row, learned []string) (map[Key]int64, error) {
-	refs, err := w.Ledger.Record(ctx, identityID, rows)
-	if err != nil || len(learned) == 0 {
-		return refs, err
-	}
-	return refs, w.Ledger.Learn(ctx, identityID, learned)
 }
 
 // splitUnknown takes out the mail of the accounts the alerts do not know yet, an account added
@@ -224,7 +210,7 @@ func (w *Watch) MarkSeen(ctx context.Context, identityID string) error {
 	if len(read.failed) > 0 {
 		return fmt.Errorf("%d accounts could not be read (%v)", len(read.failed), kinds(read.failed))
 	}
-	_, err = w.settle(ctx, identityID, seenRows(read.mails), read.read)
+	_, err = w.Ledger.Record(ctx, identityID, seenRows(read.mails), read.read)
 	return err
 }
 

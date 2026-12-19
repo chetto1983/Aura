@@ -4,6 +4,7 @@ import (
 	"github.com/chetto1983/aura/internal/channels/telegram"
 	"github.com/chetto1983/aura/internal/cron/handlers"
 	"github.com/chetto1983/aura/internal/idempotency"
+	"github.com/chetto1983/aura/internal/mailalert"
 )
 
 // replaySweepBatch is how many replay payloads one nightly pass may clear: the idempotency
@@ -33,4 +34,14 @@ func buildReplayBodySweep(chat *chatEnv) handlers.Sweeper {
 		return nil
 	}
 	return idempotency.New(chat.pool, idempotency.Config{ExpiryBatch: replaySweepBatch})
+}
+
+// buildMailAlertSweep gives the nightly retention job the important-mail ledger rows past their
+// sixty days, for every identity: a person who switched the alerts off has no tick left to prune
+// them, and the rows hold a sender, a subject and a lead.
+func buildMailAlertSweep(chat *chatEnv) handlers.Sweeper {
+	if chat.pool == nil || chat.identity == nil {
+		return nil
+	}
+	return mailalert.LedgerSweep{Ledger: mailalert.NewStore(chat.pool), Identities: identityRoster{store: chat.identity}}
 }

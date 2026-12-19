@@ -6,12 +6,14 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/chetto1983/aura/internal/dbtest/pgtest"
 )
 
 func TestBoardProgressPersistsAndDoesNotFollowTheColumn(t *testing.T) {
-	pool := migratedPool(t)
+	pool := pgtest.MigratedPool(t)
 	store := New(pool)
-	owner, other := seedIdentity(t, pool), seedIdentity(t, pool)
+	owner, other := pgtest.SeedIdentity(t, pool, "board"), pgtest.SeedIdentity(t, pool, "board")
 	ctx := context.Background()
 	card, err := store.AddCard(ctx, owner, NewCard{Label: "renew the supplier contract", Progress: 0.55}, SourceChat, ActorAgent)
 	if err != nil || card.Progress != 0.55 {
