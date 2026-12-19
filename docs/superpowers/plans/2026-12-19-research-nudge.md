@@ -58,7 +58,7 @@
   - It increments `a.researchCalls` only for a counted name whose run executed.
   - Use the same type the loop holds in `runsByIndex`, and whatever field marks "reached Execute"; `run.Refused` is the known veto marker.
 
-- [ ] **Step 1: Write the failing tests** in `research_note_test.go`.
+- [x] **Step 1: Write the failing tests** in `research_note_test.go`.
   - **Helpers:**
     - a `namedTool{name string}` (non-deferred, echoes its args);
     - a registry with `text_response`, `document_search`, `web_search`, `swarm_spawn` and `echo`;
@@ -75,21 +75,21 @@
     - `TestResearchNoteSkipsSuppressedDuplicate`: c1 and c2 are identical `document_search` calls, so c2 is suppressed by dedup; then c3, c4, c5 are distinct. `notedIDs == ["c5"]`. If dedup only trips on a third identical call, adjust the fixture to the measured rule, and record that in the ledger.
   - Also add the needle to `TestPrompt_LongResearchGoesToOneWorker`.
 
-- [ ] **Step 2: Run them and watch them fail.**
+- [x] **Step 2: Run them and watch them fail.**
   Run: `go test -race -count=1 -run 'TestResearchNote|TestPrompt_LongResearchGoesToOneWorker' ./internal/agent/`
   Expected: a compile failure on `researchNote`. With a stub that returns `run.Preview`, the tests that expect `["c4"]`/`["c5"]` fail and the empty ones pass. The prompt test fails on the missing needle.
 
-- [ ] **Step 3: Implement** `research_note.go`, the field, the one dispatch line and the prompt clause.
+- [x] **Step 3: Implement** `research_note.go`, the field, the one dispatch line and the prompt clause.
   - **The note goes on `run.Preview`,** not only on the history message. Then `toolResultEvent` (which the runner persists) and the next request carry the same text.
   - **Check the registry** with `a.registry.Get("swarm_spawn")`.
 
-- [ ] **Step 4: Run the tests and watch them pass.** The same command as Step 2, then the package's prompt and dispatch neighbours:
+- [x] **Step 4: Run the tests and watch them pass.** The same command as Step 2, then the package's prompt and dispatch neighbours:
   `go test -race -count=1 -run 'TestResearchNote|TestPrompt|TestLlmAgentHooks|TestLlmAgent' ./internal/agent/`
   Expected: ok.
 
-- [ ] **Step 5: Commit**, from WSL by pathspec: `Note the fourth search of a run`. The body says why: three attempts at the start of the turn failed, and this note arrives when the research has turned long.
+- [x] **Step 5: Commit**, from WSL by pathspec: `Note the fourth search of a run`. The body says why: three attempts at the start of the turn failed, and this note arrives when the research has turned long.
 
-- [ ] **Step 6: VM E2E.**
+- [x] **Step 6: VM E2E.**
   1. Coordinate the VM with the peers (ListAgents, ask first), then deploy: `bash scripts/lab_vm_deploy.sh aura`, after `systemctl stop aura.service` if the VM is still in the edge restart loop. Confirm `aura health=healthy image=aura:lab-<sha>`.
   2. Ask the operator for the paid run, about $1.50 for the three questions.
   3. Type qst_0209, qst_0489 and qst_0121 (text in `D:/tmp/vmq/erb3_q.json`) into the cockpit, a new chat each.
@@ -107,7 +107,7 @@
      - 0209 is right, 0489 rightly "not found", and 0121 no worse than its hedge.
      Otherwise revert the code commit (by `git revert`) and record why.
 
-- [ ] **Step 7: Verification file** `docs/superpowers/verification/2026-12-19-research-nudge.md`. It gives:
+- [x] **Step 7: Verification file** `docs/superpowers/verification/2026-12-19-research-nudge.md`. It gives:
   - the build and method;
   - the table per question against `2026-12-19-document-search-lighter-results.md`;
   - the keep-or-revert verdict;

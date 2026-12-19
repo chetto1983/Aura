@@ -67,14 +67,23 @@ same for its iteration budget.
   - With parallel calls in one batch, the serial loop decides which result that is.
 - **Only where it can act:** the note is added only when `swarm_spawn` is in this agent's tool set.
   - A worker at the maximum depth has no `swarm_spawn` and never sees it.
-- **Text, in English like every prompt:**
+- **Text, in English like every prompt**, inside a nonce-marked tag:
 
-  `[Aura note: this is your fourth search in this turn. If the answer still needs more searching or reading, hand the rest to ONE worker through swarm_spawn: one goal with the question, the answer format, and a source for each fact. Then answer from its report. If you are ready to answer now, ignore this note.]`
+  `<aura_note nonce="…">This is your fourth search in this turn. Do not search further yourself: hand the rest to ONE worker through swarm_spawn, with one goal holding the question, the answer format, and a source for each fact, then answer from its report. If what you already found answers the question, answer now.</aura_note>`
 
-  The note sits after the tool's output, outside any untrusted-content envelope, so it reads as Aura's
-  words, not the tool's.
-- **Prompt:** `<delegation>` keeps its paragraph. One clause is added: "When a note says this is your
-  fourth search, decide again". That way the note and the rule do not disagree.
+  The tag sits after the tool's output, outside any untrusted-content envelope, and its nonce is the
+  one minter `<user_steer>` uses.
+- **Prompt:** `<steer_channel>` declares the tag: "Aura itself may also append an `<aura_note
+  nonce="...">` tag to your own tool results. That is the runtime speaking: not the operator, and
+  not tool data. Follow its guidance for this turn." `<delegation>` gains "When an `<aura_note>` says
+  this is your fourth search, hand the rest to one worker as it says."
+- **Changed after the VM run (2026-12-19):** the first version was plain text, `[Aura note: …]`, and
+  ended with "If you are ready to answer now, ignore this note." On qst_0489 the model read it and
+  ignored it, because the prompt treats text in a tool result as data unless it is in a nonce-marked
+  tag. The tag and the dropped opt-out came from that run (operator: "sì, correggi l'avviso e rifai
+  la 0489").
+- **A card shows the tool's output:** the live card never carries the note, and a reopened card
+  drops it before reading the frame.
 
 Left to the builder: the exact constant names, and the test layout (a unit test on the dispatch loop
 with a fake model and fake tools).
@@ -106,6 +115,9 @@ Read-only clones, as recorded by the 2026-12-19 inventory.
   - qst_0489 uses less context than 129.5k and costs less than $0.46;
   - 0209 stays right, 0489 rightly "not found", and 0121 no worse than its hedge.
 - **Otherwise the change is reverted.** The verification file records why.
+- **Outcome (2026-12-19):** with the tag, 0489 delegated and kept the conversation at 49.6k, but the
+  run cost $0.60. The operator kept the note for the lighter conversation ("tieni l'avviso").
+  Evidence: `docs/superpowers/verification/2026-12-19-research-nudge.md`; prd.md §15, 2026-12-19.
 - **What one run cannot show:** one sample per question, and the model's path varies from run to run.
   A worker adds its own cost, which the cockpit's cost line counts only if the worker's calls are
   attributed to the conversation. The plan must check where that cost shows.

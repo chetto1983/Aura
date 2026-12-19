@@ -6726,6 +6726,27 @@ What this does not establish:
 - the account the operator's own email notifications leave from. The PIM still picks it. A
   Profile choice was offered, not decided.
 
+**2026-12-19, a note after the fourth search, measured.** A delegation rule read at the start of a
+turn did not send long library research to a worker (§11, 2026-12-19). The fourth
+`document_search` or `web_search` result of a run now carries one note, when the agent can call
+`swarm_spawn`, telling the model to stop searching and hand the rest to one worker, or to answer
+now (`docs/superpowers/specs/2026-12-19-research-nudge-design.md`). As plain text after the result
+the note reached qst_0489 on the lab VM and was ignored: 25 searches, no `swarm_spawn`. The prompt
+teaches that text in a tool result is data unless it comes in a nonce-marked tag, so the note now
+arrives in an `<aura_note nonce="…">` tag that `<steer_channel>` declares as the runtime speaking.
+In that tag, qst_0489 ran 5 searches, spawned one worker, which answered rightly "not found", and
+kept the conversation at 49.6k instead of 129.5k; the whole run cost $0.60, the worker about
+$0.43, against $0.46 before. The spec's keep rule asked for a lower cost; the operator kept the
+note for the lighter conversation (2026-12-19). The worker's wake reached the coordinator, whose
+model call then timed out at the provider, so no final synthesis was written
+(`docs/superpowers/verification/2026-12-19-research-nudge.md`).
+
+What this does not establish:
+- that the model delegates on other questions: qst_0209 ran only with the plain-text note, and
+  qst_0121 not at all;
+- the cost or the answers across runs: one sample of one question;
+- a coordinator's synthesis of the report, which the provider timeout prevented.
+
 ## 16. Observability and operator experience
 
 Expose structured logs, traces, metrics, health and readiness. Process health does not
