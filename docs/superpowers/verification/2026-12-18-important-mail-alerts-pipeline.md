@@ -264,3 +264,39 @@ stayed `f`. Both are left off, their default.
 - **A failed save in the UI**, and two quick toggles, are proven by the component tests only.
 - **The live week** starts now; its numbers are owed to the PRD and spec amendment when it ends,
   and they are in-sample for the threshold retune of Task 3 (Task 3 m5).
+
+## Phase close: the minor sweep and the final review's fix wave (2026-12-19)
+
+**Build.** `aura:lab-9fd5f3926`, with migration 0182 (`baseline_rejected` verdicts, `failing_cause`)
+applied at boot: `schema_migrations` read 182.
+
+**What changed.** The sweep (8e96c30bc..9125d4bc3) and the fix wave (7aad4ac43..9fd5f3926):
+- a decide call refused for one mail (400, 413, 422, malformed) settles that mail by the baseline at
+  once;
+- any other failure stops asking the model for the tick;
+- every failure, context reads included, feeds the hour clock, and only the stretch's own cause
+  ends it;
+- quiet hours run on the Profile zone;
+- the memory context exists from boot, so a memory server mounted live reaches the alerts;
+- the ledger is pruned without a tick.
+
+**Live.**
+- **The ticks.** After the deploy, the ticks of 21:17, 21:22, 21:28 and 21:33 UTC completed with
+  `failing=none`, and the hour-clock columns were empty.
+- **The test mail.** One `[aura-misura]` mail, "Ordine ricambi bloccato: mi serve la tua conferma
+  entro domattina", was sent from Posta from the work address to the operator's Gmail at 21:34 UTC.
+  The 21:38 tick read `new=1 alerted=1 asked=1 failing=none`: ledger `ref` 136, `alerted`,
+  probability 0.99.
+- **Clean-up.** Both copies were moved to Trash.
+
+**Cards and approvals.** No approval card was raised or approved.
+
+**What this does not prove.**
+- **A refused mail and a refusing route.** A 400 or a malformed answer from the live route, and the
+  alarm a route that refuses every mail raises, were not provoked: the live route answers. They are
+  proven by tests only (`TestARefusedMailIsSettledByTheBaselineAtOnce`,
+  `TestARouteThatRefusesEveryMailStillAlarms`).
+- **A context-read stretch.** A Sent search or `read_message` failing for an hour, and its alarm,
+  are proven by tests only.
+- **The live memory mount.** A memory server mounted after boot reaching the arm is proven by a
+  test, not on the VM.
