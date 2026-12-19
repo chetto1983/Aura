@@ -170,6 +170,23 @@ func (b *firstSendFails) Send(to tele.Recipient, what any, opts ...any) (*tele.M
 	return b.sendRecorder.Send(to, what, opts...)
 }
 
+// refusesKeyboards refuses every send that carries a keyboard, as Telegram refuses one it cannot
+// take, and records the rest.
+type refusesKeyboards struct {
+	sendRecorder
+	refused int
+}
+
+func (b *refusesKeyboards) Send(to tele.Recipient, what any, opts ...any) (*tele.Message, error) {
+	for _, opt := range opts {
+		if o, ok := opt.(*tele.SendOptions); ok && o.ReplyMarkup != nil {
+			b.refused++
+			return nil, tele.ErrBadButtonData
+		}
+	}
+	return b.sendRecorder.Send(to, what, opts...)
+}
+
 func buttonChannel(bot botSender, res *stubResolver) *Telegram {
 	tg := NewChannel(Deps{Offline: true})
 	tg.deliverBot, tg.deliverResolver = bot, res
@@ -276,6 +293,22 @@ func TestDeliverButtonsShowsTheAnswers(t *testing.T) {
 			}
 			if !c.delivered && (ok || !errors.Is(err, c.err) || len(sends) != 0) {
 				t.Fatalf("%s: (%v, %v) sends %+v, want the error and no resend", c.name, ok, err, sends)
+			}
+		}
+	})
+
+	t.Run("a refused keyboard under a split notice resends only its last part", func(t *testing.T) {
+		t.Parallel()
+		bot := &refusesKeyboards{}
+		long := strings.Repeat("Però è lungo 🙂 ", 600)
+		ok, err := buttonChannel(bot, &stubResolver{acct: seen}).DeliverButtons(context.Background(), identityID, 0, long, one)
+		parts, sends := splitTelegramText(long, telegramTextCap), bot.recorded()
+		if err != nil || !ok || bot.refused != 1 || len(parts) < 2 || len(sends) != len(parts) {
+			t.Fatalf("(%v, %v) refused %d, %d sends of %d parts", ok, err, bot.refused, len(sends), len(parts))
+		}
+		for i, s := range sends {
+			if s.text != parts[i] || s.markup != nil {
+				t.Fatalf("send %d is not part %d alone", i+1, i+1)
 			}
 		}
 	})

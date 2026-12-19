@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -90,7 +92,9 @@ func (t *Telegram) pushSeams() (botSender, accountResolver, bool) {
 // No parse mode, so nothing in the text is markup, and no link preview: a push can quote a mail's
 // subject, and a preview would make Telegram fetch a URL its sender chose (spec
 // 2026-10-31-mail-calendar-watch-design.md §5.6). A markup, when there is one, goes on the last
-// part, under the whole text.
+// part, under the whole text. A keyboard Telegram refuses would be refused again on every retry,
+// so that last part is sent again without it, and only that part: the ones before it arrived, and
+// losing the answers costs less than losing the notice.
 func (t *Telegram) sendText(ctx context.Context, sender botSender, telegramUserID int64, text string, markup *tele.ReplyMarkup) error {
 	chunks := splitTelegramText(text, telegramTextCap)
 	if len(chunks) == 0 {
@@ -106,7 +110,13 @@ func (t *Telegram) sendText(ctx context.Context, sender botSender, telegramUserI
 		if i == len(chunks)-1 {
 			opts.ReplyMarkup = markup
 		}
-		if _, err := sender.Send(tele.ChatID(telegramUserID), chunk, opts); err != nil {
+		_, err := sender.Send(tele.ChatID(telegramUserID), chunk, opts)
+		if err != nil && opts.ReplyMarkup != nil && refusedKeyboard(classified(err)) {
+			slog.Warn("telegram deliver: Telegram refused the answers; the notice goes without them", "err", err)
+			opts.ReplyMarkup = nil
+			_, err = sender.Send(tele.ChatID(telegramUserID), chunk, opts)
+		}
+		if err != nil {
 			// Stop at the first failure rather than pushing the remainder: the chat has
 			// already received chunks 1..i, and continuing past a rate-limit rejection
 			// only deepens the hole. The caller's retry re-sends the WHOLE text, so a
@@ -117,6 +127,15 @@ func (t *Telegram) sendText(ctx context.Context, sender botSender, telegramUserI
 		}
 	}
 	return nil
+}
+
+// refusedKeyboard is a Bad Request on a send that no retry fixes and that is not about the chat:
+// a chat that is gone, or a bot that was blocked, is classified permanent and refused with or
+// without the keyboard.
+func refusedKeyboard(err error) bool {
+	var refused *tele.Error
+	var gone undeliverable
+	return errors.As(err, &refused) && refused.Code == http.StatusBadRequest && !errors.As(err, &gone)
 }
 
 // recipient picks the account a push goes to. A push bound to a conversation goes to the

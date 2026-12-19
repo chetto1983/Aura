@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net/http"
 	"slices"
 
 	tele "gopkg.in/telebot.v4"
@@ -33,16 +32,9 @@ type mailAlertFeedback interface {
 
 // DeliverButtons pushes a notice with its answers under it, to the named account or, with
 // telegramUserID 0, to the identity's account, as Deliver does. The tri-state contract is
-// DeliverToTelegramAccount's. A keyboard Telegram refuses would be refused again on every retry,
-// so the notice then goes without it: losing the answers costs less than losing the alert.
+// DeliverToTelegramAccount's; a keyboard Telegram refuses is sendText's to drop.
 func (t *Telegram) DeliverButtons(ctx context.Context, identityID string, telegramUserID int64, text string, buttons []channels.Button) (bool, error) {
-	markup := alertKeyboard(buttons)
-	delivered, err := t.push(ctx, identityID, telegramUserID, text, markup)
-	if markup != nil && refusedKeyboard(err) {
-		slog.Warn("telegram alert: Telegram refused the answers; the notice goes without them", "err", err)
-		return t.push(ctx, identityID, telegramUserID, text, nil)
-	}
-	return delivered, err
+	return t.push(ctx, identityID, telegramUserID, text, alertKeyboard(buttons))
 }
 
 func (t *Telegram) push(ctx context.Context, identityID string, telegramUserID int64, text string, markup *tele.ReplyMarkup) (bool, error) {
@@ -50,15 +42,6 @@ func (t *Telegram) push(ctx context.Context, identityID string, telegramUserID i
 		return t.deliver(ctx, identityID, "", text, markup)
 	}
 	return t.pushToAccount(ctx, identityID, telegramUserID, text, markup)
-}
-
-// refusedKeyboard is a Bad Request on a send that no retry fixes and that is not about the chat:
-// a chat that is gone, or a bot that was blocked, is classified permanent and refused with or
-// without the keyboard.
-func refusedKeyboard(err error) bool {
-	var refused *tele.Error
-	var gone undeliverable
-	return errors.As(err, &refused) && refused.Code == http.StatusBadRequest && !errors.As(err, &gone)
 }
 
 // alertKeyboard lays the answers out two to a row, one alert's pair on each. An answer that does
