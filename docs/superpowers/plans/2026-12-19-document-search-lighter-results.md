@@ -47,29 +47,29 @@
 **Interfaces:**
 - Produces: `const documentSearchResultCap = 12000`; `func searchFitCap(previewCap int) int` returning 0 when `previewCap <= 0`, else `min(previewCap, documentSearchResultCap)`.
 
-- [ ] **Step 1: PRD paragraph.** In `prd.md` §11, after the 2026-12-16 "fits whole documents under the cap" paragraph, add **2026-12-19, a document search fits 12,000 characters, measured.** It records the spec's measurement: 52 results of 2026-12-18, median 26,088 characters, passage text 75%, passage median 3,600 characters (p90 6,950); qst_0489 at 226k of 400k after ~15 searches; three delegation attempts that did not move the model. Then what changes, and "What this does not establish": answer quality at the smaller size beyond the three questions; non-ERB libraries. Commit it alone: `Record why a document search fits 12,000 characters`.
+- [x] **Step 1: PRD paragraph.** In `prd.md` §11, after the 2026-12-16 "fits whole documents under the cap" paragraph, add **2026-12-19, a document search fits 12,000 characters, measured.** It records the spec's measurement: 52 results of 2026-12-18, median 26,088 characters, passage text 75%, passage median 3,600 characters (p90 6,950); qst_0489 at 226k of 400k after ~15 searches; three delegation attempts that did not move the model. Then what changes, and "What this does not establish": answer quality at the smaller size beyond the three questions; non-ERB libraries. Commit it alone: `Record why a document search fits 12,000 characters`.
 
-- [ ] **Step 2: Write the failing tests** in `document_search_fit_test.go`:
+- [x] **Step 2: Write the failing tests** in `document_search_fit_test.go`:
   - `TestSearchFitCap`: table `{previewCap, want}` = `{0, 0}`, `{-1, 0}`, `{30000, 12000}`, `{12000, 12000}`, `{8000, 8000}`.
   - In `TestDocumentSearchFitsTheCap`, a subtest "a search fits 12,000 characters under a 30,000 preview": `runFitted(t, rankedDocuments(5, 3600), `{"query":"x"}`, 30000)`; assert not truncated, `len(result.Preview)` (body before the footer) ≤ 12,000, kept is a non-empty rank-order prefix starting at `doc_1` and shorter than 5, kept + omitted = `doc_1..doc_5`.
   - Subtest "a top document over 12,000 is kept whole": `rankedDocuments(3, 15000)` under preview 30000; assert not truncated, kept == `[doc_1]`, omitted == `[doc_2 doc_3]`.
   - The existing subtest "a result that fits is untouched" uses `rankedDocuments(3, 500)`: unchanged, still passes.
 
-- [ ] **Step 3: Run them, watch them fail**
+- [x] **Step 3: Run them, watch them fail**
 
 Run: `go test -race -count=1 -run 'TestSearchFitCap|TestDocumentSearchFitsTheCap' ./internal/agent/tools/`
 Expected: FAIL (`searchFitCap` undefined; then, once it compiles, kept 5 documents at 30,000).
 
-- [ ] **Step 4: Implement** `documentSearchResultCap` and `searchFitCap` in `document_search_fit.go`; in `DocumentSearch.Execute`, `fitTo := searchFitCap(PreviewCap(ctx))` (the listing still sets 0). Update the comment on `marshalFitted` with the 2026-12-19 measurement in one line. Add the `limit` description clause.
+- [x] **Step 4: Implement** `documentSearchResultCap` and `searchFitCap` in `document_search_fit.go`; in `DocumentSearch.Execute`, `fitTo := searchFitCap(PreviewCap(ctx))` (the listing still sets 0). Update the comment on `marshalFitted` with the 2026-12-19 measurement in one line. Add the `limit` description clause.
 
-- [ ] **Step 5: Run the tool and docs MCP tests**
+- [x] **Step 5: Run the tool and docs MCP tests**
 
 Run: `go test -race -count=1 -run 'TestSearchFitCap|TestDocumentSearch|TestDocsMCP' ./internal/agent/tools/ ./cmd/aura/`
 Expected: PASS.
 
-- [ ] **Step 6: Commit** by pathspec from WSL: `Fit a document search to 12,000 characters`, body citing the measurement.
+- [x] **Step 6: Commit** by pathspec from WSL: `Fit a document search to 12,000 characters`, body citing the measurement.
 
-- [ ] **Step 7: VM E2E.** Coordinate the VM with the peers first. `bash scripts/lab_vm_deploy.sh aura`; confirm `aura health=healthy image=aura:lab-<sha>`. Ask the operator for the paid run (about $0.50-1 a question). Then in the cockpit chat, a new chat per question, typed in the box: qst_0209, qst_0489, qst_0121 (text in `D:/tmp/vmq/erb3_q.json`). For each, read from the screen and the VM's `aura.conversation_turns`: number of searches, the largest `document_search` result, the context shown in the cockpit footer, the cost, and the answer against the ERB gold (`D:/tmp/vmq/erb_grade_view.txt`).
+- [x] **Step 7: VM E2E.** Coordinate the VM with the peers first. `bash scripts/lab_vm_deploy.sh aura`; confirm `aura health=healthy image=aura:lab-<sha>`. Ask the operator for the paid run (about $0.50-1 a question). Then in the cockpit chat, a new chat per question, typed in the box: qst_0209, qst_0489, qst_0121 (text in `D:/tmp/vmq/erb3_q.json`). For each, read from the screen and the VM's `aura.conversation_turns`: number of searches, the largest `document_search` result, the context shown in the cockpit footer, the cost, and the answer against the ERB gold (`D:/tmp/vmq/erb_grade_view.txt`).
   Pass: 0209 right (under 250 ms, 50 sessions), 0489 rightly "not found", 0121 right or rightly hedged; every `document_search` body ≤ 12,000 characters; context and cost for 0489 below the 2026-12-18 run (226k, $0.79).
 
-- [ ] **Step 8: Verification file** `docs/superpowers/verification/2026-12-19-document-search-lighter-results.md`: build, method, the table per question against 2026-12-18, what it does not prove. Then stop and evaluate with the operator.
+- [x] **Step 8: Verification file** `docs/superpowers/verification/2026-12-19-document-search-lighter-results.md`: build, method, the table per question against 2026-12-18, what it does not prove. Then stop and evaluate with the operator.
