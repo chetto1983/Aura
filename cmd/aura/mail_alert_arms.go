@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -103,12 +104,17 @@ func turnTime(value string) (time.Time, bool) {
 
 // documentArmLookup is the top passage for a subject, from the retrieval document_search runs,
 // scoped to the identity on the context. A document with no passage is skipped: its text is not
-// in the answer. Retrieval has no time bound, so asOf is not used.
+// in the answer. A library that is not configured answers mailalert.ErrNotConfigured, so a person
+// without one is judged without documents, as without the CRM. Retrieval has no time bound, so
+// asOf is not used.
 func documentArmLookup(library tools.DocumentLibrary) mailalert.ArmLookup {
 	return func(ctx context.Context, subject string, _ time.Time) (string, error) {
 		response, err := library.Retrieve(ctx, documents.RetrievalRequest{
 			IdentityID: identityctx.IdentityID(ctx), Query: subject, Limit: 1,
 		})
+		if errors.Is(err, errDocumentLibraryNotConfigured) {
+			return "", mailalert.ErrNotConfigured
+		}
 		if err != nil || response.Abstained {
 			return "", err
 		}

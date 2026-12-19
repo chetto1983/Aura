@@ -11,12 +11,14 @@ import {
   type PimAccount,
 } from '../../governance/pimApi';
 import { AddMailAccount } from './AddMailAccount';
+import { MailAlertSection } from './MailAlertSection';
 
 // MailAccountsSection is the identity's «Posta e calendario» pane in Settings: its accounts (~10s
 // poll), each row saying whether its sign-in finished and carrying the mail and calendar watch's
-// switch (PimAccountRow), the watch's terms under the list, and the add flow (AddMailAccount). It is
-// a member's own pane: the routes it calls are gated by governance.write, which every identity
-// holds. A 503 (sidecar unconfigured) reads as a calm offline note.
+// switch (PimAccountRow), the important-mail alerts' switch (MailAlertSection), the watch's terms
+// under the list, and the add flow (AddMailAccount). It is a member's own pane: the routes it calls
+// are gated by governance.write, which every identity holds. A 503 (sidecar unconfigured)
+// reads as a calm offline note.
 
 const ACCOUNTS_POLL_MS = 10000;
 
@@ -54,6 +56,8 @@ export function MailAccountsSection() {
       ) : (
         <AccountList accounts={accounts.data?.accounts ?? []} onChanged={refresh} />
       )}
+
+      <MailAlertSection />
 
       <AddMailAccount onCreated={refresh} />
     </section>

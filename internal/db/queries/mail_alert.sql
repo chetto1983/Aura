@@ -50,6 +50,20 @@ INSERT INTO aura.mail_alert_settings (identity_id, sentence)
 VALUES (@identity_id, @sentence)
 ON CONFLICT (identity_id) DO UPDATE SET sentence = EXCLUDED.sentence, updated_at = now();
 
+-- name: SetMailAlertMemory :exec
+-- Whether the memory arm reads the person's memory about a sender, creating their settings row with
+-- its defaults if they never chose.
+INSERT INTO aura.mail_alert_settings (identity_id, memory)
+VALUES (@identity_id, @memory)
+ON CONFLICT (identity_id) DO UPDATE SET memory = EXCLUDED.memory, updated_at = now();
+
+-- name: SetMailAlertDocuments :exec
+-- Whether the document arm searches the person's library for a subject, creating their settings row
+-- with its defaults if they never chose.
+INSERT INTO aura.mail_alert_settings (identity_id, documents)
+VALUES (@identity_id, @documents)
+ON CONFLICT (identity_id) DO UPDATE SET documents = EXCLUDED.documents, updated_at = now();
+
 -- name: MailAlertPool :many
 -- The rows whose text was read, received since @since, with what marks them: the example pool.
 SELECT account, message_id, received_at, verdict, from_address, subject, lead, tagged, feedback

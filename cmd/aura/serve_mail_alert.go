@@ -50,7 +50,7 @@ type mailAlertWatch interface {
 // mailAlertSettings is the person's choices; *mailalert.Store keeps them.
 type mailAlertSettings interface {
 	mailalert.SettingsStore
-	SetSentence(ctx context.Context, identityID, sentence string) error
+	Apply(ctx context.Context, identityID string, change mailalert.Change) error
 }
 
 // mailAlertZones is a person's time zone; pimWatchLocale reads it from the profile.
@@ -184,10 +184,20 @@ func (m *mailAlert) task(ctx context.Context, identityID string) (cron.Task, boo
 	return tasks[0], true, nil
 }
 
-// SetSentence keeps the person's "Avvisami per…", which the next tick asks with.
-func (m *mailAlert) SetSentence(ctx context.Context, identityID, sentence string) (agui.MailAlertStatus, error) {
-	if err := m.settings.SetSentence(ctx, identityID, sentence); err != nil {
-		return agui.MailAlertStatus{}, err
+// Apply sets what the person changed, the switch first: it is the write that reaches Gofer and can
+// fail, and a failure there saves nothing. The settings follow in one transaction, so the next tick
+// asks with them all.
+func (m *mailAlert) Apply(ctx context.Context, identityID string, change agui.MailAlertChange) (agui.MailAlertStatus, error) {
+	if change.Enabled != nil {
+		if _, err := m.SetEnabled(ctx, identityID, *change.Enabled); err != nil {
+			return agui.MailAlertStatus{}, err
+		}
+	}
+	if change.Sentence != nil || change.Memory != nil || change.Documents != nil {
+		kept := mailalert.Change{Sentence: change.Sentence, Memory: change.Memory, Documents: change.Documents}
+		if err := m.settings.Apply(ctx, identityID, kept); err != nil {
+			return agui.MailAlertStatus{}, err
+		}
 	}
 	return m.Status(ctx, identityID)
 }

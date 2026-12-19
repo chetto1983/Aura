@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/db/sqlc"
 	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/identityctx"
@@ -246,4 +247,17 @@ func TestOpenDeciderReadsTheRoute(t *testing.T) {
 		t.Fatalf("a hosted route gives a decider: %v", err)
 	}
 	closeRoute()
+}
+
+// A library with no database or retriever is a person without documents, not a lookup that failed.
+func TestAnUnconfiguredDocumentLibraryIsNoDocuments(t *testing.T) {
+	ctx := identityctx.WithIdentityID(context.Background(), mailAlertIdentity)
+	for name, library := range map[string]tools.DocumentLibrary{
+		"nothing behind it":   &documentLibrary{},
+		"retriever not built": &documentLibrary{retrievalErr: errors.New("no pool")},
+	} {
+		if _, err := documentArmLookup(library)(ctx, "Offerta 42", time.Now()); !errors.Is(err, mailalert.ErrNotConfigured) {
+			t.Fatalf("%s: err = %v", name, err)
+		}
+	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -15,14 +16,13 @@ import (
 
 type fakeMailAlertSwitch struct {
 	identities []string
-	set        []bool
-	sentences  []string
+	changes    []MailAlertChange
 	status     MailAlertStatus
 	err        error
 }
 
-func (f *fakeMailAlertSwitch) SetSentence(_ context.Context, identityID, sentence string) (MailAlertStatus, error) {
-	f.identities, f.sentences = append(f.identities, identityID), append(f.sentences, sentence)
+func (f *fakeMailAlertSwitch) Apply(_ context.Context, identityID string, change MailAlertChange) (MailAlertStatus, error) {
+	f.identities, f.changes = append(f.identities, identityID), append(f.changes, change)
 	return f.status, f.err
 }
 
@@ -31,8 +31,7 @@ func (f *fakeMailAlertSwitch) Status(_ context.Context, identityID string) (Mail
 	return f.status, f.err
 }
 
-func (f *fakeMailAlertSwitch) SetEnabled(_ context.Context, identityID string, on bool) (MailAlertStatus, error) {
-	f.identities, f.set = append(f.identities, identityID), append(f.set, on)
+func (f *fakeMailAlertSwitch) SetEnabled(context.Context, string, bool) (MailAlertStatus, error) {
 	return f.status, f.err
 }
 
@@ -63,18 +62,18 @@ func TestMailAlertAPIActsForThePersonSignedIn(t *testing.T) {
 			t.Errorf("%s body = %v", method, got)
 		}
 	}
-	if len(service.set) != 1 || !service.set[0] {
-		t.Errorf("set = %v, want one switch on", service.set)
+	if len(service.changes) != 1 || service.changes[0].Enabled == nil || !*service.changes[0].Enabled {
+		t.Errorf("changes = %+v, want one switch on", service.changes)
 	}
 }
 
 // The alerts are the signed-in person's: no route takes an identity, a body naming another is
 // refused before the service is asked, and a query string naming one is not read.
 func TestMailAlertAPIRejectsAnotherIdentity(t *testing.T) {
-	for _, body := range []string{``, `{}`, `{"enabled":"yes"}`, `{"enabled":true,"identity_id":"person-2"}`} {
+	for _, body := range []string{``, `{}`, `{"enabled":"yes"}`, `{"memory":1}`, `{"enabled":true,"identity_id":"person-2"}`} {
 		service := &fakeMailAlertSwitch{}
-		if rec := mailAlertRequest(t, service, http.MethodPut, "/api/mail-alert", body); rec.Code != http.StatusBadRequest || len(service.set) != 0 {
-			t.Errorf("PUT %q = %d, set %v", body, rec.Code, service.set)
+		if rec := mailAlertRequest(t, service, http.MethodPut, "/api/mail-alert", body); rec.Code != http.StatusBadRequest || len(service.changes) != 0 {
+			t.Errorf("PUT %q = %d, changes %+v", body, rec.Code, service.changes)
 		}
 	}
 	service := &fakeMailAlertSwitch{}
@@ -122,22 +121,76 @@ func TestMailAlertSentenceTooLongIs400(t *testing.T) {
 			t.Fatalf("PUT %d runes = %d: %s", utf8.RuneCountInString(c.body), rec.Code, rec.Body)
 		}
 		if c.code != http.StatusOK {
-			if len(service.sentences) != 0 || len(service.set) != 0 {
-				t.Fatalf("a refused sentence reached the service: %q", service.sentences)
+			if len(service.changes) != 0 {
+				t.Fatalf("a refused sentence reached the service: %+v", service.changes)
 			}
 			continue
 		}
-		if len(service.sentences) != 1 || service.sentences[0] != c.want || len(service.set) != 0 || service.identities[0] != "person-1" {
-			t.Fatalf("sentences %q, set %v, identities %v", service.sentences, service.set, service.identities)
+		if len(service.changes) != 1 || service.changes[0].Sentence == nil || *service.changes[0].Sentence != c.want ||
+			service.changes[0].Enabled != nil || service.identities[0] != "person-1" {
+			t.Fatalf("changes %+v, identities %v", service.changes, service.identities)
 		}
 	}
 	if rec := mailAlertRequest(t, &fakeMailAlertSwitch{}, http.MethodPut, "/api/mail-alert",
 		`{"sentence":"`+strings.Repeat("è", 301)+`"}`); !strings.Contains(rec.Body.String(), "sentence_too_long") {
 		t.Fatalf("body %s", rec.Body)
 	}
-	both := &fakeMailAlertSwitch{}
-	if rec := mailAlertRequest(t, both, http.MethodPut, "/api/mail-alert", `{"enabled":true,"sentence":"clienti"}`); rec.Code != http.StatusOK ||
-		len(both.sentences) != 1 || len(both.set) != 1 || !both.set[0] {
-		t.Fatalf("both = %d, sentences %q, set %v", rec.Code, both.sentences, both.set)
+}
+
+// Each field alone, all four, and none: one service call carries what was given and nothing else,
+// and false is a value, not an absent field.
+func TestMailAlertArmsRoundTrip(t *testing.T) {
+	for _, c := range []struct {
+		body string
+		want string
+	}{
+		{`{"enabled":true}`, "enabled=true"},
+		{`{"enabled":false}`, "enabled=false"},
+		{`{"sentence":"clienti"}`, "sentence=clienti"},
+		{`{"memory":true}`, "memory=true"},
+		{`{"memory":false}`, "memory=false"},
+		{`{"documents":true}`, "documents=true"},
+		{`{"documents":false}`, "documents=false"},
+		{`{"enabled":true,"sentence":"clienti","memory":true,"documents":false}`, "enabled=true sentence=clienti memory=true documents=false"},
+	} {
+		service := &fakeMailAlertSwitch{status: MailAlertStatus{Memory: true}}
+		rec := mailAlertRequest(t, service, http.MethodPut, "/api/mail-alert", c.body)
+		if rec.Code != http.StatusOK || len(service.changes) != 1 {
+			t.Fatalf("PUT %s = %d, %d calls", c.body, rec.Code, len(service.changes))
+		}
+		if got := describeChange(service.changes[0]); got != c.want {
+			t.Errorf("PUT %s applied %q, want %q", c.body, got, c.want)
+		}
+		if !strings.Contains(rec.Body.String(), `"documents":false`) {
+			t.Errorf("body %s lacks the arms", rec.Body)
+		}
 	}
+	for _, body := range []string{`{}`, `{"memory":null}`} {
+		service := &fakeMailAlertSwitch{}
+		if rec := mailAlertRequest(t, service, http.MethodPut, "/api/mail-alert", body); rec.Code != http.StatusBadRequest || len(service.changes) != 0 {
+			t.Errorf("PUT %s = %d, %d calls", body, rec.Code, len(service.changes))
+		}
+	}
+	broken := &fakeMailAlertSwitch{err: errors.New("second write failed")}
+	rec := mailAlertRequest(t, broken, http.MethodPut, "/api/mail-alert", `{"enabled":true,"sentence":"clienti"}`)
+	if rec.Code != http.StatusInternalServerError || len(broken.changes) != 1 {
+		t.Fatalf("a failed change = %d after %d calls: one call or none", rec.Code, len(broken.changes))
+	}
+}
+
+func describeChange(c MailAlertChange) string {
+	var parts []string
+	if c.Enabled != nil {
+		parts = append(parts, fmt.Sprintf("enabled=%t", *c.Enabled))
+	}
+	if c.Sentence != nil {
+		parts = append(parts, "sentence="+*c.Sentence)
+	}
+	if c.Memory != nil {
+		parts = append(parts, fmt.Sprintf("memory=%t", *c.Memory))
+	}
+	if c.Documents != nil {
+		parts = append(parts, fmt.Sprintf("documents=%t", *c.Documents))
+	}
+	return strings.Join(parts, " ")
 }

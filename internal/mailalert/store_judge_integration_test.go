@@ -3,7 +3,7 @@
 // The live-Postgres tier of what the decision model reads: the person's sentence, the example
 // pool and its marks, the day's call counter, and the drop of mail no tick could judge.
 //
-//	go test -tags db_integration -run 'TestMailAlertSentence|TestTheLedgerPools|TestTheLedger|TestTwoTicks|TestTheTick' ./internal/mailalert/
+//	go test -tags db_integration -run 'TestMailAlertSentence|TestMailAlertArms|TestTheLedgerPools|TestTheLedger|TestTwoTicks|TestTheTick' ./internal/mailalert/
 package mailalert
 
 import (
@@ -31,7 +31,7 @@ func TestMailAlertSentenceRoundTrips(t *testing.T) {
 		if utf8.RuneCountInString(sentence) > SentenceRunes || (sentence != "" && strings.TrimSpace(sentence) != sentence) {
 			t.Fatalf("fixture of %d runes", utf8.RuneCountInString(sentence))
 		}
-		if err := store.SetSentence(ctx, owner, sentence); err != nil {
+		if err := store.Apply(ctx, owner, Change{Sentence: ptr(sentence)}); err != nil {
 			t.Fatalf("set %d runes: %v", utf8.RuneCountInString(sentence), err)
 		}
 		got, err := store.Get(ctx, owner)
@@ -39,14 +39,14 @@ func TestMailAlertSentenceRoundTrips(t *testing.T) {
 			t.Fatalf("read back %+v, %v", got, err)
 		}
 	}
-	if err := store.SetSentence(ctx, owner, strings.Repeat("è", SentenceRunes+1)); err == nil {
+	if err := store.Apply(ctx, owner, Change{Sentence: ptr(strings.Repeat("è", SentenceRunes+1))}); err == nil {
 		t.Fatal("301 characters were kept")
 	}
 	if got, err := store.Get(ctx, owner); err != nil || got.Sentence != "" {
 		t.Fatalf("a refused sentence changed the kept one: %+v, %v", got, err)
 	}
 	other := seedIdentity(t, pool)
-	if err := store.SetSentence(ctx, other, "solo mia"); err != nil {
+	if err := store.Apply(ctx, other, Change{Sentence: ptr("solo mia")}); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := store.Get(ctx, owner); err != nil || got.Sentence != "" {
@@ -225,7 +225,7 @@ func TestTheTickJudgesOnWhatTheLedgerKeeps(t *testing.T) {
 	if err := store.Learn(ctx, owner, []string{"a1", "a2"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetSentence(ctx, owner, "clienti con problemi urgenti"); err != nil {
+	if err := store.Apply(ctx, owner, Change{Sentence: ptr("clienti con problemi urgenti")}); err != nil {
 		t.Fatal(err)
 	}
 	w := &Watch{Mail: g, CRM: &fakeCRM{}, Ledger: store, Settings: store, Now: func() time.Time { return now }}
@@ -256,5 +256,37 @@ func TestTheTickJudgesOnWhatTheLedgerKeeps(t *testing.T) {
 	}
 	if n := takesLeft(t, store, owner, startOfDay(now, time.UTC)); n != dailyModelCalls-3 {
 		t.Fatalf("the day has %d calls left after three, the one failed one included", n)
+	}
+}
+
+func ptr[T any](v T) *T { return &v }
+
+// Go → columns → Go: the two arms start off, each is kept on its own, and a change
+// refused whole keeps none of it.
+func TestMailAlertArmsRoundTripInPostgres(t *testing.T) {
+	pool := migratedPool(t)
+	store := NewStore(pool)
+	ctx := context.Background()
+	owner := seedIdentity(t, pool)
+	if got, err := store.Get(ctx, owner); err != nil || got.Memory || got.Documents {
+		t.Fatalf("a new identity: %+v, %v", got, err)
+	}
+	if err := store.Apply(ctx, owner, Change{Memory: ptr(true)}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.Get(ctx, owner); err != nil || !got.Memory || got.Documents {
+		t.Fatalf("memory on: %+v, %v", got, err)
+	}
+	if err := store.Apply(ctx, owner, Change{Documents: ptr(true), Memory: ptr(false), Sentence: ptr("clienti")}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.Get(ctx, owner); err != nil || got.Memory || !got.Documents || got.Sentence != "clienti" {
+		t.Fatalf("three at once: %+v, %v", got, err)
+	}
+	if err := store.Apply(ctx, owner, Change{Memory: ptr(true), Sentence: ptr(strings.Repeat("è", SentenceRunes+1))}); err == nil {
+		t.Fatal("301 characters were kept")
+	}
+	if got, err := store.Get(ctx, owner); err != nil || got.Memory || got.Sentence != "clienti" {
+		t.Fatalf("a refused change kept part of itself: %+v, %v", got, err)
 	}
 }

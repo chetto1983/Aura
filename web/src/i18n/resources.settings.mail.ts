@@ -77,6 +77,28 @@ export const mailEn = {
     invalidHost: 'The server name is not valid: check it under Server settings.',
     invalidPort: 'The port is not valid: use a number between 1 and 65535.',
   },
+  alert: {
+    heading: 'Alert me about important mail',
+    pitch:
+      'Aura reads your new mail and tells you when one matters. It never alerts you twice about the same mail.',
+    consent:
+      "Turning this on lets Aura send the sender, the subject and the first 600 characters of each new mail to the decision model's route, which judges it.",
+    sentenceLabel: 'Alert me for…',
+    sentencePlaceholder:
+      'Avvisami per le mail di clienti, colleghi e persone con cui sto trattando qualcosa, e per scadenze o problemi che richiedono una mia azione.',
+    sentenceHint: 'In your own words. It goes to the model before the examples.',
+    sentenceCount: '{{count}} of {{max}}',
+    save: 'Save',
+    memoryLabel: 'Add what Aura remembers about the sender',
+    memoryPitch:
+      "Off by default. It searches Aura's memory for the sender and adds up to 600 characters of what it finds to what goes to the model.",
+    documentsLabel: 'Add your documents',
+    documentsPitch:
+      'Off by default. It searches your documents for the mail’s subject and adds up to 600 characters of the passage it finds to what goes to the model.',
+    unread: "Couldn't read your mail alerts.",
+    retry: 'Try again',
+    error: "Couldn't save. Try again.",
+  },
 } as const;
 
 export const mailIt = {
@@ -156,5 +178,27 @@ export const mailIt = {
     changed: "L'account è cambiato nel frattempo. Ricarica e riprova.",
     invalidHost: 'Il nome del server non è valido: controllalo in Impostazioni server.',
     invalidPort: 'La porta non è valida: usa un numero tra 1 e 65535.',
+  },
+  alert: {
+    heading: 'Avvisami delle mail importanti',
+    pitch:
+      'Aura legge la posta nuova e ti avvisa quando ne arriva una che conta. Non ti avvisa due volte per la stessa mail.',
+    consent:
+      'Accendendo l’interruttore autorizzi Aura a inviare il mittente, l’oggetto e i primi 600 caratteri di ogni mail nuova alla rotta del modello di decisione, che la valuta.',
+    sentenceLabel: 'Avvisami per…',
+    sentencePlaceholder:
+      'Avvisami per le mail di clienti, colleghi e persone con cui sto trattando qualcosa, e per scadenze o problemi che richiedono una mia azione.',
+    sentenceHint: 'Con parole tue. Arriva al modello prima degli esempi.',
+    sentenceCount: '{{count}} su {{max}}',
+    save: 'Salva',
+    memoryLabel: 'Aggiungi ciò che Aura ricorda del mittente',
+    memoryPitch:
+      'Spento di default. Cerca il mittente nella memoria di Aura e aggiunge fino a 600 caratteri di ciò che trova a quello che va al modello.',
+    documentsLabel: 'Aggiungi i tuoi documenti',
+    documentsPitch:
+      'Spento di default. Cerca l’oggetto della mail nei tuoi documenti e aggiunge fino a 600 caratteri del passaggio trovato a quello che va al modello.',
+    unread: 'Non riesco a leggere i tuoi avvisi di posta.',
+    retry: 'Riprova',
+    error: 'Impossibile salvare. Riprova.',
   },
 } as const;

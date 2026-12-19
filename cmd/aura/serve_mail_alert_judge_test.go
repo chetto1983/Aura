@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/decide"
 	"github.com/chetto1983/aura/internal/mailalert"
 )
@@ -46,16 +47,29 @@ func TestTheMailAlertTickReadsTheRouteEachTick(t *testing.T) {
 	}
 }
 
-func TestTheMailAlertSentenceIsKeptForThePerson(t *testing.T) {
+func TestTheMailAlertSettingsAreKeptForThePerson(t *testing.T) {
 	alerts := alertSwitch(&fakeAlertTasks{}, &fakeMarker{})
 	settings := &fakeAlertSettings{}
 	alerts.settings = settings
-	status, err := alerts.SetSentence(context.Background(), alertOwner, "clienti con problemi è urgenti")
-	if err != nil || status.Sentence != "clienti con problemi è urgenti" || settings.got.Sentence != status.Sentence || status.Enabled {
-		t.Fatalf("status %+v, kept %q, err %v", status, settings.got.Sentence, err)
+	sentence, on := "clienti con problemi è urgenti", true
+	status, err := alerts.Apply(context.Background(), alertOwner, agui.MailAlertChange{Sentence: &sentence, Documents: &on})
+	if err != nil || status.Sentence != sentence || settings.got.Sentence != sentence || status.Enabled || status.Memory || !status.Documents {
+		t.Fatalf("status %+v, kept %+v, err %v", status, settings.got, err)
 	}
 	settings.err = errors.New("postgres down")
-	if _, err := alerts.SetSentence(context.Background(), alertOwner, "altro"); !errors.Is(err, settings.err) {
+	if _, err := alerts.Apply(context.Background(), alertOwner, agui.MailAlertChange{Memory: &on}); !errors.Is(err, settings.err) {
 		t.Fatalf("err %v", err)
+	}
+}
+
+// A switch that fails (the mail cannot be marked seen) saves none of the settings sent with it.
+func TestAFailedSwitchSavesNoneOfTheSettingsSentWithIt(t *testing.T) {
+	alerts := alertSwitch(&fakeAlertTasks{}, &fakeMarker{err: errors.New("gofer down")})
+	settings := &fakeAlertSettings{}
+	alerts.settings = settings
+	sentence, on := "clienti", true
+	_, err := alerts.Apply(context.Background(), alertOwner, agui.MailAlertChange{Enabled: &on, Sentence: &sentence, Memory: &on})
+	if err == nil || settings.got.Sentence != "" || settings.got.Memory {
+		t.Fatalf("err %v, kept %+v", err, settings.got)
 	}
 }

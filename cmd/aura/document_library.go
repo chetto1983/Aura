@@ -2,12 +2,16 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/documents"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// errDocumentLibraryNotConfigured is a library with no database or retriever behind it.
+var errDocumentLibraryNotConfigured = errors.New("document library is not configured")
 
 // documentLibrary backs every host retrieval surface. Card routing and passage candidates
 // both come from ArcadeDB; the pool is still required because a nil one is how "not
@@ -33,11 +37,9 @@ func (l *documentLibrary) Retrieve(
 ) (documents.RetrievalResponse, error) {
 	if l == nil || l.pool == nil || l.retriever == nil {
 		if l != nil && l.retrievalErr != nil {
-			return documents.RetrievalResponse{}, fmt.Errorf(
-				"document library is not configured: %w", l.retrievalErr,
-			)
+			return documents.RetrievalResponse{}, fmt.Errorf("%w: %w", errDocumentLibraryNotConfigured, l.retrievalErr)
 		}
-		return documents.RetrievalResponse{}, fmt.Errorf("document library is not configured")
+		return documents.RetrievalResponse{}, errDocumentLibraryNotConfigured
 	}
 	return l.retriever.Retrieve(ctx, request)
 }

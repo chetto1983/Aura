@@ -7,7 +7,7 @@ import (
 	"github.com/chetto1983/aura/internal/mailalert"
 )
 
-// mail_alert_api.go serves the important-mail alerts' switch and the person's criterion to the
+// mail_alert_api.go serves the important-mail alerts' switch and the person's settings to the
 // cockpit (docs/superpowers/specs/2026-12-16-important-mail-alerts-design.md). The alerts are the
 // authenticated principal's own, so the routes take no identity.
 
@@ -23,10 +23,19 @@ type MailAlertStatus struct {
 	Documents bool   `json:"documents"`
 }
 
-// mailAlertService is the seam over the identity's one mail_alert task and its settings.
+// MailAlertChange is what a PUT sets; a nil field is left as it was.
+type MailAlertChange struct {
+	Enabled   *bool   `json:"enabled"`
+	Sentence  *string `json:"sentence"`
+	Memory    *bool   `json:"memory"`
+	Documents *bool   `json:"documents"`
+}
+
+// mailAlertService is the seam over the identity's one mail_alert task and its settings. Apply sets
+// every field given or none of them.
 type mailAlertService interface {
 	switchService[MailAlertStatus]
-	SetSentence(ctx context.Context, identityID, sentence string) (MailAlertStatus, error)
+	Apply(ctx context.Context, identityID string, change MailAlertChange) (MailAlertStatus, error)
 }
 
 // SetMailAlert wires the switch. Until set, as without a database, the routes answer 503.
@@ -38,39 +47,25 @@ func (s *Server) registerMailAlertRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/mail-alert", s.handleSetMailAlert)
 }
 
-// handleSetMailAlert sets the sentence, the switch, or both, the sentence first. The sentence is
-// kept as mailalert.CleanSentence leaves it, and one past 300 characters answers 400
-// "sentence_too_long" before the service is asked.
+// handleSetMailAlert sets the switch, the sentence and the two arms, those given, in one service
+// call. The sentence is kept as mailalert.CleanSentence leaves it, and one past 300 characters
+// answers 400 "sentence_too_long" before the service is asked.
 func (s *Server) handleSetMailAlert(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Enabled  *bool   `json:"enabled"`
-		Sentence *string `json:"sentence"`
-	}
-	if err := strictDecodeJSON(w, r, &body, decodeOpts{maxBytes: mailAlertBodyMaxBytes}); err != nil || (body.Enabled == nil && body.Sentence == nil) {
+	var change MailAlertChange
+	if err := strictDecodeJSON(w, r, &change, decodeOpts{maxBytes: mailAlertBodyMaxBytes}); err != nil ||
+		(change.Enabled == nil && change.Sentence == nil && change.Memory == nil && change.Documents == nil) {
 		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid body"})
 		return
 	}
-	var sentence string
-	if body.Sentence != nil {
-		clean, err := mailalert.CleanSentence(*body.Sentence)
+	if change.Sentence != nil {
+		clean, err := mailalert.CleanSentence(*change.Sentence)
 		if err != nil {
 			writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "sentence_too_long"})
 			return
 		}
-		sentence = clean
+		change.Sentence = &clean
 	}
-	answerService(w, "mail_alert", s.mailAlert, func(mailAlertService) (MailAlertStatus, error) {
-		identityID := scopedIdentityID(r.Context())
-		var status MailAlertStatus
-		if body.Sentence != nil {
-			var err error
-			if status, err = s.mailAlert.SetSentence(r.Context(), identityID, sentence); err != nil {
-				return MailAlertStatus{}, err
-			}
-		}
-		if body.Enabled == nil {
-			return status, nil
-		}
-		return s.mailAlert.SetEnabled(r.Context(), identityID, *body.Enabled)
+	answerService(w, "mail_alert", s.mailAlert, func(sv mailAlertService) (MailAlertStatus, error) {
+		return sv.Apply(r.Context(), scopedIdentityID(r.Context()), change)
 	})
 }

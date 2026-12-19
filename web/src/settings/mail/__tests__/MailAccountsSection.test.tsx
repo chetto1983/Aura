@@ -37,6 +37,11 @@ vi.mock('../../../governance/pimApi', async () => {
   };
 });
 
+// The alerts' own pane has its own tests; here it is a marker, so its fetch is not this pane's.
+vi.mock('../MailAlertSection', () => ({
+  MailAlertSection: () => <div data-testid="mail-alert-section" />,
+}));
+
 const { MailAccountsSection } = await import('../MailAccountsSection');
 
 function renderSection() {
@@ -88,6 +93,7 @@ describe('MailAccountsSection', () => {
     expect(await screen.findByText('Work calendar')).toBeTruthy();
     expect(screen.getByLabelText('Email address')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Connect' })).toBeTruthy();
+    expect(screen.getByTestId('mail-alert-section')).toBeTruthy();
     // IMAP is connected only through the address-and-password screen, never the full form.
     expect(screen.queryByRole('combobox', { name: 'Provider' })).toBeNull();
   });

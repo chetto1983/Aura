@@ -960,6 +960,12 @@ type Querier interface {
 	SetIdentityQuietHours(ctx context.Context, arg SetIdentityQuietHoursParams) error
 	// Creating the person's settings row with its defaults if they never chose.
 	SetMailAlertAccountFailures(ctx context.Context, arg SetMailAlertAccountFailuresParams) error
+	// Whether the document arm searches the person's library for a subject, creating their settings row
+	// with its defaults if they never chose.
+	SetMailAlertDocuments(ctx context.Context, arg SetMailAlertDocumentsParams) error
+	// Whether the memory arm reads the person's memory about a sender, creating their settings row with
+	// its defaults if they never chose.
+	SetMailAlertMemory(ctx context.Context, arg SetMailAlertMemoryParams) error
 	// The person's own criterion, creating their settings row with its defaults if they never chose.
 	SetMailAlertSentence(ctx context.Context, arg SetMailAlertSentenceParams) error
 	// The threshold the person's marks tuned, creating their settings row with its defaults if they

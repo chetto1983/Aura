@@ -402,6 +402,42 @@ func (q *Queries) SetMailAlertAccountFailures(ctx context.Context, arg SetMailAl
 	return err
 }
 
+const setMailAlertDocuments = `-- name: SetMailAlertDocuments :exec
+INSERT INTO aura.mail_alert_settings (identity_id, documents)
+VALUES ($1, $2)
+ON CONFLICT (identity_id) DO UPDATE SET documents = EXCLUDED.documents, updated_at = now()
+`
+
+type SetMailAlertDocumentsParams struct {
+	IdentityID pgtype.UUID `json:"identity_id"`
+	Documents  bool        `json:"documents"`
+}
+
+// Whether the document arm searches the person's library for a subject, creating their settings row
+// with its defaults if they never chose.
+func (q *Queries) SetMailAlertDocuments(ctx context.Context, arg SetMailAlertDocumentsParams) error {
+	_, err := q.db.Exec(ctx, setMailAlertDocuments, arg.IdentityID, arg.Documents)
+	return err
+}
+
+const setMailAlertMemory = `-- name: SetMailAlertMemory :exec
+INSERT INTO aura.mail_alert_settings (identity_id, memory)
+VALUES ($1, $2)
+ON CONFLICT (identity_id) DO UPDATE SET memory = EXCLUDED.memory, updated_at = now()
+`
+
+type SetMailAlertMemoryParams struct {
+	IdentityID pgtype.UUID `json:"identity_id"`
+	Memory     bool        `json:"memory"`
+}
+
+// Whether the memory arm reads the person's memory about a sender, creating their settings row with
+// its defaults if they never chose.
+func (q *Queries) SetMailAlertMemory(ctx context.Context, arg SetMailAlertMemoryParams) error {
+	_, err := q.db.Exec(ctx, setMailAlertMemory, arg.IdentityID, arg.Memory)
+	return err
+}
+
 const setMailAlertSentence = `-- name: SetMailAlertSentence :exec
 INSERT INTO aura.mail_alert_settings (identity_id, sentence)
 VALUES ($1, $2)

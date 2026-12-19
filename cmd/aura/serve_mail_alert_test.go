@@ -121,14 +121,22 @@ func (f *fakeAlertSettings) SetThreshold(_ context.Context, _ string, threshold 
 	return nil
 }
 
-func (f *fakeAlertSettings) SetSentence(_ context.Context, identityID, sentence string) error {
+func (f *fakeAlertSettings) Apply(_ context.Context, identityID string, c mailalert.Change) error {
 	if identityID != alertOwner {
-		return fmt.Errorf("set the sentence of %s", identityID)
+		return fmt.Errorf("set the settings of %s", identityID)
 	}
 	if f.err != nil {
 		return f.err
 	}
-	f.got.Sentence = sentence
+	if c.Sentence != nil {
+		f.got.Sentence = *c.Sentence
+	}
+	if c.Memory != nil {
+		f.got.Memory = *c.Memory
+	}
+	if c.Documents != nil {
+		f.got.Documents = *c.Documents
+	}
 	return nil
 }
 

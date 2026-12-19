@@ -143,15 +143,38 @@ func (s *Store) Get(ctx context.Context, identityID string) (Settings, error) {
 	return got, err
 }
 
-// SetSentence keeps the person's criterion as CleanSentence leaves it; one past SentenceRunes is
-// refused before the database is asked.
-func (s *Store) SetSentence(ctx context.Context, identityID, sentence string) error {
-	clean, err := CleanSentence(sentence)
-	if err != nil {
-		return err
+// Change is what the person set; a nil field is left as it was.
+type Change struct {
+	Sentence          *string
+	Memory, Documents *bool
+}
+
+// Apply keeps every field given in one transaction, so a write that fails keeps none. The sentence
+// is kept as CleanSentence leaves it; one past SentenceRunes is refused before the database is asked.
+func (s *Store) Apply(ctx context.Context, identityID string, c Change) error {
+	var sentence string
+	if c.Sentence != nil {
+		clean, err := CleanSentence(*c.Sentence)
+		if err != nil {
+			return err
+		}
+		sentence = clean
 	}
 	return s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
-		return q.SetMailAlertSentence(ctx, sqlc.SetMailAlertSentenceParams{IdentityID: id, Sentence: clean})
+		if c.Sentence != nil {
+			if err := q.SetMailAlertSentence(ctx, sqlc.SetMailAlertSentenceParams{IdentityID: id, Sentence: sentence}); err != nil {
+				return err
+			}
+		}
+		if c.Memory != nil {
+			if err := q.SetMailAlertMemory(ctx, sqlc.SetMailAlertMemoryParams{IdentityID: id, Memory: *c.Memory}); err != nil {
+				return err
+			}
+		}
+		if c.Documents != nil {
+			return q.SetMailAlertDocuments(ctx, sqlc.SetMailAlertDocumentsParams{IdentityID: id, Documents: *c.Documents})
+		}
+		return nil
 	})
 }
 
