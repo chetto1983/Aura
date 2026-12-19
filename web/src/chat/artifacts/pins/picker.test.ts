@@ -246,8 +246,10 @@ describe('the artifact picker', () => {
     );
     fromPanel({ type: 'mode', on: true });
     const second = doc.querySelectorAll('span')[1];
+    if (second === undefined) throw new Error('fixture');
     fireEvent.click(second);
-    expect(Array.from(doc.querySelectorAll(String(posted()[0].selector)))).toEqual([second]);
+    const [pick] = posted();
+    expect(Array.from(doc.querySelectorAll(String(pick?.selector)))).toEqual([second]);
   });
 
   it('fits a deeply nested selector under the panel cap that still finds the element', () => {
