@@ -32,7 +32,7 @@ func TestMailAlertSentenceRoundTrips(t *testing.T) {
 		if utf8.RuneCountInString(sentence) > SentenceRunes || (sentence != "" && strings.TrimSpace(sentence) != sentence) {
 			t.Fatalf("fixture of %d runes", utf8.RuneCountInString(sentence))
 		}
-		if err := store.Apply(ctx, owner, Change{Sentence: ptr(sentence)}); err != nil {
+		if err := store.Apply(ctx, owner, Change{Sentence: new(sentence)}); err != nil {
 			t.Fatalf("set %d runes: %v", utf8.RuneCountInString(sentence), err)
 		}
 		got, err := store.Get(ctx, owner)
@@ -40,14 +40,14 @@ func TestMailAlertSentenceRoundTrips(t *testing.T) {
 			t.Fatalf("read back %+v, %v", got, err)
 		}
 	}
-	if err := store.Apply(ctx, owner, Change{Sentence: ptr(strings.Repeat("è", SentenceRunes+1))}); err == nil {
+	if err := store.Apply(ctx, owner, Change{Sentence: new(strings.Repeat("è", SentenceRunes+1))}); err == nil {
 		t.Fatal("301 characters were kept")
 	}
 	if got, err := store.Get(ctx, owner); err != nil || got.Sentence != "" {
 		t.Fatalf("a refused sentence changed the kept one: %+v, %v", got, err)
 	}
 	other := pgtest.SeedIdentity(t, pool, "mailalert")
-	if err := store.Apply(ctx, other, Change{Sentence: ptr("solo mia")}); err != nil {
+	if err := store.Apply(ctx, other, Change{Sentence: new("solo mia")}); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := store.Get(ctx, owner); err != nil || got.Sentence != "" {
@@ -255,7 +255,7 @@ func TestTheTickJudgesOnWhatTheLedgerKeeps(t *testing.T) {
 	if _, err := store.Record(ctx, owner, nil, []string{"a1", "a2"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Apply(ctx, owner, Change{Sentence: ptr("clienti con problemi urgenti")}); err != nil {
+	if err := store.Apply(ctx, owner, Change{Sentence: new("clienti con problemi urgenti")}); err != nil {
 		t.Fatal(err)
 	}
 	w := &Watch{Mail: g, CRM: &fakeCRM{}, Ledger: store, Settings: store, Now: func() time.Time { return now }}
@@ -290,8 +290,6 @@ func TestTheTickJudgesOnWhatTheLedgerKeeps(t *testing.T) {
 	}
 }
 
-func ptr[T any](v T) *T { return &v }
-
 // Go → columns → Go: the two arms start off, each is kept on its own, and a change
 // refused whole keeps none of it.
 func TestMailAlertArmsRoundTripInPostgres(t *testing.T) {
@@ -302,19 +300,19 @@ func TestMailAlertArmsRoundTripInPostgres(t *testing.T) {
 	if got, err := store.Get(ctx, owner); err != nil || got.Memory || got.Documents {
 		t.Fatalf("a new identity: %+v, %v", got, err)
 	}
-	if err := store.Apply(ctx, owner, Change{Memory: ptr(true)}); err != nil {
+	if err := store.Apply(ctx, owner, Change{Memory: new(true)}); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := store.Get(ctx, owner); err != nil || !got.Memory || got.Documents {
 		t.Fatalf("memory on: %+v, %v", got, err)
 	}
-	if err := store.Apply(ctx, owner, Change{Documents: ptr(true), Memory: ptr(false), Sentence: ptr("clienti")}); err != nil {
+	if err := store.Apply(ctx, owner, Change{Documents: new(true), Memory: new(false), Sentence: new("clienti")}); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := store.Get(ctx, owner); err != nil || got.Memory || !got.Documents || got.Sentence != "clienti" {
 		t.Fatalf("three at once: %+v, %v", got, err)
 	}
-	if err := store.Apply(ctx, owner, Change{Memory: ptr(true), Sentence: ptr(strings.Repeat("è", SentenceRunes+1))}); err == nil {
+	if err := store.Apply(ctx, owner, Change{Memory: new(true), Sentence: new(strings.Repeat("è", SentenceRunes+1))}); err == nil {
 		t.Fatal("301 characters were kept")
 	}
 	if got, err := store.Get(ctx, owner); err != nil || got.Memory || got.Sentence != "clienti" {
