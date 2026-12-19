@@ -137,8 +137,9 @@ What Aura has, read at `30c4dec6a`:
   `task.go:243-250`), so the operator approves the briefing once, when it is set up.
 - **Delivery.** `notify` is required: `telegram` pushes to the identity's chat, `stdout`
   appends to the conversation that scheduled it, and `whatsapp`/`email` are self-sends.
-  Quiet hours (`AURA_SCHEDULER_QUIET_HOURS`) defer an `agent_job` summary to the end of the
-  window (`internal/cron/dispatch.go:394-404`).
+  Quiet hours defer an `agent_job` summary to the end of the window (`internal/cron/dispatch.go`).
+  Since 2026-12-19 they are each person's own "Non disturbare" in Impostazioni
+  (`internal/cron/quiet_hours.go`), no longer one env var for the appliance.
 - **What a job runs.** The payload is `{"goal"}` only (`internal/cron/handlers/agentjob.go`).
   The goal becomes the single user message of a fresh `LlmAgent` built outside the runner. Its
   registry is the full one minus `swarm_spawn`, with no conversation history. The wall clock
