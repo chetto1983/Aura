@@ -106,6 +106,9 @@ type LlmAgent struct {
 	// per-run and never leaks between branches.
 	recoveryAttempts int
 
+	// researchCalls counts this run's searches that ran, for noteResearch.
+	researchCalls int
+
 	// Bounds deterministic reply-hygiene corrections independently of budget recovery.
 	completionAttempts int
 

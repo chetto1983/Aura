@@ -90,8 +90,10 @@ var toolOutputFrame = regexp.MustCompile(`(?s)\A<tool_output source="[^"]*` + fr
 
 // PlainToolOutput gives a person the text of a tool result the model read framed, unescaped.
 // A trusted result, or one persisted before the frame was (2026-11-28), has no frame and comes
-// back as it is. Like ShowRecord, its output never goes back to a model.
+// back as it is. The research note after a fourth search is for the model, so it is left out.
+// Like ShowRecord, its output never goes back to a model.
 func PlainToolOutput(content string) string {
+	content = strings.TrimSuffix(content, researchNoteSuffix)
 	quoted := toolOutputFrame.FindStringSubmatch(content)
 	if quoted == nil {
 		return content
