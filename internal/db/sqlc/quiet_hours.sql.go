@@ -52,11 +52,12 @@ type LockHeldQuietNoticesRow struct {
 	Tz string      `json:"tz"`
 }
 
-// The person's notices held by quiet hours, with their task's zone, locked so two saves of the
-// window take turns, in one order so they never deadlock. A held notice is a pending row not yet due: only the quiet-hours deferral
-// writes a pending row due later. A send that failed waits on its backoff as a failed row, and a
-// delivered or undeliverable row is done; neither is held. pending_notifications carries no RLS
-// (a daemon table, 0087), so the identity predicate is the scope.
+// The person's notices held by quiet hours, with their task's zone, locked in one order so two
+// saves of the window take turns and never deadlock. A held notice is a pending row not yet due:
+// only the quiet-hours deferral writes a pending row due later. A send that failed waits on its
+// backoff as a failed row, and a delivered or undeliverable row is done; neither is held.
+// pending_notifications carries no RLS (a daemon table, 0087), so the identity predicate is the
+// scope.
 func (q *Queries) LockHeldQuietNotices(ctx context.Context, identityID string) ([]LockHeldQuietNoticesRow, error) {
 	rows, err := q.db.Query(ctx, lockHeldQuietNotices, identityID)
 	if err != nil {
