@@ -222,3 +222,45 @@ the row, and turning it on again stored 22:00–07:00 at once.
 - **The model outage.** The "… a chiedere al modello …" alarm, and the m3 stop after the first failed call of a tick, are proven by tests only. The decision route stayed up.
 - **The deferred alarm.** An alarm held by quiet hours, which then says "dalle HH:MM", was not provoked; the outage fell outside 22:00–07:30.
 - **The exact alarm text.** It was not recorded on the stack: an immediate notice keeps no `pending_notifications` row.
+
+## Task 5: the settings in Impostazioni (2026-12-19)
+
+**Build.** `aura:lab-671df4857` (commits 58d9aa668 and the dist rebuild 671df4857), on the VM
+with Gofer 0.28.0-aura.1 (both Gofer databases upgraded from schema 168 to 171 at 16:54 UTC,
+without errors). Driven with Claude in Chrome on the operator's cockpit, Impostazioni → Posta e
+calendario.
+
+**The section.** "Avvisami delle mail importanti" showed the switch on, the consent line (sender,
+subject, first 600 characters, the decision model's route), the operator's saved sentence with
+"140 su 300", and both arm switches off.
+
+**The switch.** Off: the identity's `mail_alert` scheduler task went `paused`. On again: `active`.
+
+**The sentence changes the verdict.** Two `[aura-misura]` mails on a topic the sentence did not
+name, sent from Posta from the work address to the operator's Gmail.
+- **Before.** "Novità dalla scuola di pianoforte: calendario dei saggi di primavera", sent at
+  17:29 UTC with the sentence unchanged, informational, "non serve rispondere". The 17:33 tick
+  judged it `quiet` (ledger `ref` 128, probability 0.01, threshold 0.5).
+- **The edit.** The sentence gained "Avvisami anche per le mail sulla scuola di pianoforte e i suoi
+  saggi." and was saved: 210 characters in `aura.mail_alert_settings`.
+- **After.** "Scuola di pianoforte: cambio sala per il saggio di marzo", as informational, sent at
+  17:35 UTC. The 17:39 tick judged it `alerted` (`ref` 129, probability 0.95). The operator
+  confirmed the Telegram alert ("sì, arrivato su Telegram").
+- **Restored.** The sentence went back to the operator's 140 characters.
+
+**The arms.** The documents switch, turned on and off, wrote `documents = t` then `f`; `memory`
+stayed `f`. Both are left off, their default.
+
+**Clean-up.** The four copies of the two test mails (received and sent) were moved to Trash in Posta.
+
+**Cards and approvals.** No approval card was raised or approved.
+
+**What this does not prove.**
+- **One pair of mails.** The sentence moved one borderline topic from 0.01 to 0.95; the reason
+  string stayed "le hai già scritto" for both, so the ledger does not show the sentence as the
+  cause, only the before/after pair does.
+- **The arms' effect on a verdict.** Turning an arm on was checked as a stored value only; no mail
+  was judged with memory or documents added.
+- **A failed save in the UI**, and two quick toggles, are proven by the component tests only.
+- **The live week** starts now; its numbers are owed to the PRD and spec amendment when it ends,
+  and they are in-sample for the threshold retune of Task 3 (Task 3 m5).
