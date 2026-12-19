@@ -171,6 +171,7 @@ func (m *model) answer(ctx context.Context, state string, q decide.Question) (fl
 	if ctx.Err() == nil {
 		m.failures++
 		m.class = class
+		m.stopped = class != "malformed"
 	}
 	return 0, err
 }

@@ -450,3 +450,27 @@ func TestTaggedReadsInWindowsAndOnceEach(t *testing.T) {
 		t.Fatalf("read in %d windows", g.allReads)
 	}
 }
+
+// m3: after the first decision call that fails, the tick asks the model no more: the other mails wait
+// unjudged for the next tick, so an outage costs a call per tick, not one per mail.
+func TestModelFailureStopsAskingForTheTick(t *testing.T) {
+	now := fixedNow()
+	var mails []map[string]any
+	for _, id := range []string{"1", "2", "3", "4", "5"} {
+		mails = append(mails, row(id, "a1", "eve@y.it", now.Add(-time.Duration(len(id)+int(id[0]-'0'))*time.Minute)))
+	}
+	g := tickWorld(now, mails...)
+	d := &fakeDecider{failAt: 1, err: errors.New("route down")}
+	ledger := newFakeLedger()
+	w := tickWatch(g, &fakeCRM{}, ledger, now)
+	w.Decide = d.decide
+	out, err := w.Tick(context.Background(), tickOwner)
+	if !errors.Is(err, ErrUnreachable) || d.calls != 1 || ledger.calls != 1 || !strings.Contains(out.Summary, "unjudged=5 asked=1 ") {
+		t.Fatalf("calls %d, counted %d, summary %q, err %v", d.calls, ledger.calls, out.Summary, err)
+	}
+	for id, v := range ledger.verdicts() {
+		if v != VerdictUnjudged {
+			t.Fatalf("mail %s is %s, want unjudged", id, v)
+		}
+	}
+}

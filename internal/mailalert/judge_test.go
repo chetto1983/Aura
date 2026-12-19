@@ -305,7 +305,7 @@ func TestARouteThatAlwaysFailsStopsAtTheCap(t *testing.T) {
 		row("3", "a1", "bob@x.it", now.Add(-3*time.Minute)))
 	ledger := newFakeLedger()
 	d := &tickDecider{err: errors.New("502 from the route")}
-	for range 80 {
+	for range 250 {
 		// Down until the cap is reached, the tick that reaches it included or not.
 		if _, err := modelWatch(g, ledger, now, d, chosen("")).Tick(context.Background(), tickOwner); err != nil && !errors.Is(err, ErrUnreachable) {
 			t.Fatalf("Tick: %v", err)

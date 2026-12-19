@@ -40,6 +40,7 @@ var ErrSentenceTooLong = errors.New("the sentence is longer than 300 characters"
 var (
 	errCapped = errors.New("the day's decision calls are spent")
 	errNoTime = errors.New("too little of the run is left for a decision call")
+	errDown   = errors.New("the decision model failed earlier in this tick")
 )
 
 // CleanSentence is the person's criterion as it is kept: on one line, with no control character,
@@ -88,6 +89,9 @@ type model struct {
 	// the last failure's: the tick's summary names it, and an hour of them alarms.
 	failures, answered int
 	class              string
+	// stopped is a failed call that was not the answer's fault: the route is down, and the rest of
+	// the tick's mail waits unjudged for the next one instead of failing one call each.
+	stopped bool
 }
 
 // model reads what the tick asks with. It runs the day's tag pass first, so its marks are in the
@@ -225,6 +229,9 @@ func cappedRow(row Row, alerted bool) (Row, bool) {
 func (m *model) ask(ctx context.Context, x Context, mail Mail, text Text) (float64, error) {
 	if m.capped {
 		return 0, errCapped
+	}
+	if m.stopped {
+		return 0, errDown
 	}
 	background, err := m.background(ctx, mail, text)
 	if err != nil {
