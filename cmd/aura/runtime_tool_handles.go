@@ -66,5 +66,8 @@ type runtimeToolHandles struct {
 	// Admins answers whether a CRM caller is an Aura administrator, on each call. Nil where
 	// there is no database, which seats everyone as a Member.
 	Admins mcptools.Administrators
+	// Documents is the library document_search reads, retained so the mail alerts' documents arm
+	// reads the same one rather than building a second at boot.
+	Documents *documentLibrary
 	mediaToolHandles
 }

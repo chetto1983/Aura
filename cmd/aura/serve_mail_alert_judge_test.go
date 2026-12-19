@@ -3,10 +3,16 @@ package main
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/chetto1983/aura/internal/agui"
+	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/decide"
+	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mailalert"
 )
 
@@ -62,14 +68,53 @@ func TestTheMailAlertSettingsAreKeptForThePerson(t *testing.T) {
 	}
 }
 
-// A switch that fails (the mail cannot be marked seen) saves none of the settings sent with it.
-func TestAFailedSwitchSavesNoneOfTheSettingsSentWithIt(t *testing.T) {
-	alerts := alertSwitch(&fakeAlertTasks{}, &fakeMarker{err: errors.New("gofer down")})
+// The settings are written before the switch: a switch-on cannot be undone, so settings that fail
+// must leave the alerts as they were, and a switch that fails keeps the settings already written.
+func TestTheSettingsAreWrittenBeforeTheSwitch(t *testing.T) {
+	sentence, on := "clienti", true
+	change := agui.MailAlertChange{Enabled: &on, Sentence: &sentence, Memory: &on}
+
+	tasks, marker := &fakeAlertTasks{}, &fakeMarker{}
+	alerts := alertSwitch(tasks, marker)
+	alerts.settings = &fakeAlertSettings{err: errors.New("postgres down")}
+	if _, err := alerts.Apply(context.Background(), alertOwner, change); err == nil || marker.marks != 0 || len(tasks.created) != 0 {
+		t.Fatalf("err %v, marked %d, created %d", err, marker.marks, len(tasks.created))
+	}
+
+	alerts = alertSwitch(&fakeAlertTasks{}, &fakeMarker{err: errors.New("gofer down")})
 	settings := &fakeAlertSettings{}
 	alerts.settings = settings
-	sentence, on := "clienti", true
-	_, err := alerts.Apply(context.Background(), alertOwner, agui.MailAlertChange{Enabled: &on, Sentence: &sentence, Memory: &on})
-	if err == nil || settings.got.Sentence != "" || settings.got.Memory {
+	if _, err := alerts.Apply(context.Background(), alertOwner, change); err == nil || settings.got.Sentence != sentence || !settings.got.Memory {
 		t.Fatalf("err %v, kept %+v", err, settings.got)
+	}
+}
+
+// The arms read the library document_search reads and the memory the turn preload reads: a library
+// that could not be built is said once at boot, not taken in silence as a library with no
+// documents, and with nothing behind either arm each says it is not configured.
+func TestTheMailAlertArmsReadTheRuntimesLibraryAndMemory(t *testing.T) {
+	pool, err := pgxpool.New(context.Background(), "postgres://unused:unused@127.0.0.1:1/unused")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	logs := captureLogs(t)
+	chat := &chatEnv{pool: pool, cfg: &config.Config{}, toolHandles: runtimeToolHandles{
+		Documents:     &documentLibrary{retrievalErr: errors.New("arcadedb is not configured")},
+		MemoryContext: newMemoryContextProvider(nil, defaultPreloadTopK, time.Second),
+	}}
+	ticker, ok := mailAlertHandler(chat).Watch.(mailAlertTicker)
+	if !ok {
+		t.Fatal("no ticker")
+	}
+	if got := strings.Count(logs(), "the document library could not be built"); got != 1 || !strings.Contains(logs(), "arcadedb is not configured") {
+		t.Fatalf("warned %d times: %s", got, logs())
+	}
+	ctx := identityctx.WithIdentityID(context.Background(), alertOwner)
+	if _, err := ticker.watch.Documents(ctx, "fattura", time.Now()); !errors.Is(err, mailalert.ErrNotConfigured) {
+		t.Fatalf("documents: %v", err)
+	}
+	if _, err := ticker.watch.Memory(ctx, "anna@example.com", time.Now()); !errors.Is(err, mailalert.ErrNotConfigured) {
+		t.Fatalf("memory: %v", err)
 	}
 }

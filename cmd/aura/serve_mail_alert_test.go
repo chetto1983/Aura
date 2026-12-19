@@ -235,6 +235,24 @@ func TestARouteThatCannotBeReadLeavesTheAlertsOff(t *testing.T) {
 	}
 }
 
+// Running alerts whose new route cannot be read keep reporting where they did, so the click answers
+// that they are on, as the tick does.
+func TestARunningAlertWhoseRouteCannotBeReadStaysOn(t *testing.T) {
+	tasks := &fakeAlertTasks{tasks: []cron.Task{
+		{ID: "watch", Kind: cron.KindPIMWatch, Status: "active"},
+		{ID: "alert", Kind: cron.KindMailAlert, Status: "active", NotifyRoute: "stdout"},
+	}}
+	alerts := alertSwitch(tasks, &fakeMarker{})
+	alerts.routes = mailAlertRoute{accounts: stubAccounts{err: errors.New("telegram store down")}, threads: &stubThreads{}}
+	status, err := alerts.SetEnabled(context.Background(), alertOwner, true)
+	if err != nil || !status.Enabled || tasks.moved != 0 || tasks.tasks[1].NotifyRoute != "stdout" {
+		t.Fatalf("status %+v, err %v, moved %d, task %+v", status, err, tasks.moved, tasks.tasks[1])
+	}
+	if fmt.Sprint(tasks.cancelled) != "[watch]" {
+		t.Fatalf("cancelled %v, want the watch", tasks.cancelled)
+	}
+}
+
 // m7: a click that lost its race to an off click leaves the alerts off, so the watch stays.
 func TestTheWatchStaysWhenTheAlertsEndUpOff(t *testing.T) {
 	tasks := &fakeAlertTasks{

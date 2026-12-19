@@ -218,7 +218,8 @@ func buildBaseRegistryWithHandles(
 	// manifest always lists it (Spec reads no dependency); with no pool it fails
 	// loudly at call time rather than being silently absent, which is how the
 	// upload->chat regression happened once already.
-	documentSearch := &tools.DocumentSearch{Library: newDocumentLibrary(taskStorePool(ts), cfg)}
+	handles.Documents = newDocumentLibrary(taskStorePool(ts), cfg)
+	documentSearch := &tools.DocumentSearch{Library: handles.Documents}
 	if fields := newRuntimeDocumentFields(cfg, "document_search"); fields != nil {
 		documentSearch.Fields = fields
 	}

@@ -89,17 +89,23 @@ func mailAlertAnswers(chat *chatEnv) *mailalert.Store {
 	return mailalert.NewStore(chat.pool)
 }
 
-// mailAlertHandler is the tick's handler: the watch with the person's settings, the `memory` mount
-// and the document library as its arms, and the decision route read per tick. Without a database
-// it answers each tick with an error.
+// mailAlertHandler is the tick's handler: the watch with the person's settings, and as its arms
+// the memory the turn preload reads, whatever name its recipe was installed under, and the library
+// document_search reads; the decision route is read per tick. Without a database it answers each
+// tick with an error.
 func mailAlertHandler(chat *chatEnv) handlers.MailAlertHandler {
 	watch := newMailAlertWatch(chat)
 	if watch == nil {
 		return handlers.MailAlertHandler{}
 	}
+	library := chat.toolHandles.Documents
+	if library != nil && library.retrievalErr != nil {
+		slog.Warn("mail alerts: the document library could not be built, the documents arm reads nothing",
+			"error", library.retrievalErr)
+	}
 	watch.Settings = mailalert.NewStore(chat.pool)
-	watch.Memory = boundedLookup(memoryArmLookup(mountCaller{host: chat.mountHost(memoryServerName)}))
-	watch.Documents = boundedLookup(documentArmLookup(newDocumentLibrary(chat.pool, chat.cfg)))
+	watch.Memory = boundedLookup(memoryArmLookup(mountCaller{host: chat.toolHandles.MemoryContext.mountedClient}))
+	watch.Documents = boundedLookup(documentArmLookup(library))
 	return handlers.MailAlertHandler{Watch: mailAlertTicker{
 		watch: watch, route: mailAlertDecideRoute(chat),
 		client: decide.Client{HTTP: &http.Client{Timeout: mailAlertDecideTimeout}},
@@ -184,18 +190,20 @@ func (m *mailAlert) task(ctx context.Context, identityID string) (cron.Task, boo
 	return tasks[0], true, nil
 }
 
-// Apply sets what the person changed, the switch first: it is the write that reaches Gofer and can
-// fail, and a failure there saves nothing. The settings follow in one transaction, so the next tick
-// asks with them all.
+// Apply sets what the person changed, the settings first, in one transaction, and the switch last.
+// Switching on cannot be undone: it marks the inbox seen and stops the old watch and digest, so a
+// settings write failing after it would answer an error with the alerts sending mail to the route,
+// the consent the person believes they did not give. A switch that fails after the settings answers
+// the error with the settings kept, which the next read shows.
 func (m *mailAlert) Apply(ctx context.Context, identityID string, change agui.MailAlertChange) (agui.MailAlertStatus, error) {
-	if change.Enabled != nil {
-		if _, err := m.SetEnabled(ctx, identityID, *change.Enabled); err != nil {
-			return agui.MailAlertStatus{}, err
-		}
-	}
 	if change.Sentence != nil || change.Memory != nil || change.Documents != nil {
 		kept := mailalert.Change{Sentence: change.Sentence, Memory: change.Memory, Documents: change.Documents}
 		if err := m.settings.Apply(ctx, identityID, kept); err != nil {
+			return agui.MailAlertStatus{}, err
+		}
+	}
+	if change.Enabled != nil {
+		if _, err := m.SetEnabled(ctx, identityID, *change.Enabled); err != nil {
 			return agui.MailAlertStatus{}, err
 		}
 	}
@@ -220,9 +228,10 @@ func (m *mailAlert) Status(ctx context.Context, identityID string) (agui.MailAle
 // SetEnabled marks the last two days seen before the task can tick, so switching on alerts nothing
 // already in the inbox; a mark that fails leaves the alerts off. An active task is not marked
 // again: what arrived since its last tick is still to be judged. Each switch-on moves the task to
-// where the person's mail reports now. The state is read again after: a second click that lost
-// its race finds what the first one left, and only alerts that ended up on stop the old watch and
-// digest, so the person is not told the same mail twice.
+// where the person's mail reports now; a running task whose new route cannot be read stays on
+// where it reported, and the click answers that it is on, which it is. The state is read again
+// after: a second click that lost its race finds what the first one left, and only alerts that
+// ended up on stop the old watch and digest, so the person is not told the same mail twice.
 func (m *mailAlert) SetEnabled(ctx context.Context, identityID string, on bool) (agui.MailAlertStatus, error) {
 	task, found, err := m.task(ctx, identityID)
 	if err != nil {
@@ -230,7 +239,9 @@ func (m *mailAlert) SetEnabled(ctx context.Context, identityID string, on bool) 
 	}
 	switch {
 	case on && found && task.Status == "active":
-		err = m.reroute(ctx, identityID, task)
+		if err := m.reroute(ctx, identityID, task); err != nil {
+			slog.Warn("mail alerts: the route could not be moved, the alerts report where they did", "error", err)
+		}
 	case on:
 		err = m.switchOn(ctx, identityID, task, found)
 	case found && task.Status == "active":
