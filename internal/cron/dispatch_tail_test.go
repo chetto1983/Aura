@@ -11,9 +11,9 @@ func TestDispatchReminderFiresInQuietHours(t *testing.T) {
 	comp := &fakeCompleter{}
 	notif := &captureNotifier{}
 	d, c := newDispatchFor(t, h, KindReminder, DispatchDeps{
-		Store:      comp,
-		Notifier:   notif,
-		QuietHours: func(string, string) bool { return true },
+		Store:         comp,
+		Notifier:      notif,
+		QuietHoursEnd: alwaysQuiet,
 	})
 
 	task := Task{ID: "t6", Kind: KindReminder, Payload: []byte(`{"text":"take your meds"}`), NotifyRoute: "whatsapp"}

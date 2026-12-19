@@ -98,9 +98,7 @@ func (d *Dispatch) expireLapsed(ctx context.Context, task Task) {
 		if err != nil {
 			return // Retry before closing the original conversation's pause.
 		}
-		if d.deferNotification(task, nil) {
-			notifyAfter, _ = d.deferredUntil(task)
-		}
+		notifyAfter, _ = d.deferral(task, nil)
 	}
 	closed := PauseNone
 	if d.deps.LapsedPauseCloser != nil {

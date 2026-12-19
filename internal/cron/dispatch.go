@@ -387,11 +387,7 @@ func (d *Dispatch) notify(ctx context.Context, task Task, runID, summary string,
 		text = failureText(task, runErr, summary)
 	}
 
-	if d.deferNotification(task, runErr) {
-		notifyAfter := time.Now().UTC()
-		if end, ok := d.deferredUntil(task); ok {
-			notifyAfter = end
-		}
+	if notifyAfter, deferred := d.deferral(task, runErr); deferred {
 		if err := d.insertPendingNotification(ctx, task, runID, text, buttons, notifyAfter, "pending", ""); err != nil {
 			slog.Warn("persist deferred scheduler notification", "task", task.ID, "run", runID, "err", err)
 		}
@@ -415,22 +411,12 @@ func (d *Dispatch) notify(ctx context.Context, task Task, runID, summary string,
 	return err
 }
 
-func (d *Dispatch) deferNotification(task Task, runErr error) bool {
-	return runErr == nil && task.Kind != KindReminder &&
-		!scoring.RequiresImmediateAlert(d.taskTier(task), d.deps.AlertThreshold) && d.deferred(task)
-}
-
-// deferred reports whether a non-destructive notification should defer for this task
-// under its person's own quiet hours (D-23). A nil QuietHours predicate never defers.
-func (d *Dispatch) deferred(task Task) bool {
-	if d.deps.QuietHours == nil {
-		return false
-	}
-	return d.deps.QuietHours(task.IdentityID, task.TZ)
-}
-
-func (d *Dispatch) deferredUntil(task Task) (time.Time, bool) {
-	if d.deps.QuietHoursEnd == nil {
+// deferral returns the instant a notice of this task waits for, under its person's own quiet
+// hours (D-23); false sends it now. A failure, a reminder and an immediate alert are never held,
+// and none of them reads the window. A nil QuietHoursEnd never defers.
+func (d *Dispatch) deferral(task Task, runErr error) (time.Time, bool) {
+	if runErr != nil || task.Kind == KindReminder || d.deps.QuietHoursEnd == nil ||
+		scoring.RequiresImmediateAlert(d.taskTier(task), d.deps.AlertThreshold) {
 		return time.Time{}, false
 	}
 	return d.deps.QuietHoursEnd(task.IdentityID, task.TZ)

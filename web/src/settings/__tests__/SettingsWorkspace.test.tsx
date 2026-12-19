@@ -70,6 +70,9 @@ function stubFetch(capabilities: readonly string[], { authula = false, configFai
       if (url.includes('/api/profile')) {
         return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
       }
+      if (url.includes('/api/quiet-hours')) {
+        return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
+      }
       return Promise.resolve(
         new Response(JSON.stringify({ restart_required: false, settings: [] }), { status: 200 }),
       );
@@ -227,6 +230,19 @@ describe('SettingsWorkspace', () => {
     renderWorkspace();
     await screen.findByRole('button', { name: 'Model routing' });
     expect(screen.queryByRole('heading', { name: 'Your ChatGPT account' })).toBeNull();
+  });
+
+  it('puts «Do not disturb» on the profile pane, for a member and an admin alike', async () => {
+    stubFetch(MEMBER);
+    const member = renderWorkspace();
+    expect(await screen.findByRole('switch', { name: 'Do not disturb' })).toBeTruthy();
+    member.unmount();
+
+    stubFetch(ADMIN);
+    renderWorkspace();
+    expect(await screen.findByRole('switch', { name: 'Do not disturb' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Telegram' }));
+    expect(screen.queryByRole('switch', { name: 'Do not disturb' })).toBeNull();
   });
 
   it('falls back to a visible pane when the remembered one is admin-only', async () => {

@@ -707,6 +707,12 @@ type Querier interface {
 	ListUserTurnAttachments(ctx context.Context, conversationID pgtype.UUID) ([]ListUserTurnAttachmentsRow, error)
 	ListWorkerSteers(ctx context.Context, arg ListWorkerSteersParams) ([]AuraSteerQueue, error)
 	LockConversationForTurnAppend(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error)
+	// The person's notices held by quiet hours, with their task's zone, locked so two saves of the
+	// window take turns, in one order so they never deadlock. A held notice is a pending row not yet due: only the quiet-hours deferral
+	// writes a pending row due later. A send that failed waits on its backoff as a failed row, and a
+	// delivered or undeliverable row is done; neither is held. pending_notifications carries no RLS
+	// (a daemon table, 0087), so the identity predicate is the scope.
+	LockHeldQuietNotices(ctx context.Context, identityID string) ([]LockHeldQuietNoticesRow, error)
 	// Acquire this in a separate statement before the guarded insert. A lock inside
 	// that insert would retain a snapshot taken before waiting and race the cap.
 	// https://www.postgresql.org/docs/18/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS
@@ -887,6 +893,8 @@ type Querier interface {
 	// idempotency key -- a second sweep pass, or a sweep racing an operator's late answer
 	// that already un-parked the row, resolves zero rows.
 	ResolveIngestionJobAwaitingInput(ctx context.Context, arg ResolveIngestionJobAwaitingInputParams) (int64, error)
+	// Moves one held notice to the instant the person's new window gives it.
+	RestampHeldQuietNotice(ctx context.Context, arg RestampHeldQuietNoticeParams) error
 	// Reactivate a paused task at the next fire the caller computed from now, clearing the
 	// failure count that may have paused it and any retry it was waiting for. Returns rows
 	// affected: a task that is not paused misses, and so does one paused for its consent, which a

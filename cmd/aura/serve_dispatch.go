@@ -126,14 +126,12 @@ func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, swe
 	}
 
 	notifier := newSchedulerNotifier(chat.cfg, chat.reg)
-	quietDuring, quietEnd := quietHoursPredicates(chat, store)
 	return cron.NewDispatch(hmap, cron.DispatchDeps{
 		Store:          store,
 		Notifier:       notifier,
 		AlertThreshold: scoring.Risky,
 		// Each person's own "Non disturbare", read at every notice (D-23).
-		QuietHours:    quietDuring,
-		QuietHoursEnd: quietEnd,
+		QuietHoursEnd: quietHoursEnd(chat, store),
 		// The registry satisfies both exact-conversation and explicit Telegram delivery.
 		ChannelDeliverer: reg,
 		// An alert's answer buttons go out through the channel that shows them.

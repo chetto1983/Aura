@@ -264,9 +264,9 @@ func TestDestructiveNoticeIgnoresQuietHours(t *testing.T) {
 	comp := &fakeCompleter{}
 	notif := &captureNotifier{}
 	d, c := newDispatchFor(t, h, KindAgentJob, DispatchDeps{
-		Store:      comp,
-		Notifier:   notif,
-		QuietHours: func(string, string) bool { return true }, // pretend it's always quiet hours
+		Store:         comp,
+		Notifier:      notif,
+		QuietHoursEnd: alwaysQuiet, // pretend it's always quiet hours
 	})
 
 	task := Task{ID: "t4", Kind: KindAgentJob, Payload: []byte(`{"goal":"drop the staging db"}`), NotifyRoute: "whatsapp"}
@@ -285,9 +285,9 @@ func TestDispatchQuietHoursDefersNonDestructive(t *testing.T) {
 	comp := &fakeCompleter{}
 	notif := &captureNotifier{}
 	d, c := newDispatchFor(t, h, KindAgentJob, DispatchDeps{
-		Store:      comp,
-		Notifier:   notif,
-		QuietHours: func(string, string) bool { return true },
+		Store:         comp,
+		Notifier:      notif,
+		QuietHoursEnd: alwaysQuiet,
 	})
 
 	task := Task{ID: "t5", Kind: KindAgentJob, Payload: []byte(`{"goal":"summarize the news"}`), NotifyRoute: "whatsapp"}
@@ -310,9 +310,8 @@ func TestDispatchQuietHoursPersistsPendingNotification(t *testing.T) {
 	notif := &captureNotifier{}
 	end := time.Date(2026, 6, 10, 7, 30, 0, 0, time.UTC)
 	d, c := newDispatchFor(t, h, KindAgentJob, DispatchDeps{
-		Store:      store,
-		Notifier:   notif,
-		QuietHours: func(string, string) bool { return true },
+		Store:    store,
+		Notifier: notif,
 		QuietHoursEnd: func(string, string) (time.Time, bool) {
 			return end, true
 		},

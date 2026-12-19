@@ -45,6 +45,14 @@ func quietAt(reader QuietWindowReader, at time.Time) QuietHours {
 	return QuietHours{Reader: reader, Now: func() time.Time { return at }}
 }
 
+func quietNow(q QuietHours, identityID string) bool {
+	_, ok := q.End(identityID, "UTC")
+	return ok
+}
+
+// alwaysQuiet holds every notice it is asked about until now: due at the next sweep.
+func alwaysQuiet(string, string) (time.Time, bool) { return time.Now().UTC(), true }
+
 func TestQuietWindowWrapsMidnight(t *testing.T) {
 	t.Parallel()
 	night := &windowsOf{windows: map[string]QuietWindow{personA: mustWindow(t, "22:00", "07:00")}}
@@ -71,9 +79,6 @@ func TestQuietWindowWrapsMidnight(t *testing.T) {
 			end, ok := q.End(personA, "UTC")
 			if ok != !c.end.IsZero() || !end.Equal(c.end) {
 				t.Fatalf("End at %s = %s, %v; want %s", c.at.Format("15:04"), end, ok, c.end)
-			}
-			if q.During(personA, "UTC") != ok {
-				t.Fatalf("During disagrees with End at %s", c.at.Format("15:04"))
 			}
 		})
 	}
@@ -139,7 +144,7 @@ func TestQuietHoursAreThePersonsOwn(t *testing.T) {
 	}{{personA, true}, {personB, false}} {
 		channel := &buttonChannel{}
 		deps := DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel,
-			QuietHours: quiet.During, QuietHoursEnd: quiet.End}
+			QuietHoursEnd: quiet.End}
 		task := alertTask(RouteTelegram, 7)
 		task.IdentityID, task.TZ = c.person, "UTC"
 		store := dispatchOffer(t, offering(), deps, task)
@@ -173,7 +178,7 @@ func TestQuietHoursReadFailureDelivers(t *testing.T) {
 	task := alertTask(RouteTelegram, 7)
 	task.IdentityID = personA
 	store := dispatchOffer(t, offering(), DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel,
-		QuietHours: quiet.During, QuietHoursEnd: quiet.End}, task)
+		QuietHoursEnd: quiet.End}, task)
 	if len(store.inserted) != 0 || !slices.Equal(channel.calls, []string{"buttons 7"}) {
 		t.Fatalf("rows %+v, pushes %v; want the notice now", store.inserted, channel.calls)
 	}
@@ -188,15 +193,15 @@ func TestQuietHoursAreReadAtEveryNotice(t *testing.T) {
 	t.Parallel()
 	reader := &windowsOf{windows: map[string]QuietWindow{}}
 	quiet := quietAt(reader, time.Date(2026, 6, 4, 23, 30, 0, 0, time.UTC))
-	if quiet.During(personA, "UTC") {
+	if quietNow(quiet, personA) {
 		t.Fatal("quiet before any window was set")
 	}
 	reader.windows[personA] = mustWindow(t, "22:00", "07:00")
-	if !quiet.During(personA, "UTC") {
+	if !quietNow(quiet, personA) {
 		t.Fatal("a window set is not seen at the next notice")
 	}
 	delete(reader.windows, personA)
-	if quiet.During(personA, "UTC") || len(reader.reads) != 3 {
+	if quietNow(quiet, personA) || len(reader.reads) != 3 {
 		t.Fatalf("turned off, still quiet; reads %v", reader.reads)
 	}
 }
@@ -207,7 +212,7 @@ func TestQuietHoursOfNoPersonAreNone(t *testing.T) {
 	reader := &windowsOf{windows: map[string]QuietWindow{}}
 	quiet := quietAt(reader, time.Date(2026, 6, 4, 23, 30, 0, 0, time.UTC))
 	for _, id := range []string{"", "local"} {
-		if quiet.During(id, "UTC") {
+		if quietNow(quiet, id) {
 			t.Fatalf("%q is quiet", id)
 		}
 	}
@@ -217,7 +222,8 @@ func TestQuietHoursOfNoPersonAreNone(t *testing.T) {
 }
 
 // The sweep delivers a deferred notice when its stored end comes, with no second look at the
-// window: turning quiet hours off does not hurry it, and a window set later does not hold it.
+// window: saving the window is what moves a held notice (SetQuietWindow re-stamps it), so the
+// sweep only reads the stamp.
 func TestTheSweepDeliversAtTheStoredEnd(t *testing.T) {
 	t.Parallel()
 	channel := &buttonChannel{}
@@ -227,7 +233,7 @@ func TestTheSweepDeliversAtTheStoredEnd(t *testing.T) {
 	reader := &windowsOf{windows: map[string]QuietWindow{personA: mustWindow(t, "00:00", "23:59")}}
 	quiet := quietAt(reader, time.Date(2026, 6, 4, 12, 0, 0, 0, time.UTC))
 	d := NewDispatch(nil, DispatchDeps{Store: sweep, NotificationStore: sweep, Notifier: &captureNotifier{},
-		ChannelDeliverer: channel, ButtonDeliverer: channel, QuietHours: quiet.During, QuietHoursEnd: quiet.End})
+		ChannelDeliverer: channel, ButtonDeliverer: channel, QuietHoursEnd: quiet.End})
 	if err := d.sweepNotifications(context.Background()); err != nil {
 		t.Fatalf("sweep: %v", err)
 	}

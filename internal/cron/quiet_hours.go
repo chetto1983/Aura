@@ -79,22 +79,27 @@ func (w QuietWindow) endAround(now time.Time) (time.Time, bool) {
 	return time.Time{}, false
 }
 
+// endIn returns the instant the window holding now ends on tz's wall clock, in UTC; false when now
+// is outside it. An unknown zone reads as UTC, as the scheduler's own clock does.
+func (w QuietWindow) endIn(tz string, now time.Time) (time.Time, bool) {
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
+		loc = time.UTC
+	}
+	end, ok := w.endAround(now.In(loc))
+	return end.UTC(), ok
+}
+
 // QuietWindowReader reads a person's window; ok=false when they set none.
 type QuietWindowReader interface {
 	QuietWindow(ctx context.Context, identityID string) (QuietWindow, bool, error)
 }
 
-// QuietHours answers the dispatcher's two predicates from the person's own row. Now defaults to
+// QuietHours answers the dispatcher's QuietHoursEnd from the person's own row. Now defaults to
 // time.Now.
 type QuietHours struct {
 	Reader QuietWindowReader
 	Now    func() time.Time
-}
-
-// During reports whether the person is inside their window now, on tz's wall clock.
-func (q QuietHours) During(identityID, tz string) bool {
-	_, ok := q.End(identityID, tz)
-	return ok
 }
 
 // End returns the instant the person's current window ends. A task with no person (a system
@@ -114,14 +119,9 @@ func (q QuietHours) End(identityID, tz string) (time.Time, bool) {
 	if !ok {
 		return time.Time{}, false
 	}
-	loc, err := time.LoadLocation(tz)
-	if err != nil {
-		loc = time.UTC
-	}
 	now := time.Now
 	if q.Now != nil {
 		now = q.Now
 	}
-	end, ok := window.endAround(now().In(loc))
-	return end.UTC(), ok
+	return window.endIn(tz, now())
 }

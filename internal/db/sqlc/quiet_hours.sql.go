@@ -37,6 +37,64 @@ func (q *Queries) GetIdentityQuietHours(ctx context.Context, identityID pgtype.U
 	return i, err
 }
 
+const lockHeldQuietNotices = `-- name: LockHeldQuietNotices :many
+SELECT n.id, COALESCE(t.tz, '') AS tz
+FROM aura.pending_notifications AS n
+LEFT JOIN aura.agent_job_runs AS r ON r.id = n.run_id
+LEFT JOIN aura.scheduler_tasks AS t ON t.id = r.task_id
+WHERE n.identity_id = $1 AND n.status = 'pending' AND n.notify_after > now()
+ORDER BY n.id
+FOR UPDATE OF n
+`
+
+type LockHeldQuietNoticesRow struct {
+	ID pgtype.UUID `json:"id"`
+	Tz string      `json:"tz"`
+}
+
+// The person's notices held by quiet hours, with their task's zone, locked so two saves of the
+// window take turns, in one order so they never deadlock. A held notice is a pending row not yet due: only the quiet-hours deferral
+// writes a pending row due later. A send that failed waits on its backoff as a failed row, and a
+// delivered or undeliverable row is done; neither is held. pending_notifications carries no RLS
+// (a daemon table, 0087), so the identity predicate is the scope.
+func (q *Queries) LockHeldQuietNotices(ctx context.Context, identityID string) ([]LockHeldQuietNoticesRow, error) {
+	rows, err := q.db.Query(ctx, lockHeldQuietNotices, identityID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockHeldQuietNoticesRow{}
+	for rows.Next() {
+		var i LockHeldQuietNoticesRow
+		if err := rows.Scan(&i.ID, &i.Tz); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const restampHeldQuietNotice = `-- name: RestampHeldQuietNotice :exec
+UPDATE aura.pending_notifications
+SET notify_after = $1, updated_at = now()
+WHERE id = $2 AND identity_id = $3 AND status = 'pending'
+`
+
+type RestampHeldQuietNoticeParams struct {
+	NotifyAfter pgtype.Timestamptz `json:"notify_after"`
+	ID          pgtype.UUID        `json:"id"`
+	IdentityID  string             `json:"identity_id"`
+}
+
+// Moves one held notice to the instant the person's new window gives it.
+func (q *Queries) RestampHeldQuietNotice(ctx context.Context, arg RestampHeldQuietNoticeParams) error {
+	_, err := q.db.Exec(ctx, restampHeldQuietNotice, arg.NotifyAfter, arg.ID, arg.IdentityID)
+	return err
+}
+
 const setIdentityQuietHours = `-- name: SetIdentityQuietHours :exec
 INSERT INTO aura.identity_quiet_hours (identity_id, start_min, end_min)
 VALUES ($1, $2, $3)
