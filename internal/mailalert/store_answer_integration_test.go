@@ -67,6 +67,9 @@ func TestTheLedgerKeepsThePersonsAnswer(t *testing.T) {
 	if got := readFeedback(t, pool, owner, refused.Key); got == nil || *got != FeedbackUseful {
 		t.Fatalf("feedback on the refused mail's alert %v", got)
 	}
+	if seen, err := store.Seen(ctx, owner, []Key{refused.Key}); err != nil || !seen[refused.Key] {
+		t.Fatalf("a refused mail is settled, never asked again: %v, %v", seen, err)
+	}
 	for name, c := range map[string]struct {
 		identity string
 		ref      int64
