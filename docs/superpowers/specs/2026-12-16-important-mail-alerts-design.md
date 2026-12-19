@@ -1,6 +1,7 @@
 # Important-mail alerts: a small watch on Gofer
 
-Status: design, 2026-12-16. Replaces the PIM watch (`pim_watch`, `pim_digest`), prd.md §15
+Status: live on the lab VM since 2026-12-19 (plan 2 closed; the live week runs from 2026-12-19).
+Designed 2026-12-16. Replaces the PIM watch (`pim_watch`, `pim_digest`), prd.md §15
 "Mail watch". Related: [2026-12-02-gofer-replaces-pim-design.md](2026-12-02-gofer-replaces-pim-design.md)
 (§8, the PIM retires), [2026-11-03-decision-model-labels-design.md](2026-11-03-decision-model-labels-design.md)
 (the decision model this design keeps).
@@ -127,7 +128,9 @@ One scheduler task kind, `mail_alert`, one task per identity (not per account), 
 (the scheduler's floor). The scheduler's quiet hours (`internal/cron/dispatch.go`) defer delivery as
 they do for every task. **Quiet hours are per person (operator, 2026-12-18):** they were one env var
 for the whole appliance, off on the lab VM and invisible in the cockpit; each person now sets
-"Non disturbare" in Impostazioni (plan 2, Task 3b). A tick:
+"Non disturbare" in Impostazioni (plan 2, Task 3b). Saving the window re-stamps the notices it
+holds: switched off, they go at once (operator, 2026-12-19); moved, they wait for the new end.
+Measured on the lab VM 2026-12-19: a held alert left 7 s after the switch went off. A tick:
 
 1. **Read new mail.** Call Gofer's tools on the identity's `mail` mount, as
    `internal/agent/mcptools/address_book.go` does: the inbox of every account, newest first, back to
@@ -193,6 +196,19 @@ As LibreChat's schedules do: if Gofer needs a person to re-authorize, the tick s
 says so; if Gofer or the model is merely unreachable, the tick ends transient and a single alert
 fires after an hour of failures (the PIM watch's `failingAlarmAfter`, kept). The decision model
 failing for one mail leaves it unjudged for the next tick, never silently "no".
+
+**Measured 2026-12-19 (operator ruling, plan 2 Task 4):** Gofer cannot tell an expired
+authorization from any other read failure (its account list carries only a sync error, no auth
+flag), so there is no instant "re-authorize" alert. An account that fails to read feeds its own
+one-hour clock, and after an hour one alarm names it: "Non riesco a leggere l'account <kind> dalle
+HH:MM: se continua, riautorizzalo in Posta". Gofer itself unreachable, stopped or hung (a read that
+ends on the tick's deadline), and the decision model unreachable, feed the job-wide hour the same
+way. The alarm is an ordinary notice, so quiet hours defer it. After the first failed decide call a
+tick stops asking the model, so an outage costs about 12 attempts an hour. Checked live on the lab
+VM (verification file, Task 4): Gofer stopped and then frozen for an hour gave one alarm and, on
+recovery, the backlog mail alerted once. What it does not prove: a single failing account next to
+working ones, and the model outage, are proven by tests only. Cost: an expired token is told an hour
+late.
 
 ### The measurement (gates the model)
 
@@ -261,8 +277,8 @@ retirement.
   on.
 - **The PIM watch while both exist.** Switching the new alerts on cancels the identity's
   `pim_watch` and `pim_digest` tasks; the switch starts off and does not inherit `cloud_decide`.
-- **Several accounts.** If one account needs re-authorization, the others still alert, and one
-  alert names that account once.
+- **Several accounts.** If one account cannot be read, the others still alert, and after an hour
+  one alarm names that account once (see Failures, 2026-12-19).
 - **A mail the model could not judge** is retried every tick while it is inside the 2-day window,
   then dropped with a ledger line. After an outage an important mail is still alerted, with its
   age. An alert deferred by quiet hours is delivered when they end, as the scheduler does today.
