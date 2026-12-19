@@ -89,7 +89,8 @@ func modelWatch(g *fakeGofer, ledger *fakeLedger, now time.Time, d *tickDecider,
 func tick(t *testing.T, w *Watch) Outcome {
 	t.Helper()
 	out, err := w.Tick(context.Background(), tickOwner)
-	if err != nil {
+	// A tick whose every decision call failed is transient (failure.go): its rows are written all the same.
+	if err != nil && !errors.Is(err, ErrUnreachable) {
 		t.Fatalf("Tick: %v", err)
 	}
 	return out

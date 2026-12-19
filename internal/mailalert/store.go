@@ -74,7 +74,7 @@ func (s *Store) Record(ctx context.Context, identityID string, rows []Row) (map[
 			if err != nil {
 				return err
 			}
-			refs[r.Key] = ref.Int64
+			refs[r.Key] = ref
 		}
 		return nil
 	})

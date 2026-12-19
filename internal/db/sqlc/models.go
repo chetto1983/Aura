@@ -493,7 +493,7 @@ type AuraMailAlertLedger struct {
 	Tagged      bool               `json:"tagged"`
 	Feedback    pgtype.Text        `json:"feedback"`
 	JudgedAt    pgtype.Timestamptz `json:"judged_at"`
-	Ref         pgtype.Int8        `json:"ref"`
+	Ref         int64              `json:"ref"`
 }
 
 type AuraMailAlertSettings struct {
@@ -507,6 +507,9 @@ type AuraMailAlertSettings struct {
 	TagsReadAt      pgtype.Timestamptz `json:"tags_read_at"`
 	ModelCalls      int32              `json:"model_calls"`
 	ModelCallsSince pgtype.Timestamptz `json:"model_calls_since"`
+	FailingSince    pgtype.Timestamptz `json:"failing_since"`
+	FailingAlarmed  bool               `json:"failing_alarmed"`
+	AlarmedAccounts []string           `json:"alarmed_accounts"`
 }
 
 // Append-only MCP-config-mutation audit ledger (Phase 29, MCPW-02). aura_app has SELECT+INSERT only; UPDATE/DELETE raise via a row trigger and TRUNCATE via a statement trigger (Pitfall 3). One immutable row per MCP config mutation, written inside the mutation db.WithTx.

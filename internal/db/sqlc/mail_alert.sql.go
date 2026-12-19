@@ -19,7 +19,7 @@ WHERE identity_id = $2 AND ref = $3 AND verdict IN ('alerted', 'baseline_cap_ale
 type AnswerMailAlertParams struct {
 	Feedback   pgtype.Text `json:"feedback"`
 	IdentityID pgtype.UUID `json:"identity_id"`
-	Ref        pgtype.Int8 `json:"ref"`
+	Ref        int64       `json:"ref"`
 }
 
 // The person's answer on one of their alerts; the last press wins. No row means the ref is not an
@@ -30,6 +30,38 @@ func (q *Queries) AnswerMailAlert(ctx context.Context, arg AnswerMailAlertParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const claimMailAlertFailingAlarm = `-- name: ClaimMailAlertFailingAlarm :one
+UPDATE aura.mail_alert_settings SET failing_alarmed = true
+WHERE identity_id = $1 AND failing_since IS NOT NULL AND failing_since <= $2 AND NOT failing_alarmed
+RETURNING failing_since
+`
+
+type ClaimMailAlertFailingAlarmParams struct {
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	Due        pgtype.Timestamptz `json:"due"`
+}
+
+// The one alarm of a stretch of failures that began at or before @due. The UPDATE re-checks its WHERE
+// on the row's latest version, so two ticks racing claim it once between them: no row means it was
+// already told, or the stretch is younger than the hour.
+func (q *Queries) ClaimMailAlertFailingAlarm(ctx context.Context, arg ClaimMailAlertFailingAlarmParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, claimMailAlertFailingAlarm, arg.IdentityID, arg.Due)
+	var failing_since pgtype.Timestamptz
+	err := row.Scan(&failing_since)
+	return failing_since, err
+}
+
+const clearMailAlertFailing = `-- name: ClearMailAlertFailing :exec
+UPDATE aura.mail_alert_settings SET failing_since = NULL, failing_alarmed = false
+WHERE identity_id = $1 AND (failing_since IS NOT NULL OR failing_alarmed)
+`
+
+// A tick read the mail and the model did not fail: the stretch is over, and a later one may alarm again.
+func (q *Queries) ClearMailAlertFailing(ctx context.Context, identityID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, clearMailAlertFailing, identityID)
+	return err
 }
 
 const dropMailAlertUnjudged = `-- name: DropMailAlertUnjudged :execrows
@@ -63,7 +95,7 @@ func (q *Queries) GetMailAlertKnownAccounts(ctx context.Context, identityID pgty
 }
 
 const getMailAlertSettings = `-- name: GetMailAlertSettings :one
-SELECT identity_id, sentence, memory, documents, threshold, updated_at, known_accounts, tags_read_at, model_calls, model_calls_since FROM aura.mail_alert_settings WHERE identity_id = $1
+SELECT identity_id, sentence, memory, documents, threshold, updated_at, known_accounts, tags_read_at, model_calls, model_calls_since, failing_since, failing_alarmed, alarmed_accounts FROM aura.mail_alert_settings WHERE identity_id = $1
 `
 
 func (q *Queries) GetMailAlertSettings(ctx context.Context, identityID pgtype.UUID) (AuraMailAlertSettings, error) {
@@ -80,6 +112,9 @@ func (q *Queries) GetMailAlertSettings(ctx context.Context, identityID pgtype.UU
 		&i.TagsReadAt,
 		&i.ModelCalls,
 		&i.ModelCallsSince,
+		&i.FailingSince,
+		&i.FailingAlarmed,
+		&i.AlarmedAccounts,
 	)
 	return i, err
 }
@@ -104,6 +139,17 @@ type LearnMailAlertAccountsParams struct {
 func (q *Queries) LearnMailAlertAccounts(ctx context.Context, arg LearnMailAlertAccountsParams) error {
 	_, err := q.db.Exec(ctx, learnMailAlertAccounts, arg.IdentityID, arg.Accounts)
 	return err
+}
+
+const lockMailAlertAlarmedAccounts = `-- name: LockMailAlertAlarmedAccounts :one
+SELECT alarmed_accounts FROM aura.mail_alert_settings WHERE identity_id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockMailAlertAlarmedAccounts(ctx context.Context, identityID pgtype.UUID) ([]string, error) {
+	row := q.db.QueryRow(ctx, lockMailAlertAlarmedAccounts, identityID)
+	var alarmed_accounts []string
+	err := row.Scan(&alarmed_accounts)
+	return alarmed_accounts, err
 }
 
 const mailAlertPool = `-- name: MailAlertPool :many
@@ -206,6 +252,24 @@ func (q *Queries) MailAlertScored(ctx context.Context, arg MailAlertScoredParams
 	return items, nil
 }
 
+const markMailAlertFailing = `-- name: MarkMailAlertFailing :exec
+INSERT INTO aura.mail_alert_settings AS s (identity_id, failing_since)
+VALUES ($1, $2)
+ON CONFLICT (identity_id) DO UPDATE SET failing_since = COALESCE(s.failing_since, EXCLUDED.failing_since)
+`
+
+type MarkMailAlertFailingParams struct {
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	Now        pgtype.Timestamptz `json:"now"`
+}
+
+// The mail or the model failed this tick: the stretch of failures starts now unless one is already
+// running, creating the person's settings row with its defaults if they never chose.
+func (q *Queries) MarkMailAlertFailing(ctx context.Context, arg MarkMailAlertFailingParams) error {
+	_, err := q.db.Exec(ctx, markMailAlertFailing, arg.IdentityID, arg.Now)
+	return err
+}
+
 const pruneMailAlertLedger = `-- name: PruneMailAlertLedger :exec
 DELETE FROM aura.mail_alert_ledger WHERE identity_id = $1 AND received_at < $2
 `
@@ -254,7 +318,7 @@ type RecordMailAlertRowParams struct {
 // A settled verdict is never rewritten, so marking the inbox seen again leaves an alerted mail
 // alerted. Only an unjudged row takes the new verdict. The row's ref comes back only when this
 // write landed: no row means another tick settled the mail first.
-func (q *Queries) RecordMailAlertRow(ctx context.Context, arg RecordMailAlertRowParams) (pgtype.Int8, error) {
+func (q *Queries) RecordMailAlertRow(ctx context.Context, arg RecordMailAlertRowParams) (int64, error) {
 	row := q.db.QueryRow(ctx, recordMailAlertRow,
 		arg.IdentityID,
 		arg.Account,
@@ -268,7 +332,7 @@ func (q *Queries) RecordMailAlertRow(ctx context.Context, arg RecordMailAlertRow
 		arg.Subject,
 		arg.Lead,
 	)
-	var ref pgtype.Int8
+	var ref int64
 	err := row.Scan(&ref)
 	return ref, err
 }
@@ -309,6 +373,24 @@ func (q *Queries) SeenMailAlertRows(ctx context.Context, arg SeenMailAlertRowsPa
 		return nil, err
 	}
 	return items, nil
+}
+
+const setMailAlertAlarmedAccounts = `-- name: SetMailAlertAlarmedAccounts :exec
+INSERT INTO aura.mail_alert_settings (identity_id, alarmed_accounts)
+VALUES ($1, $2::text[])
+ON CONFLICT (identity_id) DO UPDATE SET alarmed_accounts = EXCLUDED.alarmed_accounts
+`
+
+type SetMailAlertAlarmedAccountsParams struct {
+	IdentityID pgtype.UUID `json:"identity_id"`
+	Accounts   []string    `json:"accounts"`
+}
+
+// The accounts named as needing re-authorization, creating the person's settings row with its
+// defaults if they never chose.
+func (q *Queries) SetMailAlertAlarmedAccounts(ctx context.Context, arg SetMailAlertAlarmedAccountsParams) error {
+	_, err := q.db.Exec(ctx, setMailAlertAlarmedAccounts, arg.IdentityID, arg.Accounts)
+	return err
 }
 
 const setMailAlertSentence = `-- name: SetMailAlertSentence :exec
@@ -355,6 +437,24 @@ ON CONFLICT (identity_id) DO UPDATE SET tags_read_at = now()
 // The day's tag pass ran, creating the person's settings row with its defaults if they never chose.
 func (q *Queries) StampMailAlertTags(ctx context.Context, identityID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, stampMailAlertTags, identityID)
+	return err
+}
+
+const stampMailAlertTagsAt = `-- name: StampMailAlertTagsAt :exec
+INSERT INTO aura.mail_alert_settings (identity_id, tags_read_at)
+VALUES ($1, $2)
+ON CONFLICT (identity_id) DO UPDATE SET tags_read_at = EXCLUDED.tags_read_at
+`
+
+type StampMailAlertTagsAtParams struct {
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	At         pgtype.Timestamptz `json:"at"`
+}
+
+// The day's tag pass failed: it is due again at @at, not at the next tick. Creates the person's
+// settings row with its defaults if they never chose.
+func (q *Queries) StampMailAlertTagsAt(ctx context.Context, arg StampMailAlertTagsAtParams) error {
+	_, err := q.db.Exec(ctx, stampMailAlertTagsAt, arg.IdentityID, arg.At)
 	return err
 }
 

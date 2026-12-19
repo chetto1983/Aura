@@ -38,6 +38,10 @@ func (m Mail) key() string { return m.Account + "/" + m.ID }
 // AccountError is one account that could not be read. Kind is its provider, never its address.
 type AccountError struct {
 	Kind string
+	// Account is Gofer's id of the account, kept to tell which one was named. Reauth is Gofer's own
+	// word that its last sync failed, which only the person can mend.
+	Account string
+	Reauth  bool
 }
 
 const (
@@ -48,6 +52,8 @@ const (
 	dayFilterSlack = 24 * time.Hour
 	// leadRunes is how much of a body the decision model reads.
 	leadRunes = 600
+	// taggedWindow is how many days of mail one read of the tagged mail takes.
+	taggedWindow = 14 * 24 * time.Hour
 	// cutMark is what Gofer's mcpTruncate appends to a body it cut; it is not the mail's text.
 	cutMark = "\n[…]"
 )
@@ -222,12 +228,12 @@ func eachAccount(ctx context.Context, c Caller, read func(wireAccount) ([]Mail, 
 	var got accountsRead
 	for _, a := range accounts {
 		if a.SyncError != "" {
-			got.failed = append(got.failed, AccountError{Kind: a.Provider})
+			got.failed = append(got.failed, AccountError{Kind: a.Provider, Account: a.ID, Reauth: true})
 			continue
 		}
 		mails, err := read(a)
 		if err != nil {
-			got.failed = append(got.failed, AccountError{Kind: a.Provider})
+			got.failed = append(got.failed, AccountError{Kind: a.Provider, Account: a.ID})
 			continue
 		}
 		for i := range mails {
@@ -303,28 +309,41 @@ func newest(ctx context.Context, c Caller, n int) ([]Mail, []AccountError, error
 
 // Tagged is the mail of every folder but Spam and Trash that carries tag, received in [from, to].
 // Gofer has no tag filter; the rows list their tags, so this reads the dates and filters.
+//
+// It reads taggedWindow days at a time, each window with its own page bound, so sixty days of a busy
+// mailbox never end in "more than 50 pages". A window takes the mail from its start up to, not
+// including, its end; the last one includes it, so a mail on an edge is read once.
 func Tagged(ctx context.Context, c Caller, tag string, from, to time.Time) ([]Mail, error) {
-	args := map[string]any{
-		"folder_id": "all", "by_message": true,
-		"after":  from.Add(-dayFilterSlack).UTC().Format(time.DateOnly),
-		"before": to.Add(dayFilterSlack).UTC().Format(time.DateOnly),
-	}
 	var out []Mail
-	err := readPages(ctx, c, "list_messages", args, func(m wireMessage) (bool, error) {
-		if !hasTag(m.Tags, tag) {
+	for start := from; !start.After(to); start = start.Add(taggedWindow) {
+		end, last := start.Add(taggedWindow), false
+		if !end.Before(to) {
+			end, last = to, true
+		}
+		args := map[string]any{
+			"folder_id": "all", "by_message": true,
+			"after":  start.Add(-dayFilterSlack).UTC().Format(time.DateOnly),
+			"before": end.Add(dayFilterSlack).UTC().Format(time.DateOnly),
+		}
+		err := readPages(ctx, c, "list_messages", args, func(m wireMessage) (bool, error) {
+			if !hasTag(m.Tags, tag) {
+				return true, nil
+			}
+			got, err := toMail(m)
+			if err != nil {
+				return false, err
+			}
+			if !got.Received.Before(start) && (got.Received.Before(end) || last && !got.Received.After(end)) {
+				out = append(out, got)
+			}
 			return true, nil
-		}
-		got, err := toMail(m)
+		})
 		if err != nil {
-			return false, err
+			return nil, err
 		}
-		if !got.Received.Before(from) && !got.Received.After(to) {
-			out = append(out, got)
+		if last {
+			break
 		}
-		return true, nil
-	})
-	if err != nil {
-		return nil, err
 	}
 	newestFirst(out)
 	return out, nil

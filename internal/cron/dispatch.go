@@ -388,11 +388,13 @@ func (d *Dispatch) notify(ctx context.Context, task Task, runID, summary string,
 	}
 
 	if notifyAfter, deferred := d.deferral(task, runErr); deferred {
-		if err := d.insertPendingNotification(ctx, task, runID, text, buttons, notifyAfter, "pending", ""); err != nil {
-			slog.Warn("persist deferred scheduler notification", "task", task.ID, "run", runID, "err", err)
+		err := d.insertPendingNotification(ctx, task, runID, text, buttons, notifyAfter, "pending", "")
+		if err == nil {
+			slog.Info("notification deferred to quiet-hours window end", "task", task.ID)
+			return nil
 		}
-		slog.Info("notification deferred to quiet-hours window end", "task", task.ID)
-		return nil
+		// A notice that cannot be kept for later is told now: quiet hours are not worth losing it.
+		slog.Error("persist deferred scheduler notification, delivering now", "task", task.ID, "run", runID, "err", err)
 	}
 	// Prefer the origin channel (R4/R7): a reminder set in a Telegram DM lands back
 	// in that DM. deliverToOrigin returns true when delivery is the channel's concern

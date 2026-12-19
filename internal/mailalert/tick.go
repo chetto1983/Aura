@@ -52,7 +52,7 @@ type alert struct {
 // day's tag pass when it ran, and retune the threshold the person's marks moved to, or "failed".
 type tally struct {
 	inbox, fresh, alerted, quiet, list, unjudged, asked, capped, dropped int
-	tags, retune                                                         string
+	tags, retune, model, down                                            string
 	failing                                                              []string
 }
 
@@ -78,7 +78,7 @@ func (t tally) String() string {
 		failing = strings.Join(t.failing, ", ")
 	}
 	var optional strings.Builder
-	for _, field := range []struct{ name, value string }{{"tags", t.tags}, {"retune", t.retune}} {
+	for _, field := range []struct{ name, value string }{{"tags", t.tags}, {"retune", t.retune}, {"model", t.model}, {"down", t.down}} {
 		if field.value != "" {
 			optional.WriteString(" " + field.name + "=" + field.value)
 		}
@@ -112,6 +112,10 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 	}
 	read, err := inboxSince(ctx, w.Mail, now.Add(-inboxLookback))
 	if err != nil {
+		return w.unreachable(ctx, identityID, now, &t, err)
+	}
+	named, err := w.Ledger.NameAccounts(ctx, identityID, reauthAccounts(read.failed))
+	if err != nil {
 		return Outcome{}, err
 	}
 	known, err := w.Ledger.Known(ctx, identityID)
@@ -133,7 +137,16 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 	}
 	told := written(alerts, refs)
 	t.alerted = len(told)
-	return Outcome{Notice: notice(told, now, w.zone(write, identityID)), Buttons: answers(told), Summary: t.String()}, nil
+	alarm, transient := w.failures(write, identityID, now, read, m)
+	out := Outcome{
+		Notice:  join(notice(told, now, w.zone(write, identityID)), reauthNotice(read.failed, named), alarm),
+		Buttons: answers(told),
+	}
+	out.Summary = t.String()
+	if transient != "" && out.Notice == "" {
+		return out, fmt.Errorf("%w (%s)", ErrUnreachable, transient)
+	}
+	return out, nil
 }
 
 // written is the alerts whose rows this tick wrote, each with its ref. A row another tick settled

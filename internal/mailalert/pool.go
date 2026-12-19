@@ -2,6 +2,7 @@ package mailalert
 
 import (
 	"context"
+	"log/slog"
 	"time"
 )
 
@@ -61,15 +62,21 @@ func examplesFor(pool []Marked, m Mail) []Example {
 }
 
 // tagPass reads the avviso tags of the last 60 days at most once a day, and returns its summary
-// line, "" when it was not due. It never fails the tick: a pass that fails is not stamped, so the
-// next tick runs it again, and the alerts go on with the pool they have.
+// line, "" when it was not due. It never fails the tick, and it has tagPassBudget of the run: a pass
+// that fails is not stamped as read, but it is due again only after tagRetryAfter, and the alerts go
+// on with the pool they have.
 func (w *Watch) tagPass(ctx context.Context, identityID string, s Settings, now time.Time) string {
 	if now.Sub(s.TagsReadAt) < tagPassEvery {
 		return ""
 	}
-	unread, err := w.readTags(ctx, identityID, now)
+	pass, cancel := context.WithTimeout(ctx, tagPassBudget)
+	defer cancel()
+	unread, err := w.readTags(pass, identityID, now)
 	switch {
 	case err != nil:
+		if err := w.Ledger.DeferTags(ctx, identityID, now.Add(tagRetryAfter)); err != nil {
+			slog.Warn("mail alerts: the tag pass could not be deferred", "error", err)
+		}
 		return tagsFailed
 	case unread > 0:
 		return tagsPartial

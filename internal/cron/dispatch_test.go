@@ -547,3 +547,20 @@ func failedContains(xs []struct {
 	}
 	return false
 }
+
+// M-2: a deferred notice whose pending row cannot be written is delivered now, not lost.
+func TestDispatchQuietHoursInsertFailureDeliversNow(t *testing.T) {
+	t.Parallel()
+	h := &fakeHandler{meta: HandlerMeta{Kind: KindAgentJob}, summary: "routine summary"}
+	store := &fakeNotificationStore{insertErr: errors.New("postgres is down")}
+	notif := &captureNotifier{}
+	d, c := newDispatchFor(t, h, KindAgentJob, DispatchDeps{Store: store, Notifier: notif, QuietHoursEnd: alwaysQuiet})
+
+	task := Task{ID: "t5d", Kind: KindAgentJob, Payload: []byte(`{"goal":"summarize the news"}`), NotifyRoute: "whatsapp"}
+	if err := d.Dispatch(context.Background(), task, c); err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if len(notif.texts) != 1 || notif.texts[0] != "routine summary" {
+		t.Fatalf("a notice that could not be deferred was lost: %v", notif.texts)
+	}
+}

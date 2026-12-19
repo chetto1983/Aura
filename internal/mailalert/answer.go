@@ -62,7 +62,7 @@ func (s *Store) Answer(ctx context.Context, identityID string, ref int64, useful
 	err := s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
 		var err error
 		n, err = q.AnswerMailAlert(ctx, sqlc.AnswerMailAlertParams{
-			IdentityID: id, Ref: pgtype.Int8{Int64: ref, Valid: true}, Feedback: pgtype.Text{String: feedback, Valid: true},
+			IdentityID: id, Ref: ref, Feedback: pgtype.Text{String: feedback, Valid: true},
 		})
 		return err
 	})

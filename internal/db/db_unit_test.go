@@ -424,8 +424,10 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0178 counts the mail alerts' decision calls of the person's day, answered or not.
 	// 0179 keeps the person's answer on an alert, a short ref per ledger row, and a notice's buttons.
 	// 0180 keeps each person's "Non disturbare" window.
-	if head != 180 {
-		t.Fatalf("MigrationHead=%d, want embedded head 180", head)
+	// 0181 keeps what the mail alerts remember of their failures: when they began, whether the alarm
+	// was told, the accounts named as needing re-authorization.
+	if head != 181 {
+		t.Fatalf("MigrationHead=%d, want embedded head 181", head)
 	}
 }
 

@@ -84,6 +84,10 @@ type model struct {
 	day               time.Time
 	capped            bool
 	asked             int
+	// failures are the decision calls that failed and answered the ones that were answered, class
+	// the last failure's: the tick's summary names it, and an hour of them alarms.
+	failures, answered int
+	class              string
 }
 
 // model reads what the tick asks with. It runs the day's tag pass first, so its marks are in the
@@ -145,6 +149,9 @@ func (w *Watch) judge(ctx context.Context, fresh []Mail, m *model, t *tally) ([]
 	}
 	if m != nil {
 		t.asked = m.asked
+		if m.failures > 0 {
+			t.model = m.class
+		}
 	}
 	return rows, alerts
 }
@@ -228,11 +235,7 @@ func (m *model) ask(ctx context.Context, x Context, mail Mail, text Text) (float
 	if err := m.take(ctx); err != nil {
 		return 0, err
 	}
-	answer, err := m.decide(ctx, state, q)
-	if err != nil {
-		return 0, err
-	}
-	return alertProbability(answer)
+	return m.answer(ctx, state, q)
 }
 
 // take counts the decision call about to start: only with askMargin of the run left, and only

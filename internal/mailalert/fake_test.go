@@ -19,6 +19,7 @@ type fakeGofer struct {
 	sentFolders          map[string][]map[string]any
 	read                 map[string]map[string]any
 	failList             map[string]bool
+	failAccounts         bool
 	syncs                int
 	failRead, failSearch bool
 	// failAll fails the listing of every folder, which the tag pass reads; allReads counts it.
@@ -35,6 +36,9 @@ func (f *fakeGofer) Call(_ context.Context, tool string, args map[string]any) (s
 	f.calls[tool]++
 	switch tool {
 	case "list_accounts":
+		if f.failAccounts {
+			return "", fmt.Errorf("gofer unreachable")
+		}
 		return js(map[string]any{"accounts": f.accounts}), nil
 	case "list_folders":
 		return js(map[string]any{"folders": f.folders}), nil

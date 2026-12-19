@@ -42,7 +42,11 @@ type Row struct {
 // Record writes rows, never rewriting a settled one, and returns the refs of the rows it wrote;
 // Prune drops rows of mail received before before. Scored is the mail the person marked that the
 // model gave a probability, which the threshold is tuned on. Known is the accounts whose inbox the alerts already settled once, and Learn adds to
-// them: an account they do not know has a backlog, not news.
+// them: an account they do not know has a backlog, not news. Fail notes a tick that could not read
+// the mail or ask the model, and says whether it is the one that tells the alarm: the failures have
+// run for after, and no tick has told it yet. ClearFailing ends the run of failures. NameAccounts
+// keeps the accounts named as needing re-authorization and returns those newly so; DeferTags makes
+// the day's tag pass due again at retryAt.
 type Ledger interface {
 	Seen(ctx context.Context, identityID string, keys []Key) (map[Key]bool, error)
 	Record(ctx context.Context, identityID string, rows []Row) (map[Key]int64, error)
@@ -53,5 +57,9 @@ type Ledger interface {
 	TakeModelCall(ctx context.Context, identityID string, day time.Time) (bool, error)
 	MarkTagged(ctx context.Context, identityID string, keys []Key) error
 	DropUnjudged(ctx context.Context, identityID string, before time.Time) (int, error)
+	Fail(ctx context.Context, identityID string, now time.Time, after time.Duration) (alarm bool, err error)
+	ClearFailing(ctx context.Context, identityID string) error
+	NameAccounts(ctx context.Context, identityID string, failing []string) (added []string, err error)
+	DeferTags(ctx context.Context, identityID string, retryAt time.Time) error
 	Scored(ctx context.Context, identityID string, since time.Time) ([]Scored, error)
 }

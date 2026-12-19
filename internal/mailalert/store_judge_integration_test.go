@@ -230,7 +230,7 @@ func TestTheTickJudgesOnWhatTheLedgerKeeps(t *testing.T) {
 	}
 	w := &Watch{Mail: g, CRM: &fakeCRM{}, Ledger: store, Settings: store, Now: func() time.Time { return now }}
 	w.Decide = (&tickDecider{err: errors.New("route down")}).decide
-	if out, err := w.Tick(ctx, owner); err != nil || out.Notice != "" || !strings.Contains(out.Summary, "unjudged=2 ") || !strings.Contains(out.Summary, "tags=read ") {
+	if out, err := w.Tick(ctx, owner); !errors.Is(err, ErrUnreachable) || out.Notice != "" || !strings.Contains(out.Summary, "unjudged=2 ") || !strings.Contains(out.Summary, "tags=read ") {
 		t.Fatalf("first tick: %+v, %v", out, err)
 	}
 	if got, ok := readRow(t, pool, owner, Key{Account: "a1", MessageID: "1"}); !ok || got.verdict != "unjudged" || got.probability != nil || *got.subject != "Offerta 1" {

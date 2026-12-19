@@ -108,3 +108,40 @@ WHERE identity_id = @identity_id AND received_at >= @since AND probability IS NO
 INSERT INTO aura.mail_alert_settings (identity_id, threshold)
 VALUES (@identity_id, @threshold)
 ON CONFLICT (identity_id) DO UPDATE SET threshold = EXCLUDED.threshold, updated_at = now();
+
+-- name: MarkMailAlertFailing :exec
+-- The mail or the model failed this tick: the stretch of failures starts now unless one is already
+-- running, creating the person's settings row with its defaults if they never chose.
+INSERT INTO aura.mail_alert_settings AS s (identity_id, failing_since)
+VALUES (@identity_id, @now)
+ON CONFLICT (identity_id) DO UPDATE SET failing_since = COALESCE(s.failing_since, EXCLUDED.failing_since);
+
+-- name: ClaimMailAlertFailingAlarm :one
+-- The one alarm of a stretch of failures that began at or before @due. The UPDATE re-checks its WHERE
+-- on the row's latest version, so two ticks racing claim it once between them: no row means it was
+-- already told, or the stretch is younger than the hour.
+UPDATE aura.mail_alert_settings SET failing_alarmed = true
+WHERE identity_id = @identity_id AND failing_since IS NOT NULL AND failing_since <= @due AND NOT failing_alarmed
+RETURNING failing_since;
+
+-- name: ClearMailAlertFailing :exec
+-- A tick read the mail and the model did not fail: the stretch is over, and a later one may alarm again.
+UPDATE aura.mail_alert_settings SET failing_since = NULL, failing_alarmed = false
+WHERE identity_id = @identity_id AND (failing_since IS NOT NULL OR failing_alarmed);
+
+-- name: LockMailAlertAlarmedAccounts :one
+SELECT alarmed_accounts FROM aura.mail_alert_settings WHERE identity_id = @identity_id FOR UPDATE;
+
+-- name: SetMailAlertAlarmedAccounts :exec
+-- The accounts named as needing re-authorization, creating the person's settings row with its
+-- defaults if they never chose.
+INSERT INTO aura.mail_alert_settings (identity_id, alarmed_accounts)
+VALUES (@identity_id, @accounts::text[])
+ON CONFLICT (identity_id) DO UPDATE SET alarmed_accounts = EXCLUDED.alarmed_accounts;
+
+-- name: StampMailAlertTagsAt :exec
+-- The day's tag pass failed: it is due again at @at, not at the next tick. Creates the person's
+-- settings row with its defaults if they never chose.
+INSERT INTO aura.mail_alert_settings (identity_id, tags_read_at)
+VALUES (@identity_id, @at)
+ON CONFLICT (identity_id) DO UPDATE SET tags_read_at = EXCLUDED.tags_read_at;

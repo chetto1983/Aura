@@ -84,6 +84,10 @@ type Querier interface {
 	// worker can run concurrently against the SAME table without ever stealing
 	// each other's lease (Phase 51, SWARM-09).
 	ClaimIngestionJobs(ctx context.Context, arg ClaimIngestionJobsParams) ([]ClaimIngestionJobsRow, error)
+	// The one alarm of a stretch of failures that began at or before @due. The UPDATE re-checks its WHERE
+	// on the row's latest version, so two ticks racing claim it once between them: no row means it was
+	// already told, or the stretch is younger than the hour.
+	ClaimMailAlertFailingAlarm(ctx context.Context, arg ClaimMailAlertFailingAlarmParams) (pgtype.Timestamptz, error)
 	ClaimMediaJobDelivery(ctx context.Context, arg ClaimMediaJobDeliveryParams) (AuraMediaJob, error)
 	ClaimMessageDraftSend(ctx context.Context, arg ClaimMessageDraftSendParams) (AuraMessageDrafts, error)
 	ClaimPIMWatchLabelDescriptions(ctx context.Context, identityID pgtype.UUID) (int64, error)
@@ -96,6 +100,8 @@ type Querier interface {
 	ClearActiveMCPProfile(ctx context.Context) error
 	ClearExpiredReplayBody(ctx context.Context, arg ClearExpiredReplayBodyParams) (int64, error)
 	ClearGatewayToolPolicy(ctx context.Context, arg ClearGatewayToolPolicyParams) (int64, error)
+	// A tick read the mail and the model did not fail: the stretch is over, and a later one may alarm again.
+	ClearMailAlertFailing(ctx context.Context, identityID pgtype.UUID) error
 	// An answer clears the last failure. It touches only a row that holds one, so a tick with nothing
 	// to clear writes nothing.
 	ClearPIMWatchDecideFailure(ctx context.Context, arg ClearPIMWatchDecideFailureParams) error
@@ -714,6 +720,7 @@ type Querier interface {
 	// pending_notifications carries no RLS (a daemon table, 0087), so the identity predicate is the
 	// scope.
 	LockHeldQuietNotices(ctx context.Context, identityID string) ([]LockHeldQuietNoticesRow, error)
+	LockMailAlertAlarmedAccounts(ctx context.Context, identityID pgtype.UUID) ([]string, error)
 	// Acquire this in a separate statement before the guarded insert. A lock inside
 	// that insert would retain a snapshot taken before waiting and race the cap.
 	// https://www.postgresql.org/docs/18/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS
@@ -738,6 +745,9 @@ type Querier interface {
 	MarkFanoutNudged(ctx context.Context, arg MarkFanoutNudgedParams) ([]MarkFanoutNudgedRow, error)
 	MarkIdentityMCPOAuthRefused(ctx context.Context, arg MarkIdentityMCPOAuthRefusedParams) error
 	MarkInterruptedMessageDraftUncertain(ctx context.Context, arg MarkInterruptedMessageDraftUncertainParams) (AuraMessageDrafts, error)
+	// The mail or the model failed this tick: the stretch of failures starts now unless one is already
+	// running, creating the person's settings row with its defaults if they never chose.
+	MarkMailAlertFailing(ctx context.Context, arg MarkMailAlertFailingParams) error
 	MarkMessageDraftOutcome(ctx context.Context, arg MarkMessageDraftOutcomeParams) (AuraMessageDrafts, error)
 	// A row outlives its push as a trail, but its text does not: a body can name a mail's sender and
 	// subject, and this table holds those only while the push waits.
@@ -846,7 +856,7 @@ type Querier interface {
 	// A settled verdict is never rewritten, so marking the inbox seen again leaves an alerted mail
 	// alerted. Only an unjudged row takes the new verdict. The row's ref comes back only when this
 	// write landed: no row means another tick settled the mail first.
-	RecordMailAlertRow(ctx context.Context, arg RecordMailAlertRowParams) (pgtype.Int8, error)
+	RecordMailAlertRow(ctx context.Context, arg RecordMailAlertRowParams) (int64, error)
 	// The decision model's last failure on an account, a class with no text. The time stays the first
 	// failure's until an answer clears it, so the cockpit can say since when the model has not answered.
 	RecordPIMWatchDecideFailure(ctx context.Context, arg RecordPIMWatchDecideFailureParams) error
@@ -946,6 +956,9 @@ type Querier interface {
 	SetConversationTitleIfNull(ctx context.Context, arg SetConversationTitleIfNullParams) error
 	SetGatewayToolPolicy(ctx context.Context, arg SetGatewayToolPolicyParams) error
 	SetIdentityQuietHours(ctx context.Context, arg SetIdentityQuietHoursParams) error
+	// The accounts named as needing re-authorization, creating the person's settings row with its
+	// defaults if they never chose.
+	SetMailAlertAlarmedAccounts(ctx context.Context, arg SetMailAlertAlarmedAccountsParams) error
 	// The person's own criterion, creating their settings row with its defaults if they never chose.
 	SetMailAlertSentence(ctx context.Context, arg SetMailAlertSentenceParams) error
 	// The threshold the person's marks tuned, creating their settings row with its defaults if they
@@ -972,6 +985,9 @@ type Querier interface {
 	StageDelegationDelivery(ctx context.Context, arg StageDelegationDeliveryParams) (AuraIngestionJobs, error)
 	// The day's tag pass ran, creating the person's settings row with its defaults if they never chose.
 	StampMailAlertTags(ctx context.Context, identityID pgtype.UUID) error
+	// The day's tag pass failed: it is due again at @at, not at the next tick. Creates the person's
+	// settings row with its defaults if they never chose.
+	StampMailAlertTagsAt(ctx context.Context, arg StampMailAlertTagsAtParams) error
 	// The switch: a cursor from now, or a resource the provider lacks or the account refuses (its
 	// last_error then says which). Nothing from a past watch of this account survives it.
 	StartPIMWatchCursor(ctx context.Context, arg StartPIMWatchCursorParams) error
