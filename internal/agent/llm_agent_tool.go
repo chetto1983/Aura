@@ -100,6 +100,9 @@ type toolRunResult struct {
 	// Held marks the synthetic answer of a call that never ran: held behind a parked one
 	// (parkRoundSiblings), or not started because the run had stopped.
 	Held bool
+	// Executed marks a call that reached its tool: not an unknown tool, not one refused for its
+	// unloaded schema, not a hook's veto.
+	Executed bool
 	// Mutating mirrors the dispatched tool's Spec().Mutating so dispatch can flag
 	// the run as side-effecting (D-43) without re-resolving the spec.
 	Mutating bool
@@ -208,6 +211,7 @@ func (a *LlmAgent) runTool(ctx context.Context, budget *Budget, call llm.ToolCal
 		toolCtx, cancel = pausable.WithTimeout(toolCtx, d)
 		defer cancel()
 	}
+	run.Executed = true
 	res, err := a.execTool(toolCtx, tool, run.Mutating, json.RawMessage(call.Function.Arguments))
 	if err == nil {
 		// HARN-03 verification seam, disarmed unless AURA_TEST_FORCE_REPLAY_PROBE is set

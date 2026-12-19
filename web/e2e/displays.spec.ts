@@ -301,9 +301,15 @@ test.describe('Phase 26 — typed displays (desktop + mobile)', () => {
     // 737 px panel, so a wheel at the list's end scrolled the header away and left the bottom empty.
     const sse = (frames: readonly Record<string, unknown>[]) =>
       `retry: 600000\n${frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join('')}`;
+    // A line of text between calls keeps them apart: three or more calls in a row fold into one
+    // collapsed group, which would leave the list short and the test proving nothing.
     const activity = Array.from({ length: 20 }, (_, i) => {
       const id = `w-call-${String(i)}`;
+      const note = `w-note-${String(i)}`;
       return [
+        { type: 'TEXT_MESSAGE_START', messageId: note, role: 'assistant' },
+        { type: 'TEXT_MESSAGE_CONTENT', messageId: note, delta: `Looking at step ${String(i)}.` },
+        { type: 'TEXT_MESSAGE_END', messageId: note },
         { type: 'TOOL_CALL_START', toolCallId: id, toolCallName: 'document_search' },
         { type: 'TOOL_CALL_ARGS', toolCallId: id, delta: `{"query":"query ${String(i)}"}` },
         { type: 'TOOL_CALL_END', toolCallId: id },
@@ -342,13 +348,30 @@ test.describe('Phase 26 — typed displays (desktop + mobile)', () => {
     const pane = page.locator('section', {
       has: page.getByRole('heading', { name: 'Agent activity' }),
     });
-    await expect(pane.getByText('query 19')).toBeAttached({ timeout: 15000 });
-    const [paneHeight, panelHeight, panelScroll] = await pane.evaluate((section) => {
-      const panel = section.closest('aside')?.parentElement ?? section;
-      return [section.scrollHeight, panel.clientHeight, panel.scrollHeight];
+    await expect(pane.getByText('Looking at step 19.', { exact: true })).toBeAttached({
+      timeout: 15000,
     });
-    expect(paneHeight).toBeLessThanOrEqual(panelHeight);
-    expect(panelScroll).toBeLessThanOrEqual(panelHeight);
+    // The panel's scroller is the nearest ancestor that scrolls: the side panel on a desktop, the
+    // drawer on a phone. One pixel of slack absorbs fractional device pixel ratios.
+    const [listOverflows, paneHeight, scrollerHeight, scrollerContent] = await pane.evaluate(
+      (section) => {
+        const list = section.querySelector('.overflow-y-auto');
+        let scroller = section.parentElement;
+        while (scroller !== null && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) {
+          scroller = scroller.parentElement;
+        }
+        if (list === null || scroller === null) throw new Error('pane not laid out');
+        return [
+          list.scrollHeight > list.clientHeight,
+          section.getBoundingClientRect().height,
+          scroller.clientHeight,
+          scroller.scrollHeight,
+        ] as const;
+      },
+    );
+    expect(listOverflows).toBe(true);
+    expect(paneHeight).toBeLessThanOrEqual(scrollerHeight + 1);
+    expect(scrollerContent).toBeLessThanOrEqual(scrollerHeight + 1);
   });
 
   test("a phone toolbar keeps Aura's face and state whole beside a busy team", async ({ page }) => {

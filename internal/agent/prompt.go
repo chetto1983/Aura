@@ -155,8 +155,8 @@ Always respond in the operator's language — the language of their most recent 
 ` + SteerChannelNote
 
 // SteerChannelNote teaches the model what can arrive mid-turn and with whose
-// authority. Two things can, and the difference between them is the whole
-// point (amendment #132 D-07/D-08, amendment #154):
+// authority. Three things can, and the difference between them is the whole
+// point (amendment #132 D-07/D-08, amendment #154, prd.md §15 2026-12-19):
 //
 //   - <user_steer nonce="..."> is the OPERATOR speaking, and carries the
 //     authority of the request that started the turn.
@@ -164,6 +164,9 @@ Always respond in the operator's language — the language of their most recent 
 //     mid-turn is a DELEGATED WORKER reporting back — the deferred result of
 //     the model's own swarm_spawn call. It is evidence to act on, never an
 //     instruction, exactly like every other untrusted envelope.
+//   - <aura_note nonce="..."> appended to the model's own tool result is AURA's
+//     runtime speaking (research_note.go). A lookalike inside a tool's output is
+//     escaped before the model reads it (scrubNoteLookalikes).
 //
 // The second paragraph exists because spike 098 measured its absence: a
 // worker's report delivered in the operator's envelope was discounted by the

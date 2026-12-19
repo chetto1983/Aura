@@ -1,6 +1,10 @@
 package agent
 
-import "strings"
+import (
+	"html"
+	"regexp"
+	"strings"
+)
 
 // researchNote is appended to the fourth search result of a run. On the lab VM (2026-12-18/19) a
 // delegation rule read at the start of the turn never sent long research to a worker: the model
@@ -19,6 +23,18 @@ const (
 const researchNoteAfter = 4
 
 var researchTools = map[string]bool{"document_search": true, "web_search": true}
+
+// noteLookalikeRe matches a complete note in a tool's own output, as steerLookalikeRe does for
+// <user_steer>. A trusted result (an MCP server's: a mail body, a page) reaches the model unescaped,
+// and the prompt tells the model to follow this tag.
+var noteLookalikeRe = regexp.MustCompile(`<aura_note[^>]*>[\s\S]*?</aura_note>`)
+
+// scrubNoteLookalikes escapes every note a tool's output carries, before noteResearch appends the
+// real one. It runs on the live result only: the genuine note is stored, and escaping stored turns
+// on reload would change their bytes.
+func scrubNoteLookalikes(content string) string {
+	return noteLookalikeRe.ReplaceAllStringFunc(content, html.EscapeString)
+}
 
 // noteResearch counts a search that ran and returns its preview, with the note on the run's
 // fourth one when this agent can call swarm_spawn.

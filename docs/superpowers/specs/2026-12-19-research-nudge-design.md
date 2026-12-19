@@ -1,6 +1,6 @@
 # A note after the fourth search — design
 
-Date: 2026-12-19. Status: proposed, awaiting the operator's approval.
+Date: 2026-12-19. Status: approved by the operator on 2026-12-19; built, measured on the lab VM, and kept.
 Follows: `docs/superpowers/specs/2026-12-19-document-search-lighter-results-design.md` and its
 verification file.
 
@@ -30,7 +30,7 @@ same for its iteration budget.
 ## Goals, non-goals, anti-goals
 
 - **Goal:** at the moment a turn turns into long research, the model reads one line that names the way
-  out (one worker) and can still ignore it.
+  out (one worker). The model may still answer from what it already found.
 - **Non-goal:** forcing delegation. A turn about to answer goes on as before.
 - **Non-goal:** a new budget or loop guard.
 - **Anti-goal:** blocking or slowing searches. Aura is not a prison: searches are reads.
@@ -97,7 +97,9 @@ Read-only clones, as recorded by the 2026-12-19 inventory.
   - It appends a `[SYSTEM NOTICE — iteration budget checkpoint]` line to the newest tool message, at
     most once per run.
   - It is opt-in through `budget_warning_ratio`, and it skips messages already persisted.
-  - Aura takes the place (the newest tool result), the once-per-run rule, and the plain notice.
+  - Aura takes the place (the newest tool result), and the once-per-run rule. Its plain notice was taken first and
+    went unheeded on 0489; the note now arrives in a nonce-marked `<aura_note>` tag (see "Changed after
+    the VM run").
   - Aura does not take the opt-in ratio: four is fixed, and the measurement decides whether it stays.
 - **LibreChat** (`D:/tmp/LibreChat`, `b3701195`): nothing comparable.
   - `recursionLimit` ends the turn as unfinished.
