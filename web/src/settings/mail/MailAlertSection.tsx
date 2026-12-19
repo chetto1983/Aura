@@ -143,6 +143,12 @@ function MailAlertForm({
   );
 }
 
+// oneLine is the sentence as the server keeps it (mailalert.CleanSentence): its words on one line,
+// one space apart, so a draft differing from the kept one only in spacing is not a change.
+function oneLine(text: string): string {
+  return text.trim().split(/\s+/).join(' ');
+}
+
 function SentenceField({
   stored,
   pending,
@@ -186,7 +192,7 @@ function SentenceField({
         </p>
         <Button
           type="submit"
-          disabled={pending || draft === stored}
+          disabled={pending || oneLine(draft) === stored}
           aria-busy={pending || undefined}
         >
           {t('settings.mail.alert.save')}

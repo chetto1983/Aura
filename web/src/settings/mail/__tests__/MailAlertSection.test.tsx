@@ -115,6 +115,10 @@ describe('MailAlertSection', () => {
     const field = await screen.findByLabelText('Alert me for…');
     expect(field).toHaveValue('mail di Monica');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    fireEvent.change(field, { target: { value: '  mail   di\nMonica ' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    fireEvent.change(field, { target: { value: 'mail di Monica e Luca' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
   it('has the two arms off, each saying what it sends, and writes each alone', async () => {
