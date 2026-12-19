@@ -139,8 +139,22 @@ Note: [aura-misura] rendilo più piccolo, circa metà dell'altezza attuale
 
 ## Final review fix wave (2026-12-18)
 
-**What changed.** The final whole-branch review found two Important seams; both are fixed in code and unit-tested, and **neither is measured live yet**.
+**What changed.** The final whole-branch review found two Important seams; both are fixed in code and unit-tested, then checked live (below).
 - **I1, a deep mark in a repeated card.** The picker's selector now climbs until it finds the picked element and nothing else (`querySelectorAll` returns exactly that element; the first match is not enough, since the first of several identical cards would match them all). There is no 5-level cap. Classes are dropped before levels to fit 180 characters, ids are skipped in the structural pass because a page can repeat one, and no selector is sent when no fitting path names the element alone. A pin that still has no selector packs a `Position:` line (page x, y and size) for the agent, and its marker follows the element. Measured in jsdom only: three identical cards with a `section › div › svg › g › g › rect` mark each get a selector that finds their own mark.
 - **I2, crossing the `lg` breakpoint.** The unsent pins, notes and numbering are kept above the desktop panel and the drawer, so the remount at the breakpoint finds them; going down with pins opens the drawer. Comment mode ends on the swap. Another tenant, a conversation change and a close that went through still discard them. Measured in jsdom through the real `AppShell`.
 
-**Not shown live.** A pin on a deep mark in a repeated card, and a breakpoint flip with unsent pins, have not been run on the lab VM.
+### Live check on `aura:lab-091082b7f` (2026-12-18)
+
+**Driver.** The operator's Chrome through Claude in Chrome, desktop at 1445 px CSS. New conversation 01a28908-4302-7691-b34b-2a95c3473681. The agent hand-wrote `/workspace/artifacts/schede-ripetute.html`: three identical cards, class `card`, no ids, each `section > div.card > svg > g > g > rect` with 4 bars (asset 1bbc1038, v1).
+
+| Check | Result |
+|---|---|
+| I1: a pin on the 2nd bar of the 2nd card packs `Selector: section:nth-of-type(2)>div.card>svg>g>g>rect:nth-of-type(2)` | PASS |
+| I1: on the asset's own HTML (DOMParser), that selector matches 1 of the 12 rects, index 5 (2nd card, 2nd bar); the path without the card level matches 3 | PASS |
+| I1: the agent, sent the pin, changed only that rect to red and re-sent the same path: the panel shows "v2 di 2", 11 bars blue, card 2's 2nd bar red | PASS |
+| I2 (on `aura:lab-9f679d91d`, which carries 091082b7f): a pin with a note on the desktop panel at 1920 px, then the operator restores the window to 844 px. Same page load (no reload), the drawer opens by itself with focus inside it, marker 1 on the same bar, the note intact, still "v2 di 2", comment mode off | PASS |
+| I2: in that drawer the first ✕ is held ("Hai 1 pin non inviato: ripeti per scartarlo."), the second closes it and discards the pin | PASS |
+
+**Seen during the run.** The I1 check ran on `aura:lab-091082b7f`. The I2 check needed three tries, none of them the code's fault. My second deploy hung the VM with a cold build cache (load 10, no ping); the operator hard-reset it. After every boot or Docker restart `aura.service` loops `docker compose up` on ghcr `edge`, which refuses the database (`migration tracker incompatible: version=179 want=177`, migrations 0178/0179 not pushed yet), so a lab image does not survive a restart; the unit was stopped by hand before each redeploy. An `apt upgrade` at the VM's console restarted Docker once more. A page reload during those restarts dropped the first I2 pin, which is the designed behaviour for unsent pins. Claude in Chrome could not resize a maximized or snapped window, so the operator flipped the breakpoint by hand.
+
+**Not shown live.** Crossing the breakpoint upward (drawer → desktop) with unsent pins: the window could not be maximized under the tool while the pins were alive. Touch on a real phone, as before.
