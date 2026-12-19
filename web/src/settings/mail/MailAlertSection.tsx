@@ -143,10 +143,19 @@ function MailAlertForm({
   );
 }
 
-// oneLine is the sentence as the server keeps it (mailalert.CleanSentence): its words on one line,
-// one space apart, so a draft differing from the kept one only in spacing is not a change.
+// GO_SPACE is Go's unicode.IsSpace, which the server splits on: JavaScript's \s leaves out U+0085
+// and takes in U+FEFF, which Go keeps inside a word.
+const GO_SPACE = /[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/u;
+
+// oneLine is the sentence as the server keeps it (mailalert.CleanSentence): a control character that
+// is not a space dropped, its words on one line, one space apart, so a draft differing from the kept
+// one only there is not a change.
 function oneLine(text: string): string {
-  return text.trim().split(/\s+/).join(' ');
+  return text
+    .replace(/\p{Cc}/gu, (c) => (GO_SPACE.test(c) ? c : ''))
+    .split(GO_SPACE)
+    .filter(Boolean)
+    .join(' ');
 }
 
 function SentenceField({

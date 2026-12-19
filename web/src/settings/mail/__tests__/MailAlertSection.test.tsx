@@ -117,6 +117,11 @@ describe('MailAlertSection', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     fireEvent.change(field, { target: { value: '  mail   di\nMonica ' } });
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    // The server drops a control character that is not a space, and splits on U+0085 as on a space.
+    fireEvent.change(field, { target: { value: 'mail\u0007 di\u0000 Monica' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    fireEvent.change(field, { target: { value: 'mail\u0085di Monica' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     fireEvent.change(field, { target: { value: 'mail di Monica e Luca' } });
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
