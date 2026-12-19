@@ -133,7 +133,7 @@ func TestPendingNotificationQuietHoursDispatchAndSweep(t *testing.T) {
 	h := &fakeHandler{meta: HandlerMeta{Kind: KindAgentJob}, summary: "routine summary"}
 	d := NewDispatch(map[TaskKind]Handler{KindAgentJob: h}, DispatchDeps{
 		Store: s, Notifier: notif,
-		QuietHoursEnd: func(string, string) (time.Time, bool) {
+		QuietHoursEnd: func(context.Context, string) (time.Time, bool) {
 			return notifyAfter, true
 		},
 	})

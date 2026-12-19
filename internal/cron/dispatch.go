@@ -387,7 +387,7 @@ func (d *Dispatch) notify(ctx context.Context, task Task, runID, summary string,
 		text = failureText(task, runErr, summary)
 	}
 
-	if notifyAfter, deferred := d.deferral(task, runErr); deferred {
+	if notifyAfter, deferred := d.deferral(ctx, task, runErr); deferred {
 		left, kept := d.deferPending(ctx, task, runID, text, buttons, notifyAfter)
 		if kept {
 			slog.Info("notification deferred to quiet-hours window end", "task", task.ID)
@@ -417,12 +417,12 @@ func (d *Dispatch) notify(ctx context.Context, task Task, runID, summary string,
 // deferral returns the instant a notice of this task waits for, under its person's own quiet
 // hours (D-23); false sends it now. A failure, a reminder and an immediate alert are never held,
 // and none of them reads the window. A nil QuietHoursEnd never defers.
-func (d *Dispatch) deferral(task Task, runErr error) (time.Time, bool) {
+func (d *Dispatch) deferral(ctx context.Context, task Task, runErr error) (time.Time, bool) {
 	if runErr != nil || task.Kind == KindReminder || d.deps.QuietHoursEnd == nil ||
 		scoring.RequiresImmediateAlert(d.taskTier(task), d.deps.AlertThreshold) {
 		return time.Time{}, false
 	}
-	return d.deps.QuietHoursEnd(task.IdentityID, task.TZ)
+	return d.deps.QuietHoursEnd(ctx, task.IdentityID)
 }
 
 // taskTier recomputes the risk tier at dispatch from the task's kind + payload (the

@@ -38,39 +38,31 @@ func (q *Queries) GetIdentityQuietHours(ctx context.Context, identityID pgtype.U
 }
 
 const lockHeldQuietNotices = `-- name: LockHeldQuietNotices :many
-SELECT n.id, COALESCE(t.tz, '') AS tz
-FROM aura.pending_notifications AS n
-LEFT JOIN aura.agent_job_runs AS r ON r.id = n.run_id
-LEFT JOIN aura.scheduler_tasks AS t ON t.id = r.task_id
-WHERE n.identity_id = $1 AND n.status = 'pending' AND n.notify_after > now()
-ORDER BY n.id
-FOR UPDATE OF n
+SELECT id
+FROM aura.pending_notifications
+WHERE identity_id = $1 AND status = 'pending' AND notify_after > now()
+ORDER BY id
+FOR UPDATE
 `
 
-type LockHeldQuietNoticesRow struct {
-	ID pgtype.UUID `json:"id"`
-	Tz string      `json:"tz"`
-}
-
-// The person's notices held by quiet hours, with their task's zone, locked in one order so two
-// saves of the window take turns and never deadlock. A held notice is a pending row not yet due:
-// only the quiet-hours deferral writes a pending row due later. A send that failed waits on its
-// backoff as a failed row, and a delivered or undeliverable row is done; neither is held.
-// pending_notifications carries no RLS (a daemon table, 0087), so the identity predicate is the
-// scope.
-func (q *Queries) LockHeldQuietNotices(ctx context.Context, identityID string) ([]LockHeldQuietNoticesRow, error) {
+// The person's notices held by quiet hours, locked in one order so two saves of the window take
+// turns and never deadlock. A held notice is a pending row not yet due: only the quiet-hours
+// deferral writes a pending row due later. A send that failed waits on its backoff as a failed
+// row, and a delivered or undeliverable row is done; neither is held. pending_notifications
+// carries no RLS (a daemon table, 0087), so the identity predicate is the scope.
+func (q *Queries) LockHeldQuietNotices(ctx context.Context, identityID string) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, lockHeldQuietNotices, identityID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []LockHeldQuietNoticesRow{}
+	items := []pgtype.UUID{}
 	for rows.Next() {
-		var i LockHeldQuietNoticesRow
-		if err := rows.Scan(&i.ID, &i.Tz); err != nil {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

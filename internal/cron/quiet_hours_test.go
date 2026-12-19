@@ -16,11 +16,13 @@ const (
 	personB = "0b5e8c4e-6a43-4f43-9a4c-6f7f1d1c0a02"
 )
 
-// windowsOf is a reader with each person's window, or an error for every read.
+// windowsOf keeps each person's window, or fails every read; a save records the zone it was
+// given.
 type windowsOf struct {
 	windows map[string]QuietWindow
 	err     error
 	reads   []string
+	savedIn *time.Location
 }
 
 func (f *windowsOf) QuietWindow(_ context.Context, identityID string) (QuietWindow, bool, error) {
@@ -32,6 +34,11 @@ func (f *windowsOf) QuietWindow(_ context.Context, identityID string) (QuietWind
 	return w, ok, nil
 }
 
+func (f *windowsOf) SetQuietWindow(_ context.Context, identityID string, w *QuietWindow, loc *time.Location) error {
+	f.windows[identityID], f.savedIn = *w, loc
+	return nil
+}
+
 func mustWindow(t *testing.T, start, end string) QuietWindow {
 	t.Helper()
 	w, err := ParseQuietWindow(start, end)
@@ -41,17 +48,21 @@ func mustWindow(t *testing.T, start, end string) QuietWindow {
 	return w
 }
 
-func quietAt(reader QuietWindowReader, at time.Time) QuietHours {
-	return QuietHours{Reader: reader, Now: func() time.Time { return at }}
+func quietAt(store QuietWindowStore, at time.Time) QuietHours {
+	return QuietHours{Store: store, Now: func() time.Time { return at }}
 }
 
 func quietNow(q QuietHours, identityID string) bool {
-	_, ok := q.End(identityID, "UTC")
+	_, ok := q.End(context.Background(), identityID)
 	return ok
 }
 
+func zoneOf(loc *time.Location) func(context.Context, string) *time.Location {
+	return func(context.Context, string) *time.Location { return loc }
+}
+
 // alwaysQuiet holds every notice it is asked about until now: due at the next sweep.
-func alwaysQuiet(string, string) (time.Time, bool) { return time.Now().UTC(), true }
+func alwaysQuiet(context.Context, string) (time.Time, bool) { return time.Now().UTC(), true }
 
 func TestQuietWindowWrapsMidnight(t *testing.T) {
 	t.Parallel()
@@ -76,7 +87,7 @@ func TestQuietWindowWrapsMidnight(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			q := quietAt(c.reader, c.at)
-			end, ok := q.End(personA, "UTC")
+			end, ok := q.End(context.Background(), personA)
 			if ok != !c.end.IsZero() || !end.Equal(c.end) {
 				t.Fatalf("End at %s = %s, %v; want %s", c.at.Format("15:04"), end, ok, c.end)
 			}
@@ -84,8 +95,8 @@ func TestQuietWindowWrapsMidnight(t *testing.T) {
 	}
 }
 
-// The window is the person's wall clock in the task's zone, on the days the clock jumps too.
-func TestQuietWindowFollowsTheTasksZoneAcrossDST(t *testing.T) {
+// The window is the person's wall clock in their Profile's zone, on the days the clock jumps too.
+func TestQuietWindowFollowsThePersonsZoneAcrossDST(t *testing.T) {
 	t.Parallel()
 	rome, err := time.LoadLocation("Europe/Rome")
 	if err != nil {
@@ -102,15 +113,43 @@ func TestQuietWindowFollowsTheTasksZoneAcrossDST(t *testing.T) {
 		// 2026-10-25 the clocks go back at 03:00: 07:00 CET is 06:00 UTC.
 		{"fall back", time.Date(2026, 10, 24, 23, 0, 0, 0, rome), time.Date(2026, 10, 25, 6, 0, 0, 0, time.UTC)},
 		// 21:30 UTC is 23:30 in Rome in summer: quiet there, not in UTC.
-		{"the task's zone, not UTC", time.Date(2026, 7, 1, 21, 30, 0, 0, time.UTC), time.Date(2026, 7, 2, 5, 0, 0, 0, time.UTC)},
+		{"the person's zone, not UTC", time.Date(2026, 7, 1, 21, 30, 0, 0, time.UTC), time.Date(2026, 7, 2, 5, 0, 0, 0, time.UTC)},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			end, ok := quietAt(night, c.at).End(personA, "Europe/Rome")
+			quiet := quietAt(night, c.at)
+			quiet.Zone = zoneOf(rome)
+			end, ok := quiet.End(context.Background(), personA)
 			if !ok || !end.Equal(c.end) {
 				t.Fatalf("End = %s, %v; want %s", end.UTC(), ok, c.end)
 			}
 		})
+	}
+}
+
+// The window is read on the person's Profile zone, never on the zone of the task that sent the
+// notice (operator, 2026-12-19): a task scheduled on New York's clock still waits for Rome's
+// morning, and saving the window moves held notices on the same zone.
+func TestQuietHoursAreOnThePersonsZoneNotTheTasks(t *testing.T) {
+	t.Parallel()
+	rome, err := time.LoadLocation("Europe/Rome")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := &windowsOf{windows: map[string]QuietWindow{personA: mustWindow(t, "22:00", "07:00")}}
+	// 21:30 UTC is 23:30 in Rome, quiet there, and 17:30 in New York, not quiet there.
+	quiet := quietAt(reader, time.Date(2026, 7, 1, 21, 30, 0, 0, time.UTC))
+	quiet.Zone = zoneOf(rome)
+	channel := &buttonChannel{}
+	task := alertTask(RouteTelegram, 7)
+	task.IdentityID, task.TZ = personA, "America/New_York"
+	store := dispatchOffer(t, offering(), DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel,
+		QuietHoursEnd: quiet.End}, task)
+	if want := time.Date(2026, 7, 2, 5, 0, 0, 0, time.UTC); len(store.inserted) != 1 || !store.inserted[0].NotifyAfter.Equal(want) || len(channel.calls) != 0 {
+		t.Fatalf("rows %+v, pushes %v; want one held until %s", store.inserted, channel.calls, want)
+	}
+	if err := quiet.SetQuietWindow(context.Background(), personA, &QuietWindow{Start: 60, End: 120}); err != nil || reader.savedIn != rome {
+		t.Fatalf("saved in %v, %v; want Rome", reader.savedIn, err)
 	}
 }
 

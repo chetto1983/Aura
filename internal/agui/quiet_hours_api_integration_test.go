@@ -61,8 +61,12 @@ func TestQuietHoursAPIMovesTheHeldNotices(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	person, notice := heldNotice(t, ctx, pool)
+	rome, err := time.LoadLocation("Europe/Rome")
+	if err != nil {
+		t.Fatal(err)
+	}
 	s := NewServer(&scriptedRunner{}, nil, ServerConfig{})
-	s.SetQuietHours(cron.New(pool))
+	s.SetQuietHours(cron.QuietHours{Store: cron.New(pool), Zone: func(context.Context, string) *time.Location { return rome }})
 	put := func(body string) {
 		t.Helper()
 		req := httptest.NewRequest(http.MethodPut, "/api/quiet-hours", strings.NewReader(body))
@@ -81,10 +85,6 @@ func TestQuietHoursAPIMovesTheHeldNotices(t *testing.T) {
 		return at.UTC()
 	}
 
-	rome, err := time.LoadLocation("Europe/Rome")
-	if err != nil {
-		t.Fatal(err)
-	}
 	now := time.Now().In(rome)
 	start, end := now.Add(-time.Minute).Format("15:04"), now.Add(20*time.Minute).Format("15:04")
 	put(`{"start":"` + start + `","end":"` + end + `"}`)

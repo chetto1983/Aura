@@ -60,21 +60,26 @@ func notifyAfterOf(t *testing.T, ctx context.Context, pool *pgxpool.Pool, id str
 	return at.UTC()
 }
 
-// windowAround builds a window on Rome's clock from minutes relative to now.
-func windowAround(t *testing.T, fromMinutes, toMinutes int) QuietWindow {
+func romeZone(t *testing.T) *time.Location {
 	t.Helper()
 	rome, err := time.LoadLocation("Europe/Rome")
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now().In(rome)
+	return rome
+}
+
+// windowAround builds a window on Rome's clock, the person's, from minutes relative to now.
+func windowAround(t *testing.T, fromMinutes, toMinutes int) QuietWindow {
+	t.Helper()
+	now := time.Now().In(romeZone(t))
 	minute := now.Hour()*60 + now.Minute()
 	at := func(delta int) int { return ((minute+delta)%(24*60) + 24*60) % (24 * 60) }
 	return QuietWindow{Start: at(fromMinutes), End: at(toMinutes)}
 }
 
 // Saving the window moves the notices it already holds, and only those: a window active now holds
-// them to its new end on the task's clock, a window not active now and "off" release them, and a
+// them to its new end on the person's clock, a window not active now and "off" release them, and a
 // send's backoff, a delivered row and another person's held notice stay where they were. The
 // released notice goes out on the next sweep, buttons included, from a dispatcher that never saw
 // the save.
@@ -84,6 +89,7 @@ func TestSavingQuietHoursMovesTheHeldNotices(t *testing.T) {
 	defer cancel()
 	s := New(pool)
 	a, b := newHeldFixture(t, ctx, s, pool), newHeldFixture(t, ctx, s, pool)
+	rome := romeZone(t)
 	later := time.Now().Add(8 * time.Hour).UTC().Truncate(time.Second)
 	held := a.notice(t, ctx, "pending", later)
 	backoff := a.notice(t, ctx, "failed", time.Now().Add(5*time.Minute).UTC().Truncate(time.Second))
@@ -106,24 +112,24 @@ func TestSavingQuietHoursMovesTheHeldNotices(t *testing.T) {
 	}
 
 	active := windowAround(t, -1, 15)
-	if err := s.SetQuietWindow(ctx, a.person, &active); err != nil {
+	if err := s.SetQuietWindow(ctx, a.person, &active, rome); err != nil {
 		t.Fatalf("save an active window: %v", err)
 	}
-	want, ok := active.endIn("Europe/Rome", time.Now())
+	want, ok := active.endIn(rome, time.Now())
 	if got := notifyAfterOf(t, ctx, pool, held); !ok || !got.Equal(want) {
 		t.Fatalf("held notice at %s, want the new end %s (%v)", got, want, ok)
 	}
 	stillUntouched("an active window")
 
 	moved := windowAround(t, 120, 180)
-	if err := s.SetQuietWindow(ctx, a.person, &moved); err != nil {
+	if err := s.SetQuietWindow(ctx, a.person, &moved, rome); err != nil {
 		t.Fatalf("move the window: %v", err)
 	}
 	if got := notifyAfterOf(t, ctx, pool, held); got.After(time.Now()) {
 		t.Fatalf("a window not active now still holds the notice until %s", got)
 	}
 	stillUntouched("a moved window")
-	if err := s.SetQuietWindow(ctx, a.person, &active); err != nil {
+	if err := s.SetQuietWindow(ctx, a.person, &active, rome); err != nil {
 		t.Fatalf("save the active window again: %v", err)
 	}
 	if got := notifyAfterOf(t, ctx, pool, held); got.After(time.Now()) {
@@ -131,7 +137,7 @@ func TestSavingQuietHoursMovesTheHeldNotices(t *testing.T) {
 	}
 
 	heldAgain := a.notice(t, ctx, "pending", later)
-	if err := s.SetQuietWindow(ctx, a.person, nil); err != nil {
+	if err := s.SetQuietWindow(ctx, a.person, nil, rome); err != nil {
 		t.Fatalf("turn off: %v", err)
 	}
 	if got := notifyAfterOf(t, ctx, pool, heldAgain); got.After(time.Now()) {
@@ -165,12 +171,13 @@ func TestRacingQuietHoursSavesAgreeWithTheLastWindow(t *testing.T) {
 	s := New(pool)
 	a := newHeldFixture(t, ctx, s, pool)
 	held := a.notice(t, ctx, "pending", time.Now().Add(8*time.Hour))
+	rome := romeZone(t)
 	windows := []QuietWindow{windowAround(t, -1, 20), windowAround(t, -1, 40)}
 	for round := range 10 {
 		var wg sync.WaitGroup
 		for i := range windows {
 			wg.Go(func() {
-				if err := s.SetQuietWindow(ctx, a.person, &windows[i]); err != nil {
+				if err := s.SetQuietWindow(ctx, a.person, &windows[i], rome); err != nil {
 					t.Errorf("round %d save %d: %v", round, i, err)
 				}
 			})
@@ -180,7 +187,7 @@ func TestRacingQuietHoursSavesAgreeWithTheLastWindow(t *testing.T) {
 		if err != nil || !ok {
 			t.Fatalf("round %d: window %v, %v", round, ok, err)
 		}
-		want, _ := last.endIn("Europe/Rome", time.Now())
+		want, _ := last.endIn(rome, time.Now())
 		if got := notifyAfterOf(t, ctx, pool, held); !got.Equal(want) {
 			t.Fatalf("round %d: the notice waits until %s, the last window %+v ends %s", round, got, last, want)
 		}

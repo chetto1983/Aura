@@ -713,13 +713,12 @@ type Querier interface {
 	ListUserTurnAttachments(ctx context.Context, conversationID pgtype.UUID) ([]ListUserTurnAttachmentsRow, error)
 	ListWorkerSteers(ctx context.Context, arg ListWorkerSteersParams) ([]AuraSteerQueue, error)
 	LockConversationForTurnAppend(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error)
-	// The person's notices held by quiet hours, with their task's zone, locked in one order so two
-	// saves of the window take turns and never deadlock. A held notice is a pending row not yet due:
-	// only the quiet-hours deferral writes a pending row due later. A send that failed waits on its
-	// backoff as a failed row, and a delivered or undeliverable row is done; neither is held.
-	// pending_notifications carries no RLS (a daemon table, 0087), so the identity predicate is the
-	// scope.
-	LockHeldQuietNotices(ctx context.Context, identityID string) ([]LockHeldQuietNoticesRow, error)
+	// The person's notices held by quiet hours, locked in one order so two saves of the window take
+	// turns and never deadlock. A held notice is a pending row not yet due: only the quiet-hours
+	// deferral writes a pending row due later. A send that failed waits on its backoff as a failed
+	// row, and a delivered or undeliverable row is done; neither is held. pending_notifications
+	// carries no RLS (a daemon table, 0087), so the identity predicate is the scope.
+	LockHeldQuietNotices(ctx context.Context, identityID string) ([]pgtype.UUID, error)
 	// The accounts that cannot be read, with since when, and those already named in an alarm; the row
 	// is locked, so two ticks take turns.
 	LockMailAlertAccountFailures(ctx context.Context, identityID pgtype.UUID) (LockMailAlertAccountFailuresRow, error)

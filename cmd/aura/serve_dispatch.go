@@ -132,7 +132,7 @@ func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, swe
 		Notifier:       notifier,
 		AlertThreshold: scoring.Risky,
 		// Each person's own "Non disturbare", read at every notice (D-23).
-		QuietHoursEnd: quietHoursEnd(chat, store),
+		QuietHoursEnd: quietHoursEnd(chat),
 		// The registry satisfies both exact-conversation and explicit Telegram delivery.
 		ChannelDeliverer: reg,
 		// An alert's answer buttons go out through the channel that shows them.

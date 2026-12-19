@@ -156,8 +156,8 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 		aguiServer.SetMailAlert(alerts)
 	}
 	// The person's "Non disturbare", the row the dispatcher reads at every notice.
-	if chat.pool != nil {
-		aguiServer.SetQuietHours(cron.New(chat.pool))
+	if quiet, ok := quietHours(chat); ok {
+		aguiServer.SetQuietHours(quiet)
 	}
 	// The Documenti view: the library with the fields the operator keeps on each document.
 	if fields := newRuntimeDocumentFields(chat.cfg, "documents API"); fields != nil {

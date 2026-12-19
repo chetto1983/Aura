@@ -312,7 +312,7 @@ func TestDispatchQuietHoursPersistsPendingNotification(t *testing.T) {
 	d, c := newDispatchFor(t, h, KindAgentJob, DispatchDeps{
 		Store:    store,
 		Notifier: notif,
-		QuietHoursEnd: func(string, string) (time.Time, bool) {
+		QuietHoursEnd: func(context.Context, string) (time.Time, bool) {
 			return end, true
 		},
 	})

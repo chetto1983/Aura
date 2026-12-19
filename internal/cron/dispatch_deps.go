@@ -1,6 +1,7 @@
 package cron
 
 import (
+	"context"
 	"time"
 
 	"github.com/chetto1983/aura/internal/scoring"
@@ -14,9 +15,9 @@ type DispatchDeps struct {
 	Notifier          Notifier
 	AlertThreshold    scoring.RiskTier
 	// QuietHoursEnd returns the instant the task's person's own "Non disturbare" window ends, on
-	// the task's zone's wall clock, and false outside it (quiet_hours.go, D-23). A held notice
+	// their Profile zone's wall clock, and false outside it (quiet_hours.go, D-23). A held notice
 	// keeps that instant as its durable notify_after. Nil = never quiet.
-	QuietHoursEnd func(identityID, tz string) (time.Time, bool)
+	QuietHoursEnd func(ctx context.Context, identityID string) (time.Time, bool)
 	// ChannelDeliverer projects stdout to its exact origin conversation and explicit
 	// telegram to the linked identity. The composition root adapts the channel registry.
 	ChannelDeliverer ChannelDeliverer

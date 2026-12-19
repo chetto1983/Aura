@@ -1,8 +1,9 @@
 package cron
 
 // quiet_hours.go is a person's "Non disturbare" (operator, 2026-12-18): the minutes of the day,
-// on the task's zone's wall clock, when a notice that is neither destructive nor immediate waits
-// for the window's end (D-23). Each person sets their own in Impostazioni; a person with none is
+// on the wall clock of the zone in their Profile, when a notice that is neither destructive nor
+// immediate waits for the window's end (D-23). The zone is the person's, never a task's: a task
+// runs where it was scheduled, the person sleeps where they live (operator, 2026-12-19). Each person sets their own in Impostazioni; a person with none is
 // never quiet. The window is read at every notice, never snapshotted at boot, and a window that
 // cannot be read delivers now: a notice is never lost to quiet hours.
 
@@ -19,8 +20,8 @@ import (
 // ErrQuietWindowInvalid refuses anything but two different "HH:MM" times.
 var ErrQuietWindowInvalid = errors.New("quiet hours: a window is two different HH:MM times")
 
-// quietHoursReadTimeout bounds the row read: the predicates carry no context, and a database that
-// hangs must deliver the notice rather than stall the run's completion.
+// quietHoursReadTimeout bounds the window and zone reads: a database that hangs must deliver the
+// notice rather than stall the run's completion.
 const quietHoursReadTimeout = 3 * time.Second
 
 // QuietWindow is a person's quiet hours as minutes of the day, [Start, End). Start after End wraps
@@ -79,39 +80,37 @@ func (w QuietWindow) endAround(now time.Time) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// endIn returns the instant the window holding now ends on tz's wall clock, in UTC; false when now
-// is outside it. An unknown zone reads as UTC, as the scheduler's own clock does.
-func (w QuietWindow) endIn(tz string, now time.Time) (time.Time, bool) {
-	loc, err := time.LoadLocation(tz)
-	if err != nil {
-		loc = time.UTC
-	}
+// endIn returns the instant the window holding now ends on loc's wall clock, in UTC; false when
+// now is outside it.
+func (w QuietWindow) endIn(loc *time.Location, now time.Time) (time.Time, bool) {
 	end, ok := w.endAround(now.In(loc))
 	return end.UTC(), ok
 }
 
-// QuietWindowReader reads a person's window; ok=false when they set none.
-type QuietWindowReader interface {
+// QuietWindowStore keeps a person's window; ok=false when they set none. Saving it moves the
+// notices it already holds to the window's end on loc's wall clock.
+type QuietWindowStore interface {
 	QuietWindow(ctx context.Context, identityID string) (QuietWindow, bool, error)
+	SetQuietWindow(ctx context.Context, identityID string, window *QuietWindow, loc *time.Location) error
 }
 
-// QuietHours answers the dispatcher's QuietHoursEnd from the person's own row. Now defaults to
-// time.Now.
+// QuietHours is a person's window on the zone of their Profile: the dispatcher's QuietHoursEnd and
+// the cockpit's setting. A nil Zone reads UTC; Now defaults to time.Now.
 type QuietHours struct {
-	Reader QuietWindowReader
-	Now    func() time.Time
+	Store QuietWindowStore
+	Zone  func(ctx context.Context, identityID string) *time.Location
+	Now   func() time.Time
 }
 
 // End returns the instant the person's current window ends. A task with no person (a system
-// sweep's sentinel) has no window and reads nothing; an unknown zone reads as UTC, as the
-// scheduler's own clock does.
-func (q QuietHours) End(identityID, tz string) (time.Time, bool) {
+// sweep's sentinel) has no window and reads nothing.
+func (q QuietHours) End(ctx context.Context, identityID string) (time.Time, bool) {
 	if _, err := uuid.Parse(identityID); err != nil {
 		return time.Time{}, false
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), quietHoursReadTimeout)
+	ctx, cancel := context.WithTimeout(ctx, quietHoursReadTimeout)
 	defer cancel()
-	window, ok, err := q.Reader.QuietWindow(ctx, identityID)
+	window, ok, err := q.Store.QuietWindow(ctx, identityID)
 	if err != nil {
 		slog.Warn("quiet hours unread: the notice goes out now", "identity", identityID, "err", err)
 		return time.Time{}, false
@@ -123,5 +122,23 @@ func (q QuietHours) End(identityID, tz string) (time.Time, bool) {
 	if q.Now != nil {
 		now = q.Now
 	}
-	return window.endIn(tz, now())
+	return window.endIn(q.location(ctx, identityID), now())
+}
+
+// QuietWindow is the person's window as they set it.
+func (q QuietHours) QuietWindow(ctx context.Context, identityID string) (QuietWindow, bool, error) {
+	return q.Store.QuietWindow(ctx, identityID)
+}
+
+// SetQuietWindow keeps the window (nil turns it off) and moves the notices it holds to its end on
+// the person's own wall clock.
+func (q QuietHours) SetQuietWindow(ctx context.Context, identityID string, window *QuietWindow) error {
+	return q.Store.SetQuietWindow(ctx, identityID, window, q.location(ctx, identityID))
+}
+
+func (q QuietHours) location(ctx context.Context, identityID string) *time.Location {
+	if q.Zone == nil {
+		return time.UTC
+	}
+	return q.Zone(ctx, identityID)
 }

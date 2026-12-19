@@ -49,7 +49,7 @@ func TestQuietHoursStoreRoundTrip(t *testing.T) {
 		t.Fatal("a person who never chose has a window")
 	}
 	for _, want := range []QuietWindow{mustWindow(t, "22:00", "07:00"), mustWindow(t, "00:00", "23:59")} {
-		if err := s.SetQuietWindow(ctx, a, &want); err != nil {
+		if err := s.SetQuietWindow(ctx, a, &want, time.UTC); err != nil {
 			t.Fatalf("SetQuietWindow: %v", err)
 		}
 		if got, ok := read(a); !ok || got != want {
@@ -60,7 +60,7 @@ func TestQuietHoursStoreRoundTrip(t *testing.T) {
 		t.Fatal("B reads A's window")
 	}
 	theirs := mustWindow(t, "13:00", "14:00")
-	if err := s.SetQuietWindow(ctx, b, &theirs); err != nil {
+	if err := s.SetQuietWindow(ctx, b, &theirs, time.UTC); err != nil {
 		t.Fatalf("B's own window: %v", err)
 	}
 	if got, _ := read(a); got != mustWindow(t, "00:00", "23:59") {
@@ -85,7 +85,7 @@ ON CONFLICT (identity_id) DO UPDATE SET start_min = 1`, a)
 		t.Fatal("B wrote a row for A")
 	}
 
-	if err := s.SetQuietWindow(ctx, a, nil); err != nil {
+	if err := s.SetQuietWindow(ctx, a, nil, time.UTC); err != nil {
 		t.Fatalf("turn off: %v", err)
 	}
 	if _, ok := read(a); ok {

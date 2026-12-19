@@ -38,9 +38,9 @@ func (s *Store) QuietWindow(ctx context.Context, identityID string) (QuietWindow
 // SetQuietWindow keeps the person's window (nil turns their quiet hours off) and moves the notices
 // it already holds, in one transaction: either both happen or neither does. Off, or a window that
 // is not active now, makes each held notice due now; an active window holds it until its new end,
-// on the notice's task's wall clock. A notice already released is not held again, and a row on a
-// send's retry backoff is never a held one (LockHeldQuietNotices).
-func (s *Store) SetQuietWindow(ctx context.Context, identityID string, window *QuietWindow) error {
+// on loc's wall clock, the person's own. A notice already released is not held again, and a row on
+// a send's retry backoff is never a held one (LockHeldQuietNotices).
+func (s *Store) SetQuietWindow(ctx context.Context, identityID string, window *QuietWindow, loc *time.Location) error {
 	id, err := db.ParseUUID("identity_id", identityID)
 	if err != nil {
 		return err
@@ -62,16 +62,15 @@ func (s *Store) SetQuietWindow(ctx context.Context, identityID string, window *Q
 		if err != nil {
 			return err
 		}
-		now := time.Now().UTC()
-		for _, notice := range held {
-			at := now
-			if window != nil {
-				if end, ok := window.endIn(notice.Tz, now); ok {
-					at = end
-				}
+		at := time.Now().UTC()
+		if window != nil {
+			if end, ok := window.endIn(loc, at); ok {
+				at = end
 			}
+		}
+		for _, notice := range held {
 			if err := q.RestampHeldQuietNotice(ctx, sqlc.RestampHeldQuietNoticeParams{
-				NotifyAfter: tsOrNull(at), ID: notice.ID, IdentityID: owner,
+				NotifyAfter: tsOrNull(at), ID: notice, IdentityID: owner,
 			}); err != nil {
 				return err
 			}
