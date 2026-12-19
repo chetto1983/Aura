@@ -4,8 +4,9 @@ package cron
 // on the wall clock of the zone in their Profile, when a notice that is neither destructive nor
 // immediate waits for the window's end (D-23). The zone is the person's, never a task's: a task
 // runs where it was scheduled, the person sleeps where they live (operator's ruling, plan 2 phase
-// close). Each person sets their own in Impostazioni; a person with none is never quiet. The window is read at every notice, never snapshotted at boot, and a window that
-// cannot be read delivers now: a notice is never lost to quiet hours.
+// close). Each person sets their own in Impostazioni; a person with none is never quiet. The window
+// is read at every notice, never snapshotted at boot, and a window that cannot be read delivers now:
+// a notice is never lost to quiet hours.
 
 import (
 	"context"
