@@ -51,7 +51,8 @@ The spec's keep rule:
 - **Measured in the page:** the pane was 1,176 px inside a 737 px panel. Each tool row's `sr-only` label is absolutely positioned. With no positioned list, its containing block was the thread root, past the list's clip. So the panel scrolled as a whole, and a wheel at the list's end moved the header away.
 - **The fix:** `a81b66e05`, with the rebuilt bundle in `0a6fcaff1`, makes the list the labels' containing block.
 - **After the deploy, on the same conversation:** pane 737 = panel 737, and the list scrolls 2,422 px inside its 451 px box.
-- **The Playwright test:** a scenario in `web/e2e/displays.spec.ts` pins it. It was not run locally, since there was no local stack and `aura.exe` is not run on the host; CI's web-e2e job runs it.
+- **The Playwright test:** a scenario in `web/e2e/displays.spec.ts` pins it. The final review found its first version proved nothing: 20 calls in a row fold into one collapsed group. It now puts a line of text between calls and asserts the list overflows.
+- **Run on the lab VM (2026-12-19, 15:36), through an SSH tunnel to the cockpit (build `0a6fcaff1`):** it passed on `chrome` and `mobile-chrome`. In a throwaway copy that took the fix back out of the page (`relative` removed from the list), it failed on both: 1,929 px of content in a 603 px (desktop) and 674 px (phone) panel. That copy also stubbed `/api/system/update`, because the VM's real update window covered the page. The three sign-in sessions the runs opened were closed afterwards.
 
 ## Resumed runs
 
@@ -62,4 +63,4 @@ The counter lives on the agent for one run. A run resumed after an approval or a
 - **One sample per question.** The model's path varies from run to run, and so do the counts and costs above.
 - **Delegation under the tag on other questions.** 0209 ran only with the plain note, and 0121 not at all.
 - **A coordinator's synthesis from the report.** The provider timeout prevented it on the one run that delegated.
-- **The pane fix on a phone width, or with a worker still streaming.** It was measured on a finished worker's pane at desktop width; the overflow had the same cause there.
+- **The pane fix with a worker still streaming.** The page measurement was on a finished worker's pane; the Playwright run fed a fixed stream of frames, at desktop and phone width.
