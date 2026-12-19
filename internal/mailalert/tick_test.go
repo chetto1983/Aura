@@ -32,16 +32,18 @@ type fakeLedger struct {
 	failPool   error
 	failTake   error
 	failFail   error
-	failScored error
+	// failFailAccounts fails the noting of the accounts that cannot be read.
+	failFailAccounts error
+	failScored       error
 	// refs are the refs Postgres would have given the rows written, from 1; settledFirst are rows
 	// another tick settles just before this one writes.
 	refs         map[Key]int64
 	settledFirst []Row
-	// failing is when the run of failures began, alarmed whether its alarm was told, named the
-	// accounts named as needing re-authorization, deferred the retry times the tag pass was given.
+	// failing is when the run of failures began, alarmed whether its alarm was told, accounts the
+	// accounts that cannot be read, deferred the retry times the tag pass was given.
 	failing  time.Time
 	alarmed  bool
-	named    []string
+	accounts accountState
 	deferred []time.Time
 }
 

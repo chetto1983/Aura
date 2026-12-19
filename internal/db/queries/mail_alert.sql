@@ -129,15 +129,17 @@ RETURNING failing_since;
 UPDATE aura.mail_alert_settings SET failing_since = NULL, failing_alarmed = false
 WHERE identity_id = @identity_id AND (failing_since IS NOT NULL OR failing_alarmed);
 
--- name: LockMailAlertAlarmedAccounts :one
-SELECT alarmed_accounts FROM aura.mail_alert_settings WHERE identity_id = @identity_id FOR UPDATE;
+-- name: LockMailAlertAccountFailures :one
+-- The accounts that cannot be read, with since when, and those already named in an alarm; the row
+-- is locked, so two ticks take turns.
+SELECT account_failing, alarmed_accounts FROM aura.mail_alert_settings WHERE identity_id = @identity_id FOR UPDATE;
 
--- name: SetMailAlertAlarmedAccounts :exec
--- The accounts named as needing re-authorization, creating the person's settings row with its
--- defaults if they never chose.
-INSERT INTO aura.mail_alert_settings (identity_id, alarmed_accounts)
-VALUES (@identity_id, @accounts::text[])
-ON CONFLICT (identity_id) DO UPDATE SET alarmed_accounts = EXCLUDED.alarmed_accounts;
+-- name: SetMailAlertAccountFailures :exec
+-- Creating the person's settings row with its defaults if they never chose.
+INSERT INTO aura.mail_alert_settings (identity_id, account_failing, alarmed_accounts)
+VALUES (@identity_id, @account_failing::jsonb, @alarmed_accounts::text[])
+ON CONFLICT (identity_id) DO UPDATE SET
+    account_failing = EXCLUDED.account_failing, alarmed_accounts = EXCLUDED.alarmed_accounts;
 
 -- name: StampMailAlertTagsAt :exec
 -- The day's tag pass failed: it is due again at @at, not at the next tick. Creates the person's

@@ -7,6 +7,8 @@ type fakeNotificationStore struct {
 
 	inserted  []InsertPendingNotificationParams
 	insertErr error
+	// insertErrFor fails the insert of one Telegram recipient's row.
+	insertErrFor map[int64]error
 
 	sweepRows         []PendingNotification
 	sweepAttemptBound int
@@ -25,6 +27,9 @@ func (s *fakeNotificationStore) CompleteRun(_ context.Context, p CompleteRunPara
 func (s *fakeNotificationStore) InsertPendingNotification(_ context.Context, p InsertPendingNotificationParams) (PendingNotification, error) {
 	if s.insertErr != nil {
 		return PendingNotification{}, s.insertErr
+	}
+	if err := s.insertErrFor[p.TelegramUserID]; err != nil {
+		return PendingNotification{}, err
 	}
 	s.inserted = append(s.inserted, p)
 	return PendingNotification{ID: "pending-id", RunID: p.RunID, NotifyRoute: p.NotifyRoute, Body: p.Body, NotifyAfter: p.NotifyAfter, Attempts: p.Attempts, LastError: p.LastError, Status: p.Status}, nil

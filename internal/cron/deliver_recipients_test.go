@@ -251,3 +251,32 @@ func TestTelegramRecipientsAreTheTelegramRoutesOnlyEachOnce(t *testing.T) {
 		t.Fatal("permanent must answer only an error that says so, through any wrapping")
 	}
 }
+
+// m6: a deferred notice whose row failed for one recipient is delivered now to that recipient
+// alone; the recipient whose row landed gets it once, when quiet hours end.
+func TestDeferredNoticeFallsBackOnlyForTheRecipientWhoseRowFailed(t *testing.T) {
+	t.Parallel()
+	channel := &accountChannel{}
+	store := &fakeNotificationStore{insertErrFor: map[int64]error{1: errors.New("postgres is down")}}
+	notifier, recorder := &captureNotifier{}, &fakeConversationRecorder{}
+	d, c := newDispatchFor(t, &fakeHandler{meta: HandlerMeta{Kind: KindAgentJob}, summary: "drink water"}, KindAgentJob, DispatchDeps{
+		Store: store, Notifier: notifier, ChannelDeliverer: channel, ConversationRecorder: recorder, QuietHoursEnd: alwaysQuiet,
+	})
+	task := Task{
+		ID: "t-fallback", Kind: KindAgentJob, Payload: []byte(`{"goal":"summarize the news"}`), NotifyRoute: string(RouteTelegram),
+		IdentityID: "id-R", OriginConversationID: "conv-R", TelegramRecipients: []int64{1, 2},
+	}
+	if err := d.Dispatch(context.Background(), task, c); err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if want := []string{"text 1"}; !slices.Equal(channel.calls, want) {
+		t.Fatalf("pushes = %v, want %v", channel.calls, want)
+	}
+	rows := []string{}
+	for _, p := range store.inserted {
+		rows = append(rows, fmt.Sprintf("%s %d", p.Status, p.TelegramUserID))
+	}
+	if want := []string{"pending 2"}; !slices.Equal(rows, want) {
+		t.Fatalf("queued = %v, want %v", rows, want)
+	}
+}

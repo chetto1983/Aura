@@ -115,8 +115,11 @@ func (w *Watch) readTags(ctx context.Context, identityID string, now time.Time) 
 		}
 		rows = append(rows, Row{Key: m.ledgerKey(), Received: m.Received, Verdict: VerdictSeen, Text: text})
 	}
-	if _, err := w.Ledger.Record(ctx, identityID, rows); err != nil {
+	// A pass that ran out of its budget still writes what it read, on a short context past it.
+	write, cancel := settleContext(ctx)
+	defer cancel()
+	if _, err := w.Ledger.Record(write, identityID, rows); err != nil {
 		return 0, err
 	}
-	return unread, w.Ledger.MarkTagged(ctx, identityID, keys)
+	return unread, w.Ledger.MarkTagged(write, identityID, keys)
 }

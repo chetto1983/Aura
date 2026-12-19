@@ -89,9 +89,19 @@ func modelWatch(g *fakeGofer, ledger *fakeLedger, now time.Time, d *tickDecider,
 func tick(t *testing.T, w *Watch) Outcome {
 	t.Helper()
 	out, err := w.Tick(context.Background(), tickOwner)
-	// A tick whose every decision call failed is transient (failure.go): its rows are written all the same.
-	if err != nil && !errors.Is(err, ErrUnreachable) {
+	if err != nil {
 		t.Fatalf("Tick: %v", err)
+	}
+	return out
+}
+
+// tickDown is a tick whose every decision call fails: it is transient (failure.go), and its rows
+// are written all the same.
+func tickDown(t *testing.T, w *Watch) Outcome {
+	t.Helper()
+	out, err := w.Tick(context.Background(), tickOwner)
+	if !errors.Is(err, ErrUnreachable) {
+		t.Fatalf("Tick: %v, want ErrUnreachable", err)
 	}
 	return out
 }
@@ -186,7 +196,7 @@ func TestJudgeFailureLeavesMailUnjudged(t *testing.T) {
 		"out of range": {answer: &decide.Answer{Probabilities: map[string]float64{optionAlert: 1.5}}},
 	} {
 		ledger := newFakeLedger()
-		out := tick(t, modelWatch(g, ledger, now, d, chosen("")))
+		out := tickDown(t, modelWatch(g, ledger, now, d, chosen("")))
 		r := ledger.rows[key]
 		if out.Notice != "" || r.Verdict != VerdictUnjudged || r.Probability != nil || r.Text.Subject != "Offerta 1" ||
 			!strings.Contains(out.Summary, "unjudged=1 asked=1 ") || ledger.calls != 1 {
@@ -296,7 +306,10 @@ func TestARouteThatAlwaysFailsStopsAtTheCap(t *testing.T) {
 	ledger := newFakeLedger()
 	d := &tickDecider{err: errors.New("502 from the route")}
 	for range 80 {
-		tick(t, modelWatch(g, ledger, now, d, chosen("")))
+		// Down until the cap is reached, the tick that reaches it included or not.
+		if _, err := modelWatch(g, ledger, now, d, chosen("")).Tick(context.Background(), tickOwner); err != nil && !errors.Is(err, ErrUnreachable) {
+			t.Fatalf("Tick: %v", err)
+		}
 	}
 	if len(d.states) != dailyModelCalls || ledger.calls != dailyModelCalls {
 		t.Fatalf("calls %d, counted %d, want %d", len(d.states), ledger.calls, dailyModelCalls)

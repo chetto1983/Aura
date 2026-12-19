@@ -90,8 +90,8 @@ func (t tally) String() string {
 // Tick judges the inbox mail the ledger has not settled. Every row is written before the notice is
 // built, so a crash after the write loses that alert and never sends it twice (Review Focus 1). A
 // mail that could not be judged is written unjudged: the next tick asks again, and the first tick
-// past its two days drops it. Once the rows are written the tick does not fail, since a failed run
-// tells no notice.
+// past its two days drops it. Once the rows are written only a tick that could do nothing else, and
+// has no notice to tell, ends with ErrUnreachable: the dispatcher drops the text of a failed run.
 func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 	ctx, err := scoped(ctx, identityID)
 	if err != nil {
@@ -111,12 +111,12 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 		return Outcome{}, err
 	}
 	read, err := inboxSince(ctx, w.Mail, now.Add(-inboxLookback))
+	if err == nil && ctx.Err() != nil {
+		// A Gofer that hangs ends every read at the run's deadline, as a failure of each account.
+		err = ctx.Err()
+	}
 	if err != nil {
 		return w.unreachable(ctx, identityID, now, &t, err)
-	}
-	named, err := w.Ledger.NameAccounts(ctx, identityID, reauthAccounts(read.failed))
-	if err != nil {
-		return Outcome{}, err
 	}
 	known, err := w.Ledger.Known(ctx, identityID)
 	if err != nil {
@@ -137,9 +137,10 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 	}
 	told := written(alerts, refs)
 	t.alerted = len(told)
-	alarm, transient := w.failures(write, identityID, now, read, m)
+	loc := w.zone(write, identityID)
+	alarm, transient := w.failures(write, identityID, now, loc, read, m)
 	out := Outcome{
-		Notice:  join(notice(told, now, w.zone(write, identityID)), reauthNotice(read.failed, named), alarm),
+		Notice:  join(notice(told, now, loc), w.accountAlarms(write, identityID, now, loc, read.failed), alarm),
 		Buttons: answers(told),
 	}
 	out.Summary = t.String()

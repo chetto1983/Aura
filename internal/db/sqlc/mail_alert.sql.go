@@ -95,7 +95,7 @@ func (q *Queries) GetMailAlertKnownAccounts(ctx context.Context, identityID pgty
 }
 
 const getMailAlertSettings = `-- name: GetMailAlertSettings :one
-SELECT identity_id, sentence, memory, documents, threshold, updated_at, known_accounts, tags_read_at, model_calls, model_calls_since, failing_since, failing_alarmed, alarmed_accounts FROM aura.mail_alert_settings WHERE identity_id = $1
+SELECT identity_id, sentence, memory, documents, threshold, updated_at, known_accounts, tags_read_at, model_calls, model_calls_since, failing_since, failing_alarmed, account_failing, alarmed_accounts FROM aura.mail_alert_settings WHERE identity_id = $1
 `
 
 func (q *Queries) GetMailAlertSettings(ctx context.Context, identityID pgtype.UUID) (AuraMailAlertSettings, error) {
@@ -114,6 +114,7 @@ func (q *Queries) GetMailAlertSettings(ctx context.Context, identityID pgtype.UU
 		&i.ModelCallsSince,
 		&i.FailingSince,
 		&i.FailingAlarmed,
+		&i.AccountFailing,
 		&i.AlarmedAccounts,
 	)
 	return i, err
@@ -141,15 +142,22 @@ func (q *Queries) LearnMailAlertAccounts(ctx context.Context, arg LearnMailAlert
 	return err
 }
 
-const lockMailAlertAlarmedAccounts = `-- name: LockMailAlertAlarmedAccounts :one
-SELECT alarmed_accounts FROM aura.mail_alert_settings WHERE identity_id = $1 FOR UPDATE
+const lockMailAlertAccountFailures = `-- name: LockMailAlertAccountFailures :one
+SELECT account_failing, alarmed_accounts FROM aura.mail_alert_settings WHERE identity_id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockMailAlertAlarmedAccounts(ctx context.Context, identityID pgtype.UUID) ([]string, error) {
-	row := q.db.QueryRow(ctx, lockMailAlertAlarmedAccounts, identityID)
-	var alarmed_accounts []string
-	err := row.Scan(&alarmed_accounts)
-	return alarmed_accounts, err
+type LockMailAlertAccountFailuresRow struct {
+	AccountFailing  []byte   `json:"account_failing"`
+	AlarmedAccounts []string `json:"alarmed_accounts"`
+}
+
+// The accounts that cannot be read, with since when, and those already named in an alarm; the row
+// is locked, so two ticks take turns.
+func (q *Queries) LockMailAlertAccountFailures(ctx context.Context, identityID pgtype.UUID) (LockMailAlertAccountFailuresRow, error) {
+	row := q.db.QueryRow(ctx, lockMailAlertAccountFailures, identityID)
+	var i LockMailAlertAccountFailuresRow
+	err := row.Scan(&i.AccountFailing, &i.AlarmedAccounts)
+	return i, err
 }
 
 const mailAlertPool = `-- name: MailAlertPool :many
@@ -375,21 +383,22 @@ func (q *Queries) SeenMailAlertRows(ctx context.Context, arg SeenMailAlertRowsPa
 	return items, nil
 }
 
-const setMailAlertAlarmedAccounts = `-- name: SetMailAlertAlarmedAccounts :exec
-INSERT INTO aura.mail_alert_settings (identity_id, alarmed_accounts)
-VALUES ($1, $2::text[])
-ON CONFLICT (identity_id) DO UPDATE SET alarmed_accounts = EXCLUDED.alarmed_accounts
+const setMailAlertAccountFailures = `-- name: SetMailAlertAccountFailures :exec
+INSERT INTO aura.mail_alert_settings (identity_id, account_failing, alarmed_accounts)
+VALUES ($1, $2::jsonb, $3::text[])
+ON CONFLICT (identity_id) DO UPDATE SET
+    account_failing = EXCLUDED.account_failing, alarmed_accounts = EXCLUDED.alarmed_accounts
 `
 
-type SetMailAlertAlarmedAccountsParams struct {
-	IdentityID pgtype.UUID `json:"identity_id"`
-	Accounts   []string    `json:"accounts"`
+type SetMailAlertAccountFailuresParams struct {
+	IdentityID      pgtype.UUID `json:"identity_id"`
+	AccountFailing  []byte      `json:"account_failing"`
+	AlarmedAccounts []string    `json:"alarmed_accounts"`
 }
 
-// The accounts named as needing re-authorization, creating the person's settings row with its
-// defaults if they never chose.
-func (q *Queries) SetMailAlertAlarmedAccounts(ctx context.Context, arg SetMailAlertAlarmedAccountsParams) error {
-	_, err := q.db.Exec(ctx, setMailAlertAlarmedAccounts, arg.IdentityID, arg.Accounts)
+// Creating the person's settings row with its defaults if they never chose.
+func (q *Queries) SetMailAlertAccountFailures(ctx context.Context, arg SetMailAlertAccountFailuresParams) error {
+	_, err := q.db.Exec(ctx, setMailAlertAccountFailures, arg.IdentityID, arg.AccountFailing, arg.AlarmedAccounts)
 	return err
 }
 

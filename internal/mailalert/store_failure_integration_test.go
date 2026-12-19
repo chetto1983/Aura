@@ -23,6 +23,9 @@ func TestTheFailureStateSurvivesARestart(t *testing.T) {
 	g.failAccounts = true
 	watch := func() *Watch { return &Watch{Mail: g, CRM: &fakeCRM{}, Ledger: NewStore(pool)} }
 
+	alarmAt := func(since, told time.Duration) string {
+		return alarmText(causeMail, now.Add(since), now.Add(told), time.UTC)
+	}
 	at := func(w *Watch, d time.Duration) (Outcome, error) {
 		w.Now = func() time.Time { return now.Add(d) }
 		return w.Tick(ctx, owner)
@@ -33,7 +36,7 @@ func TestTheFailureStateSurvivesARestart(t *testing.T) {
 	if out, err := at(watch(), 59*time.Minute+59*time.Second); !errors.Is(err, ErrUnreachable) || out.Notice != "" {
 		t.Fatalf("59 min 59 s: %q, %v", out.Notice, err)
 	}
-	if out, err := at(watch(), time.Hour); err != nil || out.Notice != mailAlarm {
+	if out, err := at(watch(), time.Hour); err != nil || out.Notice != alarmAt(0, time.Hour) {
 		t.Fatalf("exactly 1 h: %q, %v", out.Notice, err)
 	}
 	if out, err := at(watch(), 70*time.Minute); !errors.Is(err, ErrUnreachable) || out.Notice != "" {
@@ -50,7 +53,7 @@ func TestTheFailureStateSurvivesARestart(t *testing.T) {
 	if out, err := at(watch(), 90*time.Minute+59*time.Minute); !errors.Is(err, ErrUnreachable) || out.Notice != "" {
 		t.Fatalf("the old hour was kept: %q, %v", out.Notice, err)
 	}
-	if out, err := at(watch(), 150*time.Minute); err != nil || out.Notice != mailAlarm {
+	if out, err := at(watch(), 150*time.Minute); err != nil || out.Notice != alarmAt(90*time.Minute, 150*time.Minute) {
 		t.Fatalf("a later failure did not alarm again: %q, %v", out.Notice, err)
 	}
 }
@@ -62,14 +65,14 @@ func TestTwoTicksTellTheAlarmOnce(t *testing.T) {
 	owner := seedIdentity(t, pool)
 	store := NewStore(pool)
 	now := time.Now().UTC()
-	if _, err := store.Fail(ctx, owner, now.Add(-2*time.Hour), time.Hour); err != nil {
+	if _, _, err := store.Fail(ctx, owner, now.Add(-2*time.Hour), time.Hour); err != nil {
 		t.Fatalf("first failure: %v", err)
 	}
 	var wg sync.WaitGroup
 	told := make(chan bool, 8)
 	for range 8 {
 		wg.Go(func() {
-			alarm, err := store.Fail(ctx, owner, now, time.Hour)
+			_, alarm, err := store.Fail(ctx, owner, now, time.Hour)
 			if err != nil {
 				t.Errorf("Fail: %v", err)
 			}
@@ -89,32 +92,42 @@ func TestTwoTicksTellTheAlarmOnce(t *testing.T) {
 	}
 }
 
-// An account is named once while it keeps failing, forgotten when it is read again, and the list
-// round-trips through text[] as it was given, an empty one included.
+// Each account counts its own hour in Postgres: an account is named once when its hour is out,
+// forgotten when it reads again, and the map round-trips through jsonb and the list through text[]
+// as it was given, an empty one included.
 func TestTheFailureAccountsAreNamedOnce(t *testing.T) {
 	pool := migratedPool(t)
 	ctx := context.Background()
 	owner, other := seedIdentity(t, pool), seedIdentity(t, pool)
 	store := NewStore(pool)
-	step := func(who string, failing []string, want ...string) {
+	t0 := time.Now().UTC().Truncate(time.Microsecond)
+	step := func(who string, at time.Duration, failing []string, want ...string) {
 		t.Helper()
-		got, err := store.NameAccounts(ctx, who, failing)
+		got, err := store.FailAccounts(ctx, who, t0.Add(at), time.Hour, failing)
 		if err != nil || len(got) != len(want) {
-			t.Fatalf("NameAccounts(%v) = %v, %v, want %v", failing, got, err, want)
+			t.Fatalf("FailAccounts(%v at %v) = %v, %v, want %v", failing, at, got, err, want)
 		}
 		for i := range want {
-			if got[i] != want[i] {
-				t.Fatalf("NameAccounts(%v) = %v, want %v", failing, got, want)
+			if got[i].Account != want[i] {
+				t.Fatalf("FailAccounts(%v at %v) = %v, want %v", failing, at, got, want)
 			}
 		}
 	}
-	step(owner, []string{}) // no row yet, nothing failing
-	step(owner, []string{"a2"}, "a2")
-	step(owner, []string{"a2"})
-	step(owner, []string{"a1", "a2"}, "a1")
-	step(owner, []string{})
-	step(owner, []string{"a2"}, "a2")
-	step(other, []string{"a2"}, "a2") // another person's list is their own
+	step(owner, 0, []string{}) // no row yet, nothing failing
+	step(owner, 0, []string{"a2"})
+	step(owner, 30*time.Minute, []string{"a1", "a2"})
+	step(owner, 59*time.Minute+59*time.Second, []string{"a1", "a2"})
+	step(owner, time.Hour, []string{"a1", "a2"}, "a2")
+	step(owner, 90*time.Minute, []string{"a1", "a2"}, "a1")
+	step(owner, 91*time.Minute, []string{"a1", "a2"})
+	step(owner, 100*time.Minute, []string{"a1"}) // a2 reads again
+	step(owner, 101*time.Minute, []string{"a1", "a2"})
+	step(owner, 161*time.Minute, []string{"a1", "a2"}, "a2")
+	step(other, 161*time.Minute, []string{"a2"}) // another person's accounts are their own
+	got, err := store.FailAccounts(ctx, owner, t0.Add(162*time.Minute), time.Hour, []string{"a1"})
+	if err != nil || len(got) != 0 {
+		t.Fatalf("%v, %v", got, err)
+	}
 }
 
 // A failed tag pass is due again after the retry, not at the next tick; a pass the person's row

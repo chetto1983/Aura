@@ -43,9 +43,10 @@ type Row struct {
 // Prune drops rows of mail received before before. Scored is the mail the person marked that the
 // model gave a probability, which the threshold is tuned on. Known is the accounts whose inbox the alerts already settled once, and Learn adds to
 // them: an account they do not know has a backlog, not news. Fail notes a tick that could not read
-// the mail or ask the model, and says whether it is the one that tells the alarm: the failures have
-// run for after, and no tick has told it yet. ClearFailing ends the run of failures. NameAccounts
-// keeps the accounts named as needing re-authorization and returns those newly so; DeferTags makes
+// the mail or ask the model, and says since when, and whether it is the one that tells the alarm: the
+// failures have run for after, and no tick has told it yet. ClearFailing ends the run of failures.
+// FailAccounts keeps each account that cannot be read with its own start, forgets those that read
+// again, and returns those whose hour has run out and were not named yet; DeferTags makes
 // the day's tag pass due again at retryAt.
 type Ledger interface {
 	Seen(ctx context.Context, identityID string, keys []Key) (map[Key]bool, error)
@@ -57,9 +58,9 @@ type Ledger interface {
 	TakeModelCall(ctx context.Context, identityID string, day time.Time) (bool, error)
 	MarkTagged(ctx context.Context, identityID string, keys []Key) error
 	DropUnjudged(ctx context.Context, identityID string, before time.Time) (int, error)
-	Fail(ctx context.Context, identityID string, now time.Time, after time.Duration) (alarm bool, err error)
+	Fail(ctx context.Context, identityID string, now time.Time, after time.Duration) (since time.Time, alarm bool, err error)
 	ClearFailing(ctx context.Context, identityID string) error
-	NameAccounts(ctx context.Context, identityID string, failing []string) (added []string, err error)
+	FailAccounts(ctx context.Context, identityID string, now time.Time, after time.Duration, failing []string) ([]AccountAlarm, error)
 	DeferTags(ctx context.Context, identityID string, retryAt time.Time) error
 	Scored(ctx context.Context, identityID string, since time.Time) ([]Scored, error)
 }

@@ -38,10 +38,9 @@ func (m Mail) key() string { return m.Account + "/" + m.ID }
 // AccountError is one account that could not be read. Kind is its provider, never its address.
 type AccountError struct {
 	Kind string
-	// Account is Gofer's id of the account, kept to tell which one was named. Reauth is Gofer's own
-	// word that its last sync failed, which only the person can mend.
+	// Account is Gofer's id of the account, kept to tell which one failed. Gofer cannot say whether
+	// its failure needs the person (a sync_error is any failure to sync), so none is told at once.
 	Account string
-	Reauth  bool
 }
 
 const (
@@ -228,7 +227,7 @@ func eachAccount(ctx context.Context, c Caller, read func(wireAccount) ([]Mail, 
 	var got accountsRead
 	for _, a := range accounts {
 		if a.SyncError != "" {
-			got.failed = append(got.failed, AccountError{Kind: a.Provider, Account: a.ID, Reauth: true})
+			got.failed = append(got.failed, AccountError{Kind: a.Provider, Account: a.ID})
 			continue
 		}
 		mails, err := read(a)

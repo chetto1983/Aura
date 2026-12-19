@@ -720,7 +720,9 @@ type Querier interface {
 	// pending_notifications carries no RLS (a daemon table, 0087), so the identity predicate is the
 	// scope.
 	LockHeldQuietNotices(ctx context.Context, identityID string) ([]LockHeldQuietNoticesRow, error)
-	LockMailAlertAlarmedAccounts(ctx context.Context, identityID pgtype.UUID) ([]string, error)
+	// The accounts that cannot be read, with since when, and those already named in an alarm; the row
+	// is locked, so two ticks take turns.
+	LockMailAlertAccountFailures(ctx context.Context, identityID pgtype.UUID) (LockMailAlertAccountFailuresRow, error)
 	// Acquire this in a separate statement before the guarded insert. A lock inside
 	// that insert would retain a snapshot taken before waiting and race the cap.
 	// https://www.postgresql.org/docs/18/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS
@@ -956,9 +958,8 @@ type Querier interface {
 	SetConversationTitleIfNull(ctx context.Context, arg SetConversationTitleIfNullParams) error
 	SetGatewayToolPolicy(ctx context.Context, arg SetGatewayToolPolicyParams) error
 	SetIdentityQuietHours(ctx context.Context, arg SetIdentityQuietHoursParams) error
-	// The accounts named as needing re-authorization, creating the person's settings row with its
-	// defaults if they never chose.
-	SetMailAlertAlarmedAccounts(ctx context.Context, arg SetMailAlertAlarmedAccountsParams) error
+	// Creating the person's settings row with its defaults if they never chose.
+	SetMailAlertAccountFailures(ctx context.Context, arg SetMailAlertAccountFailuresParams) error
 	// The person's own criterion, creating their settings row with its defaults if they never chose.
 	SetMailAlertSentence(ctx context.Context, arg SetMailAlertSentenceParams) error
 	// The threshold the person's marks tuned, creating their settings row with its defaults if they

@@ -509,6 +509,7 @@ type AuraMailAlertSettings struct {
 	ModelCallsSince pgtype.Timestamptz `json:"model_calls_since"`
 	FailingSince    pgtype.Timestamptz `json:"failing_since"`
 	FailingAlarmed  bool               `json:"failing_alarmed"`
+	AccountFailing  []byte             `json:"account_failing"`
 	AlarmedAccounts []string           `json:"alarmed_accounts"`
 }
 

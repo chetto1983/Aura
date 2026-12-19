@@ -118,6 +118,25 @@ func (d *Dispatch) insertPendingNotification(ctx context.Context, task Task, run
 	return errors.Join(errs...)
 }
 
+// deferPending queues a deferred notice, one row per recipient. It returns the task narrowed to the
+// recipients whose row could not be written, and whether every row landed: the caller tells those
+// recipients now, and the ones whose row landed once, when the window ends.
+func (d *Dispatch) deferPending(ctx context.Context, task Task, runID, body string, buttons []NoticeButton, notifyAfter time.Time) (Task, bool) {
+	recipients := telegramRecipients(task)
+	if len(recipients) == 0 {
+		return task, d.insertPendingNotificationFor(ctx, task, 0, runID, body, buttons, notifyAfter, "pending", "") == nil
+	}
+	var failed []int64
+	for _, account := range recipients {
+		if err := d.insertPendingNotificationFor(ctx, task, account, runID, body, buttons, notifyAfter, "pending", ""); err != nil {
+			slog.Error("persist deferred scheduler notification, delivering now", "task", task.ID, "run", runID, "account", account, "err", err)
+			failed = append(failed, account)
+		}
+	}
+	task.TelegramRecipients = failed
+	return task, len(failed) == 0
+}
+
 func (d *Dispatch) insertPendingNotificationFor(ctx context.Context, task Task, telegramUserID int64, runID, body string, buttons []NoticeButton, notifyAfter time.Time, status, lastErr string) error {
 	if d.deps.NotificationStore == nil {
 		return nil
