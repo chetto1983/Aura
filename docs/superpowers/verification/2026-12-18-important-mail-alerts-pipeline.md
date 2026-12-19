@@ -191,3 +191,34 @@ the row, and turning it on again stored 22:00–07:00 at once.
   differs from the task's zone are proven by tests only.
 - **The race.** A save racing a deferral in the same instant can keep the old end; this was not
   provoked.
+
+## Task 4: failures, one alarm (2026-12-19)
+
+**Builds.**
+- The outage began on `aura:lab-c61d10295`, the task's first commit.
+- At 15:32 UTC it moved to `aura:lab-b6378764d`, after fix round 1 and the m3 change. 0181 had changed in place, so its `account_failing` column was added by hand to match.
+- The alarm and the recovery below ran on `b6378764d`.
+
+**The outage.**
+- **Stopped.** Gofer was stopped at 15:05:51 UTC. Every tick from 15:10:21 failed with `down=mail` and "list_accounts: call failed". `failing_since` was 15:10:21. Nothing reached Telegram.
+- **Hung.** At 15:32:29 UTC Gofer was started and frozen at once with `docker pause`. A probe from the aura container connected in 2 ms and never got an answer. This is the hung case of review I3.
+- **Hung ticks.** From 15:37 every tick ended on its 4-minute deadline ("list_accounts: context deadline exceeded"), and each was counted as unreachable. `failing_since` stayed 15:10:21, so the hung stretch kept the clock of the stopped one.
+- **The alarm.** The 16:15:39 UTC tick, past the hour, claimed the alarm (`failing_alarmed = t`). One alarm reached Telegram, and the operator confirmed it ("ALLARME ARRIVATO"). The run before it, at 16:10:09, was still 2 s short of the hour and said nothing.
+- **Unfrozen.** Gofer was unpaused about a minute after the claim.
+
+**The recovery.**
+- **The tick.** The 16:21:09 UTC tick read `inbox=23 new=4 alerted=1 quiet=2 skipped_list=1 unjudged=0 asked=3`, and cleared `failing_since` and `failing_alarmed`.
+- **The backlog.**
+  - **The test mail.** "[aura-misura] Offerta ricambi: rispondimi entro stasera o perdiamo lo sconto" was sent from Gmail on the web at 15:06:59 UTC, while Gofer was stopped. It was judged at 16:21 (`ref` 102, `alerted`, 0.97), and the operator confirmed it arrived ("mail arrivata").
+  - **The rest.** The other three mails of the outage were judged quiet or list mail.
+  - **No storm.** There was one notice, and nothing was alerted twice.
+
+**Clean-up.** Both copies of the test mail were moved to Trash in Posta.
+
+**Cards and approvals.** No approval card was raised or approved.
+
+**What this does not prove.**
+- **A single failing account.** An account Gofer reports failing, with the others reading, is the per-account hour of the operator's ruling of 2026-12-19. No account could be broken live without touching a real credential. It is proven by tests only.
+- **The model outage.** The "… a chiedere al modello …" alarm, and the m3 stop after the first failed call of a tick, are proven by tests only. The decision route stayed up.
+- **The deferred alarm.** An alarm held by quiet hours, which then says "dalle HH:MM", was not provoked; the outage fell outside 22:00–07:30.
+- **The exact alarm text.** It was not recorded on the stack: an immediate notice keeps no `pending_notifications` row.
