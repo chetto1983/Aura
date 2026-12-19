@@ -421,19 +421,19 @@ func (d *Dispatch) deferNotification(task Task, runErr error) bool {
 }
 
 // deferred reports whether a non-destructive notification should defer for this task
-// under quiet hours (D-23). A nil QuietHours predicate never defers.
+// under its person's own quiet hours (D-23). A nil QuietHours predicate never defers.
 func (d *Dispatch) deferred(task Task) bool {
 	if d.deps.QuietHours == nil {
 		return false
 	}
-	return d.deps.QuietHours(task.TZ)
+	return d.deps.QuietHours(task.IdentityID, task.TZ)
 }
 
 func (d *Dispatch) deferredUntil(task Task) (time.Time, bool) {
 	if d.deps.QuietHoursEnd == nil {
 		return time.Time{}, false
 	}
-	return d.deps.QuietHoursEnd(task.TZ)
+	return d.deps.QuietHoursEnd(task.IdentityID, task.TZ)
 }
 
 // taskTier recomputes the risk tier at dispatch from the task's kind + payload (the

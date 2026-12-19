@@ -41,7 +41,7 @@ func TestOfferedButtonsSurviveARestart(t *testing.T) {
 		notice: "📬 Gmail · Zoë — Perché", buttons: buttons}
 	deferring := NewDispatch(map[TaskKind]Handler{KindMailAlert: h}, DispatchDeps{
 		Store: s, Notifier: &captureNotifier{}, ChannelDeliverer: &buttonChannel{}, ButtonDeliverer: &buttonChannel{},
-		QuietHours: func(string) bool { return true },
+		QuietHours: func(string, string) bool { return true },
 	})
 	live, err := s.GetTask(ctx, task.ID)
 	if err != nil {

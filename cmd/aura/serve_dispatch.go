@@ -126,15 +126,14 @@ func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, swe
 	}
 
 	notifier := newSchedulerNotifier(chat.cfg, chat.reg)
-	quietScheduler := cron.NewScheduler(chat.pool, store, cron.SchedulerConfig{})
+	quietDuring, quietEnd := quietHoursPredicates(chat, store)
 	return cron.NewDispatch(hmap, cron.DispatchDeps{
 		Store:          store,
 		Notifier:       notifier,
 		AlertThreshold: scoring.Risky,
-		// DuringQuietHours is a pure Now-based predicate over AURA_SCHEDULER_QUIET_HOURS
-		// (D-23); it holds no tick state, so the live scheduler's method is the predicate.
-		QuietHours:    quietScheduler.DuringQuietHours,
-		QuietHoursEnd: quietScheduler.QuietHoursEnd,
+		// Each person's own "Non disturbare", read at every notice (D-23).
+		QuietHours:    quietDuring,
+		QuietHoursEnd: quietEnd,
 		// The registry satisfies both exact-conversation and explicit Telegram delivery.
 		ChannelDeliverer: reg,
 		// An alert's answer buttons go out through the channel that shows them.

@@ -18,7 +18,6 @@ import (
 	"log/slog"
 	"os"
 	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -432,84 +431,3 @@ func (s *Scheduler) reschedule(ctx context.Context, task Task) {
 		slog.Warn("scheduler reschedule failed", "task", task.ID, "err", err)
 	}
 }
-
-// DuringQuietHours reports whether the injectable clock's wall time falls inside the
-// AURA_SCHEDULER_QUIET_HOURS window (e.g. "23:00-07:30"), evaluated in the scheduler
-// TZ. It is a Now-based predicate the Notifier (10-05) consults to DEFER
-// non-destructive notifications (D-23) — it never gates firing here. An unset or
-// malformed window is "never quiet" (fail-open: notifications are not silently lost).
-func (s *Scheduler) DuringQuietHours(tz string) bool {
-	_, ok := s.QuietHoursEnd(tz)
-	return ok
-}
-
-// QuietHoursEnd returns the end instant of the current quiet-hours window. ok=false
-// when quiet hours are unset/malformed or the scheduler clock is outside the window.
-func (s *Scheduler) QuietHoursEnd(tz string) (time.Time, bool) {
-	window := os.Getenv("AURA_SCHEDULER_QUIET_HOURS")
-	if window == "" {
-		return time.Time{}, false
-	}
-	start, end, ok := parseQuietWindow(window)
-	if !ok {
-		return time.Time{}, false
-	}
-	loc, err := time.LoadLocation(tz)
-	if err != nil {
-		loc = time.UTC
-	}
-	now := s.Now().In(loc)
-	nowM := minuteOfDay(now)
-	endTime := func(dayOffset int) time.Time {
-		return time.Date(now.Year(), now.Month(), now.Day(), end/60, end%60, 0, 0, loc).
-			AddDate(0, 0, dayOffset).
-			UTC()
-	}
-	if start <= end {
-		if nowM >= start && nowM < end {
-			return endTime(0), true
-		}
-		return time.Time{}, false
-	}
-	// Wrap-around window (e.g. 23:00-07:30): quiet if before end OR at/after start.
-	switch {
-	case nowM >= start:
-		return endTime(1), true
-	case nowM < end:
-		return endTime(0), true
-	default:
-		return time.Time{}, false
-	}
-}
-
-// parseQuietWindow parses "HH:MM-HH:MM" to start/end minute-of-day. ok=false on any
-// malformed input (the caller treats that as never-quiet).
-func parseQuietWindow(w string) (start, end int, ok bool) {
-	lo, hi, found := strings.Cut(w, "-")
-	if !found {
-		return 0, 0, false
-	}
-	s, ok1 := parseHHMM(lo)
-	e, ok2 := parseHHMM(hi)
-	if !ok1 || !ok2 {
-		return 0, 0, false
-	}
-	return s, e, true
-}
-
-// parseHHMM parses "HH:MM" to minute-of-day in [0,1440).
-func parseHHMM(s string) (int, bool) {
-	hh, mm, found := strings.Cut(strings.TrimSpace(s), ":")
-	if !found {
-		return 0, false
-	}
-	h, err1 := strconv.Atoi(hh)
-	m, err2 := strconv.Atoi(mm)
-	if err1 != nil || err2 != nil || h < 0 || h > 23 || m < 0 || m > 59 {
-		return 0, false
-	}
-	return h*60 + m, true
-}
-
-// minuteOfDay returns t's wall-clock minute-of-day in its location.
-func minuteOfDay(t time.Time) int { return t.Hour()*60 + t.Minute() }

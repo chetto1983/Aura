@@ -140,7 +140,7 @@ func TestTaskPushReachesEachTelegramRecipient(t *testing.T) {
 	t.Run("a push deferred to the end of quiet hours is queued once per recipient", func(t *testing.T) {
 		t.Parallel()
 		channel := &accountChannel{}
-		run := dispatchToRecipients(t, channel, &captureNotifier{}, KindAgentJob, DispatchDeps{QuietHours: func(string) bool { return true }}, 1, 2, 2)
+		run := dispatchToRecipients(t, channel, &captureNotifier{}, KindAgentJob, DispatchDeps{QuietHours: func(string, string) bool { return true }}, 1, 2, 2)
 		if len(channel.calls) != 0 {
 			t.Fatalf("pushes = %v, want none before quiet hours end", channel.calls)
 		}

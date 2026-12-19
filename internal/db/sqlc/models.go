@@ -399,6 +399,13 @@ type AuraIdentityProfiles struct {
 	DefaultNotify       string             `json:"default_notify"`
 }
 
+type AuraIdentityQuietHours struct {
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	StartMin   int32              `json:"start_min"`
+	EndMin     int32              `json:"end_min"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+}
+
 // Per-identity recovery question and hashed answer for Telegram password reset. Raw answers are never stored.
 type AuraIdentityRecovery struct {
 	IdentityID        pgtype.UUID        `json:"identity_id"`

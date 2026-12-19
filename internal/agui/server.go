@@ -150,6 +150,7 @@ type Server struct {
 	mailWatch         mailWatchService
 	memoryTidy        memoryTidyService
 	mailAlert         mailAlertService
+	quietHours        quietHoursService
 	pimAttempts       *pimAttemptLimiter
 	documents         documentsStore
 	documentsTrash    documentsTrash

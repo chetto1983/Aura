@@ -89,6 +89,7 @@ func (s *Server) Mux() http.Handler {
 	s.registerMailWatchRoutes(mux)
 	s.registerMemoryTidyRoutes(mux)
 	s.registerMailAlertRoutes(mux)
+	s.registerQuietHoursRoutes(mux)
 	s.registerDocumentRoutes(mux)
 	// GRAPH-01 read-only graph-explorer routes (Phase 27 plan 27-02): GET /api/graph/schema
 	// + POST /api/graph/query. Colocated with their handlers; the parent-mux mount behind

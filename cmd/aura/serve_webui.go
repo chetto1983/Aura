@@ -144,6 +144,7 @@ func newServeHandler(aguiHandler http.Handler, auth agui.AuthDeps, authulaProvid
 	mux.Handle(mailWatchSubtreeRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
 	mux.Handle(memoryTidyRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
 	mux.Handle(mailAlertSwitchRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
+	mux.Handle(quietHoursRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
 	mux.Handle(documentsRoutePrefix, aguiHandler)
 	mux.Handle(documentsSubtreeRoute, aguiHandler)
 	for _, app := range craftApps {

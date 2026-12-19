@@ -204,6 +204,7 @@ type Querier interface {
 	// whether a row existed cannot tell a real revocation from a no-op on someone else's row
 	// that RLS filtered away.
 	DeleteIdentityMCPOAuth(ctx context.Context, arg DeleteIdentityMCPOAuthParams) (int64, error)
+	DeleteIdentityQuietHours(ctx context.Context, identityID pgtype.UUID) error
 	// Purging an identity removes what it scheduled, whatever the status, and only that: @kinds is
 	// PauseIdentityTaskRows' list. ON DELETE CASCADE takes their runs and those runs' notifications.
 	DeleteIdentityTaskRows(ctx context.Context, arg DeleteIdentityTaskRowsParams) error
@@ -332,6 +333,8 @@ type Querier interface {
 	// when a future caller forgets to write it.
 	GetIdentityMCPOAuth(ctx context.Context, arg GetIdentityMCPOAuthParams) (AuraIdentityMcpOauth, error)
 	GetIdentityProfile(ctx context.Context, identityID pgtype.UUID) (AuraIdentityProfiles, error)
+	// The person's "Non disturbare" window; no row is none.
+	GetIdentityQuietHours(ctx context.Context, identityID pgtype.UUID) (GetIdentityQuietHoursRow, error)
 	GetIdentityRecoveryByIdentity(ctx context.Context, identityID pgtype.UUID) (AuraIdentityRecovery, error)
 	// The turn path wants one string, not a row: the clock is rendered on every request.
 	GetIdentityTimezone(ctx context.Context, identityID pgtype.UUID) (string, error)
@@ -933,6 +936,7 @@ type Querier interface {
 	SetBoardCardPosition(ctx context.Context, arg SetBoardCardPositionParams) error
 	SetConversationTitleIfNull(ctx context.Context, arg SetConversationTitleIfNullParams) error
 	SetGatewayToolPolicy(ctx context.Context, arg SetGatewayToolPolicyParams) error
+	SetIdentityQuietHours(ctx context.Context, arg SetIdentityQuietHoursParams) error
 	// The person's own criterion, creating their settings row with its defaults if they never chose.
 	SetMailAlertSentence(ctx context.Context, arg SetMailAlertSentenceParams) error
 	// The threshold the person's marks tuned, creating their settings row with its defaults if they

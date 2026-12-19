@@ -1,5 +1,5 @@
 // Unit tests for the scheduler's pure logic (no DB): NewScheduler config
-// resolution, the injectable clock, and the DuringQuietHours predicate (D-23).
+// resolution and the injectable clock. A person's quiet hours are tested in quiet_hours_test.go.
 // These ride the package goleak gate (main_test.go) with no background goroutines.
 // The tick loop's due-selection + max-concurrent + graceful shutdown are exercised
 // live in scheduler_integration_test.go (db_integration) where DueTasks needs PG.
@@ -259,58 +259,6 @@ func TestEnvInt_MalformedFallsBack(t *testing.T) {
 	}
 }
 
-func TestDuringQuietHours(t *testing.T) {
-	mk := func(window string, at time.Time) bool {
-		t.Setenv("AURA_SCHEDULER_QUIET_HOURS", window)
-		s := NewScheduler(nil, nil, SchedulerConfig{Now: func() time.Time { return at }})
-		return s.DuringQuietHours("UTC")
-	}
-	tAt := func(h, m int) time.Time { return time.Date(2026, 6, 4, h, m, 0, 0, time.UTC) }
-
-	cases := []struct {
-		name   string
-		window string
-		at     time.Time
-		want   bool
-	}{
-		{"wrap-around inside late night", "23:00-07:30", tAt(23, 30), true},
-		{"wrap-around inside early morning", "23:00-07:30", tAt(6, 0), true},
-		{"wrap-around outside midday", "23:00-07:30", tAt(12, 0), false},
-		{"wrap-around at end boundary excluded", "23:00-07:30", tAt(7, 30), false},
-		{"wrap-around at start boundary included", "23:00-07:30", tAt(23, 0), true},
-		{"same-day window inside", "09:00-17:00", tAt(12, 0), true},
-		{"same-day window before", "09:00-17:00", tAt(8, 0), false},
-		{"same-day end excluded", "09:00-17:00", tAt(17, 0), false},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			if got := mk(c.window, c.at); got != c.want {
-				t.Errorf("DuringQuietHours(%q at %s) = %v, want %v", c.window, c.at.Format("15:04"), got, c.want)
-			}
-		})
-	}
-}
-
-func TestQuietHoursEnd(t *testing.T) {
-	t.Setenv("AURA_SCHEDULER_QUIET_HOURS", "23:00-07:30")
-	late := time.Date(2026, 6, 4, 23, 30, 0, 0, time.UTC)
-	s := NewScheduler(nil, nil, SchedulerConfig{Now: func() time.Time { return late }})
-	end, ok := s.QuietHoursEnd("UTC")
-	if !ok {
-		t.Fatal("late-night wrap-around quiet window should return an end instant")
-	}
-	want := time.Date(2026, 6, 5, 7, 30, 0, 0, time.UTC)
-	if !end.Equal(want) {
-		t.Fatalf("quiet-hours end = %s, want %s", end, want)
-	}
-
-	midday := time.Date(2026, 6, 4, 12, 0, 0, 0, time.UTC)
-	s.Now = func() time.Time { return midday }
-	if end, ok := s.QuietHoursEnd("UTC"); ok {
-		t.Fatalf("outside quiet hours returned end=%s", end)
-	}
-}
-
 // TestReschedulesOnRecoverySeam proves the M-g catch-up gate (firesOnRecovery): the
 // injected ReschedulesOnRecovery lookup decides whether an overdue task is re-fired at
 // boot, and a nil lookup fails SAFE to the historical always-fire behavior. Before the
@@ -422,23 +370,6 @@ func TestNewScheduler_PushesReadinessMaxAge(t *testing.T) {
 	now = base.Add(400 * time.Second)
 	if got := snapshot.Reasons(); !slices.Contains(got, readiness.CodeSchedulerStalled) {
 		t.Fatalf("Reasons() = %v, want scheduler_stalled past the derived 360s window", got)
-	}
-}
-
-func TestDuringQuietHours_UnsetOrMalformedIsNeverQuiet(t *testing.T) {
-	at := time.Date(2026, 6, 4, 2, 0, 0, 0, time.UTC)
-	// Unset.
-	t.Setenv("AURA_SCHEDULER_QUIET_HOURS", "")
-	s := NewScheduler(nil, nil, SchedulerConfig{Now: func() time.Time { return at }})
-	if s.DuringQuietHours("UTC") {
-		t.Error("unset quiet hours must be never-quiet (fail-open)")
-	}
-	// Malformed.
-	for _, bad := range []string{"garbage", "25:00-07:30", "23:00", "23:00-99:99"} {
-		t.Setenv("AURA_SCHEDULER_QUIET_HOURS", bad)
-		if s.DuringQuietHours("UTC") {
-			t.Errorf("malformed quiet hours %q must be never-quiet (fail-open)", bad)
-		}
 	}
 }
 

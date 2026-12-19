@@ -13,7 +13,7 @@ func TestDispatchReminderFiresInQuietHours(t *testing.T) {
 	d, c := newDispatchFor(t, h, KindReminder, DispatchDeps{
 		Store:      comp,
 		Notifier:   notif,
-		QuietHours: func(string) bool { return true },
+		QuietHours: func(string, string) bool { return true },
 	})
 
 	task := Task{ID: "t6", Kind: KindReminder, Payload: []byte(`{"text":"take your meds"}`), NotifyRoute: "whatsapp"}

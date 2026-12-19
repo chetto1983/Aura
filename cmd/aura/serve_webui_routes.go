@@ -401,6 +401,10 @@ const memoryTidyRoute = "/api/memory-tidy"
 // the mail watch, so it takes governance.write too.
 const mailAlertSwitchRoute = "/api/mail-alert"
 
+// The person's "Non disturbare" (internal/agui/quiet_hours_api.go) sits beside the mail alerts it
+// holds back, behind the same governance.write every identity holds.
+const quietHoursRoute = "/api/quiet-hours"
+
 // The Documenti view (internal/agui/documents_api.go) too: the library is the principal's own.
 const documentsRoutePrefix = "/api/documents"
 const documentsSubtreeRoute = "/api/documents/"

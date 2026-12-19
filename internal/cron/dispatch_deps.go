@@ -13,13 +13,12 @@ type DispatchDeps struct {
 	NotificationStore PendingNotificationStore
 	Notifier          Notifier
 	AlertThreshold    scoring.RiskTier
-	// QuietHours reports whether the current wall time is inside the deferral window
-	// (the scheduler's DuringQuietHours predicate, D-23). Nil = never quiet.
-	QuietHours func(tz string) bool
-	// QuietHoursEnd returns the wall-clock instant when the current quiet-hours
-	// window ends. It is paired with QuietHours so deferred notifications get a
-	// durable notify_after instead of being dropped.
-	QuietHoursEnd func(tz string) (time.Time, bool)
+	// QuietHours reports whether the task's person is inside their own "Non disturbare" window,
+	// on the task's zone's wall clock (quiet_hours.go, D-23). Nil = never quiet.
+	QuietHours func(identityID, tz string) bool
+	// QuietHoursEnd returns the instant that person's current window ends. It is paired with
+	// QuietHours so a deferred notice gets a durable notify_after instead of being dropped.
+	QuietHoursEnd func(identityID, tz string) (time.Time, bool)
 	// ChannelDeliverer projects stdout to its exact origin conversation and explicit
 	// telegram to the linked identity. The composition root adapts the channel registry.
 	ChannelDeliverer ChannelDeliverer

@@ -90,6 +90,8 @@ var httpMutationRoutes = map[string]mutationRouteMeta{
 	// The switches of the memory tidy and the mail alerts (switch_api.go).
 	"PUT /api/memory-tidy": httpMutationMeta("memory_tidy_put"),
 	"PUT /api/mail-alert":  httpMutationMeta("mail_alert_put"),
+	// The person's "Non disturbare" (quiet_hours_api.go).
+	"PUT /api/quiet-hours": httpMutationMeta("quiet_hours_put"),
 	// The mail and calendar watch (pim_watch_api.go). A replayed enable, correction or rule
 	// answers the stored response: a correction applied twice would teach a rule from one click.
 	"PUT /api/mail-watch/settings":                         httpMutationMeta("mail_watch_settings"),

@@ -23,7 +23,7 @@ type switchService[S any] interface {
 // service is read at each request: it is wired after the routes, and until then they answer 503.
 func switchStatus[S any](name string, service func() switchService[S]) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		answerSwitch(w, name, service(), func(sv switchService[S]) (S, error) {
+		answerService(w, name, service(), func(sv switchService[S]) (S, error) {
 			return sv.Status(r.Context(), scopedIdentityID(r.Context()))
 		})
 	}
@@ -38,22 +38,23 @@ func switchSet[S any](name string, service func() switchService[S]) http.Handler
 			writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid body"})
 			return
 		}
-		answerSwitch(w, name, service(), func(sv switchService[S]) (S, error) {
+		answerService(w, name, service(), func(sv switchService[S]) (S, error) {
 			return sv.SetEnabled(r.Context(), scopedIdentityID(r.Context()), *body.Enabled)
 		})
 	}
 }
 
-// answerSwitch keeps the wire to fixed words, "<name>_unavailable" and "<name>_failed": a cause can
-// name the database or a mail account, so it stays in the log.
-func answerSwitch[S any](w http.ResponseWriter, name string, service switchService[S], ask func(switchService[S]) (S, error)) {
-	if service == nil {
+// answerService keeps the wire to fixed words, "<name>_unavailable" and "<name>_failed": a cause can
+// name the database or a mail account, so it stays in the log. V is the seam's interface type, so a
+// service never wired is a nil interface and answers 503.
+func answerService[V any, S any](w http.ResponseWriter, name string, service V, ask func(V) (S, error)) {
+	if any(service) == nil {
 		writeJSONStatus(w, http.StatusServiceUnavailable, map[string]string{"error": name + "_unavailable"})
 		return
 	}
 	status, err := ask(service)
 	if err != nil {
-		slog.Warn("agui: switch", "switch", name, "err", sanitizeErr(err))
+		slog.Warn("agui: setting", "setting", name, "err", sanitizeErr(err))
 		writeJSONStatus(w, http.StatusInternalServerError, map[string]string{"error": name + "_failed"})
 		return
 	}

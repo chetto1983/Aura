@@ -79,7 +79,7 @@ func offering() *offeringHandler {
 func TestOfferedButtonsSurviveQuietHours(t *testing.T) {
 	t.Parallel()
 	channel := &buttonChannel{}
-	quiet := DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel, QuietHours: func(string) bool { return true }}
+	quiet := DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel, QuietHours: func(string, string) bool { return true }}
 	store := dispatchOffer(t, offering(), quiet, alertTask(RouteTelegram, 7))
 	if len(store.inserted) != 1 || store.inserted[0].Status != "pending" || !slices.Equal(store.inserted[0].Buttons, alertButtons) {
 		t.Fatalf("deferred rows %+v, want one pending row with the buttons", store.inserted)

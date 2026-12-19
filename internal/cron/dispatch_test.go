@@ -255,7 +255,7 @@ func TestDispatchUnknownKindFailsLoud(t *testing.T) {
 	}
 }
 
-func TestDispatchDestructiveRidesImmediateAlert(t *testing.T) {
+func TestDestructiveNoticeIgnoresQuietHours(t *testing.T) {
 	t.Parallel()
 	// A destructive agent_job payload (matches the destructive keyword) is Destructive
 	// tier → RequiresImmediateAlert at the default Risky threshold → it must notify
@@ -266,7 +266,7 @@ func TestDispatchDestructiveRidesImmediateAlert(t *testing.T) {
 	d, c := newDispatchFor(t, h, KindAgentJob, DispatchDeps{
 		Store:      comp,
 		Notifier:   notif,
-		QuietHours: func(string) bool { return true }, // pretend it's always quiet hours
+		QuietHours: func(string, string) bool { return true }, // pretend it's always quiet hours
 	})
 
 	task := Task{ID: "t4", Kind: KindAgentJob, Payload: []byte(`{"goal":"drop the staging db"}`), NotifyRoute: "whatsapp"}
@@ -287,7 +287,7 @@ func TestDispatchQuietHoursDefersNonDestructive(t *testing.T) {
 	d, c := newDispatchFor(t, h, KindAgentJob, DispatchDeps{
 		Store:      comp,
 		Notifier:   notif,
-		QuietHours: func(string) bool { return true },
+		QuietHours: func(string, string) bool { return true },
 	})
 
 	task := Task{ID: "t5", Kind: KindAgentJob, Payload: []byte(`{"goal":"summarize the news"}`), NotifyRoute: "whatsapp"}
@@ -312,8 +312,8 @@ func TestDispatchQuietHoursPersistsPendingNotification(t *testing.T) {
 	d, c := newDispatchFor(t, h, KindAgentJob, DispatchDeps{
 		Store:      store,
 		Notifier:   notif,
-		QuietHours: func(string) bool { return true },
-		QuietHoursEnd: func(string) (time.Time, bool) {
+		QuietHours: func(string, string) bool { return true },
+		QuietHoursEnd: func(string, string) (time.Time, bool) {
 			return end, true
 		},
 	})

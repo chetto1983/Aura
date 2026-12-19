@@ -12,6 +12,7 @@ import { TelegramLinkedAccounts } from './TelegramLinkedAccounts';
 import { TelegramSettingsPanel } from './TelegramSettingsPanel';
 import { TELEGRAM_ACCOUNTS_KEY } from './settingsApi';
 import { MailAccountsSection } from './mail/MailAccountsSection';
+import { QuietHoursSection } from './notifications/QuietHoursSection';
 import { RemoteAccessPanel } from './remoteAccess/RemoteAccessPanel';
 import { useAuthulaProvider } from './securityApi';
 import { visibleSections, type SettingsSectionId } from './settingsSections';
@@ -70,7 +71,14 @@ function SettingsPane({
   const client = useQueryClient();
   switch (section) {
     case 'profile':
-      return isAdmin ? <ProfilePanel /> : <MemberProfile />;
+      // «Non disturbare» is the person's own, so it sits on the pane every identity has, under the
+      // channel their notices default to; the channels pane is the administrator's.
+      return (
+        <div className="flex flex-col gap-8">
+          {isAdmin ? <ProfilePanel /> : <MemberProfile />}
+          <QuietHoursSection />
+        </div>
+      );
     case 'mail':
       return <MailAccountsSection />;
     case 'security':

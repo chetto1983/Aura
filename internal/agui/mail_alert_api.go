@@ -59,7 +59,7 @@ func (s *Server) handleSetMailAlert(w http.ResponseWriter, r *http.Request) {
 		}
 		sentence = clean
 	}
-	answerSwitch(w, "mail_alert", s.mailAlert, func(switchService[MailAlertStatus]) (MailAlertStatus, error) {
+	answerService(w, "mail_alert", s.mailAlert, func(mailAlertService) (MailAlertStatus, error) {
 		identityID := scopedIdentityID(r.Context())
 		var status MailAlertStatus
 		if body.Sentence != nil {

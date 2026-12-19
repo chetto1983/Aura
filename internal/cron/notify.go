@@ -8,8 +8,8 @@ package cron
 // the dispatcher can bound-retry on a later tick (D-22), mirroring the Phase-9
 // fail-soft MCP boot posture. Notify-on-failure too (D-21): a failed agent_job rides
 // the same route. Quiet-hours (D-23) deferral is the dispatcher's concern — it
-// consults the scheduler's Now-based DuringQuietHours predicate before delivering a
-// non-destructive notification.
+// consults the person's own window (quiet_hours.go) before delivering a non-destructive
+// notification.
 //
 // The MCP self-send tool (WhatsApp send_message) is resolved
 // through a cron-local SelfSendResolver interface, NOT a concrete *tools.Registry import: that
