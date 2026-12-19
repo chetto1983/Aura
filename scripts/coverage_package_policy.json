@@ -37,7 +37,7 @@
     "github.com/chetto1983/aura/internal/conversations": {"mode": "target"},
     "github.com/chetto1983/aura/internal/cron": {"mode": "target"},
     "github.com/chetto1983/aura/internal/cron/handlers": {"mode": "target"},
-    "github.com/chetto1983/aura/internal/db": {"mode": "baseline", "covered_statements": 293, "total_statements": 348},
+    "github.com/chetto1983/aura/internal/db": {"mode": "baseline", "covered_statements": 294, "total_statements": 349},
     "github.com/chetto1983/aura/internal/decide": {"mode": "target"},
     "github.com/chetto1983/aura/internal/dockerfind": {"mode": "target"},
     "github.com/chetto1983/aura/internal/docfields": {"mode": "delegated", "authority": "arcadedb_coverage"},
