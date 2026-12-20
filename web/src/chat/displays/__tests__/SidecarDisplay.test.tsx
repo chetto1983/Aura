@@ -11,23 +11,23 @@ afterEach(async () => {
 });
 
 describe('trusted sidecar read tables', () => {
-  it('shows localized calendar events and keeps IDs as escaped text', async () => {
+  it('shows localized WhatsApp messages and keeps IDs as escaped text', async () => {
     await act(async () => {
       await i18n.changeLanguage('it');
     });
     const payload = {
       type: 'table',
-      title: 'calendar_events',
-      tool_call_id: 'cal-1',
+      title: 'whatsapp_messages',
+      tool_call_id: 'wa-0',
       table: {
-        columns: ['Event', 'Account', 'Subject', 'Start', 'End'],
-        rows: [['<event-ref>', 'a1', 'Riunione', '2026-09-28 10:00', '2026-09-28 11:00']],
+        columns: ['When', 'Sender', 'Chat', 'Message'],
+        rows: [['2026-09-28 10:00', 'Ada', '<chat-ref>', 'Riunione']],
       },
     } as DisplayPayload;
-    render(<DisplayRouter payload={payload} toolName="pim__get_calendar_events" result="raw" />);
-    const table = screen.getByRole('table', { name: 'Eventi del calendario' });
-    expect(within(table).getByText('<event-ref>')).toBeTruthy();
-    expect(document.querySelector('event-ref')).toBeNull();
+    render(<DisplayRouter payload={payload} toolName="wa__list_messages" result="raw" />);
+    const table = screen.getByRole('table', { name: 'Messaggi WhatsApp' });
+    expect(within(table).getByText('<chat-ref>')).toBeTruthy();
+    expect(document.querySelector('chat-ref')).toBeNull();
   });
 
   it('shows WhatsApp chats with row count and bounded omission', () => {
@@ -49,13 +49,11 @@ describe('trusted sidecar read tables', () => {
   it('uses escaped raw fallback for a malformed sidecar table', () => {
     const payload = {
       type: 'table',
-      title: 'calendar_events',
-      tool_call_id: 'cal-2',
-      table: { columns: ['Event'], rows: [['<script>']] },
+      title: 'whatsapp_messages',
+      tool_call_id: 'wa-2',
+      table: { columns: ['When'], rows: [['<script>']] },
     } as DisplayPayload;
-    render(
-      <DisplayRouter payload={payload} toolName="pim__get_calendar_events" result="raw event" />,
-    );
-    expect(screen.getByText('raw event').tagName.toLowerCase()).toBe('pre');
+    render(<DisplayRouter payload={payload} toolName="wa__list_messages" result="raw message" />);
+    expect(screen.getByText('raw message').tagName.toLowerCase()).toBe('pre');
   });
 });

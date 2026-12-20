@@ -20,17 +20,17 @@ function snapshot() {
       },
     },
     {
-      name: 'pim__calendar',
-      result: '{"accounts":[]}',
+      name: 'wa__list_messages',
+      result: '[]',
       display: {
         type: 'table',
-        title: 'calendar_accounts',
+        title: 'whatsapp_messages',
         table: {
-          columns: ['Account', 'Provider', 'Name'],
-          rows: [['account-1', 'google', 'Work Calendar']],
+          columns: ['When', 'Sender', 'Chat', 'Message'],
+          rows: [['2026-09-28 10:00', 'Ada', '123@s.whatsapp.net', 'Meeting at ten']],
         },
       },
-      mcpView: { server: 'pim', resource_uri: 'ui://calendar/view.html' },
+      mcpView: { server: 'wa', resource_uri: 'ui://whatsapp/messages.html' },
     },
     {
       name: 'wa__list_chats',
@@ -168,14 +168,14 @@ test('MCP read cards, Apps views and source references survive thread reload', a
 
     await expandToolRow(page, 1);
     await expect(
-      page.getByText('Work Calendar').and(page.locator(':visible')).first(),
+      page.getByText('Meeting at ten').and(page.locator(':visible')).first(),
     ).toBeVisible();
-    const calendarView = page.frameLocator(`iframe[title="pim ui://calendar/view.html"]`);
-    await expect(page.locator(`iframe[title="pim ui://calendar/view.html"]`)).toHaveAttribute(
+    const messagesView = page.frameLocator(`iframe[title="wa ui://whatsapp/messages.html"]`);
+    await expect(page.locator(`iframe[title="wa ui://whatsapp/messages.html"]`)).toHaveAttribute(
       'sandbox',
       'allow-scripts allow-same-origin',
     );
-    await expect(calendarView.getByText('Sandbox relay ready')).toBeVisible();
+    await expect(messagesView.getByText('Sandbox relay ready')).toBeVisible();
 
     await expandToolRow(page, 2);
     await expect(

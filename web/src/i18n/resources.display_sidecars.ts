@@ -1,27 +1,11 @@
-// Read-only calendar and WhatsApp tool result copy.
+// Read-only WhatsApp tool result copy.
 export const sidecarDisplayEn = {
   sidecar: {
-    calendarAccounts: 'Calendar accounts',
-    calendarEmails: 'Emails',
-    calendarCalendars: 'Calendars',
-    calendarEvents: 'Calendar events',
-    calendarContacts: 'Calendar contacts',
     whatsappChats: 'WhatsApp chats',
     whatsappMessages: 'WhatsApp messages',
     whatsappContacts: 'WhatsApp contacts',
     column: {
-      account: 'Account',
-      provider: 'Provider',
       name: 'Name',
-      email: 'Email',
-      subject: 'Subject',
-      from: 'From',
-      received: 'Received',
-      calendar: 'Calendar',
-      owner: 'Owner',
-      event: 'Event',
-      start: 'Start',
-      end: 'End',
       contact: 'Contact',
       chat: 'Chat',
       lastActive: 'Last active',
@@ -36,27 +20,11 @@ export const sidecarDisplayEn = {
 
 export const sidecarDisplayIt = {
   sidecar: {
-    calendarAccounts: 'Account del calendario',
-    calendarEmails: 'Email',
-    calendarCalendars: 'Calendari',
-    calendarEvents: 'Eventi del calendario',
-    calendarContacts: 'Contatti del calendario',
     whatsappChats: 'Chat WhatsApp',
     whatsappMessages: 'Messaggi WhatsApp',
     whatsappContacts: 'Contatti WhatsApp',
     column: {
-      account: 'Account',
-      provider: 'Provider',
       name: 'Nome',
-      email: 'Email',
-      subject: 'Oggetto',
-      from: 'Mittente',
-      received: 'Ricevuto',
-      calendar: 'Calendario',
-      owner: 'Proprietario',
-      event: 'Evento',
-      start: 'Inizio',
-      end: 'Fine',
       contact: 'Contatto',
       chat: 'Chat',
       lastActive: 'Ultima attività',

@@ -12,10 +12,13 @@ describe('sseAdapter MCP views', () => {
     const display = {
       type: 'table',
       tool_call_id: 'c1',
-      title: 'calendar_accounts',
-      table: { columns: ['Account', 'Provider', 'Name'], rows: [['a1', 'google', 'Work']] },
+      title: 'whatsapp_chats',
+      table: {
+        columns: ['Chat', 'Name', 'Last active', 'Last message'],
+        rows: [['123@s.whatsapp.net', 'Work', '', '']],
+      },
     };
-    const view = { server: 'pim', resource_uri: 'ui://calendar/view.html', tool_call_id: 'c1' };
+    const view = { server: 'wa', resource_uri: 'ui://whatsapp/chats.html', tool_call_id: 'c1' };
     for (const frames of [
       [
         { type: 'CUSTOM', name: 'aura.display', value: display },

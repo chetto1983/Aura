@@ -106,10 +106,13 @@ describe('snapshotToThreadMessages — tool calls + results', () => {
     const display = {
       type: 'table',
       tool_call_id: 'c1',
-      title: 'calendar_accounts',
-      table: { columns: ['Account', 'Provider', 'Name'], rows: [['a1', 'google', 'Work']] },
+      title: 'whatsapp_chats',
+      table: {
+        columns: ['Chat', 'Name', 'Last active', 'Last message'],
+        rows: [['123@s.whatsapp.net', 'Work', '', '']],
+      },
     };
-    const mcpView = { server: 'pim', resource_uri: 'ui://calendar/view.html', tool_call_id: 'c1' };
+    const mcpView = { server: 'wa', resource_uri: 'ui://whatsapp/chats.html', tool_call_id: 'c1' };
     const out = snapshotToThreadMessages(
       snap([
         {
@@ -118,7 +121,7 @@ describe('snapshotToThreadMessages — tool calls + results', () => {
           toolCalls: [
             {
               id: 'c1',
-              function: { name: 'pim__list_accounts', arguments: '{}' },
+              function: { name: 'wa__list_chats', arguments: '{}' },
               display,
               mcpView,
             },
