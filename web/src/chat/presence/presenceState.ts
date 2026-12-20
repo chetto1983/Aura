@@ -14,6 +14,9 @@ export type RunBeat = 'success' | 'error';
 
 export const BEAT_MS = 1600;
 
+/** Safety cap on the hold of a parked run: if its card never arrives, the disc goes idle. */
+export const PARK_HOLD_MS = 5000;
+
 export interface PresenceSignals {
   readonly running: boolean;
   readonly approvalPending: boolean;
@@ -21,6 +24,7 @@ export interface PresenceSignals {
   readonly workerRunning: boolean;
   readonly workerAsking: boolean;
   readonly workerQueued: boolean;
+  readonly parked: boolean;
   readonly beat: RunBeat | null;
 }
 
@@ -30,7 +34,7 @@ export function derivePresenceState(signals: PresenceSignals): PresenceState {
     [signals.approvalPending, 'awaiting-approval'],
     [signals.questionPending || signals.workerAsking, 'needs-input'],
     [signals.beat === 'success', 'success'],
-    [signals.running || signals.workerRunning, 'working'],
+    [signals.running || signals.parked || signals.workerRunning, 'working'],
     [signals.workerQueued, 'queued'],
   ];
   return ranked.find(([shown]) => shown)?.[1] ?? 'idle';
@@ -44,12 +48,16 @@ interface ThreadBeat {
 interface RunTrack {
   readonly running: boolean;
   readonly beat: ThreadBeat | null;
+  /** The thread whose run parked and whose card has not arrived yet. */
+  readonly hold: string | null;
 }
 
 export interface ThreadRun {
   /** Whether a run of this thread is running. */
   readonly running: boolean;
   readonly beat: RunBeat | null;
+  /** The run parked on an approval or a question that has not arrived yet: still working. */
+  readonly parked: boolean;
 }
 
 /**
@@ -59,7 +67,9 @@ export interface ThreadRun {
  * operator may open another thread. `beat` is the moment the thread's run ended: error when
  * its last turn failed, success otherwise, for BEAT_MS. A new run clears it at once, and a run
  * that stops because the operator left its thread has no beat: nothing finished there that
- * they saw.
+ * they saw. A run that parked has no beat either, but it did not finish: `parked` holds the
+ * disc on working until the approval or question shows up (the approval query lands after the
+ * stream's end), a new run starts, or PARK_HOLD_MS passes.
  */
 export function useThreadRun({
   threadId,
@@ -67,11 +77,19 @@ export function useThreadRun({
   runThreadId,
   lastTurnFailed,
   lastTurnParked,
+  approvalPending,
+  questionPending,
 }: Pick<
   ChatActivity,
-  'threadId' | 'running' | 'runThreadId' | 'lastTurnFailed' | 'lastTurnParked'
+  | 'threadId'
+  | 'running'
+  | 'runThreadId'
+  | 'lastTurnFailed'
+  | 'lastTurnParked'
+  | 'approvalPending'
+  | 'questionPending'
 >): ThreadRun {
-  const [track, setTrack] = useState<RunTrack>(() => ({ running, beat: null }));
+  const [track, setTrack] = useState<RunTrack>(() => ({ running, beat: null, hold: null }));
   const ownsRun = runThreadId === threadId;
 
   // Adjusted during render, not in an effect (react.dev, "Adjusting some state when a prop
@@ -80,16 +98,20 @@ export function useThreadRun({
   // the beat already shown. A parked run has no beat: it did not finish, and the approval query
   // that says so lands later than the stream's end.
   if (running && !track.running) {
-    setTrack({ running, beat: null });
+    setTrack({ running, beat: null, hold: null });
   } else if (!running && track.running) {
     const kind: RunBeat = lastTurnFailed ? 'error' : 'success';
+    const parks = ownsRun && lastTurnParked && !lastTurnFailed && !approvalPending && !questionPending;
     setTrack({
       running,
       beat: ownsRun && (lastTurnFailed || !lastTurnParked) ? { kind, threadId } : null,
+      hold: parks ? threadId : null,
     });
+  } else if (track.hold !== null && (approvalPending || questionPending)) {
+    setTrack({ ...track, hold: null });
   }
 
-  const { beat } = track;
+  const { beat, hold } = track;
   useEffect(() => {
     if (beat === null) return undefined;
     const timer = window.setTimeout(() => {
@@ -100,8 +122,19 @@ export function useThreadRun({
     };
   }, [beat]);
 
+  useEffect(() => {
+    if (hold === null) return undefined;
+    const timer = window.setTimeout(() => {
+      setTrack((current) => (current.hold === hold ? { ...current, hold: null } : current));
+    }, PARK_HOLD_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [hold]);
+
   return {
     running: running && ownsRun,
     beat: beat?.threadId === threadId ? beat.kind : null,
+    parked: hold === threadId,
   };
 }

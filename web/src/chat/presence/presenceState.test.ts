@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BEAT_MS,
+  PARK_HOLD_MS,
   derivePresenceState,
   useThreadRun,
   type PresenceSignals,
@@ -15,6 +16,7 @@ const QUIET: PresenceSignals = {
   workerRunning: false,
   workerAsking: false,
   workerQueued: false,
+  parked: false,
   beat: null,
 };
 
@@ -33,6 +35,11 @@ describe('derivePresenceState', () => {
     ['an approval mid-run', { running: true, approvalPending: true }, 'awaiting-approval'],
     ['a worker queued with nothing else on', { workerQueued: true }, 'queued'],
     ['work over a queued worker', { running: true, workerQueued: true }, 'working'],
+    ['a parked run', { parked: true }, 'working'],
+    ['an approval over a parked run', { parked: true, approvalPending: true }, 'awaiting-approval'],
+    ['a question over a parked run', { parked: true, questionPending: true }, 'needs-input'],
+    ['the success beat over a parked run', { parked: true, beat: 'success' }, 'success'],
+    ['the error beat over a parked run', { parked: true, beat: 'error' }, 'error'],
     ['the success beat', { beat: 'success' }, 'success'],
     [
       'the success beat over a worker still running',
@@ -65,6 +72,8 @@ describe('useThreadRun', () => {
     readonly runThreadId: string;
     readonly lastTurnFailed: boolean;
     readonly lastTurnParked: boolean;
+    readonly approvalPending: boolean;
+    readonly questionPending: boolean;
   }
 
   /** What the chat publishes: the thread on screen, whether a run runs, and the run's thread. */
@@ -74,12 +83,16 @@ describe('useThreadRun', () => {
     runThreadId = threadId,
     failed = false,
     parked = false,
+    approvalPending = false,
+    questionPending = false,
   ) => ({
     threadId,
     running,
     runThreadId,
     lastTurnFailed: failed,
     lastTurnParked: parked,
+    approvalPending,
+    questionPending,
   });
 
   const mount = (first: Snapshot) =>
@@ -190,5 +203,87 @@ describe('useThreadRun', () => {
 
   it('runs in the thread the run started in', () => {
     expect(mount(at('t1', true)).result.current.running).toBe(true);
+  });
+
+  describe('the hold of a parked run', () => {
+    const parkedEnd = () => {
+      const hook = mount(at('t1', true));
+      hook.rerender(at('t1', false, 't1', false, true));
+      return hook;
+    };
+
+    it('holds working at a parked end, until the approval arrives', () => {
+      const hook = parkedEnd();
+      expect(hook.result.current.parked).toBe(true);
+      expect(hook.result.current.beat).toBeNull();
+      hook.rerender(at('t1', false, 't1', false, true, true));
+      expect(hook.result.current.parked).toBe(false);
+    });
+
+    it('lets a question end the hold too', () => {
+      const hook = parkedEnd();
+      hook.rerender(at('t1', false, 't1', false, true, false, true));
+      expect(hook.result.current.parked).toBe(false);
+    });
+
+    it('does not hold when the card is already there at the end', () => {
+      const hook = mount(at('t1', true));
+      hook.rerender(at('t1', false, 't1', false, true, true));
+      expect(hook.result.current.parked).toBe(false);
+    });
+
+    it('does not hold again when the approval is answered', () => {
+      const hook = parkedEnd();
+      hook.rerender(at('t1', false, 't1', false, true, true));
+      hook.rerender(at('t1', false, 't1', false, true));
+      expect(hook.result.current.parked).toBe(false);
+    });
+
+    it('falls back after PARK_HOLD_MS when the card never arrives', () => {
+      const hook = parkedEnd();
+      act(() => {
+        vi.advanceTimersByTime(PARK_HOLD_MS - 1);
+      });
+      expect(hook.result.current.parked).toBe(true);
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(hook.result.current.parked).toBe(false);
+    });
+
+    it('is replaced by the run itself when a new run starts within 100 ms', () => {
+      const hook = parkedEnd();
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      hook.rerender(at('t1', true, 't1', false, true));
+      expect(hook.result.current.parked).toBe(false);
+      expect(hook.result.current.running).toBe(true);
+      hook.rerender(at('t1', false));
+      expect(hook.result.current.parked).toBe(false);
+      expect(hook.result.current.beat).toBe('success');
+    });
+
+    it('does not hold the thread the operator switched to, and not a failed end', () => {
+      const hook = parkedEnd();
+      hook.rerender(at('t2', false, 't1'));
+      expect(hook.result.current.parked).toBe(false);
+      const failed = mount(at('t1', true));
+      failed.rerender(at('t1', false, 't1', true, true));
+      expect(failed.result.current.parked).toBe(false);
+      expect(failed.result.current.beat).toBe('error');
+    });
+
+    it('holds nothing for a run that parked while its thread was left', () => {
+      const hook = mount(at('t1', true));
+      hook.rerender(at('t2', false, 't1', false, true));
+      expect(hook.result.current.parked).toBe(false);
+    });
+
+    it('leaves no timer behind on unmount', () => {
+      const hook = parkedEnd();
+      hook.unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });

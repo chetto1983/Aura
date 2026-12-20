@@ -73,6 +73,7 @@ export function AgentPresence({ activityActive, onActivityToggle }: AgentPresenc
     workerRunning,
     workerAsking: workerStatuses.includes('needs_user_input'),
     workerQueued: workerStatuses.includes('queued'),
+    parked: run.parked,
     beat: run.beat,
   });
 
