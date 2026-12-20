@@ -2,8 +2,8 @@ package main
 
 import "log/slog"
 
-// mcpAuth is the process's one MCP authorization service, built on first use because the
-// dispatcher needs it before the AG-UI server does. Nil is not a failure (newMCPAuthService).
+// mcpAuth is the process's one MCP authorization service, built on first use by the AG-UI wiring
+// and closed with the chat. Nil is not a failure (newMCPAuthService).
 func (c *chatEnv) mcpAuth() *mcpAuthService {
 	if c.mcpAuthBuilt {
 		return c.mcpAuthSvc

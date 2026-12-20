@@ -135,28 +135,32 @@ func TestMePasswordChangeIsMountedBehindTheIdempotencyGuard(t *testing.T) {
 	}
 }
 
-// The idempotency ledger keeps a plain SHA-256 of the request: the password routes' bodies are
-// fingerprinted with each password replaced by its keyed HMAC, while the handler reads them whole.
-func TestTheFingerprintHidesSignInPasswords(t *testing.T) {
+// The idempotency ledger keeps a plain SHA-256 of the request: the bodies of the routes that carry
+// a password or a provider app's client secret are fingerprinted with each secret replaced by its
+// keyed HMAC, while the handler reads them whole.
+func TestTheFingerprintHidesSecrets(t *testing.T) {
 	t.Parallel()
 	key := bytes.Repeat([]byte{9}, 32)
 	for _, tc := range []struct {
-		route, target string
-		body          func(secret string) string
+		method, route, target string
+		body                  func(secret string) string
 	}{
-		{"POST /api/me/password", "/api/me/password", func(secret string) string { return mePasswordBody(secret+"-old", secret+"-new") }},
-		{"POST /api/auth/password-reset/complete", "/api/auth/password-reset/complete", func(secret string) string {
+		{http.MethodPost, "POST /api/me/password", "/api/me/password", func(secret string) string { return mePasswordBody(secret+"-old", secret+"-new") }},
+		{http.MethodPost, "POST /api/auth/password-reset/complete", "/api/auth/password-reset/complete", func(secret string) string {
 			return `{"resetToken":"tok","password":"` + secret + `"}`
+		}},
+		{http.MethodPut, "PUT /api/mail/provider-apps/{provider}", "/api/mail/provider-apps/google", func(secret string) string {
+			return `{"clientId":"g-cid","clientSecret":"` + secret + `"}`
 		}},
 	} {
 		meta, ok := httpMutationRoutes[tc.route]
-		if !ok || !meta.HidesPasswords {
-			t.Fatalf("%s: inventory entry %+v does not hide its passwords", tc.route, meta)
+		if !ok || !meta.HidesSecrets {
+			t.Fatalf("%s: inventory entry %+v does not hide its secrets", tc.route, meta)
 		}
 		fingerprint := func(body string) ([32]byte, httpMutationIntent) {
 			t.Helper()
-			req := httptest.NewRequest(http.MethodPost, tc.target, strings.NewReader(body))
-			intent, err := normalizePasswordMutation(key)(req, meta)
+			req := httptest.NewRequest(tc.method, tc.target, strings.NewReader(body))
+			intent, err := normalizeSecretMutation(key)(req, meta)
 			if err != nil {
 				t.Fatalf("%s: normalize: %v", tc.route, err)
 			}
@@ -173,14 +177,14 @@ func TestTheFingerprintHidesSignInPasswords(t *testing.T) {
 		b, _ := fingerprint(tc.body("second-s3cret"))
 		again, _ := fingerprint(tc.body("first-s3cret"))
 		if a == b || a != again {
-			t.Fatalf("%s: fingerprints do not follow the passwords (a==b %v, a==again %v)", tc.route, a == b, a == again)
+			t.Fatalf("%s: fingerprints do not follow the secrets (a==b %v, a==again %v)", tc.route, a == b, a == again)
 		}
 		if a == sha256.Sum256([]byte(tc.body("first-s3cret"))) || strings.Contains(string(intentA.Body), "first-s3cret") {
-			t.Fatalf("%s: the intent keeps the password: %s", tc.route, intentA.Body)
+			t.Fatalf("%s: the intent keeps the secret: %s", tc.route, intentA.Body)
 		}
 	}
 	req := httptest.NewRequest(http.MethodPost, "/api/me/password", strings.NewReader(`{"Current_Password":"third-s3cret","NEW_PASSWORD":"fourth-s3cret"}`))
-	folded, err := normalizePasswordMutation(key)(req, httpMutationRoutes["POST /api/me/password"])
+	folded, err := normalizeSecretMutation(key)(req, httpMutationRoutes["POST /api/me/password"])
 	if err != nil {
 		t.Fatalf("normalize: %v", err)
 	}
@@ -189,7 +193,7 @@ func TestTheFingerprintHidesSignInPasswords(t *testing.T) {
 	}
 }
 
-func TestPasswordMutationNormalizerRefuses(t *testing.T) {
+func TestSecretMutationNormalizerRefuses(t *testing.T) {
 	t.Parallel()
 	meta := httpMutationRoutes["POST /api/me/password"]
 	key := bytes.Repeat([]byte{9}, 32)
@@ -200,16 +204,16 @@ func TestPasswordMutationNormalizerRefuses(t *testing.T) {
 	}{
 		{name: "no key", body: mePasswordBody("a", "b")},
 		{name: "not an object", key: key, body: `["current_password"]`},
-		{name: "password not a string", key: key, body: `{"current_password":7}`},
+		{name: "secret not a string", key: key, body: `{"current_password":7}`},
 		{name: "not JSON", key: key, body: `{`},
 	} {
 		req := httptest.NewRequest(http.MethodPost, "/api/me/password", strings.NewReader(tc.body))
-		if _, err := normalizePasswordMutation(tc.key)(req, meta); err == nil {
+		if _, err := normalizeSecretMutation(tc.key)(req, meta); err == nil {
 			t.Errorf("%s: normalized with no error", tc.name)
 		}
 	}
 	empty := httptest.NewRequest(http.MethodPost, "/api/me/password", strings.NewReader(""))
-	if intent, err := normalizePasswordMutation(key)(empty, meta); err != nil || len(intent.Body) != 0 {
+	if intent, err := normalizeSecretMutation(key)(empty, meta); err != nil || len(intent.Body) != 0 {
 		t.Fatalf("empty body: %+v, %v; want an empty intent", intent, err)
 	}
 }

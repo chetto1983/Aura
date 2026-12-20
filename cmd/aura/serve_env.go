@@ -94,7 +94,7 @@ type serveEnv struct {
 	authulaProvider           *webauth.Provider
 	onboardingAuthulaProvider *webauth.Provider
 
-	// firstPartyGrants keeps a live OAuth grant for the sidecars Aura ships (calendar,
+	// firstPartyGrants keeps a live OAuth grant for the sidecars Aura ships (crm, mail,
 	// memory, whatsapp) so they mount without a human at a consent screen. Nil on a
 	// deployment with no Authula authorization server. runServe EnsureNow/Starts it
 	// before the deferred OAuth mounts reconnect; drainShutdown Stops it.

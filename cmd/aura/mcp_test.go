@@ -18,8 +18,8 @@ import (
 
 // `aura mcp install <recipe>` must write the catalog row verbatim. This ran against the
 // calculator, then the calendar, until those recipes were retired (see
-// mcpmanager.BuiltInCatalog); whatsapp is the stand-in, and the assertion is now against LookupCatalog rather than a copied literal —
-// the old hardcoded arg string went stale on the first legitimate bump.
+// mcpmanager.BuiltInCatalog); whatsapp is the stand-in, and the assertion is against
+// LookupCatalog rather than a copied literal, which went stale on the first legitimate bump.
 func TestMCPInstallWritesRecipeVerbatim(t *testing.T) {
 	withMemoryMCPRegistry(t)
 

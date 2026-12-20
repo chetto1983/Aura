@@ -17,7 +17,9 @@ describe('MessageDraftCard', () => {
     const resolve = vi.fn<(input: ResolveMessageDraft) => Promise<unknown>>().mockResolvedValue({});
     render(<MessageDraftCard draft={whatsapp} busy={false} onResolve={resolve} />);
     fireEvent.change(screen.getByLabelText('Recipient'), { target: { value: ' 67890 ' } });
-    fireEvent.change(screen.getByLabelText('Message body'), { target: { value: 'Edited message' } });
+    fireEvent.change(screen.getByLabelText('Message body'), {
+      target: { value: 'Edited message' },
+    });
     expect(screen.getByText('Send to 67890')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
     await waitFor(() => {
@@ -80,7 +82,11 @@ describe('MessageDraftCard', () => {
   it('closes an expired review without sending', async () => {
     const resolve = vi.fn<(input: ResolveMessageDraft) => Promise<unknown>>().mockResolvedValue({});
     render(
-      <MessageDraftCard draft={{ ...whatsapp, status: 'expired' }} busy={false} onResolve={resolve} />,
+      <MessageDraftCard
+        draft={{ ...whatsapp, status: 'expired' }}
+        busy={false}
+        onResolve={resolve}
+      />,
     );
     expect(screen.queryByRole('button', { name: 'Send message' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Continue conversation' }));

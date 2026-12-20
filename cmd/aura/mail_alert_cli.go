@@ -161,8 +161,8 @@ func measureMail(ctx context.Context, caller mailalert.Caller, flags mailAlertFl
 	return 0
 }
 
-// openDecider reads the route once for the run, as the mail watch reads it per tick
-// (pimDecider): the settings store stays open because a hosted route reads its key per call.
+// openDecider reads the route once for the run, as the mail alerts' tick reads it per tick
+// (mailAlertHandler): the settings store stays open because a hosted route reads its key per call.
 func openDecider(ctx context.Context) (mailalert.Decider, func(), error) {
 	store, closeStore, why := settingsListerForCLI(ctx)
 	if store == nil {

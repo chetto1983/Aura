@@ -91,17 +91,17 @@ func TestManagedConfigTrustDefaults(t *testing.T) {
 func TestManagedConfigProfileMembership(t *testing.T) {
 	doc := ManagedConfig{
 		Profiles: map[string]ManagedProfile{
-			"work": {Servers: []string{"calendar", "mail"}},
+			"work": {Servers: []string{"crm", "mail"}},
 		},
 		MCPServers: map[string]ManagedServer{
-			"calendar": {Command: "calendar-mcp", Source: "recipe:crm"},
-			"mail":     {Command: "mail-mcp", Source: "recipe:mail"},
-			"other":    {Command: "other-mcp", Source: "recipe:other"},
+			"crm":   {Command: "crm-mcp", Source: "recipe:crm"},
+			"mail":  {Command: "mail-mcp", Source: "recipe:mail"},
+			"other": {Command: "other-mcp", Source: "recipe:other"},
 		},
 	}
 
 	got := doc.ProfileServerNames("work")
-	want := []string{"calendar", "mail"}
+	want := []string{"crm", "mail"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("ProfileServerNames(work) = %#v, want %#v", got, want)
 	}

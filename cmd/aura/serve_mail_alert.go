@@ -204,9 +204,9 @@ func (m *mailAlert) task(ctx context.Context, identityID string) (cron.Task, boo
 }
 
 // Apply sets what the person changed, the settings first, in one transaction, and the switch last.
-// Switching on cannot be undone: it marks the inbox seen and stops the old watch and digest, so a
-// settings write failing after it would answer an error with the alerts sending mail to the route,
-// the consent the person believes they did not give. A switch that fails after the settings answers
+// Switching on cannot be undone: it marks the inbox seen, so a settings write failing after it would
+// answer an error with the alerts sending mail to the route, the consent the person believes they
+// did not give. A switch that fails after the settings answers
 // the error with the settings kept, which the next read shows.
 func (m *mailAlert) Apply(ctx context.Context, identityID string, change agui.MailAlertChange) (agui.MailAlertStatus, error) {
 	if change.Sentence != nil || change.Memory != nil || change.Documents != nil {

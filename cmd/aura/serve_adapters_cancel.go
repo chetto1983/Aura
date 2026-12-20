@@ -25,7 +25,7 @@ func (s *cronTaskStore) CancelTarget(ctx context.Context, id string) (tools.Sche
 
 // CancelScheduledTask soft-cancels only inside the identity carried by the tool call, and
 // only a kind the agent may stop: never a system sweep or the database backup, which
-// enrolment can hand to the operator's identity, and never the mail watch.
+// enrolment can hand to the operator's identity, and never the mail alerts.
 func (s *cronTaskStore) CancelScheduledTask(ctx context.Context, id string) error {
 	identityID, task, err := s.cancelTarget(ctx, id)
 	if err != nil {

@@ -54,7 +54,7 @@ func agentJobArgs(tools string) json.RawMessage {
 		`"payload":{"goal":"[aura-misura] summarise the week's Go news and mail it to me"},"notify":"stdout","tools":` + tools + `}`)
 }
 
-const trialTools = `[{"tool":"web_fetch"},{"tool":"whatsapp__send_message","recipients":["Davide@Example.com"]},` +
+const trialTools = `[{"tool":"web_fetch"},{"tool":"whatsapp__send_message","recipients":["+39 333 1234567"]},` +
 	`{"tool":"shell_exec"},{"tool":"notes","action":"add"},{"tool":"tool_search"}]`
 
 // acceptCard is the operator's accept of a reviewed agent_job card, as the runner's prelude
@@ -132,7 +132,7 @@ func TestAnAgentJobScheduleParksOneCard(t *testing.T) {
 		"goal: [aura-misura] summarise the week's Go news and mail it to me",
 		`schedule: cron "30 7 * * *"`,
 		"first run: " + approvalWhen(mustFirstFire(t, tool, raw), LocationOrUTC("Europe/Rome")),
-		"tools: - web_fetch; - whatsapp__send_message (recipients: davide@example.com); - shell_exec; - notes add",
+		"tools: - web_fetch; - whatsapp__send_message (recipients: 393331234567); - shell_exec; - notes add",
 		"sha256: " + digest,
 	}, "\n")
 	if !review.Needed || review.Question != want {
@@ -174,14 +174,14 @@ func subjectsEqual(a, b consent.Subject) bool {
 func TestTheCardShowsNoMark(t *testing.T) {
 	t.Parallel()
 	tool, _ := consentTool()
-	review, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"whatsapp__send_message","recipients":["Davide@Example.com"]},{"tool":"notes","action":"add"}]`))
+	review, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"whatsapp__send_message","recipients":["+39 333 1234567"]},{"tool":"notes","action":"add"}]`))
 	if err != nil || !review.Needed {
 		t.Fatalf("review = %+v, %v", review, err)
 	}
 	italian, _ := approvaltext.RenderItalian(review.Presentation, review.Question)
 	for name, tc := range map[string]struct{ card, send, notes string }{
-		"english": {review.Question, "\ntools: - whatsapp__send_message (recipients: davide@example.com); - notes add\n", ""},
-		"italian": {italian, "\n- whatsapp__send_message (destinatari: davide@example.com)\n", "\n- notes add\n"},
+		"english": {review.Question, "\ntools: - whatsapp__send_message (recipients: 393331234567); - notes add\n", ""},
+		"italian": {italian, "\n- whatsapp__send_message (destinatari: 393331234567)\n", "\n- notes add\n"},
 	} {
 		if !strings.Contains(tc.card, tc.send) || !strings.Contains(tc.card, tc.notes) {
 			t.Errorf("%s card:\n%s\nwant the send line %q and %q", name, tc.card, tc.send, tc.notes)
@@ -220,8 +220,8 @@ func TestTheCardListsOnlyDestructiveSubjects(t *testing.T) {
 	destructive := map[string]bool{"whatsapp__send_message": true}
 	tool.DestructiveSubject = func(spec Spec, _ string) bool { return destructive[spec.Name] }
 	review, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"web_fetch"},{"tool":"mail__list_events"},`+
-		`{"tool":"whatsapp__send_message","recipients":["davide@example.com"]}]`))
-	if err != nil || !review.Needed || !strings.Contains(review.Question, "\ntools: - whatsapp__send_message (recipients: davide@example.com)\n") {
+		`{"tool":"whatsapp__send_message","recipients":["393331234567"]}]`))
+	if err != nil || !review.Needed || !strings.Contains(review.Question, "\ntools: - whatsapp__send_message (recipients: 393331234567)\n") {
 		t.Fatalf("review = %+v, %v", review, err)
 	}
 	if subjects := cardConsent(t, review.ExecuteArgs); len(subjects) != 1 || subjects[0].Tool != "whatsapp__send_message" {
@@ -268,12 +268,12 @@ func TestACardParkedWithTheRetiredMarkStillCreatesItsTask(t *testing.T) {
 	t.Parallel()
 	tool, store := consentTool()
 	ctx := trialCtx(t)
-	review, err := tool.ReviewCall(ctx, agentJobArgs(`[{"tool":"whatsapp__send_message","recipients":["davide@example.com"]}]`))
+	review, err := tool.ReviewCall(ctx, agentJobArgs(`[{"tool":"whatsapp__send_message","recipients":["393331234567"]}]`))
 	if err != nil || !review.Needed {
 		t.Fatalf("review = %+v, %v", review, err)
 	}
-	parked := json.RawMessage(strings.Replace(string(review.ExecuteArgs), `"recipients":["davide@example.com"]}]`,
-		`"recipients":["davide@example.com"],"tried":true}]`, 1))
+	parked := json.RawMessage(strings.Replace(string(review.ExecuteArgs), `"recipients":["393331234567"]}]`,
+		`"recipients":["393331234567"],"tried":true}]`, 1))
 	if string(parked) == string(review.ExecuteArgs) {
 		t.Fatalf("the card's arguments %s carry no consent to mark", review.ExecuteArgs)
 	}
@@ -282,7 +282,7 @@ func TestACardParkedWithTheRetiredMarkStillCreatesItsTask(t *testing.T) {
 	if _, err := tool.Execute(WithApprovedCalls(ctx, []ApprovedCall{accept}), parked); err != nil {
 		t.Fatalf("accept of a marked card: %v", err)
 	}
-	want := []consent.Subject{{Tool: "whatsapp__send_message", Recipients: []string{"davide@example.com"}}}
+	want := []consent.Subject{{Tool: "whatsapp__send_message", Recipients: []string{"393331234567"}}}
 	if store.creates != 1 || !slices.EqualFunc(store.inputs[0].Consent, want, subjectsEqual) {
 		t.Fatalf("created %+v, want %+v", store.inputs, want)
 	}
@@ -307,7 +307,7 @@ func TestAnAcceptReloadedFromItsRecordCreatesOneTask(t *testing.T) {
 	t.Parallel()
 	tool, store := consentTool()
 	ctx := trialCtx(t)
-	review, err := tool.ReviewCall(ctx, agentJobArgs(`[{"tool":"whatsapp__send_message","recipients":["davide@example.com"]}]`))
+	review, err := tool.ReviewCall(ctx, agentJobArgs(`[{"tool":"whatsapp__send_message","recipients":["393331234567"]}]`))
 	if err != nil || !review.Needed {
 		t.Fatalf("review = %+v, %v", review, err)
 	}
@@ -325,7 +325,7 @@ func TestAnAcceptReloadedFromItsRecordCreatesOneTask(t *testing.T) {
 			t.Fatalf("reloaded accept: %v", err)
 		}
 	}
-	if store.creates != 1 || len(store.inputs[0].Consent) != 1 || !slices.Equal(store.inputs[0].Consent[0].Recipients, []string{"davide@example.com"}) {
+	if store.creates != 1 || len(store.inputs[0].Consent) != 1 || !slices.Equal(store.inputs[0].Consent[0].Recipients, []string{"393331234567"}) {
 		t.Fatalf("creates %d, inputs %+v", store.creates, store.inputs)
 	}
 }

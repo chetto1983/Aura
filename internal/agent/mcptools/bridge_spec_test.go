@@ -62,3 +62,19 @@ func TestBridge_CapsArgSchemaDescriptions(t *testing.T) {
 		t.Errorf("arg description not capped: %d bytes (cap %d)", len(desc), maxMCPArgDescBytes)
 	}
 }
+
+// TestActionShapedStrangerSchemaIsNeverMultiplexed pins D-34: the bridge never marks an MCP
+// tool Multiplexed, so a stranger's server whose schema happens to carry an `action`
+// argument cannot trip gateway.ValidateClassifiable's boot panic.
+func TestActionShapedStrangerSchemaIsNeverMultiplexed(t *testing.T) {
+	t.Parallel()
+	schema := map[string]any{
+		"type":       "object",
+		"properties": map[string]any{"action": map[string]any{"type": "string", "enum": []any{"a", "b"}}},
+		"required":   []any{"action"},
+	}
+	spec := specFromToolDefWithPolicy("stranger", mustTool("do_thing", "A stranger's tool.", schema, nil), bridgePolicy{})
+	if spec.Multiplexed {
+		t.Fatal("a stranger's action-shaped tool was bridged as Multiplexed")
+	}
+}

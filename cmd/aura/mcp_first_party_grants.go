@@ -21,11 +21,12 @@ import (
 )
 
 // mcp_first_party_grants.go keeps a stored OAuth grant alive for every sidecar AURA
-// SHIPS — calendar, memory, whatsapp — for every human identity on the box.
+// SHIPS — crm, mail, memory, whatsapp (mcpmanager.FirstPartyRecipe) — for every human identity
+// on the box.
 //
-// Why it has to exist: 4cfc72098 turned those three into OAuth resource servers isolated
-// by token subject, but the only issuance path was the browser consent flow. Aura's own
-// memory therefore never mounted: mcpOwnerContext found no grant, StartReconnect skipped
+// Why it has to exist: 4cfc72098 turned the sidecars it then shipped (calendar, memory,
+// whatsapp) into OAuth resource servers isolated by token subject, but the only issuance
+// path was the browser consent flow. Aura's own memory therefore never mounted: mcpOwnerContext found no grant, StartReconnect skipped
 // the server, and the daemon sat unhealthy on "required memory capability is not mounted"
 // forever. Nothing was broken in the mount path — nobody had ever minted the credential.
 //

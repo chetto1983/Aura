@@ -162,7 +162,7 @@ type IdentityDeleter interface {
 // sealed provider credentials, and keeps Gofer from importing that identity's accounts again.
 // Gofer answers once the deletion is durable and finishes it on its own, after a restart too, so
 // a success means "under way", not "gone". Idempotent: an identity with no Gofer user is a
-// success. The provider-side grants are untouched: the PIM still holds the same ones.
+// success. The provider-side grants at Google or Microsoft are untouched.
 type MailboxPurger interface {
 	PurgeMailboxes(ctx context.Context, identityID string) error
 }

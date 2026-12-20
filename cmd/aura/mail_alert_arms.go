@@ -23,11 +23,11 @@ const mailAlertArmTimeout = 20 * time.Second
 func openMailAlertArm(ctx context.Context, name string) (mailalert.ArmLookup, func(), error) {
 	switch name {
 	case mailalert.ArmMemory:
-		name, err := sharedMemoryServerName()
+		server, err := sharedMemoryServerName()
 		if err != nil {
 			return nil, nil, err
 		}
-		caller, closeSession, err := openMountCaller(name)(ctx)
+		caller, closeSession, err := openMountCaller(server)(ctx)
 		if err != nil {
 			return nil, nil, err
 		}

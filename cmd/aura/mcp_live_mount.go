@@ -486,13 +486,13 @@ type mcpGrantOwnerStore interface {
 // owners rather than hand one person's tools the other person's token.
 //
 // For Aura's OWN sidecars every identity is meant to hold a grant — the token subject IS
-// the memory/calendar/WhatsApp tenant — and the boot mount only reads the tool SCHEMA,
+// the memory/mail/WhatsApp tenant — and the boot mount only reads the tool SCHEMA,
 // which is the same for all of them. Each caller's tools then run on that caller's own
 // session (identitySessionPool), and IdentityBindingMiddleware rejects a call arriving on
 // somebody else's. So the pick here is deliberately the FIRST candidate: ListIdentities
 // orders by created_at, so it is the deployment's oldest identity, and it is stable
 // across boots. Without this, enrolling a second person would silently unmount memory,
-// calendar and WhatsApp for everyone — the same "not mounted" failure this whole path
+// mail and WhatsApp for everyone — the same "not mounted" failure this whole path
 // exists to prevent.
 func mcpGrantOwner(ctx context.Context, store mcpGrantOwnerStore, name string, server mcp.ManagedServer, candidates []string) (string, error) {
 	if !mcpmanager.FirstPartyRecipe(server) {

@@ -133,7 +133,7 @@ type Server struct {
 	conv            ConversationStore
 	toolInvocations ToolInvocationReader
 	operations      idempotency.Registry
-	// idempotencySecretKey hides a mailbox password in its operation's fingerprint (A9).
+	// idempotencySecretKey hides a password or a client secret in its operation's fingerprint (A9).
 	idempotencySecretKey []byte
 	approvals            ApprovalStore
 	toolApprovalCalls    ToolApprovalCalls

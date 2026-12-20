@@ -32,11 +32,10 @@ const BrowserRecipeSource = mcp.BrowserRecipeSource
 // refreshed, so the warmed cache was invisible to every later image. See
 // manager.BuiltInCatalog for the full account of why the recipe is gone.
 //
-// whatsapp: its sidecar ships in the same
-// compose file as the agent, so on the appliance it is always present. It was
-// install-on-demand, and that made a trap the operator could not see: the cockpit's
-// Connect panel pairs the device — scan the QR, WhatsApp says linked — but pairing a
-// device is not the same as mounting its tools, and nothing in that flow ran
+// whatsapp: its sidecar ships in the same compose file as the agent, so on the appliance it is
+// always present. It was install-on-demand, and that made a trap the operator could not see:
+// the cockpit's Connect panel pairs the device — scan the QR, WhatsApp says linked — but
+// pairing a device is not the same as mounting its tools, and nothing in that flow ran
 // `aura mcp install`. The result was a WhatsApp that showed as connected while the agent
 // had zero WhatsApp tools, with no error anywhere to explain the gap.
 // Being on the list does not force a recipe: an explicit `aura mcp disable whatsapp` still

@@ -40,8 +40,8 @@ func IdentityTaskKinds() []string {
 	return append(kinds, string(KindMemoryTidy), string(KindMailAlert))
 }
 
-// IsUserManageableKind reports whether a task kind is operator-managed (reminder,
-// agent_job, the two backups, the mail watch) rather than one of the system-seeded sweeps.
+// IsUserManageableKind reports whether a task kind is operator-managed (reminder, agent_job,
+// message, the two backups) rather than one of the system-seeded sweeps.
 // The cockpit write handlers refuse to run/edit/pause/cancel a system sweep: those are
 // seeded on a fixed cadence and must never be operator-mutated.
 func IsUserManageableKind(k TaskKind) bool {

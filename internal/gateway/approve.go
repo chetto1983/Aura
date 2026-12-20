@@ -101,12 +101,13 @@ func stampScheduledRun(ctx context.Context, meta map[string]any) {
 // identity's deny policy (reason=policy), an outbound send no review covers
 // (reason=message_review), a call that needs the operator but was not parked for one
 // (reason=approval_not_parked) and a scheduled run's call its consent does not cover
-// (reason=outside_consent or recipient); marker carries which, and a scheduled run's fact names its run. This is the only legal
-// terminal shape (migration 0011 event_kind ∈ {'start','end'}); because the call never
-// executes, a lone `end` row is correct — the 35-05 reconciler's start∧¬end anti-join never
-// flags it, and a denied triple never later executes (a model retry yields a fresh
-// tool_call_id), so it never collides with a future start/end. A store or key failure is a
-// WARN: the denial itself still stands (fail-closed) — only the audit fact is best-effort.
+// (reason=outside_consent or recipient); marker carries which, and a scheduled run's fact
+// names its run. This is the only legal terminal shape (migration 0011 event_kind ∈
+// {'start','end'}); because the call never executes, a lone `end` row is correct — the 35-05
+// reconciler's start∧¬end anti-join never flags it, and a denied triple never later executes (a
+// model retry yields a fresh tool_call_id), so it never collides with a future start/end. A store
+// or key failure is a WARN: the denial itself still stands (fail-closed) — only the audit fact is
+// best-effort.
 func (g *Gateway) recordDenyFact(ctx context.Context, spec tools.Spec, key ReservationKey, tier scoring.RiskTier, message string, marker map[string]any) {
 	if g.store == nil {
 		return

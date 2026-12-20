@@ -18,6 +18,7 @@ github.com/chetto1983/aura/internal/testenv           the skip-locally, fail-und
 # Test seams in production packages: production never calls them, tests in this or another
 # package do, through an API the type cannot otherwise expose.
 github.com/chetto1983/aura/internal/agent/tools.Registry.Adopt                         tests swap a mounted tool for a wrapped copy (agui, runner)
+github.com/chetto1983/aura/internal/cron.Store.GetRun                                  tests read a run back by id; the daemon reads runs through the claim and list paths
 github.com/chetto1983/aura/internal/mcp.WaitForAbandonedCalls                          drains abandoned MCP calls so goleak sees none (mcptools tests)
 github.com/chetto1983/aura/internal/multimodal.STTClient.Cloud                         cmd/aura voice tests assert which STT route was wired
 github.com/chetto1983/aura/internal/obs.IsBoundedAttribute                             the attribute-catalog contract the idempotency telemetry test asserts
@@ -28,4 +29,3 @@ github.com/chetto1983/aura/internal/sandbox/usersandbox.DockerBackend.SpoolDir  
 github.com/chetto1983/aura/internal/skills.Writer.Owner                                cmd/aura tests assert which identity a writer writes as
 github.com/chetto1983/aura/internal/swarm.DelegationClaimLoop.Wait                     tests join in-flight workers; the daemon never waits
 github.com/chetto1983/aura/internal/utf8cut.Ellipsize                                  only internal/agenteval truncates with it
-github.com/chetto1983/aura/internal/cron.Store.GetRun                                     tests read a run back by id; the daemon reads runs through the claim and list paths

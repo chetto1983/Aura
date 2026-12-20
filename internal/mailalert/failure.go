@@ -13,8 +13,7 @@ import (
 
 const (
 	// failingAlarmAfter is how long Gofer, an account or the model may keep failing before one alarm
-	// says so (spec, Failures; operator, 2026-12-19). It is the PIM watch's hour, moved here: plan 3
-	// deletes that package.
+	// says so (spec, Failures; operator, 2026-12-19). It is the hour the retired PIM watch used.
 	failingAlarmAfter = time.Hour
 	// tagRetryAfter is when a tag pass that failed is tried again: not at the next tick, which would
 	// re-read two months of mail every five minutes while Gofer is down.

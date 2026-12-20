@@ -376,8 +376,8 @@ const crmSubtreeRoute = "/api/crm/"
 // governance.write, as the Scheduler board beside it does.
 const memoryTidyRoute = "/api/memory-tidy"
 
-// The important-mail alerts' switch (internal/agui/mail_alert_api.go) schedules a task and stops
-// the mail watch, so it takes governance.write too.
+// The important-mail alerts' switch (internal/agui/mail_alert_api.go) schedules a task, so it takes
+// governance.write too.
 const mailAlertSwitchRoute = "/api/mail-alert"
 
 // The person's "Non disturbare" (internal/agui/quiet_hours_api.go) sits beside the mail alerts it

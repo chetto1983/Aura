@@ -134,7 +134,7 @@ const mailConsentCallbackPath = mailClientPrefix + "auth/google/mailbox/callback
 // mailConsentReturn is the page to ask again when a refusal is Google's consent coming back to
 // the mailbox callback. That navigation starts on the relay's site, so the browser withholds the
 // SameSite=Strict session cookie and a signed-in person looks signed out. The callback cannot be
-// a public route as the PIM's is, because Gofer needs to know who the person is.
+// a public route as the retired PIM's was, because Gofer needs to know who the person is.
 //
 // It cannot loop: the page asks again from our own origin, so the second request is same-origin,
 // and a person with no session then gets the ordinary login.

@@ -31,8 +31,8 @@ type mutationRouteMeta struct {
 	Scope     idempotency.Scope
 	Normalize string
 	KeyPolicy mutationKeyPolicy
-	// HidesPasswords selects normalizePasswordMutation: the body carries a sign-in password.
-	HidesPasswords bool
+	// HidesSecrets selects normalizeSecretMutation: the body carries a password or a client secret.
+	HidesSecrets bool
 }
 
 // httpMutationRoutes inventories every state-changing AG-UI route. POST endpoints
@@ -116,9 +116,9 @@ var httpMutationRoutes = map[string]mutationRouteMeta{
 	"POST /api/auth/password-reset/start":                    httpMutationMeta("password_reset_start"),
 	"POST /api/auth/password-reset/question":                 httpMutationMeta("password_reset_question"),
 	"POST /api/auth/password-reset/verify":                   httpMutationMeta("password_reset_verify"),
-	"POST /api/auth/password-reset/complete":                 passwordMutationMeta("password_reset_complete"),
-	"POST /api/me/password":                                  passwordMutationMeta("me_password_change"),
-	"PUT /api/mail/provider-apps/{provider}":                 httpMutationMeta("provider_app_put"),
+	"POST /api/auth/password-reset/complete":                 secretMutationMeta("password_reset_complete"),
+	"POST /api/me/password":                                  secretMutationMeta("me_password_change"),
+	"PUT /api/mail/provider-apps/{provider}":                 secretMutationMeta("provider_app_put"),
 	"POST /api/connect/whatsapp/logout":                      httpMutationMeta("whatsapp_logout"),
 	"POST /api/conversations":                                httpMutationMeta("conversation_create"),
 	"POST /api/conversations/{id}/archive":                   httpMutationMeta("conversation_archive"),
@@ -226,8 +226,8 @@ func (s *Server) idempotencyMutation(next http.Handler, meta mutationRouteMeta) 
 			return
 		}
 		normalize := normalizeHTTPMutation
-		if meta.HidesPasswords {
-			normalize = normalizePasswordMutation(s.idempotencySecretKey)
+		if meta.HidesSecrets {
+			normalize = normalizeSecretMutation(s.idempotencySecretKey)
 		}
 		intent, err := normalize(r, meta)
 		if errors.Is(err, errNoIdempotencySecretKey) {

@@ -434,8 +434,8 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 			}
 		},
 	})
-	// Without the secret there is no idempotency key either, and the PIM routes that carry a
-	// mailbox password answer 503 instead of fingerprinting it with a plain hash.
+	// Without the secret there is no idempotency key either, and the routes that carry a password
+	// or a provider app's client secret answer 503 instead of fingerprinting it with a plain hash.
 	var resetTokenPepper, idempotencySecretKey []byte
 	if authulaProvider != nil {
 		resetTokenPepper, err = agui.DeriveResetTokenPepper(chat.cfg.AuthulaSecret)
