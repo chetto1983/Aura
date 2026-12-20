@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="public/brand/aura-3d-idle.webp" alt="Aura, the 3D A-shaped mascot" width="160" height="160" />
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="public/brand/aura-logotype-reversed.svg" />
   <img src="public/brand/aura-logotype.svg" alt="Aura" width="282" height="91" />
