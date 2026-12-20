@@ -5622,20 +5622,28 @@ part (Task 4) is not yet:
   Governance lists no calendar server. Asked for tomorrow's appointments, the agent picked
   `mail__list_events` and `mail__list_calendars` and answered from Gofer. A mail it sent showed
   sender, recipient, subject and body on its card.
-- **The machines.** The updater's `retire_pim` removes the `aura-pim-mcp` container and the
+- **The accounts, before the volume goes.** On 2026-12-20, before the update that deletes the
+  PIM's volume, Posta on the lab VM listed all three accounts the PIM had held, each with Email
+  active.
+- **The machines.** The updater's `retire_pim` removes the `aura-pim-mcp` container, every local
+  image whose repository is `aura-pim-mcp` (a plain `docker rmi`), and the
   `<project>_aura-pim-data` volume, the project read from the aura container's compose label,
   each only when present, so a second run does nothing (the operator decided on 2026-12-19
-  that the volume goes with the container). A volume docker keeps (in use) is logged and
-  retried on the next update; the update goes on. The `AURA_PIM_*` keys leave `.env` with the
-  other retired keys.
+  that the volume goes with the container). Whatever docker refuses (an image or a volume still
+  in use) is logged and retried on the next update; the update goes on. The `AURA_PIM_*` keys
+  leave `.env` with the other retired keys.
 
 What this does not prove:
-- the updater's removal on a real machine. Only `scripts/aura_image_update_test.sh` drives it,
-  with docker stubbed, until the VM takes an update with it;
+- the updater's removal on a real machine. Only `scripts/aura_update_pim_retire_test.sh` and
+  `scripts/aura_image_update_test.sh` drive it, with docker stubbed, until the VM takes an update
+  with it;
+- that an appliance which never updated has lost its PIM: it keeps the PIM's container, volume
+  and image until its updater runs this release;
 - an appliance that skipped updates, which would meet `retire_pim` straight from a release that
-  still ran the PIM;
-- that the PIM's image leaves the disk: the image reclaim removes only repositories compose still
-  pins, so `aura-pim-mcp` stays until it is pruned by hand;
+  still ran the PIM. An account there that Gofer never imported is lost with the volume, and its
+  owner adds it again in Posta;
+- memory tidy's "Esegui ora" after the watch's removal: the Task 2 check did not run it, because
+  the task is off and running it means switching it on;
 - a pending email draft from before the removal: it shows as an empty WhatsApp card whose Send
   is disabled; Decline clears it.
 
