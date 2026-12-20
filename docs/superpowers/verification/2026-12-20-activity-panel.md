@@ -91,6 +91,41 @@ So `Oggi` and `Ieri` can only ever show runs of recurring tasks. A reminder or a
 - **No refresh after a decision.** A decided card reaches the panel only at the next 60 s refresh or on focus, and a new grant only on reload.
 - **The `not_run` close was not raised live.** A card closed by a new message before anyone answered it reads `Scaduta · non eseguita` (implementer's departure from the spec table). This was not raised live, and it is pinned by its vitest only.
 
+## Task 2b run: the Approvazioni tab (`aura:lab-03e735b58`)
+
+**Build.**
+- `222bbecfb` is the Approvazioni tab, with migration 0186.
+- `03e735b58` is the cockpit `dist`, built from a clean export of `ffd2733a4`.
+- The deploy also applied aura-c9's committed 0187, and the VM's `schema_migrations` reads 187, not dirty.
+- `tool_approvals.title`, `tool_approvals.recipients` and `gateway_approval_grants.title` exist.
+- aura was healthy.
+
+**Tabs.**
+- The disc opened the panel on `Attività | Approvazioni`.
+- `Attività` held `Prossime`, then `Oggi` with only the reminder run (`Aura misura storico · 13:45`), then `Ieri · Niente`. The day's approval rows were no longer there.
+- `Approvazioni` held the decided cards. Those from before 0186 are titled by their tool name (`mail__send_message`, `mail__delete_messages`), as the fallback says.
+
+**New cards.** Two `[aura-misura]` mail cards were raised in chat, from the operator's Gmail to the operator's own address, each showing every argument.
+- **Card 3** was approved with "Approva una volta".
+  - The row `Send a message · a dvdmarchetto@gmail.com — Approvata · solo questa volta` appeared at once, with no reload.
+  - The send itself then failed (`failed to queue message`: no account given). The agent listed the accounts and raised card 4.
+- **Card 4** was approved with "Approva sempre, anche nei task".
+  - Its row `… — Approvata · sempre` appeared at once.
+  - So did `Autorizzazioni attive · Send a message · sempre consentito · dal 20 dic 2026 · Revoca`, with the line not repeated.
+  - The mail was sent, with delivery status `sent`.
+- **"Dettagli"** expanded to the masked brief `(args: account_id: …; from: …; to: …; subj…`, and "Nascondi dettagli" closed it.
+- **On the VM**, both records are `done`, scope `once` and `always`, title `Send a message`, recipients `dvdmarchetto@gmail.com`. The grant row is `mail__send_message`, empty action, title `Send a message`.
+- **`Revoca`** has the accessible name `Revoca Send a message`. Clicking it removed the section at once.
+
+**What it measured that needs a decision.**
+- **A failed send reads as approved.** Card 3's record is `done` although the tool returned an error, so its row says `Approvata · solo questa volta` and nothing says the mail did not go. The record keeps "executed", not "succeeded". Muse's rule, "a partial result is never presented as complete", is not broken in words, but it is not met either.
+- **"Dettagli" is the model's brief.** It carries the `(args: …)` prefix and a 120-rune cut, not labelled fields as Muse and OpenBot show them.
+- **The grant line with an action.** A grant with an action would read "send · mail_send send …" (review minor S2). The live grant had no action, so this was not seen.
+
+**What it does not prove.**
+- A third-party server with no declared title or no `recipient_fields`: unit tests only.
+- A decision taken on Telegram, or a card closed by a new message: it reaches the panel on the 60 s refresh or on focus, which was not timed live.
+
 ## Cards approved
 
 In the Task 1 runs, none were approved.
@@ -100,6 +135,12 @@ In the Task 2 run, two mail cards were approved, both to the operator's own Gmai
 - `[aura-misura] attivita 2`, approved always.
 
 The standing grant that card 2 created was revoked from the panel in the same run. The two test mails are in the operator's own inbox.
+
+In the Task 2b run, two more mail cards were approved, both to the operator's own Gmail address:
+- **`[aura-misura] attivita 3`, first card, approved once.** Its send failed, so no mail went out.
+- **`[aura-misura] attivita 3`, second card (from the Gmail account), approved always.** The mail is in the operator's own inbox.
+
+The grant from the second card was revoked from the panel in the same run.
 
 Leftovers from the two runs:
 - **Telegram messages.** Each test reminder sent one to the operator's own account.
