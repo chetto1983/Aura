@@ -188,6 +188,32 @@ So `Oggi` and `Ieri` can only ever show runs of recurring tasks. A reminder or a
 - **Old outages.** An outage older than yesterday shows only its hour (U2).
 - **Telegram.** The Telegram side of the alert was not looked at in this run.
 
+## Plan close: the sweep and migration 0189 (`aura:lab-85399b3dd`)
+
+**Build.**
+- `09deead75`: migration 0189. A run keeps its task's id with no foreign key, and the prune takes a run whose task no longer exists.
+- `d6da48d60`, `8cb4bb966`, `42daef2df`, `aa72c3c68`: the final review's minors, including the two items above (U1, U2); `aa72c3c68` touches tests only.
+- `85399b3dd` is the cockpit `dist`, built from a clean export of `42daef2df`, together with the PRD and the spec.
+- The image also carries aura-c9's Gofer pin commits `5188c4baa` and `bf6723a6b`. aura was healthy.
+
+**On the VM, read only.**
+- `schema_migrations` reads 189, not dirty.
+- `agent_job_runs` has no foreign key on `task_id`; its only foreign key left is `agent_job_runs_paused_state_token_fkey`.
+- `aura.prune_ended_runs` is still `SECURITY DEFINER` with `search_path=pg_catalog, aura`, owned by `aura_migrate`, with `EXECUTE` for `aura_app` only.
+- The prune's shape, run as a `SELECT` with `EXPLAIN (ANALYZE, BUFFERS)`:
+  - a hash anti-join over 16,484 runs (7 MB heap, 13 MB total) against 44 tasks;
+  - 3.45 ms, all buffers hit.
+- The ledger grows by about 270 runs a day, so the 50 ms or 500K-row mark the 0189 header names is years away at this rate.
+
+**The panel.** It opened with the new build.
+- Approvazioni listed the day's cards with their titles and outcomes, the failed call still reading `non riuscita`.
+- Attività listed the alerts and the reminder run.
+
+**What it does not prove.**
+- **Retries.** A deleted one-shot's retries collapsing into one row was not caused live: there is no failing one-shot on the VM. Its integration test covers it.
+- **The prune.** Its first run deleting real orphans under 0189 was not watched.
+- **The insert lock.** The `FOR KEY SHARE` lock in `InsertRun` racing a delete is covered by its integration test only.
+
 ## Cards approved
 
 In the Task 1 runs, none were approved.
