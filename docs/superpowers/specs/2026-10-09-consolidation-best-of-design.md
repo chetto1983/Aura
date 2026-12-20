@@ -53,6 +53,7 @@ Aura's tree as the second column. "Spec" means a design exists in this directory
 | 10 | Strategy lenses for task generation | StickyFlow | none | a skill, used by the board | with 3, after the board is in use | later |
 | 11 | A member administers nothing that is not theirs (added 2026-10-10) | Aura's own measurement, 2026-10-10; Open WebUI and LibreChat as reference | `governance.write`, which every identity holds, gated deployment administration, every identity's scheduled tasks, the house skills and the skill install | `identity.create` on administration, an owner rule on the scheduler board (prd.md §3) | the member calls of the two `verification/2026-10-10-member-*` ledgers, repeated on the lab VM | on master; measured on the lab VM with a provisioned member (`verification/2026-10-10-lab-vm-member-governance.md`), which also found and fixed the unmounted pause and resume; background shells and the install running as root still open |
 | 12 | A run with no operator cannot erase memory (added 2026-10-30) | Aura's own code read, during the productivity read below; Hermes's "background writes only add" as the rejected alternative | `memory_forget` destroys yet declares `DestructiveHint: false`, so it is `Normal` and runs ungated, headless included, while `memory_batch`, which can also forget, is gated | `tool_forget.go`'s annotation, an argument-aware classifier that leaves `dry_run` `Safe` | step 0 of `2026-10-30-headless-memory-erase-design.md` on the lab VM, before any code: a headless `agent_job` told to forget a throwaway entity | **on master** 2026-10-30. The gateway's verdict was measured in-process before and after (`verification/2026-10-30-headless-memory-erase-local.md`); the lab-VM run is still owed |
+| 13 | A proactive Feed, steered by one editable prompt (added 2026-12-20, operator: "segnala come da fare") | Muse's Feed; OpenBot's routines, check script, `routine_no_update` and follow-up review | `agent_job`, mail alerts, web search and memory, but no feed surface; every `agent_job` runs a full model turn and always delivers | a cockpit Feed surface; scheduler support for a check before the model and a silent run; the follow-up review last | each piece against its no-model baseline on the lab VM (BASELINE OR DROP) | to spec after the Activity panel plan closes; see "Read 2026-12-20" below |
 
 Already in Aura, no action: HITL with tiers, reservations and durable grants (PMSync's
 `needsApproval` and rate tiers are weaker); bitemporal memory with supersede authority
@@ -417,6 +418,40 @@ Not taken, with the reason:
 - **Enrichment from data vendors** (Context, LinkedIn, Perplexity). It sends questions about a
   named person to a third party. That waits on item 7 and on the operator's say.
 - **The other five CRMs of the comparison as hosts**, for the same reason as above.
+
+## Read 2026-12-20: Muse's Feed, OpenBot's proactivity
+
+**Muse's Feed.** Seen in the operator's Chrome at `muse.ai/feed`. Each card has:
+- **A title written as a finding**, not as a headline.
+- **Two or three lines**, with the linked source and its consequence for one of the operator's
+  projects.
+- **One visual that fits the content:** a small bar chart, a structured status card (for
+  example "CI Aura · master: job caduto, durata, altri job"), a diagram or an image.
+- **A relative time.**
+- **A few actions:** like, "Discuti", and "Facciamolo" on an actionable card.
+- **A "…" menu:** "Perché ho creato questo post", which gives the reason, and "Elimina".
+
+The whole feed is steered by "Istruzioni del feed", one prompt the person edits; there is no
+settings screen. It mixes the world (research and releases on the person's interests) with the
+person's own signals (a GitHub CI-failure mail turned into "find the cause").
+
+**OpenBot (`openbot-hub/openbot`, `CopilotKit/OpenBot` `7fce7ae`).** Read by Aura itself in the
+VM conversation "Costruire un assistente simile a Muse.ai", and in source:
+- A routine runs a check script before the model. `{"wakeAgent": false}` ends the run with no
+  model turn.
+- A run with nothing to say calls `routine_no_update` and leaves no trace in the chat.
+- A background review, about a minute after a direct chat, turns plans into dated follow-ups.
+  Each keeps its source quote, snooze and undo.
+
+**Aura today, checked in code on 2026-12-20.** Aura has none of this.
+- `internal/cron` has no silent-run path, and every `agent_job` turn delivers.
+- The mail alerts are the one check that runs without a model.
+
+The order of landing, written up as item 13:
+1. the silent run;
+2. the check before the model;
+3. the Feed surface;
+4. the follow-up review.
 
 ## Process, taken now
 
