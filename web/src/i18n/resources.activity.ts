@@ -37,6 +37,16 @@ export const activityEn = {
       cancelledLine: 'the request was cancelled',
       to: 'to {{who}}',
     },
+    mailAlert: {
+      title: 'Mail alert',
+      notUseful: 'marked not useful',
+      down: {
+        mail: "Can't read your mail since {{time}}",
+        model: "Can't ask the model since {{time}}",
+        context: "Can't judge your mail (context unavailable) since {{time}}",
+        generic: 'Mail alerts have not been working since {{time}}',
+      },
+    },
     details: 'Details',
     hideDetails: 'Hide details',
     grants: 'Active permissions',
@@ -83,6 +93,16 @@ export const activityIt = {
       failed: 'non riuscita',
       cancelledLine: 'la richiesta è stata annullata',
       to: 'a {{who}}',
+    },
+    mailAlert: {
+      title: 'Avviso mail',
+      notUseful: 'segnato non utile',
+      down: {
+        mail: 'Non riesco a leggere la posta dalle {{time}}',
+        model: 'Non riesco a chiedere al modello dalle {{time}}',
+        context: 'Non riesco a valutare la posta (contesto non disponibile) dalle {{time}}',
+        generic: 'Gli avvisi di posta non funzionano dalle {{time}}',
+      },
     },
     details: 'Dettagli',
     hideDetails: 'Nascondi dettagli',

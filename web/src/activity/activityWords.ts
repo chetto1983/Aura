@@ -13,13 +13,29 @@ export const TONE_LED: Readonly<Record<RowTone, string>> = {
 };
 
 /** The hour and minute of an instant in the person's zone. */
-export function timeOf(at: string, timeZone: string, language: string): string {
+export function timeOf(
+  at: string,
+  timeZone: string | undefined,
+  language: string | undefined,
+): string {
   return new Intl.DateTimeFormat(language, {
     hour: '2-digit',
     minute: '2-digit',
     timeZone,
   }).format(new Date(at));
 }
+
+/** The zone and language a row's own time is said in. */
+export interface RowClock {
+  readonly timeZone: string;
+  readonly language: string;
+}
+
+const DOWN_KEY: Readonly<Record<string, string>> = {
+  mail: 'activity.mailAlert.down.mail',
+  model: 'activity.mailAlert.down.model',
+  context: 'activity.mailAlert.down.context',
+};
 
 const SCOPE_KEY: Readonly<Record<string, string>> = {
   once: 'activity.approval.once',
@@ -87,6 +103,8 @@ function approvalWords(row: ActivityRow): ApprovalWords {
 
 export function rowTone(row: ActivityRow): RowTone {
   if (row.kind === 'approval') return approvalWords(row).tone;
+  if (row.kind === 'mail_alert') return 'attention';
+  if (row.kind === 'mail_alert_down') return 'failed';
   if (row.status === 'completed') return 'ok';
   if (row.status === 'failed' || row.status === 'unknown_recovery') return 'failed';
   return 'neutral';
@@ -107,17 +125,31 @@ export function rowTitle(row: ActivityRow, t: TFunction): string {
       ? [what, t('activity.approval.to', { who: row.recipients })].join(' · ')
       : what;
   }
+  if (row.kind === 'mail_alert' || row.kind === 'mail_alert_down') {
+    return t('activity.mailAlert.title');
+  }
   return taskName({ Kind: row.taskKind ?? '', Payload: row.taskPayload }, t);
 }
 
 /**
  * What happened: an approval's outcome then its scope or status; the summary of a finished run;
- * the error and the retries of a failed one.
+ * the error and the retries of a failed one; an alerted mail's sender and subject; an outage's
+ * cause and the hour it began, said in the clock's zone.
  */
-export function rowLine(row: ActivityRow, t: TFunction): string {
+export function rowLine(row: ActivityRow, t: TFunction, clock?: RowClock): string {
   if (row.kind === 'approval') {
     const words = approvalWords(row);
     return [words.word, ...words.line].map((key) => t(key)).join(' · ');
+  }
+  if (row.kind === 'mail_alert') {
+    const mail = [row.from, row.subject].filter(present).join(' — ');
+    return [mail, row.notUseful === true ? t('activity.mailAlert.notUseful') : '']
+      .filter((part) => part !== '')
+      .join(' · ');
+  }
+  if (row.kind === 'mail_alert_down') {
+    const key = DOWN_KEY[row.cause ?? ''] ?? 'activity.mailAlert.down.generic';
+    return t(key, { time: timeOf(row.at, clock?.timeZone, clock?.language) });
   }
   if (row.status === 'running') return t('activity.running');
   if (row.status === 'unknown_recovery') return t('activity.interrupted');

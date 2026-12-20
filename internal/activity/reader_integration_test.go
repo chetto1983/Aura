@@ -18,6 +18,7 @@ import (
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
 	"github.com/chetto1983/aura/internal/dbtest/pgtest"
+	"github.com/chetto1983/aura/internal/mailalert"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
@@ -128,6 +129,7 @@ func TestSnapshotApprovalsTwoIdentities(t *testing.T) {
 	reader := Reader{
 		Scheduler: cron.New(pool),
 		Approvals: seed.store,
+		Mail:      mailalert.NewStore(pool),
 		Zone:      func(context.Context, string) *time.Location { return loc },
 		Now:       func() time.Time { return now },
 	}
@@ -221,7 +223,7 @@ func TestSnapshotApprovalOutcomeAndDetailsRoundTrip(t *testing.T) {
 	shellID := seed.decide(owner, shellToken, toolapprovals.StatusDeclined, "", today.From.Add(3*time.Hour))
 
 	snap, err := Reader{
-		Scheduler: cron.New(pool), Approvals: seed.store,
+		Scheduler: cron.New(pool), Approvals: seed.store, Mail: mailalert.NewStore(pool),
 		Zone: func(context.Context, string) *time.Location { return loc }, Now: func() time.Time { return now },
 	}.Snapshot(ctx, owner)
 	if err != nil {
@@ -245,5 +247,181 @@ func TestSnapshotApprovalOutcomeAndDetailsRoundTrip(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "tool_approvals_failed_is_done") {
 		t.Errorf("marking a declined card failed = %v, want the CHECK to refuse it", err)
+	}
+}
+
+// ledgerRow writes one mail-alert ledger row as its owner, judged at the given instant.
+func (s *approvalSeed) ledgerRow(owner, id, verdict string, from, subject, feedback any, judged time.Time) {
+	s.exec(owner, `INSERT INTO aura.mail_alert_ledger
+		(identity_id, account, message_id, received_at, verdict, from_address, subject, feedback, judged_at)
+		VALUES ($1, 'me@example.com', $2, $3, $4, $5, $6, $7, $3)`, owner, id, judged, verdict, from, subject, feedback)
+}
+
+func rowsOfKind(rows []Row, kind string) []Row {
+	var out []Row
+	for _, row := range rows {
+		if row.Kind == kind {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
+func mailReader(pool *pgxpool.Pool, seed *approvalSeed, loc *time.Location, now time.Time) Reader {
+	return Reader{
+		Scheduler: cron.New(pool), Approvals: seed.store, Mail: mailalert.NewStore(pool),
+		Zone: func(context.Context, string) *time.Location { return loc }, Now: func() time.Time { return now },
+	}
+}
+
+// Every mail that reached the person is a row, whichever way its verdict came; a quiet or seen one
+// is not, another person's never is, and a missing sender or subject, and an instant exactly at the
+// local midnight, come back as stored.
+func TestSnapshotMailAlerts(t *testing.T) {
+	pool := pgtest.MigratedPool(t)
+	ctx := context.Background()
+	seed := &approvalSeed{t: t, ctx: ctx, pool: pool, store: toolapprovals.NewStore(pool)}
+	a, b := pgtest.SeedIdentity(t, pool, "activity-mail-a"), pgtest.SeedIdentity(t, pool, "activity-mail-b")
+	loc, err := time.LoadLocation("Europe/Rome")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, loc)
+	today, yesterday := Days(now, loc)
+
+	seed.ledgerRow(a, "m1", "alerted", "ada@example.com", "Contratto — «urgente» ✉", nil, today.From.Add(9*time.Hour))
+	seed.ledgerRow(a, "m2", "alerted", "bob@example.com", "Fattura", "not_useful", today.From.Add(10*time.Hour))
+	seed.ledgerRow(a, "m3", "baseline_cap_alerted", "cap@example.com", "Oltre il tetto", nil, today.From.Add(11*time.Hour))
+	seed.ledgerRow(a, "m4", "baseline_rejected_alerted", nil, nil, nil, today.From)
+	seed.ledgerRow(a, "q1", "quiet", "q@example.com", "Newsletter", nil, today.From.Add(time.Hour))
+	seed.ledgerRow(a, "s1", "seen", "s@example.com", "Vecchia", nil, today.From.Add(2*time.Hour))
+	seed.ledgerRow(a, "y1", "alerted", "yes@example.com", "Ieri", nil, yesterday.From.Add(time.Hour))
+	seed.ledgerRow(a, "y0", "alerted", "late@example.com", "Mezzanotte di ieri", nil, today.From.Add(-time.Nanosecond))
+	seed.ledgerRow(b, "b1", "alerted", "bee@example.com", "Di B", nil, today.From.Add(time.Hour))
+
+	snap, err := mailReader(pool, seed, loc, now).Snapshot(ctx, a)
+	if err != nil {
+		t.Fatalf("Snapshot(A): %v", err)
+	}
+	got := rowsOfKind(snap.Days[0].Rows, "mail_alert")
+	if len(got) != 4 {
+		t.Fatalf("A today = %+v, want 4 alerts (two alerted, two baseline-alerted)", got)
+	}
+	bySubject := map[string]Row{}
+	for _, row := range got {
+		bySubject[row.Subject] = row
+	}
+	if r := bySubject["Contratto — «urgente» ✉"]; r.From != "ada@example.com" || r.NotUseful || r.ID == "" {
+		t.Errorf("first alert = %+v", r)
+	}
+	if r := bySubject["Fattura"]; !r.NotUseful {
+		t.Errorf("not_useful alert = %+v, want NotUseful", r)
+	}
+	if r := bySubject[""]; r.From != "" || !r.At.Equal(today.From) {
+		t.Errorf("alert with no sender or subject, judged at local midnight = %+v, want it empty and today's", r)
+	}
+	if y := rowsOfKind(snap.Days[1].Rows, "mail_alert"); len(y) != 2 {
+		t.Errorf("A yesterday = %+v, want its two alerts (one a nanosecond before midnight)", y)
+	}
+	snapB, err := mailReader(pool, seed, loc, now).Snapshot(ctx, b)
+	if err != nil {
+		t.Fatalf("Snapshot(B): %v", err)
+	}
+	if rows := rowsOfKind(snapB.Days[0].Rows, "mail_alert"); len(rows) != 1 || rows[0].Subject != "Di B" {
+		t.Errorf("B today = %+v, want only its own", rows)
+	}
+	if n := seed.count(a, `SELECT count(*) FROM aura.mail_alert_ledger WHERE message_id = 'b1'`); n != 0 {
+		t.Errorf("A sees B's ledger row through RLS")
+	}
+}
+
+// An outage sits in the day it began, or in yesterday when it began before; none without
+// failing_since; a cause missing from the row does not hide it.
+func TestSnapshotMailAlertDown(t *testing.T) {
+	pool := pgtest.MigratedPool(t)
+	ctx := context.Background()
+	seed := &approvalSeed{t: t, ctx: ctx, pool: pool, store: toolapprovals.NewStore(pool)}
+	owner := pgtest.SeedIdentity(t, pool, "activity-mail-down")
+	loc, err := time.LoadLocation("Europe/Rome")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, loc)
+	today, yesterday := Days(now, loc)
+	reader := mailReader(pool, seed, loc, now)
+	down := func() (todayDown, yesterdayDown []Row) {
+		t.Helper()
+		snap, err := reader.Snapshot(ctx, owner)
+		if err != nil {
+			t.Fatalf("Snapshot: %v", err)
+		}
+		return rowsOfKind(snap.Days[0].Rows, "mail_alert_down"), rowsOfKind(snap.Days[1].Rows, "mail_alert_down")
+	}
+	set := func(since, cause any) {
+		seed.exec(owner, `INSERT INTO aura.mail_alert_settings (identity_id, failing_since, failing_cause) VALUES ($1, $2, $3)
+			ON CONFLICT (identity_id) DO UPDATE SET failing_since = EXCLUDED.failing_since, failing_cause = EXCLUDED.failing_cause`,
+			owner, since, cause)
+	}
+
+	if td, yd := down(); len(td)+len(yd) != 0 {
+		t.Errorf("no settings row: %+v %+v, want no outage", td, yd)
+	}
+	set(nil, nil)
+	if td, yd := down(); len(td)+len(yd) != 0 {
+		t.Errorf("failing_since NULL: %+v %+v, want no outage", td, yd)
+	}
+	at := today.From.Add(9*time.Hour + 40*time.Minute)
+	set(at, "mail")
+	td, yd := down()
+	if len(td) != 1 || len(yd) != 0 || !td[0].At.Equal(at) || td[0].Cause != "mail" {
+		t.Errorf("outage today = %+v, yesterday %+v; want one at 09:40 with cause mail", td, yd)
+	}
+	set(at, nil)
+	if td, _ := down(); len(td) != 1 || td[0].Cause != "" {
+		t.Errorf("outage without a cause = %+v, want it shown with no cause", td)
+	}
+	set(yesterday.From.Add(-72*time.Hour), "model")
+	td, yd = down()
+	if len(td) != 0 || len(yd) != 1 || yd[0].Cause != "model" {
+		t.Errorf("outage older than yesterday: today %+v, yesterday %+v; want it once, in yesterday", td, yd)
+	}
+}
+
+// A mail-alert run fires every few minutes and says nothing: twenty of them add no row.
+func TestSnapshotMailAlertRunsAreSilent(t *testing.T) {
+	pool := pgtest.MigratedPool(t)
+	ctx := context.Background()
+	seed := &approvalSeed{t: t, ctx: ctx, pool: pool, store: toolapprovals.NewStore(pool)}
+	owner := pgtest.SeedIdentity(t, pool, "activity-mail-quiet")
+	loc, err := time.LoadLocation("Europe/Rome")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, loc)
+	today, _ := Days(now, loc)
+	spec, err := cron.ParseSchedule("cron", "*/5 * * * *", 0, time.Time{}, "Europe/Rome")
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := cron.New(pool).CreateTask(ctx, cron.CreateTaskParams{
+		Kind: cron.KindMailAlert, Spec: spec, Payload: []byte(`{}`), NextRunAt: now, NotifyRoute: "stdout",
+		Status: "active", IdentityID: owner,
+	})
+	if err != nil {
+		t.Fatalf("CreateTask: %v", err)
+	}
+	for i := range 20 {
+		seed.exec(owner, `INSERT INTO aura.agent_job_runs (id, task_id, status, identity_id, task_kind, started_at)
+			VALUES ($1, $2, 'completed', $3, 'mail_alert', $4)`, uuid.NewString(), task.ID, owner, today.From.Add(time.Duration(i+1)*time.Minute))
+	}
+	if n := seed.count(owner, `SELECT count(*) FROM aura.agent_job_runs WHERE task_kind = 'mail_alert'`); n != 20 {
+		t.Fatalf("seeded %d quiet runs, want 20", n)
+	}
+	snap, err := mailReader(pool, seed, loc, now).Snapshot(ctx, owner)
+	if err != nil {
+		t.Fatalf("Snapshot: %v", err)
+	}
+	if len(snap.Days[0].Rows) != 0 {
+		t.Errorf("rows = %+v, want none from twenty quiet ticks", snap.Days[0].Rows)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/cron"
+	"github.com/chetto1983/aura/internal/mailalert"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
@@ -44,10 +45,27 @@ func (f *fakeApprovals) DecidedBetween(_ context.Context, id string, from, to ti
 	return f.decided, f.err
 }
 
+type fakeMail struct {
+	alerts []mailalert.Alerted
+	outage mailalert.Outage
+	err    error
+	gotID  string
+}
+
+func (f *fakeMail) AlertedBetween(_ context.Context, id string, _, _ time.Time) ([]mailalert.Alerted, error) {
+	f.gotID = id
+	return f.alerts, f.err
+}
+
+func (f *fakeMail) Outage(context.Context, string) (mailalert.Outage, error) {
+	return f.outage, f.err
+}
+
 func readerAt(sched *fakeScheduler, loc *time.Location, now time.Time) Reader {
 	return Reader{
 		Scheduler: sched,
 		Approvals: &fakeApprovals{},
+		Mail:      &fakeMail{},
 		Zone:      func(context.Context, string) *time.Location { return loc },
 		Now:       func() time.Time { return now },
 	}
@@ -204,5 +222,67 @@ func TestSnapshotMarksOnlyADoneCallAsFailed(t *testing.T) {
 	}
 	if want := map[string]bool{"failed": true, "ran": false, "declined": false, "accepted": false}; !reflect.DeepEqual(failed, want) {
 		t.Errorf("failed by card = %v, want %v", failed, want)
+	}
+}
+
+// A mail alert is a row at its judged time, in its day; an outage is one row in the day it began,
+// or in yesterday when it began before, so an old one is never lost; the person's own ledger is
+// what is read.
+func TestSnapshotPlacesMailAlertsAndTheOutage(t *testing.T) {
+	loc := rome(t)
+	now := time.Date(2026, 12, 20, 10, 0, 0, 0, loc)
+	midnight := time.Date(2026, 12, 20, 0, 0, 0, 0, loc)
+	mail := &fakeMail{
+		alerts: []mailalert.Alerted{
+			{Ref: 7, From: "ada@example.com", Subject: "Contratto", At: midnight},
+			{Ref: 6, From: "bob@example.com", Subject: "Fattura", NotUseful: true, At: midnight.Add(-time.Minute)},
+		},
+		outage: mailalert.Outage{Since: midnight.AddDate(0, 0, -5), Cause: "model"},
+	}
+	r := readerAt(&fakeScheduler{}, loc, now)
+	r.Mail = mail
+	snap, err := r.Snapshot(context.Background(), "alice")
+	if err != nil {
+		t.Fatalf("Snapshot: %v", err)
+	}
+	if mail.gotID != "alice" {
+		t.Errorf("mail asked for %q", mail.gotID)
+	}
+	wantToday := Row{At: midnight, Kind: "mail_alert", ID: "mail-alert-7", From: "ada@example.com", Subject: "Contratto"}
+	if rows := snap.Days[0].Rows; len(rows) != 1 || !reflect.DeepEqual(rows[0], wantToday) {
+		t.Errorf("today = %+v, want [%+v]", rows, wantToday)
+	}
+	rows := snap.Days[1].Rows
+	if len(rows) != 2 || rows[0].Kind != "mail_alert" || !rows[0].NotUseful || rows[1].Kind != "mail_alert_down" ||
+		rows[1].Cause != "model" || !rows[1].At.Equal(midnight.AddDate(0, 0, -5)) {
+		t.Errorf("yesterday = %+v, want the alert and, older, the outage", rows)
+	}
+}
+
+func TestSnapshotOutageToday(t *testing.T) {
+	loc := rome(t)
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, loc)
+	since := time.Date(2026, 12, 20, 9, 40, 0, 0, loc)
+	r := readerAt(&fakeScheduler{}, loc, now)
+	r.Mail = &fakeMail{outage: mailalert.Outage{Since: since}}
+	snap, err := r.Snapshot(context.Background(), "alice")
+	if err != nil {
+		t.Fatalf("Snapshot: %v", err)
+	}
+	if rows := snap.Days[0].Rows; len(rows) != 1 || rows[0].Kind != "mail_alert_down" || rows[0].Cause != "" || !rows[0].At.Equal(since) {
+		t.Errorf("today = %+v, want the outage with no cause", rows)
+	}
+	if len(snap.Days[1].Rows) != 0 {
+		t.Errorf("yesterday = %+v, want none", snap.Days[1].Rows)
+	}
+}
+
+func TestSnapshotFailsClosedOnMailError(t *testing.T) {
+	boom := errors.New("boom")
+	r := readerAt(&fakeScheduler{}, rome(t), time.Now())
+	r.Mail = &fakeMail{err: boom}
+	snap, err := r.Snapshot(context.Background(), "alice")
+	if !errors.Is(err, boom) || len(snap.Days) != 0 {
+		t.Errorf("snapshot = %+v, err = %v; want the error and no partial body", snap, err)
 	}
 }

@@ -30,6 +30,17 @@ DELETE FROM aura.mail_alert_ledger WHERE identity_id = @identity_id AND received
 -- name: GetMailAlertSettings :one
 SELECT * FROM aura.mail_alert_settings WHERE identity_id = $1;
 
+-- name: ListAlertedMail :many
+-- The mail that reached the person in [@from_time, @to_time): alerted by the model, or by the
+-- baseline when the day's model calls ran out or the route refused the question. Quiet and seen
+-- rows never did.
+SELECT ref, from_address, subject, feedback, judged_at
+FROM aura.mail_alert_ledger
+WHERE identity_id = @identity_id
+  AND verdict IN ('alerted', 'baseline_cap_alerted', 'baseline_rejected_alerted')
+  AND judged_at >= @from_time AND judged_at < @to_time
+ORDER BY judged_at, ref;
+
 -- name: GetMailAlertKnownAccounts :one
 SELECT known_accounts FROM aura.mail_alert_settings WHERE identity_id = $1;
 

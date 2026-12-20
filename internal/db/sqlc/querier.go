@@ -456,6 +456,10 @@ type Querier interface {
 	// also matches a row granted view+edit.
 	ListAccessibleResources(ctx context.Context, arg ListAccessibleResourcesParams) ([]pgtype.UUID, error)
 	ListActiveTasks(ctx context.Context) ([]AuraSchedulerTasks, error)
+	// The mail that reached the person in [@from_time, @to_time): alerted by the model, or by the
+	// baseline when the day's model calls ran out or the route refused the question. Quiet and seen
+	// rows never did.
+	ListAlertedMail(ctx context.Context, arg ListAlertedMailParams) ([]ListAlertedMailRow, error)
 	// Cross-thread pending list (APRV-01 / D-04): the same SELECT as
 	// ListPendingPausedStates with NO conversation_id filter, so the approval center
 	// can aggregate every still-pending pause across ALL conversations. KEEPS the

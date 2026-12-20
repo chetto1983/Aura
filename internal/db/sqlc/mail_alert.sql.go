@@ -156,6 +156,58 @@ func (q *Queries) LearnMailAlertAccounts(ctx context.Context, arg LearnMailAlert
 	return err
 }
 
+const listAlertedMail = `-- name: ListAlertedMail :many
+SELECT ref, from_address, subject, feedback, judged_at
+FROM aura.mail_alert_ledger
+WHERE identity_id = $1
+  AND verdict IN ('alerted', 'baseline_cap_alerted', 'baseline_rejected_alerted')
+  AND judged_at >= $2 AND judged_at < $3
+ORDER BY judged_at, ref
+`
+
+type ListAlertedMailParams struct {
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	FromTime   pgtype.Timestamptz `json:"from_time"`
+	ToTime     pgtype.Timestamptz `json:"to_time"`
+}
+
+type ListAlertedMailRow struct {
+	Ref         int64              `json:"ref"`
+	FromAddress pgtype.Text        `json:"from_address"`
+	Subject     pgtype.Text        `json:"subject"`
+	Feedback    pgtype.Text        `json:"feedback"`
+	JudgedAt    pgtype.Timestamptz `json:"judged_at"`
+}
+
+// The mail that reached the person in [@from_time, @to_time): alerted by the model, or by the
+// baseline when the day's model calls ran out or the route refused the question. Quiet and seen
+// rows never did.
+func (q *Queries) ListAlertedMail(ctx context.Context, arg ListAlertedMailParams) ([]ListAlertedMailRow, error) {
+	rows, err := q.db.Query(ctx, listAlertedMail, arg.IdentityID, arg.FromTime, arg.ToTime)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAlertedMailRow{}
+	for rows.Next() {
+		var i ListAlertedMailRow
+		if err := rows.Scan(
+			&i.Ref,
+			&i.FromAddress,
+			&i.Subject,
+			&i.Feedback,
+			&i.JudgedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockMailAlertAccountFailures = `-- name: LockMailAlertAccountFailures :one
 SELECT account_failing, alarmed_accounts FROM aura.mail_alert_settings WHERE identity_id = $1 FOR UPDATE
 `

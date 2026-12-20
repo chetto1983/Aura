@@ -213,3 +213,66 @@ describe('activityWords for a standing grant', () => {
     ]);
   });
 });
+
+describe('activityWords for the mail alerts', () => {
+  const clock = { timeZone: 'Europe/Rome', language: 'it' };
+  const alert = (over: Partial<ActivityRow> = {}): ActivityRow => ({
+    at: '2026-12-20T08:40:00Z',
+    kind: 'mail_alert',
+    id: 'mail-alert-7',
+    from: 'ada@example.com',
+    subject: 'Contratto',
+    ...over,
+  });
+  const down = (over: Partial<ActivityRow> = {}): ActivityRow => ({
+    at: '2026-12-20T08:40:00Z',
+    kind: 'mail_alert_down',
+    id: 'mail-alert-down',
+    cause: 'mail',
+    ...over,
+  });
+
+  it('shows an alerted mail as Avviso mail, sender — subject, in the attention tone', () => {
+    const row = alert();
+    expect(rowTitle(row, t)).toBe('Avviso mail');
+    expect(rowLine(row, t, clock)).toBe('ada@example.com — Contratto');
+    expect(rowTone(row)).toBe('attention');
+  });
+
+  it('adds that the person marked it not useful', () => {
+    expect(rowLine(alert({ notUseful: true }), t, clock)).toBe(
+      'ada@example.com — Contratto · segnato non utile',
+    );
+    expect(rowLine(alert({ notUseful: true }), i18n.getFixedT('en'), clock)).toBe(
+      'ada@example.com — Contratto · marked not useful',
+    );
+  });
+
+  it('leaves out a sender or a subject the ledger never read', () => {
+    expect(rowLine(alert({ from: '', subject: 'Contratto' }), t, clock)).toBe('Contratto');
+    const bare: ActivityRow = { at: '2026-12-20T08:40:00Z', kind: 'mail_alert', id: 'x' };
+    expect(rowLine(bare, t, clock)).toBe('');
+  });
+
+  it.each([
+    ['mail', 'Non riesco a leggere la posta dalle 09:40'],
+    ['model', 'Non riesco a chiedere al modello dalle 09:40'],
+    ['context', 'Non riesco a valutare la posta (contesto non disponibile) dalle 09:40'],
+    [undefined, 'Gli avvisi di posta non funzionano dalle 09:40'],
+    ['something_new', 'Gli avvisi di posta non funzionano dalle 09:40'],
+  ])('says an outage with cause %s in the failed tone', (cause, line) => {
+    const row: ActivityRow =
+      cause === undefined
+        ? { at: '2026-12-20T08:40:00Z', kind: 'mail_alert_down', id: 'mail-alert-down' }
+        : down({ cause });
+    expect(rowTitle(row, t)).toBe('Avviso mail');
+    expect(rowLine(row, t, clock)).toBe(line);
+    expect(rowTone(row)).toBe('failed');
+  });
+
+  it('says the outage in English', () => {
+    expect(rowLine(down(), i18n.getFixedT('en'), { timeZone: 'Europe/Rome', language: 'en' })).toBe(
+      "Can't read your mail since 09:40 AM",
+    );
+  });
+});

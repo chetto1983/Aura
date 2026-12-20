@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '../../i18n/i18n'; // side-effect: initialise i18next so t() resolves keys
 import { ExternalStoreChat } from '../ExternalStoreChat';
+import { ACTIVITY_KEY } from '../../activity/activityApi';
 import { CONVERSATION_KEY } from '../../conversations/useConversations';
 import type { Approval } from '../../approvals/useApprovals';
 import type { RunUsageEvent } from '../runUsage';
@@ -45,6 +46,34 @@ function usageFrames(messageId: string, text: string, promptTokens: number) {
       outcome: { type: 'success' },
     },
   ];
+}
+
+function stubCompletedTurn() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) =>
+      Promise.resolve(
+        isHistoryURL(url)
+          ? messagesSnapshotResponse([])
+          : sseResponse([
+              { type: 'RUN_STARTED', threadId: 'conv-1', runId: 'run-1' },
+              { type: 'TEXT_MESSAGE_START', messageId: 'msg-1' },
+              { type: 'TEXT_MESSAGE_CONTENT', messageId: 'msg-1', delta: 'Done.' },
+              { type: 'TEXT_MESSAGE_END', messageId: 'msg-1' },
+              {
+                type: 'STATE_DELTA',
+                delta: [{ op: 'replace', path: '/prompt_tokens', value: 42 }],
+              },
+              {
+                type: 'RUN_FINISHED',
+                threadId: 'conv-1',
+                runId: 'run-1',
+                outcome: { type: 'success' },
+              },
+            ]),
+      ),
+    ),
+  );
 }
 
 describe('ExternalStoreChat (CHAT-01)', () => {
@@ -300,31 +329,7 @@ describe('ExternalStoreChat (CHAT-01)', () => {
   // AC-5: once a turn completes (RUN_FINISHED → onNew finally), the conversation
   // React-Query read is invalidated so the persisted Session totals refresh.
   it('invalidates the conversation query key when a turn completes', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string) =>
-        Promise.resolve(
-          isHistoryURL(url)
-            ? messagesSnapshotResponse([])
-            : sseResponse([
-                { type: 'RUN_STARTED', threadId: 'conv-1', runId: 'run-1' },
-                { type: 'TEXT_MESSAGE_START', messageId: 'msg-1' },
-                { type: 'TEXT_MESSAGE_CONTENT', messageId: 'msg-1', delta: 'Done.' },
-                { type: 'TEXT_MESSAGE_END', messageId: 'msg-1' },
-                {
-                  type: 'STATE_DELTA',
-                  delta: [{ op: 'replace', path: '/prompt_tokens', value: 42 }],
-                },
-                {
-                  type: 'RUN_FINISHED',
-                  threadId: 'conv-1',
-                  runId: 'run-1',
-                  outcome: { type: 'success' },
-                },
-              ]),
-        ),
-      ),
-    );
+    stubCompletedTurn();
 
     const { client } = renderChatWithClient(<ExternalStoreChat threadId="conv-1" />);
     const invalidateSpy = vi.spyOn(client, 'invalidateQueries');
@@ -344,6 +349,23 @@ describe('ExternalStoreChat (CHAT-01)', () => {
           (call[0] as { queryKey: unknown[] }).queryKey[1] === 'conv-1',
       );
       expect(invalidatedConversation).toBe(true);
+    });
+  });
+
+  // A card the person approved runs its tool when the run resumes, so the run's end is when its
+  // failure is known: the panel refreshes then, not at its next 60 s poll.
+  it('invalidates the Activity panel when a turn completes', async () => {
+    stubCompletedTurn();
+
+    const { client } = renderChatWithClient(<ExternalStoreChat threadId="conv-1" />);
+    const invalidateSpy = vi.spyOn(client, 'invalidateQueries');
+    sendPrompt('any task');
+
+    await waitFor(() => {
+      expect(screen.getByText('Done.')).toBeTruthy();
+    });
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [ACTIVITY_KEY] });
     });
   });
 

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/cron"
+	"github.com/chetto1983/aura/internal/mailalert"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
@@ -25,10 +26,18 @@ type Approvals interface {
 	DecidedBetween(ctx context.Context, identityID string, from, to time.Time) ([]toolapprovals.Decided, error)
 }
 
+// Mail is the mailalert store's two reads: the mail that reached the person, and the outage that
+// stops the alerts working.
+type Mail interface {
+	AlertedBetween(ctx context.Context, identityID string, from, to time.Time) ([]mailalert.Alerted, error)
+	Outage(ctx context.Context, identityID string) (mailalert.Outage, error)
+}
+
 // Reader builds a Snapshot. Zone is the person's own zone with its fallback; Now is the clock.
 type Reader struct {
 	Scheduler Scheduler
 	Approvals Approvals
+	Mail      Mail
 	Zone      func(ctx context.Context, identityID string) *time.Location
 	Now       func() time.Time
 }
@@ -52,8 +61,26 @@ func (r Reader) Snapshot(ctx context.Context, identityID string) (Snapshot, erro
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("activity approvals: %w", err)
 	}
+	alerted, err := r.Mail.AlertedBetween(ctx, identityID, yesterday.From, now)
+	if err != nil {
+		return Snapshot{}, fmt.Errorf("activity mail alerts: %w", err)
+	}
+	outage, err := r.Mail.Outage(ctx, identityID)
+	if err != nil {
+		return Snapshot{}, fmt.Errorf("activity mail outage: %w", err)
+	}
 	yesterdayRuns, todayRuns := splitAt(runs, today.From, func(run cron.IdentityRun) time.Time { return run.StartedAt })
 	yesterdayCards, todayCards := splitAt(decided, today.From, func(d toolapprovals.Decided) time.Time { return d.DecidedAt })
+	yesterdayAlerts, todayAlerts := splitAt(alerted, today.From, func(a mailalert.Alerted) time.Time { return a.At })
+	yesterdayMail, todayMail := alertRows(yesterdayAlerts), alertRows(todayAlerts)
+	if !outage.Since.IsZero() {
+		down := outageRow(outage)
+		if down.At.Before(today.From) {
+			yesterdayMail = append(yesterdayMail, down)
+		} else {
+			todayMail = append(todayMail, down)
+		}
+	}
 	if upcoming == nil {
 		upcoming = []cron.Task{}
 	}
@@ -61,8 +88,8 @@ func (r Reader) Snapshot(ctx context.Context, identityID string) (Snapshot, erro
 		TimeZone: loc.String(),
 		Upcoming: upcoming,
 		Days: []Day{
-			Assemble(today, CollapseRetries(todayRuns), approvalRows(todayCards), dayCap),
-			Assemble(yesterday, CollapseRetries(yesterdayRuns), approvalRows(yesterdayCards), dayCap),
+			Assemble(today, append(CollapseRetries(todayRuns), todayMail...), approvalRows(todayCards), dayCap),
+			Assemble(yesterday, append(CollapseRetries(yesterdayRuns), yesterdayMail...), approvalRows(yesterdayCards), dayCap),
 		},
 	}, nil
 }
@@ -92,4 +119,21 @@ func approvalRows(decided []toolapprovals.Decided) []Row {
 		})
 	}
 	return rows
+}
+
+func alertRows(alerted []mailalert.Alerted) []Row {
+	rows := make([]Row, 0, len(alerted))
+	for _, a := range alerted {
+		rows = append(rows, Row{
+			At: a.At, Kind: "mail_alert", ID: fmt.Sprintf("mail-alert-%d", a.Ref),
+			From: a.From, Subject: a.Subject, NotUseful: a.NotUseful,
+		})
+	}
+	return rows
+}
+
+// outageRow is the open outage at its start. An outage older than yesterday is placed in yesterday
+// by the caller, the day the snapshot can show, so a long one is still said.
+func outageRow(o mailalert.Outage) Row {
+	return Row{At: o.Since, Kind: "mail_alert_down", ID: "mail-alert-down", Cause: o.Cause}
 }

@@ -28,7 +28,8 @@ func Days(now time.Time, loc *time.Location) (today, yesterday Window) {
 		Window{Date: before.Format(dateLayout), From: before, To: midnight}
 }
 
-// Row is one thing that happened. Kind is "run" or "approval"; the fields in use depend on it.
+// Row is one thing that happened. Kind is "run", "approval", "mail_alert" or "mail_alert_down"; the
+// fields in use depend on it.
 // ID is the run's or the card's own id, the row's stable key.
 type Row struct {
 	At                                                           time.Time

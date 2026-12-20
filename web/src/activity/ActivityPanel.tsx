@@ -58,7 +58,7 @@ function RowEntry({
       led={TONE_LED[rowTone(row)]}
       title={rowTitle(row, t)}
       meta={timeOf(row.at, timeZone, language)}
-      line={rowLine(row, t)}
+      line={rowLine(row, t, { timeZone, language })}
       {...(row.conversationId === undefined
         ? {}
         : { href: `/c/${encodeURIComponent(row.conversationId)}` })}
