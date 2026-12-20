@@ -5605,8 +5605,9 @@ the refusal in a scheduled run live (unit-tested only); an `npx` install live.
 calendar and contacts, so the `aura-pim-mcp` sidecar, its calendar recipe, its watch and digest,
 its container, volume, CI jobs and scripts are gone
 (`docs/superpowers/plans/2026-12-19-remove-the-pim.md`, from the spec
-`docs/superpowers/specs/2026-12-02-gofer-replaces-pim-design.md` §8). Each task was checked on the
-lab VM through the running agent and the cockpit before the next one started:
+`docs/superpowers/specs/2026-12-02-gofer-replaces-pim-design.md` §8). Tasks 1-3 were each checked on
+the lab VM through the running agent and the cockpit before the next one started; the machines'
+part (Task 4) is not yet:
 - **Provider apps.** They are saved at `/api/mail/provider-apps` and handed to Gofer;
   `/api/connect/pim/accounts` and `/api/connect/pim/providers` answer `404`. A Google sign-in
   from Posta reached Google's account chooser through the relay with no redirect mismatch, and
