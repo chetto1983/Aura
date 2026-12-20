@@ -3470,6 +3470,42 @@ opaque-origin iframe; source highlighting never executes artifact markup.
   - The measurement compared one viewport width only, and did not send several pins in one message live.
   - The 3/3 was measured before the selector-uniqueness change (a selector is sent only if it finds the picked element) and the final review's fix wave (2026-12-18). Since then a mark deep in one of several identical cards carries a selector that finds it or, when no path of 180 characters does, its page position. Neither was measured live.
 
+**The Activity panel shows what Aura did and will do for the person, measured 2026-12-20.**
+- **What it is.** It is a fifth side-panel tenant, `activity`, opened by the presence disc in the chat header, and has two tabs:
+  - **Attività:** Prossime (at most 5 of the person's own active or pending tasks, soonest first), then Oggi and Ieri with runs and mail alerts.
+  - **Approvazioni:** active grants with Revoca, then the decided cards by day.
+- **The read.**
+  - One `GET /api/activity` returns the authenticated person's own activity only, admins included; no parameter selects an identity.
+  - Days are the person's local days, built from calendar dates, so a DST day lasts 23 or 25 hours.
+  - Each list is capped at 50 a day, with a count of what was left out. The mail outage row is kept out of that cap.
+  - A failed source fails the whole read, as a sanitized 502.
+- **The rules.**
+  - Consecutive failed runs of one task collapse into one row, "N tentativi". Since 0189 this also holds after a one-shot's task is deleted (§15).
+  - `mail_alert` runs are never rows. An alert row comes from `mail_alert_ledger`: verdicts `alerted`, `baseline_cap_alerted` and `baseline_rejected_alerted`, all of which reached the person.
+  - An outage is one row from `mail_alert_settings.failing_since` while it is set. Switching the alerts off clears it.
+  - An approval is titled by the server's declared `Tool.Title`, else `Annotations.Title`, else the tool name. Its recipients come from the server's declared `recipient_fields`, masked where the card masked them. Both are recorded at park (0186), and a grant keeps its card's title.
+  - An accepted call whose tool returned an error reads "non riuscita" (0188, set in the running→done compare-and-set).
+  - "Dettagli" shows the card's own masked arguments, else its brief.
+  - A run with no origin conversation has no link (operator, 2026-12-20); an admin reaches the board through "Vedi tutte le attività".
+- **Refresh.** It refreshes on open, on focus, and every 60 s while open. Deciding a card in the cockpit refreshes the panel and the grants, and so does the end of every chat run.
+- **What was measured.** On the lab VM (`docs/superpowers/verification/2026-12-20-activity-panel.md`):
+  - **The panel.** The disc opens it, and Prossime shows the person's tasks and no system sweep.
+  - **Reminders.** A fired reminder shows in Oggi after its task is gone, which led to the §15 decision.
+  - **Approvals.** A card approved once or always reads "Send a message · a <address> — Approvata · …" at once. A grant revoked from the panel is gone at once.
+  - **A failed call.** A card built to fail recorded `failed = t` and read "non riuscita". "Dettagli" listed its arguments one per line.
+  - **Mail alerts.** Eight real alerts sat on their days, two of them "segnato non utile", and a fresh `[aura-misura]` alert appeared at its tick.
+  - **Silence.** That day the VM had 82 completed `mail_alert` runs and ledger verdicts of 11 `quiet` and 33 `skipped_list`. Oggi held only the two alerts and one reminder run.
+- **What this does not show.** These are covered by unit or integration tests only, not seen live:
+  - a day past the cap;
+  - an outage row;
+  - a DST day;
+  - a second identity or a non-admin;
+  - a third-party server with no title or no `recipient_fields`;
+  - the refresh at a run's end;
+  - a decision taken on Telegram, which reaches the panel at the 60 s refresh or on focus.
+
+  A call that failed and then went through crash recovery reads as approved.
+
 The multi-track video editor is one dense full-screen workspace, not a preview,
 inspector and timeline stacked as unrelated blocks. Measured 2026-09-21 against the
 live Clideo editor at 1,920 x 945 and 1,100 x 599: a 54--58 px project bar spans the
@@ -6126,7 +6162,8 @@ only clears the next fire. The cockpit board listed all of them as active, among
 sweeps and the database backup, each with a delete verb except the sweeps. The operator decided
 that a fired one-shot, of any kind, is removed from the database together with its runs and
 notification rows: the existing `ON DELETE CASCADE` from tasks to runs to notifications,
-so the run ledger does not outlive the task. It is removed only once nothing is left for it to
+so the run ledger does not outlive the task (since 2026-12-20 the runs stay 48 hours after the
+task, see below). It is removed only once nothing is left for it to
 do: no run still running, and no notification still owed a retry. A notification is settled once
 delivered or past `AURA_SCHEDULER_NOTIFY_RETRY_ATTEMPTS`. The scheduler deletes such tasks on
 every tick, after the notification sweep. What happened stays in the conversation the task was
@@ -6184,15 +6221,17 @@ orphan recovery.
 
 *Decision.* The operator decided to keep them for 48 hours, as history carried by the runs:
 - **The task.** It is still deleted on the next tick, so the 2026-10-05 board fix stands and the scheduler's firing path is unchanged.
-- **The runs.** They stop cascading with their task and carry the owning identity, kind and payload of their task.
-- **The pruning.** A run whose task is gone is deleted 48 hours after it finished. The daemon still has no `DELETE` on the ledger, so the prune goes through one narrow `SECURITY DEFINER` function.
+- **The runs.** They stop cascading with their task and carry the owning identity, kind, payload and origin conversation of their task. Since 0189 they also keep their task's id, with no foreign key, so a deleted one-shot's retries still collapse into one row in the Activity panel (§12).
+- **The pruning.** A run whose task no longer exists is deleted 48 hours after it finished. The daemon still has no `DELETE` on the ledger, so the prune goes through one narrow `SECURITY DEFINER` function. An identity purge prunes that identity's ended runs at once; a run still `running` waits for the tick.
 - **What this replaces.** The sentence above, "so the run ledger does not outlive the task", is replaced by this paragraph.
 
 *Measured while implementing it (migration 0184).*
 - **The daemon had `DELETE` on the ledger.** 0009 granted `aura_app` only `SELECT, INSERT, UPDATE` on `agent_job_runs`, but 0001's default privileges had already given it `DELETE` on every new table. A plain `DELETE` as `aura_app` succeeded on a freshly migrated database, and the local database's ACL reads `aura_app=arwd`. 0184 revokes it, so "still has no `DELETE`" now holds.
 - **The run's identity is text with no foreign key.** It mirrors `scheduler_tasks.identity_id`: a system task carries the `'local'` sentinel, and one owned by a purged identity keeps firing after the identity's row is gone.
 
-*What it does not establish.* This decision was taken on one reminder. It says nothing about a run that was still `running` when its task was deleted, which the settle rule already prevents.
+*What it does not establish.* This decision was taken on one reminder. The settle rule keeps a one-shot's task while one of its runs is `running`, but an identity purge deletes tasks whatever their runs. A run still `running` at the purge keeps going without its task, and the tick prunes it 48 hours after it ends.
+
+*The Activity panel's run read (§12, 2026-12-20).* `ListRunsForIdentity` filters on `agent_job_runs.identity_id`. The table has no RLS, so that column, copied from the task when the run opens, is the only isolation for runs. `mail_alert` runs are excluded by kind.
 
 An internet outage loses a scheduled job and its failure notice (2026-10-09). An operator's
 appliance, which stays on and had no build pending at that hour, did not deliver an

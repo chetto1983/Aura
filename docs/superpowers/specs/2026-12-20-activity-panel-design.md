@@ -454,6 +454,20 @@ The VM run on `aura:lab-820cc0ead` showed four problems.
 - They are not the model's one-line brief.
 - A card whose arguments are not recorded falls back to the brief.
 
+### At plan close (2026-12-20, operator)
+
+- **A run with no origin conversation has no link.** Goal 4 asked for the task on the
+  Governance board. The final review found three obstacles:
+  - members cannot open Governance;
+  - the board's selection is local state, with no way to open a task from outside;
+  - the section request carries only a section.
+
+  The operator chose no link. The wire drops `taskId`, and an admin reaches the board through
+  "Vedi tutte le attività". Goal 4 holds for runs with a conversation and for approvals.
+- **A deleted one-shot's retries collapse again.** Its runs keep their task's id, with no
+  foreign key, so its failed tries read as one row with "N tentativi". The 48-hour prune
+  takes a run whose task no longer exists.
+
 ### What this does not prove
 
 The VM has only Gofer-backed and built-in tools. A third-party server that declares no title
@@ -502,8 +516,8 @@ commit precedes the code commit only if the work reveals an architectural gap.
 - The exact JSON names, the per-day cap, and the sqlc queries: one query per source, merged in
   Go, or a `UNION ALL`, whichever reads more simply.
 - The icon for the header button, from the cockpit's existing set.
-- Where the run row links when its task has no origin conversation (the board with the task
-  selected is the proposal).
+- Where the run row links when its task has no origin conversation. The board with the task
+  selected was the proposal; at plan close the operator chose no link (see the amendment).
 - The files: a new `internal/agui/activity_api.go` and a frontend folder for the panel. Each file
   stays under 600 lines, and the existing patterns are followed (React Query hooks as in
   `web/src/approvals/`, i18n keys in both languages).
