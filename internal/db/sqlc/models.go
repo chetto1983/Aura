@@ -264,6 +264,7 @@ type AuraGatewayApprovalGrants struct {
 	Action     string             `json:"action"`
 	GrantedAt  pgtype.Timestamptz `json:"granted_at"`
 	GrantedBy  pgtype.Text        `json:"granted_by"`
+	Title      string             `json:"title"`
 }
 
 // Per-identity ask/deny policy per tool + multiplexed action (prd.md §5, 2026-10-09). Outranks grants and tiers; set with `aura gateway policy` or /api/approvals/policies.
@@ -937,6 +938,8 @@ type AuraToolApprovals struct {
 	DecidedAt          pgtype.Timestamptz `json:"decided_at"`
 	StartedAt          pgtype.Timestamptz `json:"started_at"`
 	FinishedAt         pgtype.Timestamptz `json:"finished_at"`
+	Title              string             `json:"title"`
+	Recipients         string             `json:"recipients"`
 }
 
 // Append-only tool invocation ledger: start/end facts for dispatched tools with args, timestamps, status, bytes, sidecar path, exit code, and typed metadata.

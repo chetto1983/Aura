@@ -55,7 +55,7 @@ func (s *approvalSeed) park(owner, conv string) string {
 		IdentityID: owner, ConversationID: conv, PauseToken: token, ToolCallID: "call-" + token[:8],
 		AssistantSeq: s.seq, ToolName: "mail_send", Source: toolapprovals.SourceGateway,
 		ExecuteArgs: json.RawMessage(`{"to": "me@example.com"}`), Fingerprint: strings.Repeat("a", 64),
-		Brief: "[aura-misura] invio mail",
+		Brief: "[aura-misura] invio mail", Title: seedTitle, Recipients: "me@example.com, ••••",
 	}
 	if err := db.WithIdentityTx(s.ctx, s.pool, owner, func(q *sqlc.Queries) error {
 		return s.store.InsertTx(s.ctx, q, in)
@@ -91,6 +91,9 @@ func (s *approvalSeed) count(owner, sql string, args ...any) int {
 	return n
 }
 
+// seedTitle is a server's title in another script, with a quote and a dash, for the round trip.
+const seedTitle = "Invia un messaggio — «prova» ✉"
+
 func approvalIDs(rows []Row) []string {
 	var ids []string
 	for _, row := range rows {
@@ -112,7 +115,8 @@ func TestSnapshotApprovalsTwoIdentities(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now()
+	// A fixed clock: the first minute after the real midnight would put B's card in the future.
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, loc)
 	today, yesterday := Days(now, loc)
 	todayID := seed.decide(a, seed.park(a, convA), toolapprovals.StatusAccepted, "always", today.From)
 	yesterdayID := seed.decide(a, seed.park(a, convA), toolapprovals.StatusExpired, "", yesterday.From.Add(time.Hour))
@@ -130,23 +134,29 @@ func TestSnapshotApprovalsTwoIdentities(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Snapshot(A): %v", err)
 	}
-	if got := approvalIDs(snap.Days[0].Rows); len(got) != 1 || got[0] != todayID {
+	if got := approvalIDs(snap.Days[0].Approvals); len(got) != 1 || got[0] != todayID {
 		t.Errorf("A today = %v, want only %s (decided at local midnight)", got, todayID)
 	}
-	if got := approvalIDs(snap.Days[1].Rows); len(got) != 1 || got[0] != yesterdayID {
+	if got := approvalIDs(snap.Days[1].Approvals); len(got) != 1 || got[0] != yesterdayID {
 		t.Errorf("A yesterday = %v, want only %s", got, yesterdayID)
 	}
-	row := snap.Days[0].Rows[0]
+	if got := approvalIDs(append(snap.Days[0].Rows, snap.Days[1].Rows...)); len(got) != 0 {
+		t.Errorf("approvals among the runs: %v", got)
+	}
+	row := snap.Days[0].Approvals[0]
 	if row.Status != "accepted" || row.Scope != "always" || row.ToolName != "mail_send" || row.Brief != "[aura-misura] invio mail" || row.ConversationID != convA {
 		t.Errorf("A today row = %+v", row)
+	}
+	if row.Title != seedTitle || row.Recipients != "me@example.com, ••••" {
+		t.Errorf("title, recipients = %q, %q; want them back as parked", row.Title, row.Recipients)
 	}
 
 	snapB, err := reader.Snapshot(ctx, b)
 	if err != nil {
 		t.Fatalf("Snapshot(B): %v", err)
 	}
-	if got := approvalIDs(snapB.Days[0].Rows); len(got) != 1 || snapB.Days[0].Rows[0].Status != "declined" {
-		t.Errorf("B today = %+v, want its one declined card", snapB.Days[0].Rows)
+	if got := approvalIDs(snapB.Days[0].Approvals); len(got) != 1 || snapB.Days[0].Approvals[0].Status != "declined" {
+		t.Errorf("B today = %+v, want its one declined card", snapB.Days[0].Approvals)
 	}
 
 	// The isolation does not rest on the query's identity predicate: with none, A's transaction

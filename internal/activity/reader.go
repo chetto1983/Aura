@@ -61,8 +61,8 @@ func (r Reader) Snapshot(ctx context.Context, identityID string) (Snapshot, erro
 		TimeZone: loc.String(),
 		Upcoming: upcoming,
 		Days: []Day{
-			Assemble(today, append(CollapseRetries(todayRuns), approvalRows(todayCards)...), dayCap),
-			Assemble(yesterday, append(CollapseRetries(yesterdayRuns), approvalRows(yesterdayCards)...), dayCap),
+			Assemble(today, CollapseRetries(todayRuns), approvalRows(todayCards), dayCap),
+			Assemble(yesterday, CollapseRetries(yesterdayRuns), approvalRows(yesterdayCards), dayCap),
 		},
 	}, nil
 }
@@ -85,7 +85,7 @@ func approvalRows(decided []toolapprovals.Decided) []Row {
 	for _, d := range decided {
 		rows = append(rows, Row{
 			At: d.DecidedAt, Kind: "approval", ID: d.ID, Status: string(d.Status), Scope: d.Scope,
-			Brief: d.Brief, ToolName: d.ToolName, ConversationID: d.ConversationID,
+			Brief: d.Brief, ToolName: d.ToolName, ConversationID: d.ConversationID, Title: d.Title, Recipients: d.Recipients,
 		})
 	}
 	return rows

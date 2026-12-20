@@ -66,7 +66,7 @@ func TestAgentJobCallOutsideItsConsentIsRefusedNotParked(t *testing.T) {
 // alwaysGrants holds one standing grant, for one identity.
 type alwaysGrants struct{ identity, tool, action string }
 
-func (alwaysGrants) Grant(context.Context, string, string, string, string) error { return nil }
+func (alwaysGrants) Grant(context.Context, string, string, string, string, string) error { return nil }
 
 func (a alwaysGrants) Has(_ context.Context, identity, tool, action string) (bool, error) {
 	return identity == a.identity && tool == a.tool && action == a.action, nil

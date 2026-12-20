@@ -1,0 +1,191 @@
+import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  useApprovalGrants,
+  useRevokeApprovalGrant,
+  type ApprovalGrant,
+} from '../approvals/useApprovalGrants';
+import type { ActivityRow, ActivitySnapshot } from './activityApi';
+import { DaySection, Entry, Section, SnapshotStatus } from './ActivityParts';
+import {
+  grantLine,
+  grantTitle,
+  rowLine,
+  rowTitle,
+  rowTone,
+  timeOf,
+  TONE_LED,
+} from './activityWords';
+import { Button } from '@/components/ui/button';
+
+// The Activity panel's Approvazioni tab: the standing grants first, each revocable here, then the
+// cards the person decided today and yesterday, titled in the tool's own words.
+
+function sinceOf(at: string, language: string, timeZone: string | undefined): string {
+  return new Intl.DateTimeFormat(language, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    ...(timeZone === undefined ? {} : { timeZone }),
+  }).format(new Date(at));
+}
+
+/** A decided card: its words, linked to its chat, and its masked arguments on expand. */
+function ApprovalEntry({
+  row,
+  timeZone,
+  language,
+}: {
+  readonly row: ActivityRow;
+  readonly timeZone: string;
+  readonly language: string;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const detailsId = useId();
+  const brief = row.brief ?? '';
+  return (
+    <Entry
+      led={TONE_LED[rowTone(row)]}
+      title={rowTitle(row, t)}
+      meta={timeOf(row.at, timeZone, language)}
+      line={rowLine(row, t)}
+      {...(row.conversationId === undefined
+        ? {}
+        : { href: `/c/${encodeURIComponent(row.conversationId)}` })}
+    >
+      {brief === '' ? null : (
+        <>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={open}
+            aria-controls={detailsId}
+            onClick={() => {
+              setOpen((was) => !was);
+            }}
+            className="h-auto px-0 py-0.5 text-[13px] text-text-muted hover:text-text"
+          >
+            {open ? t('activity.hideDetails') : t('activity.details')}
+          </Button>
+          {open ? (
+            <p
+              id={detailsId}
+              className="whitespace-pre-wrap break-words font-mono text-[12px] text-text-muted"
+            >
+              {brief}
+            </p>
+          ) : null}
+        </>
+      )}
+    </Entry>
+  );
+}
+
+function GrantEntry({
+  grant,
+  since,
+  disabled,
+  onRevoke,
+}: {
+  readonly grant: ApprovalGrant;
+  readonly since: string;
+  readonly disabled: boolean;
+  readonly onRevoke: () => void;
+}) {
+  const { t } = useTranslation();
+  const name = grantTitle(grant);
+  return (
+    <li className="flex items-center justify-between gap-2 py-1.5">
+      <div className="min-w-0">
+        <p className="break-words text-[14px] font-medium text-text">{name}</p>
+        <p className="break-words text-[13px] text-text-muted">{grantLine(grant, since, t)}</p>
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-label={t('activity.revokeAria', { name })}
+        disabled={disabled}
+        onClick={onRevoke}
+        className="shrink-0 text-[0.8125rem]"
+      >
+        {t('activity.revoke')}
+      </Button>
+    </li>
+  );
+}
+
+/** The standing grants; absent when there are none and the read did not fail. */
+function GrantsSection({ timeZone }: { readonly timeZone: string | undefined }) {
+  const { t, i18n } = useTranslation();
+  const grantsQuery = useApprovalGrants();
+  const revoke = useRevokeApprovalGrant();
+  const grants = grantsQuery.data ?? [];
+  if (grants.length === 0 && !grantsQuery.isError) return null;
+  return (
+    <Section heading={t('activity.grants')}>
+      {grantsQuery.isError ? (
+        <p role="alert" className="pb-1 text-[13px] text-danger">
+          {t('activity.grantsError')}
+        </p>
+      ) : null}
+      {revoke.isError ? (
+        <p role="alert" className="pb-1 text-[13px] text-danger">
+          {t('settings.standingApprovals.revokeError')}
+        </p>
+      ) : null}
+      <ul>
+        {grants.map((grant) => (
+          <GrantEntry
+            key={`${grant.tool} ${grant.action}`}
+            grant={grant}
+            since={sinceOf(grant.granted_at, i18n.language, timeZone)}
+            disabled={revoke.isPending}
+            onRevoke={() => {
+              revoke.mutate({ tool: grant.tool, action: grant.action });
+            }}
+          />
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+export function ApprovalsTab({
+  data,
+  isError,
+}: {
+  readonly data: ActivitySnapshot | undefined;
+  readonly isError: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
+  const renderRow = (timeZone: string) => (row: ActivityRow) => (
+    <ApprovalEntry key={row.id} row={row} timeZone={timeZone} language={language} />
+  );
+  return (
+    <>
+      <GrantsSection timeZone={data?.timeZone} />
+      {data === undefined ? (
+        <SnapshotStatus isError={isError} />
+      ) : (
+        <>
+          <DaySection
+            heading={t('activity.today')}
+            rows={data.days[0]?.approvals ?? []}
+            omitted={data.days[0]?.approvalsOmitted ?? 0}
+            renderRow={renderRow(data.timeZone)}
+          />
+          <DaySection
+            heading={t('activity.yesterday')}
+            rows={data.days[1]?.approvals ?? []}
+            omitted={data.days[1]?.approvalsOmitted ?? 0}
+            renderRow={renderRow(data.timeZone)}
+          />
+        </>
+      )}
+    </>
+  );
+}

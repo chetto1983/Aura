@@ -1,8 +1,9 @@
 -- name: InsertToolApproval :exec
 INSERT INTO aura.tool_approvals (
     identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name,
-    source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15);
+    source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action,
+    title, recipients
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17);
 
 -- name: DecideToolApproval :one
 -- The one-shot decision of a parked call: only a pending record moves, so a second resolve
@@ -84,7 +85,7 @@ WHERE id = @id
 -- The Activity panel's decided cards in [from, to). The columns are named: execute_args may hold
 -- message content and the panel shows none of it. RLS scopes the read too; the identity filter is
 -- the explicit predicate on top.
-SELECT id, conversation_id, tool_name, brief, status, approval_scope, decided_at
+SELECT id, conversation_id, tool_name, brief, status, approval_scope, decided_at, title, recipients
 FROM aura.tool_approvals
 WHERE identity_id = @identity_id
   AND decided_at >= @from_time

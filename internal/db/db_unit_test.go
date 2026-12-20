@@ -432,8 +432,10 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0184 keeps a fired one-shot's runs after its task, with the task's identity, kind and
 	// payload, and prunes them 48 hours after they ended.
 	// 0185 removes the calendar recipe: its server rows, OAuth rows, grants and tool policies.
-	if head != 185 {
-		t.Fatalf("MigrationHead=%d, want embedded head 185", head)
+	// 0186 records a parked card's declared title and recipients, a grant's title, and indexes
+	// the decided cards for the Activity panel.
+	if head != 186 {
+		t.Fatalf("MigrationHead=%d, want embedded head 186", head)
 	}
 }
 

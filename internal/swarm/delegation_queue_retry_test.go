@@ -60,7 +60,7 @@ func (c *stallingClient) Stream(ctx context.Context, _ llm.Request) (<-chan llm.
 // oneGrant is a grant store holding one identity's "always" for one subject.
 type oneGrant struct{ identityID, tool, action string }
 
-func (oneGrant) Grant(context.Context, string, string, string, string) error { return nil }
+func (oneGrant) Grant(context.Context, string, string, string, string, string) error { return nil }
 
 func (g oneGrant) Has(_ context.Context, identityID, tool, action string) (bool, error) {
 	return identityID == g.identityID && tool == g.tool && action == g.action, nil

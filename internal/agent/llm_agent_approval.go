@@ -165,6 +165,7 @@ func (a *LlmAgent) withholdForApproval(ctx context.Context, call llm.ToolCall, i
 	}
 	approval.ExecuteArgs = append(json.RawMessage(nil), approval.ExecuteArgs...)
 	approval.Fingerprint = tools.CallFingerprint(approval.ExecuteArgs)
+	approval.Title, approval.Recipients = spec.Title, gateway.CardRecipients(spec, approval.ExecuteArgs)
 	if reason, advice := unparkableReason(call.ID, approval.ExecuteArgs, approval.SubjectAction); reason != "" {
 		a.unparkable[call.ID] = unparkableRefusal(reason, advice)
 		return pauseCall{}, false

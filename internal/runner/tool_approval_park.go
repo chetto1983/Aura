@@ -15,13 +15,15 @@ import (
 	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
-// recordBriefRunes and recordNoteRunes are the CHECK bounds of aura.tool_approvals.brief, and of
-// review_binding and ran_note, in characters. What a review writes stays far below them; the cut
-// keeps a record from rolling the whole park round back, and a cut binding no longer matches, so
-// its accept refuses instead of running.
+// recordBriefRunes, recordNoteRunes and recordLineRunes are the CHECK bounds of
+// aura.tool_approvals.brief, of review_binding and ran_note, and of title and recipients, in
+// characters. What a review writes stays far below the first two; the cut keeps a record from
+// rolling the whole park round back, and a cut binding no longer matches, so its accept refuses
+// instead of running. A title or a recipients line is one line of the Activity panel.
 const (
 	recordBriefRunes = 2048
 	recordNoteRunes  = 4096
+	recordLineRunes  = 120
 )
 
 // commitParkedTurn commits a park round before any of its siblings runs (D19, T3-I2): the
@@ -74,6 +76,7 @@ func parkedCallRecord(identityID string, pause askuser.InsertParams, a *agent.Pa
 		Brief:   utf8cut.RunePrefix(approvaltext.Brief(a.Presentation), recordBriefRunes),
 		Binding: utf8cut.RunePrefix(a.Binding, recordNoteRunes), RanNote: utf8cut.RunePrefix(a.RanNote, recordNoteRunes),
 		GrantTool: a.SubjectTool, GrantAction: a.SubjectAction,
+		Title: utf8cut.RunePrefix(a.Title, recordLineRunes), Recipients: utf8cut.RunePrefix(a.Recipients, recordLineRunes),
 	}
 }
 

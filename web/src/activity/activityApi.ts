@@ -2,6 +2,8 @@ import { getJSON } from '../api/json';
 import type { SchedulerTask } from '../governance/governanceApi';
 
 export const ACTIVITY_PATH = '/api/activity';
+/** The panel's React Query key: a decided card invalidates it so the panel refreshes at once. */
+export const ACTIVITY_KEY = 'activity';
 
 /**
  * One thing that happened: a run Aura made on its own, or an approval card the person decided.
@@ -21,14 +23,22 @@ export interface ActivityRow {
   readonly conversationId?: string;
   /** An approval's scope, set only on an accepted card: `once`, `session` or `always`. */
   readonly scope?: string;
+  /** An approval's masked arguments, written for the model: shown only on expand. */
   readonly brief?: string;
   readonly toolName?: string;
+  /** The title the tool's server declares, recorded when the card was parked. */
+  readonly title?: string;
+  /** Whom the card sent to, joined with ", "; a writeOnly field shows as ••••. */
+  readonly recipients?: string;
 }
 
+/** A day's runs and its decided approvals, each newest first and capped apart. */
 export interface ActivityDay {
   readonly date: string;
   readonly rows: readonly ActivityRow[];
   readonly omitted: number;
+  readonly approvals: readonly ActivityRow[];
+  readonly approvalsOmitted: number;
 }
 
 export interface ActivitySnapshot {

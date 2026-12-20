@@ -47,27 +47,18 @@ type approvalPolicyItem struct {
 }
 
 func (s *Server) handleListApprovalPolicies(w http.ResponseWriter, r *http.Request) {
-	if s.approvalPolicies == nil {
-		http.Error(w, "tool policies not available", http.StatusServiceUnavailable)
-		return
+	writeOwnList(w, r, ownLister[approvalpolicies.Row](s.approvalPolicies), "tool policies not available", policyItem)
+}
+
+func policyItem(row approvalpolicies.Row) approvalPolicyItem {
+	return approvalPolicyItem{
+		Tool:    row.Tool,
+		Action:  row.Action,
+		Subject: row.Subject(),
+		Policy:  string(row.Policy),
+		SetAt:   row.SetAt.UTC().Format(time.RFC3339),
+		SetBy:   row.SetBy,
 	}
-	rows, err := s.approvalPolicies.List(r.Context(), scopedIdentityID(r.Context()))
-	if err != nil {
-		http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
-		return
-	}
-	items := make([]approvalPolicyItem, 0, len(rows))
-	for _, row := range rows {
-		items = append(items, approvalPolicyItem{
-			Tool:    row.Tool,
-			Action:  row.Action,
-			Subject: row.Subject(),
-			Policy:  string(row.Policy),
-			SetAt:   row.SetAt.UTC().Format(time.RFC3339),
-			SetBy:   row.SetBy,
-		})
-	}
-	writeJSON(w, items)
 }
 
 // handleSetApprovalPolicy records ask or deny for one subject. Setting ask also revokes the

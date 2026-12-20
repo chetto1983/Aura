@@ -3,6 +3,7 @@ package activity
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -58,7 +59,8 @@ func TestSnapshotPlacesDecidedApprovalsInTheirDay(t *testing.T) {
 	midnight := time.Date(2026, 12, 20, 0, 0, 0, 0, loc)
 	approvals := &fakeApprovals{decided: []toolapprovals.Decided{
 		{ID: "a-yesterday", ConversationID: "c1", ToolName: "mail_send", Brief: "invio mail", Status: toolapprovals.StatusExpired, DecidedAt: midnight.Add(-time.Minute)},
-		{ID: "a-midnight", ConversationID: "c2", ToolName: "mail_send", Status: toolapprovals.StatusDone, Scope: "always", DecidedAt: midnight},
+		{ID: "a-midnight", ConversationID: "c2", ToolName: "mail_send", Status: toolapprovals.StatusDone, Scope: "always", DecidedAt: midnight,
+			Title: "Send a message", Recipients: "me@example.com"},
 	}}
 	sched := &fakeScheduler{runs: []cron.IdentityRun{run("T", "completed", "", midnight.Add(time.Hour))}}
 	r := readerAt(sched, loc, now)
@@ -70,16 +72,53 @@ func TestSnapshotPlacesDecidedApprovalsInTheirDay(t *testing.T) {
 	if approvals.gotID != "alice" || !approvals.gotFrom.Equal(midnight.AddDate(0, 0, -1)) || !approvals.gotTo.Equal(now) {
 		t.Errorf("approvals asked %q [%v, %v)", approvals.gotID, approvals.gotFrom, approvals.gotTo)
 	}
-	today, yesterday := snap.Days[0].Rows, snap.Days[1].Rows
-	if len(today) != 2 || today[0].Kind != "run" || today[1].ID != "a-midnight" {
-		t.Fatalf("today = %+v, want the run then the approval decided at local midnight", today)
+	if rows := snap.Days[0].Rows; len(rows) != 1 || rows[0].Kind != "run" {
+		t.Fatalf("today's rows = %+v, want the run alone: approvals have their own list", rows)
 	}
-	want := Row{At: midnight, Kind: "approval", ID: "a-midnight", Status: "done", Scope: "always", ToolName: "mail_send", ConversationID: "c2"}
-	if !reflect.DeepEqual(today[1], want) {
-		t.Errorf("approval row = %+v, want %+v", today[1], want)
+	if rows := snap.Days[1].Rows; len(rows) != 0 {
+		t.Fatalf("yesterday's rows = %+v, want none", rows)
+	}
+	today, yesterday := snap.Days[0].Approvals, snap.Days[1].Approvals
+	want := Row{At: midnight, Kind: "approval", ID: "a-midnight", Status: "done", Scope: "always", ToolName: "mail_send", ConversationID: "c2",
+		Title: "Send a message", Recipients: "me@example.com"}
+	if len(today) != 1 || !reflect.DeepEqual(today[0], want) {
+		t.Errorf("today's approvals = %+v, want [%+v] (decided at local midnight)", today, want)
 	}
 	if len(yesterday) != 1 || yesterday[0].ID != "a-yesterday" || yesterday[0].Brief != "invio mail" || yesterday[0].Status != "expired" {
-		t.Errorf("yesterday = %+v, want the expired approval", yesterday)
+		t.Errorf("yesterday's approvals = %+v, want the expired approval", yesterday)
+	}
+}
+
+// A busy day caps its runs and its approvals each at 50, with its own count of the rest.
+func TestSnapshotCapsRunsAndApprovalsApart(t *testing.T) {
+	loc := rome(t)
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, loc)
+	midnight := time.Date(2026, 12, 20, 0, 0, 0, 0, loc)
+	sched := &fakeScheduler{}
+	approvals := &fakeApprovals{}
+	for i := range 51 {
+		at := midnight.Add(time.Duration(i) * time.Minute)
+		sched.runs = append(sched.runs, run(fmt.Sprintf("T%d", i), "completed", "", at))
+		approvals.decided = append(approvals.decided, toolapprovals.Decided{
+			ID: fmt.Sprintf("a%d", i), ToolName: "mail_send", Status: toolapprovals.StatusDeclined, DecidedAt: at,
+		})
+	}
+	sched.runs = append(sched.runs, run("T51", "completed", "", midnight.Add(time.Hour)))
+	r := readerAt(sched, loc, now)
+	r.Approvals = approvals
+	snap, err := r.Snapshot(context.Background(), "alice")
+	if err != nil {
+		t.Fatalf("Snapshot: %v", err)
+	}
+	today := snap.Days[0]
+	if len(today.Rows) != 50 || today.Omitted != 2 || len(today.Approvals) != 50 || today.ApprovalsOmitted != 1 {
+		t.Fatalf("today = %d rows (+%d), %d approvals (+%d); want 50 (+2) and 50 (+1)",
+			len(today.Rows), today.Omitted, len(today.Approvals), today.ApprovalsOmitted)
+	}
+	for _, row := range today.Rows {
+		if row.Kind != "run" {
+			t.Fatalf("an approval among the runs: %+v", row)
+		}
 	}
 }
 

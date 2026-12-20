@@ -278,6 +278,37 @@ func TestGatedCallParksInsteadOfExecuting(t *testing.T) {
 	}
 }
 
+// The parked approval carries the tool's declared title and whom the executed arguments send to,
+// a writeOnly field masked. Recipients the consent cannot read leave the line empty, and the card
+// still parks; a tool with no title and no recipient fields carries neither.
+func TestParkedApprovalCarriesTitleAndRecipients(t *testing.T) {
+	declare := func(spec *tools.Spec) {
+		spec.Title = "Delete a skill"
+		spec.RecipientFields = []string{"to", "bcc"}
+		spec.Parameters = json.RawMessage(`{"type":"object","properties":{"bcc":{"type":"string","writeOnly":true}}}`)
+	}
+	for _, c := range []struct {
+		name, args, title, recipients string
+		declare                       func(*tools.Spec)
+	}{
+		{"declared", `{"action":"delete","name":"x","to":"Me@Example.com","bcc":"hidden@example.com"}`, "Delete a skill", "me@example.com, ••••", declare},
+		{"unreadable recipients", `{"action":"delete","name":"x","to":42}`, "Delete a skill", "", declare},
+		{"nothing declared", gatedDeleteArgs, "", "", func(*tools.Spec) {}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newParkFixture(t, true, callsRound(toolCall("G", "skill_manage", c.args)))
+			c.declare(&f.gated.spec)
+			pauses := pausesIn(f.run(t, personCtx()))
+			if len(pauses) != 1 || pauses[0].Approval == nil {
+				t.Fatalf("pauses = %+v, want the parked card", pauses)
+			}
+			if a := pauses[0].Approval; a.Title != c.title || a.Recipients != c.recipients {
+				t.Errorf("title, recipients = %q, %q; want %q, %q", a.Title, a.Recipients, c.title, c.recipients)
+			}
+		})
+	}
+}
+
 func TestSeveralParksInOneTurn(t *testing.T) {
 	f := newParkFixture(t, true, callsRound(
 		toolCall("G1", "skill_manage", `{"action":"delete","name":"first"}`),

@@ -21,6 +21,8 @@ export interface ApprovalGrant {
   readonly tool: string;
   readonly action: string;
   readonly subject: string;
+  /** The tool's declared title on the card that created the grant; absent when it had none. */
+  readonly title?: string;
   readonly granted_at: string;
   readonly granted_by?: string;
 }

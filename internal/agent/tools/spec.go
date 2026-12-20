@@ -94,6 +94,10 @@ type Spec struct {
 	// people it sends to (_meta.recipient_fields, set by the bridge), which a scheduled run's
 	// consent binds. Runtime-only.
 	RecipientFields []string `json:"-"`
+	// Title is the human title an MCP server declares for the tool (Tool.Title, else
+	// Annotations.Title), in the server's own language; "" for a tool that declares none,
+	// built-ins included. An approval card's record keeps it. Runtime-only.
+	Title string `json:"-"`
 	// OperationScope, OperationNormalizer, and ReplayPolicy are Aura-owned
 	// mutation metadata. They are runtime-only and never exposed to the model.
 	OperationScope      idempotency.Scope

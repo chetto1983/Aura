@@ -130,7 +130,7 @@ func (r *Runner) recordToolApprovalGrants(ctx context.Context, claims ...ResumeC
 		rec := c.toolApproval.decided
 		effective := r.gateway.RecordGrant(ctx, gateway.GrantRequest{
 			ConversationID: rec.ConversationID, IdentityID: identity, OperatorID: identity,
-			Tool: rec.GrantTool, Action: rec.GrantAction, Scope: c.toolApproval.scope,
+			Tool: rec.GrantTool, Action: rec.GrantAction, Title: rec.Title, Scope: c.toolApproval.scope,
 		})
 		if string(effective) == rec.Scope || r.toolApprovals == nil {
 			continue

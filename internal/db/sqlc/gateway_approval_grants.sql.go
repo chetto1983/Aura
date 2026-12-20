@@ -12,8 +12,8 @@ import (
 )
 
 const grantGatewayApproval = `-- name: GrantGatewayApproval :exec
-INSERT INTO aura.gateway_approval_grants (identity_id, tool, action, granted_by)
-VALUES ($1, $2, $3, $4)
+INSERT INTO aura.gateway_approval_grants (identity_id, tool, action, granted_by, title)
+VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (identity_id, tool, action) DO NOTHING
 `
 
@@ -22,6 +22,7 @@ type GrantGatewayApprovalParams struct {
 	Tool       string      `json:"tool"`
 	Action     string      `json:"action"`
 	GrantedBy  pgtype.Text `json:"granted_by"`
+	Title      string      `json:"title"`
 }
 
 func (q *Queries) GrantGatewayApproval(ctx context.Context, arg GrantGatewayApprovalParams) error {
@@ -30,6 +31,7 @@ func (q *Queries) GrantGatewayApproval(ctx context.Context, arg GrantGatewayAppr
 		arg.Tool,
 		arg.Action,
 		arg.GrantedBy,
+		arg.Title,
 	)
 	return err
 }
@@ -58,7 +60,7 @@ func (q *Queries) HasGatewayApprovalGrant(ctx context.Context, arg HasGatewayApp
 }
 
 const listGatewayApprovalGrants = `-- name: ListGatewayApprovalGrants :many
-SELECT identity_id, tool, action, granted_at, granted_by
+SELECT identity_id, tool, action, granted_at, granted_by, title
 FROM aura.gateway_approval_grants
 WHERE identity_id = $1
 ORDER BY tool ASC, action ASC
@@ -79,6 +81,7 @@ func (q *Queries) ListGatewayApprovalGrants(ctx context.Context, identityID pgty
 			&i.Action,
 			&i.GrantedAt,
 			&i.GrantedBy,
+			&i.Title,
 		); err != nil {
 			return nil, err
 		}

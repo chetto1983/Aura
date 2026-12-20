@@ -88,9 +88,10 @@ func TestActivityAPIShape(t *testing.T) {
 		TimeZone string `json:"timeZone"`
 		Upcoming []map[string]any
 		Days     []struct {
-			Date    string           `json:"date"`
-			Rows    []map[string]any `json:"rows"`
-			Omitted int              `json:"omitted"`
+			Date      string           `json:"date"`
+			Rows      []map[string]any `json:"rows"`
+			Omitted   int              `json:"omitted"`
+			Approvals []map[string]any `json:"approvals"`
 		} `json:"days"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
@@ -112,44 +113,56 @@ func TestActivityAPIShape(t *testing.T) {
 	if _, has := row["summary"]; has {
 		t.Errorf("an empty field must be omitted: %+v", row)
 	}
-	if body.Days[1].Rows == nil || len(body.Days[1].Rows) != 0 {
-		t.Errorf("an empty day must serialize rows as [], got %#v", body.Days[1].Rows)
+	if body.Days[1].Rows == nil || len(body.Days[1].Rows) != 0 || body.Days[1].Approvals == nil || len(body.Days[1].Approvals) != 0 {
+		t.Errorf("an empty day must serialize rows and approvals as [], got %#v, %#v", body.Days[1].Rows, body.Days[1].Approvals)
 	}
 }
 
-// An approval row carries its card's id, words and chat; its free text goes through the same
-// redaction as a run's, and markup is left for the cockpit to render as text.
+// An approval row carries its card's id, words and chat in the day's own approvals list; its free
+// text goes through the same redaction as a run's, and markup is left for the cockpit to render
+// as text.
 func TestActivityAPIApprovalRow(t *testing.T) {
 	at := time.Date(2026, 12, 20, 9, 30, 0, 0, time.UTC)
 	long := strings.Repeat("x", 2048)
 	s := NewServer(nil, nil, ServerConfig{})
 	s.SetActivityReader(&fakeActivityReader{snap: activity.Snapshot{
 		TimeZone: "UTC",
-		Days: []activity.Day{{Date: "2026-12-20", Rows: []activity.Row{
-			{At: at, Kind: "approval", ID: "ap1", Status: "accepted", Scope: "always", ConversationID: "c1",
-				Brief: "<b>send</b> postgres://aura_app:supersecret@db/aura " + long, ToolName: "mail_send postgres://u:toolsecret@db/x"},
-			{At: at, Kind: "run", ID: "run1", TaskID: "t1", Status: "completed"},
-		}}},
+		Days: []activity.Day{{
+			Date: "2026-12-20",
+			Rows: []activity.Row{{At: at, Kind: "run", ID: "run1", TaskID: "t1", Status: "completed"}},
+			Approvals: []activity.Row{{At: at, Kind: "approval", ID: "ap1", Status: "accepted", Scope: "always", ConversationID: "c1",
+				Brief: "<b>send</b> postgres://aura_app:supersecret@db/aura " + long, ToolName: "mail_send postgres://u:toolsecret@db/x",
+				Title: "Send a message postgres://u:titlesecret@db/x", Recipients: "me@example.com, ••••"}},
+			ApprovalsOmitted: 4,
+		}},
 	}})
 	rec := getActivity(t, s, "/api/activity", "alice")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
 	}
-	if body := rec.Body.String(); strings.Contains(body, "supersecret") || strings.Contains(body, "toolsecret") {
+	if body := rec.Body.String(); strings.Contains(body, "supersecret") || strings.Contains(body, "toolsecret") || strings.Contains(body, "titlesecret") {
 		t.Errorf("a credential in an approval reached the wire: %s", body)
 	}
 	var body struct {
 		Days []struct {
-			Rows []map[string]any `json:"rows"`
+			Rows             []map[string]any `json:"rows"`
+			Approvals        []map[string]any `json:"approvals"`
+			ApprovalsOmitted int              `json:"approvalsOmitted"`
 		} `json:"days"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("body is not JSON: %v", err)
 	}
-	approval, run := body.Days[0].Rows[0], body.Days[0].Rows[1]
+	if len(body.Days[0].Rows) != 1 || len(body.Days[0].Approvals) != 1 || body.Days[0].ApprovalsOmitted != 4 {
+		t.Fatalf("day = %+v, want one run, one approval and 4 approvals left out", body.Days[0])
+	}
+	approval, run := body.Days[0].Approvals[0], body.Days[0].Rows[0]
 	if approval["id"] != "ap1" || approval["kind"] != "approval" || approval["status"] != "accepted" ||
-		approval["scope"] != "always" || approval["conversationId"] != "c1" {
+		approval["scope"] != "always" || approval["conversationId"] != "c1" || approval["recipients"] != "me@example.com, ••••" {
 		t.Errorf("approval row = %+v", approval)
+	}
+	if title, _ := approval["title"].(string); !strings.HasPrefix(title, "Send a message ") {
+		t.Errorf("title = %q", title)
 	}
 	if brief, _ := approval["brief"].(string); !strings.HasPrefix(brief, "<b>send</b> postgres://") || !strings.HasSuffix(brief, long) {
 		t.Errorf("brief = %.80q…, want the redacted text with its markup and length kept", brief)

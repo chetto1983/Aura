@@ -182,9 +182,19 @@ func specFromToolDefWithPolicy(namespace string, t *sdkmcp.Tool, policy bridgePo
 		TrustedRecipeTool:   t.Name,
 		MCPServer:           namespace,
 		RecipientFields:     recipientFields(t, destructive),
+		Title:               declaredTitle(t),
 	}
 	applyMCPOperationMetadata(&spec)
 	return spec
+}
+
+// declaredTitle is the title the server gives the tool; the MCP spec puts Tool.Title before
+// Annotations.Title for display.
+func declaredTitle(t *sdkmcp.Tool) string {
+	if t.Title != "" || t.Annotations == nil {
+		return t.Title
+	}
+	return t.Annotations.Title
 }
 
 const recipientFieldsMetaKey = "recipient_fields"

@@ -116,10 +116,12 @@ type ParkedTurn struct {
 // ParkedApproval is what a parked call may run on accept: the call, the arguments that will
 // execute and their fingerprint, the card the operator reads, and the grant subject a session
 // or always answer is keyed on. CallIndex is the call's position in ParkedTurn.Calls. Binding
-// and RanNote are a tool review's (tools.CallReview).
+// and RanNote are a tool review's (tools.CallReview). Title is the tool's declared title and
+// Recipients whom the executed arguments send to (gateway.CardRecipients), for the card's history.
 type ParkedApproval struct {
 	Source                     string // "gateway" or "tool", the record's source
 	ToolName                   string
+	Title, Recipients          string
 	ExecuteArgs                json.RawMessage
 	Fingerprint                string
 	Presentation               approvaltext.Presentation

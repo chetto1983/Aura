@@ -116,7 +116,7 @@ func TestPolicyAskReservesAReadOnlyTool(t *testing.T) {
 func TestPolicyAskOutranksAStandingGrant(t *testing.T) {
 	t.Parallel()
 	grants := newFakeGrants()
-	_ = grants.Grant(context.Background(), testIdentity, "skill_manage", "delete", "local")
+	_ = grants.Grant(context.Background(), testIdentity, "skill_manage", "delete", "", "local")
 	g, _, ctx := policyGateway(map[string]Policy{policyKey("skill_manage", "delete"): PolicyAsk})
 	g.SetGrantStore(grants)
 	if !needsCard(t, g, ctx, gatedSpec(), gatedArgs()) {

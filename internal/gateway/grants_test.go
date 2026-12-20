@@ -22,6 +22,7 @@ type fakeGrants struct {
 	grantErr error
 	hasErr   error
 	granted  int
+	title    string // the last grant's title
 }
 
 func newFakeGrants() *fakeGrants { return &fakeGrants{rows: map[string]string{}} }
@@ -44,13 +45,14 @@ func (f *fakeGrants) revoke(identityID, tool, action string) {
 	delete(f.rows, grantKey(identityID, tool, action))
 }
 
-func (f *fakeGrants) Grant(_ context.Context, identityID, tool, action, grantedBy string) error {
+func (f *fakeGrants) Grant(_ context.Context, identityID, tool, action, title, grantedBy string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.grantErr != nil {
 		return f.grantErr
 	}
 	f.granted++
+	f.title = title
 	f.rows[grantKey(identityID, tool, action)] = grantedBy
 	return nil
 }
@@ -185,6 +187,27 @@ func TestAlwaysScopePersistsAcrossARestart(t *testing.T) {
 	}
 	if v.Decision != Allow || v.Scope != ScopeAlways {
 		t.Fatalf("verdict = %+v, want allow/always across a restart", v)
+	}
+}
+
+// An always grant keeps the title of the card that created it; a session grant writes nothing.
+func TestAlwaysGrantKeepsTheCardsTitle(t *testing.T) {
+	t.Parallel()
+	grants := newFakeGrants()
+	g, _, ctx := approvedGateway()
+	g.SetGrantStore(grants)
+	identity := identityctx.IdentityID(ctx)
+	request := GrantRequest{
+		ConversationID: testKey().ConversationID, IdentityID: identity, OperatorID: identity,
+		Tool: "skill_manage", Action: "delete", Title: "Delete a skill", Scope: ScopeSession,
+	}
+	g.RecordGrant(ctx, request)
+	if grants.granted != 0 {
+		t.Fatalf("a session grant wrote %d durable rows", grants.granted)
+	}
+	request.Scope = ScopeAlways
+	if got := g.RecordGrant(ctx, request); got != ScopeAlways || grants.title != "Delete a skill" {
+		t.Fatalf("scope = %q, stored title = %q; want always and the card's title", got, grants.title)
 	}
 }
 

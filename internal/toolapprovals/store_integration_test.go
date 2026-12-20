@@ -109,6 +109,7 @@ func (f *fixture) input(seq, index int, callID string) Input {
 		ExecuteArgs: json.RawMessage(`{"command": "rm -rf build"}`), Fingerprint: strings.Repeat("a", 64),
 		Binding: "tracked-cwd:/workspace/proj", RanNote: "in /workspace/proj", Brief: "rm -rf build",
 		GrantTool: "shell_exec", GrantAction: "exec",
+		Title: "Esegui un comando — «build» ✓", Recipients: "me@example.com, ••••",
 	}
 }
 
@@ -211,7 +212,7 @@ func TestDecideIsOneShot(t *testing.T) {
 	for _, o := range outcomes {
 		switch {
 		case o.err == nil && o.rec.ID == rec.ID && o.rec.Status == StatusAccepted && o.rec.Scope == "session" &&
-			o.rec.OperatorID == f.owner && !o.rec.DecidedAt.IsZero():
+			o.rec.OperatorID == f.owner && !o.rec.DecidedAt.IsZero() && o.rec.Title == in.Title && o.rec.Recipients == in.Recipients:
 			won++
 		case errors.Is(o.err, ErrUnavailable):
 			lost++

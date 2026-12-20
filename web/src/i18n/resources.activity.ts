@@ -5,6 +5,10 @@ export const activityEn = {
   activity: {
     title: 'Activity',
     toggleAria: 'Activity',
+    tabs: {
+      activity: 'Activity',
+      approvals: 'Approvals',
+    },
     resize: 'Resize activity sidebar',
     upcoming: 'Next',
     today: 'Today',
@@ -30,9 +34,16 @@ export const activityEn = {
       notRunAfterAccept: 'then not run',
       notRun: 'not run',
       cancelledLine: 'the request was cancelled',
+      to: 'to {{who}}',
     },
+    details: 'Details',
+    hideDetails: 'Hide details',
     grants: 'Active permissions',
+    grantAlways: 'always allowed',
+    grantSince: 'since {{date}}',
+    grantsError: 'Could not load the active permissions.',
     revoke: 'Revoke',
+    revokeAria: 'Revoke {{name}}',
   },
 };
 
@@ -40,6 +51,10 @@ export const activityIt = {
   activity: {
     title: 'Attività',
     toggleAria: 'Attività',
+    tabs: {
+      activity: 'Attività',
+      approvals: 'Approvazioni',
+    },
     resize: 'Ridimensiona barra attività',
     upcoming: 'Prossime',
     today: 'Oggi',
@@ -65,8 +80,15 @@ export const activityIt = {
       notRunAfterAccept: 'poi non eseguita',
       notRun: 'non eseguita',
       cancelledLine: 'la richiesta è stata annullata',
+      to: 'a {{who}}',
     },
+    details: 'Dettagli',
+    hideDetails: 'Nascondi dettagli',
     grants: 'Autorizzazioni attive',
+    grantAlways: 'sempre consentito',
+    grantSince: 'dal {{date}}',
+    grantsError: 'Impossibile caricare le autorizzazioni attive.',
     revoke: 'Revoca',
+    revokeAria: 'Revoca {{name}}',
   },
 };

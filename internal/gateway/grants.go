@@ -21,7 +21,7 @@ import (
 // deliberately narrower than the store: list and revoke are operator verbs the CLI calls
 // directly, and the gateway has no business holding them.
 type grantStore interface {
-	Grant(ctx context.Context, identityID, tool, action, grantedBy string) error
+	Grant(ctx context.Context, identityID, tool, action, title, grantedBy string) error
 	Has(ctx context.Context, identityID, tool, action string) (bool, error)
 }
 
@@ -55,10 +55,11 @@ func (g *Gateway) alwaysGranted(ctx context.Context, identityID string, subject 
 }
 
 // GrantRequest is the standing part of one operator accept: the scope they chose for the
-// subject, in the conversation it was given, by whom, for which identity.
+// subject, in the conversation it was given, by whom, for which identity. Title is the accepted
+// card's tool title, which an always grant keeps for its listing.
 type GrantRequest struct {
-	ConversationID, IdentityID, OperatorID, Tool, Action string
-	Scope                                                ApprovalScope
+	ConversationID, IdentityID, OperatorID, Tool, Action, Title string
+	Scope                                                       ApprovalScope
 }
 
 // GrantsApply reports whether a profile records and reads session and always grants. Gateway
@@ -103,7 +104,7 @@ func (g *Gateway) recordAlwaysGrant(ctx context.Context, r GrantRequest, subject
 		slog.Warn("gateway: accept carries no identity; 'always' recorded for this conversation only",
 			"tool", subject.Tool, "action", subject.Action)
 	default:
-		if err := g.grants.Grant(ctx, r.IdentityID, subject.Tool, subject.Action, r.OperatorID); err != nil {
+		if err := g.grants.Grant(ctx, r.IdentityID, subject.Tool, subject.Action, r.Title, r.OperatorID); err != nil {
 			slog.Warn("gateway: durable grant write failed; 'always' recorded for this conversation only",
 				"identity_id", r.IdentityID, "tool", subject.Tool, "action", subject.Action, "err", err)
 			break

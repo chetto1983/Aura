@@ -45,13 +45,17 @@ type activityRowWire struct {
 	From           string          `json:"from,omitempty"`
 	Subject        string          `json:"subject,omitempty"`
 	Cause          string          `json:"cause,omitempty"`
+	Title          string          `json:"title,omitempty"`
+	Recipients     string          `json:"recipients,omitempty"`
 	NotUseful      bool            `json:"notUseful,omitempty"`
 }
 
 type activityDayWire struct {
-	Date    string            `json:"date"`
-	Rows    []activityRowWire `json:"rows"`
-	Omitted int               `json:"omitted"`
+	Date             string            `json:"date"`
+	Rows             []activityRowWire `json:"rows"`
+	Omitted          int               `json:"omitted"`
+	Approvals        []activityRowWire `json:"approvals"`
+	ApprovalsOmitted int               `json:"approvalsOmitted"`
 }
 
 // handleActivity answers for the AUTHENTICATED principal alone, admins included: no request
@@ -71,7 +75,10 @@ func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
 	}
 	days := make([]activityDayWire, 0, len(snap.Days))
 	for _, day := range snap.Days {
-		days = append(days, activityDayWire{Date: day.Date, Rows: activityRowsWire(day.Rows), Omitted: day.Omitted})
+		days = append(days, activityDayWire{
+			Date: day.Date, Rows: activityRowsWire(day.Rows), Omitted: day.Omitted,
+			Approvals: activityRowsWire(day.Approvals), ApprovalsOmitted: day.ApprovalsOmitted,
+		})
 	}
 	writeJSON(w, map[string]any{
 		"timeZone": snap.TimeZone,
@@ -90,6 +97,7 @@ func activityRowsWire(rows []activity.Row) []activityRowWire {
 			Attempts: row.Attempts, ConversationID: row.ConversationID, Scope: row.Scope,
 			Brief: SanitizeString(row.Brief), ToolName: SanitizeString(row.ToolName), From: SanitizeString(row.From),
 			Subject: SanitizeString(row.Subject), Cause: row.Cause, NotUseful: row.NotUseful,
+			Title: SanitizeString(row.Title), Recipients: SanitizeString(row.Recipients),
 		})
 	}
 	return out

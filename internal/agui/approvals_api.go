@@ -72,11 +72,13 @@ func (s *Server) SetApprovalGrantStore(store approvalGrantStore) { s.approvalGra
 
 // approvalGrantItem is the JSON projection of one standing grant. `subject` is the same
 // string the approval option named when the operator granted it, so what they revoke reads
-// exactly like what they approved.
+// exactly like what they approved. `title` is the tool's declared title on that card, absent for
+// a grant made without one.
 type approvalGrantItem struct {
 	Tool      string `json:"tool"`
 	Action    string `json:"action"`
 	Subject   string `json:"subject"`
+	Title     string `json:"title,omitempty"`
 	GrantedAt string `json:"granted_at"`
 	GrantedBy string `json:"granted_by,omitempty"`
 }
@@ -85,24 +87,40 @@ type approvalGrantItem struct {
 // owner-scoped like the pending read: a grant is a statement by one principal about their
 // own agent, and no request parameter selects whose grants are meant.
 func (s *Server) handleListApprovalGrants(w http.ResponseWriter, r *http.Request) {
-	if s.approvalGrants == nil {
-		http.Error(w, "approval grants not available", http.StatusServiceUnavailable)
+	writeOwnList(w, r, ownLister[approvalgrants.Grant](s.approvalGrants), "approval grants not available", grantItem)
+}
+
+func grantItem(g approvalgrants.Grant) approvalGrantItem {
+	return approvalGrantItem{
+		Tool:      g.Tool,
+		Action:    g.Action,
+		Subject:   g.Subject(),
+		Title:     SanitizeString(g.Title),
+		GrantedAt: g.GrantedAt.UTC().Format(time.RFC3339),
+		GrantedBy: g.GrantedBy,
+	}
+}
+
+// ownLister is the list half of an owner-scoped store.
+type ownLister[R any] interface {
+	List(ctx context.Context, identityID string) ([]R, error)
+}
+
+// writeOwnList answers a read of the AUTHENTICATED principal's own rows, projected for the wire:
+// 503 while the store is unwired, a sanitized 500 on a store error.
+func writeOwnList[R, I any](w http.ResponseWriter, r *http.Request, store ownLister[R], unwired string, project func(R) I) {
+	if store == nil {
+		http.Error(w, unwired, http.StatusServiceUnavailable)
 		return
 	}
-	grants, err := s.approvalGrants.List(r.Context(), scopedIdentityID(r.Context()))
+	rows, err := store.List(r.Context(), scopedIdentityID(r.Context()))
 	if err != nil {
 		http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
 		return
 	}
-	items := make([]approvalGrantItem, 0, len(grants))
-	for _, g := range grants {
-		items = append(items, approvalGrantItem{
-			Tool:      g.Tool,
-			Action:    g.Action,
-			Subject:   g.Subject(),
-			GrantedAt: g.GrantedAt.UTC().Format(time.RFC3339),
-			GrantedBy: g.GrantedBy,
-		})
+	items := make([]I, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, project(row))
 	}
 	writeJSON(w, items)
 }

@@ -38,6 +38,7 @@ type Row struct {
 	Status, Summary, LastError                                   string
 	Attempts                                                     int
 	ConversationID, Scope, Brief, ToolName, From, Subject, Cause string
+	Title, Recipients                                            string
 	NotUseful                                                    bool
 }
 
@@ -72,22 +73,31 @@ func runRow(r cron.IdentityRun) Row {
 	}
 }
 
-// Day is one window's rows, newest first, with how many the cap left out.
+// Day is one window's rows and its decided approvals, each list newest first, with how many its
+// cap left out. The panel shows the two lists in two tabs.
 type Day struct {
-	Date    string
-	Rows    []Row
-	Omitted int
+	Date             string
+	Rows             []Row
+	Omitted          int
+	Approvals        []Row
+	ApprovalsOmitted int
 }
 
-// Assemble orders a window's rows newest first and keeps the first limit of them.
-func Assemble(w Window, rows []Row, limit int) Day {
+// Assemble orders a window's rows and approvals newest first and keeps the first limit of each.
+func Assemble(w Window, rows, approvals []Row, limit int) Day {
+	day := Day{Date: w.Date}
+	day.Rows, day.Omitted = newestFirst(rows, limit)
+	day.Approvals, day.ApprovalsOmitted = newestFirst(approvals, limit)
+	return day
+}
+
+func newestFirst(rows []Row, limit int) ([]Row, int) {
 	sorted := append([]Row{}, rows...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].At.After(sorted[j].At) })
-	day := Day{Date: w.Date, Rows: sorted}
 	if len(sorted) > limit {
-		day.Rows, day.Omitted = sorted[:limit], len(sorted)-limit
+		return sorted[:limit], len(sorted) - limit
 	}
-	return day
+	return sorted, 0
 }
 
 // Snapshot is everything the panel shows, for one identity.

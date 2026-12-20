@@ -11,10 +11,10 @@ import (
 // pool to say so.
 func TestStoreRefusesBadInputBeforeAnyQuery(t *testing.T) {
 	store, ctx := New(nil), context.Background()
-	if err := store.Grant(ctx, "not-a-uuid", "skill_manage", "delete", ""); err == nil {
+	if err := store.Grant(ctx, "not-a-uuid", "skill_manage", "delete", "", ""); err == nil {
 		t.Error("Grant accepted a malformed identity id")
 	}
-	if err := store.Grant(ctx, "11111111-1111-1111-1111-111111111111", "", "delete", ""); err == nil || !strings.Contains(err.Error(), "tool is required") {
+	if err := store.Grant(ctx, "11111111-1111-1111-1111-111111111111", "", "delete", "", ""); err == nil || !strings.Contains(err.Error(), "tool is required") {
 		t.Errorf("Grant with no tool = %v, want refused", err)
 	}
 	if _, err := store.Has(ctx, "not-a-uuid", "skill_manage", "delete"); err == nil {

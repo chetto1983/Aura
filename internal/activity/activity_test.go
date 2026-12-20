@@ -151,7 +151,7 @@ func TestAssembleNewestFirstAndCap(t *testing.T) {
 	for i := range rows {
 		rows[i] = Row{At: base.Add(time.Duration(i) * time.Minute), Kind: "run"}
 	}
-	day := Assemble(Window{Date: "2026-12-20"}, rows, 50)
+	day := Assemble(Window{Date: "2026-12-20"}, rows, nil, 50)
 	if day.Date != "2026-12-20" || len(day.Rows) != 50 || day.Omitted != 10 {
 		t.Fatalf("day = %d rows, omitted %d", len(day.Rows), day.Omitted)
 	}
@@ -160,8 +160,27 @@ func TestAssembleNewestFirstAndCap(t *testing.T) {
 	}
 }
 
+// Approvals have a cap of their own: 51 decided cards and 3 runs give 50 approvals, one left
+// out, and every run.
+func TestAssembleCapsApprovalsApart(t *testing.T) {
+	base := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	approvals := make([]Row, 51)
+	for i := range approvals {
+		approvals[i] = Row{At: base.Add(time.Duration(i) * time.Minute), Kind: "approval"}
+	}
+	runs := []Row{{At: base, Kind: "run"}, {At: base, Kind: "run"}, {At: base, Kind: "run"}}
+	day := Assemble(Window{Date: "2026-12-20"}, runs, approvals, 50)
+	if len(day.Approvals) != 50 || day.ApprovalsOmitted != 1 || len(day.Rows) != 3 || day.Omitted != 0 {
+		t.Fatalf("day = %d approvals (+%d), %d rows (+%d)", len(day.Approvals), day.ApprovalsOmitted, len(day.Rows), day.Omitted)
+	}
+	if !day.Approvals[0].At.Equal(base.Add(50 * time.Minute)) {
+		t.Errorf("approvals not newest first: %v", day.Approvals[0].At)
+	}
+}
+
 func TestAssembleEmptyDayHasEmptyRows(t *testing.T) {
-	if day := Assemble(Window{Date: "d"}, nil, 50); day.Rows == nil || len(day.Rows) != 0 || day.Omitted != 0 {
+	day := Assemble(Window{Date: "d"}, nil, nil, 50)
+	if day.Rows == nil || len(day.Rows) != 0 || day.Omitted != 0 || day.Approvals == nil || len(day.Approvals) != 0 {
 		t.Errorf("day = %#v", day)
 	}
 }

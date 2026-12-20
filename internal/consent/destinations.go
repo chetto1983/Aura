@@ -21,9 +21,9 @@ var outboundFields = map[toolKey][]string{
 	{"recipe:whatsapp", "send_reaction"}:      {"recipient"},
 }
 
-// fieldsFor are the argument fields that name a call's recipients: the ones the tool declares, else
-// its row in the table.
-func fieldsFor(t Target) []string {
+// RecipientFields are the argument fields that name a call's recipients: the ones the tool
+// declares, else its row in the table.
+func RecipientFields(t Target) []string {
 	if t.declared() {
 		return t.RecipientFields
 	}
@@ -65,14 +65,14 @@ func CardRecipient(t Target, v string) (string, error) {
 // recipients. A raw MCP tool (no recipe) matches only by declaring its fields: every row is a
 // managed recipe's.
 func IsOutbound(t Target) bool {
-	return len(fieldsFor(t)) > 0
+	return len(RecipientFields(t)) > 0
 }
 
 // Recipients reads the canonical recipients a call of an outbound tool names, sorted and unique;
 // nil for any other tool. Each element is read by readRecipients. Arguments that are not an object
 // of strings or string lists, or an element that cannot be read, are an error, never an empty set.
 func Recipients(t Target, raw json.RawMessage) ([]string, error) {
-	fields := fieldsFor(t)
+	fields := RecipientFields(t)
 	if len(fields) == 0 {
 		return nil, nil
 	}

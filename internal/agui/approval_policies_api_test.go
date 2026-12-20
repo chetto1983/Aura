@@ -82,6 +82,7 @@ func TestApprovalPolicyRoutesAnswer503Unwired(t *testing.T) {
 	s := NewServer(nil, nil, ServerConfig{})
 	for _, c := range []struct{ method, path, body string }{
 		{http.MethodGet, "/api/approvals/policies", ""},
+		{http.MethodGet, "/api/approvals/grants", ""},
 		{http.MethodPut, "/api/approvals/policies", `{"tool":"x","policy":"ask"}`},
 		{http.MethodPost, "/api/approvals/policies/clear", `{"tool":"x"}`},
 	} {
@@ -193,5 +194,29 @@ func TestApprovalPolicyAskOnAToolRevokesItsCommandGrants(t *testing.T) {
 	policyRequest(t, s, http.MethodPut, "/api/approvals/policies", `{"tool":"calendar","action":"send_email","policy":"ask"}`, policyOwner)
 	if len(grants.revoked) != 1 || grants.revoked[0] != policyOwner+"|calendar|send_email" {
 		t.Fatalf("an ask on one action revoked %v, want that action's grant only", grants.revoked)
+	}
+}
+
+// The grants list carries each grant's recorded title; a grant with none leaves it out, and the
+// cockpit shows the tool name.
+func TestApprovalGrantsListCarriesTheTitle(t *testing.T) {
+	s := NewServer(nil, nil, ServerConfig{})
+	s.SetApprovalGrantStore(&fakeRevoker{grants: []approvalgrants.Grant{
+		{Tool: "mail__send_message", Title: "Send a message", GrantedAt: time.Unix(0, 0)},
+		{Tool: "skill_manage", Action: "delete", GrantedAt: time.Unix(0, 0)},
+	}})
+	rec := policyRequest(t, s, http.MethodGet, "/api/approvals/grants", "", policyOwner)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET grants = %d %s", rec.Code, rec.Body)
+	}
+	var items []map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &items); err != nil || len(items) != 2 {
+		t.Fatalf("body = %s, %v", rec.Body, err)
+	}
+	if items[0]["title"] != "Send a message" {
+		t.Errorf("first grant = %+v, want its title", items[0])
+	}
+	if _, has := items[1]["title"]; has || items[1]["subject"] != "skill_manage delete" {
+		t.Errorf("second grant = %+v, want no title and its subject", items[1])
 	}
 }

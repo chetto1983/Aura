@@ -73,8 +73,36 @@ func seedIdentity(t *testing.T, pool *pgxpool.Pool) string {
 
 func grant(t *testing.T, store *Store, identityID, tool, action string) {
 	t.Helper()
-	if err := store.Grant(context.Background(), identityID, tool, action, identityID); err != nil {
+	if err := store.Grant(context.Background(), identityID, tool, action, "", identityID); err != nil {
 		t.Fatalf("Grant %s/%s: %v", tool, action, err)
+	}
+}
+
+// A grant keeps the title of the card that created it, through Postgres and back; a second grant
+// of the subject keeps the first title, and one made with none reads "" (the cockpit then shows the
+// tool name, as for a grant older than migration 0186).
+func TestGrantsKeepTheirCardsTitle(t *testing.T) {
+	pool := migratedPool(t)
+	store := New(pool)
+	owner := seedIdentity(t, pool)
+	ctx := context.Background()
+	title := "Invia un messaggio — «prova» ✉"
+	if err := store.Grant(ctx, owner, "mail__send_message", "", title, owner); err != nil {
+		t.Fatalf("Grant: %v", err)
+	}
+	if err := store.Grant(ctx, owner, "mail__send_message", "", "another title", owner); err != nil {
+		t.Fatalf("second Grant: %v", err)
+	}
+	grant(t, store, owner, "skill_manage", "delete")
+	grants, err := store.List(ctx, owner)
+	if err != nil || len(grants) != 2 {
+		t.Fatalf("List = %+v, %v; want two grants", grants, err)
+	}
+	if grants[0].Tool != "mail__send_message" || grants[0].Title != title {
+		t.Errorf("grants[0] = %+v, want the first card's title %q", grants[0], title)
+	}
+	if grants[1].Tool != "skill_manage" || grants[1].Title != "" {
+		t.Errorf("grants[1] = %+v, want no title", grants[1])
 	}
 }
 

@@ -20,7 +20,7 @@ SET status = $1::text,
     finished_at = CASE WHEN $1::text = 'accepted' THEN NULL ELSE now() END
 WHERE pause_token = $4
   AND status = 'pending'
-RETURNING id, identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name, source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action, status, approval_scope, operator_id, created_at, decided_at, started_at, finished_at
+RETURNING id, identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name, source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action, status, approval_scope, operator_id, created_at, decided_at, started_at, finished_at, title, recipients
 `
 
 type DecideToolApprovalParams struct {
@@ -65,6 +65,8 @@ func (q *Queries) DecideToolApproval(ctx context.Context, arg DecideToolApproval
 		&i.DecidedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.Title,
+		&i.Recipients,
 	)
 	return i, err
 }
@@ -95,8 +97,9 @@ func (q *Queries) HasToolResultAfterSeq(ctx context.Context, arg HasToolResultAf
 const insertToolApproval = `-- name: InsertToolApproval :exec
 INSERT INTO aura.tool_approvals (
     identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name,
-    source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+    source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action,
+    title, recipients
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 `
 
 type InsertToolApprovalParams struct {
@@ -115,6 +118,8 @@ type InsertToolApprovalParams struct {
 	Brief              string      `json:"brief"`
 	GrantTool          string      `json:"grant_tool"`
 	GrantAction        string      `json:"grant_action"`
+	Title              string      `json:"title"`
+	Recipients         string      `json:"recipients"`
 }
 
 func (q *Queries) InsertToolApproval(ctx context.Context, arg InsertToolApprovalParams) error {
@@ -134,12 +139,14 @@ func (q *Queries) InsertToolApproval(ctx context.Context, arg InsertToolApproval
 		arg.Brief,
 		arg.GrantTool,
 		arg.GrantAction,
+		arg.Title,
+		arg.Recipients,
 	)
 	return err
 }
 
 const listDecidedToolApprovals = `-- name: ListDecidedToolApprovals :many
-SELECT id, conversation_id, tool_name, brief, status, approval_scope, decided_at
+SELECT id, conversation_id, tool_name, brief, status, approval_scope, decided_at, title, recipients
 FROM aura.tool_approvals
 WHERE identity_id = $1
   AND decided_at >= $2
@@ -161,6 +168,8 @@ type ListDecidedToolApprovalsRow struct {
 	Status         string             `json:"status"`
 	ApprovalScope  pgtype.Text        `json:"approval_scope"`
 	DecidedAt      pgtype.Timestamptz `json:"decided_at"`
+	Title          string             `json:"title"`
+	Recipients     string             `json:"recipients"`
 }
 
 // The Activity panel's decided cards in [from, to). The columns are named: execute_args may hold
@@ -183,6 +192,8 @@ func (q *Queries) ListDecidedToolApprovals(ctx context.Context, arg ListDecidedT
 			&i.Status,
 			&i.ApprovalScope,
 			&i.DecidedAt,
+			&i.Title,
+			&i.Recipients,
 		); err != nil {
 			return nil, err
 		}
@@ -195,7 +206,7 @@ func (q *Queries) ListDecidedToolApprovals(ctx context.Context, arg ListDecidedT
 }
 
 const listOpenToolApprovals = `-- name: ListOpenToolApprovals :many
-SELECT id, identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name, source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action, status, approval_scope, operator_id, created_at, decided_at, started_at, finished_at FROM aura.tool_approvals
+SELECT id, identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name, source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action, status, approval_scope, operator_id, created_at, decided_at, started_at, finished_at, title, recipients FROM aura.tool_approvals
 WHERE identity_id = $1
   AND conversation_id = $2
   AND status IN ('pending', 'accepted', 'running')
@@ -240,6 +251,8 @@ func (q *Queries) ListOpenToolApprovals(ctx context.Context, arg ListOpenToolApp
 			&i.DecidedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Title,
+			&i.Recipients,
 		); err != nil {
 			return nil, err
 		}
@@ -252,7 +265,7 @@ func (q *Queries) ListOpenToolApprovals(ctx context.Context, arg ListOpenToolApp
 }
 
 const listRunningToolApprovals = `-- name: ListRunningToolApprovals :many
-SELECT id, identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name, source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action, status, approval_scope, operator_id, created_at, decided_at, started_at, finished_at FROM aura.tool_approvals
+SELECT id, identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name, source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action, status, approval_scope, operator_id, created_at, decided_at, started_at, finished_at, title, recipients FROM aura.tool_approvals
 WHERE identity_id = $1
   AND status = 'running'
 ORDER BY started_at, id
@@ -291,6 +304,8 @@ func (q *Queries) ListRunningToolApprovals(ctx context.Context, identityID pgtyp
 			&i.DecidedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Title,
+			&i.Recipients,
 		); err != nil {
 			return nil, err
 		}
@@ -303,7 +318,7 @@ func (q *Queries) ListRunningToolApprovals(ctx context.Context, identityID pgtyp
 }
 
 const listStaleAcceptedToolApprovals = `-- name: ListStaleAcceptedToolApprovals :many
-SELECT id, identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name, source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action, status, approval_scope, operator_id, created_at, decided_at, started_at, finished_at FROM aura.tool_approvals
+SELECT id, identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name, source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action, status, approval_scope, operator_id, created_at, decided_at, started_at, finished_at, title, recipients FROM aura.tool_approvals
 WHERE identity_id = $1
   AND status = 'accepted'
   AND decided_at < $2
@@ -348,6 +363,8 @@ func (q *Queries) ListStaleAcceptedToolApprovals(ctx context.Context, arg ListSt
 			&i.DecidedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Title,
+			&i.Recipients,
 		); err != nil {
 			return nil, err
 		}
@@ -400,7 +417,7 @@ func (q *Queries) ListToolApprovalCalls(ctx context.Context, arg ListToolApprova
 }
 
 const listToolApprovalsOfTurn = `-- name: ListToolApprovalsOfTurn :many
-SELECT id, identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name, source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action, status, approval_scope, operator_id, created_at, decided_at, started_at, finished_at FROM aura.tool_approvals
+SELECT id, identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name, source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action, status, approval_scope, operator_id, created_at, decided_at, started_at, finished_at, title, recipients FROM aura.tool_approvals
 WHERE identity_id = $1
   AND conversation_id = $2
   AND assistant_seq = $3
@@ -446,6 +463,8 @@ func (q *Queries) ListToolApprovalsOfTurn(ctx context.Context, arg ListToolAppro
 			&i.DecidedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Title,
+			&i.Recipients,
 		); err != nil {
 			return nil, err
 		}

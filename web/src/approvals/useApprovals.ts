@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ACTIVITY_KEY } from '../activity/activityApi';
+import { APPROVAL_GRANTS_KEY } from './useApprovalGrants';
 
 // useApprovals is the APRV-01/02/03 data layer over the plan-25-02 thin REST
 // adapter (/api/approvals). It mirrors useRuntimeHealth.ts / useConversations.ts:
@@ -134,14 +136,17 @@ export function useApprovals() {
 /**
  * POST /api/approvals/{token}/resolve — the three-verb resume bridge (D-05). On
  * success it invalidates the approvals query so the badge/list drops the resolved
- * row immediately (and the inline card transitions to its terminal chip).
+ * row immediately (and the inline card transitions to its terminal chip), and the
+ * Activity panel and the standing grants, which a decision and an "always" change.
  */
 export function useResolveApproval() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: postResolve,
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: [APPROVALS_KEY] });
+      for (const key of [APPROVALS_KEY, ACTIVITY_KEY, APPROVAL_GRANTS_KEY]) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      }
     },
   });
 }

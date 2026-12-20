@@ -64,7 +64,8 @@ type CallKey struct {
 }
 
 // Input is what the park round writes. ExecuteArgs are the arguments the accept runs and may hold
-// message content: never log them.
+// message content: never log them. Title and Recipients are the card's words for its history: the
+// tool's declared title and whom it sends to, writeOnly ones masked.
 type Input struct {
 	IdentityID, ConversationID, PauseToken, ToolCallID string
 	// AssistantSeq is the seq CommitPause gives the parked assistant turn.
@@ -73,6 +74,7 @@ type Input struct {
 	Source                                                       Source
 	ExecuteArgs                                                  json.RawMessage
 	Fingerprint, Binding, RanNote, Brief, GrantTool, GrantAction string
+	Title, Recipients                                            string
 }
 
 // Record is a stored parked call. Scope and OperatorID are empty until a decision sets them.
@@ -122,7 +124,7 @@ func (s *Store) InsertTx(ctx context.Context, q *sqlc.Queries, in Input) error {
 		ToolCallID: in.ToolCallID, ToolName: in.ToolName, Source: string(in.Source),
 		ExecuteArgs: in.ExecuteArgs, ExecuteFingerprint: in.Fingerprint,
 		ReviewBinding: in.Binding, RanNote: in.RanNote, Brief: in.Brief,
-		GrantTool: in.GrantTool, GrantAction: in.GrantAction,
+		GrantTool: in.GrantTool, GrantAction: in.GrantAction, Title: in.Title, Recipients: in.Recipients,
 	}); err != nil {
 		return fmt.Errorf("insert tool approval %s: %w", in.ToolCallID, err)
 	}
@@ -229,9 +231,9 @@ func (s *Store) Running(ctx context.Context, ownerID string) ([]Record, error) {
 // Decided is a decided card as the Activity panel shows it: no arguments, no fingerprint. Scope is
 // set only on a card that was accepted.
 type Decided struct {
-	ID, ConversationID, ToolName, Brief, Scope string
-	Status                                     Status
-	DecidedAt                                  time.Time
+	ID, ConversationID, ToolName, Brief, Scope, Title, Recipients string
+	Status                                                        Status
+	DecidedAt                                                     time.Time
 }
 
 // DecidedBetween returns the owner's cards decided in [from, to), oldest decision first.
@@ -247,15 +249,22 @@ func (s *Store) DecidedBetween(ctx context.Context, ownerID string, from, to tim
 			FromTime:   pgtype.Timestamptz{Time: from, Valid: true},
 			ToTime:     pgtype.Timestamptz{Time: to, Valid: true},
 		})
+		if err != nil {
+			return fmt.Errorf("list decided tool approvals: %w", err)
+		}
 		for _, row := range rows {
 			decided = append(decided, Decided{
 				ID: row.ID.String(), ConversationID: row.ConversationID.String(), ToolName: row.ToolName,
-				Brief: row.Brief, Scope: row.ApprovalScope.String, Status: Status(row.Status), DecidedAt: row.DecidedAt.Time,
+				Brief: row.Brief, Scope: row.ApprovalScope.String, Title: row.Title, Recipients: row.Recipients,
+				Status: Status(row.Status), DecidedAt: row.DecidedAt.Time,
 			})
 		}
-		return err
+		return nil
 	})
-	return decided, err
+	if err != nil {
+		return nil, err
+	}
+	return decided, nil
 }
 
 // TransitionTx moves one record from one state to the next, if the state table has that move
@@ -380,6 +389,7 @@ func recordFromRow(row sqlc.AuraToolApprovals) Record {
 		ToolName: row.ToolName, Source: Source(row.Source), ExecuteArgs: json.RawMessage(row.ExecuteArgs),
 		Fingerprint: row.ExecuteFingerprint, Binding: row.ReviewBinding, RanNote: row.RanNote,
 		Brief: row.Brief, GrantTool: row.GrantTool, GrantAction: row.GrantAction,
+		Title: row.Title, Recipients: row.Recipients,
 		Status: Status(row.Status), Scope: row.ApprovalScope.String,
 		OperatorID: row.OperatorID.String(), DecidedAt: row.DecidedAt.Time,
 	}

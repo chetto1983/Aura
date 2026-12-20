@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/agent/agenttest"
@@ -424,5 +425,26 @@ func TestNewRefusesToolApprovalsWithoutTheCommitterStore(t *testing.T) {
 			}()
 			New(Deps{Conv: newFakeConvStore(), Pause: newFakePauseStore(), ResumeCommitter: tc.committer, ToolApprovals: tc.runner, Paths: tc.paths})
 		})
+	}
+}
+
+// The record keeps the card's title and recipients for the Activity panel, each cut on a rune
+// boundary to its 120-character CHECK bound, and an approval with neither records "".
+func TestParkedCallRecordKeepsTheCardsTitleAndRecipients(t *testing.T) {
+	pause := askuser.InsertParams{Token: "tok", ConversationID: "conv", ToolCallID: "call"}
+	a := &agent.ParkedApproval{ToolName: "mail__send_message", Title: "Send a message", Recipients: "me@example.com, ••••"}
+	if rec := parkedCallRecord("id", pause, a); rec.Title != "Send a message" || rec.Recipients != "me@example.com, ••••" {
+		t.Errorf("title, recipients = %q, %q", rec.Title, rec.Recipients)
+	}
+	long := strings.Repeat("é", 119) + "✉✉"
+	a.Title, a.Recipients = long, long
+	rec := parkedCallRecord("id", pause, a)
+	want := strings.Repeat("é", 119) + "✉"
+	if rec.Title != want || rec.Recipients != want || !utf8.ValidString(rec.Title) {
+		t.Errorf("cut title = %d runes, recipients = %d runes; want %d each",
+			utf8.RuneCountInString(rec.Title), utf8.RuneCountInString(rec.Recipients), utf8.RuneCountInString(want))
+	}
+	if rec := parkedCallRecord("id", pause, &agent.ParkedApproval{ToolName: "skill_manage"}); rec.Title != "" || rec.Recipients != "" {
+		t.Errorf("an approval with no title records %q, %q", rec.Title, rec.Recipients)
 	}
 }

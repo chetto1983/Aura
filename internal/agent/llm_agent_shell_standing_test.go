@@ -17,7 +17,7 @@ type memoryGrants struct {
 	rows map[string]bool
 }
 
-func (m *memoryGrants) Grant(_ context.Context, identity, tool, action, _ string) error {
+func (m *memoryGrants) Grant(_ context.Context, identity, tool, action, _, _ string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.rows[identity+"\x00"+tool+"\x00"+action] = true

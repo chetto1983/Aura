@@ -110,3 +110,27 @@ func TestBridgeRefreshesRecipientFields(t *testing.T) {
 		t.Fatalf("%d recipient-field warnings, want 3 (gained, changed, lost; none when unchanged): %s", n, logs.String())
 	}
 }
+
+// The spec keeps the title the server declares, crossing the wire: Tool.Title first, else
+// Annotations.Title; a tool with neither, or with nil annotations, has none.
+func TestBridgeKeepsTheDeclaredTitle(t *testing.T) {
+	titled := mustTool("send_message", "Send.", nil, &sdkmcp.ToolAnnotations{Title: "Annotated title"})
+	titled.Title = "Invia un messaggio ✉"
+	annotated := mustTool("send_message", "Send.", nil, &sdkmcp.ToolAnnotations{Title: "Send a message"})
+	for _, c := range []struct {
+		name string
+		tool *sdkmcp.Tool
+		want string
+	}{
+		{"Tool.Title wins", titled, "Invia un messaggio ✉"},
+		{"Annotations.Title", annotated, "Send a message"},
+		{"no annotations", mustTool("send_message", "Send.", nil, nil), ""},
+		{"annotations without a title", mustTool("send_message", "Send.", nil, sendsAnnotation()), ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := bridgeOne(t, c.tool).Title; got != c.want {
+				t.Errorf("Title = %q, want %q", got, c.want)
+			}
+		})
+	}
+}

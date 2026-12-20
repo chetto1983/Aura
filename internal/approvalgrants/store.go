@@ -29,10 +29,12 @@ func New(pool *pgxpool.Pool) *Store {
 	return &Store{pool: pool}
 }
 
-// Grant is one durable row: the identity has standing approval for tool+action.
+// Grant is one durable row: the identity has standing approval for tool+action. Title is the
+// tool's declared title on the card that created it; "" for a grant made without one.
 type Grant struct {
 	Tool      string
 	Action    string
+	Title     string
 	GrantedAt time.Time
 	GrantedBy string
 }
@@ -60,8 +62,9 @@ func (s *Store) withIdentity(ctx context.Context, identityID string, fn func(*sq
 // Grant records a standing approval. It is idempotent (ON CONFLICT DO NOTHING), so an
 // operator who picks "always" twice does not see an error the second time — they see the
 // state they asked for, which is what they meant. An empty tool is refused: a grant with no
-// subject would match nothing and reads, in a listing, like it matches everything.
-func (s *Store) Grant(ctx context.Context, identityID, tool, action, grantedBy string) error {
+// subject would match nothing and reads, in a listing, like it matches everything. A second
+// grant of the same subject keeps the first one's title.
+func (s *Store) Grant(ctx context.Context, identityID, tool, action, title, grantedBy string) error {
 	id, err := db.ParseUUID("identity id", identityID)
 	if err != nil {
 		return fmt.Errorf("grant approval: %w", err)
@@ -75,6 +78,7 @@ func (s *Store) Grant(ctx context.Context, identityID, tool, action, grantedBy s
 			Tool:       tool,
 			Action:     action,
 			GrantedBy:  db.OptionalText(grantedBy),
+			Title:      title,
 		})
 	})
 	if err != nil {
@@ -127,6 +131,7 @@ func (s *Store) List(ctx context.Context, identityID string) ([]Grant, error) {
 		out = append(out, Grant{
 			Tool:      r.Tool,
 			Action:    r.Action,
+			Title:     r.Title,
 			GrantedAt: r.GrantedAt.Time,
 			GrantedBy: r.GrantedBy.String,
 		})
