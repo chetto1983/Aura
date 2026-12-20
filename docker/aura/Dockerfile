@@ -160,10 +160,8 @@ COPY --from=uv /uv /uvx /usr/local/bin/
 # the volume existed warmed a cache nobody could see. With UV_OFFLINE=1 on the mount there
 # was no network to fall back to. See manager.BuiltInCatalog for the retirement.
 
-# mail recipe retired: the calendar PIM sidecar (forked calendar-mcp →
-# chetto1983/aura-pim-mcp, a separate compose service) now provides email
-# (get/search/send) over MCP, so the standalone vendored mail-mcp bin is no longer
-# baked into this image.
+# No mail bin here: Gofer (chetto1983/gofer, the aura-gofer compose service) provides mail,
+# calendar and contacts over MCP as the `mail` recipe.
 
 # No document toolchain here: shell tools never run in this container (there is no host
 # execution path: internal/sandbox/usersandbox/router.go), and documents are the Craft MCP

@@ -103,7 +103,7 @@ func TestProductionContainerArtifactsMatchFatImageContract(t *testing.T) {
 		"aura-home:/var/lib/aura",
 		"127.0.0.1:${AURA_SETUP_PORT:-9081}:9081",
 		"whatsapp:",
-		// A release pin, like the PIM's (TestTheWhatsAppImageIsPinnedEverywhere checks its shape).
+		// A release pin (TestTheWhatsAppImageIsPinnedEverywhere checks its shape).
 		"${AURA_WHATSAPP_MCP_DEV_IMAGE:-ghcr.io/chetto1983/whatsapp-mcp:",
 		"pull_policy: ${AURA_WHATSAPP_MCP_PULL_POLICY:-missing}",
 		"MCP_OAUTH_TRUSTED_ISSUERS: ${AURA_WHATSAPP_MCP_TRUSTED_ISSUERS:-}",
@@ -124,10 +124,6 @@ func TestProductionContainerArtifactsMatchFatImageContract(t *testing.T) {
 		"garage:",
 		"image: ${AURA_GARAGE_IMAGE:-dxflrs/garage:",
 		"GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?GARAGE_RPC_SECRET required in .env}",
-		"CALENDAR_MCP_OAuth__Resource: ${AURA_PIM_MCP_OAUTH_RESOURCE:-http://127.0.0.1:8093,http://127.0.0.1:8093/,http://aura-pim-mcp:8080/,http://aura-pim-mcp:8080}",
-		"${AURA_PIM_MCP_DEV_IMAGE:-ghcr.io/chetto1983/aura-pim-mcp:",
-		"pull_policy: ${AURA_PIM_MCP_PULL_POLICY:-missing}",
-		"CALENDAR_MCP_OAuth__TrustedIssuers: ${AURA_PIM_MCP_TRUSTED_ISSUERS:-}",
 		"SEARXNG_SECRET: ${SEARXNG_SECRET:?SEARXNG_SECRET required in .env}",
 		"/etc/searxng/settings.template.yml",
 		"/etc/searxng/limiter.toml",
@@ -256,14 +252,6 @@ func TestProductionContainerArtifactsMatchFatImageContract(t *testing.T) {
 		if strings.Contains(withoutMailClientBlock(caddyfile), retired) {
 			t.Fatalf("caddy/Caddyfile should not contain retired proxy-token primitive %q:\n%s", retired, caddyfile)
 		}
-	}
-	// The Google PIM callback reaches Aura, which forwards it to the sidecar from every origin
-	// the cockpit is served on; a Caddy shortcut straight to the sidecar would bypass that.
-	if strings.Contains(caddyfile, "aura-pim-mcp") {
-		t.Fatalf("caddy/Caddyfile routes to the PIM sidecar directly; the Google callback belongs to Aura:\n%s", caddyfile)
-	}
-	if strings.Contains(compose, "AURA_PIM_EXTERNAL_BASE_URL") {
-		t.Fatalf("compose.yaml still sets AURA_PIM_EXTERNAL_BASE_URL; Aura sends the cockpit origin as returnBase")
 	}
 	// gVisor was retired on 2026-10-11 (prd.md §12): the aura container runs on the daemon's
 	// default runc, so its service names no runtime at all.
@@ -402,7 +390,7 @@ func TestGarageBootstrapCanReachIdempotencyRegistry(t *testing.T) {
 func TestMCPServicesOwnTheirNetworkLifecycleAndLoopbackPublishes(t *testing.T) {
 	root := repoRootForTest(t)
 	compose := readProjectFile(t, root, "compose.yaml")
-	for _, name := range []string{"arcadedb-mcp", "aura-pim-mcp", "whatsapp", "aura-gofer", "aura-crm"} {
+	for _, name := range []string{"arcadedb-mcp", "whatsapp", "aura-gofer", "aura-crm"} {
 		service := composeServiceBlock(t, compose, name)
 		if strings.Contains(service, "network_mode:") {
 			t.Fatalf("%s must not share Aura's replaceable network namespace:\n%s", name, service)
@@ -430,7 +418,6 @@ func TestMCPServicesOwnTheirNetworkLifecycleAndLoopbackPublishes(t *testing.T) {
 	}
 	for _, want := range []string{
 		"127.0.0.1:${AURA_ARCADEDB_MCP_PORT:-8096}:8096",
-		"127.0.0.1:${AURA_PIM_MCP_PORT:-8093}:8080",
 		"127.0.0.1:${AURA_WHATSAPP_MCP_PORT:-8092}:8080",
 		"127.0.0.1:${AURA_WHATSAPP_BRIDGE_PORT:-8094}:8081",
 		"MCP_OAUTH_JWKS_URL: http://aura:9080/oauth/jwks",

@@ -125,17 +125,12 @@ func TestComposeSignsGoferInBehindTheEdge(t *testing.T) {
 	}
 }
 
-// One secret opens Gofer's instance routes: Aura hands over the provider apps with it and the PIM
-// its accounts, at the address the import route answers on.
+// One secret opens Gofer's instance routes, and Aura hands over the provider apps with it.
 func TestComposeSharesGoferAdminSecret(t *testing.T) {
 	compose := readProjectFile(t, repoRootForTest(t), "compose.yaml")
 	for service, wants := range map[string][]string{
 		"aura":       {"AURA_GOFER_ADMIN_SECRET: ${AURA_GOFER_ADMIN_SECRET:-}"},
 		"aura-gofer": {"GOFER_ADMIN_SECRET: ${AURA_GOFER_ADMIN_SECRET:-}"},
-		"aura-pim-mcp": {
-			"CALENDAR_MCP_CalendarMcp__GoferImport__Url: http://aura-gofer:8090/MailClient",
-			"CALENDAR_MCP_CalendarMcp__GoferImport__Secret: ${AURA_GOFER_ADMIN_SECRET:-}",
-		},
 	} {
 		block := composeServiceBlock(t, compose, service)
 		for _, want := range wants {

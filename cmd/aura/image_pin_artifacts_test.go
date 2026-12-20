@@ -257,24 +257,3 @@ func isPinnedImage(ref string) bool {
 	_, tag, ok := strings.Cut(name, ":")
 	return ok && strings.ContainsAny(tag, "0123456789")
 }
-
-// The fork's main reached appliances on 2026-11-23 before the Aura release that matched it,
-// because the PIM rode a moving tag. compose.yaml runs it at one immutable sha until the PIM's
-// service goes; no script or CI job starts a PIM any more.
-func TestThePIMImageIsPinnedEverywhere(t *testing.T) {
-	root := repoRootForTest(t)
-	compose := readProjectFile(t, root, "compose.yaml")
-	pinned := regexp.MustCompile(`(?m)^\s+image:\s*(\S+aura-pim-mcp\S*)\s*$`).FindStringSubmatch(compose)
-	if pinned == nil {
-		t.Fatal("compose.yaml has no aura-pim-mcp image line")
-	}
-	ref := composeDefault(pinned[1])
-	if !regexp.MustCompile(`^ghcr\.io/chetto1983/aura-pim-mcp:[0-9a-f]{40}$`).MatchString(ref) {
-		t.Fatalf("compose.yaml runs the PIM as %q, want ghcr.io/chetto1983/aura-pim-mcp:<40-hex sha>", ref)
-	}
-	for _, rel := range []string{".github/workflows/ci.yml", "scripts/mcp_live_integration.sh"} {
-		if strings.Contains(readProjectFile(t, root, rel), "aura-pim-mcp") {
-			t.Errorf("%s still starts the retired PIM", rel)
-		}
-	}
-}

@@ -9,7 +9,7 @@
 #   journalctl -u aura-image-update.service -f
 #
 # /opt/aura/.env must point the aura service at the edge channel, and each repo-built
-# sidecar at its moving tag (a SHA-pinned default is a no-op). The PIM and WhatsApp ride
+# sidecar at its moving tag (a SHA-pinned default is a no-op). WhatsApp and Gofer ride
 # their compose pins:
 #   AURA_IMAGE=ghcr.io/chetto1983/aura:edge
 #   AURA_PULL_POLICY=always

@@ -11,8 +11,8 @@ trap 'rm -f "$temporary"' EXIT
 # installer generates them; this gives them on the update that brings the sidecar, and never
 # replaces one. Gofer seals its stored mail credentials with AURA_GOFER_SECRET_KEY: given none it
 # keeps its own secret.key, which a key added later would silently outrank, locking those
-# credentials out. AURA_GOFER_ADMIN_SECRET opens Gofer's instance routes, where Aura and the PIM
-# hand over the provider apps and the PIM's accounts; without it those routes stay off. The team
+# credentials out. AURA_GOFER_ADMIN_SECRET opens Gofer's instance routes, where Aura hands over
+# the provider apps; without it those routes stay off. The team
 # CRM needs its database role's password before `aura db migrate` creates the role, a Laravel
 # key (32 bytes, base64:) before it encrypts anything, and its own Garage key before
 # garage-bootstrap makes its files' bucket. The values reach awk through the environment, never the command line, and are never printed.

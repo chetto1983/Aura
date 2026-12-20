@@ -20,8 +20,8 @@ services:
     image: ${AURA_CADDY_IMAGE:-aura-caddy:local}
   postgres:
     image: postgres:18.6-alpine3.24
-  pim:
-    image: ${AURA_PIM_MCP_IMAGE:-ghcr.io/acme/aura-pim-mcp:latest}
+  whatsapp:
+    image: ${AURA_WHATSAPP_MCP_DEV_IMAGE:-ghcr.io/acme/whatsapp-mcp:latest}
   stt:
     image: ghcr.io/acme/aura-whisper-server:2026.10.21.1401
   grafana:
@@ -44,10 +44,10 @@ out="$(bash "$here/images.sh" "$fixtures/compose.yaml" acme)"
 want='[
   {"image":"ghcr.io/acme/aura-caddy:edge","kind":"own","name":"ghcr.io/acme/aura-caddy"},
   {"image":"ghcr.io/acme/aura-egress:edge","kind":"own","name":"ghcr.io/acme/aura-egress"},
-  {"image":"ghcr.io/acme/aura-pim-mcp:latest","kind":"own","name":"ghcr.io/acme/aura-pim-mcp"},
   {"image":"ghcr.io/acme/aura-sandbox:edge","kind":"own","name":"ghcr.io/acme/aura-sandbox"},
   {"image":"ghcr.io/acme/aura-whisper-server:2026.10.21.1401","kind":"third-party","name":"ghcr.io/acme/aura-whisper-server"},
   {"image":"ghcr.io/acme/aura:edge","kind":"own","name":"ghcr.io/acme/aura"},
+  {"image":"ghcr.io/acme/whatsapp-mcp:latest","kind":"own","name":"ghcr.io/acme/whatsapp-mcp"},
   {"image":"ghcr.io/ggml-org/llama.cpp:server-cuda-v1.1.1@sha256:e401af28fa80f68225d6190cec7e7d4c2743bb14cbfa0ec201a36abf12a4a620","kind":"third-party","name":"ghcr.io/ggml-org/llama.cpp:server-cuda"},
   {"image":"ghcr.io/ggml-org/llama.cpp:server-v1.1.1@sha256:274fd90110965ee3c3bf519894745d139eb537c2ea045225c86a9fec8601a21c","kind":"third-party","name":"ghcr.io/ggml-org/llama.cpp:server"},
   {"image":"grafana/grafana:13.2.4","kind":"third-party","name":"grafana/grafana"},
@@ -70,9 +70,9 @@ grep -q 'aura-newcomer:local' <<<"$err" || fail "the refusal does not name the i
 # Gofer fork aura-gofer runs (2026-12-02), which Aura builds and so holds to the own-image gate,
 # plus the team CRM, Relaticle with Aura's overlay, at edge (2026-12-05), plus autoheal, which
 # restarts the labelled containers that hang (2026-12-07), plus the CPU and Vulkan llama.cpp
-# images the overlays swap in (2026-12-09).
+# images the overlays swap in (2026-12-09), less the PIM, which left the stack on 2026-12-20.
 real="$(bash "$here/images.sh" "$repo_root/compose.yaml" chetto1983)"
-[[ "$(jq length <<<"$real")" == 25 ]] || fail "compose.yaml gave $(jq length <<<"$real") images, want 25"
+[[ "$(jq length <<<"$real")" == 24 ]] || fail "compose.yaml gave $(jq length <<<"$real") images, want 24"
 llama="$(jq -r '[.[] | select(.name | startswith("ghcr.io/ggml-org/llama.cpp")) | .name] | sort | join(" ")' <<<"$real")"
 [[ "$llama" == "ghcr.io/ggml-org/llama.cpp:server ghcr.io/ggml-org/llama.cpp:server-cuda ghcr.io/ggml-org/llama.cpp:server-vulkan" ]] ||
   fail "the llama.cpp variants scanned are '$llama', want server, server-cuda and server-vulkan"
@@ -81,6 +81,6 @@ llama="$(jq -r '[.[] | select(.name | startswith("ghcr.io/ggml-org/llama.cpp")) 
 edge="$(jq -r '[.[] | select(.image | endswith(":edge"))] | length' <<<"$real")"
 [[ "$edge" == 8 ]] || fail "compose.yaml gave $edge edge images, want 8"
 own="$(jq -r '[.[] | select(.kind == "own")] | length' <<<"$real")"
-[[ "$own" == 11 ]] || fail "compose.yaml gave $own own images, want 11 (eight at edge, three forks)"
+[[ "$own" == 10 ]] || fail "compose.yaml gave $own own images, want 10 (eight at edge, two forks)"
 
 echo "security-scan images test: pass"

@@ -152,6 +152,30 @@ service_behind() {
   runs_superseded_image "${cid}" "$(docker inspect --format '{{.Config.Image}}' "${cid}")"
 }
 
+# The PIM left the stack on 2026-12-20, Gofer serving its mail, calendar and contacts. An apply
+# removes its container, then its data volume, each only when present, so a machine that never
+# ran it and every later apply change nothing. The volume carries the compose project's prefix,
+# read from aura's container label. docker refusing either is logged and left to the next apply:
+# a leftover PIM must never fail an update. Here, like container_time, for the updater's cap.
+retire_pim() {
+  local volume err
+  if docker container inspect aura-pim-mcp >/dev/null 2>&1; then
+    if err="$(docker rm -f aura-pim-mcp 2>&1 >/dev/null)"; then
+      echo "pim: container aura-pim-mcp removed."
+    else
+      echo "pim: container aura-pim-mcp kept: ${err##*$'\n'}"
+    fi
+  fi
+  volume="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' \
+    "$(docker compose ps -q aura)")_aura-pim-data" || return 0
+  docker volume inspect "${volume}" >/dev/null 2>&1 || return 0
+  if err="$(docker volume rm "${volume}" 2>&1 >/dev/null)"; then
+    echo "pim: volume ${volume} removed."
+  else
+    echo "pim: volume ${volume} kept: ${err##*$'\n'}"
+  fi
+}
+
 # Writes MCP_RECORD, the image each MCP sidecar runs, unless a usable one exists (a dead tick
 # keeps it for the next). It is written whole or not at all: a tick killed mid-write leaves a
 # stray temp file, never a record missing sidecars that a later apply would read as complete.

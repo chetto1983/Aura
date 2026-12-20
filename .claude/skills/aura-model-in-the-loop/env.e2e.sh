@@ -32,7 +32,6 @@ export AURA_ARCADEDB_TENANT_SECRET=000000000000000000000000000000000000000000000
 export ARCADEDB_URL=http://127.0.0.1:2480 ARCADEDB_PASSWORD=ci-test-password ARCADEDB_APP_PASSWORD=ci-test-password
 # Without the admin pair the daemon refuses to boot ("bootstrap service not configured").
 export ARCADEDB_ADMIN_USER=root ARCADEDB_ADMIN_PASSWORD=ci-test-password
-export AURA_PIM_MCP_URL=http://127.0.0.1:8093 AURA_PIM_MCP_PORT=8093
 
 # docker compose interpolates the whole of compose.yaml before it picks a service, so `make
 # db-migrate memory-up-core` fails on these even though it starts none of their services

@@ -88,7 +88,7 @@ removed_tags() { sed -n 's/^docker image rm \([^ ]*\)$/\1/p' "$calls" | sort; }
 : >"$calls"
 main HEAD >"$fixture/out" || fail "a clean publish failed: $(tail -5 "$calls")"
 pushes="$(grep -c '^docker push ' "$calls")"
-[[ "$pushes" == 10 ]] || fail "expected 10 per-commit pushes, saw $pushes"
+[[ "$pushes" == 9 ]] || fail "expected 9 per-commit pushes, saw $pushes"
 last_push="$(grep -n '^docker push ' "$calls" | tail -1 | cut -d: -f1)"
 first_move="$(grep -n '^docker buildx imagetools create' "$calls" | head -1 | cut -d: -f1)"
 ((last_push < first_move)) || fail "a moving tag moved before every per-commit tag was pushed"
@@ -102,7 +102,7 @@ for dir in aura aura-ingest aura-crm aura-sandbox aura-egress caddy arcadedb-mcp
   grep -q "^docker build .*/docker/${dir}/Dockerfile .*--build-arg APT_WEEK=${week} -t " "$calls" ||
     fail "docker/${dir} was not built with this week's package refresh"
 done
-grep -q -- '--tag registry.example/aura/aura-pim-mcp:sidecar ' "$calls" || fail "the pim fork's sidecar tag did not move"
+! grep -q 'aura-pim-mcp' "$calls" || fail "the retired PIM fork was cloned or published"
 grep -q -- '--tag registry.example/aura/whatsapp-mcp:latest ' "$calls" || fail "the whatsapp fork's latest tag did not move"
 echo "ok: every per-commit tag is pushed before any moving tag moves, and aura:edge moves last"
 

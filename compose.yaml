@@ -71,7 +71,7 @@ services:
       AURA_AUTHULA_SECRET: ${AURA_AUTHULA_SECRET:?AURA_AUTHULA_SECRET required in .env}
       AURA_AUTHULA_RATE_LIMIT_MAX: ${AURA_AUTHULA_RATE_LIMIT_MAX:-30}
       AURA_AUTHULA_OPERATOR_IDENTITY: ${AURA_AUTHULA_OPERATOR_IDENTITY:-}
-      # Opens Gofer's instance routes: Aura hands it the PIM provider apps at boot and on each save.
+      # Opens Gofer's instance routes: Aura hands it the provider apps at boot and on each save.
       AURA_GOFER_ADMIN_SECRET: ${AURA_GOFER_ADMIN_SECRET:-}
       AURA_DB_URL: postgres://${AURA_DB_APP_ROLE:-aura_app}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required in .env}@postgres:5432/${POSTGRES_DB:-aura}?sslmode=disable
       AURA_DB_MIGRATE_URL: postgres://${AURA_DB_MIGRATE_ROLE:-aura_migrate}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required in .env}@postgres:5432/${POSTGRES_DB:-aura}?sslmode=disable
@@ -287,9 +287,6 @@ services:
       TTS_VOICE: ${TTS_VOICE:-if_sara}
       TTS_FORMAT: ${TTS_FORMAT:-opus}
       MULTIMODAL_TIMEOUT_SEC: ${MULTIMODAL_TIMEOUT_SEC:-120}
-      # Calendar/PIM connect proxy. Its bearer comes from the authenticated
-      # identity's existing remote-MCP OAuth grant.
-      AURA_PIM_MCP_URL: http://aura-pim-mcp:8080
       # WhatsApp pairing is an internal management plane, separate from its MCP.
       AURA_WHATSAPP_BRIDGE_URL: http://whatsapp:8081
       # ↓↓ Phase 37 (SBX-05, ADR 0037) — per-identity full-capability sandbox ↓↓
@@ -1206,9 +1203,9 @@ services:
   # The existing volume mount is retained so startup can perform the explicit one-shot
   # singleton-to-tenant migration before launching any tenant runtime.
   whatsapp:
-    # Pinned to a fork release, like the PIM. It rode the moving `latest` with `always`, so a
-    # push to the fork reached appliances before any Aura release had run it, which is how the
-    # PIM broke on 2026-11-23. Dependabot proposes each new release, so the pin no longer goes
+    # Pinned to a fork release. It rode the moving `latest` with `always`, so a push to the fork
+    # reached appliances before any Aura release had run it, which is how the retired PIM broke
+    # on 2026-11-23. Dependabot proposes each new release, so the pin no longer goes
     # stale the way a hand-pasted digest did (spec 2026-11-30-sidecar-update-tracking, Q3).
     # AURA_WHATSAPP_MCP_DEV_IMAGE is for development only; the updater retires
     # AURA_WHATSAPP_MCP_IMAGE from appliance .env files, where it would outrank the pin.
@@ -1474,78 +1471,6 @@ services:
       retries: 12
       start_period: 60s                        # first-boot HF model download
 
-  # Aura PIM sidecar — forked calendar-mcp (chetto1983/aura-pim-mcp @ main):
-  # unified mail+calendar+contacts over MCP-over-HTTP (/) + an OAuth-protected admin REST API
-  # (/admin) the cockpit drives for provider-account connect. Not vendored: the image is
-  # CI-built + published to GHCR (public) by the fork's aura-publish-image workflow.
-  # Aura's catalog points at the loopback publish; Aura boot never depends on this service.
-  aura-pim-mcp:
-    # Pinned by the fork's commit sha. On 2026-11-23 a push to the fork's main reached
-    # appliances before the Aura release that matched it, so the PIM now changes only when an
-    # Aura release changes this pin. AURA_PIM_MCP_DEV_IMAGE is for development only; the
-    # updater retires AURA_PIM_MCP_IMAGE from appliance .env files, where it would outrank the pin.
-    image: ${AURA_PIM_MCP_DEV_IMAGE:-ghcr.io/chetto1983/aura-pim-mcp:b6d1db6c383fb7786eca185acc249e955c35d35c}
-    pull_policy: ${AURA_PIM_MCP_PULL_POLICY:-missing}
-    container_name: aura-pim-mcp
-    restart: unless-stopped
-    labels:
-      autoheal: "true"
-    depends_on:
-      aura:
-        condition: service_started
-    # First-boot seed: the .NET host binds IConfiguration to whichever appsettings.json
-    # EXISTS at startup. With a fresh volume the data-dir file is absent, so it falls back
-    # to the baked (empty) /app/appsettings.json — while account writes go to /app/data.
-    # Result: created accounts never become visible (verified live: create→201 then "No
-    # accounts found"). Seeding an empty data-dir config makes the WRITABLE file the
-    # authoritative source (reloadOnChange then keeps created accounts live).
-    entrypoint:
-      - /bin/sh
-      - -c
-      - "test -s /app/data/appsettings.json || printf '{\"CalendarMcp\":{\"Accounts\":[]}}' > /app/data/appsettings.json; exec dotnet CalendarMcp.HttpServer.dll"
-    environment:
-      ASPNETCORE_URLS: http://0.0.0.0:8080
-      # Google returns through the shared aura-connect relay, and this sidecar builds the consent
-      # URL and the code exchange with this address. The admin panel shows the same one
-      # (agui.PIMGoogleRelayRedirectURI); TestMailSidecarsAreToldTheGoogleRelay keeps them equal.
-      CALENDAR_MCP_CalendarMcp__GoogleOAuthRelayUrl: https://chetto1983-aura-connect.pages.dev/google/callback/
-      # Moves this sidecar's accounts into Gofer, which replaces it, at start and every hour.
-      # Gofer's import ledger makes a rerun change nothing; without the secret nothing runs.
-      CALENDAR_MCP_CalendarMcp__GoferImport__Url: http://aura-gofer:8090/MailClient
-      CALENDAR_MCP_CalendarMcp__GoferImport__Secret: ${AURA_GOFER_ADMIN_SECRET:-}
-      CALENDAR_MCP_OAuth__Issuer: http://127.0.0.1:9080
-      CALENDAR_MCP_OAuth__MetadataAddress: http://aura:9080/.well-known/oauth-authorization-server
-      # The same widening as the other two sidecars, in this server's config vocabulary:
-      # comma-separated `issuer` or `issuer=metadata_address`, empty by default. Note the
-      # right-hand side here is a DISCOVERY document, not a JWKS -- .NET resolves the keys
-      # from it, which is the more spec-correct shape of the same knob.
-      CALENDAR_MCP_OAuth__TrustedIssuers: ${AURA_PIM_MCP_TRUSTED_ISSUERS:-}
-      # Comma-separated, canonical first, like the two sidecars above. Unlike them this
-      # server derives the resource it ADVERTISES from the request, so discovery already
-      # worked from the host -- which is what made the bug invisible: a token was issued
-      # and then refused on every request. Measured 2026-09-03, from the sidecar's own log:
-      #   MCP bearer authentication failed for issuers ["http://127.0.0.1:9080"] and
-      #   resource http://aura-pim-mcp:8080/: IDX10214: Audience validation failed
-      # The host client had discovered http://127.0.0.1:8093 and, as RFC 8707 and the spec
-      # require, asked for a token bound to it; validation compared it against the single
-      # container name. Naming only the loopback would instead lock out the daemon, whose
-      # self-issued grant is pinned to the URL it dials (ResourceURL: server.URL).
-      #
-      # Requires aura-pim-mcp >= 826e415, which splits this and validates with
-      # ValidAudiences; an older image would take the whole comma string as one audience
-      # and refuse everything.
-      CALENDAR_MCP_OAuth__Resource: ${AURA_PIM_MCP_OAUTH_RESOURCE:-http://127.0.0.1:8093,http://127.0.0.1:8093/,http://aura-pim-mcp:8080/,http://aura-pim-mcp:8080}
-    volumes:
-      - aura-pim-data:/app/data
-    ports:
-      - "127.0.0.1:${AURA_PIM_MCP_PORT:-8093}:8080"
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 20s
-
   # Gofer in managed mode (fork chetto1983/gofer, branch aura): mail, calendar and contacts for
   # every identity, the `mail` recipe. Its MCP accepts the identity token Aura mints, and the
   # token's subject names the Gofer user, created the first time it is seen. The service always
@@ -1583,10 +1508,10 @@ services:
       # loopback port stays Gofer's own sign-in, the operator's admin door.
       GOFER_EDGE_IDENTITY_HEADER: X-Aura-Identity
       GOFER_EDGE_IDENTITY_AUDIENCE: http://aura-gofer:8090/MailClient/edge
-      # The instance routes (/MailClient/instance/*), for aura and aura-pim-mcp only: Caddy answers
-      # 404 for them on the browser path. Empty turns them off.
+      # The instance routes (/MailClient/instance/*), for aura only: Caddy answers 404 for them on
+      # the browser path. Empty turns them off.
       GOFER_ADMIN_SECRET: ${AURA_GOFER_ADMIN_SECRET:-}
-      # Google returns Gofer's mailbox consent through the same relay as the PIM's, so the one
+      # Google returns Gofer's mailbox consent through the shared aura-connect relay, so the one
       # redirect URI the operator registered already covers it; the relay forwards it on to
       # /MailClient/auth/google/mailbox/callback (chetto1983/aura-connect).
       GOOGLE_OAUTH_RELAY_URL: https://chetto1983-aura-connect.pages.dev/google/callback/
@@ -2012,7 +1937,6 @@ volumes:
   aura-ocr-vl:
   # faster-whisper model cache (~1.6 GB for large-v3-turbo), kept across stack restarts.
   aura-stt-models:
-  aura-pim-data:
   aura-gofer-data:
   aura-crm-storage:
   aura-prometheus:

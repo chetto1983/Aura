@@ -265,7 +265,7 @@ ensure_embed_provenance() {
 # An :edge install tracks the image home continuously (deploy/aura-image-update.*): compose
 # must re-pull the moving tag on every up, and each repo-built sidecar the machine runs
 # needs its own moving tag — a SHA-pinned default would make the update timer a no-op.
-# The PIM and WhatsApp ride their compose pins. Idempotent like the rest: explicit
+# WhatsApp and Gofer ride their compose pins. Idempotent like the rest: explicit
 # operator choices are preserved.
 ensure_edge_channel_env() {
   case "$(env_value AURA_IMAGE)" in
@@ -442,7 +442,7 @@ ensure_internal_env_secrets() {
   ensure_generated_env_secret AURA_ARCADEDB_TENANT_SECRET 32
   ensure_generated_env_secret SEARXNG_SECRET 32
   # Gofer seals stored mail credentials with the first and opens its instance routes (where Aura
-  # and the PIM hand over apps and accounts) with the second; the team CRM (aura-crm) has its own
+  # hands over the provider apps) with the second; the team CRM (aura-crm) has its own
   # database role and Laravel key; appliance_posture.sh adds them all on an update.
   ensure_generated_env_secret AURA_GOFER_SECRET_KEY 32
   ensure_generated_env_secret AURA_GOFER_ADMIN_SECRET 32

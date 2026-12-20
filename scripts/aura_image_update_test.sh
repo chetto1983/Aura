@@ -79,6 +79,7 @@ record_status() { :; }
 on_apply_exit() { :; }
 image_revision() { :; }
 record_mcp_sidecars() { :; }
+retire_pim() { :; }
 rerun_if_asked_meanwhile() { :; }
 LIB
   # aura_image_home_test.sh drives the real image-home functions.
@@ -172,6 +173,8 @@ readyz_probe='exec aura curl -fsS --max-time 3 http://127.0.0.1:9080/readyz'
 apply_case() { # <memory: running|stopped> <readyz: ready|never>
   local memory="$1" readyz="$2"
   (
+    # shellcheck source=deploy/aura-update-consent.sh
+    source "$repo_root/deploy/aura-update-consent.sh"
     INSTALL_DIR="$fixture/apply-$memory-$readyz"
     HEALTH_TIMEOUT_SECONDS=30
     mkdir -p "$INSTALL_DIR/update"
@@ -204,15 +207,24 @@ apply_case() { # <memory: running|stopped> <readyz: ready|never>
           [[ "$readyz" == ready ]] || { echo 'curl: (22) The requested URL returned error: 503' >&2 && return 22; }
           ;;
         'compose exec -T aura aura version' | 'image prune --force') echo "docker $*" >>steps ;;
+        # The retired PIM's leftovers, its volume still in use: the apply says so and goes on.
+        'container inspect aura-pim-mcp' | 'volume inspect aura_aura-pim-data') ;;
+        'rm -f aura-pim-mcp') echo "docker $*" >>steps ;;
+        'compose ps -q aura') echo aura-id ;;
+        'inspect --format {{index .Config.Labels "com.docker.compose.project"}} aura-id') echo aura ;;
+        'volume rm aura_aura-pim-data') echo "Error response from daemon: remove $3: volume is in use" >&2 && return 1 ;;
         *) fail "unexpected docker $*" ;;
       esac
     }
     if [[ "$memory" == running ]]; then want='docker compose up -d --pull missing aura'; else want='docker compose up -d --pull missing'; fi
     want="relink"$'\n'"$want"$'\n'"wait_healthy aura"$'\n'"docker $readyz_probe"
     if [[ "$readyz" == ready ]]; then
-      apply_update >/dev/null
+      apply_update >out
       [[ "$(head -4 steps)" == "$want" ]] || fail "with the memory MCP $memory, the apply ran: $(tr '\n' ';' <steps)"
       grep -qx 'docker image prune --force' steps || fail "an apply whose aura turned ready did not finish: $(tr '\n' ';' <steps)"
+      grep -qx 'docker rm -f aura-pim-mcp' steps && grep -qx \
+        'pim: volume aura_aura-pim-data kept: Error response from daemon: remove aura_aura-pim-data: volume is in use' out ||
+        fail "the apply did not retire the PIM, or hid the volume docker kept: $(cat out)"
     else
       ! (apply_update >/dev/null 2>err) || fail "an apply went on although aura never answered /readyz"
       grep -q 'did not answer /readyz within 30s' err || fail "the failed apply did not name /readyz: $(cat err)"
@@ -227,6 +239,74 @@ for memory in running stopped; do
 done
 apply_case running never
 echo "ok: a stack that is down comes up whole, a running one has aura replaced alone, and both wait for /readyz"
+
+# The PIM left the stack on 2026-12-20. An apply removes its container, then its data volume, named
+# by the compose project aura runs in, each only when present: once on a machine that ran it, never
+# on one that did not, and never again after. A volume docker refuses is named, and the next apply
+# removes it.
+(
+  # shellcheck source=deploy/aura-update-consent.sh
+  source "$repo_root/deploy/aura-update-consent.sh"
+  mkdir -p "$fixture/pim" && cd "$fixture/pim"
+  docker() {
+    echo "docker $*" >>"$calls"
+    case "$*" in
+      'container inspect aura-pim-mcp') [[ -e container ]] ;;
+      'rm -f aura-pim-mcp') rm container ;;
+      'compose ps -q aura') echo aura-id ;;
+      'inspect --format {{index .Config.Labels "com.docker.compose.project"}} aura-id') cat project ;;
+      'volume inspect '*) [[ -e "volume-$3" ]] ;;
+      'volume rm '*)
+        [[ ! -e in-use ]] || { echo "Error response from daemon: remove $3: volume is in use - [c0ffee]" >&2 && return 1; }
+        rm "volume-$3"
+        ;;
+      *) fail "unexpected docker $*" ;;
+    esac
+  }
+  removed() { sed -n 's/^docker \(rm -f\|volume rm\) //p' "$calls" | tr '\n' ' '; }
+  # pim_case <project> <leftover>...: a machine whose aura runs in compose project <project>, with
+  # the files the stub reads (container, volume-<name>, in-use); retires the PIM once.
+  pim_case() {
+    rm -f container volume-* in-use
+    echo "$1" >project
+    shift
+    (($# == 0)) || touch "$@"
+    retire_again
+  }
+  retire_again() {
+    : >"$calls"
+    retire_pim >out
+  }
+
+  pim_case aura container volume-aura_aura-pim-data
+  [[ "$(removed)" == 'aura-pim-mcp aura_aura-pim-data ' ]] || fail "a machine running the PIM removed: $(removed)"
+  [[ "$(cat out)" == $'pim: container aura-pim-mcp removed.\npim: volume aura_aura-pim-data removed.' ]] ||
+    fail "the PIM's removal was logged as: $(cat out)"
+  retire_again
+  [[ -z "$(removed)" && ! -s out ]] || fail "a second apply removed $(removed) and said: $(cat out)"
+
+  pim_case aura
+  [[ -z "$(removed)" && ! -s out ]] || fail "a machine that never ran the PIM removed $(removed) and said: $(cat out)"
+
+  pim_case aura container
+  [[ "$(removed)" == 'aura-pim-mcp ' ]] || fail "a PIM without its volume removed: $(removed)"
+
+  pim_case aura volume-aura_aura-pim-data
+  [[ "$(removed)" == 'aura_aura-pim-data ' ]] || fail "a volume the PIM left without its container removed: $(removed)"
+
+  pim_case lab container volume-lab_aura-pim-data volume-aura_aura-pim-data
+  [[ "$(removed)" == 'aura-pim-mcp lab_aura-pim-data ' && -e volume-aura_aura-pim-data ]] ||
+    fail "in compose project lab the apply removed: $(removed)"
+
+  pim_case aura volume-aura_aura-pim-data in-use
+  [[ "$(cat out)" == 'pim: volume aura_aura-pim-data kept: Error response from daemon: remove aura_aura-pim-data: volume is in use - [c0ffee]' ]] ||
+    fail "a volume docker refused was logged as: $(cat out)"
+  [[ -e volume-aura_aura-pim-data ]] || fail "the stub lost a volume docker refused"
+  rm in-use && retire_again
+  [[ "$(removed)" == 'aura_aura-pim-data ' && ! -e volume-aura_aura-pim-data ]] ||
+    fail "the next apply did not remove the volume docker had refused: $(removed)"
+)
+echo "ok: an apply removes the retired PIM's container and volume once, each only when present"
 
 write() {
   mkdir -p "$(dirname "$1")"
@@ -397,6 +477,7 @@ AURA_EMBED_IMAGE=ghcr.io/ggml-org/llama.cpp:server-vulkan
 AURA_EMBED_IMAGE_NOTE=a longer key that only starts like a retired one
 AURA_EMBED_NGL=99
 ARCADEDB_OPTS_MEMORY=-Xms256M -Xmx768M
+AURA_PIM_MCP_OAUTH_RESOURCE=http://127.0.0.1:8093
 ARCADEDB_PASSWORD=do-not-print-me-either
 ENV
 chmod 600 "$INSTALL_DIR/.env"
@@ -407,7 +488,7 @@ AURA_EMBED_IMAGE_NOTE=a longer key that only starts like a retired one
 AURA_EMBED_NGL=99
 ARCADEDB_PASSWORD=do-not-print-me-either" ]] || fail "retiring keys left .env as: $(cat "$INSTALL_DIR/.env")"
 [[ "$(mode "$INSTALL_DIR/.env")" == 600 ]] || fail "retiring keys widened .env to $(mode "$INSTALL_DIR/.env")"
-[[ "$(cat "$fixture/retire1.out")" == "env: retired ARCADEDB_OPTS_MEMORY AURA_EMBED_IMAGE POSTGRES_IMAGE removed from .env." ]] ||
+[[ "$(cat "$fixture/retire1.out")" == "env: retired ARCADEDB_OPTS_MEMORY AURA_EMBED_IMAGE AURA_PIM_MCP_OAUTH_RESOURCE POSTGRES_IMAGE removed from .env." ]] ||
   fail "the retired keys were not named in the log: $(cat "$fixture/retire1.out")"
 ! grep -q 'do-not-print-me\|server-vulkan\|Xmx768M' "$fixture/retire1.out" || fail "retiring keys printed .env values"
 retire_env_keys >"$fixture/retire2.out"

@@ -6,7 +6,7 @@
 # that bridged hosts still read: run it with AURA_PUBLISH_REGISTRY=registry.gitlab.com/chetto1983/aura
 # until none is left (PRD §17, "Return to ghcr"). It builds
 # what .github/workflows/publish-aura-edge.yml and publish-arcadedb-mcp.yml build, the same way,
-# plus the two forks; nothing is pushed until every build and image contract passed, and the
+# plus the WhatsApp fork; nothing is pushed until every build and image contract passed, and the
 # moving tags move only once every per-commit tag is in the registry, aura:edge last.
 #
 #   scripts/publish_images.sh [<aura commit>]        (default HEAD)
@@ -16,7 +16,6 @@
 # Docker must already reach the registry (`glab auth configure-docker`).
 #   AURA_PUBLISH_REMOTE       default: gitlab
 #   AURA_PUBLISH_REGISTRY     default: IMAGE_HOME in the published commit's deploy/aura-image-update.sh
-#   AURA_PUBLISH_PIM_GIT      default: https://gitlab.com/Chetto1983/aura-pim-mcp.git
 #   AURA_PUBLISH_WHATSAPP_GIT default: https://gitlab.com/Chetto1983/whatsapp-mcp.git
 #   AURA_PUBLISH_FORK_REF     default: main
 
@@ -36,9 +35,9 @@ EDGE_IMAGES=(
   aura:docker/aura/Dockerfile
 )
 ARCADEDB_MCP=aura-arcadedb-mcp:docker/arcadedb-mcp/Dockerfile
-# Each fork builds its root Dockerfile and carries both moving tags appliances follow.
-FORK_NAMES=(aura-pim-mcp whatsapp-mcp)
-FORK_MOVING_TAGS=(sidecar latest)
+# Each fork builds its root Dockerfile and carries the moving tag appliances follow.
+FORK_NAMES=(whatsapp-mcp)
+FORK_MOVING_TAGS=(latest)
 # image, the variable its contract test reads the image from, the test.
 CONTRACTS=(
   "aura-cloudflared AURA_CLOUDFLARED_TEST_IMAGE scripts/cloudflared_image_contract_test.sh"
@@ -48,7 +47,6 @@ CONTRACTS=(
 
 fork_git() {
   case "$1" in
-    aura-pim-mcp) echo "${AURA_PUBLISH_PIM_GIT:-https://gitlab.com/Chetto1983/aura-pim-mcp.git}" ;;
     whatsapp-mcp) echo "${AURA_PUBLISH_WHATSAPP_GIT:-https://gitlab.com/Chetto1983/whatsapp-mcp.git}" ;;
   esac
 }

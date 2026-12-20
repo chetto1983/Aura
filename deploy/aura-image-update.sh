@@ -39,17 +39,18 @@ MCP_RECORD=mcp_sidecars.recorded
 # Keys an earlier installer wrote into .env that no compose file reads any more. The image
 # pins, the embedding model and the in-stack tracing endpoint moved into compose.yaml and its
 # overlays on 2026-09-14, where .env cannot outrank them and freeze a host on an old value.
-# AURA_PIM_EXTERNAL_BASE_URL went on 2026-09-23: Aura now tells the PIM sidecar the cockpit
-# origin on every Google connect and serves the callback itself. AURA_PIM_MCP_IMAGE and
-# AURA_WHATSAPP_MCP_IMAGE went when those sidecars moved to compose pins (2026-11-24, 2026-11-30).
+# AURA_WHATSAPP_MCP_IMAGE went when that sidecar moved to a compose pin (2026-11-30), and every
+# AURA_PIM_* key with the PIM sidecar (2026-12-20; retire_pim removes its container and data).
 # ARCADEDB_OPTS_MEMORY went with ArcadeDB's JVM: the native image sizes its heap from mem_limit.
-RETIRED_ENV_KEYS=(POSTGRES_IMAGE AURA_EMBED_IMAGE AURA_EMBED_MODEL_PATH AURA_EMBED_MODEL_URL AURA_EMBED_DIMENSIONS AURA_OTEL_ENDPOINT AURA_PIM_EXTERNAL_BASE_URL AURA_PIM_MCP_IMAGE AURA_WHATSAPP_MCP_IMAGE ARCADEDB_OPTS_MEMORY)
+RETIRED_ENV_KEYS=(POSTGRES_IMAGE AURA_EMBED_IMAGE AURA_EMBED_MODEL_PATH AURA_EMBED_MODEL_URL AURA_EMBED_DIMENSIONS AURA_OTEL_ENDPOINT
+  AURA_PIM_EXTERNAL_BASE_URL AURA_PIM_MCP_IMAGE AURA_PIM_MCP_PORT AURA_PIM_MCP_DEV_IMAGE AURA_PIM_MCP_PULL_POLICY
+  AURA_PIM_MCP_TRUSTED_ISSUERS AURA_PIM_MCP_OAUTH_RESOURCE AURA_WHATSAPP_MCP_IMAGE ARCADEDB_OPTS_MEMORY)
 # Services refreshed after aura: the repo-built ones on the edge channel's moving tags, and the
-# three forks (aura-pim-mcp, whatsapp, aura-gofer) on compose.yaml's release pins. The CRM's
-# worker and scheduler follow aura-crm, which migrates its database when it starts.
-SIDECARS=(arcadedb-mcp aura-pim-mcp whatsapp aura-gofer aura-crm aura-crm-worker aura-crm-scheduler caddy aura-ingest aura-cloudflared)
+# two forks (whatsapp, aura-gofer) on compose.yaml's release pins. The CRM's worker and
+# scheduler follow aura-crm, which migrates its database when it starts.
+SIDECARS=(arcadedb-mcp whatsapp aura-gofer aura-crm aura-crm-worker aura-crm-scheduler caddy aura-ingest aura-cloudflared)
 # The ones aura mounts as MCP servers, internal/mcp/manager/catalog.go's HTTP recipes.
-MCP_SIDECARS=(arcadedb-mcp aura-pim-mcp whatsapp aura-gofer aura-crm)
+MCP_SIDECARS=(arcadedb-mcp whatsapp aura-gofer aura-crm)
 # The systemd units the payload ships and a host may have installed.
 UNITS=(aura.service aura-image-update.service aura-image-update.timer)
 # Every registry path the repo-built images have been published under, and the one they live
@@ -526,6 +527,7 @@ apply_update() {
   done
 
   refresh_boxes_and_mounts
+  retire_pim
 
   # The images this apply superseded, the untagged ones a moving tag left behind, and orphaned
   # volumes, once the stack runs on the new pins.

@@ -45,6 +45,7 @@ bash() { [[ "$1" == scripts/appliance_posture.sh ]] || fail "unexpected bash $*"
 restart_payload_readers() { :; }
 remove_superseded_images() { :; }
 remove_orphan_volumes() { :; }
+retire_pim() { :; }
 image_id() { echo image-id; }
 # The real one where the sandbox is unpinned: it must not reach docker at all.
 stale_boxes() { if [[ "${PINS}" == 0 ]]; then updater_stale_boxes; else echo "${STALE}"; fi; }
@@ -172,45 +173,46 @@ quiet() {
 PINS=1
 quiet
 
-# (1) The incident: aura replaced alone, then the payload's whole-stack `up` moves the PIM. Once
+# (1) The incident, with Gofer in the retired PIM's place: aura replaced alone, then the payload's
+# whole-stack `up` moves Gofer. Once
 # restarted, aura is newer than every sidecar: the next apply leaves it alone.
 (
-  PAYLOAD=1 && new_case pim-after-aura
-  AURA_RECREATE=1 UP_RECREATES=aura-pim-mcp && apply
-  expect_restarts 1 "a PIM recreated after aura started"
-  [[ "$(said)" == 'aura: restarting it to remount aura-pim-mcp, replaced after it started.' ]] ||
-    fail "the restart did not name the PIM alone: $(said)"
+  PAYLOAD=1 && new_case gofer-after-aura
+  AURA_RECREATE=1 UP_RECREATES=aura-gofer && apply
+  expect_restarts 1 "Gofer recreated after aura started"
+  [[ "$(said)" == 'aura: restarting it to remount aura-gofer, replaced after it started.' ]] ||
+    fail "the restart did not name Gofer alone: $(said)"
   quiet && apply
   expect_restarts 0 "the apply after that restart"
 )
-# A host with no sandbox pins has no boxes to refresh, and still has a PIM to remount.
+# A host with no sandbox pins has no boxes to refresh, and still has Gofer to remount.
 (
   PINS=0 PAYLOAD=1 && new_case no-sandbox-pins
-  AURA_RECREATE=1 UP_RECREATES=aura-pim-mcp && apply
+  AURA_RECREATE=1 UP_RECREATES=aura-gofer && apply
   grep -qx 'sandbox: no images pinned in .env; skipped.' out || fail "the unpinned sandbox was not reported: $(cat out)"
-  expect_restarts 1 "without sandbox pins, a PIM recreated after aura started"
+  expect_restarts 1 "without sandbox pins, Gofer recreated after aura started"
 )
 echo "ok: an MCP sidecar recreated after aura started restarts aura once, and the next apply does not"
 
 # (2) The whole-stack `up` runs when the memory MCP is down. Whether aura is recreated with it or
-# not, the PIM it recreates afterwards may be a tool set aura did not mount.
+# not, the Gofer it recreates afterwards may be a tool set aura did not mount.
 (
   ABSENT=arcadedb-mcp PAYLOAD=0 && new_case stack-down-aura-recreated
-  UP_RECREATES='aura arcadedb-mcp aura-pim-mcp' && apply
+  UP_RECREATES='aura arcadedb-mcp aura-gofer' && apply
   grep -qx 'docker compose up -d --pull missing' "$calls" || fail "the stack was not brought up whole: $(cat "$calls")"
-  expect_restarts 1 "aura recreated, then the PIM and the memory MCP"
+  expect_restarts 1 "aura recreated, then Gofer and the memory MCP"
   # The memory MCP was not running when the apply began: aura mounted the one it started.
-  [[ "$(said)" == *' remount aura-pim-mcp,'* ]] || fail "the restart named: $(said)"
+  [[ "$(said)" == *' remount aura-gofer,'* ]] || fail "the restart named: $(said)"
 )
 (
   ABSENT=arcadedb-mcp PAYLOAD=0 && new_case stack-down-aura-kept
-  UP_RECREATES='arcadedb-mcp aura-pim-mcp' && apply
-  expect_restarts 1 "aura kept, the PIM recreated by the whole-stack up"
+  UP_RECREATES='arcadedb-mcp aura-gofer' && apply
+  expect_restarts 1 "aura kept, Gofer recreated by the whole-stack up"
 )
 echo "ok: a whole-stack up that recreates an MCP sidecar after aura started restarts aura once"
 
 # (2b) After a boot every sidecar is younger than aura, yet aura mounted each one: an apply that
-# replaces none restarts nothing, whether or not it replaces aura, and one that replaces the PIM
+# replaces none restarts nothing, whether or not it replaces aura, and one that replaces Gofer
 # still restarts aura once.
 (
   PAYLOAD=1 && booted_case booted-nothing-moved
@@ -224,15 +226,15 @@ echo "ok: a whole-stack up that recreates an MCP sidecar after aura started rest
   expect_restarts 0 "the first apply after a boot, aura replaced alone"
 )
 (
-  PAYLOAD=0 && booted_case booted-pim-moved
-  SIDECAR_MOVES=aura-pim-mcp && apply
-  expect_restarts 1 "the first apply after a boot, the PIM replaced"
-  [[ "$(said)" == *' remount aura-pim-mcp,'* ]] || fail "the restart named: $(said)"
+  PAYLOAD=0 && booted_case booted-gofer-moved
+  SIDECAR_MOVES=aura-gofer && apply
+  expect_restarts 1 "the first apply after a boot, Gofer replaced"
+  [[ "$(said)" == *' remount aura-gofer,'* ]] || fail "the restart named: $(said)"
 )
 echo "ok: after a boot, only an MCP sidecar the apply replaced restarts aura"
 
 # (3) Nothing created after aura started: no restart, though aura itself was replaced, or was
-# recreated after the PIM within the same apply, or the sidecar was created in the same second
+# recreated after Gofer within the same apply, or the sidecar was created in the same second
 # aura started (13:00:42Z against 13:00:42.1Z, which a comparison as text gets backwards).
 (
   PAYLOAD=1 && new_case aura-replaced-alone
@@ -241,9 +243,9 @@ echo "ok: after a boot, only an MCP sidecar the apply replaced restarts aura"
   [[ -z "$(said)" ]] || fail "an apply that recreated no MCP sidecar announced a restart: $(said)"
 )
 (
-  PAYLOAD=1 && new_case aura-after-pim
-  UP_RECREATES='aura-pim-mcp aura' && apply
-  expect_restarts 0 "the PIM recreated, then aura after it in the same apply"
+  PAYLOAD=1 && new_case aura-after-gofer
+  UP_RECREATES='aura-gofer aura' && apply
+  expect_restarts 0 "Gofer recreated, then aura after it in the same apply"
 )
 (
   PAYLOAD=0 && new_case same-second
@@ -274,21 +276,21 @@ echo "ok: stale boxes and a recreated MCP sidecar restart aura once, not twice"
 # (5) A sidecar not running here is ignored, next to one that still restarts aura.
 (
   ABSENT=whatsapp PAYLOAD=1 && new_case absent-sidecar
-  SIDECAR_MOVES=aura-pim-mcp && apply
-  expect_restarts 1 "with whatsapp absent and the PIM recreated"
-  [[ "$(said)" == *aura-pim-mcp* && "$(said)" != *whatsapp* ]] || fail "the restart named the wrong sidecars: $(said)"
+  SIDECAR_MOVES=aura-gofer && apply
+  expect_restarts 1 "with whatsapp absent and Gofer recreated"
+  [[ "$(said)" == *aura-gofer* && "$(said)" != *whatsapp* ]] || fail "the restart named the wrong sidecars: $(said)"
 )
 echo "ok: an MCP sidecar not running here is ignored"
 
-# (6) A tick that dies after the PIM moved, before its restart: the next apply restarts aura,
+# (6) A tick that dies after Gofer moved, before its restart: the next apply restarts aura,
 # although that apply itself moves nothing, and the one after does not.
 (
-  PAYLOAD=1 && new_case dies-after-pim
-  AURA_RECREATE=1 UP_RECREATES=aura-pim-mcp FAIL_AT=caddy && apply_dies "the PIM moved, then caddy never turned healthy"
+  PAYLOAD=1 && new_case dies-after-gofer
+  AURA_RECREATE=1 UP_RECREATES=aura-gofer FAIL_AT=caddy && apply_dies "Gofer moved, then caddy never turned healthy"
   expect_restarts 0 "the tick that died"
   quiet && apply
-  expect_restarts 1 "the apply after a tick that died with the PIM newer than aura"
-  [[ "$(said)" == *aura-pim-mcp* ]] || fail "the retry did not name the PIM: $(said)"
+  expect_restarts 1 "the apply after a tick that died with Gofer newer than aura"
+  [[ "$(said)" == *aura-gofer* ]] || fail "the retry did not name Gofer: $(said)"
   apply
   expect_restarts 0 "the second apply after the tick that died"
 )
@@ -299,13 +301,13 @@ echo "ok: a tick that dies before its restart leaves it to the next apply, and o
 # and decides.
 (
   PAYLOAD=0 && new_case blank-inspect
-  touch blank-aura-pim-mcp
-  SIDECAR_MOVES=aura-pim-mcp && apply_dies "docker reported no creation time for the PIM"
-  grep -q 'docker reported no Created for aura-pim-mcp' err || fail "the failure did not say why: $(cat err)"
-  expect_restarts 0 "the tick that could not read the PIM's time"
-  rm blank-aura-pim-mcp
+  touch blank-aura-gofer
+  SIDECAR_MOVES=aura-gofer && apply_dies "docker reported no creation time for Gofer"
+  grep -q 'docker reported no Created for aura-gofer' err || fail "the failure did not say why: $(cat err)"
+  expect_restarts 0 "the tick that could not read Gofer's time"
+  rm blank-aura-gofer
   quiet && apply
-  expect_restarts 1 "the apply that reads the PIM's time again"
+  expect_restarts 1 "the apply that reads Gofer's time again"
 )
 echo "ok: a time docker cannot report fails the tick, and the next apply to run decides"
 
@@ -314,7 +316,7 @@ echo "ok: a time docker cannot report fails the tick, and the next apply to run 
 (
   PAYLOAD=0 && new_case blank-aura-start
   touch blank-started-aura
-  SIDECAR_MOVES=aura-pim-mcp && apply_dies "docker reported no start time for aura"
+  SIDECAR_MOVES=aura-gofer && apply_dies "docker reported no start time for aura"
   grep -q 'docker reported no State.StartedAt for aura' err || fail "the failure did not say why: $(cat err)"
   expect_restarts 0 "the tick that could not read aura's start time"
   rm blank-started-aura
@@ -330,12 +332,12 @@ started_reads() { grep -cx 'docker inspect --format {{.State.StartedAt}} aura-id
 (
   PAYLOAD=0 && new_case created-at-start
   echo 1001 >started-aura
-  SIDECAR_MOVES=aura-pim-mcp && apply
+  SIDECAR_MOVES=aura-gofer && apply
   expect_restarts 0 "a sidecar created the instant aura started"
 )
 (
   PAYLOAD=0 && new_case read-once
-  SIDECAR_MOVES='arcadedb-mcp aura-pim-mcp whatsapp' && apply
+  SIDECAR_MOVES='arcadedb-mcp aura-gofer whatsapp' && apply
   expect_restarts 1 "three sidecars replaced"
   [[ "$(started_reads)" == 1 ]] || fail "aura's start time was read $(started_reads) times for three sidecars"
 )
@@ -351,7 +353,7 @@ echo "ok: a sidecar created as aura started is not newer, and aura's start time 
 record=mcp_sidecars.recorded
 (
   PAYLOAD=0 && new_case record-after-restart
-  SIDECAR_MOVES=aura-pim-mcp && apply
+  SIDECAR_MOVES=aura-gofer && apply
   expect_restarts 1 "the restart that clears the record"
   [[ ! -e "$record" ]] || fail "the record outlived an apply that restarted aura and saw it healthy"
 )
@@ -362,12 +364,12 @@ record=mcp_sidecars.recorded
 )
 (
   PAYLOAD=1 && new_case record-after-dead-tick
-  AURA_RECREATE=1 UP_RECREATES=aura-pim-mcp FAIL_AT=caddy && apply_dies "caddy never turned healthy"
+  AURA_RECREATE=1 UP_RECREATES=aura-gofer FAIL_AT=caddy && apply_dies "caddy never turned healthy"
   [[ -e "$record" ]] || fail "a tick that died before its decision lost the record"
 )
 (
   PAYLOAD=0 && new_case record-after-dead-restart
-  SIDECAR_MOVES=aura-pim-mcp && touch die-after-restart && apply_dies "aura never turned healthy after the restart"
+  SIDECAR_MOVES=aura-gofer && touch die-after-restart && apply_dies "aura never turned healthy after the restart"
   [[ "$(restarts)" == 1 ]] || fail "aura was not restarted once before the tick died: $(cat "$calls")"
   [[ -e "$record" ]] || fail "a tick that died awaiting the restart lost the record"
 )
@@ -382,20 +384,20 @@ echo "ok: the record is cleared by a decision taken, and kept by a tick that die
   apply
   [[ ! -e torn ]] || fail "the record was visible before it was whole"
 )
-# bad_record_case <name> <content>: the PIM was replaced before the apply, after aura started.
+# bad_record_case <name> <content>: Gofer was replaced before the apply, after aura started.
 bad_record_case() {
   PAYLOAD=0 && new_case "$1"
   printf '%b' "$2" >"$record"
-  echo 950 >created-aura-pim-mcp
+  echo 950 >created-aura-gofer
   apply
 }
 (
-  bad_record_case record-cut-mid-line 'arcadedb-mcp image-800\naura-pim-mcp image-8'
+  bad_record_case record-cut-mid-line 'arcadedb-mcp image-800\naura-gofer image-8'
   expect_restarts 1 "a record cut in the middle of a line"
 )
 (
   bad_record_case record-missing-sidecar 'arcadedb-mcp image-800\nwhatsapp image-800\n'
-  expect_restarts 1 "a record without the PIM"
+  expect_restarts 1 "a record without Gofer"
 )
 (
   bad_record_case record-empty ''
@@ -403,17 +405,35 @@ bad_record_case() {
 )
 (
   PAYLOAD=0 && new_case record-whole
-  printf '%s\n' 'arcadedb-mcp image-800' 'aura-pim-mcp image-800' 'whatsapp image-800' 'aura-gofer image-800' 'aura-crm image-800' >"$record"
-  echo 950 >created-aura-pim-mcp
+  printf '%s\n' 'arcadedb-mcp image-800' 'whatsapp image-800' 'aura-gofer image-800' 'aura-crm image-800' >"$record"
+  echo 950 >created-aura-gofer
   apply
-  expect_restarts 1 "a whole record that names the PIM's image before it moved"
-  [[ "$(said)" == *' remount aura-pim-mcp,'* ]] || fail "the restart named: $(said)"
+  expect_restarts 1 "a whole record that names Gofer's image before it moved"
+  [[ "$(said)" == *' remount aura-gofer,'* ]] || fail "the restart named: $(said)"
 )
 (
   PAYLOAD=0 && new_case record-whole-unmoved
-  printf '%s\n' 'arcadedb-mcp image-800' 'aura-pim-mcp image-950' 'whatsapp image-800' 'aura-gofer image-800' 'aura-crm image-800' >"$record"
-  echo 950 >created-aura-pim-mcp
+  printf '%s\n' 'arcadedb-mcp image-800' 'whatsapp image-800' 'aura-gofer image-950' 'aura-crm image-800' >"$record"
+  echo 950 >created-aura-gofer
   apply
-  expect_restarts 0 "a whole record that names the PIM's image as it runs now"
+  expect_restarts 0 "a whole record that names Gofer's image as it runs now"
 )
 echo "ok: the record is written whole or not at all, and one that cannot be trusted restarts aura"
+
+# (12) A record an updater from before the PIM's retirement left, which still names aura-pim-mcp,
+# is one that cannot be trusted: the apply restarts aura once when a sidecar moved after aura
+# started, never when none did, and does not fail either way.
+pim_record='arcadedb-mcp image-800\naura-pim-mcp image-800\nwhatsapp image-800\naura-gofer image-800\naura-crm image-800\n'
+(
+  bad_record_case record-names-the-pim "$pim_record"
+  expect_restarts 1 "a record naming the retired PIM, Gofer moved after aura started"
+  [[ "$(said)" == *' remount aura-gofer,'* && "$(said)" != *pim* ]] || fail "the restart named: $(said)"
+)
+(
+  PAYLOAD=0 && new_case record-names-the-pim-unmoved
+  printf '%b' "$pim_record" >"$record"
+  apply
+  expect_restarts 0 "a record naming the retired PIM, nothing moved"
+  [[ ! -e "$record" ]] || fail "the record outlived an apply that replaced nothing"
+)
+echo "ok: a record that still names the retired PIM restarts aura only when a sidecar moved"
