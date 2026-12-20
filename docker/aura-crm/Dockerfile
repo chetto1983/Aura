@@ -3,9 +3,10 @@
 # docs/superpowers/plans/2026-12-05-crm-relaticle-serves-aura-identities.md).
 #
 # The published image, pinned by digest, with Aura's files laid over it: no Composer or npm
-# build. Its labels name version 3.17.0 and revision 221ecac; Dependabot moves the digest in
-# its own group (relaticle). aura.patch edits nineteen upstream files and is applied with no fuzz,
-# so a bump that moved them fails here, which is the signal to look. lang_parity.php fails it
+# build. Its labels name version 3.17.0 and revision 221ecac. Dependabot ignores it: it is held
+# there until the CRM's Go rewrite (.github/dependabot.yml). aura.patch edits nineteen upstream
+# files and is applied with no fuzz, so a bump by hand that moved them fails here, which is the
+# signal to look. lang_parity.php fails it
 # the same way when the bump's English outgrows the Italian in overlay/lang (Task 2). Upstream
 # ships Italian since 3.15.2, so overlay/lang keeps only what upstream lacks or words differently.
 #

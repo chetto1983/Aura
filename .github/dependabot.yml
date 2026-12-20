@@ -183,14 +183,12 @@ updates:
       prefix: "build(deps)"
     ignore:
       - dependency-name: "dxflrs/garage"
+      # Relaticle is held at 3.17.0 until the CRM's Go rewrite replaces it
+      # (.github/upstream-watch.tsv says why). This is an exception the operator granted on
+      # 2026-12-20 to the no-ignore rule: the weekly Trivy image scan still covers aura-crm.
+      - dependency-name: "relaticle/relaticle"
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     groups:
-      # Relaticle's PR alone: a bump that moved the files aura.patch edits, or the tools the CRM
-      # tables pin, is red until the overlay follows, and must not hold the other bases back. The
-      # more specific pattern wins over "*" (see npm-minor-patch above). Relaticle is held at 3.17.0
-      # until the CRM's Go rewrite replaces it, so its PRs are closed (.github/upstream-watch.tsv says why).
-      relaticle:
-        patterns: ["relaticle/relaticle"]
       docker-base-images:
         patterns: ["*"]
