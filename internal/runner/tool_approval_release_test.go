@@ -34,11 +34,11 @@ type ownerCommitter struct {
 	owner string
 }
 
-func (c ownerCommitter) CommitParkedOutcome(ctx context.Context, id string, from, to toolapprovals.Status, failed bool, turn conversations.AppendTurnParams) error {
+func (c ownerCommitter) CommitParkedOutcome(ctx context.Context, id string, from, to toolapprovals.Status, result toolapprovals.CallResult, turn conversations.AppendTurnParams) error {
 	if got := identityctx.IdentityID(ctx); got != c.owner {
 		return fmt.Errorf("committed as %q, want the owner %q", got, c.owner)
 	}
-	return c.openCommitter.CommitParkedOutcome(ctx, id, from, to, failed, turn)
+	return c.openCommitter.CommitParkedOutcome(ctx, id, from, to, result, turn)
 }
 
 // T5-M10: a delete names the conversation's owner, while its context may carry no identity. The

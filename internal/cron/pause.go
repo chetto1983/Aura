@@ -83,7 +83,7 @@ func (s *Store) PauseTask(ctx context.Context, id string) error {
 // that pause; its message tasks are cancelled instead, CancelIdentityMessageTasks). A second
 // call finds nothing active, so it changes nothing. A run already in progress still finishes.
 func (s *Store) PauseIdentityTasks(ctx context.Context, identityID string) error {
-	err := s.q.PauseIdentityTaskRows(ctx, sqlc.PauseIdentityTaskRowsParams{IdentityID: identityID, Kinds: pausableIdentityKinds()})
+	err := s.q.PauseIdentityTaskRows(ctx, sqlc.PauseIdentityTaskRowsParams{IdentityID: identityID, Kinds: identityKindsWithout(KindMessage)})
 	if err != nil {
 		return fmt.Errorf("pause tasks of identity %q: %w", identityID, err)
 	}

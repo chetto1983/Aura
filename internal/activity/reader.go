@@ -3,6 +3,7 @@ package activity
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/chetto1983/aura/internal/cron"
@@ -53,15 +54,15 @@ func (r Reader) Snapshot(ctx context.Context, identityID string) (Snapshot, erro
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("activity upcoming: %w", err)
 	}
-	runs, err := r.Scheduler.ListRunsForIdentity(ctx, identityID, yesterday.From, now)
+	runs, err := r.Scheduler.ListRunsForIdentity(ctx, identityID, yesterday.From, today.To)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("activity runs: %w", err)
 	}
-	decided, err := r.Approvals.DecidedBetween(ctx, identityID, yesterday.From, now)
+	decided, err := r.Approvals.DecidedBetween(ctx, identityID, yesterday.From, today.To)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("activity approvals: %w", err)
 	}
-	alerted, err := r.Mail.AlertedBetween(ctx, identityID, yesterday.From, now)
+	alerted, err := r.Mail.AlertedBetween(ctx, identityID, yesterday.From, today.To)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("activity mail alerts: %w", err)
 	}
@@ -72,26 +73,33 @@ func (r Reader) Snapshot(ctx context.Context, identityID string) (Snapshot, erro
 	yesterdayRuns, todayRuns := splitAt(runs, today.From, func(run cron.IdentityRun) time.Time { return run.StartedAt })
 	yesterdayCards, todayCards := splitAt(decided, today.From, func(d toolapprovals.Decided) time.Time { return d.DecidedAt })
 	yesterdayAlerts, todayAlerts := splitAt(alerted, today.From, func(a mailalert.Alerted) time.Time { return a.At })
-	yesterdayMail, todayMail := alertRows(yesterdayAlerts), alertRows(todayAlerts)
+	days := []Day{
+		Assemble(today, append(CollapseRetries(todayRuns), alertRows(todayAlerts)...), approvalRows(todayCards), dayCap),
+		Assemble(yesterday, append(CollapseRetries(yesterdayRuns), alertRows(yesterdayAlerts)...), approvalRows(yesterdayCards), dayCap),
+	}
+	// The outage stays out of the cap: an old one sorts last and would be the first row cut.
 	if !outage.Since.IsZero() {
 		down := outageRow(outage)
+		day := &days[0]
 		if down.At.Before(today.From) {
-			yesterdayMail = append(yesterdayMail, down)
-		} else {
-			todayMail = append(todayMail, down)
+			day = &days[1]
 		}
+		day.Rows = insertNewestFirst(day.Rows, down)
 	}
 	if upcoming == nil {
 		upcoming = []cron.Task{}
 	}
-	return Snapshot{
-		TimeZone: loc.String(),
-		Upcoming: upcoming,
-		Days: []Day{
-			Assemble(today, append(CollapseRetries(todayRuns), todayMail...), approvalRows(todayCards), dayCap),
-			Assemble(yesterday, append(CollapseRetries(yesterdayRuns), yesterdayMail...), approvalRows(yesterdayCards), dayCap),
-		},
-	}, nil
+	return Snapshot{TimeZone: loc.String(), Upcoming: upcoming, Days: days}, nil
+}
+
+// insertNewestFirst puts row in its place among rows, which are newest first: before the first
+// older row, after any of the same time.
+func insertNewestFirst(rows []Row, row Row) []Row {
+	i := slices.IndexFunc(rows, func(have Row) bool { return have.At.Before(row.At) })
+	if i < 0 {
+		i = len(rows)
+	}
+	return slices.Insert(rows, i, row)
 }
 
 // splitAt parts items at a boundary: an item exactly at it belongs to the later part, so a fact at
@@ -107,15 +115,15 @@ func splitAt[T any](items []T, boundary time.Time, at func(T) time.Time) (before
 	return before, after
 }
 
-// approvalRows are the decided cards as rows. Only a call that ran to done can have failed: the
-// panel never says "non riuscita" of a card that did not run, whatever the record holds.
+// approvalRows are the decided cards as rows. Failed is set only on a done card: 0188's CHECK
+// refuses it anywhere else.
 func approvalRows(decided []toolapprovals.Decided) []Row {
 	rows := make([]Row, 0, len(decided))
 	for _, d := range decided {
 		rows = append(rows, Row{
 			At: d.DecidedAt, Kind: "approval", ID: d.ID, Status: string(d.Status), Scope: d.Scope,
 			Brief: d.Brief, ToolName: d.ToolName, ConversationID: d.ConversationID, Title: d.Title, Recipients: d.Recipients,
-			Details: d.Details, Failed: d.Failed && d.Status == toolapprovals.StatusDone,
+			Details: d.Details, Failed: d.Failed,
 		})
 	}
 	return rows
@@ -133,7 +141,8 @@ func alertRows(alerted []mailalert.Alerted) []Row {
 }
 
 // outageRow is the open outage at its start. An outage older than yesterday is placed in yesterday
-// by the caller, the day the snapshot can show, so a long one is still said.
+// by the caller, the day the snapshot can show, so a long one is still said; the cockpit then says
+// its day too.
 func outageRow(o mailalert.Outage) Row {
 	return Row{At: o.Since, Kind: "mail_alert_down", ID: "mail-alert-down", Cause: o.Cause}
 }

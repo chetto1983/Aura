@@ -41,14 +41,15 @@ func IsToolApproval(raw json.RawMessage) bool {
 }
 
 // CardArgs is the arguments a gateway card showed, one "name: value" per line, writeOnly values
-// already masked, read from the tool_approval context the runner stored. It is "" for a call with
-// no arguments, any other card, or a context that is not the runner's.
+// already masked, then the card's own lines for what its fitting cut, read from the tool_approval
+// context the runner stored. It is "" for a call with no arguments, any other card, or a context
+// that is not the runner's.
 func CardArgs(raw json.RawMessage) string {
 	p, ok := FromContext(raw)
 	if !ok || p.Key != GatewayKey || p.Params["args"] == noArgs {
 		return ""
 	}
-	return p.Params["args"]
+	return p.Params["args"] + omittedLines(p.Params)
 }
 
 // Brief is a card's short "what": the gateway's arguments on one line and its target, the shell's

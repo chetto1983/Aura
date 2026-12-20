@@ -9,11 +9,8 @@ import (
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/consent"
+	"github.com/chetto1983/aura/internal/toolapprovals"
 )
-
-// recipientsLineRunes is the bound of aura.tool_approvals.recipients (migration 0186), in
-// characters: one line of the Activity panel.
-const recipientsLineRunes = 120
 
 // CardRecipients names whom a parked call sends to, for the history of the card: the canonical
 // recipients its declared recipient fields name (consent.Recipients), joined with ", ". A field
@@ -67,7 +64,7 @@ func fitRecipients(recipients []string, hidden bool) string {
 		if left := len(recipients) - kept; left > 0 {
 			line = strings.TrimPrefix(line+" +"+strconv.Itoa(left), " ")
 		}
-		if kept == 0 || utf8.RuneCountInString(line) <= recipientsLineRunes {
+		if kept == 0 || utf8.RuneCountInString(line) <= toolapprovals.LineRunes {
 			return line
 		}
 	}

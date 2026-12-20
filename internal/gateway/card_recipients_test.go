@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
 func TestCardRecipients(t *testing.T) {
@@ -102,7 +103,7 @@ func TestCardRecipientsCutsByWholeRecipients(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := CardRecipients(declared, json.RawMessage(c.args))
-			if got != c.want || utf8.RuneCountInString(got) > recipientsLineRunes {
+			if got != c.want || utf8.RuneCountInString(got) > toolapprovals.LineRunes {
 				t.Errorf("CardRecipients = %q (%d runes), want %q", got, utf8.RuneCountInString(got), c.want)
 			}
 		})

@@ -32,26 +32,29 @@ func (c *continuation) decidedOf(since time.Time) toolapprovals.Decided {
 	return mine[0]
 }
 
-// An accepted call whose tool returned an error is done and failed; one that ran clean is done
-// alone; a declined card never ran and is never failed. Each reads back the card's own arguments,
-// one per line, from the pause the park wrote.
+// An accepted call whose tool returned an error, as a Go error or inline in its result, is done
+// and failed; one that ran clean is done alone; a declined card never ran and is never failed. Each
+// reads back the card's own arguments, one per line, from the pause the park wrote.
 func TestAnApprovedCallThatFailedReadsAsFailed(t *testing.T) {
 	pool := migratedRunnerPool(t)
 	for name, tc := range map[string]struct {
 		action string
 		fail   error
+		inline string
 		status toolapprovals.Status
 		failed bool
 	}{
-		"accepted, the tool failed": {askuser.ActionAccept, errors.New("failed to queue message"), toolapprovals.StatusDone, true},
-		"accepted, the tool ran":    {askuser.ActionAccept, nil, toolapprovals.StatusDone, false},
-		"declined":                  {askuser.ActionDecline, errors.New("never runs"), toolapprovals.StatusDeclined, false},
+		"accepted, the tool failed":      {askuser.ActionAccept, errors.New("failed to queue message"), "", toolapprovals.StatusDone, true},
+		"accepted, the tool said failed": {askuser.ActionAccept, nil, "http_error 403", toolapprovals.StatusDone, true},
+		"accepted, the tool ran":         {askuser.ActionAccept, nil, "", toolapprovals.StatusDone, false},
+		"declined":                       {askuser.ActionDecline, errors.New("never runs"), "", toolapprovals.StatusDeclined, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			since := time.Now().Add(-time.Minute)
 			c := newContinuation(t, pool, nil, []llm.ToolCall{callG}, agenttest.TextChunks("stop", "ok"))
 			tool, _ := c.r.registry.Get("skill_manage")
-			tool.(*parkFixtureTool).fail = tc.fail
+			fixture := tool.(*parkFixtureTool)
+			fixture.fail, fixture.inline = tc.fail, tc.inline
 			c.answer(c.r, c.park()["G"], tc.action)
 			if tc.action == askuser.ActionAccept {
 				c.next(c.r)

@@ -3,13 +3,15 @@ import { ACTIVITY_KEY, fetchActivity } from './activityApi';
 
 const REFRESH_MS = 60_000;
 
-/** The panel's data: read while it is open, refreshed each minute and when the window returns. */
-export function useActivity(open: boolean) {
+/**
+ * The panel's data, refreshed each minute and when the window returns. The panel mounts only
+ * while it is shown, so the polling stops with it.
+ */
+export function useActivity() {
   return useQuery({
     queryKey: [ACTIVITY_KEY],
     queryFn: fetchActivity,
-    enabled: open,
-    refetchInterval: open ? REFRESH_MS : false,
+    refetchInterval: REFRESH_MS,
     refetchOnWindowFocus: true,
     retry: false,
   });

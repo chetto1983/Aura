@@ -12,23 +12,38 @@ export const TONE_LED: Readonly<Record<RowTone, string>> = {
   neutral: 'bg-text-muted',
 };
 
-/** The hour and minute of an instant in the person's zone. */
+/**
+ * The hour and minute of an instant in the person's zone, and its day and month too when that
+ * zone puts it on another day than `day` (YYYY-MM-DD).
+ */
 export function timeOf(
   at: string,
   timeZone: string | undefined,
   language: string | undefined,
+  day?: string,
 ): string {
+  const instant = new Date(at);
+  const onDay =
+    day === undefined ||
+    new Intl.DateTimeFormat('en-CA', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      timeZone,
+    }).format(instant) === day;
   return new Intl.DateTimeFormat(language, {
+    ...(onDay ? {} : { day: 'numeric', month: 'short' }),
     hour: '2-digit',
     minute: '2-digit',
     timeZone,
-  }).format(new Date(at));
+  }).format(instant);
 }
 
-/** The zone and language a row's own time is said in. */
+/** The zone and language a row's own time is said in, and the day (YYYY-MM-DD) it is shown under. */
 export interface RowClock {
   readonly timeZone: string;
   readonly language: string;
+  readonly date: string;
 }
 
 const DOWN_KEY: Readonly<Record<string, string>> = {
@@ -149,7 +164,7 @@ export function rowLine(row: ActivityRow, t: TFunction, clock?: RowClock): strin
   }
   if (row.kind === 'mail_alert_down') {
     const key = DOWN_KEY[row.cause ?? ''] ?? 'activity.mailAlert.down.generic';
-    return t(key, { time: timeOf(row.at, clock?.timeZone, clock?.language) });
+    return t(key, { time: timeOf(row.at, clock?.timeZone, clock?.language, clock?.date) });
   }
   if (row.status === 'running') return t('activity.running');
   if (row.status === 'unknown_recovery') return t('activity.interrupted');
@@ -165,8 +180,12 @@ export function grantTitle(grant: ApprovalGrant): string {
   return present(grant.title) ? grant.title : grant.tool;
 }
 
-function contains(text: string, part: string): boolean {
-  return text.toLowerCase().includes(part.toLowerCase());
+/** Whether part is one whole word of text, case aside. */
+function isWordOf(text: string, part: string): boolean {
+  return text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .includes(part.toLowerCase());
 }
 
 /** Whether text is nothing but the parts, joined by spaces or punctuation. */
@@ -183,7 +202,7 @@ function joinOf(text: string, parts: readonly string[]): boolean {
 export function grantLine(grant: ApprovalGrant, since: string, t: TFunction): string {
   const named = [grant.tool, grantTitle(grant)];
   const covers = [
-    grant.action !== '' && !named.some((name) => contains(name, grant.action)) ? grant.action : '',
+    grant.action !== '' && !named.some((name) => isWordOf(name, grant.action)) ? grant.action : '',
     joinOf(grant.subject, [grant.tool, grant.action]) ? '' : grant.subject,
   ].filter((part) => part !== '');
   return [...covers, t('activity.grantAlways'), t('activity.grantSince', { date: since })].join(
@@ -192,8 +211,8 @@ export function grantLine(grant: ApprovalGrant, since: string, t: TFunction): st
 }
 
 /**
- * A grant's name on its Revoca button: its title, and its subject past that title when another
- * grant shares the title, so every button names one grant.
+ * A grant's name on its Revoca button: its title, and when another grant shares the title what
+ * tells it apart, its subject past that title, else its action, else its tool.
  */
 export function grantName(grant: ApprovalGrant, grants: readonly ApprovalGrant[]): string {
   const title = grantTitle(grant);
@@ -202,5 +221,6 @@ export function grantName(grant: ApprovalGrant, grants: readonly ApprovalGrant[]
   const subject = grant.subject.startsWith(`${title} `)
     ? grant.subject.slice(title.length + 1)
     : grant.subject;
-  return `${title} · ${subject}`;
+  const apart = [subject.trim(), grant.action, grant.tool].find(present);
+  return apart === undefined ? title : `${title} · ${apart}`;
 }

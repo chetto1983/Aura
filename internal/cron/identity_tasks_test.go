@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -40,7 +39,7 @@ func TestStoreFakeIdentityTasksBindTheIdentity(t *testing.T) {
 		call  func(*Store) error
 		kinds []string
 	}{
-		"pause":  {func(s *Store) error { return s.PauseIdentityTasks(context.Background(), "owner") }, pausableIdentityKinds()},
+		"pause":  {func(s *Store) error { return s.PauseIdentityTasks(context.Background(), "owner") }, identityKindsWithout(KindMessage)},
 		"delete": {func(s *Store) error { return s.DeleteIdentityTasks(context.Background(), "owner") }, IdentityTaskKinds()},
 	} {
 		f := &cronFakeDBTX{queryRowVal: &cronFakeRow{values: []any{int64(0)}}}
@@ -61,11 +60,10 @@ func TestStoreFakeIdentityTasksBindTheIdentity(t *testing.T) {
 }
 
 // The purge's tasks leave their runs behind with no task: the same method prunes them, for that
-// identity alone and up to now.
+// identity alone and every one that ended, with no daemon clock to skew against the database's.
 func TestStoreFakeDeleteIdentityTasksPrunesTheirRuns(t *testing.T) {
 	t.Parallel()
 	f := &cronFakeDBTX{queryRowVal: &cronFakeRow{values: []any{int64(2)}}}
-	before := time.Now()
 	if err := storeWithFake(f).DeleteIdentityTasks(context.Background(), "owner"); err != nil {
 		t.Fatalf("DeleteIdentityTasks: %v", err)
 	}
@@ -76,8 +74,8 @@ func TestStoreFakeDeleteIdentityTasksPrunesTheirRuns(t *testing.T) {
 	if !identity.Valid || identity.String != "owner" {
 		t.Errorf("pruned identity = %+v, want owner alone", identity)
 	}
-	if until.Time.Before(before) || until.Time.After(time.Now()) {
-		t.Errorf("pruned up to %v, want now", until.Time)
+	if !until.Valid || until.InfinityModifier != pgtype.Infinity {
+		t.Errorf("pruned up to %+v, want infinity", until)
 	}
 }
 

@@ -16,15 +16,13 @@ import (
 	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
-// recordBriefRunes, recordNoteRunes and recordLineRunes are the CHECK bounds of
-// aura.tool_approvals.brief, of review_binding and ran_note, and of title and recipients, in
-// characters. What a review writes stays far below the first two; the cut keeps a record from
-// rolling the whole park round back, and a cut binding no longer matches, so its accept refuses
-// instead of running. A title or a recipients line is one line of the Activity panel.
+// recordBriefRunes and recordNoteRunes are the CHECK bounds of aura.tool_approvals.brief and of
+// review_binding and ran_note, in characters (title and recipients: toolapprovals.LineRunes). What
+// a review writes stays far below them; the cut keeps a record from rolling the whole park round
+// back, and a cut binding no longer matches, so its accept refuses instead of running.
 const (
 	recordBriefRunes = 2048
 	recordNoteRunes  = 4096
-	recordLineRunes  = 120
 )
 
 // commitParkedTurn commits a park round before any of its siblings runs (D19, T3-I2): the
@@ -85,7 +83,7 @@ func parkedCallRecord(identityID string, pause askuser.InsertParams, a *agent.Pa
 // Postgres text refuses (a NUL, a byte that is not UTF-8) is dropped rather than failing the park
 // round of every call of that tool, then it is cut to the column's bound.
 func recordLine(s string) string {
-	return utf8cut.RunePrefix(strings.ReplaceAll(strings.ToValidUTF8(s, ""), "\x00", ""), recordLineRunes)
+	return utf8cut.RunePrefix(strings.ReplaceAll(strings.ToValidUTF8(s, ""), "\x00", ""), toolapprovals.LineRunes)
 }
 
 // withoutToolApprovalType drops the reserved type from a context the model wrote (D10): a

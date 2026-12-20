@@ -132,11 +132,7 @@ func textUnits(s string, unit func(rune) int) int {
 func renderGatewayItalian(params map[string]string) (string, bool) {
 	head := fmt.Sprintf("Approva %s (rischio=%s)?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nargomenti: ", params["tool"], params["risk"])
 	var b strings.Builder
-	for _, missing := range []string{italianCount(params["omitted"], "carattere", "caratteri"), italianCount(params["omitted_args"], "argomento", "argomenti")} {
-		if missing != "" {
-			b.WriteString("\n… " + missing + " oltre il limite della scheda.")
-		}
-	}
+	b.WriteString(omittedLines(params))
 	if target := params["target"]; target != "" {
 		b.WriteString("\noggetto: " + target)
 	}
@@ -163,6 +159,18 @@ func cockpitNote(chars, args int) string {
 		missing = strings.TrimPrefix(missing+" e "+more, " e ")
 	}
 	return "\n\nTelegram non mostra " + missing + ": per vederli e approvare, apri questa conversazione nel cockpit."
+}
+
+// omittedLines says what the card's fitting cut (FitGatewayArgs), each on a line of its own led by
+// a newline, or "" when it cut nothing: without it a cut argument list reads as complete.
+func omittedLines(params map[string]string) string {
+	var b strings.Builder
+	for _, missing := range []string{italianCount(params["omitted"], "carattere", "caratteri"), italianCount(params["omitted_args"], "argomento", "argomenti")} {
+		if missing != "" {
+			b.WriteString("\n… " + missing + " oltre il limite della scheda.")
+		}
+	}
+	return b.String()
 }
 
 // italianCount is "1 carattere" or "120 caratteri", "" for no count or zero.

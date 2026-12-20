@@ -2,6 +2,7 @@ import { ShieldCheck, ShieldOff, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities } from '../admin/useAdmin';
 import {
+  inertGrantsNotice,
   useApprovalGrants,
   useRevokeApprovalGrant,
   type ApprovalGrant,
@@ -23,7 +24,7 @@ export function StandingApprovalsPanel() {
   const { t } = useTranslation();
   const grantsQuery = useApprovalGrants();
   const revoke = useRevokeApprovalGrant();
-  const { policiesInert, grantsInert } = useCapabilities();
+  const notice = inertGrantsNotice(useCapabilities());
   const grants = grantsQuery.data ?? [];
 
   return (
@@ -37,21 +38,12 @@ export function StandingApprovalsPanel() {
         </p>
       </div>
 
-      {policiesInert || grantsInert ? (
-        // Under dev and local_trusted the gateway returns before it reads a policy or a grant,
-        // and under server_production it refuses a gated call before it reads a grant, so
-        // without this the lists below would look active.
+      {notice === undefined ? null : (
         <Alert role="status" className="border-warning bg-warning/10 text-warning">
           <ShieldOff aria-hidden="true" />
-          <AlertDescription className="text-warning">
-            {t(
-              policiesInert
-                ? 'settings.standingApprovals.notEnforced'
-                : 'settings.standingApprovals.grantsNotApplied',
-            )}
-          </AlertDescription>
+          <AlertDescription className="text-warning">{t(notice)}</AlertDescription>
         </Alert>
-      ) : null}
+      )}
 
       {grantsQuery.isPending ? <Spinner /> : null}
 

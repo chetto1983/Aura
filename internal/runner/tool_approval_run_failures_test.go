@@ -56,7 +56,7 @@ func (c *latestThenFails) LatestTurnSeq(ctx context.Context, convID string) (int
 // failingOutcome is the open committer whose record moves fail.
 type failingOutcome struct{ *openCommitter }
 
-func (failingOutcome) CommitParkedOutcome(context.Context, string, toolapprovals.Status, toolapprovals.Status, bool, conversations.AppendTurnParams) error {
+func (failingOutcome) CommitParkedOutcome(context.Context, string, toolapprovals.Status, toolapprovals.Status, toolapprovals.CallResult, conversations.AppendTurnParams) error {
 	return errRead
 }
 

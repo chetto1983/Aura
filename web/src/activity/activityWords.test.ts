@@ -197,6 +197,28 @@ describe('activityWords for a standing grant', () => {
     ).toBe('mail · all folders · sempre consentito · dal x');
   });
 
+  // Ledger T6: an action is left out only when it is a whole word of the tool or the title, not a
+  // piece of one.
+  it('keeps a short action that is only part of a word of the tool or the title', () => {
+    expect(
+      grantLine(grant({ tool: 'mail_send', action: 'a', subject: 'mail_send a' }), 'x', t),
+    ).toBe('a · sempre consentito · dal x');
+    expect(
+      grantLine(
+        grant({ tool: 'shell_exec', action: 'rm', subject: 'shell_exec rm', title: 'Confirm' }),
+        'x',
+        t,
+      ),
+    ).toBe('rm · sempre consentito · dal x');
+    expect(
+      grantLine(
+        grant({ tool: 'shell', action: 'RM', subject: 'shell RM', title: 'Rm files' }),
+        'x',
+        t,
+      ),
+    ).toBe('sempre consentito · dal x');
+  });
+
   // Ledger S3: two grants with one title get Revoca names that tell them apart.
   it('names a grant by its subject too when another grant shares its title', () => {
     const rm = grant({
@@ -212,10 +234,24 @@ describe('activityWords for a standing grant', () => {
       'Send a message',
     ]);
   });
+
+  // Ledger T7: a shared title whose subject says nothing more falls back to the action, then the
+  // tool, and never ends on a dangling separator.
+  it('names a shared title by its action or its tool when its subject says nothing more', () => {
+    const title = 'Send a message';
+    const byAction = grant({ title, action: 'send', subject: '' });
+    const byTool = grant({ title, tool: 'mail__send_message', subject: `${title} ` });
+    const bare = grant({ title, tool: '', subject: '' });
+    expect([byAction, byTool, bare].map((g, _i, all) => grantName(g, all))).toEqual([
+      'Send a message · send',
+      'Send a message · mail__send_message',
+      'Send a message',
+    ]);
+  });
 });
 
 describe('activityWords for the mail alerts', () => {
-  const clock = { timeZone: 'Europe/Rome', language: 'it' };
+  const clock = { timeZone: 'Europe/Rome', language: 'it', date: '2026-12-20' };
   const alert = (over: Partial<ActivityRow> = {}): ActivityRow => ({
     at: '2026-12-20T08:40:00Z',
     kind: 'mail_alert',
@@ -271,8 +307,23 @@ describe('activityWords for the mail alerts', () => {
   });
 
   it('says the outage in English', () => {
-    expect(rowLine(down(), i18n.getFixedT('en'), { timeZone: 'Europe/Rome', language: 'en' })).toBe(
+    expect(rowLine(down(), i18n.getFixedT('en'), { ...clock, language: 'en' })).toBe(
       "Can't read your mail since 09:40 AM",
+    );
+  });
+
+  // Ledger U2: an outage older than the day it is shown under says its day, not only its hour.
+  it('says the day of an outage that began before the day it is shown under', () => {
+    const old = down({ at: '2026-12-17T08:40:00Z' });
+    expect(rowLine(old, t, { ...clock, date: '2026-12-19' })).toBe(
+      'Non riesco a leggere la posta dalle 17 dic, 09:40',
+    );
+    expect(rowLine(old, t, { ...clock, date: '2026-12-17' })).toBe(
+      'Non riesco a leggere la posta dalle 09:40',
+    );
+    // 23:40 UTC on the 19th is already the 20th in Rome: the day is the person's own.
+    expect(rowLine(down({ at: '2026-12-19T23:40:00Z' }), t, clock)).toBe(
+      'Non riesco a leggere la posta dalle 00:40',
     );
   });
 });

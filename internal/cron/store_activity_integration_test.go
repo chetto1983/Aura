@@ -71,17 +71,26 @@ func TestListUpcomingForIdentity(t *testing.T) {
 	}
 	ownedTask(t, s, ctx, a, KindRetentionSweep, "active")
 	ownedTask(t, s, ctx, b, KindReminder, "active")
+	// A fired one-shot waits for its deletion with no next fire: it will not fire again. A card
+	// awaiting its approval is listed whatever its fire time.
+	fired := ownedTask(t, s, ctx, a, KindReminder, "active")
+	unfired := ownedTask(t, s, ctx, a, KindMessage, "pending_approval")
+	for _, id := range []string{fired, unfired} {
+		if err := s.UpdateNextRunAt(ctx, id, time.Time{}); err != nil {
+			t.Fatalf("UpdateNextRunAt: %v", err)
+		}
+	}
 
 	got, err := s.ListUpcomingForIdentity(ctx, a, 5)
 	if err != nil {
 		t.Fatalf("ListUpcomingForIdentity: %v", err)
 	}
-	if len(got) != 2 {
-		t.Fatalf("got %d tasks, want A's active and pending ones: %+v", len(got), got)
+	seen := map[string]bool{}
+	for _, task := range got {
+		seen[task.ID] = true
 	}
-	seen := map[string]bool{got[0].ID: true, got[1].ID: true}
-	if !seen[active] || !seen[pending] {
-		t.Errorf("got %v, want %s and %s", seen, active, pending)
+	if len(got) != 3 || !seen[active] || !seen[pending] || !seen[unfired] {
+		t.Fatalf("got %v, want A's active %s, pending %s and pending with no fire %s", seen, active, pending, unfired)
 	}
 	if one, err := s.ListUpcomingForIdentity(ctx, a, 1); err != nil || len(one) != 1 {
 		t.Errorf("limit 1 = %d rows, %v", len(one), err)

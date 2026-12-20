@@ -30,6 +30,8 @@ type parkFixtureTool struct {
 	onRun func()
 	block bool
 	fail  error
+	// inline is a failure the tool answers in its result, as web_fetch does, not as a Go error.
+	inline string
 }
 
 func (p *parkFixtureTool) Spec() tools.Spec { return p.spec }
@@ -44,6 +46,9 @@ func (p *parkFixtureTool) Execute(ctx context.Context, _ json.RawMessage) (tools
 	}
 	if p.fail != nil {
 		return tools.ToolResult{}, p.fail
+	}
+	if p.inline != "" {
+		return tools.ToolResult{Preview: p.inline, Meta: &tools.ToolResultMeta{tools.MetaToolError: p.inline}}, nil
 	}
 	return tools.ToolResult{Preview: "ran " + p.spec.Name}, nil
 }

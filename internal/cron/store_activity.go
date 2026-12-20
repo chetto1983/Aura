@@ -6,7 +6,6 @@ package cron
 import (
 	"context"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/chetto1983/aura/internal/db/sqlc"
@@ -45,7 +44,7 @@ func (s *Store) ListUpcomingForIdentity(ctx context.Context, identityID string, 
 func (s *Store) ListRunsForIdentity(ctx context.Context, identityID string, from, to time.Time) ([]IdentityRun, error) {
 	rows, err := s.q.ListRunsForIdentity(ctx, sqlc.ListRunsForIdentityParams{
 		IdentityID: identityID,
-		Kinds:      runKinds(),
+		Kinds:      identityKindsWithout(KindMailAlert),
 		FromTime:   pgtype.Timestamptz{Time: from, Valid: true},
 		ToTime:     pgtype.Timestamptz{Time: to, Valid: true},
 	})
@@ -62,8 +61,4 @@ func (s *Store) ListRunsForIdentity(ctx context.Context, identityID string, from
 		})
 	}
 	return out, nil
-}
-
-func runKinds() []string {
-	return slices.DeleteFunc(IdentityTaskKinds(), func(kind string) bool { return kind == string(KindMailAlert) })
 }

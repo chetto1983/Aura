@@ -141,6 +141,28 @@ describe('ActivityPanel', () => {
     expect(screen.getAllByText('Avviso mail')).toHaveLength(2);
   });
 
+  it('says the day of an outage that began before Ieri', async () => {
+    const outage = {
+      at: '2026-12-17T08:40:00Z',
+      kind: 'mail_alert_down' as const,
+      id: 'mail-alert-down',
+      cause: 'mail',
+    };
+    const empty = { omitted: 0, approvals: [], approvalsOmitted: 0 };
+    serve(
+      snapshot({
+        days: [
+          { date: '2026-12-20', rows: [], ...empty },
+          { date: '2026-12-19', rows: [outage], ...empty },
+        ],
+      }),
+    );
+    renderPanel();
+    expect(
+      await screen.findByText('Non riesco a leggere la posta dalle 17 dic, 09:40'),
+    ).toBeInTheDocument();
+  });
+
   it('opens on Attività, which shows no decided approval', async () => {
     serve(snapshot({}, { approvals: [APPROVAL] }));
     renderPanel();

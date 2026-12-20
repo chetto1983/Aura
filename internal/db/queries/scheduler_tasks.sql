@@ -286,13 +286,15 @@ FROM expired AS e JOIN recorded AS r ON r.task_id = e.id;
 
 -- name: ListUpcomingForIdentity :many
 -- The Activity panel's "next" list: what one identity has scheduled and will still fire (or is
--- waiting on its approval), soonest first. @kinds is cron.IdentityTaskKinds.
+-- waiting on its approval), soonest first. @kinds is cron.IdentityTaskKinds. An active task with no
+-- next fire will not fire: a fired one-shot waiting for its deletion, or one that never got a fire.
 SELECT id, kind, schedule_kind, cron_expr, every_minutes, run_at, tz, payload,
     step_budget, status, next_run_at, notify_route, identity_id, origin_conversation_id,
     created_at, updated_at, consecutive_failures, paused_reason, transient_retries,
     telegram_recipients, origin_tool_call_id
 FROM aura.scheduler_tasks
 WHERE identity_id = @identity_id AND status IN ('active', 'pending_approval')
+  AND (next_run_at IS NOT NULL OR status = 'pending_approval')
   AND kind = ANY(@kinds::text[])
 ORDER BY next_run_at ASC NULLS LAST, id ASC
 LIMIT @row_limit;

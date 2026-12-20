@@ -194,9 +194,9 @@ func TestSnapshotFailsClosedOnStoreError(t *testing.T) {
 	}
 }
 
-// A done card whose call failed says so; a card that ran clean, or was never run, never does,
-// whatever the store reports. The card's own arguments ride along for "Dettagli".
-func TestSnapshotMarksOnlyADoneCallAsFailed(t *testing.T) {
+// A done card whose call failed says so, and one that ran clean does not; only a done card can
+// hold the flag (0188's CHECK). The card's own arguments ride along for "Dettagli".
+func TestSnapshotCarriesAFailedCallAndItsDetails(t *testing.T) {
 	loc := rome(t)
 	now := time.Date(2026, 12, 20, 10, 0, 0, 0, loc)
 	at := time.Date(2026, 12, 20, 9, 0, 0, 0, loc)
@@ -204,8 +204,6 @@ func TestSnapshotMarksOnlyADoneCallAsFailed(t *testing.T) {
 	approvals := &fakeApprovals{decided: []toolapprovals.Decided{
 		{ID: "failed", Status: toolapprovals.StatusDone, Scope: "once", Failed: true, Details: details, DecidedAt: at},
 		{ID: "ran", Status: toolapprovals.StatusDone, Scope: "once", DecidedAt: at.Add(time.Minute)},
-		{ID: "declined", Status: toolapprovals.StatusDeclined, Failed: true, DecidedAt: at.Add(2 * time.Minute)},
-		{ID: "accepted", Status: toolapprovals.StatusAccepted, Scope: "once", Failed: true, DecidedAt: at.Add(3 * time.Minute)},
 	}}
 	r := readerAt(&fakeScheduler{}, loc, now)
 	r.Approvals = approvals
@@ -220,8 +218,33 @@ func TestSnapshotMarksOnlyADoneCallAsFailed(t *testing.T) {
 			t.Errorf("details = %q, want the card's arguments as stored", row.Details)
 		}
 	}
-	if want := map[string]bool{"failed": true, "ran": false, "declined": false, "accepted": false}; !reflect.DeepEqual(failed, want) {
+	if want := map[string]bool{"failed": true, "ran": false}; !reflect.DeepEqual(failed, want) {
 		t.Errorf("failed by card = %v, want %v", failed, want)
+	}
+}
+
+// The outage is never cut by the day's cap, even when it is the day's oldest row: it sits in its
+// place among the rows the cap keeps, and the count of the rest leaves it out.
+func TestSnapshotNeverCapsTheOutage(t *testing.T) {
+	loc := rome(t)
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, loc)
+	since := time.Date(2026, 12, 20, 0, 30, 0, 0, loc)
+	for _, tc := range []struct{ runs, omitted int }{{50, 0}, {51, 1}} {
+		sched := &fakeScheduler{}
+		for i := range tc.runs {
+			sched.runs = append(sched.runs, run(fmt.Sprintf("T%d", i), "completed", "", since.Add(time.Duration(i+1)*time.Minute)))
+		}
+		r := readerAt(sched, loc, now)
+		r.Mail = &fakeMail{outage: mailalert.Outage{Since: since, Cause: "mail"}}
+		snap, err := r.Snapshot(context.Background(), "alice")
+		if err != nil {
+			t.Fatalf("Snapshot: %v", err)
+		}
+		rows := snap.Days[0].Rows
+		if len(rows) != 51 || snap.Days[0].Omitted != tc.omitted || rows[50].Kind != "mail_alert_down" {
+			t.Errorf("%d runs: %d rows (+%d), last %+v; want 50 runs, then the outage, (+%d)",
+				tc.runs, len(rows), snap.Days[0].Omitted, rows[len(rows)-1], tc.omitted)
+		}
 	}
 }
 

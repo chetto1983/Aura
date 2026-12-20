@@ -12,11 +12,11 @@ import (
 type outcomeSpy struct {
 	*openCommitter
 	to     toolapprovals.Status
-	failed bool
+	result toolapprovals.CallResult
 }
 
-func (s *outcomeSpy) CommitParkedOutcome(_ context.Context, _ string, _, to toolapprovals.Status, failed bool, _ conversations.AppendTurnParams) error {
-	s.to, s.failed = to, failed
+func (s *outcomeSpy) CommitParkedOutcome(_ context.Context, _ string, _, to toolapprovals.Status, result toolapprovals.CallResult, _ conversations.AppendTurnParams) error {
+	s.to, s.result = to, result
 	return nil
 }
 
@@ -29,23 +29,24 @@ func TestOnlyACallThatRanCanFail(t *testing.T) {
 	h.r.resumeCommitter = spy
 	turn := conversations.AppendTurnParams{ConversationID: h.convID, ToolCallID: "G"}
 	for name, tc := range map[string]struct {
-		started, notRun, failed bool
-		to                      toolapprovals.Status
-		wantFailed              bool
+		started, notRun bool
+		result          toolapprovals.CallResult
+		to              toolapprovals.Status
+		want            toolapprovals.CallResult
 	}{
-		"ran, the tool failed":    {true, false, true, toolapprovals.StatusDone, true},
-		"ran clean":               {true, false, false, toolapprovals.StatusDone, false},
-		"refused with an error":   {true, true, true, toolapprovals.StatusNotRun, false},
-		"never started, an error": {false, false, true, toolapprovals.StatusNotRun, false},
-		"held, never started":     {false, true, true, toolapprovals.StatusNotRun, false},
+		"ran, the tool failed":    {true, false, toolapprovals.CallFailed, toolapprovals.StatusDone, toolapprovals.CallFailed},
+		"ran clean":               {true, false, toolapprovals.CallSucceeded, toolapprovals.StatusDone, toolapprovals.CallSucceeded},
+		"refused with an error":   {true, true, toolapprovals.CallFailed, toolapprovals.StatusNotRun, toolapprovals.CallSucceeded},
+		"never started, an error": {false, false, toolapprovals.CallFailed, toolapprovals.StatusNotRun, toolapprovals.CallSucceeded},
+		"held, never started":     {false, true, toolapprovals.CallFailed, toolapprovals.StatusNotRun, toolapprovals.CallSucceeded},
 	} {
 		t.Run(name, func(t *testing.T) {
 			call := persistedCall{recordID: "r", started: tc.started}
-			if err := h.r.settleApprovedCall(ownedCtx(), call, turn, tc.notRun, tc.failed); err != nil {
+			if err := h.r.settleApprovedCall(ownedCtx(), call, turn, tc.notRun, tc.result); err != nil {
 				t.Fatal(err)
 			}
-			if spy.to != tc.to || spy.failed != tc.wantFailed {
-				t.Fatalf("committed %s, failed %v; want %s, failed %v", spy.to, spy.failed, tc.to, tc.wantFailed)
+			if spy.to != tc.to || spy.result != tc.want {
+				t.Fatalf("committed %s, failed %v; want %s, failed %v", spy.to, spy.result, tc.to, tc.want)
 			}
 		})
 	}

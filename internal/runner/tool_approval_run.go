@@ -48,7 +48,7 @@ func (r *Runner) closeParkedTurn(ctx context.Context, convID string, records []t
 				continue
 			}
 		case toolapprovals.StatusAccepted:
-			err = r.resumeCommitter.CommitParkedOutcome(ctx, rec.ID, toolapprovals.StatusAccepted, to, false, turn)
+			err = r.resumeCommitter.CommitParkedOutcome(ctx, rec.ID, toolapprovals.StatusAccepted, to, toolapprovals.CallSucceeded, turn)
 			if errors.Is(err, toolapprovals.ErrUnavailable) {
 				continue
 			}
@@ -324,7 +324,7 @@ func (r *Runner) recoverRunning(ctx context.Context, convID string, head int, st
 		if committed {
 			err = r.toolApprovals.Transition(ctx, owner, rec.ID, toolapprovals.StatusRunning, toolapprovals.StatusDone)
 		} else {
-			err = r.resumeCommitter.CommitParkedOutcome(ctx, rec.ID, toolapprovals.StatusRunning, toolapprovals.StatusUnknown, false,
+			err = r.resumeCommitter.CommitParkedOutcome(ctx, rec.ID, toolapprovals.StatusRunning, toolapprovals.StatusUnknown, toolapprovals.CallSucceeded,
 				conversations.AppendTurnParams{
 					ConversationID: convID, Role: llm.RoleTool, ToolCallID: rec.ToolCallID,
 					Content: unknownText(rec.ToolName, rec.Brief),

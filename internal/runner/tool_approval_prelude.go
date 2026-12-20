@@ -41,15 +41,15 @@ func (r *Runner) startApprovedCall(ctx context.Context, call persistedCall, tool
 // hook, D22, or the gateway), held because the run stopped, or never started. Another process that
 // shares the database can settle the record while the call runs here; its answer then stands and
 // this one is not stored.
-func (r *Runner) settleApprovedCall(ctx context.Context, call persistedCall, turn conversations.AppendTurnParams, notRun, failed bool) error {
+func (r *Runner) settleApprovedCall(ctx context.Context, call persistedCall, turn conversations.AppendTurnParams, notRun bool, result toolapprovals.CallResult) error {
 	from, to := toolapprovals.StatusRunning, toolapprovals.StatusDone
 	if !call.started {
 		from = toolapprovals.StatusAccepted
 	}
 	if notRun || !call.started {
-		to, failed = toolapprovals.StatusNotRun, false
+		to, result = toolapprovals.StatusNotRun, toolapprovals.CallSucceeded
 	}
-	err := r.resumeCommitter.CommitParkedOutcome(ctx, call.recordID, from, to, failed, turn)
+	err := r.resumeCommitter.CommitParkedOutcome(ctx, call.recordID, from, to, result, turn)
 	if errors.Is(err, toolapprovals.ErrUnavailable) {
 		slog.Warn("approved call's record had already left its state when the call ended: its result was not stored",
 			"conv", redact.Line(turn.ConversationID), "call", redact.Line(turn.ToolCallID), "expected", string(from))

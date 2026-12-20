@@ -227,6 +227,8 @@ func TestDeleteIdentityTasksLeavesThePurgedIdentityNoRuns(t *testing.T) {
 	endedRun(t, s, ctx, ownedTask(t, s, ctx, a, KindAgentJob, "active"), "completed", time.Minute)
 	endedRun(t, s, ctx, ownedTask(t, s, ctx, a, KindMemoryTidy, "active"), "failed", 0)
 	orphanRun(t, s, ctx, a, "completed", time.Hour)
+	// Ended a minute ahead of this clock: the database's clock may run ahead of the daemon's.
+	orphanRun(t, s, ctx, a, "completed", -time.Minute)
 	kept := orphanRun(t, s, ctx, b, "completed", time.Hour)
 
 	if err := s.DeleteIdentityTasks(ctx, a); err != nil {

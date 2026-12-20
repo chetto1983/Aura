@@ -102,7 +102,7 @@ type openCommitter struct {
 
 func (*openCommitter) HasToolApprovals() bool { return true }
 
-func (c *openCommitter) CommitParkedOutcome(ctx context.Context, id string, from, to toolapprovals.Status, _ bool, turn conversations.AppendTurnParams) error {
+func (c *openCommitter) CommitParkedOutcome(ctx context.Context, id string, from, to toolapprovals.Status, _ toolapprovals.CallResult, turn conversations.AppendTurnParams) error {
 	if err := c.records.Transition(ctx, "", id, from, to); err != nil {
 		return err
 	}

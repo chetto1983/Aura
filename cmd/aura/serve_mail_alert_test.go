@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -99,8 +100,17 @@ func (f *fakeMarker) MarkSeen(_ context.Context, identityID string) error {
 }
 
 type fakeAlertSettings struct {
-	got mailalert.Settings
-	err error
+	got     mailalert.Settings
+	err     error
+	cleared []string
+}
+
+func (f *fakeAlertSettings) ClearFailing(_ context.Context, identityID string, causes []string) error {
+	if identityID != alertOwner {
+		return fmt.Errorf("cleared the outage of %s", identityID)
+	}
+	f.cleared = append(f.cleared, causes...)
+	return nil
 }
 
 func (f *fakeAlertSettings) Get(context.Context, string) (mailalert.Settings, error) {
@@ -259,6 +269,25 @@ func TestSwitchTwiceLeavesOneTask(t *testing.T) {
 	}
 	if len(tasks.created) != 1 || len(tasks.tasks) != 1 || marker.marks != 2 {
 		t.Fatalf("created %d, kept %d tasks, marked %d times", len(tasks.created), len(tasks.tasks), marker.marks)
+	}
+}
+
+// A paused task never ticks to end its outage: switching off ends it, whatever its cause, or the
+// Activity panel would say the mail cannot be read while the alerts are off. A switch already off
+// touches nothing.
+func TestSwitchingOffEndsTheOutage(t *testing.T) {
+	tasks := &fakeAlertTasks{tasks: []cron.Task{{ID: "alert", Kind: cron.KindMailAlert, Status: "active"}}}
+	alerts := alertSwitch(tasks, &fakeMarker{})
+	settings := &fakeAlertSettings{}
+	alerts.settings = settings
+	for range 2 {
+		if status, err := alerts.SetEnabled(context.Background(), alertOwner, false); err != nil || status.Enabled {
+			t.Fatalf("SetEnabled(false) = %+v, %v", status, err)
+		}
+	}
+	slices.Sort(settings.cleared)
+	if want := []string{"context", "mail", "model"}; !slices.Equal(settings.cleared, want) {
+		t.Errorf("cleared %v, want every cause once: %v", settings.cleared, want)
 	}
 }
 

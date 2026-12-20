@@ -483,9 +483,9 @@ export function AppShell() {
                       <ChatActivityProvider>
                         <div className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)]">
                           <ChatWorkspaceControls
-                            artifactsActive={side.active && side.tenant?.kind === 'list'}
+                            artifactsActive={side.listShown}
                             onArtifactsToggle={side.toggleList}
-                            activityActive={side.active && side.tenant?.kind === 'activity'}
+                            activityActive={side.activityShown}
                             onActivityToggle={side.toggleActivity}
                             onShareOpen={openShare}
                           />

@@ -62,7 +62,10 @@ export interface SidePanelState {
    * browser also re-keys a browser. Once per `onceKey`.
    */
   readonly autoOpen: (request: SidePanelRequest, onceKey?: string) => void;
+  /** Whether the slot shows the artifacts list, and the Activity panel: their toggles' pressed state. */
+  readonly listShown: boolean;
   readonly toggleList: () => void;
+  readonly activityShown: boolean;
   readonly toggleActivity: () => void;
   readonly close: (intent?: CloseIntent) => void;
   /** What the chat's cards and the artifact views need of the slot. */
@@ -331,7 +334,9 @@ export function useSidePanel(
     panelIds: panelMounted ? tenantPanelIds(basePanelIds, tenant) : basePanelIds,
     open,
     autoOpen,
+    listShown,
     toggleList,
+    activityShown,
     toggleActivity,
     close,
     slot: slotApi,

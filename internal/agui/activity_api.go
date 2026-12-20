@@ -31,7 +31,6 @@ type activityRowWire struct {
 	At             time.Time       `json:"at"`
 	Kind           string          `json:"kind"`
 	ID             string          `json:"id"`
-	TaskID         string          `json:"taskId,omitempty"`
 	TaskKind       string          `json:"taskKind,omitempty"`
 	TaskPayload    json.RawMessage `json:"taskPayload,omitempty"`
 	Status         string          `json:"status,omitempty"`
@@ -93,7 +92,7 @@ func activityRowsWire(rows []activity.Row) []activityRowWire {
 	out := make([]activityRowWire, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, activityRowWire{
-			At: row.At, Kind: row.Kind, ID: row.ID, TaskID: row.TaskID, TaskKind: row.TaskKind,
+			At: row.At, Kind: row.Kind, ID: row.ID, TaskKind: row.TaskKind,
 			TaskPayload: schedulerPayload(row.TaskPayload), Status: row.Status,
 			Summary: SanitizeString(row.Summary), LastError: SanitizeString(row.LastError),
 			Attempts: row.Attempts, ConversationID: row.ConversationID, Scope: row.Scope,

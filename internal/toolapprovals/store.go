@@ -78,6 +78,10 @@ type Input struct {
 	Title, Recipients                                            string
 }
 
+// LineRunes is the CHECK bound of Title and Recipients (migration 0186), in characters: one line of
+// the Activity panel.
+const LineRunes = 120
+
 // Record is a stored parked call. Scope and OperatorID are empty until a decision sets them.
 type Record struct {
 	ID string
@@ -272,15 +276,25 @@ func (s *Store) DecidedBetween(ctx context.Context, ownerID string, from, to tim
 	return decided, nil
 }
 
+// CallResult is what a call's tool answered: an error, or anything else.
+type CallResult bool
+
+// The two results a finished call records.
+const (
+	CallSucceeded CallResult = false
+	CallFailed    CallResult = true
+)
+
 // TransitionTx moves one record from one state to the next, if the state table has that move
 // and the record is still in from.
 func (s *Store) TransitionTx(ctx context.Context, q *sqlc.Queries, id string, from, to Status) error {
-	return s.FinishTx(ctx, q, id, from, to, false)
+	return s.FinishTx(ctx, q, id, from, to, CallSucceeded)
 }
 
 // FinishTx is TransitionTx for the end of a call, recording in the same move whether its tool
 // returned an error. Only a call that ran to done can have failed.
-func (s *Store) FinishTx(ctx context.Context, q *sqlc.Queries, id string, from, to Status, failed bool) error {
+func (s *Store) FinishTx(ctx context.Context, q *sqlc.Queries, id string, from, to Status, result CallResult) error {
+	failed := result == CallFailed
 	if !allowed(from, to) || (failed && to != StatusDone) {
 		return ErrUnavailable
 	}

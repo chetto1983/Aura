@@ -665,7 +665,8 @@ type Querier interface {
 	// sweep, not a per-identity request -- each returned row carries its own identity_id.
 	ListUnnudgedDelegationResults(ctx context.Context, arg ListUnnudgedDelegationResultsParams) ([]AuraSteerQueue, error)
 	// The Activity panel's "next" list: what one identity has scheduled and will still fire (or is
-	// waiting on its approval), soonest first. @kinds is cron.IdentityTaskKinds.
+	// waiting on its approval), soonest first. @kinds is cron.IdentityTaskKinds. An active task with no
+	// next fire will not fire: a fired one-shot waiting for its deletion, or one that never got a fire.
 	ListUpcomingForIdentity(ctx context.Context, arg ListUpcomingForIdentityParams) ([]AuraSchedulerTasks, error)
 	// Display-only read, deliberately separate from ListTurnsBySeq for the same reason
 	// ListAssistantTurnReasoning is: the llm.Message history rebuild must never select it.
@@ -954,6 +955,8 @@ type Querier interface {
 	// (internal/agui/credit_ledger.go) reads this at full stored scale and rounds only at
 	// the display boundary.
 	SumIdentitySpendSince(ctx context.Context, arg SumIdentitySpendSinceParams) (interface{}, error)
+	// A run carries its task's conversation (0184): a push still owed once a fired one-shot is deleted
+	// goes back to the conversation that scheduled it.
 	SweepDueNotifications(ctx context.Context, arg SweepDueNotificationsParams) ([]SweepDueNotificationsRow, error)
 	TagMailAlertRow(ctx context.Context, arg TagMailAlertRowParams) error
 	// One decision call of the day that began at @day, taken before the call is made: no row when the

@@ -163,6 +163,9 @@ func TestCardArgsIsTheGatewayCardsArgumentsOnly(t *testing.T) {
 		"tool": "mail__send_message", "risk": "external_send", "args": "to: me@example.com\nbody: ciao\n  è tutto\npassword: ••••",
 	}}
 	none := Presentation{Key: GatewayKey, Params: map[string]string{"tool": "t", "risk": "r", "args": "(none)"}}
+	fitted := Presentation{Key: GatewayKey, Params: map[string]string{
+		"tool": "t", "risk": "r", "args": "to: me@example.com\nbody: ciao…", "omitted": "120", "omitted_args": "1",
+	}}
 	shell := Presentation{Key: ShellKey, Params: map[string]string{"cwd": "/workspace", "command": "rm -rf x", "digest": "abc"}}
 	forged, err := json.Marshal(map[string]any{"type": "ask_user", "approval_presentation": multiline})
 	if err != nil {
@@ -172,8 +175,10 @@ func TestCardArgsIsTheGatewayCardsArgumentsOnly(t *testing.T) {
 		raw  json.RawMessage
 		want string
 	}{
-		"a gateway card":                      {stored(multiline), multiline.Params["args"]},
-		"a gateway card with no arguments":    {stored(none), ""},
+		"a gateway card":                   {stored(multiline), multiline.Params["args"]},
+		"a gateway card with no arguments": {stored(none), ""},
+		"a gateway card cut to fit": {stored(fitted), "to: me@example.com\nbody: ciao…" +
+			"\n… 120 caratteri oltre il limite della scheda.\n… 1 argomento oltre il limite della scheda."},
 		"another card":                        {stored(shell), ""},
 		"a card in a context of another type": {forged, ""},
 		"a context that is not JSON":          {json.RawMessage(`{not json`), ""},

@@ -46,10 +46,12 @@ type mailAlertWatch interface {
 	MarkSeen(ctx context.Context, identityID string) error
 }
 
-// mailAlertSettings is the person's choices; *mailalert.Store keeps them.
+// mailAlertSettings is the person's choices and the outage the alerts are in; *mailalert.Store
+// keeps them.
 type mailAlertSettings interface {
 	mailalert.SettingsStore
 	Apply(ctx context.Context, identityID string, change mailalert.Change) error
+	ClearFailing(ctx context.Context, identityID string, causes []string) error
 }
 
 // mailAlertZones is a person's time zone; profileLocale reads it from the profile.
@@ -257,12 +259,22 @@ func (m *mailAlert) SetEnabled(ctx context.Context, identityID string, on bool) 
 	case on:
 		err = m.switchOn(ctx, identityID, task, found)
 	case found && task.Status == "active":
-		err = m.tasks.PauseTask(ctx, task.ID)
+		err = m.switchOff(ctx, identityID, task.ID)
 	}
 	if err != nil && !db.IsUniqueViolation(err) && !errors.Is(err, cron.ErrTaskNotFound) {
 		return agui.MailAlertStatus{}, err
 	}
 	return m.Status(ctx, identityID)
+}
+
+// switchOff pauses the alerts and ends the outage they were in: only a tick that sees the cause
+// working ends one, and a paused task never ticks, so the Activity panel would say for good that
+// the mail cannot be read.
+func (m *mailAlert) switchOff(ctx context.Context, identityID, taskID string) error {
+	if err := m.tasks.PauseTask(ctx, taskID); err != nil {
+		return err
+	}
+	return m.settings.ClearFailing(ctx, identityID, mailalert.Causes())
 }
 
 func (m *mailAlert) switchOn(ctx context.Context, identityID string, task cron.Task, found bool) error {

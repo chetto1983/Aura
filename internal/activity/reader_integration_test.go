@@ -212,7 +212,7 @@ func TestSnapshotApprovalOutcomeAndDetailsRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := db.WithIdentityTx(ctx, pool, owner, func(q *sqlc.Queries) error {
-		return seed.store.FinishTx(ctx, q, failedID, toolapprovals.StatusRunning, toolapprovals.StatusDone, true)
+		return seed.store.FinishTx(ctx, q, failedID, toolapprovals.StatusRunning, toolapprovals.StatusDone, toolapprovals.CallFailed)
 	}); err != nil {
 		t.Fatalf("finish as failed: %v", err)
 	}
@@ -336,7 +336,7 @@ func TestSnapshotMailAlerts(t *testing.T) {
 }
 
 // An outage sits in the day it began, or in yesterday when it began before; none without
-// failing_since; a cause missing from the row does not hide it.
+// failing_since, and none from another person's; a cause missing from the row does not hide it.
 func TestSnapshotMailAlertDown(t *testing.T) {
 	pool := pgtest.MigratedPool(t)
 	ctx := context.Background()
@@ -361,6 +361,14 @@ func TestSnapshotMailAlertDown(t *testing.T) {
 		seed.exec(owner, `INSERT INTO aura.mail_alert_settings (identity_id, failing_since, failing_cause) VALUES ($1, $2, $3)
 			ON CONFLICT (identity_id) DO UPDATE SET failing_since = EXCLUDED.failing_since, failing_cause = EXCLUDED.failing_cause`,
 			owner, since, cause)
+	}
+
+	// Another person's outage is theirs alone.
+	other := pgtest.SeedIdentity(t, pool, "activity-mail-down-other")
+	seed.exec(other, `INSERT INTO aura.mail_alert_settings (identity_id, failing_since, failing_cause) VALUES ($1, $2, 'mail')`,
+		other, today.From.Add(time.Hour))
+	if snap, err := reader.Snapshot(ctx, other); err != nil || len(rowsOfKind(snap.Days[0].Rows, "mail_alert_down")) != 1 {
+		t.Fatalf("the other person's snapshot = %+v, %v; want their outage", snap, err)
 	}
 
 	if td, yd := down(); len(td)+len(yd) != 0 {
@@ -414,7 +422,8 @@ func TestSnapshotMailAlertRunsAreSilent(t *testing.T) {
 		seed.exec(owner, `INSERT INTO aura.agent_job_runs (id, task_id, status, identity_id, task_kind, started_at)
 			VALUES ($1, $2, 'completed', $3, 'mail_alert', $4)`, uuid.NewString(), task.ID, owner, today.From.Add(time.Duration(i+1)*time.Minute))
 	}
-	if n := seed.count(owner, `SELECT count(*) FROM aura.agent_job_runs WHERE task_kind = 'mail_alert'`); n != 20 {
+	// The ledger has no RLS: another package's mail-alert runs share the database.
+	if n := seed.count(owner, `SELECT count(*) FROM aura.agent_job_runs WHERE task_kind = 'mail_alert' AND identity_id = $1`, owner); n != 20 {
 		t.Fatalf("seeded %d quiet runs, want 20", n)
 	}
 	snap, err := mailReader(pool, seed, loc, now).Snapshot(ctx, owner)

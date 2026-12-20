@@ -69,10 +69,10 @@ func TestAParkedOutcomeSpillsAndALostMoveWritesNothing(t *testing.T) {
 			ConversationID: c.convID, Role: llm.RoleTool, ToolCallID: "G", Content: strings.Repeat(fill, 70000),
 		}
 	}
-	if err := c.r.resumeCommitter.CommitParkedOutcome(ownerCtx(), rec.ID, toolapprovals.StatusRunning, toolapprovals.StatusDone, false, result("r")); err != nil {
+	if err := c.r.resumeCommitter.CommitParkedOutcome(ownerCtx(), rec.ID, toolapprovals.StatusRunning, toolapprovals.StatusDone, toolapprovals.CallSucceeded, result("r")); err != nil {
 		t.Fatalf("winning move: %v", err)
 	}
-	err = c.r.resumeCommitter.CommitParkedOutcome(ownerCtx(), rec.ID, toolapprovals.StatusRunning, toolapprovals.StatusUnknown, false, result("u"))
+	err = c.r.resumeCommitter.CommitParkedOutcome(ownerCtx(), rec.ID, toolapprovals.StatusRunning, toolapprovals.StatusUnknown, toolapprovals.CallSucceeded, result("u"))
 	if !errors.Is(err, toolapprovals.ErrUnavailable) {
 		t.Fatalf("losing move = %v, want ErrUnavailable", err)
 	}

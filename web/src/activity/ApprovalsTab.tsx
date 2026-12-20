@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCapabilities } from '../admin/useAdmin';
 import {
+  inertGrantsNotice,
   useApprovalGrants,
   useRevokeApprovalGrant,
   type ApprovalGrant,
@@ -122,15 +124,24 @@ function GrantEntry({
   );
 }
 
-/** The standing grants; absent when there are none and the read did not fail. */
+/**
+ * The standing grants, with the profile's notice when the gateway does not apply them; absent
+ * when there are none and the read did not fail.
+ */
 function GrantsSection({ timeZone }: { readonly timeZone: string | undefined }) {
   const { t, i18n } = useTranslation();
   const grantsQuery = useApprovalGrants();
   const revoke = useRevokeApprovalGrant();
+  const notice = inertGrantsNotice(useCapabilities());
   const grants = grantsQuery.data ?? [];
   if (grants.length === 0 && !grantsQuery.isError) return null;
   return (
     <Section heading={t('activity.grants')}>
+      {notice === undefined ? null : (
+        <p role="status" className="pb-1 text-[13px] text-warning">
+          {t(notice)}
+        </p>
+      )}
       {grantsQuery.isError ? (
         <p role="alert" className="pb-1 text-[13px] text-danger">
           {t('activity.grantsError')}

@@ -649,6 +649,7 @@ SELECT id, kind, schedule_kind, cron_expr, every_minutes, run_at, tz, payload,
     telegram_recipients, origin_tool_call_id
 FROM aura.scheduler_tasks
 WHERE identity_id = $1 AND status IN ('active', 'pending_approval')
+  AND (next_run_at IS NOT NULL OR status = 'pending_approval')
   AND kind = ANY($2::text[])
 ORDER BY next_run_at ASC NULLS LAST, id ASC
 LIMIT $3
@@ -661,7 +662,8 @@ type ListUpcomingForIdentityParams struct {
 }
 
 // The Activity panel's "next" list: what one identity has scheduled and will still fire (or is
-// waiting on its approval), soonest first. @kinds is cron.IdentityTaskKinds.
+// waiting on its approval), soonest first. @kinds is cron.IdentityTaskKinds. An active task with no
+// next fire will not fire: a fired one-shot waiting for its deletion, or one that never got a fire.
 func (q *Queries) ListUpcomingForIdentity(ctx context.Context, arg ListUpcomingForIdentityParams) ([]AuraSchedulerTasks, error) {
 	rows, err := q.db.Query(ctx, listUpcomingForIdentity, arg.IdentityID, arg.Kinds, arg.RowLimit)
 	if err != nil {

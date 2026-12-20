@@ -37,6 +37,9 @@ const (
 	causeModel   = "model"
 )
 
+// Causes is every cause a stretch of failures can begin with: clearing them all ends any stretch.
+func Causes() []string { return []string{causeMail, causeContext, causeModel} }
+
 // AccountAlarm is an account that has not been readable since Since, and is named once.
 type AccountAlarm struct {
 	Account string

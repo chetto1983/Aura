@@ -10,6 +10,7 @@ package cron
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -302,6 +303,8 @@ func TestDispatchPendingNotificationIdentityRoundTrip(t *testing.T) {
 	if inserted.IdentityID != wantIdentity {
 		t.Fatalf("InsertPendingNotification returned identity_id %q, want %q", inserted.IdentityID, wantIdentity)
 	}
+	// Settled after: a due push left behind is another sweep test's extra delivery.
+	t.Cleanup(func() { _ = s.MarkNotificationDelivered(context.Background(), inserted.ID) })
 
 	rows, err := s.SweepDueNotifications(ctx, pendingNotificationAttemptBound(), pendingNotificationSweepLimit)
 	if err != nil {
@@ -324,6 +327,20 @@ func TestDispatchPendingNotificationIdentityRoundTrip(t *testing.T) {
 		t.Fatalf("origin conversation did not round-trip through the durable owner: got %q, want %q", got.OriginConversationID, wantConversation)
 	}
 
+	// A fired one-shot's push may still be owed once its task is gone: the run carries the
+	// conversation (0184).
+	cleanupTask(t, pool, task.ID)
+	rows, err = s.SweepDueNotifications(ctx, pendingNotificationAttemptBound(), pendingNotificationSweepLimit)
+	if err != nil {
+		t.Fatalf("SweepDueNotifications after the task went: %v", err)
+	}
+	i := slices.IndexFunc(rows, func(row PendingNotification) bool { return row.ID == inserted.ID })
+	if i < 0 {
+		t.Fatalf("the second sweep did not select the owed push %q", inserted.ID)
+	}
+	if rows[i].OriginConversationID != wantConversation {
+		t.Fatalf("with its task gone the push lost its conversation: got %q, want %q", rows[i].OriginConversationID, wantConversation)
+	}
 }
 
 // TestMigration0014IdentityColumnIsReversible is the no-skip-as-green reversibility

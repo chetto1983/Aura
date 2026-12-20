@@ -14,7 +14,6 @@ export interface ActivityRow {
   readonly at: string;
   readonly kind: 'run' | 'approval' | 'mail_alert' | 'mail_alert_down';
   readonly id: string;
-  readonly taskId?: string;
   readonly taskKind?: string;
   readonly taskPayload?: unknown;
   readonly status?: string;

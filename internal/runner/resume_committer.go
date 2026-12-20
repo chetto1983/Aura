@@ -238,12 +238,12 @@ func refuseParkRecords(pauses []askuser.InsertParams, approvals []toolapprovals.
 // first: when another process moved it already, toolapprovals.ErrUnavailable comes back and no
 // answer is written, so a call never holds two. The answer may be an executed call's whole
 // result, so it spills as any turn does.
-func (p *PoolResumeCommitter) CommitParkedOutcome(ctx context.Context, recordID string, from, to toolapprovals.Status, failed bool, turn conversations.AppendTurnParams) error {
+func (p *PoolResumeCommitter) CommitParkedOutcome(ctx context.Context, recordID string, from, to toolapprovals.Status, result toolapprovals.CallResult, turn conversations.AppendTurnParams) error {
 	if p.approvals == nil {
 		return errToolApprovalsNotWired
 	}
 	return p.conv.AppendTurnAfter(ctx, turn, func(ctx context.Context, q *sqlc.Queries) error {
-		return p.approvals.FinishTx(ctx, q, recordID, from, to, failed)
+		return p.approvals.FinishTx(ctx, q, recordID, from, to, result)
 	})
 }
 
@@ -354,7 +354,7 @@ func (s *splitResumeCommitter) CommitResumeBatch(ctx context.Context, claims []R
 	return nil
 }
 
-func (*splitResumeCommitter) CommitParkedOutcome(context.Context, string, toolapprovals.Status, toolapprovals.Status, bool, conversations.AppendTurnParams) error {
+func (*splitResumeCommitter) CommitParkedOutcome(context.Context, string, toolapprovals.Status, toolapprovals.Status, toolapprovals.CallResult, conversations.AppendTurnParams) error {
 	return errToolApprovalsNotWired
 }
 

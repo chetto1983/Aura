@@ -29,6 +29,20 @@ export interface ApprovalGrant {
 
 export const APPROVAL_GRANTS_KEY = 'approval-grants';
 
+/**
+ * The i18n key of the notice a list of standing grants carries when the gateway does not apply
+ * them on this profile (useCapabilities), undefined when it does. Under dev and local_trusted the
+ * gateway returns before it reads a policy or a grant, and under server_production it refuses a
+ * gated call before it reads a grant, so without the notice a list would look active.
+ */
+export function inertGrantsNotice(caps: {
+  readonly policiesInert: boolean;
+  readonly grantsInert: boolean;
+}): string | undefined {
+  if (caps.policiesInert) return 'settings.standingApprovals.notEnforced';
+  return caps.grantsInert ? 'settings.standingApprovals.grantsNotApplied' : undefined;
+}
+
 async function fetchApprovalGrants(): Promise<ApprovalGrant[]> {
   const res = await fetch('/api/approvals/grants', {
     headers: { Accept: 'application/json' },

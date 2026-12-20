@@ -25,9 +25,10 @@ import (
 // and SQL cannot name two different sets.
 var personKinds = []TaskKind{KindReminder, KindAgentJob, KindMessage}
 
-// pausableIdentityKinds is IdentityTaskKinds without the one kind a deactivation cancels instead.
-func pausableIdentityKinds() []string {
-	return slices.DeleteFunc(IdentityTaskKinds(), func(kind string) bool { return kind == string(KindMessage) })
+// identityKindsWithout is IdentityTaskKinds without one kind: a deactivation pauses all but the
+// message, which it cancels instead, and the Activity panel's runs leave out the mail alerts.
+func identityKindsWithout(k TaskKind) []string {
+	return slices.DeleteFunc(IdentityTaskKinds(), func(kind string) bool { return kind == string(k) })
 }
 
 // IdentityTaskKinds is every kind an identity owns: what a person schedules, plus the memory tidy and
@@ -88,9 +89,11 @@ func (s *Store) DeleteIdentityTasks(ctx context.Context, identityID string) erro
 	if err != nil {
 		return fmt.Errorf("delete tasks of identity %q: %w", identityID, err)
 	}
-	// Valid even when empty: a NULL identity would prune every identity's runs.
+	// Valid even when empty: a NULL identity would prune every identity's runs. Every ended run,
+	// whatever the clocks say: one the database stamped ahead of the daemon's clock still goes.
 	identity := pgtype.Text{String: identityID, Valid: true}
-	if _, err := s.pruneEndedRuns(ctx, identity, time.Now()); err != nil {
+	everEnded := pgtype.Timestamptz{InfinityModifier: pgtype.Infinity, Valid: true}
+	if _, err := s.pruneEndedRuns(ctx, identity, everEnded); err != nil {
 		return fmt.Errorf("delete runs of identity %q: %w", identityID, err)
 	}
 	return nil

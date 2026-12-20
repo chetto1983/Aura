@@ -113,6 +113,9 @@ func TestActivityAPIShape(t *testing.T) {
 	if _, has := row["summary"]; has {
 		t.Errorf("an empty field must be omitted: %+v", row)
 	}
+	if _, has := row["taskId"]; has {
+		t.Errorf("the task id is the collapse's key, not the cockpit's: %+v", row)
+	}
 	if body.Days[1].Rows == nil || len(body.Days[1].Rows) != 0 || body.Days[1].Approvals == nil || len(body.Days[1].Approvals) != 0 {
 		t.Errorf("an empty day must serialize rows and approvals as [], got %#v, %#v", body.Days[1].Rows, body.Days[1].Approvals)
 	}
@@ -210,5 +213,48 @@ func TestActivityAPIApprovalFailedAndDetails(t *testing.T) {
 	}
 	if _, has := ran["details"]; has {
 		t.Errorf("a row with no details carries the field: %+v", ran)
+	}
+}
+
+// A mail alert carries its sender, subject and the person's "not useful" under their camelCase
+// names, redacted like a run's text; an outage carries its cause. An empty field is left out.
+func TestActivityAPIMailRows(t *testing.T) {
+	at := time.Date(2026, 12, 20, 9, 30, 0, 0, time.UTC)
+	s := NewServer(nil, nil, ServerConfig{})
+	s.SetActivityReader(&fakeActivityReader{snap: activity.Snapshot{
+		TimeZone: "UTC",
+		Days: []activity.Day{{Date: "2026-12-20", Rows: []activity.Row{
+			{At: at, Kind: "mail_alert", ID: "mail-alert-7", From: "Ada <ada@example.com> postgres://u:fromsecret@db/x",
+				Subject: "Contratto «firmato» postgres://u:subjectsecret@db/x", NotUseful: true},
+			{At: at, Kind: "mail_alert", ID: "mail-alert-8"},
+			{At: at, Kind: "mail_alert_down", ID: "mail-alert-down", Cause: "model"},
+		}}},
+	}})
+	rec := getActivity(t, s, "/api/activity", "alice")
+	if body := rec.Body.String(); strings.Contains(body, "fromsecret") || strings.Contains(body, "subjectsecret") {
+		t.Errorf("a credential in a mail alert reached the wire: %s", body)
+	}
+	var body struct {
+		Days []struct {
+			Rows []map[string]any `json:"rows"`
+		} `json:"days"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("body is not JSON: %v", err)
+	}
+	alert, bare, down := body.Days[0].Rows[0], body.Days[0].Rows[1], body.Days[0].Rows[2]
+	from, _ := alert["from"].(string)
+	subject, _ := alert["subject"].(string)
+	if alert["kind"] != "mail_alert" || alert["notUseful"] != true || !strings.HasPrefix(from, "Ada <ada@example.com> ") ||
+		!strings.HasPrefix(subject, "Contratto «firmato» ") {
+		t.Errorf("alert row = %+v", alert)
+	}
+	for _, field := range []string{"from", "subject", "notUseful", "cause"} {
+		if _, has := bare[field]; has {
+			t.Errorf("an alert with no %s carries the field: %+v", field, bare)
+		}
+	}
+	if down["kind"] != "mail_alert_down" || down["cause"] != "model" || down["id"] != "mail-alert-down" {
+		t.Errorf("outage row = %+v", down)
 	}
 }

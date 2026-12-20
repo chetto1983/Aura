@@ -298,7 +298,8 @@ func (s *Store) SweepDueNotifications(ctx context.Context, attemptBound, limit i
 
 // DeleteSettledOneShots deletes every one-shot task that fired or was cancelled and has nothing
 // left to do -- no run still running, no notification still owed one of attemptBound retries --
-// together with its runs and notification rows, and returns how many tasks it removed.
+// and returns how many tasks it removed. Its runs stay, with its id and no task, and their
+// notifications with them, until PruneOrphanRuns removes them 48 hours after they ended (0184, 0189).
 func (s *Store) DeleteSettledOneShots(ctx context.Context, attemptBound int) (int64, error) {
 	n, err := s.q.DeleteSettledOneShots(ctx, positiveInt32(attemptBound, 1))
 	if err != nil {
@@ -381,18 +382,17 @@ const orphanRunRetention = 48 * time.Hour
 // PruneOrphanRuns removes every identity's runs whose task is gone and that ended more than
 // orphanRunRetention before now, with their notifications. It returns how many went.
 func (s *Store) PruneOrphanRuns(ctx context.Context, now time.Time) (int64, error) {
-	return s.pruneEndedRuns(ctx, pgtype.Text{}, now.Add(-orphanRunRetention))
-}
-
-// pruneEndedRuns goes through aura.prune_ended_runs (0184): the daemon has no DELETE on the ledger.
-func (s *Store) pruneEndedRuns(ctx context.Context, identity pgtype.Text, endedBefore time.Time) (int64, error) {
-	n, err := s.q.PruneEndedRuns(ctx, sqlc.PruneEndedRunsParams{
-		IdentityID: identity, EndedBefore: pgtype.Timestamptz{Time: endedBefore, Valid: true},
-	})
+	endedBefore := now.Add(-orphanRunRetention)
+	n, err := s.pruneEndedRuns(ctx, pgtype.Text{}, pgtype.Timestamptz{Time: endedBefore, Valid: true})
 	if err != nil {
 		return 0, fmt.Errorf("prune runs ended before %s: %w", endedBefore.UTC().Format(time.RFC3339), err)
 	}
 	return n, nil
+}
+
+// pruneEndedRuns goes through aura.prune_ended_runs (0184): the daemon has no DELETE on the ledger.
+func (s *Store) pruneEndedRuns(ctx context.Context, identity pgtype.Text, endedBefore pgtype.Timestamptz) (int64, error) {
+	return s.q.PruneEndedRuns(ctx, sqlc.PruneEndedRunsParams{IdentityID: identity, EndedBefore: endedBefore})
 }
 
 func pendingNotificationFromRow(r sqlc.AuraPendingNotifications) PendingNotification {

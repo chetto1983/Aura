@@ -3,8 +3,10 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import i18n from '../i18n/i18n';
 import { APPROVAL, GRANT, renderPanel, serve, snapshot, urlOf } from '../test/activityServer';
 
+const caps = vi.hoisted(() => ({ policiesInert: false, grantsInert: false }));
+
 vi.mock('../admin/useAdmin', () => ({
-  useCapabilities: () => ({ isAdmin: true }),
+  useCapabilities: () => ({ isAdmin: true, ...caps }),
 }));
 
 beforeEach(async () => {
@@ -13,6 +15,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  caps.policiesInert = false;
+  caps.grantsInert = false;
 });
 
 async function openApprovals() {
@@ -107,6 +111,29 @@ describe('ApprovalsTab', () => {
     expect(grants.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('sempre consentito · dal 20 dic 2026')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Revoca Send a message' })).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'policies',
+      'Le policy degli strumenti e le approvazioni permanenti qui sotto sono salvate ma non applicate',
+    ],
+    ['grants', 'Le approvazioni permanenti qui sotto sono salvate ma non applicate'],
+  ])('warns that the grants do not apply when the %s are inert', async (inert, warning) => {
+    caps.policiesInert = inert === 'policies';
+    caps.grantsInert = inert === 'grants';
+    serve(snapshot(), { grants: [GRANT] });
+    renderPanel();
+    await openApprovals();
+    expect(await screen.findByText(warning, { exact: false })).toHaveAttribute('role', 'status');
+  });
+
+  it('says nothing of the profile when the grants apply', async () => {
+    serve(snapshot(), { grants: [GRANT] });
+    renderPanel();
+    await openApprovals();
+    await screen.findByRole('button', { name: 'Revoca Send a message' });
+    expect(screen.queryByText('salvate ma non applicate', { exact: false })).toBeNull();
   });
 
   it('tells apart the Revoca of two grants that share a title', async () => {

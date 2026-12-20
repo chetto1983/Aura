@@ -96,7 +96,7 @@ func (c *approvalCommitter) CommitResumeBatch(ctx context.Context, claims []Resu
 	return nil
 }
 
-func (c *approvalCommitter) CommitParkedOutcome(ctx context.Context, recordID string, from, to toolapprovals.Status, _ bool, turn conversations.AppendTurnParams) error {
+func (c *approvalCommitter) CommitParkedOutcome(ctx context.Context, recordID string, from, to toolapprovals.Status, _ toolapprovals.CallResult, turn conversations.AppendTurnParams) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if rec, ok := c.recordLocked(recordID); !ok || rec.Status != from {

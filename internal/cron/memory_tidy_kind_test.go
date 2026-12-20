@@ -13,7 +13,7 @@ import (
 func TestTheMemoryTidyStopsAndGoesWithItsOwner(t *testing.T) {
 	t.Parallel()
 	for name, kinds := range map[string][]string{
-		"pause on deactivation": pausableIdentityKinds(),
+		"pause on deactivation": identityKindsWithout(KindMessage),
 		"delete on purge":       IdentityTaskKinds(),
 	} {
 		if !slices.Contains(kinds, string(KindMemoryTidy)) {
