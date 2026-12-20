@@ -15,12 +15,14 @@ export function getAnimate(): boolean {
 }
 
 export function setAnimate(on: boolean): void {
+  const changed = getAnimate() !== on;
   unstored = on;
   try {
     localStorage.setItem(ANIMATE_STORAGE_KEY, on ? 'on' : 'off');
   } catch {
     /* storage unavailable: `unstored` carries the choice until the tab reloads */
   }
+  if (!changed) return;
   for (const listener of listeners) listener();
 }
 

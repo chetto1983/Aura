@@ -1,17 +1,13 @@
-import awaitingApproval from './poses/awaiting-approval.webp';
 import error from './poses/error.webp';
 import idle from './poses/idle.webp';
 import listening from './poses/listening.webp';
-import needsInput from './poses/needs-input.webp';
-import queued from './poses/queued.webp';
 import speaking from './poses/speaking.webp';
-import success from './poses/success.webp';
 import thinking from './poses/thinking.webp';
 import transcribing from './poses/transcribing.webp';
-import working from './poses/working.webp';
 
-// The poses Aura ships, 440×460 with the feet on one baseline. A pose ships only once a
-// surface renders it. Lists rather than records: every consumer walks them, none looks one up.
+// The poses the voice overlay renders, 440×460 with the feet on one baseline. A pose ships
+// only once a surface renders it: the chat header shows the 3D loops (loops/), not these.
+// Lists rather than records: every consumer walks them, none looks one up.
 
 const SOURCES = [
   ['idle', idle],
@@ -19,11 +15,6 @@ const SOURCES = [
   ['transcribing', transcribing],
   ['thinking', thinking],
   ['speaking', speaking],
-  ['working', working],
-  ['awaiting-approval', awaitingApproval],
-  ['needs-input', needsInput],
-  ['queued', queued],
-  ['success', success],
   ['error', error],
 ] as const;
 

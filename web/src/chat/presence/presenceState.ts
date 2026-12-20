@@ -101,7 +101,8 @@ export function useThreadRun({
     setTrack({ running, beat: null, hold: null });
   } else if (!running && track.running) {
     const kind: RunBeat = lastTurnFailed ? 'error' : 'success';
-    const parks = ownsRun && lastTurnParked && !lastTurnFailed && !approvalPending && !questionPending;
+    const parks =
+      ownsRun && lastTurnParked && !lastTurnFailed && !approvalPending && !questionPending;
     setTrack({
       running,
       beat: ownsRun && (lastTurnFailed || !lastTurnParked) ? { kind, threadId } : null,

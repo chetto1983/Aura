@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { RefreshCw, Save, UserRound } from 'lucide-react';
+import { RefreshCw, Save, Sparkles, UserRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '../components/Spinner';
 import {
@@ -283,19 +283,37 @@ export function ProfilePanel() {
   );
 }
 
-/** A choice of this browser, not of the profile: it applies at once and is not saved with it. */
+/**
+ * A choice of this browser, not of the profile: it applies at once and is not saved with it.
+ * Laid out as «Non disturbare» is: a heading with its icon and the switch on one row, the pitch under.
+ */
 function ProfileAnimate() {
   const { t } = useTranslation();
-  const id = useId();
+  const headingId = useId();
+  const pitchId = useId();
   const animate = useAnimateAura();
   return (
-    <div className="flex items-center justify-between gap-4 border-t border-border pt-4">
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id}>{t('profile.animate.heading')}</Label>
-        <p className="text-[13px] text-text-muted">{t('profile.animate.hint')}</p>
+    <section
+      aria-labelledby={headingId}
+      className="flex max-w-3xl flex-col gap-3 border-t border-border pt-6"
+    >
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <h2 id={headingId} className="flex items-center gap-2 text-[20px] font-semibold text-text">
+          <Sparkles aria-hidden="true" className="size-5 text-accent-text" />
+          {t('profile.animate.heading')}
+        </h2>
+        <Switch
+          aria-labelledby={headingId}
+          aria-describedby={pitchId}
+          checked={animate}
+          onCheckedChange={setAnimate}
+          className="data-[state=checked]:bg-info"
+        />
       </div>
-      <Switch id={id} checked={animate} onCheckedChange={setAnimate} />
-    </div>
+      <p id={pitchId} className="text-[15px] leading-relaxed text-text-muted">
+        {t('profile.animate.hint')}
+      </p>
+    </section>
   );
 }
 

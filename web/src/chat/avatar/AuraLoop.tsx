@@ -8,7 +8,8 @@ import { PRESENCE_LOOPS } from './loops';
 // is `playing`, so the disc never shows an empty frame. Idle plays once and rests on its
 // poster; every other state loops. `still`, or reduced motion, shows posters and sets no src.
 // A video that errors or whose play() is refused still takes the front: with its poster and
-// no motion, which is better than the old state kept on screen under a new label.
+// no motion, which is better than the old state kept on screen under a new label. A play()
+// interrupted (AbortError) is neither: a newer state took over, and its own play decides.
 //
 // No timers and no listeners of its own: React owns the video events, so an unmount mid-fade
 // leaves nothing behind. aria-hidden on purpose: the line beside the disc says the state.
@@ -53,8 +54,10 @@ function usePrefersReducedMotion(): boolean {
 /** The view that shows `state`: the swap is cancelled, or the back layer starts loading it. */
 function retarget(view: View, state: PresenceState, still: boolean): View {
   if (view.slots[view.front] === state) {
-    const settled = view.slots[otherLayer(view.front)] === state && view.pending === null;
-    return settled ? view : { slots: [state, state], front: view.front, pending: null };
+    // A settled back layer keeps the video it holds: rewriting its slot would request it again.
+    return view.pending === null
+      ? view
+      : { slots: [state, state], front: view.front, pending: null };
   }
   if (still) return { slots: [state, state], front: view.front, pending: null };
   const back = otherLayer(view.front);
@@ -91,7 +94,10 @@ export function AuraLoop({ state, still = false }: AuraLoopProps) {
     const video = refs.current[playing];
     if (video === null) return;
     if (!video.paused && !video.ended) return;
-    Promise.resolve(video.play()).catch(() => {
+    // A layer reused after a pause resumes mid-loop otherwise.
+    video.currentTime = 0;
+    Promise.resolve(video.play()).catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
       setView((current) =>
         current.pending === playing ? { ...current, front: playing, pending: null } : current,
       );

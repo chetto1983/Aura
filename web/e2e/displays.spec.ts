@@ -407,6 +407,25 @@ test.describe('Phase 26 — typed displays (desktop + mobile)', () => {
     expect(status.x + status.width).toBeLessThanOrEqual(teamBox.x);
   });
 
+  test('the 360 px header keeps Aura clear of the right controls, with no sideways scroll', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await openWith(page, 'Header.', webResultPayload());
+
+    const presence = page.getByTestId('agent-presence');
+    await expect(presence).toBeVisible({ timeout: 15000 });
+    const controls = page.locator('[data-chat-workspace-controls]');
+    const [face, right, scrollWidth] = await Promise.all([
+      presence.locator('.aura-presence__disc').boundingBox(),
+      controls.locator(':scope > div').last().boundingBox(),
+      page.evaluate(() => document.documentElement.scrollWidth),
+    ]);
+    if (face === null || right === null) throw new Error('header not laid out');
+    expect(face.x + face.width).toBeLessThanOrEqual(right.x);
+    expect(scrollWidth).toBeLessThanOrEqual(360);
+  });
+
   test('table card supports sort / filter / copy / CSV and paginates rows', async ({ page }) => {
     const display = {
       type: 'table',

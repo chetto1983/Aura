@@ -5,8 +5,7 @@ import { ANIMATE_STORAGE_KEY, getAnimate, setAnimate, useAnimateAura } from '../
 describe('animate', () => {
   afterEach(() => {
     vi.restoreAllMocks();
-    localStorage.clear();
-    setAnimate(true);
+    setAnimate(true); // resets the module's own state, which survives a test
     localStorage.clear();
   });
 
@@ -67,5 +66,28 @@ describe('animate', () => {
     expect(() => {
       setAnimate(false);
     }).not.toThrow();
+  });
+
+  it('notifies listeners only when the value changes', () => {
+    const listener = vi.fn();
+    const { result } = renderHook(() => {
+      listener();
+      return useAnimateAura();
+    });
+    expect(result.current).toBe(true);
+    listener.mockClear();
+    act(() => {
+      setAnimate(true);
+    });
+    expect(listener).not.toHaveBeenCalled();
+    act(() => {
+      setAnimate(false);
+    });
+    expect(listener).toHaveBeenCalled();
+    listener.mockClear();
+    act(() => {
+      setAnimate(false);
+    });
+    expect(listener).not.toHaveBeenCalled();
   });
 });

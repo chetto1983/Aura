@@ -124,14 +124,73 @@ describe('AuraLoop', () => {
     for (const v of videos()) expect(v.hasAttribute('src')).toBe(false);
   });
 
-  it('unmounting mid-crossfade leaves nothing running', () => {
-    const timers = vi.spyOn(window, 'setTimeout');
-    const { rerender, unmount } = render(<AuraLoop state="idle" />);
+  it('still turning off again plays the state', () => {
+    const { rerender } = render(<AuraLoop state="working" still />);
+    expect(play).not.toHaveBeenCalled();
     rerender(<AuraLoop state="working" />);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(fileOf(front().getAttribute('src'))).toBe(fileOf(PRESENCE_LOOPS.working.video));
+  });
+
+  it('an interrupted play does not front the pending layer', async () => {
+    const { rerender } = render(<AuraLoop state="idle" />);
+    play.mockImplementation(() => Promise.reject(new DOMException('interrupted', 'AbortError')));
+    const original = front();
     const incoming = back();
-    unmount();
-    expect(() => fireEvent.playing(incoming)).not.toThrow();
-    expect(timers).not.toHaveBeenCalled();
+    rerender(<AuraLoop state="working" />);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(front()).toBe(original);
+    fireEvent.playing(incoming);
+    expect(front()).toBe(incoming);
+  });
+
+  it('a layer reused after a pause restarts from its first frame', () => {
+    const { rerender } = render(<AuraLoop state="idle" />);
+    rerender(<AuraLoop state="working" />);
+    fireEvent.playing(back());
+    const resting = back();
+    resting.currentTime = 3;
+    rerender(<AuraLoop state="idle" />);
+    expect(resting.currentTime).toBe(0);
+  });
+
+  it('a settled swap does not request the back layer’s video again', () => {
+    const { rerender } = render(<AuraLoop state="idle" />);
+    rerender(<AuraLoop state="working" />);
+    fireEvent.playing(back());
+    const resting = back();
+    const before = resting.getAttribute('src');
+    const set = vi.spyOn(resting, 'setAttribute');
+    rerender(<AuraLoop state="working" />);
+    expect(resting.getAttribute('src')).toBe(before);
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it('unmounting mid-crossfade leaves no timer and no listener behind', () => {
+    vi.useFakeTimers();
+    const added = vi.fn();
+    const removed = vi.fn();
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn(() => ({
+      matches: false,
+      addEventListener: added,
+      removeEventListener: removed,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const { rerender, unmount } = render(<AuraLoop state="idle" />);
+      // jsdom queues two timers of its own when a video mounts; the swap and the unmount add none.
+      const atMount = vi.getTimerCount();
+      rerender(<AuraLoop state="working" />);
+      const incoming = back();
+      unmount();
+      expect(vi.getTimerCount()).toBe(atMount);
+      expect(added).toHaveBeenCalledTimes(1);
+      expect(removed).toHaveBeenCalledWith('change', added.mock.calls[0]?.[1]);
+      expect(() => fireEvent.playing(incoming)).not.toThrow();
+    } finally {
+      window.matchMedia = original;
+      vi.useRealTimers();
+    }
   });
 
   it('plays when matchMedia is missing', () => {
