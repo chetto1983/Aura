@@ -440,6 +440,20 @@ The VM run on `aura:lab-820cc0ead` showed four problems.
 - **Aura keeps the grants in the panel.** Muse keeps standing permissions in its settings. Aura
   keeps them where they are seen, as OpenBot does above the composer: the operator's call.
 
+### After the Task 2b VM check (2026-12-20, operator: "ok")
+
+**A failed run reads as failed.** An accepted card whose tool call then returned an error says so:
+- The row keeps its title and the outcome word.
+- Its line ends with "non riuscita", and its tone is failed.
+- The outcome is read from what Aura already records about that call when one exists, before any
+  new column is added.
+
+**"Dettagli" shows the card's own arguments.**
+- They are one per line, as the card showed them: `writeOnly` values masked, the same rendering
+  as `renderCardArgs`.
+- They are not the model's one-line brief.
+- A card whose arguments are not recorded falls back to the brief.
+
 ### What this does not prove
 
 The VM has only Gofer-backed and built-in tools. A third-party server that declares no title

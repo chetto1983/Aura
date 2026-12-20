@@ -305,6 +305,47 @@ Spec: "Amendment: an Approvazioni tab (2026-12-20, after the Task 2 VM check)". 
   6. Name every card in the verification file.
 - [ ] **Step 7: Update the verification file and stop** for the operator's evaluation.
 
+### Task 2c: A failed run reads as failed; "Dettagli" shows the card's arguments
+
+Spec: "After the Task 2b VM check". Measured on `aura:lab-03e735b58`:
+- A card approved once was recorded `done`, although `mail__send_message` returned `failed to queue message`. Its row read `Approvata · solo questa volta`.
+- "Dettagli" showed `(args: account_id: …; from: …; subj…`, cut at 120 runes.
+
+**Risky (runner records):** opus for implementer and review.
+
+**Inventory first (CLAUDE.md "Inventory before invention").** Before adding any column:
+- Check whether the call's outcome is already recorded and linked to the approval record. Candidates:
+  - `aura.tool_invocations` (`tool_call_id`, `status`, `error`), against `tool_approvals.tool_call_id`, for the resumed execution;
+  - the record's own `ran_note`.
+- Check whether the card's rendered arguments survive the decision. Candidate: `aura.paused_states.resume_context` → `approval_presentation.params.args`, keyed by `tool_approvals.pause_token`. Check whether paused states are pruned after resolution.
+- Use what exists when it is reliable for a decided card of today and yesterday. Otherwise add a column to `tool_approvals`, numbered at landing (`ls internal/db/migrations/ | tail -1`), and fill it where the record is written:
+  - the outcome where the runner marks it `done`;
+  - the card arguments in `parkedCallRecord`, capped.
+- Record which path was taken, and why, in the report.
+
+**Interfaces:**
+- **Wire.** An approval row adds:
+  - `failed: true` when the accepted call's tool returned an error;
+  - `details: string`, the card's masked arguments, one `key: value` per line (else absent, and the cockpit falls back to `brief`).
+- **Copy (IT; EN mirrors it).** `non riuscita` (EN `failed`).
+- **Words.**
+  - `accepted`/`done` with `failed` gives the line `{scope} · non riuscita`, tone failed.
+  - Every other status keeps its words.
+
+- [ ] **Step 1: Write the failing tests.**
+  - **Reader:** an accepted card whose call failed carries `Failed`; one that succeeded does not; a declined card never does.
+  - **Integration (throwaway DB):** the outcome and the details round-trip for a card decided today.
+  - **`activityWords`:** the failed line and tone.
+  - **`ApprovalsTab`:** "Dettagli" renders `details` one line per argument, and falls back to `brief` when it is absent.
+- [ ] **Step 2: Run them and watch them fail.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run them and watch them pass.**
+- [ ] **Step 5: Commit:** `Show a failed approved call and the card's arguments in the Approvazioni tab`.
+- [ ] **Step 6: VM E2E.**
+  - Raise one `[aura-misura]` mail card that fails: no account, as measured. Approve it once.
+  - Check that its row reads `… · non riuscita` in red, and that "Dettagli" lists the arguments one per line.
+- [ ] **Step 7: Update the verification file and stop** for the operator's evaluation.
+
 ### Task 3: Mail alerts and the silence rule
 
 **Files:**
