@@ -24,7 +24,7 @@
 <meta property="og:image" content="https://chetto1983.github.io/Aura/assets/og-aura.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Aura cockpit with an approval request awaiting decision">
+<meta property="og:image:alt" content="Aura, the 3D A-shaped character, next to an approval request from the cockpit">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="it_IT">
@@ -32,12 +32,12 @@
 <meta name="twitter:title" content="Aura — The on-premise AI colleague: data under your control, exits declared one by one">
 <meta name="twitter:description" content="Digest, documents with citations and actions approved by you. Aura runs on-premise; declared exception: with a cloud model (Anthropic, OpenRouter, ChatGPT plan) context goes to that provider.">
 <meta name="twitter:image" content="https://chetto1983.github.io/Aura/assets/og-aura.jpg">
-<meta name="twitter:image:alt" content="The Aura cockpit with an approval request awaiting decision">
+<meta name="twitter:image:alt" content="Aura, the 3D A-shaped character, next to an approval request from the cockpit">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F8FAFB">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101214">
 <script>
 /* Tema effettivo prima del rendering: scelta manuale salvata vince sul sistema.
-   Preload hero: una sola variante, quella del tema effettivo (override salvato
+   Preload della card digest in hero: una sola variante, quella del tema effettivo (override salvato
    incluso), mai quella del solo prefers-color-scheme. Senza JS resta il
    <picture>, che segue il sistema; <noscript> qui sotto precarica la stessa variante. */
 (function(){var t=null;try{t=window.localStorage.getItem("aura-theme");}catch(e){}
@@ -45,27 +45,25 @@ if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)
 var dark=t==="dark"||(t!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);
 var v=dark?"dark":"light";
 var l=document.createElement("link");l.rel="preload";l.as="image";l.fetchPriority="high";
-l.href="../assets/hero-tight-"+v+".webp";
-l.setAttribute("imagesrcset","../assets/hero-tight-"+v+"-720.webp 720w, ../assets/hero-tight-"+v+".webp 1000w");
-l.setAttribute("imagesizes","(max-width: 1140px) 100vw, 1100px");
+l.href="../assets/ui/digest-"+v+".webp";
 document.head.appendChild(l);})();
 </script>
-<noscript><link rel="preload" as="image" fetchpriority="high" media="not all and (prefers-color-scheme: dark)" href="../assets/hero-tight-light.webp" imagesrcset="../assets/hero-tight-light-720.webp 720w, ../assets/hero-tight-light.webp 1000w" imagesizes="(max-width: 1140px) 100vw, 1100px"><link rel="preload" as="image" fetchpriority="high" media="(prefers-color-scheme: dark)" href="../assets/hero-tight-dark.webp" imagesrcset="../assets/hero-tight-dark-720.webp 720w, ../assets/hero-tight-dark.webp 1000w" imagesizes="(max-width: 1140px) 100vw, 1100px"></noscript>
+<noscript><link rel="preload" as="image" fetchpriority="high" media="not all and (prefers-color-scheme: dark)" href="../assets/ui/digest-light.webp"><link rel="preload" as="image" fetchpriority="high" media="(prefers-color-scheme: dark)" href="../assets/ui/digest-dark.webp"></noscript>
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/fraunces-latin.woff2" crossorigin="">
 <link rel="icon" href="../assets/icons/favicon.ico" sizes="32x32">
 <link rel="icon" href="../assets/icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
 <link rel="manifest" href="../site.webmanifest">
-<script type="application/ld+json" id="ld-json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://chetto1983.github.io/Aura/#website","url":"https://chetto1983.github.io/Aura/","name":"Aura","inLanguage":["it","en"],"author":{"@type":"Person","name":"Davide Marchetto","email":"dvdmarchetto@gmail.com"}},{"@type":"WebPage","@id":"https://chetto1983.github.io/Aura/en/#webpage","url":"https://chetto1983.github.io/Aura/en/","name":"Aura — The on-premise AI colleague for SMBs","inLanguage":"en","isPartOf":{"@id":"https://chetto1983.github.io/Aura/#website"},"about":{"@id":"https://chetto1983.github.io/Aura/#aura"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://chetto1983.github.io/Aura/assets/og-aura.jpg","width":1200,"height":630},"dateModified":"2026-12-18T15:55:49+01:00"},{"@type":"SoftwareApplication","@id":"https://chetto1983.github.io/Aura/#aura","name":"Aura","url":"https://chetto1983.github.io/Aura/en/","applicationCategory":"BusinessApplication","operatingSystem":"Linux, Docker","license":"https://opensource.org/licenses/MIT","sameAs":["https://github.com/chetto1983/Aura"],"inLanguage":["it","en"],"author":{"@type":"Person","name":"Davide Marchetto","email":"dvdmarchetto@gmail.com"},"audience":{"@type":"BusinessAudience","audienceType":"Small and medium-sized businesses"},"screenshot":"https://chetto1983.github.io/Aura/assets/hero-tight-light.webp","description":"Open-source on-premise AI agent for SMBs: mail and deadline digest, documents with citations, company memory, isolated identities and explicit approval for sensitive actions. Assisted pilot by Davide Marchetto; pricing agreed during the assessment.","featureList":["Urgent mail and deadline digest","Company documents with citations","Graph company memory with provenance","CRM and pipeline","Approval cards for sensitive actions","Isolated identities per person or department","Local llama.cpp/Ollama or cloud model (Anthropic, OpenRouter, ChatGPT plan)"]},{"@type":"FAQPage","@id":"https://chetto1983.github.io/Aura/en/#faq-schema","inLanguage":"en","mainEntity":[{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"We define it during the assessment, based on department, hardware, integrations and support. Write to dvdmarchetto@gmail.com with your department, users and mail provider."}},{"@type":"Question","name":"Does data stay in-house? What about GDPR?","acceptedAnswer":{"@type":"Answer","text":"Memory and documents stay in-house. Declared exception: with a cloud model (Anthropic, OpenRouter, ChatGPT plan) context goes to that provider; locally, nothing leaves for inference. Exits listed above."}},{"@type":"Question","name":"What if the agent does something wrong?","acceptedAnswer":{"@type":"Answer","text":"Sensitive actions stay withheld on the approval card until a person approves; audit of who asks and who approves."}}]}]}</script>
+<script type="application/ld+json" id="ld-json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://chetto1983.github.io/Aura/#website","url":"https://chetto1983.github.io/Aura/","name":"Aura","inLanguage":["it","en"],"author":{"@type":"Person","name":"Davide Marchetto","email":"dvdmarchetto@gmail.com"}},{"@type":"WebPage","@id":"https://chetto1983.github.io/Aura/en/#webpage","url":"https://chetto1983.github.io/Aura/en/","name":"Aura — The on-premise AI colleague for SMBs","inLanguage":"en","isPartOf":{"@id":"https://chetto1983.github.io/Aura/#website"},"about":{"@id":"https://chetto1983.github.io/Aura/#aura"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://chetto1983.github.io/Aura/assets/og-aura.jpg","width":1200,"height":630},"dateModified":"2026-12-20T11:00:00+01:00"},{"@type":"SoftwareApplication","@id":"https://chetto1983.github.io/Aura/#aura","name":"Aura","url":"https://chetto1983.github.io/Aura/en/","applicationCategory":"BusinessApplication","operatingSystem":"Linux, Docker","license":"https://opensource.org/licenses/MIT","sameAs":["https://github.com/chetto1983/Aura"],"inLanguage":["it","en"],"author":{"@type":"Person","name":"Davide Marchetto","email":"dvdmarchetto@gmail.com"},"audience":{"@type":"BusinessAudience","audienceType":"Small and medium-sized businesses"},"screenshot":"https://chetto1983.github.io/Aura/assets/hero-tight-light.webp","description":"Open-source on-premise AI agent for SMBs: mail and deadline digest, documents with citations, company memory, isolated identities and explicit approval for sensitive actions. Assisted pilot by Davide Marchetto; pricing agreed during the assessment.","featureList":["Urgent mail and deadline digest","Company documents with citations","Graph company memory with provenance","CRM and pipeline","Approval cards for sensitive actions","Isolated identities per person or department","Local llama.cpp/Ollama or cloud model (Anthropic, OpenRouter, ChatGPT plan)"]},{"@type":"FAQPage","@id":"https://chetto1983.github.io/Aura/en/#faq-schema","inLanguage":"en","mainEntity":[{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"We define it during the assessment, based on department, hardware, integrations and support. Write to dvdmarchetto@gmail.com with your department, users and mail provider."}},{"@type":"Question","name":"Does data stay in-house? What about GDPR?","acceptedAnswer":{"@type":"Answer","text":"Memory and documents stay in-house. Declared exception: with a cloud model (Anthropic, OpenRouter, ChatGPT plan) context goes to that provider; locally, nothing leaves for inference. Exits listed above."}},{"@type":"Question","name":"What if the agent does something wrong?","acceptedAnswer":{"@type":"Answer","text":"Sensitive actions stay withheld on the approval card until a person approves; audit of who asks and who approves."}}]}]}</script>
 <style>
-/* Piano (skill frontend-design + web-design-guidelines):
-   token = colori reali Aura (web/src/styles/theme.css): fondo freddo #F8FAFB/#101214,
-   blu istituzionale #07346F/#1F3760, testo #172026/#EEF2F6. Tipo = un solo sans di
-   sistema, lo stesso del cockpit (niente serif display, niente parola-accento in hero).
-   Layout = colonna quieta; l'unico elemento memorabile e lo screenshot reale del cockpit.
-   Struttura = informazione: numeri solo nella sequenza vera del pilota (4 passi),
-   niente muro di card identiche (righe con filetto superiore), CTA primaria con un
-   solo nome ovunque. Tema automatico via color-scheme + light-dark(); toggle vince.
-   Nessun font esterno, coerente col messaggio on-premise. */
+/* Token = colori reali Aura (web/src/styles/theme.css): fondo freddo #F8FAFB/#101214,
+   blu istituzionale #07346F/#1F3760, testo #172026/#EEF2F6. Tipo = gli stessi font del
+   cockpit, ospitati qui (OFL in ../assets/fonts/): Fraunces per i titoli, Atkinson
+   Hyperlegible Next per il testo; nessun font esterno, coerente col messaggio on-premise.
+   Aura 3D: loop MP4 opachi su crema, ritagliati a disco (formato Muse, spike 2026-12-19).
+   Tema automatico via color-scheme + light-dark(); il toggle vince. */
+@font-face{font-family:"Fraunces";src:url("../assets/fonts/fraunces-latin.woff2") format("woff2");font-weight:300 900;font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible Next";src:url("../assets/fonts/atkinson-hyperlegible-next-variable.woff2") format("woff2");font-weight:200 800;font-display:swap}
 :root{
   color-scheme:light dark;
   --color-bg:light-dark(#F8FAFB,#101214);
@@ -88,8 +86,10 @@ document.head.appendChild(l);})();
   --color-info:light-dark(#0B57D0,#AECBFA);
   --color-ring:light-dark(#0B57D0,#8AB4F8);
   --radius-sm:8px;--radius-md:14px;--radius-lg:20px;--radius-pill:999px;
-  --font-display:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  --font-sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-display:"Fraunces",Georgia,"Times New Roman",serif;
+  --font-sans:"Atkinson Hyperlegible Next",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --band-1:light-dark(#07346F,#0A1F3F);--band-2:light-dark(#0B57D0,#1F4F9E);
+  --band-3:light-dark(#8AB4F8,#3B6FC4);--band-4:light-dark(#F0E9DE,#8AB4F8);
   --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 }
 :root[data-theme="light"]{color-scheme:light}
@@ -100,7 +100,7 @@ html{scroll-behavior:smooth;scroll-padding-top:84px;scroll-padding-bottom:104px}
 body{margin:0;background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans);font-size:17px;line-height:1.6;-webkit-tap-highlight-color:transparent}
 section[id],.hero[id]{scroll-margin-top:78px}
 a,button,summary{touch-action:manipulation}
-h1,h2,h3{font-family:var(--font-display);font-weight:700;line-height:1.14;letter-spacing:-.018em;margin:0;text-wrap:balance}
+h1,h2,h3{font-family:var(--font-display);font-weight:600;line-height:1.1;letter-spacing:-.022em;margin:0;text-wrap:balance}
 p{text-wrap:pretty}
 a{color:var(--color-info)}
 img{max-width:100%;height:auto;display:block}
@@ -137,33 +137,90 @@ button{font:inherit;cursor:pointer;min-height:44px}
 .mobile-menu a:last-child{border-bottom:0}
 @media(max-width:900px){.topnav,.gh-link{display:none}#menu-btn{display:flex;margin-left:auto}}
 
-/* Hero */
-.hero{border-bottom:1px solid var(--color-border)}
-.hero .wrap{padding:34px 20px 48px}
-.hero-top{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
-.hero-top img{width:44px;height:44px;border-radius:50%;background:var(--color-accent);border:1px solid var(--color-border);flex:none}
-.eyebrow{color:var(--color-text-muted);font-weight:600;font-size:.88rem;margin:0}
-.hero h1{font-size:clamp(2.05rem,5vw,3.4rem);max-width:19em}
-.lede{font-size:clamp(1.02rem,2.2vw,1.18rem);color:var(--color-text-muted);margin:16px 0 22px;max-width:62ch}
+/* Hero: titolo grande a sinistra, a destra una fascia blu in movimento con sopra
+   due pezzi reali del cockpit (ritagli 1:1, mai ridotti) e Aura in 3D davanti. */
+.hero{position:relative;overflow:clip;border-bottom:1px solid var(--color-border)}
+.hero .wrap{padding:56px 20px 40px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:40px;align-items:center}
+.band{position:absolute;z-index:0;top:-30%;right:-18%;width:68%;height:150%;transform:skewX(-14deg);
+  background:linear-gradient(120deg,var(--band-1) 0%,var(--band-2) 28%,var(--band-3) 52%,var(--band-4) 70%,var(--band-2) 100%);
+  background-size:260% 260%;animation:band-drift 22s ease-in-out infinite alternate}
+@keyframes band-drift{from{background-position:0% 40%}to{background-position:100% 60%}}
+.hero-copy{position:relative;z-index:1}
+.hero h1{font-size:clamp(2.5rem,5.3vw,4.3rem);line-height:1.03;letter-spacing:-.024em;font-weight:620;max-width:11.5em}
+.lede{font-size:clamp(1.05rem,2.1vw,1.22rem);color:var(--color-text-muted);margin:22px 0 26px;max-width:46ch}
 .lede strong{color:var(--color-text)}
 .cta-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:var(--radius-md);font-size:1rem;min-height:52px;border:1px solid transparent;transition:background-color .15s ease,color .15s ease}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:var(--radius-pill);font-size:1rem;min-height:52px;border:1px solid transparent;transition:background-color .15s ease,color .15s ease}
 .btn-primary{background:var(--color-btn-bg);color:var(--color-btn-text)}
 .btn-primary:hover{background:var(--color-btn-hover);color:var(--color-btn-text)}
 .btn-ghost{background:var(--color-surface);border-color:var(--color-border-strong);color:var(--color-text)}
 .btn-ghost:hover{background:var(--color-surface-2)}
-.hero-note{color:var(--color-text-muted);font-size:.92rem;margin:14px 0 18px;max-width:62ch}
+.hero-note{color:var(--color-text-muted);font-size:.92rem;margin:14px 0 0;max-width:52ch}
+.hero-facts{color:var(--color-text-faint);font-size:.92rem;margin:6px 0 0}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+
+.stage{position:relative;z-index:1;margin:0}
+.stage-set{position:relative;height:452px}
+.stage button.zoom{position:absolute;inset:0;width:100%;padding:0;border:0;background:none;cursor:zoom-in;min-height:0;text-align:left}
+.card{position:absolute;display:block;border-radius:16px;overflow:hidden;border:1px solid var(--color-border);
+  box-shadow:0 1px 2px rgb(7 20 40/.08),0 18px 40px -12px rgb(7 20 40/.28);transition:opacity .5s ease,transform .5s ease}
+.card img{display:block;max-width:none;height:auto}
+.card-digest{top:18px;left:0;width:640px;background:light-dark(#F8FAFB,#101213);padding:14px 0 6px 14px}
+.card-approval{top:196px;left:-36px;width:458px;background:light-dark(#F4F6F8,#242A31)}
+.presence{position:absolute;z-index:2;top:206px;left:440px;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
+.disc{position:relative;width:208px;height:208px;border-radius:50%;overflow:hidden;background:#F0E9DE;
+  box-shadow:0 0 0 6px var(--color-bg),0 20px 44px -14px rgb(7 20 40/.45)}
+.disc video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .25s linear}
+.disc video+video{opacity:0}
+.presence-line{display:inline-flex;align-items:center;gap:8px;margin:0;padding:7px 14px;border-radius:var(--radius-pill);
+  background:var(--color-surface);border:1px solid var(--color-border);font-size:.9rem;font-weight:600;white-space:nowrap}
+.motion-btn{position:absolute;z-index:3;top:0;right:-8px;width:40px;height:40px;min-height:40px;pointer-events:auto;background:var(--color-surface)}
+.motion-btn .i-play{display:none}.motion-btn[aria-pressed="true"] .i-play{display:block}.motion-btn[aria-pressed="true"] .i-pause{display:none}
+.motion-btn path{fill:currentColor;stroke:currentColor;stroke-width:2.6}
+.states-note{display:flex;align-items:center;gap:12px}.states-note .motion-btn{position:static;flex:none}
+@media (prefers-reduced-motion:reduce){.motion-btn{display:none!important}}
+.presence-line .dot{width:8px;height:8px;border-radius:50%;background:var(--color-warning)}
+.stage.is-working .card-approval{opacity:0;transform:translateY(14px)}
+.stage.is-working .presence-line .dot{background:var(--color-info)}
+.stage-legend{position:relative;margin-top:14px;padding:4px 18px 14px;border-radius:16px;border:1px solid var(--color-border);
+  background:color-mix(in srgb,var(--color-surface) 90%,transparent);backdrop-filter:blur(12px)}
+.stage figcaption{color:var(--color-text-faint);font-size:.88rem;margin-top:10px}
+.callouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;list-style:none;padding:0;margin:10px 0 0}
+.callouts li{border-top:2px solid var(--color-border-strong);padding:10px 2px 0;font-size:.9rem;color:var(--color-text-muted)}
+.callouts b{display:flex;align-items:center;gap:8px;color:var(--color-text);margin-bottom:3px}
+.callouts b i{font-style:normal;width:24px;height:24px;border-radius:50%;background:var(--color-accent);color:var(--color-on-accent);display:inline-flex;align-items:center;justify-content:center;flex:none}
+@media(max-width:1239px){
+  .hero .wrap{padding-top:34px}
+  .hero-grid{grid-template-columns:minmax(0,1fr);gap:28px}
+  .band{top:auto;bottom:-6%;right:-30%;width:130%;height:62%;transform:skewY(-9deg)}
+  .stage-set{height:380px}
+  .card-digest{left:0;top:8px}
+  .card-approval{left:40px;top:150px}
+  .presence{top:auto;bottom:0;left:auto;right:0}
+  .disc{width:150px;height:150px}
+}
+/* Telefono: le card a 1:1 uscirebbero dallo schermo. Qui stanno intere, adattate alla
+   larghezza; il testo pieno resta nella schermata ingrandita (tocco). */
+@media(max-width:700px){
+  .stage-set{height:auto;padding-bottom:58px}
+  .stage button.zoom{position:static;display:flex;flex-direction:column}
+  .card{position:relative;top:auto;left:auto}
+  .card img{width:100%}
+  .card-digest{width:100%;padding:8px 0 4px 8px}
+  .card-approval{width:84%;margin-top:-10px;margin-left:4%}
+  .presence{bottom:0;right:-4px;gap:6px}
+  .disc{width:118px;height:118px;box-shadow:0 0 0 4px var(--color-bg),0 14px 30px -12px rgb(7 20 40/.45)}
+  .presence-line{font-size:.8rem;padding:5px 10px}
+  .callouts{gap:8px}.callouts li{font-size:.8rem;padding-top:8px}.callouts b{font-size:.86rem;gap:6px}.callouts b i{width:20px;height:20px}
+  .hero .cta-row .btn-ghost{display:none}.hero .cta-row .btn-primary{flex:1}
+}
+@media(max-width:400px){.callouts{grid-template-columns:1fr}}
 .shot{margin:0}
 .shot picture{display:block}
 .shot button.zoom{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;min-height:0}
 .shot img{width:100%;height:auto;border:1px solid var(--color-border-strong);border-radius:var(--radius-lg);background:var(--color-surface)}
 .shot figcaption{color:var(--color-text-faint);font-size:.88rem;margin-top:10px}
-.callouts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;list-style:none;padding:0;margin:14px 0 0}
-.callouts li{border-top:2px solid var(--color-border-strong);padding:10px 2px 0;font-size:.9rem;color:var(--color-text-muted)}
-.callouts b{display:flex;align-items:center;gap:8px;color:var(--color-text);margin-bottom:3px}
-.callouts b i{font-style:normal;width:24px;height:24px;border-radius:50%;background:var(--color-accent);color:var(--color-on-accent);display:inline-flex;align-items:center;justify-content:center;flex:none}
-@media(max-width:640px){.callouts{grid-template-columns:1fr}.hero .wrap{padding-top:26px}.hero .cta-row .btn-ghost{display:none}.hero .cta-row .btn-primary{flex:1}}
 
 .lang-summary{border-top:1px solid var(--color-border);border-bottom:1px solid var(--color-border);padding:4px 2px;margin:22px 0 0;max-width:72ch}
 .lang-summary summary{font-weight:700;padding:12px 0;cursor:pointer;min-height:44px}
@@ -171,10 +228,10 @@ button{font:inherit;cursor:pointer;min-height:44px}
 html[lang="it"] .lang-summary p[lang="en"],html[lang="en"] .lang-summary p[lang="it"]{display:none}
 
 /* Sezioni */
-section{padding:44px 0}
+section{padding:clamp(52px,7vw,92px) 0}
 section.alt{background:var(--color-surface);border-top:1px solid var(--color-border);border-bottom:1px solid var(--color-border)}
-.sec-head{max-width:68ch;margin-bottom:30px}
-.sec-head h2{font-size:clamp(1.9rem,4.4vw,2.6rem)}
+.sec-head{max-width:68ch;margin-bottom:36px}
+.sec-head h2{font-size:clamp(2rem,4.6vw,3rem)}
 .sec-head p{color:var(--color-text-muted);font-size:1.06rem;margin:13px 0 0}
 .split{display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:start}
 @media(max-width:900px){.split{grid-template-columns:1fr}}
@@ -189,6 +246,17 @@ section.alt{background:var(--color-surface);border-top:1px solid var(--color-bor
 @media(max-width:640px){.does{grid-template-columns:1fr}}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 0;padding:0;list-style:none}
 .chips li{background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:var(--radius-sm);padding:7px 14px;font-size:.9rem;font-weight:600;color:var(--color-text-muted)}
+
+/* Stati di Aura: un disco grande, poi sei piccoli (cambio di scala a metà pagina) */
+.states{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:28px 56px;align-items:center}
+.state{margin:0;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.state .disc{width:132px;height:132px;box-shadow:0 14px 30px -16px rgb(7 20 40/.45)}
+.state figcaption{font-weight:600;font-size:.98rem}
+.states .state-lead .disc{width:min(340px,72vw);height:min(340px,72vw)}
+.states .state-lead figcaption{font-family:var(--font-display);font-size:clamp(1.4rem,2.6vw,1.9rem);font-weight:600;letter-spacing:-.02em}
+.state-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 18px}
+.states-note{color:var(--color-text-faint);font-size:.9rem;margin:28px 0 0}
+@media(max-width:820px){.states{grid-template-columns:1fr}.state-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.state .disc{width:116px;height:116px}}
 
 /* Cockpit gallery */
 .gallery{display:grid;grid-template-columns:1fr 1fr;gap:22px}
@@ -337,35 +405,54 @@ button.zoom{cursor:default}
 
 <main id="contenuto">
 <div class="hero" id="top">
-  <div class="wrap">
-    <div class="hero-top">
-      <img src="../assets/aura-head-96.webp" width="44" height="44" alt="Aura, the A-shaped avatar" data-it-alt="Aura, l'avatar a forma di A" data-en-alt="Aura, the A-shaped avatar">
-      <p class="eyebrow" data-it="Per le PMI, gira in azienda, open source MIT" data-en="For SMBs, runs in-house, open source MIT">For SMBs, runs in-house, open source MIT</p>
+  <div class="band" aria-hidden="true"></div>
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <h1 data-it="Mail e scadenze sotto controllo, dati in azienda." data-en="Mail and deadlines under control, data in-house.">Mail and deadlines under control, data in-house.</h1>
+      <p class="lede" data-it="Ogni mattina il &lt;strong&gt;riepilogo&lt;/strong&gt; (digest) di mail urgenti e scadenze, risposte dai vostri documenti &lt;strong&gt;con le fonti&lt;/strong&gt;, i lavori ripetitivi portati avanti. Quando un'azione conta, &lt;strong&gt;si ferma e chiede a voi&lt;/strong&gt;. Gira su un mini PC o un server aziendale: installazione e formazione le facciamo noi." data-en="Every morning a &lt;strong&gt;summary&lt;/strong&gt; (digest) of urgent mail and deadlines, answers from your documents &lt;strong&gt;with their sources&lt;/strong&gt;, repetitive work carried forward. When an action matters, &lt;strong&gt;it stops and asks you&lt;/strong&gt;. It runs on a mini PC or company server: we handle installation and training.">Every morning a <strong>summary</strong> (digest) of urgent mail and deadlines, answers from your documents <strong>with their sources</strong>, repetitive work carried forward. When an action matters, <strong>it stops and asks you</strong>. It runs on a mini PC or company server: we handle installation and training.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary js-mail" href="mailto:dvdmarchetto@gmail.com?subject=Aura%20assisted%20pilot%20%E2%80%94%20request&amp;body=Hello%20Davide%2C%0A%0Awe%20would%20like%20to%20assess%20an%20Aura%20assisted%20pilot.%0A%0A-%20Pilot%20department%3A%0A-%20Number%20of%20users%3A%0A-%20Mail%2Fcalendar%20provider%20(Google%2C%20Microsoft%20365%2C%20IMAP%2C%20other)%3A%0A-%20Available%20hardware%20(mini%20PC%2Fserver)%3A%0A-%20Repetitive%20work%20to%20hand%20to%20Aura%3A%0A%0AThank%20you." data-it="Richiedete il pilota assistito" data-en="Request the assisted pilot">Request the assisted pilot</a>
+        <a class="btn btn-ghost" href="#cockpit" data-it="Guardate le schermate" data-en="See the screens">See the screens</a>
+      </div>
+      <p class="hero-note"><span data-it="Apre un'email precompilata per" data-en="Opens a prefilled email to">Opens a prefilled email to</span> <a href="mailto:dvdmarchetto@gmail.com">dvdmarchetto@gmail.com</a><span data-it=": la inviate voi, quando volete." data-en=": you send it, when you choose.">: you send it, when you choose.</span></p>
+      <p class="hero-facts" data-it="Per le PMI, gira in azienda, open source MIT." data-en="For SMBs, runs in-house, open source MIT.">For SMBs, runs in-house, open source MIT.</p>
     </div>
-    <h1 data-it="Mail e scadenze sotto controllo, dati in azienda." data-en="Mail and deadlines under control, data in-house.">Mail and deadlines under control, data in-house.</h1>
-    <p class="lede" data-it="Ogni mattina prepara il &lt;strong&gt;riepilogo del giorno&lt;/strong&gt; (digest: mail urgenti e scadenze), risponde dai vostri documenti &lt;strong&gt;citando le fonti&lt;/strong&gt; e porta avanti i lavori ripetitivi. Quando un'azione conta, &lt;strong&gt;si ferma e chiede la vostra approvazione&lt;/strong&gt;. Gira su mini PC o server aziendale: installazione e formazione le facciamo noi." data-en="Every morning it prepares the &lt;strong&gt;day's summary&lt;/strong&gt; (digest: urgent mail and deadlines), answers from your documents &lt;strong&gt;citing its sources&lt;/strong&gt; and carries repetitive work forward. When an action matters, it &lt;strong&gt;stops and asks for your approval&lt;/strong&gt;. It runs on a mini PC or company server: we handle installation and training.">Every morning it prepares the <strong>day's summary</strong> (digest: urgent mail and deadlines), answers from your documents <strong>citing its sources</strong> and carries repetitive work forward. When an action matters, it <strong>stops and asks for your approval</strong>. It runs on a mini PC or company server: we handle installation and training.</p>
-    <div class="cta-row">
-      <a class="btn btn-primary js-mail" href="mailto:dvdmarchetto@gmail.com?subject=Aura%20assisted%20pilot%20%E2%80%94%20request&amp;body=Hello%20Davide%2C%0A%0Awe%20would%20like%20to%20assess%20an%20Aura%20assisted%20pilot.%0A%0A-%20Pilot%20department%3A%0A-%20Number%20of%20users%3A%0A-%20Mail%2Fcalendar%20provider%20(Google%2C%20Microsoft%20365%2C%20IMAP%2C%20other)%3A%0A-%20Available%20hardware%20(mini%20PC%2Fserver)%3A%0A-%20Repetitive%20work%20to%20hand%20to%20Aura%3A%0A%0AThank%20you." data-it="Richiedete il pilota assistito" data-en="Request the assisted pilot">Request the assisted pilot</a>
-      <a class="btn btn-ghost" href="#cockpit" data-it="Guardate le schermate" data-en="See the screens">See the screens</a>
-    </div>
-    <p class="hero-note"><span data-it="Apre un'email precompilata per" data-en="Opens a prefilled email to">Opens a prefilled email to</span> <a href="mailto:dvdmarchetto@gmail.com">dvdmarchetto@gmail.com</a><span data-it=": la inviate voi, quando volete." data-en=": you send it, when you choose.">: you send it, when you choose.</span></p>
-    <figure class="shot">
-      <button type="button" class="zoom" data-full-light="../assets/chat-light-1200.webp" data-full-dark="../assets/chat-dark-1200.webp" aria-label="Enlarge the screenshot: digest and approval awaiting decision" data-it-aria="Ingrandisci lo screenshot: digest e approvazione in attesa" data-en-aria="Enlarge the screenshot: digest and approval awaiting decision">
-        <picture>
-        <source id="cockpit-shot-dark" media="(prefers-color-scheme: dark)" srcset="../assets/hero-tight-dark-720.webp 720w, ../assets/hero-tight-dark.webp 1000w" sizes="(max-width: 1140px) 100vw, 1100px">
-        <img id="cockpit-shot" src="../assets/hero-tight-light.webp" srcset="../assets/hero-tight-light-720.webp 720w, ../assets/hero-tight-light.webp 1000w" sizes="(max-width: 1140px) 100vw, 1100px" width="1000" height="545" fetchpriority="high" decoding="async" style="aspect-ratio:1000/545" alt="Aura's real chat: digest with urgent mail and deadlines, cited source and approval card awaiting decision, with demo data" data-it-alt="Chat reale di Aura: digest con mail urgente e scadenze, fonte citata e approval card in attesa, con dati dimostrativi" data-en-alt="Aura's real chat: digest with urgent mail and deadlines, cited source and approval card awaiting decision, with demo data">
-        </picture>
-        <script>/* Il tema scelto a mano vince sul sistema. Lo script sta fuori da <picture>:
-           dentro, Chromium scarica entrambe le varianti (misurato 2026-12-18). */
-        (function(){var t=document.documentElement.getAttribute("data-theme");if(t==="dark"||t==="light")document.getElementById("cockpit-shot-dark").media=t==="dark"?"all":"not all";})();</script>
-      </button>
+    <figure class="stage is-working" id="hero-stage">
+      <div class="stage-set">
+        <button type="button" class="zoom" data-full-light="../assets/chat-light-1200.webp" data-full-dark="../assets/chat-dark-1200.webp" aria-label="Enlarge the screenshot: digest and approval awaiting decision" data-it-aria="Ingrandisci lo screenshot: digest e approvazione in attesa" data-en-aria="Enlarge the screenshot: digest and approval awaiting decision">
+          <picture class="card card-digest">
+            <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="../assets/ui/digest-dark.webp">
+            <img src="../assets/ui/digest-light.webp" width="640" height="130" fetchpriority="high" decoding="async" alt="Aura's real digest: one urgent mail, three deadlines, one approval pending, with the source read at 08:30 (demo data)" data-it-alt="Digest reale di Aura: una mail urgente, tre scadenze, un'approvazione in attesa, con la fonte letta alle 08:30 (dati dimostrativi)" data-en-alt="Aura's real digest: one urgent mail, three deadlines, one approval pending, with the source read at 08:30 (demo data)">
+          </picture>
+          <picture class="card card-approval">
+            <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="../assets/ui/approval-dark.webp">
+            <img src="../assets/ui/approval-light.webp" width="458" height="221" decoding="async" alt="A real approval card: send the draft reply to the customer? Approve and send, edit first, decline" data-it-alt="Approval card reale: inviare la bozza di risposta al cliente? Approva e invia, modifica prima, rifiuta" data-en-alt="A real approval card: send the draft reply to the customer? Approve and send, edit first, decline">
+          </picture>
+        </button>
+        <div class="presence">
+          <button type="button" class="icon-btn motion-btn" aria-pressed="false" aria-label="Pause the animations" data-it-aria="Ferma le animazioni" data-en-aria="Pause the animations"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"></path></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"></path></svg></button>
+          <div class="disc" aria-hidden="true">
+            <video muted="" playsinline="" preload="none" poster="../assets/aura/working.webp" src="../assets/aura/working.mp4"></video>
+            <video muted="" playsinline="" preload="none" poster="../assets/aura/awaiting-approval.webp" loop=""></video>
+          </div>
+          <p class="presence-line" aria-hidden="true"><span class="dot"></span><span class="presence-text" data-it="Sto lavorando…" data-en="Working…">Working…</span></p>
+        </div>
+      </div>
+      <div class="stage-legend">
       <ol class="callouts">
         <li><b><i>1</i><span>Digest</span></b><span data-it="Priorità del giorno." data-en="The day's priorities.">The day's priorities.</span></li>
         <li><b><i>2</i><span data-it="Citazione" data-en="Citation">Citation</span></b><span data-it="Fonte e ora: 08:30." data-en="Source and time: 08:30.">Source and time: 08:30.</span></li>
         <li><b><i>3</i><span data-it="Approvazione" data-en="Approval">Approval</span></b><span data-it="Decidete voi." data-en="You decide.">You decide.</span></li>
       </ol>
       <figcaption data-it="Schermata reale, dati dimostrativi. Toccate per ingrandirla." data-en="Real screen, demo data (screenshots in Italian). Tap to enlarge.">Real screen, demo data (screenshots in Italian). Tap to enlarge.</figcaption>
+      </div>
     </figure>
+    <script>/* Il tema scelto a mano vince sul sistema: forza la variante delle immagini
+       prima che il browser le scelga (fuori da <picture>: dentro, Chromium scarica
+       entrambe le varianti, misurato 2026-12-18). */
+    (function(){var t=document.documentElement.getAttribute("data-theme");if(t==="dark"||t==="light")document.querySelectorAll("source.dark-src").forEach(function(s){s.media=t==="dark"?"all":"not all";});})();</script>
+  </div>
+  <div class="wrap hero-tail">
     <details class="lang-summary">
       <summary data-it="Aura in breve: i fatti chiave" data-en="Aura in short: the key facts">Aura in short: the key facts</summary>
       <p lang="it">Aura è un agente AI on-premise per PMI, installato e supportato da Davide Marchetto con un pilota assistito: digest di mail e scadenze, documenti con citazioni, memoria aziendale e CRM, azioni sensibili sospese finché una persona non approva. Modello locale (llama.cpp, Ollama) o cloud a scelta (Anthropic, OpenRouter, piano ChatGPT); ogni uscita dati è dichiarata sotto. Limiti: niente connettore ERP nativo né SSO SAML/OIDC, PEC/SDI a valore legale non incluse, WhatsApp non ufficiale. Prezzo concordato in sopralluogo. Contatto: <a href="mailto:dvdmarchetto@gmail.com">dvdmarchetto@gmail.com</a>.</p>
@@ -389,6 +476,48 @@ button.zoom{cursor:default}
       <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg></span><h3 data-it="Azioni governate" data-en="Governed actions">Governed actions</h3>
         <p data-it="Identità isolate, approval card, audit." data-en="Isolated identities, approval cards, audit.">Isolated identities, approval cards, audit.</p></li>
     </ol>
+  </div>
+</section>
+
+<section id="stati" aria-labelledby="h-stati">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="h-stati" data-it="Cosa sta facendo Aura, a colpo d'occhio" data-en="What Aura is doing, at a glance">What Aura is doing, at a glance</h2>
+      <p data-it="Accanto alla chat Aura vi dice sempre a che punto è: al lavoro, in attesa della vostra approvazione o di una risposta, finito, bloccato." data-en="Next to the chat Aura always tells you where it stands: at work, waiting for your approval or an answer, done, stuck.">Next to the chat Aura always tells you where it stands: at work, waiting for your approval or an answer, done, stuck.</p>
+    </div>
+    <div class="states">
+      <figure class="state state-lead">
+        <div class="disc"><video data-aura-state="awaiting-approval" data-src="../assets/aura/awaiting-approval.mp4" poster="../assets/aura/awaiting-approval.webp" muted="" playsinline="" loop="" preload="none" aria-hidden="true"></video></div>
+        <figcaption data-it="Aspetto la tua approvazione" data-en="Waiting for your approval">Waiting for your approval</figcaption>
+      </figure>
+      <div class="state-grid">
+      <figure class="state">
+        <div class="disc"><video data-aura-state="idle" data-src="../assets/aura/idle.mp4" poster="../assets/aura/idle.webp" muted="" playsinline="" loop="" preload="none" aria-hidden="true"></video></div>
+        <figcaption data-it="Disponibile" data-en="Available">Available</figcaption>
+      </figure>
+      <figure class="state">
+        <div class="disc"><video data-aura-state="working" data-src="../assets/aura/working.mp4" poster="../assets/aura/working.webp" muted="" playsinline="" loop="" preload="none" aria-hidden="true"></video></div>
+        <figcaption data-it="Sto lavorando…" data-en="Working…">Working…</figcaption>
+      </figure>
+      <figure class="state">
+        <div class="disc"><video data-aura-state="needs-input" data-src="../assets/aura/needs-input.mp4" poster="../assets/aura/needs-input.webp" muted="" playsinline="" loop="" preload="none" aria-hidden="true"></video></div>
+        <figcaption data-it="Aspetto una tua risposta" data-en="Waiting for your answer">Waiting for your answer</figcaption>
+      </figure>
+      <figure class="state">
+        <div class="disc"><video data-aura-state="queued" data-src="../assets/aura/queued.mp4" poster="../assets/aura/queued.webp" muted="" playsinline="" loop="" preload="none" aria-hidden="true"></video></div>
+        <figcaption data-it="Un compito è in coda" data-en="A task is queued">A task is queued</figcaption>
+      </figure>
+      <figure class="state">
+        <div class="disc"><video data-aura-state="success" data-src="../assets/aura/success.mp4" poster="../assets/aura/success.webp" muted="" playsinline="" loop="" preload="none" aria-hidden="true"></video></div>
+        <figcaption data-it="Fatto" data-en="Done">Done</figcaption>
+      </figure>
+      <figure class="state">
+        <div class="disc"><video data-aura-state="error" data-src="../assets/aura/error.mp4" poster="../assets/aura/error.webp" muted="" playsinline="" loop="" preload="none" aria-hidden="true"></video></div>
+        <figcaption data-it="Qualcosa è andato storto" data-en="Something went wrong">Something went wrong</figcaption>
+      </figure>
+      </div>
+    </div>
+    <p class="states-note"><button type="button" class="icon-btn motion-btn" aria-pressed="false" aria-label="Pause the animations" data-it-aria="Ferma le animazioni" data-en-aria="Pause the animations"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"></path></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"></path></svg></button><span data-it="Anteprima del personaggio 3D: oggi il cockpit mostra gli stessi stati con l'avatar 2D." data-en="A preview of the 3D character: today the cockpit shows the same states with the 2D avatar.">A preview of the 3D character: today the cockpit shows the same states with the 2D avatar.</span></p>
   </div>
 </section>
 
@@ -648,13 +777,13 @@ button.zoom{cursor:default}
       ogTitle:"Aura — Il collega AI on-premise: dati sotto il vostro controllo, uscite dichiarate una per una",
       ogDesc:"Digest, documenti con citazioni e azioni approvate da voi. Aura gira on-premise; eccezione dichiarata: col modello cloud (Anthropic, OpenRouter, piano ChatGPT) il contesto va a quel provider.",
       twDesc:"Digest, documenti con citazioni e azioni approvate da voi. Aura gira on-premise; eccezione dichiarata: col modello cloud (Anthropic, OpenRouter, piano ChatGPT) il contesto va a quel provider.",
-      locale:"it_IT",imgAlt:"Il cockpit di Aura con una richiesta di approvazione in attesa"},
+      locale:"it_IT",imgAlt:"Aura, il personaggio 3D a forma di A, accanto a una richiesta di approvazione del cockpit"},
     en:{title:"Aura — The on-premise AI colleague for SMBs",
       desc:"Aura is the on-premise AI agent for SMBs: mail and deadline digest, documents with citations, company memory and sensitive actions only with your approval.",
       ogTitle:"Aura — The on-premise AI colleague: data under your control, exits declared one by one",
       ogDesc:"Digest, documents with citations and actions approved by you. Aura runs on-premise; declared exception: with a cloud model (Anthropic, OpenRouter, ChatGPT plan) context goes to that provider.",
       twDesc:"Digest, documents with citations and actions approved by you. Aura runs on-premise; declared exception: with a cloud model (Anthropic, OpenRouter, ChatGPT plan) context goes to that provider.",
-      locale:"en_US",imgAlt:"The Aura cockpit with an approval request awaiting decision"}
+      locale:"en_US",imgAlt:"Aura, the 3D A-shaped character, next to an approval request from the cockpit"}
   };
   /* Mail di qualificazione precompilata, nella lingua della pagina */
   var MAIL = {
@@ -686,9 +815,9 @@ button.zoom{cursor:default}
       :(dark?"Dark theme on: switch to light theme":"Light theme on: switch to dark theme"));
     themeBtn.querySelector(".icon-sun").style.display=dark?"":"none";
     themeBtn.querySelector(".icon-moon").style.display=dark?"none":"";
-    /* Hero: <picture> segue il sistema da solo; una scelta manuale forza la variante. */
+    /* Immagini a tema: <picture> segue il sistema da solo; una scelta manuale forza la variante. */
     var t=document.documentElement.getAttribute("data-theme");
-    document.getElementById("cockpit-shot-dark").media=t?(t==="dark"?"all":"not all"):"(prefers-color-scheme: dark)";
+    document.querySelectorAll("source.dark-src").forEach(function(src){src.media=t?(t==="dark"?"all":"not all"):"(prefers-color-scheme: dark)";});
   }
   var savedTheme=store("aura-theme");
   if(savedTheme==="light"||savedTheme==="dark")document.documentElement.setAttribute("data-theme",savedTheme);
@@ -746,7 +875,7 @@ button.zoom{cursor:default}
     if(el)el.setAttribute("content",content);
   }
   var LD_IT=document.getElementById("ld-json").textContent;
-  var LD_EN='{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://chetto1983.github.io/Aura/#website","url":"https://chetto1983.github.io/Aura/","name":"Aura","inLanguage":["it","en"],"author":{"@type":"Person","name":"Davide Marchetto","email":"dvdmarchetto@gmail.com"}},{"@type":"WebPage","@id":"https://chetto1983.github.io/Aura/en/#webpage","url":"https://chetto1983.github.io/Aura/en/","name":"Aura — The on-premise AI colleague for SMBs","inLanguage":"en","isPartOf":{"@id":"https://chetto1983.github.io/Aura/#website"},"about":{"@id":"https://chetto1983.github.io/Aura/#aura"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://chetto1983.github.io/Aura/assets/og-aura.jpg","width":1200,"height":630},"dateModified":"2026-12-18T15:55:49+01:00"},{"@type":"SoftwareApplication","@id":"https://chetto1983.github.io/Aura/#aura","name":"Aura","url":"https://chetto1983.github.io/Aura/en/","applicationCategory":"BusinessApplication","operatingSystem":"Linux, Docker","license":"https://opensource.org/licenses/MIT","sameAs":["https://github.com/chetto1983/Aura"],"inLanguage":["it","en"],"author":{"@type":"Person","name":"Davide Marchetto","email":"dvdmarchetto@gmail.com"},"audience":{"@type":"BusinessAudience","audienceType":"Small and medium-sized businesses"},"screenshot":"https://chetto1983.github.io/Aura/assets/hero-tight-light.webp","description":"Open-source on-premise AI agent for SMBs: mail and deadline digest, documents with citations, company memory, isolated identities and explicit approval for sensitive actions. Assisted pilot by Davide Marchetto; pricing agreed during the assessment.","featureList":["Urgent mail and deadline digest","Company documents with citations","Graph company memory with provenance","CRM and pipeline","Approval cards for sensitive actions","Isolated identities per person or department","Local llama.cpp/Ollama or cloud model (Anthropic, OpenRouter, ChatGPT plan)"]},{"@type":"FAQPage","@id":"https://chetto1983.github.io/Aura/en/#faq-schema","inLanguage":"en","mainEntity":[{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"We define it during the assessment, based on department, hardware, integrations and support. Write to dvdmarchetto@gmail.com with your department, users and mail provider."}},{"@type":"Question","name":"Does data stay in-house? What about GDPR?","acceptedAnswer":{"@type":"Answer","text":"Memory and documents stay in-house. Declared exception: with a cloud model (Anthropic, OpenRouter, ChatGPT plan) context goes to that provider; locally, nothing leaves for inference. Exits listed above."}},{"@type":"Question","name":"What if the agent does something wrong?","acceptedAnswer":{"@type":"Answer","text":"Sensitive actions stay withheld on the approval card until a person approves; audit of who asks and who approves."}}]}]}';
+  var LD_EN='{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://chetto1983.github.io/Aura/#website","url":"https://chetto1983.github.io/Aura/","name":"Aura","inLanguage":["it","en"],"author":{"@type":"Person","name":"Davide Marchetto","email":"dvdmarchetto@gmail.com"}},{"@type":"WebPage","@id":"https://chetto1983.github.io/Aura/en/#webpage","url":"https://chetto1983.github.io/Aura/en/","name":"Aura — The on-premise AI colleague for SMBs","inLanguage":"en","isPartOf":{"@id":"https://chetto1983.github.io/Aura/#website"},"about":{"@id":"https://chetto1983.github.io/Aura/#aura"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://chetto1983.github.io/Aura/assets/og-aura.jpg","width":1200,"height":630},"dateModified":"2026-12-20T11:00:00+01:00"},{"@type":"SoftwareApplication","@id":"https://chetto1983.github.io/Aura/#aura","name":"Aura","url":"https://chetto1983.github.io/Aura/en/","applicationCategory":"BusinessApplication","operatingSystem":"Linux, Docker","license":"https://opensource.org/licenses/MIT","sameAs":["https://github.com/chetto1983/Aura"],"inLanguage":["it","en"],"author":{"@type":"Person","name":"Davide Marchetto","email":"dvdmarchetto@gmail.com"},"audience":{"@type":"BusinessAudience","audienceType":"Small and medium-sized businesses"},"screenshot":"https://chetto1983.github.io/Aura/assets/hero-tight-light.webp","description":"Open-source on-premise AI agent for SMBs: mail and deadline digest, documents with citations, company memory, isolated identities and explicit approval for sensitive actions. Assisted pilot by Davide Marchetto; pricing agreed during the assessment.","featureList":["Urgent mail and deadline digest","Company documents with citations","Graph company memory with provenance","CRM and pipeline","Approval cards for sensitive actions","Isolated identities per person or department","Local llama.cpp/Ollama or cloud model (Anthropic, OpenRouter, ChatGPT plan)"]},{"@type":"FAQPage","@id":"https://chetto1983.github.io/Aura/en/#faq-schema","inLanguage":"en","mainEntity":[{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"We define it during the assessment, based on department, hardware, integrations and support. Write to dvdmarchetto@gmail.com with your department, users and mail provider."}},{"@type":"Question","name":"Does data stay in-house? What about GDPR?","acceptedAnswer":{"@type":"Answer","text":"Memory and documents stay in-house. Declared exception: with a cloud model (Anthropic, OpenRouter, ChatGPT plan) context goes to that provider; locally, nothing leaves for inference. Exits listed above."}},{"@type":"Question","name":"What if the agent does something wrong?","acceptedAnswer":{"@type":"Answer","text":"Sensitive actions stay withheld on the approval card until a person approves; audit of who asks and who approves."}}]}]}';
   function applyLang(next){
     lang=next;
     document.documentElement.lang=lang;
@@ -804,6 +933,81 @@ button.zoom{cursor:default}
     new IntersectionObserver(function(entries){
       document.body.classList.toggle("show-sticky",!entries[0].isIntersecting&&entries[0].boundingClientRect.top<0);
     },{threshold:0}).observe(heroCta);
+  }
+
+  /* Aura 3D: loop MP4 caricati e avviati solo quando sono visibili, in pausa fuori
+     schermo. Con movimento ridotto non parte nessun video: restano i poster. */
+  var still=window.matchMedia("(prefers-reduced-motion: reduce)");
+  function watch(el,onShow,onHide){
+    if(!("IntersectionObserver" in window))return;
+    new IntersectionObserver(function(entries){
+      entries.forEach(function(e){(e.isIntersecting?onShow:onHide)(e.target);});
+    },{rootMargin:"120px 0px"}).observe(el);
+  }
+  var stopped=false, onStop=function(){};
+  function play(v){
+    if(still.matches||stopped)return;
+    if(!v.getAttribute("src")&&v.dataset.src)v.src=v.dataset.src;
+    var p=v.play();if(p&&p.catch)p.catch(function(){});
+  }
+  function pause(v){if(!v.paused)v.pause();}
+  /* WCAG 2.2.2: i loop durano più di 5 s accanto ad altro contenuto, quindi si fermano
+     con un pulsante; la scelta vale per tutta la pagina e si ricorda. */
+  var motionBtns=document.querySelectorAll(".motion-btn");
+  function setStopped(on){
+    stopped=on;store("aura-motion",on?"off":"on");
+    if(on)onStop();
+    motionBtns.forEach(function(b){
+      b.setAttribute("aria-pressed",on?"true":"false");
+      b.setAttribute("data-it-aria",on?"Riprendi le animazioni":"Ferma le animazioni");
+      b.setAttribute("data-en-aria",on?"Resume the animations":"Pause the animations");
+      b.setAttribute("aria-label",b.getAttribute("data-"+lang+"-aria"));
+    });
+    document.querySelectorAll("video").forEach(function(v){
+      if(on)pause(v);else if(v.getAttribute("src")&&!v.closest(".state-grid")&&getComputedStyle(v).opacity!=="0")play(v);
+    });
+  }
+  motionBtns.forEach(function(b){b.addEventListener("click",function(){setStopped(!stopped);});});
+  if(store("aura-motion")==="off")setStopped(true);
+  /* Stati: gira solo il disco grande; i sei piccoli si muovono al passaggio del mouse
+     (movimento che segnala, non decorazione) e altrimenti mostrano il poster. */
+  var hover=window.matchMedia("(hover: hover)");
+  document.querySelectorAll("video[data-src]").forEach(function(v){
+    if(!v.closest(".state-grid")){watch(v,play,pause);return;}
+    var fig=v.closest(".state");
+    fig.addEventListener("mouseenter",function(){if(hover.matches)play(v);});
+    fig.addEventListener("mouseleave",function(){pause(v);v.currentTime=0;});
+  });
+
+  /* Hero: Aura lavora al digest, poi chiede l'approvazione e la card compare.
+     Due livelli video con dissolvenza di 250 ms, come il disco di Muse. */
+  var stage=document.getElementById("hero-stage");
+  if(stage&&!still.matches&&!stopped){
+    var layers=stage.querySelectorAll(".disc video"), front=layers[0], back=layers[1];
+    var line=stage.querySelector(".presence-text"), runs=0, asked=false;
+    var LINE={working:{it:"Sto lavorando…",en:"Working…"},
+              awaiting:{it:"Aspetto la tua approvazione",en:"Waiting for your approval"}};
+    function say(key){
+      line.setAttribute("data-it",LINE[key].it);line.setAttribute("data-en",LINE[key].en);
+      line.textContent=LINE[key][lang];
+    }
+    function ask(){
+      if(asked)return;asked=true;
+      if(!back.getAttribute("src"))back.src="../assets/aura/awaiting-approval.mp4";
+      back.style.opacity="1";front.style.opacity="0";
+      stage.classList.remove("is-working");say("awaiting");
+    }
+    stage.classList.add("is-working");say("working");
+    front.poster="../assets/aura/working.webp";front.src="../assets/aura/working.mp4";
+    back.poster="../assets/aura/awaiting-approval.webp";back.loop=true;
+    front.addEventListener("ended",function(){
+      if(++runs<2){play(front);return;}
+      back.src="../assets/aura/awaiting-approval.mp4";play(back);
+    });
+    back.addEventListener("playing",ask);
+    onStop=ask;
+    front.addEventListener("error",ask);back.addEventListener("error",ask);
+    watch(stage,function(){play(asked?back:front);},function(){pause(front);pause(back);});
   }
 })();
 </script>
