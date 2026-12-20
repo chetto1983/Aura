@@ -21,8 +21,8 @@ describe('endsParked', () => {
 
   it('is false when the parked turn is not the last message', () => {
     const user: ThreadMessageLike = { role: 'user', content: [{ type: 'text', text: 'go' }] };
-    expect(
-      endsParked([assistant({ type: 'requires-action', reason: 'interrupt' }), user]),
-    ).toBe(false);
+    expect(endsParked([assistant({ type: 'requires-action', reason: 'interrupt' }), user])).toBe(
+      false,
+    );
   });
 });

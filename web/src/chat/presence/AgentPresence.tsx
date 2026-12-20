@@ -6,6 +6,7 @@ import { liveWorkerStatus, useWatchWorker } from '../workers/workerWatchControls
 import { useChatActivity } from './chatActivity';
 import { derivePresenceState, useThreadRun, type PresenceState } from './presenceState';
 import { useNow } from '@/lib/useNow';
+import { useAnimateAura } from '@/theme/animate';
 
 // AgentPresence — Aura in 3D at the centre of the chat's header: the loop of the state in a
 // disc, and under it one line. The line says the state in words, which is what assistive tech
@@ -61,6 +62,7 @@ export function AgentPresence({ activityActive, onActivityToggle }: AgentPresenc
   const { t } = useTranslation();
   const activity = useChatActivity();
   const { workers, statuses } = useWatchWorker();
+  const still = !useAnimateAura();
   const run = useThreadRun(activity);
   const workerStatuses = workers.map((worker) => liveWorkerStatus(worker, statuses));
   const workerRunning = workerStatuses.includes('running');
@@ -86,10 +88,10 @@ export function AgentPresence({ activityActive, onActivityToggle }: AgentPresenc
             onClick={onActivityToggle}
             className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
           >
-            <AuraLoop state={state} />
+            <AuraLoop state={state} still={still} />
           </button>
         ) : (
-          <AuraLoop state={state} />
+          <AuraLoop state={state} still={still} />
         )}
       </span>
       <span className="aura-presence__line flex min-w-0 items-center gap-1.5 text-[0.75rem] leading-tight text-text-muted">

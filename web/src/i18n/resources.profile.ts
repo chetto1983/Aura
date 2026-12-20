@@ -36,6 +36,10 @@ export const profileEn = {
       defaultNotify: 'Used when you do not name a channel. Aura says which channel it used.',
     },
     defaultNotify: profileDefaultNotifyEn,
+    animate: {
+      heading: 'Animate Aura',
+      hint: "Stops Aura's animations in the chat.",
+    },
     actions: {
       save: 'Save profile',
     },
@@ -78,6 +82,10 @@ export const profileIt = {
       defaultNotify: 'Si usa quando non indichi un canale. Aura dice quale ha usato.',
     },
     defaultNotify: profileDefaultNotifyIt,
+    animate: {
+      heading: 'Anima Aura',
+      hint: 'Ferma le animazioni di Aura nella chat.',
+    },
     actions: {
       save: 'Salva profilo',
     },

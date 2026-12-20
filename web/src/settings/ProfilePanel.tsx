@@ -16,7 +16,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { setAnimate, useAnimateAura } from '@/theme/animate';
 
 // ProfilePanel is where the operator profile becomes editable.
 //
@@ -275,7 +277,25 @@ export function ProfilePanel() {
           <AlertDescription>{t('profile.saveError', { message: saveError })}</AlertDescription>
         </Alert>
       ) : null}
+
+      <ProfileAnimate />
     </section>
+  );
+}
+
+/** A choice of this browser, not of the profile: it applies at once and is not saved with it. */
+function ProfileAnimate() {
+  const { t } = useTranslation();
+  const id = useId();
+  const animate = useAnimateAura();
+  return (
+    <div className="flex items-center justify-between gap-4 border-t border-border pt-4">
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={id}>{t('profile.animate.heading')}</Label>
+        <p className="text-[13px] text-text-muted">{t('profile.animate.hint')}</p>
+      </div>
+      <Switch id={id} checked={animate} onCheckedChange={setAnimate} />
+    </div>
   );
 }
 

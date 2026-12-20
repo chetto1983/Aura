@@ -8,6 +8,7 @@ import { AgentPresence } from './AgentPresence';
 import { IDLE_CHAT_ACTIVITY, usePublishChatActivity, type ChatActivity } from './chatActivity';
 import { ChatActivityProvider } from './ChatActivityProvider';
 import { BEAT_MS } from './presenceState';
+import { setAnimate } from '@/theme/animate';
 
 function Chat(props: ChatActivity) {
   usePublishChatActivity(props);
@@ -51,6 +52,7 @@ describe('AgentPresence', () => {
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
   });
   afterEach(() => {
+    localStorage.removeItem('aura.animate');
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -62,6 +64,22 @@ describe('AgentPresence', () => {
     expect(screen.getByRole('status').className).toContain('sr-only');
     const name = screen.getByText('Aura');
     expect(name.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('stills the disc when Anima Aura is off', () => {
+    const { rerender } = render(view({}));
+    expect(document.querySelector('.aura-loop video[src]')).not.toBeNull();
+    act(() => {
+      setAnimate(false);
+    });
+    expect(document.querySelector('.aura-loop video[src]')).toBeNull();
+    expect(poster()).toBe(PRESENCE_LOOPS.idle.poster);
+    rerender(view({ running: true }));
+    expect(document.querySelector('.aura-loop video[src]')).toBeNull();
+    act(() => {
+      setAnimate(true);
+    });
+    expect(document.querySelector('.aura-loop video[src]')).not.toBeNull();
   });
 
   it('renders the 3D loop of the state', () => {
