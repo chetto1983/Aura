@@ -72,7 +72,8 @@ async function render(browser, port, lang) {
 
 (async () => {
   const server = await serve();
-  const browser = await chromium.launch();
+  // Falls back to the installed Chrome when Playwright's own Chromium build is missing.
+  const browser = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }));
   try {
     for (const lang of ['it', 'en']) {
       const html = await render(browser, server.address().port, lang);
