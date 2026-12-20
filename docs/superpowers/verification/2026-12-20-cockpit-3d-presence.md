@@ -123,3 +123,43 @@ The turn was an `[aura-misura]` mail to test@example.com, declined with **Rifiut
 - **Other tabs:** they were not checked; the `storage` event is optional by design.
 - **The 0.7 s idle** before the card is measured, not fixed.
 - **Parked questions** (ask_user) were not driven. They also end in an interrupt, so they get no beat by the same rule.
+
+# Task 3 — live check on the lab VM (2026-12-20)
+
+**Commits:**
+- 8b90bcf9b: hold `working` while a parked run waits for its card.
+- f279b1108: the sweep of the minor findings.
+- 4e162fc8d: dist built from a clean archive of 48b9126b0.
+
+**Deploy:** `bash scripts/lab_vm_deploy.sh aura`, reported as `aura health=healthy image=aura:lab-4e162fc8d`. The image also carries aura-c9's 0d78265fa and migration 0185, with their agreement.
+
+## Approval card, after the hold
+
+The turn was an `[aura-misura]` mail to test@example.com, declined with **Rifiuta**. Nothing was sent. The disc was sampled every 100 ms.
+
+| t (s) | Front video | Status |
+|---|---|---|
+| 9.61 | working | "Sto lavorando…" |
+| 16.70 → 16.81 | working → awaiting-approval | "Aspetto la tua approvazione". There is no idle frame in between. |
+| 30.90 | working | after Rifiuta |
+| 32.70 | success | "Fatto" |
+| 34.30 → 38.30 | idle | played once, then paused |
+
+The 0.7 s idle measured after Task 2 is gone.
+
+## Header width (same-origin iframe)
+
+| Viewport | Disc x | First control x | scrollWidth |
+|---|---|---|---|
+| 390 | 174–216 | 239 | 390 |
+| 360 | 159–201 | 209 | 360 |
+| 300 | 139–181 | **169** (overlap) | **320** |
+
+- At 360 and 390 the disc and the controls stay clear of each other.
+- At 300, below the spec's 360 floor, the voice button overlaps the disc and the row overflows by 20 px. Minor 6 (`min-w-0`) stays open, and the operator is told.
+
+## What the Task 3 run does NOT prove
+
+- **The 360 px Playwright spec** (`web/e2e/displays.spec.ts`) has not run yet; CI runs it on the push.
+- **A parked question** (ask_user) was not driven.
+- **The 5 s fallback** for a card that never arrives is covered by unit tests only.
