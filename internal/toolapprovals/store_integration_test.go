@@ -109,7 +109,7 @@ func (f *fixture) input(seq, index int, callID string) Input {
 		ExecuteArgs: json.RawMessage(`{"command": "rm -rf build"}`), Fingerprint: strings.Repeat("a", 64),
 		Binding: "tracked-cwd:/workspace/proj", RanNote: "in /workspace/proj", Brief: "rm -rf build",
 		GrantTool: "shell_exec", GrantAction: "exec",
-		Title: "Esegui un comando — «build» ✓", Recipients: "me@example.com, ••••",
+		Title: "Esegui uno script — «build» ✓", Recipients: "me@example.com, ••••",
 	}
 }
 
