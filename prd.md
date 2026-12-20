@@ -5606,8 +5606,9 @@ calendar and contacts, so the `aura-pim-mcp` sidecar, its calendar recipe, its w
 its container, volume, CI jobs and scripts are gone
 (`docs/superpowers/plans/2026-12-19-remove-the-pim.md`, from the spec
 `docs/superpowers/specs/2026-12-02-gofer-replaces-pim-design.md` §8). Tasks 1-3 were each checked on
-the lab VM through the running agent and the cockpit before the next one started; the machines'
-part (Task 4) is not yet:
+the lab VM through the running agent and the cockpit before the next one started, and Task 4
+through the cockpit's "Aggiorna subito" on the same VM
+(`docs/superpowers/verification/2026-12-19-remove-the-pim.md`):
 - **Provider apps.** They are saved at `/api/mail/provider-apps` and handed to Gofer;
   `/api/connect/pim/accounts` and `/api/connect/pim/providers` answer `404`. A Google sign-in
   from Posta reached Google's account chooser through the relay with no redirect mismatch, and
@@ -5631,12 +5632,13 @@ part (Task 4) is not yet:
   each only when present, so a second run does nothing (the operator decided on 2026-12-19
   that the volume goes with the container). Whatever docker refuses (an image or a volume still
   in use) is logged and retried on the next update; the update goes on. The `AURA_PIM_*` keys
-  leave `.env` with the other retired keys.
+  leave `.env` with the other retired keys. Measured on the lab VM on 2026-12-20: the update to
+  edge `df026102a` logged the image and the volume removed and ended healthy. Afterwards no
+  container, volume or image named for the PIM was left, and the first mail-alert run completed.
 
 What this does not prove:
-- the updater's removal on a real machine. Only `scripts/aura_update_pim_retire_test.sh` and
-  `scripts/aura_image_update_test.sh` drive it, with docker stubbed, until the VM takes an update
-  with it;
+- the removal on any machine but the lab VM. The mini PC was not checked, by the operator's
+  decision;
 - that an appliance which never updated has lost its PIM: it keeps the PIM's container, volume
   and image until its updater runs this release;
 - an appliance that skipped updates, which would meet `retire_pim` straight from a release that
