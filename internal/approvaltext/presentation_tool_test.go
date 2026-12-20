@@ -149,3 +149,41 @@ func cardParams(key, subject, value string) map[string]string {
 	params[subject] = value
 	return params
 }
+
+func TestCardArgsIsTheGatewayCardsArgumentsOnly(t *testing.T) {
+	t.Parallel()
+	stored := func(p Presentation) json.RawMessage {
+		raw, err := ToolApprovalContext("tool", p)
+		if err != nil {
+			t.Fatalf("ToolApprovalContext: %v", err)
+		}
+		return raw
+	}
+	multiline := Presentation{Key: GatewayKey, Params: map[string]string{
+		"tool": "mail__send_message", "risk": "external_send", "args": "to: me@example.com\nbody: ciao\n  è tutto\npassword: ••••",
+	}}
+	none := Presentation{Key: GatewayKey, Params: map[string]string{"tool": "t", "risk": "r", "args": "(none)"}}
+	shell := Presentation{Key: ShellKey, Params: map[string]string{"cwd": "/workspace", "command": "rm -rf x", "digest": "abc"}}
+	forged, err := json.Marshal(map[string]any{"type": "ask_user", "approval_presentation": multiline})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct {
+		raw  json.RawMessage
+		want string
+	}{
+		"a gateway card":                      {stored(multiline), multiline.Params["args"]},
+		"a gateway card with no arguments":    {stored(none), ""},
+		"another card":                        {stored(shell), ""},
+		"a card in a context of another type": {forged, ""},
+		"a context that is not JSON":          {json.RawMessage(`{not json`), ""},
+		"no context":                          {nil, ""},
+		"a card that is not valid":            {json.RawMessage(`{"type":"tool_approval","approval_presentation":{"key":"approval.gateway.mutation","params":{"args":"x"}}}`), ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := CardArgs(tc.raw); got != tc.want {
+				t.Fatalf("CardArgs = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

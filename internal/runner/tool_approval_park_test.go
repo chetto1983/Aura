@@ -29,6 +29,7 @@ type parkFixtureTool struct {
 	spec  tools.Spec
 	onRun func()
 	block bool
+	fail  error
 }
 
 func (p *parkFixtureTool) Spec() tools.Spec { return p.spec }
@@ -40,6 +41,9 @@ func (p *parkFixtureTool) Execute(ctx context.Context, _ json.RawMessage) (tools
 	if p.block {
 		<-ctx.Done()
 		return tools.ToolResult{}, ctx.Err()
+	}
+	if p.fail != nil {
+		return tools.ToolResult{}, p.fail
 	}
 	return tools.ToolResult{Preview: "ran " + p.spec.Name}, nil
 }
@@ -446,5 +450,15 @@ func TestParkedCallRecordKeepsTheCardsTitleAndRecipients(t *testing.T) {
 	}
 	if rec := parkedCallRecord("id", pause, &agent.ParkedApproval{ToolName: "skill_manage"}); rec.Title != "" || rec.Recipients != "" {
 		t.Errorf("an approval with no title records %q, %q", rec.Title, rec.Recipients)
+	}
+}
+
+// A title is a display string: a NUL or a byte that is not UTF-8, which Postgres text refuses, is
+// dropped before the cut, so a server's odd title never fails the park of its tool.
+func TestParkedCallRecordDropsWhatPostgresTextRefuses(t *testing.T) {
+	pause := askuser.InsertParams{Token: "tok", ConversationID: "conv", ToolCallID: "call"}
+	a := &agent.ParkedApproval{ToolName: "mail__send_message", Title: "Send\x00 a \xffmessage", Recipients: "me@example.com\x00"}
+	if rec := parkedCallRecord("id", pause, a); rec.Title != "Send a message" || rec.Recipients != "me@example.com" {
+		t.Errorf("title, recipients = %q, %q; want them without the NUL and the stray byte", rec.Title, rec.Recipients)
 	}
 }

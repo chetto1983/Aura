@@ -940,6 +940,7 @@ type AuraToolApprovals struct {
 	FinishedAt         pgtype.Timestamptz `json:"finished_at"`
 	Title              string             `json:"title"`
 	Recipients         string             `json:"recipients"`
+	Failed             bool               `json:"failed"`
 }
 
 // Append-only tool invocation ledger: start/end facts for dispatched tools with args, timestamps, status, bytes, sidecar path, exit code, and typed metadata.

@@ -244,7 +244,7 @@ func (r *Runner) persistToolTurnEvent(ctx context.Context, tr *turnTracker, ti *
 		}
 		var err error
 		if call.recordID != "" {
-			err = r.settleApprovedCall(ctx, call, turn, ti.Refused || ti.Held)
+			err = r.settleApprovedCall(ctx, call, turn, ti.Refused || ti.Held, ti.Error != "")
 		} else {
 			err = r.Conv.AppendTurn(ctx, turn)
 		}

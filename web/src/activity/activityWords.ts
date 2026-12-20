@@ -50,7 +50,13 @@ function approvalWords(row: ActivityRow): ApprovalWords {
   switch (row.status) {
     case 'accepted':
     case 'done':
-      return { word: 'activity.approval.accepted', line: scopeLine, tone: 'ok' };
+      return row.failed === true
+        ? {
+            word: 'activity.approval.accepted',
+            line: [...scopeLine, 'activity.approval.failed'],
+            tone: 'failed',
+          }
+        : { word: 'activity.approval.accepted', line: scopeLine, tone: 'ok' };
     case 'running':
       return {
         word: 'activity.approval.accepted',
@@ -127,15 +133,42 @@ export function grantTitle(grant: ApprovalGrant): string {
   return present(grant.title) ? grant.title : grant.tool;
 }
 
+function contains(text: string, part: string): boolean {
+  return text.toLowerCase().includes(part.toLowerCase());
+}
+
+/** Whether text is nothing but the parts, joined by spaces or punctuation. */
+function joinOf(text: string, parts: readonly string[]): boolean {
+  const rest = parts.reduce((left, part) => (part === '' ? left : left.replace(part, '')), text);
+  return /^[\s\p{P}]*$/u.test(rest);
+}
+
 /**
- * A grant's line: what it covers past the tool, when that says more than its name, then that it
- * is always allowed and since when.
+ * A grant's line: what it covers past its tool and its title, only when that says more than they
+ * do, then that it is always allowed and since when. The subject is the tool and the action joined
+ * on the server, so it shows only when it is something else.
  */
 export function grantLine(grant: ApprovalGrant, since: string, t: TFunction): string {
-  const covers = [grant.action, grant.subject].filter(
-    (part, i, parts) => part !== '' && part !== grant.tool && parts.indexOf(part) === i,
-  );
+  const named = [grant.tool, grantTitle(grant)];
+  const covers = [
+    grant.action !== '' && !named.some((name) => contains(name, grant.action)) ? grant.action : '',
+    joinOf(grant.subject, [grant.tool, grant.action]) ? '' : grant.subject,
+  ].filter((part) => part !== '');
   return [...covers, t('activity.grantAlways'), t('activity.grantSince', { date: since })].join(
     ' · ',
   );
+}
+
+/**
+ * A grant's name on its Revoca button: its title, and its subject past that title when another
+ * grant shares the title, so every button names one grant.
+ */
+export function grantName(grant: ApprovalGrant, grants: readonly ApprovalGrant[]): string {
+  const title = grantTitle(grant);
+  const shared = grants.filter((other) => grantTitle(other) === title).length > 1;
+  if (!shared) return title;
+  const subject = grant.subject.startsWith(`${title} `)
+    ? grant.subject.slice(title.length + 1)
+    : grant.subject;
+  return `${title} · ${subject}`;
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
 )
@@ -228,12 +229,15 @@ func (s *Store) Running(ctx context.Context, ownerID string) ([]Record, error) {
 	})
 }
 
-// Decided is a decided card as the Activity panel shows it: no arguments, no fingerprint. Scope is
-// set only on a card that was accepted.
+// Decided is a decided card as the Activity panel shows it: no raw arguments, no fingerprint.
+// Scope is set only on a card that was accepted. Details is the arguments the card showed, masked
+// as it masked them, "" when its pause is gone or it was not a gateway card. Failed is a done call
+// whose tool returned an error.
 type Decided struct {
-	ID, ConversationID, ToolName, Brief, Scope, Title, Recipients string
-	Status                                                        Status
-	DecidedAt                                                     time.Time
+	ID, ConversationID, ToolName, Brief, Scope, Title, Recipients, Details string
+	Status                                                                 Status
+	DecidedAt                                                              time.Time
+	Failed                                                                 bool
 }
 
 // DecidedBetween returns the owner's cards decided in [from, to), oldest decision first.
@@ -256,7 +260,8 @@ func (s *Store) DecidedBetween(ctx context.Context, ownerID string, from, to tim
 			decided = append(decided, Decided{
 				ID: row.ID.String(), ConversationID: row.ConversationID.String(), ToolName: row.ToolName,
 				Brief: row.Brief, Scope: row.ApprovalScope.String, Title: row.Title, Recipients: row.Recipients,
-				Status: Status(row.Status), DecidedAt: row.DecidedAt.Time,
+				Details: approvaltext.CardArgs(row.ResumeContext), Status: Status(row.Status),
+				DecidedAt: row.DecidedAt.Time, Failed: row.Failed,
 			})
 		}
 		return nil
@@ -270,14 +275,22 @@ func (s *Store) DecidedBetween(ctx context.Context, ownerID string, from, to tim
 // TransitionTx moves one record from one state to the next, if the state table has that move
 // and the record is still in from.
 func (s *Store) TransitionTx(ctx context.Context, q *sqlc.Queries, id string, from, to Status) error {
-	if !allowed(from, to) {
+	return s.FinishTx(ctx, q, id, from, to, false)
+}
+
+// FinishTx is TransitionTx for the end of a call, recording in the same move whether its tool
+// returned an error. Only a call that ran to done can have failed.
+func (s *Store) FinishTx(ctx context.Context, q *sqlc.Queries, id string, from, to Status, failed bool) error {
+	if !allowed(from, to) || (failed && to != StatusDone) {
 		return ErrUnavailable
 	}
 	key, err := parseKey(id)
 	if err != nil {
 		return err
 	}
-	n, err := q.TransitionToolApproval(ctx, sqlc.TransitionToolApprovalParams{ID: key, FromStatus: string(from), ToStatus: string(to)})
+	n, err := q.TransitionToolApproval(ctx, sqlc.TransitionToolApprovalParams{
+		ID: key, FromStatus: string(from), ToStatus: string(to), Failed: failed,
+	})
 	if err != nil {
 		return fmt.Errorf("transition tool approval %s %s -> %s: %w", id, from, to, err)
 	}

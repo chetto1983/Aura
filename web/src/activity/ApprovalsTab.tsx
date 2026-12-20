@@ -9,6 +9,7 @@ import type { ActivityRow, ActivitySnapshot } from './activityApi';
 import { DaySection, Entry, Section, SnapshotStatus } from './ActivityParts';
 import {
   grantLine,
+  grantName,
   grantTitle,
   rowLine,
   rowTitle,
@@ -30,7 +31,10 @@ function sinceOf(at: string, language: string, timeZone: string | undefined): st
   }).format(new Date(at));
 }
 
-/** A decided card: its words, linked to its chat, and its masked arguments on expand. */
+/**
+ * A decided card: its words, linked to its chat, and on expand the arguments the card showed, one
+ * per line, or the brief when the card kept none.
+ */
 function ApprovalEntry({
   row,
   timeZone,
@@ -43,7 +47,7 @@ function ApprovalEntry({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const detailsId = useId();
-  const brief = row.brief ?? '';
+  const details = row.details === undefined || row.details === '' ? (row.brief ?? '') : row.details;
   return (
     <Entry
       led={TONE_LED[rowTone(row)]}
@@ -54,7 +58,7 @@ function ApprovalEntry({
         ? {}
         : { href: `/c/${encodeURIComponent(row.conversationId)}` })}
     >
-      {brief === '' ? null : (
+      {details === '' ? null : (
         <>
           <Button
             type="button"
@@ -74,7 +78,7 @@ function ApprovalEntry({
               id={detailsId}
               className="whitespace-pre-wrap break-words font-mono text-[12px] text-text-muted"
             >
-              {brief}
+              {details}
             </p>
           ) : null}
         </>
@@ -85,21 +89,22 @@ function ApprovalEntry({
 
 function GrantEntry({
   grant,
+  name,
   since,
   disabled,
   onRevoke,
 }: {
   readonly grant: ApprovalGrant;
+  readonly name: string;
   readonly since: string;
   readonly disabled: boolean;
   readonly onRevoke: () => void;
 }) {
   const { t } = useTranslation();
-  const name = grantTitle(grant);
   return (
     <li className="flex items-center justify-between gap-2 py-1.5">
       <div className="min-w-0">
-        <p className="break-words text-[14px] font-medium text-text">{name}</p>
+        <p className="break-words text-[14px] font-medium text-text">{grantTitle(grant)}</p>
         <p className="break-words text-[13px] text-text-muted">{grantLine(grant, since, t)}</p>
       </div>
       <Button
@@ -141,6 +146,7 @@ function GrantsSection({ timeZone }: { readonly timeZone: string | undefined }) 
           <GrantEntry
             key={`${grant.tool} ${grant.action}`}
             grant={grant}
+            name={grantName(grant, grants)}
             since={sinceOf(grant.granted_at, i18n.language, timeZone)}
             disabled={revoke.isPending}
             onRevoke={() => {

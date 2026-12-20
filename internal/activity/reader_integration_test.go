@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
@@ -166,5 +167,83 @@ func TestSnapshotApprovalsTwoIdentities(t *testing.T) {
 	}
 	if n := seed.count(a, `SELECT count(*) FROM aura.tool_approvals WHERE pause_token = $1`, tokenB); n != 0 {
 		t.Errorf("A sees B's card through RLS")
+	}
+}
+
+// pause writes the card's pause row with its resume context, as the runner's park does.
+func (s *approvalSeed) pause(owner, conv, token string, resume json.RawMessage) {
+	s.exec(owner, `INSERT INTO aura.paused_states (token, conversation_id, kind, question, tool_call_id, resume_context)
+		VALUES ($1, $2, 'approval', 'Approvi?', 'call', $3)`, token, conv, resume)
+}
+
+func cardContext(t *testing.T, p approvaltext.Presentation) json.RawMessage {
+	t.Helper()
+	raw, err := approvaltext.ToolApprovalContext("mail_send", p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+// The outcome of an accepted call and the card's own arguments survive the decision and come back
+// as stored: a failed call reads failed, its multi-line unicode arguments one per line with the
+// mask kept; a card whose pause is gone, or that is not a gateway card, has no details.
+func TestSnapshotApprovalOutcomeAndDetailsRoundTrip(t *testing.T) {
+	pool := pgtest.MigratedPool(t)
+	ctx := context.Background()
+	seed := &approvalSeed{t: t, ctx: ctx, pool: pool, store: toolapprovals.NewStore(pool)}
+	owner := pgtest.SeedIdentity(t, pool, "activity-outcome")
+	conv := seed.conversation(owner)
+	loc, err := time.LoadLocation("Europe/Rome")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, loc)
+	today, _ := Days(now, loc)
+
+	args := "to: José <jose@example.com>\nsubject: «prova» ✉\nbody: prima riga\n  seconda riga — fine\npassword: ••••"
+	failedToken := seed.park(owner, conv)
+	seed.pause(owner, conv, failedToken, cardContext(t, approvaltext.Presentation{Key: approvaltext.GatewayKey,
+		Params: map[string]string{"tool": "mail_send", "risk": "external_send", "args": args}}))
+	failedID := seed.decide(owner, failedToken, toolapprovals.StatusAccepted, "once", today.From.Add(time.Hour))
+	if err := seed.store.Transition(ctx, owner, failedID, toolapprovals.StatusAccepted, toolapprovals.StatusRunning); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.WithIdentityTx(ctx, pool, owner, func(q *sqlc.Queries) error {
+		return seed.store.FinishTx(ctx, q, failedID, toolapprovals.StatusRunning, toolapprovals.StatusDone, true)
+	}); err != nil {
+		t.Fatalf("finish as failed: %v", err)
+	}
+	prunedID := seed.decide(owner, seed.park(owner, conv), toolapprovals.StatusDeclined, "", today.From.Add(2*time.Hour))
+	shellToken := seed.park(owner, conv)
+	seed.pause(owner, conv, shellToken, cardContext(t, approvaltext.Presentation{Key: approvaltext.ShellKey,
+		Params: map[string]string{"cwd": "/workspace", "command": "rm -rf x", "digest": "abc"}}))
+	shellID := seed.decide(owner, shellToken, toolapprovals.StatusDeclined, "", today.From.Add(3*time.Hour))
+
+	snap, err := Reader{
+		Scheduler: cron.New(pool), Approvals: seed.store,
+		Zone: func(context.Context, string) *time.Location { return loc }, Now: func() time.Time { return now },
+	}.Snapshot(ctx, owner)
+	if err != nil {
+		t.Fatalf("Snapshot: %v", err)
+	}
+	rows := map[string]Row{}
+	for _, row := range snap.Days[0].Approvals {
+		rows[row.ID] = row
+	}
+	if got := rows[failedID]; got.Status != "done" || !got.Failed || got.Details != args {
+		t.Errorf("failed card = %s, failed %v, details %q; want done, failed, %q", got.Status, got.Failed, got.Details, args)
+	}
+	for _, id := range []string{prunedID, shellID} {
+		if got := rows[id]; got.Failed || got.Details != "" || got.Brief == "" {
+			t.Errorf("card %s = failed %v, details %q, brief %q; want no details and the brief to fall back to", id, got.Failed, got.Details, got.Brief)
+		}
+	}
+	err = db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE aura.tool_approvals SET failed = true WHERE id = $1`, prunedID)
+		return err
+	})
+	if err == nil || !strings.Contains(err.Error(), "tool_approvals_failed_is_done") {
+		t.Errorf("marking a declined card failed = %v, want the CHECK to refuse it", err)
 	}
 }

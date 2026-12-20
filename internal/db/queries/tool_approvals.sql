@@ -20,9 +20,11 @@ WHERE pause_token = @pause_token
 RETURNING *;
 
 -- name: TransitionToolApproval :execrows
--- A compare-and-set move; the Go side admits only the pairs of the state table.
+-- A compare-and-set move; the Go side admits only the pairs of the state table. failed is set by
+-- the same move that ends a call, so the outcome lands with the state or not at all.
 UPDATE aura.tool_approvals
 SET status = @to_status::text,
+    failed = @failed::boolean,
     decided_at = COALESCE(decided_at, now()),
     started_at = CASE WHEN @to_status::text = 'running' THEN now() ELSE started_at END,
     finished_at = CASE WHEN @to_status::text IN ('accepted', 'running') THEN finished_at ELSE now() END
@@ -82,12 +84,18 @@ WHERE id = @id
   AND status = 'accepted';
 
 -- name: ListDecidedToolApprovals :many
--- The Activity panel's decided cards in [from, to). The columns are named: execute_args may hold
--- message content and the panel shows none of it. RLS scopes the read too; the identity filter is
--- the explicit predicate on top.
-SELECT id, conversation_id, tool_name, brief, status, approval_scope, decided_at, title, recipients
-FROM aura.tool_approvals
-WHERE identity_id = @identity_id
-  AND decided_at >= @from_time
-  AND decided_at < @to_time
-ORDER BY decided_at, id;
+-- The Activity panel's decided cards in [from, to). The columns are named: execute_args is the raw
+-- call, unmasked, and is never read here. What the panel shows of the arguments is the card's own
+-- rendering, writeOnly values masked, kept in the card's pause (resume_context); a pause purged by
+-- the operator (CleanupResumedOlderThan) leaves NULL and the panel falls back to the brief. RLS
+-- scopes both tables too; the identity filters are the explicit predicates on top.
+SELECT ta.id, ta.conversation_id, ta.tool_name, ta.brief, ta.status, ta.approval_scope, ta.decided_at,
+       ta.title, ta.recipients, ta.failed, ps.resume_context
+FROM aura.tool_approvals ta
+LEFT JOIN aura.paused_states ps
+  ON ps.token = ta.pause_token
+ AND ps.identity_id = ta.identity_id
+WHERE ta.identity_id = @identity_id
+  AND ta.decided_at >= @from_time
+  AND ta.decided_at < @to_time
+ORDER BY ta.decided_at, ta.id;

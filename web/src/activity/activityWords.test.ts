@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ApprovalGrant } from '../approvals/useApprovalGrants';
 import i18n from '../i18n/i18n';
 import type { ActivityRow } from './activityApi';
-import { grantLine, grantTitle, rowLine, rowTitle, rowTone } from './activityWords';
+import { grantLine, grantName, grantTitle, rowLine, rowTitle, rowTone } from './activityWords';
 
 const t = i18n.getFixedT('it');
 
@@ -75,6 +75,22 @@ describe('activityWords for a decided approval', () => {
     expect(rowTitle(row, t)).toBe('Send a message · a me@example.com');
     expect(rowLine(row, t)).toBe(line);
     expect(rowTone(row)).toBe('ok');
+  });
+
+  it.each(['done', 'accepted'])(
+    'shows an accepted call %s whose tool failed as not succeeded, in the failed tone',
+    (status) => {
+      const row = card({ status, scope: 'once', failed: true });
+      expect(rowLine(row, t)).toBe('Approvata · solo questa volta · non riuscita');
+      expect(rowTone(row)).toBe('failed');
+      expect(rowLine(row, i18n.getFixedT('en'))).toBe('Approved · just this once · failed');
+    },
+  );
+
+  it('never calls failed a card that did not run, whatever the wire says', () => {
+    const row = card({ status: 'declined', failed: true });
+    expect(rowLine(row, t)).toBe('Rifiutata');
+    expect(rowTone(row)).toBe('neutral');
   });
 
   it('shows a call still running after its accept, with its scope', () => {
@@ -155,7 +171,9 @@ describe('activityWords for a standing grant', () => {
     expect(grantTitle(grant({}))).toBe('mail__send_message');
   });
 
-  it('adds only the parts that say more than the tool name', () => {
+  // Ledger S2: the subject is the tool and the action joined, so it never says more than they do;
+  // an action already in the tool's name or the card's title is not repeated.
+  it('adds only the parts that say more than the tool name and the title', () => {
     expect(grantLine(grant({}), '20 dic 2026', t)).toBe('sempre consentito · dal 20 dic 2026');
     expect(
       grantLine(
@@ -163,6 +181,35 @@ describe('activityWords for a standing grant', () => {
         'x',
         t,
       ),
-    ).toBe('delete · skill_manage delete · sempre consentito · dal x');
+    ).toBe('delete · sempre consentito · dal x');
+    expect(
+      grantLine(grant({ tool: 'mail_send', action: 'send', subject: 'mail_send send' }), 'x', t),
+    ).toBe('sempre consentito · dal x');
+    expect(
+      grantLine(
+        grant({ tool: 'mail', action: 'archive', subject: 'mail archive', title: 'Archive mail' }),
+        'x',
+        t,
+      ),
+    ).toBe('sempre consentito · dal x');
+    expect(
+      grantLine(grant({ tool: 'mail', action: '', subject: 'mail · all folders' }), 'x', t),
+    ).toBe('mail · all folders · sempre consentito · dal x');
+  });
+
+  // Ledger S3: two grants with one title get Revoca names that tell them apart.
+  it('names a grant by its subject too when another grant shares its title', () => {
+    const rm = grant({
+      tool: 'shell_exec',
+      action: 'rm -rf build',
+      subject: 'shell_exec rm -rf build',
+    });
+    const mv = grant({ tool: 'shell_exec', action: 'mv a b', subject: 'shell_exec mv a b' });
+    const mail = grant({ title: 'Send a message' });
+    expect([rm, mv, mail].map((g, _i, all) => grantName(g, all))).toEqual([
+      'shell_exec · rm -rf build',
+      'shell_exec · mv a b',
+      'Send a message',
+    ]);
   });
 });

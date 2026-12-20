@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/approvaltext"
@@ -76,8 +77,15 @@ func parkedCallRecord(identityID string, pause askuser.InsertParams, a *agent.Pa
 		Brief:   utf8cut.RunePrefix(approvaltext.Brief(a.Presentation), recordBriefRunes),
 		Binding: utf8cut.RunePrefix(a.Binding, recordNoteRunes), RanNote: utf8cut.RunePrefix(a.RanNote, recordNoteRunes),
 		GrantTool: a.SubjectTool, GrantAction: a.SubjectAction,
-		Title: utf8cut.RunePrefix(a.Title, recordLineRunes), Recipients: utf8cut.RunePrefix(a.Recipients, recordLineRunes),
+		Title: recordLine(a.Title), Recipients: recordLine(a.Recipients),
 	}
+}
+
+// recordLine is a title or a recipients line as the record keeps it: a display string, so what
+// Postgres text refuses (a NUL, a byte that is not UTF-8) is dropped rather than failing the park
+// round of every call of that tool, then it is cut to the column's bound.
+func recordLine(s string) string {
+	return utf8cut.RunePrefix(strings.ReplaceAll(strings.ToValidUTF8(s, ""), "\x00", ""), recordLineRunes)
 }
 
 // withoutToolApprovalType drops the reserved type from a context the model wrote (D10): a

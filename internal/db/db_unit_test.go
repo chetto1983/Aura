@@ -435,8 +435,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0186 records a parked card's declared title and recipients, a grant's title, and indexes
 	// the decided cards for the Activity panel.
 	// 0187 removes the scheduled tasks' consents to the retired calendar__ tools.
-	if head != 187 {
-		t.Fatalf("MigrationHead=%d, want embedded head 187", head)
+	// 0188 records whether an approved call's tool returned an error.
+	if head != 188 {
+		t.Fatalf("MigrationHead=%d, want embedded head 188", head)
 	}
 }
 

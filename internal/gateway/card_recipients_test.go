@@ -2,7 +2,10 @@ package gateway
 
 import (
 	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 )
@@ -46,5 +49,62 @@ func TestCardRecipientsUnreadableSchemaMasks(t *testing.T) {
 	spec := tools.Spec{Name: "mail__send_message", RecipientFields: []string{"to"}, Parameters: json.RawMessage(`{not json`)}
 	if got := CardRecipients(spec, json.RawMessage(`{"to":"me@example.com"}`)); got != hiddenValue {
 		t.Errorf("CardRecipients = %q, want the mask", got)
+	}
+}
+
+// A field whose card value shows the mask anywhere shows the mask in the history too: an array
+// whose items are writeOnly, or whose positions have schemas the card does not read.
+func TestCardRecipientsMasksWhatTheCardMasks(t *testing.T) {
+	spec := tools.Spec{
+		Name: "mail__send_message", RecipientFields: []string{"to", "cc"},
+		Parameters: json.RawMessage(`{"type":"object","properties":{
+			"to":{"type":"array","items":{"type":"string","writeOnly":true}},
+			"cc":{"type":"array","prefixItems":[{"type":"string"}]}}}`),
+	}
+	for args, want := range map[string]string{
+		`{"to":["secret@example.com"]}`:                        hiddenValue,
+		`{"cc":["hidden@example.com"]}`:                        hiddenValue,
+		`{"to":["secret@example.com"],"cc":["a@example.com"]}`: hiddenValue,
+		`{"to":[]}`: "",
+	} {
+		if got := CardRecipients(spec, json.RawMessage(args)); got != want {
+			t.Errorf("CardRecipients(%s) = %q, want %q", args, got, want)
+		}
+	}
+}
+
+// A long list is cut by whole recipients within the record's line, the rest counted, and the mask
+// always shows: an address is never cut in half, and a hidden recipient is never dropped first.
+func TestCardRecipientsCutsByWholeRecipients(t *testing.T) {
+	declared := tools.Spec{
+		Name: "mail__send_message", RecipientFields: []string{"to", "bcc"},
+		Parameters: json.RawMessage(`{"type":"object","properties":{
+			"to":{"type":"array","items":{"type":"string"}},
+			"bcc":{"type":"string","writeOnly":true}}}`),
+	}
+	var to []string
+	for i := range 12 {
+		to = append(to, fmt.Sprintf("persona%02d@example.com", i))
+	}
+	list, err := json.Marshal(to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		args string
+		want string
+	}{
+		"shown only": {`{"to":` + string(list) + `}`,
+			strings.Join(to[:5], ", ") + " +7"},
+		"with a hidden one": {`{"to":` + string(list) + `,"bcc":"x@example.com"}`,
+			strings.Join(to[:4], ", ") + ", " + hiddenValue + " +8"},
+		"one too long to show": {`{"to":["` + strings.Repeat("a", 120) + `@example.com"]}`, "+1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := CardRecipients(declared, json.RawMessage(c.args))
+			if got != c.want || utf8.RuneCountInString(got) > recipientsLineRunes {
+				t.Errorf("CardRecipients = %q (%d runes), want %q", got, utf8.RuneCountInString(got), c.want)
+			}
+		})
 	}
 }

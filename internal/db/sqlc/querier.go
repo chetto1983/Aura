@@ -515,9 +515,11 @@ type Querier interface {
 	// Owner-scoped conversation list (Phase 36 MUSR-01): ListConversations restricted to one
 	// identity. identity_id is NOT NULL (0005) so every conversation is attributable.
 	ListConversationsForIdentity(ctx context.Context, arg ListConversationsForIdentityParams) ([]AuraConversations, error)
-	// The Activity panel's decided cards in [from, to). The columns are named: execute_args may hold
-	// message content and the panel shows none of it. RLS scopes the read too; the identity filter is
-	// the explicit predicate on top.
+	// The Activity panel's decided cards in [from, to). The columns are named: execute_args is the raw
+	// call, unmasked, and is never read here. What the panel shows of the arguments is the card's own
+	// rendering, writeOnly values masked, kept in the card's pause (resume_context); a pause purged by
+	// the operator (CleanupResumedOlderThan) leaves NULL and the panel falls back to the brief. RLS
+	// scopes both tables too; the identity filters are the explicit predicates on top.
 	ListDecidedToolApprovals(ctx context.Context, arg ListDecidedToolApprovalsParams) ([]ListDecidedToolApprovalsRow, error)
 	// The conversation id lives in payload because D-01 reused the generic ingestion queue.
 	// identity_id provides tenant isolation; child_id is optional so targeted reads do
@@ -960,7 +962,8 @@ type Querier interface {
 	// counted day rather than going back.
 	TakeMailAlertModelCall(ctx context.Context, arg TakeMailAlertModelCallParams) (int32, error)
 	TouchTelegramLastSeen(ctx context.Context, telegramUserID int64) error
-	// A compare-and-set move; the Go side admits only the pairs of the state table.
+	// A compare-and-set move; the Go side admits only the pairs of the state table. failed is set by
+	// the same move that ends a call, so the outcome lands with the state or not at all.
 	TransitionToolApproval(ctx context.Context, arg TransitionToolApprovalParams) (int64, error)
 	// The task's notice lock for the rest of the transaction, or false while another start holds it.
 	// Two-key advisory locks live apart from the scheduler's one-key run claims (claim.go).

@@ -53,6 +53,43 @@ describe('ApprovalsTab', () => {
     expect(screen.queryByText(APPROVAL.brief ?? '')).toBeNull();
   });
 
+  it('shows the card arguments one per line, and the brief when the card kept none', async () => {
+    const details = 'to: ••••\nbody: ciao\n  a presto\nsubject: «prova»';
+    serve(
+      snapshot(
+        {},
+        {
+          approvals: [
+            { ...APPROVAL, details },
+            { ...APPROVAL, id: 'ap-2', brief: '(args: name: x)', at: '2026-12-20T08:00:00Z' },
+            { ...APPROVAL, id: 'ap-3', brief: '', details: 'name: y', at: '2026-12-20T07:00:00Z' },
+          ],
+        },
+      ),
+    );
+    renderPanel();
+    await openApprovals();
+    const toggles = await screen.findAllByRole('button', { name: 'Dettagli' });
+    expect(toggles).toHaveLength(3);
+    toggles.forEach((toggle) => {
+      fireEvent.click(toggle);
+    });
+    const shown = toggles.map(
+      (toggle) => document.getElementById(toggle.getAttribute('aria-controls') ?? '')?.textContent,
+    );
+    expect(shown).toEqual([details, '(args: name: x)', 'name: y']);
+    expect(screen.queryByText(APPROVAL.brief ?? '')).toBeNull();
+  });
+
+  it('says a failed approved call failed', async () => {
+    serve(snapshot({}, { approvals: [{ ...APPROVAL, scope: 'once', failed: true }] }));
+    renderPanel();
+    await openApprovals();
+    expect(
+      await screen.findByText('Approvata · solo questa volta · non riuscita'),
+    ).toBeInTheDocument();
+  });
+
   it('says Niente for a day with no decided card', async () => {
     serve(snapshot());
     renderPanel();
@@ -68,10 +105,24 @@ describe('ApprovalsTab', () => {
     const grants = await screen.findByRole('heading', { name: 'Autorizzazioni attive' });
     const today = screen.getByRole('heading', { name: 'Oggi' });
     expect(grants.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(
-      screen.getByText('send · mail_send send · sempre consentito · dal 20 dic 2026'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('sempre consentito · dal 20 dic 2026')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Revoca Send a message' })).toBeInTheDocument();
+  });
+
+  it('tells apart the Revoca of two grants that share a title', async () => {
+    const shell = { tool: 'shell_exec', granted_at: '2026-12-20T08:00:00Z' };
+    serve(snapshot(), {
+      grants: [
+        { ...shell, action: 'rm -rf build', subject: 'shell_exec rm -rf build' },
+        { ...shell, action: 'mv a b', subject: 'shell_exec mv a b' },
+      ],
+    });
+    renderPanel();
+    await openApprovals();
+    expect(
+      await screen.findByRole('button', { name: 'Revoca shell_exec · rm -rf build' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Revoca shell_exec · mv a b' })).toBeInTheDocument();
   });
 
   it('names a grant made before titles were kept by its tool', async () => {

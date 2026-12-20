@@ -23,6 +23,9 @@ const telegramMessageCap = 4096
 // the card's oggetto.
 const continuationIndent = "  "
 
+// noArgs is the gateway card's args for a call with no arguments.
+const noArgs = "(none)"
+
 // GatewayArg is one argument as the gateway card shows it: its name, one line, and its value,
 // writeOnly values already masked. A value with no name is a call whose arguments are not an
 // object.
@@ -139,7 +142,7 @@ func renderGatewayItalian(params map[string]string) (string, bool) {
 	}
 	tail := b.String()
 	args := params["args"]
-	if args == "(none)" {
+	if args == noArgs {
 		args = "(nessuno)"
 	}
 	room := telegramMessageCap - utf16Len(head) - utf16Len(tail)

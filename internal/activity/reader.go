@@ -80,12 +80,15 @@ func splitAt[T any](items []T, boundary time.Time, at func(T) time.Time) (before
 	return before, after
 }
 
+// approvalRows are the decided cards as rows. Only a call that ran to done can have failed: the
+// panel never says "non riuscita" of a card that did not run, whatever the record holds.
 func approvalRows(decided []toolapprovals.Decided) []Row {
 	rows := make([]Row, 0, len(decided))
 	for _, d := range decided {
 		rows = append(rows, Row{
 			At: d.DecidedAt, Kind: "approval", ID: d.ID, Status: string(d.Status), Scope: d.Scope,
 			Brief: d.Brief, ToolName: d.ToolName, ConversationID: d.ConversationID, Title: d.Title, Recipients: d.Recipients,
+			Details: d.Details, Failed: d.Failed && d.Status == toolapprovals.StatusDone,
 		})
 	}
 	return rows

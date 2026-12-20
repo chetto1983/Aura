@@ -148,7 +148,8 @@ type ResumeCommitter interface {
 	// next and appends the parked call's tool turn, in one tx, the move first: an approved call
 	// that ran gets its result with done, one that will not run its answer with its final state,
 	// and a move another process made first (toolapprovals.ErrUnavailable) appends nothing.
-	CommitParkedOutcome(ctx context.Context, recordID string, from, to toolapprovals.Status, turn conversations.AppendTurnParams) error
+	// failed records, in the same move, that a call which ran to done got an error from its tool.
+	CommitParkedOutcome(ctx context.Context, recordID string, from, to toolapprovals.Status, failed bool, turn conversations.AppendTurnParams) error
 	// HasToolApprovals reports whether the committer holds the record store.
 	HasToolApprovals() bool
 }

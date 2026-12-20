@@ -174,3 +174,41 @@ func TestActivityAPIApprovalRow(t *testing.T) {
 		t.Errorf("run row = %+v, want its id on the wire", run)
 	}
 }
+
+// A failed call and the card's arguments reach the wire: details keeps its lines and its mask,
+// and is redacted like the brief. A row without them carries neither field.
+func TestActivityAPIApprovalFailedAndDetails(t *testing.T) {
+	at := time.Date(2026, 12, 20, 9, 30, 0, 0, time.UTC)
+	details := "to: me@example.com\nbody: ciao\n  dsn postgres://u:detailsecret@db/x\nbcc: ••••"
+	s := NewServer(nil, nil, ServerConfig{})
+	s.SetActivityReader(&fakeActivityReader{snap: activity.Snapshot{
+		TimeZone: "UTC",
+		Days: []activity.Day{{Date: "2026-12-20", Approvals: []activity.Row{
+			{At: at, Kind: "approval", ID: "failed", Status: "done", Scope: "once", Failed: true, Details: details},
+			{At: at, Kind: "approval", ID: "ran", Status: "done", Scope: "once"},
+		}}},
+	}})
+	rec := getActivity(t, s, "/api/activity", "alice")
+	if strings.Contains(rec.Body.String(), "detailsecret") {
+		t.Errorf("a credential in the details reached the wire: %s", rec.Body.String())
+	}
+	var body struct {
+		Days []struct {
+			Approvals []map[string]any `json:"approvals"`
+		} `json:"days"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("body is not JSON: %v", err)
+	}
+	failed, ran := body.Days[0].Approvals[0], body.Days[0].Approvals[1]
+	got, _ := failed["details"].(string)
+	if failed["failed"] != true || !strings.HasPrefix(got, "to: me@example.com\nbody: ciao\n  dsn postgres://") || !strings.HasSuffix(got, "\nbcc: ••••") {
+		t.Errorf("failed row = %+v", failed)
+	}
+	if _, has := ran["failed"]; has {
+		t.Errorf("a call that ran carries failed: %+v", ran)
+	}
+	if _, has := ran["details"]; has {
+		t.Errorf("a row with no details carries the field: %+v", ran)
+	}
+}

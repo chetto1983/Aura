@@ -42,7 +42,7 @@ func (*scriptedExpiryCommitter) CommitPause(context.Context, conversations.Appen
 	return nil
 }
 
-func (*scriptedExpiryCommitter) CommitParkedOutcome(context.Context, string, toolapprovals.Status, toolapprovals.Status, conversations.AppendTurnParams) error {
+func (*scriptedExpiryCommitter) CommitParkedOutcome(context.Context, string, toolapprovals.Status, toolapprovals.Status, bool, conversations.AppendTurnParams) error {
 	return nil
 }
 

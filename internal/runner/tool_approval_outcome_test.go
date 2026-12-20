@@ -1,0 +1,52 @@
+package runner
+
+import (
+	"context"
+	"testing"
+
+	"github.com/chetto1983/aura/internal/conversations"
+	"github.com/chetto1983/aura/internal/toolapprovals"
+)
+
+// outcomeSpy is the committer that keeps the move and the outcome it was asked to commit.
+type outcomeSpy struct {
+	*openCommitter
+	to     toolapprovals.Status
+	failed bool
+}
+
+func (s *outcomeSpy) CommitParkedOutcome(_ context.Context, _ string, _, to toolapprovals.Status, failed bool, _ conversations.AppendTurnParams) error {
+	s.to, s.failed = to, failed
+	return nil
+}
+
+// Only a call that ran to done can have failed: a refused or held call that carries an error
+// text, or one that never started, ends not_run and never failed, which the record's CHECK would
+// refuse and the store would read as another writer's move.
+func TestOnlyACallThatRanCanFail(t *testing.T) {
+	h := newOpenHarness(t)
+	spy := &outcomeSpy{openCommitter: h.r.resumeCommitter.(*openCommitter)}
+	h.r.resumeCommitter = spy
+	turn := conversations.AppendTurnParams{ConversationID: h.convID, ToolCallID: "G"}
+	for name, tc := range map[string]struct {
+		started, notRun, failed bool
+		to                      toolapprovals.Status
+		wantFailed              bool
+	}{
+		"ran, the tool failed":    {true, false, true, toolapprovals.StatusDone, true},
+		"ran clean":               {true, false, false, toolapprovals.StatusDone, false},
+		"refused with an error":   {true, true, true, toolapprovals.StatusNotRun, false},
+		"never started, an error": {false, false, true, toolapprovals.StatusNotRun, false},
+		"held, never started":     {false, true, true, toolapprovals.StatusNotRun, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			call := persistedCall{recordID: "r", started: tc.started}
+			if err := h.r.settleApprovedCall(ownedCtx(), call, turn, tc.notRun, tc.failed); err != nil {
+				t.Fatal(err)
+			}
+			if spy.to != tc.to || spy.failed != tc.wantFailed {
+				t.Fatalf("committed %s, failed %v; want %s, failed %v", spy.to, spy.failed, tc.to, tc.wantFailed)
+			}
+		})
+	}
+}

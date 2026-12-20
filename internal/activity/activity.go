@@ -38,8 +38,8 @@ type Row struct {
 	Status, Summary, LastError                                   string
 	Attempts                                                     int
 	ConversationID, Scope, Brief, ToolName, From, Subject, Cause string
-	Title, Recipients                                            string
-	NotUseful                                                    bool
+	Title, Recipients, Details                                   string
+	NotUseful, Failed                                            bool
 }
 
 // CollapseRetries turns runs, oldest first, into rows. Consecutive failures of one task become

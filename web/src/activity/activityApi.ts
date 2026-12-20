@@ -23,8 +23,12 @@ export interface ActivityRow {
   readonly conversationId?: string;
   /** An approval's scope, set only on an accepted card: `once`, `session` or `always`. */
   readonly scope?: string;
-  /** An approval's masked arguments, written for the model: shown only on expand. */
+  /** An approval's masked arguments, written for the model: shown on expand when details is absent. */
   readonly brief?: string;
+  /** The arguments the card showed, one `key: value` per line, writeOnly values masked. */
+  readonly details?: string;
+  /** An accepted call whose tool then returned an error. */
+  readonly failed?: boolean;
   readonly toolName?: string;
   /** The title the tool's server declares, recorded when the card was parked. */
   readonly title?: string;

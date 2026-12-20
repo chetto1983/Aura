@@ -175,3 +175,34 @@ func TestSnapshotFailsClosedOnStoreError(t *testing.T) {
 		t.Errorf("snapshot = %+v, err = %v; want the error and no partial body", snap, err)
 	}
 }
+
+// A done card whose call failed says so; a card that ran clean, or was never run, never does,
+// whatever the store reports. The card's own arguments ride along for "Dettagli".
+func TestSnapshotMarksOnlyADoneCallAsFailed(t *testing.T) {
+	loc := rome(t)
+	now := time.Date(2026, 12, 20, 10, 0, 0, 0, loc)
+	at := time.Date(2026, 12, 20, 9, 0, 0, 0, loc)
+	details := "to: me@example.com\nbody: ciao\n  a presto"
+	approvals := &fakeApprovals{decided: []toolapprovals.Decided{
+		{ID: "failed", Status: toolapprovals.StatusDone, Scope: "once", Failed: true, Details: details, DecidedAt: at},
+		{ID: "ran", Status: toolapprovals.StatusDone, Scope: "once", DecidedAt: at.Add(time.Minute)},
+		{ID: "declined", Status: toolapprovals.StatusDeclined, Failed: true, DecidedAt: at.Add(2 * time.Minute)},
+		{ID: "accepted", Status: toolapprovals.StatusAccepted, Scope: "once", Failed: true, DecidedAt: at.Add(3 * time.Minute)},
+	}}
+	r := readerAt(&fakeScheduler{}, loc, now)
+	r.Approvals = approvals
+	snap, err := r.Snapshot(context.Background(), "alice")
+	if err != nil {
+		t.Fatalf("Snapshot: %v", err)
+	}
+	failed := map[string]bool{}
+	for _, row := range snap.Days[0].Approvals {
+		failed[row.ID] = row.Failed
+		if row.ID == "failed" && row.Details != details {
+			t.Errorf("details = %q, want the card's arguments as stored", row.Details)
+		}
+	}
+	if want := map[string]bool{"failed": true, "ran": false, "declined": false, "accepted": false}; !reflect.DeepEqual(failed, want) {
+		t.Errorf("failed by card = %v, want %v", failed, want)
+	}
+}
