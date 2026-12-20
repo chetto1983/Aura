@@ -38,7 +38,6 @@ const (
 	// needNone: nothing stops the call. A read-only call gets a decision fact, a write is reserved.
 	needNone needKind = iota
 	needDeniedByPolicy
-	needPerson
 	needNoApprover
 	// needAllowed: an operator's accept or a standing grant already answered the question.
 	needAllowed
@@ -46,10 +45,10 @@ const (
 	needApproval
 )
 
-// refused reports the readings Decide answers with a refusal: a deny policy, a call that needs a
-// person this run has not, and a gated call nobody can approve.
+// refused reports the readings Decide answers with a refusal: a deny policy and a gated call
+// nobody can approve.
 func (k needKind) refused() bool {
-	return k == needDeniedByPolicy || k == needPerson || k == needNoApprover
+	return k == needDeniedByPolicy || k == needNoApprover
 }
 
 type need struct {
@@ -90,8 +89,6 @@ func (g *Gateway) needFor(ctx context.Context, spec tools.Spec, rawArgs json.Raw
 	switch {
 	case n.policy == PolicyDeny:
 		n.kind = needDeniedByPolicy
-	case needsPerson(n.subject) && !personPresent(ctx):
-		n.kind = needPerson
 	case !spec.Mutating:
 		n.kind = needNone
 	case consented && n.policy != PolicyAsk:

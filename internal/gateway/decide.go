@@ -33,26 +33,10 @@ import (
 // destructive-pattern approval in internal/agent/tools, which this predicate never sees.
 func gated(t scoring.RiskTier) bool { return t == scoring.Destructive }
 
-// personActions are the verbs that never stop a conversation and never run without one. A tier
-// cannot say this: Destructive would prompt the person who just asked, and everything below it
-// runs headless. The check reads only the responder, not the profile, because no approval is
-// being asked for: the production clause of gatedNeed is about trusting an approver.
-var personActions = map[grantSubject]bool{
-	{Tool: "mail_watch", Action: "add_rule"}: true,
-	{Tool: "mail_watch", Action: "correct"}:  true,
-}
-
-func needsPerson(subject grantSubject) bool { return personActions[subject] }
-
 // personPresent reports whether the person is in the conversation this call belongs to. A swarm
 // worker spawned from a live turn inherits the turn's responder marker and has nobody on it.
 func personPresent(ctx context.Context) bool {
 	return responderPresent(ctx) && !tools.IsDelegatedDispatch(ctx)
-}
-
-// needsPersonReason is what a headless run's model reads, in the shape of policyDenyReason.
-func needsPersonReason(subject grantSubject) string {
-	return "tool \"" + subject.String() + "\" needs a person in the conversation and this run has none: do not retry it, tell the operator what you would change"
 }
 
 // approvalNotParkedReason is what the model reads for a call that needs the operator and
@@ -96,10 +80,6 @@ func (g *Gateway) Decide(ctx context.Context, spec tools.Spec, rawArgs json.RawM
 		reason := policyDenyReason(n.subject)
 		g.recordDenyFact(ctx, spec, key, tier, reason, map[string]any{"gateway_policy": string(PolicyDeny), "reason": RefusalPolicy})
 		return Verdict{Decision: Deny, Tier: tier, Reason: reason, Refusal: true, RefusalCode: RefusalPolicy}, nil
-	case needPerson:
-		reason := needsPersonReason(n.subject)
-		g.recordDenyFact(ctx, spec, key, tier, reason, map[string]any{"reason": RefusalNeedsPerson})
-		return Verdict{Decision: Deny, Tier: tier, Reason: reason, Refusal: true, RefusalCode: RefusalNeedsPerson}, nil
 	case needNoApprover:
 		// D-03a/b: production identity is never interactive, and a run with nobody on it
 		// has no one to ask. It never pauses in place.

@@ -185,7 +185,7 @@ describe('the payload an edit writes', () => {
       keep_results: true,
     });
     expect(editedPayload('reminder', undefined, '', 'Chiama')).toEqual({ text: 'Chiama' });
-    expect(editedPayload('pim_watch', { account: 'x' }, 'a', 'b')).toBeUndefined();
+    expect(editedPayload('memory_tidy', { text: 'x' }, 'a', 'b')).toBeUndefined();
   });
 
   it('reads a title only when it is one', () => {

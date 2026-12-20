@@ -1692,9 +1692,9 @@ jobs:
     timeout-minutes: 15 # guards against a hung image pull
     # The pinned PIM against a fake IMAP/SMTP server (GreenMail) on a private Docker network,
     # through Aura's OAuth contract: the briefing's mail reads, a send that arrives, the
-    # calendar-write refusal (A1), bulk mark-read (A3), and the change feed internal/pimwatch
-    # reads. scripts/pim_mail_e2e.sh brings both containers up, seeds three unread mails, runs
-    # the tier and the briefing baseline, and removes everything on exit.
+    # calendar-write refusal (A1) and bulk mark-read (A3). scripts/pim_mail_e2e.sh brings both
+    # containers up, seeds three unread mails, runs the tier and the briefing baseline, and
+    # removes everything on exit.
     # NO-SKIP-AS-GREEN: the tier t.Fatals when AURA_PIM_MCP_URL is unset.
     env:
       CI: "true"
@@ -2044,6 +2044,9 @@ jobs:
     # went): the 190 s it measured come off turn-reading's total, and the 245 minutes stay.
     # pim_account_relay and pim_secret_fingerprint left the group on 2026-12-20 with their files
     # (the cockpit's PIM connect relay went); the 245 minutes stay until a run says otherwise.
+    # decide_floor, decide_tick, mail_repair, example_bank, urgency_centroid and shadow_report
+    # left elicitation-boundaries the same day with the PIM watch's files; its 135 minutes stay
+    # until a run says otherwise.
     #
     # Measured on runs 46229473391 (8b18f6054, cold) and 46238606061 (8eb5fa07b): the three agui
     # scopes re-measure on almost every push, because internal/agui imports most of the repo, and
@@ -2109,7 +2112,7 @@ jobs:
             scopes: task_message call_review shell_review
             timeout: 45
           - group: elicitation-boundaries
-            scopes: elicitation_route gateway pausable pausable_clock sandbox identity_isolation profile_validation ssrf decide_floor decide_tick decide_wire mail_repair example_bank urgency_centroid shadow_report anthropic_request anthropic_stream anthropic_cost gateway_review
+            scopes: elicitation_route gateway pausable pausable_clock sandbox identity_isolation profile_validation ssrf decide_wire anthropic_request anthropic_stream anthropic_cost gateway_review
             timeout: 135
           - group: media
             scopes: media_clamp media_watcher signin_flow signin_options signin_proxy document_trash

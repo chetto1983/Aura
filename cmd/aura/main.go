@@ -92,8 +92,6 @@ func main() {
 		runChat(os.Args[2:])
 	case "cache-stats":
 		runCacheStats(os.Args[2:])
-	case "mail-watch":
-		runMailWatch(os.Args[2:])
 	case "mail-alert":
 		runMailAlert(os.Args[2:])
 	case "cache-audit": // hidden — runtime KV-prefix invariant gate (D-06); not in usage()
@@ -142,7 +140,7 @@ func runMCPDispatch(args []string) {
 	runMCP(ctx, pool, args)
 }
 
-const topLevelUsage = "usage: aura {serve|shell|doctor|chat <sub>|config <sub>|identity <sub>|gateway grants <sub>|paused-states <sub>|task <sub>|retention <plan|apply>|skills <sub>|pack <list|show>|agent <sub>|swarm-demo|web <doctor|tool ...>|tools|mcp <sub>|memory <sub>|db <sub>|objectstore <sub>|docs <sub>|mail-watch <shadow|model>|mail-alert <probe|measure>|version}"
+const topLevelUsage = "usage: aura {serve|shell|doctor|chat <sub>|config <sub>|identity <sub>|gateway grants <sub>|paused-states <sub>|task <sub>|retention <plan|apply>|skills <sub>|pack <list|show>|agent <sub>|swarm-demo|web <doctor|tool ...>|tools|mcp <sub>|memory <sub>|db <sub>|objectstore <sub>|docs <sub>|mail-alert <probe|measure>|version}"
 
 func usage() {
 	fmt.Fprintln(os.Stderr, topLevelUsage)
@@ -194,10 +192,6 @@ func buildBaseRegistryWithHandles(
 	reg.Register(tools.AskUser{}) // HITL pause primitive — the LLM must see ask_user in the live manifest
 	reg.Register(newTaskTool(ts, newSchedulerNotifier(cfg, reg), cfg.Timezone, reg))
 	reg.Register(newBoardTool(taskStorePool(ts)))
-	// The watch's service needs the scheduler, the PIM client and the auth service, all of which
-	// serve boot builds later: serve_pimwatch.go binds it, and every other path has no watch.
-	handles.MailWatch = &tools.MailWatchTool{}
-	reg.Register(handles.MailWatch)
 	reg.Register(&tools.TodoTool{}) // working-memory scratchpad (Claude Code's TodoWrite), session-scoped
 
 	// ONE non-deferred skill tool; manifest rides in its Description (D-05/D-06). When

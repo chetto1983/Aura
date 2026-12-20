@@ -60,17 +60,14 @@ func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, swe
 			"http://grafana:3000",
 		)
 	}
-	watch := chat.pimWatch()
 	real := map[cron.TaskKind]handlers.Handler{
-		cron.KindPIMWatch:  handlers.PIMWatchHandler{Watcher: watch.watcher, Locale: watch.locale},
-		cron.KindPIMDigest: handlers.PIMDigestHandler{Digester: watch.digester, Locale: watch.locale},
-		cron.KindReminder:  handlers.ReminderHandler{},
-		cron.KindAgentJob:  handlers.AgentJobHandler{Deps: agentDeps},
+		cron.KindReminder: handlers.ReminderHandler{},
+		cron.KindAgentJob: handlers.AgentJobHandler{Deps: agentDeps},
 		cron.KindMemoryTidy: handlers.MemoryTidyHandler{
 			Job:     handlers.AgentJobHandler{Deps: agentDeps},
 			Changes: memoryTenantWalk(chat, "memory tidy", nil),
 			History: tidyHistory{runs: store},
-			Locale:  watch.locale,
+			Locale:  chat.locale(),
 		},
 		cron.KindMailAlert: mailAlertHandler(chat),
 		// A reviewed message is sent once at its time through the trusted tool it was reviewed
@@ -103,11 +100,11 @@ func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, swe
 		// adapter — always non-nil once serve boots, so this registration is always safe.
 		cron.KindShareExpirySweep: handlers.NewShareExpiryHandler(chat.shareSvc),
 		// The caller's sweepers (the owner-export archives), the asset delete sweep, the trash
-		// purge, the watch's verdicts past their retention, the Telegram onboarding tokens a setup
+		// purge, the Telegram onboarding tokens a setup
 		// abandoned before consuming, the idempotency replay payloads past their retention and the
 		// important-mail ledger past its sixty days.
 		cron.KindRetentionSweep: handlers.NewRetentionHandler(newRuntimeRetentionEngine(chat.cfg, chat.pool),
-			append(sweepers, buildAssetDeleteSweep(chat), buildDocumentTrashSweep(chat), watch.sweep,
+			append(sweepers, buildAssetDeleteSweep(chat), buildDocumentTrashSweep(chat),
 				buildTelegramTokenSweep(chat), buildReplayBodySweep(chat), buildMailAlertSweep(chat))...),
 		// The scheduled caller for the vectors (serve_memory_backfill.go): it visits every
 		// identity's memory database and embeds the facts that have none. buildMemoryEmbedBackfill

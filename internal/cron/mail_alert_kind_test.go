@@ -33,14 +33,13 @@ func TestOnlyTheSwitchReachesTheMailAlert(t *testing.T) {
 	for name, reaches := range map[string]func(TaskKind) bool{
 		"IsUserManageableKind": IsUserManageableKind,
 		"IsCancellableKind":    IsCancellableKind,
-		"IsAgentStoppableKind": IsAgentStoppableKind,
 		"IsPausableKind":       IsPausableKind,
 	} {
 		if reaches(KindMailAlert) {
 			t.Errorf("%s(mail_alert) = true, want the switch to be its only control", name)
 		}
 	}
-	for _, kind := range []TaskKind{KindReminder, KindBackupPostgres, KindPIMWatch} {
+	for _, kind := range []TaskKind{KindReminder, KindBackupPostgres} {
 		if !IsListedKind(kind) {
 			t.Errorf("IsListedKind(%s) = false", kind)
 		}

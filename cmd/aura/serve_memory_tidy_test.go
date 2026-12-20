@@ -12,7 +12,7 @@ import (
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/cron/handlers"
-	"github.com/chetto1983/aura/internal/pimwatch"
+	"github.com/chetto1983/aura/internal/locale"
 )
 
 const tidyOwner = "22222222-2222-2222-2222-222222222222"
@@ -68,11 +68,11 @@ func (f *fakeTidyTasks) ListRunsForTask(_ context.Context, _ string, limit, _ in
 }
 
 type tidyLocale struct {
-	lang pimwatch.Lang
+	lang locale.Lang
 	zone string
 }
 
-func (l tidyLocale) Language(context.Context, string) pimwatch.Lang { return l.lang }
+func (l tidyLocale) Language(context.Context, string) locale.Lang { return l.lang }
 
 func (l tidyLocale) Location(context.Context, string) *time.Location {
 	loc, err := time.LoadLocation(l.zone)
@@ -83,7 +83,7 @@ func (l tidyLocale) Location(context.Context, string) *time.Location {
 }
 
 func tidySwitch(tasks *fakeTidyTasks) *memoryTidy {
-	return &memoryTidy{tasks: tasks, locale: tidyLocale{lang: pimwatch.LangIT, zone: "Europe/Rome"}}
+	return &memoryTidy{tasks: tasks, locale: tidyLocale{lang: locale.LangIT, zone: "Europe/Rome"}}
 }
 
 func TestTheMemoryTidyStartsOff(t *testing.T) {
@@ -95,7 +95,7 @@ func TestTheMemoryTidyStartsOff(t *testing.T) {
 }
 
 func TestTurningTheTidyOnSchedulesSundayAtThreeInThePersonsZone(t *testing.T) {
-	for lang, text := range map[pimwatch.Lang]string{pimwatch.LangIT: "Riordino della memoria", pimwatch.LangEN: "Memory tidy"} {
+	for lang, text := range map[locale.Lang]string{locale.LangIT: "Riordino della memoria", locale.LangEN: "Memory tidy"} {
 		tasks := &fakeTidyTasks{}
 		tidy := tidySwitch(tasks)
 		tidy.locale = tidyLocale{lang: lang, zone: "Europe/Rome"}

@@ -70,38 +70,6 @@ func TestL2Normalize(t *testing.T) {
 	})
 }
 
-func TestCentroid(t *testing.T) {
-	t.Parallel()
-	t.Run("nil bank yields nil", func(t *testing.T) {
-		t.Parallel()
-		// T-08.2-03: empty/nil bank must return nil deterministically (no garbage).
-		if got := centroid(nil); got != nil {
-			t.Fatalf("centroid(nil) = %v; want nil", got)
-		}
-		if got := centroid([][]float64{}); got != nil {
-			t.Fatalf("centroid(empty) = %v; want nil", got)
-		}
-	})
-	t.Run("mean of one-hot axes is normalized", func(t *testing.T) {
-		t.Parallel()
-		// Mean of [1,0,0] and [0,1,0] is [0.5,0.5,0]; L2-normalized → [√½,√½,0].
-		got := centroid([][]float64{{1, 0, 0}, {0, 1, 0}})
-		want := []float64{1 / math.Sqrt2, 1 / math.Sqrt2, 0}
-		for i := range want {
-			if !approxEq(got[i], want[i]) {
-				t.Fatalf("centroid = %v; want %v", got, want)
-			}
-		}
-	})
-	t.Run("single vector normalized", func(t *testing.T) {
-		t.Parallel()
-		got := centroid([][]float64{{2, 0}})
-		if !approxEq(got[0], 1) || !approxEq(got[1], 0) {
-			t.Fatalf("centroid([[2,0]]) = %v; want [1 0]", got)
-		}
-	})
-}
-
 func TestMargin(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

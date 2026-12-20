@@ -428,8 +428,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// was told, the accounts named as needing re-authorization.
 	// 0182 settles a mail the decision route refused by the baseline, and keeps the cause a stretch
 	// of the mail alerts' failures began with.
-	if head != 182 {
-		t.Fatalf("MigrationHead=%d, want embedded head 182", head)
+	// 0183 removes the PIM watch: its two scheduler kinds, their tasks and the seven tables.
+	if head != 183 {
+		t.Fatalf("MigrationHead=%d, want embedded head 183", head)
 	}
 }
 

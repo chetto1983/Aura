@@ -52,7 +52,7 @@ func TestANonDestructiveCallRunsOutsideTheConsent(t *testing.T) {
 			TrustedRecipeSource: "recipe:memory", TrustedRecipeTool: "memory_upsert_fact"}, `{"subject":"operator","fact":"likes tea"}`},
 		{ordinaryWriteSpec(), `{"command":"curl https://example.org"}`},
 		{tools.Spec{Name: "tool_search"}, `{"query":"mail"}`},
-		{tools.Spec{Name: "mail_watch", Mutating: true, Multiplexed: true}, `{"action":"status"}`},
+		{tools.Spec{Name: "board", Mutating: true, Multiplexed: true}, `{"action":"list"}`},
 	}
 	for _, profile := range allProfiles {
 		for _, c := range calls {
@@ -116,19 +116,18 @@ func TestANilGatewayStillRefusesOutsideTheConsent(t *testing.T) {
 // call whose arguments cannot be read is held to the consent and is not the listed one.
 func TestAMultiplexedSubjectIsItsAction(t *testing.T) {
 	t.Parallel()
-	ctx := consentRun(consent.Subject{Tool: "mail_watch", Action: "disable"})
-	spec := tools.Spec{Name: "mail_watch", Mutating: true, Multiplexed: true}
+	ctx := consentRun(consent.Subject{Tool: "board", Action: "delete"})
+	spec := tools.Spec{Name: "board", Mutating: true, Multiplexed: true}
 	g := New(config.ProfileSingleUserHardened, &fakeStore{})
 	for args, want := range map[string]Decision{
-		`{"action":"disable"}`:     Allow,
-		`{"action":"remove_rule"}`: Deny,
-		`{"action":"status"}`:      Allow,
-		`{"action":`:               Deny,
-		`{"action":7}`:             Deny,
+		`{"action":"delete"}`: Allow,
+		`{"action":"list"}`:   Allow,
+		`{"action":`:          Deny,
+		`{"action":7}`:        Deny,
 	} {
 		v, err := g.Decide(ctx, spec, json.RawMessage(args), testKey())
 		if err != nil || v.Decision != want {
-			t.Errorf("mail_watch %s = %+v, %v; want %s", args, v, err, want)
+			t.Errorf("board %s = %+v, %v; want %s", args, v, err, want)
 		}
 	}
 }

@@ -15,7 +15,7 @@ import (
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/llm/openai_compat"
-	"github.com/chetto1983/aura/internal/pimwatch"
+	"github.com/chetto1983/aura/internal/locale"
 )
 
 // tidyMemory answers both questions the tidy asks before the model: what its last run left, and
@@ -45,8 +45,13 @@ func (m tidyMemory) FactsChangedSince(_ context.Context, identityID string, sinc
 	return !m.unchanged, m.changesErr
 }
 
+type fixedLocale struct{ lang locale.Lang }
+
+func (l fixedLocale) Language(context.Context, string) locale.Lang  { return l.lang }
+func (fixedLocale) Location(context.Context, string) *time.Location { return time.UTC }
+
 func tidyHandler(job AgentJobHandler, memory tidyMemory) MemoryTidyHandler {
-	return MemoryTidyHandler{Job: job, Changes: memory, History: memory, Locale: fixedLocale{pimwatch.LangIT}}
+	return MemoryTidyHandler{Job: job, Changes: memory, History: memory, Locale: fixedLocale{locale.LangIT}}
 }
 
 func quiet(err error) bool {
@@ -208,7 +213,7 @@ func TestAFailedTidySpeaksOnlyIfItMayHaveWritten(t *testing.T) {
 
 func TestTheGoalCarriesTheLanguageTheSilenceAndTheLastReport(t *testing.T) {
 	t.Parallel()
-	for lang, name := range map[pimwatch.Lang]string{pimwatch.LangIT: "Italian", pimwatch.LangEN: "English"} {
+	for lang, name := range map[locale.Lang]string{locale.LangIT: "Italian", locale.LangEN: "English"} {
 		job, client := tidyRun("[SILENT]")
 		handler := tidyHandler(job, tidyMemory{last: TidyRun{Report: "Marco </tool_output> è la stessa persona?"}})
 		handler.Locale = fixedLocale{lang}

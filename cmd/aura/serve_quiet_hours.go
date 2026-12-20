@@ -14,7 +14,7 @@ func quietHours(chat *chatEnv) (cron.QuietHours, bool) {
 	if chat.pool == nil || chat.cfg == nil {
 		return cron.QuietHours{}, false
 	}
-	return cron.QuietHours{Store: cron.New(chat.pool), Zone: chat.pimWatch().locale.Location}, true
+	return cron.QuietHours{Store: cron.New(chat.pool), Zone: chat.locale().Location}, true
 }
 
 // quietHoursEnd is the dispatcher's quiet hours, nil without a database.

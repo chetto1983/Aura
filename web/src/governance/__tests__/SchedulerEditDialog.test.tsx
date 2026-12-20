@@ -161,19 +161,4 @@ describe('SchedulerEditDialog', () => {
     expect(screen.queryByText(/^Next run/)).toBeNull();
     expect(await saved()).toMatchObject({ cron: '0 3 * * 0' });
   });
-
-  it('asks a mail digest only when and where, and leaves its payload alone', async () => {
-    render(
-      <SchedulerEditDialog
-        task={{ ...JOB, Kind: 'pim_digest', Payload: { account: 'a' } }}
-        open
-        onClose={vi.fn()}
-      />,
-      { wrapper },
-    );
-
-    expect(screen.getByText('Mail and calendar digest')).toBeTruthy();
-    expect(screen.queryByLabelText('Name')).toBeNull();
-    expect(await saved()).not.toHaveProperty('payload');
-  });
 });

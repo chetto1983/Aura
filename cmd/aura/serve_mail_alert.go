@@ -9,6 +9,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"os"
 	"slices"
 	"time"
 
@@ -37,7 +38,6 @@ type mailAlertTasks interface {
 	CreateTask(ctx context.Context, p cron.CreateTaskParams) (cron.Task, error)
 	PauseTask(ctx context.Context, id string) error
 	ResumeTask(ctx context.Context, id string, now time.Time) (time.Time, error)
-	CancelTask(ctx context.Context, id string) error
 	SetTaskDelivery(ctx context.Context, id, route, origin string, recipients []int64) error
 }
 
@@ -52,7 +52,7 @@ type mailAlertSettings interface {
 	Apply(ctx context.Context, identityID string, change mailalert.Change) error
 }
 
-// mailAlertZones is a person's time zone; pimWatchLocale reads it from the profile.
+// mailAlertZones is a person's time zone; profileLocale reads it from the profile.
 type mailAlertZones interface {
 	Location(ctx context.Context, identityID string) *time.Location
 }
@@ -76,7 +76,7 @@ func newMailAlertWatch(chat *chatEnv) *mailalert.Watch {
 		Mail:   mountCaller{host: chat.mountHost(mcpmanager.MailServerName)},
 		CRM:    mailalert.CRMSearcher{Caller: mountCaller{host: chat.mountHost(mcpmanager.CRMServerName)}},
 		Ledger: mailalert.NewStore(chat.pool),
-		Zone:   chat.pimWatch().locale.Location,
+		Zone:   chat.locale().Location,
 	}
 }
 
@@ -122,6 +122,20 @@ func mailAlertDecideRoute(chat *chatEnv) func(ctx context.Context) (decide.Route
 	}
 	return func(ctx context.Context) (decide.Route, error) {
 		return settings.DecideRoute(ctx, store, bootDecideLookup)
+	}
+}
+
+// bootDecideLookup answers the decide wiring's two names from the boot read, taken before the
+// overlay, so a deleted AURA_DECIDE_MODEL row falls back to what the deployment named. Every other
+// name, the services key's among them, reads the environment.
+func bootDecideLookup(key string) (string, bool) {
+	switch key {
+	case "AURA_DECIDE_BASE_URL":
+		return bootDecide().BaseURL, true
+	case "AURA_DECIDE_MODEL":
+		return bootDecide().Model, true
+	default:
+		return os.LookupEnv(key)
 	}
 }
 
@@ -171,7 +185,7 @@ func newMailAlert(chat *chatEnv) *mailAlert {
 	}
 	return &mailAlert{
 		tasks: cron.New(chat.pool), watch: watch, settings: mailalert.NewStore(chat.pool),
-		zones: chat.pimWatch().locale, routes: mailAlertRoute{accounts: telegram.New(chat.pool), threads: chat},
+		zones: chat.locale(), routes: mailAlertRoute{accounts: telegram.New(chat.pool), threads: chat},
 	}
 }
 
@@ -229,8 +243,7 @@ func (m *mailAlert) Status(ctx context.Context, identityID string) (agui.MailAle
 // again: what arrived since its last tick is still to be judged. Each switch-on moves the task to
 // where the person's mail reports now; a running task whose new route cannot be read stays on
 // where it reported, and the click answers that it is on, which it is. The state is read again
-// after: a second click that lost its race finds what the first one left, and only alerts that
-// ended up on stop the old watch and digest, so the person is not told the same mail twice.
+// after: a second click that lost its race finds what the first one left.
 func (m *mailAlert) SetEnabled(ctx context.Context, identityID string, on bool) (agui.MailAlertStatus, error) {
 	task, found, err := m.task(ctx, identityID)
 	if err != nil {
@@ -249,14 +262,7 @@ func (m *mailAlert) SetEnabled(ctx context.Context, identityID string, on bool) 
 	if err != nil && !db.IsUniqueViolation(err) && !errors.Is(err, cron.ErrTaskNotFound) {
 		return agui.MailAlertStatus{}, err
 	}
-	status, err := m.Status(ctx, identityID)
-	if err != nil || !on || !status.Enabled {
-		return status, err
-	}
-	if err := m.cancelWatches(ctx, identityID); err != nil {
-		return agui.MailAlertStatus{}, err
-	}
-	return status, nil
+	return m.Status(ctx, identityID)
 }
 
 func (m *mailAlert) switchOn(ctx context.Context, identityID string, task cron.Task, found bool) error {
@@ -308,21 +314,6 @@ func (m *mailAlert) create(ctx context.Context, identityID string) error {
 		OriginConversationID: delivery.OriginConversationID, TelegramRecipients: delivery.TelegramRecipients,
 	})
 	return err
-}
-
-func (m *mailAlert) cancelWatches(ctx context.Context, identityID string) error {
-	for _, kind := range []cron.TaskKind{cron.KindPIMWatch, cron.KindPIMDigest} {
-		tasks, err := m.tasks.ListLiveTasksOfKind(ctx, identityID, kind)
-		if err != nil {
-			return err
-		}
-		for _, t := range tasks {
-			if err := m.tasks.CancelTask(ctx, t.ID); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }
 
 // mountCaller is a mailalert.Caller on a live mount, on the session of the identity in ctx.

@@ -162,13 +162,20 @@ func writeMemoryRPC(t *testing.T, w http.ResponseWriter, id *int64, result any) 
 // it is runnable, not blocked).
 func withMemoryServerAt(t *testing.T, url string) {
 	t.Helper()
+	withMemoryServerNamedAt(t, memoryServerName, url)
+}
+
+// withMemoryServerNamedAt mounts the shared memory recipe under name, as an operator who installed
+// it as something else has it.
+func withMemoryServerNamedAt(t *testing.T, name, url string) {
+	t.Helper()
 	t.Setenv(
 		"AURA_AGENT_MEMORY_MCP_AUTH_SECRET",
 		"memory-command-test-secret-that-is-at-least-32-bytes",
 	)
 	withMemoryMCPRegistry(t)
 	doc := mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{
-		memoryServerName: {
+		name: {
 			Type:   mcp.ServerTypeStreamableHTTP,
 			URL:    url,
 			Source: "recipe:memory",

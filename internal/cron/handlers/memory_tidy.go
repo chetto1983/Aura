@@ -11,7 +11,7 @@ import (
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/identityctx"
-	"github.com/chetto1983/aura/internal/pimwatch"
+	"github.com/chetto1983/aura/internal/locale"
 	"github.com/chetto1983/aura/internal/steer"
 )
 
@@ -63,7 +63,7 @@ type MemoryTidyHandler struct {
 	Job     AgentJobHandler
 	Changes MemoryChanges
 	History TidyHistory
-	Locale  pimwatch.Locale
+	Locale  locale.Locale
 }
 
 // Meta is an agent_job's, the catch-up of a run the machine was off for included.
@@ -86,7 +86,7 @@ func (h MemoryTidyHandler) Run(ctx context.Context, job Job) (string, error) {
 	if err != nil {
 		return "", notStarted(fmt.Errorf("check the memory for changes: %w", err))
 	}
-	lang := reportLanguage(ctx, h.Locale)
+	lang := locale.Report(ctx, h.Locale)
 	interrupted := ""
 	if last.Interrupted {
 		interrupted = tidyInterrupted[lang]
@@ -137,9 +137,9 @@ func (h MemoryTidyHandler) Run(ctx context.Context, job Job) (string, error) {
 // live report answered in it (lab VM, 2026-12-12). It keeps out the switch for the same reason: the
 // skill says where it is to whoever asks in chat, and the report repeated it to the person who had
 // turned it on.
-func memoryTidyGoal(lang pimwatch.Lang, previous string) string {
+func memoryTidyGoal(lang locale.Lang, previous string) string {
 	language := "English"
-	if lang == pimwatch.LangIT {
+	if lang == locale.LangIT {
 		language = "Italian"
 	}
 	goal := "Tidy my memory: load the memory-tidy-aura skill first and follow it. This is the weekly run, " +
@@ -158,21 +158,21 @@ func memoryTidyGoal(lang pimwatch.Lang, previous string) string {
 // cause stays on the ledger. tidyInterrupted is what the next run says
 // of one that was killed and could say nothing.
 var (
-	tidyInterrupted = map[pimwatch.Lang]string{
-		pimwatch.LangIT: "Il riordino precedente si è interrotto e potrebbe aver già cambiato la memoria.",
-		pimwatch.LangEN: "The previous tidy was interrupted and may have already changed the memory.",
+	tidyInterrupted = map[locale.Lang]string{
+		locale.LangIT: "Il riordino precedente si è interrotto e potrebbe aver già cambiato la memoria.",
+		locale.LangEN: "The previous tidy was interrupted and may have already changed the memory.",
 	}
-	tidyIncomplete = map[pimwatch.Lang]string{
-		pimwatch.LangIT: "Il riordino non è arrivato in fondo e potrebbe aver già cambiato la memoria.",
-		pimwatch.LangEN: "The tidy did not complete and may have already changed the memory.",
+	tidyIncomplete = map[locale.Lang]string{
+		locale.LangIT: "Il riordino non è arrivato in fondo e potrebbe aver già cambiato la memoria.",
+		locale.LangEN: "The tidy did not complete and may have already changed the memory.",
 	}
-	tidyPartial = map[pimwatch.Lang]string{
-		pimwatch.LangIT: "Una parte del riordino non è riuscita; la memoria non è cambiata.",
-		pimwatch.LangEN: "Part of the tidy failed; the memory did not change.",
+	tidyPartial = map[locale.Lang]string{
+		locale.LangIT: "Una parte del riordino non è riuscita; la memoria non è cambiata.",
+		locale.LangEN: "Part of the tidy failed; the memory did not change.",
 	}
-	tidyUnreported = map[pimwatch.Lang]string{
-		pimwatch.LangIT: "Il riordino ha cambiato la memoria senza dire che cosa.",
-		pimwatch.LangEN: "The tidy changed the memory without saying what it changed.",
+	tidyUnreported = map[locale.Lang]string{
+		locale.LangIT: "Il riordino ha cambiato la memoria senza dire che cosa.",
+		locale.LangEN: "The tidy changed the memory without saying what it changed.",
 	}
 )
 

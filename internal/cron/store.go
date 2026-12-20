@@ -69,12 +69,6 @@ type TaskKind string
 // (seedObjectBackup), never model-schedulable, and managed like backup_postgres: on the board,
 // never cancelled. Its literal MUST equal handlers.KindBackupObjects ("backup_objects").
 //
-// KindPIMWatch (one task per watched account) and KindPIMDigest (one per identity) are the mail
-// and calendar watch, which runs no model — the 0149 migration widened the CHECK. pimwatch.Service
-// creates them, never the task tool's schedule action, because a watch needs two tasks and a
-// conversation of its own. The person may list, pause, resume and cancel them. Their literals MUST
-// equal handlers.KindPIMWatch and handlers.KindPIMDigest.
-//
 // KindMemoryTidy is a person's weekly memory tidy, one per identity (migration 0172). Only the
 // cockpit's switch creates, pauses and resumes it; it is on no board and no task list. Its literal
 // MUST equal handlers.KindMemoryTidy.
@@ -93,8 +87,6 @@ const (
 	KindShareExpirySweep   TaskKind = "share_expiry_sweep"
 	KindRetentionSweep     TaskKind = "retention_sweep"
 	KindObservabilityCheck TaskKind = "observability_check"
-	KindPIMWatch           TaskKind = "pim_watch"
-	KindPIMDigest          TaskKind = "pim_digest"
 	// KindMessage sends one reviewed message to someone else at its time, with no model
 	// (migration 0155, spec 2026-11-05 Part 2).
 	KindMessage TaskKind = "message"

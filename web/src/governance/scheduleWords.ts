@@ -44,7 +44,7 @@ export function runWords(instant: string | Date, timeZone: string, language: str
   }).format(date);
 }
 
-const NAMED_KINDS = ['agent_job', 'reminder', 'message', 'pim_watch', 'pim_digest'] as const;
+const NAMED_KINDS = ['agent_job', 'reminder', 'message'] as const;
 
 /** A task's kind in words; a kind this build does not know shows as the server wrote it. */
 export function kindLabel(kind: string, t: TFunction): string {

@@ -112,36 +112,9 @@ class GoMutationParserTest(unittest.TestCase):
                 self.assertEqual(critical_mutation_gate.GO_SCOPES[scope], relative)
                 self.assertIn(scope, critical_mutation_gate.REQUIRED_SCOPE_IDS)
 
-    def test_the_decision_models_floor_tick_and_wire_are_scoped(self) -> None:
-        expected = {
-            "decide_floor": "internal/pimwatch/ladder_model.go",
-            "decide_tick": "internal/pimwatch/watcher_decide.go",
-            "decide_wire": "internal/decide/wire.go",
-        }
-        for scope, relative in expected.items():
-            with self.subTest(scope=scope):
-                self.assertEqual(critical_mutation_gate.GO_SCOPES[scope], relative)
-                self.assertIn(scope, critical_mutation_gate.REQUIRED_SCOPE_IDS)
-
-    def test_the_mail_repair_is_scoped(self) -> None:
-        self.assertEqual(
-            critical_mutation_gate.GO_SCOPES.get("mail_repair"),
-            "internal/pimwatch/service_repair.go",
-        )
-        self.assertIn("mail_repair", critical_mutation_gate.REQUIRED_SCOPE_IDS)
-
-    def test_the_urgency_shadow_files_are_scoped(self) -> None:
-        # The centroid shadow's promotion gate reads these three (verification
-        # 2026-11-03-urgency-centroid-shadow-live.md left their 70% open).
-        expected = {
-            "example_bank": "internal/examplebank/bank.go",
-            "urgency_centroid": "internal/pimwatch/centroid.go",
-            "shadow_report": "internal/pimwatch/shadow_report.go",
-        }
-        for scope, relative in expected.items():
-            with self.subTest(scope=scope):
-                self.assertEqual(critical_mutation_gate.GO_SCOPES.get(scope), relative)
-                self.assertIn(scope, critical_mutation_gate.REQUIRED_SCOPE_IDS)
+    def test_the_decision_models_wire_is_scoped(self) -> None:
+        self.assertEqual(critical_mutation_gate.GO_SCOPES["decide_wire"], "internal/decide/wire.go")
+        self.assertIn("decide_wire", critical_mutation_gate.REQUIRED_SCOPE_IDS)
 
     def test_the_unified_approval_files_are_scoped(self) -> None:
         # Whether a gated call needs the operator and its card, and when a parked turn's accepted

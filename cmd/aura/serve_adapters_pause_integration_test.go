@@ -78,8 +78,8 @@ func TestTaskToolPauseIsOwnerScoped(t *testing.T) {
 }
 
 // A job that read a hostile mail calls the task tool at Normal tier, so it must not be able to
-// silence the watch (spec §4). mail_watch disable is the model's one way, because it asks first.
-func TestTheTaskToolCannotStopTheWatch(t *testing.T) {
+// silence the mail alerts: only their switch in Impostazioni turns them off.
+func TestTheTaskToolCannotStopTheMailAlerts(t *testing.T) {
 	requireConfiguredPostgres(t, "task pause integration")
 	ctx := context.Background()
 	cfg := config.LoadDB()
@@ -92,31 +92,17 @@ func TestTheTaskToolCannotStopTheWatch(t *testing.T) {
 	owner := uuid.Must(uuid.NewV7()).String()
 	ownerCtx := identityctx.WithIdentityID(ctx, owner)
 
-	for _, kind := range []string{"pim_watch", "pim_digest"} {
-		id := insertOwnedTask(t, pool, owner, kind)
-		for name, stop := range map[string]func() error{
-			"cancel": func() error { return adapter.CancelScheduledTask(ownerCtx, id) },
-			"pause":  func() error { return adapter.PauseScheduledTask(ownerCtx, id) },
-		} {
-			err := stop()
-			if err == nil || !strings.Contains(err.Error(), "mail_watch") || !strings.Contains(err.Error(), "disable") {
-				t.Fatalf("%s of %s = %v, want it pointed at mail_watch disable", name, kind, err)
-			}
+	id := insertOwnedTask(t, pool, owner, "mail_alert")
+	for name, stop := range map[string]func() error{
+		"cancel": func() error { return adapter.CancelScheduledTask(ownerCtx, id) },
+		"pause":  func() error { return adapter.PauseScheduledTask(ownerCtx, id) },
+	} {
+		if err := stop(); err == nil || !strings.Contains(err.Error(), "only their switch") {
+			t.Fatalf("%s of the mail alerts = %v, want it pointed at their switch", name, err)
 		}
-		if status := schedulerTaskStatus(t, pool, id); status != "active" {
-			t.Fatalf("%s is %s after the refusals", kind, status)
-		}
-
-		// Starting again is not stopping: the tool still resumes what failures paused.
-		if err := adapter.store.PauseTask(ctx, id); err != nil {
-			t.Fatalf("pause %s: %v", kind, err)
-		}
-		if _, err := adapter.ResumeScheduledTask(ownerCtx, id); err != nil {
-			t.Fatalf("resume %s: %v", kind, err)
-		}
-		if err := adapter.store.CancelTask(ctx, id); err != nil {
-			t.Fatalf("the cockpit's own cancel of %s: %v", kind, err)
-		}
+	}
+	if status := schedulerTaskStatus(t, pool, id); status != "active" {
+		t.Fatalf("the mail alerts are %s after the refusals", status)
 	}
 }
 

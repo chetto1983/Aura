@@ -103,7 +103,7 @@ func TestDeferredManifestFixture_SourceInventory(t *testing.T) {
 	}
 
 	want := map[string]int{
-		"builtins": 13,
+		"builtins": 12,
 		"calendar": 29,
 		"linear":   55,
 		"memory":   4,

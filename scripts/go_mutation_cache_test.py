@@ -93,7 +93,7 @@ class SlowSuiteMutationExecutionTest(unittest.TestCase):
             self.run_measurement(path, [subprocess.CompletedProcess([], 0, passed)])
 
     def test_a_scope_outside_agui_keeps_the_runner_defaults(self):
-        path = "internal/pimwatch/service_repair.go"
+        path = "internal/decide/wire.go"
         calls, fingerprint = self.run_measurement(path, [subprocess.CompletedProcess([], 0, mutesting_log())])
         self.assertEqual([call.args[0] for call in calls], [["go-mutesting", path]])
         self.assertEqual(calls[0].kwargs["timeout"], 1800)

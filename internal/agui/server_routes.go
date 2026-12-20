@@ -86,7 +86,6 @@ func (s *Server) Mux() http.Handler {
 	s.registerFileRoutes(mux)
 	s.registerBoardRoutes(mux)
 	s.registerCRMRoutes(mux)
-	s.registerMailWatchRoutes(mux)
 	s.registerMemoryTidyRoutes(mux)
 	s.registerMailAlertRoutes(mux)
 	s.registerQuietHoursRoutes(mux)

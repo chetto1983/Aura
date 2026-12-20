@@ -10,7 +10,6 @@ package config
 import (
 	"fmt"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/chetto1983/aura/internal/conversations"
@@ -276,10 +275,6 @@ type Config struct {
 	MCPSandboxOrigin string // AURA_MCP_SANDBOX_ORIGIN — origin serving /mcp-sandbox, no default
 	MCPSandboxPort   int    // AURA_MCP_SANDBOX_PORT — authenticated sign-in origin on the cockpit hostname
 
-	// Cockpit "Connect Google Calendar" endpoint. Authentication comes from the
-	// identity-scoped OAuth grant used by the generic remote MCP transport.
-	CalendarMCPURL string // AURA_PIM_MCP_URL — aura-pim-mcp /admin REST base, default sidecarurl.PIM()
-
 	// Directory shared with the appliance's host updater (internal/hostupdate).
 	UpdateStateDir string // AURA_UPDATE_STATE_DIR — default DefaultUpdateStateDir
 
@@ -542,7 +537,6 @@ func loadBase() *Config {
 		MCPSandboxPort:   envutil.IntDefault("AURA_MCP_SANDBOX_PORT", 8444),
 
 		// Callers append "/admin/...": a trailing slash would make it "//admin/...", a 404.
-		CalendarMCPURL: strings.TrimRight(envDefault("AURA_PIM_MCP_URL", sidecarurl.PIM()), "/"),
 		UpdateStateDir: envDefault("AURA_UPDATE_STATE_DIR", DefaultUpdateStateDir),
 
 		// Default OFF: the onboarding saga refuses a 2nd identity until an operator

@@ -13,7 +13,7 @@ import (
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/cron/handlers"
 	"github.com/chetto1983/aura/internal/db"
-	"github.com/chetto1983/aura/internal/pimwatch"
+	"github.com/chetto1983/aura/internal/locale"
 )
 
 // memoryTidyCron is Sunday at 03:00, in the person's zone.
@@ -30,7 +30,7 @@ type memoryTidyTasks interface {
 
 type memoryTidy struct {
 	tasks  memoryTidyTasks
-	locale pimwatch.Locale
+	locale locale.Locale
 }
 
 // newMemoryTidy returns nil where there is no memory to tidy.
@@ -38,7 +38,7 @@ func newMemoryTidy(chat *chatEnv) *memoryTidy {
 	if chat.pool == nil || memoryTenantWalk(chat, "memory tidy", nil) == nil {
 		return nil
 	}
-	return &memoryTidy{tasks: cron.New(chat.pool), locale: chat.pimWatch().locale}
+	return &memoryTidy{tasks: cron.New(chat.pool), locale: chat.locale()}
 }
 
 // task is the person's one tidy, active or paused, if they ever turned it on. The database keeps it
@@ -103,7 +103,7 @@ func (m *memoryTidy) create(ctx context.Context, identityID string) error {
 		return err
 	}
 	title := "Memory tidy"
-	if m.locale.Language(ctx, identityID) == pimwatch.LangIT {
+	if m.locale.Language(ctx, identityID) == locale.LangIT {
 		title = "Riordino della memoria"
 	}
 	payload, err := json.Marshal(map[string]string{"text": title})

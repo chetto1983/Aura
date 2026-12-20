@@ -15,7 +15,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// watchStopRefused is what the task tool answers for the mail watch (cron.IsAgentStoppableKind).
 // unstoppable refuses to pause or cancel a kind the task tool may not stop; action is "paused"
 // or "cancelled". The mail alerts name their switch, so the model can tell the person where it is.
 func unstoppable(id string, kind cron.TaskKind, action string) error {
@@ -25,20 +24,11 @@ func unstoppable(id string, kind cron.TaskKind, action string) error {
 	return fmt.Errorf("task %s is a %s task, which cannot be %s", id, kind, action)
 }
 
-func watchStopRefused(id string) error {
-	return fmt.Errorf("task %s is the mail watch, which the task tool cannot stop: use mail_watch with action disable, which asks the operator first", id)
-}
-
 // PauseScheduledTask stops an active task the identity owns from firing until resumed. The
-// database backup and system sweeps are never paused, matching the cancel rule, and the mail
-// watch is not the agent's to pause.
+// database backup and system sweeps are never paused, matching the cancel rule.
 func (s *cronTaskStore) PauseScheduledTask(ctx context.Context, id string) error {
-	kind, err := s.ownedPausable(ctx, id)
-	if err != nil {
+	if err := s.ownedPausable(ctx, id); err != nil {
 		return err
-	}
-	if !cron.IsAgentStoppableKind(kind) {
-		return watchStopRefused(id)
 	}
 	if err := s.store.PauseTask(ctx, id); err != nil {
 		if errors.Is(err, cron.ErrTaskNotFound) {
@@ -51,7 +41,7 @@ func (s *cronTaskStore) PauseScheduledTask(ctx context.Context, id string) error
 
 // ResumeScheduledTask reactivates a paused task the identity owns and returns its next fire.
 func (s *cronTaskStore) ResumeScheduledTask(ctx context.Context, id string) (time.Time, error) {
-	if _, err := s.ownedPausable(ctx, id); err != nil {
+	if err := s.ownedPausable(ctx, id); err != nil {
 		return time.Time{}, err
 	}
 	next, err := s.store.ResumeTask(ctx, id, time.Now())
@@ -62,24 +52,24 @@ func (s *cronTaskStore) ResumeScheduledTask(ctx context.Context, id string) (tim
 }
 
 // ownedPausable confirms the task exists inside the calling identity and is of a kind that
-// may be paused, before the cron store is asked to change it, and returns that kind.
-func (s *cronTaskStore) ownedPausable(ctx context.Context, id string) (cron.TaskKind, error) {
+// may be paused, before the cron store is asked to change it.
+func (s *cronTaskStore) ownedPausable(ctx context.Context, id string) error {
 	identityID, err := taskIdentity(ctx)
 	if err != nil {
-		return "", err
+		return err
 	}
 	var kind cron.TaskKind
 	err = s.pool.QueryRow(ctx, `
 		SELECT kind FROM aura.scheduler_tasks
 		WHERE id = $1::uuid AND identity_id = $2`, id, identityID).Scan(&kind)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", fmt.Errorf("task %s is not owned by this identity", id)
+		return fmt.Errorf("task %s is not owned by this identity", id)
 	}
 	if err != nil {
-		return "", fmt.Errorf("task %s: %w", id, err)
+		return fmt.Errorf("task %s: %w", id, err)
 	}
 	if !cron.IsPausableKind(kind) {
-		return "", unstoppable(id, kind, "paused")
+		return unstoppable(id, kind, "paused")
 	}
-	return kind, nil
+	return nil
 }

@@ -145,10 +145,6 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	aguiServer.SetPolicyTools(chat.reg)
 	// The work board the cockpit and the agent's `board` tool share (prd.md §16).
 	aguiServer.SetBoardStore(board.New(chat.pool))
-	// The mail and calendar watch, the same service the agent's `mail_watch` tool holds.
-	if service := chat.pimWatch().service; service != nil {
-		aguiServer.SetMailWatch(service)
-	}
 	if tidy := newMemoryTidy(chat); tidy != nil {
 		aguiServer.SetMemoryTidy(tidy)
 	}

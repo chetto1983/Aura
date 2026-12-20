@@ -27,7 +27,6 @@ func TestOnlyTheSwitchReachesTheMemoryTidy(t *testing.T) {
 	for name, reaches := range map[string]func(TaskKind) bool{
 		"IsUserManageableKind": IsUserManageableKind,
 		"IsCancellableKind":    IsCancellableKind,
-		"IsAgentStoppableKind": IsAgentStoppableKind,
 		"IsPausableKind":       IsPausableKind,
 	} {
 		if reaches(KindMemoryTidy) {

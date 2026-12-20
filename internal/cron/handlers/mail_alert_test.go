@@ -24,6 +24,17 @@ func (f *fakeMailAlerts) Tick(_ context.Context, identityID string) (mailalert.O
 	return f.out, f.err
 }
 
+// told records what a run handed the dispatcher through Job.Tell.
+type told struct {
+	calls          int
+	notice, record string
+}
+
+func (t *told) tell(notice, record string) {
+	t.calls++
+	t.notice, t.record = notice, record
+}
+
 func alertCtx() context.Context { return identityctx.WithIdentityID(context.Background(), "id-1") }
 
 // The notice is pushed as plain text, and the record frames it: it holds a sender's subject, and

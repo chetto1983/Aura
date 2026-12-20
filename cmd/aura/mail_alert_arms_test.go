@@ -13,6 +13,7 @@ import (
 	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mailalert"
+	"github.com/chetto1983/aura/internal/mcp"
 	"github.com/chetto1983/aura/internal/settings"
 )
 
@@ -259,5 +260,35 @@ func TestAnUnconfiguredDocumentLibraryIsNoDocuments(t *testing.T) {
 		if _, err := documentArmLookup(library)(ctx, "Offerta 42", time.Now()); !errors.Is(err, mailalert.ErrNotConfigured) {
 			t.Fatalf("%s: err = %v", name, err)
 		}
+	}
+}
+
+func TestTheMemoryArmFindsTheSharedMemoryMount(t *testing.T) {
+	rec := newRecordingMemoryMCPServer(t)
+	rec.cannedTxt = `{"retrieval":{"abstained":true}}`
+	withMemoryServerNamedAt(t, "notes", rec.URL)
+	ctx := identityctx.WithIdentityID(context.Background(), "11111111-1111-4111-8111-111111111111")
+	lookup, closeArm, err := openMailAlertArm(ctx, mailalert.ArmMemory)
+	if err != nil {
+		t.Fatalf("a memory mount named notes is still the memory: %v", err)
+	}
+	defer closeArm()
+	if _, err := lookup(ctx, "ada@example.com", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if rec.tool() != "memory_recall" {
+		t.Fatalf("the arm called %q", rec.tool())
+	}
+}
+
+func TestTheMemoryArmAnswersAMissingMountPlainly(t *testing.T) {
+	withMemoryMCPRegistry(t)
+	disabled := false
+	seedMCPRegistry(t, mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{
+		"notes": {Type: mcp.ServerTypeStreamableHTTP, URL: "http://127.0.0.1:1/mcp/", Source: mcp.SourceRecipeMemory, Enabled: &disabled},
+	}})
+	_, _, err := openMailAlertArm(context.Background(), mailalert.ArmMemory)
+	if err == nil || !strings.Contains(err.Error(), "memory") {
+		t.Fatalf("err = %v", err)
 	}
 }

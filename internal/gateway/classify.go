@@ -35,7 +35,6 @@ var multiplexedClassifiers = map[string]func(json.RawMessage) scoring.RiskTier{
 	"board":        classifyBoard,
 	"plugin_pack":  classifyPluginPack,
 	"mcp_server":   classifyMCPServer,
-	"mail_watch":   classifyMailWatch,
 }
 
 // classify is the monotone saturate-upward de-escalator (D-02). An action-multiplexed
@@ -127,30 +126,6 @@ var boardFixedTiers = map[string]scoring.RiskTier{
 }
 
 func classifyBoard(raw json.RawMessage) scoring.RiskTier { return fixedTier(raw, boardFixedTiers) }
-
-// mailWatchFixedTiers grades the watch's verbs. Enabling, correcting and adding a rule are the
-// person's own reversible settings, and a person asking gets no prompt. Turning a watch off and
-// removing a rule take away something that was protecting them, and they stop the turn, which a
-// headless run cannot answer: mail read by a job cannot switch the watch off unless the operator
-// approved that action "always".
-// Correcting and adding a rule are refused there too, by personActions, because a rule filing a
-// sender to later hides that person's mail from the digest. Enable only adds what the person
-// sees, so it stays free.
-var mailWatchFixedTiers = map[string]scoring.RiskTier{
-	"status":         scoring.Safe,
-	"list_rules":     scoring.Safe,
-	"list_labels":    scoring.Safe,
-	"list_decisions": scoring.Safe,
-	"enable":         scoring.Normal,
-	"correct":        scoring.Normal,
-	"add_rule":       scoring.Normal,
-	"disable":        scoring.Destructive,
-	"remove_rule":    scoring.Destructive,
-}
-
-func classifyMailWatch(raw json.RawMessage) scoring.RiskTier {
-	return fixedTier(raw, mailWatchFixedTiers)
-}
 
 // fixedTier grades an action from its tool's fixed table; a malformed or unknown action
 // saturates to Risky.

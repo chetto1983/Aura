@@ -147,7 +147,6 @@ type Server struct {
 	policyTools policyToolLister
 	// board serves the work board (board_api.go); nil ⇒ its routes answer 503.
 	board             boardStore
-	mailWatch         mailWatchService
 	memoryTidy        memoryTidyService
 	mailAlert         mailAlertService
 	quietHours        quietHoursService

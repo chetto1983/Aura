@@ -8,7 +8,7 @@ import (
 )
 
 // tellingHandler says one thing to the person, another to the conversation and a third to the
-// ledger, as pim_watch does: a sender and a subject must never reach agent_job_runs.summary.
+// ledger, as mail_alert does: a sender and a subject must never reach agent_job_runs.summary.
 type tellingHandler struct {
 	fakeHandler
 	notice, record string
@@ -24,7 +24,7 @@ func (h *tellingHandler) Run(ctx context.Context, job Job) (string, error) {
 func TestToldTextGoesToItsOwnPlace(t *testing.T) {
 	t.Parallel()
 	h := &tellingHandler{
-		meta:    HandlerMeta{Kind: KindPIMWatch},
+		meta:    HandlerMeta{Kind: KindMailAlert},
 		summary: "1 mail, 1 alert",
 		notice:  "Mario Rossi: fermo linea",
 		record:  "framed Mario Rossi: fermo linea",
@@ -32,9 +32,9 @@ func TestToldTextGoesToItsOwnPlace(t *testing.T) {
 	comp := &fakeCompleter{}
 	notif := &captureNotifier{}
 	recorder := &fakeConversationRecorder{}
-	d, c := newDispatchFor(t, h, KindPIMWatch, DispatchDeps{Store: comp, Notifier: notif, ConversationRecorder: recorder})
+	d, c := newDispatchFor(t, h, KindMailAlert, DispatchDeps{Store: comp, Notifier: notif, ConversationRecorder: recorder})
 
-	task := Task{ID: "t", Kind: KindPIMWatch, NotifyRoute: string(RouteWhatsApp), OriginConversationID: "conv-1"}
+	task := Task{ID: "t", Kind: KindMailAlert, NotifyRoute: string(RouteWhatsApp), OriginConversationID: "conv-1"}
 	if err := d.Dispatch(context.Background(), task, c); err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
@@ -69,12 +69,12 @@ func TestAHandlerThatNeverTellsBehavesAsBefore(t *testing.T) {
 // place spec §5.2 does not allow. On the cockpit route the conversation record is the delivery.
 func TestAToldNoticeStaysOutOfTheStdoutJournal(t *testing.T) {
 	t.Parallel()
-	h := &tellingHandler{meta: HandlerMeta{Kind: KindPIMWatch}, summary: "1 alert", notice: "secret subject", record: "framed"}
+	h := &tellingHandler{meta: HandlerMeta{Kind: KindMailAlert}, summary: "1 alert", notice: "secret subject", record: "framed"}
 	notif := &captureNotifier{}
 	recorder := &fakeConversationRecorder{}
-	d, c := newDispatchFor(t, h, KindPIMWatch, DispatchDeps{Store: &fakeCompleter{}, Notifier: notif, ConversationRecorder: recorder})
+	d, c := newDispatchFor(t, h, KindMailAlert, DispatchDeps{Store: &fakeCompleter{}, Notifier: notif, ConversationRecorder: recorder})
 
-	task := Task{ID: "t", Kind: KindPIMWatch, NotifyRoute: string(RouteStdout), OriginConversationID: "conv-1"}
+	task := Task{ID: "t", Kind: KindMailAlert, NotifyRoute: string(RouteStdout), OriginConversationID: "conv-1"}
 	if err := d.Dispatch(context.Background(), task, c); err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
@@ -100,15 +100,15 @@ func TestAPausingFailureIsReportedThoughItAskedForSilence(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			h := &fakeHandler{meta: HandlerMeta{Kind: KindPIMWatch}, err: suppressedNotificationError{}}
+			h := &fakeHandler{meta: HandlerMeta{Kind: KindReminder}, err: suppressedNotificationError{}}
 			notif := &captureNotifier{}
 			recorder := &fakeConversationRecorder{}
 			rec := &fakeOutcomeRecorder{outcome: RunOutcome{ConsecutiveFailures: 3, PausedNow: tc.pausedNow}}
-			d, c := newDispatchFor(t, h, KindPIMWatch, DispatchDeps{
+			d, c := newDispatchFor(t, h, KindReminder, DispatchDeps{
 				Store: &fakeCompleter{}, Notifier: notif, OutcomeRecorder: rec, PauseAfterFailures: new(3), ConversationRecorder: recorder,
 			})
 
-			task := Task{ID: "t", Kind: KindPIMWatch, NotifyRoute: string(RouteWhatsApp), OriginConversationID: "conv-1"}
+			task := Task{ID: "t", Kind: KindReminder, NotifyRoute: string(RouteWhatsApp), OriginConversationID: "conv-1"}
 			err := d.Dispatch(context.Background(), task, c)
 			if !errors.Is(err, suppressedNotificationError{}) {
 				t.Fatalf("Dispatch = %v, want the raw error", err)
@@ -133,15 +133,15 @@ func (reportingError) PauseReport() string { return "Ho messo in pausa il contro
 // A handler that writes its own report for a pause is read alone, in the person's language.
 func TestAPausingFailureReadsInItsHandlersWords(t *testing.T) {
 	t.Parallel()
-	h := &fakeHandler{meta: HandlerMeta{Kind: KindPIMWatch}, err: reportingError{}}
+	h := &fakeHandler{meta: HandlerMeta{Kind: KindReminder}, err: reportingError{}}
 	notif := &captureNotifier{}
 	recorder := &fakeConversationRecorder{}
 	rec := &fakeOutcomeRecorder{outcome: RunOutcome{ConsecutiveFailures: 3, PausedNow: true}}
-	d, c := newDispatchFor(t, h, KindPIMWatch, DispatchDeps{
+	d, c := newDispatchFor(t, h, KindReminder, DispatchDeps{
 		Store: &fakeCompleter{}, Notifier: notif, OutcomeRecorder: rec, PauseAfterFailures: new(3), ConversationRecorder: recorder,
 	})
 
-	task := Task{ID: "t", Kind: KindPIMWatch, NotifyRoute: string(RouteWhatsApp), OriginConversationID: "conv-1"}
+	task := Task{ID: "t", Kind: KindReminder, NotifyRoute: string(RouteWhatsApp), OriginConversationID: "conv-1"}
 	if err := d.Dispatch(context.Background(), task, c); err == nil {
 		t.Fatal("Dispatch returned nil")
 	}

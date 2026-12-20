@@ -11,8 +11,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"strconv"
@@ -25,6 +27,7 @@ import (
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/mcp"
 )
 
 const memoryServerName = "memory"
@@ -283,6 +286,21 @@ func callMemoryTool(ctx context.Context, tool string, args map[string]any, out i
 		return err
 	}
 	return writeln(out, text)
+}
+
+// sharedMemoryServerName is the managed server that is the shared memory, under whatever name its
+// recipe was installed.
+func sharedMemoryServerName() (string, error) {
+	_, policies, err := mcpRuntimeSet()
+	if err != nil {
+		return "", err
+	}
+	for _, name := range slices.Sorted(maps.Keys(policies)) {
+		if mcp.IsSharedAdminGoverned(policies[name]) {
+			return name, nil
+		}
+	}
+	return "", errors.New("the memory MCP server is not configured or is disabled")
 }
 
 // openMemoryMCP resolves the managed memory sidecar and opens ONE connection to it. The

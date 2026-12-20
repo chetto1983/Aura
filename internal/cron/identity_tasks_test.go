@@ -23,7 +23,7 @@ func TestAnIdentityTaskTheDeactivationStopsIsOneThePersonCouldStop(t *testing.T)
 			t.Errorf("%s would stop with its owner", kind)
 		}
 	}
-	for _, kind := range []TaskKind{KindReminder, KindAgentJob, KindPIMWatch, KindPIMDigest} {
+	for _, kind := range []TaskKind{KindReminder, KindAgentJob} {
 		if !slices.Contains(identityTaskKinds(), string(kind)) || !IsCancellableKind(kind) {
 			t.Errorf("%s would outlive its owner", kind)
 		}

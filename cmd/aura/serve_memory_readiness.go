@@ -13,7 +13,6 @@ import (
 	"github.com/chetto1983/aura/internal/agent/mcptools"
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/identityctx"
-	"github.com/chetto1983/aura/internal/mcp"
 	"github.com/chetto1983/aura/internal/readiness"
 )
 
@@ -23,18 +22,8 @@ import (
 const memoryReadinessOwner = "00000000-0000-0000-0000-0000000000ff"
 
 func memoryReadinessProbe(chat *chatEnv, identities memoryIdentityLister) (agui.ReadinessProbe, bool) {
-	_, policies, err := mcpRuntimeSet()
+	memoryServer, err := sharedMemoryServerName()
 	if err != nil {
-		return agui.ReadinessProbe{}, false
-	}
-	memoryServer := ""
-	for name, server := range policies {
-		if mcp.IsSharedAdminGoverned(server) {
-			memoryServer = name
-			break
-		}
-	}
-	if memoryServer == "" {
 		return agui.ReadinessProbe{}, false
 	}
 	return agui.ReadinessProbe{

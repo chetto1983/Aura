@@ -28,8 +28,6 @@ type Querier interface {
 	// it is, so this can never move someone's attachment between conversations.
 	AdoptAssetIntoThread(ctx context.Context, arg AdoptAssetIntoThreadParams) (AuraAssets, error)
 	AdvanceCloudflareRemoteAccess(ctx context.Context, arg AdvanceCloudflareRemoteAccessParams) (AuraCloudflareRemoteAccess, error)
-	// A success ends a failing episode and its alarm. A gap's alarm stays until it is confirmed told.
-	AdvancePIMWatchCursor(ctx context.Context, arg AdvancePIMWatchCursorParams) error
 	// total_cost_usd is the sum of the priced turns: sum() skips a NULL cost, the unknown one
 	// (migration 0161), and unpriced_turns counts those rows so a reader never shows the
 	// priced sum as the whole day's.
@@ -90,8 +88,6 @@ type Querier interface {
 	ClaimMailAlertFailingAlarm(ctx context.Context, arg ClaimMailAlertFailingAlarmParams) (ClaimMailAlertFailingAlarmRow, error)
 	ClaimMediaJobDelivery(ctx context.Context, arg ClaimMediaJobDeliveryParams) (AuraMediaJob, error)
 	ClaimMessageDraftSend(ctx context.Context, arg ClaimMessageDraftSendParams) (AuraMessageDrafts, error)
-	ClaimPIMWatchLabelDescriptions(ctx context.Context, identityID pgtype.UUID) (int64, error)
-	ClaimPIMWatchLabelSeed(ctx context.Context, identityID pgtype.UUID) (int64, error)
 	ClaimRetentionItems(ctx context.Context, arg ClaimRetentionItemsParams) ([]AuraRetentionOperationItems, error)
 	// The fire-time claim: an approved draft whose time has come and whose review still stands.
 	// It is the one-send boundary of a scheduled message (approved -> dispatching).
@@ -103,17 +99,11 @@ type Querier interface {
 	// A tick showed the cause the stretch began with working again: the stretch is over, and a later one
 	// may alarm again. A stretch begun under another cause runs on.
 	ClearMailAlertFailing(ctx context.Context, arg ClearMailAlertFailingParams) error
-	// An answer clears the last failure. It touches only a row that holds one, so a tick with nothing
-	// to clear writes nothing.
-	ClearPIMWatchDecideFailure(ctx context.Context, arg ClearPIMWatchDecideFailureParams) error
 	// The asset must be deliverable by BindMediaJobAssetDelivery when the job completes: owned,
 	// in the job's conversation, an accepted agent video that is not deleted.
 	CompleteMediaJob(ctx context.Context, arg CompleteMediaJobParams) (AuraMediaJob, error)
 	CompleteOperation(ctx context.Context, arg CompleteOperationParams) (int64, error)
 	CompleteRun(ctx context.Context, arg CompleteRunParams) error
-	// A failing alarm keeps its kind until a success, which is what makes it once per episode.
-	ConfirmPIMWatchAlarm(ctx context.Context, arg ConfirmPIMWatchAlarmParams) error
-	ConfirmPIMWatchAlerts(ctx context.Context, arg ConfirmPIMWatchAlertsParams) error
 	ConsumePasswordResetChallenge(ctx context.Context, id pgtype.UUID) (AuraPasswordResetChallenges, error)
 	ConsumePasswordResetToken(ctx context.Context, tokenHash string) (AuraPasswordResetTokens, error)
 	// ConsumeTelegramSetupPending atomically marks an unconsumed, unexpired token as
@@ -133,15 +123,8 @@ type Querier interface {
 	// error); a non-NULL result together with a 0-row insert means the queue was full
 	// (steer.ErrQueueFull).
 	ConversationOwner(ctx context.Context, conversationID string) (pgtype.UUID, error)
-	CorrectPIMWatchVerdict(ctx context.Context, arg CorrectPIMWatchVerdictParams) (AuraPimWatchVerdicts, error)
 	CountConversationsForIdentityPurge(ctx context.Context, identityID pgtype.UUID) (int64, error)
 	CountIngestionJobsByStatus(ctx context.Context, arg CountIngestionJobsByStatusParams) (int64, error)
-	// What the account pushed since this local midnight, mail and calendar together.
-	CountPIMWatchAlertsOfDay(ctx context.Context, arg CountPIMWatchAlertsOfDayParams) (int32, error)
-	// The discarded mail of a digest's window, counted on the window the digest lists.
-	CountPIMWatchDiscardedInWindow(ctx context.Context, arg CountPIMWatchDiscardedInWindowParams) (int64, error)
-	// The discarded mail of a cockpit day, which the day's list leaves out and its toggle shows.
-	CountPIMWatchDiscardedOfDay(ctx context.Context, arg CountPIMWatchDiscardedOfDayParams) (int64, error)
 	// Current durable work that has not reached a terminal completed/failed item state.
 	// This query owns the restart-safe backlog gauge; transition counters are not state.
 	CountRetentionBacklog(ctx context.Context) (int64, error)
@@ -198,9 +181,6 @@ type Querier interface {
 	DeleteConversationForIdentity(ctx context.Context, arg DeleteConversationForIdentityParams) (int64, error)
 	DeleteConversationForIdentityIfReservation(ctx context.Context, arg DeleteConversationForIdentityIfReservationParams) (int64, error)
 	DeleteConversationsForIdentityPurge(ctx context.Context, identityID pgtype.UUID) (int64, error)
-	// One bounded batch of what has outlived the identity's retention, for the retention sweep. An
-	// event still ahead keeps its row: when it moves, the row is what tells a move from a first sight.
-	DeleteExpiredPIMWatchVerdicts(ctx context.Context, arg DeleteExpiredPIMWatchVerdictsParams) (int64, error)
 	DeleteExpiredTelegramSetupPending(ctx context.Context, cutoff pgtype.Timestamptz) (int64, error)
 	DeleteExpiredVerificationEvents(ctx context.Context, createdAt pgtype.Timestamptz) error
 	// Retention, mirroring the original's two-branch prune: state that was edited before
@@ -217,14 +197,6 @@ type Querier interface {
 	DeleteIdentityTaskRows(ctx context.Context, arg DeleteIdentityTaskRowsParams) error
 	DeleteMCPProfilesExcept(ctx context.Context, keep []string) error
 	DeleteMCPServer(ctx context.Context, name string) (int64, error)
-	DeletePIMWatchAccountSettings(ctx context.Context, arg DeletePIMWatchAccountSettingsParams) error
-	DeletePIMWatchCorrections(ctx context.Context, arg DeletePIMWatchCorrectionsParams) error
-	DeletePIMWatchCursors(ctx context.Context, arg DeletePIMWatchCursorsParams) error
-	DeletePIMWatchLabel(ctx context.Context, arg DeletePIMWatchLabelParams) (int64, error)
-	DeletePIMWatchRule(ctx context.Context, arg DeletePIMWatchRuleParams) (int64, error)
-	// A rule that only gave this label says nothing once the label is gone.
-	DeletePIMWatchRulesOfLabel(ctx context.Context, arg DeletePIMWatchRulesOfLabelParams) error
-	DeletePIMWatchVerdicts(ctx context.Context, arg DeletePIMWatchVerdictsParams) error
 	DeleteSetting(ctx context.Context, key string) error
 	// A one-shot task is finished once it fired (it keeps status 'active' with its next fire
 	// cleared) or was cancelled. Once nothing is left for it to do -- no run still running, no
@@ -260,9 +232,6 @@ type Querier interface {
 	// Creates the identity's board on first use and returns it either way. The no-op update makes
 	// RETURNING yield the existing row on conflict.
 	EnsureBoard(ctx context.Context, arg EnsureBoardParams) (AuraBoards, error)
-	// Every statement in this file names the identity as well as running under it: RLS is the
-	// backstop, not the filter.
-	EnsurePIMWatchSettings(ctx context.Context, identityID pgtype.UUID) error
 	// Only the winner creates the terminal run. Return the current delivery details from
 	// the cancelled row so the outbox cannot use a destination changed since the scan.
 	ExpireLapsedApproval(ctx context.Context, arg ExpireLapsedApprovalParams) (ExpireLapsedApprovalRow, error)
@@ -275,8 +244,6 @@ type Querier interface {
 	ExpireStaleMessageDrafts(ctx context.Context, identityID pgtype.UUID) ([]pgtype.UUID, error)
 	ExpireWorkerRunSteers(ctx context.Context, arg ExpireWorkerRunSteersParams) (int64, error)
 	FailRetentionItem(ctx context.Context, arg FailRetentionItemParams) (int64, error)
-	// Only a label with that exact name and no description of its own: what the person wrote stays.
-	FillPIMWatchLabelDescription(ctx context.Context, arg FillPIMWatchLabelDescriptionParams) error
 	// Removes a deleting row whose object is gone. A row a media_job points at is left for
 	// MarkAssetDeleted instead: that key has no ON DELETE action (migration 0128) because a paid
 	// clip keeps its pointer.
@@ -354,11 +321,6 @@ type Querier interface {
 	GetOnboardingState(ctx context.Context, identityID pgtype.UUID) (GetOnboardingStateRow, error)
 	GetOperation(ctx context.Context, arg GetOperationParams) (GetOperationRow, error)
 	GetPIMProviderApp(ctx context.Context, provider string) (AuraPimProviderApp, error)
-	GetPIMWatchAccount(ctx context.Context, arg GetPIMWatchAccountParams) (AuraPimWatchAccounts, error)
-	GetPIMWatchCursor(ctx context.Context, arg GetPIMWatchCursorParams) (AuraPimWatchCursors, error)
-	GetPIMWatchLabelForUpdate(ctx context.Context, arg GetPIMWatchLabelForUpdateParams) (AuraPimWatchLabels, error)
-	GetPIMWatchSettings(ctx context.Context, identityID pgtype.UUID) (AuraPimWatchSettings, error)
-	GetPIMWatchVerdict(ctx context.Context, arg GetPIMWatchVerdictParams) (AuraPimWatchVerdicts, error)
 	GetPasswordResetToken(ctx context.Context, tokenHash string) (AuraPasswordResetTokens, error)
 	GetPausedStateByToken(ctx context.Context, token pgtype.UUID) (AuraPausedStates, error)
 	// Owner-scoped single-pause read (Phase 36 MUSR-01 / D-06): the same projection as
@@ -448,11 +410,6 @@ type Querier interface {
 	InsertMcpAudit(ctx context.Context, arg InsertMcpAuditParams) (AuraMcpAudit, error)
 	InsertMediaJob(ctx context.Context, arg InsertMediaJobParams) (AuraMediaJob, error)
 	InsertMessageDraft(ctx context.Context, arg InsertMessageDraftParams) (AuraMessageDrafts, error)
-	InsertPIMWatchCorrection(ctx context.Context, arg InsertPIMWatchCorrectionParams) error
-	InsertPIMWatchLabel(ctx context.Context, arg InsertPIMWatchLabelParams) (AuraPimWatchLabels, error)
-	// A mail is decided once: a replayed change leaves the first verdict and is told to nobody. A label
-	// deleted since the Book was read is written as NULL: the page commits, and is never replayed for it.
-	InsertPIMWatchVerdict(ctx context.Context, arg InsertPIMWatchVerdictParams) (int64, error)
 	InsertPasswordResetChallenge(ctx context.Context, arg InsertPasswordResetChallengeParams) (AuraPasswordResetChallenges, error)
 	InsertPasswordResetToken(ctx context.Context, arg InsertPasswordResetTokenParams) (AuraPasswordResetTokens, error)
 	InsertPausedState(ctx context.Context, arg InsertPausedStateParams) error
@@ -624,23 +581,6 @@ type Querier interface {
 	ListMcpAudit(ctx context.Context, arg ListMcpAuditParams) ([]AuraMcpAudit, error)
 	ListOpenToolApprovals(ctx context.Context, arg ListOpenToolApprovalsParams) ([]AuraToolApprovals, error)
 	ListPIMProviderApps(ctx context.Context) ([]ListPIMProviderAppsRow, error)
-	ListPIMWatchAccountVerdicts(ctx context.Context, arg ListPIMWatchAccountVerdictsParams) ([]AuraPimWatchVerdicts, error)
-	ListPIMWatchAccounts(ctx context.Context, identityID pgtype.UUID) ([]AuraPimWatchAccounts, error)
-	ListPIMWatchCorrectedAccounts(ctx context.Context, identityID pgtype.UUID) ([]string, error)
-	ListPIMWatchCorrectionsBefore(ctx context.Context, arg ListPIMWatchCorrectionsBeforeParams) ([]AuraPimWatchCorrections, error)
-	ListPIMWatchCursors(ctx context.Context, identityID pgtype.UUID) ([]AuraPimWatchCursors, error)
-	ListPIMWatchDigestVerdicts(ctx context.Context, arg ListPIMWatchDigestVerdictsParams) ([]AuraPimWatchVerdicts, error)
-	ListPIMWatchLabels(ctx context.Context, identityID pgtype.UUID) ([]AuraPimWatchLabels, error)
-	ListPIMWatchModelRows(ctx context.Context, arg ListPIMWatchModelRowsParams) ([]ListPIMWatchModelRowsRow, error)
-	ListPIMWatchOwedAlerts(ctx context.Context, arg ListPIMWatchOwedAlertsParams) ([]AuraPimWatchVerdicts, error)
-	ListPIMWatchPriorEvents(ctx context.Context, arg ListPIMWatchPriorEventsParams) ([]ListPIMWatchPriorEventsRow, error)
-	ListPIMWatchRules(ctx context.Context, identityID pgtype.UUID) ([]AuraPimWatchRules, error)
-	// The per-sender memory, §7 G2b's baseline: each sender's last corrected tier.
-	ListPIMWatchSenderMemory(ctx context.Context, arg ListPIMWatchSenderMemoryParams) ([]ListPIMWatchSenderMemoryRow, error)
-	ListPIMWatchShadowRows(ctx context.Context, arg ListPIMWatchShadowRowsParams) ([]ListPIMWatchShadowRowsRow, error)
-	// The runs of a window whose alert has not reached the person. A run completes before it notifies,
-	// so `notified` says the run ended, and only the queue knows the push did not arrive.
-	ListPIMWatchUndeliveredRuns(ctx context.Context, arg ListPIMWatchUndeliveredRunsParams) ([]pgtype.UUID, error)
 	// A phone notification does not consume the coordinator's saved input.
 	ListPendingDelegationResults(ctx context.Context, arg ListPendingDelegationResultsParams) ([]AuraSteerQueue, error)
 	ListPendingMessageDrafts(ctx context.Context, arg ListPendingMessageDraftsParams) ([]AuraMessageDrafts, error)
@@ -773,9 +713,6 @@ type Querier interface {
 	MarkOnboardingSkipped(ctx context.Context, identityID pgtype.UUID) error
 	MarkOperationIndeterminate(ctx context.Context, arg MarkOperationIndeterminateParams) (int64, error)
 	MarkOperationRejected(ctx context.Context, arg MarkOperationRejectedParams) (int64, error)
-	MarkPIMWatchAlert(ctx context.Context, arg MarkPIMWatchAlertParams) error
-	MarkPIMWatchFailing(ctx context.Context, arg MarkPIMWatchFailingParams) (AuraPimWatchCursors, error)
-	MarkPIMWatchUnsupported(ctx context.Context, arg MarkPIMWatchUnsupportedParams) error
 	MarkPausedStateResumed(ctx context.Context, arg MarkPausedStateResumedParams) (int64, error)
 	// D-12 fencing (SWARM-06, 51-06a): the same conditional UPDATE as
 	// MarkPausedStateResumed, with ONE more predicate. A NULL pending_action_id (every row
@@ -795,12 +732,8 @@ type Querier interface {
 	// trace (D-07's "the sweep is idempotent").
 	MarkSteerRowExpired(ctx context.Context, arg MarkSteerRowExpiredParams) (int64, error)
 	MarkUnknownRecovery(ctx context.Context, id pgtype.UUID) error
-	// What a repeated correction learned. A tier and a label are learned apart, so each keeps the
-	// rule's current value when this correction says nothing about it.
-	MergePIMWatchRule(ctx context.Context, arg MergePIMWatchRuleParams) (AuraPimWatchRules, error)
 	MoveBoardCard(ctx context.Context, arg MoveBoardCardParams) (AuraBoardCards, error)
 	NextConversationTurnSeq(ctx context.Context, conversationID pgtype.UUID) (int32, error)
-	PIMWatchRuleExists(ctx context.Context, arg PIMWatchRuleExistsParams) (bool, error)
 	// 51-06b (SWARM-06 SC#4, Task 1): a claim-loop worker's AwaitingInput report parks its
 	// row instead of succeeding, failing or dead-lettering. The conditional UPDATE (status
 	// must still be 'running', owned by the SAME lease_generation the claim minted) IS the
@@ -839,7 +772,6 @@ type Querier interface {
 	// cheap owner-only probe (conversationOwner) only when execrows is 0 -- never a second
 	// round trip on the (overwhelmingly common) success path.
 	PushSteerRow(ctx context.Context, arg PushSteerRowParams) (int64, error)
-	RaisePIMWatchFailingAlarm(ctx context.Context, arg RaisePIMWatchFailingAlarmParams) error
 	// A library upload onto a name the library already holds replaces that file: the key is the
 	// name's (libraryObjectID), so the row holding it goes back to presigned with the new upload's
 	// name, type and declared size, and finalize checks the new bytes against the new declaration.
@@ -860,9 +792,6 @@ type Querier interface {
 	// alerted. Only an unjudged row takes the new verdict. The row's ref comes back only when this
 	// write landed: no row means another tick settled the mail first.
 	RecordMailAlertRow(ctx context.Context, arg RecordMailAlertRowParams) (int64, error)
-	// The decision model's last failure on an account, a class with no text. The time stays the first
-	// failure's until an answer clears it, so the cockpit can say since when the model has not answered.
-	RecordPIMWatchDecideFailure(ctx context.Context, arg RecordPIMWatchDecideFailureParams) error
 	RecordRetentionArtifactResult(ctx context.Context, arg RecordRetentionArtifactResultParams) (int64, error)
 	// One finished run's effect on its task, in one statement: a success resets the failure count;
 	// a failure increments it and, when the caller's pause_after is positive and the new count
@@ -897,8 +826,6 @@ type Querier interface {
 	// Reusing the same deterministic reservation is idempotent after a process retry.
 	ReserveConversationDeleteForIdentityIfVersion(ctx context.Context, arg ReserveConversationDeleteForIdentityIfVersionParams) (int64, error)
 	ResetAssetForIngestionRetry(ctx context.Context, arg ResetAssetForIngestionRetryParams) (AuraAssets, error)
-	// resetRequired: the gap runs from the last success, which this statement reads before moving it.
-	ResetPIMWatchCursor(ctx context.Context, arg ResetPIMWatchCursorParams) error
 	// 51-06b (Task 3, D-08 extended to the queue row): an unanswered worker pause expires
 	// and its parked row must not be left waiting for a human who never came. `failed` (not
 	// dead_letter) is the terminal state: dead_letter means "retried to exhaustion", and a
@@ -914,8 +841,6 @@ type Querier interface {
 	// affected: a task that is not paused misses, and so does one paused for its consent, which a
 	// resume never lifts (migration 0166).
 	ResumeTaskRow(ctx context.Context, arg ResumeTaskRowParams) (int64, error)
-	RetellPIMWatchAlarm(ctx context.Context, arg RetellPIMWatchAlarmParams) error
-	RetellPIMWatchAlerts(ctx context.Context, arg RetellPIMWatchAlertsParams) error
 	// Marks deleting, oldest first, the identity's rows in one of the given statuses that nothing
 	// has written since the cutoff: an abandoned upload, or a refused or failed one kept past its
 	// lifetime. The outer conditions repeat the inner ones because Postgres re-checks only the
@@ -951,7 +876,6 @@ type Querier interface {
 	// shows its reason code translated, never its text, which is the model's English record. A turn
 	// that predates the column has NULL and stays searchable. The filters stay here, before the LIMIT.
 	SearchConversationTurns(ctx context.Context, arg SearchConversationTurnsParams) ([]SearchConversationTurnsRow, error)
-	SeedPIMWatchLabel(ctx context.Context, arg SeedPIMWatchLabelParams) error
 	// The settled rows among the given message ids; the caller keeps those of the right account. An
 	// unjudged mail is not settled: the next tick asks again.
 	SeenMailAlertRows(ctx context.Context, arg SeenMailAlertRowsParams) ([]SeenMailAlertRowsRow, error)
@@ -972,10 +896,6 @@ type Querier interface {
 	// The threshold the person's marks tuned, creating their settings row with its defaults if they
 	// never chose.
 	SetMailAlertThreshold(ctx context.Context, arg SetMailAlertThresholdParams) error
-	// The person's consent for the hosted decision model, kept apart from the cursors so that turning the
-	// watch off and on does not take it back.
-	SetPIMWatchCloudDecide(ctx context.Context, arg SetPIMWatchCloudDecideParams) error
-	SetPIMWatchLastDigest(ctx context.Context, arg SetPIMWatchLastDigestParams) error
 	// Move a live task's delivery: its route, the conversation it answers in and the Telegram users it
 	// pushes to. A NULL conversation lets the task open its own at its next run (task_home.go).
 	SetTaskDeliveryRow(ctx context.Context, arg SetTaskDeliveryRowParams) (int64, error)
@@ -996,9 +916,6 @@ type Querier interface {
 	// The day's tag pass failed: it is due again at @at, not at the next tick. Creates the person's
 	// settings row with its defaults if they never chose.
 	StampMailAlertTagsAt(ctx context.Context, arg StampMailAlertTagsAtParams) error
-	// The switch: a cursor from now, or a resource the provider lacks or the account refuses (its
-	// last_error then says which). Nothing from a past watch of this account survives it.
-	StartPIMWatchCursor(ctx context.Context, arg StartPIMWatchCursorParams) error
 	// Per-identity period spend (CRED-06): sums aura.cache_metrics.cost_usd, joined to
 	// aura.conversations for the identity scope none of the three queries above needs.
 	// Callers MUST run this through internal/db.WithIdentityTx(ctx, pool, identityID, ...)
@@ -1025,8 +942,6 @@ type Querier interface {
 	// earlier day, from a tick that began before midnight or in a zone moved east, counts on the
 	// counted day rather than going back.
 	TakeMailAlertModelCall(ctx context.Context, arg TakeMailAlertModelCallParams) (int32, error)
-	// A row still on an earlier day starts over at what this page told.
-	TallyPIMWatchAlerts(ctx context.Context, arg TallyPIMWatchAlertsParams) error
 	TouchTelegramLastSeen(ctx context.Context, telegramUserID int64) error
 	// A compare-and-set move; the Go side admits only the pairs of the state table.
 	TransitionToolApproval(ctx context.Context, arg TransitionToolApprovalParams) (int64, error)
@@ -1075,8 +990,6 @@ type Querier interface {
 	// It matches only the client the secret belongs to, so a save that raced another admin's new
 	// client updates nothing instead of pairing the old ID with the new secret.
 	UpdatePIMProviderAppKeepSecret(ctx context.Context, arg UpdatePIMProviderAppKeepSecretParams) (int64, error)
-	UpdatePIMWatchLabel(ctx context.Context, arg UpdatePIMWatchLabelParams) (AuraPimWatchLabels, error)
-	UpdatePIMWatchSettings(ctx context.Context, arg UpdatePIMWatchSettingsParams) (AuraPimWatchSettings, error)
 	// Reschedule + re-payload a user task (the cockpit edit): rewrite the schedule grammar,
 	// payload, notify route, and the recomputed first fire. Guarded to active/pending/paused rows
 	// so a cancelled/completed task is not silently revived; a paused task stays paused. A delivery
@@ -1113,9 +1026,6 @@ type Querier interface {
 	UpsertMCPProfile(ctx context.Context, arg UpsertMCPProfileParams) error
 	UpsertMCPServer(ctx context.Context, arg UpsertMCPServerParams) (AuraMcpServer, error)
 	UpsertPIMProviderApp(ctx context.Context, arg UpsertPIMProviderAppParams) error
-	// An event is decided again only when its fingerprint moved.
-	UpsertPIMWatchEventVerdict(ctx context.Context, arg UpsertPIMWatchEventVerdictParams) (int64, error)
-	UpsertPIMWatchRule(ctx context.Context, arg UpsertPIMWatchRuleParams) (AuraPimWatchRules, error)
 	UpsertSetting(ctx context.Context, arg UpsertSettingParams) (AuraSettings, error)
 	// The per-identity skill catalog (migration 0118). Every statement carries owner_identity_id
 	// in its predicate AND runs under the two RLS policies: the predicate is what makes the

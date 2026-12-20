@@ -35,8 +35,6 @@ const (
 	KindAgentJob       TaskKind = "agent_job"
 	KindBackupPostgres TaskKind = "backup_postgres"
 	KindSkillTTLSweep  TaskKind = "skill_ttl_sweep"
-	KindPIMWatch       TaskKind = "pim_watch"
-	KindPIMDigest      TaskKind = "pim_digest"
 	KindMessage        TaskKind = "message"
 	// KindMailAlert is a person's important-mail alerts. Its literal MUST equal cron.KindMailAlert.
 	KindMailAlert TaskKind = "mail_alert"

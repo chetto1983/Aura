@@ -108,7 +108,6 @@ type ErrDenied struct {
 // The refusal codes: the reason a deny fact records, and Verdict.RefusalCode.
 const (
 	RefusalPolicy         = "policy"
-	RefusalNeedsPerson    = "needs_person"
 	RefusalNoApprover     = "no_approver"
 	RefusalNotParked      = "approval_not_parked"
 	RefusalMessageReview  = "message_review"

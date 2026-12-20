@@ -39,26 +39,6 @@ func cosine(a, b []float64) float64 {
 	return d
 }
 
-// centroid averages the vectors then L2-normalizes the mean. An empty bank
-// returns nil deterministically (T-08.2-03: no garbage centroid).
-func centroid(vecs [][]float64) []float64 {
-	if len(vecs) == 0 {
-		return nil
-	}
-	acc := make([]float64, len(vecs[0]))
-	for _, v := range vecs {
-		for i := range acc {
-			if i < len(v) {
-				acc[i] += v[i]
-			}
-		}
-	}
-	for i := range acc {
-		acc[i] /= float64(len(vecs))
-	}
-	return l2normalize(acc)
-}
-
 // margin returns the top-2 gap (best - second) over a score slice using the
 // same argmax-with-second sweep the reasoning classifier uses, seeded with the
 // -2.0 sentinel so a single score yields best-(-2.0). An empty slice is 0.

@@ -77,9 +77,6 @@ func (s *cronTaskStore) cancelTarget(ctx context.Context, id string) (string, to
 	if !cron.IsCancellableKind(cron.TaskKind(task.Kind)) {
 		return "", tools.ScheduledTask{}, unstoppable(id, cron.TaskKind(task.Kind), "cancelled")
 	}
-	if !cron.IsAgentStoppableKind(cron.TaskKind(task.Kind)) {
-		return "", tools.ScheduledTask{}, watchStopRefused(id)
-	}
 	if next != nil {
 		task.NextRunAt = *next
 	}

@@ -59,7 +59,7 @@ func memorySchemaStatements() []string {
 		// Standard and 1 under English, with `lives`/`living` likewise.
 		"CREATE INDEX IF NOT EXISTS ON " + factEdgeType + " (statement) FULL_TEXT " +
 			"METADATA {analyzer:'org.apache.lucene.analysis.en.EnglishAnalyzer'}",
-	}, slices.Concat(poleSchemaStatements(), mentionSchemaStatements(), exampleSchemaStatements())...)
+	}, slices.Concat(poleSchemaStatements(), mentionSchemaStatements())...)
 }
 
 // EnsureMemorySchema creates the memory model if it is not already there.

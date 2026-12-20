@@ -309,25 +309,6 @@ describe('SchedulerBoard (GOV-03)', () => {
     expect((await screen.findByRole('dialog')).textContent).toContain('Riordino della memoria');
   });
 
-  it('tells two mail watches apart by account, without saying it twice', async () => {
-    fetchSchedulerTasks.mockResolvedValue(
-      ['work', 'home'].map((account) => ({
-        ...baseTask(),
-        ID: account,
-        Kind: 'pim_watch',
-        Payload: { text: `Mail and calendar watch: ${account}`, account_id: account },
-      })),
-    );
-
-    render(<SchedulerBoard />, {
-      wrapper: ({ children }) => <Wrapper qc={client()}>{children}</Wrapper>,
-    });
-
-    expect(await screen.findAllByText('Mail and calendar watch: work')).toHaveLength(1);
-    expect(screen.getAllByText('Mail and calendar watch: home')).toHaveLength(1);
-    expect(screen.queryByText('Mail and calendar watch')).toBeNull();
-  });
-
   it('a reviewed message waiting for its time offers only Delete', async () => {
     fetchSchedulerTasks.mockResolvedValue([{ ...baseTask(), Kind: 'message' }]);
 
@@ -462,8 +443,6 @@ describe('SchedulerBoard (GOV-03)', () => {
   it.each([
     ['agent_job', 'Task for Aura'],
     ['message', 'Message'],
-    ['pim_watch', 'Mail and calendar watch'],
-    ['pim_digest', 'Mail and calendar digest'],
   ])('reads the kind %s as words, here and in the delete prompt', async (kind, name) => {
     fetchSchedulerTasks.mockResolvedValue([{ ...baseTask(), Kind: kind }]);
 

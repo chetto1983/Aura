@@ -51,7 +51,7 @@ func TestDeactivationLeavesTheDeploymentsTasksRunning(t *testing.T) {
 	for _, kind := range systemKinds {
 		kept[kind] = ownedTask(t, s, ctx, owner, kind, "active")
 	}
-	watch := ownedTask(t, s, ctx, owner, KindPIMDigest, "active")
+	reminder := ownedTask(t, s, ctx, owner, KindReminder, "active")
 
 	if err := s.PauseIdentityTasks(ctx, owner); err != nil {
 		t.Fatalf("PauseIdentityTasks: %v", err)
@@ -66,8 +66,8 @@ func TestDeactivationLeavesTheDeploymentsTasksRunning(t *testing.T) {
 			t.Errorf("%s = %s/%q, want it still active", kind, got.Status, got.PausedReason)
 		}
 	}
-	if got, err := s.GetTask(ctx, watch); err != nil || got.Status != "paused" {
-		t.Fatalf("the person's digest = %+v, %v", got, err)
+	if got, err := s.GetTask(ctx, reminder); err != nil || got.Status != "paused" {
+		t.Fatalf("the person's reminder = %+v, %v", got, err)
 	}
 }
 

@@ -99,10 +99,9 @@ func stampScheduledRun(ctx context.Context, meta map[string]any) {
 // status='error') keyed on the ORIGINATING conversation UUID (D-03 point 1 / GATE-01). These
 // refusals write it: the headless/production degraded deny (reason=no_approver), an
 // identity's deny policy (reason=policy), an outbound send no review covers
-// (reason=message_review), a person's verb in a run with no person (reason=needs_person), a
-// call that needs the operator but was not parked for one (reason=approval_not_parked) and a
-// scheduled run's call its consent does not cover (reason=outside_consent or recipient);
-// marker carries which, and a scheduled run's fact names its run. This is the only legal
+// (reason=message_review), a call that needs the operator but was not parked for one
+// (reason=approval_not_parked) and a scheduled run's call its consent does not cover
+// (reason=outside_consent or recipient); marker carries which, and a scheduled run's fact names its run. This is the only legal
 // terminal shape (migration 0011 event_kind ∈ {'start','end'}); because the call never
 // executes, a lone `end` row is correct — the 35-05 reconciler's start∧¬end anti-join never
 // flags it, and a denied triple never later executes (a model retry yields a fresh

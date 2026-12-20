@@ -57,9 +57,9 @@ func TestCancelTargetCarriesTheOriginAndRefusesWhatCancelRefuses(t *testing.T) {
 	if _, err := adapter.CancelTarget(ownerCtx, backup); err == nil || !strings.Contains(err.Error(), "cannot be cancelled") {
 		t.Fatalf("cancel target of the backup = %v, want refused", err)
 	}
-	watch := insertOwnedTask(t, pool, owner, "pim_watch")
-	if _, err := adapter.CancelTarget(ownerCtx, watch); err == nil || !strings.Contains(err.Error(), "mail_watch") {
-		t.Fatalf("cancel target of the watch = %v, want it pointed at mail_watch", err)
+	alerts := insertOwnedTask(t, pool, owner, "mail_alert")
+	if _, err := adapter.CancelTarget(ownerCtx, alerts); err == nil || !strings.Contains(err.Error(), "only their switch") {
+		t.Fatalf("cancel target of the mail alerts = %v, want it pointed at their switch", err)
 	}
 
 	if err := adapter.CancelScheduledTask(ownerCtx, chat); err != nil {

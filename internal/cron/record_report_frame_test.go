@@ -12,7 +12,7 @@ import (
 // A reminder (the operator's own words) and a watch (whose record frames the mail already) do not.
 func TestOnlyAnAgentJobRecordsItsReportThroughTheReportSeam(t *testing.T) {
 	t.Parallel()
-	for kind, wantReport := range map[TaskKind]bool{KindAgentJob: true, KindReminder: false, KindPIMWatch: false} {
+	for kind, wantReport := range map[TaskKind]bool{KindAgentJob: true, KindReminder: false, KindMailAlert: false} {
 		got := dispatchRecorded(t, kind, nil).appended[0]
 		if isReport := got.report != ""; isReport != wantReport {
 			t.Errorf("%s recorded through the report seam = %v, want %v", kind, isReport, wantReport)

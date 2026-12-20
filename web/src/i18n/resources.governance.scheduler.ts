@@ -23,8 +23,6 @@ export const schedulerEn = {
     agent_job: 'Task for Aura',
     reminder: 'Reminder',
     message: 'Message',
-    pim_watch: 'Mail and calendar watch',
-    pim_digest: 'Mail and calendar digest',
   },
   cadence: {
     once: 'Once',
@@ -118,8 +116,6 @@ export const schedulerIt = {
     agent_job: 'Attività di Aura',
     reminder: 'Promemoria',
     message: 'Messaggio',
-    pim_watch: 'Controllo di posta e calendario',
-    pim_digest: 'Riepilogo di posta e calendario',
   },
   cadence: {
     once: 'Una volta',

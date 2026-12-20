@@ -20,8 +20,6 @@ func TestManageableAndCancellableKinds(t *testing.T) {
 		{KindAgentJob, true, true},
 		{KindBackupPostgres, true, false},
 		{KindBackupObjects, true, false},
-		{KindPIMWatch, true, true},
-		{KindPIMDigest, true, true},
 		{KindIdentityPurge, false, false},
 		{KindRetentionSweep, false, false},
 		{KindMemoryEmbedBackfill, false, false},
@@ -36,18 +34,6 @@ func TestManageableAndCancellableKinds(t *testing.T) {
 	}
 }
 
-func TestTheAgentCanStopWhatTheOperatorCanExceptTheWatch(t *testing.T) {
-	t.Parallel()
-	for kind, want := range map[TaskKind]bool{
-		KindReminder: true, KindAgentJob: true, KindPIMWatch: false, KindPIMDigest: false,
-		KindBackupPostgres: false, KindBackupObjects: false, KindIdentityPurge: false,
-	} {
-		if got := IsAgentStoppableKind(kind); got != want {
-			t.Errorf("IsAgentStoppableKind(%s) = %v, want %v", kind, got, want)
-		}
-	}
-}
-
 func TestABackupIsManageableAndNotCancellable(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []TaskKind{KindBackupPostgres, KindBackupObjects} {
@@ -57,27 +43,18 @@ func TestABackupIsManageableAndNotCancellable(t *testing.T) {
 	}
 }
 
-func TestTheMailWatchKindsPause(t *testing.T) {
-	t.Parallel()
-	for _, kind := range []TaskKind{KindPIMWatch, KindPIMDigest} {
-		if !IsPausableKind(kind) {
-			t.Errorf("IsPausableKind(%s) = false: a hard failure could not pause the account's task", kind)
-		}
-	}
-}
-
 func TestStoreFakeListLiveTasksOfKindProjectsItsRows(t *testing.T) {
 	t.Parallel()
 	row := schedulerTaskRow(t)
-	row[1] = string(KindPIMWatch)
+	row[1] = string(KindReminder)
 	f := &cronFakeDBTX{queryRows: &cronFakeRows{rows: [][]any{row}}}
 
-	got, err := storeWithFake(f).ListLiveTasksOfKind(context.Background(), "identity-1", KindPIMWatch)
+	got, err := storeWithFake(f).ListLiveTasksOfKind(context.Background(), "identity-1", KindReminder)
 	if err != nil {
 		t.Fatalf("ListLiveTasksOfKind: %v", err)
 	}
-	if len(got) != 1 || got[0].Kind != KindPIMWatch {
-		t.Fatalf("tasks = %+v, want the one watch task", got)
+	if len(got) != 1 || got[0].Kind != KindReminder {
+		t.Fatalf("tasks = %+v, want the one reminder", got)
 	}
 }
 
@@ -103,8 +80,8 @@ func TestStoreFakeListManageableTasksLeavesSystemTasksOut(t *testing.T) {
 // A scheduled message is the operator's: they and the agent may cancel it (spec Part 2).
 func TestAMessageTaskIsCancellable(t *testing.T) {
 	t.Parallel()
-	if !IsCancellableKind(KindMessage) || !IsAgentStoppableKind(KindMessage) {
-		t.Fatalf("message: cancellable %v, agent-stoppable %v", IsCancellableKind(KindMessage), IsAgentStoppableKind(KindMessage))
+	if !IsCancellableKind(KindMessage) {
+		t.Fatal("a scheduled message cannot be cancelled")
 	}
 }
 

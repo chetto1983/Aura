@@ -366,12 +366,6 @@ const boardSubtreeRoute = "/api/board/"
 const crmRoutePrefix = "/api/crm"
 const crmSubtreeRoute = "/api/crm/"
 
-// The mail and calendar watch (internal/agui/pim_watch_api.go) sits on an account's card, so it
-// takes what the Connect routes around it take, governance.write. One subtree mount gates every
-// route the handler has, present and future, and an unmounted route would be an ungated one.
-const mailWatchRoutePrefix = "/api/mail-watch"
-const mailWatchSubtreeRoute = "/api/mail-watch/"
-
 // The weekly memory tidy's switch (internal/agui/memory_tidy_api.go) schedules a run, so it takes
 // governance.write, as the Scheduler board beside it does.
 const memoryTidyRoute = "/api/memory-tidy"

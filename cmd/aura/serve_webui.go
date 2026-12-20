@@ -140,8 +140,6 @@ func newServeHandler(aguiHandler http.Handler, auth agui.AuthDeps, authulaProvid
 	mux.Handle(boardSubtreeRoute, aguiHandler)
 	mux.Handle(crmRoutePrefix, aguiHandler)
 	mux.Handle(crmSubtreeRoute, aguiHandler)
-	mux.Handle(mailWatchRoutePrefix, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
-	mux.Handle(mailWatchSubtreeRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
 	mux.Handle(memoryTidyRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
 	mux.Handle(mailAlertSwitchRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
 	mux.Handle(quietHoursRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))

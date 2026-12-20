@@ -172,7 +172,7 @@ func (f *fakeThreadRestorer) RestoreTaskConversation(_ context.Context, conversa
 }
 
 func watchDispatch(handler *fakeHandler, convs TaskConversations, origins *fakeTaskOrigins) *Dispatch {
-	return NewDispatch(map[TaskKind]Handler{KindPIMWatch: handler, KindPIMDigest: handler}, DispatchDeps{
+	return NewDispatch(map[TaskKind]Handler{KindMailAlert: handler}, DispatchDeps{
 		Store: &fakeCompleter{}, ConversationRecorder: &fakeConversationRecorder{},
 		TaskConversations: convs, TaskOrigins: origins,
 	})
@@ -183,7 +183,7 @@ func watchDispatch(handler *fakeHandler, convs TaskConversations, origins *fakeT
 func TestAWatchOutsideAConversationAnswersInOneOfItsOwn(t *testing.T) {
 	t.Parallel()
 
-	for _, kind := range []TaskKind{KindPIMWatch, KindPIMDigest} {
+	for _, kind := range []TaskKind{KindMailAlert} {
 		handler := &fakeHandler{}
 		convs := &fakeTaskConversations{createID: "conv-own"}
 		origins := &fakeTaskOrigins{}
@@ -205,7 +205,7 @@ func TestAWatchOnTelegramKeepsItsThreadWhenClearDeletesIt(t *testing.T) {
 	handler := &fakeHandler{}
 	convs := &fakeThreadRestorer{exists: map[string]bool{}, createID: "conv-other"}
 	origins := &fakeTaskOrigins{}
-	task := Task{ID: "task-1", Kind: KindPIMWatch, NotifyRoute: "telegram", IdentityID: "id-1", OriginConversationID: "thread"}
+	task := Task{ID: "task-1", Kind: KindMailAlert, NotifyRoute: "telegram", IdentityID: "id-1", OriginConversationID: "thread"}
 	if err := watchDispatch(handler, convs, origins).Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
@@ -223,7 +223,7 @@ func TestAThreadThatCannotComeBackStillRunsTheWatch(t *testing.T) {
 	handler := &fakeHandler{}
 	convs := &fakeThreadRestorer{exists: map[string]bool{}, restoreErr: errors.New("db down")}
 	origins := &fakeTaskOrigins{}
-	task := Task{ID: "task-1", Kind: KindPIMDigest, NotifyRoute: "telegram", IdentityID: "id-1", OriginConversationID: "thread"}
+	task := Task{ID: "task-1", Kind: KindMailAlert, NotifyRoute: "telegram", IdentityID: "id-1", OriginConversationID: "thread"}
 	if err := watchDispatch(handler, convs, origins).Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
@@ -238,12 +238,12 @@ func TestOnlyAWatchOnTelegramKeepsItsDeletedConversation(t *testing.T) {
 	t.Parallel()
 
 	for _, task := range []Task{
-		{ID: "task-1", Kind: KindPIMWatch, NotifyRoute: "stdout", IdentityID: "id-1", OriginConversationID: "gone"},
+		{ID: "task-1", Kind: KindMailAlert, NotifyRoute: "stdout", IdentityID: "id-1", OriginConversationID: "gone"},
 		{ID: "task-1", Kind: KindAgentJob, NotifyRoute: "telegram", IdentityID: "id-1", OriginConversationID: "gone"},
 	} {
 		convs := &fakeThreadRestorer{exists: map[string]bool{}, createID: "conv-own"}
 		origins := &fakeTaskOrigins{}
-		handlers := map[TaskKind]Handler{KindPIMWatch: &fakeHandler{}, KindAgentJob: &fakeHandler{}}
+		handlers := map[TaskKind]Handler{KindMailAlert: &fakeHandler{}, KindAgentJob: &fakeHandler{}}
 		d := NewDispatch(handlers, DispatchDeps{Store: &fakeCompleter{}, TaskConversations: convs, TaskOrigins: origins})
 		if err := d.Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
 			t.Fatalf("Dispatch: %v", err)

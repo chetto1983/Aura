@@ -22,10 +22,9 @@ const alertOwner = "33333333-3333-3333-3333-333333333333"
 
 // fakeAlertTasks keeps one person's live tasks of every kind, as the scheduler's store would.
 type fakeAlertTasks struct {
-	tasks     []cron.Task
-	created   []cron.CreateTaskParams
-	cancelled []string
-	moved     int
+	tasks   []cron.Task
+	created []cron.CreateTaskParams
+	moved   int
 	// lost is the task another click created between this one's read and its insert.
 	lost *cron.Task
 }
@@ -86,14 +85,6 @@ func (f *fakeAlertTasks) SetTaskDelivery(_ context.Context, id, route, origin st
 	return fmt.Errorf("%s: %w", id, cron.ErrTaskNotFound)
 }
 
-func (f *fakeAlertTasks) CancelTask(_ context.Context, id string) error {
-	f.cancelled = append(f.cancelled, id)
-	if err := f.setStatus(id, "active", "cancelled"); err == nil {
-		return nil
-	}
-	return f.setStatus(id, "paused", "cancelled")
-}
-
 type fakeMarker struct {
 	marks int
 	err   error
@@ -148,12 +139,8 @@ func alertSwitch(tasks *fakeAlertTasks, marker *fakeMarker) *mailAlert {
 	}
 }
 
-func TestSwitchOnCancelsPIMWatchAndMarksSeen(t *testing.T) {
-	tasks := &fakeAlertTasks{tasks: []cron.Task{
-		{ID: "watch", Kind: cron.KindPIMWatch, Status: "active"},
-		{ID: "digest", Kind: cron.KindPIMDigest, Status: "paused"},
-		{ID: "job", Kind: cron.KindAgentJob, Status: "active"},
-	}}
+func TestSwitchOnMarksSeenAndLeavesOtherTasksAlone(t *testing.T) {
+	tasks := &fakeAlertTasks{tasks: []cron.Task{{ID: "job", Kind: cron.KindAgentJob, Status: "active"}}}
 	marker := &fakeMarker{}
 	status, err := alertSwitch(tasks, marker).SetEnabled(context.Background(), alertOwner, true)
 	if err != nil || !status.Enabled {
@@ -162,8 +149,8 @@ func TestSwitchOnCancelsPIMWatchAndMarksSeen(t *testing.T) {
 	if marker.marks != 1 {
 		t.Fatalf("marked the inbox %d times, want once", marker.marks)
 	}
-	if fmt.Sprint(tasks.cancelled) != "[watch digest]" {
-		t.Fatalf("cancelled %v, want the watch and the digest alone", tasks.cancelled)
+	if tasks.tasks[0].Status != "active" {
+		t.Fatalf("another task is now %s", tasks.tasks[0].Status)
 	}
 	if len(tasks.created) != 1 {
 		t.Fatalf("created %d tasks, want 1", len(tasks.created))
@@ -238,30 +225,12 @@ func TestARouteThatCannotBeReadLeavesTheAlertsOff(t *testing.T) {
 // Running alerts whose new route cannot be read keep reporting where they did, so the click answers
 // that they are on, as the tick does.
 func TestARunningAlertWhoseRouteCannotBeReadStaysOn(t *testing.T) {
-	tasks := &fakeAlertTasks{tasks: []cron.Task{
-		{ID: "watch", Kind: cron.KindPIMWatch, Status: "active"},
-		{ID: "alert", Kind: cron.KindMailAlert, Status: "active", NotifyRoute: "stdout"},
-	}}
+	tasks := &fakeAlertTasks{tasks: []cron.Task{{ID: "alert", Kind: cron.KindMailAlert, Status: "active", NotifyRoute: "stdout"}}}
 	alerts := alertSwitch(tasks, &fakeMarker{})
 	alerts.routes = mailAlertRoute{accounts: stubAccounts{err: errors.New("telegram store down")}, threads: &stubThreads{}}
 	status, err := alerts.SetEnabled(context.Background(), alertOwner, true)
-	if err != nil || !status.Enabled || tasks.moved != 0 || tasks.tasks[1].NotifyRoute != "stdout" {
-		t.Fatalf("status %+v, err %v, moved %d, task %+v", status, err, tasks.moved, tasks.tasks[1])
-	}
-	if fmt.Sprint(tasks.cancelled) != "[watch]" {
-		t.Fatalf("cancelled %v, want the watch", tasks.cancelled)
-	}
-}
-
-// m7: a click that lost its race to an off click leaves the alerts off, so the watch stays.
-func TestTheWatchStaysWhenTheAlertsEndUpOff(t *testing.T) {
-	tasks := &fakeAlertTasks{
-		tasks: []cron.Task{{ID: "watch", Kind: cron.KindPIMWatch, Status: "active"}},
-		lost:  &cron.Task{ID: "other", Kind: cron.KindMailAlert, Status: "paused"},
-	}
-	status, err := alertSwitch(tasks, &fakeMarker{}).SetEnabled(context.Background(), alertOwner, true)
-	if err != nil || status.Enabled || len(tasks.cancelled) != 0 {
-		t.Fatalf("status %+v, cancelled %v, err %v", status, tasks.cancelled, err)
+	if err != nil || !status.Enabled || tasks.moved != 0 || tasks.tasks[0].NotifyRoute != "stdout" {
+		t.Fatalf("status %+v, err %v, moved %d, task %+v", status, err, tasks.moved, tasks.tasks[0])
 	}
 }
 
@@ -300,18 +269,15 @@ func TestTwoSwitchClicksAtOnceReadAsOn(t *testing.T) {
 	}
 }
 
-// A mark that fails would leave the backlog to the first tick: the alerts stay off, the watch runs on.
+// A mark that fails would leave the backlog to the first tick: the alerts stay off.
 func TestAMarkThatFailsLeavesTheAlertsOff(t *testing.T) {
 	broken := errors.New("an account cannot be read")
-	tasks := &fakeAlertTasks{tasks: []cron.Task{
-		{ID: "watch", Kind: cron.KindPIMWatch, Status: "active"},
-		{ID: "alert", Kind: cron.KindMailAlert, Status: "paused"},
-	}}
+	tasks := &fakeAlertTasks{tasks: []cron.Task{{ID: "alert", Kind: cron.KindMailAlert, Status: "paused"}}}
 	if _, err := alertSwitch(tasks, &fakeMarker{err: broken}).SetEnabled(context.Background(), alertOwner, true); !errors.Is(err, broken) {
 		t.Fatalf("err = %v", err)
 	}
-	if len(tasks.created) != 0 || len(tasks.cancelled) != 0 || tasks.tasks[1].Status != "paused" {
-		t.Fatalf("created %d, cancelled %v, alert %s", len(tasks.created), tasks.cancelled, tasks.tasks[1].Status)
+	if len(tasks.created) != 0 || tasks.tasks[0].Status != "paused" {
+		t.Fatalf("created %d, alert %s", len(tasks.created), tasks.tasks[0].Status)
 	}
 }
 
@@ -376,7 +342,7 @@ func TestAnIdentityWithNoTelegramReportsInTheCockpit(t *testing.T) {
 // The thread's row must exist before the first run, or homeTask reads it as deleted.
 func TestALinkedTelegramReportsInItsThreadAndTheThreadExists(t *testing.T) {
 	threads := &stubThreads{}
-	routes := pimWatchRoutes{accounts: stubAccounts{account: telegram.Account{TelegramUserID: 42}}, threads: threads}
+	routes := mailAlertRoute{accounts: stubAccounts{account: telegram.Account{TelegramUserID: 42}}, threads: threads}
 	got, err := routes.DeliveryFor(context.Background(), "id-1")
 	if err != nil {
 		t.Fatalf("delivery: %v", err)
