@@ -434,8 +434,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0185 removes the calendar recipe: its server rows, OAuth rows, grants and tool policies.
 	// 0186 records a parked card's declared title and recipients, a grant's title, and indexes
 	// the decided cards for the Activity panel.
-	if head != 186 {
-		t.Fatalf("MigrationHead=%d, want embedded head 186", head)
+	// 0187 removes the scheduled tasks' consents to the retired calendar__ tools.
+	if head != 187 {
+		t.Fatalf("MigrationHead=%d, want embedded head 187", head)
 	}
 }
 
