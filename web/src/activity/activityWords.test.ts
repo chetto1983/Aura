@@ -219,6 +219,34 @@ describe('activityWords for a standing grant', () => {
     ).toBe('sempre consentito · dal x');
   });
 
+  // Re-review F: an action of several words is left out when they are whole words of the tool or
+  // the title, one after the other.
+  it('leaves out an action whose words run whole inside the tool or the title', () => {
+    expect(
+      grantLine(
+        grant({ tool: 'mail__send_message', action: 'send_message', subject: 'x' }),
+        'x',
+        t,
+      ),
+    ).toBe('x · sempre consentito · dal x');
+    expect(
+      grantLine(
+        grant({ tool: 'shell', action: 'rm -rf', subject: 'x', title: 'Run rm -rf build' }),
+        'x',
+        t,
+      ),
+    ).toBe('x · sempre consentito · dal x');
+    expect(
+      grantLine(grant({ tool: 'mail__send_message', action: 'send mail', subject: 'x' }), 'x', t),
+    ).toBe('send mail · x · sempre consentito · dal x');
+    expect(
+      grantLine(grant({ tool: 'mail__send_message', action: 'end_mess', subject: 'x' }), 'x', t),
+    ).toBe('end_mess · x · sempre consentito · dal x');
+    expect(grantLine(grant({ tool: 'mail', action: '--', subject: 'x' }), 'x', t)).toBe(
+      '-- · x · sempre consentito · dal x',
+    );
+  });
+
   // Ledger S3: two grants with one title get Revoca names that tell them apart.
   it('names a grant by its subject too when another grant shares its title', () => {
     const rm = grant({

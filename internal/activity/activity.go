@@ -34,10 +34,10 @@ func Days(now time.Time, loc *time.Location) (today, yesterday Window) {
 type Row struct {
 	At                                                           time.Time
 	Kind, ID                                                     string
-	TaskID, TaskKind                                             string
+	TaskKind                                                     string
 	TaskPayload                                                  []byte
 	Status, Summary, LastError                                   string
-	Attempts                                                     int
+	Attempts, OmittedChars, OmittedArgs                          int
 	ConversationID, Scope, Brief, ToolName, From, Subject, Cause string
 	Title, Recipients, Details                                   string
 	NotUseful, Failed                                            bool
@@ -70,7 +70,7 @@ const statusFailed = "failed"
 
 func runRow(r cron.IdentityRun) Row {
 	return Row{
-		At: r.StartedAt, Kind: "run", ID: r.ID, TaskID: r.TaskID, TaskKind: string(r.TaskKind), TaskPayload: r.TaskPayload,
+		At: r.StartedAt, Kind: "run", ID: r.ID, TaskKind: string(r.TaskKind), TaskPayload: r.TaskPayload,
 		Status: r.Status, Summary: r.Summary, LastError: r.LastError, Attempts: 1, ConversationID: r.OriginConversationID,
 	}
 }

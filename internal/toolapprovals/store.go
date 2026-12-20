@@ -235,10 +235,12 @@ func (s *Store) Running(ctx context.Context, ownerID string) ([]Record, error) {
 
 // Decided is a decided card as the Activity panel shows it: no raw arguments, no fingerprint.
 // Scope is set only on a card that was accepted. Details is the arguments the card showed, masked
-// as it masked them, "" when its pause is gone or it was not a gateway card. Failed is a done call
-// whose tool returned an error.
+// as it masked them, "" when its pause is gone or it was not a gateway card; OmittedChars and
+// OmittedArgs count what the card's limit cut from them. Failed is a done call whose tool returned
+// an error.
 type Decided struct {
 	ID, ConversationID, ToolName, Brief, Scope, Title, Recipients, Details string
+	OmittedChars, OmittedArgs                                              int
 	Status                                                                 Status
 	DecidedAt                                                              time.Time
 	Failed                                                                 bool
@@ -261,11 +263,12 @@ func (s *Store) DecidedBetween(ctx context.Context, ownerID string, from, to tim
 			return fmt.Errorf("list decided tool approvals: %w", err)
 		}
 		for _, row := range rows {
+			args := approvaltext.CardArgs(row.ResumeContext)
 			decided = append(decided, Decided{
 				ID: row.ID.String(), ConversationID: row.ConversationID.String(), ToolName: row.ToolName,
 				Brief: row.Brief, Scope: row.ApprovalScope.String, Title: row.Title, Recipients: row.Recipients,
-				Details: approvaltext.CardArgs(row.ResumeContext), Status: Status(row.Status),
-				DecidedAt: row.DecidedAt.Time, Failed: row.Failed,
+				Details: args.Text, OmittedChars: args.OmittedChars, OmittedArgs: args.OmittedArgs,
+				Status: Status(row.Status), DecidedAt: row.DecidedAt.Time, Failed: row.Failed,
 			})
 		}
 		return nil

@@ -27,6 +27,9 @@ export interface ActivityRow {
   readonly brief?: string;
   /** The arguments the card showed, one `key: value` per line, writeOnly values masked. */
   readonly details?: string;
+  /** What the card's length limit cut from details: characters and whole arguments. */
+  readonly omittedChars?: number;
+  readonly omittedArgs?: number;
   /** An accepted call whose tool then returned an error. */
   readonly failed?: boolean;
   readonly toolName?: string;

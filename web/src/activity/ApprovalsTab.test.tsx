@@ -85,6 +85,26 @@ describe('ApprovalsTab', () => {
     expect(screen.queryByText(APPROVAL.brief ?? '')).toBeNull();
   });
 
+  it('says what the card limit cut in the cockpit language', async () => {
+    const cut = { ...APPROVAL, details: 'body: ciao…', omittedChars: 120, omittedArgs: 1 };
+    serve(snapshot({}, { approvals: [cut] }));
+    renderPanel();
+    await openApprovals();
+    const toggle = await screen.findByRole('button', { name: 'Dettagli' });
+    fireEvent.click(toggle);
+    const shown = () =>
+      document.getElementById(toggle.getAttribute('aria-controls') ?? '')?.textContent;
+    expect(shown()).toBe(
+      'body: ciao…\n… 120 caratteri oltre il limite della scheda.\n… 1 argomento oltre il limite della scheda.',
+    );
+    await i18n.changeLanguage('en');
+    await waitFor(() => {
+      expect(shown()).toBe(
+        'body: ciao…\n… 120 more characters not shown: the card has a length limit.\n… 1 more argument not shown: the card has a length limit.',
+      );
+    });
+  });
+
   it('says a failed approved call failed', async () => {
     serve(snapshot({}, { approvals: [{ ...APPROVAL, scope: 'once', failed: true }] }));
     renderPanel();

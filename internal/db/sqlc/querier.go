@@ -418,7 +418,8 @@ type Querier interface {
 	// round trip. buttons is NULL for a notice that offers none (migration 0179).
 	InsertPendingNotification(ctx context.Context, arg InsertPendingNotificationParams) (AuraPendingNotifications, error)
 	// A run copies its task's owner, kind, payload and conversation, so it outlives the task (0184).
-	// A task that is gone inserts nothing, and the caller reads no row as an error.
+	// A task that is gone inserts nothing, and the caller reads no row as an error. FOR KEY SHARE is
+	// the lock the dropped foreign key took (0189): a delete committing meanwhile makes the task gone.
 	InsertRun(ctx context.Context, arg InsertRunParams) (AuraAgentJobRuns, error)
 	InsertSkillAudit(ctx context.Context, arg InsertSkillAuditParams) (AuraSkillAudit, error)
 	// A scheduled agent_job's consent and its append-only events (migration 0165). Every statement
@@ -955,8 +956,8 @@ type Querier interface {
 	// (internal/agui/credit_ledger.go) reads this at full stored scale and rounds only at
 	// the display boundary.
 	SumIdentitySpendSince(ctx context.Context, arg SumIdentitySpendSinceParams) (interface{}, error)
-	// A run carries its task's conversation (0184): a push still owed once a fired one-shot is deleted
-	// goes back to the conversation that scheduled it.
+	// The task's current conversation comes first: dispatch re-homes a task after its run copied the
+	// old one at claim. Once the task is gone, the run's copy (0184) still names where it was scheduled.
 	SweepDueNotifications(ctx context.Context, arg SweepDueNotificationsParams) ([]SweepDueNotificationsRow, error)
 	TagMailAlertRow(ctx context.Context, arg TagMailAlertRowParams) error
 	// One decision call of the day that began at @day, taken before the call is made: no row when the

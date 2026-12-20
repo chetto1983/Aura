@@ -180,12 +180,20 @@ export function grantTitle(grant: ApprovalGrant): string {
   return present(grant.title) ? grant.title : grant.tool;
 }
 
-/** Whether part is one whole word of text, case aside. */
-function isWordOf(text: string, part: string): boolean {
+function wordsOf(text: string): string[] {
   return text
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
-    .includes(part.toLowerCase());
+    .filter((word) => word !== '');
+}
+
+/** Whether part's words are whole words of text, one after the other, case aside. */
+function isWordOf(text: string, part: string): boolean {
+  const words = wordsOf(text);
+  const run = wordsOf(part);
+  return (
+    run.length > 0 && words.some((_, start) => run.every((word, i) => words[start + i] === word))
+  );
 }
 
 /** Whether text is nothing but the parts, joined by spaces or punctuation. */

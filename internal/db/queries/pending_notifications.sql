@@ -11,13 +11,15 @@ RETURNING id, run_id, notify_route, body, notify_after, attempts, last_error,
     status, created_at, updated_at, identity_id, steer_queue_id, telegram_user_id, buttons;
 
 -- name: SweepDueNotifications :many
--- A run carries its task's conversation (0184): a push still owed once a fired one-shot is deleted
--- goes back to the conversation that scheduled it.
+-- The task's current conversation comes first: dispatch re-homes a task after its run copied the
+-- old one at claim. Once the task is gone, the run's copy (0184) still names where it was scheduled.
 SELECT n.id, n.run_id, n.notify_route, n.body, n.notify_after, n.attempts, n.last_error,
     n.status, n.created_at, n.updated_at, n.identity_id, n.steer_queue_id, n.telegram_user_id,
-    n.buttons, COALESCE(r.origin_conversation_id::text, s.conversation_id, '') AS origin_conversation_id
+    n.buttons, COALESCE(t.origin_conversation_id::text, r.origin_conversation_id::text,
+        s.conversation_id, '') AS origin_conversation_id
 FROM aura.pending_notifications AS n
 LEFT JOIN aura.agent_job_runs AS r ON r.id = n.run_id
+LEFT JOIN aura.scheduler_tasks AS t ON t.id = r.task_id
 LEFT JOIN aura.steer_queue AS s ON s.id = n.steer_queue_id
 WHERE n.notify_after <= now()
   AND (n.status = 'pending' OR (n.status = 'failed' AND n.attempts < $1))

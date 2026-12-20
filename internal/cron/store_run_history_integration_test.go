@@ -219,6 +219,37 @@ func TestAPruneLeavesARunThatIsJustFinishing(t *testing.T) {
 	}
 }
 
+func TestARunIsNotOpenedForATaskBeingDeleted(t *testing.T) {
+	s := New(migratedPool(t))
+	ctx := pauseCtx(t)
+	task := ownedTask(t, s, ctx, newOwner(), KindReminder, "active")
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `DELETE FROM aura.scheduler_tasks WHERE id = $1`, task); err != nil {
+		t.Fatalf("delete the task: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() { _, err := s.InsertRun(ctx, task, 1); done <- err }()
+	time.Sleep(200 * time.Millisecond)
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if err := <-done; err == nil {
+		t.Error("a run was opened for a task whose delete committed while the insert read it")
+	}
+	var runs int
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM aura.agent_job_runs WHERE task_id = $1`, task).Scan(&runs); err != nil {
+		t.Fatal(err)
+	}
+	if runs != 0 {
+		t.Errorf("the deleted task has %d runs, want 0", runs)
+	}
+}
+
 func TestDeleteIdentityTasksLeavesThePurgedIdentityNoRuns(t *testing.T) {
 	s := New(migratedPool(t))
 	ctx := pauseCtx(t)

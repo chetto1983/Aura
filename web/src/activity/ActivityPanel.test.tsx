@@ -141,7 +141,7 @@ describe('ActivityPanel', () => {
     expect(screen.getAllByText('Avviso mail')).toHaveLength(2);
   });
 
-  it('says the day of an outage that began before Ieri', async () => {
+  it('says the day of an outage that began before Ieri, in its line and its time', async () => {
     const outage = {
       at: '2026-12-17T08:40:00Z',
       kind: 'mail_alert_down' as const,
@@ -161,6 +161,8 @@ describe('ActivityPanel', () => {
     expect(
       await screen.findByText('Non riesco a leggere la posta dalle 17 dic, 09:40'),
     ).toBeInTheDocument();
+    expect(screen.getByText('17 dic, 09:40')).toBeInTheDocument();
+    expect(screen.queryByText('09:40')).toBeNull();
   });
 
   it('opens on Attività, which shows no decided approval', async () => {

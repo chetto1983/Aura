@@ -7,6 +7,11 @@
 --
 -- A run whose task went under 0184 keeps its NULL: nothing can name its task any more, and the
 -- prune's NOT EXISTS takes it all the same.
+--
+-- The prune loses 0184's index path (agent_job_runs_task_idx on the NULLs): NOT EXISTS is a hash
+-- anti-join over the whole ledger, every tick (the lab VM held 16K runs on 2026-12-20; the scan's
+-- time there is not measured yet). Revisit at about 50 ms a tick or 500K runs, by pruning less
+-- often, not by an index on the runs: the selective predicate lives in scheduler_tasks.
 ALTER TABLE aura.agent_job_runs DROP CONSTRAINT agent_job_runs_task_id_fkey;
 
 -- CREATE OR REPLACE keeps the owner and the grants 0184 set (EXECUTE for aura_app, none for

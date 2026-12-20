@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useCapabilities } from '../admin/useAdmin';
 import {
   inertGrantsNotice,
@@ -34,6 +35,23 @@ function sinceOf(at: string, language: string, timeZone: string | undefined): st
 }
 
 /**
+ * The arguments a decided card showed, then a line for each count its length limit cut, in the
+ * card's own words (approvalQuestion.ts); the brief when the card kept no arguments.
+ */
+function detailsOf(row: ActivityRow, t: TFunction): string {
+  if (row.details === undefined || row.details === '') {
+    return row.brief ?? '';
+  }
+  return [
+    row.details,
+    row.omittedChars ? t('approval.question.omitted', { count: row.omittedChars }) : '',
+    row.omittedArgs ? t('approval.question.omittedArgs', { count: row.omittedArgs }) : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/**
  * A decided card: its words, linked to its chat, and on expand the arguments the card showed, one
  * per line, or the brief when the card kept none.
  */
@@ -49,7 +67,7 @@ function ApprovalEntry({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const detailsId = useId();
-  const details = row.details === undefined || row.details === '' ? (row.brief ?? '') : row.details;
+  const details = detailsOf(row, t);
   return (
     <Entry
       led={TONE_LED[rowTone(row)]}

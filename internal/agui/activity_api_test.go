@@ -74,7 +74,7 @@ func TestActivityAPIShape(t *testing.T) {
 		Upcoming: []cron.Task{{ID: "t1", Kind: cron.KindReminder, Status: "active", Payload: []byte(`{not json`)}},
 		Days: []activity.Day{
 			{Date: "2026-12-20", Rows: []activity.Row{{
-				At: at, Kind: "run", TaskID: "t1", TaskKind: "agent_job", TaskPayload: []byte(`{"text":"hi"}`),
+				At: at, Kind: "run", TaskKind: "agent_job", TaskPayload: []byte(`{"text":"hi"}`),
 				Status: "failed", LastError: "boom", Attempts: 3, ConversationID: "c1",
 			}}},
 			{Date: "2026-12-19", Rows: []activity.Row{}},
@@ -113,9 +113,6 @@ func TestActivityAPIShape(t *testing.T) {
 	if _, has := row["summary"]; has {
 		t.Errorf("an empty field must be omitted: %+v", row)
 	}
-	if _, has := row["taskId"]; has {
-		t.Errorf("the task id is the collapse's key, not the cockpit's: %+v", row)
-	}
 	if body.Days[1].Rows == nil || len(body.Days[1].Rows) != 0 || body.Days[1].Approvals == nil || len(body.Days[1].Approvals) != 0 {
 		t.Errorf("an empty day must serialize rows and approvals as [], got %#v, %#v", body.Days[1].Rows, body.Days[1].Approvals)
 	}
@@ -132,7 +129,7 @@ func TestActivityAPIApprovalRow(t *testing.T) {
 		TimeZone: "UTC",
 		Days: []activity.Day{{
 			Date: "2026-12-20",
-			Rows: []activity.Row{{At: at, Kind: "run", ID: "run1", TaskID: "t1", Status: "completed"}},
+			Rows: []activity.Row{{At: at, Kind: "run", ID: "run1", Status: "completed"}},
 			Approvals: []activity.Row{{At: at, Kind: "approval", ID: "ap1", Status: "accepted", Scope: "always", ConversationID: "c1",
 				Brief: "<b>send</b> postgres://aura_app:supersecret@db/aura " + long, ToolName: "mail_send postgres://u:toolsecret@db/x",
 				Title: "Send a message postgres://u:titlesecret@db/x", Recipients: "me@example.com, ••••"}},
@@ -179,7 +176,8 @@ func TestActivityAPIApprovalRow(t *testing.T) {
 }
 
 // A failed call and the card's arguments reach the wire: details keeps its lines and its mask,
-// and is redacted like the brief. A row without them carries neither field.
+// and is redacted like the brief; what the card's limit cut travels as counts, for the cockpit to
+// say in its own language. A row without them carries none of these fields.
 func TestActivityAPIApprovalFailedAndDetails(t *testing.T) {
 	at := time.Date(2026, 12, 20, 9, 30, 0, 0, time.UTC)
 	details := "to: me@example.com\nbody: ciao\n  dsn postgres://u:detailsecret@db/x\nbcc: ••••"
@@ -187,7 +185,7 @@ func TestActivityAPIApprovalFailedAndDetails(t *testing.T) {
 	s.SetActivityReader(&fakeActivityReader{snap: activity.Snapshot{
 		TimeZone: "UTC",
 		Days: []activity.Day{{Date: "2026-12-20", Approvals: []activity.Row{
-			{At: at, Kind: "approval", ID: "failed", Status: "done", Scope: "once", Failed: true, Details: details},
+			{At: at, Kind: "approval", ID: "failed", Status: "done", Scope: "once", Failed: true, Details: details, OmittedChars: 120, OmittedArgs: 1},
 			{At: at, Kind: "approval", ID: "ran", Status: "done", Scope: "once"},
 		}}},
 	}})
@@ -211,8 +209,13 @@ func TestActivityAPIApprovalFailedAndDetails(t *testing.T) {
 	if _, has := ran["failed"]; has {
 		t.Errorf("a call that ran carries failed: %+v", ran)
 	}
-	if _, has := ran["details"]; has {
-		t.Errorf("a row with no details carries the field: %+v", ran)
+	if failed["omittedChars"] != float64(120) || failed["omittedArgs"] != float64(1) {
+		t.Errorf("the card's cut did not reach the wire as counts: %+v", failed)
+	}
+	for _, field := range []string{"details", "omittedChars", "omittedArgs"} {
+		if _, has := ran[field]; has {
+			t.Errorf("a row with no details carries %s: %+v", field, ran)
+		}
 	}
 }
 

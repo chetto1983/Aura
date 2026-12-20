@@ -166,6 +166,9 @@ func TestCardArgsIsTheGatewayCardsArgumentsOnly(t *testing.T) {
 	fitted := Presentation{Key: GatewayKey, Params: map[string]string{
 		"tool": "t", "risk": "r", "args": "to: me@example.com\nbody: ciao…", "omitted": "120", "omitted_args": "1",
 	}}
+	malformed := Presentation{Key: GatewayKey, Params: map[string]string{
+		"tool": "t", "risk": "r", "args": "name: x", "omitted": "-3", "omitted_args": "many",
+	}}
 	shell := Presentation{Key: ShellKey, Params: map[string]string{"cwd": "/workspace", "command": "rm -rf x", "digest": "abc"}}
 	forged, err := json.Marshal(map[string]any{"type": "ask_user", "approval_presentation": multiline})
 	if err != nil {
@@ -173,21 +176,23 @@ func TestCardArgsIsTheGatewayCardsArgumentsOnly(t *testing.T) {
 	}
 	for name, tc := range map[string]struct {
 		raw  json.RawMessage
-		want string
+		want FittedArgs
 	}{
-		"a gateway card":                   {stored(multiline), multiline.Params["args"]},
-		"a gateway card with no arguments": {stored(none), ""},
-		"a gateway card cut to fit": {stored(fitted), "to: me@example.com\nbody: ciao…" +
-			"\n… 120 caratteri oltre il limite della scheda.\n… 1 argomento oltre il limite della scheda."},
-		"another card":                        {stored(shell), ""},
-		"a card in a context of another type": {forged, ""},
-		"a context that is not JSON":          {json.RawMessage(`{not json`), ""},
-		"no context":                          {nil, ""},
-		"a card that is not valid":            {json.RawMessage(`{"type":"tool_approval","approval_presentation":{"key":"approval.gateway.mutation","params":{"args":"x"}}}`), ""},
+		"a gateway card":                   {stored(multiline), FittedArgs{Text: multiline.Params["args"]}},
+		"a gateway card with no arguments": {stored(none), FittedArgs{}},
+		"a gateway card cut to fit": {stored(fitted), FittedArgs{
+			Text: "to: me@example.com\nbody: ciao…", OmittedChars: 120, OmittedArgs: 1,
+		}},
+		"a card whose counts are not counts":  {stored(malformed), FittedArgs{Text: "name: x"}},
+		"another card":                        {stored(shell), FittedArgs{}},
+		"a card in a context of another type": {forged, FittedArgs{}},
+		"a context that is not JSON":          {json.RawMessage(`{not json`), FittedArgs{}},
+		"no context":                          {nil, FittedArgs{}},
+		"a card that is not valid":            {json.RawMessage(`{"type":"tool_approval","approval_presentation":{"key":"approval.gateway.mutation","params":{"args":"x"}}}`), FittedArgs{}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := CardArgs(tc.raw); got != tc.want {
-				t.Fatalf("CardArgs = %q, want %q", got, tc.want)
+				t.Fatalf("CardArgs = %+v, want %+v", got, tc.want)
 			}
 		})
 	}

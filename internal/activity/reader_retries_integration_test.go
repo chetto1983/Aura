@@ -84,12 +84,12 @@ func TestSnapshotCollapsesADeletedOneShotsRetries(t *testing.T) {
 	if len(rows) != 2 {
 		t.Fatalf("today = %+v, want the retried one-shot's row and the other's", rows)
 	}
-	byTask := map[string]Row{rows[0].TaskID: rows[0], rows[1].TaskID: rows[1]}
-	if got := byTask[retried]; got.Attempts != 5 || got.LastError != "timeout 5" || !got.At.Equal(at(0)) {
+	// Newest first: the other one-shot's 09:07 run, then the retried one's row at its first failure.
+	if got := rows[1]; got.Attempts != 5 || got.LastError != "timeout 5" || !got.At.Equal(at(0)) {
 		t.Errorf("retried one-shot = %+v, want 5 attempts from 09:00 ending on timeout 5", got)
 	}
-	if got := byTask[other]; got.Attempts != 1 || got.LastError != "timeout 1" {
-		t.Errorf("other one-shot = %+v, want its own row of 1 attempt", got)
+	if got := rows[0]; got.Attempts != 1 || got.LastError != "timeout 1" || !got.At.Equal(at(7)) {
+		t.Errorf("other one-shot = %+v, want its own row of 1 attempt at 09:07", got)
 	}
 
 	lastEnd := at(21)

@@ -327,20 +327,35 @@ func TestDispatchPendingNotificationIdentityRoundTrip(t *testing.T) {
 		t.Fatalf("origin conversation did not round-trip through the durable owner: got %q, want %q", got.OriginConversationID, wantConversation)
 	}
 
+	// Dispatch re-homes a task after its run copied the old conversation: the owed push follows
+	// the task to its new home.
+	const rehomed = "22222222-2222-2222-2222-222222222222"
+	if err := s.SetTaskOrigin(ctx, task.ID, rehomed); err != nil {
+		t.Fatalf("SetTaskOrigin: %v", err)
+	}
+	if got := sweptConversation(ctx, t, s, inserted.ID); got != rehomed {
+		t.Fatalf("a re-homed task's push went to %q, want its new home %q", got, rehomed)
+	}
+
 	// A fired one-shot's push may still be owed once its task is gone: the run carries the
-	// conversation (0184).
+	// conversation it copied at claim (0184).
 	cleanupTask(t, pool, task.ID)
-	rows, err = s.SweepDueNotifications(ctx, pendingNotificationAttemptBound(), pendingNotificationSweepLimit)
+	if got := sweptConversation(ctx, t, s, inserted.ID); got != wantConversation {
+		t.Fatalf("with its task gone the push lost its conversation: got %q, want %q", got, wantConversation)
+	}
+}
+
+func sweptConversation(ctx context.Context, t *testing.T, s *Store, notificationID string) string {
+	t.Helper()
+	rows, err := s.SweepDueNotifications(ctx, pendingNotificationAttemptBound(), pendingNotificationSweepLimit)
 	if err != nil {
-		t.Fatalf("SweepDueNotifications after the task went: %v", err)
+		t.Fatalf("SweepDueNotifications: %v", err)
 	}
-	i := slices.IndexFunc(rows, func(row PendingNotification) bool { return row.ID == inserted.ID })
+	i := slices.IndexFunc(rows, func(row PendingNotification) bool { return row.ID == notificationID })
 	if i < 0 {
-		t.Fatalf("the second sweep did not select the owed push %q", inserted.ID)
+		t.Fatalf("the sweep did not select the owed push %q", notificationID)
 	}
-	if rows[i].OriginConversationID != wantConversation {
-		t.Fatalf("with its task gone the push lost its conversation: got %q, want %q", rows[i].OriginConversationID, wantConversation)
-	}
+	return rows[i].OriginConversationID
 }
 
 // TestMigration0014IdentityColumnIsReversible is the no-skip-as-green reversibility

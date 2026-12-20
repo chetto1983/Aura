@@ -49,7 +49,7 @@ function RowEntry({ row, clock }: { readonly row: ActivityRow; readonly clock: R
     <Entry
       led={TONE_LED[rowTone(row)]}
       title={rowTitle(row, t)}
-      meta={timeOf(row.at, clock.timeZone, clock.language)}
+      meta={timeOf(row.at, clock.timeZone, clock.language, clock.date)}
       line={rowLine(row, t, clock)}
       {...(row.conversationId === undefined
         ? {}

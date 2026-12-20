@@ -1,12 +1,14 @@
 -- name: InsertRun :one
 -- A run copies its task's owner, kind, payload and conversation, so it outlives the task (0184).
--- A task that is gone inserts nothing, and the caller reads no row as an error.
+-- A task that is gone inserts nothing, and the caller reads no row as an error. FOR KEY SHARE is
+-- the lock the dropped foreign key took (0189): a delete committing meanwhile makes the task gone.
 INSERT INTO aura.agent_job_runs (id, task_id, status, step_budget,
     identity_id, task_kind, task_payload, origin_conversation_id)
 SELECT sqlc.arg(id)::uuid, t.id, 'running', sqlc.narg(step_budget)::integer,
     t.identity_id, t.kind, t.payload, t.origin_conversation_id
 FROM aura.scheduler_tasks AS t
 WHERE t.id = sqlc.arg(task_id)::uuid
+FOR KEY SHARE OF t
 RETURNING id, task_id, status, step_budget, started_at, last_heartbeat_at,
     completed_with_hash, summary, last_error, missed_since, paused_state_token, completed_at,
     identity_id, task_kind, task_payload, origin_conversation_id;

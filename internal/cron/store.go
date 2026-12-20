@@ -138,7 +138,8 @@ type Task struct {
 	TelegramRecipients []int64
 }
 
-// Run is the domain projection of aura.agent_job_runs. TaskID is empty once the task is deleted.
+// Run is the domain projection of aura.agent_job_runs. TaskID outlives a deleted task (0189); it is
+// empty only for a run whose task went under 0184.
 type Run struct {
 	ID                string
 	TaskID            string

@@ -258,8 +258,8 @@ func (m *mailAlert) SetEnabled(ctx context.Context, identityID string, on bool) 
 		}
 	case on:
 		err = m.switchOn(ctx, identityID, task, found)
-	case found && task.Status == "active":
-		err = m.switchOff(ctx, identityID, task.ID)
+	default:
+		err = m.switchOff(ctx, identityID, task, found)
 	}
 	if err != nil && !db.IsUniqueViolation(err) && !errors.Is(err, cron.ErrTaskNotFound) {
 		return agui.MailAlertStatus{}, err
@@ -267,12 +267,15 @@ func (m *mailAlert) SetEnabled(ctx context.Context, identityID string, on bool) 
 	return m.Status(ctx, identityID)
 }
 
-// switchOff pauses the alerts and ends the outage they were in: only a tick that sees the cause
-// working ends one, and a paused task never ticks, so the Activity panel would say for good that
-// the mail cannot be read.
-func (m *mailAlert) switchOff(ctx context.Context, identityID, taskID string) error {
-	if err := m.tasks.PauseTask(ctx, taskID); err != nil {
-		return err
+// switchOff pauses the alerts if they run and ends the outage they were in: only a tick that sees
+// the cause working ends one, and a paused task never ticks, so the Activity panel would say for
+// good that the mail cannot be read. Every off click clears, the one on paused alerts too, so a
+// clear that failed or an outage a tick in flight reopened is ended by the next click.
+func (m *mailAlert) switchOff(ctx context.Context, identityID string, task cron.Task, found bool) error {
+	if found && task.Status == "active" {
+		if err := m.tasks.PauseTask(ctx, task.ID); err != nil {
+			return err
+		}
 	}
 	return m.settings.ClearFailing(ctx, identityID, mailalert.Causes())
 }

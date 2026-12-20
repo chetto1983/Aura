@@ -123,7 +123,7 @@ func approvalRows(decided []toolapprovals.Decided) []Row {
 		rows = append(rows, Row{
 			At: d.DecidedAt, Kind: "approval", ID: d.ID, Status: string(d.Status), Scope: d.Scope,
 			Brief: d.Brief, ToolName: d.ToolName, ConversationID: d.ConversationID, Title: d.Title, Recipients: d.Recipients,
-			Details: d.Details, Failed: d.Failed,
+			Details: d.Details, OmittedChars: d.OmittedChars, OmittedArgs: d.OmittedArgs, Failed: d.Failed,
 		})
 	}
 	return rows

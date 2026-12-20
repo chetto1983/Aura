@@ -100,14 +100,18 @@ func (f *fakeMarker) MarkSeen(_ context.Context, identityID string) error {
 }
 
 type fakeAlertSettings struct {
-	got     mailalert.Settings
-	err     error
-	cleared []string
+	got      mailalert.Settings
+	err      error
+	clearErr error
+	cleared  []string
 }
 
 func (f *fakeAlertSettings) ClearFailing(_ context.Context, identityID string, causes []string) error {
 	if identityID != alertOwner {
 		return fmt.Errorf("cleared the outage of %s", identityID)
+	}
+	if f.clearErr != nil {
+		return f.clearErr
 	}
 	f.cleared = append(f.cleared, causes...)
 	return nil
@@ -275,6 +279,8 @@ func TestSwitchTwiceLeavesOneTask(t *testing.T) {
 // A paused task never ticks to end its outage: switching off ends it, whatever its cause, or the
 // Activity panel would say the mail cannot be read while the alerts are off. A switch already off
 // touches nothing.
+// Every off click ends the outage, the one on alerts already paused too: a clear that failed, an
+// outage left from before, or a tick in flight that reopened one is ended by the next click.
 func TestSwitchingOffEndsTheOutage(t *testing.T) {
 	tasks := &fakeAlertTasks{tasks: []cron.Task{{ID: "alert", Kind: cron.KindMailAlert, Status: "active"}}}
 	alerts := alertSwitch(tasks, &fakeMarker{})
@@ -286,8 +292,30 @@ func TestSwitchingOffEndsTheOutage(t *testing.T) {
 		}
 	}
 	slices.Sort(settings.cleared)
+	if want := []string{"context", "context", "mail", "mail", "model", "model"}; !slices.Equal(settings.cleared, want) {
+		t.Errorf("cleared %v, want every cause on each click: %v", settings.cleared, want)
+	}
+}
+
+func TestAnOffClickRetriesAClearThatFailed(t *testing.T) {
+	tasks := &fakeAlertTasks{tasks: []cron.Task{{ID: "alert", Kind: cron.KindMailAlert, Status: "active"}}}
+	alerts := alertSwitch(tasks, &fakeMarker{})
+	broken := errors.New("the database went away")
+	settings := &fakeAlertSettings{clearErr: broken}
+	alerts.settings = settings
+	if _, err := alerts.SetEnabled(context.Background(), alertOwner, false); !errors.Is(err, broken) {
+		t.Fatalf("SetEnabled(false) with the clear failing = %v, want %v", err, broken)
+	}
+	if tasks.tasks[0].Status != "paused" {
+		t.Fatalf("alert = %s, want paused before the clear", tasks.tasks[0].Status)
+	}
+	settings.clearErr = nil
+	if status, err := alerts.SetEnabled(context.Background(), alertOwner, false); err != nil || status.Enabled {
+		t.Fatalf("second SetEnabled(false) = %+v, %v", status, err)
+	}
+	slices.Sort(settings.cleared)
 	if want := []string{"context", "mail", "model"}; !slices.Equal(settings.cleared, want) {
-		t.Errorf("cleared %v, want every cause once: %v", settings.cleared, want)
+		t.Errorf("cleared %v, want every cause on the click on paused alerts: %v", settings.cleared, want)
 	}
 }
 

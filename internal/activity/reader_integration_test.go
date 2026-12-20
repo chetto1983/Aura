@@ -189,7 +189,7 @@ func cardContext(t *testing.T, p approvaltext.Presentation) json.RawMessage {
 
 // The outcome of an accepted call and the card's own arguments survive the decision and come back
 // as stored: a failed call reads failed, its multi-line unicode arguments one per line with the
-// mask kept; a card whose pause is gone, or that is not a gateway card, has no details.
+// mask kept and the counts of what the card's limit cut; a card whose pause is gone, or that is not a gateway card, has no details.
 func TestSnapshotApprovalOutcomeAndDetailsRoundTrip(t *testing.T) {
 	pool := pgtest.MigratedPool(t)
 	ctx := context.Background()
@@ -206,7 +206,7 @@ func TestSnapshotApprovalOutcomeAndDetailsRoundTrip(t *testing.T) {
 	args := "to: José <jose@example.com>\nsubject: «prova» ✉\nbody: prima riga\n  seconda riga — fine\npassword: ••••"
 	failedToken := seed.park(owner, conv)
 	seed.pause(owner, conv, failedToken, cardContext(t, approvaltext.Presentation{Key: approvaltext.GatewayKey,
-		Params: map[string]string{"tool": "mail_send", "risk": "external_send", "args": args}}))
+		Params: map[string]string{"tool": "mail_send", "risk": "external_send", "args": args, "omitted": "1200", "omitted_args": "2"}}))
 	failedID := seed.decide(owner, failedToken, toolapprovals.StatusAccepted, "once", today.From.Add(time.Hour))
 	if err := seed.store.Transition(ctx, owner, failedID, toolapprovals.StatusAccepted, toolapprovals.StatusRunning); err != nil {
 		t.Fatal(err)
@@ -233,8 +233,9 @@ func TestSnapshotApprovalOutcomeAndDetailsRoundTrip(t *testing.T) {
 	for _, row := range snap.Days[0].Approvals {
 		rows[row.ID] = row
 	}
-	if got := rows[failedID]; got.Status != "done" || !got.Failed || got.Details != args {
-		t.Errorf("failed card = %s, failed %v, details %q; want done, failed, %q", got.Status, got.Failed, got.Details, args)
+	if got := rows[failedID]; got.Status != "done" || !got.Failed || got.Details != args || got.OmittedChars != 1200 || got.OmittedArgs != 2 {
+		t.Errorf("failed card = %s, failed %v, details %q cut %d/%d; want done, failed, %q cut 1200/2",
+			got.Status, got.Failed, got.Details, got.OmittedChars, got.OmittedArgs, args)
 	}
 	for _, id := range []string{prunedID, shellID} {
 		if got := rows[id]; got.Failed || got.Details != "" || got.Brief == "" {
