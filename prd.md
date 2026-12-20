@@ -5601,6 +5601,43 @@ The live run is `docs/superpowers/verification/2026-12-13-mcp-server-agent-tool.
 **Not shown:** a key the operator fills into a row the model created, followed by a working call;
 the refusal in a scheduled run live (unit-tested only); an `npx` install live.
 
+**The PIM leaves the stack, measured (prd.md §13, 2026-12-20).** Gofer is the agent's mail,
+calendar and contacts, so the `aura-pim-mcp` sidecar, its calendar recipe, its watch and digest,
+its container, volume, CI jobs and scripts are gone
+(`docs/superpowers/plans/2026-12-19-remove-the-pim.md`, from the spec
+`docs/superpowers/specs/2026-12-02-gofer-replaces-pim-design.md` §8). Each task was checked on the
+lab VM through the running agent and the cockpit before the next one started:
+- **Provider apps.** They are saved at `/api/mail/provider-apps` and handed to Gofer;
+  `/api/connect/pim/accounts` and `/api/connect/pim/providers` answer `404`. A Google sign-in
+  from Posta reached Google's account chooser through the relay with no redirect mismatch, and
+  Outlook issued a Microsoft device code.
+- **The watch and digest.** Migration 0183 drops the `pim_watch_*` tables and the
+  `pim_watch`/`pim_digest` task kinds, and keeps the three provider-app rows. The mail alerts'
+  tick kept running: an urgent test mail alerted at 0.84 and reached Telegram in Italian with
+  its feedback buttons, and a quiet one stayed quiet at 0.48. `tool_search` finds no
+  `mail_watch` tool.
+- **The calendar recipe.** Migration 0185 removes the `calendar` registry row with its OAuth
+  rows, grants and policies, and keeps the message-draft history (57 rows on the VM).
+  Governance lists no calendar server. Asked for tomorrow's appointments, the agent picked
+  `mail__list_events` and `mail__list_calendars` and answered from Gofer. A mail it sent showed
+  sender, recipient, subject and body on its card.
+- **The machines.** The updater's `retire_pim` removes the `aura-pim-mcp` container and the
+  `<project>_aura-pim-data` volume, the project read from the aura container's compose label,
+  each only when present, so a second run does nothing (the operator decided on 2026-12-19
+  that the volume goes with the container). A volume docker keeps (in use) is logged and
+  retried on the next update; the update goes on. The `AURA_PIM_*` keys leave `.env` with the
+  other retired keys.
+
+What this does not prove:
+- the updater's removal on a real machine. Only `scripts/aura_image_update_test.sh` drives it,
+  with docker stubbed, until the VM takes an update with it;
+- an appliance that skipped updates, which would meet `retire_pim` straight from a release that
+  still ran the PIM;
+- that the PIM's image leaves the disk: the image reclaim removes only repositories compose still
+  pins, so `aura-pim-mcp` stays until it is pruned by hand;
+- a pending email draft from before the removal: it shows as an empty WhatsApp card whose Send
+  is disabled; Decline clears it.
+
 ## 14. Skills and sharing
 
 Postgres owns catalog and grants; filesystem roots hold bodies. Names are owner-scoped.
@@ -6654,6 +6691,12 @@ What this does not establish:
 - mutation at 70% on the centroid's files: CI's critical-mutation gate does not scope them;
 - the token cost on a cloud route over a day.
 
+**Removed with the PIM watch (prd.md §15, 2026-12-20).** The watch was the centroid's only user,
+so `internal/examplebank`, the `ConfirmedExample` store in ArcadeDB (`internal/arcadedb`'s
+example store) and `semindex`'s centroid ranking (`RankVecs`) went with it in commit `2b540046f`.
+The table above is history. The important-mail alerts learn from the person's own marked mails,
+given to the decision model as examples, and keep no example bank.
+
 ### Mail watch: the decision model labels unsorted mail (2026-11-03)
 
 `docs/superpowers/specs/2026-11-03-decision-model-labels-design.md`, approved by the operator on
@@ -6698,6 +6741,10 @@ What this does not establish:
 - **recall beyond half the important mail,** which plan 2's feedback buttons address;
 - **the per-user cost and the route's rate limit:** a burst of about 470 calls was followed by
   some 25 minutes of 4xx answers, and their cause was not recorded.
+
+**Learned mail rules are dropped (operator, prd.md §15, 2026-12-20).** Plan 3 of the
+mail-rules-on-Gofer work, rules Aura would learn and write into Gofer, is not built: alerts learn
+from the person's examples, and Aura writes no rules.
 
 ### Scheduled delivery: default channel, scheduled messages, approval where it is asked (2026-11-12, amendment #213)
 

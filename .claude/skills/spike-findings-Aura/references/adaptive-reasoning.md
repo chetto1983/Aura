@@ -117,6 +117,13 @@ Live-verified DeepSeek-V4-Flash behavior baked into the comments (probe
 `internal/agent/prompt/reasoning_classifier.go`. Replaces the per-turn DeepSeek
 "router" round-trip with one ~10ms local embed + cosine argmax.
 
+> **Note (2026-12-20, commit `2b540046f`).** `semindex`'s centroid ranking
+> (`RankVecs`), `internal/examplebank` and its ArcadeDB `ConfirmedExample` store are
+> gone, removed with the PIM watch, their last user. The classifier today ranks by
+> nearest exemplar (`semindex.Classifier.RankNearest`) and has no `Learner`,
+> `ExampleStore` or `Refresh`. The bullets below on centroids, the learner and the
+> example fold record the design as it shipped, not the current code.
+
 - Embedder seam: `type Embedder = semindex.Embedder` (alias) — so
   `documents.EmbeddingClient` (granite `:8081`, 384d) satisfies it with no
   adapter, and the classifier + the semantic tool ranker share one interface.
