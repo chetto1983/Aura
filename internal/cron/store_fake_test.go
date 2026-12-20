@@ -26,29 +26,38 @@ import (
 
 // --- in-memory sqlc.DBTX (mirrors internal/cachemetrics/fakedbtx_test.go) ---
 
-// cronFakeDBTX is a single-shot in-memory DBTX. Each Store method under test issues
-// exactly one q.* call, so one scripted result per fake is enough; it records the SQL
-// + args so a test can assert the parameterized binding, and replays the success /
-// failure branch.
+// cronFakeDBTX is a single-shot in-memory DBTX: one scripted result per kind of call. It
+// records the last SQL + args so a test can assert the parameterized binding, every call in
+// calls for a method that issues more than one, and replays the success / failure branch. A
+// QueryRow with no scripted row reads as no row.
 type cronFakeDBTX struct {
 	execErr     error
 	execTag     pgconn.CommandTag
 	gotSQL      string
 	gotArgs     []any
+	calls       []cronFakeCall
 	queryErr    error
 	queryRows   *cronFakeRows
 	queryRowVal *cronFakeRow
 }
 
+type cronFakeCall struct {
+	sql  string
+	args []any
+}
+
+func (f *cronFakeDBTX) record(sql string, args []any) {
+	f.gotSQL, f.gotArgs = sql, args
+	f.calls = append(f.calls, cronFakeCall{sql: sql, args: args})
+}
+
 func (f *cronFakeDBTX) Exec(_ context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
-	f.gotSQL = sql
-	f.gotArgs = args
+	f.record(sql, args)
 	return f.execTag, f.execErr
 }
 
 func (f *cronFakeDBTX) Query(_ context.Context, sql string, args ...any) (pgx.Rows, error) {
-	f.gotSQL = sql
-	f.gotArgs = args
+	f.record(sql, args)
 	if f.queryErr != nil {
 		return nil, f.queryErr
 	}
@@ -56,8 +65,10 @@ func (f *cronFakeDBTX) Query(_ context.Context, sql string, args ...any) (pgx.Ro
 }
 
 func (f *cronFakeDBTX) QueryRow(_ context.Context, sql string, args ...any) pgx.Row {
-	f.gotSQL = sql
-	f.gotArgs = args
+	f.record(sql, args)
+	if f.queryRowVal == nil {
+		return &cronFakeRow{scanErr: pgx.ErrNoRows}
+	}
 	return f.queryRowVal
 }
 

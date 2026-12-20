@@ -6128,6 +6128,24 @@ Measured on the lab VM at `13aae0590`, then `ae52a66c8` (2026-10-05):
 This does not establish behaviour for a fired one-shot whose run never ended, which waits for
 orphan recovery.
 
+**A fired one-shot's runs outlive it by 48 hours (2026-12-20, operator).**
+
+*Measured.* On the lab VM at `3df9d3607`, a reminder asked for in chat fired at 11:41:45 UTC. Within the next tick its task row was gone, and so was its run: `agent_job_runs` had no row at that time.
+
+*Why it matters.* The Activity panel's Oggi and Ieri read the run ledger. They therefore never showed a reminder or a one-time job, which is most of what a person asks Aura for (`docs/superpowers/verification/2026-12-20-activity-panel.md`).
+
+*Decision.* The operator decided to keep them for 48 hours, as history carried by the runs:
+- **The task.** It is still deleted on the next tick, so the 2026-10-05 board fix stands and the scheduler's firing path is unchanged.
+- **The runs.** They stop cascading with their task and carry the owning identity, kind and payload of their task.
+- **The pruning.** A run whose task is gone is deleted 48 hours after it finished. The daemon still has no `DELETE` on the ledger, so the prune goes through one narrow `SECURITY DEFINER` function.
+- **What this replaces.** The sentence above, "so the run ledger does not outlive the task", is replaced by this paragraph.
+
+*Measured while implementing it (migration 0184).*
+- **The daemon had `DELETE` on the ledger.** 0009 granted `aura_app` only `SELECT, INSERT, UPDATE` on `agent_job_runs`, but 0001's default privileges had already given it `DELETE` on every new table. A plain `DELETE` as `aura_app` succeeded on a freshly migrated database, and the local database's ACL reads `aura_app=arwd`. 0184 revokes it, so "still has no `DELETE`" now holds.
+- **The run's identity is text with no foreign key.** It mirrors `scheduler_tasks.identity_id`: a system task carries the `'local'` sentinel, and one owned by a purged identity keeps firing after the identity's row is gone.
+
+*What it does not establish.* This decision was taken on one reminder. It says nothing about a run that was still `running` when its task was deleted, which the settle rule already prevents.
+
 An internet outage loses a scheduled job and its failure notice (2026-10-09). An operator's
 appliance, which stays on and had no build pending at that hour, did not deliver an
 `agent_job` on Telegram around 10:00.

@@ -38,7 +38,8 @@ func (q *Queries) CompleteRun(ctx context.Context, arg CompleteRunParams) error 
 
 const getRun = `-- name: GetRun :one
 SELECT id, task_id, status, step_budget, started_at, last_heartbeat_at,
-    completed_with_hash, summary, last_error, missed_since, paused_state_token, completed_at
+    completed_with_hash, summary, last_error, missed_since, paused_state_token, completed_at,
+    identity_id, task_kind, task_payload, origin_conversation_id
 FROM aura.agent_job_runs
 WHERE id = $1
 `
@@ -59,25 +60,36 @@ func (q *Queries) GetRun(ctx context.Context, id pgtype.UUID) (AuraAgentJobRuns,
 		&i.MissedSince,
 		&i.PausedStateToken,
 		&i.CompletedAt,
+		&i.IdentityID,
+		&i.TaskKind,
+		&i.TaskPayload,
+		&i.OriginConversationID,
 	)
 	return i, err
 }
 
 const insertRun = `-- name: InsertRun :one
-INSERT INTO aura.agent_job_runs (id, task_id, status, step_budget)
-VALUES ($1, $2, 'running', $3)
+INSERT INTO aura.agent_job_runs (id, task_id, status, step_budget,
+    identity_id, task_kind, task_payload, origin_conversation_id)
+SELECT $1::uuid, t.id, 'running', $2::integer,
+    t.identity_id, t.kind, t.payload, t.origin_conversation_id
+FROM aura.scheduler_tasks AS t
+WHERE t.id = $3::uuid
 RETURNING id, task_id, status, step_budget, started_at, last_heartbeat_at,
-    completed_with_hash, summary, last_error, missed_since, paused_state_token, completed_at
+    completed_with_hash, summary, last_error, missed_since, paused_state_token, completed_at,
+    identity_id, task_kind, task_payload, origin_conversation_id
 `
 
 type InsertRunParams struct {
 	ID         pgtype.UUID `json:"id"`
-	TaskID     pgtype.UUID `json:"task_id"`
 	StepBudget pgtype.Int4 `json:"step_budget"`
+	TaskID     pgtype.UUID `json:"task_id"`
 }
 
+// A run copies its task's owner, kind, payload and conversation, so it outlives the task (0184).
+// A task that is gone inserts nothing, and the caller reads no row as an error.
 func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) (AuraAgentJobRuns, error) {
-	row := q.db.QueryRow(ctx, insertRun, arg.ID, arg.TaskID, arg.StepBudget)
+	row := q.db.QueryRow(ctx, insertRun, arg.ID, arg.StepBudget, arg.TaskID)
 	var i AuraAgentJobRuns
 	err := row.Scan(
 		&i.ID,
@@ -92,18 +104,22 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) (AuraAgent
 		&i.MissedSince,
 		&i.PausedStateToken,
 		&i.CompletedAt,
+		&i.IdentityID,
+		&i.TaskKind,
+		&i.TaskPayload,
+		&i.OriginConversationID,
 	)
 	return i, err
 }
 
 const listRunsForIdentity = `-- name: ListRunsForIdentity :many
-SELECT r.id, r.task_id, r.status, r.step_budget, r.started_at, r.last_heartbeat_at, r.completed_with_hash, r.summary, r.last_error, r.missed_since, r.paused_state_token, r.completed_at, t.kind AS task_kind, t.payload AS task_payload,
-    t.origin_conversation_id AS origin_conversation_id
-FROM aura.agent_job_runs r
-JOIN aura.scheduler_tasks t ON t.id = r.task_id
-WHERE t.identity_id = $1 AND t.kind = ANY($2::text[])
-  AND r.started_at >= $3 AND r.started_at < $4
-ORDER BY r.started_at ASC, r.id ASC
+SELECT id, task_id, status, step_budget, started_at, last_heartbeat_at,
+    completed_with_hash, summary, last_error, missed_since, paused_state_token, completed_at,
+    identity_id, task_kind, task_payload, origin_conversation_id
+FROM aura.agent_job_runs
+WHERE identity_id = $1 AND task_kind = ANY($2::text[])
+  AND started_at >= $3 AND started_at < $4
+ORDER BY started_at ASC, id ASC
 `
 
 type ListRunsForIdentityParams struct {
@@ -113,17 +129,11 @@ type ListRunsForIdentityParams struct {
 	ToTime     pgtype.Timestamptz `json:"to_time"`
 }
 
-type ListRunsForIdentityRow struct {
-	AuraAgentJobRuns     AuraAgentJobRuns `json:"aura_agent_job_runs"`
-	TaskKind             string           `json:"task_kind"`
-	TaskPayload          []byte           `json:"task_payload"`
-	OriginConversationID pgtype.UUID      `json:"origin_conversation_id"`
-}
-
-// agent_job_runs has no identity column and no RLS: isolation is this join on the task's owner.
+// agent_job_runs has no RLS: its identity_id, copied from the task when the run opened, is the
+// isolation, and keeps a fired one-shot's runs readable after its task is deleted (0184).
 // @kinds is what the Activity panel shows (cron.IdentityTaskKinds minus the mail alerts, whose
 // own rows come from their facts).
-func (q *Queries) ListRunsForIdentity(ctx context.Context, arg ListRunsForIdentityParams) ([]ListRunsForIdentityRow, error) {
+func (q *Queries) ListRunsForIdentity(ctx context.Context, arg ListRunsForIdentityParams) ([]AuraAgentJobRuns, error) {
 	rows, err := q.db.Query(ctx, listRunsForIdentity,
 		arg.IdentityID,
 		arg.Kinds,
@@ -134,22 +144,23 @@ func (q *Queries) ListRunsForIdentity(ctx context.Context, arg ListRunsForIdenti
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListRunsForIdentityRow{}
+	items := []AuraAgentJobRuns{}
 	for rows.Next() {
-		var i ListRunsForIdentityRow
+		var i AuraAgentJobRuns
 		if err := rows.Scan(
-			&i.AuraAgentJobRuns.ID,
-			&i.AuraAgentJobRuns.TaskID,
-			&i.AuraAgentJobRuns.Status,
-			&i.AuraAgentJobRuns.StepBudget,
-			&i.AuraAgentJobRuns.StartedAt,
-			&i.AuraAgentJobRuns.LastHeartbeatAt,
-			&i.AuraAgentJobRuns.CompletedWithHash,
-			&i.AuraAgentJobRuns.Summary,
-			&i.AuraAgentJobRuns.LastError,
-			&i.AuraAgentJobRuns.MissedSince,
-			&i.AuraAgentJobRuns.PausedStateToken,
-			&i.AuraAgentJobRuns.CompletedAt,
+			&i.ID,
+			&i.TaskID,
+			&i.Status,
+			&i.StepBudget,
+			&i.StartedAt,
+			&i.LastHeartbeatAt,
+			&i.CompletedWithHash,
+			&i.Summary,
+			&i.LastError,
+			&i.MissedSince,
+			&i.PausedStateToken,
+			&i.CompletedAt,
+			&i.IdentityID,
 			&i.TaskKind,
 			&i.TaskPayload,
 			&i.OriginConversationID,
@@ -166,7 +177,8 @@ func (q *Queries) ListRunsForIdentity(ctx context.Context, arg ListRunsForIdenti
 
 const listRunsForTask = `-- name: ListRunsForTask :many
 SELECT id, task_id, status, step_budget, started_at, last_heartbeat_at,
-    completed_with_hash, summary, last_error, missed_since, paused_state_token, completed_at
+    completed_with_hash, summary, last_error, missed_since, paused_state_token, completed_at,
+    identity_id, task_kind, task_payload, origin_conversation_id
 FROM aura.agent_job_runs
 WHERE task_id = $1
 ORDER BY started_at DESC
@@ -201,6 +213,10 @@ func (q *Queries) ListRunsForTask(ctx context.Context, arg ListRunsForTaskParams
 			&i.MissedSince,
 			&i.PausedStateToken,
 			&i.CompletedAt,
+			&i.IdentityID,
+			&i.TaskKind,
+			&i.TaskPayload,
+			&i.OriginConversationID,
 		); err != nil {
 			return nil, err
 		}
@@ -221,6 +237,24 @@ WHERE id = $1
 func (q *Queries) MarkUnknownRecovery(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, markUnknownRecovery, id)
 	return err
+}
+
+const pruneEndedRuns = `-- name: PruneEndedRuns :one
+SELECT aura.prune_ended_runs($1::text, $2::timestamptz)::bigint AS pruned
+`
+
+type PruneEndedRunsParams struct {
+	IdentityID  pgtype.Text        `json:"identity_id"`
+	EndedBefore pgtype.Timestamptz `json:"ended_before"`
+}
+
+// The daemon has no DELETE on the ledger: aura.prune_ended_runs (0184) removes the runs whose
+// task is gone and that ended before @ended_before, for one identity or, when NULL, all of them.
+func (q *Queries) PruneEndedRuns(ctx context.Context, arg PruneEndedRunsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, pruneEndedRuns, arg.IdentityID, arg.EndedBefore)
+	var pruned int64
+	err := row.Scan(&pruned)
+	return pruned, err
 }
 
 const scanStaleRuns = `-- name: ScanStaleRuns :many

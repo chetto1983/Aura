@@ -26,7 +26,7 @@ import (
 func consentSubjects() []consent.Subject {
 	return []consent.Subject{
 		{Tool: "memory_forget"},
-		{Tool: "calendar__send_email", Recipients: []string{"a@x.it"}},
+		{Tool: "mail__send_message", Recipients: []string{"a@x.it"}},
 		{Tool: "task", Action: "list"},
 	}
 }
@@ -335,7 +335,7 @@ func TestRecordConsentEventsWritesTheRunsRefusals(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 	runID := uuid.NewString()
-	if _, err := pool.Exec(consentCtx(t), `INSERT INTO aura.agent_job_runs (id, task_id, status) VALUES ($1, $2, 'running')`, runID, task.ID); err != nil {
+	if _, err := pool.Exec(consentCtx(t), `INSERT INTO aura.agent_job_runs (id, task_id, status, identity_id, task_kind) SELECT $1::uuid, id, 'running', identity_id, kind FROM aura.scheduler_tasks WHERE id = $2`, runID, task.ID); err != nil {
 		t.Fatalf("seed run: %v", err)
 	}
 	refused := []ConsentEvent{
@@ -390,7 +390,7 @@ func TestARefusedEventRoundTripsItsRecipients(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 	runID := uuid.NewString()
-	if _, err := pool.Exec(consentCtx(t), `INSERT INTO aura.agent_job_runs (id, task_id, status) VALUES ($1, $2, 'running')`, runID, task.ID); err != nil {
+	if _, err := pool.Exec(consentCtx(t), `INSERT INTO aura.agent_job_runs (id, task_id, status, identity_id, task_kind) SELECT $1::uuid, id, 'running', identity_id, kind FROM aura.scheduler_tasks WHERE id = $2`, runID, task.ID); err != nil {
 		t.Fatalf("seed run: %v", err)
 	}
 	refused := []ConsentEvent{

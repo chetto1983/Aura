@@ -3,6 +3,7 @@ package agui
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -57,8 +58,10 @@ func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "activity not available", http.StatusServiceUnavailable)
 		return
 	}
-	snap, err := s.activity.Snapshot(r.Context(), scopedIdentityID(r.Context()))
+	identityID := scopedIdentityID(r.Context())
+	snap, err := s.activity.Snapshot(r.Context(), identityID)
 	if err != nil {
+		slog.Warn("agui: the activity read failed", "identity_id", identityID, "err", sanitizeErr(err))
 		writeJSONStatus(w, http.StatusBadGateway, map[string]string{"error": sanitizeErr(err)})
 		return
 	}

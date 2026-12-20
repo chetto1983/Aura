@@ -37,6 +37,10 @@ func runRow(t *testing.T) []any {
 		pgtype.Timestamptz{},                       // missed_since (NULL)
 		pgtype.UUID{},                              // paused_state_token (NULL)
 		pgtype.Timestamptz{},                       // completed_at (NULL)
+		"local",                                    // identity_id
+		"reminder",                                 // task_kind
+		[]byte(`{"text":"hydrate"}`),               // task_payload
+		pgtype.UUID{},                              // origin_conversation_id (NULL)
 	}
 }
 
@@ -100,6 +104,20 @@ func TestStoreFakeGetRunSuccess(t *testing.T) {
 	}
 	if got.ID != fakeRunID || got.TaskID != fakeTaskID {
 		t.Fatalf("run projection mismatch: %+v", got)
+	}
+}
+
+// A run whose task is gone has no task id, not the zero uuid.
+func TestStoreFakeGetRunOfADeletedTaskHasNoTaskID(t *testing.T) {
+	t.Parallel()
+	row := runRow(t)
+	row[1] = pgtype.UUID{}
+	got, err := storeWithFake(&cronFakeDBTX{queryRowVal: &cronFakeRow{values: row}}).GetRun(context.Background(), fakeRunID)
+	if err != nil {
+		t.Fatalf("GetRun: %v", err)
+	}
+	if got.TaskID != "" {
+		t.Fatalf("task id = %q, want none", got.TaskID)
 	}
 }
 

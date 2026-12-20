@@ -138,7 +138,7 @@ type Task struct {
 	TelegramRecipients []int64
 }
 
-// Run is the domain projection of aura.agent_job_runs.
+// Run is the domain projection of aura.agent_job_runs. TaskID is empty once the task is deleted.
 type Run struct {
 	ID                string
 	TaskID            string
@@ -353,7 +353,7 @@ func taskFromRow(r sqlc.AuraSchedulerTasks) Task {
 func runFromRow(r sqlc.AuraAgentJobRuns) Run {
 	return Run{
 		ID:                uuid.UUID(r.ID.Bytes).String(),
-		TaskID:            uuid.UUID(r.TaskID.Bytes).String(),
+		TaskID:            r.TaskID.String(),
 		Status:            r.Status,
 		StepBudget:        int(r.StepBudget.Int32),
 		StartedAt:         r.StartedAt.Time,

@@ -193,7 +193,7 @@ type Querier interface {
 	DeleteIdentityMCPOAuth(ctx context.Context, arg DeleteIdentityMCPOAuthParams) (int64, error)
 	DeleteIdentityQuietHours(ctx context.Context, identityID pgtype.UUID) error
 	// Purging an identity removes what it scheduled, whatever the status, and only that: @kinds is
-	// PauseIdentityTaskRows' list. ON DELETE CASCADE takes their runs and those runs' notifications.
+	// PauseIdentityTaskRows' list. Their runs lose their task (0184); cron.Store prunes them next.
 	DeleteIdentityTaskRows(ctx context.Context, arg DeleteIdentityTaskRowsParams) error
 	DeleteMCPProfilesExcept(ctx context.Context, keep []string) error
 	DeleteMCPServer(ctx context.Context, name string) (int64, error)
@@ -201,9 +201,9 @@ type Querier interface {
 	// A one-shot task is finished once it fired (it keeps status 'active' with its next fire
 	// cleared) or was cancelled. Once nothing is left for it to do -- no run still running, no
 	// notification still owed a retry (one is owed while pending, or failed under the attempt
-	// bound $1) -- it is deleted, and ON DELETE CASCADE takes its runs and notification rows with
-	// it (0009, 0013): the operator's decision of 2026-10-05. An active one-shot that never ran
-	// keeps its row; the board flags it unschedulable.
+	// bound $1) -- it is deleted: the operator's decision of 2026-10-05. Its runs stay, with no task,
+	// until PruneEndedRuns removes them 48 hours after they ended (0184, prd.md §15 2026-12-20). An
+	// active one-shot that never ran keeps its row; the board flags it unschedulable.
 	DeleteSettledOneShots(ctx context.Context, attempts int32) (int64, error)
 	// execrows, not exec: a caller that reports "removed" without knowing whether a row existed
 	// cannot tell a real removal from a no-op on someone else's row that RLS filtered away.
@@ -417,6 +417,8 @@ type Querier interface {
 	// identity are mandatory snapshots; cron.Store mirrors all three invariants before the
 	// round trip. buttons is NULL for a notice that offers none (migration 0179).
 	InsertPendingNotification(ctx context.Context, arg InsertPendingNotificationParams) (AuraPendingNotifications, error)
+	// A run copies its task's owner, kind, payload and conversation, so it outlives the task (0184).
+	// A task that is gone inserts nothing, and the caller reads no row as an error.
 	InsertRun(ctx context.Context, arg InsertRunParams) (AuraAgentJobRuns, error)
 	InsertSkillAudit(ctx context.Context, arg InsertSkillAuditParams) (AuraSkillAudit, error)
 	// A scheduled agent_job's consent and its append-only events (migration 0165). Every statement
@@ -601,10 +603,11 @@ type Querier interface {
 	// deciding whether to revoke. Ordered so a listing is stable across calls.
 	ListResourceGrants(ctx context.Context, arg ListResourceGrantsParams) ([]AuraResourceAcl, error)
 	ListRunningToolApprovals(ctx context.Context, identityID pgtype.UUID) ([]AuraToolApprovals, error)
-	// agent_job_runs has no identity column and no RLS: isolation is this join on the task's owner.
+	// agent_job_runs has no RLS: its identity_id, copied from the task when the run opened, is the
+	// isolation, and keeps a fired one-shot's runs readable after its task is deleted (0184).
 	// @kinds is what the Activity panel shows (cron.IdentityTaskKinds minus the mail alerts, whose
 	// own rows come from their facts).
-	ListRunsForIdentity(ctx context.Context, arg ListRunsForIdentityParams) ([]ListRunsForIdentityRow, error)
+	ListRunsForIdentity(ctx context.Context, arg ListRunsForIdentityParams) ([]AuraAgentJobRuns, error)
 	ListRunsForTask(ctx context.Context, arg ListRunsForTaskParams) ([]AuraAgentJobRuns, error)
 	ListSettings(ctx context.Context) ([]AuraSettings, error)
 	ListSkillAudit(ctx context.Context, arg ListSkillAuditParams) ([]AuraSkillAudit, error)
@@ -762,6 +765,9 @@ type Querier interface {
 	// task that is not active (pending, already paused, cancelled, absent) maps to a miss.
 	PauseTaskRow(ctx context.Context, id pgtype.UUID) (int64, error)
 	PromoteAssetToLibrary(ctx context.Context, arg PromoteAssetToLibraryParams) (AuraAssets, error)
+	// The daemon has no DELETE on the ledger: aura.prune_ended_runs (0184) removes the runs whose
+	// task is gone and that ended before @ended_before, for one identity or, when NULL, all of them.
+	PruneEndedRuns(ctx context.Context, arg PruneEndedRunsParams) (int64, error)
 	PruneMailAlertLedger(ctx context.Context, arg PruneMailAlertLedgerParams) (int64, error)
 	// The D-06/D-07/D-08 durable steer/delegation-result queue. Push and Drain satisfy a
 	// LOCKED interface contract (Push(conv, source, text string) error /

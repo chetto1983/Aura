@@ -388,12 +388,12 @@ func taskRuns(ctx context.Context, cfg *config.Config, args []string) {
 	var err error
 	if *taskFilter != "" {
 		rows, err = pool.Query(ctx, `
-			SELECT id, task_id, status, started_at, completed_at, summary, last_error
+			SELECT id, COALESCE(task_id::text, '-'), status, started_at, completed_at, summary, last_error
 			FROM aura.agent_job_runs WHERE task_id = $1
 			ORDER BY started_at DESC LIMIT $2`, *taskFilter, *limit)
 	} else {
 		rows, err = pool.Query(ctx, `
-			SELECT id, task_id, status, started_at, completed_at, summary, last_error
+			SELECT id, COALESCE(task_id::text, '-'), status, started_at, completed_at, summary, last_error
 			FROM aura.agent_job_runs
 			ORDER BY started_at DESC LIMIT $1`, *limit)
 	}

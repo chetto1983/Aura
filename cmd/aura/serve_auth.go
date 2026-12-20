@@ -279,6 +279,7 @@ func retireLegacyLocalIdentity(ctx context.Context, pool *pgxpool.Pool, targetID
 	}
 	for _, stmt := range []string{
 		`UPDATE aura.scheduler_tasks SET identity_id=$1 WHERE identity_id=$2`,
+		`UPDATE aura.agent_job_runs SET identity_id=$1 WHERE identity_id=$2`,
 		`UPDATE aura.pending_notifications SET identity_id=$1 WHERE identity_id=$2`,
 	} {
 		if _, err := tx.Exec(ctx, stmt, targetID, localIdentityName); err != nil {

@@ -113,6 +113,19 @@ func TestCollapseRetriesKeepsTasksApart(t *testing.T) {
 	}
 }
 
+// A fired one-shot's runs have no task once it is deleted: two such failures are two reminders,
+// not one retry streak.
+func TestCollapseRetriesKeepsOrphansApart(t *testing.T) {
+	base := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
+	rows := CollapseRetries([]cron.IdentityRun{
+		run("", "failed", "a", base),
+		run("", "failed", "b", base.Add(time.Minute)),
+	})
+	if len(rows) != 2 || rows[0].Attempts != 1 || rows[1].Attempts != 1 {
+		t.Fatalf("rows = %+v, want two rows of their own", rows)
+	}
+}
+
 func TestCollapseRetriesRunningAndRecovery(t *testing.T) {
 	base := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
 	rows := CollapseRetries([]cron.IdentityRun{

@@ -27,6 +27,7 @@ import (
 	"github.com/chetto1983/aura/internal/db/sqlc"
 	"github.com/chetto1983/aura/internal/dbtest"
 	"github.com/chetto1983/aura/internal/testenv"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -138,12 +139,22 @@ func disposableMigrateURL(t *testing.T) string {
 	return pgDSN("aura_migrate", pwd, name)
 }
 
-// cleanupTask removes a task (and its run rows cascade) so re-runs start clean.
+// cleanupTask removes a task, then its owner's ended runs whose task is gone: they no longer
+// cascade (0184), and a completion hash a test reuses must not meet its last run's.
 func cleanupTask(t *testing.T, pool *pgxpool.Pool, id string) {
 	t.Helper()
-	if _, err := pool.Exec(context.Background(),
-		"DELETE FROM aura.scheduler_tasks WHERE id = $1", id); err != nil {
+	ctx := context.Background()
+	var owner string
+	err := pool.QueryRow(ctx, "DELETE FROM aura.scheduler_tasks WHERE id = $1 RETURNING identity_id", id).Scan(&owner)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return
+	}
+	if err != nil {
 		t.Logf("cleanup task %q (best-effort): %v", id, err)
+		return
+	}
+	if _, err := pool.Exec(ctx, "SELECT aura.prune_ended_runs($1, 'infinity')", owner); err != nil {
+		t.Logf("cleanup runs of task %q (best-effort): %v", id, err)
 	}
 }
 

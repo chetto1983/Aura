@@ -260,6 +260,11 @@ grant is seen, in the panel's last section.
     quiet hours read it (`internal/cron/quiet_hours.go`, `QuietHours.location`).
   - An empty day says "Niente" in one line.
   - The row kinds are listed below.
+  - **Amended 2026-12-20, after the Task 1 VM check.**
+    - *What was measured.* A fired one-shot was deleted with its runs on the next tick, so it never reached Oggi.
+    - *The operator's choice.* A one-shot's runs keep their own identity, kind and payload, and outlive the task by 48 hours (prd.md §15, 2026-12-20).
+    - *The run query.* It reads `agent_job_runs.identity_id` directly instead of joining `scheduler_tasks`. That column is now the isolation for runs.
+    - *Kind labels.* The kind labels named above did not exist for `mail_alert` and `memory_tidy`: they are added with this change.
 - **Autorizzazioni attive.**
   - The rows of `GET /api/approvals/grants` (`approvalGrantItem`: `tool`, `action`, `subject`,
     `granted_at`), shown as tool · action · subject. Every listed grant is a standing one, so the

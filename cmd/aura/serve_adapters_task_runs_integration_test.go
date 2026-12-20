@@ -66,8 +66,9 @@ func TestTaskToolHistoryIsOwnerScoped(t *testing.T) {
 func insertRun(t *testing.T, pool *pgxpool.Pool, taskID string, started time.Time, status, summary, lastError string) {
 	t.Helper()
 	if _, err := pool.Exec(context.Background(), `
-		INSERT INTO aura.agent_job_runs (id, task_id, status, started_at, summary, last_error)
-		VALUES ($1, $2, $3, $4, NULLIF($5, ''), NULLIF($6, ''))`,
+		INSERT INTO aura.agent_job_runs (id, task_id, status, started_at, summary, last_error, identity_id, task_kind)
+		SELECT $1::uuid, id, $3::text, $4::timestamptz, NULLIF($5::text, ''), NULLIF($6::text, ''), identity_id, kind
+		FROM aura.scheduler_tasks WHERE id = $2`,
 		uuid.Must(uuid.NewV7()).String(), taskID, status, started, summary, lastError); err != nil {
 		t.Fatalf("insert run: %v", err)
 	}

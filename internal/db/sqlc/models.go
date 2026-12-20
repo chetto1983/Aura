@@ -8,20 +8,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Per-run audit ledger (Slice 6 / Phase 10). Audit-forever (no aura_app DELETE, PRD OQ4). completed_with_hash is the SC#2 idempotency key (UNIQUE; a duplicate completion swallows 23505).
+// Per-run audit ledger (0009). A run carries its task's identity, kind, payload and origin conversation, and outlives the task: aura.prune_ended_runs removes it 48 hours after it ended once its task is gone, or at the identity's purge (0184). aura_app has no DELETE. completed_with_hash is the SC#2 idempotency key (UNIQUE; a duplicate completion swallows 23505).
 type AuraAgentJobRuns struct {
-	ID                pgtype.UUID        `json:"id"`
-	TaskID            pgtype.UUID        `json:"task_id"`
-	Status            string             `json:"status"`
-	StepBudget        pgtype.Int4        `json:"step_budget"`
-	StartedAt         pgtype.Timestamptz `json:"started_at"`
-	LastHeartbeatAt   pgtype.Timestamptz `json:"last_heartbeat_at"`
-	CompletedWithHash pgtype.Text        `json:"completed_with_hash"`
-	Summary           pgtype.Text        `json:"summary"`
-	LastError         pgtype.Text        `json:"last_error"`
-	MissedSince       pgtype.Timestamptz `json:"missed_since"`
-	PausedStateToken  pgtype.UUID        `json:"paused_state_token"`
-	CompletedAt       pgtype.Timestamptz `json:"completed_at"`
+	ID                   pgtype.UUID        `json:"id"`
+	TaskID               pgtype.UUID        `json:"task_id"`
+	Status               string             `json:"status"`
+	StepBudget           pgtype.Int4        `json:"step_budget"`
+	StartedAt            pgtype.Timestamptz `json:"started_at"`
+	LastHeartbeatAt      pgtype.Timestamptz `json:"last_heartbeat_at"`
+	CompletedWithHash    pgtype.Text        `json:"completed_with_hash"`
+	Summary              pgtype.Text        `json:"summary"`
+	LastError            pgtype.Text        `json:"last_error"`
+	MissedSince          pgtype.Timestamptz `json:"missed_since"`
+	PausedStateToken     pgtype.UUID        `json:"paused_state_token"`
+	CompletedAt          pgtype.Timestamptz `json:"completed_at"`
+	IdentityID           string             `json:"identity_id"`
+	TaskKind             string             `json:"task_kind"`
+	TaskPayload          []byte             `json:"task_payload"`
+	OriginConversationID pgtype.UUID        `json:"origin_conversation_id"`
 }
 
 type AuraAssets struct {

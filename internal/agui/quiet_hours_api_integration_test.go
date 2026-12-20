@@ -41,7 +41,7 @@ func heldNotice(t *testing.T, ctx context.Context, pool *pgxpool.Pool) (person, 
 		_, _ = pool.Exec(context.Background(), `DELETE FROM aura.identities WHERE id = $1`, person)
 	})
 	runID := uuid.NewString()
-	if _, err := pool.Exec(ctx, `INSERT INTO aura.agent_job_runs (id, task_id, status) VALUES ($1, $2, 'completed')`, runID, task.ID); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO aura.agent_job_runs (id, task_id, status, identity_id, task_kind) SELECT $1::uuid, id, 'completed', identity_id, kind FROM aura.scheduler_tasks WHERE id = $2`, runID, task.ID); err != nil {
 		t.Fatalf("seed run: %v", err)
 	}
 	row, err := store.InsertPendingNotification(ctx, cron.InsertPendingNotificationParams{

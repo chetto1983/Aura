@@ -6,6 +6,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // systemKinds are what retireLegacyLocalIdentity hands to the operator's identity on enrolment,
@@ -40,19 +43,61 @@ func TestStoreFakeIdentityTasksBindTheIdentity(t *testing.T) {
 		"pause":  {func(s *Store) error { return s.PauseIdentityTasks(context.Background(), "owner") }, pausableIdentityKinds()},
 		"delete": {func(s *Store) error { return s.DeleteIdentityTasks(context.Background(), "owner") }, IdentityTaskKinds()},
 	} {
-		f := &cronFakeDBTX{}
+		f := &cronFakeDBTX{queryRowVal: &cronFakeRow{values: []any{int64(0)}}}
 		if err := c.call(storeWithFake(f)); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if len(f.gotArgs) != 2 || f.gotArgs[0] != "owner" {
-			t.Fatalf("%s bound %+v", name, f.gotArgs)
+		first := f.calls[0]
+		if len(first.args) != 2 || first.args[0] != "owner" {
+			t.Fatalf("%s bound %+v", name, first.args)
 		}
-		if !slices.Equal(f.gotArgs[1].([]string), c.kinds) {
-			t.Fatalf("%s is not scoped to what a person scheduled: %+v", name, f.gotArgs[1])
+		if !slices.Equal(first.args[1].([]string), c.kinds) {
+			t.Fatalf("%s is not scoped to what a person scheduled: %+v", name, first.args[1])
 		}
-		if !strings.Contains(f.gotSQL, "identity_id = $1") || !strings.Contains(f.gotSQL, "kind = ANY($2") {
-			t.Fatalf("%s is not scoped to the identity's own kinds: %s", name, f.gotSQL)
+		if !strings.Contains(first.sql, "identity_id = $1") || !strings.Contains(first.sql, "kind = ANY($2") {
+			t.Fatalf("%s is not scoped to the identity's own kinds: %s", name, first.sql)
 		}
+	}
+}
+
+// The purge's tasks leave their runs behind with no task: the same method prunes them, for that
+// identity alone and up to now.
+func TestStoreFakeDeleteIdentityTasksPrunesTheirRuns(t *testing.T) {
+	t.Parallel()
+	f := &cronFakeDBTX{queryRowVal: &cronFakeRow{values: []any{int64(2)}}}
+	before := time.Now()
+	if err := storeWithFake(f).DeleteIdentityTasks(context.Background(), "owner"); err != nil {
+		t.Fatalf("DeleteIdentityTasks: %v", err)
+	}
+	if len(f.calls) != 2 || !strings.Contains(f.calls[1].sql, "prune_ended_runs") {
+		t.Fatalf("the purge did not prune the runs: %+v", f.calls)
+	}
+	identity, until := f.calls[1].args[0].(pgtype.Text), f.calls[1].args[1].(pgtype.Timestamptz)
+	if !identity.Valid || identity.String != "owner" {
+		t.Errorf("pruned identity = %+v, want owner alone", identity)
+	}
+	if until.Time.Before(before) || until.Time.After(time.Now()) {
+		t.Errorf("pruned up to %v, want now", until.Time)
+	}
+}
+
+// An empty identity prunes nobody's runs: a NULL would mean every identity's.
+func TestStoreFakeDeleteIdentityTasksOfAnEmptyIdentityPrunesNoOneElse(t *testing.T) {
+	t.Parallel()
+	f := &cronFakeDBTX{queryRowVal: &cronFakeRow{values: []any{int64(0)}}}
+	if err := storeWithFake(f).DeleteIdentityTasks(context.Background(), ""); err != nil {
+		t.Fatalf("DeleteIdentityTasks: %v", err)
+	}
+	if identity := f.calls[1].args[0].(pgtype.Text); !identity.Valid {
+		t.Fatal("an empty identity was bound as NULL, which prunes every identity's runs")
+	}
+}
+
+func TestStoreFakeDeleteIdentityTasksWrapsAPruneError(t *testing.T) {
+	t.Parallel()
+	f := &cronFakeDBTX{queryRowVal: &cronFakeRow{scanErr: errDB}}
+	if err := storeWithFake(f).DeleteIdentityTasks(context.Background(), "owner"); !errors.Is(err, errDB) {
+		t.Fatalf("delete = %v, want the prune's error", err)
 	}
 }
 

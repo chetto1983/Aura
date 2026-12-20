@@ -80,9 +80,9 @@ WHERE id = $1;
 -- A one-shot task is finished once it fired (it keeps status 'active' with its next fire
 -- cleared) or was cancelled. Once nothing is left for it to do -- no run still running, no
 -- notification still owed a retry (one is owed while pending, or failed under the attempt
--- bound $1) -- it is deleted, and ON DELETE CASCADE takes its runs and notification rows with
--- it (0009, 0013): the operator's decision of 2026-10-05. An active one-shot that never ran
--- keeps its row; the board flags it unschedulable.
+-- bound $1) -- it is deleted: the operator's decision of 2026-10-05. Its runs stay, with no task,
+-- until PruneEndedRuns removes them 48 hours after they ended (0184, prd.md §15 2026-12-20). An
+-- active one-shot that never ran keeps its row; the board flags it unschedulable.
 DELETE FROM aura.scheduler_tasks AS t
 WHERE t.schedule_kind = 'at'
     AND (t.status = 'cancelled'
@@ -178,7 +178,7 @@ WHERE identity_id = $1 AND status = 'active' AND kind = ANY(@kinds::text[]);
 
 -- name: DeleteIdentityTaskRows :exec
 -- Purging an identity removes what it scheduled, whatever the status, and only that: @kinds is
--- PauseIdentityTaskRows' list. ON DELETE CASCADE takes their runs and those runs' notifications.
+-- PauseIdentityTaskRows' list. Their runs lose their task (0184); cron.Store prunes them next.
 DELETE FROM aura.scheduler_tasks WHERE identity_id = $1 AND kind = ANY(@kinds::text[]);
 
 -- name: ResumeTaskRow :execrows
@@ -271,11 +271,14 @@ WITH expired AS (
       AND t.status = 'pending_approval' AND t.schedule_kind = 'at'
       AND t.next_run_at = sqlc.arg(deadline) AND t.next_run_at <= now()
       AND t.origin_conversation_id IS NOT DISTINCT FROM sqlc.narg(origin_id)::uuid
-    RETURNING t.id, t.notify_route, t.telegram_recipients, t.origin_conversation_id
+    RETURNING t.id, t.notify_route, t.telegram_recipients, t.origin_conversation_id,
+        t.identity_id, t.kind, t.payload
 ), recorded AS (
-    INSERT INTO aura.agent_job_runs (id, task_id, status, summary, last_error, completed_with_hash, completed_at)
+    INSERT INTO aura.agent_job_runs (id, task_id, status, summary, last_error, completed_with_hash, completed_at,
+        identity_id, task_kind, task_payload, origin_conversation_id)
     SELECT sqlc.arg(run_id)::uuid, expired.id, 'failed', sqlc.arg(notice)::text,
-        sqlc.arg(notice)::text, sqlc.arg(run_id)::uuid::text, now() FROM expired
+        sqlc.arg(notice)::text, sqlc.arg(run_id)::uuid::text, now(),
+        expired.identity_id, expired.kind, expired.payload, expired.origin_conversation_id FROM expired
     RETURNING task_id
 )
 SELECT e.notify_route, e.telegram_recipients, e.origin_conversation_id

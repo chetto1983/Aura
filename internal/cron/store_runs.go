@@ -362,7 +362,7 @@ func (s *Store) MarkNotificationUndeliverable(ctx context.Context, id, lastErr s
 
 // MarkUnknownRecovery transitions a stale run to unknown_recovery (D-02 audit row):
 // the daemon has no DELETE grant on agent_job_runs, so it stays as the repudiation trail
-// for a run whose worker died mid-flight until its task is deleted (a settled one-shot).
+// for a run whose worker died mid-flight, until 48 hours after its task is deleted.
 func (s *Store) MarkUnknownRecovery(ctx context.Context, runID string) error {
 	u, err := db.ParseUUID("uuid", runID)
 	if err != nil {
@@ -372,6 +372,27 @@ func (s *Store) MarkUnknownRecovery(ctx context.Context, runID string) error {
 		return fmt.Errorf("mark unknown_recovery run %q: %w", runID, err)
 	}
 	return nil
+}
+
+// orphanRunRetention is how long a run outlives its deleted task: a fired one-shot shows in the
+// Activity panel's Oggi and Ieri (prd.md §15, 2026-12-20).
+const orphanRunRetention = 48 * time.Hour
+
+// PruneOrphanRuns removes every identity's runs whose task is gone and that ended more than
+// orphanRunRetention before now, with their notifications. It returns how many went.
+func (s *Store) PruneOrphanRuns(ctx context.Context, now time.Time) (int64, error) {
+	return s.pruneEndedRuns(ctx, pgtype.Text{}, now.Add(-orphanRunRetention))
+}
+
+// pruneEndedRuns goes through aura.prune_ended_runs (0184): the daemon has no DELETE on the ledger.
+func (s *Store) pruneEndedRuns(ctx context.Context, identity pgtype.Text, endedBefore time.Time) (int64, error) {
+	n, err := s.q.PruneEndedRuns(ctx, sqlc.PruneEndedRunsParams{
+		IdentityID: identity, EndedBefore: pgtype.Timestamptz{Time: endedBefore, Valid: true},
+	})
+	if err != nil {
+		return 0, fmt.Errorf("prune runs ended before %s: %w", endedBefore.UTC().Format(time.RFC3339), err)
+	}
+	return n, nil
 }
 
 func pendingNotificationFromRow(r sqlc.AuraPendingNotifications) PendingNotification {

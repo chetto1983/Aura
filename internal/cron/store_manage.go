@@ -15,6 +15,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // personKinds is what a person schedules and may stop. With the memory tidy and the mail alerts,
@@ -76,14 +77,21 @@ func (s *Store) ListLiveTasksOfKind(ctx context.Context, identityID string, kind
 	return out, nil
 }
 
-// DeleteIdentityTasks removes what a purged identity scheduled (personKinds) and, by ON DELETE
-// CASCADE, their runs and those runs' notifications. Deleting an identity's row does not reach
-// them: scheduler_tasks.identity_id is text with no foreign key. A system task stays and keeps
-// firing, owned by an id that no longer exists: nothing on its path reads the identity's row.
+// DeleteIdentityTasks removes what a purged identity scheduled (IdentityTaskKinds), then every
+// ended run of the identity whose task is gone, with those runs' notifications: the deleted tasks'
+// runs and a fired one-shot's history (0184). Deleting an identity's row reaches none of them:
+// identity_id is text with no foreign key on both tables. A system task stays and keeps firing,
+// with its runs, owned by an id that no longer exists: nothing on its path reads the identity's
+// row. A run still running is left to the tick's prune once it ends.
 func (s *Store) DeleteIdentityTasks(ctx context.Context, identityID string) error {
 	err := s.q.DeleteIdentityTaskRows(ctx, sqlc.DeleteIdentityTaskRowsParams{IdentityID: identityID, Kinds: IdentityTaskKinds()})
 	if err != nil {
 		return fmt.Errorf("delete tasks of identity %q: %w", identityID, err)
+	}
+	// Valid even when empty: a NULL identity would prune every identity's runs.
+	identity := pgtype.Text{String: identityID, Valid: true}
+	if _, err := s.pruneEndedRuns(ctx, identity, time.Now()); err != nil {
+		return fmt.Errorf("delete runs of identity %q: %w", identityID, err)
 	}
 	return nil
 }

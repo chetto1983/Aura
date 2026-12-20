@@ -42,7 +42,8 @@ type Row struct {
 
 // CollapseRetries turns runs, oldest first, into rows. Consecutive failures of one task become
 // one row at the first failure's time with the last error and the count: a retry storm is one
-// line, not forty. Any other run of that task, a success included, closes the streak.
+// line, not forty. Any other run of that task, a success included, closes the streak. A run whose
+// task is gone has no task id to tell its siblings from another one-shot's, so it stays its own row.
 func CollapseRetries(runs []cron.IdentityRun) []Row {
 	rows := make([]Row, 0, len(runs))
 	open := map[string]int{}
@@ -54,7 +55,7 @@ func CollapseRetries(runs []cron.IdentityRun) []Row {
 		}
 		delete(open, r.TaskID)
 		rows = append(rows, runRow(r))
-		if r.Status == statusFailed {
+		if r.Status == statusFailed && r.TaskID != "" {
 			open[r.TaskID] = len(rows) - 1
 		}
 	}

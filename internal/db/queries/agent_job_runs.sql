@@ -1,18 +1,27 @@
 -- name: InsertRun :one
-INSERT INTO aura.agent_job_runs (id, task_id, status, step_budget)
-VALUES ($1, $2, 'running', $3)
+-- A run copies its task's owner, kind, payload and conversation, so it outlives the task (0184).
+-- A task that is gone inserts nothing, and the caller reads no row as an error.
+INSERT INTO aura.agent_job_runs (id, task_id, status, step_budget,
+    identity_id, task_kind, task_payload, origin_conversation_id)
+SELECT sqlc.arg(id)::uuid, t.id, 'running', sqlc.narg(step_budget)::integer,
+    t.identity_id, t.kind, t.payload, t.origin_conversation_id
+FROM aura.scheduler_tasks AS t
+WHERE t.id = sqlc.arg(task_id)::uuid
 RETURNING id, task_id, status, step_budget, started_at, last_heartbeat_at,
-    completed_with_hash, summary, last_error, missed_since, paused_state_token, completed_at;
+    completed_with_hash, summary, last_error, missed_since, paused_state_token, completed_at,
+    identity_id, task_kind, task_payload, origin_conversation_id;
 
 -- name: GetRun :one
 SELECT id, task_id, status, step_budget, started_at, last_heartbeat_at,
-    completed_with_hash, summary, last_error, missed_since, paused_state_token, completed_at
+    completed_with_hash, summary, last_error, missed_since, paused_state_token, completed_at,
+    identity_id, task_kind, task_payload, origin_conversation_id
 FROM aura.agent_job_runs
 WHERE id = $1;
 
 -- name: ListRunsForTask :many
 SELECT id, task_id, status, step_budget, started_at, last_heartbeat_at,
-    completed_with_hash, summary, last_error, missed_since, paused_state_token, completed_at
+    completed_with_hash, summary, last_error, missed_since, paused_state_token, completed_at,
+    identity_id, task_kind, task_payload, origin_conversation_id
 FROM aura.agent_job_runs
 WHERE task_id = $1
 ORDER BY started_at DESC
@@ -35,13 +44,19 @@ SET status = 'unknown_recovery', missed_since = now()
 WHERE id = $1;
 
 -- name: ListRunsForIdentity :many
--- agent_job_runs has no identity column and no RLS: isolation is this join on the task's owner.
+-- agent_job_runs has no RLS: its identity_id, copied from the task when the run opened, is the
+-- isolation, and keeps a fired one-shot's runs readable after its task is deleted (0184).
 -- @kinds is what the Activity panel shows (cron.IdentityTaskKinds minus the mail alerts, whose
 -- own rows come from their facts).
-SELECT sqlc.embed(r), t.kind AS task_kind, t.payload AS task_payload,
-    t.origin_conversation_id AS origin_conversation_id
-FROM aura.agent_job_runs r
-JOIN aura.scheduler_tasks t ON t.id = r.task_id
-WHERE t.identity_id = @identity_id AND t.kind = ANY(@kinds::text[])
-  AND r.started_at >= @from_time AND r.started_at < @to_time
-ORDER BY r.started_at ASC, r.id ASC;
+SELECT id, task_id, status, step_budget, started_at, last_heartbeat_at,
+    completed_with_hash, summary, last_error, missed_since, paused_state_token, completed_at,
+    identity_id, task_kind, task_payload, origin_conversation_id
+FROM aura.agent_job_runs
+WHERE identity_id = @identity_id AND task_kind = ANY(@kinds::text[])
+  AND started_at >= @from_time AND started_at < @to_time
+ORDER BY started_at ASC, id ASC;
+
+-- name: PruneEndedRuns :one
+-- The daemon has no DELETE on the ledger: aura.prune_ended_runs (0184) removes the runs whose
+-- task is gone and that ended before @ended_before, for one identity or, when NULL, all of them.
+SELECT aura.prune_ended_runs(sqlc.narg(identity_id)::text, sqlc.arg(ended_before)::timestamptz)::bigint AS pruned;

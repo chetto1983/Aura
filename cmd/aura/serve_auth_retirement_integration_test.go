@@ -60,6 +60,10 @@ func TestLocalIdentityRetirementKeepsLocalsRows(t *testing.T) {
 	target := retirementTarget(t, pool)
 
 	conversationID, assetID, deletedAssetID, jobID := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
+	taskID, runID := uuid.NewString(), uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM aura.scheduler_tasks WHERE id = $1`, taskID)
+	})
 	const telegramUserID = int64(9_000_040_001)
 	authulaUserID := "retire-" + uuid.NewString()
 	if err := db.WithIdentityTxRaw(ctx, pool, localID, func(tx pgx.Tx) error {
@@ -78,6 +82,10 @@ func TestLocalIdentityRetirementKeepsLocalsRows(t *testing.T) {
 			  VALUES ('job', $1, $1, 'created', $2)`, []any{jobID, localID}},
 			{`INSERT INTO aura.telegram_accounts (telegram_user_id, identity_id) VALUES ($1, $2)`, []any{telegramUserID, localID}},
 			{`INSERT INTO aura.identity_auth_links (identity_id, authula_user_id) VALUES ($1, $2)`, []any{localID, authulaUserID}},
+			{`INSERT INTO aura.scheduler_tasks (id, kind, schedule_kind, every_minutes, notify_route, identity_id)
+			  VALUES ($1, 'reminder', 'every', 5, 'stdout', 'local')`, []any{taskID}},
+			{`INSERT INTO aura.agent_job_runs (id, task_id, status, identity_id, task_kind)
+			  SELECT $1::uuid, id, 'completed', identity_id, kind FROM aura.scheduler_tasks WHERE id = $2`, []any{runID, taskID}},
 		} {
 			if _, err := tx.Exec(ctx, seed.sql, seed.args...); err != nil {
 				return err
@@ -105,6 +113,7 @@ func TestLocalIdentityRetirementKeepsLocalsRows(t *testing.T) {
 			"ingestion event": {`SELECT identity_id::text FROM aura.ingestion_events WHERE job_id = $1`, jobID},
 			"telegram link":   {`SELECT identity_id::text FROM aura.telegram_accounts WHERE telegram_user_id = $1`, telegramUserID},
 			"auth link":       {`SELECT identity_id::text FROM aura.identity_auth_links WHERE authula_user_id = $1`, authulaUserID},
+			"task run":        {`SELECT identity_id FROM aura.agent_job_runs WHERE id = $1`, runID},
 		} {
 			var owner string
 			if err := tx.QueryRow(ctx, q.sql, q.arg).Scan(&owner); err != nil && !errors.Is(err, pgx.ErrNoRows) {

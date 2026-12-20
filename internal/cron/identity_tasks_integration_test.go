@@ -2,7 +2,7 @@
 
 // Integration tests for what de-provisioning does to an identity's tasks (pause.go,
 // store_manage.go) against a real Postgres, as aura_app: deactivation pauses them, the purge
-// removes them, and the cascade takes their runs and notifications.
+// removes them and prunes their runs, whose notifications cascade.
 package cron
 
 import (
@@ -181,7 +181,9 @@ func TestARunEndingAfterDeactivationLeavesThePause(t *testing.T) {
 func seedRunAndNotification(t *testing.T, s *Store, ctx context.Context, taskID, owner string) (runID, notificationID string) {
 	t.Helper()
 	runID, notificationID = newOwner(), newOwner()
-	if _, err := s.pool.Exec(ctx, `INSERT INTO aura.agent_job_runs (id, task_id, status) VALUES ($1, $2, 'failed')`, runID, taskID); err != nil {
+	if _, err := s.pool.Exec(ctx, `
+		INSERT INTO aura.agent_job_runs (id, task_id, status, identity_id, task_kind)
+		SELECT $1::uuid, id, 'failed', identity_id, kind FROM aura.scheduler_tasks WHERE id = $2`, runID, taskID); err != nil {
 		t.Fatalf("seed run: %v", err)
 	}
 	if _, err := s.pool.Exec(ctx, `

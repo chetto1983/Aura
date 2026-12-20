@@ -298,6 +298,7 @@ func (s *Scheduler) tick(ctx context.Context) error {
 		}
 	}
 	s.deleteSettledOneShots(ctx)
+	s.pruneOrphanRuns(ctx)
 	return nil
 }
 
@@ -312,6 +313,19 @@ func (s *Scheduler) deleteSettledOneShots(ctx context.Context) {
 	}
 	if n > 0 {
 		slog.Info("scheduler: deleted settled one-shot tasks", "count", n)
+	}
+}
+
+// pruneOrphanRuns removes the runs a deleted task left behind once they are 48 hours old. It is
+// housekeeping, like the one-shot delete: a failure is a WARN and the tick goes on.
+func (s *Scheduler) pruneOrphanRuns(ctx context.Context) {
+	n, err := s.store.PruneOrphanRuns(ctx, s.Now())
+	if err != nil {
+		slog.Warn("scheduler: prune the runs of deleted tasks failed", "err", err)
+		return
+	}
+	if n > 0 {
+		slog.Info("scheduler: pruned the runs of deleted tasks", "count", n)
 	}
 }
 

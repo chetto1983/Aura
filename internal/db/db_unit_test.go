@@ -429,8 +429,10 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0182 settles a mail the decision route refused by the baseline, and keeps the cause a stretch
 	// of the mail alerts' failures began with.
 	// 0183 removes the PIM watch: its two scheduler kinds, their tasks and the seven tables.
-	if head != 183 {
-		t.Fatalf("MigrationHead=%d, want embedded head 183", head)
+	// 0184 keeps a fired one-shot's runs after its task, with the task's identity, kind and
+	// payload, and prunes them 48 hours after they ended.
+	if head != 184 {
+		t.Fatalf("MigrationHead=%d, want embedded head 184", head)
 	}
 }
 

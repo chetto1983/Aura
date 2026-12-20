@@ -1,9 +1,8 @@
 //go:build db_integration
 
 // Integration test for DeleteSettledOneShots against the real schema and the aura_app role.
-// The role has no DELETE on agent_job_runs or pending_notifications: the delete reaches them
-// only through the ON DELETE CASCADE foreign keys (0009, 0013), which is the claim this test
-// exists to prove. Run via:
+// The task goes; its runs stay, with no task, until the tick prunes them 48 hours after they
+// ended (0184, prd.md §15 2026-12-20), and their notifications stay with them. Run via:
 //
 //	go test -tags db_integration -race -run TestDeleteSettledOneShots ./internal/cron -count=1
 package cron
@@ -111,7 +110,7 @@ func TestDeleteSettledOneShots(t *testing.T) {
 		t.Fatalf("UpdateNextRunAt recurring: %v", err)
 	}
 
-	cancelledFired, _ := fireOneShot(t, ctx, s, "completed")
+	cancelledFired, cancelledFiredRun := fireOneShot(t, ctx, s, "completed")
 	cancelledUnfired := makeOneShot(t, ctx, s)
 	cancelledOwing, cancelledOwingRun := fireOneShot(t, ctx, s, "completed")
 	owesNotification(t, ctx, s, cancelledOwingRun, "pending", 0)
@@ -138,12 +137,14 @@ func TestDeleteSettledOneShots(t *testing.T) {
 		if !taskGone(t, ctx, s, id) {
 			t.Errorf("%s one-shot %s survived the delete", name, id)
 		}
-		if c := rowCount(t, ctx, s, `SELECT count(*) FROM aura.agent_job_runs WHERE task_id = $1::uuid`, id); c != 0 {
-			t.Errorf("%s one-shot left %d runs behind: the cascade did not reach agent_job_runs", name, c)
+	}
+	for name, run := range map[string]string{"delivered": deliveredRun, "exhausted retries": exhaustedRun, "cancelled after firing": cancelledFiredRun} {
+		if c := rowCount(t, ctx, s, `SELECT count(*) FROM aura.agent_job_runs WHERE id = $1::uuid AND task_id IS NULL`, run); c != 1 {
+			t.Errorf("%s one-shot's run did not outlive its task as an orphan (%d rows)", name, c)
 		}
 	}
-	if c := rowCount(t, ctx, s, `SELECT count(*) FROM aura.pending_notifications WHERE id = $1::uuid`, exhaustedNote); c != 0 {
-		t.Error("the exhausted notification survived: the cascade did not reach pending_notifications")
+	if c := rowCount(t, ctx, s, `SELECT count(*) FROM aura.pending_notifications WHERE id = $1::uuid`, exhaustedNote); c != 1 {
+		t.Error("the exhausted notification went before its run")
 	}
 	kept := map[string]string{
 		"still running": running, "notification pending": pending, "retry still owed": retrying,

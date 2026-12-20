@@ -6,14 +6,16 @@ package cron
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/chetto1983/aura/internal/db/sqlc"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// IdentityRun is a run with what the panel needs of its task: the kind and payload name it, and
-// the conversation that scheduled it opens from the row.
+// IdentityRun is a run with what the panel needs of its task, copied when the run opened so it
+// outlives a deleted one-shot: the kind and payload name it, and the conversation that scheduled
+// it opens from the row.
 type IdentityRun struct {
 	Run
 	TaskKind             TaskKind
@@ -38,8 +40,8 @@ func (s *Store) ListUpcomingForIdentity(ctx context.Context, identityID string, 
 }
 
 // ListRunsForIdentity returns the runs of one identity's tasks that started in [from, to),
-// oldest first. The mail alerts are left out: a run of theirs fires every few minutes and says
-// nothing; their own facts are the panel's rows.
+// oldest first, those of a deleted one-shot included. The mail alerts are left out: a run of
+// theirs fires every few minutes and says nothing; their own facts are the panel's rows.
 func (s *Store) ListRunsForIdentity(ctx context.Context, identityID string, from, to time.Time) ([]IdentityRun, error) {
 	rows, err := s.q.ListRunsForIdentity(ctx, sqlc.ListRunsForIdentityParams{
 		IdentityID: identityID,
@@ -53,7 +55,7 @@ func (s *Store) ListRunsForIdentity(ctx context.Context, identityID string, from
 	out := make([]IdentityRun, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, IdentityRun{
-			Run:                  runFromRow(r.AuraAgentJobRuns),
+			Run:                  runFromRow(r),
 			TaskKind:             TaskKind(r.TaskKind),
 			TaskPayload:          r.TaskPayload,
 			OriginConversationID: r.OriginConversationID.String(),
@@ -63,9 +65,5 @@ func (s *Store) ListRunsForIdentity(ctx context.Context, identityID string, from
 }
 
 func runKinds() []string {
-	kinds := make([]string, 0, len(personKinds)+1)
-	for _, kind := range personKinds {
-		kinds = append(kinds, string(kind))
-	}
-	return append(kinds, string(KindMemoryTidy))
+	return slices.DeleteFunc(IdentityTaskKinds(), func(kind string) bool { return kind == string(KindMailAlert) })
 }
