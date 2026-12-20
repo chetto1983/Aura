@@ -312,16 +312,35 @@ func (ts *ToolSearch) explainUnknown(found []Tool, missing []string) ([]Tool, []
 	for _, n := range missing {
 		u := unknownName{name: n, near: ts.nearestNames(n)}
 		if len(u.near) == 0 {
-			if best := ts.rankFreeText(n, 1); len(best) > 0 {
-				u.standIn = best[0].Spec().Name
+			if best, ok := ts.standInFor(n); ok {
+				u.standIn = best.Spec().Name
 				if !slices.ContainsFunc(found, func(t Tool) bool { return t.Spec().Name == u.standIn }) {
-					found = append(found, best[0])
+					found = append(found, best)
 				}
 			}
 		}
 		unknown = append(unknown, u)
 	}
 	return found, unknown
+}
+
+// standInFor picks the tool a capability word loads. A word Aura's own retrieval
+// vocabulary declares for a tool goes to that tool before any ranked match: measured on
+// 2026-12-20, "reminder" ranked Gofer's mail__update_event first (its short document
+// takes a `reminders` argument) over task, the scheduler the system prompt's
+// "scheduling — background tasks and reminders" family means.
+func (ts *ToolSearch) standInFor(word string) (Tool, bool) {
+	ranked := ts.rankFreeText(word, len(ts.Registry.All()))
+	if len(ranked) == 0 {
+		return nil, false
+	}
+	w := strings.ToLower(word)
+	for _, t := range ranked {
+		if slices.Contains(retrievalKeywords[t.Spec().Name], w) {
+			return t, true
+		}
+	}
+	return ranked[0], true
 }
 
 // asNameList reports whether every token of a free-text query is a registered tool
