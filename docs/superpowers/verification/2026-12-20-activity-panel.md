@@ -36,6 +36,40 @@ So `Oggi` and `Ieri` can only ever show runs of recurring tasks. A reminder or a
 - **Other identities and non-admins were not checked live.** Isolation rests on `TestListRunsForIdentityScopesAndFilters`, and the hidden board link rests on its vitest.
 - **DST days were not checked live.** They rest on the unit tests.
 
+## Second run, after Task 1b (`aura:lab-1fd7d8c46`)
+
+**Build.**
+- `abd92aaca` keeps a fired one-shot's runs for 48 hours (migration 0184).
+- `1fd7d8c46` is the cockpit `dist`, built from a clean export of `abd92aaca`.
+- `aura-migrate` exited 0 and aura was healthy.
+
+**Database on the VM.**
+- The migration head is 184.
+- `has_table_privilege('aura_app','aura.agent_job_runs','DELETE')` is false.
+- `aura_app` can execute `aura.prune_ended_runs`.
+- All 16,169 existing runs got `identity_id` and `task_kind` from the backfill: 0 are missing.
+
+**The panel.**
+- `Prossime` now reads `Avvisi mail` and `Riordino memoria` instead of the raw kinds.
+- The agent was asked in chat for a reminder in one minute, `[aura-misura] storico 48 ore`. It fired at 13:45 local.
+- After the next poll, `Oggi` showed `Aura misura storico · 13:45 · [aura-misura] storico 48 ore`, with the success dot.
+- Clicking the row's title opened the reminder's conversation from a different chat.
+
+**The same reminder on the VM, by query.**
+- No `scheduler_tasks` row is left.
+- Its run is `completed`, with `task_id` NULL, `task_kind = reminder` and the origin conversation set. The cleanup tick deleted the task and kept the run, as decided.
+
+**Not proven here.**
+- The 48-hour prune itself: it was run only by the db_integration tests, at 49 h and 47 h.
+- The identity purge on the VM.
+- The prune under two schedulers.
+
 ## Cards approved
 
-None. The test reminder sent one Telegram message to the operator's own account. It needs no cleanup, because the cleanup sweep above had already deleted it.
+None were approved.
+
+Leftovers from the two runs:
+- **Telegram messages.** Each test reminder sent one to the operator's own account.
+- **Task rows.** Both reminders' tasks were deleted by the cleanup tick.
+- **The second reminder's run.** It is pruned 48 hours after it ended.
+- **An empty "Senza titolo" conversation.** The "Nuova chat" click of the second run left it behind, and it is the operator's to delete.
