@@ -40,6 +40,8 @@ function renderControls(onShareOpen = vi.fn(), onArtifactsToggle = vi.fn(), runn
         <ChatWorkspaceControls
           artifactsActive={false}
           onArtifactsToggle={onArtifactsToggle}
+          activityActive={false}
+          onActivityToggle={vi.fn()}
           onShareOpen={onShareOpen}
         />
       </VoiceModeContext.Provider>
@@ -49,15 +51,16 @@ function renderControls(onShareOpen = vi.fn(), onArtifactsToggle = vi.fn(), runn
 }
 
 describe('ChatWorkspaceControls', () => {
-  it('mounts VoiceModeToggle, ShareToggle, ArtifactsToggle in that DOM order', () => {
+  it('mounts VoiceModeToggle, ShareToggle, ActivityToggle, ArtifactsToggle in that DOM order', () => {
     const { container } = renderControls();
     const row = container.querySelector('[data-chat-workspace-controls]');
     expect(row).toBeTruthy();
     const buttons = [...(row?.querySelectorAll('button') ?? [])];
-    expect(buttons.length).toBe(3);
+    expect(buttons.length).toBe(4);
     expect(buttons[0]?.getAttribute('aria-label')).toBe('Voice mode off');
     expect(buttons[1]?.getAttribute('aria-label')).toBe('Share conversation');
-    expect(buttons[2]?.getAttribute('aria-label')).toBe('Toggle the artifacts panel');
+    expect(buttons[2]?.getAttribute('aria-label')).toBe('Activity');
+    expect(buttons[3]?.getAttribute('aria-label')).toBe('Toggle the artifacts panel');
   });
 
   it('wires onShareOpen to the ShareToggle click', () => {

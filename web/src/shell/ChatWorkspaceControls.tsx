@@ -1,3 +1,4 @@
+import { ActivityToggle } from '../activity/ActivityToggle';
 import { AgentPresence } from '../chat/presence/AgentPresence';
 import { VoiceModeToggle } from '../chat/voice/VoiceModeToggle';
 import { WorkerActivityButton } from '../chat/workers/WorkerActivityButton';
@@ -7,12 +8,16 @@ import { ShareToggle } from './ShareShell';
 interface ChatWorkspaceControlsProps {
   readonly artifactsActive: boolean;
   readonly onArtifactsToggle: () => void;
+  readonly activityActive: boolean;
+  readonly onActivityToggle: () => void;
   readonly onShareOpen: () => void;
 }
 
 export function ChatWorkspaceControls({
   artifactsActive,
   onArtifactsToggle,
+  activityActive,
+  onActivityToggle,
   onShareOpen,
 }: ChatWorkspaceControlsProps) {
   return (
@@ -30,6 +35,7 @@ export function ChatWorkspaceControls({
           hook exists yet. Plan 37F-15 (which mounts the actual ShareModal in AppShell.tsx) wires
           the real query alongside it. Tracked as a Known Stub in 37F-14-SUMMARY.md. */}
       <ShareToggle hasInternalShare={false} hasPublicShare={false} onOpen={onShareOpen} />
+      <ActivityToggle active={activityActive} onToggle={onActivityToggle} />
       <ArtifactsToggle active={artifactsActive} onToggle={onArtifactsToggle} />
     </div>
   );

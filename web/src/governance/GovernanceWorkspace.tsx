@@ -2,6 +2,8 @@ import { lazy, Suspense, useState } from 'react';
 import { CalendarClock, Package, ScrollText, Server, Sparkles } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { GovSection } from './govSection';
+import { takeGovernanceSection } from './sectionRequest';
 import { SectionRail } from '@/components/SectionRail';
 
 const McpBoard = lazy(() => import('./McpBoard').then((m) => ({ default: m.McpBoard })));
@@ -17,8 +19,6 @@ const SchedulerBoard = lazy(() =>
 const AdminAuditView = lazy(() =>
   import('../audit/AdminAuditView').then((m) => ({ default: m.AdminAuditView })),
 );
-
-type GovSection = 'mcp' | 'skills' | 'plugins' | 'scheduler' | 'audit';
 
 const SECTION_ICONS: Record<GovSection, LucideIcon> = {
   mcp: Server,
@@ -36,7 +36,7 @@ const SECTIONS: readonly GovSection[] = ['mcp', 'skills', 'plugins', 'scheduler'
 // its label to fit — "Pianificazione" lost half its letters on a phone.
 export default function GovernanceWorkspace() {
   const { t } = useTranslation();
-  const [section, setSection] = useState<GovSection>('mcp');
+  const [section, setSection] = useState<GovSection>(() => takeGovernanceSection() ?? 'mcp');
   // The server a plugin connector hands over to the MCP board, kept only for that one visit.
   const [mcpServer, setMcpServer] = useState<string | undefined>(undefined);
 

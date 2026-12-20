@@ -46,6 +46,7 @@ func (s *Server) Mux() http.Handler {
 	// handlers; the parent-mux mount behind RequireAuth (+ RequireCapability on the
 	// mutating resolve) lives in cmd/aura/serve_webui.go.
 	s.registerApprovalRoutes(mux)
+	s.registerActivityRoute(mux)
 	s.registerMessageDraftRoutes(mux)
 	s.registerAssetRoutes(mux)
 	s.registerStudioRoutes(mux)

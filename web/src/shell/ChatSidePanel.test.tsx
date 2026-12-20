@@ -58,6 +58,7 @@ function drawer(
         tenant={tenant}
         conversationId="conv-1"
         onClose={onClose}
+        onOpenBoard={vi.fn()}
         onShowList={onShowList}
       />
     </QueryClientProvider>
@@ -206,6 +207,7 @@ describe('SidePanelResizable artifact tenant', () => {
           tenant={artifactFrom('chat')}
           conversationId="conv-1"
           onClose={vi.fn()}
+          onOpenBoard={vi.fn()}
           onShowList={vi.fn()}
         />
       </QueryClientProvider>,
@@ -226,6 +228,7 @@ describe('the version stepper in both renderings', () => {
           tenant={artifactFrom('chat')}
           conversationId="conv-1"
           onClose={vi.fn()}
+          onOpenBoard={vi.fn()}
           onShowList={vi.fn()}
         />
       </QueryClientProvider>,
@@ -241,6 +244,7 @@ describe('the version stepper in both renderings', () => {
           tenant={artifactFrom('chat')}
           conversationId="conv-1"
           onClose={vi.fn()}
+          onOpenBoard={vi.fn()}
           onShowList={vi.fn()}
         />
       </QueryClientProvider>,
@@ -266,6 +270,7 @@ describe('the desktop artifact panel focus and Escape', () => {
             tenant={tenant}
             conversationId="conv-1"
             onClose={onClose}
+            onOpenBoard={vi.fn()}
             onShowList={onShowList}
           />
         )}
@@ -418,6 +423,7 @@ describe('the held close while pins are unsent', () => {
           tenant={artifactFrom('chat')}
           conversationId="conv-1"
           onClose={onClose}
+          onOpenBoard={vi.fn()}
           onShowList={vi.fn()}
         />
       ) : (
@@ -425,6 +431,7 @@ describe('the held close while pins are unsent', () => {
           tenant={artifactFrom('chat')}
           conversationId="conv-1"
           onClose={onClose}
+          onOpenBoard={vi.fn()}
           onShowList={vi.fn()}
         />
       )}
@@ -498,6 +505,7 @@ describe('the held close while pins are unsent', () => {
           tenant={tenant}
           conversationId="conv-1"
           onClose={onClose}
+          onOpenBoard={vi.fn()}
           onShowList={vi.fn()}
         />
       </QueryClientProvider>

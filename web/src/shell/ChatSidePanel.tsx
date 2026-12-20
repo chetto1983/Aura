@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef } from 'react';
 import type { TFunction } from 'i18next';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { ActivityPanel } from '../activity/ActivityPanel';
 import { focusIsLost } from '../a11y/focusTrap';
 import { ArtifactPanelView } from '../chat/artifacts/ArtifactPanelView';
 import { PreviewCloseGuardContext } from '../chat/artifacts/renderers/previewCloseGuardContext';
@@ -33,6 +34,8 @@ function panelTitle(tenant: SidePanelTenant, t: TFunction): string {
   switch (tenant.kind) {
     case 'list':
       return t('artifacts.title');
+    case 'activity':
+      return t('activity.title');
     case 'worker':
       return t('swarm.pane.title');
     case 'browser':
@@ -46,6 +49,8 @@ function resizeKey(tenant: SidePanelTenant): string {
   switch (tenant.kind) {
     case 'list':
       return 'shell.resizeArtifacts';
+    case 'activity':
+      return 'activity.resize';
     case 'worker':
       return 'shell.resizeWorker';
     case 'browser':
@@ -57,6 +62,8 @@ function resizeKey(tenant: SidePanelTenant): string {
 
 interface PanelCallbacks {
   readonly onClose: () => void;
+  /** Opens the scheduler board: where "see all activity" goes. */
+  readonly onOpenBoard: () => void;
   /** Reopens the list: where an artifact picked from it goes back to. */
   readonly onShowList: () => void;
 }
@@ -67,12 +74,15 @@ function TenantContent({
   tenant,
   conversationId,
   onClose,
-}: SidePanelProps & Pick<PanelCallbacks, 'onClose'>) {
+  onOpenBoard,
+}: SidePanelProps & Pick<PanelCallbacks, 'onClose' | 'onOpenBoard'>) {
   const { t } = useTranslation();
   return (
     <Suspense fallback={null}>
       {tenant.kind === 'list' ? (
         <ArtifactsPanel threadId={conversationId} onClose={onClose} />
+      ) : tenant.kind === 'activity' ? (
+        <ActivityPanel onClose={onClose} onOpenBoard={onOpenBoard} />
       ) : tenant.kind === 'worker' ? (
         <WorkerPane conversationId={conversationId} childId={tenant.childId} onClose={onClose} />
       ) : tenant.kind === 'artifact' ? (
@@ -107,6 +117,7 @@ function TenantContent({
 
 const SIZES = {
   list: { defaultSize: '19rem', minSize: '16rem', maxSize: '32rem' },
+  activity: { defaultSize: '19rem', minSize: '16rem', maxSize: '32rem' },
   worker: { defaultSize: '24rem', minSize: '18rem', maxSize: '40rem' },
   browser: { defaultSize: '50%', minSize: '24rem' },
   artifact: { defaultSize: '50%', minSize: '24rem' },
@@ -146,6 +157,7 @@ export function SidePanelResizable({
   tenant,
   conversationId,
   onClose,
+  onOpenBoard,
   onShowList,
 }: SidePanelProps & PanelCallbacks) {
   const { t } = useTranslation();
@@ -185,6 +197,7 @@ export function SidePanelResizable({
               tenant={tenant}
               conversationId={conversationId}
               onClose={tenant.kind === 'artifact' ? requestClose : onClose}
+              onOpenBoard={onOpenBoard}
             />
           </PreviewCloseGuardContext.Provider>
         </aside>
@@ -201,12 +214,14 @@ export function SidePanelDrawer({
   tenant,
   conversationId,
   onClose,
+  onOpenBoard,
   onShowList,
 }: {
   readonly open: boolean;
   readonly tenant: SidePanelTenant | null;
   readonly conversationId: string;
   readonly onClose: (intent: CloseIntent) => void;
+  readonly onOpenBoard: () => void;
   readonly onShowList: () => void;
 }) {
   const { t } = useTranslation();
@@ -246,6 +261,7 @@ export function SidePanelDrawer({
           onClose={() => {
             ask('explicit');
           }}
+          onOpenBoard={onOpenBoard}
         />
       </PreviewCloseGuardContext.Provider>
     </Drawer>

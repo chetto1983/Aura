@@ -151,6 +151,10 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	if alerts := newMailAlert(chat); alerts != nil {
 		aguiServer.SetMailAlert(alerts)
 	}
+	// What Aura will run next and did on its own, for the Activity panel.
+	if reader, ok := newActivityReader(chat); ok {
+		aguiServer.SetActivityReader(reader)
+	}
 	// The person's "Non disturbare", the row the dispatcher reads at every notice.
 	if quiet, ok := quietHours(chat); ok {
 		aguiServer.SetQuietHours(quiet)

@@ -3,12 +3,13 @@ import type { SidePanelSlot } from './sidePanelContext';
 import { usePinKeeper } from './usePinKeeper';
 import type { CloseIntent, SurfaceRestore } from './useSurfaceRestore';
 
-// The slot after the chat holds one tenant at a time: the artifact list, a worker, the agent's
-// browser or one HTML artifact. The last one opened replaces the one before. The panel ids are
+// The slot after the chat holds one tenant at a time: the artifact list, the activity, a worker,
+// the agent's browser or one HTML artifact. The last one opened replaces the one before. The panel ids are
 // dynamic (no layout-key bump): react-resizable-panels namespaces the saved layout per panel-id set.
 
 export type SidePanelTenant =
   | { readonly kind: 'list' }
+  | { readonly kind: 'activity' }
   | { readonly kind: 'worker'; readonly childId: string }
   | { readonly kind: 'browser'; readonly session: string; readonly epoch: number }
   | {
@@ -34,6 +35,7 @@ export type SidePanelRequest =
 
 export const SIDE_PANEL_IDS = {
   list: 'chat-artifacts',
+  activity: 'chat-activity',
   worker: 'chat-worker',
   browser: 'chat-browser',
   artifact: 'chat-artifact',
@@ -61,6 +63,7 @@ export interface SidePanelState {
    */
   readonly autoOpen: (request: SidePanelRequest, onceKey?: string) => void;
   readonly toggleList: () => void;
+  readonly toggleActivity: () => void;
   readonly close: (intent?: CloseIntent) => void;
   /** What the chat's cards and the artifact views need of the slot. */
   readonly slot: SidePanelSlot;
@@ -103,6 +106,7 @@ function readStored(): { tenant: SidePanelTenant | null; ownerId: string } {
     const value: unknown = raw === null ? null : JSON.parse(raw);
     if (typeof value !== 'object' || value === null || !('kind' in value)) return closed;
     if (value.kind === 'list') return { tenant: { kind: 'list' }, ownerId: '' };
+    if (value.kind === 'activity') return { tenant: { kind: 'activity' }, ownerId: '' };
     if (
       value.kind === 'worker' &&
       'conversationId' in value &&
@@ -125,7 +129,7 @@ function readStored(): { tenant: SidePanelTenant | null; ownerId: string } {
 function writeStored(slot: Slot): void {
   try {
     const { tenant } = slot;
-    if (tenant?.kind === 'list') {
+    if (tenant?.kind === 'list' || tenant?.kind === 'activity') {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(tenant));
     } else if (tenant?.kind === 'worker') {
       localStorage.setItem(
@@ -212,7 +216,7 @@ export function useSidePanel(
     writeStored(slot);
   }, [slot]);
 
-  // A saved worker comes back on a phone once the conversation is known; the list never does.
+  // A saved worker comes back on a phone once the conversation is known; the list and the activity never do.
   const restorePending = useRef(true);
   useEffect(() => {
     if (!restorePending.current || conversationId.length === 0) return;
@@ -288,6 +292,12 @@ export function useSidePanel(
     else open({ kind: 'list' });
   }, [close, listShown, open]);
 
+  const activityShown = tenant?.kind === 'activity' && active;
+  const toggleActivity = useCallback(() => {
+    if (activityShown) close();
+    else open({ kind: 'activity' });
+  }, [activityShown, close, open]);
+
   const browserSession = tenant?.kind === 'browser' && active ? tenant.session : null;
   const slotApi = useMemo<SidePanelSlot>(
     () => ({
@@ -322,6 +332,7 @@ export function useSidePanel(
     open,
     autoOpen,
     toggleList,
+    toggleActivity,
     close,
     slot: slotApi,
   };

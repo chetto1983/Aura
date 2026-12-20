@@ -639,6 +639,68 @@ func (q *Queries) ListManageableTasks(ctx context.Context) ([]AuraSchedulerTasks
 	return items, nil
 }
 
+const listUpcomingForIdentity = `-- name: ListUpcomingForIdentity :many
+SELECT id, kind, schedule_kind, cron_expr, every_minutes, run_at, tz, payload,
+    step_budget, status, next_run_at, notify_route, identity_id, origin_conversation_id,
+    created_at, updated_at, consecutive_failures, paused_reason, transient_retries,
+    telegram_recipients, origin_tool_call_id
+FROM aura.scheduler_tasks
+WHERE identity_id = $1 AND status IN ('active', 'pending_approval')
+  AND kind = ANY($2::text[])
+ORDER BY next_run_at ASC NULLS LAST, id ASC
+LIMIT $3
+`
+
+type ListUpcomingForIdentityParams struct {
+	IdentityID string   `json:"identity_id"`
+	Kinds      []string `json:"kinds"`
+	RowLimit   int32    `json:"row_limit"`
+}
+
+// The Activity panel's "next" list: what one identity has scheduled and will still fire (or is
+// waiting on its approval), soonest first. @kinds is cron.IdentityTaskKinds.
+func (q *Queries) ListUpcomingForIdentity(ctx context.Context, arg ListUpcomingForIdentityParams) ([]AuraSchedulerTasks, error) {
+	rows, err := q.db.Query(ctx, listUpcomingForIdentity, arg.IdentityID, arg.Kinds, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AuraSchedulerTasks{}
+	for rows.Next() {
+		var i AuraSchedulerTasks
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.ScheduleKind,
+			&i.CronExpr,
+			&i.EveryMinutes,
+			&i.RunAt,
+			&i.Tz,
+			&i.Payload,
+			&i.StepBudget,
+			&i.Status,
+			&i.NextRunAt,
+			&i.NotifyRoute,
+			&i.IdentityID,
+			&i.OriginConversationID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ConsecutiveFailures,
+			&i.PausedReason,
+			&i.TransientRetries,
+			&i.TelegramRecipients,
+			&i.OriginToolCallID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pauseIdentityTaskRows = `-- name: PauseIdentityTaskRows :exec
 UPDATE aura.scheduler_tasks
 SET status = 'paused', paused_reason = 'identity_deactivated', updated_at = now()
@@ -652,7 +714,7 @@ type PauseIdentityTaskRowsParams struct {
 
 // Deactivating an identity stops what it scheduled, in one statement. Only an active task
 // changes: a paused task resumes active, so pausing one that awaits approval would skip the
-// approval. @kinds is what a person may stop (identityTaskKinds in internal/cron): enrolment
+// approval. @kinds is what a person may stop (IdentityTaskKinds in internal/cron): enrolment
 // hands the deployment's sweeps to the operator's identity, and they must not stop with it.
 func (q *Queries) PauseIdentityTaskRows(ctx context.Context, arg PauseIdentityTaskRowsParams) error {
 	_, err := q.db.Exec(ctx, pauseIdentityTaskRows, arg.IdentityID, arg.Kinds)

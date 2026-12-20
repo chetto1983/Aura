@@ -524,6 +524,34 @@ describe('useSidePanel', () => {
     expect(result.current.side.tenant).toBeNull();
   });
 
+  it('toggles the activity on and off, and replaces an open list', () => {
+    const { result } = renderHook(() => useSlot());
+    act(() => {
+      result.current.side.toggleList();
+    });
+    act(() => {
+      result.current.side.toggleActivity();
+    });
+    expect(result.current.side.tenant).toEqual({ kind: 'activity' });
+    expect(result.current.side.panelIds).toEqual([...BASE_PANEL_IDS, SIDE_PANEL_IDS.activity]);
+    act(() => {
+      result.current.side.toggleActivity();
+    });
+    expect(result.current.side.tenant).toBeNull();
+  });
+
+  it('persists the activity across remount', () => {
+    const first = renderHook(() => useSlot());
+    act(() => {
+      first.result.current.side.toggleActivity();
+    });
+    expect(readStored()).toEqual({ kind: 'activity' });
+    first.unmount();
+
+    const second = renderHook(() => useSlot());
+    expect(second.result.current.side.tenant).toEqual({ kind: 'activity' });
+  });
+
   it('falls back to closed on corrupted stored JSON', () => {
     for (const raw of [
       '{not json',

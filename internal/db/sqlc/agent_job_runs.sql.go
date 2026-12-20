@@ -96,6 +96,74 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) (AuraAgent
 	return i, err
 }
 
+const listRunsForIdentity = `-- name: ListRunsForIdentity :many
+SELECT r.id, r.task_id, r.status, r.step_budget, r.started_at, r.last_heartbeat_at, r.completed_with_hash, r.summary, r.last_error, r.missed_since, r.paused_state_token, r.completed_at, t.kind AS task_kind, t.payload AS task_payload,
+    t.origin_conversation_id AS origin_conversation_id
+FROM aura.agent_job_runs r
+JOIN aura.scheduler_tasks t ON t.id = r.task_id
+WHERE t.identity_id = $1 AND t.kind = ANY($2::text[])
+  AND r.started_at >= $3 AND r.started_at < $4
+ORDER BY r.started_at ASC, r.id ASC
+`
+
+type ListRunsForIdentityParams struct {
+	IdentityID string             `json:"identity_id"`
+	Kinds      []string           `json:"kinds"`
+	FromTime   pgtype.Timestamptz `json:"from_time"`
+	ToTime     pgtype.Timestamptz `json:"to_time"`
+}
+
+type ListRunsForIdentityRow struct {
+	AuraAgentJobRuns     AuraAgentJobRuns `json:"aura_agent_job_runs"`
+	TaskKind             string           `json:"task_kind"`
+	TaskPayload          []byte           `json:"task_payload"`
+	OriginConversationID pgtype.UUID      `json:"origin_conversation_id"`
+}
+
+// agent_job_runs has no identity column and no RLS: isolation is this join on the task's owner.
+// @kinds is what the Activity panel shows (cron.IdentityTaskKinds minus the mail alerts, whose
+// own rows come from their facts).
+func (q *Queries) ListRunsForIdentity(ctx context.Context, arg ListRunsForIdentityParams) ([]ListRunsForIdentityRow, error) {
+	rows, err := q.db.Query(ctx, listRunsForIdentity,
+		arg.IdentityID,
+		arg.Kinds,
+		arg.FromTime,
+		arg.ToTime,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRunsForIdentityRow{}
+	for rows.Next() {
+		var i ListRunsForIdentityRow
+		if err := rows.Scan(
+			&i.AuraAgentJobRuns.ID,
+			&i.AuraAgentJobRuns.TaskID,
+			&i.AuraAgentJobRuns.Status,
+			&i.AuraAgentJobRuns.StepBudget,
+			&i.AuraAgentJobRuns.StartedAt,
+			&i.AuraAgentJobRuns.LastHeartbeatAt,
+			&i.AuraAgentJobRuns.CompletedWithHash,
+			&i.AuraAgentJobRuns.Summary,
+			&i.AuraAgentJobRuns.LastError,
+			&i.AuraAgentJobRuns.MissedSince,
+			&i.AuraAgentJobRuns.PausedStateToken,
+			&i.AuraAgentJobRuns.CompletedAt,
+			&i.TaskKind,
+			&i.TaskPayload,
+			&i.OriginConversationID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRunsForTask = `-- name: ListRunsForTask :many
 SELECT id, task_id, status, step_budget, started_at, last_heartbeat_at,
     completed_with_hash, summary, last_error, missed_since, paused_state_token, completed_at

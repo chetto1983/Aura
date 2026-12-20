@@ -1,0 +1,71 @@
+package cron
+
+// store_activity.go holds the two identity-scoped reads behind the cockpit's Activity panel: the
+// tasks an identity has coming up, and the runs of its tasks in a time window.
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/chetto1983/aura/internal/db/sqlc"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+// IdentityRun is a run with what the panel needs of its task: the kind and payload name it, and
+// the conversation that scheduled it opens from the row.
+type IdentityRun struct {
+	Run
+	TaskKind             TaskKind
+	TaskPayload          []byte
+	OriginConversationID string
+}
+
+// ListUpcomingForIdentity returns up to limit of one identity's tasks that will still fire or
+// await their approval, soonest first.
+func (s *Store) ListUpcomingForIdentity(ctx context.Context, identityID string, limit int) ([]Task, error) {
+	rows, err := s.q.ListUpcomingForIdentity(ctx, sqlc.ListUpcomingForIdentityParams{
+		IdentityID: identityID, Kinds: IdentityTaskKinds(), RowLimit: int32(limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list upcoming tasks of identity %q: %w", identityID, err)
+	}
+	out := make([]Task, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, taskFromRow(r))
+	}
+	return out, nil
+}
+
+// ListRunsForIdentity returns the runs of one identity's tasks that started in [from, to),
+// oldest first. The mail alerts are left out: a run of theirs fires every few minutes and says
+// nothing; their own facts are the panel's rows.
+func (s *Store) ListRunsForIdentity(ctx context.Context, identityID string, from, to time.Time) ([]IdentityRun, error) {
+	rows, err := s.q.ListRunsForIdentity(ctx, sqlc.ListRunsForIdentityParams{
+		IdentityID: identityID,
+		Kinds:      runKinds(),
+		FromTime:   pgtype.Timestamptz{Time: from, Valid: true},
+		ToTime:     pgtype.Timestamptz{Time: to, Valid: true},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list runs of identity %q: %w", identityID, err)
+	}
+	out := make([]IdentityRun, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, IdentityRun{
+			Run:                  runFromRow(r.AuraAgentJobRuns),
+			TaskKind:             TaskKind(r.TaskKind),
+			TaskPayload:          r.TaskPayload,
+			OriginConversationID: r.OriginConversationID.String(),
+		})
+	}
+	return out, nil
+}
+
+func runKinds() []string {
+	kinds := make([]string, 0, len(personKinds)+1)
+	for _, kind := range personKinds {
+		kinds = append(kinds, string(kind))
+	}
+	return append(kinds, string(KindMemoryTidy))
+}

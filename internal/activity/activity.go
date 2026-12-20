@@ -1,0 +1,96 @@
+// Package activity assembles what the cockpit's Activity panel shows: the tasks Aura will run
+// next and what it did on its own today and yesterday, in the person's own days.
+package activity
+
+import (
+	"sort"
+	"time"
+
+	"github.com/chetto1983/aura/internal/cron"
+)
+
+const dateLayout = "2006-01-02"
+
+// Window is one local day: Date is its calendar day in the person's zone, [From, To) its span.
+// Today's To is now, not the next midnight.
+type Window struct {
+	Date     string
+	From, To time.Time
+}
+
+// Days returns today and yesterday in loc. Built from calendar dates, not 24-hour steps, so the
+// day of a clock change is 23 or 25 hours long.
+func Days(now time.Time, loc *time.Location) (today, yesterday Window) {
+	local := now.In(loc)
+	midnight := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
+	before := time.Date(local.Year(), local.Month(), local.Day()-1, 0, 0, 0, 0, loc)
+	return Window{Date: midnight.Format(dateLayout), From: midnight, To: now},
+		Window{Date: before.Format(dateLayout), From: before, To: midnight}
+}
+
+// Row is one thing that happened. Kind is "run" today; the fields in use depend on it.
+type Row struct {
+	At                                                           time.Time
+	Kind                                                         string
+	TaskID, TaskKind                                             string
+	TaskPayload                                                  []byte
+	Status, Summary, LastError                                   string
+	Attempts                                                     int
+	ConversationID, Scope, Brief, ToolName, From, Subject, Cause string
+	NotUseful                                                    bool
+}
+
+// CollapseRetries turns runs, oldest first, into rows. Consecutive failures of one task become
+// one row at the first failure's time with the last error and the count: a retry storm is one
+// line, not forty. Any other run of that task, a success included, closes the streak.
+func CollapseRetries(runs []cron.IdentityRun) []Row {
+	rows := make([]Row, 0, len(runs))
+	open := map[string]int{}
+	for _, r := range runs {
+		if i, ok := open[r.TaskID]; ok && r.Status == statusFailed {
+			rows[i].LastError = r.LastError
+			rows[i].Attempts++
+			continue
+		}
+		delete(open, r.TaskID)
+		rows = append(rows, runRow(r))
+		if r.Status == statusFailed {
+			open[r.TaskID] = len(rows) - 1
+		}
+	}
+	return rows
+}
+
+const statusFailed = "failed"
+
+func runRow(r cron.IdentityRun) Row {
+	return Row{
+		At: r.StartedAt, Kind: "run", TaskID: r.TaskID, TaskKind: string(r.TaskKind), TaskPayload: r.TaskPayload,
+		Status: r.Status, Summary: r.Summary, LastError: r.LastError, Attempts: 1, ConversationID: r.OriginConversationID,
+	}
+}
+
+// Day is one window's rows, newest first, with how many the cap left out.
+type Day struct {
+	Date    string
+	Rows    []Row
+	Omitted int
+}
+
+// Assemble orders a window's rows newest first and keeps the first limit of them.
+func Assemble(w Window, rows []Row, limit int) Day {
+	sorted := append([]Row{}, rows...)
+	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].At.After(sorted[j].At) })
+	day := Day{Date: w.Date, Rows: sorted}
+	if len(sorted) > limit {
+		day.Rows, day.Omitted = sorted[:limit], len(sorted)-limit
+	}
+	return day
+}
+
+// Snapshot is everything the panel shows, for one identity.
+type Snapshot struct {
+	TimeZone string
+	Upcoming []cron.Task
+	Days     []Day
+}

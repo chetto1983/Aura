@@ -125,6 +125,8 @@ const branchEditRoute = "POST /api/conversations/{id}/edit"
 // a bare "/api/" (T-25-05). It inherits RequireAuth from the whole-mux wrap below.
 const approvalsListRoute = "/api/approvals"
 
+const activityRoute = "GET /api/activity"
+
 // The standing-approval grant routes (amendment #127). approvalsListRoute is an EXACT path,
 // so /api/approvals/grants does not inherit it — these are their own specific parent-mux
 // entries, siblings under the same "/api/" carve-out, never a bare "/api/approvals/" prefix

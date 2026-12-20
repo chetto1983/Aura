@@ -33,3 +33,15 @@ WHERE status = 'running'
 UPDATE aura.agent_job_runs
 SET status = 'unknown_recovery', missed_since = now()
 WHERE id = $1;
+
+-- name: ListRunsForIdentity :many
+-- agent_job_runs has no identity column and no RLS: isolation is this join on the task's owner.
+-- @kinds is what the Activity panel shows (cron.IdentityTaskKinds minus the mail alerts, whose
+-- own rows come from their facts).
+SELECT sqlc.embed(r), t.kind AS task_kind, t.payload AS task_payload,
+    t.origin_conversation_id AS origin_conversation_id
+FROM aura.agent_job_runs r
+JOIN aura.scheduler_tasks t ON t.id = r.task_id
+WHERE t.identity_id = @identity_id AND t.kind = ANY(@kinds::text[])
+  AND r.started_at >= @from_time AND r.started_at < @to_time
+ORDER BY r.started_at ASC, r.id ASC;

@@ -160,6 +160,10 @@ export function AppShell() {
   const showList = useCallback(() => {
     openSide({ kind: 'list' });
   }, [openSide]);
+  const openGovernance = useCallback(() => {
+    closeSidePanel();
+    setSurface('governance');
+  }, [closeSidePanel, setSurface]);
 
   // 37F plan 14: useSharePanel owns the share modal's open/closed state (not persisted, no
   // desktop/mobile split — see useSharePanel.ts). Plan 37F-15 (below) mounts the actual
@@ -481,6 +485,8 @@ export function AppShell() {
                           <ChatWorkspaceControls
                             artifactsActive={side.active && side.tenant?.kind === 'list'}
                             onArtifactsToggle={side.toggleList}
+                            activityActive={side.active && side.tenant?.kind === 'activity'}
+                            onActivityToggle={side.toggleActivity}
                             onShareOpen={openShare}
                           />
                           {workspace}
@@ -493,6 +499,7 @@ export function AppShell() {
                       tenant={side.tenant}
                       conversationId={activeThreadId}
                       onClose={closeSide}
+                      onOpenBoard={openGovernance}
                       onShowList={showList}
                     />
                   ) : null}
@@ -528,6 +535,7 @@ export function AppShell() {
               tenant={side.tenant}
               conversationId={activeThreadId}
               onClose={closeSide}
+              onOpenBoard={openGovernance}
               onShowList={showList}
             />
 

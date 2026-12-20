@@ -19,12 +19,12 @@ var systemKinds = []TaskKind{
 func TestAnIdentityTaskTheDeactivationStopsIsOneThePersonCouldStop(t *testing.T) {
 	t.Parallel()
 	for _, kind := range systemKinds {
-		if slices.Contains(identityTaskKinds(), string(kind)) || IsCancellableKind(kind) {
+		if slices.Contains(IdentityTaskKinds(), string(kind)) || IsCancellableKind(kind) {
 			t.Errorf("%s would stop with its owner", kind)
 		}
 	}
 	for _, kind := range []TaskKind{KindReminder, KindAgentJob} {
-		if !slices.Contains(identityTaskKinds(), string(kind)) || !IsCancellableKind(kind) {
+		if !slices.Contains(IdentityTaskKinds(), string(kind)) || !IsCancellableKind(kind) {
 			t.Errorf("%s would outlive its owner", kind)
 		}
 	}
@@ -38,7 +38,7 @@ func TestStoreFakeIdentityTasksBindTheIdentity(t *testing.T) {
 		kinds []string
 	}{
 		"pause":  {func(s *Store) error { return s.PauseIdentityTasks(context.Background(), "owner") }, pausableIdentityKinds()},
-		"delete": {func(s *Store) error { return s.DeleteIdentityTasks(context.Background(), "owner") }, identityTaskKinds()},
+		"delete": {func(s *Store) error { return s.DeleteIdentityTasks(context.Background(), "owner") }, IdentityTaskKinds()},
 	} {
 		f := &cronFakeDBTX{}
 		if err := c.call(storeWithFake(f)); err != nil {

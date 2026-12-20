@@ -17,6 +17,7 @@ import {
 import { displayEn, displayIt } from './resources.display';
 import { browserLiveEn, browserLiveIt } from './resources.browserLive';
 import { footerEn, footerIt } from './resources.footer';
+import { activityEn, activityIt } from './resources.activity';
 import { approvalEn, approvalIt } from './resources.approval';
 import { filesEn, filesIt } from './resources.files';
 import { documentsEn, documentsIt } from './resources.documents';
@@ -231,6 +232,7 @@ export const resources = {
       ...onboardingEn,
       ...conversationsEn,
       ...approvalEn,
+      ...activityEn,
       ...footerEn,
       skeleton: {
         shell: 'Loading cockpit...',
@@ -503,6 +505,7 @@ export const resources = {
       ...onboardingIt,
       ...conversationsIt,
       ...approvalIt,
+      ...activityIt,
       ...footerIt,
       skeleton: {
         shell: 'Caricamento cockpit...',

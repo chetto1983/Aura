@@ -24,12 +24,14 @@ import (
 // and SQL cannot name two different sets.
 var personKinds = []TaskKind{KindReminder, KindAgentJob, KindMessage}
 
-// pausableIdentityKinds is identityTaskKinds without the one kind a deactivation cancels instead.
+// pausableIdentityKinds is IdentityTaskKinds without the one kind a deactivation cancels instead.
 func pausableIdentityKinds() []string {
-	return slices.DeleteFunc(identityTaskKinds(), func(kind string) bool { return kind == string(KindMessage) })
+	return slices.DeleteFunc(IdentityTaskKinds(), func(kind string) bool { return kind == string(KindMessage) })
 }
 
-func identityTaskKinds() []string {
+// IdentityTaskKinds is every kind an identity owns: what a person schedules, plus the memory tidy and
+// the mail alerts. The system's own sweeps are not in it.
+func IdentityTaskKinds() []string {
 	kinds := make([]string, 0, len(personKinds)+2)
 	for _, kind := range personKinds {
 		kinds = append(kinds, string(kind))
@@ -79,7 +81,7 @@ func (s *Store) ListLiveTasksOfKind(ctx context.Context, identityID string, kind
 // them: scheduler_tasks.identity_id is text with no foreign key. A system task stays and keeps
 // firing, owned by an id that no longer exists: nothing on its path reads the identity's row.
 func (s *Store) DeleteIdentityTasks(ctx context.Context, identityID string) error {
-	err := s.q.DeleteIdentityTaskRows(ctx, sqlc.DeleteIdentityTaskRowsParams{IdentityID: identityID, Kinds: identityTaskKinds()})
+	err := s.q.DeleteIdentityTaskRows(ctx, sqlc.DeleteIdentityTaskRowsParams{IdentityID: identityID, Kinds: IdentityTaskKinds()})
 	if err != nil {
 		return fmt.Errorf("delete tasks of identity %q: %w", identityID, err)
 	}

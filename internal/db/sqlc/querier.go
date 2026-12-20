@@ -601,6 +601,10 @@ type Querier interface {
 	// deciding whether to revoke. Ordered so a listing is stable across calls.
 	ListResourceGrants(ctx context.Context, arg ListResourceGrantsParams) ([]AuraResourceAcl, error)
 	ListRunningToolApprovals(ctx context.Context, identityID pgtype.UUID) ([]AuraToolApprovals, error)
+	// agent_job_runs has no identity column and no RLS: isolation is this join on the task's owner.
+	// @kinds is what the Activity panel shows (cron.IdentityTaskKinds minus the mail alerts, whose
+	// own rows come from their facts).
+	ListRunsForIdentity(ctx context.Context, arg ListRunsForIdentityParams) ([]ListRunsForIdentityRow, error)
 	ListRunsForTask(ctx context.Context, arg ListRunsForTaskParams) ([]AuraAgentJobRuns, error)
 	ListSettings(ctx context.Context) ([]AuraSettings, error)
 	ListSkillAudit(ctx context.Context, arg ListSkillAuditParams) ([]AuraSkillAudit, error)
@@ -647,6 +651,9 @@ type Querier interface {
 	// ListDueSteerRows (aura.steer_queue carries no RLS, migration 0103): a system-wide
 	// sweep, not a per-identity request -- each returned row carries its own identity_id.
 	ListUnnudgedDelegationResults(ctx context.Context, arg ListUnnudgedDelegationResultsParams) ([]AuraSteerQueue, error)
+	// The Activity panel's "next" list: what one identity has scheduled and will still fire (or is
+	// waiting on its approval), soonest first. @kinds is cron.IdentityTaskKinds.
+	ListUpcomingForIdentity(ctx context.Context, arg ListUpcomingForIdentityParams) ([]AuraSchedulerTasks, error)
 	// Display-only read, deliberately separate from ListTurnsBySeq for the same reason
 	// ListAssistantTurnReasoning is: the llm.Message history rebuild must never select it.
 	// Sparse: a long conversation with one attachment costs one row, which the snapshot puts on
@@ -748,7 +755,7 @@ type Querier interface {
 	ParkIngestionJobAwaitingInput(ctx context.Context, arg ParkIngestionJobAwaitingInputParams) (int64, error)
 	// Deactivating an identity stops what it scheduled, in one statement. Only an active task
 	// changes: a paused task resumes active, so pausing one that awaits approval would skip the
-	// approval. @kinds is what a person may stop (identityTaskKinds in internal/cron): enrolment
+	// approval. @kinds is what a person may stop (IdentityTaskKinds in internal/cron): enrolment
 	// hands the deployment's sweeps to the operator's identity, and they must not stop with it.
 	PauseIdentityTaskRows(ctx context.Context, arg PauseIdentityTaskRowsParams) error
 	// The operator pause: an active task stops firing until resumed. Returns rows affected so a

@@ -146,7 +146,9 @@ type Server struct {
 	// policyTools lists the tools a policy can name (approval_policies_tools.go); nil ⇒ 503.
 	policyTools policyToolLister
 	// board serves the work board (board_api.go); nil ⇒ its routes answer 503.
-	board             boardStore
+	board boardStore
+	// activity serves the Activity panel (activity_api.go); nil ⇒ its route answers 503.
+	activity          activityReader
 	memoryTidy        memoryTidyService
 	mailAlert         mailAlertService
 	quietHours        quietHoursService

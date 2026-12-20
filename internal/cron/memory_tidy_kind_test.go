@@ -14,7 +14,7 @@ func TestTheMemoryTidyStopsAndGoesWithItsOwner(t *testing.T) {
 	t.Parallel()
 	for name, kinds := range map[string][]string{
 		"pause on deactivation": pausableIdentityKinds(),
-		"delete on purge":       identityTaskKinds(),
+		"delete on purge":       IdentityTaskKinds(),
 	} {
 		if !slices.Contains(kinds, string(KindMemoryTidy)) {
 			t.Errorf("%s leaves the memory tidy behind: %v", name, kinds)

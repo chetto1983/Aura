@@ -170,7 +170,7 @@ WHERE id = $1 AND status = 'active';
 -- name: PauseIdentityTaskRows :exec
 -- Deactivating an identity stops what it scheduled, in one statement. Only an active task
 -- changes: a paused task resumes active, so pausing one that awaits approval would skip the
--- approval. @kinds is what a person may stop (identityTaskKinds in internal/cron): enrolment
+-- approval. @kinds is what a person may stop (IdentityTaskKinds in internal/cron): enrolment
 -- hands the deployment's sweeps to the operator's identity, and they must not stop with it.
 UPDATE aura.scheduler_tasks
 SET status = 'paused', paused_reason = 'identity_deactivated', updated_at = now()
@@ -280,3 +280,16 @@ WITH expired AS (
 )
 SELECT e.notify_route, e.telegram_recipients, e.origin_conversation_id
 FROM expired AS e JOIN recorded AS r ON r.task_id = e.id;
+
+-- name: ListUpcomingForIdentity :many
+-- The Activity panel's "next" list: what one identity has scheduled and will still fire (or is
+-- waiting on its approval), soonest first. @kinds is cron.IdentityTaskKinds.
+SELECT id, kind, schedule_kind, cron_expr, every_minutes, run_at, tz, payload,
+    step_budget, status, next_run_at, notify_route, identity_id, origin_conversation_id,
+    created_at, updated_at, consecutive_failures, paused_reason, transient_retries,
+    telegram_recipients, origin_tool_call_id
+FROM aura.scheduler_tasks
+WHERE identity_id = @identity_id AND status IN ('active', 'pending_approval')
+  AND kind = ANY(@kinds::text[])
+ORDER BY next_run_at ASC NULLS LAST, id ASC
+LIMIT @row_limit;

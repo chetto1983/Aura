@@ -10,8 +10,10 @@ import { MemoryTidyRow } from './MemoryTidyRow';
 import { TaskRunHistory } from './TaskRunHistory';
 import { SchedulerEditDialog } from './SchedulerEditDialog';
 import { readSchedule } from './scheduleForm';
-import { payloadText, payloadTitle } from './schedulerPayload';
-import { kindLabel, runWords, scheduleWords } from './scheduleWords';
+import { payloadText } from './schedulerPayload';
+import { runWords, scheduleWords } from './scheduleWords';
+import { chipClass, ledClass } from './statusStyle';
+import { taskName } from './taskName';
 import {
   SCHEDULER_QUERY_KEY,
   useCancelTask,
@@ -29,22 +31,6 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 // pause / resume / edit / delete) underneath. The server leaves the system's own tasks out, the
 // backups included; the one a person decides on, the memory tidy, is a switch under the list, and
 // under the empty state too. Selecting a row opens its run history.
-
-// ledClass + chipClass map a status to its control-panel color: active is a steady green,
-// awaiting-approval an amber that pulses for attention, paused a steady amber, anything else a
-// muted dot.
-function ledClass(status: string): string {
-  if (status === 'active') return 'bg-success';
-  if (status === 'pending_approval') return 'bg-warning animate-pulse';
-  if (status === 'paused') return 'bg-warning';
-  return 'bg-text-muted';
-}
-
-function chipClass(status: string): string {
-  if (status === 'active') return 'text-success border-success/40';
-  if (status === 'pending_approval' || status === 'paused') return 'text-warning border-warning/40';
-  return 'text-text-muted border-border';
-}
 
 // statusLabel names the row's state; a task the scheduler paused says how many failed runs
 // stopped it, so the operator knows to look at the run history before resuming.
@@ -68,14 +54,6 @@ function statusLabel(task: SchedulerTask, t: TFunction): string {
 // refuses its resume (409), so the board does not offer one.
 function resumable(task: SchedulerTask): boolean {
   return task.Status === 'paused' && task.PausedReason !== 'consent';
-}
-
-// taskName is the name the agent or the operator gave the task; one without a name says its kind.
-// A mail watch's text is its kind and the account it reads, so there the text is the fuller name.
-function taskName(task: SchedulerTask, t: TFunction): string {
-  const kind = kindLabel(task.Kind, t);
-  const text = payloadText(task.Kind, task.Payload);
-  return payloadTitle(task.Payload) || (text.startsWith(kind) ? text : kind);
 }
 
 // A paused task has no next run: the stored one is where it stopped.

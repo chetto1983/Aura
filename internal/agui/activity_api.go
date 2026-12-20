@@ -1,0 +1,89 @@
+package agui
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/chetto1983/aura/internal/activity"
+)
+
+// activity_api.go serves GET /api/activity: what the caller's Aura will do next and did on its
+// own today and yesterday, for the cockpit's Activity panel.
+
+type activityReader interface {
+	Snapshot(ctx context.Context, identityID string) (activity.Snapshot, error)
+}
+
+// SetActivityReader wires the Activity panel's read. Until set, its route answers 503.
+func (s *Server) SetActivityReader(r activityReader) { s.activity = r }
+
+func (s *Server) registerActivityRoute(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/activity", s.handleActivity)
+}
+
+type activityRowWire struct {
+	At             time.Time       `json:"at"`
+	Kind           string          `json:"kind"`
+	TaskID         string          `json:"taskId,omitempty"`
+	TaskKind       string          `json:"taskKind,omitempty"`
+	TaskPayload    json.RawMessage `json:"taskPayload,omitempty"`
+	Status         string          `json:"status,omitempty"`
+	Summary        string          `json:"summary,omitempty"`
+	LastError      string          `json:"lastError,omitempty"`
+	Attempts       int             `json:"attempts,omitempty"`
+	ConversationID string          `json:"conversationId,omitempty"`
+	Scope          string          `json:"scope,omitempty"`
+	Brief          string          `json:"brief,omitempty"`
+	ToolName       string          `json:"toolName,omitempty"`
+	From           string          `json:"from,omitempty"`
+	Subject        string          `json:"subject,omitempty"`
+	Cause          string          `json:"cause,omitempty"`
+	NotUseful      bool            `json:"notUseful,omitempty"`
+}
+
+type activityDayWire struct {
+	Date    string            `json:"date"`
+	Rows    []activityRowWire `json:"rows"`
+	Omitted int               `json:"omitted"`
+}
+
+// handleActivity answers for the AUTHENTICATED principal alone, admins included: no request
+// parameter selects whose activity is read. 503 unwired; a store error is a sanitized 502 with
+// no partial body.
+func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
+	if s.activity == nil {
+		http.Error(w, "activity not available", http.StatusServiceUnavailable)
+		return
+	}
+	snap, err := s.activity.Snapshot(r.Context(), scopedIdentityID(r.Context()))
+	if err != nil {
+		writeJSONStatus(w, http.StatusBadGateway, map[string]string{"error": sanitizeErr(err)})
+		return
+	}
+	days := make([]activityDayWire, 0, len(snap.Days))
+	for _, day := range snap.Days {
+		days = append(days, activityDayWire{Date: day.Date, Rows: activityRowsWire(day.Rows), Omitted: day.Omitted})
+	}
+	writeJSON(w, map[string]any{
+		"timeZone": snap.TimeZone,
+		"upcoming": schedulerTaskRows(snap.Upcoming),
+		"days":     days,
+	})
+}
+
+func activityRowsWire(rows []activity.Row) []activityRowWire {
+	out := make([]activityRowWire, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, activityRowWire{
+			At: row.At, Kind: row.Kind, TaskID: row.TaskID, TaskKind: row.TaskKind,
+			TaskPayload: schedulerPayload(row.TaskPayload), Status: row.Status,
+			Summary: SanitizeString(row.Summary), LastError: SanitizeString(row.LastError),
+			Attempts: row.Attempts, ConversationID: row.ConversationID, Scope: row.Scope,
+			Brief: SanitizeString(row.Brief), ToolName: row.ToolName, From: SanitizeString(row.From),
+			Subject: SanitizeString(row.Subject), Cause: row.Cause, NotUseful: row.NotUseful,
+		})
+	}
+	return out
+}

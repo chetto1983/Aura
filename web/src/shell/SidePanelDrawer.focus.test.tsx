@@ -33,6 +33,7 @@ describe('the drawer artifact panel keeps focus through a step', () => {
           tenant={tenant}
           conversationId="conv-1"
           onClose={vi.fn()}
+          onOpenBoard={vi.fn()}
           onShowList={vi.fn()}
         />
       </QueryClientProvider>
@@ -92,6 +93,7 @@ describe('the drawer artifact panel keeps focus through a step', () => {
           tenant={tenant}
           conversationId="conv-1"
           onClose={onClose}
+          onOpenBoard={vi.fn()}
           onShowList={vi.fn()}
         />
       </QueryClientProvider>
@@ -116,6 +118,7 @@ describe('the drawer moves focus with a new tenant', () => {
           tenant={tenant}
           conversationId="conv-1"
           onClose={vi.fn()}
+          onOpenBoard={vi.fn()}
           onShowList={vi.fn()}
         />
       </QueryClientProvider>

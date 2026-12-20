@@ -15,7 +15,7 @@ func TestTheMailAlertStopsAndGoesWithItsOwner(t *testing.T) {
 	t.Parallel()
 	for name, kinds := range map[string][]string{
 		"pause on deactivation": pausableIdentityKinds(),
-		"delete on purge":       identityTaskKinds(),
+		"delete on purge":       IdentityTaskKinds(),
 	} {
 		if !slices.Contains(kinds, string(KindMailAlert)) {
 			t.Errorf("%s leaves the mail alerts behind: %v", name, kinds)
