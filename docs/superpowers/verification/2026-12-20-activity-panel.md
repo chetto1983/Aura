@@ -64,9 +64,42 @@ So `Oggi` and `Ieri` can only ever show runs of recurring tasks. A reminder or a
 - The identity purge on the VM.
 - The prune under two schedulers.
 
+## Task 2 run: decided approvals and grants (`aura:lab-820cc0ead`)
+
+**Build.**
+- `e1b9f758c` is the panel's approvals and grants.
+- `820cc0ead` is the cockpit `dist`, built from a clean export of `e1b9f758c`.
+- aura was healthy after the deploy.
+
+**Approvals on the panel.**
+- `Oggi` already held the day's real decided cards, from the PIM-removal session's E2E:
+  - `Approvata … · solo questa volta`;
+  - `Rifiutata …`, with no line.
+- Two new `[aura-misura]` mail cards were raised in chat. Both were from the operator's Gmail to the operator's own address, and each card showed every argument:
+  - **Card 1**, `[aura-misura] attivita 1`, was approved with "Approva una volta". Its row `Approvata … · solo questa volta` appeared at 14:13.
+  - **Card 2**, `[aura-misura] attivita 2`, was approved with "Approva sempre, anche nei task". Its row `Approvata … · sempre` appeared after the next refresh.
+- On the VM, `tool_approvals` held the two cards as `done`, one `once` and one `always`.
+
+**Grants.**
+- `gateway_approval_grants` held `mail__send_message` for the operator's identity.
+- The `Autorizzazioni attive` section appeared only after a page reload. The panel had read the grants before the card was decided and does not re-read them after a decision.
+- `Revoca` sent `POST /api/approvals/grants/revoke`, which answered 200. The section disappeared, and the table was left with 0 rows.
+
+**What it measured that needs a decision.**
+- **Raw brief.** The title appends the stored `brief`, which for these cards is the argument dump `(args: account_id: …; from: …; to: …; subj…`, not a sentence. The panel is correct to the spec, but unreadable.
+- **The grant line.** It reads `mail__send_message · · mail__send_message`: the action is empty and the subject repeats the tool.
+- **No refresh after a decision.** A decided card reaches the panel only at the next 60 s refresh or on focus, and a new grant only on reload.
+- **The `not_run` close was not raised live.** A card closed by a new message before anyone answered it reads `Scaduta · non eseguita` (implementer's departure from the spec table). This was not raised live, and it is pinned by its vitest only.
+
 ## Cards approved
 
-None were approved.
+In the Task 1 runs, none were approved.
+
+In the Task 2 run, two mail cards were approved, both to the operator's own Gmail address from the same account:
+- `[aura-misura] attivita 1`, approved once;
+- `[aura-misura] attivita 2`, approved always.
+
+The standing grant that card 2 created was revoked from the panel in the same run. The two test mails are in the operator's own inbox.
 
 Leftovers from the two runs:
 - **Telegram messages.** Each test reminder sent one to the operator's own account.
