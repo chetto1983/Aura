@@ -106,8 +106,8 @@ func TestAFiredOneShotsRunOutlivesItsTask(t *testing.T) {
 		t.Fatalf("runs = %+v, want the fired one-shot's run %s", got, run)
 	}
 	r := got[0]
-	if r.TaskID != "" || r.TaskKind != KindReminder || r.OriginConversationID != origin || r.Status != "completed" {
-		t.Errorf("run = %+v, want no task id, kind reminder, origin %s, completed", r, origin)
+	if r.TaskID != task.ID || r.TaskKind != KindReminder || r.OriginConversationID != origin || r.Status != "completed" {
+		t.Errorf("run = %+v, want its deleted task's id %s, kind reminder, origin %s, completed", r, task.ID, origin)
 	}
 	var want, have any
 	if err := json.Unmarshal([]byte(payload), &want); err != nil {
@@ -128,6 +128,11 @@ func TestPruneOrphanRunsKeepsTheLast48Hours(t *testing.T) {
 
 	old := orphanRun(t, s, ctx, owner, "completed", 49*time.Hour)
 	oldNote := owesNotification(t, ctx, s, old, "delivered", 1)
+	// A run orphaned under 0184 lost its task's id; the prune still knows it has no task.
+	legacy := orphanRun(t, s, ctx, owner, "completed", 49*time.Hour)
+	if _, err := s.pool.Exec(ctx, `UPDATE aura.agent_job_runs SET task_id = NULL WHERE id = $1`, legacy); err != nil {
+		t.Fatalf("orphan the run the 0184 way: %v", err)
+	}
 	recent := orphanRun(t, s, ctx, owner, "failed", 47*time.Hour)
 	running := orphanRun(t, s, ctx, owner, "running", 100*time.Hour)
 	recovered := orphanRun(t, s, ctx, owner, "running", 100*time.Hour)
@@ -141,10 +146,10 @@ func TestPruneOrphanRunsKeepsTheLast48Hours(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PruneOrphanRuns: %v", err)
 	}
-	if n < 2 {
-		t.Errorf("pruned %d runs, want at least the 49-hour and the recovered orphan", n)
+	if n < 3 {
+		t.Errorf("pruned %d runs, want at least the two 49-hour and the recovered orphans", n)
 	}
-	for name, id := range map[string]string{"ended 49 h ago": old, "unknown_recovery 100 h ago": recovered} {
+	for name, id := range map[string]string{"ended 49 h ago": old, "orphaned under 0184": legacy, "unknown_recovery 100 h ago": recovered} {
 		if runExists(t, s, ctx, id) {
 			t.Errorf("the orphan run %s survived the prune", name)
 		}

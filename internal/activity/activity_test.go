@@ -113,8 +113,9 @@ func TestCollapseRetriesKeepsTasksApart(t *testing.T) {
 	}
 }
 
-// A fired one-shot's runs have no task once it is deleted: two such failures are two reminders,
-// not one retry streak.
+// A deleted one-shot's runs keep its task id (0189), and collapse like any task's. A run with no task
+// id, one whose task went under 0184, cannot be told from another one-shot's: two such failures are
+// two rows, not one retry streak.
 func TestCollapseRetriesKeepsOrphansApart(t *testing.T) {
 	base := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
 	rows := CollapseRetries([]cron.IdentityRun{

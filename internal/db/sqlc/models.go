@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Per-run audit ledger (0009). A run carries its task's identity, kind, payload and origin conversation, and outlives the task: aura.prune_ended_runs removes it 48 hours after it ended once its task is gone, or at the identity's purge (0184). aura_app has no DELETE. completed_with_hash is the SC#2 idempotency key (UNIQUE; a duplicate completion swallows 23505).
+// Per-run audit ledger (0009). A run carries its task's id, identity, kind, payload and origin conversation, and outlives the task: task_id has no foreign key (0189), and aura.prune_ended_runs removes the run 48 hours after it ended once its task is gone, or at the identity's purge (0184). aura_app has no DELETE. completed_with_hash is the SC#2 idempotency key (UNIQUE; a duplicate completion swallows 23505).
 type AuraAgentJobRuns struct {
 	ID                   pgtype.UUID        `json:"id"`
 	TaskID               pgtype.UUID        `json:"task_id"`

@@ -1,8 +1,9 @@
 //go:build db_integration
 
 // Integration test for DeleteSettledOneShots against the real schema and the aura_app role.
-// The task goes; its runs stay, with no task, until the tick prunes them 48 hours after they
-// ended (0184, prd.md §15 2026-12-20), and their notifications stay with them. Run via:
+// The task goes; its runs stay, with their task's id and no task, until the tick prunes them 48
+// hours after they ended (0184 and 0189, prd.md §15 2026-12-20), and their notifications stay with
+// them. Run via:
 //
 //	go test -tags db_integration -race -run TestDeleteSettledOneShots ./internal/cron -count=1
 package cron
@@ -138,9 +139,15 @@ func TestDeleteSettledOneShots(t *testing.T) {
 			t.Errorf("%s one-shot %s survived the delete", name, id)
 		}
 	}
-	for name, run := range map[string]string{"delivered": deliveredRun, "exhausted retries": exhaustedRun, "cancelled after firing": cancelledFiredRun} {
-		if c := rowCount(t, ctx, s, `SELECT count(*) FROM aura.agent_job_runs WHERE id = $1::uuid AND task_id IS NULL`, run); c != 1 {
-			t.Errorf("%s one-shot's run did not outlive its task as an orphan (%d rows)", name, c)
+	for name, pair := range map[string][2]string{
+		"delivered": {delivered, deliveredRun}, "exhausted retries": {exhausted, exhaustedRun},
+		"cancelled after firing": {cancelledFired, cancelledFiredRun},
+	} {
+		var taskID string
+		if err := s.pool.QueryRow(ctx, `SELECT coalesce(task_id::text, '') FROM aura.agent_job_runs WHERE id = $1::uuid`, pair[1]).Scan(&taskID); err != nil {
+			t.Errorf("%s one-shot's run did not outlive its task: %v", name, err)
+		} else if taskID != pair[0] {
+			t.Errorf("%s one-shot's run has task id %q, want its deleted task's %s (0189)", name, taskID, pair[0])
 		}
 	}
 	if c := rowCount(t, ctx, s, `SELECT count(*) FROM aura.pending_notifications WHERE id = $1::uuid`, exhaustedNote); c != 1 {

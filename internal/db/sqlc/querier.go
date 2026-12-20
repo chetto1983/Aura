@@ -201,9 +201,9 @@ type Querier interface {
 	// A one-shot task is finished once it fired (it keeps status 'active' with its next fire
 	// cleared) or was cancelled. Once nothing is left for it to do -- no run still running, no
 	// notification still owed a retry (one is owed while pending, or failed under the attempt
-	// bound $1) -- it is deleted: the operator's decision of 2026-10-05. Its runs stay, with no task,
-	// until PruneEndedRuns removes them 48 hours after they ended (0184, prd.md §15 2026-12-20). An
-	// active one-shot that never ran keeps its row; the board flags it unschedulable.
+	// bound $1) -- it is deleted: the operator's decision of 2026-10-05. Its runs stay, with its id and
+	// no task, until PruneEndedRuns removes them 48 hours after they ended (0184 and 0189, prd.md §15
+	// 2026-12-20). An active one-shot that never ran keeps its row; the board flags it unschedulable.
 	DeleteSettledOneShots(ctx context.Context, attempts int32) (int64, error)
 	// execrows, not exec: a caller that reports "removed" without knowing whether a row existed
 	// cannot tell a real removal from a no-op on someone else's row that RLS filtered away.
