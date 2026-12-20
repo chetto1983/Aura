@@ -118,7 +118,7 @@
 		}
 	}
 
-	# Gofer's instance routes take Aura's and the PIM's shared secret, never a browser's request:
+	# Gofer's instance routes take Aura's shared secret, never a browser's request:
 	# they answer 404 here, before the block above could forward them (the longer path sorts
 	# first: https://caddyserver.com/docs/caddyfile/directives#sorting-algorithm).
 	handle /MailClient/instance/* {

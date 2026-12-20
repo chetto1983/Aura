@@ -55,10 +55,9 @@ type chatEnv struct {
 	// route and the cron grace-window sweep are wired with the same instance, so the Authula
 	// legs serve attaches after boot (buildAuthDeps comes later) reach both.
 	deprovisioner *agui.Deprovisioner
-	// mcpAuthSvc is the one MCP authorization service, built on first use (chatEnv.mcpAuth) and
-	// closed with the chat.
+	// mcpAuthSvc is the one MCP authorization service, built by the AG-UI wiring
+	// (serve_agui.go) and closed with the chat.
 	mcpAuthSvc            *mcpAuthService
-	mcpAuthBuilt          bool
 	cfg                   *config.Config
 	pool                  *pgxpool.Pool
 	conv                  *conversations.Store

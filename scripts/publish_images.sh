@@ -35,7 +35,8 @@ EDGE_IMAGES=(
   aura:docker/aura/Dockerfile
 )
 ARCADEDB_MCP=aura-arcadedb-mcp:docker/arcadedb-mcp/Dockerfile
-# Each fork builds its root Dockerfile and carries the moving tag appliances follow.
+# Each fork builds its root Dockerfile and also moves `latest`. No appliance follows that tag:
+# compose pins the fork by version and digest.
 FORK_NAMES=(whatsapp-mcp)
 FORK_MOVING_TAGS=(latest)
 # image, the variable its contract test reads the image from, the test.

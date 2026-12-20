@@ -9,8 +9,9 @@ Input, one JSON object:
   now     the instant the run read the clock, RFC 3339
   zone    the IANA zone of the run's clock hint
   board   the text `board list` returned
-  events  the JSON text `calendar__get_calendar_events` returned, or null when it failed
-  emails  the JSON text `calendar__get_emails` (unreadOnly) returned, or null
+  events  the JSON text Gofer's `mail__list_events` returned, or null when it failed
+  emails  the JSON page Gofer's `mail__list_messages` or `mail__search_messages` returned for
+          the unread mail, or null
 
 or the run's own record: a job scheduled with "keep_results": true writes
 <AURA_RUN_DIR>/tmp/agent_job-<run id>/results.jsonl, one finished tool call per line, and
@@ -26,7 +27,7 @@ import argparse
 import json
 import re
 import sys
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
 CARD = re.compile(r"^- \[(?P<id>[^\]]+)\] (?P<label>.*?)(?: \((?P<meta>[^()]*)\))?$")
@@ -64,28 +65,41 @@ def card_line(at: datetime, label: str, today: date) -> str:
     return f"- {at:%Y-%m-%d %H:%M} {label}{late}"
 
 
-def clock(local: str | None) -> str:
-    """HH:MM of a local ISO timestamp, as get_calendar_events returns start_local/end_local."""
-    return (local or "")[11:16] or "?"
+def clock(text: str, zone: ZoneInfo) -> str:
+    """HH:MM in the operator's zone of an event time, which list_events gives with its offset."""
+    return f"{instant(text).astimezone(zone):%H:%M}"
 
 
-def events_lines(events: dict) -> list[str]:
-    rows = sorted(events.get("events") or [], key=lambda e: e.get("start_local") or "")
-    return [f"- {clock(e.get('start_local'))}-{clock(e.get('end_local'))} {e.get('subject') or '(no subject)'}" for e in rows]
+def event_start(event: dict) -> datetime:
+    """All-day events first, then the timed ones by their instant."""
+    return datetime.min.replace(tzinfo=UTC) if event.get("all_day") else instant(event["start"])
+
+
+def events_lines(events: dict, zone: ZoneInfo) -> list[str]:
+    lines = []
+    for e in sorted(events.get("events") or [], key=event_start):
+        label = e.get("summary") or "(no subject)"
+        when = "all day" if e.get("all_day") else f"{clock(e['start'], zone)}-{clock(e['end'], zone)}"
+        lines.append(f"- {when} {label}")
+    return lines
 
 
 def sender(value: object) -> str:
     if isinstance(value, dict):
-        return str(value.get("name") or value.get("address") or "unknown sender")
+        return str(value.get("name") or value.get("email") or "unknown sender")
     return str(value or "unknown sender")
 
 
-def mail_lines(emails: dict) -> list[str]:
-    rows = emails.get("emails") or []
-    if not rows:
+def mail_lines(page: dict) -> list[str]:
+    """The unread count and the five newest unread senders. A page of unread mail only counts its
+    total, which spans the pages not read; a page mixing read mail counts what it shows."""
+    rows = page.get("messages") or []
+    unread = [m for m in rows if not m.get("read")]
+    if not unread:
         return []
-    newest = sorted(rows, key=lambda m: m.get("receivedDateTime") or "", reverse=True)[:5]
-    return [f"Unread mail: {len(rows)}"] + [f"- {sender(m.get('from'))}: {m.get('subject') or '(no subject)'}" for m in newest]
+    count = (page.get("total") or len(unread)) if len(unread) == len(rows) else len(unread)
+    newest = sorted(unread, key=lambda m: instant(m["date"]), reverse=True)[:5]
+    return [f"Unread mail: {count}"] + [f"- {sender(m.get('from'))}: {m.get('subject') or '(no subject)'}" for m in newest]
 
 
 def parsed(text: str | None) -> dict | None:
@@ -101,7 +115,7 @@ def render(bundle: dict) -> str:
     sections: list[str] = []
     if events is None:
         sections.append("Calendar unavailable.")
-    elif lines := events_lines(events):
+    elif lines := events_lines(events, zone):
         sections.append("Events\n" + "\n".join(lines))
     if cards:
         sections.append("Cards due\n" + "\n".join(card_line(at, label, today) for at, label in cards))
@@ -114,14 +128,14 @@ def render(bundle: dict) -> str:
     return "\n\n".join(sections) + "\n" if sections else QUIET + "\n"
 
 
-# The bundle field each read feeds, keyed by (tool, action). Until the 2026-11-24 split the PIM
-# was one `calendar__calendar` tool taking an `action`; runs kept before it replay too.
+# The bundle field each read feeds, keyed by (tool, action). Gofer's `mail` recipe is the mail and
+# the calendar since the PIM's removal (2026-12-20); a run kept while the PIM was mounted read its
+# `calendar__` tools, which this no longer replays.
 KEPT_READS = {
     ("board", "list"): "board",
-    ("calendar__get_calendar_events", None): "events",
-    ("calendar__get_emails", None): "emails",
-    ("calendar__calendar", "get_calendar_events"): "events",
-    ("calendar__calendar", "get_emails"): "emails",
+    ("mail__list_events", None): "events",
+    ("mail__list_messages", None): "emails",
+    ("mail__search_messages", None): "emails",
 }
 
 
