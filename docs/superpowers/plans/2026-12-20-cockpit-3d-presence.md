@@ -62,11 +62,11 @@
   - `AuraLoop({ state: PresenceState, size: 'md' | 'sm', still?: boolean }): JSX.Element`. `still` defaults to `false`; Task 2 feeds it.
   - `PRESENCE_LOOPS: Readonly<Record<PresenceState, { video: string; poster: string }>>` from `loops/index.ts`.
 
-- [ ] **Step 1: Cut the assets.**
+- [x] **Step 1: Cut the assets.**
   - Write `web/scripts/cut-presence-posters.py <spike-dir> <out-dir>`. It copies `<state>.crema.mp4` to `<state>.mp4`, and saves frame 0 as a WebP (480 px, q82, method 6), the same logic as the site's `_tools/site-media.py`.
   - Run it into `web/src/chat/avatar/loops/`.
   - Expected: 14 files; the MP4s 134–171 KB and the WebPs about 9 KB.
-- [ ] **Step 2: Write the failing `AuraLoop` tests** in `AuraLoop.test.tsx`.
+- [x] **Step 2: Write the failing `AuraLoop` tests** in `AuraLoop.test.tsx`.
   - Stub `HTMLMediaElement.prototype.play` to resolve, and fire `playing` and `ended` by hand.
 
   ```tsx
@@ -80,17 +80,17 @@
   it('stops when still turns on', /* playing working, rerender still=true → pause() called */);
   ```
 
-- [ ] **Step 3: Run them.**
+- [x] **Step 3: Run them.**
   - Run: `cd D:\Aura\web; npx vitest run src/chat/avatar/AuraLoop.test.tsx`
   - Expected: FAIL, "Cannot find module './AuraLoop'".
-- [ ] **Step 4: Implement `AuraLoop` and `loops/index.ts`.**
+- [x] **Step 4: Implement `AuraLoop` and `loops/index.ts`.**
   - **Layers.** Two layers with a `data-front` marker. A state change loads the back layer (`poster`, then `src`, then `play()`), and on its `playing` event marks it front. The CSS gives the front layer `opacity: 1` and the back `0`, with `transition: opacity 250ms linear`.
   - **Idle.** `loop={state !== 'idle'}`. On `ended` in idle, pause and keep the poster.
   - **Still.** `still` (or `matchMedia('(prefers-reduced-motion: reduce)')`) means no `src` at all, only the poster.
   - **Visuals.** Box size from `size` (56 / 44 px) and the zoom in `aura-loop.css`.
   - **Header comment.** Cite the spec and Muse's two layers.
-- [ ] **Step 5: Run the tests.** The same command. Expected: PASS (8).
-- [ ] **Step 6: Write the failing `AgentPresence` tests** (rewrite the pose and crop assertions in `AgentPresence.test.tsx`).
+- [x] **Step 5: Run the tests.** The same command. Expected: PASS (8).
+- [x] **Step 6: Write the failing `AgentPresence` tests** (rewrite the pose and crop assertions in `AgentPresence.test.tsx`).
 
   ```tsx
   it('idle status says Disponibile and shows the name', /* role=status textContent === 'Disponibile' (visually hidden class), visible text 'Aura' with aria-hidden */);
@@ -99,17 +99,17 @@
   ```
 
   Keep the existing ranking tests: they test the state, not the drawing.
-- [ ] **Step 7: Run them.** Run: `npx vitest run src/chat/presence/AgentPresence.test.tsx`. Expected: FAIL on the new assertions.
-- [ ] **Step 8: Implement.** If the panel's commit is in, this step also does Task 2's button part: the disc gets `activityActive` and `onActivityToggle`, and the panel's icon button goes. Its test, `is a button only with both activity props`, then moves here from Task 2.
+- [x] **Step 7: Run them.** Run: `npx vitest run src/chat/presence/AgentPresence.test.tsx`. Expected: FAIL on the new assertions.
+- [x] **Step 8: Implement.** If the panel's commit is in, this step also does Task 2's button part: the disc gets `activityActive` and `onActivityToggle`, and the panel's icon button goes. Its test, `is a button only with both activity props`, then moves here from Task 2.
   - **`AgentPresence`.** A column: `AuraLoop`, then the line. Status words go in `role="status"`, which is visually hidden in idle. The visible name is shown in idle with `aria-hidden`.
   - **`ChatWorkspaceControls`.** A grid `minmax(0,1fr) auto minmax(0,1fr)`: the workers on the left, the presence in the centre, the controls on the right.
   - **`presence.css`.** Keep the dot colours.
   - **Dead code.** Remove `crop`, `heads.json` and the head CSS, and rewrite the `AuraAvatar.test.tsx` crop assertions, with the reason in the commit body.
-- [ ] **Step 9: Run the touched specs.**
+- [x] **Step 9: Run the touched specs.**
   - Run: `npx vitest run src/chat/avatar src/chat/presence src/shell`, then `npm run typecheck`, `npm run lint` and `npx knip`.
   - Expected: all green.
-- [ ] **Step 10: Commit.** `Put the 3D Aura at the centre of the chat header`, with a body naming the removed 2D head crop and why its tests changed.
-- [ ] **Step 11: E2E on the lab VM.**
+- [x] **Step 10: Commit.** `Put the 3D Aura at the centre of the chat header`, with a body naming the removed 2D head crop and why its tests changed.
+- [x] **Step 11: E2E on the lab VM.**
   - Run `bash scripts/lab_vm_deploy.sh aura`.
   - In Claude in Chrome, on the VM cockpit:
     - send a chat turn and log the video swaps every 250 ms, as done on Muse (`document.querySelectorAll('.aura-loop video')`);
@@ -136,7 +136,7 @@
   - `useAnimateAura(): boolean`
   - The key is `ANIMATE_STORAGE_KEY = 'aura.animate'`, with values `'on' | 'off'`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
   ```ts
   it('defaults to on', () => expect(getAnimate()).toBe(true));
@@ -152,26 +152,44 @@
   it('is a button only with both activity props', /* without props: no role=button; with activityActive=false + onActivityToggle: button named 'Attività', aria-pressed=false, click calls the toggle */);
   ```
 
-- [ ] **Step 2: Run them.**
+- [x] **Step 2: Run them.**
   - Run: `npx vitest run src/theme/animate.test.ts src/chat/presence/AgentPresence.test.tsx`
   - Expected: FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
   - **`animate.ts`.** Same shape as `applyTheme.ts` (try/catch read, default on). Add a module-level listener `Set`, which `setAnimate` notifies, and `useAnimateAura = useSyncExternalStore(subscribe, getAnimate)`.
   - **`ProfilePanel`.** A section "Anima Aura" / "Animate Aura", with one line: "Ferma le animazioni di Aura nella chat." / "Stops Aura's animations in the chat.", and the switch.
   - **`AgentPresence`.** `still = !useAnimateAura()`. With both activity props, wrap the disc in `<button type="button" aria-label={t('activity.toggleAria')} aria-pressed={activityActive}>`.
   - **`ChatWorkspaceControls`.** Pass the props through. If the panel already added its own icon button, remove it here (the spec's "whichever lands first" rule).
-- [ ] **Step 4: Run the touched specs and the gates.**
+- [x] **Step 4: Run the touched specs and the gates.**
   - Run: `npx vitest run src/theme src/chat/presence src/settings`, then `npm run typecheck`, `npm run lint` and `npx knip`.
   - Expected: all green.
-- [ ] **Step 5: Commit.** `Let the operator still Aura, and open the Activity panel from her face`. Or `Let the operator still Aura` if the panel is not there yet.
-- [ ] **Step 6: E2E on the lab VM.**
+- [x] **Step 5: Commit.** `Let the operator still Aura, and open the Activity panel from her face`. Or `Let the operator still Aura` if the panel is not there yet.
+- [x] **Step 6: E2E on the lab VM.**
   - Run `bash scripts/lab_vm_deploy.sh aura`, then check in Claude in Chrome:
     - with Anima Aura off, a turn plays no video;
     - after a reload it is still off;
     - back on, the loops return;
     - if the panel exists, the disc opens and closes it, and `aria-pressed` follows.
   - Update the verification file, and stop with the operator.
-- [ ] **Step 7: Push.**
+- [x] **Step 7: Push.**
   - Run a final whole-branch review first.
   - Then push from WSL with `LEFTHOOK_BIN=$HOME/go/bin/lefthook git -c core.hooksPath=.git/hooks push origin master`, and check CI on the pushed SHA.
   - This push also carries the site plan's unpushed master commits (README, the Fraunces licence, its verification file), which the operator held on 2026-12-20.
+
+## Decisions taken while executing
+
+**Plan rulings:**
+- **`AuraLoop` takes no `size` prop.** The disc is 56 px from `md` up and 44 px below, set by a media query in `aura-loop.css`, because a prop cannot follow the viewport. The cockpit's 15.5 px root makes it 54 px.
+- **A video that fails to load still fronts its layer**, with the new state's poster and no playback.
+- **The controller rebuilt `internal/webui/dist` from a clean `git archive` before each VM deploy.** Implementers never ran `npm run build` in the tree they shared with the Activity-panel and PIM-removal sessions.
+- **Task 1 started before the Activity panel's commit (5286e54e7) landed**, and finished on top of it. The disc took over its `activityActive`/`onActivityToggle` props, and its `ActivityToggle` was deleted. So Task 2 shipped only "Anima Aura".
+
+**Added by the operator:**
+- **Task 2: no success beat before an approval card.** The operator: "sistema il Fatto".
+- **Task 3: hold `working` while a run is parked.** The operator: "togli il riposo". The hold has a 5 s cap and is scoped to its thread.
+- **Task 3: sweep the review minors.**
+- **The 320 px header.** The operator: "sistema anche i 300 px". Below 360 px the right column takes its content width, so the disc sits 18 px off centre and stays clear of the controls.
+
+**Push:**
+- **The first push, of 6ba3b39e0, was refused by the pre-push web gate.** The cause was Prettier on another session's file. The fix lands with that session's Task 4, which pushes everything together.
+- **The Calm Prism baselines are rebaselined from the CI runner's renders after the push.**

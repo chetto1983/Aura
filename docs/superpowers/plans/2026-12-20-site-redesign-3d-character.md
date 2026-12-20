@@ -60,7 +60,7 @@
 **Interfaces:**
 - Produces: the asset paths above, used by Tasks 2–4.
 
-- [ ] **Step 1: Write `_tools/check-site.cjs`.**
+- [x] **Step 1: Write `_tools/check-site.cjs`.**
   - It serves the site root on a free port, the same way `build-localized.cjs` does.
   - It asserts on `/`, `/it/` and `/en/`:
     - `h1` is visible;
@@ -71,16 +71,16 @@
     - with `reducedMotion: 'reduce'`, the count of videos that are not paused is 0;
     - `/en/` contains `Waiting for your approval` and `/it/` contains `Aspetto la tua approvazione`.
   - It exits non-zero on any failure.
-- [ ] **Step 2: Run it on the current site.**
+- [x] **Step 2: Run it on the current site.**
   - Run: `node _tools/check-site.cjs`, with `NODE_PATH=D:/Aura/web/node_modules`.
   - Expected: FAIL on `[data-aura-state] count 0 != 7`.
-- [ ] **Step 3: Write `_tools/site-media.py`.**
+- [x] **Step 3: Write `_tools/site-media.py`.**
   - It copies the 7 crema MP4s.
   - Posters: frame 0 of each `renders/square_v2_rgb/crema/<state>/f_0000.png`, as a 480 px WebP at quality 82.
   - UI cards: crops the digest and the approval card from `assets/hero-tight-{light,dark}.webp`, with boxes measured on the 1000 px image. They go out as 720 px WebP.
   - Fonts: copies them with their OFL files.
-- [ ] **Step 4: Run it.** Check that every listed asset exists, by eye on the card crops.
-- [ ] **Step 5: Commit on gh-pages:** `Add the 3D Aura media, UI card crops and the site check`.
+- [x] **Step 4: Run it.** Check that every listed asset exists, by eye on the card crops.
+- [x] **Step 5: Commit on gh-pages:** `Add the 3D Aura media, UI card crops and the site check`.
 
 ### Task 2: The opening
 
@@ -91,11 +91,11 @@
 - Consumes: `assets/aura/idle.mp4` and its `.webp`, and `assets/ui/*` from Task 1.
 - Produces: the CSS tokens `--font-display` (Fraunces) and `--font-sans` (Atkinson); the band classes; the JS function `auraLoops()` that Task 3 reuses.
 
-- [ ] **Step 1: The band.**
+- [x] **Step 1: The band.**
   - Run the taste skill's `gradient.mjs` with Aura blues and cream: `--at high-center --seed 3663132236`.
   - Keep a WebP plus a slow CSS drift, and no WebGL.
   - Check the light and dark crops.
-- [ ] **Step 2: Rebuild `.hero`.**
+- [x] **Step 2: Rebuild `.hero`.**
   - **Desktop:**
     - the large Fraunces headline on the left;
     - one lead line and the existing mail CTA;
@@ -103,11 +103,11 @@
     - the Aura disc (about 240 px) in front of them, playing `idle` and then `working`, in step with the cards.
   - **Phone:** the disc above the headline at about 132 px, with the cards below.
   - The full cockpit screenshot moves to the `#cockpit` section.
-- [ ] **Step 3: Tighten the opening's copy with the cro skill.** Headline, lead line and CTA only, IT and EN, with no new claims.
-- [ ] **Step 4: Check the opening.**
+- [x] **Step 3: Tighten the opening's copy with the cro skill.** Headline, lead line and CTA only, IT and EN, with no new claims.
+- [x] **Step 4: Check the opening.**
   - Run `look.mjs index.html --kind software` and read `.taste-skill/look/` for desktop and phone, light and dark.
   - Fix the weakest view.
-- [ ] **Step 5: Commit:** `Rebuild the opening around the 3D Aura and real cockpit cards`.
+- [x] **Step 5: Commit:** `Rebuild the opening around the 3D Aura and real cockpit cards`.
 
 ### Task 3: "What Aura is doing" and the page rhythm
 
@@ -117,25 +117,25 @@
 **Interfaces:**
 - Consumes: `auraLoops()` and the tokens from Task 2, and the 7 assets from Task 1.
 
-- [ ] **Step 1: Add the section** `#stati` with 7 `<video data-aura-state>` discs, each with its cockpit line (IT and EN), loaded through `auraLoops()`.
-- [ ] **Step 2: Rhythm.**
+- [x] **Step 1: Add the section** `#stati` with 7 `<video data-aura-state>` discs, each with its cockpit line (IT and EN), loaded through `auraLoops()`.
+- [x] **Step 2: Rhythm.**
   - Change scale midway, following the skill's "Change scale midway".
   - Remove eyebrows, uppercase labels, decorative rules and card trios where they exist.
   - Keep every word.
-- [ ] **Step 3: Run the check.** `node _tools/check-site.cjs` on the root page must PASS: the per-language assertions wait for Task 4.
-- [ ] **Step 4: Run the `web-design-guidelines` review** on `index.html`, and fix every finding.
-- [ ] **Step 5: Commit:** `Show the seven states and retune the page rhythm`.
+- [x] **Step 3: Run the check.** `node _tools/check-site.cjs` on the root page must PASS: the per-language assertions wait for Task 4.
+- [x] **Step 4: Run the `web-design-guidelines` review** on `index.html`, and fix every finding.
+- [x] **Step 5: Commit:** `Show the seven states and retune the page rhythm`.
 
 ### Task 4: Languages, link preview, publish
 
 **Files:**
 - Modify: `assets/og-aura.jpg`, `it/index.html`, `en/index.html` (generated), `sitemap.xml` (`lastmod`), the JSON-LD `dateModified`
 
-- [ ] **Step 1: Rebuild `og-aura.jpg`** at 1200×630: the headline, the Aura disc and the approval card.
-- [ ] **Step 2: Run `node _tools/build-localized.cjs`,** then `node _tools/check-site.cjs`. Expected: PASS on `/`, `/it/` and `/en/`.
-- [ ] **Step 3: Run the `seo-audit` checks for hreflang, canonical and title** on the three pages, and fix the findings.
-- [ ] **Step 4: Commit and push `gh-pages`.**
-- [ ] **Step 5: Check the live site.**
+- [x] **Step 1: Rebuild `og-aura.jpg`** at 1200×630: the headline, the Aura disc and the approval card.
+- [x] **Step 2: Run `node _tools/build-localized.cjs`,** then `node _tools/check-site.cjs`. Expected: PASS on `/`, `/it/` and `/en/`.
+- [x] **Step 3: Run the `seo-audit` checks for hreflang, canonical and title** on the three pages, and fix the findings.
+- [x] **Step 4: Commit and push `gh-pages`.**
+- [x] **Step 5: Check the live site.**
   - Open `https://chetto1983.github.io/Aura/` in Claude in Chrome once Pages has deployed.
   - Look at desktop and phone, light and dark.
   - Record the result in `docs/superpowers/verification/2026-12-20-site-redesign-3d.md` on master.
@@ -146,7 +146,7 @@
 - Create: `public/brand/aura-3d-idle.gif` (master)
 - Modify: `README.md` (the header block)
 
-- [ ] **Step 1: Make the GIF:** the idle loop as a cream disc on a transparent corner, 160 px, at most 400 KB, with ffmpeg palettegen.
-- [ ] **Step 2: Put it beside the logotype** in the centred header, with `alt="Aura, the 3D A-shaped mascot"`.
-- [ ] **Step 3: Check it renders,** using `gh markdown` preview or the pushed README on GitHub.
-- [ ] **Step 4: Commit on master by pathspec** together with the spec, the plan and the verification file, then push with the WSL recipe.
+- [x] **Step 1: Make the GIF:** the idle loop as a cream disc on a transparent corner, 160 px, at most 400 KB, with ffmpeg palettegen.
+- [x] **Step 2: Put it beside the logotype** in the centred header, with `alt="Aura, the 3D A-shaped mascot"`.
+- [x] **Step 3: Check it renders,** using `gh markdown` preview or the pushed README on GitHub.
+- [x] **Step 4: Commit on master by pathspec** together with the spec, the plan and the verification file, then push with the WSL recipe.
