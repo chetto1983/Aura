@@ -54,6 +54,7 @@ Aura's tree as the second column. "Spec" means a design exists in this directory
 | 11 | A member administers nothing that is not theirs (added 2026-10-10) | Aura's own measurement, 2026-10-10; Open WebUI and LibreChat as reference | `governance.write`, which every identity holds, gated deployment administration, every identity's scheduled tasks, the house skills and the skill install | `identity.create` on administration, an owner rule on the scheduler board (prd.md §3) | the member calls of the two `verification/2026-10-10-member-*` ledgers, repeated on the lab VM | on master; measured on the lab VM with a provisioned member (`verification/2026-10-10-lab-vm-member-governance.md`), which also found and fixed the unmounted pause and resume; background shells and the install running as root still open |
 | 12 | A run with no operator cannot erase memory (added 2026-10-30) | Aura's own code read, during the productivity read below; Hermes's "background writes only add" as the rejected alternative | `memory_forget` destroys yet declares `DestructiveHint: false`, so it is `Normal` and runs ungated, headless included, while `memory_batch`, which can also forget, is gated | `tool_forget.go`'s annotation, an argument-aware classifier that leaves `dry_run` `Safe` | step 0 of `2026-10-30-headless-memory-erase-design.md` on the lab VM, before any code: a headless `agent_job` told to forget a throwaway entity | **on master** 2026-10-30. The gateway's verdict was measured in-process before and after (`verification/2026-10-30-headless-memory-erase-local.md`); the lab-VM run is still owed |
 | 13 | A proactive Feed, steered by one editable prompt (added 2026-12-20, operator: "segnala come da fare") | Muse's Feed; OpenBot's routines, check script, `routine_no_update` and follow-up review | `agent_job`, mail alerts, web search and memory, but no feed surface; every `agent_job` runs a full model turn and always delivers | a cockpit Feed surface; scheduler support for a check before the model and a silent run; the follow-up review last | each piece against its no-model baseline on the lab VM (BASELINE OR DROP) | to spec after the Activity panel plan closes; see "Read 2026-12-20" below |
+| 14 | Goals the agent keeps current, offers tied to the person's work, one library of what it made (added 2026-12-20, operator) | Muse's Obiettivi, Idee, Libreria | Bacheca, Documenti, Studio and chat artifacts as separate pages; suggestions only as four empty-chat chips | the cockpit shell (navigation), the board for goals, the document and media stores for the library | measured use over a week, after item 13 | to spec with item 13, in the "più bella e semplice" review after the Activity panel plan |
 
 Already in Aura, no action: HITL with tiers, reservations and durable grants (PMSync's
 `needsApproval` and rate tiers are weaker); bitemporal memory with supersede authority
@@ -446,6 +447,35 @@ VM conversation "Costruire un assistente simile a Muse.ai", and in source:
 **Aura today, checked in code on 2026-12-20.** Aura has none of this.
 - `internal/cron` has no silent-run path, and every `agent_job` turn delivers.
 - The mail alerts are the one check that runs without a model.
+
+**Muse's Obiettivi, Idee and Libreria.** Seen at `muse.ai/goals`, `/ideas` and
+`/library/artifacts`, all on 2026-12-20. Recorded as item 14.
+
+- **Obiettivi.** A list under "Monitoraggio" (green dot).
+  - Each goal has a checkbox, a title and one status line that Muse keeps current: the last step
+    done and the next one, for example "Riepilogo del 20 dicembre consegnato; prossimo domani 21
+    dicembre verso le 8:51".
+  - Opening a goal shows a context paragraph, then "Attività" by day, one line per change.
+  - "Crea un obiettivo" starts from life areas (Salute, Relazioni, Finanza…).
+  - The goals are the operator's real ongoing work: Gmail summary, Aura's marketing site,
+    cockpit UX, scheduled tasks, the 3D avatar, the security review.
+- **Idee.** Offers written in the first person: "Posso…", "Vuoi che…", "Dimmi… e io…".
+  - Each idea has an emoji icon, one line saying what Muse will do and its limits ("senza
+    addebitarti nulla prima", "Ti chiederò conferma prima di procedere"), and a "…" menu.
+  - Ideas are grouped by area (Gestione finanziaria, Shopping, Salute e fitness), and several
+    are tied to the operator's projects (Aura's pilots, the domain).
+- **Libreria.** One place for everything Muse produced.
+  - It is split into Spazi (generated sites with a live preview), Documenti, Immagini, Video,
+    Podcast and File di sistema.
+  - Items are a grid of cards: a preview of the content, the name, the type and the last
+    activity.
+  - It has a search, "Seleziona", a sort, "Recenti", and "Crea uno spazio" / "Crea un
+    documento".
+- **Aura today.** The same pieces are spread across separate pages:
+  - Bacheca (the board), Documenti, Studio (media) and the chat's artifacts;
+  - suggestions only as the empty chat's four chips.
+  - Aura has no goal with a status line kept by the agent, no page of offers tied to the
+    person's work, and no single library of what the agent made.
 
 The order of landing, written up as item 13:
 1. the silent run;
