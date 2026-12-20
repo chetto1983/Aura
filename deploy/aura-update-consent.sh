@@ -153,26 +153,40 @@ service_behind() {
 }
 
 # The PIM left the stack on 2026-12-20, Gofer serving its mail, calendar and contacts. An apply
-# removes its container, then its data volume, each only when present, so a machine that never
-# ran it and every later apply change nothing. The volume carries the compose project's prefix,
-# read from aura's container label. docker refusing either is logged and left to the next apply:
-# a leftover PIM must never fail an update. Here, like container_time, for the updater's cap.
+# removes its container, its images, then its data volume, each only when present, so a machine
+# that never ran it and every later apply change nothing. The volume carries the compose
+# project's prefix, read from aura's container label; with no aura container no volume is named.
+# docker refusing any of them is logged and left to the next apply: a leftover PIM must never
+# fail an update. Here, like container_time, for the updater's cap. Delete retire_pim and
+# pim_remove once every appliance has updated past this release.
 retire_pim() {
-  local volume err
+  local volume line repo tag id ref
+  local -a images
   if docker container inspect aura-pim-mcp >/dev/null 2>&1; then
-    if err="$(docker rm -f aura-pim-mcp 2>&1 >/dev/null)"; then
-      echo "pim: container aura-pim-mcp removed."
-    else
-      echo "pim: container aura-pim-mcp kept: ${err##*$'\n'}"
-    fi
+    pim_remove container aura-pim-mcp rm -f aura-pim-mcp
   fi
+  mapfile -t images < <(docker image ls --format '{{.Repository}} {{.Tag}} {{.ID}}')
+  for line in "${images[@]}"; do
+    read -r repo tag id <<<"${line}"
+    [[ "${repo}" == aura-pim-mcp || "${repo}" == */aura-pim-mcp ]] || continue
+    ref="${repo}:${tag}"
+    [[ "${tag}" != '<none>' ]] || ref="${id}"
+    pim_remove image "${ref}" rmi "${ref}"
+  done
   volume="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' \
-    "$(docker compose ps -q aura)")_aura-pim-data" || return 0
+    "$(docker compose ps -q aura)" 2>/dev/null)_aura-pim-data" || return 0
   docker volume inspect "${volume}" >/dev/null 2>&1 || return 0
-  if err="$(docker volume rm "${volume}" 2>&1 >/dev/null)"; then
-    echo "pim: volume ${volume} removed."
+  pim_remove volume "${volume}" volume rm "${volume}"
+}
+
+# pim_remove <kind> <name> <docker args...> runs one removal and logs it, never failing.
+pim_remove() {
+  local kind="$1" name="$2" err
+  shift 2
+  if err="$(docker "$@" 2>&1 >/dev/null)"; then
+    echo "pim: ${kind} ${name} removed."
   else
-    echo "pim: volume ${volume} kept: ${err##*$'\n'}"
+    echo "pim: ${kind} ${name} kept: ${err##*$'\n'}"
   fi
 }
 

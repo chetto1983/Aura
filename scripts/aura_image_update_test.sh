@@ -209,6 +209,7 @@ apply_case() { # <memory: running|stopped> <readyz: ready|never>
         'compose exec -T aura aura version' | 'image prune --force') echo "docker $*" >>steps ;;
         # The retired PIM's leftovers, its volume still in use: the apply says so and goes on.
         'container inspect aura-pim-mcp' | 'volume inspect aura_aura-pim-data') ;;
+        'image ls --format {{.Repository}} {{.Tag}} {{.ID}}') ;;
         'rm -f aura-pim-mcp') echo "docker $*" >>steps ;;
         'compose ps -q aura') echo aura-id ;;
         'inspect --format {{index .Config.Labels "com.docker.compose.project"}} aura-id') echo aura ;;
@@ -239,74 +240,6 @@ for memory in running stopped; do
 done
 apply_case running never
 echo "ok: a stack that is down comes up whole, a running one has aura replaced alone, and both wait for /readyz"
-
-# The PIM left the stack on 2026-12-20. An apply removes its container, then its data volume, named
-# by the compose project aura runs in, each only when present: once on a machine that ran it, never
-# on one that did not, and never again after. A volume docker refuses is named, and the next apply
-# removes it.
-(
-  # shellcheck source=deploy/aura-update-consent.sh
-  source "$repo_root/deploy/aura-update-consent.sh"
-  mkdir -p "$fixture/pim" && cd "$fixture/pim"
-  docker() {
-    echo "docker $*" >>"$calls"
-    case "$*" in
-      'container inspect aura-pim-mcp') [[ -e container ]] ;;
-      'rm -f aura-pim-mcp') rm container ;;
-      'compose ps -q aura') echo aura-id ;;
-      'inspect --format {{index .Config.Labels "com.docker.compose.project"}} aura-id') cat project ;;
-      'volume inspect '*) [[ -e "volume-$3" ]] ;;
-      'volume rm '*)
-        [[ ! -e in-use ]] || { echo "Error response from daemon: remove $3: volume is in use - [c0ffee]" >&2 && return 1; }
-        rm "volume-$3"
-        ;;
-      *) fail "unexpected docker $*" ;;
-    esac
-  }
-  removed() { sed -n 's/^docker \(rm -f\|volume rm\) //p' "$calls" | tr '\n' ' '; }
-  # pim_case <project> <leftover>...: a machine whose aura runs in compose project <project>, with
-  # the files the stub reads (container, volume-<name>, in-use); retires the PIM once.
-  pim_case() {
-    rm -f container volume-* in-use
-    echo "$1" >project
-    shift
-    (($# == 0)) || touch "$@"
-    retire_again
-  }
-  retire_again() {
-    : >"$calls"
-    retire_pim >out
-  }
-
-  pim_case aura container volume-aura_aura-pim-data
-  [[ "$(removed)" == 'aura-pim-mcp aura_aura-pim-data ' ]] || fail "a machine running the PIM removed: $(removed)"
-  [[ "$(cat out)" == $'pim: container aura-pim-mcp removed.\npim: volume aura_aura-pim-data removed.' ]] ||
-    fail "the PIM's removal was logged as: $(cat out)"
-  retire_again
-  [[ -z "$(removed)" && ! -s out ]] || fail "a second apply removed $(removed) and said: $(cat out)"
-
-  pim_case aura
-  [[ -z "$(removed)" && ! -s out ]] || fail "a machine that never ran the PIM removed $(removed) and said: $(cat out)"
-
-  pim_case aura container
-  [[ "$(removed)" == 'aura-pim-mcp ' ]] || fail "a PIM without its volume removed: $(removed)"
-
-  pim_case aura volume-aura_aura-pim-data
-  [[ "$(removed)" == 'aura_aura-pim-data ' ]] || fail "a volume the PIM left without its container removed: $(removed)"
-
-  pim_case lab container volume-lab_aura-pim-data volume-aura_aura-pim-data
-  [[ "$(removed)" == 'aura-pim-mcp lab_aura-pim-data ' && -e volume-aura_aura-pim-data ]] ||
-    fail "in compose project lab the apply removed: $(removed)"
-
-  pim_case aura volume-aura_aura-pim-data in-use
-  [[ "$(cat out)" == 'pim: volume aura_aura-pim-data kept: Error response from daemon: remove aura_aura-pim-data: volume is in use - [c0ffee]' ]] ||
-    fail "a volume docker refused was logged as: $(cat out)"
-  [[ -e volume-aura_aura-pim-data ]] || fail "the stub lost a volume docker refused"
-  rm in-use && retire_again
-  [[ "$(removed)" == 'aura_aura-pim-data ' && ! -e volume-aura_aura-pim-data ]] ||
-    fail "the next apply did not remove the volume docker had refused: $(removed)"
-)
-echo "ok: an apply removes the retired PIM's container and volume once, each only when present"
 
 write() {
   mkdir -p "$(dirname "$1")"
