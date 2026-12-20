@@ -30,7 +30,9 @@ function serve() {
 }
 
 async function render(browser, port, lang) {
-  const page = await browser.newPage({ colorScheme: 'light', locale: lang === 'it' ? 'it-IT' : 'en-US' });
+  // Reduced motion keeps the page's own scripts from starting the hero story, so the copy
+  // serialises the static markup (approval shown, no video src), not a moment of the animation.
+  const page = await browser.newPage({ colorScheme: 'light', locale: lang === 'it' ? 'it-IT' : 'en-US', reducedMotion: 'reduce' });
   await page.goto(`http://127.0.0.1:${port}/index.html#${lang}`, { waitUntil: 'domcontentloaded' });
   const html = await page.evaluate(({ lang, url }) => {
     const doc = document.documentElement;

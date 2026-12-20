@@ -146,8 +146,10 @@ button{font:inherit;cursor:pointer;min-height:44px}
 .band{position:absolute;z-index:0;top:-30%;right:-18%;width:68%;height:150%;transform:skewX(-14deg);
   background:linear-gradient(120deg,var(--band-1) 0%,var(--band-2) 28%,var(--band-3) 52%,var(--band-4) 70%,var(--band-2) 100%);
   background-size:260% 260%;animation:band-drift 22s ease-in-out infinite alternate}
+.motion-off .band{animation-play-state:paused}
 @keyframes band-drift{from{background-position:0% 40%}to{background-position:100% 60%}}
-.hero-copy{position:relative;z-index:1}
+.hero-copy,.hero-tail{position:relative;z-index:1}
+html[lang="en"] .hero h1{font-size:clamp(2.4rem,4.7vw,3.8rem)}
 .hero h1{font-size:clamp(2.5rem,5.3vw,4.3rem);line-height:1.03;letter-spacing:-.024em;font-weight:620;max-width:11.5em}
 .lede{font-size:clamp(1.05rem,2.1vw,1.22rem);color:var(--color-text-muted);margin:22px 0 26px;max-width:46ch}
 .lede strong{color:var(--color-text)}
@@ -216,7 +218,7 @@ button{font:inherit;cursor:pointer;min-height:44px}
   .callouts{gap:8px}.callouts li{font-size:.8rem;padding-top:8px}.callouts b{font-size:.86rem;gap:6px}.callouts b i{width:20px;height:20px}
   .hero .cta-row .btn-ghost{display:none}.hero .cta-row .btn-primary{flex:1}
 }
-@media(max-width:400px){.callouts{grid-template-columns:1fr}}
+@media(max-width:359px){.callouts{grid-template-columns:1fr}}
 .shot{margin:0}
 .shot picture{display:block}
 .shot button.zoom{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;min-height:0}
@@ -410,8 +412,8 @@ button.zoom{cursor:default}
   <div class="wrap hero-grid">
     <div class="hero-copy">
       <h1 data-it="Mail e scadenze sotto controllo, dati in azienda." data-en="Mail and deadlines under control, data in-house.">Mail e scadenze sotto controllo, dati in azienda.</h1>
-      <p class="lede" data-it="Ogni mattina il <strong>riepilogo</strong> (digest) di mail urgenti e scadenze, risposte dai vostri documenti <strong>con le fonti</strong>, i lavori ripetitivi portati avanti. Quando un'azione conta, <strong>si ferma e chiede a voi</strong>. Gira su un mini PC o un server aziendale: installazione e formazione le facciamo noi."
-         data-en="Every morning a <strong>summary</strong> (digest) of urgent mail and deadlines, answers from your documents <strong>with their sources</strong>, repetitive work carried forward. When an action matters, <strong>it stops and asks you</strong>. It runs on a mini PC or company server: we handle installation and training.">Ogni mattina il <strong>riepilogo</strong> (digest) di mail urgenti e scadenze, risposte dai vostri documenti <strong>con le fonti</strong>, i lavori ripetitivi portati avanti. Quando un'azione conta, <strong>si ferma e chiede a voi</strong>. Gira su un mini PC o un server aziendale: installazione e formazione le facciamo noi.</p>
+      <p class="lede" data-it="Ogni mattina il <strong>riepilogo</strong> (digest) di mail urgenti e scadenze, risposte dai vostri documenti <strong>con le fonti</strong>, i lavori ripetitivi portati avanti. Quando un'azione conta, <strong>si ferma e chiede la vostra approvazione</strong>. Gira su un mini PC o un server aziendale: installazione e formazione le facciamo noi."
+         data-en="Every morning a <strong>summary</strong> (digest) of urgent mail and deadlines, answers from your documents <strong>with their sources</strong>, repetitive work carried forward. When an action matters, <strong>it stops and asks for your approval</strong>. It runs on a mini PC or company server: we handle installation and training.">Ogni mattina il <strong>riepilogo</strong> (digest) di mail urgenti e scadenze, risposte dai vostri documenti <strong>con le fonti</strong>, i lavori ripetitivi portati avanti. Quando un'azione conta, <strong>si ferma e chiede la vostra approvazione</strong>. Gira su un mini PC o un server aziendale: installazione e formazione le facciamo noi.</p>
       <div class="cta-row">
         <a class="btn btn-primary js-mail" href="mailto:dvdmarchetto@gmail.com?subject=Pilota%20assistito%20Aura%20%E2%80%94%20richiesta&amp;body=Buongiorno%20Davide%2C%0A%0Avorremmo%20valutare%20un%20pilota%20assistito%20Aura.%0A%0A-%20Reparto%20pilota%3A%0A-%20Numero%20di%20utenti%3A%0A-%20Provider%20posta%2Fcalendario%20(Google%2C%20Microsoft%20365%2C%20IMAP%2C%20altro)%3A%0A-%20Hardware%20disponibile%20(mini%20PC%2Fserver)%3A%0A-%20Lavoro%20ripetitivo%20da%20affidare%20ad%20Aura%3A%0A%0AGrazie." data-it="Richiedete il pilota assistito" data-en="Request the assisted pilot">Richiedete il pilota assistito</a>
         <a class="btn btn-ghost" href="#cockpit" data-it="Guardate le schermate" data-en="See the screens">Guardate le schermate</a>
@@ -979,6 +981,7 @@ button.zoom{cursor:default}
   var motionBtns=document.querySelectorAll(".motion-btn");
   function setStopped(on){
     stopped=on;store("aura-motion",on?"off":"on");
+    document.documentElement.classList.toggle("motion-off",on);
     if(on)onStop();
     motionBtns.forEach(function(b){
       b.setAttribute("aria-pressed",on?"true":"false");
@@ -987,7 +990,9 @@ button.zoom{cursor:default}
       b.setAttribute("aria-label",b.getAttribute("data-"+lang+"-aria"));
     });
     document.querySelectorAll("video").forEach(function(v){
-      if(on)pause(v);else if(v.getAttribute("src")&&!v.closest(".state-grid")&&getComputedStyle(v).opacity!=="0")play(v);
+      if(on){pause(v);return;}
+      var r=v.getBoundingClientRect(), seen=r.bottom>0&&r.top<window.innerHeight;
+      if(seen&&!v.closest(".state-grid")&&getComputedStyle(v).opacity!=="0")play(v);
     });
   }
   motionBtns.forEach(function(b){b.addEventListener("click",function(){setStopped(!stopped);});});
@@ -1000,12 +1005,13 @@ button.zoom{cursor:default}
     var fig=v.closest(".state");
     fig.addEventListener("mouseenter",function(){if(hover.matches)play(v);});
     fig.addEventListener("mouseleave",function(){pause(v);v.currentTime=0;});
+    fig.addEventListener("click",function(){if(!hover.matches){if(v.paused)play(v);else pause(v);}});
   });
 
   /* Hero: Aura lavora al digest, poi chiede l'approvazione e la card compare.
      Due livelli video con dissolvenza di 250 ms, come il disco di Muse. */
   var stage=document.getElementById("hero-stage");
-  if(stage&&!still.matches&&!stopped){
+  if(stage&&!still.matches){
     var layers=stage.querySelectorAll(".disc video"), front=layers[0], back=layers[1];
     var line=stage.querySelector(".presence-text"), runs=0, asked=false;
     var LINE={working:{it:"Sto lavorando…",en:"Working…"},
@@ -1029,6 +1035,7 @@ button.zoom{cursor:default}
     });
     back.addEventListener("playing",ask);
     onStop=ask;
+    if(stopped)ask();
     front.addEventListener("error",ask);back.addEventListener("error",ask);
     watch(stage,function(){play(asked?back:front);},function(){pause(front);pause(back);});
   }

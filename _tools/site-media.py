@@ -18,8 +18,7 @@ STATES = ["idle", "working", "awaiting-approval", "needs-input", "queued", "succ
 # Boxes (left, top, right, bottom) on assets/hero-tight-{light,dark}.webp, 1000x545.
 # The digest keeps the "Fonte ... 08:30" line, which the opening's callout 2 points at.
 CARDS = {"digest": (0, 96, 640, 226), "approval": (12, 324, 470, 545)}
-FONTS = ["fraunces-latin.woff2", "atkinson-hyperlegible-next-variable.woff2", "atkinson-hyperlegible-next-OFL.txt"]
-FRAUNCES_COPYRIGHT = "Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces)"
+FONTS = ["fraunces-latin.woff2", "fraunces-OFL.txt", "atkinson-hyperlegible-next-variable.woff2", "atkinson-hyperlegible-next-OFL.txt"]
 
 
 def main(spike: Path, fonts: Path) -> None:
@@ -40,8 +39,6 @@ def main(spike: Path, fonts: Path) -> None:
 
     for name in FONTS:
         shutil.copyfile(fonts / name, out_fonts / name)
-    ofl = (fonts / "atkinson-hyperlegible-next-OFL.txt").read_text(encoding="utf-8").split("\n", 1)[1]
-    (out_fonts / "fraunces-OFL.txt").write_text(FRAUNCES_COPYRIGHT + "\n" + ofl, encoding="utf-8")
 
 
 if __name__ == "__main__":

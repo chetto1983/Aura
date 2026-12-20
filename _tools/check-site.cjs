@@ -15,6 +15,7 @@ const TYPES = { '.html': 'text/html', '.webp': 'image/webp', '.jpg': 'image/jpeg
 const STATES = 7;
 const LINES = { it: 'Aspetto la tua approvazione', en: 'Waiting for your approval' };
 const ROUTE_LANG = { '/it/': 'it', '/en/': 'en' };
+const LANG_LINE = { '/it/': LINES.it, '/en/': LINES.en };
 
 function serve() {
   const server = http.createServer((req, res) => {
@@ -96,6 +97,13 @@ async function checkPage(browser, base, route) {
   }
   const playing = await still.page.evaluate(() => [...document.querySelectorAll('video')].filter((v) => !v.paused).length);
   if (playing) fails.push(`reduced motion: ${playing} videos playing`);
+  const hero = await still.page.evaluate(() => ({
+    card: getComputedStyle(document.querySelector('.card-approval')).opacity,
+    line: document.querySelector('#hero-stage .presence-text').textContent,
+    working: document.getElementById('hero-stage').classList.contains('is-working'),
+  }));
+  if (hero.card !== '1' || hero.working) fails.push(`reduced motion: approval card hidden (opacity ${hero.card})`);
+  if (LANG_LINE[route] && hero.line !== LANG_LINE[route]) fails.push(`reduced motion: hero line "${hero.line}"`);
   await still.page.close();
   return fails;
 }
