@@ -3,6 +3,7 @@
   "target_percent": 85,
   "packages": {
     "github.com/chetto1983/aura/internal/activesources": {"mode": "target"},
+    "github.com/chetto1983/aura/internal/activity": {"mode": "target"},
     "github.com/chetto1983/aura/internal/agent": {"mode": "target"},
     "github.com/chetto1983/aura/internal/agent/display": {"mode": "target"},
     "github.com/chetto1983/aura/internal/agent/mcptools": {"mode": "target"},
