@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -56,6 +57,33 @@ func endedRun(t *testing.T, s *Store, ctx context.Context, task, status string, 
 		t.Fatalf("backdate run: %v", err)
 	}
 	return run.ID
+}
+
+// awaitBlockedBy waits until another session waits on a lock tx holds, so tx commits only after
+// that session reached the lock; a sleep could let the commit land first and the test pass without
+// the lock. It fails the test after 10 s.
+func awaitBlockedBy(t *testing.T, ctx context.Context, s *Store, tx pgx.Tx) {
+	t.Helper()
+	var holder int
+	if err := tx.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&holder); err != nil {
+		t.Fatalf("backend pid: %v", err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var blocked bool
+		if err := s.pool.QueryRow(ctx,
+			`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1::int = ANY (pg_blocking_pids(pid)))`, holder,
+		).Scan(&blocked); err != nil {
+			t.Fatalf("read the blocked sessions: %v", err)
+		}
+		if blocked {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no session waited on the open transaction's lock within 10 s")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 func runExists(t *testing.T, s *Store, ctx context.Context, id string) bool {
@@ -191,6 +219,10 @@ func TestTwoTicksPruneAtOnce(t *testing.T) {
 	}
 }
 
+// A prune that meets a run whose finish is not committed yet reads it as running, its committed
+// version: it keeps the run without waiting on the finish's row lock, and once the finish commits
+// the run ended just now. The prune runs inside the finish's window, bounded, so a prune that
+// waited would fail here instead of hanging.
 func TestAPruneLeavesARunThatIsJustFinishing(t *testing.T) {
 	s := New(migratedPool(t))
 	ctx := pauseCtx(t)
@@ -205,14 +237,16 @@ func TestAPruneLeavesARunThatIsJustFinishing(t *testing.T) {
 	if _, err := tx.Exec(ctx, `UPDATE aura.agent_job_runs SET status = 'completed', completed_at = now() WHERE id = $1`, finishing); err != nil {
 		t.Fatalf("finish the run: %v", err)
 	}
-	done := make(chan error, 1)
-	go func() { _, err := s.PruneOrphanRuns(ctx, time.Now()); done <- err }()
-	time.Sleep(200 * time.Millisecond)
+	pruneCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if _, err := s.PruneOrphanRuns(pruneCtx, time.Now()); err != nil {
+		t.Fatalf("PruneOrphanRuns while the run finishes: %v", err)
+	}
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatalf("commit: %v", err)
 	}
-	if err := <-done; err != nil {
-		t.Fatalf("PruneOrphanRuns: %v", err)
+	if _, err := s.PruneOrphanRuns(ctx, time.Now()); err != nil {
+		t.Fatalf("PruneOrphanRuns after the finish: %v", err)
 	}
 	if !runExists(t, s, ctx, finishing) {
 		t.Error("a run that finished while the prune ran was pruned: it ended just now")
@@ -234,7 +268,7 @@ func TestARunIsNotOpenedForATaskBeingDeleted(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() { _, err := s.InsertRun(ctx, task, 1); done <- err }()
-	time.Sleep(200 * time.Millisecond)
+	awaitBlockedBy(t, ctx, s, tx)
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatalf("commit: %v", err)
 	}

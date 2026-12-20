@@ -107,8 +107,9 @@ func TestStoreFakeGetRunSuccess(t *testing.T) {
 	}
 }
 
-// A run whose task is gone has no task id, not the zero uuid.
-func TestStoreFakeGetRunOfADeletedTaskHasNoTaskID(t *testing.T) {
+// A run orphaned under 0184, whose task id was set NULL, has no task id, not the zero uuid. Since
+// 0189 a deleted task's runs keep its id.
+func TestStoreFakeGetRunWithNoTaskIDHasNone(t *testing.T) {
 	t.Parallel()
 	row := runRow(t)
 	row[1] = pgtype.UUID{}

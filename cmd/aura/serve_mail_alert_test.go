@@ -277,10 +277,9 @@ func TestSwitchTwiceLeavesOneTask(t *testing.T) {
 }
 
 // A paused task never ticks to end its outage: switching off ends it, whatever its cause, or the
-// Activity panel would say the mail cannot be read while the alerts are off. A switch already off
-// touches nothing.
-// Every off click ends the outage, the one on alerts already paused too: a clear that failed, an
-// outage left from before, or a tick in flight that reopened one is ended by the next click.
+// Activity panel would say the mail cannot be read while the alerts are off. Every off click ends
+// it, the one on alerts already paused too: a clear that failed, an outage left from before, or a
+// tick in flight that reopened one is ended by the next click.
 func TestSwitchingOffEndsTheOutage(t *testing.T) {
 	tasks := &fakeAlertTasks{tasks: []cron.Task{{ID: "alert", Kind: cron.KindMailAlert, Status: "active"}}}
 	alerts := alertSwitch(tasks, &fakeMarker{})
