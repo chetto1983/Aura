@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lestrrat-go/jwx/v3/jwa"
-	"github.com/lestrrat-go/jwx/v3/jwk"
-	"github.com/lestrrat-go/jwx/v3/jwt"
+	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jwk"
+	"github.com/lestrrat-go/jwx/v4/jwt"
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 )
@@ -40,7 +40,7 @@ func newArcadeAuthFixtureFor(t *testing.T, issuer string) *arcadeAuthFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	private, err := jwk.Import(privateRaw)
+	private, err := jwk.Import[jwk.Key](privateRaw)
 	if err != nil {
 		t.Fatal(err)
 	}

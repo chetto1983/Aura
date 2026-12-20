@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lestrrat-go/jwx/v3/jwa"
-	"github.com/lestrrat-go/jwx/v3/jwk"
-	"github.com/lestrrat-go/jwx/v3/jwt"
+	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jwk"
+	"github.com/lestrrat-go/jwx/v4/jwt"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -36,7 +36,7 @@ func newOAuthResourceIssuer(t *testing.T) *oauthResourceIssuer {
 	if err != nil {
 		t.Fatalf("generate OAuth fixture key: %v", err)
 	}
-	private, err := jwk.Import(raw)
+	private, err := jwk.Import[jwk.Key](raw)
 	if err != nil {
 		t.Fatalf("import OAuth fixture key: %v", err)
 	}

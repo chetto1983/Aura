@@ -12,9 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lestrrat-go/jwx/v3/jwa"
-	"github.com/lestrrat-go/jwx/v3/jwk"
-	"github.com/lestrrat-go/jwx/v3/jwt"
+	"github.com/jwx-go/jwkfetch/v4"
+	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jwk"
+	"github.com/lestrrat-go/jwx/v4/jwt"
 	"golang.org/x/oauth2"
 )
 
@@ -129,7 +130,7 @@ func (s *Service) complete(ctx context.Context, p *pending, query url.Values) (*
 }
 
 func (s *Service) verifyID(ctx context.Context, raw, clientID, nonce string) (string, string, error) {
-	keys, err := jwk.Fetch(ctx, s.endpoint.jwks, jwk.WithHTTPClient(s.client))
+	keys, err := jwkfetch.NewClient(jwkfetch.WithHTTPClient(s.client)).Fetch(ctx, s.endpoint.jwks)
 	if err != nil {
 		return "", "", errors.New("chatgpt plan: could not retrieve identity verification keys")
 	}
@@ -169,7 +170,7 @@ func (s *Service) verifyID(ctx context.Context, raw, clientID, nonce string) (st
 	}
 	var email string
 	if token.Has("email") {
-		if err = token.Get("email", &email); err != nil {
+		if email, err = jwt.Get[string](token, "email"); err != nil {
 			return "", "", errors.New("chatgpt plan: invalid ID token email")
 		}
 	}

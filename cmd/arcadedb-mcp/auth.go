@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/lestrrat-go/jwx/v3/jwk"
-	"github.com/lestrrat-go/jwx/v3/jws"
-	"github.com/lestrrat-go/jwx/v3/jwt"
+	"github.com/lestrrat-go/jwx/v4/jwk"
+	"github.com/lestrrat-go/jwx/v4/jws"
+	"github.com/lestrrat-go/jwx/v4/jwt"
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 )
@@ -333,8 +333,8 @@ func (v *arcadeTokenVerifier) logJWKSFailure(issuer trustedIssuer, err error) {
 }
 
 func stringClaim(token jwt.Token, name string) (string, bool) {
-	var value string
-	if err := token.Get(name, &value); err != nil {
+	value, err := jwt.Get[string](token, name)
+	if err != nil {
 		return "", false
 	}
 	return value, true
