@@ -6,10 +6,10 @@ import (
 	"testing"
 )
 
-func editedEmail(effective string) Draft {
+func editedWhatsApp(effective string) Draft {
 	return Draft{
-		Target:        emailTarget,
-		OriginalArgs:  json.RawMessage(`{"accountId":"acc-1","to":["colleage@aura.test"],"subject":"Riunione","body":"alle 10"}`),
+		Target:        whatsAppTarget,
+		OriginalArgs:  json.RawMessage(`{"recipient":"10000000000","message":"alle 10"}`),
 		EffectiveArgs: json.RawMessage(effective),
 	}
 }
@@ -18,9 +18,9 @@ func editedEmail(effective string) Draft {
 // text had gone out after the operator rewrote both.
 func TestOperatorEditsNameEveryChangedFieldWithWhatWasSent(t *testing.T) {
 	t.Parallel()
-	got := editedEmail(`{"accountId":"acc-1","to":["colleague@aura.test"],"cc":[],"subject":"Riunione","body":"alle <b>11</b>"}`).OperatorEdits()
+	got := editedWhatsApp(`{"recipient":"20000000000","message":"alle <b>11</b>"}`).OperatorEdits()
 	want := `The operator edited your message before approving it. These fields differ from your call: ` +
-		`to = ["colleague@aura.test"]; body = "alle <b>11</b>".`
+		`recipient = "20000000000"; message = "alle <b>11</b>".`
 	if got != want {
 		t.Fatalf("note = %q\nwant  %q", got, want)
 	}
@@ -29,10 +29,12 @@ func TestOperatorEditsNameEveryChangedFieldWithWhatWasSent(t *testing.T) {
 func TestOperatorEditsSayNothingWhenTheMessageIsTheModels(t *testing.T) {
 	t.Parallel()
 	for name, draft := range map[string]Draft{
-		"no review edit":    {Target: emailTarget, OriginalArgs: json.RawMessage(`{"to":["a@example.com"]}`)},
-		"the same fields":   editedEmail(`{"accountId":"acc-1","subject":"Riunione","to":["colleage@aura.test"],"body":"alle 10"}`),
-		"an empty cc added": editedEmail(`{"accountId":"acc-1","to":["colleage@aura.test"],"cc":null,"subject":"Riunione","body":"alle 10"}`),
-		"unreadable args":   {Target: emailTarget, OriginalArgs: json.RawMessage(`{`), EffectiveArgs: json.RawMessage(`{}`)},
+		"no review edit":  {Target: whatsAppTarget, OriginalArgs: json.RawMessage(`{"recipient":"1"}`)},
+		"the same fields": editedWhatsApp(`{"message":"alle 10","recipient":"10000000000"}`),
+		"unreadable args": {Target: whatsAppTarget, OriginalArgs: json.RawMessage(`{`), EffectiveArgs: json.RawMessage(`{}`)},
+		// A retired PIM email draft in history names no edit: no review could change it.
+		"a retired target": {Target: Target{Recipe: "recipe:calendar", Tool: "send_email"},
+			OriginalArgs: json.RawMessage(`{"to":["a@example.com"]}`), EffectiveArgs: json.RawMessage(`{"to":["b@example.com"]}`)},
 	} {
 		if note := draft.OperatorEdits(); note != "" {
 			t.Errorf("%s: note = %q, want none", name, note)

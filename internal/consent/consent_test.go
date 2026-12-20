@@ -55,10 +55,11 @@ func TestIsOutbound(t *testing.T) {
 		target Target
 		want   bool
 	}{
-		{Target{Recipe: "recipe:calendar", Tool: "send_email"}, true},
+		{Target{Recipe: "recipe:whatsapp", Tool: "send_message"}, true},
 		{Target{Recipe: "recipe:whatsapp", Tool: "send_file"}, true},
-		{Target{Recipe: "recipe:calendar", Tool: "create_event"}, false},
-		{Target{Recipe: "recipe:calendar", Tool: "delete_email"}, false},
+		{Target{Recipe: "recipe:whatsapp", Tool: "list_chats"}, false},
+		// The retired PIM's send has no row: the recipe is gone with it.
+		{Target{Recipe: "recipe:calendar", Tool: "send_email"}, false},
 		{Target{Tool: "send_email"}, false},
 		{Target{Tool: "web_fetch"}, false},
 	} {
@@ -70,10 +71,9 @@ func TestIsOutbound(t *testing.T) {
 
 func TestRecipientsReadsEveryRecipientField(t *testing.T) {
 	t.Parallel()
-	email := Target{Recipe: "recipe:calendar", Tool: "send_email"}
-	got, err := Recipients(email, json.RawMessage(`{"to":["B@x.it"," a@x.it"],"cc":["b@x.it"],"subject":"s"}`))
+	got, err := Recipients(gofer, json.RawMessage(`{"to":["B@x.it"," a@x.it"],"cc":["b@x.it"],"subject":"s"}`))
 	if err != nil || !slices.Equal(got, []string{"a@x.it", "b@x.it"}) {
-		t.Fatalf("send_email recipients = %v, %v; want [a@x.it b@x.it]", got, err)
+		t.Fatalf("mail recipients = %v, %v; want [a@x.it b@x.it]", got, err)
 	}
 	got, err = Recipients(Target{Recipe: "recipe:whatsapp", Tool: "send_message"}, json.RawMessage(`{"recipient":"+39 333 1234567","message":"hi"}`))
 	if err != nil || !slices.Equal(got, []string{"393331234567"}) {
@@ -84,7 +84,7 @@ func TestRecipientsReadsEveryRecipientField(t *testing.T) {
 		t.Fatalf("a non-outbound tool's recipients = %v, %v; want nil", got, err)
 	}
 	for _, raw := range []string{`not json`, `{"to":42}`, `{"to":[1]}`, `["a"]`} {
-		if got, err := Recipients(email, json.RawMessage(raw)); err == nil {
+		if got, err := Recipients(gofer, json.RawMessage(raw)); err == nil {
 			t.Errorf("Recipients(%s) = %v, want an error", raw, got)
 		}
 	}
@@ -93,7 +93,7 @@ func TestRecipientsReadsEveryRecipientField(t *testing.T) {
 func TestSubjectRoundTripsThroughJSON(t *testing.T) {
 	t.Parallel()
 	in := []Subject{
-		{Tool: "calendar__send_email", Recipients: []string{"a@x.it"}},
+		{Tool: "mail__send_message", Recipients: []string{"a@x.it"}},
 		{Tool: "task", Action: "list"},
 	}
 	raw, err := json.Marshal(in)
@@ -117,7 +117,7 @@ func TestSubjectRoundTripsThroughJSON(t *testing.T) {
 
 func TestFindMatchesToolAndActionExactly(t *testing.T) {
 	t.Parallel()
-	c := Consent{Subjects: []Subject{{Tool: "task", Action: "list"}, {Tool: "calendar__send_email", Recipients: []string{"a@x.it"}}}}
+	c := Consent{Subjects: []Subject{{Tool: "task", Action: "list"}, {Tool: "mail__send_message", Recipients: []string{"a@x.it"}}}}
 	for _, tc := range []struct {
 		tool, action string
 		want         bool
@@ -125,16 +125,16 @@ func TestFindMatchesToolAndActionExactly(t *testing.T) {
 		{"task", "list", true},
 		{"task", "cancel", false},
 		{"task", "", false},
-		{"calendar__send_email", "", true},
-		{"calendar__send_email", "send", false},
+		{"mail__send_message", "", true},
+		{"mail__send_message", "send", false},
 		{"", "", false},
 	} {
 		if _, ok := c.Find(tc.tool, tc.action); ok != tc.want {
 			t.Errorf("Find(%q, %q) = %v, want %v", tc.tool, tc.action, ok, tc.want)
 		}
 	}
-	if s, ok := c.Find("calendar__send_email", ""); !ok || !slices.Equal(s.Recipients, []string{"a@x.it"}) {
-		t.Errorf("Find(calendar__send_email) = %+v, want its recipients", s)
+	if s, ok := c.Find("mail__send_message", ""); !ok || !slices.Equal(s.Recipients, []string{"a@x.it"}) {
+		t.Errorf("Find(mail__send_message) = %+v, want its recipients", s)
 	}
 	if _, ok := (Consent{}).Find("task", "list"); ok {
 		t.Error("an empty consent found a subject")
@@ -145,7 +145,7 @@ func TestFindMatchesToolAndActionExactly(t *testing.T) {
 // spellings the card stored and the call names.
 func TestRecipientsMatchAcrossSpellings(t *testing.T) {
 	t.Parallel()
-	email := Target{Recipe: "recipe:calendar", Tool: "send_email"}
+	email := gofer
 	whatsApp := Target{Recipe: "recipe:whatsapp", Tool: "send_message"}
 	for _, tc := range []struct {
 		name    string
@@ -177,13 +177,13 @@ func TestRecipientsMatchAcrossSpellings(t *testing.T) {
 func TestASendThatNamesNobodyIsNotInsideTheConsent(t *testing.T) {
 	t.Parallel()
 	bound := Subject{Recipients: []string{"a@x.it"}}
-	email := Target{Recipe: "recipe:calendar", Tool: "send_email"}
-	for _, raw := range []string{`{}`, `{"to":[]}`, `{"to":[" "]}`, `{"to":42}`, `not json`, `null`} {
-		if outside, err := RecipientsOutside(email, bound, json.RawMessage(raw)); err == nil {
+	whatsApp := Target{Recipe: "recipe:whatsapp", Tool: "send_message"}
+	for _, raw := range []string{`{}`, `{"recipient":[]}`, `{"recipient":" "}`, `{"recipient":42}`, `not json`, `null`} {
+		if outside, err := RecipientsOutside(whatsApp, bound, json.RawMessage(raw)); err == nil {
 			t.Errorf("RecipientsOutside(%s) = %v, want an error", raw, outside)
 		}
 	}
-	if outside, err := RecipientsOutside(Target{Recipe: "recipe:calendar", Tool: "delete_email"}, Subject{}, json.RawMessage(`{"id":"m1"}`)); err != nil || outside != nil {
+	if outside, err := RecipientsOutside(Target{Recipe: "recipe:whatsapp", Tool: "list_chats"}, Subject{}, json.RawMessage(`{"id":"m1"}`)); err != nil || outside != nil {
 		t.Errorf("a tool that is not outbound = %v, %v; want nil", outside, err)
 	}
 }

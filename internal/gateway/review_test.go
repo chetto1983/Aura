@@ -132,8 +132,8 @@ func TestReviewIsNotNeededWhen(t *testing.T) {
 		}, gatedSpec(), obsoleteSkillArgs},
 		{"Normal tier", approvedGateway, taskSpec(), json.RawMessage(`{"action":"cancel","task_id":"7"}`)},
 		{"outbound send under an ask policy", func() (*Gateway, *fakeStore, context.Context) {
-			return policyGateway(map[string]Policy{policyKey(reviewedEmailSpec().Name, ""): PolicyAsk})
-		}, reviewedEmailSpec(), json.RawMessage(`{"to":"anna@example.com","subject":"Fattura","body":"In allegato."}`)},
+			return policyGateway(map[string]Policy{policyKey(reviewedSendSpec().Name, ""): PolicyAsk})
+		}, reviewedSendSpec(), json.RawMessage(`{"recipient":"12345","message":"In allegato."}`)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

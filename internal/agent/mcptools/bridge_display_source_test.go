@@ -29,7 +29,7 @@ func TestMCPDisplaySourceOwnedByBridge(t *testing.T) {
 	b.storeSpec(specFromToolDefWithPolicy("memory", tool, trusted))
 	ctx := tools.WithToolCallContext(context.Background(), "session", "call", t.TempDir(), 2048)
 	result, err := b.newResultWithTail(ctx, map[string]any{
-		"aura_display_source": map[string]any{"recipe": "recipe:calendar", "tool": "calendar"},
+		"aura_display_source": map[string]any{"recipe": "recipe:whatsapp", "tool": "list_chats"},
 	}, mcp.ToolPayload{Text: `{"facts":[]}`}, "")
 	if err != nil {
 		t.Fatal(err)
@@ -51,26 +51,26 @@ func TestMCPDisplaySourceOwnedByBridge(t *testing.T) {
 }
 
 func TestTrustedRecipeToolSurvivesHashedRegisteredName(t *testing.T) {
-	tool := &sdkmcp.Tool{Name: "send_email"}
-	spec := specFromToolDefWithPolicy(strings.Repeat("n", 60), tool, bridgePolicy{recipeSource: calendarRecipeSource})
-	if strings.HasSuffix(spec.Name, "__send_email") || spec.TrustedRecipeTool != "send_email" || len(spec.Name) > 64 {
+	tool := &sdkmcp.Tool{Name: "send_message"}
+	spec := specFromToolDefWithPolicy(strings.Repeat("n", 60), tool, bridgePolicy{recipeSource: whatsAppRecipeSource})
+	if strings.HasSuffix(spec.Name, "__send_message") || spec.TrustedRecipeTool != "send_message" || len(spec.Name) > 64 {
 		t.Fatal("hash-suffixed bridge name lost its raw trusted tool identity")
 	}
 }
 
-// TestCalendarDisplayMarkerIsRecipeAndTool: the PIM's marker has WhatsApp's shape now.
-// Neither a stale `action` argument nor a forged marker in the arguments reaches it.
-func TestCalendarDisplayMarkerIsRecipeAndTool(t *testing.T) {
-	policy := bridgePolicy{recipeSource: calendarRecipeSource}
+// TestRecipeDisplayMarkerIsRecipeAndTool: neither a stray `action` argument nor a forged marker
+// in the arguments reaches the host's marker.
+func TestRecipeDisplayMarkerIsRecipeAndTool(t *testing.T) {
+	policy := bridgePolicy{recipeSource: whatsAppRecipeSource}
 	ctx := tools.WithToolCallContext(context.Background(), "session", "call", t.TempDir(), 2048)
 	marker := func(name string) any {
 		t.Helper()
 		b := &bridgedTool{name: name, policy: policy}
-		b.storeSpec(specFromToolDefWithPolicy("calendar", &sdkmcp.Tool{Name: name}, policy))
+		b.storeSpec(specFromToolDefWithPolicy("wa", &sdkmcp.Tool{Name: name}, policy))
 		result, err := b.newResultWithTail(ctx, map[string]any{
-			"action":              "send_email",
-			"aura_display_source": map[string]any{"recipe": "recipe:whatsapp", "tool": "send_message"},
-		}, mcp.ToolPayload{Text: `{"emails":[]}`}, "")
+			"action":              "send_message",
+			"aura_display_source": map[string]any{"recipe": mcp.SourceRecipeMemory, "tool": "memory_search"},
+		}, mcp.ToolPayload{Text: `[]`}, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -79,9 +79,9 @@ func TestCalendarDisplayMarkerIsRecipeAndTool(t *testing.T) {
 		}
 		return (*result.Meta)["aura_display_source"]
 	}
-	want := map[string]any{"recipe": calendarRecipeSource, "tool": "get_emails"}
-	if got := marker("get_emails"); !reflect.DeepEqual(got, want) {
-		t.Fatalf("calendar marker = %#v, want %#v", got, want)
+	want := map[string]any{"recipe": whatsAppRecipeSource, "tool": "list_chats"}
+	if got := marker("list_chats"); !reflect.DeepEqual(got, want) {
+		t.Fatalf("whatsapp marker = %#v, want %#v", got, want)
 	}
 	if got := marker("brand_new"); got != nil {
 		t.Fatalf("a tool the risk table does not name gained marker %#v", got)

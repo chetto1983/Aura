@@ -16,7 +16,6 @@ import (
 // is a declared compose service of the same stack.
 const (
 	memoryRecipeName   = "memory"
-	calendarRecipeName = "calendar"
 	whatsappRecipeName = "whatsapp"
 	browserRecipeName  = "browser"
 )
@@ -33,14 +32,14 @@ const BrowserRecipeSource = mcp.BrowserRecipeSource
 // refreshed, so the warmed cache was invisible to every later image. See
 // manager.BuiltInCatalog for the full account of why the recipe is gone.
 //
-// calendar + whatsapp: their sidecars (aura-pim-mcp, aura-whatsapp) ship in the same
-// compose file as the agent, so on the appliance they are always present. They were
+// whatsapp: its sidecar ships in the same
+// compose file as the agent, so on the appliance it is always present. It was
 // install-on-demand, and that made a trap the operator could not see: the cockpit's
 // Connect panel pairs the device — scan the QR, WhatsApp says linked — but pairing a
 // device is not the same as mounting its tools, and nothing in that flow ran
 // `aura mcp install`. The result was a WhatsApp that showed as connected while the agent
-// had zero WhatsApp tools, with no error anywhere to explain the gap. Same for Calendar.
-// Being on the list does not force them: an explicit `aura mcp disable whatsapp` still
+// had zero WhatsApp tools, with no error anywhere to explain the gap.
+// Being on the list does not force a recipe: an explicit `aura mcp disable whatsapp` still
 // wins, and a missing sidecar fail-softs to a WARN drop at mount like any other server.
 //
 // browser and the Craft servers: the appliance runs every identity's sandbox box from the same
@@ -51,9 +50,9 @@ const BrowserRecipeSource = mcp.BrowserRecipeSource
 // VM on 2026-12-07 the sidecar was healthy while the agent mounted no crm tools and the cockpit's
 // CRM read "not installed" (prd.md §13, 2026-12-07).
 //
-// mail: Gofer is the agent's mail, and its sidecar aura-gofer always runs in the same compose
-// file. It mounts next to the PIM's calendar until the PIM retires.
-var containerDefaultOnRecipes = append([]string{calendarRecipeName, whatsappRecipeName, browserRecipeName, CRMServerName, MailServerName},
+// mail: Gofer is the agent's mail, calendar and contacts, and its sidecar aura-gofer always runs
+// in the same compose file.
+var containerDefaultOnRecipes = append([]string{whatsappRecipeName, browserRecipeName, CRMServerName, MailServerName},
 	mcp.CraftServers...)
 
 // RuntimeSet composes what this host will actually mount from `managed`: the runnable

@@ -18,14 +18,10 @@ const editedValueLimit = 2000
 
 // editableFields are the fields a review may change, in the order the card shows them.
 func editableFields(target Target) []string {
-	switch target {
-	case emailTarget:
-		return []string{"to", "cc", "subject", "body", "textBody", "htmlBody"}
-	case whatsAppTarget:
-		return []string{"recipient", "message"}
-	default:
+	if target != whatsAppTarget {
 		return nil
 	}
+	return []string{"recipient", "message"}
 }
 
 // OperatorEdits is the note for the fields the review changed, with the values that went out, or

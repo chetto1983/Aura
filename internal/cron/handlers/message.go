@@ -67,7 +67,7 @@ func (h MessageHandler) Run(ctx context.Context, job Job) (string, error) {
 // send claims the approved draft and runs the trusted tool once. A lost claim reads the draft
 // again, so a cancel that won the race reads declined, not expired (decision 39).
 func (h MessageHandler) send(ctx context.Context, owner string, job Job, draft messagedrafts.Draft) (string, error) {
-	recipient, _, _ := draft.Review()
+	recipient := draft.InlineReview().Recipient
 	tool, ok := h.trustedTool(draft)
 	if !ok {
 		return "", fmt.Errorf("scheduled message to %s not sent: its channel is not connected", recipient)
@@ -103,7 +103,7 @@ func (h MessageHandler) send(ctx context.Context, owner string, job Job, draft m
 
 // settle reports a draft that is not approved: it was never sent, or it was already handled.
 func (h MessageHandler) settle(ctx context.Context, owner string, draft messagedrafts.Draft) (string, error) {
-	recipient, _, _ := draft.Review()
+	recipient := draft.InlineReview().Recipient
 	switch draft.Status {
 	case messagedrafts.StatusPending:
 		// Only the review activates a message task, so a pending draft never reaches here; if one

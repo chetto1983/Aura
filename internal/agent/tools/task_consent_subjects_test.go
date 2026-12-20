@@ -30,13 +30,13 @@ func TestTaskScheduleTakesRecipientsForDeclaredSend(t *testing.T) {
 	if store.creates != 1 || !slices.EqualFunc(store.inputs[0].Consent, want, subjectsEqual) {
 		t.Fatalf("created consent = %+v, want %+v", store.inputs, want)
 	}
-	// The card names one recipient per entry, read by the call's own parser; the PIM's row keeps
-	// the bare-address reading it had, so a display name there is still not a recipient.
+	// The card names one recipient per entry, read by the call's own parser; WhatsApp's row keeps
+	// the bare reading it had, so a display name there is still not a recipient.
 	for _, tc := range []struct{ name, entry string }{
 		{"mail__send_message", "a@x.it, b@y.it"},
 		{"mail__send_message", "a@@x.it"},
 		{"mail__send_message", "a@x.it>"},
-		{"calendar__send_email", "Ann <ann@x.it>"},
+		{"whatsapp__send_message", "Ann <ann@x.it>"},
 	} {
 		review, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"`+tc.name+`","recipients":["`+tc.entry+`"]}]`))
 		if err == nil || !strings.Contains(err.Error(), "is not a recipient") || review.Needed {

@@ -154,9 +154,9 @@ func TestForeignIdentitiesAreStableUUIDs(t *testing.T) {
 		t.Fatalf("foreign identity %q is not a UUID: %v", first, err)
 	}
 	// Pinned against an independent RFC 4122 implementation over the same namespace and
-	// name. This also keeps the three memory-bearing MCPs byte-identical -- arcadedb-mcp,
-	// whatsapp-mcp and aura-pim-mcp derive the SAME identity for one person, so mounting a
-	// second one does not silently create a second account.
+	// name. This also keeps the memory-bearing MCPs byte-identical -- arcadedb-mcp and
+	// whatsapp-mcp derive the SAME identity for one person, so mounting a second one does not
+	// silently create a second account.
 	if foreignIdentityNamespace.String() != "7fdae2c4-8f46-59ec-8eaf-efba7f4a1dd5" {
 		t.Fatalf("namespace = %s, want the pinned value", foreignIdentityNamespace)
 	}

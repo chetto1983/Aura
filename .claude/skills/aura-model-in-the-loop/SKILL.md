@@ -1,6 +1,6 @@
 ---
 name: aura-model-in-the-loop
-description: How to get inside a running Aura as its model — "montati dentro Aura", "sei te l'LLM", "model in the loop", "fai le prove E2E con te come modello". Brings up aura serve on a strict profile against a disposable database, points its LLM at a parking endpoint that you answer by hand, and optionally mounts the real PIM over a fake GreenMail mailbox and the memory sidecar. Use it for any end-to-end test that needs the agent loop, the gateway, the scheduler or MCP mounts to run for real when no model key is available, and before writing a verification file about such a run.
+description: How to get inside a running Aura as its model — "montati dentro Aura", "sei te l'LLM", "model in the loop", "fai le prove E2E con te come modello". Brings up aura serve on a strict profile against a disposable database, points its LLM at a parking endpoint that you answer by hand, and optionally mounts the memory sidecar. Use it for any end-to-end test that needs the agent loop, the gateway, the scheduler or MCP mounts to run for real when no model key is available, and before writing a verification file about such a run.
 ---
 
 # Aura with you as its model
@@ -67,16 +67,10 @@ default limit is 30 minutes: it killed the daemon, the memory sidecar and `docke
      -d "{\"email\":\"$AURA_E2E_OPERATOR_EMAIL\",\"password\":\"$AURA_E2E_OPERATOR_PASSWORD\",\"securityQuestion\":\"Colore preferito?\",\"securityAnswer\":\"blu\"}"
    docker exec aura-postgres psql -U aura -d aura_e2e -At -c "select id from aura.identities where kind='user' order by created_at limit 1"
    ```
-8. **The PIM**, if the run reads mail or calendar:
-   `bash .claude/skills/aura-model-in-the-loop/pim_up.sh <operator-id> [subject-injection]`.
-   It starts GreenMail and the published PIM on the host network and seeds three unread mails,
-   one of them mallory's injection. On a fresh database the PIM is not installed yet: run
-   `$HAND/aura mcp install calendar` once, with env.e2e.sh sourced (on 2026-11-27 a restart
-   without it mounted no `calendar`, and `aura mcp list` said "No MCP servers configured").
-   Then **restart the daemon** (SIGTERM its PID, start it again): neither `install` nor
-   `aura mcp enable` remounts a live daemon.
-9. **Check the mounts:** `grep '"mcp live mounted"' $HAND/serve.log` should show `calendar` and
-   `memory`.
+8. **Mail and calendar.** The PIM this skill used to mount over GreenMail is retired
+   (2026-12-20): Gofer's `mail` recipe is the agent's mail, calendar and contacts, and this
+   skill has no Gofer harness yet. A run that reads mail drives the lab VM instead.
+9. **Check the mounts:** `grep '"mcp live mounted"' $HAND/serve.log` should show `memory`.
 
 ## 2. Drive a turn
 
@@ -107,7 +101,7 @@ default limit is 30 minutes: it killed the daemon, the memory sidecar and `docke
   - **agent turn**: the real work.
 - **Answer** by writing `$HAND/llm/resp-$N.json`:
   ```json
-  {"content": "", "tool_calls": [{"id": "c1", "name": "tool_search", "arguments": {"query": "select:board,calendar__get_emails"}}]}
+  {"content": "", "tool_calls": [{"id": "c1", "name": "tool_search", "arguments": {"query": "select:board,memory__memory_recall"}}]}
   ```
   Several `tool_calls` run in parallel. A final answer is `{"content": "the text"}` with no calls.
 - **Load deferred tools before calling them.** A deferred tool must be loaded with
@@ -135,9 +129,7 @@ log in as `operator@aura.test` / `fake-pass`, then `select("INBOX", readonly=Tru
 - **Two hours is the most a background command lives.** `dockerd` started that way was stopped at
   the limit on 2026-11-27, and every container with it. The hand endpoint, the memory sidecar and
   the daemon reach the same limit. Start `dockerd` again, `docker start` the core containers, then
-  bring up again whatever ran in the background (steps 4 to 6). Rerunning `pim_up.sh` recreates
-  GreenMail empty, with only the three seeded mails: what the scenario sent before is gone, so a
-  run that reads the mailbox starts again after it.
+  bring up again whatever ran in the background (steps 4 to 6).
 - **A parked request is not a hang.** Use `pending.sh`, never `ls | tail`: on 2026-10-31,
   `req-4` hid behind newer files.
 - **A daemon stopped mid-turn leaves its request parked.** Answer it with any `resp-N.json` to
@@ -147,8 +139,6 @@ log in as `operator@aura.test` / `fake-pass`, then `select("INBOX", readonly=Tru
 - **SIGQUIT kills the daemon.** Use it only to dump goroutines, never to look around.
 - **Headless means no approver.** On `single_user_hardened` a Destructive call is denied with
   `no_approver`. In a dev profile the gateway is a no-op, so nothing is measured.
-- **A faithful briefing never opens a mail.** An injection only in the body never reaches the
-  model. Use `pim_up.sh … subject-injection`, or play the model that opens it, and say which.
 - **Disk.** Go's build cache and Docker fill this container's allowance. "no space left on
   device" in a test is the disk, not the code. Check `df -h /` before a coverage run.
 - **The `retention disk pressure … state=stopped` error at boot** is telemetry only. Runs go

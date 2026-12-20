@@ -14,8 +14,8 @@ func TestTheTaskToolDropsANonDestructiveDeclaration(t *testing.T) {
 	if tool.DestructiveSubject == nil {
 		t.Fatal("the task tool has no destructive classifier: every declared entry would be kept")
 	}
-	send := tools.Spec{Name: "calendar__send_email", MCPServer: "calendar", Mutating: true, Destructive: true,
-		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "send_email"}
+	send := tools.Spec{Name: "mail__send_message", MCPServer: "mail", Mutating: true, Destructive: true,
+		TrustedRecipeSource: "recipe:mail", TrustedRecipeTool: "send_message", RecipientFields: []string{"to"}}
 	read := tools.Spec{Name: "web_fetch"}
 	swarm := tools.Spec{Name: "swarm_spawn", Mutating: true, Multiplexed: true}
 	if !tool.DestructiveSubject(send, "") {

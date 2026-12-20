@@ -84,11 +84,6 @@ func TestManagedBridgePolicyScopesEveryOAuthRemote(t *testing.T) {
 		want bool
 	}{
 		{
-			name: "calendar",
-			srv:  mcp.ManagedServer{Source: "recipe:calendar", URL: "http://calendar/mcp", Trust: mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe}},
-			want: true,
-		},
-		{
 			name: "whatsapp",
 			srv:  mcp.ManagedServer{Source: "recipe:whatsapp", URL: "http://whatsapp/mcp", Trust: mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe}},
 			want: true,
@@ -100,7 +95,7 @@ func TestManagedBridgePolicyScopesEveryOAuthRemote(t *testing.T) {
 		},
 		{
 			name: "trusted recipe over stdio stays local",
-			srv:  mcp.ManagedServer{Source: "recipe:calendar", Command: "calendar", Trust: mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe}},
+			srv:  mcp.ManagedServer{Source: "recipe:whatsapp", Command: "whatsapp", Trust: mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe}},
 		},
 		{
 			name: "generic remote OAuth gets a subject-bound session",

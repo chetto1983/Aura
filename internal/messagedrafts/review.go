@@ -3,22 +3,12 @@ package messagedrafts
 import (
 	"bytes"
 	"encoding/json"
-	"strings"
-
-	"github.com/chetto1983/aura/internal/providerapp"
 )
 
-// reviewArgs are the fields a review shows, from both trusted tools' arguments.
+// reviewArgs are the fields a review shows, from the trusted send's arguments.
 type reviewArgs struct {
-	Recipient   string            `json:"recipient"`
-	Message     string            `json:"message"`
-	AccountID   string            `json:"accountId"`
-	To          []string          `json:"to"`
-	CC          []string          `json:"cc"`
-	Subject     string            `json:"subject"`
-	Body        string            `json:"body"`
-	BodyFormat  string            `json:"bodyFormat"`
-	Attachments []json.RawMessage `json:"attachments"`
+	Recipient string `json:"recipient"`
+	Message   string `json:"message"`
 }
 
 // reviewed reads what will be sent: the edited arguments when the review fixed them, else the
@@ -29,79 +19,26 @@ func (d Draft) reviewed() (reviewArgs, error) {
 		raw = d.OriginalArgs
 	}
 	var args reviewArgs
-	// Additional fields (such as multipart alternatives and WhatsApp quote metadata)
-	// cannot be approved on a surface that only shows these fields. The decoder records
-	// an unknown key and still decodes the rest, so a draft kept from before the PIM split,
-	// "action" and all, shows its history in full.
+	// Additional fields (such as WhatsApp quote metadata) cannot be approved on a surface that
+	// only shows these fields. The decoder records an unknown key and still decodes the rest.
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	err := decoder.Decode(&args)
 	return args, err
 }
 
-// LegacyEmailArgs is a multiplexed send's stored arguments as Create stores the same call to
-// send_email: without "action", checked and canonicalised by MergeApprovedArgs. Fingerprint hashes
-// the bytes it is given, and jsonb hands them back in its own key order.
-func LegacyEmailArgs(stored json.RawMessage) (json.RawMessage, error) {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(stored, &fields); err != nil {
-		return nil, err
-	}
-	delete(fields, "action")
-	stripped, err := json.Marshal(fields)
-	if err != nil {
-		return nil, err
-	}
-	return MergeApprovedArgs(emailTarget, stripped, nil)
-}
-
 // InlineContent contains the fields an operator can review on a text-only card.
 type InlineContent struct {
-	Recipient, CC, Subject, Text, BodyFormat string
-	AttachmentCount                          int
-	Complete                                 bool
+	Recipient, Text string
+	Complete        bool
 }
 
-// InlineReview marks content complete only when every outbound field can be shown.
+// InlineReview marks content complete only when every outbound field can be shown, and never for
+// a draft no review can send.
 func (d Draft) InlineReview() InlineContent {
 	args, err := d.reviewed()
-	if d.Target.Recipe == "recipe:whatsapp" {
-		return InlineContent{Recipient: args.Recipient, Text: args.Message, Complete: err == nil && args.Recipient != "" && args.Message != ""}
-	}
-	format := strings.ToLower(args.BodyFormat)
-	if format == "" {
-		format = "html" // the PIM's default
-	}
 	return InlineContent{
-		Recipient: strings.Join(args.To, ", "), CC: strings.Join(args.CC, ", "), Subject: args.Subject,
-		Text: args.Body, BodyFormat: format, AttachmentCount: len(args.Attachments),
-		Complete: err == nil && d.Target == emailTarget &&
-			len(args.To) > 0 && (format == "text" || format == "html") && len(args.Attachments) == 0,
+		Recipient: args.Recipient, Text: args.Message,
+		Complete: err == nil && d.Target == whatsAppTarget && args.Recipient != "" && args.Message != "",
 	}
-}
-
-// Review is the primary recipient, subject and text used in delivery summaries.
-func (d Draft) Review() (recipient, subject, text string) {
-	content := d.InlineReview()
-	return content.Recipient, content.Subject, content.Text
-}
-
-// SendingAccount is the account an email leaves from, "" when the arguments name none: the PIM
-// then picks one itself, by the recipient's domain or else its first account.
-func (d Draft) SendingAccount() string {
-	if d.Target.Recipe == "recipe:whatsapp" {
-		return ""
-	}
-	args, _ := d.reviewed()
-	return args.AccountID
-}
-
-// Sender is the account an email leaves from, by the name the operator gave it and the address the PIM
-// reported when the draft was made; both empty when the draft names no account.
-func (d Draft) Sender() (name, address string) {
-	account := d.SendingAccount()
-	if account == "" {
-		return "", ""
-	}
-	return providerapp.AccountName(account), d.SenderAddress
 }

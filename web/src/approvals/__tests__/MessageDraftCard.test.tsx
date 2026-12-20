@@ -4,68 +4,29 @@ import '../../i18n/i18n';
 import { MessageDraftCard } from '../MessageDraftCard';
 import type { MessageDraft, ResolveMessageDraft } from '../useThreadMessageDrafts';
 
-const email: MessageDraft = {
+const whatsapp: MessageDraft = {
   id: 'draft-one',
   conversation_id: 'thread-one',
-  channel: 'email',
   status: 'pending',
-  arguments: {
-    accountId: 'account-one',
-    to: ['first@example.test'],
-    cc: ['copy@example.test'],
-    subject: 'Original subject',
-    body: 'Original body',
-    attachments: [{ name: 'fixed.pdf' }],
-  },
+  arguments: { recipient: '12345', message: 'Original message' },
   expires_at: new Date(Date.now() + 60_000).toISOString(),
 };
 
 describe('MessageDraftCard', () => {
-  // The operator asked on 2026-11-12 for the sending account's name and address, not its id.
-  it('names the sending account by its name and address', () => {
-    render(
-      <MessageDraftCard
-        draft={{ ...email, sender: { name: 'personale', address: 'someone@gmail.com' } }}
-        busy={false}
-        onResolve={vi.fn().mockResolvedValue({})}
-      />,
-    );
-    expect(screen.getByText('Account: personale <someone@gmail.com>')).toBeTruthy();
-    expect(screen.queryByText(/account-one/)).toBeNull();
-  });
-
-  it('names an account the PIM gave no address by its name alone', () => {
-    render(
-      <MessageDraftCard
-        draft={{ ...email, sender: { name: 'personale', address: '' } }}
-        busy={false}
-        onResolve={vi.fn().mockResolvedValue({})}
-      />,
-    );
-    expect(screen.getByText('Account: personale')).toBeTruthy();
-  });
-
-  it('sends exactly the edited email fields and shows the new destination', async () => {
+  it('sends exactly the edited WhatsApp fields and shows the new destination', async () => {
     const resolve = vi.fn<(input: ResolveMessageDraft) => Promise<unknown>>().mockResolvedValue({});
-    render(<MessageDraftCard draft={email} busy={false} onResolve={resolve} />);
-    expect(screen.getByText(/fixed.pdf/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('To'), { target: { value: 'edited@example.test' } });
-    fireEvent.change(screen.getByLabelText('Message body'), { target: { value: 'Edited body' } });
-    expect(screen.getByText('Send to edited@example.test')).toBeTruthy();
+    render(<MessageDraftCard draft={whatsapp} busy={false} onResolve={resolve} />);
+    fireEvent.change(screen.getByLabelText('Recipient'), { target: { value: ' 67890 ' } });
+    fireEvent.change(screen.getByLabelText('Message body'), { target: { value: 'Edited message' } });
+    expect(screen.getByText('Send to 67890')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
     await waitFor(() => {
       expect(resolve).toHaveBeenCalledWith({
-        id: email.id,
+        id: whatsapp.id,
         action: 'send',
-        overrides: {
-          to: ['edited@example.test'],
-          cc: ['copy@example.test'],
-          subject: 'Original subject',
-          body: 'Edited body',
-        },
+        overrides: { recipient: '67890', message: 'Edited message' },
       });
     });
-    expect(screen.queryByText(/undo/i)).toBeNull();
   });
 
   it('declines a WhatsApp message without submitting edited content', async () => {
@@ -73,8 +34,7 @@ describe('MessageDraftCard', () => {
     render(
       <MessageDraftCard
         draft={{
-          ...email,
-          channel: 'whatsapp',
+          ...whatsapp,
           arguments: { recipient: '12345', message: 'Original message', quoted_content: 'Prior' },
         }}
         busy={false}
@@ -84,7 +44,7 @@ describe('MessageDraftCard', () => {
     fireEvent.change(screen.getByLabelText('Recipient'), { target: { value: '67890' } });
     fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
     await waitFor(() => {
-      expect(resolve).toHaveBeenCalledWith({ id: email.id, action: 'decline' });
+      expect(resolve).toHaveBeenCalledWith({ id: whatsapp.id, action: 'decline' });
     });
   });
 
@@ -95,8 +55,7 @@ describe('MessageDraftCard', () => {
     render(
       <MessageDraftCard
         draft={{
-          ...email,
-          channel: 'whatsapp',
+          ...whatsapp,
           arguments: { recipient: '12345', message: 'Following up', ...quote },
         }}
         busy={false}
@@ -109,7 +68,7 @@ describe('MessageDraftCard', () => {
   it('does not offer another send when delivery is uncertain', () => {
     render(
       <MessageDraftCard
-        draft={{ ...email, status: 'uncertain' }}
+        draft={{ ...whatsapp, status: 'uncertain' }}
         busy={false}
         onResolve={vi.fn().mockResolvedValue({})}
       />,
@@ -121,12 +80,12 @@ describe('MessageDraftCard', () => {
   it('closes an expired review without sending', async () => {
     const resolve = vi.fn<(input: ResolveMessageDraft) => Promise<unknown>>().mockResolvedValue({});
     render(
-      <MessageDraftCard draft={{ ...email, status: 'expired' }} busy={false} onResolve={resolve} />,
+      <MessageDraftCard draft={{ ...whatsapp, status: 'expired' }} busy={false} onResolve={resolve} />,
     );
     expect(screen.queryByRole('button', { name: 'Send message' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Continue conversation' }));
     await waitFor(() => {
-      expect(resolve).toHaveBeenCalledWith({ id: email.id, action: 'decline' });
+      expect(resolve).toHaveBeenCalledWith({ id: whatsapp.id, action: 'decline' });
     });
   });
 
@@ -135,8 +94,7 @@ describe('MessageDraftCard', () => {
     render(
       <MessageDraftCard
         draft={{
-          ...email,
-          channel: 'whatsapp',
+          ...whatsapp,
           arguments: { recipient: '10000000000', message: 'Original message' },
           send_at: '2030-01-02T09:30:00Z',
         }}
@@ -149,7 +107,7 @@ describe('MessageDraftCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approve for that time' }));
     await waitFor(() => {
       expect(resolve).toHaveBeenCalledWith({
-        id: email.id,
+        id: whatsapp.id,
         action: 'send',
         overrides: { recipient: '10000000000', message: 'Edited' },
       });
@@ -160,7 +118,7 @@ describe('MessageDraftCard', () => {
     const resolve = vi.fn<(input: ResolveMessageDraft) => Promise<unknown>>().mockResolvedValue({});
     render(
       <MessageDraftCard
-        draft={{ ...email, status: 'approved', send_at: '2030-01-02T09:30:00Z' }}
+        draft={{ ...whatsapp, status: 'approved', send_at: '2030-01-02T09:30:00Z' }}
         busy={false}
         onResolve={resolve}
       />,
@@ -169,7 +127,7 @@ describe('MessageDraftCard', () => {
     expect(screen.queryByRole('button', { name: 'Approve for that time' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Continue conversation' }));
     await waitFor(() => {
-      expect(resolve).toHaveBeenCalledWith({ id: email.id, action: 'send' });
+      expect(resolve).toHaveBeenCalledWith({ id: whatsapp.id, action: 'send' });
     });
   });
 });

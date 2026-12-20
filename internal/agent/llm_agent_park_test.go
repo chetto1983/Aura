@@ -157,7 +157,7 @@ func TestReadOnlySiblingsAfterAParkRun(t *testing.T) {
 func TestDraftInAWriteBatchHoldsTheCallsAfterIt(t *testing.T) {
 	f := newParkFixture(t, false, callsRound(
 		toolCall("W", "notes_write", `{"text":"invoice ready"}`),
-		toolCall("S", "calendar__send_email", `{"to":["anna@example.com"],"subject":"Fattura","body":"In allegato."}`),
+		toolCall("S", "wa__send_message", `{"recipient":"12345","message":"In allegato."}`),
 		toolCall("A", "read_notes", readA),
 	))
 	evs := f.run(t, personCtx())
@@ -166,7 +166,7 @@ func TestDraftInAWriteBatchHoldsTheCallsAfterIt(t *testing.T) {
 	if ran := f.log.entries(); !slices.Equal(ran, []string{`notes_write {"text":"invoice ready"}`}) {
 		t.Fatalf("ran = %v, want W alone", ran)
 	}
-	if got := endOf(t, evs, "A").ResultPreview; got != heldBehindAParkedCall("calendar__send_email") {
+	if got := endOf(t, evs, "A").ResultPreview; got != heldBehindAParkedCall("wa__send_message") {
 		t.Fatalf("A's result = %q, want the held text naming the send", got)
 	}
 	if !endOf(t, evs, "A").Held || endOf(t, evs, "W").Held {
@@ -182,7 +182,7 @@ func TestDraftInAWriteBatchHoldsTheCallsAfterIt(t *testing.T) {
 func TestDraftSiblingsRun(t *testing.T) {
 	f := newParkFixture(t, false, callsRound(
 		toolCall("A", "read_notes", readA),
-		toolCall("S", "calendar__send_email", `{"to":["anna@example.com"],"subject":"Fattura","body":"In allegato."}`),
+		toolCall("S", "wa__send_message", `{"recipient":"12345","message":"In allegato."}`),
 		toolCall("B", "read_notes", readB),
 	))
 	evs := f.run(t, personCtx())
@@ -318,7 +318,7 @@ var terminalCallF = toolCall("F", terminalTool, `{"text":"Fatto."}`)
 
 func TestDraftParkWithATextResponseSiblingDropsTheTerminal(t *testing.T) {
 	f := newParkFixture(t, false, callsRound(
-		toolCall("S", "calendar__send_email", `{"to":["anna@example.com"],"subject":"Fattura","body":"In allegato."}`),
+		toolCall("S", "wa__send_message", `{"recipient":"12345","message":"In allegato."}`),
 		terminalCallF,
 	))
 	evs := f.run(t, personCtx())
@@ -337,7 +337,7 @@ func TestHostReviewParkWithATextResponseSiblingDropsTheTerminal(t *testing.T) {
 
 // P9: whether the gated call parks does not depend on where the draft sits in the batch.
 func TestDraftAndGatedWithATextResponseParkBothAndDropTheTerminal(t *testing.T) {
-	send := toolCall("S", "calendar__send_email", `{"to":["anna@example.com"],"subject":"Fattura","body":"In allegato."}`)
+	send := toolCall("S", "wa__send_message", `{"recipient":"12345","message":"In allegato."}`)
 	gated := toolCall("G", "skill_manage", gatedDeleteArgs)
 	for name, batch := range map[string][]llm.ToolCall{
 		"draft first": {send, gated, terminalCallF},

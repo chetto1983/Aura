@@ -37,8 +37,9 @@ const (
 
 // grantSubject is what a session/always grant is keyed on. Action is the verb of an
 // action-multiplexed tool and is empty for every other tool, so a grant on
-// "task cancel" never covers "task run_now" (amendment #127). The PIM names each operation
-// as its own tool, so a grant on calendar__delete_email never covers calendar__send_email.
+// "task cancel" never covers "task run_now" (amendment #127). A server that names each
+// operation as its own tool gets one grant per tool, so a grant on its delete tool never covers
+// its send tool.
 type grantSubject struct {
 	Tool   string
 	Action string

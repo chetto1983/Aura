@@ -152,23 +152,24 @@ func TestSetEnabledCanDisableAnImplicitDefaultOnRecipe(t *testing.T) {
 	withMemoryMCPRegistry(t)
 	seedMCPRegistry(t, mcp.ManagedConfig{})
 
-	if _, err := (mcpWriteAdapter{live: newTestLiveMount()}).SetEnabled(context.Background(), "admin", "calendar", false); err != nil {
-		t.Fatalf("SetEnabled(default-on calendar): %v", err)
+	if _, err := (mcpWriteAdapter{live: newTestLiveMount()}).SetEnabled(context.Background(), "admin", "whatsapp", false); err != nil {
+		t.Fatalf("SetEnabled(default-on whatsapp): %v", err)
 	}
 
-	server, ok := readMCPRegistry(t).MCPServers["calendar"]
+	server, ok := readMCPRegistry(t).MCPServers["whatsapp"]
 	if !ok {
-		t.Fatal("disabling default-on calendar did not persist an explicit override")
+		t.Fatal("disabling default-on whatsapp did not persist an explicit override")
 	}
 	if server.Enabled == nil || *server.Enabled {
-		t.Fatalf("calendar Enabled = %v, want explicit false", server.Enabled)
+		t.Fatalf("whatsapp Enabled = %v, want explicit false", server.Enabled)
 	}
 }
 
-// The lab VM's calendar, 2026-10-10: disabling then enabling the default-on recipe left an
-// explicit enabled row outside the defined "default" profile. The runnable set dropped it and
-// default-on injection deferred to the row, so the first-party keeper stopped renewing its
-// token and the board read "dial failed" once the last one expired.
+// The lab VM's calendar recipe, 2026-10-10 (whatsapp stands in since the PIM retired): disabling
+// then enabling the default-on recipe left an explicit enabled row outside the defined "default"
+// profile. The runnable set dropped it and default-on injection deferred to the row, so the
+// first-party keeper stopped renewing its token and the board read "dial failed" once the last one
+// expired.
 func TestSetEnabledPutsARecipeBackInTheRunnableSet(t *testing.T) {
 	t.Setenv("AURA_IN_CONTAINER", "1")
 	withMemoryMCPRegistry(t)
@@ -180,8 +181,8 @@ func TestSetEnabledPutsARecipeBackInTheRunnableSet(t *testing.T) {
 	})
 
 	for _, enabled := range []bool{false, true} {
-		if _, err := (mcpWriteAdapter{}).SetEnabled(context.Background(), "admin", "calendar", enabled); err != nil {
-			t.Fatalf("SetEnabled(calendar, %v): %v", enabled, err)
+		if _, err := (mcpWriteAdapter{}).SetEnabled(context.Background(), "admin", "whatsapp", enabled); err != nil {
+			t.Fatalf("SetEnabled(whatsapp, %v): %v", enabled, err)
 		}
 	}
 
@@ -189,11 +190,11 @@ func TestSetEnabledPutsARecipeBackInTheRunnableSet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("firstPartyMCPServers: %v", err)
 	}
-	if _, ok := servers["calendar"]; !ok {
-		t.Fatalf("re-enabled calendar is not kept by the first-party keeper: %v", slices.Sorted(maps.Keys(servers)))
+	if _, ok := servers["whatsapp"]; !ok {
+		t.Fatalf("re-enabled whatsapp is not kept by the first-party keeper: %v", slices.Sorted(maps.Keys(servers)))
 	}
 	if _, policies, _ := mcpRuntimeSet(); policies["linear"].URL == "" {
-		t.Fatal("re-enabling calendar dropped linear from the runnable set")
+		t.Fatal("re-enabling whatsapp dropped linear from the runnable set")
 	}
 }
 
@@ -207,8 +208,8 @@ func TestSetEnabledLeavesAnUndefinedProfileUndefined(t *testing.T) {
 	}})
 
 	for _, enabled := range []bool{false, true} {
-		if _, err := (mcpWriteAdapter{}).SetEnabled(context.Background(), "admin", "calendar", enabled); err != nil {
-			t.Fatalf("SetEnabled(calendar, %v): %v", enabled, err)
+		if _, err := (mcpWriteAdapter{}).SetEnabled(context.Background(), "admin", "whatsapp", enabled); err != nil {
+			t.Fatalf("SetEnabled(whatsapp, %v): %v", enabled, err)
 		}
 	}
 
@@ -219,7 +220,7 @@ func TestSetEnabledLeavesAnUndefinedProfileUndefined(t *testing.T) {
 	if err != nil {
 		t.Fatalf("mcpRuntimeSet: %v", err)
 	}
-	for _, name := range []string{"calendar", "linear"} {
+	for _, name := range []string{"whatsapp", "linear"} {
 		if _, ok := policies[name]; !ok {
 			t.Fatalf("%s is not runnable after the enable: %v", name, slices.Sorted(maps.Keys(policies)))
 		}

@@ -7,7 +7,6 @@ var sidecars = []struct {
 	url                      func() string
 	portEnv, container, dflt string
 }{
-	{"PIM", PIM, "AURA_PIM_MCP_PORT", "http://aura-pim-mcp:8080", "8093"},
 	{"Gofer", Gofer, "AURA_GOFER_PORT", "http://aura-gofer:8090", "8097"},
 	{"CRM", CRM, "AURA_CRM_PORT", "http://aura-crm:8080", "8098"},
 	{"Memory", Memory, "AURA_ARCADEDB_MCP_PORT", "http://aura-arcadedb-mcp:8096", "8096"},

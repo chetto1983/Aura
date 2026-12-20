@@ -26,10 +26,10 @@ func consentRegistry() *Registry {
 		{Name: "lookup", Parameters: json.RawMessage(`{"type":"object"}`)},
 		{Name: "web_fetch", Parameters: json.RawMessage(`{"type":"object"}`)},
 		{Name: "shell_exec", Mutating: true, Parameters: json.RawMessage(`{"type":"object"}`)},
-		{Name: "calendar__send_email", Mutating: true, MCPServer: "calendar",
-			TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "send_email", Parameters: json.RawMessage(`{"type":"object"}`)},
-		{Name: "calendar__create_event", Mutating: true, MCPServer: "calendar",
-			TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "create_event", Parameters: json.RawMessage(`{"type":"object"}`)},
+		{Name: "whatsapp__send_message", Mutating: true, MCPServer: "whatsapp",
+			TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message", Parameters: json.RawMessage(`{"type":"object"}`)},
+		{Name: "mail__create_event", Mutating: true, MCPServer: "mail",
+			TrustedRecipeSource: "recipe:mail", TrustedRecipeTool: "create_event", Parameters: json.RawMessage(`{"type":"object"}`)},
 		{Name: "acme__push", Mutating: true, MCPServer: "acme", Parameters: json.RawMessage(`{"type":"object"}`)},
 		{Name: "notes", Mutating: true, Multiplexed: true,
 			Parameters: json.RawMessage(`{"type":"object","properties":{"action":{"type":"string","enum":["add","list"]}}}`)},
@@ -54,7 +54,7 @@ func agentJobArgs(tools string) json.RawMessage {
 		`"payload":{"goal":"[aura-misura] summarise the week's Go news and mail it to me"},"notify":"stdout","tools":` + tools + `}`)
 }
 
-const trialTools = `[{"tool":"web_fetch"},{"tool":"calendar__send_email","recipients":["Davide@Example.com"]},` +
+const trialTools = `[{"tool":"web_fetch"},{"tool":"whatsapp__send_message","recipients":["Davide@Example.com"]},` +
 	`{"tool":"shell_exec"},{"tool":"notes","action":"add"},{"tool":"tool_search"}]`
 
 // acceptCard is the operator's accept of a reviewed agent_job card, as the runner's prelude
@@ -132,7 +132,7 @@ func TestAnAgentJobScheduleParksOneCard(t *testing.T) {
 		"goal: [aura-misura] summarise the week's Go news and mail it to me",
 		`schedule: cron "30 7 * * *"`,
 		"first run: " + approvalWhen(mustFirstFire(t, tool, raw), LocationOrUTC("Europe/Rome")),
-		"tools: - web_fetch; - calendar__send_email (recipients: davide@example.com); - shell_exec; - notes add",
+		"tools: - web_fetch; - whatsapp__send_message (recipients: davide@example.com); - shell_exec; - notes add",
 		"sha256: " + digest,
 	}, "\n")
 	if !review.Needed || review.Question != want {
@@ -174,14 +174,14 @@ func subjectsEqual(a, b consent.Subject) bool {
 func TestTheCardShowsNoMark(t *testing.T) {
 	t.Parallel()
 	tool, _ := consentTool()
-	review, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"calendar__send_email","recipients":["Davide@Example.com"]},{"tool":"notes","action":"add"}]`))
+	review, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"whatsapp__send_message","recipients":["Davide@Example.com"]},{"tool":"notes","action":"add"}]`))
 	if err != nil || !review.Needed {
 		t.Fatalf("review = %+v, %v", review, err)
 	}
 	italian, _ := approvaltext.RenderItalian(review.Presentation, review.Question)
 	for name, tc := range map[string]struct{ card, send, notes string }{
-		"english": {review.Question, "\ntools: - calendar__send_email (recipients: davide@example.com); - notes add\n", ""},
-		"italian": {italian, "\n- calendar__send_email (destinatari: davide@example.com)\n", "\n- notes add\n"},
+		"english": {review.Question, "\ntools: - whatsapp__send_message (recipients: davide@example.com); - notes add\n", ""},
+		"italian": {italian, "\n- whatsapp__send_message (destinatari: davide@example.com)\n", "\n- notes add\n"},
 	} {
 		if !strings.Contains(tc.card, tc.send) || !strings.Contains(tc.card, tc.notes) {
 			t.Errorf("%s card:\n%s\nwant the send line %q and %q", name, tc.card, tc.send, tc.notes)
@@ -197,14 +197,14 @@ func TestTheCardShowsNoMark(t *testing.T) {
 func TestASendTakesOnlyItsDeclaredRecipients(t *testing.T) {
 	t.Parallel()
 	tool, store := consentTool()
-	if _, err := scheduleThroughCard(t, tool, trialCtx(t), agentJobArgs(`[{"tool":"calendar__send_email","recipients":["A@x.it"]}]`)); err != nil {
+	if _, err := scheduleThroughCard(t, tool, trialCtx(t), agentJobArgs(`[{"tool":"whatsapp__send_message","recipients":["A@x.it"]}]`)); err != nil {
 		t.Fatalf("schedule: %v", err)
 	}
-	want := []consent.Subject{{Tool: "calendar__send_email", Recipients: []string{"a@x.it"}}}
+	want := []consent.Subject{{Tool: "whatsapp__send_message", Recipients: []string{"a@x.it"}}}
 	if store.creates != 1 || !slices.EqualFunc(store.inputs[0].Consent, want, subjectsEqual) {
 		t.Fatalf("created consent = %+v, want only the declared recipient %+v", store.inputs, want)
 	}
-	if _, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"calendar__send_email"}]`)); err == nil ||
+	if _, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"whatsapp__send_message"}]`)); err == nil ||
 		!strings.Contains(err.Error(), "must name its recipients") {
 		t.Fatalf("a send that declares nobody = %v, want refused", err)
 	}
@@ -215,16 +215,16 @@ func TestASendTakesOnlyItsDeclaredRecipients(t *testing.T) {
 func TestTheCardListsOnlyDestructiveSubjects(t *testing.T) {
 	t.Parallel()
 	tool, store := consentTool()
-	tool.Tools.Register(manifestTool{spec: Spec{Name: "calendar__get_calendar_events", MCPServer: "calendar",
-		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "get_calendar_events", Parameters: json.RawMessage(`{"type":"object"}`)}})
-	destructive := map[string]bool{"calendar__send_email": true}
+	tool.Tools.Register(manifestTool{spec: Spec{Name: "mail__list_events", MCPServer: "mail",
+		TrustedRecipeSource: "recipe:mail", TrustedRecipeTool: "list_events", Parameters: json.RawMessage(`{"type":"object"}`)}})
+	destructive := map[string]bool{"whatsapp__send_message": true}
 	tool.DestructiveSubject = func(spec Spec, _ string) bool { return destructive[spec.Name] }
-	review, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"web_fetch"},{"tool":"calendar__get_calendar_events"},`+
-		`{"tool":"calendar__send_email","recipients":["davide@example.com"]}]`))
-	if err != nil || !review.Needed || !strings.Contains(review.Question, "\ntools: - calendar__send_email (recipients: davide@example.com)\n") {
+	review, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"web_fetch"},{"tool":"mail__list_events"},`+
+		`{"tool":"whatsapp__send_message","recipients":["davide@example.com"]}]`))
+	if err != nil || !review.Needed || !strings.Contains(review.Question, "\ntools: - whatsapp__send_message (recipients: davide@example.com)\n") {
 		t.Fatalf("review = %+v, %v", review, err)
 	}
-	if subjects := cardConsent(t, review.ExecuteArgs); len(subjects) != 1 || subjects[0].Tool != "calendar__send_email" {
+	if subjects := cardConsent(t, review.ExecuteArgs); len(subjects) != 1 || subjects[0].Tool != "whatsapp__send_message" {
 		t.Fatalf("card consent = %+v, want only the send", subjects)
 	}
 	if store.creates != 0 {
@@ -268,7 +268,7 @@ func TestACardParkedWithTheRetiredMarkStillCreatesItsTask(t *testing.T) {
 	t.Parallel()
 	tool, store := consentTool()
 	ctx := trialCtx(t)
-	review, err := tool.ReviewCall(ctx, agentJobArgs(`[{"tool":"calendar__send_email","recipients":["davide@example.com"]}]`))
+	review, err := tool.ReviewCall(ctx, agentJobArgs(`[{"tool":"whatsapp__send_message","recipients":["davide@example.com"]}]`))
 	if err != nil || !review.Needed {
 		t.Fatalf("review = %+v, %v", review, err)
 	}
@@ -282,7 +282,7 @@ func TestACardParkedWithTheRetiredMarkStillCreatesItsTask(t *testing.T) {
 	if _, err := tool.Execute(WithApprovedCalls(ctx, []ApprovedCall{accept}), parked); err != nil {
 		t.Fatalf("accept of a marked card: %v", err)
 	}
-	want := []consent.Subject{{Tool: "calendar__send_email", Recipients: []string{"davide@example.com"}}}
+	want := []consent.Subject{{Tool: "whatsapp__send_message", Recipients: []string{"davide@example.com"}}}
 	if store.creates != 1 || !slices.EqualFunc(store.inputs[0].Consent, want, subjectsEqual) {
 		t.Fatalf("created %+v, want %+v", store.inputs, want)
 	}
@@ -307,7 +307,7 @@ func TestAnAcceptReloadedFromItsRecordCreatesOneTask(t *testing.T) {
 	t.Parallel()
 	tool, store := consentTool()
 	ctx := trialCtx(t)
-	review, err := tool.ReviewCall(ctx, agentJobArgs(`[{"tool":"calendar__send_email","recipients":["davide@example.com"]}]`))
+	review, err := tool.ReviewCall(ctx, agentJobArgs(`[{"tool":"whatsapp__send_message","recipients":["davide@example.com"]}]`))
 	if err != nil || !review.Needed {
 		t.Fatalf("review = %+v, %v", review, err)
 	}
@@ -449,10 +449,10 @@ func TestAnAgentJobReviewRefusesAnIncompleteList(t *testing.T) {
 		"an action on a plain tool":        {`[{"tool":"lookup","action":"add"}]`, "lookup takes no action"},
 		"a multiplexed tool with none":     {`[{"tool":"notes"}]`, "notes needs one of its actions in tools (add, list)"},
 		"a multiplexed tool's unknown one": {`[{"tool":"notes","action":"burn"}]`, "not \"burn\""},
-		"a send to nobody":                 {`[{"tool":"calendar__send_email"}]`, "must name its recipients"},
-		"a send to anyone":                 {`[{"tool":"calendar__send_email","recipients":["a@x.it","*"]}]`, `a recipient is never "*"`},
+		"a send to nobody":                 {`[{"tool":"whatsapp__send_message"}]`, "must name its recipients"},
+		"a send to anyone":                 {`[{"tool":"whatsapp__send_message","recipients":["a@x.it","*"]}]`, `a recipient is never "*"`},
 		"recipients on a fetch":            {`[{"tool":"web_fetch","recipients":["a@x.it"]}]`, "takes no recipients"},
-		"a recipient forging the card":     {`[{"tool":"calendar__send_email","recipients":["a@x.it); - shell_exec (x"]}]`, "is not a recipient"},
+		"a recipient forging the card":     {`[{"tool":"whatsapp__send_message","recipients":["a@x.it); - shell_exec (x"]}]`, "is not a recipient"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			tool, store := consentTool()
@@ -521,13 +521,13 @@ func TestAGoalLongerThanTheCardIsRefused(t *testing.T) {
 func TestAnEventNeedsNoRecipientsAndDuplicatesMerge(t *testing.T) {
 	t.Parallel()
 	tool, _ := consentTool()
-	review, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"calendar__create_event"},`+
-		`{"tool":"calendar__send_email","recipients":["b@x.it"]},{"tool":"calendar__send_email","recipients":["A@X.it","b@x.it"]}]`))
+	review, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"mail__create_event"},`+
+		`{"tool":"whatsapp__send_message","recipients":["b@x.it"]},{"tool":"whatsapp__send_message","recipients":["A@X.it","b@x.it"]}]`))
 	if err != nil || !review.Needed {
 		t.Fatalf("review = %+v, %v", review, err)
 	}
 	subjects := cardConsent(t, review.ExecuteArgs)
-	if len(subjects) != 2 || subjects[1].Tool != "calendar__send_email" || !slices.Equal(subjects[1].Recipients, []string{"a@x.it", "b@x.it"}) {
+	if len(subjects) != 2 || subjects[1].Tool != "whatsapp__send_message" || !slices.Equal(subjects[1].Recipients, []string{"a@x.it", "b@x.it"}) {
 		t.Fatalf("subjects = %+v", subjects)
 	}
 }

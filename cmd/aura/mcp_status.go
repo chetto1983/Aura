@@ -174,15 +174,6 @@ func writeRuntimeCheck(ctx context.Context, out io.Writer, name string, server m
 
 func writeRecipeChecks(ctx context.Context, out io.Writer, name string, server mcp.ManagedServer) error {
 	switch {
-	case strings.HasPrefix(server.Source, "recipe:calendar"):
-		// The PIM sidecar (forked calendar-mcp) manages its own OAuth accounts via
-		// the token-gated admin REST API the cockpit drives; Aura sets no auth env
-		// here, so the doctor reports the endpoint rather than probing env.
-		endpoint := strings.TrimSpace(server.URL)
-		if endpoint == "" {
-			endpoint = "(no endpoint)"
-		}
-		return writef(out, "%s pim sidecar: accounts managed via admin API at %s\n", name, endpoint)
 	case strings.HasPrefix(server.Source, "recipe:whatsapp"):
 		status := probeWhatsAppBridge(ctx, mcp.ServerConfig{Command: server.Command, Args: server.Args, Env: server.Env})
 		return writef(out, "%s bridge: %s\n", name, mcpmanager.RedactSecrets(status))

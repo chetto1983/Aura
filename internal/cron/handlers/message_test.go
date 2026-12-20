@@ -334,7 +334,9 @@ func TestADispatchWithoutAStartIsNotStale(t *testing.T) {
 	}
 }
 
-// The tool must be the one the draft was reviewed against: same recipe and target.
+// The tool must be the one the draft was reviewed against: same recipe and target. The retired PIM's
+// email drafts, which aura.message_drafts keeps as history, are such a target: an approved one is
+// never sent.
 func TestADifferentToolIsNotTheReviewedOne(t *testing.T) {
 	draft := approvedDraft(t)
 	draft.Target = messagedrafts.Target{Recipe: "recipe:calendar", Tool: "send_email"}

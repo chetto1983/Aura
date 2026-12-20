@@ -52,18 +52,18 @@ func seedMCPRegistry(t *testing.T, doc mcp.ManagedConfig) {
 	}
 }
 
-// withDefaultOnRecipesOff declares memory, calendar and whatsapp explicitly disabled, so
+// withDefaultOnRecipesOff declares memory and whatsapp explicitly disabled, so
 // default-on injection leaves them alone.
 //
 // A test that counts mounted servers needs this. Default-on adds memory (and, in a
-// container, calendar and whatsapp) to any document that stays silent about them, and the
+// container, whatsapp) to any document that stays silent about them, and the
 // memory recipe points at a real port — so "1/1 HTTP MCP servers reachable" quietly became
 // 2/2 on a machine that happened to be running the Aura stack. A test whose answer depends
 // on what else is listening on the box is not a test.
 func withDefaultOnRecipesOff(doc mcp.ManagedConfig) mcp.ManagedConfig {
 	next := cloneManagedConfig(doc)
 	off := false
-	for _, name := range []string{"memory", "calendar", "whatsapp"} {
+	for _, name := range []string{"memory", "whatsapp"} {
 		if _, declared := next.MCPServers[name]; declared {
 			continue
 		}

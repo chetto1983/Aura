@@ -191,7 +191,7 @@ func (a *LlmAgent) toolResultEvent(ic InvocationContext, spanID [8]byte, run too
 		if p, ok := a.deriveDisplay(display.PreviewInput{
 			ToolCallID: run.ToolCallID, ToolName: run.ToolName,
 			Arguments: run.Arguments, ResultPreview: rawPreview,
-			TrustedMCP: display.TrustedMCPFromMeta(resultMeta, run.ToolName, run.Arguments),
+			TrustedMCP: display.TrustedMCPFromMeta(resultMeta, run.ToolName),
 		}); ok {
 			ev.Actions.Display = p
 		}

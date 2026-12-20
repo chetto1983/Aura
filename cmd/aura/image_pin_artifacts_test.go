@@ -259,8 +259,8 @@ func isPinnedImage(ref string) bool {
 }
 
 // The fork's main reached appliances on 2026-11-23 before the Aura release that matched it,
-// because the PIM rode a moving tag. It is one immutable sha now, and every script and CI job
-// that runs a PIM runs that same sha -- an image tested is the image shipped.
+// because the PIM rode a moving tag. compose.yaml runs it at one immutable sha until the PIM's
+// service goes; no script or CI job starts a PIM any more.
 func TestThePIMImageIsPinnedEverywhere(t *testing.T) {
 	root := repoRootForTest(t)
 	compose := readProjectFile(t, root, "compose.yaml")
@@ -272,26 +272,9 @@ func TestThePIMImageIsPinnedEverywhere(t *testing.T) {
 	if !regexp.MustCompile(`^ghcr\.io/chetto1983/aura-pim-mcp:[0-9a-f]{40}$`).MatchString(ref) {
 		t.Fatalf("compose.yaml runs the PIM as %q, want ghcr.io/chetto1983/aura-pim-mcp:<40-hex sha>", ref)
 	}
-	// Every reference counts, not just one per file: ci.yml starts the PIM in several jobs, and
-	// a job left on another sha would otherwise pass as long as one job named the pin.
-	published := regexp.MustCompile(`ghcr\.io/chetto1983/aura-pim-mcp[:@][^\s"'}]+`)
-	for _, rel := range []string{
-		".github/workflows/ci.yml", "scripts/mcp_live_integration.sh", "scripts/pim_mail_e2e.sh",
-		".claude/skills/aura-model-in-the-loop/pim_up.sh",
-	} {
-		contents := readProjectFile(t, root, rel)
-		if !strings.Contains(contents, ref) {
-			t.Errorf("%s does not name the pinned PIM image %s", rel, ref)
-		}
-		for _, used := range published.FindAllString(contents, -1) {
-			if used != ref {
-				t.Errorf("%s runs the PIM as %s, not the pinned %s", rel, used, ref)
-			}
-		}
-		for _, moving := range []string{"aura-pim-mcp:latest", "aura-pim-mcp:sidecar"} {
-			if strings.Contains(contents, moving) {
-				t.Errorf("%s runs the PIM on the moving tag %s", rel, moving)
-			}
+	for _, rel := range []string{".github/workflows/ci.yml", "scripts/mcp_live_integration.sh"} {
+		if strings.Contains(readProjectFile(t, root, rel), "aura-pim-mcp") {
+			t.Errorf("%s still starts the retired PIM", rel)
 		}
 	}
 }

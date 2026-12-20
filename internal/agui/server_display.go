@@ -359,7 +359,7 @@ func previewInputsByCallIDWithFacts(hist []llm.Message, conversationID string, f
 	}
 	for id, fact := range matchingEndFacts(inputs, conversationID, facts) {
 		in := inputs[id]
-		in.TrustedMCP = display.TrustedMCPFromMeta(fact.Meta, in.ToolName, in.Arguments)
+		in.TrustedMCP = display.TrustedMCPFromMeta(fact.Meta, in.ToolName)
 		inputs[id] = in
 	}
 	return inputs

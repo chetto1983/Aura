@@ -233,9 +233,9 @@ var allowedAttributeValues = map[AttributeKey]map[string]struct{}{
 		"healthy", "unhealthy", "none", ValueOther,
 	),
 	AttributeContainer: finiteSet(append(slices.Clone(composeServices), ValueOther)...),
-	// server keeps Aura's four own sidecars by name. Every other server, the CRM and browser
+	// server keeps Aura's three own sidecars by name. Every other server, the CRM and browser
 	// recipes included, is other: an operator names what they install.
-	AttributeServer: finiteSet("memory", "calendar", "whatsapp", "mail", ValueOther),
+	AttributeServer: finiteSet("memory", "whatsapp", "mail", ValueOther),
 }
 
 // composeServices are the services compose.yaml declares; a test holds the two equal. The

@@ -9,7 +9,6 @@ import (
 func TestFirstPartyRecipeAcceptsEveryShippedSidecar(t *testing.T) {
 	t.Setenv("AURA_ARCADEDB_MCP_PORT", "")
 	t.Setenv("AURA_WHATSAPP_MCP_PORT", "")
-	t.Setenv("AURA_PIM_MCP_PORT", "")
 	t.Setenv("AURA_GOFER_PORT", "")
 	t.Setenv("AURA_CRM_PORT", "")
 	// Every sidecar the catalog ships is first-party. The browser recipe is not a sidecar:
@@ -22,7 +21,7 @@ func TestFirstPartyRecipeAcceptsEveryShippedSidecar(t *testing.T) {
 			t.Errorf("FirstPartyRecipe(%q) = true for a recipe with no sidecar to grant", entry.Name)
 		}
 	}
-	if len(sidecars) != 5 {
+	if len(sidecars) != 4 {
 		t.Fatalf("catalog has %d sidecars; the first-party set is meant to be all of them", len(sidecars))
 	}
 	for _, entry := range sidecars {

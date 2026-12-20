@@ -1,12 +1,11 @@
 // Package messagedrafts validates the exact arguments an operator reviews before
-// a trusted PIM or WhatsApp send. No model-supplied field can widen the target.
+// a trusted WhatsApp send. No model-supplied field can widen the target.
 package messagedrafts
 
 import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/mail"
 	"slices"
 	"strings"
 
@@ -25,35 +24,22 @@ var ErrInvalidArgs = errInvalidDraftArgs
 
 // Target is host-owned provenance, copied from the trusted managed recipe after
 // the bridge has selected the exact server tool. The client never supplies it.
-// Action is empty for every target made since the PIM split its tools; it still
-// carries "send_email" on drafts stored in the multiplexed shape, which the
-// message_drafts CHECK keeps (migration 0158) and no send accepts.
+// Action is empty on every target a send accepts. aura.message_drafts keeps the email
+// drafts of the retired PIM as history, some with the multiplexed calendar tool's
+// "send_email" action (migration 0158); no send, edit or review accepts them.
 type Target struct {
 	Recipe string
 	Tool   string
 	Action string
 }
 
-var (
-	emailTarget       = Target{Recipe: "recipe:calendar", Tool: "send_email"}
-	legacyEmailTarget = Target{Recipe: "recipe:calendar", Tool: "calendar", Action: "send_email"}
-	whatsAppTarget    = Target{Recipe: "recipe:whatsapp", Tool: "send_message"}
-)
-
-// EmailTarget is the PIM's send_email tool, the target of every email draft.
-func EmailTarget() Target { return emailTarget }
-
-// LegacyEmailTarget is the multiplexed calendar tool's send_email action, the target email drafts
-// stored before the PIM split its tools. Resolved drafts keep it as history.
-func LegacyEmailTarget() Target { return legacyEmailTarget }
+var whatsAppTarget = Target{Recipe: "recipe:whatsapp", Tool: "send_message"}
 
 // TrustedOutboundTarget matches only the managed bridge's host-owned recipe and
 // raw MCP tool identity. The registered name may be truncated with a hash.
 func TrustedOutboundTarget(spec tools.Spec) (Target, bool) {
-	for _, target := range []Target{emailTarget, whatsAppTarget} {
-		if spec.TrustedRecipeSource == target.Recipe && spec.TrustedRecipeTool == target.Tool {
-			return target, true
-		}
+	if spec.TrustedRecipeSource == whatsAppTarget.Recipe && spec.TrustedRecipeTool == whatsAppTarget.Tool {
+		return whatsAppTarget, true
 	}
 	return Target{}, false
 }
@@ -73,15 +59,10 @@ func MergeApprovedArgs(target Target, original, overrides json.RawMessage) (json
 	if err != nil {
 		return nil, err
 	}
-	var allowedOriginal map[string]bool
-	switch target {
-	case emailTarget:
-		allowedOriginal = fieldSet("accountId", "to", "cc", "subject", "body", "bodyFormat", "textBody", "htmlBody", "attachments")
-	case whatsAppTarget:
-		allowedOriginal = fieldSet("recipient", "message", "quoted_message_id", "quoted_sender_jid", "quoted_content")
-	default:
+	if target != whatsAppTarget {
 		return nil, errInvalidDraftArgs
 	}
+	allowedOriginal := fieldSet("recipient", "message", "quoted_message_id", "quoted_sender_jid", "quoted_content")
 	editable := fieldSet(editableFields(target)...)
 	if err := rejectUnknownFields(base, allowedOriginal); err != nil {
 		return nil, err
@@ -92,11 +73,7 @@ func MergeApprovedArgs(target Target, original, overrides json.RawMessage) (json
 		}
 		base[key] = value
 	}
-	if target == emailTarget {
-		if err := validateEmail(base, edits); err != nil {
-			return nil, err
-		}
-	} else if err := validateWhatsApp(base); err != nil {
+	if err := validateWhatsApp(base); err != nil {
 		return nil, err
 	}
 	out, err := json.Marshal(base)
@@ -142,7 +119,7 @@ func fieldSet(names ...string) map[string]bool {
 }
 
 // strictObject rejects keys that read as one at every depth, including fixed
-// attachment and quote metadata, so the review UI and the sidecar cannot disagree
+// quote metadata, so the review UI and the sidecar cannot disagree
 // over a last-key-wins interpretation; it also rejects trailing JSON values and
 // text or numbers the draft's jsonb column cannot store (storedjson.Check). The
 // refusal says what to change; it names keys, never values.
@@ -158,93 +135,6 @@ func strictObject(raw json.RawMessage) (map[string]json.RawMessage, error) {
 		return nil, errInvalidDraftArgs
 	}
 	return object, nil
-}
-
-func validateEmail(base, edits map[string]json.RawMessage) error {
-	if _, err := emailList(base, "to", true); err != nil {
-		return err
-	}
-	if _, err := emailList(base, "cc", false); err != nil {
-		return err
-	}
-	subject, err := requiredString(base, "subject", 998)
-	if err != nil {
-		return err
-	}
-	if strings.ContainsAny(subject, "\r\n") {
-		return fieldError("subject", "must be one line")
-	}
-	if err := optionalString(base, "accountId", 256); err != nil {
-		return err
-	}
-	format := "html"
-	if value, ok := base["bodyFormat"]; ok {
-		err := json.Unmarshal(value, &format)
-		format = strings.ToLower(format)
-		if err != nil || (format != "html" && format != "text" && format != "multipart") {
-			return fieldError("bodyFormat", `must be "html", "text" or "multipart"`)
-		}
-	}
-	for _, field := range []string{"body", "textBody", "htmlBody"} {
-		if err := optionalString(base, field, 64*1024); err != nil {
-			return err
-		}
-	}
-	if format == "multipart" {
-		if _, edited := edits["body"]; edited {
-			return errInvalidDraftArgs // the sidecar ignores body for multipart
-		}
-		if _, err := requiredString(base, "textBody", 64*1024); err != nil {
-			return err
-		}
-		if _, err := requiredString(base, "htmlBody", 64*1024); err != nil {
-			return err
-		}
-	} else if _, edited := edits["textBody"]; edited {
-		return errInvalidDraftArgs
-	} else if _, edited := edits["htmlBody"]; edited {
-		return errInvalidDraftArgs
-	}
-	if attachments, ok := base["attachments"]; ok {
-		var items []map[string]json.RawMessage
-		invalid := fieldError("attachments", "must be a list of at most 20 objects with only name, contentType, base64Content and attachmentId")
-		if json.Unmarshal(attachments, &items) != nil || len(items) > 20 {
-			return invalid
-		}
-		attachmentFields := fieldSet("name", "contentType", "base64Content", "attachmentId")
-		for _, item := range items {
-			if item == nil {
-				return invalid
-			}
-			for key := range item {
-				if !attachmentFields[key] {
-					return invalid
-				}
-			}
-		}
-	}
-	return nil
-}
-
-func emailList(base map[string]json.RawMessage, key string, required bool) ([]string, error) {
-	raw, ok := base[key]
-	if !ok {
-		if required {
-			return nil, fieldError(key, "is required")
-		}
-		return nil, nil
-	}
-	var addresses []string
-	if json.Unmarshal(raw, &addresses) != nil || len(addresses) > 50 || (required && len(addresses) == 0) {
-		return nil, fieldError(key, "must be a list of 1 to 50 email addresses")
-	}
-	for _, address := range addresses {
-		parsed, err := mail.ParseAddress(address)
-		if err != nil || parsed.Address != address || len(address) > 320 || strings.ContainsAny(address, "\r\n") {
-			return nil, fieldError(key, "must hold bare email addresses, such as name@example.com")
-		}
-	}
-	return addresses, nil
 }
 
 func validateWhatsApp(base map[string]json.RawMessage) error {

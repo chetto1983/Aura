@@ -94,7 +94,7 @@ func TestManagedConfigProfileMembership(t *testing.T) {
 			"work": {Servers: []string{"calendar", "mail"}},
 		},
 		MCPServers: map[string]ManagedServer{
-			"calendar": {Command: "calendar-mcp", Source: "recipe:calendar"},
+			"calendar": {Command: "calendar-mcp", Source: "recipe:crm"},
 			"mail":     {Command: "mail-mcp", Source: "recipe:mail"},
 			"other":    {Command: "other-mcp", Source: "recipe:other"},
 		},

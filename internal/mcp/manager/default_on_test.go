@@ -49,83 +49,35 @@ func TestMemoryDefaultOn(t *testing.T) {
 	}
 }
 
-// These four cover the container default-on semantics. They used to run against the
-// calculator recipe, which is retired (see BuiltInCatalog); calendar carries
-// them now because it is the other in-container default-on whose sidecar ships in the same
-// compose file. The semantics under test are the recipe-independent part: default-on
-// injects, an explicit disable still wins, an env override still wins, and an
-// operator-customized row is never overwritten.
-
-// TestCalendarContainerDefaultOn proves the Aura appliance mounts the calendar recipe by
-// default in-container, without requiring a prior `aura mcp install calendar`.
-func TestCalendarContainerDefaultOn(t *testing.T) {
-	clearMCPEnv(t)
-	t.Setenv("AURA_IN_CONTAINER", "1")
-
-	policies := runtimePolicies(t, mcp.ManagedConfig{})
-	got, ok := policies["calendar"]
-	if !ok {
-		t.Fatalf("MCPPolicies missing calendar in Aura container: %#v", policies)
-	}
-	want, ok := LookupCatalog("calendar")
-	if !ok {
-		t.Fatal("LookupCatalog(\"calendar\") not found")
-	}
-	if !reflect.DeepEqual(got, want.Server) {
-		t.Fatalf("calendar policy = %#v, want LookupCatalog(\"calendar\").Server %#v", got, want.Server)
-	}
-}
-
-func TestCalendarDefaultOn_RespectsDisable(t *testing.T) {
-	clearMCPEnv(t)
-	t.Setenv("AURA_IN_CONTAINER", "1")
-
-	disabled := false
-	doc := mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{
-		"calendar": {
-			Type:    mcp.ServerTypeStreamableHTTP,
-			URL:     "http://aura-pim-mcp:8080/",
-			Source:  "recipe:calendar",
-			Enabled: &disabled,
-			Trust:   mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
-		},
-	}}
-
-	policies := runtimePolicies(t, doc)
-	if _, ok := policies["calendar"]; ok {
-		t.Fatalf("calendar mounted despite explicit disable: %#v", policies)
-	}
-}
-
-// TestCalendarContainerDefaultOn_RespectsExplicitInstall proves an operator-customized
-// calendar entry wins in-container — the default-on inject sees the existing managed/policy
+// TestWhatsAppContainerDefaultOn_RespectsExplicitInstall proves an operator-customized
+// whatsapp entry wins in-container — the default-on inject sees the existing managed/policy
 // row and does not overwrite the custom URL.
-func TestCalendarContainerDefaultOn_RespectsExplicitInstall(t *testing.T) {
+func TestWhatsAppContainerDefaultOn_RespectsExplicitInstall(t *testing.T) {
 	clearMCPEnv(t)
 	t.Setenv("AURA_IN_CONTAINER", "1")
 
 	doc := mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{
-		"calendar": {
+		"whatsapp": {
 			Type:   mcp.ServerTypeStreamableHTTP,
-			URL:    "http://operator-pim:9999/custom/",
-			Source: "recipe:calendar",
+			URL:    "http://operator-whatsapp:9999/custom/",
+			Source: "recipe:whatsapp",
 			Trust:  mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
 		},
 	}}
 
 	policies := runtimePolicies(t, doc)
-	got, ok := policies["calendar"]
+	got, ok := policies["whatsapp"]
 	if !ok {
-		t.Fatalf("explicit calendar install not mounted: %#v", policies)
+		t.Fatalf("explicit whatsapp install not mounted: %#v", policies)
 	}
-	if got.URL != "http://operator-pim:9999/custom/" {
-		t.Fatalf("calendar URL = %q, want the operator-customized one (explicit wins)", got.URL)
+	if got.URL != "http://operator-whatsapp:9999/custom/" {
+		t.Fatalf("whatsapp URL = %q, want the operator-customized one (explicit wins)", got.URL)
 	}
 }
 
 func TestAuraOwnedRecipesUseTheGenericRemoteOAuthPath(t *testing.T) {
 	clearMCPEnv(t)
-	for _, name := range []string{"calendar", "crm", "mail", "memory", "whatsapp"} {
+	for _, name := range []string{"crm", "mail", "memory", "whatsapp"} {
 		recipe, ok := LookupCatalog(name)
 		if !ok {
 			t.Fatalf("LookupCatalog(%q) not found", name)
@@ -248,18 +200,18 @@ func TestMemoryDefaultOn_RespectsProfileExclusion(t *testing.T) {
 	}
 }
 
-// TestSidecarRecipesContainerDefaultOn proves the appliance mounts calendar and whatsapp
+// TestSidecarRecipesContainerDefaultOn proves the appliance mounts whatsapp and the CRM
 // out of the box, like calculator and memory already did.
 //
 // The regression it guards was invisible from the operator's seat: the cockpit's Connect
 // panel pairs the device — scan the QR, WhatsApp reports linked — but pairing is not
 // mounting, and nothing in that flow ran `aura mcp install whatsapp`. A live appliance sat
 // with `paired: true` on the bridge and ZERO WhatsApp tools in the agent, with no error on
-// either side to explain it. Calendar had the identical gap, and so did the CRM on 2026-12-07:
+// either side to explain it. The calendar PIM had the identical gap, and so did the CRM on 2026-12-07:
 // aura-crm healthy, no crm tools, the cockpit's CRM "not installed".
 func TestSidecarRecipesContainerDefaultOn(t *testing.T) {
 	// The Craft servers ship in the box image every identity runs, as agent-browser does.
-	for _, name := range append([]string{"calendar", "whatsapp", "crm"}, mcp.CraftServers...) {
+	for _, name := range append([]string{"whatsapp", "crm"}, mcp.CraftServers...) {
 		t.Run(name, func(t *testing.T) {
 			clearMCPEnv(t)
 			t.Setenv("AURA_IN_CONTAINER", "1")
@@ -288,7 +240,7 @@ func TestSidecarRecipesNotDefaultOnOutsideContainer(t *testing.T) {
 	t.Setenv("AURA_IN_CONTAINER", "")
 
 	policies := runtimePolicies(t, mcp.ManagedConfig{})
-	for _, name := range []string{"calendar", "whatsapp", "crm", MailServerName, "calculator"} {
+	for _, name := range []string{"whatsapp", "crm", MailServerName, "calculator"} {
 		if _, ok := policies[name]; ok {
 			t.Fatalf("%s default-on outside the container: %#v", name, policies)
 		}
@@ -299,8 +251,8 @@ func TestSidecarRecipesNotDefaultOnOutsideContainer(t *testing.T) {
 	}
 }
 
-// Gofer is the agent's mail: the appliance mounts it out of the box, next to the PIM until
-// the PIM retires.
+// Gofer is the agent's mail, calendar and contacts: the appliance mounts it out of the box,
+// and the retired calendar PIM is no longer mounted next to it.
 func TestMailDefaultOnInContainer(t *testing.T) {
 	clearMCPEnv(t)
 	t.Setenv("AURA_IN_CONTAINER", "1")
@@ -313,8 +265,8 @@ func TestMailDefaultOnInContainer(t *testing.T) {
 	if got, ok := policies[MailServerName]; !ok || !reflect.DeepEqual(got, want.Server) {
 		t.Fatalf("mail policy = %#v (present %v), want LookupCatalog(%q).Server %#v", got, ok, MailServerName, want.Server)
 	}
-	if _, ok := policies["calendar"]; !ok {
-		t.Fatalf("calendar missing next to mail: %#v", policies)
+	if _, ok := policies["calendar"]; ok {
+		t.Fatalf("the retired calendar recipe is still mounted next to mail: %#v", policies)
 	}
 }
 

@@ -1,8 +1,8 @@
 // Package sidecarurl says where Aura reaches each first-party sidecar: its Compose name inside the
 // appliance (AURA_IN_CONTAINER=1), its loopback publish for a native Aura process. The MCP manager
 // mounts the sidecars at these addresses and config defaults the Settings relays to them, so the
-// two cannot disagree: a fixed Compose default in config once left a native Aura with a calendar
-// that mounted and a mail relay with no host to dial (CI run 45864462788).
+// two cannot disagree: a fixed Compose default in config once left a native Aura with a sidecar
+// that mounted and a relay to it with no host to dial (CI run 45864462788).
 package sidecarurl
 
 import (
@@ -25,10 +25,6 @@ func base(containerURL, portEnv, defaultPort string) string {
 	}
 	return "http://127.0.0.1:" + port
 }
-
-// PIM is aura-pim-mcp's base, for MCP at its root and its /admin REST API (AURA_PIM_MCP_PORT,
-// default 8093).
-func PIM() string { return base("http://aura-pim-mcp:8080", "AURA_PIM_MCP_PORT", "8093") }
 
 // Gofer is the managed Gofer mail sidecar's base, which serves MCP at /mcp (AURA_GOFER_PORT,
 // default 8097).

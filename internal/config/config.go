@@ -222,7 +222,7 @@ type Config struct {
 	AuthulaRateLimitMax     int    // AURA_AUTHULA_RATE_LIMIT_MAX — credential attempts per minute before Authula throttles (default 30)
 
 	// GoferAdminSecret is AURA_GOFER_ADMIN_SECRET, the shared secret of Gofer's instance routes,
-	// where Aura hands over the PIM provider apps. Empty: nothing is handed over.
+	// where Aura hands over the provider apps. Empty: nothing is handed over.
 	GoferAdminSecret string
 
 	// ServeShutdownGraceSec bounds the in-flight turn drain on a SIGTERM/SIGINT

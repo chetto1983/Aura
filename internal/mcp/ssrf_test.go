@@ -190,7 +190,7 @@ func TestStrictManagedEgressAllowsOnlyExactTrustedRecipeAuthority(t *testing.T) 
 	server := ManagedServer{
 		Type:   ServerTypeStreamableHTTP,
 		URL:    "http://sidecar.test:8080/mcp/",
-		Source: "recipe:calendar",
+		Source: "recipe:whatsapp",
 		Trust:  ManagedTrust{Class: TrustTrustedRecipe},
 	}
 	policy := EgressPolicyForManagedServer(true, server)

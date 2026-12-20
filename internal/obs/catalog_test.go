@@ -151,10 +151,10 @@ func TestCatalogBoundsContainerHealthLabels(t *testing.T) {
 	}
 }
 
-// FoldAttribute keeps a value only on an exact match. The server label carries Aura's four own
+// FoldAttribute keeps a value only on an exact match. The server label carries Aura's three own
 // sidecars by name and folds every other server, which an operator names, to other; the CRM
-// and browser recipes are Aura's too, but the label's set is the four the reconnect metric was
-// specified with. The container label carries the Compose service, never the container name.
+// and browser recipes are Aura's too, but the label's set is the reconnect metric's, less the
+// retired calendar. The container label carries the Compose service, never the container name.
 func TestFoldAttribute(t *testing.T) {
 	for _, tc := range []struct {
 		key         AttributeKey
@@ -162,8 +162,8 @@ func TestFoldAttribute(t *testing.T) {
 	}{
 		{
 			key:   AttributeServer,
-			kept:  []string{"memory", "calendar", "whatsapp", "mail"},
-			other: []string{"crm", "browser", "linear", "Memory", "memory ", "", "../secret"},
+			kept:  []string{"memory", "whatsapp", "mail"},
+			other: []string{"calendar", "crm", "browser", "linear", "Memory", "memory ", "", "../secret"},
 		},
 		{
 			key:   AttributeContainer,

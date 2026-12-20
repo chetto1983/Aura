@@ -145,9 +145,9 @@ func TestAToolTheCraftTableDoesNotKnowFailsClosed(t *testing.T) {
 // The other recipes still honour a server's destructive hint.
 func TestOtherRecipesStillHonourADestructiveHint(t *testing.T) {
 	yes := true
-	_, destructive := mcpToolRisk(bridgePolicy{recipeSource: calendarRecipeSource}, mustTool("list_accounts", "", nil, &sdkmcp.ToolAnnotations{DestructiveHint: &yes}))
+	_, destructive := mcpToolRisk(bridgePolicy{recipeSource: whatsAppRecipeSource}, mustTool("list_chats", "", nil, &sdkmcp.ToolAnnotations{DestructiveHint: &yes}))
 	if !destructive {
-		t.Fatal("a calendar tool declared destructive was not")
+		t.Fatal("a whatsapp tool declared destructive was not")
 	}
 }
 

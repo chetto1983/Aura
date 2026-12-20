@@ -17,27 +17,27 @@ import (
 )
 
 // `aura mcp install <recipe>` must write the catalog row verbatim. This ran against the
-// calculator until that recipe was retired (see mcpmanager.BuiltInCatalog); calendar is the
-// stand-in, and the assertion is now against LookupCatalog rather than a copied literal —
+// calculator, then the calendar, until those recipes were retired (see
+// mcpmanager.BuiltInCatalog); whatsapp is the stand-in, and the assertion is now against LookupCatalog rather than a copied literal —
 // the old hardcoded arg string went stale on the first legitimate bump.
 func TestMCPInstallWritesRecipeVerbatim(t *testing.T) {
 	withMemoryMCPRegistry(t)
 
 	var out bytes.Buffer
-	if err := runMCPCommand(context.Background(), nil, []string{"install", "calendar"}, &out); err != nil {
-		t.Fatalf("mcp install calendar: %v", err)
+	if err := runMCPCommand(context.Background(), nil, []string{"install", "whatsapp"}, &out); err != nil {
+		t.Fatalf("mcp install whatsapp: %v", err)
 	}
 
 	doc := readMCPRegistry(t)
-	want, ok := mcpmanager.LookupCatalog("calendar")
+	want, ok := mcpmanager.LookupCatalog("whatsapp")
 	if !ok {
-		t.Fatal("LookupCatalog(\"calendar\") not found")
+		t.Fatal("LookupCatalog(\"whatsapp\") not found")
 	}
-	got := doc.MCPServers["calendar"]
+	got := doc.MCPServers["whatsapp"]
 	if got.URL != want.Server.URL || got.Type != want.Server.Type || got.Source != want.Server.Source {
-		t.Fatalf("calendar row = %#v, want the catalog recipe %#v", got, want.Server)
+		t.Fatalf("whatsapp row = %#v, want the catalog recipe %#v", got, want.Server)
 	}
-	if !strings.Contains(out.String(), "ok: installed calendar") {
+	if !strings.Contains(out.String(), "ok: installed whatsapp") {
 		t.Fatalf("install output missing success line:\n%s", out.String())
 	}
 }
@@ -103,15 +103,14 @@ func TestParseMCPInstallArgs(t *testing.T) {
 func TestMCPRecipesListsBuiltins(t *testing.T) {
 	withMemoryMCPRegistry(t)
 	t.Setenv("AURA_AGENT_MEMORY_MCP_PORT", "") // literal-8091 assertion below; a sourced .env must not skew it (WR-06)
-	t.Setenv("AURA_PIM_MCP_PORT", "")          // literal-8093 calendar assertion below (WR-06)
+	t.Setenv("AURA_WHATSAPP_MCP_PORT", "")     // literal-8092 whatsapp assertion below (WR-06)
 
 	var out bytes.Buffer
 	if err := runMCPCommand(context.Background(), nil, []string{"recipes"}, &out); err != nil {
 		t.Fatalf("mcp recipes: %v", err)
 	}
 	got := out.String()
-	// mail retired — the calendar PIM sidecar subsumes it.
-	for _, want := range []string{"whatsapp", "calendar", "memory", "trusted_recipe"} {
+	for _, want := range []string{"whatsapp", "mail", "memory", "trusted_recipe"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("recipes output missing %q:\n%s", want, got)
 		}
@@ -127,8 +126,8 @@ func TestMCPRecipesListsBuiltins(t *testing.T) {
 		t.Fatalf("mcp recipes --json: %v", err)
 	}
 	got = out.String()
-	if !strings.Contains(got, `"name":"calendar"`) || !strings.Contains(got, `"http://127.0.0.1:8093/"`) {
-		t.Fatalf("recipes json missing calendar streamable-http recipe:\n%s", got)
+	if !strings.Contains(got, `"name":"whatsapp"`) || !strings.Contains(got, `"http://127.0.0.1:8092/mcp/"`) {
+		t.Fatalf("recipes json missing whatsapp streamable-http recipe:\n%s", got)
 	}
 	if !strings.Contains(got, `"name":"memory"`) || !strings.Contains(got, `"http://127.0.0.1:8096/mcp/"`) {
 		t.Fatalf("recipes json missing memory streamable-http recipe:\n%s", got)
@@ -184,24 +183,24 @@ func TestMCPProfileCommands(t *testing.T) {
 		t.Fatalf("profile use: %v", err)
 	}
 	out.Reset()
-	if err := runMCPCommand(context.Background(), nil, []string{"install", "calendar"}, &out); err != nil {
-		t.Fatalf("install calendar: %v", err)
+	if err := runMCPCommand(context.Background(), nil, []string{"install", "whatsapp"}, &out); err != nil {
+		t.Fatalf("install whatsapp: %v", err)
 	}
 	doc := readMCPRegistry(t)
 	if doc.ActiveProfileName() != "work" {
 		t.Fatalf("active profile = %q, want work", doc.ActiveProfileName())
 	}
-	if got := doc.ProfileServerNames("work"); !containsString(got, "calendar") {
-		t.Fatalf("work profile missing calendar: %#v", got)
+	if got := doc.ProfileServerNames("work"); !containsString(got, "whatsapp") {
+		t.Fatalf("work profile missing whatsapp: %#v", got)
 	}
 
 	out.Reset()
-	if err := runMCPCommand(context.Background(), nil, []string{"profile", "remove", "work", "calendar"}, &out); err != nil {
+	if err := runMCPCommand(context.Background(), nil, []string{"profile", "remove", "work", "whatsapp"}, &out); err != nil {
 		t.Fatalf("profile remove: %v", err)
 	}
 	doc = readMCPRegistry(t)
-	if got := doc.ProfileServerNames("work"); containsString(got, "calendar") {
-		t.Fatalf("work profile still has calendar: %#v", got)
+	if got := doc.ProfileServerNames("work"); containsString(got, "whatsapp") {
+		t.Fatalf("work profile still has whatsapp: %#v", got)
 	}
 }
 
@@ -319,25 +318,20 @@ func TestMCPStatusShowsLifecycleWithoutPolicyColumns(t *testing.T) {
 	}
 }
 
-func TestMCPDoctorAllChecksCalendarRecipe(t *testing.T) {
+func TestMCPDoctorAllLiveDialsAnHTTPRecipe(t *testing.T) {
 	withMemoryMCPRegistry(t)
-	// F-046 fix (38-06): the calendar PIM sidecar is an HTTP recipe — writeRuntimeCheck
-	// now LIVE-DIALS its configured URL via mcp.ProbeServer instead of the old
-	// false-healthy "http endpoint configured" short-circuit, so a dead/typoed endpoint
-	// reports "runtime missing" here. The URL is deliberately port 0 (guaranteed refused,
-	// never a real listener — probe_test.go's own dead-endpoint fixture uses the same
-	// shape), NOT the doc-literal 8093 the pre-fix version used: 8093 is the calendar
-	// sidecar's REAL default port (AURA_PIM_MCP_PORT), which can legitimately have a live
-	// service bound to it on a dev box running the actual sidecar, making the "dead
-	// endpoint" assumption non-deterministic. This test previously asserted the pre-fix
-	// buggy string; it is deliberately rewritten to the fixed behavior (CLAUDE.md: never
-	// modify a test to pass unless it encodes the bug being fixed — this one does). The
-	// admin-managed-accounts note (writeRecipeChecks) is unaffected and still fires.
+	// F-046 fix (38-06): writeRuntimeCheck LIVE-DIALS an HTTP recipe's configured URL via
+	// mcp.ProbeServer instead of the old false-healthy "http endpoint configured"
+	// short-circuit, so a dead/typoed endpoint reports "runtime missing" here. The URL is
+	// deliberately port 0 (guaranteed refused, never a real listener — probe_test.go's own
+	// dead-endpoint fixture uses the same shape), never a sidecar's real default port, which a
+	// dev box running the sidecar can legitimately have bound. This ran against the calendar
+	// recipe until the PIM retired on 2026-12-20.
 	doc := mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{
-		"calendar": {
+		mcpmanager.MailServerName: {
 			Type:   mcp.ServerTypeStreamableHTTP,
 			URL:    "http://127.0.0.1:0/",
-			Source: "recipe:calendar",
+			Source: mcp.SourceRecipeMail,
 			Trust:  mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
 		},
 	}}
@@ -352,8 +346,7 @@ func TestMCPDoctorAllChecksCalendarRecipe(t *testing.T) {
 		t.Fatalf("doctor --all still uses the F-046 false-healthy short-circuit:\n%s", got)
 	}
 	for _, want := range []string{
-		"calendar: runtime missing http://127.0.0.1:0/",
-		"calendar pim sidecar: accounts managed via admin API at http://127.0.0.1:0/",
+		"mail: runtime missing http://127.0.0.1:0/",
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("doctor --all missing %q:\n%s", want, got)
@@ -427,19 +420,20 @@ func TestMCPManagerMockE2EProfileRecipeBlockedAndTools(t *testing.T) {
 	var out bytes.Buffer
 	// Install a real recipe purely to inherit trusted_recipe — `mcp add` would land
 	// untrusted and never mount — then rewrite the row into the stdio helper process. The
-	// URL/Type reset matters: calendar ships as streamable_http, and a leftover URL would
-	// win over Command. (This used to install the calculator recipe, now retired.)
-	if err := runMCPCommand(context.Background(), nil, []string{"install", "calendar"}, &out); err != nil {
-		t.Fatalf("install calendar: %v", err)
+	// URL/Type reset matters: whatsapp ships as streamable_http, and a leftover URL would
+	// win over Command. (This used to install the calculator, then the calendar recipe, both
+	// retired.)
+	if err := runMCPCommand(context.Background(), nil, []string{"install", "whatsapp"}, &out); err != nil {
+		t.Fatalf("install whatsapp: %v", err)
 	}
 	doc := readMCPRegistry(t)
-	calc := doc.MCPServers["calendar"]
+	calc := doc.MCPServers["whatsapp"]
 	calc.Type = ""
 	calc.URL = ""
 	calc.Command = os.Args[0]
 	calc.Args = []string{"-test.run=TestMCPServerHelperProcess", "--"}
 	calc.Env = []string{"AURA_MCP_HELPER=1"}
-	doc.MCPServers["calendar"] = calc
+	doc.MCPServers["whatsapp"] = calc
 	seedMCPRegistry(t, doc)
 
 	out.Reset()
@@ -447,7 +441,7 @@ func TestMCPManagerMockE2EProfileRecipeBlockedAndTools(t *testing.T) {
 		t.Fatalf("profile create: %v", err)
 	}
 	out.Reset()
-	if err := runMCPCommand(context.Background(), nil, []string{"profile", "add", "e2e", "calendar"}, &out); err != nil {
+	if err := runMCPCommand(context.Background(), nil, []string{"profile", "add", "e2e", "whatsapp"}, &out); err != nil {
 		t.Fatalf("profile add: %v", err)
 	}
 	out.Reset()
@@ -460,11 +454,11 @@ func TestMCPManagerMockE2EProfileRecipeBlockedAndTools(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runMCPCommand(context.Background(), nil, []string{"tools", "calendar"}, &out); err != nil {
-		t.Fatalf("tools calendar: %v", err)
+	if err := runMCPCommand(context.Background(), nil, []string{"tools", "whatsapp"}, &out); err != nil {
+		t.Fatalf("tools whatsapp: %v", err)
 	}
 	if got := out.String(); !strings.Contains(got, "calculate\tmounted\tEvaluate a mathematical expression.") {
-		t.Fatalf("tools calendar output missing mounted row:\n%s", got)
+		t.Fatalf("tools whatsapp output missing mounted row:\n%s", got)
 	}
 
 	out.Reset()
@@ -472,7 +466,7 @@ func TestMCPManagerMockE2EProfileRecipeBlockedAndTools(t *testing.T) {
 		t.Fatalf("status --json: %v", err)
 	}
 	got := out.String()
-	for _, want := range []string{`"name":"blocked"`, `"startupState":"blocked"`, `"name":"calendar"`, `"profiles":["default","e2e"]`} {
+	for _, want := range []string{`"name":"blocked"`, `"startupState":"blocked"`, `"name":"whatsapp"`, `"profiles":["default","e2e"]`} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("status json missing %q:\n%s", want, got)
 		}

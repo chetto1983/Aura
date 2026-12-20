@@ -23,7 +23,7 @@ func TestNoMountedWhatsAppRefusesTheScheduledDraft(t *testing.T) {
 }
 
 // A scheduled message is WhatsApp only: a mail later is the mail tool's send_at (plan
-// 2026-12-14, decision 15), so a draft asked for on email is refused even with a PIM send tool
+// 2026-12-14, decision 15), so a draft asked for on email is refused even with Gofer's send tool
 // mounted.
 func TestScheduledMessageChannelsWhatsAppOnly(t *testing.T) {
 	t.Parallel()
@@ -31,7 +31,7 @@ func TestScheduledMessageChannelsWhatsAppOnly(t *testing.T) {
 		t.Fatalf("scheduledMessageChannels = %v, want whatsapp only", scheduledMessageChannels)
 	}
 	mounted := tools.NewRegistry()
-	mounted.Register(&recipeTool{name: "calendar__send_email", recipe: "recipe:calendar", tool: "send_email"})
+	mounted.Register(&recipeTool{name: "mail__send_message", recipe: "recipe:mail", tool: "send_message"})
 	_, err := (scheduledMessageDrafts{reg: mounted}).CreateScheduledMessageDraft(context.Background(), tools.ScheduledMessageDraft{
 		ConversationID: "conv", ToolCallID: "call", TaskID: "task", Channel: "email",
 		Args: json.RawMessage(`{"to":["someone@example.com"],"subject":"Hi","body":"Text"}`), SendAt: time.Now().Add(time.Hour),

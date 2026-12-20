@@ -49,7 +49,7 @@ func NormalizeToolPreview(in PreviewInput, reg *Registry) (Payload, bool) {
 		switch in.TrustedMCP.Recipe {
 		case "recipe:memory":
 			return normalizeMemoryPreview(in)
-		case "recipe:calendar", "recipe:whatsapp":
+		case "recipe:whatsapp":
 			return normalizeSidecarPreview(in)
 		}
 	}

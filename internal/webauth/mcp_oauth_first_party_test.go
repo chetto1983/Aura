@@ -105,14 +105,14 @@ func TestIssueFirstPartyTokenScopesTheSubjectToTheIdentity(t *testing.T) {
 	server, jwtStub, _ := firstPartyTestServer(t, now)
 	const other = "9f1c0f2e-1111-4b2a-9d3e-0f0a0b0c0d0e"
 
-	if _, err := server.IssueFirstPartyToken(t.Context(), "http://127.0.0.1:8093/", other); err != nil {
+	if _, err := server.IssueFirstPartyToken(t.Context(), "http://127.0.0.1:8097/mcp", other); err != nil {
 		t.Fatalf("IssueFirstPartyToken: %v", err)
 	}
 	if got := jwtStub.claims[mcpSubjectClaim]; got != other {
 		t.Fatalf("%s = %#v, want %q", mcpSubjectClaim, got, other)
 	}
-	if got := jwtStub.claims[mcpResourceClaim]; got != "http://127.0.0.1:8093/" {
-		t.Fatalf("%s = %#v, want the calendar resource", mcpResourceClaim, got)
+	if got := jwtStub.claims[mcpResourceClaim]; got != "http://127.0.0.1:8097/mcp" {
+		t.Fatalf("%s = %#v, want the mail resource", mcpResourceClaim, got)
 	}
 }
 

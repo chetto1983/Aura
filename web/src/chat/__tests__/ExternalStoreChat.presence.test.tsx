@@ -31,9 +31,8 @@ const APPROVAL: Approval = {
 const DRAFT: MessageDraft = {
   id: 'draft-1',
   conversation_id: 'c-1',
-  channel: 'email',
   status: 'pending',
-  arguments: { to: ['alex@example.com'], subject: 'Lunch on Friday?', body: 'Shall we?' },
+  arguments: { recipient: '10000000000', message: 'Lunch on Friday?' },
   expires_at: '2099-01-01T00:00:00Z',
 };
 

@@ -70,9 +70,9 @@ func TestMessageDraftStoreOwnerAndOneClaim(t *testing.T) {
 	ctx := context.Background()
 	input := DraftInput{
 		IdentityID: owner, ConversationID: "draft-conversation", ToolCallID: "call-one",
-		Target:             emailSend,
-		RegisteredToolName: "calendar__send_email",
-		OriginalArgs:       json.RawMessage(`{"to":["first@example.test"],"subject":"Hello","body":"Original"}`),
+		Target:             whatsAppTarget,
+		RegisteredToolName: "whatsapp__send_message",
+		OriginalArgs:       json.RawMessage(`{"recipient":"12345","message":"Original"}`),
 		ExpiresAt:          time.Now().Add(time.Hour),
 	}
 	draft, err := store.Create(ctx, input)
@@ -87,12 +87,12 @@ func TestMessageDraftStoreOwnerAndOneClaim(t *testing.T) {
 		t.Fatal("same call did not resolve to one draft")
 	}
 	changed := input
-	changed.OriginalArgs = json.RawMessage(`{"to":["first@example.test"],"subject":"Different","body":"Original"}`)
+	changed.OriginalArgs = json.RawMessage(`{"recipient":"12345","message":"Different"}`)
 	if _, err := store.Create(ctx, changed); !errors.Is(err, ErrDuplicate) {
 		t.Fatal("conflicting duplicate call accepted")
 	}
 	changed = input
-	changed.RegisteredToolName = "other__send_email"
+	changed.RegisteredToolName = "other__send_message"
 	if _, err := store.Create(ctx, changed); !errors.Is(err, ErrDuplicate) {
 		t.Fatal("a duplicate call changed its registered server")
 	}
@@ -124,7 +124,7 @@ func TestMessageDraftStoreOwnerAndOneClaim(t *testing.T) {
 		t.Fatal("RLS owner isolation failed")
 	}
 
-	overrides := json.RawMessage(`{"to":["second@example.test"],"body":"Edited"}`)
+	overrides := json.RawMessage(`{"recipient":"67890","message":"Edited"}`)
 	start := make(chan struct{})
 	results := make(chan error, 2)
 	var wg sync.WaitGroup
@@ -160,7 +160,7 @@ func TestMessageDraftStoreOwnerAndOneClaim(t *testing.T) {
 		t.Fatal("claimed draft missing")
 	}
 	var effective map[string]any
-	if json.Unmarshal(claimed.EffectiveArgs, &effective) != nil || effective["body"] != "Edited" {
+	if json.Unmarshal(claimed.EffectiveArgs, &effective) != nil || effective["message"] != "Edited" {
 		t.Fatal("saved effective arguments differ from approved edit")
 	}
 	if _, err := store.MarkOutcome(ctx, owner, draft.ID, StatusSent, "sent"); err != nil {
@@ -242,5 +242,41 @@ func TestMessageDraftStoreDeclineAndExpiry(t *testing.T) {
 	}
 	if _, err := store.ClaimSend(ctx, owner, interrupted.ID, nil); !errors.Is(err, ErrUnavailable) {
 		t.Fatal("interrupted dispatch gained another send authorization")
+	}
+}
+
+// aura.message_drafts keeps the retired PIM's email drafts as history. Such a row still reads and
+// lists, and no claim sends it.
+func TestARetiredEmailDraftReadsButNeverSends(t *testing.T) {
+	pool := draftTestPool(t)
+	owner := draftTestIdentity(t, pool)
+	store := NewStore(pool)
+	ctx := context.Background()
+	draft, err := store.Create(ctx, DraftInput{
+		IdentityID: owner, ConversationID: "draft-history", ToolCallID: "call-history",
+		Target: whatsAppTarget, RegisteredToolName: "whatsapp__send_message",
+		OriginalArgs: json.RawMessage(`{"recipient":"12345","message":"Hello"}`), ExpiresAt: time.Now().Add(time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE aura.message_drafts SET recipe='recipe:calendar', tool_name='send_email',
+registered_tool_name='calendar__send_email', original_args='{"to":["a@example.test"],"subject":"Hi","body":"Text"}'
+WHERE id=$1`, draft.ID)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	history, err := store.Get(ctx, owner, draft.ID)
+	if err != nil || history.Target != (Target{Recipe: "recipe:calendar", Tool: "send_email"}) || history.InlineReview().Complete {
+		t.Fatalf("history row = %+v, %v", history, err)
+	}
+	if pending, err := store.ListPending(ctx, owner, "draft-history"); err != nil || len(pending) != 1 {
+		t.Fatalf("history row listed as %d rows, %v", len(pending), err)
+	}
+	if _, err := store.ClaimSend(ctx, owner, draft.ID, nil); !errors.Is(err, ErrInvalidArgs) {
+		t.Fatalf("claim of a retired email draft = %v, want ErrInvalidArgs", err)
 	}
 }

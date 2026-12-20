@@ -23,16 +23,16 @@ func consentRun(subjects ...consent.Subject) context.Context {
 	return WithTaskConsent(headlessContext(), consent.Consent{Subjects: subjects})
 }
 
-// calendarReadSpec is the PIM's get_calendar_events as the bridge mounts it: a read.
+// calendarReadSpec is a Gofer calendar read as the bridge mounts it: a read.
 func calendarReadSpec() tools.Spec {
-	return tools.Spec{Name: "calendar__get_calendar_events", MCPServer: "calendar",
-		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "get_calendar_events"}
+	return tools.Spec{Name: "mail__list_events", MCPServer: "mail",
+		TrustedRecipeSource: "recipe:mail", TrustedRecipeTool: "list_events"}
 }
 
-// deleteEmailSpec is the PIM's delete_email as the bridge mounts it: destructive.
+// deleteEmailSpec is a Gofer delete that cannot be undone, as the bridge mounts it: destructive.
 func deleteEmailSpec() tools.Spec {
-	return tools.Spec{Name: "calendar__delete_email", MCPServer: "calendar", Mutating: true, Destructive: true,
-		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "delete_email"}
+	return tools.Spec{Name: "mail__delete_message", MCPServer: "mail", Mutating: true, Destructive: true,
+		TrustedRecipeSource: "recipe:mail", TrustedRecipeTool: "delete_message"}
 }
 
 var allProfiles = []config.RuntimeProfile{config.ProfileDev, config.ProfileLocalTrusted, config.ProfileSingleUserHardened}
@@ -85,7 +85,7 @@ func TestADestructiveCallOutsideTheConsentIsRefused(t *testing.T) {
 			if v.Decision != Deny || !v.Refusal || v.RefusalCode != RefusalOutsideConsent {
 				t.Fatalf("verdict = %+v, want an outside_consent refusal", v)
 			}
-			if !strings.Contains(v.Reason, "calendar__delete_email") || !strings.Contains(v.Reason, "do not retry") {
+			if !strings.Contains(v.Reason, "mail__delete_message") || !strings.Contains(v.Reason, "do not retry") {
 				t.Errorf("reason %q must name the subject and say not to retry", v.Reason)
 			}
 			assertDenyFactReason(t, store, RefusalOutsideConsent)
@@ -137,8 +137,7 @@ func TestAMultiplexedSubjectIsItsAction(t *testing.T) {
 // schedule, whose tier its arguments decide, is kept without them: fail closed.
 func TestDeclaredBoundAgreesWithTheRun(t *testing.T) {
 	t.Parallel()
-	pimSend := tools.Spec{Name: "calendar__send_email", MCPServer: "calendar", Mutating: true, Destructive: true,
-		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "send_email"}
+	mailSend := goferSpec("send_message", "to", "cc", "bcc")
 	skill := tools.Spec{Name: "skill_manage", Mutating: true, Multiplexed: true}
 	board := tools.Spec{Name: "board", Mutating: true, Multiplexed: true}
 	task := tools.Spec{Name: "task", Mutating: true, Multiplexed: true}
@@ -152,7 +151,7 @@ func TestDeclaredBoundAgreesWithTheRun(t *testing.T) {
 		{tools.Spec{Name: "web_fetch"}, "", `{"url":"https://example.org/"}`, false, true},
 		{calendarReadSpec(), "", `{"calendarId":"primary"}`, false, true},
 		{ordinaryWriteSpec(), "", `{"command":"rm -rf /workspace/tmp"}`, false, true},
-		{pimSend, "", `{"to":["a@x.it"],"subject":"s","body":"b"}`, true, true},
+		{mailSend, "", `{"to":["a@x.it"],"subject":"s","body":"b"}`, true, true},
 		{deleteEmailSpec(), "", `{"id":"m1"}`, true, true},
 		{memoryWriteSpec("memory_forget"), "", `{"subject":"operator"}`, false, true},
 		{skill, "delete", `{"action":"delete","name":"old"}`, true, true},

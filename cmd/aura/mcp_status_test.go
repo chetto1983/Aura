@@ -115,9 +115,9 @@ func TestStrictRuntimeProfileOwnsManagedMCPEgress(t *testing.T) {
 			}
 
 			recipe := remote
-			recipe.Source = "recipe:calendar"
+			recipe.Source = "recipe:whatsapp"
 			recipe.Trust = mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe}
-			client, err := openManagedMCPSession(context.Background(), "calendar", recipe)
+			client, err := openManagedMCPSession(context.Background(), "whatsapp", recipe)
 			if err != nil {
 				t.Fatalf("exact trusted recipe destination rejected under strict profile: %v", err)
 			}

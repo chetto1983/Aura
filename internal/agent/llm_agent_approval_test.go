@@ -140,7 +140,7 @@ func newParkFixture(t *testing.T, parkApprovals bool, rounds ...[]llm.Chunk) *pa
 		gated:  &parkTool{spec: fixtureSpec("skill_manage", true), log: log},
 		review: &reviewerTool{},
 		send: &draftSpyTool{spec: tools.Spec{
-			Name: "calendar__send_email", TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "send_email",
+			Name: "wa__send_message", TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message",
 			Mutating: true, Destructive: true,
 		}},
 		drafts: &draftSpyCreator{},
@@ -301,7 +301,7 @@ func TestSeveralParksInOneTurn(t *testing.T) {
 // are never also the gateway's, even when a policy would ask about them.
 func TestDraftsAndHostReviewParkFirst(t *testing.T) {
 	f := newParkFixture(t, true, callsRound(
-		toolCall("S", "calendar__send_email", `{"to":["anna@example.com"],"subject":"Fattura","body":"In allegato."}`),
+		toolCall("S", "wa__send_message", `{"recipient":"12345","message":"In allegato."}`),
 		toolCall("T", "task", reviewedArgs),
 	))
 	f.gw.SetPolicyStore(askPolicies{})

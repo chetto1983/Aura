@@ -12,10 +12,7 @@ var (
 	errUnsupportedEgressScheme = errors.New("unsupported scheme")
 )
 
-const (
-	sourceRecipeCalendar = "recipe:calendar"
-	sourceRecipeWhatsApp = "recipe:whatsapp"
-)
+const sourceRecipeWhatsApp = "recipe:whatsapp"
 
 // SourceRecipeMail is the managed Gofer's source: the person's own mail, calendar and contacts.
 const SourceRecipeMail = "recipe:mail"
@@ -72,7 +69,7 @@ func isTrustedBuiltInHTTPRecipe(server ManagedServer) bool {
 		return false
 	}
 	switch strings.TrimSpace(server.Source) {
-	case SourceRecipeMemory, SourceRecipeCRM, sourceRecipeCalendar, SourceRecipeMail, sourceRecipeWhatsApp:
+	case SourceRecipeMemory, SourceRecipeCRM, SourceRecipeMail, sourceRecipeWhatsApp:
 		return true
 	default:
 		return false

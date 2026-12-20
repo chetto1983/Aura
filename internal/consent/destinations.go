@@ -11,12 +11,10 @@ import (
 type toolKey struct{ recipe, tool string }
 
 // outboundFields are the argument fields that name a send's recipients, for the servers that do not
-// declare them, read against the mounted schemas on 2026-12-01: the PIM's SendEmailTool
-// (aura-pim-mcp 68f8935) and the WhatsApp send tools' `recipient` in the deployed manifest
-// (internal/agent/tools/testdata/deferred_manifest.json). Every one is Destructive at the bridge
-// (mcptools bridge_risk.go), so a run's consent binds it.
+// declare them, read against the mounted schemas on 2026-12-01: the WhatsApp send tools'
+// `recipient` in the deployed manifest (internal/agent/tools/testdata/deferred_manifest.json).
+// Every one is Destructive at the bridge (mcptools bridge_risk.go), so a run's consent binds it.
 var outboundFields = map[toolKey][]string{
-	{"recipe:calendar", "send_email"}:         {"to", "cc"},
 	{"recipe:whatsapp", "send_message"}:       {"recipient"},
 	{"recipe:whatsapp", "send_file"}:          {"recipient"},
 	{"recipe:whatsapp", "send_audio_message"}: {"recipient"},
@@ -34,9 +32,8 @@ func fieldsFor(t Target) []string {
 
 // readRecipients reads one element of a call's recipient field. A declared target's is an address
 // list (canonicalRecipients), read the way its server declared it reads addresses. A table row's
-// is one recipient, spelled as CanonicalRecipient spells it and never parsed: its server reads a
-// display name its own way (the PIM splits `to` on , and ;), so any spelling but the bare address
-// stays outside the card.
+// is one recipient, spelled as CanonicalRecipient spells it and never parsed: its server reads it
+// its own way, so any spelling but the bare one stays outside the card.
 func readRecipients(t Target, v string) ([]string, error) {
 	if t.declared() {
 		return canonicalRecipients(v)

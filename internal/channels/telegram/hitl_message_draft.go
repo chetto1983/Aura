@@ -43,46 +43,21 @@ type messageReviewCard struct {
 }
 
 func renderMessageReview(d messagedrafts.Draft, loc *time.Location) messageReviewCard {
-	email := d.Target.Recipe == "recipe:calendar"
-	title := "📨 Messaggio WhatsApp da approvare"
-	if email {
-		title = "📨 Email da approvare"
-	}
+	const title = "📨 Messaggio WhatsApp da approvare"
 	if d.Status != messagedrafts.StatusPending {
 		return messageReviewCard{status: d.Status, text: title + "\n" + reviewStatusText[d.Status]}
 	}
 	content := d.InlineReview()
 	var b strings.Builder
 	b.WriteString(title + "\n")
-	if name, address := d.Sender(); address != "" {
-		fmt.Fprintf(&b, "Da: %s <%s>\n", name, address)
-	} else if name != "" {
-		fmt.Fprintf(&b, "Da: %s\n", name)
-	}
 	fmt.Fprintf(&b, "A: %s\n", content.Recipient)
-	if email {
-		if content.CC != "" {
-			fmt.Fprintf(&b, "Cc: %s\n", content.CC)
-		}
-		fmt.Fprintf(&b, "Oggetto: %s\n", content.Subject)
-		if content.AttachmentCount > 0 {
-			fmt.Fprintf(&b, "Allegati: %d\n", content.AttachmentCount)
-		}
-	}
 	if d.Scheduled() {
 		if loc == nil {
 			loc = time.UTC
 		}
 		fmt.Fprintf(&b, "Quando: %s (%s)\n", d.SendAt.In(loc).Format("02/01 15:04"), loc.String())
 	}
-	switch content.BodyFormat {
-	case "multipart":
-		b.WriteString("Corpo in due versioni (testo e HTML).")
-	case "html":
-		b.WriteString("Corpo HTML (sorgente):\n" + content.Text)
-	default:
-		b.WriteString("Testo:\n" + content.Text)
-	}
+	b.WriteString("Testo:\n" + content.Text)
 	const prompt = "\n\nServe il tuo ok perché il messaggio va a un'altra persona. Senza risposta non parte nulla.\nPer cambiare il testo apri questa conversazione nel cockpit."
 	preview := b.String()
 	size := runeLen(preview)

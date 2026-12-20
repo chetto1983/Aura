@@ -81,10 +81,6 @@ func TestTrustedRecipeRiskPolicyIsGraduated(t *testing.T) {
 		wantMutating    bool
 		wantDestructive bool
 	}{
-		{name: "calendar read", source: "recipe:calendar", tool: "get_emails"},
-		{name: "calendar reversible write", source: "recipe:calendar", tool: "update_event", wantMutating: true},
-		{name: "calendar external send", source: "recipe:calendar", tool: "send_email", wantMutating: true, wantDestructive: true},
-		{name: "calendar external response", source: "recipe:calendar", tool: "respond_to_event", wantMutating: true, wantDestructive: true},
 		{name: "memory read", source: mcp.SourceRecipeMemory, tool: "memory_recall"},
 		{name: "memory ordinary write", source: mcp.SourceRecipeMemory, tool: "memory_upsert_fact", wantMutating: true},
 		{name: "memory hygiene", source: mcp.SourceRecipeMemory, tool: "memory_merge_entities", wantMutating: true},
@@ -97,7 +93,7 @@ func TestTrustedRecipeRiskPolicyIsGraduated(t *testing.T) {
 		// back a container path, which is an effect without a reader.
 		{name: "whatsapp inline media for a view", source: "recipe:whatsapp", tool: "get_media_data"},
 		{name: "whatsapp external send", source: "recipe:whatsapp", tool: "send_message", wantMutating: true, wantDestructive: true},
-		{name: "unknown recipe tool fails closed", source: "recipe:calendar", tool: "new_side_effect", wantMutating: true, wantDestructive: true},
+		{name: "unknown recipe tool fails closed", source: "recipe:whatsapp", tool: "new_side_effect", wantMutating: true, wantDestructive: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -143,12 +139,12 @@ func TestRecipeOverridesRequireTrustedRecipeIdentity(t *testing.T) {
 	t.Parallel()
 
 	server := mcp.ManagedServer{
-		Source: "recipe:calendar",
+		Source: "recipe:whatsapp",
 		Trust:  mcp.ManagedTrust{Class: mcp.TrustRemoteHTTP},
 	}
 	spec := specFromToolDefWithPolicy(
-		"calendar",
-		&sdkmcp.Tool{Name: "get_emails"},
+		"whatsapp",
+		&sdkmcp.Tool{Name: "list_chats"},
 		managedBridgePolicy(server),
 	)
 	if !spec.Mutating || !spec.Destructive {
@@ -160,11 +156,11 @@ func TestExplicitDestructiveHintCanOnlyRaiseTrustedRecipeRisk(t *testing.T) {
 	t.Parallel()
 
 	policy := managedBridgePolicy(mcp.ManagedServer{
-		Source: "recipe:calendar",
+		Source: "recipe:whatsapp",
 		Trust:  mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
 	})
-	spec := specFromToolDefWithPolicy("calendar", &sdkmcp.Tool{
-		Name:        "update_event",
+	spec := specFromToolDefWithPolicy("whatsapp", &sdkmcp.Tool{
+		Name:        "download_media",
 		Annotations: &sdkmcp.ToolAnnotations{DestructiveHint: new(true)},
 	}, policy)
 	if !spec.Mutating || !spec.Destructive {
@@ -359,7 +355,7 @@ func TestMCPToolRiskEscalatesOnly(t *testing.T) {
 
 	fallbackPolicy := bridgePolicy{}
 	tablePolicy := managedBridgePolicy(mcp.ManagedServer{
-		Source: calendarRecipeSource,
+		Source: whatsAppRecipeSource,
 		Trust:  mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
 	})
 
@@ -375,12 +371,12 @@ func TestMCPToolRiskEscalatesOnly(t *testing.T) {
 		}
 		fallbackCases++
 
-		// Table path: "create_event" is a recipe-listed Mutate-tier tool. The
+		// Table path: "download_media" is a recipe-listed Mutate-tier tool. The
 		// trusted-recipe branch is untouched by this plan — it consults ONLY
 		// explicitDestructive, never Idempotent/OpenWorld — so that same rule
 		// IS the table path's frozen baseline. Any future accidental wiring of
 		// the two new hints into the table branch fails this exact assertion.
-		tblMutating, tblDestructive := classifyToolRisk(tablePolicy, &sdkmcp.Tool{Name: "create_event", Annotations: a})
+		tblMutating, tblDestructive := classifyToolRisk(tablePolicy, &sdkmcp.Tool{Name: "download_media", Annotations: a})
 		tblBaseMutating, tblBaseDestructive := true, explicitDestructive(a)
 		if riskTier(tblMutating, tblDestructive) < riskTier(tblBaseMutating, tblBaseDestructive) {
 			t.Errorf("table case %d/36 %+v lowered the tier: new=(%v,%v) baseline=(%v,%v)",

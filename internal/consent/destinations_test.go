@@ -77,7 +77,7 @@ func TestIsOutboundDeclaredFields(t *testing.T) {
 		{gofer, true},
 		{Target{Recipe: "recipe:mail", Tool: "send_message"}, false},
 		{Target{Recipe: "recipe:mail", Tool: "delete_event", RecipientFields: []string{"recipients"}}, true},
-		{Target{Recipe: "recipe:calendar", Tool: "send_email"}, true},
+		{Target{Recipe: "recipe:whatsapp", Tool: "send_message"}, true},
 	} {
 		if got := IsOutbound(tc.target); got != tc.want {
 			t.Errorf("IsOutbound(%+v) = %v, want %v", tc.target, got, tc.want)
@@ -109,9 +109,9 @@ func TestRecipientsOutsideDeclaredFieldsNoRecipient(t *testing.T) {
 
 func TestRecipientsOutsideTableRowNoRecipientStillRefused(t *testing.T) {
 	t.Parallel()
-	email := Target{Recipe: "recipe:calendar", Tool: "send_email"}
-	for _, call := range []string{`{"subject":"s"}`, `{"to":[]}`} {
-		if outside, err := RecipientsOutside(email, Subject{Recipients: []string{"a@x.it"}}, json.RawMessage(call)); !errors.Is(err, errNoRecipient) {
+	whatsApp := Target{Recipe: "recipe:whatsapp", Tool: "send_message"}
+	for _, call := range []string{`{"message":"s"}`, `{"recipient":[]}`} {
+		if outside, err := RecipientsOutside(whatsApp, Subject{Recipients: []string{"a@x.it"}}, json.RawMessage(call)); !errors.Is(err, errNoRecipient) {
 			t.Errorf("RecipientsOutside(%s) = %v, %v; want errNoRecipient", call, outside, err)
 		}
 	}
@@ -119,28 +119,28 @@ func TestRecipientsOutsideTableRowNoRecipientStillRefused(t *testing.T) {
 
 // A declared target reads a display name on either side of the check, the card's and the call's,
 // through one parser. A table row reads both as it did before declared fields existed: its
-// server's own reading of a display name is not Aura's (the PIM splits `to` on , and ;), so a
-// spelling other than the bare address stays outside the card.
+// server's own reading of a recipient is not Aura's, so a spelling other than the bare one stays
+// outside the card.
 func TestADisplayNameMatchesOnlyForADeclaredTarget(t *testing.T) {
 	t.Parallel()
-	pim := Target{Recipe: "recipe:calendar", Tool: "send_email"}
+	row := Target{Recipe: "recipe:whatsapp", Tool: "send_message"}
 	for _, tc := range []struct {
-		name, call string
+		name, to   string
 		bound      []string
-		pimOutside []string
+		rowOutside []string
 	}{
-		{"a display name on the card", `{"to":"ann@x.it"}`, []string{"Ann <ann@x.it>"}, []string{"ann@x.it"}},
-		{"a display name in the call", `{"to":"Ann <ANN@x.it>"}`, []string{"ann@x.it"}, []string{"ann <ann@x.it>"}},
-		{"a quoted comma on the card", `{"to":"j@x.it"}`, []string{`"Doe, John" <J@x.it>`}, []string{"j@x.it"}},
+		{"a display name on the card", `"ann@x.it"`, []string{"Ann <ann@x.it>"}, []string{"ann@x.it"}},
+		{"a display name in the call", `"Ann <ANN@x.it>"`, []string{"ann@x.it"}, []string{"ann <ann@x.it>"}},
+		{"a quoted comma on the card", `"j@x.it"`, []string{`"Doe, John" <J@x.it>`}, []string{"j@x.it"}},
 	} {
-		if outside, err := RecipientsOutside(gofer, Subject{Recipients: tc.bound}, json.RawMessage(tc.call)); err != nil || outside != nil {
+		if outside, err := RecipientsOutside(gofer, Subject{Recipients: tc.bound}, json.RawMessage(`{"to":`+tc.to+`}`)); err != nil || outside != nil {
 			t.Errorf("%s (declared): RecipientsOutside = %v, %v; want nil", tc.name, outside, err)
 		}
-		if outside, err := RecipientsOutside(pim, Subject{Recipients: tc.bound}, json.RawMessage(tc.call)); err != nil || !slices.Equal(outside, tc.pimOutside) {
-			t.Errorf("%s (table row): RecipientsOutside = %v, %v; want %v", tc.name, outside, err, tc.pimOutside)
+		if outside, err := RecipientsOutside(row, Subject{Recipients: tc.bound}, json.RawMessage(`{"recipient":`+tc.to+`}`)); err != nil || !slices.Equal(outside, tc.rowOutside) {
+			t.Errorf("%s (table row): RecipientsOutside = %v, %v; want %v", tc.name, outside, err, tc.rowOutside)
 		}
 	}
-	got, err := Recipients(pim, json.RawMessage(`{"to":["\",evil@y.it,\" <ann@x.it>","a@x.it,b@x.it"]}`))
+	got, err := Recipients(row, json.RawMessage(`{"recipient":["\",evil@y.it,\" <ann@x.it>","a@x.it,b@x.it"]}`))
 	if err != nil || !slices.Equal(got, []string{"\",evil@y.it,\" <ann@x.it>", "a@x.it,b@x.it"}) {
 		t.Errorf("table row Recipients = %v, %v; want each element verbatim, lowercased", got, err)
 	}
@@ -171,9 +171,9 @@ func TestCardRecipient(t *testing.T) {
 			t.Errorf("CardRecipient(declared, %q) = %q; want an error", in, got)
 		}
 	}
-	pim := Target{Recipe: "recipe:calendar", Tool: "send_email"}
+	row := Target{Recipe: "recipe:whatsapp", Tool: "send_message"}
 	for in, want := range map[string]string{"Ann <ANN@x.it>": "ann <ann@x.it>", "a@x.it, b@y.it": "a@x.it, b@y.it", "+39 333 1234567": "393331234567"} {
-		if got, err := CardRecipient(pim, in); err != nil || got != want {
+		if got, err := CardRecipient(row, in); err != nil || got != want {
 			t.Errorf("CardRecipient(table row, %q) = %q, %v; want %q", in, got, err, want)
 		}
 	}
@@ -198,8 +198,9 @@ func TestRecipientsOutsideRefusesBoundRecipientsTheToolNoLongerNames(t *testing.
 // U+212A KELVIN SIGN to k and U+0130 to i, so another mailbox would match the card's.
 func TestAnEmailFoldsOnlyASCIILetters(t *testing.T) {
 	t.Parallel()
-	pim := Target{Recipe: "recipe:calendar", Tool: "send_email"}
-	for _, target := range []Target{gofer, pim} {
+	row := Target{Recipe: "recipe:whatsapp", Tool: "send_message"}
+	for _, target := range []Target{gofer, row} {
+		field := map[bool]string{true: "to", false: "recipient"}[target.declared()]
 		for _, tc := range []struct {
 			bound, to string
 			outside   []string
@@ -210,7 +211,7 @@ func TestAnEmailFoldsOnlyASCIILetters(t *testing.T) {
 			{"ann@x.it", "ANN@X.IT", nil},
 			{"Kate@x.it", "KATE@x.IT", nil},
 		} {
-			call, _ := json.Marshal(map[string]string{"to": tc.to})
+			call, _ := json.Marshal(map[string]string{field: tc.to})
 			outside, err := RecipientsOutside(target, Subject{Recipients: []string{tc.bound}}, call)
 			if err != nil || !slices.Equal(outside, tc.outside) {
 				t.Errorf("%s: card %q, call %q: RecipientsOutside = %q, %v; want %q", target.Tool, tc.bound, tc.to, outside, err, tc.outside)
@@ -242,5 +243,26 @@ func TestCanonicalRecipientFoldsOnlyASCII(t *testing.T) {
 	}
 	if got, want := lowerASCII(ascii.String()), strings.ToLower(ascii.String()); got != want {
 		t.Errorf("lowerASCII differs from strings.ToLower on ASCII: %q, want %q", got, want)
+	}
+}
+
+// With the PIM's table row gone, Gofer's send still binds every recipient its fields declare: one
+// outside the card is named, and a send to the card's own recipients passes.
+func TestAGoferSendIsBoundToItsRecipients(t *testing.T) {
+	t.Parallel()
+	if !IsOutbound(gofer) {
+		t.Fatal("Gofer's send_message is not outbound")
+	}
+	card := Subject{Recipients: []string{"a@x.it", "b@x.it", "c@x.it"}}
+	for _, field := range []string{"to", "cc", "bcc"} {
+		call := json.RawMessage(`{"` + field + `":["a@x.it","stranger@y.it"]}`)
+		outside, err := RecipientsOutside(gofer, card, call)
+		if err != nil || !slices.Equal(outside, []string{"stranger@y.it"}) {
+			t.Errorf("%s: outside = %v, %v; want [stranger@y.it]", field, outside, err)
+		}
+	}
+	inside := json.RawMessage(`{"to":["a@x.it"],"cc":"b@x.it","bcc":["C <c@x.it>"]}`)
+	if outside, err := RecipientsOutside(gofer, card, inside); err != nil || outside != nil {
+		t.Errorf("the card's own recipients: outside = %v, %v; want none", outside, err)
 	}
 }

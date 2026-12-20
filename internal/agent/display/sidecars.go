@@ -10,44 +10,14 @@ import (
 // sidecar's tool name. Only completed reads whose host marker, tool and result shape
 // all match become tables. Views, details, attachments and writes keep their raw receipts.
 type sidecarField struct {
-	key, label       string
-	optional, joined bool
+	key, label string
+	optional   bool
 }
 
 type sidecarSpec struct {
-	root, title string
-	fields      []sidecarField
-	single      bool
-}
-
-var calendarReadSpecs = map[string]sidecarSpec{
-	"list_accounts": {root: "accounts", title: "calendar_accounts", fields: []sidecarField{
-		{key: "accountId", label: "Account"}, {key: "provider", label: "Provider"}, {key: "displayName", label: "Name", optional: true},
-	}},
-	"get_emails": {root: "emails", title: "calendar_emails", fields: []sidecarField{
-		{key: "id", label: "Email"}, {key: "accountId", label: "Account"}, {key: "subject", label: "Subject", optional: true},
-		{key: "from", label: "From", optional: true}, {key: "receivedDateTime", label: "Received", optional: true},
-	}},
-	"search_emails": {root: "emails", title: "calendar_emails", fields: []sidecarField{
-		{key: "id", label: "Email"}, {key: "accountId", label: "Account"}, {key: "subject", label: "Subject", optional: true},
-		{key: "from", label: "From", optional: true}, {key: "receivedDateTime", label: "Received", optional: true},
-	}},
-	"list_calendars": {root: "calendars", title: "calendar_calendars", fields: []sidecarField{
-		{key: "id", label: "Calendar"}, {key: "accountId", label: "Account"}, {key: "name", label: "Name", optional: true},
-		{key: "owner", label: "Owner", optional: true},
-	}},
-	"get_calendar_events": {root: "events", title: "calendar_events", fields: []sidecarField{
-		{key: "eventId", label: "Event"}, {key: "accountId", label: "Account"}, {key: "subject", label: "Subject", optional: true},
-		{key: "start_local", label: "Start", optional: true}, {key: "end_local", label: "End", optional: true},
-	}},
-	"get_contacts": {root: "contacts", title: "calendar_contacts", fields: []sidecarField{
-		{key: "id", label: "Contact"}, {key: "accountId", label: "Account"}, {key: "displayName", label: "Name", optional: true},
-		{key: "emailAddresses", label: "Email", optional: true, joined: true},
-	}},
-	"search_contacts": {root: "contacts", title: "calendar_contacts", fields: []sidecarField{
-		{key: "id", label: "Contact"}, {key: "accountId", label: "Account"}, {key: "displayName", label: "Name", optional: true},
-		{key: "emailAddresses", label: "Email", optional: true, joined: true},
-	}},
+	title  string
+	fields []sidecarField
+	single bool
 }
 
 var whatsappReadSpecs = map[string]sidecarSpec{
@@ -87,37 +57,12 @@ func normalizeSidecarPreview(in PreviewInput) (Payload, bool) {
 	if marker == nil || len(in.ResultPreview) > maxMemoryPreviewBytes || !strings.HasSuffix(in.ToolName, "__"+marker.Tool) {
 		return Payload{}, false
 	}
-	var spec sidecarSpec
-	var ok bool
-	switch marker.Recipe {
-	case "recipe:calendar":
-		spec, ok = calendarReadSpec(marker, in.Arguments)
-	case "recipe:whatsapp":
-		if marker.Action != "" {
-			return Payload{}, false
-		}
-		spec, ok = whatsappReadSpecs[marker.Tool]
-	}
+	spec, ok := whatsappReadSpecs[marker.Tool]
 	if !ok {
 		return Payload{}, false
 	}
 	var rawRows []json.RawMessage
-	if spec.root != "" {
-		var body map[string]json.RawMessage
-		if json.Unmarshal([]byte(in.ResultPreview), &body) != nil || body == nil {
-			return Payload{}, false
-		}
-		warnings := bytes.TrimSpace(body["warnings"])
-		if len(warnings) > 0 && !bytes.Equal(warnings, []byte("null")) {
-			var entries []json.RawMessage
-			if json.Unmarshal(warnings, &entries) != nil || len(entries) > 0 {
-				return Payload{}, false
-			}
-		}
-		if json.Unmarshal(body[spec.root], &rawRows) != nil || rawRows == nil {
-			return Payload{}, false
-		}
-	} else if spec.single {
+	if spec.single {
 		if !json.Valid([]byte(in.ResultPreview)) {
 			return Payload{}, false
 		}
@@ -150,32 +95,9 @@ func normalizeSidecarPreview(in PreviewInput) (Payload, bool) {
 	}}, true
 }
 
-// calendarReadSpec keys the PIM's read tables by its tool name, or by the action of a
-// pre-split call through the multiplexed tool. A marker is one shape or the other, never both.
-func calendarReadSpec(marker *TrustedMCP, arguments string) (sidecarSpec, bool) {
-	name := marker.Tool
-	if marker.Tool == legacyCalendarTool {
-		if marker.Action == "" || calendarArgumentsAction(arguments) != marker.Action {
-			return sidecarSpec{}, false
-		}
-		name = marker.Action
-	} else if marker.Action != "" {
-		return sidecarSpec{}, false
-	}
-	spec, ok := calendarReadSpecs[name]
-	return spec, ok
-}
-
 func sidecarCell(raw json.RawMessage, field sidecarField) (string, bool) {
 	if len(raw) == 0 || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		return "", field.optional
-	}
-	if field.joined {
-		var values []string
-		if json.Unmarshal(raw, &values) != nil || values == nil {
-			return "", false
-		}
-		return memoryCell(strings.Join(values[:min(len(values), 4)], ", ")), true
 	}
 	var value string
 	if json.Unmarshal(raw, &value) != nil || (!field.optional && value == "") {

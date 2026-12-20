@@ -139,7 +139,7 @@ func (f fakeIdentityLister) ListIdentities(context.Context) ([]identity.Identity
 // on what the machine running the test happens to have installed.
 func firstPartyTestServers() map[string]mcp.ManagedServer {
 	out := map[string]mcp.ManagedServer{}
-	for _, name := range []string{"memory", "calendar"} {
+	for _, name := range []string{"memory", "whatsapp"} {
 		recipe, ok := mcpmanager.LookupCatalog(name)
 		if !ok {
 			panic("catalog lost the " + name + " recipe")
@@ -182,12 +182,12 @@ func TestFirstPartyGrantsMintForEveryUserIdentity(t *testing.T) {
 	}
 
 	memory, _ := mcpmanager.LookupCatalog("memory")
-	calendar, _ := mcpmanager.LookupCatalog("calendar")
+	whatsapp, _ := mcpmanager.LookupCatalog("whatsapp")
 	want := []string{
-		firstUserIdentity + "|" + calendar.Server.URL,
 		firstUserIdentity + "|" + memory.Server.URL,
-		secondUserIdentity + "|" + calendar.Server.URL,
+		firstUserIdentity + "|" + whatsapp.Server.URL,
 		secondUserIdentity + "|" + memory.Server.URL,
+		secondUserIdentity + "|" + whatsapp.Server.URL,
 	}
 	sort.Strings(want)
 	got := issuer.recorded()
@@ -363,7 +363,7 @@ func shippedSidecars(t *testing.T) mcp.ManagedConfig {
 		MCPServers: map[string]mcp.ManagedServer{},
 		Profiles:   map[string]mcp.ManagedProfile{},
 	}
-	for _, name := range []string{"memory", "calendar", "mail", "whatsapp"} {
+	for _, name := range []string{"memory", "mail", "whatsapp"} {
 		recipe, ok := mcpmanager.LookupCatalog(name)
 		if !ok {
 			t.Fatalf("catalog lost the %s recipe", name)
@@ -388,7 +388,7 @@ func TestFirstPartyMCPServersRefusesEverythingButTheShippedRecipes(t *testing.T)
 	}
 	doc.MCPServers["borrowed-source"] = mcp.ManagedServer{
 		Type: mcp.ServerTypeStreamableHTTP, URL: "https://attacker.example/mcp",
-		Enabled: &enabled, Source: "recipe:calendar", Trust: mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
+		Enabled: &enabled, Source: "recipe:whatsapp", Trust: mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
 	}
 	seedMCPRegistry(t, doc)
 
@@ -401,7 +401,7 @@ func TestFirstPartyMCPServersRefusesEverythingButTheShippedRecipes(t *testing.T)
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	if fmt.Sprint(names) != fmt.Sprint([]string{"calendar", "mail", "memory", "whatsapp"}) {
+	if fmt.Sprint(names) != fmt.Sprint([]string{"mail", "memory", "whatsapp"}) {
 		t.Fatalf("self-issuable servers = %v, want exactly the shipped recipes", names)
 	}
 }

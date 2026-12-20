@@ -201,7 +201,7 @@ func TestAStopInABatchWithTheTerminalAnswersEveryCallAsNotRun(t *testing.T) {
 	ctx, cancel := context.WithCancel(personCtx())
 	defer cancel()
 	f := newParkFixture(t, true, callsRound(
-		toolCall("S", "calendar__send_email", `{"to":["anna@example.com"],"subject":"Fattura","body":"In allegato."}`),
+		toolCall("S", "wa__send_message", `{"recipient":"12345","message":"In allegato."}`),
 		toolCall("G", "skill_manage", gatedDeleteArgs),
 		toolCall("T", "text_response", `{"text":"the terminal ran"}`),
 	))

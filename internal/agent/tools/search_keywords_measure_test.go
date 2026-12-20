@@ -8,20 +8,45 @@
 // testdata/blind_eval_2026-10-06.json was written by a separate agent that saw only the
 // tool names and summaries in deferred_manifest.json — not the ranker, not the tests, not
 // the keywords, which then covered only Aura's own tools and were fixed before the set was
-// opened. Its four PIM rows are not blind: on 2026-11-24 their gold moved to the split PIM's
-// tools and the PIM's keywords were written with the set already open, so the PIM's blind
-// evidence is pim_heldout_2026-11-24.json. The rest of the set is blind ONCE: anyone who
+// opened. Its PIM rows left with the PIM on 2026-12-20. The set is blind ONCE: anyone who
 // tunes the keywords against its misses spends that, and must write a new set to measure
 // the next change. Negatives are the queries of a family scored on a corpus without that
 // family, plus requests no tool serves; for them the right answer is an empty ranking.
 package tools
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"testing"
 )
+
+// evalSet is testdata/blind_eval_2026-10-06.json: cases with their gold, and queries no tool serves.
+type evalSet struct {
+	Cases []struct {
+		Query string   `json:"query"`
+		Lang  string   `json:"lang"`
+		Gold  []string `json:"gold"`
+	} `json:"cases"`
+	OutOfScope []struct {
+		Query string `json:"query"`
+	} `json:"out_of_scope"`
+}
+
+func loadBlindEval(t *testing.T) evalSet {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/blind_eval_2026-10-06.json")
+	if err != nil {
+		t.Fatalf("read eval set: %v", err)
+	}
+	var set evalSet
+	if err := json.Unmarshal(raw, &set); err != nil {
+		t.Fatalf("decode eval set: %v", err)
+	}
+	return set
+}
 
 var unservedRequests = []string{
 	"order a pizza for delivery", "book a flight to Rome", "transfer money to a bank account",
@@ -76,7 +101,7 @@ func TestMeasureRetrievalKeywords(t *testing.T) {
 
 	type negative struct{ family, query string }
 	var negatives []negative
-	for _, fam := range []string{"memory", "calendar", "whatsapp"} {
+	for _, fam := range []string{"memory", "whatsapp"} {
 		for _, c := range positives {
 			if strings.HasPrefix(c.gold[0], fam+nsDelimiterStr) {
 				negatives = append(negatives, negative{fam, c.query})

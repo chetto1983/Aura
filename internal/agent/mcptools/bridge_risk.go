@@ -3,7 +3,6 @@ package mcptools
 import (
 	"log/slog"
 	"maps"
-	"slices"
 	"strings"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -27,68 +26,12 @@ const (
 	mcpActionDestructive
 )
 
-const (
-	calendarRecipeSource = "recipe:calendar"
-	whatsAppRecipeSource = "recipe:whatsapp"
-)
+const whatsAppRecipeSource = "recipe:whatsapp"
 
 // trustedRecipeActions tiers each trusted recipe's tools by their raw MCP tool
-// name, the one lookup classifyToolRisk does. The calendar keys are the PIM
-// fork's 29 tool names, which equal upstream's (2026-11-23 split: the fork no
-// longer multiplexes them behind one tool with an action argument).
+// name, the one lookup classifyToolRisk does.
 var trustedRecipeActions = map[string]map[string]mcpActionClass{
 	mcpmanager.BrowserRecipeSource: browserRecipeActions,
-	calendarRecipeSource: {
-		"list_accounts":              mcpActionRead,
-		"get_emails":                 mcpActionRead,
-		"get_email_details":          mcpActionRead,
-		"search_emails":              mcpActionRead,
-		"list_calendars":             mcpActionRead,
-		"get_calendar_events":        mcpActionRead,
-		"get_calendar_event_details": mcpActionRead,
-		"get_contacts":               mcpActionRead,
-		"search_contacts":            mcpActionRead,
-		"get_contact_details":        mcpActionRead,
-		"create_event":               mcpActionMutate,
-		"update_event":               mcpActionMutate,
-		"mark_email_read":            mcpActionMutate,
-		"respond_to_event":           mcpActionDestructive,
-		"send_email":                 mcpActionDestructive,
-		"delete_email":               mcpActionDestructive,
-		// move_email is Destructive even though a move is nominally reversible,
-		// because 'trash' is one of its accepted destinations: tiering it Mutate
-		// would let move_email(destination:"trash") reach the same outcome as
-		// delete_email while bypassing delete_email's approval gate, making that
-		// gate decorative. Same reasoning as escalate-only — the tier follows the
-		// worst reachable outcome, not the usual one.
-		"move_email": mcpActionDestructive,
-
-		// The twelve the fork's first curation round left unreachable. Upstream
-		// serves 29 tools; the curated enum published 17, and the difference was
-		// not cosmetic -- delete_event was missing while create_event and
-		// update_event were present, so an agent could create an event and never
-		// remove it. Tiered here on the same escalate-only rule as their siblings.
-		"get_guide":                    mcpActionRead,
-		"get_unsubscribe_info":         mcpActionRead,
-		"get_email_attachment":         mcpActionRead,
-		"get_contextual_email_summary": mcpActionRead,
-		"create_contact":               mcpActionMutate,
-		"update_contact":               mcpActionMutate,
-		// bulk_mark_emails_read hides every unread mail at once, from the operator and from the
-		// next briefing; which mails were unread does not come back (2026-10-31 audit, A3). The
-		// single mark_email_read stays an ordinary write.
-		"bulk_mark_emails_read": mcpActionDestructive,
-		"delete_event":          mcpActionDestructive,
-		"delete_contact":        mcpActionDestructive,
-		"bulk_delete_emails":    mcpActionDestructive,
-		// bulk_move_emails inherits move_email's reasoning exactly: 'trash' is an
-		// accepted destination, so tiering it Mutate would route around
-		// bulk_delete_emails' gate. unsubscribe_from_email is Destructive because it
-		// makes an outward request to a third party on the operator's behalf, and no
-		// second call takes it back.
-		"bulk_move_emails":       mcpActionDestructive,
-		"unsubscribe_from_email": mcpActionDestructive,
-	},
 	whatsAppRecipeSource: {
 		"list_chats":                 mcpActionRead,
 		"list_messages":              mcpActionRead,
@@ -177,34 +120,7 @@ func managedBridgePolicy(server mcp.ManagedServer) bridgePolicy {
 	if trusted || authoritative {
 		policy.recipeSource = source
 	}
-	policy.neverLoaded = source == calendarRecipeSource
 	return policy
-}
-
-// CalendarToolNames lists the PIM's raw tool names, sorted: the keys of its risk table.
-func CalendarToolNames() []string {
-	return slices.Sorted(maps.Keys(trustedRecipeActions[calendarRecipeSource]))
-}
-
-// warnCalendarToolDrift WARNs by name, in both directions, when the tools a PIM mount
-// advertises and the risk table disagree. The names live in another repository and can
-// drift without Aura noticing. A WARN and not a boot failure, because MCP mounts are
-// fail-soft and a rename there is an outage, not a wiring bug; an unknown tool still
-// classifies Destructive (classifyToolRisk), so this is the loud half of that pair.
-func warnCalendarToolDrift(namespace string, advertised []*sdkmcp.Tool) {
-	table := trustedRecipeActions[calendarRecipeSource]
-	served := make(map[string]struct{}, len(advertised))
-	for _, t := range advertised {
-		served[t.Name] = struct{}{}
-		if _, ok := table[t.Name]; !ok {
-			slog.Warn("mcp calendar tool has no risk-table entry", "namespace", namespace, "tool", t.Name)
-		}
-	}
-	for _, name := range CalendarToolNames() {
-		if _, ok := served[name]; !ok {
-			slog.Warn("mcp risk table has a calendar tool the server no longer advertises", "namespace", namespace, "tool", name)
-		}
-	}
 }
 
 // mcpToolRisk classifies risk from the SDK's own *sdkmcp.Tool. t.Annotations is a
@@ -238,12 +154,6 @@ func classifyToolRisk(policy bridgePolicy, t *sdkmcp.Tool) (mutating, destructiv
 			}
 		}
 	}
-	// A PIM tool the table does not name is one nobody tiered. It reaches mail, calendars
-	// and contacts, so the fork's own hints must not lower it (spec 2026-11-23 §5.1).
-	if policy.recipeSource == calendarRecipeSource {
-		return true, true
-	}
-
 	// a is captured once so every read below goes through this single pointer —
 	// no scattered `t.Annotations.X` dot chains that would panic on a nil pointer
 	// if the guard above ever moved.

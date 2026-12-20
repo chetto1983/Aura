@@ -13,7 +13,7 @@ import (
 )
 
 // TestMCPToolRiskRecipeTablesUnchanged is the no-drift proof: every tool name
-// in all three trusted-recipe tables must classify identically before and
+// in every trusted-recipe table must classify identically before and
 // after D-107, both for a nil Annotations and for an all-hints-set
 // Annotations carrying DestructiveHint:false. Expectations are hard-coded —
 // deriving them from trustedRecipeActions at runtime would make this test
@@ -58,43 +58,6 @@ func TestMCPToolRiskRecipeTablesUnchanged(t *testing.T) {
 			"agent_browser_close":             {true, false},
 			"agent_browser_dialog_accept":     {true, false},
 			"agent_browser_dialog_dismiss":    {true, false},
-		},
-		calendarRecipeSource: {
-			"list_accounts":              {false, false},
-			"get_emails":                 {false, false},
-			"get_email_details":          {false, false},
-			"search_emails":              {false, false},
-			"list_calendars":             {false, false},
-			"get_calendar_events":        {false, false},
-			"get_calendar_event_details": {false, false},
-			"get_contacts":               {false, false},
-			"search_contacts":            {false, false},
-			"get_contact_details":        {false, false},
-			"create_event":               {true, false},
-			"update_event":               {true, false},
-			"mark_email_read":            {true, false},
-			"respond_to_event":           {true, true},
-			"send_email":                 {true, true},
-			"delete_email":               {true, true},
-			// move_email is destructive because 'trash' is a valid destination —
-			// a cheaper tier here would be a bypass of delete_email's gate.
-			"move_email": {true, true},
-			// The twelve unreachable actions, exposed 2026-08-23. bulk_move_emails
-			// inherits move_email's reasoning verbatim; unsubscribe_from_email is
-			// destructive because it makes an outward request to a third party on the
-			// operator's behalf and nothing takes it back.
-			"get_guide":                    {false, false},
-			"get_unsubscribe_info":         {false, false},
-			"get_email_attachment":         {false, false},
-			"get_contextual_email_summary": {false, false},
-			"create_contact":               {true, false},
-			"update_contact":               {true, false},
-			"bulk_mark_emails_read":        {true, true},
-			"delete_event":                 {true, true},
-			"delete_contact":               {true, true},
-			"bulk_delete_emails":           {true, true},
-			"bulk_move_emails":             {true, true},
-			"unsubscribe_from_email":       {true, true},
 		},
 		whatsAppRecipeSource: {
 			"list_chats":                 {false, false},

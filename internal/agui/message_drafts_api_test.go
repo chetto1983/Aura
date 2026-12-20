@@ -39,25 +39,26 @@ func TestMessageDraftAPIReviewProjectionAndResolve(t *testing.T) {
 	conversationID := "11111111-1111-4111-8111-111111111111"
 	draftID := "22222222-2222-4222-8222-222222222222"
 	fake := &messageDraftAPIRunner{scriptedRunner: &scriptedRunner{}, drafts: []messagedrafts.Draft{{
-		ID: draftID, ConversationID: conversationID, Target: messagedrafts.Target{Recipe: "recipe:calendar", Tool: "send_email"},
-		OriginalArgs: json.RawMessage(`{"to":["person@example.test"],"subject":"Private subject","body":"Private body","attachments":[{"name":"report.pdf","base64Content":"secret-file-bytes","attachmentId":"private-asset"}]}`),
-		Status:       messagedrafts.StatusPending, ExpiresAt: time.Now().Add(time.Hour),
+		ID: draftID, ConversationID: conversationID, Target: messagedrafts.Target{Recipe: "recipe:whatsapp", Tool: "send_message"},
+		RegisteredToolName: "whatsapp__send_message",
+		OriginalArgs:       json.RawMessage(`{"recipient":"10000000000","message":"Private body"}`),
+		Status:             messagedrafts.StatusPending, ExpiresAt: time.Now().Add(time.Hour),
 	}}}
 	server := NewServer(fake, &fakeConvStore{known: map[string]bool{conversationID: true}}, ServerConfig{})
 	handler := server.Mux()
 
 	list := httptest.NewRecorder()
 	handler.ServeHTTP(list, httptest.NewRequest(http.MethodGet, "/api/message-drafts?conversation_id="+conversationID, nil))
-	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), "Private body") || !strings.Contains(list.Body.String(), "report.pdf") || fake.listOwner != localIdentityID ||
-		strings.Contains(list.Body.String(), "registered_tool_name") || strings.Contains(list.Body.String(), "secret-file-bytes") || strings.Contains(list.Body.String(), "private-asset") {
+	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), "Private body") || fake.listOwner != localIdentityID ||
+		strings.Contains(list.Body.String(), "whatsapp__send_message") {
 		t.Fatalf("review list projection failed: code=%d body=%s owner=%q", list.Code, list.Body.String(), fake.listOwner)
 	}
 
 	resolve := httptest.NewRecorder()
 	handler.ServeHTTP(resolve, httptest.NewRequest(http.MethodPost, "/api/message-drafts/"+draftID+"/resolve",
-		strings.NewReader(`{"action":"send","overrides":{"to":["edited@example.test"],"body":"Edited"}}`)))
+		strings.NewReader(`{"action":"send","overrides":{"recipient":"20000000000","message":"Edited"}}`)))
 	if resolve.Code != http.StatusOK || fake.resolveOwner != localIdentityID || fake.resolveID != draftID || fake.action != "send" ||
-		!strings.Contains(string(fake.overrides), "edited@example.test") || !strings.Contains(resolve.Body.String(), `"status":"sent"`) {
+		!strings.Contains(string(fake.overrides), "20000000000") || !strings.Contains(resolve.Body.String(), `"status":"sent"`) {
 		t.Fatalf("review resolution failed: code=%d body=%s", resolve.Code, resolve.Body.String())
 	}
 }
@@ -105,24 +106,22 @@ func TestAScheduledDraftCarriesItsSendTime(t *testing.T) {
 	}
 }
 
-// The operator asked on 2026-11-12 for the sending account's name and address on the card, not its id.
-func TestAnEmailDraftNamesItsSender(t *testing.T) {
-	draft := messagedrafts.Draft{
+// The retired PIM's email drafts stay in aura.message_drafts as history. One that reaches the list
+// projects as any draft does, with no channel or sender, and the WhatsApp one projects the same way.
+func TestADraftProjectsWithNoChannelOrSender(t *testing.T) {
+	for _, draft := range []messagedrafts.Draft{{
 		ID: "d", Target: messagedrafts.Target{Recipe: "recipe:calendar", Tool: "send_email"},
-		Status: messagedrafts.StatusPending, ExpiresAt: time.Now().Add(time.Hour), SenderAddress: "someone@gmail.com",
+		Status: messagedrafts.StatusPending, ExpiresAt: time.Now().Add(time.Hour),
 		OriginalArgs: json.RawMessage(`{"accountId":"448ddbe1__personale","to":["a@example.com"]}`),
-	}
-	raw, err := json.Marshal(projectMessageDraft(draft))
-	if err != nil || !strings.Contains(string(raw), `"sender":{"name":"personale","address":"someone@gmail.com"}`) {
-		t.Fatalf("email projection = %s, %v", raw, err)
-	}
-	whatsapp := messagedrafts.Draft{
+	}, {
 		ID: "w", Target: messagedrafts.Target{Recipe: "recipe:whatsapp", Tool: "send_message"},
 		Status: messagedrafts.StatusPending, ExpiresAt: time.Now().Add(time.Hour),
 		OriginalArgs: json.RawMessage(`{"recipient":"10000000000","message":"hi"}`),
-	}
-	raw, _ = json.Marshal(projectMessageDraft(whatsapp))
-	if strings.Contains(string(raw), "sender") {
-		t.Fatalf("WhatsApp projection = %s, want no sender", raw)
+	}} {
+		raw, err := json.Marshal(projectMessageDraft(draft))
+		if err != nil || strings.Contains(string(raw), "channel") || strings.Contains(string(raw), "sender") ||
+			!strings.Contains(string(raw), `"status":"pending"`) {
+			t.Fatalf("%s projection = %s, %v", draft.Target.Recipe, raw, err)
+		}
 	}
 }

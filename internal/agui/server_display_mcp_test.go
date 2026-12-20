@@ -113,42 +113,14 @@ func TestMCPDisplaySnapshotRequiresMatchingOwnerFact(t *testing.T) {
 }
 
 func TestMCPViewAndReadCardReplayTogether(t *testing.T) {
-	assertReadCardReplaysWithView(t, "pim__list_accounts", `{}`,
-		map[string]any{"recipe": "recipe:calendar", "tool": "list_accounts"})
-}
-
-// A conversation from before the PIM split stored the multiplexed call and its 3-key
-// marker, and tool_invocations keeps both forever.
-func TestLegacyCalendarMarkerReplaysItsReadCard(t *testing.T) {
-	assertReadCardReplaysWithView(t, "pim__calendar", `{"action":"list_accounts"}`,
-		map[string]any{"recipe": "recipe:calendar", "tool": "calendar", "action": "list_accounts"})
-}
-
-func assertReadCardReplaysWithView(t *testing.T, toolName, arguments string, source map[string]any) {
-	t.Helper()
 	const convID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
-	call := llm.ToolCall{ID: "cal-1", Type: "function"}
-	call.Function.Name = toolName
-	call.Function.Arguments = arguments
-	preview := `{"accounts":[{"accountId":"a1","provider":"google","displayName":"Work"}]}`
-	history := []llm.Message{
-		{Role: llm.RoleAssistant, ToolCalls: []llm.ToolCall{call}},
-		{Role: llm.RoleTool, ToolCallID: call.ID, Content: preview},
-	}
-	fact := toolinvocations.Event{
-		ConversationID: convID, ToolCallID: call.ID, ToolName: call.Function.Name,
-		Event: toolinvocations.EventEnd, Status: "ok", ResultPreview: preview,
-		Meta: map[string]any{
-			"aura_display_source": source,
-			"mcp_view":            map[string]any{"server": "pim", "resource_uri": "ui://calendar/view.html", "text_content": preview},
-		},
-	}
+	history, fact := readCallWithView(convID, map[string]any{"recipe": "recipe:whatsapp", "tool": "list_chats"})
 	snap := projectDisplaySnapshotWithFacts(linearTurns(history), convID, []toolinvocations.Event{fact}, nil)
 	got := snap.Messages[0].ToolCalls[0]
 	if got.Display == nil || got.Display.Table == nil || got.MCPView == nil {
 		t.Fatalf("replay lost card or view: %+v", got)
 	}
-	if got.MCPView["tool_call_id"] != call.ID || got.MCPView["tool_name"] != call.Function.Name {
+	if got.MCPView["tool_call_id"] != got.ID || got.MCPView["tool_name"] != got.Function.Name {
 		t.Fatalf("view correlation mismatch: %+v", got.MCPView)
 	}
 	for _, bad := range [][]toolinvocations.Event{nil, {fact, fact}} {
@@ -156,5 +128,35 @@ func assertReadCardReplaysWithView(t *testing.T, toolName, arguments string, sou
 		if degraded.Display != nil || degraded.MCPView != nil {
 			t.Fatalf("unverified fact retained card or view: %+v", degraded)
 		}
+	}
+}
+
+// Conversations keep the retired calendar recipe's markers in their history: such a call
+// replays with its view and no read card.
+func TestARetiredCalendarMarkerReplaysWithNoCard(t *testing.T) {
+	const convID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+	history, fact := readCallWithView(convID, map[string]any{"recipe": "recipe:calendar", "tool": "list_chats"})
+	got := projectDisplaySnapshotWithFacts(linearTurns(history), convID, []toolinvocations.Event{fact}, nil).Messages[0].ToolCalls[0]
+	if got.Display != nil || got.MCPView == nil {
+		t.Fatalf("retired marker replay = %+v, want its view and no card", got)
+	}
+}
+
+func readCallWithView(convID string, source map[string]any) ([]llm.Message, toolinvocations.Event) {
+	call := llm.ToolCall{ID: "wa-1", Type: "function"}
+	call.Function.Name = "wa__list_chats"
+	call.Function.Arguments = `{}`
+	preview := `[{"jid":"123@s.whatsapp.net","name":"Ada","last_message_time":"2026-09-28T10:00:00","last_message":"Hello"}]`
+	history := []llm.Message{
+		{Role: llm.RoleAssistant, ToolCalls: []llm.ToolCall{call}},
+		{Role: llm.RoleTool, ToolCallID: call.ID, Content: preview},
+	}
+	return history, toolinvocations.Event{
+		ConversationID: convID, ToolCallID: call.ID, ToolName: call.Function.Name,
+		Event: toolinvocations.EventEnd, Status: "ok", ResultPreview: preview,
+		Meta: map[string]any{
+			"aura_display_source": source,
+			"mcp_view":            map[string]any{"server": "wa", "resource_uri": "ui://wa/view.html", "text_content": preview},
+		},
 	}
 }

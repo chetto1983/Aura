@@ -63,7 +63,7 @@ type calendarDelete struct{ executions int }
 
 func (*calendarDelete) Spec() tools.Spec {
 	return tools.Spec{Name: "calendar__delete_email", MCPServer: "calendar", Parameters: json.RawMessage(`{"type":"object"}`),
-		Mutating: true, Destructive: true, TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "delete_email"}
+		Mutating: true, Destructive: true, TrustedRecipeSource: "recipe:mail", TrustedRecipeTool: "delete_email"}
 }
 
 func (c *calendarDelete) Execute(context.Context, json.RawMessage) (tools.ToolResult, error) {
@@ -148,7 +148,7 @@ type calendarRead struct{ executions int }
 
 func (*calendarRead) Spec() tools.Spec {
 	return tools.Spec{Name: "calendar__get_calendar_events", MCPServer: "calendar", Parameters: json.RawMessage(`{"type":"object"}`),
-		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "get_calendar_events"}
+		TrustedRecipeSource: "recipe:mail", TrustedRecipeTool: "get_calendar_events"}
 }
 
 func (c *calendarRead) Execute(context.Context, json.RawMessage) (tools.ToolResult, error) {

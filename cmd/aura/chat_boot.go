@@ -502,7 +502,7 @@ func assembleChatEnv(
 		ResumeCommitter: resumeCommitter,
 		ToolApprovals:   toolApprovals,
 		Paths:           convStore,
-		MessageDrafts:   messagedrafts.NewStore(pool).WithSenders(newPIMSenders(cfg, reg)),
+		MessageDrafts:   messagedrafts.NewStore(pool),
 		MessageTasks:    cron.New(pool),
 		Client:          client,
 		Runtime:         llmRuntime,

@@ -1589,146 +1589,16 @@ jobs:
           path: ${{ env.AURA_TEST_LEDGER_DIR }}
           if-no-files-found: error
 
-  calendar-integration-test:
-    name: Calendar PIM MCP (calendar_integration tier, live aura-pim-mcp sidecar)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15 # guards against a hung image pull
-    # Phase 3 (aura-pim-mcp fork). Brings up the published PIM sidecar (forked
-    # calendar-mcp → ghcr.io/chetto1983/aura-pim-mcp), stages a no-provider-OAuth JSON
-    # fixture, and runs the calendar_integration tier against the LIVE OAuth-protected
-    # container: Streamable HTTP initialize + the 29 per-operation tools
-    # and their required lists + cross-tenant list isolation + the MCP-05 opaque-reference
-    # round-trip. No provider OAuth or external network is needed.
-    # NO-SKIP-AS-GREEN: AURA_PIM_MCP_URL is exported so the tier RUNS; the test
-    # t.Fatals under $CI when it is unset (a skipped tier fails the gate — CLAUDE.md).
-    env:
-      CI: "true" # arms the no-skip-as-green t.Fatal in the tier
-      # The job runs the sidecar via `docker run` (NOT `docker compose`): compose would
-      # interpolate the WHOLE compose.yaml and fail on the unrelated `aura` service's
-      # :?-required POSTGRES_PASSWORD. The standalone GHCR image has no compose deps.
-      # The same sha compose.yaml pins, so the tier proves the image appliances run;
-      # TestThePIMImageIsPinnedEverywhere keeps the two equal.
-      AURA_PIM_MCP_IMAGE: ghcr.io/chetto1983/aura-pim-mcp:b6d1db6c383fb7786eca185acc249e955c35d35c
-      # The container's MCP-over-HTTP path is the root "/" (spike 064); we publish it on
-      # host 127.0.0.1:8093 (the container listens on 8080).
-      AURA_PIM_MCP_URL: http://127.0.0.1:8093/
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Compile the calendar_integration tier (always — no-skip-as-green floor)
-        # The tier ALWAYS compiles in CI (the cheap, always-green floor proving the
-        # tagged file never rots), even before the sidecar is up.
-        # pim_mail_e2e (scripts/pim_mail_e2e.sh, a fake mailbox) shares the tier's helpers and
-        # runs only where Docker can host a mail server; it compiles here so it cannot rot.
-        run: |
-          go vet -tags calendar_integration ./internal/mcp/
-          go vet -tags pim_mail_e2e ./internal/mcp/
-
-      - name: Start the Aura PIM sidecar (published GHCR image)
-        # Standalone `docker run` — the public image carries its own HEALTHCHECK
-        # (curl /health), so the wait step reads .State.Health.Status. The operator
-        # configuration declares one local JSON account per test identity: only the
-        # operator may point an account at the server's own disk, never /admin.
-        run: |
-          # Base64 carries the configuration without quote loss across the workflow
-          # shell, docker argv and the container shell.
-          docker run -d --name aura-pim-mcp \
-            --add-host=host.docker.internal:host-gateway \
-            -p 127.0.0.1:8093:8080 \
-            -e CALENDAR_MCP_OAuth__Issuer=http://127.0.0.1:18090 \
-            -e CALENDAR_MCP_OAuth__MetadataAddress=http://host.docker.internal:18090/.well-known/oauth-authorization-server \
-            -e CALENDAR_MCP_OAuth__Resource=http://127.0.0.1:8093/ \
-            -e CALENDAR_MCP_OAuth__ToolsScope=mcp:tools \
-            -e AURA_PIM_CONFIG_B64="$(base64 -w0 internal/mcp/testdata/pim-appsettings.json)" \
-            --entrypoint /bin/sh \
-            "$AURA_PIM_MCP_IMAGE" \
-            -c 'printf "%s" "$AURA_PIM_CONFIG_B64" | base64 -d > /app/data/appsettings.json; exec dotnet CalendarMcp.HttpServer.dll'
-
-      - name: Wait for the PIM sidecar healthy
-        run: |
-          ok=""
-          for i in $(seq 1 30); do
-            status="$(docker inspect -f '{{.State.Health.Status}}' aura-pim-mcp 2>/dev/null || echo starting)"
-            echo "aura-pim-mcp health: $status"
-            [ "$status" = "healthy" ] && ok=1 && break
-            sleep 5
-          done
-          if [ -z "$ok" ]; then
-            echo "aura-pim-mcp did not become healthy" >&2
-            docker logs aura-pim-mcp --tail 80 || true
-            exit 1
-          fi
-
-      - name: Stage the local calendar fixture
-        run: docker cp internal/mcp/testdata/fixture-calendar.json aura-pim-mcp:/app/data/fixture-calendar.json
-
-      - name: Live calendar_integration tier (29 tools + list_accounts)
-        # The test's real issuer signs two subject-bound access tokens and uses
-        # those same tokens for both /admin account setup and MCP calls.
-        run: bash scripts/go_test_ledger.sh calendar -race -tags calendar_integration -count=1 ./internal/mcp/
-
-      - name: Tear down
-        if: always()
-        run: docker rm -f aura-pim-mcp || true
-
-      - name: Upload the test ledger
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: test-ledger-${{ github.job }}
-          path: ${{ env.AURA_TEST_LEDGER_DIR }}
-          if-no-files-found: error
-
-  pim-mail-e2e:
-    name: PIM mail E2E (pim_mail_e2e tier, live aura-pim-mcp over GreenMail)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15 # guards against a hung image pull
-    # The pinned PIM against a fake IMAP/SMTP server (GreenMail) on a private Docker network,
-    # through Aura's OAuth contract: the briefing's mail reads, a send that arrives, the
-    # calendar-write refusal (A1) and bulk mark-read (A3). scripts/pim_mail_e2e.sh brings both
-    # containers up, seeds three unread mails, runs the tier and the briefing baseline, and
-    # removes everything on exit.
-    # NO-SKIP-AS-GREEN: the tier t.Fatals when AURA_PIM_MCP_URL is unset.
-    env:
-      CI: "true"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: PIM over a fake mailbox, end to end
-        run: bash scripts/pim_mail_e2e.sh
-
-      - name: Upload the test ledger
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: test-ledger-${{ github.job }}
-          path: ${{ env.AURA_TEST_LEDGER_DIR }}
-          if-no-files-found: error
-
   mcp-live-integration-test:
-    name: Live MCP resources (mcp_live_integration tier, PIM + WhatsApp + Memory + CRM behind aura serve)
+    name: Live MCP resources (mcp_live_integration tier, WhatsApp + Memory + CRM behind aura serve)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     # The first-party MCP resource servers behind a real `aura serve` as their OAuth issuer: per
-    # subject, the PIM, WhatsApp and memory each show one token's data and never another's, and
+    # subject, WhatsApp and memory each show one token's data and never another's, and
     # the team CRM signs each subject in as its own person and serves the tools its risk tables
     # pin. scripts/mcp_live_integration.sh starts its own Postgres and ArcadeDB containers, brings
     # up aura serve and the memory MCP (both built from this commit, under `env -i` allowlists),
-    # the PIM at its pin, the published WhatsApp MCP and the CRM built from docker/aura-crm, then
+    # the published WhatsApp MCP and the CRM built from docker/aura-crm, then
     # runs the tier and removes all of it; this job provides only the stateless embedding sidecar.
     # NO-SKIP-AS-GREEN: the tier t.Fatals under $CI when any env it reads is unset.
     env:
@@ -2296,7 +2166,6 @@ jobs:
       # schema production no longer serves -- the same stale image behind
       # .planning/debug/resolved/memory-recall-schema-stale.md.
       AURA_ARCADEDB_MCP_IMAGE: aura-arcadedb-mcp:web-e2e
-      AURA_PIM_MCP_IMAGE: ghcr.io/chetto1983/aura-pim-mcp:b6d1db6c383fb7786eca185acc249e955c35d35c
       AURA_WHATSAPP_MCP_IMAGE: ghcr.io/chetto1983/whatsapp-mcp:0.3.4@sha256:ec274bf8594fe9cf3ee1638b238b2f6048a159dc3e03efa25420ff7e49347a59
     steps:
       - name: Checkout
@@ -2325,11 +2194,9 @@ jobs:
         run: go run ./scripts/authula_seed_e2e.go
 
       - name: Install the browser-tested MCP recipes
-        # Memory is core/default-on. Calendar and WhatsApp are appliance-default-on
-        # only inside the Aura container, while this job runs aura serve on the host.
-        run: |
-          go run ./cmd/aura mcp install calendar
-          go run ./cmd/aura mcp install whatsapp
+        # Memory is core/default-on. WhatsApp is appliance-default-on only inside the
+        # Aura container, while this job runs aura serve on the host.
+        run: go run ./cmd/aura mcp install whatsapp
 
       - name: Build the ArcadeDB MCP sidecar from this commit
         # compose.yaml's build stanza tags the result with AURA_ARCADEDB_MCP_IMAGE, the
@@ -2338,7 +2205,7 @@ jobs:
 
       - name: Start live MCP OAuth resource sidecars
         # Host networking reproduces the appliance's shared loopback namespace: Aura
-        # and all three resource servers use the exact 127.0.0.1 catalog/issuer URLs.
+        # and both resource servers use the exact 127.0.0.1 catalog/issuer URLs.
         # The sidecars do not contact the issuer until Playwright has started Aura.
         run: |
           docker compose up -d arcadedb
@@ -2368,17 +2235,6 @@ jobs:
             -e MCP_OAUTH_SCOPE=mcp:tools \
             "$AURA_ARCADEDB_MCP_IMAGE"
 
-          docker run -d --name aura-pim-web-ci --network host \
-            -e ASPNETCORE_URLS=http://0.0.0.0:8093 \
-            -e CALENDAR_MCP_OAuth__Issuer=http://127.0.0.1:9080 \
-            -e CALENDAR_MCP_OAuth__MetadataAddress=http://127.0.0.1:9080/.well-known/oauth-authorization-server \
-            -e CALENDAR_MCP_OAuth__Resource=http://127.0.0.1:8093/ \
-            -e CALENDAR_MCP_OAuth__ToolsScope=mcp:tools \
-            -e AURA_PIM_EMPTY_CONFIG_B64=eyJDYWxlbmRhck1jcCI6eyJBY2NvdW50cyI6W119fQ== \
-            --entrypoint /bin/sh \
-            "$AURA_PIM_MCP_IMAGE" \
-            -c 'test -s /app/data/appsettings.json || printf "%s" "$AURA_PIM_EMPTY_CONFIG_B64" | base64 -d > /app/data/appsettings.json; exec dotnet CalendarMcp.HttpServer.dll'
-
           docker run -d --name aura-whatsapp-web-ci --network host \
             -e WHATSAPP_BRIDGE_TOKEN=ci-whatsapp-bridge-token-2026 \
             -e MCP_OAUTH_ISSUER=http://127.0.0.1:9080 \
@@ -2391,7 +2247,6 @@ jobs:
 
           for endpoint in \
             http://127.0.0.1:8096/health \
-            http://127.0.0.1:8093/health \
             http://127.0.0.1:8094/healthz; do
             curl --retry 30 --retry-delay 2 --retry-connrefused --retry-all-errors \
               -fsS "$endpoint" >/dev/null
@@ -2645,7 +2500,7 @@ jobs:
       - name: Tear down
         if: always()
         run: |
-          docker rm -f aura-memory-web-ci aura-pim-web-ci aura-whatsapp-web-ci aura-vision-ci || true
+          docker rm -f aura-memory-web-ci aura-whatsapp-web-ci aura-vision-ci || true
           docker compose down
 
       - name: Upload the test ledger
@@ -2876,8 +2731,6 @@ jobs:
       - reasoning-tier-test
       - multimodal-integration-test
       - whatsapp-integration-test
-      - calendar-integration-test
-      - pim-mail-e2e
       - mcp-live-integration-test
       - web-test
       - web-e2e

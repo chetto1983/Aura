@@ -13,9 +13,6 @@ func memoryRecipeURL() string { return sidecarurl.Memory() + "/mcp/" }
 // whatsappRecipeURL is the WhatsApp bridge's MCP endpoint.
 func whatsappRecipeURL() string { return sidecarurl.WhatsAppMCP() + "/mcp/" }
 
-// calendarRecipeURL is the PIM sidecar's MCP-over-HTTP endpoint — the server root "/".
-func calendarRecipeURL() string { return sidecarurl.PIM() + "/" }
-
 // mailRecipeURL is the managed Gofer's MCP endpoint, spelled as Gofer lists it among its
 // token audiences (GOFER_MCP_AUDIENCES in compose.yaml).
 func mailRecipeURL() string { return sidecarurl.Gofer() + "/mcp" }
@@ -44,7 +41,7 @@ type CatalogEntry struct {
 }
 
 // BuiltInCatalog returns the curated set of shipped MCP server recipes, sorted by name:
-// the five sidecars (calendar, crm, mail, memory, whatsapp) and the box-run servers.
+// the four sidecars (crm, mail, memory, whatsapp) and the box-run servers.
 //
 // The calculator recipe was retired. It was the only recipe whose runtime
 // depended on a uv cache warmed at image build time, and that dependency could not
@@ -57,28 +54,6 @@ type CatalogEntry struct {
 // reaches through shell_exec and python.
 func BuiltInCatalog() []CatalogEntry {
 	entries := []CatalogEntry{
-		{
-			// Aura PIM sidecar (forked calendar-mcp → chetto1983/aura-pim-mcp):
-			// unified mail + calendar + contacts over MCP-over-HTTP. The agent mounts
-			// the surface Deferred + calendar__*-namespaced through the existing
-			// MountManagedServerWithOptions; Aura's trusted-recipe policy distinguishes reads,
-			// reversible writes, and externally irreversible sends independently of
-			// server-provided hints. The fork also drops bulk destructive tools.
-			// Trusted recipe, install-on-demand (NOT default-on like memory):
-			// per-deployment OAuth connect is driven by the cockpit via the sidecar's
-			// token-gated admin REST API, so Aura boot never depends on this service.
-			Name:       "calendar",
-			Summary:    "Aura PIM sidecar (forked calendar-mcp): mail+calendar+contacts over streamable-HTTP",
-			Source:     "recipe:calendar",
-			TrustClass: mcp.TrustTrustedRecipe,
-			Runtime:    "local",
-			Server: mcp.ManagedServer{
-				Type:   mcp.ServerTypeStreamableHTTP,
-				URL:    calendarRecipeURL(),
-				Source: "recipe:calendar",
-				Trust:  mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
-			},
-		},
 		{
 			// The managed Gofer (chetto1983/gofer, branch aura): one Gofer user per Aura
 			// identity, named by the identity's own token. Default-on in the appliance

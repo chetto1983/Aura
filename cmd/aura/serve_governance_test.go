@@ -17,7 +17,7 @@ func TestGovernanceMCPBoardIncludesContainerRecipes(t *testing.T) {
 	}
 
 	doc := providers.MCP.Servers()
-	for _, name := range []string{"calendar", "whatsapp"} {
+	for _, name := range []string{"whatsapp", "mail"} {
 		server, ok := doc.MCPServers[name]
 		if !ok {
 			t.Fatalf("MCP board missing container recipe %q: %#v", name, doc.MCPServers)
@@ -101,11 +101,11 @@ func TestGovernanceMCPBoardDoesNotOfferRemoveForADefaultOnOverride(t *testing.T)
 	withMemoryMCPRegistry(t)
 	off := false
 	seedMCPRegistry(t, mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{
-		"calendar": {Source: "recipe:calendar", Enabled: &off},
+		"whatsapp": {Source: "recipe:whatsapp", Enabled: &off},
 	}})
 
 	providers := buildGovernanceProviders(&config.Config{}, nil, nil, nil, nil)
-	if providers.MCP.RemovableServers()["calendar"] {
-		t.Fatal("disabled default-on calendar reported as removable; deleting its override would re-enable it")
+	if providers.MCP.RemovableServers()["whatsapp"] {
+		t.Fatal("disabled default-on whatsapp reported as removable; deleting its override would re-enable it")
 	}
 }

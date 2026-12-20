@@ -12,11 +12,11 @@ import (
 func TestToolResultEventStampsMCPPreviewDigest(t *testing.T) {
 	a := newBareAgent(t, tools.NewRegistry())
 	run := artifactRun(t, nil)
-	run.ToolName = "pim__list_accounts"
-	run.Result.Preview = `{"accounts":[]}`
+	run.ToolName = "wa__list_chats"
+	run.Result.Preview = `[]`
 	run.Preview = run.Result.Preview
 	run.Result.Meta = &tools.ToolResultMeta{
-		"aura_display_source": map[string]any{"recipe": "recipe:calendar", "tool": "list_accounts"},
+		"aura_display_source": map[string]any{"recipe": "recipe:whatsapp", "tool": "list_chats"},
 	}
 	ev := a.toolResultEvent(internalPauseIC(t), [8]byte{}, run)
 	sum := sha256.Sum256([]byte(run.Preview))
@@ -30,13 +30,13 @@ func TestToolResultEventKeepsMCPReadAndView(t *testing.T) {
 	a := newBareAgent(t, tools.NewRegistry())
 	a.sources = display.NewRegistry()
 	run := artifactRun(t, nil)
-	run.ToolName = "pim__list_accounts"
+	run.ToolName = "wa__list_chats"
 	run.Arguments = `{}`
-	run.Result.Preview = `{"accounts":[{"accountId":"a1","provider":"google","displayName":"Work"}]}`
+	run.Result.Preview = `[{"jid":"123@s.whatsapp.net","name":"Ada","last_message_time":"2026-09-28T10:00:00","last_message":"Hello"}]`
 	run.Preview = run.Result.Preview
 	run.Result.Meta = &tools.ToolResultMeta{
-		"aura_display_source": map[string]any{"recipe": "recipe:calendar", "tool": "list_accounts"},
-		"mcp_view":            map[string]any{"server": "pim", "resource_uri": "ui://calendar/view.html", "text_content": run.Result.Preview},
+		"aura_display_source": map[string]any{"recipe": "recipe:whatsapp", "tool": "list_chats"},
+		"mcp_view":            map[string]any{"server": "wa", "resource_uri": "ui://wa/view.html", "text_content": run.Result.Preview},
 	}
 	ev := a.toolResultEvent(internalPauseIC(t), [8]byte{}, run)
 	if ev.Actions.Display == nil || ev.Actions.Display.Table == nil || ev.Actions.ViewDelta == nil {

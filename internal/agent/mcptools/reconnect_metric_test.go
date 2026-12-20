@@ -103,7 +103,7 @@ func TestReconnectServerLabelIsFolded(t *testing.T) {
 	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
 	t.Cleanup(func() { _ = provider.Shutdown(context.Background()) })
 	counter := NewReconnectCounter(provider.Meter("mcp-reconnect-label-test"))
-	for _, name := range []string{"memory", "calendar", "whatsapp", mcpmanager.MailServerName} {
+	for _, name := range []string{"memory", "whatsapp", mcpmanager.MailServerName} {
 		if _, ok := mcpmanager.LookupCatalog(name); !ok {
 			t.Fatalf("the catalog no longer ships %q, which the server label keeps", name)
 		}
@@ -111,14 +111,15 @@ func TestReconnectServerLabelIsFolded(t *testing.T) {
 	}
 	counter.Count(context.Background(), mcpmanager.CRMServerName, ReconnectLateMounted)
 	counter.Count(context.Background(), "operator's own server", ReconnectLateMounted)
+	// The retired calendar PIM is no sidecar of Aura's any more.
+	counter.Count(context.Background(), "calendar", ReconnectLateMounted)
 
 	got := reconnectCounts(t, reader)
 	want := map[[2]string]int64{
 		{"memory", ReconnectLateMounted}:       1,
-		{"calendar", ReconnectLateMounted}:     1,
 		{"whatsapp", ReconnectLateMounted}:     1,
 		{"mail", ReconnectLateMounted}:         1,
-		{obs.ValueOther, ReconnectLateMounted}: 2,
+		{obs.ValueOther, ReconnectLateMounted}: 3,
 	}
 	if !maps.Equal(got, want) {
 		t.Fatalf("counts = %v, want %v", got, want)

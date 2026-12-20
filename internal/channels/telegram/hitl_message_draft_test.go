@@ -188,7 +188,8 @@ func TestATypedReplyNeverAnswersAReview(t *testing.T) {
 	}
 }
 
-func emailReviewDraft(args string) messagedrafts.Draft {
+// A retired PIM email draft, which aura.message_drafts keeps as history.
+func retiredEmailDraft(args string) messagedrafts.Draft {
 	return messagedrafts.Draft{
 		ID: "draft-1", Status: messagedrafts.StatusPending,
 		Target:       messagedrafts.Target{Recipe: "recipe:calendar", Tool: "send_email"},
@@ -196,19 +197,13 @@ func emailReviewDraft(args string) messagedrafts.Draft {
 	}
 }
 
-func TestImmediateEmailReviewShowsCopiesBeforeSending(t *testing.T) {
-	draft := emailReviewDraft(`{"to":["to@example.com"],"subject":"Subject","body":"Body","bodyFormat":"text","cc":["first@example.com","second@example.com"],"attachments":[]}`)
-	h, resume, bot := reviewHitl(draft)
+func TestAnOldKeyboardShowsTheFullCardBeforeSending(t *testing.T) {
+	h, resume, bot := reviewHitl(whatsappDraft("Ciao", time.Time{}))
 	h.prompt(ownerReviewCtx(), bot, 42, "conv")
 	card := bot.recorded()[0]
-	for _, line := range []string{"A: to@example.com", "Cc: first@example.com, second@example.com", "Oggetto: Subject", "Testo:\nBody"} {
-		if !strings.Contains(card.text, line) {
-			t.Errorf("missing %q in %q", line, card.text)
-		}
-	}
-	// Old keyboards used the generic approval value and omitted the copies.
+	// Old keyboards used the generic approval value.
 	old := h.handleCallbackResult(ownerReviewCtx(), callbackData(reviewToken, askuser.ActionAccept, "yes"), "conv", nil)
-	if old.submitted || len(resume.resolved) != 0 || !strings.Contains(old.rerender, "first@example.com, second@example.com") {
+	if old.submitted || len(resume.resolved) != 0 || !strings.Contains(old.rerender, "Testo:\nCiao") {
 		t.Fatalf("old keyboard sent or failed to show the full card: %+v", old)
 	}
 	row := card.markup.InlineKeyboard[0]
@@ -233,17 +228,13 @@ func TestCompleteReviewFitsWithoutTheOptionalInstructions(t *testing.T) {
 }
 
 func TestIncompleteReviewKeepsOnlyDeclineAndRefusesStaleAccept(t *testing.T) {
-	const fields = `"to":["to@example.com"],"subject":"Subject","body":"Body"`
-	longRecipients := strings.Repeat(mustJSON(strings.Repeat("a", 50)+"@example.com")+",", 49)
 	quoted := whatsappDraft("Ciao", time.Time{})
 	quoted.OriginalArgs = json.RawMessage(`{"recipient":"10000000000","message":"Ciao","quoted_content":"Previous message"}`)
 	for name, draft := range map[string]messagedrafts.Draft{
-		"attachment":                emailReviewDraft(`{` + fields + `,"attachments":[{"name":"memo","base64Content":"c2VjcmV0"}]}`),
-		"multipart":                 emailReviewDraft(`{` + fields + `,"bodyFormat":"multipart","textBody":"plain","htmlBody":"<b>HTML</b>"}`),
-		"alternative body":          emailReviewDraft(`{` + fields + `,"textBody":"alternate"}`),
-		"oversize body":             whatsappDraft(strings.Repeat("ò", 5000), time.Time{}),
-		"oversize headers and body": emailReviewDraft(`{"to":[` + longRecipients + `"last@example.com"],"subject":"Subject","body":` + mustJSON(strings.Repeat("b", 1600)) + `}`),
-		"quoted message":            quoted,
+		"a retired email draft":                             retiredEmailDraft(`{"to":["to@example.com"],"subject":"Subject","body":"Body","attachments":[{"name":"memo","base64Content":"c2VjcmV0"}]}`),
+		"a retired email draft shaped like a WhatsApp send": retiredEmailDraft(`{"recipient":"10000000000","message":"Ciao"}`),
+		"oversize body":                                     whatsappDraft(strings.Repeat("ò", 5000), time.Time{}),
+		"quoted message":                                    quoted,
 	} {
 		t.Run(name, func(t *testing.T) {
 			// Keep an accept button issued when the draft was fully visible.
@@ -269,37 +260,5 @@ func TestIncompleteReviewKeepsOnlyDeclineAndRefusesStaleAccept(t *testing.T) {
 				t.Fatalf("cannot decline an incomplete review: %+v", resume.resolved)
 			}
 		})
-	}
-}
-
-// Measured 2026-11-12: the card named the recipient but not the account the email leaves from.
-func TestTheReviewCardNamesTheSendingAccount(t *testing.T) {
-	email := messagedrafts.Draft{
-		ID: "draft-1", Status: messagedrafts.StatusPending,
-		Target:       messagedrafts.Target{Recipe: "recipe:calendar", Tool: "send_email"},
-		OriginalArgs: json.RawMessage(`{"accountId":"acc-1","to":["someone@example.com"],"subject":"Hi","body":"Text"}`),
-	}
-	if text := renderMessageReview(email, time.UTC).text; !strings.Contains(text, "Da: acc-1\nA: someone@example.com") {
-		t.Fatalf("card lacks the sending account:\n%s", text)
-	}
-	email.OriginalArgs = json.RawMessage(`{"to":["someone@example.com"],"subject":"Hi","body":"Text"}`)
-	if text := renderMessageReview(email, time.UTC).text; strings.Contains(text, "Da:") {
-		t.Fatalf("a draft with no account shows one:\n%s", text)
-	}
-}
-
-// The operator asked on 2026-11-12 for the account's name and address, not its id.
-func TestTheCardShowsTheAccountsNameAndAddress(t *testing.T) {
-	email := messagedrafts.Draft{
-		ID: "draft-1", Status: messagedrafts.StatusPending, SenderAddress: "someone@gmail.com",
-		Target:       messagedrafts.Target{Recipe: "recipe:calendar", Tool: "send_email"},
-		OriginalArgs: json.RawMessage(`{"accountId":"448ddbe1__personale","to":["a@example.com"],"subject":"Hi","body":"Text"}`),
-	}
-	if text := renderMessageReview(email, time.UTC).text; !strings.Contains(text, "Da: personale <someone@gmail.com>\n") {
-		t.Fatalf("card lacks the name and address:\n%s", text)
-	}
-	email.SenderAddress = ""
-	if text := renderMessageReview(email, time.UTC).text; !strings.Contains(text, "Da: personale\n") {
-		t.Fatalf("card without an address lacks the name:\n%s", text)
 	}
 }

@@ -9,68 +9,23 @@ import (
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
-func TestCatalogIncludesTrustedRecipesAndCalendarHTTPRecipe(t *testing.T) {
-	t.Setenv("AURA_PIM_MCP_PORT", "") // literal-8093 assertion below; a sourced .env must not skew it (WR-06)
+func TestCatalogIncludesTrustedRecipes(t *testing.T) {
 	catalog := BuiltInCatalog()
 	names := make([]string, 0, len(catalog))
 	for _, entry := range catalog {
 		names = append(names, entry.Name)
 	}
-	// mail is the managed Gofer sidecar, which is to replace the calendar PIM.
+	// mail is the managed Gofer sidecar, which replaced the calendar PIM.
 	// The calculator recipe was retired: it was the only one whose runtime depended on
 	// a uv cache warmed at image build time, and compose mounts a named volume over
 	// /root/.cache/uv, which is seeded once and never refreshed — so no later image could
 	// reach its own warm cache. See BuiltInCatalog.
 	// browser is agent-browser's MCP server, run in each identity's box (prd.md §12).
 	// The six Craft servers run in each identity's box too (docs/superpowers/specs/2026-10-18-craft-mcp-design.md).
-	wantNames := []string{"browser", "calendar", "crm", "deckcraft", "filmcraft", "gridcraft", "mail", "memory",
+	wantNames := []string{"browser", "crm", "deckcraft", "filmcraft", "gridcraft", "mail", "memory",
 		"pdfcraft", "photocraft", "whatsapp", "wordcraft"}
 	if !reflect.DeepEqual(names, wantNames) {
 		t.Fatalf("catalog names = %#v, want %#v", names, wantNames)
-	}
-
-	calendar, ok := LookupCatalog("calendar")
-	if !ok {
-		t.Fatal("calendar recipe missing")
-	}
-	if calendar.TrustClass != mcp.TrustTrustedRecipe {
-		t.Fatalf("calendar TrustClass = %q, want %q", calendar.TrustClass, mcp.TrustTrustedRecipe)
-	}
-	if calendar.Server.Trust.Class != mcp.TrustTrustedRecipe {
-		t.Fatalf("calendar trust = %q, want %q", calendar.Server.Trust.Class, mcp.TrustTrustedRecipe)
-	}
-	if calendar.Runtime != "local" {
-		t.Fatalf("calendar runtime = %q, want local", calendar.Runtime)
-	}
-	if calendar.Server.Type != mcp.ServerTypeStreamableHTTP {
-		t.Fatalf("calendar Server.Type = %q, want %q", calendar.Server.Type, mcp.ServerTypeStreamableHTTP)
-	}
-	if calendar.Server.URL != "http://127.0.0.1:8093/" {
-		t.Fatalf("calendar Server.URL = %q, want loopback root / URL", calendar.Server.URL)
-	}
-	if calendar.Server.Command != "" {
-		t.Fatalf("calendar Server.Command = %q, want empty (HTTP recipe has no launch command)", calendar.Server.Command)
-	}
-	if calendar.Server.Source != "recipe:calendar" {
-		t.Fatalf("calendar Source = %q, want recipe:calendar", calendar.Server.Source)
-	}
-}
-
-func TestCatalogCalendarURLHonorsPortEnv(t *testing.T) {
-	t.Setenv("AURA_PIM_MCP_PORT", "9193")
-	if got := calendarRecipeURL(); got != "http://127.0.0.1:9193/" {
-		t.Fatalf("calendarRecipeURL() = %q, want configured loopback port", got)
-	}
-}
-
-func TestCatalogCalendarURLRejectsNonPortEnv(t *testing.T) {
-	for _, bad := range []string{"8093@evil.example", "0", "65536", "-1", "junk", "80 93"} {
-		t.Run(bad, func(t *testing.T) {
-			t.Setenv("AURA_PIM_MCP_PORT", bad)
-			if got := calendarRecipeURL(); got != "http://127.0.0.1:8093/" {
-				t.Fatalf("port %q produced URL %q, want fallback 8093 loopback", bad, got)
-			}
-		})
 	}
 }
 
@@ -115,7 +70,6 @@ func TestCatalogHTTPRecipeURLsUseComposeDNSInContainer(t *testing.T) {
 	t.Setenv("AURA_IN_CONTAINER", "1")
 	t.Setenv("AURA_ARCADEDB_MCP_PORT", "9191")
 	t.Setenv("AURA_WHATSAPP_MCP_PORT", "9192")
-	t.Setenv("AURA_PIM_MCP_PORT", "9193")
 	t.Setenv("AURA_GOFER_PORT", "9194")
 
 	memory, ok := LookupCatalog("memory")
@@ -132,14 +86,6 @@ func TestCatalogHTTPRecipeURLsUseComposeDNSInContainer(t *testing.T) {
 	}
 	if whatsapp.Server.URL != "http://whatsapp:8080/mcp/" {
 		t.Fatalf("whatsapp Server.URL = %q, want stable Compose DNS URL", whatsapp.Server.URL)
-	}
-
-	calendar, ok := LookupCatalog("calendar")
-	if !ok {
-		t.Fatal("calendar recipe missing from BuiltInCatalog")
-	}
-	if calendar.Server.URL != "http://aura-pim-mcp:8080/" {
-		t.Fatalf("calendar Server.URL = %q, want stable Compose DNS URL", calendar.Server.URL)
 	}
 
 	mail, ok := LookupCatalog("mail")
@@ -330,5 +276,22 @@ func TestCraftRecipesRunInTheBox(t *testing.T) {
 		if server.Command != "landrun" || !reflect.DeepEqual(server.Args, args) {
 			t.Errorf("%s launches %q %v, want landrun %v", name, server.Command, server.Args, args)
 		}
+	}
+}
+
+// The PIM is retired: Gofer's mail recipe is the agent's mail, calendar and contacts, and the
+// catalog neither offers nor mounts a calendar recipe by default.
+func TestTheCatalogHasNoCalendarRecipe(t *testing.T) {
+	if _, ok := LookupCatalog("calendar"); ok {
+		t.Error("the catalog still offers the calendar recipe")
+	}
+	if slices.Contains(containerDefaultOnRecipes, "calendar") {
+		t.Error("the appliance still mounts the calendar recipe by default")
+	}
+	if _, ok := LookupCatalog(MailServerName); !ok {
+		t.Error("the catalog lost the mail recipe")
+	}
+	if !slices.Contains(containerDefaultOnRecipes, MailServerName) {
+		t.Error("the appliance no longer mounts the mail recipe by default")
 	}
 }

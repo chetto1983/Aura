@@ -548,11 +548,11 @@ func (q *Queries) GetMessageDraftForIdentity(ctx context.Context, arg GetMessage
 const insertMessageDraft = `-- name: InsertMessageDraft :one
 INSERT INTO aura.message_drafts (
   identity_id, conversation_id, tool_call_id, recipe, tool_name, registered_tool_name, action,
-  original_args, original_fingerprint, expires_at, scheduled_task_id, send_at, sender_address
+  original_args, original_fingerprint, expires_at, scheduled_task_id, send_at
 ) VALUES (
   $1, $2, $3,
   $4, $5, $6, $7, $8,
-  $9, $10, $11, $12, $13
+  $9, $10, $11, $12
 )
 ON CONFLICT (identity_id, conversation_id, tool_call_id) DO NOTHING
 RETURNING id, identity_id, conversation_id, tool_call_id, recipe, tool_name, registered_tool_name, action, original_args, original_fingerprint, effective_args, effective_fingerprint, status, outcome_code, expires_at, dispatch_started_at, resolved_at, created_at, updated_at, scheduled_task_id, send_at, sender_address
@@ -571,7 +571,6 @@ type InsertMessageDraftParams struct {
 	ExpiresAt           pgtype.Timestamptz `json:"expires_at"`
 	ScheduledTaskID     pgtype.UUID        `json:"scheduled_task_id"`
 	SendAt              pgtype.Timestamptz `json:"send_at"`
-	SenderAddress       string             `json:"sender_address"`
 }
 
 func (q *Queries) InsertMessageDraft(ctx context.Context, arg InsertMessageDraftParams) (AuraMessageDrafts, error) {
@@ -588,7 +587,6 @@ func (q *Queries) InsertMessageDraft(ctx context.Context, arg InsertMessageDraft
 		arg.ExpiresAt,
 		arg.ScheduledTaskID,
 		arg.SendAt,
-		arg.SenderAddress,
 	)
 	var i AuraMessageDrafts
 	err := row.Scan(

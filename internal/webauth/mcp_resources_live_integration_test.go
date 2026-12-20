@@ -24,20 +24,11 @@ import (
 )
 
 const (
-	liveCalendarResource = "http://127.0.0.1:8093/"
 	liveWhatsAppResource = "http://127.0.0.1:8092/mcp/"
 	liveMemoryResource   = "http://127.0.0.1:8096/mcp/"
 
 	liveWhatsAppSubjectA = "d1111111-1111-4111-8111-111111111111"
 	liveWhatsAppSubjectB = "d2222222-2222-4222-8222-222222222222"
-
-	// The PIM refuses a tenant-written account that reads the server's own disk (fork
-	// c5db95e), so the calendar accounts are the operator's: the PIM under test runs with
-	// internal/mcp/testdata/pim-appsettings.json, which gives each subject one fixture account.
-	liveCalendarSubjectA = "00000000-0000-0000-0000-000000000001"
-	liveCalendarSubjectB = "00000000-0000-0000-0000-000000000002"
-	liveCalendarAccountA = "00000000000000000000000000000001__fixture"
-	liveCalendarAccountB = "00000000000000000000000000000002__fixture"
 )
 
 func TestMCPResourcesLiveCrossSubjectIsolation(t *testing.T) {
@@ -46,7 +37,6 @@ func TestMCPResourcesLiveCrossSubjectIsolation(t *testing.T) {
 	t.Cleanup(http.DefaultClient.CloseIdleConnections)
 
 	tokens := newLiveTokenIssuer(t)
-	t.Run("calendar", func(t *testing.T) { testLiveCalendarIsolation(t, tokens) })
 	t.Run("whatsapp", func(t *testing.T) { testLiveWhatsAppIsolation(t, tokens) })
 	t.Run("memory", func(t *testing.T) { testLiveMemoryIsolation(t, tokens) })
 }
@@ -75,19 +65,6 @@ func liveSubjectToken(t *testing.T, tokens *LiveMCPTokenIssuer, resource, subjec
 		t.Fatalf("issue production Authula token for %s: %v", resource, err)
 	}
 	return token
-}
-
-func testLiveCalendarIsolation(t *testing.T, tokens *LiveMCPTokenIssuer) {
-	tokenA := liveSubjectToken(t, tokens, liveCalendarResource, liveCalendarSubjectA)
-	tokenB := liveSubjectToken(t, tokens, liveCalendarResource, liveCalendarSubjectB)
-	sessionA := openLiveResourceSessionWithToken(t, liveCalendarResource, tokenA, "calendar-live-a")
-	sessionB := openLiveResourceSessionWithToken(t, liveCalendarResource, tokenB, "calendar-live-b")
-
-	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
-	defer cancel()
-	resultA := awaitLiveToolMarker(t, ctx, sessionA, "list_accounts", map[string]any{}, liveCalendarAccountA)
-	resultB := awaitLiveToolMarker(t, ctx, sessionB, "list_accounts", map[string]any{}, liveCalendarAccountB)
-	assertLiveMarkersIsolated(t, "Calendar", resultA, resultB, liveCalendarAccountA, liveCalendarAccountB)
 }
 
 func openLiveResourceSessionWithToken(t *testing.T, resource, token, name string) *sdkmcp.ClientSession {
@@ -308,28 +285,6 @@ func callLiveToolText(t *testing.T, ctx context.Context, session *sdkmcp.ClientS
 		t.Fatalf("call %s returned isError: %s", name, text)
 	}
 	return text
-}
-
-func awaitLiveToolMarker(
-	t *testing.T,
-	ctx context.Context,
-	session *sdkmcp.ClientSession,
-	name string,
-	arguments map[string]any,
-	marker string,
-) string {
-	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		text := callLiveToolText(t, ctx, session, name, arguments)
-		if strings.Contains(text, marker) {
-			return text
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("%s did not expose %q after its configuration reload: %s", name, marker, text)
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
 }
 
 func assertLiveMarkersIsolated(t *testing.T, resource, resultA, resultB, markerA, markerB string) {

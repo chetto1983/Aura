@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The mcp_live_integration tier (internal/webauth/mcp_resources_live_integration_test.go):
-# the three first-party MCP resource servers behind a real `aura serve` as their OAuth issuer,
+# the two first-party MCP resource servers behind a real `aura serve` as their OAuth issuer,
 # each proving that one subject's token never reaches another subject's data, and the team CRM
 # (mcp_crm_live_integration_test.go), proving that each subject is signed in as its own person.
 #
@@ -12,15 +12,12 @@
 #   - `aura serve` on 127.0.0.1:9080, built from this tree: the issuer whose JWKS every sidecar
 #     verifies against, sharing the throwaway database's authula schema with the tier's minter;
 #   - the memory MCP (cmd/arcadedb-mcp) on 8096, built from this tree, on that ArcadeDB;
-#   - the PIM on 8093 at the pinned image, with the operator configuration in
-#     internal/mcp/testdata/pim-appsettings.json (the PIM refuses a tenant-written account that
-#     reads its own disk, so the two subjects' fixture accounts are the operator's);
 #   - the published WhatsApp MCP on 8092 (bridge on 8094), its store a fresh directory of this
 #     run, bind-mounted so the tier can seed each tenant's SQLite;
 #   - the team CRM on 8098 (PHP-FPM on 9000 inside it), built from docker/aura-crm, on the database
 #     aura_crm that the run's `aura db migrate` creates in the throwaway Postgres.
 # Then it runs the tier and removes all of it: Postgres and ArcadeDB run with --rm, which takes their
-# anonymous volumes with them; the PIM, WhatsApp and CRM containers go by docker rm -f -v, and the
+# anonymous volumes with them; the WhatsApp and CRM containers go by docker rm -f -v, and the
 # temporary directory with the bind-mounted store.
 #
 # What it reaches outside that: the Docker daemon (it pulls and runs the images above), the
@@ -43,7 +40,7 @@
 # The caller provides only the embedding sidecar: AURA_EMBED_BASE_URL, AURA_EMBED_MODEL_DIR
 # (holding the GGUF a strict boot hashes), AURA_EMBED_REVISION and AURA_EMBED_FINGERPRINT.
 # ci.yml's mcp-live-integration-test job is the reference caller.
-# Needs loopback 2490, 5434, 8092, 8093, 8094, 8096, 8098, 9000 and 9080 free.
+# Needs loopback 2490, 5434, 8092, 8094, 8096, 8098, 9000 and 9080 free.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/lib/disposable_stack.sh
@@ -65,13 +62,12 @@ PG_PORT=5434
 ARCADE_PORT=2490
 PG_CONTAINER=aura-postgres-mcp-live
 ARCADE=aura-arcadedb-mcp-live
-PIM=aura-pim-mcp-live
 WHATSAPP=aura-whatsapp-mcp-live
 CRM=aura-crm-mcp-live
 # What a previous run killed before its trap ran left behind would hold the ports below. Only this
 # script's own names are removed.
-docker rm -f -v "$PG_CONTAINER" "$ARCADE" "$PIM" "$WHATSAPP" "$CRM" >/dev/null 2>&1 || true
-for port in "$ARCADE_PORT" "$PG_PORT" 8092 8093 8094 8096 8098 9000 9080; do
+docker rm -f -v "$PG_CONTAINER" "$ARCADE" "$WHATSAPP" "$CRM" >/dev/null 2>&1 || true
+for port in "$ARCADE_PORT" "$PG_PORT" 8092 8094 8096 8098 9000 9080; do
   if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
     echo "FATAL: 127.0.0.1:$port is already in use" >&2
     exit 1
@@ -80,11 +76,10 @@ done
 
 ARCADE_IMAGE="$(sed -nE 's/^    image: (arcadedata\/arcadedb:[^[:space:]]+)$/\1/p' compose.yaml | head -1)"
 [ -n "$ARCADE_IMAGE" ] || { echo "FATAL: no arcadedb image in compose.yaml" >&2; exit 1; }
-PIM_IMAGE="${AURA_PIM_MCP_DEV_IMAGE:-ghcr.io/chetto1983/aura-pim-mcp:b6d1db6c383fb7786eca185acc249e955c35d35c}"
 WHATSAPP_IMAGE="${AURA_WHATSAPP_MCP_DEV_IMAGE:-ghcr.io/chetto1983/whatsapp-mcp:0.3.4@sha256:ec274bf8594fe9cf3ee1638b238b2f6048a159dc3e03efa25420ff7e49347a59}"
 CRM_IMAGE=aura-crm:mcp-live
 random_hex() { od -An -tx1 -N"$1" /dev/urandom | tr -d ' \n'; }
-# A pulled image has a registry digest; a locally built override (AURA_PIM_MCP_DEV_IMAGE) has none,
+# A pulled image has a registry digest; a locally built override (AURA_WHATSAPP_MCP_DEV_IMAGE) has none,
 # and indexing its empty RepoDigests is a template error: report its image ID instead.
 image_identity() {
   docker image inspect "$1" --format '{{if .RepoDigests}}{{index .RepoDigests 0}}{{else}}{{.Id}}{{end}}'
@@ -113,7 +108,7 @@ teardown() {
   wait 2>/dev/null
   # The WhatsApp image writes the store as root; empty it, dotfiles included, from inside.
   docker exec "$WHATSAPP" find /app/whatsapp-bridge/store -mindepth 1 -delete >/dev/null 2>&1
-  docker rm -f -v "$PIM" "$WHATSAPP" "$CRM" "$ARCADE" >/dev/null 2>&1
+  docker rm -f -v "$WHATSAPP" "$CRM" "$ARCADE" >/dev/null 2>&1
   rm -rf "$WORK"
   disposable_stack_teardown
 }
@@ -159,7 +154,6 @@ serve_env=(AURA_PROFILE=single_user_hardened AURA_TIMEZONE=Europe/Rome
 
 dump_logs() {
   tail -n 60 "$WORK/serve.log" "$WORK/memory.log" 2>/dev/null || true
-  docker logs "$PIM" --tail 40 2>&1 || true
   docker logs "$WHATSAPP" --tail 40 2>&1 || true
   docker logs "$CRM" --tail 40 2>&1 || true
 }
@@ -180,19 +174,6 @@ curl -fs -o /dev/null http://127.0.0.1:9080/healthz || { echo "FATAL: aura serve
   MCP_OAUTH_RESOURCE=http://127.0.0.1:8096/mcp,http://127.0.0.1:8096/mcp/ MCP_OAUTH_SCOPE=mcp:tools \
   AURA_ARCADEDB_MCP_HOST=127.0.0.1 AURA_ARCADEDB_MCP_PORT=8096 ./arcadedb-mcp) >"$WORK/memory.log" 2>&1 &
 MEMORY_PID=$!
-
-# DOTNET_SYSTEM_NET_DISABLEIPV6 keeps .NET on IPv4 sockets: under Docker Desktop's host network its
-# dual-stack HTTP client never reached Aura's issuer on 127.0.0.1 while curl did, and every token
-# failed with IDX10500 (measured 2026-11-23, WSL with Docker Desktop).
-docker run -d --name "$PIM" --network host \
-  -e DOTNET_SYSTEM_NET_DISABLEIPV6=1 -e ASPNETCORE_URLS=http://127.0.0.1:8093 \
-  -e CALENDAR_MCP_OAuth__Issuer=http://127.0.0.1:9080 \
-  -e CALENDAR_MCP_OAuth__MetadataAddress=http://127.0.0.1:9080/.well-known/oauth-authorization-server \
-  -e CALENDAR_MCP_OAuth__Resource=http://127.0.0.1:8093/ \
-  -e CALENDAR_MCP_OAuth__ToolsScope=mcp:tools \
-  -e AURA_PIM_CONFIG_B64="$(base64 -w0 internal/mcp/testdata/pim-appsettings.json)" \
-  --entrypoint /bin/sh "$PIM_IMAGE" \
-  -c 'printf "%s" "$AURA_PIM_CONFIG_B64" | base64 -d > /app/data/appsettings.json; exec dotnet CalendarMcp.HttpServer.dll' >/dev/null
 
 docker run -d --name "$WHATSAPP" --network host \
   -e WHATSAPP_BRIDGE_TOKEN="$BRIDGE_TOKEN" \
@@ -215,12 +196,11 @@ docker run -d --name "$CRM" --network host \
   -e AURA_CRM_ISSUER=http://127.0.0.1:9080 -e AURA_CRM_JWKS_URL=http://127.0.0.1:9080/oauth/jwks \
   -e AURA_CRM_AUDIENCES=http://127.0.0.1:8098/mcp "$CRM_IMAGE" >/dev/null
 
-for endpoint in http://127.0.0.1:8096/health http://127.0.0.1:8093/health http://127.0.0.1:8094/healthz \
+for endpoint in http://127.0.0.1:8096/health http://127.0.0.1:8094/healthz \
   http://127.0.0.1:8098/up; do
   curl --retry 40 --retry-delay 2 --retry-connrefused --retry-all-errors -fsS -o /dev/null "$endpoint" \
     || { echo "FATAL: $endpoint never became healthy" >&2; dump_logs; exit 1; }
 done
-docker cp internal/mcp/testdata/fixture-calendar.json "$PIM:/app/data/fixture-calendar.json"
 
 # The image runs as root, so a tenant's first request creates its SQLite as root:root below
 # the bind mount, where the tier (the runner user) must seed it. Create both tenants first,
@@ -231,7 +211,7 @@ for tenant in d1111111-1111-4111-8111-111111111111 d2222222-2222-4222-8222-22222
 done
 docker exec "$WHATSAPP" chmod -R a+rwX /app/whatsapp-bridge/store
 
-echo "==> PIM $(image_identity "$PIM_IMAGE"), WhatsApp $(image_identity "$WHATSAPP_IMAGE"), CRM $(image_identity "$CRM_IMAGE")," \
+echo "==> WhatsApp $(image_identity "$WHATSAPP_IMAGE"), CRM $(image_identity "$CRM_IMAGE")," \
   "database $DB on 127.0.0.1:$PG_PORT, ArcadeDB $ARCADE_IMAGE on $ARCADEDB_URL"
 AURA_AUTHULA_DSN="$AURA_DB_URL" AURA_AUTHULA_SECRET="$AUTHULA_SECRET" \
   AURA_WHATSAPP_STORE_ROOT="$STORE" WHATSAPP_BRIDGE_TOKEN="$BRIDGE_TOKEN" \

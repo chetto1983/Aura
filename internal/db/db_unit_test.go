@@ -431,8 +431,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0183 removes the PIM watch: its two scheduler kinds, their tasks and the seven tables.
 	// 0184 keeps a fired one-shot's runs after its task, with the task's identity, kind and
 	// payload, and prunes them 48 hours after they ended.
-	if head != 184 {
-		t.Fatalf("MigrationHead=%d, want embedded head 184", head)
+	// 0185 removes the calendar recipe: its server rows, OAuth rows, grants and tool policies.
+	if head != 185 {
+		t.Fatalf("MigrationHead=%d, want embedded head 185", head)
 	}
 }
 

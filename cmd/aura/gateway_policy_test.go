@@ -88,7 +88,7 @@ func runPolicyWithGrants(t *testing.T, store *cliPolicyStore, grants *cliGrantSt
 func TestGatewayPolicyAskRevokesTheGrantsItSuspends(t *testing.T) {
 	grants := &cliGrantStore{grants: []approvalgrants.Grant{
 		{Tool: "shell_exec", Action: "mkfs.ext4 /dev/sdb in /workspace #ab12"},
-		{Tool: "calendar__send_email"},
+		{Tool: "mail__send_message"},
 		{Tool: "task", Action: "cancel"},
 	}}
 	store := &cliPolicyStore{}
@@ -100,7 +100,7 @@ func TestGatewayPolicyAskRevokesTheGrantsItSuspends(t *testing.T) {
 		t.Fatalf("revoked = %v, want the shell grant only", grants.revoked)
 	}
 
-	out, err = runPolicyWithGrants(t, store, grants, "set", "alice", "calendar__send_email", "deny")
+	out, err = runPolicyWithGrants(t, store, grants, "set", "alice", "mail__send_message", "deny")
 	if err != nil || strings.Contains(out, "revoked") || len(grants.grants) != 2 {
 		t.Fatalf("a deny must revoke nothing: %q, %v, grants %v", out, err, grants.grants)
 	}

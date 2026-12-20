@@ -129,7 +129,7 @@ func TestByTrustedRecipeIsDeterministic(t *testing.T) {
 			t.Fatalf("ByTrustedRecipe = %v, %v; want a__send_message", got, ok)
 		}
 	}
-	if _, ok := reg.ByTrustedRecipe("recipe:calendar", "send_email"); ok {
+	if _, ok := reg.ByTrustedRecipe("recipe:mail", "send_message"); ok {
 		t.Fatal("an unmounted recipe resolved")
 	}
 }

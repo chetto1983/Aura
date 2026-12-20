@@ -12,7 +12,6 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
-	"github.com/chetto1983/aura/internal/mcp"
 )
 
 // This file's budget-touching subtests are deliberately NOT t.Parallel(): the
@@ -171,52 +170,6 @@ func TestDeferralBridgeToolsAppliesTheArithmetic(t *testing.T) {
 	for _, tool := range bridgeTools("over", nil, fiveTools, defaultMCPCallTimeout) {
 		if !tool.Spec().Deferred {
 			t.Fatalf("%s: a 5-tool server exceeds the ceiling and must stay Deferred:true", tool.Spec().Name)
-		}
-	}
-}
-
-// TestCalendarMountDefersEveryTool: the PIM's 29 tools are all reached through
-// tool_search, and the mount spends no slot, so the next qualifying mount still earns one.
-func TestCalendarMountDefersEveryTool(t *testing.T) {
-	resetLoadedSlotBudgetForTest()
-	t.Cleanup(resetLoadedSlotBudgetForTest)
-	var advertised []*sdkmcp.Tool
-	for _, name := range CalendarToolNames() {
-		advertised = append(advertised, mustTool(name, name, nil, nil))
-	}
-	bridged := bridgeToolsWithPolicy("calendar", nil, advertised, defaultMCPCallTimeout, calendarPolicy())
-	if len(bridged) != 29 {
-		t.Fatalf("calendar mount bridged %d tools, want 29", len(bridged))
-	}
-	for _, tool := range bridged {
-		if !tool.Spec().Deferred {
-			t.Fatalf("%s: every calendar tool must stay Deferred:true", tool.Spec().Name)
-		}
-	}
-	if !grantLoadedSlot("next", 1) {
-		t.Fatal("the calendar mount spent a slot it must not take")
-	}
-}
-
-// TestDeferralCalendarRecipeNeverTakesASlot pins prd.md §13 (2026-10-03) on a fork that
-// advertises few enough tools to qualify by count: it stays deferred anyway, and spends no
-// slot, so the next qualifying mount still earns one.
-func TestDeferralCalendarRecipeNeverTakesASlot(t *testing.T) {
-	resetLoadedSlotBudgetForTest()
-	t.Cleanup(resetLoadedSlotBudgetForTest)
-	calendar := managedBridgePolicy(mcp.ManagedServer{
-		Source: "recipe:calendar", URL: "http://calendar/mcp",
-		Trust: mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
-	})
-	one := []*sdkmcp.Tool{mustTool("list_accounts", "list_accounts", nil, nil)}
-	for _, tool := range bridgeToolsWithPolicy("calendar", nil, one, defaultMCPCallTimeout, calendar) {
-		if !tool.Spec().Deferred {
-			t.Fatalf("%s: the calendar recipe must stay Deferred:true on a fresh budget", tool.Spec().Name)
-		}
-	}
-	for _, tool := range bridgeTools("next", nil, one, defaultMCPCallTimeout) {
-		if tool.Spec().Deferred {
-			t.Fatalf("%s: the calendar spent a slot it must not take", tool.Spec().Name)
 		}
 	}
 }

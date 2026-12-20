@@ -21,8 +21,8 @@ func TestAResolvedReviewIsRedrawnWithItsStatus(t *testing.T) {
 	t.Parallel()
 	draft := messagedrafts.Draft{
 		ID: "draft-1", Status: messagedrafts.StatusPending, SendAt: time.Now().Add(time.Hour),
-		Target:       messagedrafts.Target{Recipe: "recipe:calendar", Tool: "send_email"},
-		OriginalArgs: json.RawMessage(`{"accountId":"acc-1","to":["someone@example.com"],"subject":"Hi","body":"Text"}`),
+		Target:       messagedrafts.Target{Recipe: "recipe:whatsapp", Tool: "send_message"},
+		OriginalArgs: json.RawMessage(`{"recipient":"10000000000","message":"Text"}`),
 	}
 	rs := &fakeResume{
 		pending: []askuser.Pending{reviewPending(draft.ID)}, drafts: []messagedrafts.Draft{draft},
@@ -38,7 +38,7 @@ func TestAResolvedReviewIsRedrawnWithItsStatus(t *testing.T) {
 	var redrawn bool
 	for _, e := range bot.recordedEdits() {
 		text, _ := e.what.(string)
-		if text == "📨 Email da approvare\nApprovato: partirà all'ora prevista." {
+		if text == "📨 Messaggio WhatsApp da approvare\nApprovato: partirà all'ora prevista." {
 			redrawn = true
 			if e.markup != nil && len(e.markup.InlineKeyboard) != 0 {
 				t.Fatalf("the redrawn card keeps a keyboard: %+v", e.markup.InlineKeyboard)

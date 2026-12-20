@@ -164,7 +164,7 @@ func TestHeadlessRevokedGrantIsNotRead(t *testing.T) {
 
 func TestHeadlessGrantDoesNotSendAnUnreviewedMessage(t *testing.T) {
 	t.Parallel()
-	spec, args := reviewedEmailSpec(), reviewedEmailArgs()
+	spec, args := reviewedSendSpec(), reviewedSendArgs()
 	v, store := unattended(t, headlessContext(), func(g *Gateway) { g.SetGrantStore(grantedFor(spec, args)) }, spec, args)
 	if v.Decision != Deny || !v.Refusal || len(store.reserves()) != 0 {
 		t.Fatalf("verdict = %+v, reservations %d; want the message-review refusal", v, len(store.reserves()))

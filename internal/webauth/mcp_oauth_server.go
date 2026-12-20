@@ -145,8 +145,6 @@ func allowedMCPResource(raw string) bool {
 	host := strings.ToLower(parsed.Hostname())
 	path := strings.TrimSuffix(parsed.EscapedPath(), "/")
 	switch {
-	case host == "aura-pim-mcp" && parsed.Port() == "8080" && path == "":
-		return true
 	case host == "whatsapp" && parsed.Port() == "8080" && path == "/mcp":
 		return true
 	case host == "aura-arcadedb-mcp" && parsed.Port() == "8096" && path == "/mcp":
@@ -156,8 +154,6 @@ func allowedMCPResource(raw string) bool {
 	case host == "aura-gofer" && parsed.Port() == "8090" && path == "/MailClient/edge":
 		return true
 	case host == "aura-crm" && parsed.Port() == "8080" && path == "/mcp":
-		return true
-	case isLoopbackHost(host) && parsed.Port() == "8093" && path == "":
 		return true
 	case isLoopbackHost(host) && parsed.Port() == "8092" && path == "/mcp":
 		return true

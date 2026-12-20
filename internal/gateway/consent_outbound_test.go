@@ -15,10 +15,16 @@ import (
 // A consented outbound call reaches only the recipients its task's card showed (spec 2026-12-01,
 // §A run, step 2).
 
-// pimSendSpec is the PIM's send_email as the bridge mounts it: destructive (mcptools bridge_risk.go).
-func pimSendSpec() tools.Spec {
-	return tools.Spec{Name: "calendar__send_email", MCPServer: "calendar", Mutating: true, Destructive: true,
-		TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "send_email"}
+// whatsAppSendSpec is WhatsApp's send_message as the bridge mounts it: destructive (mcptools
+// bridge_risk.go), and the one send a message draft reviews.
+func whatsAppSendSpec() tools.Spec {
+	return tools.Spec{Name: "whatsapp__send_message", MCPServer: "whatsapp", Mutating: true, Destructive: true,
+		TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message"}
+}
+
+func whatsAppTo(recipient string) json.RawMessage {
+	raw, _ := json.Marshal(map[string]any{"recipient": recipient, "message": "ok"})
+	return raw
 }
 
 func whatsAppFileSpec() tools.Spec {
@@ -31,22 +37,22 @@ func mailTo(to ...string) json.RawMessage {
 	return raw
 }
 
-// consentedSend is a send_email subject the operator approved for one recipient.
+// consentedSend is a WhatsApp send the operator approved for one recipient.
 func consentedSend() consent.Subject {
-	return consent.Subject{Tool: "calendar__send_email", Recipients: []string{"davide@example.com"}}
+	return consent.Subject{Tool: "whatsapp__send_message", Recipients: []string{"393331234567"}}
 }
 
 func TestAConsentedSendSkipsTheDraftClaim(t *testing.T) {
 	t.Parallel()
 	ctx := consentRun(consentedSend())
-	send := mailTo("Davide@Example.COM", "davide@example.com")
+	send := whatsAppTo("393331234567@s.whatsapp.net")
 	for _, profile := range allProfiles {
-		v, err := New(profile, &fakeStore{}).Decide(ctx, pimSendSpec(), send, testKey())
+		v, err := New(profile, &fakeStore{}).Decide(ctx, whatsAppSendSpec(), send, testKey())
 		if err != nil || v.Decision != Allow {
 			t.Errorf("%s: consented send = %+v, %v; want allowed with no reviewed draft", profile, v, err)
 		}
 	}
-	v, store := unattended(t, ctx, nil, pimSendSpec(), send)
+	v, store := unattended(t, ctx, nil, whatsAppSendSpec(), send)
 	if v.Decision != Allow || v.Scope != ScopeConsent {
 		t.Fatalf("verdict = %+v, want allowed by the consent", v)
 	}
@@ -59,29 +65,22 @@ func TestAConsentedSendSkipsTheDraftClaim(t *testing.T) {
 	}
 }
 
-// The draft's own validation still holds a consented send: a field no draft accepts, such as a
-// bcc, could reach someone the consent never named.
+// The draft's own validation still holds a consented send: a field no draft accepts could reach
+// someone, or send something, the consent never named.
 // Nobody can review a run's send, so its refusal names the field and tells the run to stop.
 func TestAConsentedSendWithAFieldNoDraftAcceptsIsRefused(t *testing.T) {
 	t.Parallel()
-	whatsApp := tools.Spec{Name: "whatsapp__send_message", MCPServer: "whatsapp", Mutating: true, Destructive: true,
-		TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message"}
+	whatsApp := whatsAppSendSpec()
 	for name, tc := range map[string]struct {
-		subject consent.Subject
-		spec    tools.Spec
-		args    string
-		field   string
+		args  string
+		field string
 	}{
-		"email with a bcc": {consentedSend(), pimSendSpec(),
-			`{"to":["davide@example.com"],"bcc":["x@example.com"],"subject":"s","body":"b"}`, `"bcc"`},
-		"email with an unknown body format": {consentedSend(), pimSendSpec(),
-			`{"to":["davide@example.com"],"subject":"s","body":"b","bodyFormat":"rtf"}`, `"bodyFormat"`},
-		"whatsapp to a spaced number": {consent.Subject{Tool: "whatsapp__send_message", Recipients: []string{"393331234567"}}, whatsApp,
-			`{"recipient":"+39 333 1234567","message":"hi"}`, `"recipient"`},
+		"a field the draft does not accept": {`{"recipient":"393331234567","message":"hi","media_path":"/workspace/a.pdf"}`, `"media_path"`},
+		"a spaced number":                   {`{"recipient":"+39 333 1234567","message":"hi"}`, `"recipient"`},
 	} {
-		ctx := consentRun(tc.subject)
+		ctx := consentRun(consentedSend())
 		for _, profile := range allProfiles {
-			v, err := New(profile, &fakeStore{}).Decide(ctx, tc.spec, json.RawMessage(tc.args), testKey())
+			v, err := New(profile, &fakeStore{}).Decide(ctx, whatsApp, json.RawMessage(tc.args), testKey())
 			if err != nil || v.Decision != Deny || v.RefusalCode != RefusalMessageReview {
 				t.Fatalf("%s, %s: verdict = %+v, %v; want the message review's refusal", name, profile, v, err)
 			}
@@ -99,10 +98,10 @@ func TestAConsentedSendWithAFieldNoDraftAcceptsIsRefused(t *testing.T) {
 
 func TestASendToAnUnlistedRecipientIsStillRefused(t *testing.T) {
 	t.Parallel()
-	ctx := consentRun(consentedSend())
+	ctx := consentRun(consent.Subject{Tool: "mail__send_message", Recipients: []string{"davide@example.com"}})
 	for _, profile := range allProfiles {
 		store := &fakeStore{}
-		v, err := New(profile, store).Decide(ctx, pimSendSpec(), mailTo("davide@example.com", "Other@Example.com"), testKey())
+		v, err := New(profile, store).Decide(ctx, goferSpec("send_message", "to", "cc", "bcc"), mailTo("davide@example.com", "Other@Example.com"), testKey())
 		if err != nil || v.Decision != Deny || !v.Refusal || v.RefusalCode != RefusalRecipient {
 			t.Fatalf("%s: verdict = %+v, %v; want a recipient refusal", profile, v, err)
 		}
@@ -122,19 +121,19 @@ func TestASendToAnUnlistedRecipientIsStillRefused(t *testing.T) {
 func TestASendTheConsentCannotCheckIsRefused(t *testing.T) {
 	t.Parallel()
 	bound := consentRun(consentedSend())
-	unbound := consentRun(consent.Subject{Tool: "calendar__send_email"})
+	unbound := consentRun(consent.Subject{Tool: "whatsapp__send_message"})
 	for name, args := range map[string]string{
-		"no to":                    `{"subject":"s","body":"b"}`,
-		"empty to":                 `{"to":[],"subject":"s","body":"b"}`,
-		"to not a list of strings": `{"to":42,"subject":"s","body":"b"}`,
-		"arguments not an object":  `["davide@example.com"]`,
+		"no recipient":            `{"message":"m"}`,
+		"empty recipient":         `{"recipient":[],"message":"m"}`,
+		"recipient not a string":  `{"recipient":42,"message":"m"}`,
+		"arguments not an object": `["393331234567"]`,
 	} {
-		v, err := New(config.ProfileDev, &fakeStore{}).Decide(bound, pimSendSpec(), json.RawMessage(args), testKey())
+		v, err := New(config.ProfileDev, &fakeStore{}).Decide(bound, whatsAppSendSpec(), json.RawMessage(args), testKey())
 		if err != nil || v.Decision != Deny || v.RefusalCode != RefusalRecipient {
 			t.Errorf("%s: verdict = %+v, %v; want a recipient refusal", name, v, err)
 		}
 	}
-	v, err := New(config.ProfileDev, &fakeStore{}).Decide(unbound, pimSendSpec(), mailTo("davide@example.com"), testKey())
+	v, err := New(config.ProfileDev, &fakeStore{}).Decide(unbound, whatsAppSendSpec(), whatsAppTo("393331234567"), testKey())
 	if err != nil || v.Decision != Deny || v.RefusalCode != RefusalRecipient {
 		t.Errorf("a subject bound to nobody = %+v, %v; want a recipient refusal", v, err)
 	}
@@ -154,8 +153,8 @@ func TestAPolicyStillHoldsAConsentedSend(t *testing.T) {
 	t.Parallel()
 	ctx := consentRun(consentedSend())
 	for policy, code := range map[Policy]string{PolicyDeny: RefusalPolicy, PolicyAsk: RefusalNoApprover} {
-		policies := newFakePolicies(map[string]Policy{policyKey("calendar__send_email", ""): policy})
-		v, store := unattended(t, ctx, func(g *Gateway) { g.SetPolicyStore(policies) }, pimSendSpec(), mailTo("davide@example.com"))
+		policies := newFakePolicies(map[string]Policy{policyKey("whatsapp__send_message", ""): policy})
+		v, store := unattended(t, ctx, func(g *Gateway) { g.SetPolicyStore(policies) }, whatsAppSendSpec(), whatsAppTo("393331234567"))
 		if v.Decision != Deny || v.RefusalCode != code || len(store.reserves()) != 0 {
 			t.Errorf("%s policy = %+v, want a %s refusal and no reservation", policy, v, code)
 		}
@@ -171,10 +170,10 @@ func TestARecipientRefusalIsCountedByReason(t *testing.T) {
 	g := New(config.ProfileDev, &fakeStore{})
 	g.consentRefusals = newConsentRefusals(provider.Meter("gateway-recipient-metric-test"))
 	ctx := consentRun(consentedSend())
-	if _, err := g.Decide(ctx, pimSendSpec(), mailTo("davide@example.com"), testKey()); err != nil {
+	if _, err := g.Decide(ctx, whatsAppSendSpec(), whatsAppTo("393331234567"), testKey()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := g.Decide(ctx, pimSendSpec(), mailTo("other@example.com"), testKey()); err != nil {
+	if _, err := g.Decide(ctx, whatsAppSendSpec(), whatsAppTo("393337654321"), testKey()); err != nil {
 		t.Fatal(err)
 	}
 	if got := consentRefusalCount(t, reader, RefusalRecipient); got != 1 {
@@ -187,20 +186,19 @@ func TestARecipientRefusalIsCountedByReason(t *testing.T) {
 
 func TestOutsideConsentNamesWhoTheRunWasRefused(t *testing.T) {
 	t.Parallel()
-	ctx := consentRun(consentedSend())
+	mailSend := goferSpec("send_message", "to", "cc", "bcc")
+	ctx := consentRun(consent.Subject{Tool: "mail__send_message", Recipients: []string{"davide@example.com"}})
 	recipientsOf := OutsideConsent
-	if got := recipientsOf(ctx, pimSendSpec(), mailTo("davide@example.com", "x@example.com")); len(got) != 1 || got[0] != "x@example.com" {
+	if got := recipientsOf(ctx, mailSend, mailTo("davide@example.com", "x@example.com")); len(got) != 1 || got[0] != "x@example.com" {
 		t.Errorf("listed send = %v, want [x@example.com]", got)
 	}
-	unlisted := tools.Spec{Name: "whatsapp__send_message", MCPServer: "whatsapp", Mutating: true, Destructive: true,
-		TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message"}
-	if got := recipientsOf(ctx, unlisted, json.RawMessage(`{"recipient":"+39 333 1234567","message":"hi"}`)); len(got) != 1 || got[0] != "393331234567" {
+	if got := recipientsOf(ctx, whatsAppSendSpec(), json.RawMessage(`{"recipient":"+39 333 1234567","message":"hi"}`)); len(got) != 1 || got[0] != "393331234567" {
 		t.Errorf("unlisted send = %v, want every recipient it names", got)
 	}
-	if got := recipientsOf(headlessContext(), pimSendSpec(), mailTo("x@example.com")); got != nil {
+	if got := recipientsOf(headlessContext(), mailSend, mailTo("x@example.com")); got != nil {
 		t.Errorf("no consent on ctx = %v, want nil", got)
 	}
-	if got := recipientsOf(ctx, pimSendSpec(), json.RawMessage(`{"to":42}`)); got != nil {
+	if got := recipientsOf(ctx, mailSend, json.RawMessage(`{"to":42}`)); got != nil {
 		t.Errorf("unreadable send = %v, want nil", got)
 	}
 }

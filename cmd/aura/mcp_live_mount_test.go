@@ -37,19 +37,19 @@ func TestMountNowRenewsEveryPersonsFirstPartyGrantFirst(t *testing.T) {
 	live.SetGrantKeeper(keeper)
 	unreachable := mcp.ManagedServer{Type: mcp.ServerTypeStreamableHTTP, URL: "http://127.0.0.1:1/"}
 
-	live.MountNow(identityctx.WithIdentityID(t.Context(), firstUserIdentity), "calendar", unreachable)
+	live.MountNow(identityctx.WithIdentityID(t.Context(), firstUserIdentity), "whatsapp", unreachable)
 
 	for _, person := range []string{firstUserIdentity, secondUserIdentity} {
-		grant, err := store.Load(identityctx.WithIdentityID(t.Context(), person), "calendar")
+		grant, err := store.Load(identityctx.WithIdentityID(t.Context(), person), "whatsapp")
 		if err != nil {
-			t.Fatalf("%s holds no calendar grant after the enable: %v", person, err)
+			t.Fatalf("%s holds no whatsapp grant after the enable: %v", person, err)
 		}
 		if grant.Expired(clock, 0) {
-			t.Fatalf("%s still holds an expired calendar grant after the enable", person)
+			t.Fatalf("%s still holds an expired whatsapp grant after the enable", person)
 		}
 	}
 	for _, nobody := range []string{serviceIdentity, retiredIdentity} {
-		if store.has(nobody, "calendar") {
+		if store.has(nobody, "whatsapp") {
 			t.Fatalf("the enable minted a grant for %s, which is not an active person", nobody)
 		}
 	}

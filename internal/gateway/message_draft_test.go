@@ -14,10 +14,10 @@ import (
 )
 
 func TestMessageDraftGatewayRequiresReviewInEveryProfile(t *testing.T) {
-	plain := reviewedEmailSpec()
-	plain.Name = "calendar__send_email"
-	args := reviewedEmailArgs()
-	for _, spec := range []tools.Spec{plain, reviewedEmailSpec()} {
+	plain := reviewedSendSpec()
+	plain.Name = "whatsapp__send_message"
+	args := reviewedSendArgs()
+	for _, spec := range []tools.Spec{plain, reviewedSendSpec()} {
 		for _, profile := range []config.RuntimeProfile{config.ProfileDev, config.ProfileLocalTrusted, config.ProfileSingleUserHardened} {
 			store := &fakeStore{}
 			gateway := New(profile, store)
@@ -27,7 +27,7 @@ func TestMessageDraftGatewayRequiresReviewInEveryProfile(t *testing.T) {
 			}
 		}
 	}
-	spec := reviewedEmailSpec()
+	spec := reviewedSendSpec()
 	var absent *Gateway
 	verdict, err := absent.Decide(context.Background(), spec, args, testKey())
 	if err != nil || verdict.Decision != Deny {
@@ -42,7 +42,7 @@ func TestMessageDraftGatewayRequiresReviewInEveryProfile(t *testing.T) {
 func TestARefusedUnreviewedSendIsRecordedOnAStrictProfile(t *testing.T) {
 	t.Parallel()
 	store := &fakeStore{}
-	verdict, err := New(config.ProfileSingleUserHardened, store).Decide(t.Context(), reviewedEmailSpec(), reviewedEmailArgs(), testKey())
+	verdict, err := New(config.ProfileSingleUserHardened, store).Decide(t.Context(), reviewedSendSpec(), reviewedSendArgs(), testKey())
 	if err != nil || verdict.Decision != Deny || !verdict.Refusal {
 		t.Fatalf("unreviewed send = (%+v, %v), want a refusal", verdict, err)
 	}
@@ -54,13 +54,13 @@ func TestARefusedUnreviewedSendIsRecordedOnAStrictProfile(t *testing.T) {
 	key := testKey()
 	if fact.Event != "end" || fact.Status != "error" || fact.Error != verdict.Reason ||
 		fact.ConversationID != key.ConversationID || fact.RequestID != key.RequestID || fact.ToolCallID != key.ToolCallID ||
-		fact.ToolName != reviewedEmailSpec().Name {
+		fact.ToolName != reviewedSendSpec().Name {
 		t.Errorf("deny fact = %+v, want the call's end row carrying the refusal", fact)
 	}
 	if fact.Meta["gateway_verdict"] != string(Deny) || fact.Meta["reason"] != "message_review" || fact.Meta["degraded_deny"] != nil {
 		t.Errorf("deny fact meta = %v, want gateway_verdict=deny reason=message_review", fact.Meta)
 	}
-	if fact.Meta["gateway_tier"] != string(classify(reviewedEmailSpec(), reviewedEmailArgs())) {
+	if fact.Meta["gateway_tier"] != string(classify(reviewedSendSpec(), reviewedSendArgs())) {
 		t.Errorf("deny fact tier = %v, want the call's own tier", fact.Meta["gateway_tier"])
 	}
 }
@@ -69,8 +69,8 @@ func TestARefusedUnreviewedSendIsRecordedOnAStrictProfile(t *testing.T) {
 // refusal: it must say which fields to change, or the model retries the same call.
 func TestAnUnreviewableSendNamesTheFieldsToChange(t *testing.T) {
 	t.Parallel()
-	args := json.RawMessage(`{"to":["first@example.test"],"body":"Hi","topics":null}`)
-	verdict, err := New(config.ProfileSingleUserHardened, &fakeStore{}).Decide(t.Context(), reviewedEmailSpec(), args, testKey())
+	args := json.RawMessage(`{"recipient":"12345","message":"Hi","topics":null}`)
+	verdict, err := New(config.ProfileSingleUserHardened, &fakeStore{}).Decide(t.Context(), reviewedSendSpec(), args, testKey())
 	if err != nil || verdict.Decision != Deny || !verdict.Refusal {
 		t.Fatalf("unreviewable send = (%+v, %v), want a refusal", verdict, err)
 	}
@@ -78,7 +78,7 @@ func TestAnUnreviewableSendNamesTheFieldsToChange(t *testing.T) {
 		t.Errorf("reason = %q, want the review refusal naming the rejected field", verdict.Reason)
 	}
 
-	valid, _ := New(config.ProfileSingleUserHardened, &fakeStore{}).Decide(t.Context(), reviewedEmailSpec(), reviewedEmailArgs(), testKey())
+	valid, _ := New(config.ProfileSingleUserHardened, &fakeStore{}).Decide(t.Context(), reviewedSendSpec(), reviewedSendArgs(), testKey())
 	if valid.Reason != "message review required or claim mismatch" {
 		t.Errorf("reason for a well-formed unreviewed send = %q, want the plain review refusal", valid.Reason)
 	}
@@ -89,7 +89,7 @@ func TestARefusedUnreviewedSendWritesNothingOffStrict(t *testing.T) {
 	t.Parallel()
 	for _, profile := range []config.RuntimeProfile{config.ProfileDev, config.ProfileLocalTrusted} {
 		store := &fakeStore{}
-		verdict, err := New(profile, store).Decide(t.Context(), reviewedEmailSpec(), reviewedEmailArgs(), testKey())
+		verdict, err := New(profile, store).Decide(t.Context(), reviewedSendSpec(), reviewedSendArgs(), testKey())
 		if err != nil || verdict.Decision != Deny || !verdict.Refusal || len(store.calls()) != 0 {
 			t.Fatalf("%s: unreviewed send = (%+v, %v), facts=%d; want a refusal and no row", profile, verdict, err, len(store.calls()))
 		}
@@ -97,10 +97,10 @@ func TestARefusedUnreviewedSendWritesNothingOffStrict(t *testing.T) {
 }
 
 func TestMessageDraftGatewayChecksExactClaimBeforeReserving(t *testing.T) {
-	spec := reviewedEmailSpec()
-	args := reviewedEmailArgs()
+	spec := reviewedSendSpec()
+	args := reviewedSendArgs()
 	key := testKey()
-	claim := reviewedEmailClaim(t, key, args)
+	claim := reviewedSendClaim(t, key, args)
 	store := &fakeStore{}
 	gateway := New(config.ProfileSingleUserHardened, store)
 	ownerCtx := identityctx.WithIdentityID(t.Context(), claim.IdentityID)
@@ -114,8 +114,8 @@ func TestMessageDraftGatewayChecksExactClaimBeforeReserving(t *testing.T) {
 		claim messagedrafts.Draft
 	}{
 		{name: "other owner", ctx: identityctx.WithIdentityID(t.Context(), "other"), spec: spec, args: args, key: key, claim: claim},
-		{name: "other registered name", ctx: ownerCtx, spec: tools.Spec{Name: "other__send_email", TrustedRecipeSource: spec.TrustedRecipeSource, TrustedRecipeTool: spec.TrustedRecipeTool}, args: args, key: key, claim: claim},
-		{name: "edited destination", ctx: ownerCtx, spec: spec, args: json.RawMessage(`{"to":["other@example.test"],"subject":"Hello","body":"Reviewed"}`), key: key, claim: claim},
+		{name: "other registered name", ctx: ownerCtx, spec: tools.Spec{Name: "other__send_message", TrustedRecipeSource: spec.TrustedRecipeSource, TrustedRecipeTool: spec.TrustedRecipeTool}, args: args, key: key, claim: claim},
+		{name: "edited destination", ctx: ownerCtx, spec: spec, args: json.RawMessage(`{"recipient":"67890","message":"Reviewed"}`), key: key, claim: claim},
 		{name: "other request", ctx: ownerCtx, spec: spec, args: args, key: ReservationKey{ConversationID: key.ConversationID, ToolCallID: key.ToolCallID, RequestID: "other"}, claim: claim},
 		{name: "other call", ctx: ownerCtx, spec: spec, args: args, key: ReservationKey{ConversationID: key.ConversationID, ToolCallID: "other", RequestID: key.RequestID}, claim: claim},
 		{name: "other conversation", ctx: ownerCtx, spec: spec, args: args, key: ReservationKey{ConversationID: "33333333-3333-3333-3333-333333333333", ToolCallID: key.ToolCallID, RequestID: key.RequestID}, claim: claim},
@@ -139,7 +139,7 @@ func TestMessageDraftGatewayChecksExactClaimBeforeReserving(t *testing.T) {
 func TestAReviewClaimOnACallThatSendsNothingIsRefused(t *testing.T) {
 	t.Parallel()
 	key := testKey()
-	claim := reviewedEmailClaim(t, key, reviewedEmailArgs())
+	claim := reviewedSendClaim(t, key, reviewedSendArgs())
 	ctx := WithReviewedMessageDraft(identityctx.WithIdentityID(t.Context(), claim.IdentityID), claim)
 	store := &fakeStore{}
 	verdict, err := New(config.ProfileSingleUserHardened, store).Decide(ctx, tools.Spec{Name: "board", Mutating: true}, json.RawMessage(`{"action":"list"}`), key)
@@ -153,23 +153,23 @@ func TestAReviewClaimOnACallThatSendsNothingIsRefused(t *testing.T) {
 func TestAnExactReviewedSendIsAllowedInEveryProfile(t *testing.T) {
 	t.Parallel()
 	key := testKey()
-	args := reviewedEmailArgs()
-	claim := reviewedEmailClaim(t, key, args)
+	args := reviewedSendArgs()
+	claim := reviewedSendClaim(t, key, args)
 	ctx := WithReviewedMessageDraft(identityctx.WithIdentityID(t.Context(), claim.IdentityID), claim)
 
 	var absent *Gateway
-	if verdict, err := absent.Decide(ctx, reviewedEmailSpec(), args, key); err != nil || verdict.Decision != Allow {
+	if verdict, err := absent.Decide(ctx, reviewedSendSpec(), args, key); err != nil || verdict.Decision != Allow {
 		t.Errorf("nil gateway: reviewed send = (%+v, %v), want allow", verdict, err)
 	}
 	for _, profile := range []config.RuntimeProfile{config.ProfileDev, config.ProfileLocalTrusted} {
 		store := &fakeStore{}
-		verdict, err := New(profile, store).Decide(ctx, reviewedEmailSpec(), args, key)
+		verdict, err := New(profile, store).Decide(ctx, reviewedSendSpec(), args, key)
 		if err != nil || verdict.Decision != Allow || len(store.reserves()) != 0 || len(store.calls()) != 0 {
 			t.Errorf("%s: reviewed send = (%+v, %v), reserves=%d facts=%d; want allow and no row", profile, verdict, err, len(store.reserves()), len(store.calls()))
 		}
 	}
 	store := &fakeStore{}
-	verdict, err := New(config.ProfileSingleUserHardened, store).Decide(ctx, reviewedEmailSpec(), args, key)
+	verdict, err := New(config.ProfileSingleUserHardened, store).Decide(ctx, reviewedSendSpec(), args, key)
 	if err != nil || verdict.Decision != Allow || len(store.reserves()) != 1 {
 		t.Fatalf("strict: reviewed send = (%+v, %v), reserves=%d; want allow and one reservation", verdict, err, len(store.reserves()))
 	}
@@ -183,12 +183,12 @@ func TestAnExactReviewedSendIsAllowedInEveryProfile(t *testing.T) {
 func TestAReviewedSendGoesThroughTheOperationRegistry(t *testing.T) {
 	t.Parallel()
 	key := testKey()
-	spec := reviewedEmailSpec()
+	spec := reviewedSendSpec()
 	spec.OperationScope = tools.OperationScopeAgent
 	spec.OperationNormalizer = tools.OperationNormalizerCanonical
 	spec.ReplayPolicy = tools.ReplayToolResult
-	args := reviewedEmailArgs()
-	claim := reviewedEmailClaim(t, key, args)
+	args := reviewedSendArgs()
+	claim := reviewedSendClaim(t, key, args)
 	owner := identityctx.WithIdentityID(t.Context(), claim.IdentityID)
 
 	store := &fakeStore{}
@@ -221,17 +221,17 @@ func TestAReviewedSendGoesThroughTheOperationRegistry(t *testing.T) {
 	}
 }
 
-func reviewedEmailSpec() tools.Spec {
-	return tools.Spec{Name: "namespace_that_is_very_long_and_needs_truncate__c_0123456789ab", TrustedRecipeSource: "recipe:calendar", TrustedRecipeTool: "send_email", Mutating: true}
+func reviewedSendSpec() tools.Spec {
+	return tools.Spec{Name: "namespace_that_is_very_long_and_needs_truncate__c_0123456789ab", TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message", Mutating: true}
 }
 
-func reviewedEmailArgs() json.RawMessage {
-	return json.RawMessage(`{"to":["first@example.test"],"subject":"Hello","body":"Reviewed"}`)
+func reviewedSendArgs() json.RawMessage {
+	return json.RawMessage(`{"recipient":"12345","message":"Reviewed"}`)
 }
 
-func reviewedEmailClaim(t *testing.T, key ReservationKey, args json.RawMessage) messagedrafts.Draft {
+func reviewedSendClaim(t *testing.T, key ReservationKey, args json.RawMessage) messagedrafts.Draft {
 	t.Helper()
-	target := messagedrafts.Target{Recipe: "recipe:calendar", Tool: "send_email"}
+	target := messagedrafts.Target{Recipe: "recipe:whatsapp", Tool: "send_message"}
 	canonical, err := messagedrafts.MergeApprovedArgs(target, args, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -242,7 +242,7 @@ func reviewedEmailClaim(t *testing.T, key ReservationKey, args json.RawMessage) 
 	}
 	return messagedrafts.Draft{
 		ID: key.RequestID, IdentityID: "11111111-1111-4111-8111-111111111111", ConversationID: key.ConversationID,
-		ToolCallID: key.ToolCallID, RegisteredToolName: reviewedEmailSpec().Name, Target: target,
+		ToolCallID: key.ToolCallID, RegisteredToolName: reviewedSendSpec().Name, Target: target,
 		Status: messagedrafts.StatusDispatching, EffectiveArgs: canonical, EffectiveFingerprint: fingerprint,
 	}
 }

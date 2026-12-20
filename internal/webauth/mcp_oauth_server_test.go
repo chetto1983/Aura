@@ -9,7 +9,8 @@ import (
 
 // The mail recipe dials sidecarurl.Gofer()+"/mcp": the Compose name inside the appliance, the
 // loopback publish outside it. Aura must mint for either spelling, with or without the slash;
-// Gofer's root is not its MCP endpoint, and no other port or host borrows the allowance.
+// Gofer's root is not its MCP endpoint, and no other port or host borrows the allowance, the
+// retired PIM's included.
 func TestAllowedMCPResourceAcceptsGofer(t *testing.T) {
 	for resource, want := range map[string]bool{
 		"http://aura-gofer:8090/mcp":   true,
@@ -24,6 +25,8 @@ func TestAllowedMCPResourceAcceptsGofer(t *testing.T) {
 		"https://aura-gofer:8090/mcp":  false,
 		"http://evil.example:8090/mcp": false,
 		"http://aura-gofer:8090/mcp?x": false,
+		"http://aura-pim-mcp:8080/":    false,
+		"http://127.0.0.1:8093/":       false,
 	} {
 		if got := allowedMCPResource(resource); got != want {
 			t.Errorf("allowedMCPResource(%q) = %v, want %v", resource, got, want)

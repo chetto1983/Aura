@@ -36,7 +36,7 @@ func TestAnAcceptedCardCreatesItsConsentInTheOwnersName(t *testing.T) {
 		Kind: "agent_job", ScheduleKind: "cron", CronExpr: "30 7 * * *", TZ: "Europe/Rome",
 		Payload: []byte(`{"goal":"[aura-misura] go.dev"}`), NotifyRoute: "none", Status: "active", NextRunAt: time.Now().Add(time.Hour),
 		OriginConversationID: conversation, OriginToolCallID: "call-card",
-		Consent:       []consent.Subject{{Tool: "calendar__send_email", Recipients: []string{"davide@example.com"}}},
+		Consent:       []consent.Subject{{Tool: "mail__send_message", Recipients: []string{"davide@example.com"}}},
 		ConsentSource: "pause-1", ConsentGrantedBy: owner,
 	}
 	created, err := store.CreateScheduledTask(identityctx.WithIdentityID(ctx, owner), in)

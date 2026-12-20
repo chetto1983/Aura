@@ -1,4 +1,4 @@
-//go:build calendar_integration || whatsapp_integration || pim_mail_e2e
+//go:build whatsapp_integration
 
 package mcp
 
