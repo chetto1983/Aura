@@ -76,4 +76,50 @@ A logger sampled the disc every 250 ms. For each sample it recorded:
 - **Reduced motion:** `prefers-reduced-motion` was covered by unit tests only.
 - **Browsers:** no Safari or iOS run, so the H.264 playback there is unmeasured.
 - **Idle at rest:** it shows frame 0 of the MP4, not the WebP poster. The two come from the same render frame, but they were not compared pixel by pixel.
-- **Task 2:** the "Anima Aura" switch is not built yet.
+
+# Task 2 — live check on the lab VM (2026-12-20)
+
+**Commits:**
+- daec2e8b3: no success beat when a run parks on an approval.
+- 911d34f68: the "Anima Aura" switch.
+- 1bdc26021: the dist built from a clean archive of 911d34f68.
+
+**Deploy:** `bash scripts/lab_vm_deploy.sh aura`, which reported `aura health=healthy image=aura:lab-1bdc26021`.
+
+**Driven with:** Claude in Chrome. The disc was sampled every 100 ms.
+
+## Approval card, after the fix
+
+The turn was an `[aura-misura]` mail to test@example.com, declined with **Rifiuta**. Nothing was sent.
+
+| t (s) | Front video | Status |
+|---|---|---|
+| 7.81 → 8.20 | working | "Sto lavorando…" |
+| 12.32 → 12.61 | idle | "Disponibile" (the run parked: no beat) |
+| 13.01 → 13.30 | awaiting-approval | "Aspetto la tua approvazione" |
+| 33.00 | working | after Rifiuta |
+| 34.80 | success | "Fatto": the run really ended |
+| 36.40 → 40.40 | idle | played once, then paused |
+
+- The "Fatto" beat before the card is gone.
+- In its place there is a **0.7 s idle** ("Disponibile") between the parked end of the stream and the approval query's answer. This is reported to the operator.
+
+## Anima Aura
+
+**Switching it off.** Impostazioni → Il tuo profilo → "Anima Aura" switch.
+- `aura.animate` became `off` and `aria-checked` became `false`.
+
+**After a full reload, with a turn.**
+- Both layers had no `src`.
+- The posters followed the state: idle → working → success → idle.
+- Every sample was paused.
+
+**Switching it back on.**
+- In the same tab, without a reload, `aura.animate` became `on` and both layers got `idle-*.mp4`.
+- The operator's setting is restored to on.
+
+## What the Task 2 run does NOT prove
+
+- **Other tabs:** they were not checked; the `storage` event is optional by design.
+- **The 0.7 s idle** before the card is measured, not fixed.
+- **Parked questions** (ask_user) were not driven. They also end in an interrupt, so they get no beat by the same rule.
