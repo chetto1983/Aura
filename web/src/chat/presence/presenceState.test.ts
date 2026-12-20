@@ -226,6 +226,14 @@ describe('useThreadRun', () => {
       expect(hook.result.current.parked).toBe(false);
     });
 
+    it('keeps the hold of one thread when another thread shows an approval', () => {
+      const hook = parkedEnd();
+      hook.rerender(at('t2', false, 't1', false, false, true));
+      expect(hook.result.current.parked).toBe(false);
+      hook.rerender(at('t1', false, 't1', false, true));
+      expect(hook.result.current.parked).toBe(true);
+    });
+
     it('does not hold when the card is already there at the end', () => {
       const hook = mount(at('t1', true));
       hook.rerender(at('t1', false, 't1', false, true, true));

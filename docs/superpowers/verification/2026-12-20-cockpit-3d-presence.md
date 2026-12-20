@@ -156,7 +156,7 @@ The 0.7 s idle measured after Task 2 is gone.
 | 300 | 139–181 | **169** (overlap) | **320** |
 
 - At 360 and 390 the disc and the controls stay clear of each other.
-- At 300, below the spec's 360 floor, the voice button overlaps the disc and the row overflows by 20 px. Minor 6 (`min-w-0`) stays open, and the operator is told.
+- **Corrected 2026-12-20 (final review I1):** the "300" row is the 320 px layout, because `body { min-width: 320px }` (`atmosphere.css:17`); the 320 `scrollWidth` is that minimum, not a header overflow, and `min-w-0` could not help. The overlap was real (three 44 px buttons spill out of a 123 px track). Below 360 the right column now takes its content width; measured in Chrome on a harness of the real row, the disc ends at 164 and the voice button starts at 168, with `scrollWidth` equal to the viewport. The disc is 18 px off centre there; at 360 and 390 nothing moved. This does not prove widths between 320 and 359 on a real phone.
 
 ## What the Task 3 run does NOT prove
 

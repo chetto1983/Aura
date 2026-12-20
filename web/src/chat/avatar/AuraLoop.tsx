@@ -9,7 +9,7 @@ import { PRESENCE_LOOPS } from './loops';
 // poster; every other state loops. `still`, or reduced motion, shows posters and sets no src.
 // A video that errors or whose play() is refused still takes the front: with its poster and
 // no motion, which is better than the old state kept on screen under a new label. A play()
-// interrupted (AbortError) is neither: a newer state took over, and its own play decides.
+// whose layer was retargeted to a newer state is neither: that state's own play decides.
 //
 // No timers and no listeners of its own: React owns the video events, so an unmount mid-fade
 // leaves nothing behind. aria-hidden on purpose: the line beside the disc says the state.
@@ -96,10 +96,13 @@ export function AuraLoop({ state, still = false }: AuraLoopProps) {
     if (!video.paused && !video.ended) return;
     // A layer reused after a pause resumes mid-loop otherwise.
     video.currentTime = 0;
-    Promise.resolve(video.play()).catch((error: unknown) => {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
+    Promise.resolve(video.play()).catch(() => {
+      // Decided by the layer's state, not the error's name: a reload for a newer state changed
+      // the slot (its own play decides), any other refusal or interruption leaves it as asked.
       setView((current) =>
-        current.pending === playing ? { ...current, front: playing, pending: null } : current,
+        current.pending === playing && current.slots[playing] === playingState
+          ? { ...current, front: playing, pending: null }
+          : current,
       );
     });
   }, [playing, playingState, posterOnly]);

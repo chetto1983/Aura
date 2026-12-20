@@ -132,16 +132,31 @@ describe('AuraLoop', () => {
     expect(fileOf(front().getAttribute('src'))).toBe(fileOf(PRESENCE_LOOPS.working.video));
   });
 
-  it('an interrupted play does not front the pending layer', async () => {
+  it('an interrupted play still fronts its layer while it holds the asked state', async () => {
     const { rerender } = render(<AuraLoop state="idle" />);
     play.mockImplementation(() => Promise.reject(new DOMException('interrupted', 'AbortError')));
-    const original = front();
     const incoming = back();
     rerender(<AuraLoop state="working" />);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(front()).toBe(original);
-    fireEvent.playing(incoming);
     expect(front()).toBe(incoming);
+    expect(front().getAttribute('poster')).toBe(PRESENCE_LOOPS.working.poster);
+  });
+
+  it('an interrupted play does not front a layer retargeted to a newer state', async () => {
+    const { rerender } = render(<AuraLoop state="idle" />);
+    const original = front();
+    let reject: (reason: unknown) => void = () => undefined;
+    play.mockImplementationOnce(
+      () =>
+        new Promise<void>((_, fail) => {
+          reject = fail;
+        }),
+    );
+    rerender(<AuraLoop state="working" />);
+    rerender(<AuraLoop state="success" />);
+    reject(new DOMException('interrupted', 'AbortError'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(front()).toBe(original);
   });
 
   it('a layer reused after a pause restarts from its first frame', () => {

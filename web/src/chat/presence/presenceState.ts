@@ -108,7 +108,7 @@ export function useThreadRun({
       beat: ownsRun && (lastTurnFailed || !lastTurnParked) ? { kind, threadId } : null,
       hold: parks ? threadId : null,
     });
-  } else if (track.hold !== null && (approvalPending || questionPending)) {
+  } else if (track.hold === threadId && (approvalPending || questionPending)) {
     setTrack({ ...track, hold: null });
   }
 

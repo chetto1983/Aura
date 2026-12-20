@@ -97,6 +97,42 @@ async function openWith(
   await gotoAuthenticated(page, `/c/${CONV_ID}`);
 }
 
+/** The disc's box against every visible control button of the chat header, and the page width. */
+async function expectDiscClearOfControls(page: Page) {
+  const { disc, controls, scrollWidth, viewport } = await page.evaluate(() => {
+    const box = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, right: r.right, bottom: r.bottom };
+    };
+    const header = document.querySelector('[data-chat-workspace-controls]');
+    const discEl = header?.querySelector('.aura-presence__disc');
+    if (header === null || header === undefined || discEl === null || discEl === undefined)
+      throw new Error('header not laid out');
+    const buttons = [...header.querySelectorAll('button')].filter(
+      (b) => !b.closest('.aura-presence') && b.getBoundingClientRect().width > 0,
+    );
+    return {
+      disc: box(discEl),
+      controls: buttons.map(box),
+      scrollWidth: document.documentElement.scrollWidth,
+      viewport: window.innerWidth,
+    };
+  });
+  expect(controls.length).toBeGreaterThan(0);
+  for (const control of controls) {
+    const apart =
+      control.right <= disc.x + 0.5 ||
+      control.x >= disc.right - 0.5 ||
+      control.bottom <= disc.y + 0.5 ||
+      control.y >= disc.bottom - 0.5;
+    expect(
+      apart,
+      `control ${JSON.stringify(control)} overlaps the disc ${JSON.stringify(disc)}`,
+    ).toBe(true);
+  }
+  expect(scrollWidth).toBe(viewport);
+}
+
 // ---- Fixtures: one DisplayPayload per kind (snake_case wire shape, 26-01) ----
 
 function webResultPayload(): Record<string, unknown> {
@@ -374,9 +410,11 @@ test.describe('Phase 26 — typed displays (desktop + mobile)', () => {
     expect(scrollerContent).toBeLessThanOrEqual(scrollerHeight + 1);
   });
 
-  test("a phone toolbar keeps Aura's face and state whole beside a busy team", async ({ page }) => {
-    // Measured 2026-12-18: the team button's label pushed the presence to 18 px at 320 px, its
-    // face under the button and its state line at 0 px.
+  test("a phone header keeps Aura's face and state whole beside a busy team", async ({ page }) => {
+    // Rewritten for the three-zone header (team left, Aura's disc centred with its state line
+    // under it, controls right). The old assertions put the face, the state and the team button
+    // on one row, in that order, which the header no longer is. Still guards the measured
+    // 2026-12-18 bug: the team button squeezed the face to 18 px and the state line to 0 px.
     await page.setViewportSize({ width: 320, height: 800 });
     const running = (child: string, goal: number) => ({
       goal_index: goal,
@@ -395,36 +433,27 @@ test.describe('Phase 26 — typed displays (desktop + mobile)', () => {
     const team = page.getByRole('button', { name: 'Open agent activity' });
     await expect(team).toBeVisible({ timeout: 15000 });
     await expect(presence).toHaveAttribute('data-state', 'working');
-    const [face, status, teamBox] = await Promise.all([
+    const [face, status] = await Promise.all([
       presence.locator('.aura-presence__disc').boundingBox(),
       presence.getByRole('status').boundingBox(),
-      team.boundingBox(),
     ]);
-    if (face === null || status === null || teamBox === null)
-      throw new Error('toolbar not laid out');
-    expect(face.x + face.width).toBeLessThanOrEqual(status.x);
+    if (face === null || status === null) throw new Error('header not laid out');
+    expect(face.width).toBeGreaterThan(30);
     expect(status.width).toBeGreaterThan(30);
-    expect(status.x + status.width).toBeLessThanOrEqual(teamBox.x);
+    expect(status.y).toBeGreaterThanOrEqual(face.y + face.height - 1);
+    await expectDiscClearOfControls(page);
   });
 
-  test('the 360 px header keeps Aura clear of the right controls, with no sideways scroll', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 360, height: 800 });
-    await openWith(page, 'Header.', webResultPayload());
-
-    const presence = page.getByTestId('agent-presence');
-    await expect(presence).toBeVisible({ timeout: 15000 });
-    const controls = page.locator('[data-chat-workspace-controls]');
-    const [face, right, scrollWidth] = await Promise.all([
-      presence.locator('.aura-presence__disc').boundingBox(),
-      controls.locator(':scope > div').last().boundingBox(),
-      page.evaluate(() => document.documentElement.scrollWidth),
-    ]);
-    if (face === null || right === null) throw new Error('header not laid out');
-    expect(face.x + face.width).toBeLessThanOrEqual(right.x);
-    expect(scrollWidth).toBeLessThanOrEqual(360);
-  });
+  for (const width of [320, 360]) {
+    test(`the ${String(width)} px header keeps Aura clear of every control, with no sideways scroll`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openWith(page, 'Header.', webResultPayload());
+      await expect(page.getByTestId('agent-presence')).toBeVisible({ timeout: 15000 });
+      await expectDiscClearOfControls(page);
+    });
+  }
 
   test('table card supports sort / filter / copy / CSV and paginates rows', async ({ page }) => {
     const display = {
