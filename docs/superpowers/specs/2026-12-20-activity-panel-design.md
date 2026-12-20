@@ -171,7 +171,9 @@ Looked at in the operator's Chrome on 2026-12-20, and asked directly.
     presented as the user's failure.
 - **Aura takes:**
   - the three blocks of the Attività tab: upcoming, yesterday, today;
-  - the approval history, as rows in the same timeline;
+  - the approval history, as rows in the same timeline (**superseded 2026-12-20 after the Task 2
+    VM check:** approvals move to their own tab, as Muse does; see "Amendment: an Approvazioni
+    tab" below);
   - the wording rules for failure and expiry.
 - **Aura leaves:**
   - Anima/Memoria in this panel: memory has its own surface;
@@ -182,6 +184,26 @@ Looked at in the operator's Chrome on 2026-12-20, and asked directly.
 OpenBot (`CopilotKit/OpenBot` `7fce7ae`, `docs/approvals.md`) shows above the composer what is
 allowed in the conversation, with **Turn off**. Aura takes the idea of revoking right where the
 grant is seen, in the panel's last section.
+
+**Second reading, 2026-12-20, after the Task 2 VM check.** Read in source at `7fce7ae` and run in
+Docker through its workbench (`desktop/workbench`, a fake API, no account).
+- **Seen:**
+  - "Needs you" rows have a title made of a verb and a destination ("Send the follow-up to
+    dana@acme.com"), then urgency · Bot · relative time, and a Review button.
+  - Settings → Approvals rules have a title ("Send email on Gmail"), a who/where line, the mode,
+    and Remove.
+  - Approvals are not in Activity: `/approvals` redirects, and what waits on the person is in
+    "Needs you".
+- **Read in source:**
+  - Titles come from the tool's name and the arguments' names by one generic rule set
+    (`shared/tool-name.ts` `actionSummary`, `shared/tool-name-words.ts` `nameInWords`).
+  - Arguments are never shown as JSON.
+- **Not seen:** the fake API did not load the Bots pages or a conversation's cards.
+- **Aura takes:**
+  - a title of action plus destination;
+  - a grant row with title, scope line and Remove.
+- **Aura leaves the word tables.** The MCP server declares a human `title` for each tool and its
+  `recipient_fields`, so Aura reads those (no per-MCP code).
 
 ## Threat before defence
 
@@ -353,6 +375,76 @@ grant is seen, in the panel's last section.
   words in the person's language.
 - The rows per day are capped, newest first, at a number the builder picks. A capped day says
   how many were left out.
+
+## Amendment: an Approvazioni tab (2026-12-20, after the Task 2 VM check)
+
+### What the check measured
+
+The VM run on `aura:lab-820cc0ead` showed four problems.
+- **The title.** It read the record's `brief`, which is `approvaltext.Brief`: one line written for
+  the model ("(args: …)"). The arguments in it are already `writeOnly`-masked, because
+  `renderCardArgs` masks them.
+- **The grant line.** It read "mail__send_message · · mail__send_message".
+- **No refresh.** A decided card did not refresh the panel: the card's decide invalidates only
+  `[approvals]`, while the panel reads `['activity']`.
+- **The words for a never-run card.** A pending card closed by a new message (`not_run` with no
+  scope) already reads "Scaduta · non eseguita" in the code. The table above gave it no line.
+
+### What the operator chose
+
+"Fai come Muse", 2026-12-20.
+
+**Two tabs.** The panel has two tabs, **Attività** and **Approvazioni**.
+- **Attività** keeps Prossime, Oggi and Ieri, with runs and mail alerts only.
+- **Approvazioni** has two sections:
+  - **Autorizzazioni attive**, with Revoca, first;
+  - then the decided approvals, by day: Oggi, then Ieri.
+- **The wire carries the split.** Each day gains `approvals` and `approvalsOmitted`, each capped
+  at 50 like `rows`, and `rows` no longer holds approvals.
+
+**The title is the tool's own words.**
+- **The tool's title.** It is the `title` the MCP server declares on the tool (`Tool.Title`, else
+  `Annotations.Title`). Aura keeps it on `tools.Spec.Title`. A tool with no declared title,
+  built-ins included, shows its name.
+- **The recipients.** They are the values of the tool's declared `recipient_fields`, read by
+  `consent.Recipients`. A field the input schema marks `writeOnly: true` shows `••••`.
+- **Recorded once.** Both are recorded on the approval record when the card is parked, so the
+  history shows what the card showed, even after the server changes.
+- **The grant's title.** A grant records the title of the card that created it.
+- **No per-tool words.** Aura keeps no word table and no per-tool mapping. The title stays in the
+  server's language.
+
+**The row.**
+
+| Part | Content |
+|---|---|
+| Title | the title, then "a {recipients}" when there are any |
+| Line | the outcome word, then the scope or the status line from the table above ("Approvata · sempre", "Scaduta · non eseguita") |
+| On expand | the `brief` (masked arguments), never the raw `execute_args` |
+
+**The grant row.**
+- **Title:** the recorded title, else the tool name.
+- **Line:** "sempre consentito · dal {date}". The action and the subject are added only when they
+  are non-empty and differ from the tool name.
+- **Button:** Revoca, as before.
+
+**Refresh.**
+- Deciding a card, on any surface of the cockpit, invalidates `['activity']` and the grants key.
+- The 60-second interval stays.
+
+### Muse and OpenBot
+
+- **Muse.** It keeps a separate "Cronologia delle approvazioni" tab, with a verb-plus-destination
+  title and a scope · time footer.
+- **OpenBot.** See its second reading above.
+- **Aura keeps the grants in the panel.** Muse keeps standing permissions in its settings. Aura
+  keeps them where they are seen, as OpenBot does above the composer: the operator's call.
+
+### What this does not prove
+
+The VM has only Gofer-backed and built-in tools. A third-party server that declares no title
+shows the tool name, and a server with no `recipient_fields` shows no recipient. Both are proven
+by unit tests, not live.
 
 ## Plan outline
 

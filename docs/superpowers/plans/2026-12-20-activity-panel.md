@@ -234,6 +234,77 @@
   4. Name every card approved in the verification file.
 - [ ] **Step 7: Update the verification file and stop** for the operator's evaluation.
 
+### Task 2b: An Approvazioni tab, titled by the tool's own words
+
+Spec: "Amendment: an Approvazioni tab (2026-12-20, after the Task 2 VM check)". **Risky (runner, gateway grants):** opus for implementer and review.
+
+**Files:**
+- Create: `internal/db/migrations/<next>_approval_titles.{up,down}.sql`. The number comes from `ls internal/db/migrations/ | tail -1` at landing, never from this plan; aura-c9's 0185 may already sit there.
+- Modify:
+  - `internal/db/queries/tool_approvals.sql`, `gateway_approval_grants.sql` (+ `make sqlc`).
+  - `internal/agent/tools/spec.go` (`Title`).
+  - `internal/agent/mcptools/bridge.go` (fill `Title`).
+  - `internal/agent/event.go` (`ParkedApproval.Title`, `.Recipients`), where the `ParkedApproval` is built.
+  - `internal/runner/tool_approval_park.go`.
+  - `internal/toolapprovals/store.go`, the grant insert path.
+  - `internal/activity/{activity,reader}.go`, `internal/agui/activity_api.go`, the grants API item.
+  - Web:
+    - `web/src/activity/ActivityPanel.tsx`, `activityWords.ts`, `activityApi.ts`;
+    - a new `web/src/activity/ApprovalsTab.tsx`;
+    - the decide mutations in `web/src/approvals/`;
+    - `resources.activity.ts`.
+  - Their tests.
+
+**Interfaces:**
+- **Migration.**
+  - `aura.tool_approvals` gains `title text NOT NULL DEFAULT ''` and `recipients text NOT NULL DEFAULT ''`.
+  - `aura.gateway_approval_grants` gains `title text NOT NULL DEFAULT ''`.
+  - The down migration drops them.
+- **Spec.** `tools.Spec.Title string`, filled by `specFromToolDefWithPolicy` from `t.Title`, else `t.Annotations.Title` when `Annotations != nil`.
+- **The approval record.**
+  - `ParkedApproval.Title` is `spec.Title`.
+  - `ParkedApproval.Recipients` is `consent.Recipients(target, args)` joined with ", ", and `""` on error or when nothing is declared. A recipient field the schema marks `writeOnly` gives `••••`.
+  - The record stores both, each cut like `Brief` (`utf8cut.RunePrefix`, 120 runes).
+- **The grant.** A grant created from an accepted card stores that card's `title`.
+- **Wire.**
+  - An approval row adds `title` and `recipients`.
+  - A day adds `approvals: [row…]` and `approvalsOmitted`. Approvals leave `rows`, and each list is capped at 50.
+  - A grant item adds `title`.
+- **Copy (IT; EN mirrors it).**
+
+  | Element | Italian text |
+  |---|---|
+  | Tabs | `Attività`, `Approvazioni` |
+  | No decided approvals that day | `Niente` (existing) |
+  | Recipients | `a {{who}}` |
+  | Grant line | `sempre consentito`, `dal {{date}}` |
+  | Expand / collapse | `Dettagli`, `Nascondi dettagli` |
+
+- [ ] **Step 1: Write the failing tests.**
+  - **Go:**
+    - `bridge` test: a tool with `Title` and one with only `Annotations.Title` fill `Spec.Title`; one with neither leaves it empty.
+    - `parkedCallRecord` test: title and recipients are recorded; a `writeOnly` recipient field gives `••••`.
+    - `reader` tests: approvals land in `Day.Approvals`, not `Rows`, each capped at 50 with its own omitted count.
+    - Extend `TestSnapshotApprovalsTwoIdentities`: title and recipients round-trip through Postgres.
+    - Grant test: a grant made from an accepted card stores its title.
+  - **Web:**
+    - `activityWords`: the title is `title` (else `toolName`), plus `a {recipients}`; the line is the outcome word plus scope or status line; the default for an unknown status is `Scaduta` (ledger R4).
+    - Grant line: only non-empty parts that differ from the tool name.
+    - `ActivityPanel`: two tabs; Attività has no approval rows; Approvazioni shows the grants first, then the days; a row expands to show `brief`; each grant has `aria-label` naming it (ledger R5); a failed revoke shows an error.
+    - The decide mutations invalidate `['activity']` and the grants key.
+- [ ] **Step 2: Run them and watch them fail.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run them and watch them pass.**
+- [ ] **Step 5: Commit:** `Give approvals their own tab, titled by the tool's declared title`.
+- [ ] **Step 6: VM E2E.**
+  1. Raise two `[aura-misura]` cards in a chat (sends to the operator's own address only): approve one once, and one with "sempre".
+  2. With the panel open on Approvazioni, check that each row and the grant appear without a reload, titled "Send a message · a {address}".
+  3. Expand a row and check the masked arguments.
+  4. Revoke the grant.
+  5. Check that Attività shows no approval rows.
+  6. Name every card in the verification file.
+- [ ] **Step 7: Update the verification file and stop** for the operator's evaluation.
+
 ### Task 3: Mail alerts and the silence rule
 
 **Files:**
