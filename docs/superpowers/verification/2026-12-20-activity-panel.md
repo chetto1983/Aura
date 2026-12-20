@@ -126,6 +126,32 @@ So `Oggi` and `Ieri` can only ever show runs of recurring tasks. A reminder or a
 - A third-party server with no declared title or no `recipient_fields`: unit tests only.
 - A decision taken on Telegram, or a card closed by a new message: it reaches the panel on the 60 s refresh or on focus, which was not timed live.
 
+## Task 2c run: a failed call reads as failed (`aura:lab-9dc85ef68`)
+
+**Build.**
+- `8e15e8374` adds migration 0188 (`tool_approvals.failed`), the runner's write of it, and the card's arguments as "Dettagli".
+- `c23fe09fc` is the cockpit `dist`, built from a clean export of `8e15e8374`.
+- The image was built at `9dc85ef68`, aura-c9's docs commit on top.
+- On the VM, `schema_migrations` reads 188, not dirty, and the `failed` column exists.
+
+**The failing card.** In a new chat, the agent was asked to call `mail__send_message` with no `account_id` and no `from`, to the operator's own address, subject `[aura-misura] attivita 4`, and not to retry.
+- The card showed every argument: `to`, `subject`, `body`.
+- It was approved with "Approva una volta". The tool returned `failed to queue message`, the chat row read `Errore`, and the agent did not retry.
+- **On the VM**, the record is `done`, scope `once`, `failed = t`, title `Send a message`, recipients `dvdmarchetto@gmail.com`.
+
+**The Approvazioni tab.**
+- The row read `Send a message · a dvdmarchetto@gmail.com — Approvata · solo questa volta · non riuscita`, with a red dot.
+- The rows of cards 3 and 4 kept their green dot and had no failure word. Card 3's run failed too, but it ended before 0188, so it has no `failed` to show.
+- **"Dettagli"** expanded to the card's own arguments, one per line: `to: dvdmarchetto@gmail.com`, `subject: [aura-misura] attivita 4`, `body: invio che deve fallire`. There was no `(args: …)` prefix and no cut.
+
+**What it measured that the plan did not know.**
+- **The failure word arrives late.** Approving the card refreshes the panel at the decision, before the tool has run. For about a minute the row read `Approvata · solo questa volta` with a green dot. `non riuscita` appeared only on the next 60 s refresh. The record was right throughout; only the panel was behind. It is a ledger minor (T10), for the next commit that touches the panel's refresh.
+
+**What it does not prove.**
+- A failed call in a scheduled run, or one approved on Telegram: unit tests only.
+- A call that fails by timeout or by a server crash, rather than by an `isError` result: unit tests only.
+- Arguments of a card whose paused state was pruned: the brief fallback was not seen live.
+
 ## Cards approved
 
 In the Task 1 runs, none were approved.
@@ -141,6 +167,9 @@ In the Task 2b run, two more mail cards were approved, both to the operator's ow
 - **`[aura-misura] attivita 3`, second card (from the Gmail account), approved always.** The mail is in the operator's own inbox.
 
 The grant from the second card was revoked from the panel in the same run.
+
+In the Task 2c run, one more mail card was approved:
+- **`[aura-misura] attivita 4`, to the operator's own Gmail address, approved once.** It was built to fail, with no account, and no mail went out. The test chat is the operator's to delete.
 
 Leftovers from the two runs:
 - **Telegram messages.** Each test reminder sent one to the operator's own account.
