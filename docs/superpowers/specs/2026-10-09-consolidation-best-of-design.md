@@ -44,8 +44,8 @@ Aura's tree as the second column. "Spec" means a design exists in this directory
 | 2 | Browser takeover with stale-reference refusal | OpenDots | no control state | `browsercontrol`, relay, live view | lab-VM acceptance in spec | spec, PRD §12 |
 | 3 | Work board with a `board` tool | StickyFlow, PMSync Tasks pillar, OpenDots | `todo` is a scratchpad | `internal/board`, SVAR Kanban mode | lab-VM acceptance in spec | spec, PRD §16 |
 | 3a | `source` on a card and saved smart views | PMSync `ManualTask`, `TaskSmartView` | none | the board spec | with 3 | add to spec |
-| 4 | Inbox triage as a scheduled job feeding the board. **Amended 2026-11-01:** a watch with no model, `2026-10-31-mail-calendar-watch-design.md`; prd.md §11 answers the mail table (ids and verdicts, no index) | PMSync triage pipeline | PIM reads live, no per-email state | `pim_watch` and `pim_digest` kinds, PIM | G3 of that spec: five working days per adapter against the provider's INBOX | spec approved 2026-11-01; G3 owed |
-| 5 | Daily briefing | PMSync `BriefingService`, Smart Today | scheduler, Telegram, `memory_digest` | one skill plus one scheduled task | five working days on the lab VM against a no-model baseline | **on master** 2026-10-30 (skill, baseline renderer, both timezone fixes); the five lab-VM days are owed (`verification/2026-10-30-daily-briefing-local.md`) |
+| 4 | Inbox triage as a scheduled job feeding the board. **Amended 2026-11-01:** a watch with no model, `2026-10-31-mail-calendar-watch-design.md`; prd.md §11 answers the mail table (ids and verdicts, no index). **Amended 2026-12-20:** the watch is retired with the PIM (`plans/2026-12-19-remove-the-pim.md`). The mail alerts replace it (`2026-12-16-important-mail-alerts-design.md`): a scheduled `mail_alert` task reads every account through Gofer's MCP server, judges new mail against the person's examples and a per-user threshold, and tells only what clears it | PMSync triage pipeline | Gofer reads live; `mail_alert_ledger` keeps one verdict per mail | the `mail_alert` kind, Gofer | the live week of the alerts on the lab VM, which ends around 2026-12-26, and its numbers in a prd.md §15 amendment | alerts plan 2 on master and live since 2026-12-19; the watch's G3 is void |
+| 5 | Daily briefing | PMSync `BriefingService`, Smart Today | scheduler, Telegram, `memory_digest` | one skill plus one scheduled task | five working days on the lab VM against a no-model baseline | **on master** 2026-10-30 (skill, baseline renderer, both timezone fixes); the five lab-VM days are owed (`verification/2026-10-30-daily-briefing-local.md`). **Amended 2026-12-20:** the baseline renderer reads Gofer's `mail__list_events`, `mail__list_messages` and `mail__search_messages` since the PIM's removal; runs kept while the PIM was mounted no longer replay |
 | 6 | Command palette | StickyFlow, PMSync v12 Phase 136 | `cmdk` used by two pickers only | `web/src/shell`, one `CommandDialog` | measured use over a week | to spec |
 | 7 | PII tokenization before every cloud model, ingestion included (widened 2026-10-10) | PMSync chat pipeline | `redact` covers logs only | an `llm.Client` wrapper plus the embedding, vision, speech, media and CocoIndex exits | spike 109 (`.planning/spikes/109-pii-pseudonymization`): ten measurements, rizzo-pii under baseline-or-drop | spike planned |
 | 8 | Air-gapped appliance install | wpt-iot `build-bundle.sh`, `install-offline.sh` | wizard carries its payload, needs GHCR | `packages/create-aura` | one install on a machine with no Internet | to measure demand |
@@ -55,6 +55,7 @@ Aura's tree as the second column. "Spec" means a design exists in this directory
 | 12 | A run with no operator cannot erase memory (added 2026-10-30) | Aura's own code read, during the productivity read below; Hermes's "background writes only add" as the rejected alternative | `memory_forget` destroys yet declares `DestructiveHint: false`, so it is `Normal` and runs ungated, headless included, while `memory_batch`, which can also forget, is gated | `tool_forget.go`'s annotation, an argument-aware classifier that leaves `dry_run` `Safe` | step 0 of `2026-10-30-headless-memory-erase-design.md` on the lab VM, before any code: a headless `agent_job` told to forget a throwaway entity | **on master** 2026-10-30. The gateway's verdict was measured in-process before and after (`verification/2026-10-30-headless-memory-erase-local.md`); the lab-VM run is still owed |
 | 13 | A proactive Feed, steered by one editable prompt (added 2026-12-20, operator: "segnala come da fare") | Muse's Feed; OpenBot's routines, check script, `routine_no_update` and follow-up review | `agent_job`, mail alerts, web search and memory, but no feed surface; every `agent_job` runs a full model turn and always delivers | a cockpit Feed surface; scheduler support for a check before the model and a silent run; the follow-up review last | each piece against its no-model baseline on the lab VM (BASELINE OR DROP) | to spec after the Activity panel plan closes; see "Read 2026-12-20" below |
 | 14 | Goals the agent keeps current, offers tied to the person's work, one library of what it made (added 2026-12-20, operator) | Muse's Obiettivi, Idee, Libreria | Bacheca, Documenti, Studio and chat artifacts as separate pages; suggestions only as four empty-chat chips | the cockpit shell (navigation), the board for goals, the document and media stores for the library | measured use over a week, after item 13 | to spec with item 13, in the "più bella e semplice" review after the Activity panel plan |
+| 15 | Attese: a mail the person sent asking something, still unanswered after some days; and its mirror, a mail the person owes an answer (added 2026-12-20) | Andrea's mail-intelligence PRD (point 2); Muse, asked and tried read-only on 2026-12-20; OpenBot's follow-up review, topic "Risposte" | the mail alerts judge incoming mail only; nothing reads the sent folder or tracks a thread until it is answered | to decide in its spec: one topic of item 13's follow-up review, or a mail-only scheduled job beside `mail_alert` | BASELINE OR DROP against a no-model rule (the last message in the thread is the person's, asks something, and is older than N working days) on the operator's own sent mail | to spec after the PIM removal closes (operator, 2026-12-18); see "Read 2026-12-20: attese" below |
 
 Already in Aura, no action: HITL with tiers, reservations and durable grants (PMSync's
 `needsApproval` and rate tiers are weaker); bitemporal memory with supersede authority
@@ -333,7 +334,7 @@ must beat. The read found item 12 above, a defect in Aura's own gateway.
 | P4 | A deterministic "today" in the `board` snapshot: overdue, due today, in progress, then the rest | tududi (MIT) | column order capped at 32 cards; one overdue at position 40 is counted, not shown | item 5's baseline, item 3a | five days on the live board: overdue and due cards reaching the model's text, three arms | **on master** 2026-10-30 inside the daily-briefing slice; its gate is that slice's |
 | P5 | Transcripts with segments and timestamps; action items citing a timestamp, becoming cards | the STT sidecar already pinned; Scriberr, Meetily (MIT) | the STT client sends file, model and language only | a new prd.md §11 item, then items 3 and 3a | a real 45–60 minute Italian meeting completes; DER against one speaker; action items against a keyword rule over five meetings | not measured |
 | P6 | "Stay in touch" anchored to the last contact Aura observes in mail, WhatsApp and calendar, where every PRM read asks for it by hand | nametag (AGPL), meerkat-crm (MIT) | reminders deliver fixed text | after item 5 | twenty people, four weeks, fixed cadence against observed contact | not measured |
-| P7 | Free slots as interval algebra with buffers, only if the model errs; re-expose the PIM's upstream `find_available_times` first | cal.diy (MIT) | the model computes slots from events | the PIM fork | thirty real requests: overlaps, buffers, zones, double bookings; zero model errors means nothing is built | not measured |
+| P7 | Free slots as interval algebra with buffers, only if the model errs; re-expose the PIM's upstream `find_available_times` first. **Amended 2026-12-20:** the PIM is retired; the calendar is Gofer's, so a free-slot tool lands in the Gofer fork, upstream first | cal.diy (MIT) | the model computes slots from events | the Gofer fork | thirty real requests: overlaps, buffers, zones, double bookings; zero model errors means nothing is built | not measured |
 | P8 | A due date apart from a planned day and from "all day" | Super Productivity, Obsidian Tasks (MIT) | one `due_at` with an invented hour, shown in UTC | item 3, T4 | count invented hours and Europe/Rome day errors on the live board; amend only above zero | not measured |
 
 Smaller items, each needing demand first:
@@ -350,7 +351,8 @@ Already in Aura, no action:
 - Recall over a period, measured 48 of 48.
 - A briefing with a baseline and a grounding check.
 - An idempotent scheduler with leases, pause after failures and quiet hours.
-- Unsubscribe one mail at a time through the PIM.
+- Unsubscribe one mail at a time through the PIM. **Amended 2026-12-20:** it left with the PIM,
+  and the Gofer clone read that day (`D:/tmp/gofer-mcp`) has no unsubscribe tool.
 
 Not taken, with the reason:
 - **Auto-schedulers in the style of Motion and Donetick's adaptive frequency.** Untested, and
@@ -409,7 +411,9 @@ Smaller items, each needing demand first:
 
 Already in Aura, no action:
 - **A newly connected mailbox imports nothing old.** An empty `pimwatch` cursor starts from now
-  (`client.go:165`).
+  (`client.go:165`). **Amended 2026-12-20:** `internal/pimwatch` is deleted. The mail alerts read
+  mail received since a time they are given (`mailalert.Inbox`); what a new mailbox's first tick
+  reads was not checked.
 - **No customer text in a third-party query.** That is item 7, PII tokenization before every
   cloud model.
 
@@ -483,6 +487,51 @@ The order of landing, written up as item 13:
 3. the Feed surface;
 4. the follow-up review.
 
+## Read 2026-12-20: attese, as Muse does them
+
+Asked in the operator's Chrome, then tried by Muse read-only on the operator's own Gmail. Item 15.
+What Muse says about itself is data; the trial is the part measured.
+
+**What Muse has.** It has no "Attese" feature, no list and no badge. It composes generic pieces:
+- **Its judgment over the whole thread.** It counts the thread when the last substantive message
+  is the person's and asks for something. A thank-you, an FYI, a no-reply sender or a test mail
+  does not count. It re-reads the thread before telling.
+- **A tracked item only for the requests that matter**, not one per sent mail.
+- **A deadline.** The person states one in chat; failing that, Muse proposes one (before an
+  internal deadline, else after a few working days).
+- **A check at the deadline, plus a watch** that wakes it when a reply arrives.
+- **A chat message with three buttons:** "Prepara il sollecito", "Non serve più" and
+  "Rimandami tra 3 giorni". The nudge is a draft in the original thread, sent only through the
+  approval card.
+- **What "non serve più" does.** It closes that thread only, never the sender or the category:
+  "that is how you get too quiet". Silencing a sender is a rule the person states. An ignored
+  nudge is not repeated unchanged.
+- **Two cases.** It tells "da rispondere" (the person owes the answer) from "in attesa loro", and
+  both can hold in one thread.
+- **No labels** in the mailbox, and read or unread is left alone.
+
+**The trial, 30 days of sent mail.** Muse found 16 sent mails in 13 threads, no real attesa, and one
+thread where the person owed the answer for 12 days. It showed that thread as the chat message with
+its buttons. Its steps:
+1. list the sent mail, with full paging;
+2. group it by thread;
+3. read the thread metadata for who wrote last;
+4. read the full body of the uncertain threads.
+
+**What was hard, which is item 15's design input:**
+- No query answers "sent and still unanswered". At scale it needs a cheap filter before the model.
+- The sent list carries no recipients.
+- "The last message is not mine" does not mean "they answered me". A reply can go to others with
+  the person in CC, and the person's own forward can sit inside the thread.
+- A forward with no text is ambiguous. Counting it as an attesa is a threshold to set, not a fact.
+- HTML bodies carry long quoted history, and the new text must be separated from it.
+- Personal data in a snippet must never reach a notification.
+- A reply by voice or WhatsApp is invisible to the mail.
+- Without stored state, every run starts again from nothing and forgets a "non serve più".
+
+**What this does not establish.** One mailbox, one month and 16 mails, with no Aura run and no
+baseline. It does not choose between item 13's follow-up review and a mail-only job.
+
 ## Process, taken now
 
 Three rules from the siblings are worth a line in `CLAUDE.md`, because Aura already lives by
@@ -520,7 +569,9 @@ migrate-only discipline are the answer and are already in `CLAUDE.md`.
    the number, then the spec for item 4. Item 12's step 0 runs before wave 2 too: wave 2 is
    the first to put untrusted mail in front of a run with no operator. **Amended 2026-11-01:** the
    mail-table question is answered in prd.md §11 from spec §7, and the watch puts no mail in front
-   of any model.
+   of any model. **Amended 2026-12-20:** the watch and the PIM are retired. The mail alerts do put
+   new mail in front of a model: Go gathers the context and asks the decision model one question,
+   "alert?" (`2026-12-16-important-mail-alerts-design.md`, approach 2).
 3. **Wave 2**: items 4 and 5, which share the scheduler and the board. Item 5 does not wait
    on the mail-table decision: `2026-10-09-daily-briefing-design.md`.
 4. **Wave 3**: items 6, 7, 8, each with its own small spec after its measurement.
