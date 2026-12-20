@@ -17,7 +17,7 @@ neo4j==6.4.1
 # belongs to. Measured 2026-09-09, the ArcadeDB manual's outline anchors 1,290 of 1,290
 # entries into the extracted text while a regex tuned to its numbering finds 2 candidates in
 # the Italian Constitution. Pure Python, no models, no conversion step.
-pypdf==7.3.1
+pypdf==7.4.1
 # markdown-it-py reads a Markdown file's own headings, which is what fills heading_path for
 # the formats pypdf cannot open. Measured 2026-09-09 through the documents MCP server:
 # prd.md and aura-quality-snapshot.md returned passages carrying a character span and an
@@ -27,4 +27,4 @@ pypdf==7.3.1
 # heading is underlined rather than prefixed -- a hand-written ATX regex measured on this
 # repo the same day matched prd.md's 20 headings and missed setext entirely. Pure Python,
 # one small dependency (mdurl), no models.
-markdown-it-py==4.3.0
+markdown-it-py==4.4.0
