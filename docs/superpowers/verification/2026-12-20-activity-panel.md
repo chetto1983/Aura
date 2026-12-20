@@ -152,6 +152,42 @@ So `Oggi` and `Ieri` can only ever show runs of recurring tasks. A reminder or a
 - A call that fails by timeout or by a server crash, rather than by an `isError` result: unit tests only.
 - Arguments of a card whose paused state was pruned: the brief fallback was not seen live.
 
+## Task 3 run: mail alerts, silent ticks (`aura:lab-232696b85`)
+
+**Build.**
+- `98d6679af` adds `ListAlertedMail`: verdicts `alerted`, `baseline_cap_alerted` and `baseline_rejected_alerted`, all three of which reach the person. It also adds the outage row and refreshes the panel when a chat run ends.
+- `232696b85` is the cockpit `dist`, built from a clean export of `98d6679af`.
+- The image also carries aura-c9's `03abb4097` and `071e3169f`.
+- aura was healthy.
+
+**Alerts already on the VM.**
+- On opening, `Attività` listed every alert the ledger holds:
+  - **Oggi:** one, `Avviso mail 12:41`.
+  - **Ieri:** seven, from 14:00 to 22:38.
+- Each row read `Avviso mail`, with `sender — subject` beneath.
+- The two alerts the operator had marked "Non utile" on Telegram (Satispay at 22:12 and `Ordine ricambi bloccato` at 22:38) ended with `· segnato non utile`.
+
+**A new alert.**
+- Aura sent a mail from the operator's Gmail to the same address, subject `[aura-misura] attivita 5: cliente fermo, serve la tua risposta entro le 19`.
+- The tick at 17:34 judged it `alerted`, at 17:34:08.
+- Within the next refresh, `Oggi` showed `Avviso mail 17:34 · marchetto davide <dvdmarchetto@gmail.com> — [aura-misura] attivita 5: …`.
+- `Prossime` moved the next tick to 17:39.
+
+**Silence.** By the end of the run the VM had, for the day:
+- 82 completed `mail_alert` runs;
+- ledger verdicts of 11 `quiet`, 33 `skipped_list` and 2 `alerted`.
+
+`Oggi` held only three rows: the two alerts and the reminder run `Aura misura storico`. No tick and no quiet or skipped mail added a row.
+
+**Not seen live.**
+- **The outage row.** `failing_since` is NULL on the VM, and no outage was caused, as the plan says. `TestSnapshotMailAlertDown` covers it.
+- **The T10 refresh.** No approved call failed in this run, so the refresh on run end was not seen. Its vitest covers it.
+
+**What it does not prove.**
+- **Day cap.** A day with more than 50 rows, where the outage row could be omitted (ledger minor U1).
+- **Old outages.** An outage older than yesterday shows only its hour (U2).
+- **Telegram.** The Telegram side of the alert was not looked at in this run.
+
 ## Cards approved
 
 In the Task 1 runs, none were approved.
@@ -170,6 +206,9 @@ The grant from the second card was revoked from the panel in the same run.
 
 In the Task 2c run, one more mail card was approved:
 - **`[aura-misura] attivita 4`, to the operator's own Gmail address, approved once.** It was built to fail, with no account, and no mail went out. The test chat is the operator's to delete.
+
+In the Task 3 run, one more mail card was approved:
+- **`[aura-misura] attivita 5: cliente fermo, …`, from and to the operator's own Gmail address, approved once.** The mail is in the operator's own inbox, and it raised the alert the run looked for. The test chat ("Invio mail di pro…") is the operator's to delete.
 
 Leftovers from the two runs:
 - **Telegram messages.** Each test reminder sent one to the operator's own account.
