@@ -114,7 +114,7 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
     await waitFor(() => {
       expect(router.state.location.search).toBe('');
     });
-    expect(screen.queryByRole('heading', { name: 'Provider OAuth apps' })).toBeNull();
+    expect(screen.queryByText(/Provider OAuth apps/)).toBeNull();
     expect(paths).not.toContain('/api/mail/provider-apps');
   });
 

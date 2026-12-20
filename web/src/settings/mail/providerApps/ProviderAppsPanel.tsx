@@ -52,7 +52,7 @@ function ProviderApps({ apps }: { readonly apps: readonly ProviderApp[] }) {
       onToggle={(event) => {
         setOpen(event.currentTarget.open);
       }}
-      className="rounded-md border border-border bg-surface px-3 py-3"
+      className="max-w-3xl rounded-md border border-border bg-surface px-3 py-3"
     >
       <summary className="cursor-pointer text-[13px] font-semibold text-text-muted">
         {t('settings.mail.providerApps.heading')} ·{' '}

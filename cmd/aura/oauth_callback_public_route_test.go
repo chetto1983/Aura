@@ -8,8 +8,8 @@ import (
 )
 
 // The PIM's Google callback was the one sidecar path a browser reached without its session
-// cookie. With the PIM gone nothing is public there any more: without a session, none of these
-// paths reaches the AG-UI handler.
+// cookie. With the PIM gone nothing is public there any more: without a session, each of these
+// paths is refused before the AG-UI handler.
 func TestNoSidecarCallbackReachesTheHandlerWithoutASession(t *testing.T) {
 	const localID = "00000000-0000-0000-0000-000000000001"
 	var hits []string
@@ -21,17 +21,23 @@ func TestNoSidecarCallbackReachesTheHandlerWithoutASession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newServeHandler: %v", err)
 	}
-	for _, tt := range []struct{ method, path string }{
-		{http.MethodGet, "/admin/auth/google/callback"},
-		{http.MethodPost, "/admin/auth/google/callback"},
-		{http.MethodGet, "/api/governance/mcp/authorization/callback"},
-		{http.MethodGet, "/api/connect/pim/accounts/work/google/start"},
-		{http.MethodGet, "/admin/accounts"},
+	for _, tt := range []struct {
+		method, path string
+		want         int
+	}{
+		{http.MethodGet, "/admin/auth/google/callback", http.StatusUnauthorized},
+		{http.MethodPost, "/admin/auth/google/callback", http.StatusUnauthorized},
+		{http.MethodGet, "/api/governance/mcp/authorization/callback", http.StatusUnauthorized},
+		{http.MethodGet, "/api/connect/pim/accounts/work/google/start", http.StatusUnauthorized},
+		{http.MethodGet, "/admin/accounts", http.StatusUnauthorized},
 	} {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
+		if rec.Code != tt.want {
+			t.Errorf("%s %s without a session answered %d, want %d (Location %q)", tt.method, tt.path, rec.Code, tt.want, rec.Header().Get("Location"))
+		}
 		if len(hits) != 0 {
-			t.Fatalf("%s %s without a session reached the handler (%d)", tt.method, tt.path, rec.Code)
+			t.Fatalf("%s %s without a session reached the handler", tt.method, tt.path)
 		}
 	}
 }

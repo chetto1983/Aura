@@ -10,10 +10,9 @@ the target in place:
    (go test -c -cover -coverpkg=./<package>) runs each top-level test alone with
    -test.coverprofile, and records the target's blocks each test executes.
 2. The rule. A block executed by more than --setup-share of the tests is a setup block. In
-   internal/agui each target has one: a single-block function that every Server-building test
-   runs (registerSignInRoutes, newPIMAttemptLimiter, pimSecretMutationMeta). Every test that
-   executes any other block is selected, since a mutant inside such a block can change only a
-   test that runs it.
+   internal/agui/signin_proxy.go it is registerSignInRoutes, a single-block function that every
+   Server-building test runs. Every test that executes any other block is selected, since a
+   mutant inside such a block can change only a test that runs it.
 3. The probe. Coverage cannot attribute a mutant inside a setup block, or one on a line that no
    block holds (package-level declarations). Each such mutant (go-mutesting --no-exec) runs once
    against the full package (go test -json), and every top-level test that fails on it is

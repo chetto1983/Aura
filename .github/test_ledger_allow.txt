@@ -81,9 +81,6 @@ playwright | web/e2e/graph-live-arcadedb.spec.ts [mobile-chrome] | platform | We
 playwright | web/e2e/live-rag-replay.spec.ts | paid | a real agent answers over an uploaded DOCX (AURA_E2E_LIVE_RAG)
 playwright | web/e2e/mailclient-escapes.spec.ts | outward | signs in to and drives the real mail client of a lab VM mailbox, [aura-misura] mail only (AURA_E2E_MAILCLIENT=1)
 playwright | web/e2e/management-key-onboarding-live.spec.ts | outward | mints, bills and caps keys on the operator's OpenRouter account with its management key (AURA_E2E_LIVE_MANAGEMENT_KEY)
-playwright | web/e2e/mcp-cockpit-live.spec.ts › connects a mailbox over TLS from Settings, and removes it [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only
-playwright | web/e2e/mcp-cockpit-live.spec.ts › sends through the real agent from a mailbox connected in Settings [chrome] | paid | a real agent sends mail through the PIM MCP (AURA_E2E_REAL_AGENT)
-playwright | web/e2e/mcp-cockpit-live.spec.ts › sends through the real agent from a mailbox connected in Settings [mobile-chrome] | paid | a real agent sends mail through the PIM MCP (AURA_E2E_REAL_AGENT)
 playwright | web/e2e/media-generation-live.spec.ts | paid | paid media generation, an approved acceptance run (AURA_E2E_MEDIA_GENERATION)
 playwright | web/e2e/model-settings-hot-reload-live.spec.ts | paid | real model rounds on local Ollama and llama.cpp; paid by the operator's 2026-11-25 call (spec §10.2), though it spends no credit (AURA_E2E_LIVE_MODEL_ROUTES)
 playwright | web/e2e/native-media-live.spec.ts [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only

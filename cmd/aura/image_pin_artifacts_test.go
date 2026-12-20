@@ -277,7 +277,7 @@ func TestThePIMImageIsPinnedEverywhere(t *testing.T) {
 	published := regexp.MustCompile(`ghcr\.io/chetto1983/aura-pim-mcp[:@][^\s"'}]+`)
 	for _, rel := range []string{
 		".github/workflows/ci.yml", "scripts/mcp_live_integration.sh", "scripts/pim_mail_e2e.sh",
-		"scripts/pim_tls_mail_up.sh", ".claude/skills/aura-model-in-the-loop/pim_up.sh",
+		".claude/skills/aura-model-in-the-loop/pim_up.sh",
 	} {
 		contents := readProjectFile(t, root, rel)
 		if !strings.Contains(contents, ref) {

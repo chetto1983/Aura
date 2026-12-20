@@ -181,7 +181,9 @@ curl -fs -o /dev/null http://127.0.0.1:9080/healthz || { echo "FATAL: aura serve
   AURA_ARCADEDB_MCP_HOST=127.0.0.1 AURA_ARCADEDB_MCP_PORT=8096 ./arcadedb-mcp) >"$WORK/memory.log" 2>&1 &
 MEMORY_PID=$!
 
-# DOTNET_SYSTEM_NET_DISABLEIPV6: see scripts/pim_tls_mail_up.sh (Docker Desktop's host network).
+# DOTNET_SYSTEM_NET_DISABLEIPV6 keeps .NET on IPv4 sockets: under Docker Desktop's host network its
+# dual-stack HTTP client never reached Aura's issuer on 127.0.0.1 while curl did, and every token
+# failed with IDX10500 (measured 2026-11-23, WSL with Docker Desktop).
 docker run -d --name "$PIM" --network host \
   -e DOTNET_SYSTEM_NET_DISABLEIPV6=1 -e ASPNETCORE_URLS=http://127.0.0.1:8093 \
   -e CALENDAR_MCP_OAuth__Issuer=http://127.0.0.1:9080 \
