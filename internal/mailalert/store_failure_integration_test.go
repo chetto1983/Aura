@@ -204,3 +204,32 @@ func TestADeferredTagPassIsDueInAnHour(t *testing.T) {
 		t.Fatalf("tags read at %v: due now %v, in an hour %v", got.TagsReadAt, now.Sub(got.TagsReadAt) >= tagPassEvery, now.Add(tagRetryAfter).Sub(got.TagsReadAt) >= tagPassEvery)
 	}
 }
+
+// Clearing every cause (the switch-off) ends a stretch whatever it began with, a stretch whose
+// cause the row does not say included, and the Activity panel's outage with it.
+func TestClearingEveryCauseEndsAnyOutage(t *testing.T) {
+	pool := pgtest.MigratedPool(t)
+	ctx := context.Background()
+	owner := pgtest.SeedIdentity(t, pool, "mailalert-clear")
+	store := NewStore(pool)
+	for _, cause := range append(Causes(), "") {
+		if _, _, err := store.Fail(ctx, owner, time.Now(), time.Hour, causeMail); err != nil {
+			t.Fatalf("Fail: %v", err)
+		}
+		if err := db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `UPDATE aura.mail_alert_settings SET failing_cause = NULLIF($2, '') WHERE identity_id = $1`, owner, cause)
+			return err
+		}); err != nil {
+			t.Fatalf("set the cause %q: %v", cause, err)
+		}
+		if outage, err := store.Outage(ctx, owner); err != nil || outage.Since.IsZero() {
+			t.Fatalf("cause %q: outage = %+v, %v; want one open", cause, outage, err)
+		}
+		if err := store.ClearFailing(ctx, owner, Causes()); err != nil {
+			t.Fatalf("ClearFailing: %v", err)
+		}
+		if outage, err := store.Outage(ctx, owner); err != nil || !outage.Since.IsZero() {
+			t.Errorf("cause %q: outage after clearing every cause = %+v, %v; want none", cause, outage, err)
+		}
+	}
+}
