@@ -138,6 +138,62 @@ func (q *Queries) InsertToolApproval(ctx context.Context, arg InsertToolApproval
 	return err
 }
 
+const listDecidedToolApprovals = `-- name: ListDecidedToolApprovals :many
+SELECT id, conversation_id, tool_name, brief, status, approval_scope, decided_at
+FROM aura.tool_approvals
+WHERE identity_id = $1
+  AND decided_at >= $2
+  AND decided_at < $3
+ORDER BY decided_at, id
+`
+
+type ListDecidedToolApprovalsParams struct {
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	FromTime   pgtype.Timestamptz `json:"from_time"`
+	ToTime     pgtype.Timestamptz `json:"to_time"`
+}
+
+type ListDecidedToolApprovalsRow struct {
+	ID             pgtype.UUID        `json:"id"`
+	ConversationID pgtype.UUID        `json:"conversation_id"`
+	ToolName       string             `json:"tool_name"`
+	Brief          string             `json:"brief"`
+	Status         string             `json:"status"`
+	ApprovalScope  pgtype.Text        `json:"approval_scope"`
+	DecidedAt      pgtype.Timestamptz `json:"decided_at"`
+}
+
+// The Activity panel's decided cards in [from, to). The columns are named: execute_args may hold
+// message content and the panel shows none of it. RLS scopes the read too; the identity filter is
+// the explicit predicate on top.
+func (q *Queries) ListDecidedToolApprovals(ctx context.Context, arg ListDecidedToolApprovalsParams) ([]ListDecidedToolApprovalsRow, error) {
+	rows, err := q.db.Query(ctx, listDecidedToolApprovals, arg.IdentityID, arg.FromTime, arg.ToTime)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDecidedToolApprovalsRow{}
+	for rows.Next() {
+		var i ListDecidedToolApprovalsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ConversationID,
+			&i.ToolName,
+			&i.Brief,
+			&i.Status,
+			&i.ApprovalScope,
+			&i.DecidedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOpenToolApprovals = `-- name: ListOpenToolApprovals :many
 SELECT id, identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name, source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action, status, approval_scope, operator_id, created_at, decided_at, started_at, finished_at FROM aura.tool_approvals
 WHERE identity_id = $1

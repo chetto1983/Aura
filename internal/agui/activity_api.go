@@ -20,13 +20,17 @@ type activityReader interface {
 // SetActivityReader wires the Activity panel's read. Until set, its route answers 503.
 func (s *Server) SetActivityReader(r activityReader) { s.activity = r }
 
+// ActivityRoute is the panel's read, mounted on the daemon's parent mux too.
+const ActivityRoute = "GET /api/activity"
+
 func (s *Server) registerActivityRoute(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/activity", s.handleActivity)
+	mux.HandleFunc(ActivityRoute, s.handleActivity)
 }
 
 type activityRowWire struct {
 	At             time.Time       `json:"at"`
 	Kind           string          `json:"kind"`
+	ID             string          `json:"id"`
 	TaskID         string          `json:"taskId,omitempty"`
 	TaskKind       string          `json:"taskKind,omitempty"`
 	TaskPayload    json.RawMessage `json:"taskPayload,omitempty"`
@@ -80,11 +84,11 @@ func activityRowsWire(rows []activity.Row) []activityRowWire {
 	out := make([]activityRowWire, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, activityRowWire{
-			At: row.At, Kind: row.Kind, TaskID: row.TaskID, TaskKind: row.TaskKind,
+			At: row.At, Kind: row.Kind, ID: row.ID, TaskID: row.TaskID, TaskKind: row.TaskKind,
 			TaskPayload: schedulerPayload(row.TaskPayload), Status: row.Status,
 			Summary: SanitizeString(row.Summary), LastError: SanitizeString(row.LastError),
 			Attempts: row.Attempts, ConversationID: row.ConversationID, Scope: row.Scope,
-			Brief: SanitizeString(row.Brief), ToolName: row.ToolName, From: SanitizeString(row.From),
+			Brief: SanitizeString(row.Brief), ToolName: SanitizeString(row.ToolName), From: SanitizeString(row.From),
 			Subject: SanitizeString(row.Subject), Cause: row.Cause, NotUseful: row.NotUseful,
 		})
 	}

@@ -3,10 +3,14 @@ import type { SchedulerTask } from '../governance/governanceApi';
 
 export const ACTIVITY_PATH = '/api/activity';
 
-/** One thing Aura did on its own. Empty fields are absent on the wire. */
+/**
+ * One thing that happened: a run Aura made on its own, or an approval card the person decided.
+ * `id` is the run's or the card's own id. Empty fields are absent on the wire.
+ */
 export interface ActivityRow {
   readonly at: string;
-  readonly kind: 'run';
+  readonly kind: 'run' | 'approval';
+  readonly id: string;
   readonly taskId?: string;
   readonly taskKind?: string;
   readonly taskPayload?: unknown;
@@ -15,6 +19,10 @@ export interface ActivityRow {
   readonly lastError?: string;
   readonly attempts?: number;
   readonly conversationId?: string;
+  /** An approval's scope, set only on an accepted card: `once`, `session` or `always`. */
+  readonly scope?: string;
+  readonly brief?: string;
+  readonly toolName?: string;
 }
 
 export interface ActivityDay {

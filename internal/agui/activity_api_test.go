@@ -116,3 +116,48 @@ func TestActivityAPIShape(t *testing.T) {
 		t.Errorf("an empty day must serialize rows as [], got %#v", body.Days[1].Rows)
 	}
 }
+
+// An approval row carries its card's id, words and chat; its free text goes through the same
+// redaction as a run's, and markup is left for the cockpit to render as text.
+func TestActivityAPIApprovalRow(t *testing.T) {
+	at := time.Date(2026, 12, 20, 9, 30, 0, 0, time.UTC)
+	long := strings.Repeat("x", 2048)
+	s := NewServer(nil, nil, ServerConfig{})
+	s.SetActivityReader(&fakeActivityReader{snap: activity.Snapshot{
+		TimeZone: "UTC",
+		Days: []activity.Day{{Date: "2026-12-20", Rows: []activity.Row{
+			{At: at, Kind: "approval", ID: "ap1", Status: "accepted", Scope: "always", ConversationID: "c1",
+				Brief: "<b>send</b> postgres://aura_app:supersecret@db/aura " + long, ToolName: "mail_send postgres://u:toolsecret@db/x"},
+			{At: at, Kind: "run", ID: "run1", TaskID: "t1", Status: "completed"},
+		}}},
+	}})
+	rec := getActivity(t, s, "/api/activity", "alice")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
+	}
+	if body := rec.Body.String(); strings.Contains(body, "supersecret") || strings.Contains(body, "toolsecret") {
+		t.Errorf("a credential in an approval reached the wire: %s", body)
+	}
+	var body struct {
+		Days []struct {
+			Rows []map[string]any `json:"rows"`
+		} `json:"days"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("body is not JSON: %v", err)
+	}
+	approval, run := body.Days[0].Rows[0], body.Days[0].Rows[1]
+	if approval["id"] != "ap1" || approval["kind"] != "approval" || approval["status"] != "accepted" ||
+		approval["scope"] != "always" || approval["conversationId"] != "c1" {
+		t.Errorf("approval row = %+v", approval)
+	}
+	if brief, _ := approval["brief"].(string); !strings.HasPrefix(brief, "<b>send</b> postgres://") || !strings.HasSuffix(brief, long) {
+		t.Errorf("brief = %.80q…, want the redacted text with its markup and length kept", brief)
+	}
+	if tool, _ := approval["toolName"].(string); !strings.HasPrefix(tool, "mail_send ") {
+		t.Errorf("toolName = %q", tool)
+	}
+	if run["id"] != "run1" {
+		t.Errorf("run row = %+v, want its id on the wire", run)
+	}
+}

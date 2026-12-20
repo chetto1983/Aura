@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/identity"
 )
 
@@ -125,7 +126,10 @@ const branchEditRoute = "POST /api/conversations/{id}/edit"
 // a bare "/api/" (T-25-05). It inherits RequireAuth from the whole-mux wrap below.
 const approvalsListRoute = "/api/approvals"
 
-const activityRoute = "GET /api/activity"
+// activityRoute serves the AUTHENTICATED principal's own activity, admins included: the handler
+// reads scopedIdentityID and no request parameter selects an identity, so it needs no capability
+// beyond the RequireAuth of the whole-mux wrap.
+const activityRoute = agui.ActivityRoute
 
 // The standing-approval grant routes (amendment #127). approvalsListRoute is an EXACT path,
 // so /api/approvals/grants does not inherit it — these are their own specific parent-mux

@@ -226,6 +226,38 @@ func (s *Store) Running(ctx context.Context, ownerID string) ([]Record, error) {
 	})
 }
 
+// Decided is a decided card as the Activity panel shows it: no arguments, no fingerprint. Scope is
+// set only on a card that was accepted.
+type Decided struct {
+	ID, ConversationID, ToolName, Brief, Scope string
+	Status                                     Status
+	DecidedAt                                  time.Time
+}
+
+// DecidedBetween returns the owner's cards decided in [from, to), oldest decision first.
+func (s *Store) DecidedBetween(ctx context.Context, ownerID string, from, to time.Time) ([]Decided, error) {
+	owner, err := parseKey(ownerID)
+	if err != nil {
+		return nil, err
+	}
+	var decided []Decided
+	err = db.WithIdentityTx(ctx, s.pool, ownerID, func(q *sqlc.Queries) error {
+		rows, err := q.ListDecidedToolApprovals(ctx, sqlc.ListDecidedToolApprovalsParams{
+			IdentityID: owner,
+			FromTime:   pgtype.Timestamptz{Time: from, Valid: true},
+			ToTime:     pgtype.Timestamptz{Time: to, Valid: true},
+		})
+		for _, row := range rows {
+			decided = append(decided, Decided{
+				ID: row.ID.String(), ConversationID: row.ConversationID.String(), ToolName: row.ToolName,
+				Brief: row.Brief, Scope: row.ApprovalScope.String, Status: Status(row.Status), DecidedAt: row.DecidedAt.Time,
+			})
+		}
+		return err
+	})
+	return decided, err
+}
+
 // TransitionTx moves one record from one state to the next, if the state table has that move
 // and the record is still in from.
 func (s *Store) TransitionTx(ctx context.Context, q *sqlc.Queries, id string, from, to Status) error {

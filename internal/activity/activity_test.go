@@ -165,3 +165,14 @@ func TestAssembleEmptyDayHasEmptyRows(t *testing.T) {
 		t.Errorf("day = %#v", day)
 	}
 }
+
+// A collapsed streak keeps its first run's id, so the cockpit's key for the row does not move as
+// retries land.
+func TestCollapseRetriesRowIDIsTheFirstRun(t *testing.T) {
+	base := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
+	first := run("T", "failed", "e1", base)
+	rows := CollapseRetries([]cron.IdentityRun{first, run("T", "failed", "e2", base.Add(time.Minute))})
+	if len(rows) != 1 || rows[0].ID != first.ID {
+		t.Fatalf("rows = %+v, want one row with id %q", rows, first.ID)
+	}
+}

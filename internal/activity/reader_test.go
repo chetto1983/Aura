@@ -3,10 +3,12 @@ package activity
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
 	"github.com/chetto1983/aura/internal/cron"
+	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
 type fakeScheduler struct {
@@ -28,11 +30,67 @@ func (f *fakeScheduler) ListRunsForIdentity(_ context.Context, _ string, from, t
 	return f.runs, f.err
 }
 
+type fakeApprovals struct {
+	decided []toolapprovals.Decided
+	err     error
+	gotID   string
+	gotFrom time.Time
+	gotTo   time.Time
+}
+
+func (f *fakeApprovals) DecidedBetween(_ context.Context, id string, from, to time.Time) ([]toolapprovals.Decided, error) {
+	f.gotID, f.gotFrom, f.gotTo = id, from, to
+	return f.decided, f.err
+}
+
 func readerAt(sched *fakeScheduler, loc *time.Location, now time.Time) Reader {
 	return Reader{
 		Scheduler: sched,
+		Approvals: &fakeApprovals{},
 		Zone:      func(context.Context, string) *time.Location { return loc },
 		Now:       func() time.Time { return now },
+	}
+}
+
+func TestSnapshotPlacesDecidedApprovalsInTheirDay(t *testing.T) {
+	loc := rome(t)
+	now := time.Date(2026, 12, 20, 10, 0, 0, 0, loc)
+	midnight := time.Date(2026, 12, 20, 0, 0, 0, 0, loc)
+	approvals := &fakeApprovals{decided: []toolapprovals.Decided{
+		{ID: "a-yesterday", ConversationID: "c1", ToolName: "mail_send", Brief: "invio mail", Status: toolapprovals.StatusExpired, DecidedAt: midnight.Add(-time.Minute)},
+		{ID: "a-midnight", ConversationID: "c2", ToolName: "mail_send", Status: toolapprovals.StatusDone, Scope: "always", DecidedAt: midnight},
+	}}
+	sched := &fakeScheduler{runs: []cron.IdentityRun{run("T", "completed", "", midnight.Add(time.Hour))}}
+	r := readerAt(sched, loc, now)
+	r.Approvals = approvals
+	snap, err := r.Snapshot(context.Background(), "alice")
+	if err != nil {
+		t.Fatalf("Snapshot: %v", err)
+	}
+	if approvals.gotID != "alice" || !approvals.gotFrom.Equal(midnight.AddDate(0, 0, -1)) || !approvals.gotTo.Equal(now) {
+		t.Errorf("approvals asked %q [%v, %v)", approvals.gotID, approvals.gotFrom, approvals.gotTo)
+	}
+	today, yesterday := snap.Days[0].Rows, snap.Days[1].Rows
+	if len(today) != 2 || today[0].Kind != "run" || today[1].ID != "a-midnight" {
+		t.Fatalf("today = %+v, want the run then the approval decided at local midnight", today)
+	}
+	want := Row{At: midnight, Kind: "approval", ID: "a-midnight", Status: "done", Scope: "always", ToolName: "mail_send", ConversationID: "c2"}
+	if !reflect.DeepEqual(today[1], want) {
+		t.Errorf("approval row = %+v, want %+v", today[1], want)
+	}
+	if len(yesterday) != 1 || yesterday[0].ID != "a-yesterday" || yesterday[0].Brief != "invio mail" || yesterday[0].Status != "expired" {
+		t.Errorf("yesterday = %+v, want the expired approval", yesterday)
+	}
+}
+
+func TestSnapshotFailsClosedOnApprovalsError(t *testing.T) {
+	loc := rome(t)
+	boom := errors.New("boom")
+	r := readerAt(&fakeScheduler{}, loc, time.Now())
+	r.Approvals = &fakeApprovals{err: boom}
+	snap, err := r.Snapshot(context.Background(), "alice")
+	if !errors.Is(err, boom) || len(snap.Days) != 0 {
+		t.Errorf("snapshot = %+v, err = %v; want the error and no partial body", snap, err)
 	}
 }
 

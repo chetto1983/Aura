@@ -28,10 +28,11 @@ func Days(now time.Time, loc *time.Location) (today, yesterday Window) {
 		Window{Date: before.Format(dateLayout), From: before, To: midnight}
 }
 
-// Row is one thing that happened. Kind is "run" today; the fields in use depend on it.
+// Row is one thing that happened. Kind is "run" or "approval"; the fields in use depend on it.
+// ID is the run's or the card's own id, the row's stable key.
 type Row struct {
 	At                                                           time.Time
-	Kind                                                         string
+	Kind, ID                                                     string
 	TaskID, TaskKind                                             string
 	TaskPayload                                                  []byte
 	Status, Summary, LastError                                   string
@@ -66,7 +67,7 @@ const statusFailed = "failed"
 
 func runRow(r cron.IdentityRun) Row {
 	return Row{
-		At: r.StartedAt, Kind: "run", TaskID: r.TaskID, TaskKind: string(r.TaskKind), TaskPayload: r.TaskPayload,
+		At: r.StartedAt, Kind: "run", ID: r.ID, TaskID: r.TaskID, TaskKind: string(r.TaskKind), TaskPayload: r.TaskPayload,
 		Status: r.Status, Summary: r.Summary, LastError: r.LastError, Attempts: 1, ConversationID: r.OriginConversationID,
 	}
 }

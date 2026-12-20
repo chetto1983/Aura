@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useCapabilities } from '../admin/useAdmin';
+import { useApprovalGrants, useRevokeApprovalGrant } from '../approvals/useApprovalGrants';
 import type { SchedulerTask } from '../governance/governanceApi';
 import { runWords } from '../governance/scheduleWords';
 import { requestGovernanceSection } from '../governance/sectionRequest';
@@ -13,8 +14,8 @@ import { rowLine, rowTitle, rowTone, type RowTone } from './activityWords';
 import { useActivity } from './useActivity';
 import { Button } from '@/components/ui/button';
 
-// The side panel's `activity` tenant: what Aura will run next and what it did on its own today
-// and yesterday, read from GET /api/activity.
+// The side panel's `activity` tenant: what Aura will run next, what it did on its own and what the
+// person decided today and yesterday, read from GET /api/activity, and the standing grants.
 
 const TONE_LED: Readonly<Record<RowTone, string>> = {
   ok: 'bg-success',
@@ -87,7 +88,7 @@ function UpcomingEntry({
   );
 }
 
-function RunEntry({
+function RowEntry({
   row,
   timeZone,
   language,
@@ -147,12 +148,7 @@ function DaySection({
       ) : (
         <ul>
           {rows.map((row) => (
-            <RunEntry
-              key={`${row.taskId ?? ''}:${row.at}`}
-              row={row}
-              timeZone={timeZone}
-              language={language}
-            />
+            <RowEntry key={row.id} row={row} timeZone={timeZone} language={language} />
           ))}
         </ul>
       )}
@@ -161,6 +157,47 @@ function DaySection({
           {t('activity.more', { count: day.omitted })}
         </p>
       ) : null}
+    </Section>
+  );
+}
+
+/** The standing grants, each revocable here; the section is absent when there are none. */
+function GrantsSection() {
+  const { t } = useTranslation();
+  const grants = useApprovalGrants().data ?? [];
+  const revoke = useRevokeApprovalGrant();
+  if (grants.length === 0) return null;
+  return (
+    <Section heading={t('activity.grants')}>
+      {revoke.isError ? (
+        <p role="alert" className="pb-1 text-[13px] text-danger">
+          {t('settings.standingApprovals.revokeError')}
+        </p>
+      ) : null}
+      <ul>
+        {grants.map((grant) => (
+          <li
+            key={`${grant.tool} ${grant.action}`}
+            className="flex items-center justify-between gap-2 py-1.5"
+          >
+            <span className="min-w-0 break-words text-[13px] text-text">
+              {[grant.tool, grant.action, grant.subject].join(' · ')}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={revoke.isPending}
+              onClick={() => {
+                revoke.mutate({ tool: grant.tool, action: grant.action });
+              }}
+              className="shrink-0 text-[0.8125rem]"
+            >
+              {t('activity.revoke')}
+            </Button>
+          </li>
+        ))}
+      </ul>
     </Section>
   );
 }
@@ -174,7 +211,7 @@ export function ActivityPanel({
   readonly onOpenBoard: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const { data, isPending, isError } = useActivity(true);
+  const { data, isError } = useActivity(true);
   // Governance is an admin surface: a member who followed the link would be sent back to the chat.
   const { isAdmin } = useCapabilities();
   const language = i18n.language;
@@ -194,14 +231,17 @@ export function ActivityPanel({
         </Button>
       </header>
       <div className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
-        {isPending ? (
-          <p role="status" className="p-4 text-[13px] text-text-muted">
-            {t('activity.loading')}
-          </p>
-        ) : isError ? (
-          <p role="alert" className="p-4 text-[13px] text-danger">
-            {t('activity.error')}
-          </p>
+        {/* A failed background refresh keeps the activity already shown. */}
+        {data === undefined ? (
+          isError ? (
+            <p role="alert" className="p-4 text-[13px] text-danger">
+              {t('activity.error')}
+            </p>
+          ) : (
+            <p role="status" className="p-4 text-[13px] text-text-muted">
+              {t('activity.loading')}
+            </p>
+          )
         ) : (
           <>
             <Section heading={t('activity.upcoming')}>
@@ -229,6 +269,7 @@ export function ActivityPanel({
             />
           </>
         )}
+        <GrantsSection />
       </div>
       {isAdmin ? (
         <footer className="shrink-0 border-t border-border px-4 py-2">

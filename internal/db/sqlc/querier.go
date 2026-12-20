@@ -515,6 +515,10 @@ type Querier interface {
 	// Owner-scoped conversation list (Phase 36 MUSR-01): ListConversations restricted to one
 	// identity. identity_id is NOT NULL (0005) so every conversation is attributable.
 	ListConversationsForIdentity(ctx context.Context, arg ListConversationsForIdentityParams) ([]AuraConversations, error)
+	// The Activity panel's decided cards in [from, to). The columns are named: execute_args may hold
+	// message content and the panel shows none of it. RLS scopes the read too; the identity filter is
+	// the explicit predicate on top.
+	ListDecidedToolApprovals(ctx context.Context, arg ListDecidedToolApprovalsParams) ([]ListDecidedToolApprovalsRow, error)
 	// The conversation id lives in payload because D-01 reused the generic ingestion queue.
 	// identity_id provides tenant isolation; child_id is optional so targeted reads do
 	// not become false not-found results when the worker is older than the list cap.

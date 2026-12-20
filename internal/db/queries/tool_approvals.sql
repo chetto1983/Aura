@@ -79,3 +79,14 @@ UPDATE aura.tool_approvals
 SET approval_scope = @approval_scope::text
 WHERE id = @id
   AND status = 'accepted';
+
+-- name: ListDecidedToolApprovals :many
+-- The Activity panel's decided cards in [from, to). The columns are named: execute_args may hold
+-- message content and the panel shows none of it. RLS scopes the read too; the identity filter is
+-- the explicit predicate on top.
+SELECT id, conversation_id, tool_name, brief, status, approval_scope, decided_at
+FROM aura.tool_approvals
+WHERE identity_id = @identity_id
+  AND decided_at >= @from_time
+  AND decided_at < @to_time
+ORDER BY decided_at, id;
