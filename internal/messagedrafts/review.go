@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/chetto1983/aura/internal/pimprovider"
+	"github.com/chetto1983/aura/internal/providerapp"
 )
 
 // reviewArgs are the fields a review shows, from both trusted tools' arguments.
@@ -103,5 +103,5 @@ func (d Draft) Sender() (name, address string) {
 	if account == "" {
 		return "", ""
 	}
-	return pimprovider.AccountName(account), d.SenderAddress
+	return providerapp.AccountName(account), d.SenderAddress
 }

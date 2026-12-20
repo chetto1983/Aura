@@ -40,7 +40,6 @@ type mcpAuthService struct {
 }
 
 var _ agui.MCPAuthorizationProvider = (*mcpAuthService)(nil)
-var _ agui.MCPAccessTokenProvider = (*mcpAuthService)(nil)
 
 // newMCPAuthService builds the provider, or returns nil when the deployment cannot
 // support it. Nil is not a failure: the routes answer 503 and the rest of the cockpit

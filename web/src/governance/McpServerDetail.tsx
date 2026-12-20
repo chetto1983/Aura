@@ -7,9 +7,7 @@ import { headerNameOf } from './remoteHeaders';
 import { McpLifecycleCluster } from './McpLifecycleCluster';
 import { McpAuthorizationPanel } from './McpAuthorizationPanel';
 import { WhatsAppConnect } from './WhatsAppConnect';
-import { CalendarConnect } from './CalendarConnect';
 import { isWhatsAppServer, type McpProbeResult, type McpServerRow } from './governanceApi';
-import { isCalendarServer } from './pimApi';
 import { Button } from '@/components/ui/button';
 
 // McpServerDetail — the detail pane for a selected MCP server (the NodeInspector <dl>/<dt>/<dd>
@@ -86,10 +84,6 @@ export function McpServerDetail({ server, probe, probeLoading, onClose }: McpSer
 
       {/* Cockpit "Connect" — the WhatsApp device-linking section, only for the WhatsApp server. */}
       {isWhatsAppServer(server) ? <WhatsAppConnect /> : null}
-
-      {/* The calendar (aura-pim-mcp) server's provider OAuth apps, and the way to its accounts
-          in Settings → «Posta e calendario». */}
-      {isCalendarServer(server) ? <CalendarConnect /> : null}
 
       {editingEnv ? (
         <EnvForm

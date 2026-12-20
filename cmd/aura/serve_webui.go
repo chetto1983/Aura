@@ -257,24 +257,9 @@ func newServeHandler(aguiHandler http.Handler, auth agui.AuthDeps, authulaProvid
 	mux.Handle(connectWhatsAppStatusRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
 	mux.Handle(connectWhatsAppQRRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
 	mux.Handle(connectWhatsAppLogoutRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
-	mux.Handle(connectPIMAccountsListRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
-	mux.Handle(connectPIMAccountsCreateRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
-	mux.Handle(connectPIMAccountDeleteRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
-	mux.Handle(connectPIMAccountStatusRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
-	mux.Handle(connectPIMGoogleStartRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
-	mux.Handle(connectPIMLogoutRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
-	mux.Handle(connectPIMDeviceStartRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
-	mux.Handle(connectPIMAuthStatusRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
-	mux.Handle(connectPIMAuthCancelRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
-	mux.Handle(connectPIMProvidersListRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
-	mux.Handle(connectPIMDiscoverRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
-	mux.Handle(connectPIMVerifyRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
-	mux.Handle(connectPIMProviderConfigRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
-	// Members connect accounts; only an admin sets the OAuth client they connect with.
-	mux.Handle(connectPIMProviderPutRoute, agui.RequireCapability(aguiHandler, auth, identityCreateCapability))
-	// Google's consent comes back here through the aura-connect relay, on whatever origin the
-	// cockpit was reached on; public, see isPublicOAuthCallbackRoute.
-	mux.Handle(connectPIMGoogleCallbackRoute, aguiHandler)
+	// Members connect accounts in Posta; only an admin sets the OAuth client they connect with.
+	mux.Handle(mailProviderAppsListRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
+	mux.Handle(mailProviderAppPutRoute, agui.RequireCapability(aguiHandler, auth, identityCreateCapability))
 	// The Phase-28 ONBD-01/02 onboarding wizard. start + provision are the CREATE
 	// mutations: interposed with RequireCapability(identity.create) exactly like POST
 	// /agent/run, so the gate fires AFTER RequireAuth binds the principal (an operator
@@ -336,9 +321,6 @@ func newServeHandler(aguiHandler http.Handler, auth agui.AuthDeps, authulaProvid
 			return true
 		}
 		if isPublicShareRoute(r) {
-			return true
-		}
-		if isPublicOAuthCallbackRoute(r) {
 			return true
 		}
 		if isCraftAppRoute(r) {

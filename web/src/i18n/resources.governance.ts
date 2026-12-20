@@ -5,7 +5,6 @@
 // governanceEn/governanceIt into each language's `translation` object. Add every key to
 // BOTH en AND it — a missing key in either language is a defect.
 
-import { mailWatchEn, mailWatchIt } from './resources.governance.mailWatch';
 import { pluginsEn, pluginsIt } from './resources.governance.plugins';
 import { schedulerEn, schedulerIt } from './resources.governance.scheduler';
 import { skillsEn, skillsIt } from './resources.governance.skills';
@@ -64,98 +63,6 @@ export const governanceEn = {
           'A pairing code lasts about a minute. If scanning does nothing, ask for a new one.',
         newCode: 'New code',
         newCodeError: "Couldn't start a new pairing. Try again.",
-      },
-      calendar: {
-        heading: 'Connect calendar / PIM account',
-        accountsInSettings: 'Accounts are connected in Settings → Mail and calendar',
-        remove: 'Remove',
-        removeConfirm:
-          'Removing the account deletes what the mail and calendar watch decided and learned for it.',
-        removeInstead: 'Use “{{control}}” instead.',
-        removeForGood: 'Remove for good',
-        cancel: 'Cancel',
-        notLinked: "Sign-in not finished: Aura can't read this account yet.",
-        finishSignIn: 'Finish sign-in',
-        signInAgain: 'Sign in again',
-        addHeading: 'Add account',
-        providerLabel: 'Provider',
-        providers: {
-          google: 'Google',
-          microsoft365: 'Microsoft 365',
-          outlookCom: 'Outlook.com',
-          imap: 'IMAP / SMTP',
-          ics: 'ICS feed',
-          json: 'JSON file',
-        },
-        accountIdLabel: 'Account ID',
-        accountIdHint:
-          'A short slug: lowercase letters, digits, hyphens, underscores. e.g. work or personal.',
-        accountIdSlug:
-          'Use lowercase letters, digits, hyphens and underscores only, starting with a letter or a digit.',
-        displayNameLabel: 'Display name',
-        fields: {
-          clientId: 'Client ID',
-          clientSecret: 'Client secret',
-          tenantId: 'Tenant ID',
-          tenantIdHint:
-            'The directory (tenant) ID of your organization, one of its domains, or "organizations" for any work account.',
-          icsUrl: 'ICS URL',
-          icsUrlHint: 'A public http(s) link to an .ics calendar feed.',
-          imapHost: 'IMAP host',
-          imapPort: 'IMAP port',
-          smtpHost: 'SMTP host',
-          smtpPort: 'SMTP port',
-          username: 'Username',
-          password: 'Password',
-          source: 'Source',
-          oneDrivePath: 'OneDrive path',
-          authAccountId: 'Auth account ID',
-          authAccountIdHint: 'ID of the Microsoft/Outlook account used for OneDrive access.',
-        },
-        sources: {
-          onedrive: 'OneDrive',
-        },
-        required: 'Required.',
-        submit: 'Create account',
-        noAuthCreated: 'Account created — it is ready to use.',
-        startFailed: "Account created, but sign-in couldn't start. Retry below.",
-        retryConnect: 'Retry sign-in',
-        redirectHeading: 'Register this redirect URI',
-        redirectHint:
-          "Register this exact redirect URI in your Google Cloud 'Web application' OAuth client. It is the same for every Aura install, so registering it once is enough.",
-        connectGoogle: 'Connect Google',
-        consentNote: 'Complete consent in the opened tab — this panel updates by itself.',
-        googleLinked: 'Google account linked. You can close the Google tab.',
-        providerNotConfigured: 'An administrator has to configure {{provider}} first.',
-        apps: {
-          heading: 'Provider OAuth apps',
-          summary: '{{configured}} of {{total}} configured',
-          intro:
-            'Set once per provider. Members then connect Google and Microsoft accounts without typing a client ID or secret.',
-          configured: 'configured',
-          notConfigured: 'not configured',
-          secretStored:
-            'A secret is stored. Leave empty to keep it; a new client ID needs its own secret.',
-          save: 'Save',
-          saved: 'Saved.',
-        },
-        device: {
-          heading: 'Finish sign-in on Microsoft',
-          codeLabel: 'Enter this code:',
-          openVerification: 'Open Microsoft sign-in',
-          instructions:
-            'Open the link, enter the code, and sign in. This panel updates automatically.',
-          awaitingUser: 'Waiting for you to enter the code…',
-          linked: 'Account linked. You can close the Microsoft tab.',
-          failed: "Sign-in didn't complete. Recreate the account to try again.",
-        },
-        advanced: {
-          toggle: 'Advanced (optional)',
-          domainsLabel: 'Domains',
-          domainsHint: 'Comma-separated email domains this account handles (routing hint).',
-          priorityLabel: 'Priority',
-          priorityHint: 'Higher wins when several accounts match a domain (default 0).',
-        },
       },
       detail: {
         source: 'Source',
@@ -285,7 +192,6 @@ export const governanceEn = {
     skills: skillsEn,
     plugins: pluginsEn,
     scheduler: schedulerEn,
-    mailWatch: mailWatchEn,
   },
 } as const;
 
@@ -343,101 +249,6 @@ export const governanceIt = {
           'Un codice di abbinamento dura circa un minuto. Se la scansione non fa nulla, chiedine uno nuovo.',
         newCode: 'Nuovo codice',
         newCodeError: 'Impossibile avviare un nuovo abbinamento. Riprova.',
-      },
-      calendar: {
-        heading: 'Collega account calendario / PIM',
-        accountsInSettings: 'Gli account si collegano in Impostazioni → Posta e calendario',
-        remove: 'Rimuovi',
-        removeConfirm:
-          'Rimuovere l’account cancella quello che il controllo di posta e calendario ha deciso e imparato per lui.',
-        removeInstead: 'Usa invece «{{control}}».',
-        removeForGood: 'Rimuovi definitivamente',
-        cancel: 'Annulla',
-        notLinked: 'Accesso non completato: Aura non può ancora leggere questo account.',
-        finishSignIn: "Completa l'accesso",
-        signInAgain: 'Ricollega',
-        addHeading: 'Aggiungi account',
-        providerLabel: 'Provider',
-        providers: {
-          google: 'Google',
-          microsoft365: 'Microsoft 365',
-          outlookCom: 'Outlook.com',
-          imap: 'IMAP / SMTP',
-          ics: 'Feed ICS',
-          json: 'File JSON',
-        },
-        accountIdLabel: 'ID account',
-        accountIdHint:
-          'Uno slug breve: lettere minuscole, cifre, trattini, trattini bassi. Es. lavoro o personale.',
-        accountIdSlug:
-          'Usa solo lettere minuscole, cifre, trattini e trattini bassi, iniziando con una lettera o una cifra.',
-        displayNameLabel: 'Nome visualizzato',
-        fields: {
-          clientId: 'Client ID',
-          clientSecret: 'Client secret',
-          tenantId: 'Tenant ID',
-          tenantIdHint:
-            'Il Directory (tenant) ID della tua organizzazione, un suo dominio, oppure "organizations" per qualsiasi account di lavoro.',
-          icsUrl: 'URL ICS',
-          icsUrlHint: 'Un link http(s) pubblico a un feed calendario .ics.',
-          imapHost: 'Host IMAP',
-          imapPort: 'Porta IMAP',
-          smtpHost: 'Host SMTP',
-          smtpPort: 'Porta SMTP',
-          username: 'Nome utente',
-          password: 'Password',
-          source: 'Origine',
-          oneDrivePath: 'Percorso OneDrive',
-          authAccountId: 'ID account di autenticazione',
-          authAccountIdHint: "ID dell'account Microsoft/Outlook usato per l'accesso a OneDrive.",
-        },
-        sources: {
-          onedrive: 'OneDrive',
-        },
-        required: 'Obbligatorio.',
-        submit: 'Crea account',
-        noAuthCreated: "Account creato — è pronto all'uso.",
-        startFailed: "Account creato, ma l'accesso non è partito. Riprova qui sotto.",
-        retryConnect: 'Riprova accesso',
-        redirectHeading: 'Registra questo redirect URI',
-        redirectHint:
-          "Registra esattamente questo redirect URI nel tuo client OAuth Google Cloud di tipo 'Applicazione web'. È lo stesso per ogni installazione di Aura: basta registrarlo una volta.",
-        connectGoogle: 'Connetti Google',
-        consentNote:
-          'Completa il consenso nella scheda aperta — questo riquadro si aggiorna da solo.',
-        googleLinked: 'Account Google collegato. Puoi chiudere la scheda di Google.',
-        providerNotConfigured: 'Un amministratore deve prima configurare {{provider}}.',
-        apps: {
-          heading: 'App OAuth dei provider',
-          summary: '{{configured}} su {{total}} configurati',
-          intro:
-            'Si impostano una volta per provider. Gli utenti poi collegano gli account Google e Microsoft senza inserire client ID o secret.',
-          configured: 'configurato',
-          notConfigured: 'non configurato',
-          secretStored:
-            'Un secret è salvato. Lascia vuoto per mantenerlo; un nuovo client ID richiede il suo secret.',
-          save: 'Salva',
-          saved: 'Salvato.',
-        },
-        device: {
-          heading: 'Completa l’accesso su Microsoft',
-          codeLabel: 'Inserisci questo codice:',
-          openVerification: 'Apri accesso Microsoft',
-          instructions:
-            'Apri il link, inserisci il codice e accedi. Questo pannello si aggiorna da solo.',
-          awaitingUser: 'In attesa che tu inserisca il codice…',
-          linked: 'Account collegato. Puoi chiudere la scheda Microsoft.',
-          failed: "L'accesso non è stato completato. Ricrea l'account per riprovare.",
-        },
-        advanced: {
-          toggle: 'Avanzate (opzionale)',
-          domainsLabel: 'Domini',
-          domainsHint:
-            'Domini email gestiti da questo account, separati da virgola (suggerimento di instradamento).',
-          priorityLabel: 'Priorità',
-          priorityHint:
-            'La priorità più alta vince quando più account corrispondono a un dominio (default 0).',
-        },
       },
       detail: {
         source: 'Origine',
@@ -571,6 +382,5 @@ export const governanceIt = {
     skills: skillsIt,
     plugins: pluginsIt,
     scheduler: schedulerIt,
-    mailWatch: mailWatchIt,
   },
 } as const;

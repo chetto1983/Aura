@@ -151,7 +151,6 @@ type Server struct {
 	memoryTidy        memoryTidyService
 	mailAlert         mailAlertService
 	quietHours        quietHoursService
-	pimAttempts       *pimAttemptLimiter
 	documents         documentsStore
 	documentsTrash    documentsTrash
 	documentPreviews  documentPreviewer
@@ -232,19 +231,12 @@ type Server struct {
 	// WhatsApp tenant gateway client. The proxy injects the authenticated principal as
 	// X-Tenant-ID; an unconfigured client leaves the routes at 503.
 	whatsappBridge whatsappbridge.Client
-	// calendarMCPURL/calendarMCPAuth wire the sidecar's OAuth-protected /admin REST API.
-	// The access token is resolved from the authenticated identity's existing MCP grant.
-	// calendarPublicURL is AURA_WEB_PUBLIC_URL: when set it pins where Google's answer
-	// brings the browser back, otherwise the origin the cockpit was reached on decides.
-	calendarMCPURL    string
-	calendarPublicURL string
-	calendarMCPAuth   MCPAccessTokenProvider
 	// hostUpdateDir is the directory shared with the appliance's host updater
 	// (system_update_api.go); hostUpdateNow is its clock.
 	hostUpdateDir string
 	hostUpdateNow func() time.Time
-	// pimApps is the admin-set OAuth client per managed PIM provider (connect_pim_providers_api.go).
-	pimApps pimProviderApps
+	// providerApps is the admin-set OAuth client per managed mail provider (mail_provider_apps_api.go).
+	providerApps providerAppStore
 	// goferApps hands each saved provider app to Gofer; nil without AURA_GOFER_ADMIN_SECRET.
 	goferApps goferProviderApps
 	// runs is the detached-run session registry (fix-plan 1.3 Tier B). Nil = flag
@@ -372,7 +364,6 @@ func NewServer(run Runner, conv ConversationStore, cfg ServerConfig) *Server {
 		idgen:             NewIDGenerator(),
 		cfg:               cfg,
 		heartbeatInterval: heartbeatIntervalFromConfig(cfg.SSEHeartbeatSec),
-		pimAttempts:       newPIMAttemptLimiter(time.Now),
 		stopping:          stopping,
 		stopStreams:       stopStreams,
 	}

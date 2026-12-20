@@ -29,53 +29,6 @@
         "TestValidSignInOrigins"
       ],
       "excluded": {}
-    },
-    "internal/agui/connect_pim_account_api.go": {
-      "derived_at_commit": "5a7b403f0794a46738cb83de632a8c22d093e4b8",
-      "target_sha256": "d583649d296f64c8620097b437e79b6d8590c72a980abc8aceb0ee38ae555885",
-      "tests": [
-        "TestAFailedPatchLeavesTheWatchAlone",
-        "TestARepairWithoutAWatchIsStillAnswered",
-        "TestASuccessfulPatchWakesTheWatch",
-        "TestASuccessfulVerifyWakesTheWatch",
-        "TestAWakeThatFailsIsLoggedAsAWarning",
-        "TestAWakeThatFailsStillAnswersTheStoredRepair",
-        "TestAnEscapedIdStaysOneSegment",
-        "TestAnOversizedBodyIsRefusedBeforeTheSidecar",
-        "TestCreateUsesTheLongClient",
-        "TestDiscoverForwardsTheAddress",
-        "TestOnlyA2xxRepairWakesTheWatch",
-        "TestPIMCreateAccountForwardsBody",
-        "TestPIMCreateInjectsTheGoogleAppAndDropsBrowserKeysInAnyCase",
-        "TestPIMCreateInjectsTheMicrosoftAppWithoutASecretKey",
-        "TestPIMCreateUnmanagedProviderPassesThroughUnchanged",
-        "TestPIMNon2xxPassthrough",
-        "TestPatchForwardsAsPatch_WithoutOwnedKeys",
-        "TestPatchRefusals",
-        "TestPatchWithoutTheSidecarIs503BeforeTheBodyIsJudged",
-        "TestTheAdminSendsThePrivateHostsHeader_AMemberDoesNot",
-        "TestTheClientCannotSendThePrivateHostsHeader",
-        "TestTheEleventhAttemptInAMinuteIs429",
-        "TestTheLimiterForgetsAnAttemptExactlyAMinuteOld",
-        "TestTheRelayClientsBoundTheSidecarCalls",
-        "TestVerifyPassesA422Through"
-      ],
-      "excluded": {}
-    },
-    "internal/agui/idempotency_pim.go": {
-      "derived_at_commit": "5a7b403f0794a46738cb83de632a8c22d093e4b8",
-      "target_sha256": "50efeffcc51d3f4a1a32c4d1c9ac7bde6b70c8634fff063ce08caf3b797aca54",
-      "tests": [
-        "TestAPIMSecretRouteWithoutAKeyIs503",
-        "TestTheFingerprintHidesThePassword",
-        "TestTheLedgerGetsTheKeyedFingerprintAndTheHandlerThePassword",
-        "TestThePIMNormalizerLeavesOtherFieldsAlone",
-        "TestThePIMNormalizerPassesAnEmptyBodyThrough",
-        "TestThePIMNormalizerRefusesWhatItCannotHide"
-      ],
-      "excluded": {
-        "TestDeriveIdempotencySecretKey": "tests DeriveIdempotencySecretKey in recovery_hash.go: it executes only the setup block of this file, and the probe of that block's one mutant did not fail it"
-      }
     }
   }
 }

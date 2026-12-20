@@ -10,19 +10,11 @@ import {
   runSchedulerTask,
   fetchSkills,
   fetchSkillsAudit,
+  postJSON,
   probeMcpServer,
   whatsappConnectLogout,
   whatsappConnectStatus,
 } from '../governanceApi';
-import {
-  createPimAccount,
-  deletePimAccount,
-  listPimAccounts,
-  pimAuthCancel,
-  pimAuthStatus,
-  pimDeviceStart,
-  pimGoogleStart,
-} from '../pimApi';
 
 // governanceApi test — the data layer over the six Plan-02 reads. It asserts the same-origin
 // throwing-fetch contract (a non-200, INCLUDING 401, THROWS Error("HTTP <n>") so the boards route
@@ -284,87 +276,19 @@ describe('governanceApi same-origin throwing fetch', () => {
     expect(init.credentials).toBe('same-origin');
   });
 
-  it('listPimAccounts unwraps {accounts} and drops malformed entries', async () => {
-    vi.stubGlobal(
-      'fetch',
-      okJSON({
-        accounts: [
-          { id: 'work', displayName: 'Work', provider: 'google', enabled: true, linked: true },
-          { displayName: 'no-id' }, // dropped — missing id
-          'garbage', // dropped — not an object
-        ],
-      }),
-    );
-    const { accounts } = await listPimAccounts();
-    expect(accounts).toEqual([
-      { id: 'work', displayName: 'Work', provider: 'google', enabled: true, linked: true },
-    ]);
-  });
-
-  it.each([
-    ['a finished sign-in', true, true],
-    ['one that never finished', false, false],
-    ['a provider with nothing to sign in to', null, null],
-    ['a sidecar too old to say', undefined, null],
-    ['anything else', 'yes', null],
-  ])('listPimAccounts reads linked for %s', async (_case, linked, expected) => {
-    vi.stubGlobal('fetch', okJSON({ accounts: [{ id: 'work', linked }] }));
-    const { accounts } = await listPimAccounts();
-    expect(accounts[0]?.linked).toBe(expected);
-  });
-
-  it('listPimAccounts returns [] when the body omits accounts and throws on 503', async () => {
-    vi.stubGlobal('fetch', okJSON({}));
-    expect((await listPimAccounts()).accounts).toEqual([]);
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.resolve(new Response('', { status: 503 }))),
-    );
-    await expect(listPimAccounts()).rejects.toThrow('HTTP 503');
-  });
-
-  it('createPimAccount POSTs the body and throws Error("HTTP 409") on a duplicate', async () => {
-    const fetchMock = okJSON({
-      id: 'work',
-      displayName: 'Work',
-      provider: 'google',
-      enabled: true,
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    const body = {
-      id: 'work',
-      displayName: 'Work',
-      provider: 'google' as const,
-      providerConfig: { clientId: 'cid', clientSecret: 'sec' },
-    };
-    await createPimAccount(body);
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('/api/connect/pim/accounts');
-    expect(init.method).toBe('POST');
-    expect(init.body).toBe(JSON.stringify(body));
-
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.resolve(new Response('', { status: 409 }))),
-    );
-    await expect(createPimAccount(body)).rejects.toThrow('HTTP 409');
-  });
-
   // A validation 400 carries the sidecar's own sentence. Throwing a bare "HTTP 400" discards the
   // one thing the operator needs (measured live 2026-08-22: an operator hit two of these and could
   // not see why), so the reason travels in the Error the boards render.
   it('surfaces the server reason on a non-2xx instead of a bare status', async () => {
     const reason =
-      'Account ID must contain only lowercase letters, digits, hyphens, and underscores.';
+      'Server name must contain only lowercase letters, digits, hyphens, and underscores.';
     vi.stubGlobal(
       'fetch',
       vi.fn(() =>
         Promise.resolve(new Response(JSON.stringify({ error: reason }), { status: 400 })),
       ),
     );
-    await expect(
-      createPimAccount({ id: 'Work', displayName: 'w', provider: 'google', providerConfig: {} }),
-    ).rejects.toThrow(reason);
+    await expect(postJSON('/api/governance/mcp', { name: 'Work' })).rejects.toThrow(reason);
   });
 
   it('falls back to the bare status when the error body carries no reason', async () => {
@@ -372,93 +296,6 @@ describe('governanceApi same-origin throwing fetch', () => {
       'fetch',
       vi.fn(() => Promise.resolve(new Response('<html>gateway</html>', { status: 502 }))),
     );
-    await expect(
-      createPimAccount({ id: 'work', displayName: 'w', provider: 'google', providerConfig: {} }),
-    ).rejects.toThrow('HTTP 502');
-  });
-
-  it('deletePimAccount DELETEs the encoded id route (204)', async () => {
-    const fetchMock = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
-    vi.stubGlobal('fetch', fetchMock);
-    await deletePimAccount('a/b');
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('/api/connect/pim/accounts/a%2Fb');
-    expect(init.method).toBe('DELETE');
-  });
-
-  it('pimGoogleStart GETs the start route and returns {authUrl,redirectUri}', async () => {
-    const fetchMock = okJSON({
-      authUrl: 'https://accounts.google.com/x',
-      redirectUri: 'http://localhost/cb',
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    const start = await pimGoogleStart('work');
-    expect(start).toEqual({
-      authUrl: 'https://accounts.google.com/x',
-      redirectUri: 'http://localhost/cb',
-    });
-    const [url] = fetchMock.mock.calls[0] as unknown as [string];
-    expect(url).toBe('/api/connect/pim/accounts/work/google/start');
-  });
-
-  it('pimDeviceStart POSTs auth/start and parses the device-code grant', async () => {
-    const fetchMock = okJSON({
-      accountId: 'ms',
-      userCode: 'ABCD-EFGH',
-      verificationUrl: 'https://microsoft.com/devicelogin',
-      message: 'enter the code',
-      expiresIn: 900,
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    const start = await pimDeviceStart('ms');
-    expect(start).toEqual({
-      userCode: 'ABCD-EFGH',
-      verificationUrl: 'https://microsoft.com/devicelogin',
-      message: 'enter the code',
-      expiresIn: 900,
-    });
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('/api/connect/pim/accounts/ms/auth/start');
-    expect(init.method).toBe('POST');
-  });
-
-  it('pimDeviceStart coerces a missing/non-numeric expiresIn to 0', async () => {
-    vi.stubGlobal('fetch', okJSON({ userCode: 'X', verificationUrl: 'u', message: 'm' }));
-    expect((await pimDeviceStart('ms')).expiresIn).toBe(0);
-  });
-
-  it('pimAuthStatus GETs auth/status and keeps optional code/url when present', async () => {
-    const fetchMock = okJSON({
-      status: 'awaiting_user',
-      message: 'enter the code',
-      userCode: 'ABCD-EFGH',
-      verificationUrl: 'https://microsoft.com/devicelogin',
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    const status = await pimAuthStatus('ms');
-    expect(status).toEqual({
-      status: 'awaiting_user',
-      message: 'enter the code',
-      userCode: 'ABCD-EFGH',
-      verificationUrl: 'https://microsoft.com/devicelogin',
-    });
-    const [url] = fetchMock.mock.calls[0] as unknown as [string];
-    expect(url).toBe('/api/connect/pim/accounts/ms/auth/status');
-  });
-
-  it('pimAuthStatus drops absent optional code/url to undefined', async () => {
-    vi.stubGlobal('fetch', okJSON({ status: 'completed', message: 'ok' }));
-    const status = await pimAuthStatus('ms');
-    expect(status.userCode).toBeUndefined();
-    expect(status.verificationUrl).toBeUndefined();
-  });
-
-  it('pimAuthCancel POSTs the auth/cancel route', async () => {
-    const fetchMock = okJSON({ message: 'cancelled' });
-    vi.stubGlobal('fetch', fetchMock);
-    await pimAuthCancel('ms');
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('/api/connect/pim/accounts/ms/auth/cancel');
-    expect(init.method).toBe('POST');
+    await expect(postJSON('/api/governance/mcp', { name: 'work' })).rejects.toThrow('HTTP 502');
   });
 });

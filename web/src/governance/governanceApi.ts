@@ -553,6 +553,3 @@ export function isWhatsAppServer(server: {
   const name = server.name.toLowerCase();
   return name === 'whatsapp' || source === 'recipe:whatsapp' || source.includes('whatsapp');
 }
-
-// Cockpit "Connect" — calendar/PIM account-linking moved to ./pimApi.ts (governanceApi.ts crossed
-// the 600-LOC cap). WhatsApp connect stays here; the PIM connect concern is its own module.

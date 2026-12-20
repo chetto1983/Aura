@@ -19,7 +19,7 @@ the target in place:
    against the full package (go test -json), and every top-level test that fails on it is
    selected too. On 5a7b403f0 the probe added a test to two of the three agui scopes.
 
-    PYTHONPATH=scripts python3 scripts/derive_mutation_test_selection.py --write internal/agui/idempotency_pim.go
+    PYTHONPATH=scripts python3 scripts/derive_mutation_test_selection.py --write internal/agui/signin_proxy.go
 
 --write records the list, the commit and the target's sha256. The self-tests run drift(), which
 fails once the target changes or once a test that the target's own _test.go files declare is

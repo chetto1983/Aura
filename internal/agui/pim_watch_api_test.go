@@ -418,60 +418,6 @@ func TestEveryMailWatchRouteReportsAServiceFailure(t *testing.T) {
 	}
 }
 
-// Removing an account in the cockpit leaves the watch nothing to fire on, and only a removal that
-// happened: a sidecar that refused keeps the account, and with it the watch.
-func TestRemovingAnAccountForgetsItsWatchOnlyWhenItLeft(t *testing.T) {
-	cases := []struct {
-		status int
-		forget bool
-	}{
-		{http.StatusOK, true}, {http.StatusNoContent, true}, {http.StatusNotFound, true},
-		{http.StatusForbidden, false}, {http.StatusBadGateway, false},
-	}
-	for _, c := range cases {
-		sidecar := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			w.WriteHeader(c.status)
-		}))
-		service := &fakeWatchService{}
-		s := NewServer(&scriptedRunner{}, nil, ServerConfig{})
-		s.SetCalendarMCP(sidecar.URL, "", staticPIMToken{})
-		s.SetMailWatch(service)
-		req := httptest.NewRequest(http.MethodDelete, "/api/connect/pim/accounts/work", nil)
-		req = withPrincipal(req, "11111111-1111-1111-1111-111111111111")
-		req.SetPathValue("id", "work")
-		rec := httptest.NewRecorder()
-		s.handlePIMDeleteAccount(rec, req)
-		sidecar.Close()
-
-		if rec.Code != c.status {
-			t.Fatalf("status %d answered %d", c.status, rec.Code)
-		}
-		if forgotten := service.removed == "work"; forgotten != c.forget {
-			t.Fatalf("status %d: forgotten = %v", c.status, forgotten)
-		}
-	}
-}
-
-func TestAWatchThatCannotBeForgottenDoesNotFailTheRemoval(t *testing.T) {
-	sidecar := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
-	defer sidecar.Close()
-	s := NewServer(&scriptedRunner{}, nil, ServerConfig{})
-	s.SetCalendarMCP(sidecar.URL, "", staticPIMToken{})
-	s.SetMailWatch(&fakeWatchService{err: errors.New("broken")})
-	req := httptest.NewRequest(http.MethodDelete, "/api/connect/pim/accounts/work", nil)
-	req = withPrincipal(req, "11111111-1111-1111-1111-111111111111")
-	req.SetPathValue("id", "work")
-	rec := httptest.NewRecorder()
-	s.handlePIMDeleteAccount(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d", rec.Code)
-	}
-}
-
-type staticPIMToken struct{}
-
-func (staticPIMToken) AccessToken(context.Context, string) (string, error) { return "token", nil }
-
 func TestMailWatchAddRuleSaysWhetherTheKeyHadNone(t *testing.T) {
 	for _, created := range []bool{true, false} {
 		service := &fakeWatchService{ruleNew: created}

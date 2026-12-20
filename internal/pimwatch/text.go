@@ -7,7 +7,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/chetto1983/aura/internal/pimprovider"
+	"github.com/chetto1983/aura/internal/providerapp"
 )
 
 // Lang is the language of the watch's fixed text: the identity's own, else English.
@@ -153,7 +153,7 @@ func plainLine(s string) string { return boundedLine(s, lineRunes) }
 
 // accountName is the name the person gave an account, on one plain line. A record's refs keep the
 // whole id, because a tool needs it.
-func accountName(accountID string) string { return plainLine(pimprovider.AccountName(accountID)) }
+func accountName(accountID string) string { return plainLine(providerapp.AccountName(accountID)) }
 
 func boundedLine(s string, limit int) string {
 	clean := strings.Map(func(r rune) rune {

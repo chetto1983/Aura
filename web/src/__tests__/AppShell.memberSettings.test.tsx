@@ -29,8 +29,6 @@ const ROUTES: Record<string, unknown> = {
     plan_enabled: false,
     status: 'disconnected',
   },
-  '/api/connect/pim/accounts': { accounts: [] },
-  '/api/connect/pim/providers': [],
 };
 
 function stubServer(): string[] {
@@ -103,17 +101,21 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
   });
 
   it('AMemberFollowsTheSettingsMailLink', async () => {
-    stubServer();
+    const paths = stubServer();
     const router = renderShellAt('/?settings=mail');
 
     expect(await screen.findByRole('heading', { name: 'Mail and calendar' }, LAZY)).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Mail and calendar' }).getAttribute('aria-current'),
     ).toBe('page');
-    expect(await screen.findByLabelText('Email address')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Manage accounts in Mail' }).getAttribute('href')).toBe(
+      '/MailClient/settings/accounts',
+    );
     await waitFor(() => {
       expect(router.state.location.search).toBe('');
     });
+    expect(screen.queryByRole('heading', { name: 'Provider OAuth apps' })).toBeNull();
+    expect(paths).not.toContain('/api/mail/provider-apps');
   });
 
   it('lands a member who follows a link to an admin pane on their profile', async () => {

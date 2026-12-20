@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/identity"
 )
 
@@ -278,34 +277,14 @@ const (
 	connectWhatsAppLogoutRoute = "POST /api/connect/whatsapp/logout"
 )
 
-// connectPIM* are the cockpit calendar-connect routes (connect_pim_api.go,
-// connect_pim_providers_api.go). Each is a SPECIFIC method+path sibling (with {id} path values)
-// under the "/api/" carve-out — NEVER a bare "/api/" (Pitfall 5) — and all delegate to the AG-UI
-// handler (routes on Server.Mux). The account routes and the provider list are interposed with
-// RequireCapability(governance.write), which every identity holds: a member connects and drops
-// their own accounts on the admin-set OAuth client Aura injects. Setting that client (the provider
-// PUT) takes identity.create, the admin capability. The Google callback is public: the cross-site
-// redirect back withholds the SameSite session cookie, and the sidecar authenticates it by the
-// one-time state it issued. Go 1.22 longest-pattern precedence keeps each sibling authoritative
-// over the bare "/api/" carve-out and the "/" embed catch-all.
+// mailProviderApps* are the provider-app routes (internal/agui/mail_provider_apps_api.go), next to
+// /api/mail/edge-identity. Each is a SPECIFIC method+path sibling under the "/api/" carve-out, so
+// Go 1.22 longest-pattern precedence keeps it authoritative over the bare "/api/" and the "/" embed
+// catch-all. The list takes governance.write, which every identity holds: a member learns only
+// whether a provider is ready. The save takes identity.create, the admin capability.
 const (
-	connectPIMAccountsListRoute   = "GET /api/connect/pim/accounts"
-	connectPIMAccountsCreateRoute = "POST /api/connect/pim/accounts"
-	connectPIMAccountDeleteRoute  = "DELETE /api/connect/pim/accounts/{id}"
-	connectPIMAccountStatusRoute  = "GET /api/connect/pim/accounts/{id}/status"
-	connectPIMGoogleStartRoute    = "GET /api/connect/pim/accounts/{id}/google/start"
-	connectPIMLogoutRoute         = "POST /api/connect/pim/accounts/{id}/logout"
-	connectPIMDeviceStartRoute    = "POST /api/connect/pim/accounts/{id}/auth/start"
-	connectPIMAuthStatusRoute     = "GET /api/connect/pim/accounts/{id}/auth/status"
-	connectPIMAuthCancelRoute     = "POST /api/connect/pim/accounts/{id}/auth/cancel"
-	connectPIMGoogleCallbackRoute = "GET " + agui.PIMGoogleCallbackPath
-	connectPIMProvidersListRoute  = "GET /api/connect/pim/providers"
-	connectPIMProviderPutRoute    = "PUT /api/connect/pim/providers/{provider}"
-	// A member finds, checks and repairs their own mailbox; agui alone decides whether the
-	// sidecar may reach a private host (identity.create).
-	connectPIMDiscoverRoute       = "POST /api/connect/pim/discover"
-	connectPIMVerifyRoute         = "POST /api/connect/pim/accounts/{id}/verify"
-	connectPIMProviderConfigRoute = "PATCH /api/connect/pim/accounts/{id}/provider-config"
+	mailProviderAppsListRoute = "GET /api/mail/provider-apps"
+	mailProviderAppPutRoute   = "PUT /api/mail/provider-apps/{provider}"
 )
 
 const (
@@ -434,11 +413,3 @@ const (
 	assetsRetryRoute    = "POST /api/assets/{id}/retry"
 	assetsDeleteRoute   = "DELETE /api/assets/{id}"
 )
-
-// isPublicOAuthCallbackRoute retains only the live Google relay until its migration.
-func isPublicOAuthCallbackRoute(r *http.Request) bool {
-	if r.Method != http.MethodGet {
-		return false
-	}
-	return r.URL.Path == agui.PIMGoogleCallbackPath
-}

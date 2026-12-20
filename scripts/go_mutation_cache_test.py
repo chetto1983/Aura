@@ -86,7 +86,7 @@ class SlowSuiteMutationExecutionTest(unittest.TestCase):
                 self.assertEqual(fingerprint.args[2]["mutation_test_run"], pattern)
 
     def test_a_selected_test_the_baseline_did_not_pass_never_starts_mutations(self):
-        path = "internal/agui/idempotency_pim.go"
+        path = "internal/agui/signin_proxy.go"
         first, *rest = go_mutation_cache.test_selection(path)
         passed = "".join(f"--- PASS: {name} (0.01s)\n" for name in rest) + f"    --- PASS: {first}/sub (0.01s)\n"
         with self.assertRaisesRegex(RuntimeError, f"ran no selected test named: {first}$"):
@@ -104,7 +104,7 @@ class SlowSuiteMutationExecutionTest(unittest.TestCase):
     def test_a_failed_unmutated_agui_suite_never_starts_mutations(self):
         with self.assertRaisesRegex(RuntimeError, "unmutated.*baseline"):
             self.run_measurement(
-                "internal/agui/idempotency_pim.go", [subprocess.CompletedProcess([], 1, "baseline failure\n")]
+                "internal/agui/signin_proxy.go", [subprocess.CompletedProcess([], 1, "baseline failure\n")]
             )
 
 

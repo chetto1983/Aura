@@ -1,36 +1,37 @@
 package main
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 )
 
-// The Google relay callback is the only route a browser reaches without its session cookie on
-// purpose; everything next to them must stay behind the gate.
-func TestPublicOAuthCallbackRouteAllowlist(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name   string
-		method string
-		path   string
-		want   bool
-	}{
-		{"retired MCP OAuth callback refused", http.MethodGet, "/api/governance/mcp/authorization/callback", false},
-		{"Google PIM callback admitted", http.MethodGet, "/admin/auth/google/callback", true},
-		{"non-GET on the Google callback refused", http.MethodPost, "/admin/auth/google/callback", false},
-		{"non-GET on the MCP callback refused", http.MethodPost, "/api/governance/mcp/authorization/callback", false},
-		{"Google start stays gated", http.MethodGet, "/api/connect/pim/accounts/work/google/start", false},
-		{"other sidecar admin paths are not public", http.MethodGet, "/admin/accounts", false},
-		{"trailing slash is a different path", http.MethodGet, "/admin/auth/google/callback/", false},
-		{"prefix lookalike refused", http.MethodGet, "/admin/auth/google/callbackX", false},
+// The PIM's Google callback was the one sidecar path a browser reached without its session
+// cookie. With the PIM gone nothing is public there any more: without a session, none of these
+// paths reaches the AG-UI handler.
+func TestNoSidecarCallbackReachesTheHandlerWithoutASession(t *testing.T) {
+	const localID = "00000000-0000-0000-0000-000000000001"
+	var hits []string
+	aguiHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits = append(hits, r.Method+" "+r.URL.Path)
+		_, _ = io.WriteString(w, `{}`)
+	})
+	handler, err := newServeHandler(aguiHandler, authulaTestDeps(localID, memberIdentities{id: localID}), &fakeAuthulaProvider{}, "")
+	if err != nil {
+		t.Fatalf("newServeHandler: %v", err)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			r := httptest.NewRequest(tt.method, tt.path, nil)
-			if got := isPublicOAuthCallbackRoute(r); got != tt.want {
-				t.Errorf("isPublicOAuthCallbackRoute(%s %s) = %v, want %v", tt.method, tt.path, got, tt.want)
-			}
-		})
+	for _, tt := range []struct{ method, path string }{
+		{http.MethodGet, "/admin/auth/google/callback"},
+		{http.MethodPost, "/admin/auth/google/callback"},
+		{http.MethodGet, "/api/governance/mcp/authorization/callback"},
+		{http.MethodGet, "/api/connect/pim/accounts/work/google/start"},
+		{http.MethodGet, "/admin/accounts"},
+	} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
+		if len(hits) != 0 {
+			t.Fatalf("%s %s without a session reached the handler (%d)", tt.method, tt.path, rec.Code)
+		}
 	}
 }

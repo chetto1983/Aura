@@ -83,7 +83,7 @@ type TelegramBotProbe func(ctx context.Context, token string) (username string, 
 
 // SetSettingsStore wires the aura.settings store the Settings routes use. Set by
 // the daemon composition root (serve) after NewServer; until set, the routes
-// answer 503 so a stack without a pool degrades gracefully (the SetCalendarMCP
+// answer 503 so a stack without a pool degrades gracefully (the SetWhatsAppBridge
 // precedent).
 func (s *Server) SetSettingsStore(store settingsStore) { s.settings = store }
 

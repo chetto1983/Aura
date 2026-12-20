@@ -20,8 +20,8 @@ vi.mock('../remoteAccess/RemoteAccessPanel', () => ({
   RemoteAccessPanel: () => <div>Remote access panel</div>,
 }));
 
-vi.mock('../mail/MailAccountsSection', () => ({
-  MailAccountsSection: () => <div>Mail accounts panel</div>,
+vi.mock('../mail/MailSettingsSection', () => ({
+  MailSettingsSection: () => <div>Mail accounts panel</div>,
 }));
 
 const SECTION_LABELS = [

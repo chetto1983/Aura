@@ -7,11 +7,12 @@ import (
 	"strings"
 )
 
-// idempotency_password.go keeps sign-in passwords out of the idempotency ledger, as
-// idempotency_pim.go does for mailbox passwords (amendment A9): the ledger's fingerprint is a
-// plain SHA-256 of the request, so a password inside it could be recovered from Postgres by
-// guessing. Each top-level password field is replaced by its HMAC under the server-derived key
-// before the intent is fingerprinted; the handler still reads the real body.
+// idempotency_password.go keeps sign-in passwords out of the idempotency ledger (amendment A9):
+// the ledger's fingerprint is a plain SHA-256 of the request, so a password inside it could be
+// recovered from Postgres by guessing. Each top-level password field is replaced by its HMAC under
+// the server-derived key before the intent is fingerprinted; the handler still reads the real body.
+
+var errNoIdempotencySecretKey = errors.New("no key to hide a secret field")
 
 // passwordBodyFields are the request fields that carry a sign-in password: the change's two and
 // the reset's one.

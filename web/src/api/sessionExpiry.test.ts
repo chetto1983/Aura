@@ -58,12 +58,11 @@ describe('installSessionExpiryRedirect', () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
-  // The cockpit's calendar panel answers 401 "calendar authorization required" until the
-  // person authorizes the calendar, and Authula answers 401 to a refused sign-in: neither
-  // ends the session, so neither carries the challenge.
+  // A 401 the server answers for its own reason, like Authula refusing a sign-in, does not end
+  // the session, so it carries no challenge.
   it('leaves a 401 without the session challenge to its caller', async () => {
     answering({ status: 401 });
-    await window.fetch('/api/connect/pim/accounts');
+    await window.fetch('/api/mail/provider-apps');
     await window.fetch(new Request(`${originalLocation.origin}/auth/email-password/sign-in`));
     expect(assign).not.toHaveBeenCalled();
   });

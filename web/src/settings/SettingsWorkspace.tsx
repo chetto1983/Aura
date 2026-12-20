@@ -11,7 +11,7 @@ import { SharedLinksSection } from './SharedLinksSection';
 import { TelegramLinkedAccounts } from './TelegramLinkedAccounts';
 import { TelegramSettingsPanel } from './TelegramSettingsPanel';
 import { TELEGRAM_ACCOUNTS_KEY } from './settingsApi';
-import { MailAccountsSection } from './mail/MailAccountsSection';
+import { MailSettingsSection } from './mail/MailSettingsSection';
 import { QuietHoursSection } from './notifications/QuietHoursSection';
 import { RemoteAccessPanel } from './remoteAccess/RemoteAccessPanel';
 import { useAuthulaProvider } from './securityApi';
@@ -80,7 +80,7 @@ function SettingsPane({
         </div>
       );
     case 'mail':
-      return <MailAccountsSection />;
+      return <MailSettingsSection isAdmin={isAdmin} />;
     case 'security':
       return <SecurityPanel />;
     case 'model':

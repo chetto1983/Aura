@@ -31,8 +31,6 @@ type mutationRouteMeta struct {
 	Scope     idempotency.Scope
 	Normalize string
 	KeyPolicy mutationKeyPolicy
-	// HidesPIMSecrets selects normalizePIMSecretMutation: the body carries a mailbox password.
-	HidesPIMSecrets bool
 	// HidesPasswords selects normalizePasswordMutation: the body carries a sign-in password.
 	HidesPasswords bool
 }
@@ -132,13 +130,7 @@ var httpMutationRoutes = map[string]mutationRouteMeta{
 	"POST /api/auth/password-reset/verify":                   httpMutationMeta("password_reset_verify"),
 	"POST /api/auth/password-reset/complete":                 passwordMutationMeta("password_reset_complete"),
 	"POST /api/me/password":                                  passwordMutationMeta("me_password_change"),
-	"POST /api/connect/pim/accounts":                         pimSecretMutationMeta("pim_account_create"),
-	"DELETE /api/connect/pim/accounts/{id}":                  httpMutationMeta("pim_account_delete"),
-	"POST /api/connect/pim/accounts/{id}/verify":             httpMutationMeta("pim_account_verify"),
-	"POST /api/connect/pim/accounts/{id}/auth/cancel":        httpMutationMeta("pim_auth_cancel"),
-	"POST /api/connect/pim/accounts/{id}/auth/start":         httpMutationMeta("pim_auth_start"),
-	"POST /api/connect/pim/accounts/{id}/logout":             httpMutationMeta("pim_logout"),
-	"PUT /api/connect/pim/providers/{provider}":              httpMutationMeta("pim_provider_app_put"),
+	"PUT /api/mail/provider-apps/{provider}":                 httpMutationMeta("provider_app_put"),
 	"POST /api/connect/whatsapp/logout":                      httpMutationMeta("whatsapp_logout"),
 	"POST /api/conversations":                                httpMutationMeta("conversation_create"),
 	"POST /api/conversations/{id}/archive":                   httpMutationMeta("conversation_archive"),
@@ -186,9 +178,6 @@ var httpMutationRoutes = map[string]mutationRouteMeta{
 
 	// The owner's unlink of one linked Telegram account; a replay of its 204 is a 204.
 	"DELETE /api/settings/telegram/accounts/{telegramUserId}": httpMutationMeta("settings_telegram_unlink"),
-
-	// The partial change of a PIM account carries the new password, hidden like create's.
-	"PATCH /api/connect/pim/accounts/{id}/provider-config": pimSecretMutationMeta("pim_account_provider_config"),
 }
 
 func httpMutationMeta(normalizer string) mutationRouteMeta {
@@ -249,10 +238,7 @@ func (s *Server) idempotencyMutation(next http.Handler, meta mutationRouteMeta) 
 			return
 		}
 		normalize := normalizeHTTPMutation
-		switch {
-		case meta.HidesPIMSecrets:
-			normalize = normalizePIMSecretMutation(s.idempotencySecretKey)
-		case meta.HidesPasswords:
+		if meta.HidesPasswords {
 			normalize = normalizePasswordMutation(s.idempotencySecretKey)
 		}
 		intent, err := normalize(r, meta)

@@ -169,13 +169,7 @@ func (s *Server) Mux() http.Handler {
 	// RequireCapability(governance.write) (operator write-class actions) lives in
 	// cmd/aura/serve_webui.go.
 	s.registerConnectRoutes(mux)
-	// Cockpit "Connect" calendar account-linking proxy (connect_pim_api.go): the five
-	// /api/connect/pim/* routes forward to the aura-pim-mcp sidecar's token-gated /admin REST
-	// API, injecting the admin Bearer token server-side. Colocated with their handlers; the
-	// parent-mux mount behind RequireCapability(governance.write) (operator write-class actions
-	// — an operator enters their own Google OAuth client and links an account) lives in
-	// cmd/aura/serve_webui.go.
-	s.registerConnectPIMRoutes(mux)
+	s.registerProviderAppRoutes(mux)
 	// The worker streams read a backgrounded worker's live transcript over SSE. They inherit
 	// RequireAuth from the parent-mux mount and owner-scope via s.conv.GetForIdentity before
 	// touching disk.

@@ -215,9 +215,6 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 		// none of that server's tools until a restart nothing had asked for.
 		authService.OnAuthorized(live.Mount)
 		aguiServer.SetMCPAuthorizations(authService)
-		// The calendar admin surface consumes the very same identity-scoped OAuth grant
-		// as the remote MCP session. No deployment bearer or tenant header exists.
-		aguiServer.SetCalendarMCP(chat.cfg.CalendarMCPURL, chat.cfg.WebPublicURL, authService)
 		// The CRM's REST calls beside its MCP route (import, stages, fields), on the same grant.
 		crmURL, admins := sidecarurl.CRM(), crmAdmins(chat.identity)
 		aguiServer.SetCRMImport(mcptools.NewCRMUpserter(crmURL, mcpmanager.CRMServerName, authService, admins))
@@ -246,7 +243,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	skillLoaders := newIdentityLoaders(chat.cfg, newSharedSkillReader(chat.cfg, chat.pool))
 	aguiServer.SetGovernanceProviders(buildGovernanceProviders(chat.cfg, chat.pool, store, live, skillLoaders))
 	wireSettingsProviders(aguiServer, chat)
-	wirePIMProviderApps(ctx, aguiServer, chat)
+	wireProviderApps(ctx, aguiServer, chat)
 	wireRemoteAccess(ctx, aguiServer, chat)
 	// Wire the 37C web-voice providers (WEBVOICE-01/02/03, D-12/D-13): a DEDICATED mp3
 	// web TTSClient (Format="mp3", distinct from Telegram's opus client) + an STTClient,
