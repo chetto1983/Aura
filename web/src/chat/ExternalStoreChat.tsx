@@ -41,6 +41,7 @@ import {
   appendMessageText,
   assistantErrorMessage,
   endsInError,
+  endsParked,
   isAbortError,
   placeAssistant,
   refuseDeclinedCall,
@@ -370,6 +371,7 @@ export function ExternalStoreChat({
     approvalPending: threadApprovals.isPending || messageDrafts.isPending,
     questionPending: elicitations.items.some(isPendingQuestion),
     lastTurnFailed: endsInError(messages),
+    lastTurnParked: endsParked(messages),
   });
   const requestApprovalFocus = useApprovalFocus(
     threadId,

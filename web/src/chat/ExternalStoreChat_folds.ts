@@ -174,6 +174,17 @@ export function endsInError(messages: readonly ThreadMessageLike[]): boolean {
   );
 }
 
+/** Whether the thread's last turn is an assistant turn parked on an interrupt (an approval or a
+ * question): the stream ended, the run did not finish. */
+export function endsParked(messages: readonly ThreadMessageLike[]): boolean {
+  const last = messages.at(-1);
+  return (
+    last?.role === 'assistant' &&
+    last.status?.type === 'requires-action' &&
+    last.status.reason === 'interrupt'
+  );
+}
+
 /** A caller-side abort, which is a cancellation rather than a failure: it must never be
  * folded into the transcript as an assistant error turn. */
 export const isAbortError = (error: unknown) =>

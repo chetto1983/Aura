@@ -17,6 +17,9 @@ export interface ChatActivity {
   readonly questionPending: boolean;
   /** Whether the thread's last turn ended in an error. */
   readonly lastTurnFailed: boolean;
+  /** Whether the thread's last turn stopped on an approval or a question: the run parked, it did
+   *  not finish. */
+  readonly lastTurnParked: boolean;
 }
 
 export const IDLE_CHAT_ACTIVITY: ChatActivity = {
@@ -26,6 +29,7 @@ export const IDLE_CHAT_ACTIVITY: ChatActivity = {
   approvalPending: false,
   questionPending: false,
   lastTurnFailed: false,
+  lastTurnParked: false,
 };
 
 export const ChatActivityContext = createContext<ChatActivity>(IDLE_CHAT_ACTIVITY);
@@ -46,11 +50,29 @@ export function usePublishChatActivity({
   approvalPending,
   questionPending,
   lastTurnFailed,
+  lastTurnParked,
 }: ChatActivity): void {
   const publish = useContext(PublishChatActivityContext);
   useEffect(() => {
-    publish?.({ threadId, running, runThreadId, approvalPending, questionPending, lastTurnFailed });
-  }, [publish, threadId, running, runThreadId, approvalPending, questionPending, lastTurnFailed]);
+    publish?.({
+      threadId,
+      running,
+      runThreadId,
+      approvalPending,
+      questionPending,
+      lastTurnFailed,
+      lastTurnParked,
+    });
+  }, [
+    publish,
+    threadId,
+    running,
+    runThreadId,
+    approvalPending,
+    questionPending,
+    lastTurnFailed,
+    lastTurnParked,
+  ]);
   useEffect(
     () => () => {
       publish?.(IDLE_CHAT_ACTIVITY);

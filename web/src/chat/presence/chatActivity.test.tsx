@@ -41,6 +41,16 @@ describe('ChatActivityProvider', () => {
     expect(read()).toEqual({ ...RUNNING, running: false, approvalPending: true });
   });
 
+  it('carries lastTurnParked to the reader', () => {
+    render(
+      <ChatActivityProvider>
+        <Reader />
+        <Writer {...RUNNING} running={false} lastTurnParked />
+      </ChatActivityProvider>,
+    );
+    expect(read().lastTurnParked).toBe(true);
+  });
+
   it('goes idle when the chat unmounts', () => {
     const { rerender } = render(
       <ChatActivityProvider>

@@ -66,19 +66,26 @@ export function useThreadRun({
   running,
   runThreadId,
   lastTurnFailed,
-}: Pick<ChatActivity, 'threadId' | 'running' | 'runThreadId' | 'lastTurnFailed'>): ThreadRun {
+  lastTurnParked,
+}: Pick<
+  ChatActivity,
+  'threadId' | 'running' | 'runThreadId' | 'lastTurnFailed' | 'lastTurnParked'
+>): ThreadRun {
   const [track, setTrack] = useState<RunTrack>(() => ({ running, beat: null }));
   const ownsRun = runThreadId === threadId;
 
   // Adjusted during render, not in an effect (react.dev, "Adjusting some state when a prop
-  // changes"). `lastTurnFailed` is read only at the end of a run: the messages that decide it
-  // change after the end too (a history refresh), and must not rewrite the beat already shown.
+  // changes"). `lastTurnFailed` and `lastTurnParked` are read only at the end of a run: the
+  // messages that decide them change after the end too (a history refresh), and must not rewrite
+  // the beat already shown. A parked run has no beat: it did not finish, and the approval query
+  // that says so lands later than the stream's end.
   if (running && !track.running) {
     setTrack({ running, beat: null });
   } else if (!running && track.running) {
+    const kind: RunBeat = lastTurnFailed ? 'error' : 'success';
     setTrack({
       running,
-      beat: ownsRun ? { kind: lastTurnFailed ? 'error' : 'success', threadId } : null,
+      beat: ownsRun && (lastTurnFailed || !lastTurnParked) ? { kind, threadId } : null,
     });
   }
 

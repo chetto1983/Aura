@@ -64,14 +64,22 @@ describe('useThreadRun', () => {
     readonly running: boolean;
     readonly runThreadId: string;
     readonly lastTurnFailed: boolean;
+    readonly lastTurnParked: boolean;
   }
 
   /** What the chat publishes: the thread on screen, whether a run runs, and the run's thread. */
-  const at = (threadId: string, running: boolean, runThreadId = threadId, failed = false) => ({
+  const at = (
+    threadId: string,
+    running: boolean,
+    runThreadId = threadId,
+    failed = false,
+    parked = false,
+  ) => ({
     threadId,
     running,
     runThreadId,
     lastTurnFailed: failed,
+    lastTurnParked: parked,
   });
 
   const mount = (first: Snapshot) =>
@@ -95,6 +103,22 @@ describe('useThreadRun', () => {
   it('beats error when the run’s last turn failed', () => {
     const hook = mount(at('t1', true));
     hook.rerender(at('t1', false, 't1', true));
+    expect(hook.result.current.beat).toBe('error');
+  });
+
+  it('has no beat when the run parked on an approval, and a success when it resumes and ends', () => {
+    const hook = mount(at('t1', true));
+    hook.rerender(at('t1', false, 't1', false, true));
+    expect(hook.result.current.beat).toBeNull();
+    hook.rerender(at('t1', true, 't1', false, true));
+    expect(hook.result.current.beat).toBeNull();
+    hook.rerender(at('t1', false));
+    expect(hook.result.current.beat).toBe('success');
+  });
+
+  it('beats error, not nothing, when a failed turn is also not parked', () => {
+    const hook = mount(at('t1', true));
+    hook.rerender(at('t1', false, 't1', true, false));
     expect(hook.result.current.beat).toBe('error');
   });
 
