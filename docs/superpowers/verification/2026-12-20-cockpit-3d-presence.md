@@ -163,3 +163,34 @@ The 0.7 s idle measured after Task 2 is gone.
 - **The 360 px Playwright spec** (`web/e2e/displays.spec.ts`) has not run yet; CI runs it on the push.
 - **A parked question** (ask_user) was not driven.
 - **The 5 s fallback** for a card that never arrives is covered by unit tests only.
+
+# Final-review fix wave — live check on the lab VM (2026-12-20)
+
+**Commits:**
+- 6ba3b39e0, which fixes the final-review findings:
+  - I1: the 320 px overlap.
+  - I2: the #385 e2e test still asserted the old row.
+  - The thread-scoped parked hold.
+  - AuraLoop now fronts a layer by its state.
+- 2ddbb6ac2, the dist built from a clean archive of 217f0d7b2. Its web tree is the same as 6ba3b39e0's.
+
+**Deploy:** `bash scripts/lab_vm_deploy.sh aura`, which reported `aura health=healthy image=aura:lab-2ddbb6ac2`.
+
+**e2e run.** `web/e2e/displays.spec.ts` ran against the VM through an SSH tunnel to `127.0.0.1:9080`, signed in with the operator's account.
+- The VM's real "Update available" dialog covers the page. The first run failed 18 of 24 tests on that dialog, including tests unrelated to the header.
+- A throwaway copy of the spec, which stubs `**/api/system/update` with `{"managed":false}` and was deleted afterwards, passed **24/24** on `chrome` and `mobile-chrome` (47 s). The 24 include:
+  - the rewritten #385 test, "a phone header keeps Aura's face and state whole beside a busy team";
+  - the 320 px and 360 px tests that keep Aura clear of every control with no sideways scroll.
+- The two Authula sessions the runs opened (ip 172.19.0.1) were deleted afterwards.
+
+**Header at 320 px** (the cockpit's `body` minimum; the earlier "300" row was this layout). Measured on the harness during the fix:
+- the disc is at x 120–164;
+- the first control starts at x 168;
+- `scrollWidth` equals the viewport width.
+
+Below 360 px the disc sits 18 px off centre, by design. From 360 px up the layout is unchanged.
+
+## What the fix-wave run does NOT prove
+
+- **Calm Prism screenshots:** the calm-prism baselines (`web/e2e/__screenshots__`) were not run here. The header change will turn them red in CI, and they are rebaselined from the runner's renders, as in e71160634.
+- **The real update dialog:** the spec passes only with the update API stubbed. With an update pending on the VM, the real dialog still covers the page.
