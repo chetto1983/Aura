@@ -77,20 +77,22 @@ export function AgentPresence({ activityActive, onActivityToggle }: AgentPresenc
   const idle = state === 'idle';
   return (
     <div className="aura-presence" data-state={state} data-testid="agent-presence">
-      {activityActive !== undefined && onActivityToggle !== undefined ? (
-        <button
-          type="button"
-          aria-label={t('activity.toggleAria')}
-          aria-pressed={activityActive}
-          onClick={onActivityToggle}
-          className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
-        >
+      <span className="aura-presence__disc">
+        {activityActive !== undefined && onActivityToggle !== undefined ? (
+          <button
+            type="button"
+            aria-label={t('activity.toggleAria')}
+            aria-pressed={activityActive}
+            onClick={onActivityToggle}
+            className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
+          >
+            <AuraLoop state={state} />
+          </button>
+        ) : (
           <AuraLoop state={state} />
-        </button>
-      ) : (
-        <AuraLoop state={state} />
-      )}
-      <span className="flex min-w-0 items-center gap-1.5 text-[0.75rem] leading-tight text-text-muted">
+        )}
+      </span>
+      <span className="aura-presence__line flex min-w-0 items-center gap-1.5 text-[0.75rem] leading-tight text-text-muted">
         <span aria-hidden="true" className="aura-presence__dot" />
         {idle ? (
           <span aria-hidden="true" className="truncate font-display text-text">

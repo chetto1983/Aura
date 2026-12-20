@@ -3,11 +3,29 @@
    the state's colour; it pulses only while Aura works, and not under reduced motion. */
 
 .aura-presence {
-  display: flex;
-  min-inline-size: 0;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.125rem;
+  display: contents;
+}
+
+/* The header's grid places the two (ChatWorkspaceControls.tsx). Below `md` the line gets the
+   whole row under the disc, so a long state line truncates at the row's edges and never
+   reaches the controls; from `md` it sits in the centre track under the disc. */
+.aura-presence__disc {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+}
+
+.aura-presence__line {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: center;
+  max-inline-size: 100%;
+}
+
+@media (min-width: 768px) {
+  .aura-presence__line {
+    grid-column: 2;
+  }
 }
 
 .aura-presence__dot {
