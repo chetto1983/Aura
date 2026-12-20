@@ -1,4 +1,3 @@
-import { ActivityToggle } from '../activity/ActivityToggle';
 import { AgentPresence } from '../chat/presence/AgentPresence';
 import { VoiceModeToggle } from '../chat/voice/VoiceModeToggle';
 import { WorkerActivityButton } from '../chat/workers/WorkerActivityButton';
@@ -23,20 +22,20 @@ export function ChatWorkspaceControls({
   return (
     <div
       data-chat-workspace-controls
-      className="flex min-w-0 shrink-0 items-center justify-end gap-1 border-b border-border px-3 py-1.5"
+      className="grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 border-b border-border px-3 py-1.5"
     >
-      {/* Aura and its team on the left; the row's own controls keep the right. */}
-      <div className="mr-auto flex min-w-0 items-center gap-1">
-        <AgentPresence />
+      <div className="flex min-w-0 items-center gap-1">
         <WorkerActivityButton />
       </div>
-      <VoiceModeToggle />
-      {/* 37F plan 14: hasInternalShare/hasPublicShare are hardcoded false — no share-list data
+      <AgentPresence activityActive={activityActive} onActivityToggle={onActivityToggle} />
+      <div className="flex min-w-0 items-center justify-end gap-1">
+        <VoiceModeToggle />
+        {/* 37F plan 14: hasInternalShare/hasPublicShare are hardcoded false — no share-list data
           hook exists yet. Plan 37F-15 (which mounts the actual ShareModal in AppShell.tsx) wires
           the real query alongside it. Tracked as a Known Stub in 37F-14-SUMMARY.md. */}
-      <ShareToggle hasInternalShare={false} hasPublicShare={false} onOpen={onShareOpen} />
-      <ActivityToggle active={activityActive} onToggle={onActivityToggle} />
-      <ArtifactsToggle active={artifactsActive} onToggle={onArtifactsToggle} />
+        <ShareToggle hasInternalShare={false} hasPublicShare={false} onOpen={onShareOpen} />
+        <ArtifactsToggle active={artifactsActive} onToggle={onArtifactsToggle} />
+      </div>
     </div>
   );
 }

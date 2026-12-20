@@ -1,20 +1,13 @@
-/* presence.css — the chat presence at the left of the toolbar row (AgentPresence.tsx): Aura's
-   face on the accent plate, the name, and the state line with its dot. The dot takes the
-   state's colour; it pulses only while Aura works, and not under reduced motion. */
+/* presence.css — the chat presence at the centre of the header (AgentPresence.tsx): Aura's 3D
+   disc (aura-loop.css) with its one line under it, the state's dot and words. The dot takes
+   the state's colour; it pulses only while Aura works, and not under reduced motion. */
 
 .aura-presence {
   display: flex;
-  /* Never narrower than the disc (avatar.css's --aura-disc), so a crowded row squeezes the
-     state line, never the face. */
-  min-inline-size: 2.75rem;
+  min-inline-size: 0;
+  flex-direction: column;
   align-items: center;
-  gap: 0.5rem;
-}
-
-.aura-presence__disc {
-  flex-shrink: 0;
-  border-radius: 9999px;
-  background: var(--color-accent);
+  gap: 0.125rem;
 }
 
 .aura-presence__dot {

@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { AVATAR_POSES, type AvatarPose } from './poses';
 
 // AuraAvatar — Aura drawn in the pose of the agent's state. Presentational: it takes the
@@ -7,8 +6,7 @@ import { AVATAR_POSES, type AvatarPose } from './poses';
 // Every pose the surface renders is in the DOM from the first render and only one is shown,
 // so a pose change is a CSS crossfade over an image already decoded, never a fetch
 // mid-sentence. The poses share one frame and one baseline, which is what lets them sit
-// stacked without the figure jumping. `crop="head"` shows each pose's face in a disc, placed
-// by the square build.py found from its eyes, so the disc needs no image of its own.
+// stacked without the figure jumping.
 //
 // aria-hidden on purpose: every surface that shows Aura says the state in words beside it.
 
@@ -16,20 +14,13 @@ export interface AuraAvatarProps {
   readonly pose: AvatarPose;
   /** The poses this surface renders; `pose` is one of them. */
   readonly poses: readonly AvatarPose[];
-  readonly crop?: 'figure' | 'head';
 }
 
-export function AuraAvatar({ pose, poses, crop = 'figure' }: AuraAvatarProps) {
+export function AuraAvatar({ pose, poses }: AuraAvatarProps) {
   return (
-    <div
-      className="aura-avatar"
-      data-pose={pose}
-      data-crop={crop}
-      data-testid="aura-avatar"
-      aria-hidden="true"
-    >
+    <div className="aura-avatar" data-pose={pose} data-testid="aura-avatar" aria-hidden="true">
       <div className="aura-avatar__figure">
-        {AVATAR_POSES.filter(({ name }) => poses.includes(name)).map(({ name, src, head }) => (
+        {AVATAR_POSES.filter(({ name }) => poses.includes(name)).map(({ name, src }) => (
           <img
             key={name}
             src={src}
@@ -40,15 +31,6 @@ export function AuraAvatar({ pose, poses, crop = 'figure' }: AuraAvatarProps) {
             className="aura-avatar__pose"
             data-pose={name}
             data-active={name === pose ? '' : undefined}
-            style={
-              crop === 'head'
-                ? ({
-                    '--head-x': head.x,
-                    '--head-y': head.y,
-                    '--head-size': head.size,
-                  } as CSSProperties)
-                : undefined
-            }
           />
         ))}
       </div>

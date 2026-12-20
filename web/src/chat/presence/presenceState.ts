@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import type { PRESENCE_POSES } from '../avatar/poses';
 import type { ChatActivity } from './chatActivity';
 
 // What the chat presence shows: one ranked rule over the signals the cockpit already holds
@@ -7,7 +6,8 @@ import type { ChatActivity } from './chatActivity';
 // derive_pet_state with one change: a pending approval or question outranks the success beat,
 // because a run that parks on an approval ends its stream, and "done" would then be false.
 
-export type PresenceState = (typeof PRESENCE_POSES)[number];
+export type PresenceState =
+  'idle' | 'working' | 'awaiting-approval' | 'needs-input' | 'queued' | 'success' | 'error';
 
 /** The moment a run ends, shown for BEAT_MS before the steady state returns. */
 export type RunBeat = 'success' | 'error';

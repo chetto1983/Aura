@@ -51,15 +51,15 @@ function renderControls(onShareOpen = vi.fn(), onArtifactsToggle = vi.fn(), runn
 }
 
 describe('ChatWorkspaceControls', () => {
-  it('mounts VoiceModeToggle, ShareToggle, ActivityToggle, ArtifactsToggle in that DOM order', () => {
+  it('mounts the activity disc, then VoiceModeToggle, ShareToggle, ArtifactsToggle in that DOM order', () => {
     const { container } = renderControls();
     const row = container.querySelector('[data-chat-workspace-controls]');
     expect(row).toBeTruthy();
     const buttons = [...(row?.querySelectorAll('button') ?? [])];
     expect(buttons.length).toBe(4);
-    expect(buttons[0]?.getAttribute('aria-label')).toBe('Voice mode off');
-    expect(buttons[1]?.getAttribute('aria-label')).toBe('Share conversation');
-    expect(buttons[2]?.getAttribute('aria-label')).toBe('Activity');
+    expect(buttons[0]?.getAttribute('aria-label')).toBe('Activity');
+    expect(buttons[1]?.getAttribute('aria-label')).toBe('Voice mode off');
+    expect(buttons[2]?.getAttribute('aria-label')).toBe('Share conversation');
     expect(buttons[3]?.getAttribute('aria-label')).toBe('Toggle the artifacts panel');
   });
 
@@ -76,11 +76,11 @@ describe('ChatWorkspaceControls', () => {
     expect(button.getAttribute('data-shared')).toBe('false');
   });
 
-  it('puts Aura first, saying what the chat it sits over is doing', () => {
+  it('puts Aura in the centre, saying what the chat it sits over is doing', () => {
     const { container } = renderControls(vi.fn(), vi.fn(), true);
     const row = container.querySelector('[data-chat-workspace-controls]');
     const presence = screen.getByTestId('agent-presence');
-    expect(row?.firstElementChild?.firstElementChild).toBe(presence);
+    expect(row?.children[1]).toBe(presence);
     expect(presence.dataset.state).toBe('working');
     expect(screen.getByRole('status').textContent).toBe('Working…');
   });

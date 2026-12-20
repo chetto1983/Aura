@@ -1,8 +1,9 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
 import type { DisplayChildReport } from '../displays/types';
 import { WorkerWatchContext, type WorkerWatchController } from '../workers/workerWatchControls';
+import { PRESENCE_LOOPS } from '../avatar/loops';
 import { AgentPresence } from './AgentPresence';
 import { IDLE_CHAT_ACTIVITY, usePublishChatActivity, type ChatActivity } from './chatActivity';
 import { ChatActivityProvider } from './ChatActivityProvider';
@@ -40,28 +41,43 @@ function view(activity: Partial<ChatActivity>, workers: readonly DisplayChildRep
 
 const presence = () => screen.getByTestId('agent-presence');
 const line = () => screen.getByRole('status').textContent;
-const pose = () => screen.getByTestId('aura-avatar').dataset.pose;
+const poster = () =>
+  document.querySelector('.aura-loop video[data-front="true"]')?.getAttribute('poster');
 
 describe('AgentPresence', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
   });
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
-  it('shows Aura available, in the idle pose, when nothing runs', () => {
+  it('idle status says Available and shows the name', () => {
     render(view({}));
     expect(presence().dataset.state).toBe('idle');
-    expect(pose()).toBe('idle');
     expect(line()).toBe('Available');
-    expect(screen.getByText('Aura')).toBeTruthy();
+    expect(screen.getByRole('status').className).toContain('sr-only');
+    const name = screen.getByText('Aura');
+    expect(name.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('renders the 3D loop of the state', () => {
+    const { rerender } = render(view({}));
+    expect(poster()).toBe(PRESENCE_LOOPS.idle.poster);
+    rerender(view({ approvalPending: true }));
+    expect(presence().dataset.state).toBe('awaiting-approval');
+    expect(
+      [...document.querySelectorAll('.aura-loop video')].map((v) => v.getAttribute('poster')),
+    ).toContain(PRESENCE_LOOPS['awaiting-approval'].poster);
+    expect(screen.queryByText('Aura')).toBeNull();
   });
 
   it('counts the seconds while working, out of the live region', () => {
     render(view({ running: true }));
     expect(line()).toBe('Working…');
-    expect(pose()).toBe('working');
     act(() => {
       vi.advanceTimersByTime(3000);
     });
@@ -96,7 +112,6 @@ describe('AgentPresence', () => {
   ])('waits on the operator for %s', (_, activity, state, words) => {
     render(view(activity));
     expect(presence().dataset.state).toBe(state);
-    expect(pose()).toBe(state);
     expect(line()).toBe(words);
     expect(screen.queryByTestId('presence-elapsed')).toBeNull();
   });
@@ -105,7 +120,6 @@ describe('AgentPresence', () => {
     const { rerender } = render(view({ running: true }));
     rerender(view({ running: false }));
     expect(line()).toBe('Done');
-    expect(pose()).toBe('success');
     act(() => {
       vi.advanceTimersByTime(BEAT_MS);
     });
@@ -116,7 +130,6 @@ describe('AgentPresence', () => {
     const { rerender } = render(view({ running: true }));
     rerender(view({ running: false, lastTurnFailed: true }));
     expect(line()).toBe('Something went wrong');
-    expect(pose()).toBe('error');
   });
 
   it('does not say done over an approval the run parked on', () => {
@@ -136,9 +149,33 @@ describe('AgentPresence', () => {
     expect(line()).toBe('Available');
   });
 
-  it('keeps the face out of the accessibility tree', () => {
+  it('is a button only with both activity props', () => {
+    const { rerender } = render(view({}));
+    expect(screen.queryByRole('button')).toBeNull();
+    const toggle = vi.fn();
+    rerender(
+      <WorkerWatchContext.Provider value={controller([])}>
+        <ChatActivityProvider>
+          <AgentPresence activityActive={false} onActivityToggle={toggle} />
+        </ChatActivityProvider>
+      </WorkerWatchContext.Provider>,
+    );
+    const button = screen.getByRole('button', { name: 'Activity' });
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(button);
+    expect(toggle).toHaveBeenCalledTimes(1);
+    rerender(
+      <WorkerWatchContext.Provider value={controller([])}>
+        <ChatActivityProvider>
+          <AgentPresence activityActive />
+        </ChatActivityProvider>
+      </WorkerWatchContext.Provider>,
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('keeps the 3D disc out of the accessibility tree', () => {
     render(view({}));
-    expect(screen.getByTestId('aura-avatar').getAttribute('aria-hidden')).toBe('true');
-    expect(screen.getByTestId('aura-avatar').dataset.crop).toBe('head');
+    expect(document.querySelector('.aura-loop')?.getAttribute('aria-hidden')).toBe('true');
   });
 });

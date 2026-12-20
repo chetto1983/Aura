@@ -30,34 +30,6 @@
   opacity: 1;
 }
 
-/* The head crop: a disc that shows one pose's face. Each pose sits where its face square
-   (--head-x, --head-y, --head-size: heads.json, in the pose's own pixels) fills the disc, so
-   every face lands in the same place and a pose change keeps the eyes still. `left`, not
-   inset-inline-start: these are the image's own coordinates, which a right-to-left page does
-   not mirror. */
-.aura-avatar[data-crop='head'] {
-  --aura-disc: 2.75rem;
-  position: relative;
-  inline-size: var(--aura-disc);
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 9999px;
-}
-
-.aura-avatar[data-crop='head'] .aura-avatar__figure {
-  position: absolute;
-  inset: 0;
-  display: block;
-}
-
-.aura-avatar[data-crop='head'] .aura-avatar__pose {
-  position: absolute;
-  top: calc(var(--aura-disc) * var(--head-y) / var(--head-size) * -1);
-  left: calc(var(--aura-disc) * var(--head-x) / var(--head-size) * -1);
-  inline-size: calc(var(--aura-disc) * 440 / var(--head-size));
-  max-inline-size: none;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .aura-avatar__pose {
     transition: opacity 220ms ease-out;
@@ -85,16 +57,6 @@
   }
 
   /* error: no motion — the stop is the signal. */
-
-  /* In a disc only working moves: the face already says the rest, and a disc that sways or
-     bobs beside the thread reads as noise (LibreChat pulses its state dot only while running). */
-  .aura-avatar[data-crop='head'] .aura-avatar__figure {
-    animation: none;
-  }
-
-  .aura-avatar[data-crop='head'][data-pose='working'] .aura-avatar__figure {
-    animation: aura-avatar-breathe 2.4s ease-in-out infinite;
-  }
 }
 
 @keyframes aura-avatar-settle {

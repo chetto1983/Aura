@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AuraAvatar } from '../avatar/AuraAvatar';
-import { PRESENCE_POSES } from '../avatar/poses';
+import { AuraLoop } from '../avatar/AuraLoop';
 import { formatElapsed } from '../durationFormat';
 import { liveWorkerStatus, useWatchWorker } from '../workers/workerWatchControls';
 import { useChatActivity } from './chatActivity';
 import { derivePresenceState, useThreadRun, type PresenceState } from './presenceState';
 import { useNow } from '@/lib/useNow';
 
-// AgentPresence — Aura's face, name and state at the left of the chat's toolbar row. The face
-// is the pose of the state, cropped to a disc on the accent plate; the line says the state in
-// words, which is what assistive tech hears. While Aura works, the line counts the seconds
-// from the moment it started showing them, out of the live region, which would otherwise
-// interrupt every second.
+// AgentPresence — Aura in 3D at the centre of the chat's header: the loop of the state in a
+// disc, and under it one line. The line says the state in words, which is what assistive tech
+// hears, in a live region that is visually hidden in idle; there the visible line is the name,
+// out of the accessibility tree, so a screen reader never hears "Aura" on each return to idle.
+// While Aura works, the line counts the seconds from the moment it started showing them, out
+// of the live region, which would otherwise interrupt every second.
 
 function lineKey(state: PresenceState) {
   switch (state) {
@@ -51,7 +51,13 @@ function Elapsed({ shown }: { readonly shown: boolean }) {
   );
 }
 
-export function AgentPresence() {
+export interface AgentPresenceProps {
+  /** Both present: the disc is the button that opens the Activity panel. */
+  readonly activityActive?: boolean;
+  readonly onActivityToggle?: () => void;
+}
+
+export function AgentPresence({ activityActive, onActivityToggle }: AgentPresenceProps) {
   const { t } = useTranslation();
   const activity = useChatActivity();
   const { workers, statuses } = useWatchWorker();
@@ -68,22 +74,33 @@ export function AgentPresence() {
     beat: run.beat,
   });
 
+  const idle = state === 'idle';
   return (
     <div className="aura-presence" data-state={state} data-testid="agent-presence">
-      <span className="aura-presence__disc">
-        <AuraAvatar pose={state} poses={PRESENCE_POSES} crop="head" />
-      </span>
-      <span className="flex min-w-0 flex-col">
-        <span className="font-display text-[0.9375rem] leading-tight text-text">
-          {t('chat.presence.name')}
-        </span>
-        <span className="flex min-w-0 items-center gap-1.5 text-[0.75rem] leading-tight text-text-muted">
-          <span aria-hidden="true" className="aura-presence__dot" />
-          <span role="status" className="truncate">
-            {t(lineKey(state))}
+      {activityActive !== undefined && onActivityToggle !== undefined ? (
+        <button
+          type="button"
+          aria-label={t('activity.toggleAria')}
+          aria-pressed={activityActive}
+          onClick={onActivityToggle}
+          className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
+        >
+          <AuraLoop state={state} />
+        </button>
+      ) : (
+        <AuraLoop state={state} />
+      )}
+      <span className="flex min-w-0 items-center gap-1.5 text-[0.75rem] leading-tight text-text-muted">
+        <span aria-hidden="true" className="aura-presence__dot" />
+        {idle ? (
+          <span aria-hidden="true" className="truncate font-display text-text">
+            {t('chat.presence.name')}
           </span>
-          {run.running || workerRunning ? <Elapsed shown={state === 'working'} /> : null}
+        ) : null}
+        <span role="status" className={idle ? 'sr-only' : 'truncate'}>
+          {t(lineKey(state))}
         </span>
+        {run.running || workerRunning ? <Elapsed shown={state === 'working'} /> : null}
       </span>
     </div>
   );
