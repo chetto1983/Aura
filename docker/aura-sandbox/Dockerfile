@@ -34,7 +34,7 @@ RUN set -e; \
 
 # A named stage, not a COPY --from image: Dependabot parses FROM lines only. Same uv as
 # docker/aura/Dockerfile, so the box's and the daemon's shell work agree.
-FROM ghcr.io/astral-sh/uv:0.13.16@sha256:492bbd8e3e2c99944a4c1d7b27710e89394d969552b744997797029223094c09 AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
