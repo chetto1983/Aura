@@ -88,7 +88,7 @@ jobs:
 
       - name: Python lint (ruff; ruff.toml pins the version and the rules)
         run: |
-          python3 -m pip install --user --quiet ruff==0.17.7
+          python3 -m pip install --user --quiet ruff==0.17.8
           bash scripts/ruff.sh check .
 
       - name: Workflow pin gate
@@ -1504,7 +1504,7 @@ jobs:
       CI: "true"
       # compose.yaml's pin, which appliances run, so this tier and web-e2e test the
       # production WhatsApp server (TestTheWhatsAppImageIsPinnedEverywhere).
-      AURA_WHATSAPP_MCP_IMAGE: ghcr.io/chetto1983/whatsapp-mcp:0.3.4@sha256:ec274bf8594fe9cf3ee1638b238b2f6048a159dc3e03efa25420ff7e49347a59
+      AURA_WHATSAPP_MCP_IMAGE: ghcr.io/chetto1983/whatsapp-mcp:0.3.5@sha256:1771622037c5b34bb0dab27fe3595b4a9393df0541f0152294252b1ca77bcf57
       AURA_WHATSAPP_MCP_URL: http://127.0.0.1:18092/mcp
       AURA_WHATSAPP_GATEWAY_URL: http://127.0.0.1:18094/api/status
       AURA_WHATSAPP_BRIDGE_TOKEN: ci-whatsapp-bridge-token-2026
@@ -2166,7 +2166,7 @@ jobs:
       # schema production no longer serves -- the same stale image behind
       # .planning/debug/resolved/memory-recall-schema-stale.md.
       AURA_ARCADEDB_MCP_IMAGE: aura-arcadedb-mcp:web-e2e
-      AURA_WHATSAPP_MCP_IMAGE: ghcr.io/chetto1983/whatsapp-mcp:0.3.4@sha256:ec274bf8594fe9cf3ee1638b238b2f6048a159dc3e03efa25420ff7e49347a59
+      AURA_WHATSAPP_MCP_IMAGE: ghcr.io/chetto1983/whatsapp-mcp:0.3.5@sha256:1771622037c5b34bb0dab27fe3595b4a9393df0541f0152294252b1ca77bcf57
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
