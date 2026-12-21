@@ -14,8 +14,9 @@
 # source, and — unlike DuckDNS, which has no wildcard at all — it answers the
 # wildcard case that the two-origin design depends on.
 #
-# Caddy v2.11.9 requires golang.org/x/net v0.60.0 (CVE-2026-78661, fixed in v0.62.0; weekly
-# security scan, 2026-11-09, issue #227). xcaddy's --replace writes a replace directive, its
+# Caddy v2.11.9 requires golang.org/x/net v0.60.0 (CVE-2026-78661, fixed in v0.62.0, weekly
+# security scan, 2026-11-09, issue #227; CVE-2026-97044, weekly scan, 2026-12-21, issue #398,
+# moves the replace to v0.65.0). xcaddy's --replace writes a replace directive, its
 # README's way to move a dependency that is not a plugin. `go version -m` then shows the fixed
 # version in the binary, and Trivy reports nothing for it. Drop it once upstream carries it: a
 # replace pins a version, it does not raise a floor, so once Caddy requires a newer one this line
@@ -25,7 +26,7 @@
 # v1.20.3 is what Caddy's master already requires, so the next release reaches it on its own.
 FROM caddy:2-builder AS build
 RUN xcaddy build --with github.com/caddy-dns/desec \
-      --replace golang.org/x/net=golang.org/x/net@v0.62.0 \
+      --replace golang.org/x/net=golang.org/x/net@v0.65.0 \
       --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.3
 
 FROM caddy:2
