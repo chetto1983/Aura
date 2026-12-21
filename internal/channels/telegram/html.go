@@ -1,8 +1,12 @@
 package telegram
 
-import "strings"
+import (
+	"html"
+	"strings"
 
-import tgmd2html "github.com/PaulSonOfLars/gotg_md2html"
+	tgmd2html "github.com/PaulSonOfLars/gotg_md2html"
+	xhtml "golang.org/x/net/html"
+)
 
 // RenderTelegramHTML converts the model's Markdown-ish answer to the subset of
 // HTML accepted by the Telegram Bot API. The converter escapes raw HTML before
@@ -10,6 +14,60 @@ import tgmd2html "github.com/PaulSonOfLars/gotg_md2html"
 // text, not markup.
 func RenderTelegramHTML(s string) string {
 	return tgmd2html.MD2HTMLV2(normalizeTelegramBlockMarkdown(s))
+}
+
+// RenderTelegramPushHTML renders a push as a chat answer is rendered, with every link written
+// out as its words followed by its address: a push can quote a mail's subject, which its sender
+// wrote, and a link there must not hide where it goes. "[words](address)" becomes
+// "words (address)", one character shorter, so a chunk split for Telegram's cap still fits.
+func RenderTelegramPushHTML(s string) string {
+	return showLinkAddresses(RenderTelegramHTML(s))
+}
+
+// showLinkAddresses replaces each <a href> of the converter's output with its contents and,
+// unless they already read as the address, the address in brackets. Every other token is
+// copied as it came, so Telegram's own tags and the converter's escaping are untouched.
+func showLinkAddresses(rendered string) string {
+	var out, words strings.Builder
+	href, inLink := "", false
+	z := xhtml.NewTokenizer(strings.NewReader(rendered))
+	for {
+		tt := z.Next()
+		if tt == xhtml.ErrorToken {
+			return out.String()
+		}
+		raw := string(z.Raw())
+		name, _ := z.TagName()
+		switch {
+		case tt == xhtml.StartTagToken && string(name) == "a":
+			href, inLink = linkHref(z), true
+			words.Reset()
+		case tt == xhtml.EndTagToken && string(name) == "a" && inLink:
+			inLink = false
+			if words.String() != href {
+				out.WriteString(" (" + html.EscapeString(href) + ")")
+			}
+		case inLink:
+			if tt == xhtml.TextToken {
+				words.Write(z.Text())
+			}
+			out.WriteString(raw)
+		default:
+			out.WriteString(raw)
+		}
+	}
+}
+
+func linkHref(z *xhtml.Tokenizer) string {
+	for {
+		key, val, more := z.TagAttr()
+		if string(key) == "href" {
+			return string(val)
+		}
+		if !more {
+			return ""
+		}
+	}
 }
 
 func normalizeTelegramBlockMarkdown(s string) string {

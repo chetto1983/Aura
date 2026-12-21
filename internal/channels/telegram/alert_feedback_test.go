@@ -230,8 +230,8 @@ func TestDeliverButtonsShowsTheAnswers(t *testing.T) {
 		if got := keyboardOf(sends[0].markup); !slices.EqualFunc(got, want, slices.Equal) {
 			t.Fatalf("keyboard %v, want %v", got, want)
 		}
-		if !sends[0].noPreview || sends[0].parseMode != tele.ModeDefault {
-			t.Fatalf("send %+v, want plain text with no preview", sends[0])
+		if !sends[0].noPreview || sends[0].parseMode != tele.ModeHTML {
+			t.Fatalf("send %+v, want a formatted push with no preview", sends[0])
 		}
 	})
 
@@ -307,7 +307,7 @@ func TestDeliverButtonsShowsTheAnswers(t *testing.T) {
 			t.Fatalf("(%v, %v) refused %d, %d sends of %d parts", ok, err, bot.refused, len(sends), len(parts))
 		}
 		for i, s := range sends {
-			if s.text != parts[i] || s.markup != nil {
+			if s.text != RenderTelegramPushHTML(parts[i]) || s.markup != nil {
 				t.Fatalf("send %d is not part %d alone", i+1, i+1)
 			}
 		}

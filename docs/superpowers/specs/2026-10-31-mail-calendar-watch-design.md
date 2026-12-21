@@ -359,6 +359,10 @@ And what Aura does:
 - **`resetRequired`** restarts from the new cursor and raises one alarm that names the account and the
   gap. It never reads as "nothing new".
 - A subject is attacker text. It is rendered as plain text, with no link preview.
+  **Amended 2026-12-21 (operator):** a push is formatted as a chat answer is, because the scheduled
+  results it also carries arrived with their Markdown raw. A subject's Markdown may now format it,
+  but no link hides its address: `[words](address)` reaches Telegram as `words (address)`, and there
+  is still no link preview. Text Telegram cannot parse goes again unformatted.
 
 ### 5.7 Why this needs no model, and what that buys
 

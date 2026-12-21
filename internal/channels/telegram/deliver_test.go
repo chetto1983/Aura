@@ -131,22 +131,35 @@ func (s *stubResolver) callCount() int {
 	return s.calls
 }
 
-// A subject is attacker text. A push goes as plain text, so Markdown in it stays literal, and
-// with no link preview, so Telegram fetches no URL its sender chose.
-func TestAPushIsPlainTextWithNoLinkPreview(t *testing.T) {
+// A push is formatted as a chat answer is (operator, 2026-12-21), with no link preview, so
+// Telegram fetches no URL its sender chose, and no link hiding its address behind a subject's words.
+func TestAPushIsFormattedWithItsLinksShownAndNoPreview(t *testing.T) {
 	t.Parallel()
 	bot := &sendRecorder{}
 	tg := NewChannel(Deps{Offline: true})
-	subject := "*urgent* [click](http://evil.example)"
-	if err := tg.sendText(t.Context(), bot, 4242, subject, nil); err != nil {
+	if err := tg.sendText(t.Context(), bot, 4242, "**urgent** [click](http://evil.example)", nil); err != nil {
 		t.Fatalf("sendText: %v", err)
 	}
 	got := bot.recorded()
-	if len(got) != 1 || got[0].text != subject {
+	if len(got) != 1 || strings.Contains(got[0].text, "**") || !strings.Contains(got[0].text, "urgent</b>") || !strings.HasSuffix(got[0].text, "</b> click (http://evil.example)") {
 		t.Fatalf("sends = %+v", got)
 	}
-	if !got[0].noPreview || got[0].parseMode != tele.ModeDefault {
-		t.Fatalf("send = %+v, want no preview and no parse mode", got[0])
+	if !got[0].noPreview || got[0].parseMode != tele.ModeHTML {
+		t.Fatalf("send = %+v, want HTML with no preview", got[0])
+	}
+}
+
+// Text Telegram cannot parse goes again as it was written, unformatted, and still with no preview.
+func TestAPushTelegramCannotParseGoesAsPlainText(t *testing.T) {
+	t.Parallel()
+	bot := &firstSendFails{err: &tele.Error{Code: 400, Description: "Bad Request: can't parse entities: unclosed tag"}}
+	tg := NewChannel(Deps{Offline: true})
+	if err := tg.sendText(t.Context(), bot, 4242, "**urgent**", nil); err != nil {
+		t.Fatalf("sendText: %v", err)
+	}
+	got := bot.recorded()
+	if len(got) != 1 || got[0].text != "**urgent**" || got[0].parseMode != tele.ModeDefault || !got[0].noPreview {
+		t.Fatalf("sends = %+v, want the plain retry with no preview", got)
 	}
 }
 

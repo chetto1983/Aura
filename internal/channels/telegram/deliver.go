@@ -89,10 +89,11 @@ func (t *Telegram) pushSeams() (botSender, accountResolver, bool) {
 // drift. splitTelegramText returns nil only for the empty string, where the single-send
 // behaviour (and its API error) is preserved deliberately.
 //
-// No parse mode, so nothing in the text is markup, and no link preview: a push can quote a mail's
-// subject, and a preview would make Telegram fetch a URL its sender chose (spec
-// 2026-10-31-mail-calendar-watch-design.md §5.6). A markup, when there is one, goes on the last
-// part, under the whole text. A keyboard Telegram refuses would be refused again on every retry,
+// Formatted as a chat answer is, with each link's address written out, and no link preview: a
+// push can quote a mail's subject, and a link must not hide where it goes nor a preview make
+// Telegram fetch a URL its sender chose (spec 2026-10-31-mail-calendar-watch-design.md §5.6,
+// operator 2026-12-21). Text Telegram cannot parse goes again as written. A markup, when there
+// is one, goes on the last part, under the whole text. A keyboard Telegram refuses would be refused again on every retry,
 // so that last part is sent again without it, and only that part: the ones before it arrived, and
 // losing the answers costs less than losing the notice.
 func (t *Telegram) sendText(ctx context.Context, sender botSender, telegramUserID int64, text string, markup *tele.ReplyMarkup) error {
@@ -110,11 +111,11 @@ func (t *Telegram) sendText(ctx context.Context, sender botSender, telegramUserI
 		if i == len(chunks)-1 {
 			opts.ReplyMarkup = markup
 		}
-		_, err := sender.Send(tele.ChatID(telegramUserID), chunk, opts)
+		err := sendPushChunk(sender, tele.ChatID(telegramUserID), chunk, opts)
 		if err != nil && opts.ReplyMarkup != nil && refusedKeyboard(classified(err)) {
 			slog.Warn("telegram deliver: Telegram refused the answers; the notice goes without them", "err", err)
 			opts.ReplyMarkup = nil
-			_, err = sender.Send(tele.ChatID(telegramUserID), chunk, opts)
+			err = sendPushChunk(sender, tele.ChatID(telegramUserID), chunk, opts)
 		}
 		if err != nil {
 			// Stop at the first failure rather than pushing the remainder: the chat has
@@ -127,6 +128,16 @@ func (t *Telegram) sendText(ctx context.Context, sender botSender, telegramUserI
 		}
 	}
 	return nil
+}
+
+func sendPushChunk(sender botSender, to tele.Recipient, chunk string, opts *tele.SendOptions) error {
+	opts.ParseMode = tele.ModeHTML
+	_, err := sender.Send(to, RenderTelegramPushHTML(chunk), opts)
+	if isCantParseEntities(err) {
+		opts.ParseMode = tele.ModeDefault
+		_, err = sender.Send(to, PlainTextFallback(chunk), opts)
+	}
+	return err
 }
 
 // refusedKeyboard is a Bad Request on a send that no retry fixes and that is not about the chat:
