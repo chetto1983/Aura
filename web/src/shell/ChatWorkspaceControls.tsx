@@ -12,16 +12,13 @@ interface ChatWorkspaceControlsProps {
   readonly onShareOpen: () => void;
 }
 
-// While the Activity panel shows, the disc is at its head: this holds the disc's footprint (the
-// disc, then the line under it) so the row keeps its height and the buttons do not move.
+// While the Activity panel shows, the disc is at its head: this holds the disc's footprint so the
+// row keeps its height and the buttons do not move. The first box wears the disc's own class, so
+// one rule sizes both; the second is the line under it.
 function PresenceSpace() {
   return (
     <>
-      <div
-        aria-hidden="true"
-        data-testid="presence-space"
-        className="col-start-2 row-start-1 h-11 md:h-14"
-      />
+      <div aria-hidden="true" data-testid="presence-space" className="aura-presence__disc" />
       <div
         aria-hidden="true"
         data-testid="presence-space"

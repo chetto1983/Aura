@@ -111,13 +111,15 @@ describe('ChatWorkspaceControls', () => {
     const { container } = renderControls(vi.fn(), vi.fn(), false, true);
     const space = container.querySelectorAll('[data-testid="presence-space"]');
     expect(space).toHaveLength(2);
-    expect(space[0]?.className).toContain('h-11');
-    expect(space[0]?.className).toContain('md:h-14');
+    expect(space[0]?.className).toBe('aura-presence__disc');
     expect(space[0]?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('has no footprint placeholder while the disc shows', () => {
+  it('has no footprint placeholder while the disc shows, whose box has the placeholder’s class', () => {
     renderControls();
+    expect(
+      screen.getByTestId('agent-presence').querySelector('.aura-presence__disc'),
+    ).not.toBeNull();
     expect(screen.queryByTestId('presence-space')).toBeNull();
   });
 });

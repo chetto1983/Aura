@@ -98,7 +98,7 @@ export function AgentPresence({
             aria-label={t('activity.toggleAria')}
             aria-pressed={activityActive}
             onClick={onActivityToggle}
-            className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
+            className="block rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
           >
             <AuraLoop state={state} still={still} />
           </button>

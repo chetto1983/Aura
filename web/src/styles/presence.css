@@ -10,6 +10,10 @@
    whole row under the disc, so a long state line truncates at the row's edges and never
    reaches the controls; from `md` it sits in the centre track under the disc. */
 .aura-presence__disc {
+  --aura-loop-size: 2.75rem;
+  display: block;
+  inline-size: var(--aura-loop-size);
+  block-size: var(--aura-loop-size);
   grid-column: 2;
   grid-row: 1;
   justify-self: center;
@@ -23,6 +27,10 @@
 }
 
 @media (min-width: 768px) {
+  .aura-presence__disc {
+    --aura-loop-size: 3.5rem;
+  }
+
   .aura-presence__line {
     grid-column: 2;
   }
@@ -81,6 +89,6 @@
   max-inline-size: 6rem;
 }
 
-.aura-presence[data-variant='panel'] .aura-loop {
+.aura-presence[data-variant='panel'] .aura-presence__disc {
   --aura-loop-size: 4.5rem;
 }
