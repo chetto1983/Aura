@@ -4,6 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { AppShell } from '../AppShell';
 
+// The slot's base panel is mounted on a desktop; these tests read the shell, not its fetches.
+vi.mock('../activity/ActivityPanel', () => ({ ActivityPanel: () => null }));
+
 // Operator report (live screenshot): deleting the ACTIVE conversation left the
 // MAIN pane bound to the dead threadId — messages + composer stayed live and
 // the next send hit thread-not-found. On a confirmed delete of the active row

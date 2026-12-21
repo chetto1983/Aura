@@ -1,6 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Menu, SquarePen } from 'lucide-react';
-import { useDefaultLayout } from 'react-resizable-panels';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { RuntimeFooter } from './chat/RuntimeFooter';
@@ -21,9 +20,9 @@ import { useCapabilities } from './admin/useAdmin';
 import { useFirstRunGate } from './onboarding/useFirstRunGate';
 import { useRunUsageOwner } from './chat/useRunUsageOwner';
 import { useCreateConversation } from './conversations/useConversations';
-import { SidePanelDrawer, SidePanelResizable } from './shell/ChatSidePanel';
+import { SidePanelDrawer } from './shell/ChatSidePanel';
+import { DesktopChatLayout } from './shell/DesktopChatLayout';
 import { WorkerWatchProvider } from './chat/workers/WorkerWatchProvider';
-import { ChatWorkspaceControls } from './shell/ChatWorkspaceControls';
 import { SidePanelContext } from './shell/sidePanelContext';
 import { useComposerDraft } from './shell/useComposerDraft';
 import { useSidePanel } from './shell/useSidePanel';
@@ -32,12 +31,10 @@ import { useRunSignals } from './shell/useRunSignals';
 import { useSharePanel } from './shell/useSharePanel';
 import { ShareModal } from './chat/share/ShareModal';
 import type { ThreadOpenAt } from './chat/ExternalStoreChat_props';
-import { VoiceModeProvider } from './chat/voice/VoiceModeProvider';
 import { ChatActivityProvider } from './chat/presence/ChatActivityProvider';
 import { SystemUpdateLayer } from './update/SystemUpdateLayer';
 import { SystemUpdateProvider } from './update/SystemUpdateProvider';
 import { Button } from '@/components/ui/button';
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 
 const ExternalStoreChat = lazy(() =>
   import('./chat/ExternalStoreChat').then((mod) => ({ default: mod.ExternalStoreChat })),
@@ -56,9 +53,7 @@ const SettingsWorkspace = lazy(() => import('./settings/SettingsWorkspace'));
 const OnboardingWizard = lazy(() => import('./onboarding/OnboardingWizard'));
 const FirstRunSetup = lazy(() => import('./onboarding/FirstRunSetup'));
 
-const CHAT_SHELL_LAYOUT_ID = 'aura-chat-shell-v3';
 const CHAT_SHELL_PANEL_IDS = ['chat-navigation', 'chat-workspace'];
-const CHAT_WORKSPACE_MIN_WIDTH = '380px';
 
 export function AppShell() {
   const { t } = useTranslation();
@@ -142,8 +137,9 @@ export function AppShell() {
 
   const activeThreadId = selectedId;
 
-  // useSidePanel owns the slot after the chat: its one tenant (list, worker, browser or artifact),
-  // desktop/mobile, the persisted choice, and the dynamic panel IDs.
+  // useSidePanel owns the slot after the chat: its one tenant (the Activity panel as the desktop
+  // base, the list, a worker, the browser or an artifact), desktop/mobile, the persisted choice,
+  // and the dynamic panel IDs.
   const side = useSidePanel(surfaces, CHAT_SHELL_PANEL_IDS, activeThreadId, packPinsIntoComposer);
   const { autoOpen, close: closeSidePanel, open: openSide } = side;
   // Handlers get a click event; `close` would read it as its `intent`.
@@ -266,16 +262,6 @@ export function AppShell() {
     onLeftEdge: surfaces.openNav,
     onLeftClose: surfaces.closeNav,
     isLeftOpen: surfaces.navOpen,
-  });
-
-  // `panelIds` is dynamic: the artifacts id joins only on desktop when open, so
-  // react-resizable-panels v4 namespaces the persisted layout per panel-id set — the 2-panel key
-  // stays untouched while the 3-panel arrangement persists under a distinct key (RESEARCH
-  // Pattern 1 / D-02, no CHAT_SHELL_LAYOUT_ID bump).
-  const chatShellLayout = useDefaultLayout({
-    id: CHAT_SHELL_LAYOUT_ID,
-    panelIds: [...side.panelIds],
-    onlySaveAfterUserInteractions: true,
   });
 
   const navigation = (
@@ -437,63 +423,16 @@ export function AppShell() {
               {showConversationNavigation ? (
                 <main className="shell-main grid min-h-0 grid-cols-1">
                   {posta}
-                  <ResizablePanelGroup
-                    {...chatShellLayout}
-                    id={CHAT_SHELL_LAYOUT_ID}
-                    orientation="horizontal"
-                    resizeTargetMinimumSize={{ coarse: 32, fine: 12 }}
-                    className="shell-main-resizable min-w-0"
-                  >
-                    <ResizablePanel
-                      id="chat-navigation"
-                      defaultSize="15rem"
-                      minSize="13rem"
-                      maxSize="28rem"
-                      groupResizeBehavior="preserve-pixel-size"
-                      className="h-full min-h-0"
-                    >
-                      <aside
-                        aria-label={t('shell.navigation')}
-                        className="shell-side-nav flex h-full min-h-0 flex-col border-r border-border bg-surface"
-                      >
-                        {navigation}
-                      </aside>
-                    </ResizablePanel>
-                    <ResizableHandle
-                      id="chat-navigation-resizer"
-                      aria-label={t('shell.resizeNavigation')}
-                      className="shell-nav-resize-handle"
-                      withHandle
-                    />
-                    <ResizablePanel
-                      id="chat-workspace"
-                      minSize={CHAT_WORKSPACE_MIN_WIDTH}
-                      className="h-full min-h-0"
-                      style={{ overflow: 'hidden' }}
-                    >
-                      <VoiceModeProvider>
-                        <div className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)]">
-                          <ChatWorkspaceControls
-                            artifactsActive={side.listShown}
-                            onArtifactsToggle={side.toggleList}
-                            activityActive={side.activityShown}
-                            onActivityToggle={side.toggleActivity}
-                            onShareOpen={openShare}
-                          />
-                          {workspace}
-                        </div>
-                      </VoiceModeProvider>
-                    </ResizablePanel>
-                    {side.panelMounted && side.tenant !== null ? (
-                      <SidePanelResizable
-                        tenant={side.tenant}
-                        conversationId={activeThreadId}
-                        onClose={closeSide}
-                        onOpenBoard={openGovernance}
-                        onShowList={showList}
-                      />
-                    ) : null}
-                  </ResizablePanelGroup>
+                  <DesktopChatLayout
+                    side={side}
+                    conversationId={activeThreadId}
+                    navigation={navigation}
+                    workspace={workspace}
+                    onShareOpen={openShare}
+                    onClosePanel={closeSide}
+                    onOpenBoard={openGovernance}
+                    onShowList={showList}
+                  />
                 </main>
               ) : (
                 <main className="shell-main grid min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)]">

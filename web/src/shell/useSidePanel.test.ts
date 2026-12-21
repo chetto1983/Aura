@@ -168,8 +168,8 @@ describe('useSidePanel', () => {
       result.current.side.close();
     });
 
-    expect(result.current.side.tenant).toBeNull();
-    expect(result.current.side.panelMounted).toBe(false);
+    expect(result.current.side.tenant).toEqual({ kind: 'activity' });
+    expect(result.current.side.panelMounted).toBe(true);
     await waitFor(() => {
       expect(readStored()).toBeNull();
     });
@@ -183,8 +183,8 @@ describe('useSidePanel', () => {
 
     const { result } = renderHook(() => useSlot('thread-b'));
 
-    expect(result.current.side.tenant).toBeNull();
-    expect(result.current.side.panelMounted).toBe(false);
+    expect(result.current.side.tenant).toEqual({ kind: 'activity' });
+    expect(result.current.side.panelMounted).toBe(true);
     await waitFor(() => {
       expect(readStored()).toBeNull();
     });
@@ -202,8 +202,8 @@ describe('useSidePanel', () => {
 
     rerender({ conversationId: 'thread-b' });
 
-    expect(result.current.side.tenant).toBeNull();
-    expect(result.current.side.panelMounted).toBe(false);
+    expect(result.current.side.tenant).toEqual({ kind: 'activity' });
+    expect(result.current.side.panelMounted).toBe(true);
     await waitFor(() => {
       expect(readStored()).toBeNull();
     });
@@ -389,7 +389,7 @@ describe('useSidePanel', () => {
     act(() => {
       result.current.side.autoOpen(ARTIFACT);
     });
-    expect(result.current.side.tenant).toBeNull();
+    expect(result.current.side.tenant).toEqual({ kind: 'activity' });
   });
 
   it('closes the artifact tenant when the conversation changes', () => {
@@ -401,7 +401,7 @@ describe('useSidePanel', () => {
     });
     expect(result.current.side.tenant?.kind).toBe('artifact');
     rerender({ id: 'thread-2' });
-    expect(result.current.side.tenant).toBeNull();
+    expect(result.current.side.tenant).toEqual({ kind: 'activity' });
   });
 
   it('does not persist the artifact tenant', () => {
@@ -426,7 +426,7 @@ describe('useSidePanel', () => {
     act(() => {
       result.current.side.autoOpen(BROWSER, 'c1:4:default');
     });
-    expect(result.current.side.tenant).toBeNull();
+    expect(result.current.side.tenant).toEqual({ kind: 'activity' });
 
     act(() => {
       result.current.side.autoOpen(BROWSER, 'c1:9:default');
@@ -462,8 +462,8 @@ describe('useSidePanel', () => {
 
     rerender({ conversationId: 'thread-b' });
 
-    expect(result.current.side.tenant).toBeNull();
-    expect(result.current.side.panelMounted).toBe(false);
+    expect(result.current.side.tenant).toEqual({ kind: 'activity' });
+    expect(result.current.side.panelMounted).toBe(true);
   });
 
   it('closes the mobile drawer when the conversation changes under a browser tenant', async () => {
@@ -521,7 +521,7 @@ describe('useSidePanel', () => {
     act(() => {
       result.current.side.toggleList();
     });
-    expect(result.current.side.tenant).toBeNull();
+    expect(result.current.side.tenant).toEqual({ kind: 'activity' });
   });
 
   it('toggles the activity on and off, and replaces an open list', () => {
@@ -540,19 +540,7 @@ describe('useSidePanel', () => {
     expect(result.current.side.tenant).toBeNull();
   });
 
-  it('persists the activity across remount', () => {
-    const first = renderHook(() => useSlot());
-    act(() => {
-      first.result.current.side.toggleActivity();
-    });
-    expect(readStored()).toEqual({ kind: 'activity' });
-    first.unmount();
-
-    const second = renderHook(() => useSlot());
-    expect(second.result.current.side.tenant).toEqual({ kind: 'activity' });
-  });
-
-  it('falls back to closed on corrupted stored JSON', () => {
+  it('falls back to the base on corrupted stored JSON', () => {
     for (const raw of [
       '{not json',
       '"list"',
@@ -561,7 +549,7 @@ describe('useSidePanel', () => {
     ]) {
       localStorage.setItem(STORAGE_KEY, raw);
       const { result, unmount } = renderHook(() => useSlot());
-      expect(result.current.side.tenant).toBeNull();
+      expect(result.current.side.tenant).toEqual({ kind: 'activity' });
       unmount();
     }
   });

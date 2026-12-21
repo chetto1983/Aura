@@ -10,6 +10,8 @@ import { AppShell } from '../AppShell';
 
 const onboarding = vi.hoisted(() => ({ required: false }));
 
+// The slot's base panel is mounted on a desktop; these tests read the shell, not its fetches.
+vi.mock('../activity/ActivityPanel', () => ({ ActivityPanel: () => null }));
 vi.mock('../chat/ExternalStoreChat', () => ({ ExternalStoreChat: () => null }));
 vi.mock('../conversations/ConversationSidebar', () => ({ ConversationSidebar: () => null }));
 vi.mock('../chat/RuntimeFooter', () => ({ RuntimeFooter: () => null }));

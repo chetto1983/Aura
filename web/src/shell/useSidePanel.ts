@@ -4,8 +4,9 @@ import { usePinKeeper } from './usePinKeeper';
 import type { CloseIntent, SurfaceRestore } from './useSurfaceRestore';
 
 // The slot after the chat holds one tenant at a time: the artifact list, the activity, a worker,
-// the agent's browser or one HTML artifact. The last one opened replaces the one before. The panel ids are
-// dynamic (no layout-key bump): react-resizable-panels namespaces the saved layout per panel-id set.
+// the agent's browser or one HTML artifact. The last one opened replaces the one before. On a desktop the
+// activity is the base: shown whenever nothing else is held, unless the person collapsed it. A phone has
+// no base, so the chat is never covered on load. The panel ids are dynamic (no layout-key bump): react-resizable-panels namespaces the saved layout per panel-id set.
 
 export type SidePanelTenant =
   | { readonly kind: 'list' }
@@ -76,7 +77,9 @@ export interface SidePanelState {
 // conversation is not yet known, and is dropped when another one becomes active.
 interface Slot {
   readonly conversationId: string;
+  /** What was opened; null leaves the base (a desktop's activity) or, collapsed, nothing. */
   readonly tenant: SidePanelTenant | null;
+  readonly collapsed: boolean;
   readonly ownerId: string;
   readonly resetCount: number;
   readonly browserEpoch: number;
@@ -102,14 +105,15 @@ function useIsDesktop(): boolean {
   return isDesktop;
 }
 
-function readStored(): { tenant: SidePanelTenant | null; ownerId: string } {
-  const closed = { tenant: null, ownerId: '' };
+function readStored(): { tenant: SidePanelTenant | null; ownerId: string; collapsed: boolean } {
+  const base = { tenant: null, ownerId: '', collapsed: false };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const value: unknown = raw === null ? null : JSON.parse(raw);
-    if (typeof value !== 'object' || value === null || !('kind' in value)) return closed;
-    if (value.kind === 'list') return { tenant: { kind: 'list' }, ownerId: '' };
-    if (value.kind === 'activity') return { tenant: { kind: 'activity' }, ownerId: '' };
+    if (typeof value !== 'object' || value === null) return base;
+    const collapsed = 'collapsed' in value && value.collapsed === true;
+    if (!('kind' in value)) return { ...base, collapsed };
+    if (value.kind === 'list') return { ...base, tenant: { kind: 'list' }, collapsed };
     if (
       value.kind === 'worker' &&
       'conversationId' in value &&
@@ -121,24 +125,29 @@ function readStored(): { tenant: SidePanelTenant | null; ownerId: string } {
       return {
         tenant: { kind: 'worker', childId: value.childId },
         ownerId: value.conversationId,
+        collapsed,
       };
     }
-    return closed;
+    return { ...base, collapsed };
   } catch {
-    return closed;
+    return base;
   }
 }
 
+// A missing key is the base panel, shown. The activity is never stored as a tenant: it is the base.
 function writeStored(slot: Slot): void {
   try {
-    const { tenant } = slot;
-    if (tenant?.kind === 'list' || tenant?.kind === 'activity') {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(tenant));
+    const { tenant, collapsed } = slot;
+    const flag = collapsed ? { collapsed } : {};
+    if (tenant?.kind === 'list') {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...tenant, ...flag }));
     } else if (tenant?.kind === 'worker') {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ ...tenant, conversationId: slot.ownerId }),
+        JSON.stringify({ ...tenant, conversationId: slot.ownerId, ...flag }),
       );
+    } else if (collapsed) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(flag));
     } else {
       localStorage.removeItem(STORAGE_KEY);
     }
@@ -165,6 +174,7 @@ function followConversation(slot: Slot, conversationId: string): Slot {
   return {
     conversationId,
     tenant: drop ? null : tenant,
+    collapsed: slot.collapsed,
     ownerId: slot.ownerId,
     resetCount: slot.resetCount + (drop ? 1 : 0),
     browserEpoch: slot.browserEpoch,
@@ -179,11 +189,21 @@ function initialSlot(conversationId: string): Slot {
   );
 }
 
+const BASE_TENANT: SidePanelTenant = { kind: 'activity' };
+
 // A worker is shown only under the conversation it belongs to; until the conversation is known
-// (hydration) the stored one waits.
-function shownTenant(slot: Slot, conversationId: string): SidePanelTenant | null {
-  if (slot.tenant?.kind !== 'worker') return slot.tenant;
-  return conversationId.length > 0 && slot.ownerId === conversationId ? slot.tenant : null;
+// (hydration) the stored one waits. Nothing held shows the base on a desktop, unless collapsed.
+function shownTenant(
+  slot: Slot,
+  conversationId: string,
+  isDesktop: boolean,
+): SidePanelTenant | null {
+  const held =
+    slot.tenant?.kind === 'worker' &&
+    !(conversationId.length > 0 && slot.ownerId === conversationId)
+      ? null
+      : slot.tenant;
+  return held ?? (isDesktop && !slot.collapsed ? BASE_TENANT : null);
 }
 
 function tenantPanelIds(basePanelIds: readonly string[], tenant: SidePanelTenant | null) {
@@ -204,7 +224,7 @@ export function useSidePanel(
     slot = followConversation(stored, conversationId);
     setSlot(slot);
   }
-  const tenant = shownTenant(slot, conversationId);
+  const tenant = shownTenant(slot, conversationId, isDesktop);
   const active = tenant !== null && (isDesktop || overlayOpen);
   const pinKeeper = usePinKeeper(tenant, isDesktop, overlayOpen, openOverlay);
 
@@ -241,6 +261,7 @@ export function useSidePanel(
         return {
           conversationId,
           tenant: next.kind === 'browser' ? { ...next, epoch: browserEpoch } : next,
+          collapsed: next.kind === 'activity' ? false : current.collapsed,
           ownerId: conversationId,
           resetCount: current.resetCount,
           browserEpoch,
@@ -281,12 +302,18 @@ export function useSidePanel(
     [open],
   );
 
+  const baseShown = isDesktop && tenant?.kind === 'activity';
   const close = useCallback(
     (intent: CloseIntent = 'explicit') => {
-      setSlot((current) => ({ ...current, conversationId, tenant: null }));
+      setSlot((current) => ({
+        ...current,
+        conversationId,
+        tenant: null,
+        collapsed: current.collapsed || baseShown,
+      }));
       if (!isDesktop && overlayOpen) closeOverlay(intent);
     },
-    [closeOverlay, conversationId, isDesktop, overlayOpen],
+    [baseShown, closeOverlay, conversationId, isDesktop, overlayOpen],
   );
 
   const listShown = tenant?.kind === 'list' && active;

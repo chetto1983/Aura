@@ -61,6 +61,8 @@ vi.mock('../crm/CRMWorkspace', () => ({
 // timers (the readiness test timed out). These tests read the shell, never the chat lane,
 // which the sibling AppShell suites stub the same way.
 vi.mock('../chat/ExternalStoreChat', () => ({ ExternalStoreChat: () => null }));
+// The slot's base panel is mounted on a desktop; these tests read the shell, not its fetches.
+vi.mock('../activity/ActivityPanel', () => ({ ActivityPanel: () => null }));
 
 vi.mock('../graph/GraphExplorer', () => ({
   default: () => <div data-testid="graph-workspace">Memory graph</div>,

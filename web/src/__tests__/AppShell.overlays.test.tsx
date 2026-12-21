@@ -4,6 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { AppShell } from '../AppShell';
 
+// The slot's base panel is mounted on a desktop; these tests read the shell, not its fetches.
+vi.mock('../activity/ActivityPanel', () => ({ ActivityPanel: () => null }));
+
 function renderShell() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(

@@ -11,6 +11,9 @@ import { fetchOnboardingStatus } from '../onboarding/onboardingApi';
 // pane. The member holds governance.write like every identity, but not identity.create, which is
 // what makes an administrator in the cockpit.
 
+// The slot's base panel is mounted on a desktop; these tests read the shell, not its fetches.
+vi.mock('../activity/ActivityPanel', () => ({ ActivityPanel: () => null }));
+
 vi.mock('../onboarding/onboardingApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../onboarding/onboardingApi')>();
   return { ...actual, fetchOnboardingStatus: vi.fn() };

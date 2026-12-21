@@ -90,14 +90,9 @@ afterEach(() => {
 });
 
 describe('AppShell — Aura at the head of the Activity panel', () => {
-  it('moves the disc from the controls into the panel, in the chat’s state, and back', async () => {
+  it('shows the disc in the panel at first, in the controls once collapsed, and back', async () => {
     renderShell(true);
     await screen.findByTestId('chat-lane');
-    const toggle = await screen.findByRole('button', { name: 'Activity' });
-    expect(presences()).toHaveLength(1);
-    expect(presences()[0]).toHaveAttribute('data-variant', 'controls');
-
-    fireEvent.click(toggle);
 
     const panel = await screen.findByRole('complementary', { name: 'Activity' });
     await waitFor(() => {
@@ -113,12 +108,17 @@ describe('AppShell — Aura at the head of the Activity panel', () => {
     await waitFor(() => {
       expect(presences()[0]).toHaveAttribute('data-variant', 'controls');
     });
+    expect(presences()).toHaveLength(1);
+    expect(screen.queryByRole('complementary', { name: 'Activity' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
+    await screen.findByRole('complementary', { name: 'Activity' });
+    expect(presences()[0]).toHaveAttribute('data-variant', 'panel');
   });
 
   it('follows the new thread when the conversation changes with the panel open', async () => {
     renderShell(true);
     await screen.findByTestId('chat-lane');
-    fireEvent.click(await screen.findByRole('button', { name: 'Activity' }));
     await waitFor(() => {
       expect(presences()[0]).toHaveAttribute('data-state', 'awaiting-approval');
     });
