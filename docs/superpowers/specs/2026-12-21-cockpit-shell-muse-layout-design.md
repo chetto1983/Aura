@@ -2,7 +2,7 @@
 
 Date: 2026-12-21. Status: draft.
 - **Builder check:** done (sonnet, 2026-12-21). It asked six questions:
-  - one was the operator's: mail drafts in Da decidere, answered "sì";
+  - one was the operator's: message drafts in Da decidere, answered "sì" (asked as "mail drafts": see the correction under What exists today);
   - four were settled as my calls, marked "builder check" in the text;
   - one was a correction: the cards move through a new slot in `ThreadViewport`.
 - **Approved:** by the operator on 2026-12-21 ("va bene").
@@ -69,8 +69,8 @@ These belong to later specs (see Plan outline).
   It opens from the presence disc (`AgentPresence`, in `ChatWorkspaceControls`). That spec's
   non-goal kept pending approvals out of the panel, "on their cards and behind the bell".
 - **Pending approvals** come from `GET /api/approvals`, polled by `useApprovals`. Each carries its
-  `conversation_id`. That route returns tool approvals and ask_user questions, not mail drafts.
-- **Pending mail drafts** are read one conversation at a time.
+  `conversation_id`. That route returns tool approvals and ask_user questions, not message drafts. A mail send is a gateway tool approval, so it is already there.
+- **Pending message drafts** are read one conversation at a time. *Corrected 2026-12-21 (Task 1):* drafts exist only for WhatsApp (`messagedrafts.TrustedOutboundTarget`); the question to the operator called them mail drafts, but mail already reached the bell as approvals.
   - `GET /api/message-drafts` requires a `conversation_id` and answers 404 without one
     (`internal/agui/message_drafts_api.go`).
   - Its store query is `messagedrafts.Store.ListPending(ownerID, conversationID)`.
@@ -112,7 +112,7 @@ These belong to later specs (see Plan outline).
    - The Approvazioni tab opens with **Da decidere**: what waits for the person, across
      conversations. Each row opens its conversation. It merges:
      - the pending approvals and questions of `GET /api/approvals`;
-     - the pending mail drafts, through one new read of the caller's own pending drafts in every
+     - the pending message drafts (WhatsApp), through one new read of the caller's own pending drafts in every
        conversation (operator, 2026-12-21: "Sì, aggiungi le mail"). It is the existing
        `ListPending` without the conversation filter, and RLS-scoped like the per-conversation
        read.
@@ -166,7 +166,7 @@ These belong to later specs (see Plan outline).
   does not keep.
 - **No Feed, Idee or Obiettivi surfaces** (see Open questions).
 - **No change to Telegram,** to the approval rules, or to what any existing endpoint returns.
-  Plan 1 adds one read: the caller's pending mail drafts across conversations.
+  Plan 1 adds one read: the caller's pending message drafts across conversations.
 - **No violet.** Aura keeps its blue palette (memory: cockpit palette deviation).
 
 ## Anti-goals
@@ -364,12 +364,12 @@ Each plan is pushed before the next one starts.
 **Plan 1: the Aura panel and the card in the thread** (detailed here).
 1. **Da decidere, and no bell.**
    - The new read of the caller's pending drafts.
-   - The Approvazioni tab lists pending approvals, questions and mail drafts across conversations.
+   - The Approvazioni tab lists pending approvals, questions and WhatsApp message drafts across conversations.
      Each row opens its conversation.
    - The tab icon gets a dot.
    - `ApprovalBadge` and `ApprovalList` are deleted with their tests, and their wiring in
      `ShellHeader.tsx` and `AppShell.tsx` goes too.
-   - VM: park a mail draft in conversation A and a tool approval in B, open C, find both in the
+   - VM: park a WhatsApp message draft (to the operator's own number) in conversation A and a tool approval in B, open C, find both in the
      panel, and open A from its row.
 2. **The panel's head.**
    - `AgentPresence` moves from `ChatWorkspaceControls` into the panel head, with the status line
