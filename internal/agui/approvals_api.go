@@ -199,7 +199,7 @@ type approvalItem struct {
 	// pause's own call is the question, which a decline answers and never refuses.
 	ToolCallID string `json:"tool_call_id,omitempty"`
 	// Title and Recipients name a tool approval as its history row will (toolapprovals.Heading),
-	// as the record keeps them: writeOnly recipients already masked.
+	// sanitized as the activity read sanitizes them; writeOnly recipients were masked at park time.
 	Title      string `json:"title,omitempty"`
 	Recipients string `json:"recipients,omitempty"`
 }
@@ -249,7 +249,7 @@ func (s *Server) handleListApprovals(w http.ResponseWriter, r *http.Request) {
 		if approvaltext.IsToolApproval(p.ResumeContext) {
 			item.ToolCallID = p.ToolCallID
 			heading := headings[p.Token]
-			item.Title, item.Recipients = heading.Title, heading.Recipients
+			item.Title, item.Recipients = SanitizeString(heading.Title), SanitizeString(heading.Recipients)
 		}
 		items = append(items, item)
 	}

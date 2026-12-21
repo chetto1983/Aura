@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/chetto1983/aura/internal/askuser"
+	"github.com/chetto1983/aura/internal/redact"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/google/uuid"
 )
@@ -93,6 +94,21 @@ func TestListApprovalsTitlesAParkedCallFromItsRecord(t *testing.T) {
 	}
 	if !slices.Equal(store.titlesAsked, []string{mail, long}) {
 		t.Errorf("titles asked for %v; want only the parked calls %v", store.titlesAsked, []string{mail, long})
+	}
+}
+
+// The heading is sanitized as the activity read sanitizes it, so the pending row and its history row
+// read the same.
+func TestListApprovalsSanitizesTheHeadingAsTheHistoryDoes(t *testing.T) {
+	token := uuid.NewString()
+	store := &fakeApprovalStore{
+		pendings: []askuser.Pending{parkedPending(token)},
+		titles:   map[string]toolapprovals.Heading{token: {Title: "use api_key=sk-supersecret", Recipients: "token=sk-supersecret"}},
+	}
+	code, body, items := getTitledApprovals(t, store)
+	title, _ := items[token]["title"].(string)
+	if code != http.StatusOK || strings.Contains(body, "sk-supersecret") || !strings.Contains(title, redact.Placeholder) {
+		t.Fatalf("GET /api/approvals = %d %s; want the heading sanitized", code, body)
 	}
 }
 
