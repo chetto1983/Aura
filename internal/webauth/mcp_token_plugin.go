@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
+	"time"
 
+	"github.com/Authula/authula/core/cleanup"
 	"github.com/Authula/authula/migrations"
 	"github.com/Authula/authula/models"
 	jwtplugin "github.com/Authula/authula/plugins/jwt"
@@ -24,6 +27,10 @@ type mcpTokenPlugin struct {
 	jwt     jwtservices.TokenService
 	refresh jwtservices.RefreshTokenService
 	keys    jwtservices.CacheService
+
+	cleanupStop chan struct{}
+	cleanupDone chan struct{}
+	closeOnce   sync.Once
 }
 
 func newMCPTokenPlugin() *mcpTokenPlugin { return &mcpTokenPlugin{} }
@@ -70,7 +77,38 @@ func (p *mcpTokenPlugin) Init(ctx *models.PluginContext) error {
 	p.refresh = jwtservices.NewRefreshTokenService(ctx.Logger, ctx.EventBus, coreSession, tokens, refreshRepo,
 		options.RefreshGracePeriod, options.ExpiresIn, options.RefreshExpiresIn)
 	p.keys = cacheService
+	p.startCleanup(options.CleanupInterval, keyService, p.refresh, ctx.Logger)
 	return nil
+}
+
+type expiredKeyPurger interface {
+	PurgeExpiredKeys(ctx context.Context) error
+}
+
+type expiredTokenCleaner interface {
+	CleanupExpiredTokens(ctx context.Context) error
+}
+
+// startCleanup runs the purge Authula's own JWT plugin schedules in its Init (Authula #245,
+// v1.52): this plugin builds the services by hand, so without it expired MCP refresh
+// tokens and retired signing keys would pile up forever.
+func (p *mcpTokenPlugin) startCleanup(interval time.Duration, keys expiredKeyPurger,
+	tokens expiredTokenCleaner, logger models.Logger) {
+	p.cleanupStop = make(chan struct{})
+	p.cleanupDone = make(chan struct{})
+	go cleanup.RunLoop(p.cleanupStop, p.cleanupDone, interval, func(ctx context.Context) {
+		purgeExpiredMCPCredentials(ctx, keys, tokens, logger)
+	})
+}
+
+func purgeExpiredMCPCredentials(ctx context.Context, keys expiredKeyPurger, tokens expiredTokenCleaner,
+	logger models.Logger) {
+	if err := keys.PurgeExpiredKeys(ctx); err != nil {
+		logger.Error("webauth: purge expired MCP signing keys", "error", err)
+	}
+	if err := tokens.CleanupExpiredTokens(ctx); err != nil {
+		logger.Error("webauth: purge expired MCP refresh tokens", "error", err)
+	}
 }
 
 func (*mcpTokenPlugin) Migrations(provider string) []migrations.Migration {
@@ -78,4 +116,14 @@ func (*mcpTokenPlugin) Migrations(provider string) []migrations.Migration {
 }
 
 func (*mcpTokenPlugin) DependsOn() []string { return nil }
-func (*mcpTokenPlugin) Close() error        { return nil }
+
+// Close stops the cleanup loop; it is idempotent and safe before Init.
+func (p *mcpTokenPlugin) Close() error {
+	p.closeOnce.Do(func() {
+		if p.cleanupStop != nil {
+			close(p.cleanupStop)
+			<-p.cleanupDone
+		}
+	})
+	return nil
+}
