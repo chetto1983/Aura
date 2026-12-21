@@ -83,6 +83,13 @@ SET approval_scope = @approval_scope::text
 WHERE id = @id
   AND status = 'accepted';
 
+-- name: ListToolApprovalTitles :many
+-- The words a pending card's history row will read, for Da decidere: by pause token, the token of
+-- its approvals item. RLS scopes the table too; the identity filter is the explicit predicate on top.
+SELECT pause_token, title, recipients FROM aura.tool_approvals
+WHERE identity_id = @identity_id
+  AND pause_token = ANY(@pause_tokens::uuid[]);
+
 -- name: ListDecidedToolApprovals :many
 -- The Activity panel's decided cards in [from, to). The columns are named: execute_args is the raw
 -- call, unmasked, and is never read here. What the panel shows of the arguments is the card's own

@@ -130,16 +130,22 @@ function present(text: string | undefined): text is string {
 }
 
 /**
- * A run is named for its task. An approval is named in its tool's own words: the title its server
- * declares, else the tool's name, then whom it sent to.
+ * An approval in its tool's own words, decided or pending: the title its server declares, else the
+ * tool's name, then whom it sends to.
  */
+export function approvalTitle(
+  approval: { readonly title?: string; readonly toolName?: string; readonly recipients?: string },
+  t: TFunction,
+): string {
+  const what = present(approval.title) ? approval.title : (approval.toolName ?? '');
+  return present(approval.recipients)
+    ? [what, t('activity.approval.to', { who: approval.recipients })].join(' · ')
+    : what;
+}
+
+/** A run is named for its task, an approval in its tool's own words (approvalTitle). */
 export function rowTitle(row: ActivityRow, t: TFunction): string {
-  if (row.kind === 'approval') {
-    const what = present(row.title) ? row.title : (row.toolName ?? '');
-    return present(row.recipients)
-      ? [what, t('activity.approval.to', { who: row.recipients })].join(' · ')
-      : what;
-  }
+  if (row.kind === 'approval') return approvalTitle(row, t);
   if (row.kind === 'mail_alert' || row.kind === 'mail_alert_down') {
     return t('activity.mailAlert.title');
   }

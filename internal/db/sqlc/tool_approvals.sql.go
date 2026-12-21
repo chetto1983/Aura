@@ -430,6 +430,45 @@ func (q *Queries) ListToolApprovalCalls(ctx context.Context, arg ListToolApprova
 	return items, nil
 }
 
+const listToolApprovalTitles = `-- name: ListToolApprovalTitles :many
+SELECT pause_token, title, recipients FROM aura.tool_approvals
+WHERE identity_id = $1
+  AND pause_token = ANY($2::uuid[])
+`
+
+type ListToolApprovalTitlesParams struct {
+	IdentityID  pgtype.UUID   `json:"identity_id"`
+	PauseTokens []pgtype.UUID `json:"pause_tokens"`
+}
+
+type ListToolApprovalTitlesRow struct {
+	PauseToken pgtype.UUID `json:"pause_token"`
+	Title      string      `json:"title"`
+	Recipients string      `json:"recipients"`
+}
+
+// The words a pending card's history row will read, for Da decidere: by pause token, the token of
+// its approvals item. RLS scopes the table too; the identity filter is the explicit predicate on top.
+func (q *Queries) ListToolApprovalTitles(ctx context.Context, arg ListToolApprovalTitlesParams) ([]ListToolApprovalTitlesRow, error) {
+	rows, err := q.db.Query(ctx, listToolApprovalTitles, arg.IdentityID, arg.PauseTokens)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListToolApprovalTitlesRow{}
+	for rows.Next() {
+		var i ListToolApprovalTitlesRow
+		if err := rows.Scan(&i.PauseToken, &i.Title, &i.Recipients); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listToolApprovalsOfTurn = `-- name: ListToolApprovalsOfTurn :many
 SELECT id, identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name, source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action, status, approval_scope, operator_id, created_at, decided_at, started_at, finished_at, title, recipients, failed FROM aura.tool_approvals
 WHERE identity_id = $1

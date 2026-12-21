@@ -45,6 +45,11 @@ type fakeApprovalStore struct {
 	declinedFor string
 	open        []toolapprovals.CallKey
 	calls       []toolapprovals.Call
+	// titles are the records' headings by pause token, titlesErr fails their read, and titlesAsked
+	// records the tokens it was asked for (approvals_titles_test.go).
+	titles      map[string]toolapprovals.Heading
+	titlesErr   error
+	titlesAsked []string
 }
 
 func (f *fakeApprovalStore) ListPendingAll(_ context.Context, _ int) ([]askuser.Pending, error) {

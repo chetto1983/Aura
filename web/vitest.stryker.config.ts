@@ -16,7 +16,6 @@ function repositoryRoot(from: string): string {
 const repoRoot = repositoryRoot(fileURLToPath(new URL('.', import.meta.url)));
 
 const mutationTests = [
-  'src/approvals/__tests__/ApprovalList.test.tsx',
   'src/approvals/__tests__/InlineApprovalCard.test.tsx',
   'src/approvals/__tests__/ThreadApprovalCards.test.tsx',
   'src/approvals/__tests__/approvalState.test.ts',

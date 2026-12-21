@@ -13,6 +13,7 @@ import (
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/messagedrafts"
 	"github.com/chetto1983/aura/internal/runner"
+	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/google/uuid"
 )
 
@@ -197,11 +198,16 @@ type approvalItem struct {
 	// that call refused at once (spec 2026-10-12). Only a tool_approval pause names one: any other
 	// pause's own call is the question, which a decline answers and never refuses.
 	ToolCallID string `json:"tool_call_id,omitempty"`
+	// Title and Recipients name a tool approval as its history row will (toolapprovals.Heading),
+	// as the record keeps them: writeOnly recipients already masked.
+	Title      string `json:"title,omitempty"`
+	Recipients string `json:"recipients,omitempty"`
 }
 
 // handleListApprovals returns ListPendingAll(ctx, limit) projected to JSON — the
 // cross-thread pending queue (APRV-01). question is run through SanitizeString (V7), but for
-// the gateway's card (gatewayCard).
+// the gateway's card (gatewayCard). A tool approval carries its record's heading; a failed read of
+// the headings fails the list, as a failed pending read does.
 // A Server with no ApprovalStore wired answers 503 (the read is optional wiring).
 func (s *Server) handleListApprovals(w http.ResponseWriter, r *http.Request) {
 	if s.approvals == nil {
@@ -212,6 +218,11 @@ func (s *Server) handleListApprovals(w http.ResponseWriter, r *http.Request) {
 	// Owner-scoped cross-thread pending read (MUSR-01 / APRV-01): only the principal's own
 	// pending approvals. The `local` fallback keeps the loopback-dev operator's queue intact.
 	pendings, err := s.approvals.ListPendingAllForIdentity(r.Context(), scopedIdentityID(r.Context()), limit)
+	if err != nil {
+		http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
+		return
+	}
+	headings, err := s.parkedHeadings(r.Context(), pendings)
 	if err != nil {
 		http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
 		return
@@ -237,10 +248,27 @@ func (s *Server) handleListApprovals(w http.ResponseWriter, r *http.Request) {
 		}
 		if approvaltext.IsToolApproval(p.ResumeContext) {
 			item.ToolCallID = p.ToolCallID
+			heading := headings[p.Token]
+			item.Title, item.Recipients = heading.Title, heading.Recipients
 		}
 		items = append(items, item)
 	}
 	writeJSON(w, items)
+}
+
+// parkedHeadings reads the headings of the tool approvals among pendings, by pause token. With no
+// record read wired, or no tool approval pending, it reads nothing.
+func (s *Server) parkedHeadings(ctx context.Context, pendings []askuser.Pending) (map[string]toolapprovals.Heading, error) {
+	var tokens []string
+	for _, p := range pendings {
+		if approvaltext.IsToolApproval(p.ResumeContext) {
+			tokens = append(tokens, p.Token)
+		}
+	}
+	if s.toolApprovalCalls == nil || len(tokens) == 0 {
+		return nil, nil
+	}
+	return s.toolApprovalCalls.Titles(ctx, scopedIdentityID(ctx), tokens)
 }
 
 // approvalPresentation exposes the card a tool_approval context stores, when it is valid

@@ -28,6 +28,7 @@ export interface ResolveMessageDraft {
 }
 
 export const MESSAGE_DRAFTS_KEY = 'message-drafts';
+export const PENDING_DRAFTS_KEY = [MESSAGE_DRAFTS_KEY, 'pending'] as const;
 
 export async function fetchMessageDrafts(url: string): Promise<MessageDraft[]> {
   const response = await fetch(url, {
@@ -78,7 +79,11 @@ export function useThreadMessageDrafts(
   const mutation = useMutation({
     mutationFn: postMessageDraftResolution,
     onSuccess: async (resolution) => {
-      await queryClient.invalidateQueries({ queryKey: [MESSAGE_DRAFTS_KEY, threadId] });
+      await Promise.all(
+        [[MESSAGE_DRAFTS_KEY, threadId], PENDING_DRAFTS_KEY].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      );
       if (resolution.outcome === 'continue') await resumeRun();
     },
   });

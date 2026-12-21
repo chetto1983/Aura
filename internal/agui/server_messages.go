@@ -119,10 +119,11 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// ToolApprovalCalls reads a thread's parked calls with their state, keyed by their turn (D20);
-// *toolapprovals.Store satisfies it.
+// ToolApprovalCalls reads the records of parked calls: a thread's, with their state, keyed by their
+// turn (D20), and the headings of pending cards by pause token. *toolapprovals.Store satisfies it.
 type ToolApprovalCalls interface {
 	Calls(ctx context.Context, ownerID, conversationID string) ([]toolapprovals.Call, error)
+	Titles(ctx context.Context, ownerID string, pauseTokens []string) (map[string]toolapprovals.Heading, error)
 }
 
 // closedToolCalls returns the parked calls of this thread that ended without completing, each

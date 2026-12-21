@@ -1,21 +1,28 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { approvalQuestion } from '../approvals/approvalQuestion';
 import { CONVERSATIONS_KEY, type Conversation } from '../conversations/useConversations';
 import { Entry, Section } from './ActivityParts';
-import { TONE_LED } from './activityWords';
+import { approvalTitle, TONE_LED } from './activityWords';
 import { usePendingDecisions, type PendingDecision } from './usePendingDecisions';
 
 // Da decidere: every approval, question and message draft waiting for the person, each linked to
 // its conversation, where its card is answered.
 
-/** The conversation's title from the lists the sidebar already loaded; no read of its own. */
+/**
+ * The conversation's title from the lists the sidebar loads, archived or not. The observers are
+ * disabled: they never fetch, and re-render the section when a list fills or changes.
+ */
 function useCachedConversationTitles(): (conversationId: string) => string | undefined {
-  const client = useQueryClient();
+  const lists = useQueries({
+    queries: [false, true].map((archived) => ({
+      queryKey: [CONVERSATIONS_KEY, archived],
+      enabled: false,
+    })),
+    combine: (results) => results.map((result) => result.data as Conversation[] | undefined),
+  });
   return (conversationId) => {
-    for (const [, list] of client.getQueriesData<Conversation[]>({
-      queryKey: [CONVERSATIONS_KEY],
-    })) {
+    for (const list of lists) {
       const title = Array.isArray(list)
         ? list.find((conversation) => conversation.ID === conversationId)?.Title
         : undefined;
@@ -39,7 +46,12 @@ export function PendingSection() {
   const titleOf = useCachedConversationTitles();
   if (items.length === 0 && !isError) return null;
   const titleFor = (item: PendingDecision): string => {
-    if (item.kind === 'approval') return approvalQuestion(item.approval, t);
+    if (item.kind === 'approval') {
+      const { approval } = item;
+      return approval.title !== undefined && approval.title !== ''
+        ? approvalTitle(approval, t)
+        : approvalQuestion(approval, t);
+    }
     const recipient = item.draft.arguments.recipient;
     return typeof recipient === 'string' && recipient.trim() !== ''
       ? t('activity.pendingDraft', { recipient })
@@ -61,8 +73,8 @@ export function PendingSection() {
                 key={decisionKey(item)}
                 led={TONE_LED.attention}
                 title={titleFor(item)}
-                meta={titleOf(conversationId) ?? t('activity.untitled')}
-                line=""
+                clampTitle
+                line={titleOf(conversationId) ?? t('activity.untitled')}
                 href={`/c/${encodeURIComponent(conversationId)}`}
               />
             );

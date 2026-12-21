@@ -11,33 +11,36 @@ export function Entry({
   meta,
   line,
   href,
+  clampTitle = false,
   children,
 }: {
   readonly led: string;
   readonly title: string;
-  readonly meta: string;
+  readonly meta?: string;
   readonly line: string;
   readonly href?: string;
+  /** Cuts the title at two lines, for a title whose length nothing bounds to the column. */
+  readonly clampTitle?: boolean;
   readonly children?: ReactNode;
 }) {
+  const titleClass = `min-w-0 break-words text-[14px] font-medium text-text${clampTitle ? ' line-clamp-2' : ''}`;
   return (
     <li className="flex items-start gap-2 py-1.5">
       <span aria-hidden="true" className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${led}`} />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           {href === undefined ? (
-            <span className="min-w-0 break-words text-[14px] font-medium text-text">{title}</span>
+            <span className={titleClass}>{title}</span>
           ) : (
-            <Link
-              to={href}
-              className="min-w-0 break-words text-[14px] font-medium text-text underline-offset-2 hover:underline"
-            >
+            <Link to={href} className={`${titleClass} underline-offset-2 hover:underline`}>
               {title}
             </Link>
           )}
-          <span className="shrink-0 font-mono text-[12px] tabular-nums text-text-muted">
-            {meta}
-          </span>
+          {meta === undefined ? null : (
+            <span className="shrink-0 font-mono text-[12px] tabular-nums text-text-muted">
+              {meta}
+            </span>
+          )}
         </div>
         {line === '' ? null : <p className="break-words text-[13px] text-text-muted">{line}</p>}
         {children}

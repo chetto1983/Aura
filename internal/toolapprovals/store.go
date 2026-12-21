@@ -279,6 +279,44 @@ func (s *Store) DecidedBetween(ctx context.Context, ownerID string, from, to tim
 	return decided, nil
 }
 
+// Heading is how a card's history row names it: the tool's declared title and whom it sends to.
+type Heading struct{ Title, Recipients string }
+
+// Titles returns the heading of each of the owner's records parked by one of the pauses, keyed by
+// pause token. A pause no call parked, such as an ask_user question, has no entry.
+func (s *Store) Titles(ctx context.Context, ownerID string, pauseTokens []string) (map[string]Heading, error) {
+	owner, err := parseKey(ownerID)
+	if err != nil {
+		return nil, err
+	}
+	keys := make([]pgtype.UUID, 0, len(pauseTokens))
+	for _, token := range pauseTokens {
+		key, err := parseKey(token)
+		if err != nil {
+			return nil, err
+		}
+		keys = append(keys, key)
+	}
+	headings := make(map[string]Heading, len(keys))
+	if len(keys) == 0 {
+		return headings, nil
+	}
+	err = db.WithIdentityTx(ctx, s.pool, ownerID, func(q *sqlc.Queries) error {
+		rows, err := q.ListToolApprovalTitles(ctx, sqlc.ListToolApprovalTitlesParams{IdentityID: owner, PauseTokens: keys})
+		if err != nil {
+			return fmt.Errorf("list tool approval titles: %w", err)
+		}
+		for _, row := range rows {
+			headings[row.PauseToken.String()] = Heading{Title: row.Title, Recipients: row.Recipients}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return headings, nil
+}
+
 // CallResult is what a call's tool answered: an error, or anything else.
 type CallResult bool
 

@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import i18n from '../i18n/i18n';
 import type { Approval } from '../approvals/useApprovals';
-import type { MessageDraft } from '../approvals/useThreadMessageDrafts';
+import { useThreadMessageDrafts, type MessageDraft } from '../approvals/useThreadMessageDrafts';
 import { CONVERSATIONS_KEY } from '../conversations/useConversations';
 import { serve, snapshot, urlOf } from '../test/activityServer';
 import { PendingSection } from './PendingSection';
@@ -25,16 +26,30 @@ const DRAFT: MessageDraft = {
   expires_at: '2099-01-01T00:00:00Z',
 };
 
-function renderSection() {
+const MAIL: Approval = {
+  token: 't-mail',
+  conversation_id: 'conv-a',
+  kind: 'approval',
+  question:
+    'Approve mail__send_message (risk=destructive)?\nThis mutating action is WITHHELD until you accept.\nargs: to: dvdmarchetto@gmail.com',
+  priority: 0,
+  tool_call_id: 'call-mail',
+  title: 'Send a message',
+  recipients: 'dvdmarchetto@gmail.com',
+};
+
+const CONVERSATIONS = [{ ID: 'conv-a', Title: 'Viaggio a Roma' }];
+
+function renderSection({ withConversations = true } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData([CONVERSATIONS_KEY, false], [{ ID: 'conv-a', Title: 'Viaggio a Roma' }]);
-  render(
+  if (withConversations) client.setQueryData([CONVERSATIONS_KEY, false], CONVERSATIONS);
+  const wrapper = ({ children }: { readonly children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <PendingSection />
-      </MemoryRouter>
-    </QueryClientProvider>,
+      <MemoryRouter>{children}</MemoryRouter>
+    </QueryClientProvider>
   );
+  render(<PendingSection />, { wrapper });
+  return { client, wrapper };
 }
 
 /** Lets both reads answer, so a section that stays absent is absent for good. */
@@ -95,6 +110,67 @@ describe('PendingSection', () => {
     renderSection();
     await settle(fetchMock);
     expect(screen.queryByRole('heading', { name: 'Da decidere' })).toBeNull();
+  });
+
+  it("names a tool approval in its tool's own words, as its history row will", async () => {
+    serve(snapshot(), { approvals: [MAIL] });
+    renderSection();
+    const link = await screen.findByRole('link', {
+      name: 'Send a message · a dvdmarchetto@gmail.com',
+    });
+    expect(link).toHaveClass('line-clamp-2');
+    expect(link).toHaveAttribute('href', '/c/conv-a');
+  });
+
+  it('keeps the question of an approval with no title, clamped to two lines', async () => {
+    serve(snapshot(), { approvals: [APPROVAL] });
+    renderSection();
+    expect(await screen.findByRole('link', { name: 'Quale città?' })).toHaveClass('line-clamp-2');
+  });
+
+  it('clamps a long title with masked recipients to two lines', async () => {
+    const title = 'Invia il resoconto settimanale '.repeat(4).slice(0, 120);
+    serve(snapshot(), { approvals: [{ ...MAIL, title, recipients: 'anna@example.com, ••••' }] });
+    renderSection();
+    const link = await screen.findByRole('link', {
+      name: `${title} · a anna@example.com, ••••`,
+    });
+    expect(link).toHaveClass('line-clamp-2');
+  });
+
+  it("puts the conversation's title on the row's second line", async () => {
+    serve(snapshot(), { approvals: [MAIL] });
+    renderSection();
+    const link = await screen.findByRole('link', { name: /^Send a message/ });
+    const row = link.closest('li');
+    expect(row).not.toBeNull();
+    const second = within(row as HTMLElement).getByText('Viaggio a Roma');
+    expect(second.tagName).toBe('P');
+    expect(link.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows the conversation titles once the conversations list fills', async () => {
+    const fetchMock = serve(snapshot(), { approvals: [MAIL] });
+    const { client } = renderSection({ withConversations: false });
+    await screen.findByRole('link', { name: /^Send a message/ });
+    await settle(fetchMock);
+    expect(screen.getByText('Senza titolo')).toBeInTheDocument();
+    act(() => {
+      client.setQueryData([CONVERSATIONS_KEY, false], CONVERSATIONS);
+    });
+    expect(await screen.findByText('Viaggio a Roma')).toBeInTheDocument();
+  });
+
+  it('drops a draft the moment it is resolved in its conversation', async () => {
+    serve(snapshot(), { drafts: [DRAFT] });
+    const { wrapper } = renderSection();
+    await screen.findByRole('link', { name: 'Messaggio a marco@rossi.example' });
+    serve(snapshot());
+    const thread = renderHook(() => useThreadMessageDrafts('conv-b', false, vi.fn()), { wrapper });
+    await act(() => thread.result.current.resolve({ id: DRAFT.id, action: 'decline' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: 'Messaggio a marco@rossi.example' })).toBeNull();
+    });
   });
 
   it('says a read failed and still shows what the other read found', async () => {

@@ -40,6 +40,9 @@ export interface Approval {
   readonly terminal?: boolean;
   /** The call a tool approval parked; a decline marks it refused (spec 2026-10-12). */
   readonly tool_call_id?: string;
+  /** A tool approval's declared title and whom it sends to, as its history row reads them. */
+  readonly title?: string;
+  readonly recipients?: string;
 }
 
 export interface ApprovalPresentation {

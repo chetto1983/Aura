@@ -642,6 +642,9 @@ type Querier interface {
 	// Every parked call of the conversation with its state, keyed by its turn (D20): the snapshot
 	// marks the open ones as waiting and every one as parked.
 	ListToolApprovalCalls(ctx context.Context, arg ListToolApprovalCallsParams) ([]ListToolApprovalCallsRow, error)
+	// The words a pending card's history row will read, for Da decidere: by pause token, the token of
+	// its approvals item. RLS scopes the table too; the identity filter is the explicit predicate on top.
+	ListToolApprovalTitles(ctx context.Context, arg ListToolApprovalTitlesParams) ([]ListToolApprovalTitlesRow, error)
 	ListToolApprovalsOfTurn(ctx context.Context, arg ListToolApprovalsOfTurnParams) ([]AuraToolApprovals, error)
 	ListToolInvocationsByConversation(ctx context.Context, conversationID pgtype.UUID) ([]AuraToolInvocations, error)
 	// The owner's raw export (prd.md §7): every persisted column of every turn, all branches,

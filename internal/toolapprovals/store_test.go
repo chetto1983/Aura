@@ -36,6 +36,8 @@ func TestMalformedInputIsUnavailableBeforeAnyQuery(t *testing.T) {
 		"calls, malformed conv":       func() error { _, err := store.Calls(ctx, owner, "x"); return err },
 		"decided, malformed owner":    func() error { _, err := store.Decided(ctx, "x", conv, 4); return err },
 		"stale, malformed owner":      func() error { _, err := store.StaleAccepted(ctx, "x", time.Now()); return err },
+		"titles, malformed owner":     func() error { _, err := store.Titles(ctx, "x", []string{token}); return err },
+		"titles, malformed pause":     func() error { _, err := store.Titles(ctx, owner, []string{token, "x"}); return err },
 		"transition, malformed owner": func() error { return store.Transition(ctx, "x", token, StatusAccepted, StatusRunning) },
 		// Refused before the identity transaction opens: the store has no pool here.
 		"transition, pending -> accepted": func() error { return store.Transition(ctx, owner, token, StatusPending, StatusAccepted) },
