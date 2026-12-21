@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ThreadScrollContext } from '../chat/ThreadScrollContext';
 import { ElicitationCard } from '../questions/ElicitationCard';
 import type { ElicitationItem } from '../questions/useThreadElicitations';
 import { InlineApprovalCard } from './InlineApprovalCard';
@@ -27,12 +28,28 @@ export interface ThreadApprovalCardsProps {
   readonly onResolved?: (resolution: ApprovalResolution) => void | Promise<void>;
 }
 
+// Scrolls the thread, and nothing above it, the least that shows the card; a card taller than
+// the thread shows its top, where reading starts.
+function scrollNearest(viewport: HTMLElement, card: HTMLElement) {
+  const view = viewport.getBoundingClientRect();
+  const box = card.getBoundingClientRect();
+  const above = box.top - view.top;
+  const below = box.bottom - view.bottom;
+  if (above < 0) viewport.scrollTop += above;
+  else if (below > 0) viewport.scrollTop += Math.min(below, above);
+}
+
 // A card that arrives while the reader is up the thread, or while a reply streams, is brought
-// on screen once; 'nearest' leaves a card already in view where it is.
+// on screen once. While the thread holds a search hit it stays put: the hit is what was asked for.
 function ScrolledIntoView({ children }: { readonly children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const thread = useContext(ThreadScrollContext);
   useEffect(() => {
-    ref.current?.scrollIntoView({ block: 'nearest' });
+    const viewport = thread?.viewportRef.current;
+    if (thread?.holding !== false || !viewport || !ref.current) return;
+    scrollNearest(viewport, ref.current);
+    // Once per mounted card: a later change of the hold is not a new card.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return <div ref={ref}>{children}</div>;
 }

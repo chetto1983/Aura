@@ -6,6 +6,8 @@ import '../../i18n/i18n';
 import { ThreadApprovalCards } from '../ThreadApprovalCards';
 import type { Approval } from '../useApprovals';
 import type { ApprovalResolution } from '../useThreadApprovals';
+import type { MessageDraft, ThreadMessageDrafts } from '../useThreadMessageDrafts';
+import { ThreadScrollContext } from '../../chat/ThreadScrollContext';
 
 function approval(over: Partial<Approval> & Pick<Approval, 'token' | 'conversation_id'>): Approval {
   return { kind: 'clarification', question: 'Pick one', priority: 0, ...over };
@@ -87,6 +89,7 @@ function StatefulCards({
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('ThreadApprovalCards active-thread presentation', () => {
@@ -154,27 +157,115 @@ describe('ThreadApprovalCards active-thread presentation', () => {
     expect(region.className).not.toContain('overscroll-contain');
   });
 
-  it('brings a newly mounted card into view once, and not again on a re-render', () => {
-    vi.stubGlobal('fetch', stubResolve([]));
-    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+  describe('bringing a newly mounted card into view', () => {
+    // jsdom has no layout: the thread is 100 high and a card sits 300 below its top.
+    function inThread(holding: boolean) {
+      const viewport = document.createElement('div');
+      const rect = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: Element) {
+          const [top, bottom] = this === viewport ? [0, 100] : [300, 380];
+          return { top, bottom, left: 0, right: 0, width: 0, height: bottom - top } as DOMRect;
+        });
+      const value = { viewportRef: { current: viewport }, holding };
+      const wrap = (ui: ReactNode) => (
+        <QueryClientProvider client={client()}>
+          <ThreadScrollContext.Provider value={value}>{ui}</ThreadScrollContext.Provider>
+        </QueryClientProvider>
+      );
+      return {
+        viewport,
+        wrap,
+        restore: () => {
+          rect.mockRestore();
+        },
+      };
+    }
+
     const one = approval({ token: 't-1', conversation_id: 'c-1' });
     const two = approval({ token: 't-2', conversation_id: 'c-1', question: 'Second' });
-    const { rerender } = renderCards([one]);
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
 
-    rerender(<ThreadApprovalCards approvals={[one]} isStreaming />);
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    it('scrolls the thread alone, once per card, and not again on a re-render', () => {
+      vi.stubGlobal('fetch', stubResolve([]));
+      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+      const { viewport, wrap, restore } = inThread(false);
+      const { rerender } = render(wrap(<ThreadApprovalCards approvals={[one]} />));
+      expect(viewport.scrollTop).toBe(280);
 
-    rerender(<ThreadApprovalCards approvals={[one, two]} isStreaming />);
-    expect(scrollIntoView).toHaveBeenCalledTimes(2);
-    expect(scrollIntoView.mock.contexts[1]).toBe(
-      document.querySelector('[data-approval-token="t-2"]')?.parentElement,
-    );
+      viewport.scrollTop = 0;
+      rerender(wrap(<ThreadApprovalCards approvals={[one]} isStreaming />));
+      expect(viewport.scrollTop).toBe(0);
 
-    rerender(<ThreadApprovalCards approvals={[two]} isStreaming />);
-    expect(scrollIntoView).toHaveBeenCalledTimes(2);
-    scrollIntoView.mockRestore();
+      rerender(wrap(<ThreadApprovalCards approvals={[one, two]} isStreaming />));
+      expect(viewport.scrollTop).toBe(280);
+
+      viewport.scrollTop = 0;
+      rerender(wrap(<ThreadApprovalCards approvals={[two]} isStreaming />));
+      expect(viewport.scrollTop).toBe(0);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      restore();
+      scrollIntoView.mockRestore();
+    });
+
+    it('leaves a card already in view where it is', () => {
+      vi.stubGlobal('fetch', stubResolve([]));
+      const { viewport, wrap, restore } = inThread(false);
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+        () => ({ top: 10, bottom: 60 }) as DOMRect,
+      );
+      render(wrap(<ThreadApprovalCards approvals={[one]} />));
+      expect(viewport.scrollTop).toBe(0);
+      restore();
+    });
+
+    it('does not move a thread held on a search hit', () => {
+      vi.stubGlobal('fetch', stubResolve([]));
+      const { viewport, wrap, restore } = inThread(true);
+      const { rerender } = render(wrap(<ThreadApprovalCards approvals={[]} />));
+      rerender(wrap(<ThreadApprovalCards approvals={[one]} />));
+      expect(viewport.scrollTop).toBe(0);
+      restore();
+    });
+
+    it('does the same for a message draft and an MCP form', () => {
+      vi.stubGlobal('fetch', stubResolve([]));
+      const draft: MessageDraft = {
+        id: 'draft-1',
+        conversation_id: 'c-1',
+        status: 'pending',
+        arguments: { recipient: 'a@b.it', message: 'Hi' },
+        expires_at: new Date(Date.now() + 60_000).toISOString(),
+      };
+      const messageDrafts = {
+        drafts: [draft],
+        isPending: true,
+        isResolving: false,
+        error: null,
+        resolve: vi.fn(),
+      } as unknown as ThreadMessageDrafts;
+      const form = {
+        question: {
+          run_id: 'run-1',
+          id: 'form-1',
+          server: 'forms',
+          message: 'm',
+          fields: [],
+          deadline: '2026-09-25T10:05:00Z',
+        },
+      };
+      for (const holding of [false, true]) {
+        const { viewport, wrap, restore } = inThread(holding);
+        const { unmount } = render(
+          wrap(<ThreadApprovalCards approvals={[]} messageDrafts={messageDrafts} />),
+        );
+        expect(viewport.scrollTop, `draft, holding ${String(holding)}`).toBe(holding ? 0 : 280);
+        unmount();
+        viewport.scrollTop = 0;
+        render(wrap(<ThreadApprovalCards approvals={[]} elicitations={[form]} isStreaming />));
+        expect(viewport.scrollTop, `form, holding ${String(holding)}`).toBe(holding ? 0 : 280);
+        restore();
+      }
+    });
   });
 
   it('keeps the announcement region mounted when the approval list is empty', () => {

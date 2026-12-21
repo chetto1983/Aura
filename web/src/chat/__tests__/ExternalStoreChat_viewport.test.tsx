@@ -1,9 +1,10 @@
 import { act, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { ThreadOpenAt } from '../ExternalStoreChat_props';
 import { ThreadViewport } from '../ExternalStoreChat_viewport';
+import { ThreadScrollContext } from '../ThreadScrollContext';
 
 // ThreadViewport is assistant-ui's Viewport with the bottom pinning held off while a search hit
 // is on screen. The double here exposes the three pinning props as attributes and captures the
@@ -123,7 +124,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+function HoldProbe() {
+  const thread = useContext(ThreadScrollContext);
+  return <span data-testid="probe">{String(thread?.holding)}</span>;
+}
+
 describe('ThreadViewport', () => {
+  it('tells what it draws whether a search hit holds the view, until a run starts', () => {
+    render(
+      <ThreadViewport className="" openAt={hit(3)} messages={MESSAGES} historyReady>
+        <div data-message-id="msg-3" />
+        <HoldProbe />
+      </ThreadViewport>,
+    );
+    expect(screen.getByTestId('probe').textContent).toBe('true');
+    startRun();
+    expect(screen.getByTestId('probe').textContent).toBe('false');
+  });
+
   it('leaves the bottom pinning on when no search hit opened the thread', () => {
     render(viewport(undefined));
     nextFrames(2);

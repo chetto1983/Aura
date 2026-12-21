@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ThreadPrimitive, useAuiEvent, type ThreadMessageLike } from '@assistant-ui/react';
 import type { ThreadOpenAt } from './ExternalStoreChat_props';
 import { messageIdAtSeq } from './messageSeq';
+import { ThreadScrollContext } from './ThreadScrollContext';
 
 /** How long the message a search hit opened stays marked ([data-search-hit], motion.css). */
 const SEARCH_HIT_MARK_MS = 2400;
@@ -38,6 +39,7 @@ export function ThreadViewport({
   const targetId = pending && historyReady ? messageIdAtSeq(messages, openAt.seq) : undefined;
   // A hit on a turn the thread does not draw has nothing to hold the view on.
   const holding = pending && (!historyReady || targetId !== undefined);
+  const scroll = useMemo(() => ({ viewportRef, holding }), [holding]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -83,7 +85,7 @@ export function ThreadViewport({
       scrollToBottomOnInitialize={!holding}
       scrollToBottomOnThreadSwitch={!holding}
     >
-      {children}
+      <ThreadScrollContext.Provider value={scroll}>{children}</ThreadScrollContext.Provider>
     </ThreadPrimitive.Viewport>
   );
 }
