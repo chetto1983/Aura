@@ -169,7 +169,9 @@ COPY internal/skills/embed/web-artifacts-builder/scripts/init-artifact.sh intern
 # goes when a later @lezer/lr or json-sourcemap parses `{"a":1}` with dialect JSON again.
 # create-vite's react-ts template asks for typescript ~7.0.2, whose native tsc Microsoft built
 # with Go 1.26.4 (the 15 accepted Trivy findings, plus 4 new HIGH in the 2026-12-21 weekly scan,
-# issue #398); 7.1.2's tsc is built with Go 1.27.5, so the template is moved to ~7.1.2 here.
+# issue #398); 7.1.2's tsc is built with Go 1.27.5, so the template is moved to ~7.1.2 here. pnpm add
+# leaves 7.0.2 in the store unreferenced, where Trivy still finds its tsc (weekly scan of :edge,
+# 2026-12-21), so pnpm prune drops it.
 RUN npm install -g pnpm@12.30.1 \
     && mkdir -p /opt/aura-artifacts \
     && cd /opt/aura-artifacts \
@@ -177,6 +179,7 @@ RUN npm install -g pnpm@12.30.1 \
     && cd template \
     && printf '\noverrides:\n  minimist: "^1.2.8"\n  "@lezer/lr": "1.4.13"\n' >> pnpm-workspace.yaml \
     && pnpm add -D parcel@2.16.4 @parcel/config-default@2.16.4 parcel-resolver-tspaths@0.0.9 html-inline@1.2.0 typescript@~7.1.2 \
+    && pnpm prune \
     && pnpm run build
 RUN ln -s /opt/aura-artifacts/template/node_modules/typescript/bin/tsc /usr/local/bin/tsc \
     && ln -s /opt/aura-artifacts/template/node_modules/vite/bin/vite.js /usr/local/bin/vite
