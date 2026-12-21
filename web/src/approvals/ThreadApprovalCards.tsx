@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ElicitationCard } from '../questions/ElicitationCard';
 import type { ElicitationItem } from '../questions/useThreadElicitations';
@@ -27,6 +27,16 @@ export interface ThreadApprovalCardsProps {
   readonly onResolved?: (resolution: ApprovalResolution) => void | Promise<void>;
 }
 
+// A card that arrives while the reader is up the thread, or while a reply streams, is brought
+// on screen once; 'nearest' leaves a card already in view where it is.
+function ScrolledIntoView({ children }: { readonly children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
+  return <div ref={ref}>{children}</div>;
+}
+
 export function ThreadApprovalCards({
   approvals,
   messageDrafts,
@@ -51,38 +61,43 @@ export function ThreadApprovalCards({
     void onResolved?.(resolution);
   }
 
-  // The cards sit between the thread and the composer, outside the thread's scroller, and the
-  // chat root clips. A card taller than the room left (a plugin install on a phone, operator
-  // report 2026-10-28) lost its buttons below the clip, so the region scrolls on its own.
+  // The cards are the last thing in the thread's own scroller, at full height: a card taller
+  // than the screen (a plugin install on a phone, operator report 2026-10-28; a long mail
+  // draft, 2026-12-21) is read and reached by scrolling the thread, never clipped by the
+  // composer. Empty, the region is `contents` so the thread's space-y adds no gap for it.
   return (
     <div
       data-testid="thread-approvals"
       className={
         approvals.length + elicitations.length + (messageDrafts?.drafts.length ?? 0) > 0
-          ? 'flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-3 pb-2 sm:px-4'
-          : undefined
+          ? 'flex flex-col gap-2'
+          : 'contents'
       }
     >
       {messageDrafts?.drafts.map((draft) => (
-        <MessageDraftCard
-          key={draft.id}
-          draft={draft}
-          busy={messageDrafts.isResolving}
-          onResolve={messageDrafts.resolve}
-        />
+        <ScrolledIntoView key={draft.id}>
+          <MessageDraftCard
+            draft={draft}
+            busy={messageDrafts.isResolving}
+            onResolve={messageDrafts.resolve}
+          />
+        </ScrolledIntoView>
       ))}
       {approvals.map((approval) => (
-        <InlineApprovalCard
-          key={approval.token}
-          approval={approval}
-          {...streaming}
-          {...(onResolutionStarted !== undefined ? { onResolutionStarted } : {})}
-          {...(onResolutionFailed !== undefined ? { onResolutionFailed } : {})}
-          onResolved={handleResolved}
-        />
+        <ScrolledIntoView key={approval.token}>
+          <InlineApprovalCard
+            approval={approval}
+            {...streaming}
+            {...(onResolutionStarted !== undefined ? { onResolutionStarted } : {})}
+            {...(onResolutionFailed !== undefined ? { onResolutionFailed } : {})}
+            onResolved={handleResolved}
+          />
+        </ScrolledIntoView>
       ))}
       {elicitations.map((item) => (
-        <ElicitationCard key={item.question.id} item={item} {...streaming} />
+        <ScrolledIntoView key={item.question.id}>
+          <ElicitationCard item={item} {...streaming} />
+        </ScrolledIntoView>
       ))}
       <p
         key={announcement.id}

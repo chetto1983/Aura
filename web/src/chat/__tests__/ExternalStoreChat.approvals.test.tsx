@@ -181,6 +181,18 @@ describe('ExternalStoreChat approval gate', () => {
     },
   );
 
+  it('draws the cards inside the thread scroll, not between it and the composer', async () => {
+    vi.stubGlobal('fetch', approvalsFetch([row('token-1', 'First decision')], []));
+    renderChat(<ExternalStoreChat threadId="c-1" />);
+
+    const cards = await screen.findByTestId('thread-approvals');
+    const composer = await screen.findByTestId('chat-composer');
+    const viewport = cards.parentElement?.closest('.overflow-y-auto');
+    expect(viewport).not.toBeNull();
+    expect(viewport?.contains(composer)).toBe(false);
+    expect(composer.getAttribute('aria-disabled')).toBe('true');
+  });
+
   it('renders ordered approvals before a locked composer and re-drives exactly once after the third answer', async () => {
     const pending = [
       row('token-1', 'First decision'),

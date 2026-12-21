@@ -491,6 +491,19 @@ export function ExternalStoreChat({
                     </>
                   )}
                 </ThreadPrimitive.Messages>
+
+                <ThreadApprovalCards
+                  approvals={threadApprovals.approvals}
+                  messageDrafts={messageDrafts}
+                  elicitations={elicitations.items}
+                  isStreaming={isRunning}
+                  onResolutionStarted={threadApprovals.onResolutionStarted}
+                  onResolutionFailed={threadApprovals.onResolutionFailed}
+                  onResolved={(resolution) => {
+                    setMessages((prev) => refuseDeclinedCall(prev, resolution));
+                    return threadApprovals.onResolved(resolution);
+                  }}
+                />
               </ThreadViewport>
 
               <CompactionStatus
@@ -508,18 +521,6 @@ export function ExternalStoreChat({
               ) : null}
               <SteerNotice notice={steer.notice} refusal={steer.refusal} />
 
-              <ThreadApprovalCards
-                approvals={threadApprovals.approvals}
-                messageDrafts={messageDrafts}
-                elicitations={elicitations.items}
-                isStreaming={isRunning}
-                onResolutionStarted={threadApprovals.onResolutionStarted}
-                onResolutionFailed={threadApprovals.onResolutionFailed}
-                onResolved={(resolution) => {
-                  setMessages((prev) => refuseDeclinedCall(prev, resolution));
-                  return threadApprovals.onResolved(resolution);
-                }}
-              />
               <Composer
                 inputRef={composerInputRef}
                 onInputAvailable={setComposerInput}

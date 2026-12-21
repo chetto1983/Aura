@@ -145,6 +145,38 @@ describe('ThreadApprovalCards active-thread presentation', () => {
     expect(calls[0]?.url).toContain('/api/approvals/t-1/resolve');
   });
 
+  it('does not scroll on its own: the thread scrolls, so a tall card is read at full height', () => {
+    vi.stubGlobal('fetch', stubResolve([]));
+    renderCards([approval({ token: 't-1', conversation_id: 'c-1' })]);
+
+    const region = screen.getByTestId('thread-approvals');
+    expect(region.className).not.toContain('overflow-y-auto');
+    expect(region.className).not.toContain('overscroll-contain');
+  });
+
+  it('brings a newly mounted card into view once, and not again on a re-render', () => {
+    vi.stubGlobal('fetch', stubResolve([]));
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+    const one = approval({ token: 't-1', conversation_id: 'c-1' });
+    const two = approval({ token: 't-2', conversation_id: 'c-1', question: 'Second' });
+    const { rerender } = renderCards([one]);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+
+    rerender(<ThreadApprovalCards approvals={[one]} isStreaming />);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+
+    rerender(<ThreadApprovalCards approvals={[one, two]} isStreaming />);
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    expect(scrollIntoView.mock.contexts[1]).toBe(
+      document.querySelector('[data-approval-token="t-2"]')?.parentElement,
+    );
+
+    rerender(<ThreadApprovalCards approvals={[two]} isStreaming />);
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    scrollIntoView.mockRestore();
+  });
+
   it('keeps the announcement region mounted when the approval list is empty', () => {
     vi.stubGlobal('fetch', stubResolve([]));
     renderCards([]);
