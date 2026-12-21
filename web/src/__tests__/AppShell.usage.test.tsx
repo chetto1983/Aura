@@ -14,8 +14,7 @@ const h = vi.hoisted(() => ({
   mounts: 0,
 }));
 
-// The slot's base panel is mounted on a desktop; these tests read the shell, not its fetches.
-vi.mock('../activity/ActivityPanel', () => ({ ActivityPanel: () => null }));
+vi.mock('../activity/ActivityPanel', () => import('@/test/activityPanelStub'));
 vi.mock('../onboarding/onboardingApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../onboarding/onboardingApi')>();
   return { ...actual, fetchOnboardingStatus: vi.fn() };

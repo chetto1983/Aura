@@ -62,6 +62,9 @@ export interface ActivitySnapshot {
   readonly days: readonly ActivityDay[];
 }
 
-export function fetchActivity(): Promise<ActivitySnapshot> {
-  return getJSON<ActivitySnapshot>(ACTIVITY_PATH);
+// The panel is the desktop base, so a payload without a list must show an empty panel, not blank
+// the cockpit.
+export async function fetchActivity(): Promise<ActivitySnapshot> {
+  const wire = await getJSON<Partial<ActivitySnapshot>>(ACTIVITY_PATH);
+  return { timeZone: wire.timeZone ?? 'UTC', upcoming: wire.upcoming ?? [], days: wire.days ?? [] };
 }

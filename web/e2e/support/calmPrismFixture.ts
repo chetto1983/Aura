@@ -212,6 +212,12 @@ async function installShellRoutes(page: Page) {
   // The shell polls the appliance updater on mount; unmocked, the real daemon answers this
   // unauthenticated page 401 whenever the poll lands before the health check.
   await page.route('**/api/system/update', (route) => json(route, { managed: false }));
+  // The desktop shell opens the Activity panel as its base: its snapshot and its pending drafts
+  // are read on every load, and unmocked they answer 401 from the real daemon.
+  await page.route('**/api/activity', (route) =>
+    json(route, { timeZone: 'UTC', upcoming: [], days: [] }),
+  );
+  await page.route('**/api/message-drafts/pending', (route) => json(route, []));
   await page.route('**/api/composer/skills', (route) => json(route, { skills: [] }));
   await page.route('**/api/composer/reasoning-capabilities', (route) =>
     json(route, { levels: ['auto', 'off'], default: 'auto', detected: false }),

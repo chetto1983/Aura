@@ -4,9 +4,11 @@ import { usePinKeeper } from './usePinKeeper';
 import type { CloseIntent, SurfaceRestore } from './useSurfaceRestore';
 
 // The slot after the chat holds one tenant at a time: the artifact list, the activity, a worker,
-// the agent's browser or one HTML artifact. The last one opened replaces the one before. On a desktop the
-// activity is the base: shown whenever nothing else is held, unless the person collapsed it. A phone has
-// no base, so the chat is never covered on load. The panel ids are dynamic (no layout-key bump): react-resizable-panels namespaces the saved layout per panel-id set.
+// the agent's browser or one HTML artifact. The last one opened replaces the one before.
+// On a desktop the activity is the base: shown whenever nothing else is held, unless the person
+// collapsed it. A phone has no base, so the chat is never covered on load.
+// The panel ids are dynamic (no layout-key bump): react-resizable-panels namespaces the saved
+// layout per panel-id set.
 
 export type SidePanelTenant =
   | { readonly kind: 'list' }
