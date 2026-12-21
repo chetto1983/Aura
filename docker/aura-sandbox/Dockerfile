@@ -157,8 +157,9 @@ RUN python3 -m pip install --no-cache-dir -r /tmp/requirements.txt \
 RUN mkdir -p /workspace /root/.cache/uv /root/.npm /root/.cache/pip
 
 COPY internal/skills/embed/web-artifacts-builder/scripts/init-artifact.sh internal/skills/embed/web-artifacts-builder/scripts/shadcn-components.tar.gz /opt/aura-artifact-bootstrap/
-# pnpm 12.29.0 bundles undici 7.30.5 and tar 8.1.5, so none of the node-tar advisories npm still
-# carries reach pnpm (Trivy 0.77.0, 2026-12-16). html-inline 1.2.0
+# pnpm 12.30.1 bundles undici 7.30.5 and tar 8.1.9, so none of the node-tar advisories npm still
+# carries reach pnpm (bundled versions measured from the npm tarball, 2026-12-21; Trivy 0.77.0,
+# 2026-12-16, for 12.29.0). html-inline 1.2.0
 # pulls minimist 1.1.3 and 0.0.10, both CVE-2021-44906 (CRITICAL). The override in the template's
 # pnpm-workspace.yaml resolves both to 1.2.8, and every project init-artifact.sh copies from the
 # template keeps it. Measured on 2026-10-24 in node:24-bookworm-slim: html-inline still runs.
@@ -169,7 +170,7 @@ COPY internal/skills/embed/web-artifacts-builder/scripts/init-artifact.sh intern
 # create-vite's react-ts template asks for typescript ~7.0.2, whose native tsc Microsoft built
 # with Go 1.26.4 (the 15 accepted Trivy findings, plus 4 new HIGH in the 2026-12-21 weekly scan,
 # issue #398); 7.1.2's tsc is built with Go 1.27.5, so the template is moved to ~7.1.2 here.
-RUN npm install -g pnpm@12.29.0 \
+RUN npm install -g pnpm@12.30.1 \
     && mkdir -p /opt/aura-artifacts \
     && cd /opt/aura-artifacts \
     && bash /opt/aura-artifact-bootstrap/init-artifact.sh template \
