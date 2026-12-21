@@ -67,6 +67,19 @@ describe('PanelHead', () => {
     expect(screen.queryByText(/ti aspett/)).toBeNull();
   });
 
+  it('seats the state line in the text column beside the disc, not under it', () => {
+    serve(snapshot());
+    renderHead();
+    const disc = document.querySelector('.aura-presence__disc');
+    const line = document.querySelector('.aura-presence__line');
+    expect(screen.getByTestId('agent-presence')).toHaveAttribute('data-variant', 'panel');
+    expect(disc?.parentElement).toBe(line?.parentElement);
+    expect(disc?.parentElement?.parentElement?.className).toContain(
+      'grid-cols-[auto_minmax(0,1fr)_auto]',
+    );
+    expect(screen.getByRole('heading', { name: 'Attività' }).className).toContain('col-start-2');
+  });
+
   it('closes through its button', () => {
     serve(snapshot());
     const onClose = renderHead();

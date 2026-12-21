@@ -78,17 +78,24 @@
   }
 }
 
-/* At the head of the Activity panel (PanelHead.tsx) the presence is its own column: a larger
-   disc with its line under it, outside the controls' grid. */
-.aura-presence[data-variant='panel'] {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
-  min-inline-size: 0;
-  max-inline-size: 6rem;
-}
-
+/* At the head of the Activity panel (PanelHead.tsx) the presence takes part in the head's grid:
+   the larger disc spans the left column and the state line sits in the text column, under the
+   title and the count, wrapping instead of truncating so the state words are always whole. */
 .aura-presence[data-variant='panel'] .aura-presence__disc {
   --aura-loop-size: 4.5rem;
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  align-self: center;
+}
+
+.aura-presence[data-variant='panel'] .aura-presence__line {
+  grid-column: 2;
+  grid-row: 3;
+  justify-self: start;
+}
+
+.aura-presence[data-variant='panel'] .aura-presence__line span {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
 }

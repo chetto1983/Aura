@@ -5,31 +5,30 @@ import { usePendingDecisions } from './usePendingDecisions';
 import { Button } from '@/components/ui/button';
 
 // The Activity panel's head: Aura's presence while the panel shows (the chat's controls give the
-// disc up meanwhile), the title, and one line when decisions wait for the person.
+// disc up meanwhile), the title, a line when decisions wait for the person, then Aura's state, one
+// grid: the disc on the left, the words in the middle column, the close button on the right.
 
 export function PanelHead({ onClose }: { readonly onClose: () => void }) {
   const { t } = useTranslation();
   const { count } = usePendingDecisions();
   return (
-    <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3">
+    <header className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-border px-4 py-3">
       <AgentPresence variant="panel" />
-      <div className="min-w-0 flex-1">
-        <h2 className="font-display text-[1.125rem] font-semibold text-text">
-          {t('activity.title')}
-        </h2>
-        {count > 0 ? (
-          <p aria-live="polite" className="text-[0.8125rem] text-text-muted">
-            {t('activity.pendingCount', { count })}
-          </p>
-        ) : null}
-      </div>
+      <h2 className="col-start-2 row-start-1 font-display text-[1.125rem] font-semibold text-text">
+        {t('activity.title')}
+      </h2>
+      {count > 0 ? (
+        <p aria-live="polite" className="col-start-2 row-start-2 text-[0.8125rem] text-text-muted">
+          {t('activity.pendingCount', { count })}
+        </p>
+      ) : null}
       <Button
         type="button"
         variant="ghost"
         size="icon"
         aria-label={t('activity.close')}
         onClick={onClose}
-        className="shrink-0 text-text-muted hover:bg-surface-2 hover:text-text"
+        className="col-start-3 row-start-1 shrink-0 text-text-muted hover:bg-surface-2 hover:text-text"
       >
         <X data-icon="icon" aria-hidden="true" focusable="false" />
       </Button>
