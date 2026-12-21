@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"time"
 
 	jwtservices "github.com/Authula/authula/plugins/jwt/services"
@@ -86,10 +87,7 @@ func (s *mcpTokenService) ValidateRefreshToken(ctx context.Context, token string
 	if err != nil {
 		return nil, fmt.Errorf("webauth: verify MCP refresh token: %w", err)
 	}
-	claims := make(map[string]any)
-	for name, value := range parsed.Claims() {
-		claims[name] = value
-	}
+	claims := maps.Collect(parsed.Claims())
 	// Refresh tokens minted before amendment #212 carry the resource only in `aud`, which
 	// Authula drops before GenerateUserToken. Without this they would all fail their next
 	// refresh and every browser-authorized grant would need a new sign-in. They expire with
