@@ -302,3 +302,38 @@ In the operator's Chrome, the cockpit's Posta tab (Gofer framed at `/MailClient/
 - A phone-width Posta, and the Calendar and Contacts pages.
 - The `storage` event across two cockpit tabs: only the same tab's frame was watched.
 - The other six locales' strings, which nobody fluent has read.
+
+## After the plan: a scheduled message is dated when it goes out (2026-12-21)
+
+The live runs found that a message scheduled through Gofer reached its recipient dated when it was
+scheduled. Gofer builds a scheduled message's MIME when it is scheduled and sends it unchanged, so
+the Date header said 17:20 for a message sent at 17:25. The upstream bug, not the fork's.
+
+### Build
+
+- Fork commit bcc121c3 sets the message's date to the scheduled time before it is queued, as Gmail
+  and Outlook date a scheduled message. The queued snapshot carries the same date, which files the
+  Sent copy, and a retry already keeps the snapshot's date. One path serves both the web app and
+  the MCP `send_message` with `send_at` (it posts to `/compose/schedule`).
+- `TestScheduledMailIsDatedWhenItGoesOut` failed before the change (queued Date = the scheduling
+  instant) and passes after; the handler's other scheduled tests and the two e2e scheduled-compose
+  tests pass with `-race`.
+- Tag v0.28.0-aura.5 (`sha256:8d033813…`). Offered upstream as cristianadrielbraun/gofer#283.
+
+### How it ran
+
+- On the lab VM aura-gofer was swapped alone to aura.5 (aura on `aura:lab-92a476cf7`, then
+  `aura:lab-fcf274ae1`, redeployed by the parallel session with `--no-deps`).
+- At 22:12 the cockpit asked Aura to schedule an `[aura-misura]` message from the operator's Gmail
+  account to the operator's Microsoft address for 22:20. Aura called `mail__send_message` with
+  `send_at` 22:20+01:00; the approval card showed account, from, to, subject, body and `send_at`,
+  and the agent approved it once ("Approva una volta"). Posta's Programmati folder held it.
+- At 22:20 it arrived in the Microsoft inbox, and Posta lists it at 22:20, not 22:12.
+
+### What this does not prove
+
+- The Date header was read through Posta's list, not from the raw message at the recipient.
+- A scheduled send that failed and was retried, and one rescheduled to a new time: covered by
+  the code path (the retry keeps the snapshot's date, a new schedule builds a new one), not live.
+- The turn that scheduled the message ended "run cancelled" when the parallel session redeployed
+  aura; the queued send was already in Gofer and was not affected.
