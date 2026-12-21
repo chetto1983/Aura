@@ -15,16 +15,10 @@
 #   of the CRM backend replaces it (3.17.1 renamed custom fields to custom attributes in the API, MCP
 #   and tables, with no alias). Trivy's weekly scan still covers its image.
 # whatsapp-upstream: the parent of chetto1983/whatsapp-mcp, unmoved since 2025-07-13.
-# whatsmeow: what that fork's whatsapp-bridge/go.mod pins (v0.0.0-20261208180039-2e604102efac, fork 0.3.4).
-#   Reviewed through 2e60410 (2026-12-09): 3 additive commits taken, none touching an API the bridge calls.
-#   Then through c9d56b9 (2026-12-09): one commit, UnwrapRaw now unwraps a BotForwardedMessage, so
-#   such a message reaches the bridge with its inner content; the bridge reads no unwrap flag. Not
-#   taken yet: the fork still pins 2e60410 and gets it on its next bump.
-#   Then through 46e3a36 (2026-12-15, issue #374): one commit, FetchStickerPack now query-escapes the
-#   pack id; the bridge never calls FetchStickerPack.
-#   Then through 6986d87 (2026-12-16, issue #398): four commits, the binary decoder reads nibble 12
-#   as a colon, a dependency and proto refresh, and pair-code refresh_code notifications. None is a
-#   security fix; the fork takes them on its next bump.
+# whatsmeow: what that fork's whatsapp-bridge/go.mod pins (v0.0.0-20261221172530-a05cc9d48b9a, fork 0.3.6),
+#   the head of whatsmeow's main on 2026-12-21, so every commit reviewed before is in it. The last
+#   two after 6986d87: the sqlstore deletes only its own old buffered event hashes, and scheduled
+#   messages get metadata and decryption. The bridge's build, vet and race tests pass on it.
 # llama.cpp: the release compose pins by tag and index digest (v1.1.1 is build b12977, commit
 #   1579b025). To move it, follow docs/dependency-updates.md.
 #   v1.2.0 reviewed on 2026-12-21 (issue #398) and not taken: no security fix (server service mode,
@@ -43,7 +37,7 @@
 #   is rebuilt daily, so Dependabot's digest PRs carry no source change; a move of main is a change
 #   to the script that holds the Docker socket, and it is read before the pin moves with it.
 whatsapp-upstream	lharries/whatsapp-mcp	commit	main	7d6a06dcdce1f01dfb24f60e1030d5efba9f3b88	-	-
-whatsmeow	tulir/whatsmeow	commit	main	6986d8707c02e6ddda2962e6acc32cfe9d84243f	-	-
+whatsmeow	tulir/whatsmeow	commit	main	a05cc9d48b9a3d75027eacd4715677ccc2ed9d1a	-	-
 llama.cpp	ggml-org/llama.cpp	release	-	v1.2.0	-	-
 gofer-upstream	cristianadrielbraun/gofer	commit	master	36d7643fac91df11a9549f8df376a60dbcf82a0c	-	-
 autoheal	willfarrell/docker-autoheal	commit	main	f535158fbafcc34b2329249b5eaa1f3224cf9a32	-	-
