@@ -257,3 +257,48 @@ Sent) to Trash and then delete them for good, approving the cards themselves.
 - A move to Trash through `mail__delete_messages` raises a card, because the whole tool is
   annotated destructive for its permanent mode; `mail__move_messages` to Trash raises none. The
   agent chose the gated one. Not fixed.
+
+## Task 6: Posta wears the cockpit's look, light and dark (2026-12-21)
+
+### Build under test
+
+- Gofer fork `aura`: 1e36462a (the `aura` style, managed-mode default, `aura-mode.js`), 10492a5b
+  (`aura.theme` read exactly as the cockpit reads it: absent or unrecognised means dark), 6c3f22ee
+  (the Italian card said "cabina"). Tags v0.28.0-aura.3, then v0.28.0-aura.4
+  (`sha256:912e5548…`), swapped onto the lab VM's `aura-gofer` container.
+- The fork was 0 commits behind upstream master 36d7643f before the task.
+
+### How it ran
+
+In the operator's Chrome, the cockpit's Posta tab (Gofer framed at `/MailClient/`):
+
+- After the swap and a reload of the frame, its head loads `/MailClient/assets/js/aura-mode.js`, so
+  Gofer sees itself in managed mode.
+- The page still showed `data-theme="custom"`: the operator had saved a Custom theme in Gofer, and a
+  person's own choice wins over the managed default, by design. Posta's Impostazioni → Aspetto
+  offers the Aura card; picking it set `data-theme="aura"`. The Custom theme stays saved.
+- Dark: Posta's `--background` is `#101214`, the cockpit's body background `rgb(16, 18, 20)`.
+- The cockpit's sun button turned the cockpit light and Posta repainted light with no reload; the
+  moon button turned both dark again.
+- A GitHub notification opened in the reading pane, the empty composer ("Scrivi", closed without
+  typing) and Impostazioni → Account were read in both modes: all text legible.
+- On aura.4 the card reads "I colori del cockpit di Aura, chiari o scuri".
+- The cockpit was left dark, as found.
+
+### Findings
+
+- Gofer's `--primary` takes the cockpit's ring blue, not its accent token: the accent is a pale chip
+  in light and a navy in dark, unreadable as the link and active-label colour Gofer gives
+  `--primary`. Links and the Scrivi button read well in both modes.
+- A message body keeps Gofer's own per-message Scuro/Chiaro switch: in dark mode a mail can show on
+  a white page when that switch says Chiaro. That is Gofer's reader, not the style.
+- Posta's own Chiaro/Scuro buttons in Impostazioni → Aspetto have no visible effect under the Aura
+  style, because the cockpit's choice always wins. Left as is.
+
+### What this does not prove
+
+- A new identity's first visit: the managed default was checked by the fork's tests, not live,
+  because the operator's identity already had a saved style.
+- A phone-width Posta, and the Calendar and Contacts pages.
+- The `storage` event across two cockpit tabs: only the same tab's frame was watched.
+- The other six locales' strings, which nobody fluent has read.

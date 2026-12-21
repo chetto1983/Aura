@@ -690,21 +690,21 @@ The skill today loads `select:board,calendar__get_calendar_events,calendar__get_
 `policy.ThemeStyle`'s choices; in managed mode the default style is `aura` and the page follows
 `localStorage["aura.theme"]` (`light` or `dark`) at load and on `storage` events.
 
-- [ ] **Step 0: Fork alignment,** as in Task 1.
-- [ ] **Step 1: Fork, failing tests.**
+- [x] **Step 0: Fork alignment,** as in Task 1.
+- [x] **Step 1: Fork, failing tests.**
   - `TestManagedModeDefaultsToAuraStyle`: a managed fixture's first page renders with
     `data-theme="aura"`; a person who chose `classic` keeps `classic`.
   - `TestStandaloneDefaultStyleUnchanged`: with no edge issuer the default stays `classic`.
   - `TestAuraStyleCoversEveryToken`: every CSS variable `classic.css` sets, in light and in dark, is
     set by `aura.css` too.
-- [ ] **Step 2: Run** them in WSL with `-run`. Expected: FAIL.
-- [ ] **Step 3: Fork, implement.** Copy the token values from Aura's `web/src/styles/shadcn.css`
+- [x] **Step 2: Run** them in WSL with `-run`. Expected: FAIL.
+- [x] **Step 3: Fork, implement.** Copy the token values from Aura's `web/src/styles/shadcn.css`
   (light and dark) into `aura.css`, by token name; a token Gofer has and the cockpit lacks takes the
   nearest cockpit token, named in a comment. The mode script runs before first paint (no flash),
   reads `aura.theme` only in managed mode, and ignores any other value. Run Step 2 and expect PASS,
   with no full-suite run. Commit. Controller: tag the next `v0.27.0-aura.N`, pin it in `compose.yaml`
   with `make payload-manifest`, push.
-- [ ] **Step 4: Live, in the operator's Chrome.**
+- [x] **Step 4: Live, in the operator's Chrome.**
   1. After the update, Posta in the cockpit has the cockpit's colours: screenshots of the cockpit and
      of Posta side by side, light and dark.
   2. Toggle the cockpit's mode: Posta repaints without a reload.
