@@ -81,3 +81,48 @@ Spec: `docs/superpowers/specs/2026-12-21-cockpit-shell-muse-layout-design.md`.
 - **The two-line clamp.** A title long enough to wrap was not seen live; it rests on the CSS class and the unit test.
 - **An `ask_user` question.** It has no `tool_approvals` row, so its row keeps the question, clamped to two lines. It was not raised live.
 - **Another identity.** It was not driven. The titles read is scoped by identity, and the integration test covers two.
+
+## Task 2: the panel's head (2026-12-21)
+
+**Build.**
+- Commits:
+  - `bde442a6e`: the head;
+  - `ee43991da`: the drawer's single head, and the controls-row placeholder;
+  - `5f7ef913f`: one rule sizes the disc and its placeholder;
+  - `fcf274ae1`: the head's state line gets its full width.
+- Deployed with `scripts/lab_vm_deploy.sh aura` three times:
+  - `aura:lab-ee43991da`;
+  - `aura:lab-92a476cf7`, which also carried the peer commit `92a476cf7`, a Telegram change outside the cockpit;
+  - `aura:lab-fcf274ae1`.
+- Every deploy was `--no-deps`. The peer's `aura-gofer` stayed on `0.28.0-aura.5`.
+- Driven through the operator's signed-in cockpit at `https://192.168.101.158/`, with Claude in Chrome. Desktop window, about 1568 px wide; root font size 15.5 px.
+
+**What the live runs found, and fixed before closing.**
+1. **The controls row jumped when the panel opened.** On `ee43991da` it measured 90.6 px closed and 83.3 px open, and the voice, share and artifacts buttons moved 3 px.
+   - Cause: the placeholder was a 3.5rem estimate, while the real disc box measured 61.5 px, because of the button's inline strut.
+   - Fixed in `5f7ef913f`. On `92a476cf7` the row measured 83.3 px with the panel closed, open, and with a card pending, and the buttons stayed at top 83.5 px.
+2. **The head's state line was clipped.** With the line under the disc, the waiting state read "• Aspetto la tua…".
+   - Fixed in `fcf274ae1`: the head is one grid, with the disc on the left and the title, count and state line stacked beside it.
+   - Seen live: "Sto lavorando… 1 s", then "1 decisione ti aspetta" with "Aspetto la tua approvazione" under it, both whole.
+3. **The drawer had two heads.** The operator asked for this pre-existing double title to be fixed and not left behind; `ee43991da` fixes it.
+   - The cockpit was loaded in an 800 px iframe on the same origin, since Chrome refused to resize the window.
+   - The drawer showed one head, one `h2` "Attività" and one close button, and focus landed on the close button.
+
+**What was seen.**
+1. With the panel open on an empty chat, the head showed the disc idle ("Aura"), and the controls had no disc.
+2. A turn asking for a mail to the operator's own address:
+   - the panel's presence went `working`, then `awaiting-approval`;
+   - the head read "1 decisione ti aspetta".
+3. Closing the panel put the disc back in the controls, still `awaiting-approval`. Its click reopened the panel.
+4. Declining the card cleared the count, and the disc went back to idle.
+
+**Cards the agent decided:** two `mail__send_message` approvals to the operator's own address, all declined, nothing sent. Their subjects:
+- `[aura-misura] testata pannello`;
+- `[aura-misura] riga di stato`.
+
+  On the first, one click missed after the viewport changed; the card stayed pending and was declined on the next click.
+
+**What this does not prove.**
+- **A real narrow window or a phone.** The drawer was seen in an iframe, not in a narrow window or on a phone.
+- **A panel narrower than its default width.** The state line wraps there, and the head grows; this was not seen.
+- **Another identity.** It was not driven.
