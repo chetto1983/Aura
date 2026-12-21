@@ -54,3 +54,30 @@ Spec: `docs/superpowers/specs/2026-12-21-cockpit-shell-muse-layout-design.md`.
 - **The cap.** It counts every pending pause (`parseApprovalsLimit`, default 100), approvals and questions included, sorted by priority. With more than 100 pauses pending, some drafts may not be listed.
 - **A phone or a drawer-width window.** Row clicks were not checked there.
 - **An MCP elicitation form.** It is not stored, so it is never in Da decidere, by design.
+
+## Task 1b: a pending row in the tool's own words (2026-12-21)
+
+**Build.**
+- Commits `c47216e87` and `ff62a2501`, deployed as `aura:lab-ff62a2501` with `scripts/lab_vm_deploy.sh aura`.
+  - `aura-migrate` exited 0, and the container was healthy.
+- Driven through the operator's signed-in cockpit at `https://192.168.101.158/`, with Claude in Chrome. Desktop window, 1568 px wide.
+
+**What was seen.**
+1. In a new chat, "Invio email di prova con titolo corto", Aura was asked for a mail to the operator's own address, subject `[aura-misura] riga corta`. It raised the gateway card "Approvazione richiesta" for `mail__send_message`.
+   - The card still showed every value: to, subject and body.
+2. A second, empty chat. The Approvazioni tab of the panel showed **Da decidere** with one row:
+   - first line: "Send a message · a dvdmarchetto@gmail.com";
+   - second line: the conversation title "Invio email di prova con titolo corto".
+
+   The row now reads like the history rows below it. Before this task it was a dozen lines.
+3. Clicking the row opened the card's conversation with the card in it.
+4. **Declining.** The card was declined. Aura replied that nothing was sent. Da decidere emptied at once, and Oggi gained "Send a message · a dvdmarchetto@gmail.com — Rifiutata, 21:42".
+
+**Cards the agent decided:** one, declined, nothing sent: the `mail__send_message` approval to the operator's own address.
+
+**Seen, not changed.** The title is the tool's own words, as its server declares them ("Send a message"), so in the Italian cockpit it stays English. The history row has shown the same since 0186.
+
+**What this does not prove.**
+- **The two-line clamp.** A title long enough to wrap was not seen live; it rests on the CSS class and the unit test.
+- **An `ask_user` question.** It has no `tool_approvals` row, so its row keeps the question, clamped to two lines. It was not raised live.
+- **Another identity.** It was not driven. The titles read is scoped by identity, and the integration test covers two.
