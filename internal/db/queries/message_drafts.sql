@@ -22,6 +22,11 @@ SELECT * FROM aura.message_drafts
 WHERE identity_id = $1 AND conversation_id = $2 AND status = 'pending' AND expires_at > now()
 ORDER BY created_at, id;
 
+-- name: ListPendingMessageDraftsForIdentity :many
+SELECT * FROM aura.message_drafts
+WHERE identity_id = $1 AND status = 'pending' AND expires_at > now()
+ORDER BY created_at, id;
+
 -- name: ClaimMessageDraftSend :one
 UPDATE aura.message_drafts
 SET status = 'dispatching', effective_args = sqlc.arg(effective_args),

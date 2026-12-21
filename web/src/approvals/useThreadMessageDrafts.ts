@@ -29,11 +29,11 @@ export interface ResolveMessageDraft {
 
 export const MESSAGE_DRAFTS_KEY = 'message-drafts';
 
-async function fetchMessageDrafts(threadId: string): Promise<MessageDraft[]> {
-  const response = await fetch(
-    `/api/message-drafts?conversation_id=${encodeURIComponent(threadId)}`,
-    { credentials: 'same-origin', headers: { Accept: 'application/json' } },
-  );
+export async function fetchMessageDrafts(url: string): Promise<MessageDraft[]> {
+  const response = await fetch(url, {
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+  });
   if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
   const data: unknown = await response.json();
   return Array.isArray(data) ? (data as MessageDraft[]) : [];
@@ -64,7 +64,8 @@ export function useThreadMessageDrafts(
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: [MESSAGE_DRAFTS_KEY, threadId],
-    queryFn: () => fetchMessageDrafts(threadId),
+    queryFn: () =>
+      fetchMessageDrafts(`/api/message-drafts?conversation_id=${encodeURIComponent(threadId)}`),
     enabled: threadId.length > 0,
     refetchInterval: 3000,
     retry: false,

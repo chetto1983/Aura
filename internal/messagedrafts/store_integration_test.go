@@ -280,3 +280,64 @@ WHERE id=$1`, draft.ID)
 		t.Fatalf("claim of a retired email draft = %v, want ErrInvalidArgs", err)
 	}
 }
+
+func TestListPendingForIdentity_OwnDraftsAcrossConversations(t *testing.T) {
+	pool := draftTestPool(t)
+	store := NewStore(pool)
+	ctx := context.Background()
+	create := func(owner, conversation, call string) Draft {
+		t.Helper()
+		draft, err := store.Create(ctx, DraftInput{
+			IdentityID: owner, ConversationID: conversation, ToolCallID: call,
+			Target: whatsAppTarget, RegisteredToolName: "whatsapp__send_message",
+			OriginalArgs: json.RawMessage(`{"recipient":"12345","message":"Ciao è ` + call + `"}`),
+			ExpiresAt:    time.Now().Add(time.Hour),
+		})
+		if err != nil {
+			t.Fatalf("create %s: %v", call, err)
+		}
+		return draft
+	}
+	owners := []string{draftTestIdentity(t, pool), draftTestIdentity(t, pool)}
+	want := map[string][]string{}
+	for _, owner := range owners {
+		first := create(owner, "conversation-a-"+owner, "call-a")
+		second := create(owner, "conversation-b-"+owner, "call-b")
+		want[owner] = []string{first.ID, second.ID}
+		expired := create(owner, "conversation-a-"+owner, "call-expired")
+		err := db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `UPDATE aura.message_drafts SET expires_at=now()-interval '1 second' WHERE id=$1`, expired.ID)
+			return err
+		})
+		if err != nil {
+			t.Fatalf("expire draft fixture: %v", err)
+		}
+		declined := create(owner, "conversation-b-"+owner, "call-declined")
+		if _, err := store.Decline(ctx, owner, declined.ID); err != nil {
+			t.Fatalf("decline: %v", err)
+		}
+	}
+	for _, owner := range owners {
+		drafts, err := store.ListPendingForIdentity(ctx, owner)
+		if err != nil {
+			t.Fatalf("list pending for identity: %v", err)
+		}
+		got := make([]string, 0, len(drafts))
+		for _, draft := range drafts {
+			got = append(got, draft.ID)
+			if draft.IdentityID != owner || draft.Status != StatusPending {
+				t.Fatalf("listed draft %+v for owner %s", draft, owner)
+			}
+			var args map[string]string
+			if err := json.Unmarshal(draft.OriginalArgs, &args); err != nil || args["message"] != "Ciao è "+draft.ToolCallID {
+				t.Fatalf("arguments did not survive the round trip: %s, %v", draft.OriginalArgs, err)
+			}
+		}
+		if fmt.Sprint(got) != fmt.Sprint(want[owner]) {
+			t.Fatalf("owner %s listed %v, want %v", owner, got, want[owner])
+		}
+	}
+	if _, err := store.ListPendingForIdentity(ctx, "not-a-uuid"); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("unparseable owner = %v, want ErrUnavailable", err)
+	}
+}

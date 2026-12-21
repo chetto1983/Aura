@@ -18,6 +18,11 @@ type messageDraftRunner interface {
 	ResolveMessageDraft(context.Context, string, string, json.RawMessage) (runner.MessageDraftResolution, error)
 }
 
+// pendingDraftLister is the cross-conversation review read; a runner without it answers 503.
+type pendingDraftLister interface {
+	ListPendingMessageDraftsForIdentity(ctx context.Context, limit int) ([]messagedrafts.Draft, error)
+}
+
 type messageDraftItem struct {
 	ID             string               `json:"id"`
 	ConversationID string               `json:"conversation_id"`
@@ -63,6 +68,7 @@ func reviewMessageArgs(raw json.RawMessage) json.RawMessage {
 
 func (s *Server) registerMessageDraftRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/message-drafts", s.handleListMessageDrafts)
+	mux.HandleFunc("GET /api/message-drafts/pending", s.handleListPendingMessageDrafts)
 	mux.HandleFunc("POST /api/message-drafts/{id}/resolve", s.handleResolveMessageDraft)
 }
 
@@ -87,6 +93,29 @@ func (s *Server) handleListMessageDrafts(w http.ResponseWriter, r *http.Request)
 		http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
 		return
 	}
+	writeMessageDrafts(w, drafts)
+}
+
+// handleListPendingMessageDrafts answers the caller's drafts waiting for review in every
+// conversation, capped by the pauses read like GET /api/approvals.
+func (s *Server) handleListPendingMessageDrafts(w http.ResponseWriter, r *http.Request) {
+	service, ok := s.run.(pendingDraftLister)
+	if !ok {
+		http.Error(w, "message review unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	drafts, err := service.ListPendingMessageDraftsForIdentity(scopedCtx(r.Context()), parseApprovalsLimit(r.URL.Query().Get("limit")))
+	switch {
+	case errors.Is(err, messagedrafts.ErrUnavailable):
+		http.Error(w, "message review unavailable", http.StatusServiceUnavailable)
+	case err != nil:
+		http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
+	default:
+		writeMessageDrafts(w, drafts)
+	}
+}
+
+func writeMessageDrafts(w http.ResponseWriter, drafts []messagedrafts.Draft) {
 	items := make([]messageDraftItem, 0, len(drafts))
 	for _, draft := range drafts {
 		items = append(items, projectMessageDraft(draft))

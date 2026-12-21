@@ -121,6 +121,7 @@ func newServeHandler(aguiHandler http.Handler, auth agui.AuthDeps, authulaProvid
 	mux.Handle(approvalsResolveRoute, agui.RequireCapability(aguiHandler, auth, agentRunCapability))
 	mux.Handle(approvalsListRoute, aguiHandler)
 	mux.Handle("/api/message-drafts", aguiHandler)
+	mux.Handle(messageDraftsPendingRoute, aguiHandler)
 	mux.Handle("POST /api/message-drafts/{id}/resolve", agui.RequireCapability(aguiHandler, auth, agentRunCapability))
 	mux.Handle(activityRoute, aguiHandler)
 	mux.Handle(approvalGrantsRoute, aguiHandler)

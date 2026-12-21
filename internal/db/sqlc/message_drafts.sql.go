@@ -670,6 +670,55 @@ func (q *Queries) ListPendingMessageDrafts(ctx context.Context, arg ListPendingM
 	return items, nil
 }
 
+const listPendingMessageDraftsForIdentity = `-- name: ListPendingMessageDraftsForIdentity :many
+SELECT id, identity_id, conversation_id, tool_call_id, recipe, tool_name, registered_tool_name, action, original_args, original_fingerprint, effective_args, effective_fingerprint, status, outcome_code, expires_at, dispatch_started_at, resolved_at, created_at, updated_at, scheduled_task_id, send_at, sender_address FROM aura.message_drafts
+WHERE identity_id = $1 AND status = 'pending' AND expires_at > now()
+ORDER BY created_at, id
+`
+
+func (q *Queries) ListPendingMessageDraftsForIdentity(ctx context.Context, identityID pgtype.UUID) ([]AuraMessageDrafts, error) {
+	rows, err := q.db.Query(ctx, listPendingMessageDraftsForIdentity, identityID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AuraMessageDrafts{}
+	for rows.Next() {
+		var i AuraMessageDrafts
+		if err := rows.Scan(
+			&i.ID,
+			&i.IdentityID,
+			&i.ConversationID,
+			&i.ToolCallID,
+			&i.Recipe,
+			&i.ToolName,
+			&i.RegisteredToolName,
+			&i.Action,
+			&i.OriginalArgs,
+			&i.OriginalFingerprint,
+			&i.EffectiveArgs,
+			&i.EffectiveFingerprint,
+			&i.Status,
+			&i.OutcomeCode,
+			&i.ExpiresAt,
+			&i.DispatchStartedAt,
+			&i.ResolvedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ScheduledTaskID,
+			&i.SendAt,
+			&i.SenderAddress,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markAbandonedMessageDraftDispatchesUncertain = `-- name: MarkAbandonedMessageDraftDispatchesUncertain :many
 UPDATE aura.message_drafts
 SET status = 'uncertain', outcome_code = 'interrupted',

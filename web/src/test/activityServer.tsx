@@ -5,10 +5,13 @@ import { vi } from 'vitest';
 import { ActivityPanel } from '../activity/ActivityPanel';
 import type { ActivityRow, ActivitySnapshot } from '../activity/activityApi';
 import type { ApprovalGrant } from '../approvals/useApprovalGrants';
+import type { Approval } from '../approvals/useApprovals';
+import type { MessageDraft } from '../approvals/useThreadMessageDrafts';
 import type { SchedulerTask } from '../governance/governanceApi';
 
-// A fake of the Activity panel's three endpoints at the fetch boundary (/api/activity, the grants
-// list and the revoke), so the panel's tests run through the real API modules and hooks.
+// A fake of the Activity panel's endpoints at the fetch boundary (/api/activity, the grants list and
+// its revoke, the pending approvals and drafts), so the panel's tests run through the real API
+// modules and hooks.
 
 export const TASK: SchedulerTask = {
   ID: 't1',
@@ -101,8 +104,8 @@ export function urlOf(input: RequestInfo | URL): string {
 }
 
 /**
- * Answers the panel's three endpoints; revoke answers with revokeStatus once `revoked` settles,
- * and the grants list with grantsStatus.
+ * Answers the panel's endpoints: the activity snapshot, the grants list (with grantsStatus) and its
+ * revoke (with revokeStatus once `revoked` settles), and the pending approvals and drafts.
  */
 export function serve(
   body: ActivitySnapshot,
@@ -111,11 +114,19 @@ export function serve(
     grantsStatus = 200,
     revokeStatus = 200,
     revoked = Promise.resolve(),
+    approvals = [],
+    approvalsStatus = 200,
+    drafts = [],
+    draftsStatus = 200,
   }: {
     grants?: ApprovalGrant[];
     grantsStatus?: number;
     revokeStatus?: number;
     revoked?: Promise<void>;
+    approvals?: Approval[];
+    approvalsStatus?: number;
+    drafts?: MessageDraft[];
+    draftsStatus?: number;
   } = {},
 ) {
   const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
@@ -124,6 +135,10 @@ export function serve(
       return revoked.then(() => json({ revoked: true }, revokeStatus));
     }
     if (url.endsWith('/api/approvals/grants')) return Promise.resolve(json(grants, grantsStatus));
+    if (url.endsWith('/api/approvals')) return Promise.resolve(json(approvals, approvalsStatus));
+    if (url.endsWith('/api/message-drafts/pending')) {
+      return Promise.resolve(json(drafts, draftsStatus));
+    }
     return Promise.resolve(json(body));
   });
   vi.stubGlobal('fetch', fetchMock);

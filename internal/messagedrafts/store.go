@@ -287,17 +287,40 @@ func (s *Store) ListPending(ctx context.Context, ownerID, conversationID string)
 		if readErr != nil {
 			return readErr
 		}
-		drafts = make([]Draft, 0, len(rows))
-		for _, row := range rows {
-			draft, mapErr := draftFromRow(row)
-			if mapErr != nil {
-				return mapErr
-			}
-			drafts = append(drafts, draft)
-		}
-		return nil
+		drafts, readErr = draftsFromRows(rows)
+		return readErr
 	})
 	return drafts, err
+}
+
+// ListPendingForIdentity returns one owner's unexpired pending drafts in every conversation.
+func (s *Store) ListPendingForIdentity(ctx context.Context, ownerID string) ([]Draft, error) {
+	owner, err := db.ParseUUID("owner id", ownerID)
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+	var drafts []Draft
+	err = db.WithIdentityTx(ctx, s.pool, ownerID, func(q *sqlc.Queries) error {
+		rows, readErr := q.ListPendingMessageDraftsForIdentity(ctx, owner)
+		if readErr != nil {
+			return readErr
+		}
+		drafts, readErr = draftsFromRows(rows)
+		return readErr
+	})
+	return drafts, err
+}
+
+func draftsFromRows(rows []sqlc.AuraMessageDrafts) ([]Draft, error) {
+	drafts := make([]Draft, 0, len(rows))
+	for _, row := range rows {
+		draft, err := draftFromRow(row)
+		if err != nil {
+			return nil, err
+		}
+		drafts = append(drafts, draft)
+	}
+	return drafts, nil
 }
 
 // ClaimSend validates edits against the saved original, then atomically takes

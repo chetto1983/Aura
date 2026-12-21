@@ -10,6 +10,7 @@ import {
 } from '../approvals/useApprovalGrants';
 import type { ActivityRow, ActivitySnapshot } from './activityApi';
 import { DaySection, Entry, Section, SnapshotStatus } from './ActivityParts';
+import { PendingSection } from './PendingSection';
 import {
   grantLine,
   grantName,
@@ -22,8 +23,9 @@ import {
 } from './activityWords';
 import { Button } from '@/components/ui/button';
 
-// The Activity panel's Approvazioni tab: the standing grants first, each revocable here, then the
-// cards the person decided today and yesterday, titled in the tool's own words.
+// The Activity panel's Approvazioni tab: what waits for the person first, then the standing grants,
+// each revocable here, then the cards the person decided today and yesterday, titled in the tool's
+// own words.
 
 function sinceOf(at: string, language: string, timeZone: string | undefined): string {
   return new Intl.DateTimeFormat(language, {
@@ -202,6 +204,7 @@ export function ApprovalsTab({
   );
   return (
     <>
+      <PendingSection />
       <GrantsSection timeZone={data?.timeZone} />
       {data === undefined ? (
         <SnapshotStatus isError={isError} />

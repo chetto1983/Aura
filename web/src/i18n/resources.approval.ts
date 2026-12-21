@@ -1,21 +1,5 @@
 export const approvalEn = {
   approval: {
-    badge: {
-      aria_one: '{{count}} approval waiting',
-      aria_other: '{{count}} approvals waiting',
-      cleared: 'No approvals waiting.',
-    },
-    list: {
-      label: 'Pending approvals',
-      open: 'Open',
-      empty: 'Nothing waiting on you.',
-      untitled: 'Untitled',
-    },
-    kind: {
-      clarification: 'Clarification',
-      choice: 'Choice',
-      approval: 'Approval',
-    },
     frame: {
       approval: 'Approval required',
       input: 'Input required',
@@ -105,22 +89,6 @@ export const approvalEn = {
 
 export const approvalIt = {
   approval: {
-    badge: {
-      aria_one: '{{count}} approvazione in attesa',
-      aria_other: '{{count}} approvazioni in attesa',
-      cleared: 'Nessuna approvazione in attesa.',
-    },
-    list: {
-      label: 'Approvazioni in attesa',
-      open: 'Apri',
-      empty: 'Niente che richieda la tua attenzione.',
-      untitled: 'Senza titolo',
-    },
-    kind: {
-      clarification: 'Chiarimento',
-      choice: 'Scelta',
-      approval: 'Approvazione',
-    },
     frame: {
       approval: 'Approvazione richiesta',
       input: 'Input richiesto',

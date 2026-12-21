@@ -10,6 +10,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/agent/agenttest"
+	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/messagedrafts"
 )
@@ -65,5 +66,118 @@ func TestReviewedSendFailureDetailKeepsMessageContentOut(t *testing.T) {
 	private := errors.New("send to 393331234567 failed: Ricordati di fare un test")
 	if got := reviewedSendFailureDetail(private); strings.Contains(got, "3933") || strings.Contains(got, "Ricordati") {
 		t.Fatalf("transport detail leaked message content: %q", got)
+	}
+}
+
+type fakeIdentityPauses struct {
+	*fakePauseStore
+	pendings []askuser.Pending
+	err      error
+	limit    int
+}
+
+func (f *fakeIdentityPauses) ListPendingAllForIdentity(_ context.Context, _ string, limit int) ([]askuser.Pending, error) {
+	f.limit = limit
+	return f.pendings, f.err
+}
+
+type fakeIdentityDrafts struct {
+	active       []messagedrafts.Draft
+	reconciled   map[string]messagedrafts.Draft
+	listErr      error
+	reconcileErr error
+}
+
+func (f *fakeIdentityDrafts) ListPendingForIdentity(context.Context, string) ([]messagedrafts.Draft, error) {
+	return f.active, f.listErr
+}
+
+func (f *fakeIdentityDrafts) Reconcile(_ context.Context, _, draftID string) (messagedrafts.Draft, error) {
+	if f.reconcileErr != nil {
+		return messagedrafts.Draft{}, f.reconcileErr
+	}
+	draft, ok := f.reconciled[draftID]
+	if !ok {
+		return messagedrafts.Draft{}, messagedrafts.ErrUnavailable
+	}
+	return draft, nil
+}
+
+func reviewPause(conversationID, toolCallID, draftID string) askuser.Pending {
+	return askuser.Pending{
+		ConversationID: conversationID, ToolCallID: toolCallID, Kind: "approval",
+		ResumeContext: json.RawMessage(`{"type":"message_draft","draft_id":"` + draftID + `"}`),
+	}
+}
+
+func pendingDraft(id, conversationID, toolCallID string, status messagedrafts.Status) messagedrafts.Draft {
+	return messagedrafts.Draft{ID: id, ConversationID: conversationID, ToolCallID: toolCallID, Status: status}
+}
+
+func TestListPendingMessageDraftsForIdentity_JoinsPauses(t *testing.T) {
+	ctx := context.Background()
+	pauses := &fakeIdentityPauses{pendings: []askuser.Pending{
+		reviewPause("conv-b", "call-listed-b", "listed-b"),
+		{ConversationID: "conv-a", ToolCallID: "call-tool", Kind: "approval", ResumeContext: json.RawMessage(`{"type":"tool_approval"}`)},
+		reviewPause("conv-a", "call-gone", "gone"),
+		reviewPause("conv-a", "call-declined", "declined"),
+		reviewPause("conv-a", "call-expired", "expired"),
+		reviewPause("conv-a", "call-other", "wrong-call"),
+		reviewPause("conv-other", "call-wrong-conv", "wrong-conv"),
+		reviewPause("conv-a", "call-garbage", "not-a-uuid"),
+		{ConversationID: "conv-a", ToolCallID: "call-no-id", ResumeContext: json.RawMessage(`{"type":"message_draft"}`)},
+		reviewPause("conv-a", "call-listed-a", "listed-a"),
+	}}
+	store := &fakeIdentityDrafts{
+		active: []messagedrafts.Draft{
+			pendingDraft("listed-a", "conv-a", "call-listed-a", messagedrafts.StatusPending),
+			pendingDraft("listed-b", "conv-b", "call-listed-b", messagedrafts.StatusPending),
+			pendingDraft("orphan", "conv-a", "call-orphan", messagedrafts.StatusPending),
+			pendingDraft("wrong-call", "conv-a", "call-wrong", messagedrafts.StatusPending),
+			pendingDraft("wrong-conv", "conv-a", "call-wrong-conv", messagedrafts.StatusPending),
+		},
+		reconciled: map[string]messagedrafts.Draft{
+			"declined": pendingDraft("declined", "conv-a", "call-declined", messagedrafts.StatusDeclined),
+			"expired":  pendingDraft("expired", "conv-a", "call-expired", messagedrafts.StatusExpired),
+		},
+	}
+	drafts, err := pendingDraftsForIdentity(ctx, identityctx.LocalOperatorIdentity, 50, pauses, store)
+	if err != nil {
+		t.Fatalf("join: %v", err)
+	}
+	var ids []string
+	for _, draft := range drafts {
+		ids = append(ids, draft.ID)
+	}
+	if strings.Join(ids, ",") != "listed-b,listed-a" || pauses.limit != 50 {
+		t.Fatalf("listed %v with limit %d, want [listed-b listed-a] with 50", ids, pauses.limit)
+	}
+
+	for name, broken := range map[string]func(*fakeIdentityPauses, *fakeIdentityDrafts){
+		"pause read": func(p *fakeIdentityPauses, _ *fakeIdentityDrafts) { p.err = errors.New("pauses down") },
+		"draft read": func(_ *fakeIdentityPauses, d *fakeIdentityDrafts) { d.listErr = errors.New("drafts down") },
+		"reconcile":  func(_ *fakeIdentityPauses, d *fakeIdentityDrafts) { d.reconcileErr = errors.New("reconcile down") },
+	} {
+		failingPauses, failingStore := *pauses, *store
+		broken(&failingPauses, &failingStore)
+		if drafts, err := pendingDraftsForIdentity(ctx, identityctx.LocalOperatorIdentity, 50, &failingPauses, &failingStore); err == nil || drafts != nil {
+			t.Fatalf("%s failure gave %v, %v; want an error and no list", name, drafts, err)
+		}
+	}
+}
+
+func TestListPendingMessageDraftsForIdentity_UnavailableWithoutLister(t *testing.T) {
+	r, _, plain := newTestRunner(t, agenttest.NewFakeClient())
+	owner := identityctx.WithIdentityID(context.Background(), identityctx.LocalOperatorIdentity)
+	if _, err := r.ListPendingMessageDraftsForIdentity(owner, 50); !errors.Is(err, messagedrafts.ErrUnavailable) {
+		t.Fatalf("without a draft store: %v", err)
+	}
+	r.messageDrafts = messagedrafts.NewStore(nil)
+	if _, err := r.ListPendingMessageDraftsForIdentity(owner, 50); !errors.Is(err, messagedrafts.ErrUnavailable) {
+		t.Fatalf("pause store without the identity read: %v", err)
+	}
+	r.pause = &fakeIdentityPauses{fakePauseStore: plain}
+	if _, err := r.ListPendingMessageDraftsForIdentity(context.Background(), 50); !errors.Is(err, messagedrafts.ErrUnavailable) {
+		t.Fatalf("without an owner: %v", err)
 	}
 }

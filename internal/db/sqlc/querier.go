@@ -597,6 +597,7 @@ type Querier interface {
 	// A phone notification does not consume the coordinator's saved input.
 	ListPendingDelegationResults(ctx context.Context, arg ListPendingDelegationResultsParams) ([]AuraSteerQueue, error)
 	ListPendingMessageDrafts(ctx context.Context, arg ListPendingMessageDraftsParams) ([]AuraMessageDrafts, error)
+	ListPendingMessageDraftsForIdentity(ctx context.Context, identityID pgtype.UUID) ([]AuraMessageDrafts, error)
 	ListPendingPausedStates(ctx context.Context, conversationID pgtype.UUID) ([]AuraPausedStates, error)
 	// The assets of the asked kinds an identity can pick in a Studio — a frame or a reference in the
 	// image Studio, a sound or a clip in the video Studio: usable (the statuses the cockpit's

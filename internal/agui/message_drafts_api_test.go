@@ -3,6 +3,7 @@ package agui
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -123,5 +124,67 @@ func TestADraftProjectsWithNoChannelOrSender(t *testing.T) {
 			!strings.Contains(string(raw), `"status":"pending"`) {
 			t.Fatalf("%s projection = %s, %v", draft.Target.Recipe, raw, err)
 		}
+	}
+}
+
+type pendingDraftAPIRunner struct {
+	*messageDraftAPIRunner
+	pending      []messagedrafts.Draft
+	pendingErr   error
+	pendingOwner string
+	limit        int
+}
+
+func (f *pendingDraftAPIRunner) ListPendingMessageDraftsForIdentity(ctx context.Context, limit int) ([]messagedrafts.Draft, error) {
+	f.pendingOwner, f.limit = identityctx.IdentityID(ctx), limit
+	return f.pending, f.pendingErr
+}
+
+func TestHandleListPendingMessageDrafts(t *testing.T) {
+	get := func(run Runner, path string) *httptest.ResponseRecorder {
+		response := httptest.NewRecorder()
+		NewServer(run, &fakeConvStore{}, ServerConfig{}).Mux().ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		return response
+	}
+	whatsApp := messagedrafts.Target{Recipe: "recipe:whatsapp", Tool: "send_message"}
+	fake := &pendingDraftAPIRunner{messageDraftAPIRunner: &messageDraftAPIRunner{scriptedRunner: &scriptedRunner{}}, pending: []messagedrafts.Draft{{
+		ID: "d-live", ConversationID: "conv-a", Target: whatsApp, RegisteredToolName: "whatsapp__send_message",
+		OriginalArgs: json.RawMessage(`{"recipient":"10000000000","message":"Private body"}`),
+		Status:       messagedrafts.StatusPending, ExpiresAt: time.Now().Add(time.Hour),
+	}, {
+		ID: "d-late", ConversationID: "conv-b", Target: whatsApp,
+		OriginalArgs: json.RawMessage(`{"recipient":"20000000000","message":"Late"}`),
+		Status:       messagedrafts.StatusPending, ExpiresAt: time.Now().Add(-time.Second),
+	}}}
+
+	response := get(fake, "/api/message-drafts/pending")
+	var items []messageDraftItem
+	if err := json.Unmarshal(response.Body.Bytes(), &items); err != nil || response.Code != http.StatusOK {
+		t.Fatalf("pending list = %d %s, %v", response.Code, response.Body.String(), err)
+	}
+	if len(items) != 2 || items[0].ID != "d-live" || items[0].ConversationID != "conv-a" || items[0].Status != messagedrafts.StatusPending ||
+		string(items[0].Arguments) != `{"message":"Private body","recipient":"10000000000"}` || items[1].Status != messagedrafts.StatusExpired ||
+		strings.Contains(response.Body.String(), "whatsapp__send_message") || fake.pendingOwner != localIdentityID || fake.limit != defaultApprovalsLimit {
+		t.Fatalf("pending projection = %s, owner %q, limit %d", response.Body.String(), fake.pendingOwner, fake.limit)
+	}
+
+	fake.pending = nil
+	if response := get(fake, "/api/message-drafts/pending?limit=-3"); response.Code != http.StatusOK || strings.TrimSpace(response.Body.String()) != "[]" ||
+		fake.limit != defaultApprovalsLimit {
+		t.Fatalf("empty list = %d %q with limit %d", response.Code, response.Body.String(), fake.limit)
+	}
+	if get(fake, "/api/message-drafts/pending?limit=7"); fake.limit != 7 {
+		t.Fatalf("limit = %d, want 7", fake.limit)
+	}
+	fake.pendingErr = messagedrafts.ErrUnavailable
+	if response := get(fake, "/api/message-drafts/pending"); response.Code != http.StatusServiceUnavailable {
+		t.Fatalf("unavailable review = %d, want 503", response.Code)
+	}
+	fake.pendingErr = errors.New("store down")
+	if response := get(fake, "/api/message-drafts/pending"); response.Code != http.StatusInternalServerError || strings.Contains(response.Body.String(), "[") {
+		t.Fatalf("store failure = %d %q, want 500 and no list", response.Code, response.Body.String())
+	}
+	if response := get(fake.messageDraftAPIRunner, "/api/message-drafts/pending"); response.Code != http.StatusServiceUnavailable {
+		t.Fatalf("runner without the read = %d, want 503", response.Code)
 	}
 }

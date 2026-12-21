@@ -1,7 +1,5 @@
 import { LogOut, MessagesSquare, PanelLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { ApprovalBadge } from '../approvals/ApprovalBadge';
-import { ApprovalList } from '../approvals/ApprovalList';
 import { LanguageSwitcher } from '../i18n/LanguageSwitcher';
 import { ThemeSwitcher } from '../theme/ThemeSwitcher';
 import { UpdateIndicator } from '../update/UpdateIndicator';
@@ -15,10 +13,7 @@ const COMMUNITY_URL = 'https://github.com/chetto1983/Aura/discussions';
 
 export function ShellHeader({
   activeMode,
-  approvalsOpen,
   onModeSelect,
-  onApprovalsToggle,
-  onApprovalOpen,
   onNavigationOpen,
   navigationAvailable = true,
   logoutPending,
@@ -26,10 +21,7 @@ export function ShellHeader({
   modes,
 }: {
   readonly activeMode: SurfaceIntent;
-  readonly approvalsOpen: boolean;
   readonly onModeSelect: (mode: SurfaceIntent) => void;
-  readonly onApprovalsToggle: () => void;
-  readonly onApprovalOpen: (id: string) => void;
   readonly onNavigationOpen: () => void;
   readonly navigationAvailable?: boolean;
   readonly logoutPending: boolean;
@@ -68,14 +60,6 @@ export function ShellHeader({
       <div className="flex min-w-0 items-center justify-end gap-2">
         <UpdateIndicator />
         <RuntimeStatusChip />
-        <div className="relative">
-          <ApprovalBadge expanded={approvalsOpen} onToggle={onApprovalsToggle} />
-          {approvalsOpen ? (
-            <div className="absolute right-0 top-full z-20 mt-2 shadow-[var(--shadow-popover)]">
-              <ApprovalList onOpen={onApprovalOpen} />
-            </div>
-          ) : null}
-        </div>
         <ThemeSwitcher className="shell-header__wide-only hidden sm:flex" />
         <LanguageSwitcher className="shell-header__wide-only hidden sm:flex" />
         <Button

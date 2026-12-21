@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent"
@@ -37,6 +38,59 @@ func (r *Runner) ListMessageDrafts(ctx context.Context, conversationID string) (
 	if err != nil {
 		return nil, err
 	}
+	return pausedDrafts(ctx, ownerID, pendings, active, r.messageDrafts.Reconcile)
+}
+
+// identityPauseLister is the cross-conversation pause read; *askuser.Store has it, the
+// PauseStore fakes need not.
+type identityPauseLister interface {
+	ListPendingAllForIdentity(ctx context.Context, identityID string, limit int) ([]askuser.Pending, error)
+}
+
+// ListPendingMessageDraftsForIdentity returns the caller's drafts still waiting for review in
+// every conversation, each joined to its durable pause.
+func (r *Runner) ListPendingMessageDraftsForIdentity(ctx context.Context, limit int) ([]messagedrafts.Draft, error) {
+	ownerID := identityctx.IdentityID(ctx)
+	lister, ok := r.pause.(identityPauseLister)
+	if ownerID == "" || r.messageDrafts == nil || !ok {
+		return nil, messagedrafts.ErrUnavailable
+	}
+	return pendingDraftsForIdentity(ctx, ownerID, limit, lister, r.messageDrafts)
+}
+
+// identityDraftReader is the part of *messagedrafts.Store the cross-conversation read uses.
+type identityDraftReader interface {
+	ListPendingForIdentity(ctx context.Context, ownerID string) ([]messagedrafts.Draft, error)
+	Reconcile(ctx context.Context, ownerID, draftID string) (messagedrafts.Draft, error)
+}
+
+type reconcileDraft func(ctx context.Context, ownerID, draftID string) (messagedrafts.Draft, error)
+
+// pendingDraftsForIdentity reads the pauses before the drafts, so a draft resolved between the
+// two reads is reconciled to its terminal status and left out.
+func pendingDraftsForIdentity(ctx context.Context, ownerID string, limit int, pauses identityPauseLister, store identityDraftReader) ([]messagedrafts.Draft, error) {
+	pendings, err := pauses.ListPendingAllForIdentity(ctx, ownerID, limit)
+	if err != nil {
+		return nil, err
+	}
+	active, err := store.ListPendingForIdentity(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	drafts, err := pausedDrafts(ctx, ownerID, pendings, active, store.Reconcile)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(drafts, func(draft messagedrafts.Draft) bool {
+		return draft.Status != messagedrafts.StatusPending
+	}), nil
+}
+
+// pausedDrafts keeps, for each review pause, the draft it names when the draft belongs to the
+// same conversation and tool call: the match the resolve path requires (pendingForMessageDraft).
+// A draft missing from the active read is reconciled; one that no longer exists for the owner
+// is skipped.
+func pausedDrafts(ctx context.Context, ownerID string, pendings []askuser.Pending, active []messagedrafts.Draft, reconcile reconcileDraft) ([]messagedrafts.Draft, error) {
 	activeByID := make(map[string]messagedrafts.Draft, len(active))
 	for _, draft := range active {
 		activeByID[draft.ID] = draft
@@ -49,16 +103,16 @@ func (r *Runner) ListMessageDrafts(ctx context.Context, conversationID string) (
 		}
 		draft, found := activeByID[id]
 		if !found {
-			var getErr error
-			draft, getErr = r.messageDrafts.Reconcile(ctx, ownerID, id)
-			if errors.Is(getErr, messagedrafts.ErrUnavailable) {
+			var err error
+			draft, err = reconcile(ctx, ownerID, id)
+			if errors.Is(err, messagedrafts.ErrUnavailable) {
 				continue
 			}
-			if getErr != nil {
-				return nil, getErr
+			if err != nil {
+				return nil, err
 			}
 		}
-		if draft.ConversationID == conversationID && draft.ToolCallID == pending.ToolCallID {
+		if draft.ConversationID == pending.ConversationID && draft.ToolCallID == pending.ToolCallID {
 			drafts = append(drafts, draft)
 		}
 	}

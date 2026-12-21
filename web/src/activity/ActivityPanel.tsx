@@ -12,12 +12,14 @@ import { DaySection, Entry, Section, SnapshotStatus } from './ActivityParts';
 import { rowLine, rowTitle, rowTone, timeOf, TONE_LED, type RowClock } from './activityWords';
 import { ApprovalsTab } from './ApprovalsTab';
 import { useActivity } from './useActivity';
+import { usePendingDecisions } from './usePendingDecisions';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 // The side panel's `activity` tenant, read from GET /api/activity, in two tabs: Attività, what
-// Aura will run next and what it ran on its own today and yesterday; Approvazioni, the standing
-// grants and the cards the person decided.
+// Aura will run next and what it ran on its own today and yesterday; Approvazioni, what waits for
+// the person, the standing grants and the cards the person decided. A dot on Approvazioni says
+// something waits.
 
 type PanelTab = 'activity' | 'approvals';
 
@@ -110,6 +112,7 @@ export function ActivityPanel({
   const { t, i18n } = useTranslation();
   const { data, isError } = useActivity();
   const [tab, setTab] = useState<PanelTab>('activity');
+  const pending = usePendingDecisions();
   // Governance is an admin surface: a member who followed the link would be sent back to the chat.
   const { isAdmin } = useCapabilities();
   return (
@@ -136,7 +139,16 @@ export function ActivityPanel({
       >
         <TabsList className="mx-4 my-2 w-auto">
           <TabsTrigger value="activity">{t('activity.tabs.activity')}</TabsTrigger>
-          <TabsTrigger value="approvals">{t('activity.tabs.approvals')}</TabsTrigger>
+          <TabsTrigger value="approvals">
+            {t('activity.tabs.approvals')}
+            {pending.count > 0 ? (
+              <span
+                role="img"
+                aria-label={t('activity.pendingDot', { count: pending.count })}
+                className="h-2 w-2 shrink-0 rounded-full bg-warning"
+              />
+            ) : null}
+          </TabsTrigger>
         </TabsList>
         {/* A failed background refresh keeps the activity already shown. */}
         <TabsContent

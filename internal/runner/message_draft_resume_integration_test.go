@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -48,6 +49,9 @@ func TestMessageDraftReviewDeclineCommitsOneAnswer(t *testing.T) {
 	if err != nil || len(listed) != 0 {
 		t.Fatalf("orphan review exposed: %d drafts, error %v", len(listed), err)
 	}
+	if pending, err := r.ListPendingMessageDraftsForIdentity(ctx, 50); err != nil || waitsForReview(pending, draft.ID) {
+		t.Fatalf("orphan review exposed across conversations: %+v, error %v", pending, err)
+	}
 	// Nor is it sent: a send without its pause fails before the draft is claimed (FW1b P352a).
 	if _, err := r.ResolveMessageDraft(ctx, draft.ID, "send", nil); !errors.Is(err, messagedrafts.ErrUnavailable) {
 		t.Fatalf("send of an orphan review = %v, want ErrUnavailable", err)
@@ -65,6 +69,9 @@ func TestMessageDraftReviewDeclineCommitsOneAnswer(t *testing.T) {
 	listed, err = r.ListMessageDrafts(ctx, conversationID)
 	if err != nil || len(listed) != 1 || listed[0].ID != draft.ID {
 		t.Fatalf("review not joined to its pause: %+v, error %v", listed, err)
+	}
+	if pending, err := r.ListPendingMessageDraftsForIdentity(ctx, 50); err != nil || !waitsForReview(pending, draft.ID) {
+		t.Fatalf("review not listed across conversations: %+v, error %v", pending, err)
 	}
 	resolution, err := r.ResolveMessageDraft(ctx, draft.ID, "decline", nil)
 	if err != nil || resolution.Status != messagedrafts.StatusDeclined {
@@ -86,7 +93,16 @@ func TestMessageDraftReviewDeclineCommitsOneAnswer(t *testing.T) {
 	if err != nil || len(listed) != 0 {
 		t.Fatalf("declined review remains actionable: %+v, error %v", listed, err)
 	}
+	if pending, err := r.ListPendingMessageDraftsForIdentity(ctx, 50); err != nil || waitsForReview(pending, draft.ID) {
+		t.Fatalf("declined review still waits across conversations: %+v, error %v", pending, err)
+	}
 	if _, err := r.ResolveMessageDraft(ctx, draft.ID, "decline", nil); !errors.Is(err, messagedrafts.ErrUnavailable) {
 		t.Fatalf("a second decline should not append another answer, got %v", err)
 	}
+}
+
+// waitsForReview looks for this test's draft only: the shared integration database can hold other
+// tests' reviews for the same identity.
+func waitsForReview(pending []messagedrafts.Draft, draftID string) bool {
+	return slices.ContainsFunc(pending, func(draft messagedrafts.Draft) bool { return draft.ID == draftID })
 }

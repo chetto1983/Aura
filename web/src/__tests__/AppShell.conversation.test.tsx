@@ -330,9 +330,9 @@ describe('AppShell conversation binding (CHAT-02 / 25-03 stub resolution)', () =
   );
 
   it(
-    'renders the cross-thread approval badge + list and Open binds the thread (APRV-01/D-04)',
+    'answers the pending card of the thread opened by its link and re-drives once',
     async () => {
-      // The approvals poll returns one pending interrupt in a background thread.
+      // The approvals poll returns one pending interrupt in c-1, opened by its /c/ link.
       const runCalls: string[] = [];
       let approvalPending = true;
       vi.stubGlobal(
@@ -409,7 +409,7 @@ describe('AppShell conversation binding (CHAT-02 / 25-03 stub resolution)', () =
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       render(
         <QueryClientProvider client={client}>
-          <MemoryRouter initialEntries={['/']}>
+          <MemoryRouter initialEntries={['/c/c-1']}>
             <Routes>
               <Route path="/" element={<AppShell />} />
               <Route path="/c/:id" element={<AppShell />} />
@@ -417,13 +417,7 @@ describe('AppShell conversation binding (CHAT-02 / 25-03 stub resolution)', () =
           </MemoryRouter>
         </QueryClientProvider>,
       );
-      // The badge shows the cross-thread count and opens the list.
-      const badge = await screen.findByRole('button', { name: '1 approval waiting' });
-      fireEvent.click(badge);
-      // The list row renders; Open jumps to /c/c-1 and binds the active thread.
-      const open = await screen.findByRole('button', { name: 'Open' });
-      fireEvent.click(open);
-      // After Open, the inline card for c-1 surfaces in the chat lane (verbatim question).
+      // The inline card for c-1 surfaces in the chat lane (verbatim question).
       await waitFor(() => {
         expect(screen.getAllByText('Which city?').length).toBeGreaterThan(0);
       });

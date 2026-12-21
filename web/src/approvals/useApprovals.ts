@@ -8,11 +8,11 @@ import { APPROVAL_GRANTS_KEY } from './useApprovalGrants';
 // served by the very binary exposing the routes, behind the Phase-24 RequireAuth
 // whole-origin gate), retry: false so a transient failure surfaces immediately.
 //
-//   GET  /api/approvals                  → the cross-thread pending queue (badge + list)
+//   GET  /api/approvals                  → the cross-thread pending queue (Da decidere)
 //   POST /api/approvals/{token}/resolve  → accept|decline|cancel resume bridge
 //
-// The list poll (refetchInterval, mirrored from useRuntimeHealth.ts:61) drives the
-// header badge count even when the operator is not viewing the pending thread — an
+// The list poll (refetchInterval, mirrored from useRuntimeHealth.ts:61) keeps the Aura
+// panel's Da decidere current even when the operator is not viewing the pending thread — an
 // ask_user can fire in a background/scheduled run (D-04). The resolve mutation is
 // capability-gated server-side (plan 25-02): a 403 surfaces as isError, never a
 // silent no-op.
@@ -120,9 +120,9 @@ async function postResolve(vars: ResolveVars): Promise<ResolveDirective> {
 }
 
 /**
- * GET /api/approvals — the polled cross-thread pending queue driving the header
- * badge count + the lightweight list (D-04). The poll keeps the count live for a
- * background/scheduled interrupt the operator is not viewing.
+ * GET /api/approvals — the polled cross-thread pending queue behind Da decidere and
+ * its dot (D-04). The poll keeps them live for a background/scheduled interrupt the
+ * operator is not viewing.
  */
 export function useApprovals() {
   return useQuery({
@@ -135,7 +135,7 @@ export function useApprovals() {
 
 /**
  * POST /api/approvals/{token}/resolve — the three-verb resume bridge (D-05). On
- * success it invalidates the approvals query so the badge/list drops the resolved
+ * success it invalidates the approvals query so Da decidere drops the resolved
  * row immediately (and the inline card transitions to its terminal chip), and the
  * Activity panel and the standing grants, which a decision and an "always" change.
  */

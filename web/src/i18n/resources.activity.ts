@@ -55,6 +55,12 @@ export const activityEn = {
     grantsError: 'Could not load the active permissions.',
     revoke: 'Revoke',
     revokeAria: 'Revoke {{name}}',
+    pending: 'To decide',
+    pendingError: 'Could not load what is waiting for you.',
+    pendingDraft: 'Message to {{recipient}}',
+    pendingDraftNoRecipient: 'Message to send',
+    pendingDot: '{{count}} to decide',
+    untitled: 'Untitled',
   },
 };
 
@@ -112,5 +118,11 @@ export const activityIt = {
     grantsError: 'Impossibile caricare le autorizzazioni attive.',
     revoke: 'Revoca',
     revokeAria: 'Revoca {{name}}',
+    pending: 'Da decidere',
+    pendingError: 'Impossibile caricare le decisioni in attesa.',
+    pendingDraft: 'Messaggio a {{recipient}}',
+    pendingDraftNoRecipient: 'Messaggio da inviare',
+    pendingDot: '{{count}} da decidere',
+    untitled: 'Senza titolo',
   },
 };

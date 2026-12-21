@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import i18n from '../i18n/i18n';
-import { APPROVAL, renderPanel, serve, snapshot, TASK } from '../test/activityServer';
+import { APPROVAL, renderPanel, serve, snapshot, TASK, urlOf } from '../test/activityServer';
 
 const mocks = vi.hoisted(() => ({
   isAdmin: true,
@@ -163,6 +163,40 @@ describe('ActivityPanel', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('17 dic, 09:40')).toBeInTheDocument();
     expect(screen.queryByText('09:40')).toBeNull();
+  });
+
+  it('puts a dot on Approvazioni while decisions wait', async () => {
+    serve(snapshot(), {
+      approvals: [
+        { token: 't-1', conversation_id: 'conv-a', kind: 'approval', question: 'Ok?', priority: 0 },
+      ],
+      drafts: [
+        {
+          id: 'd-1',
+          conversation_id: 'conv-b',
+          status: 'pending',
+          arguments: { recipient: 'marco@rossi.example' },
+          expires_at: '2099-01-01T00:00:00Z',
+        },
+      ],
+    });
+    renderPanel();
+    const tab = await screen.findByRole('tab', { name: /Approvazioni/ });
+    expect(await within(tab).findByRole('img', { name: '2 da decidere' })).toBeInTheDocument();
+  });
+
+  it('has no dot on Approvazioni when nothing waits', async () => {
+    const fetchMock = serve(snapshot());
+    renderPanel();
+    await screen.findByText('Tre notizie');
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.map(([input]) => urlOf(input))).toEqual(
+        expect.arrayContaining(['/api/approvals', '/api/message-drafts/pending']),
+      );
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.getByRole('tab', { name: 'Approvazioni' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /da decidere/ })).toBeNull();
   });
 
   it('opens on Attività, which shows no decided approval', async () => {

@@ -97,7 +97,6 @@ export function AppShell() {
     acceptUsageBaseline,
     resetUsage,
   } = useRunUsageOwner();
-  const [approvalsOpen, setApprovalsOpen] = useState(false);
   // §3.1c: the mobile/tablet overlay surfaces (nav drawer + runtime sheet) are driven by
   // the one-heavy-surface intent reducer, NOT two independent booleans. At `lg` the regions
   // are permanent columns, so these only gate the portaled drawers.
@@ -419,7 +418,6 @@ export function AppShell() {
           >
             <ShellHeader
               activeMode={surface}
-              approvalsOpen={approvalsOpen}
               modes={desktopModes}
               onModeSelect={(next) => {
                 setSurface(next);
@@ -427,13 +425,6 @@ export function AppShell() {
               }}
               onNavigationOpen={surfaces.openNav}
               navigationAvailable
-              onApprovalsToggle={() => {
-                setApprovalsOpen((v) => !v);
-              }}
-              onApprovalOpen={(id) => {
-                selectThread(id);
-                setApprovalsOpen(false);
-              }}
               logoutPending={logoutPending}
               onLogout={() => {
                 void logout();
