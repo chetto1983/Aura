@@ -1,0 +1,74 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import i18n from '../i18n/i18n';
+import type { Approval } from '../approvals/useApprovals';
+import { ChatActivityProvider } from '../chat/presence/ChatActivityProvider';
+import { serve, snapshot } from '../test/activityServer';
+import { PanelHead } from './PanelHead';
+
+const approval = (n: number): Approval => ({
+  token: `t-${String(n)}`,
+  conversation_id: 'conv-a',
+  kind: 'clarification',
+  question: 'Quale città?',
+  priority: 0,
+});
+
+function renderHead(onClose = vi.fn()) {
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <ChatActivityProvider>
+        <PanelHead onClose={onClose} />
+      </ChatActivityProvider>
+    </QueryClientProvider>,
+  );
+  return onClose;
+}
+
+beforeEach(async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+  await i18n.changeLanguage('it');
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('PanelHead', () => {
+  it('shows Aura in the panel variant', () => {
+    serve(snapshot());
+    renderHead();
+    expect(screen.getByTestId('agent-presence')).toHaveAttribute('data-variant', 'panel');
+  });
+
+  it.each([
+    [1, '1 decisione ti aspetta'],
+    [3, '3 decisioni ti aspettano'],
+    [100, '100 decisioni ti aspettano'],
+  ])('with %i waiting it reads %s', async (count, words) => {
+    serve(snapshot(), { approvals: Array.from({ length: count }, (_, n) => approval(n)) });
+    renderHead();
+    expect(await screen.findByText(words)).toBeInTheDocument();
+  });
+
+  it('has no count line when nothing waits', async () => {
+    const fetchMock = serve(snapshot());
+    renderHead();
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalled();
+    });
+    expect(screen.queryByText(/ti aspett/)).toBeNull();
+  });
+
+  it('closes through its button', () => {
+    serve(snapshot());
+    const onClose = renderHead();
+    fireEvent.click(screen.getByRole('button', { name: 'Chiudi il pannello attività' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

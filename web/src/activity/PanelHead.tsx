@@ -1,0 +1,36 @@
+import { X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { AgentPresence } from '../chat/presence/AgentPresence';
+import { usePendingDecisions } from './usePendingDecisions';
+import { Button } from '@/components/ui/button';
+
+// The Activity panel's head: Aura's presence while the panel shows (the chat's controls give the
+// disc up meanwhile), the title, and one line when decisions wait for the person.
+
+export function PanelHead({ onClose }: { readonly onClose: () => void }) {
+  const { t } = useTranslation();
+  const { count } = usePendingDecisions();
+  return (
+    <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3">
+      <AgentPresence variant="panel" />
+      <div className="min-w-0 flex-1">
+        <h2 className="font-display text-[1.125rem] font-semibold text-text">{t('activity.title')}</h2>
+        {count > 0 ? (
+          <p className="text-[0.8125rem] text-text-muted">
+            {t('activity.pendingCount', { count })}
+          </p>
+        ) : null}
+      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label={t('activity.close')}
+        onClick={onClose}
+        className="shrink-0 text-text-muted hover:bg-surface-2 hover:text-text"
+      >
+        <X data-icon="icon" aria-hidden="true" focusable="false" />
+      </Button>
+    </header>
+  );
+}

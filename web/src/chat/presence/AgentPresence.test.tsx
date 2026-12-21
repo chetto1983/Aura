@@ -192,6 +192,19 @@ describe('AgentPresence', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('is the controls variant unless the panel asks for its own', () => {
+    const { rerender } = render(view({}));
+    expect(presence().dataset.variant).toBe('controls');
+    rerender(
+      <WorkerWatchContext.Provider value={controller([])}>
+        <ChatActivityProvider>
+          <AgentPresence variant="panel" />
+        </ChatActivityProvider>
+      </WorkerWatchContext.Provider>,
+    );
+    expect(presence().dataset.variant).toBe('panel');
+  });
+
   it('keeps the 3D disc out of the accessibility tree', () => {
     render(view({}));
     expect(document.querySelector('.aura-loop')?.getAttribute('aria-hidden')).toBe('true');

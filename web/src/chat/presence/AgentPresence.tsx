@@ -8,8 +8,8 @@ import { derivePresenceState, useThreadRun, type PresenceState } from './presenc
 import { useNow } from '@/lib/useNow';
 import { useAnimateAura } from '@/theme/animate';
 
-// AgentPresence — Aura in 3D at the centre of the chat's header: the loop of the state in a
-// disc, and under it one line. The line says the state in words, which is what assistive tech
+// AgentPresence — Aura in 3D at the centre of the chat's header, or at the head of the Activity
+// panel while that shows: the loop of the state in a disc, and under it one line. The line says the state in words, which is what assistive tech
 // hears, in a live region that is visually hidden in idle; there the visible line is the name,
 // out of the accessibility tree, so a screen reader never hears "Aura" on each return to idle.
 // While Aura works, the line counts the seconds from the moment it started showing them, out
@@ -56,9 +56,15 @@ export interface AgentPresenceProps {
   /** Both present: the disc is the button that opens the Activity panel. */
   readonly activityActive?: boolean;
   readonly onActivityToggle?: () => void;
+  /** 'panel' sits at the head of the Activity panel, off the controls' grid. */
+  readonly variant?: 'controls' | 'panel';
 }
 
-export function AgentPresence({ activityActive, onActivityToggle }: AgentPresenceProps) {
+export function AgentPresence({
+  activityActive,
+  onActivityToggle,
+  variant = 'controls',
+}: AgentPresenceProps) {
   const { t } = useTranslation();
   const activity = useChatActivity();
   const { workers, statuses } = useWatchWorker();
@@ -79,7 +85,12 @@ export function AgentPresence({ activityActive, onActivityToggle }: AgentPresenc
 
   const idle = state === 'idle';
   return (
-    <div className="aura-presence" data-state={state} data-testid="agent-presence">
+    <div
+      className="aura-presence"
+      data-state={state}
+      data-variant={variant}
+      data-testid="agent-presence"
+    >
       <span className="aura-presence__disc">
         {activityActive !== undefined && onActivityToggle !== undefined ? (
           <button

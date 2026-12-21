@@ -1,0 +1,148 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import './i18n/i18n';
+import { AppShell } from './AppShell';
+import { IDLE_CHAT_ACTIVITY, usePublishChatActivity } from './chat/presence/chatActivity';
+import { serve, snapshot } from './test/activityServer';
+import { mediaQueryList } from './test/mediaQuery';
+
+// The Activity panel's head shows Aura's presence, so ChatActivityProvider must wrap the panel as
+// well as the chat: on the desktop panel and in the drawer below `lg`. The chat stub publishes an
+// approval pending in conv-1 only.
+
+vi.mock('./chat/ExternalStoreChat', () => ({
+  ExternalStoreChat: ({ threadId }: { threadId: string }) => {
+    usePublishChatActivity({
+      ...IDLE_CHAT_ACTIVITY,
+      threadId,
+      runThreadId: threadId,
+      approvalPending: threadId === 'conv-1',
+    });
+    return <div data-testid="chat-lane" />;
+  },
+}));
+vi.mock('./admin/useAdmin', () => ({
+  useCapabilities: () => ({ isAdmin: true, isLoading: false }),
+}));
+vi.mock('./onboarding/onboardingApi', () => ({
+  fetchOnboardingStatus: () => Promise.resolve({ required: false }),
+}));
+vi.mock('./conversations/useConversations', () => ({
+  useCreateConversation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock('./approvals/ThreadApprovalCards', () => ({ ThreadApprovalCards: () => null }));
+vi.mock('./conversations/ConversationSidebar', () => ({ ConversationSidebar: () => null }));
+vi.mock('./chat/RuntimeFooter', () => ({ RuntimeFooter: () => null }));
+vi.mock('./shell/BottomDock', () => ({
+  BottomDock: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
+vi.mock('./shell/MobileAppSidebar', () => ({
+  MobileAppSidebar: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
+vi.mock('./shell/ShellHeader', () => ({ ShellHeader: () => <header /> }));
+
+function NavHelper() {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        void navigate('/c/conv-2');
+      }}
+    >
+      go-conv-2
+    </button>
+  );
+}
+
+function renderShell(isDesktop: boolean) {
+  window.matchMedia = (query: string) => mediaQueryList(query, isDesktop);
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <MemoryRouter initialEntries={['/c/conv-1']}>
+        <NavHelper />
+        <Routes>
+          <Route path="/c/:id" element={<AppShell />} />
+          <Route path="*" element={<AppShell />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const presences = () => screen.getAllByTestId('agent-presence');
+
+beforeEach(() => {
+  localStorage.clear();
+  serve(snapshot());
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+});
+afterEach(() => {
+  localStorage.clear();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('AppShell — Aura at the head of the Activity panel', () => {
+  it('moves the disc from the controls into the panel, in the chat’s state, and back', async () => {
+    renderShell(true);
+    await screen.findByTestId('chat-lane');
+    const toggle = await screen.findByRole('button', { name: 'Activity' });
+    expect(presences()).toHaveLength(1);
+    expect(presences()[0]).toHaveAttribute('data-variant', 'controls');
+
+    fireEvent.click(toggle);
+
+    const panel = await screen.findByRole('complementary', { name: 'Activity' });
+    await waitFor(() => {
+      expect(within(panel).getByTestId('agent-presence')).toHaveAttribute(
+        'data-state',
+        'awaiting-approval',
+      );
+    });
+    expect(presences()).toHaveLength(1);
+    expect(presences()[0]).toHaveAttribute('data-variant', 'panel');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close the activity panel' }));
+    await waitFor(() => {
+      expect(presences()[0]).toHaveAttribute('data-variant', 'controls');
+    });
+  });
+
+  it('follows the new thread when the conversation changes with the panel open', async () => {
+    renderShell(true);
+    await screen.findByTestId('chat-lane');
+    fireEvent.click(await screen.findByRole('button', { name: 'Activity' }));
+    await waitFor(() => {
+      expect(presences()[0]).toHaveAttribute('data-state', 'awaiting-approval');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'go-conv-2' }));
+
+    await waitFor(() => {
+      expect(presences()[0]).toHaveAttribute('data-state', 'idle');
+    });
+    expect(presences()[0]).toHaveAttribute('data-variant', 'panel');
+  });
+
+  it('shows it in the drawer below lg too', async () => {
+    renderShell(false);
+    await screen.findByTestId('chat-lane');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Activity' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Activity' });
+    await waitFor(() => {
+      expect(within(dialog).getByTestId('agent-presence')).toHaveAttribute(
+        'data-state',
+        'awaiting-approval',
+      );
+    });
+  });
+});

@@ -33,15 +33,21 @@ function RunningChat() {
   return null;
 }
 
-function renderControls(onShareOpen = vi.fn(), onArtifactsToggle = vi.fn(), running = false) {
+function renderControls(
+  onShareOpen = vi.fn(),
+  onArtifactsToggle = vi.fn(),
+  running = false,
+  activityActive = false,
+  onActivityToggle = vi.fn(),
+) {
   return render(
     <ChatActivityProvider>
       <VoiceModeContext.Provider value={VOICE_ENABLED}>
         <ChatWorkspaceControls
           artifactsActive={false}
           onArtifactsToggle={onArtifactsToggle}
-          activityActive={false}
-          onActivityToggle={vi.fn()}
+          activityActive={activityActive}
+          onActivityToggle={onActivityToggle}
           onShareOpen={onShareOpen}
         />
       </VoiceModeContext.Provider>
@@ -83,5 +89,21 @@ describe('ChatWorkspaceControls', () => {
     expect(row?.children[1]).toBe(presence);
     expect(presence.dataset.state).toBe('working');
     expect(screen.getByRole('status').textContent).toBe('Working…');
+  });
+
+  it('toggles the activity panel from its disc', () => {
+    const onActivityToggle = vi.fn();
+    renderControls(vi.fn(), vi.fn(), false, false, onActivityToggle);
+    fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
+    expect(onActivityToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the disc up while the panel shows, and the buttons keep their columns', () => {
+    const { container } = renderControls(vi.fn(), vi.fn(), false, true);
+    expect(screen.queryByTestId('agent-presence')).toBeNull();
+    const row = container.querySelector('[data-chat-workspace-controls]');
+    expect(row?.className).toContain('grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]');
+    const voice = screen.getByRole('button', { name: 'Voice mode off' });
+    expect(voice.parentElement?.className).toContain('col-start-3');
   });
 });

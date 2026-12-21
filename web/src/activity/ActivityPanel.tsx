@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities } from '../admin/useAdmin';
 import type { SchedulerTask } from '../governance/governanceApi';
@@ -11,6 +10,7 @@ import type { ActivityRow, ActivitySnapshot } from './activityApi';
 import { DaySection, Entry, Section, SnapshotStatus } from './ActivityParts';
 import { rowLine, rowTitle, rowTone, timeOf, TONE_LED, type RowClock } from './activityWords';
 import { ApprovalsTab } from './ApprovalsTab';
+import { PanelHead } from './PanelHead';
 import { useActivity } from './useActivity';
 import { usePendingDecisions } from './usePendingDecisions';
 import { Button } from '@/components/ui/button';
@@ -117,19 +117,7 @@ export function ActivityPanel({
   const { isAdmin } = useCapabilities();
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2">
-        <h2 className="font-display text-[18px] font-semibold text-text">{t('activity.title')}</h2>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={t('activity.close')}
-          onClick={onClose}
-          className="text-text-muted hover:bg-surface-2 hover:text-text"
-        >
-          <X data-icon="icon" aria-hidden="true" focusable="false" />
-        </Button>
-      </header>
+      <PanelHead onClose={onClose} />
       <Tabs
         value={tab}
         onValueChange={(value) => {

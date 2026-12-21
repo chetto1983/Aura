@@ -27,7 +27,9 @@ export function ChatWorkspaceControls({
       <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-1 md:row-span-2">
         <WorkerActivityButton />
       </div>
-      <AgentPresence activityActive={activityActive} onActivityToggle={onActivityToggle} />
+      {activityActive ? null : (
+        <AgentPresence activityActive={false} onActivityToggle={onActivityToggle} />
+      )}
       <div className="col-start-3 row-start-1 flex items-center justify-end gap-1 md:row-span-2">
         <VoiceModeToggle />
         {/* 37F plan 14: hasInternalShare/hasPublicShare are hardcoded false — no share-list data

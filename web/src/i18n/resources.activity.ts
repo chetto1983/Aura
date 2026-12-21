@@ -60,6 +60,8 @@ export const activityEn = {
     pendingDraft: 'Message to {{recipient}}',
     pendingDraftNoRecipient: 'Message to send',
     pendingDot: '{{count}} to decide',
+    pendingCount_one: '{{count}} decision is waiting for you',
+    pendingCount_other: '{{count}} decisions are waiting for you',
     untitled: 'Untitled',
   },
 };
@@ -123,6 +125,8 @@ export const activityIt = {
     pendingDraft: 'Messaggio a {{recipient}}',
     pendingDraftNoRecipient: 'Messaggio da inviare',
     pendingDot: '{{count}} da decidere',
+    pendingCount_one: '{{count}} decisione ti aspetta',
+    pendingCount_other: '{{count}} decisioni ti aspettano',
     untitled: 'Senza titolo',
   },
 };
