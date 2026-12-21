@@ -79,3 +79,14 @@ func TestMCPTokenPluginCloseBeforeInitIsANoop(t *testing.T) {
 		t.Fatalf("Close before Init: %v", err)
 	}
 }
+
+func TestMCPTokenOptionsKeepRotatedKeysForTheRefreshTokenLifetime(t *testing.T) {
+	options := mcpTokenOptions()
+	if options.RefreshExpiresIn <= 0 {
+		t.Fatalf("refresh lifetime %v; want the Authula default applied", options.RefreshExpiresIn)
+	}
+	if options.KeyRotationGracePeriod < options.RefreshExpiresIn {
+		t.Fatalf("rotated keys verify for %v but refresh tokens live %v: a rotation strands live refresh tokens",
+			options.KeyRotationGracePeriod, options.RefreshExpiresIn)
+	}
+}

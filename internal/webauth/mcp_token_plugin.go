@@ -54,8 +54,7 @@ func (p *mcpTokenPlugin) Init(ctx *models.PluginContext) error {
 	if !ok {
 		return errors.New("webauth: Authula token service unavailable for MCP OAuth")
 	}
-	options := jwtoptions.JWTPluginConfig{Enabled: true}
-	options.ApplyDefaults()
+	options := mcpTokenOptions()
 	jwksRepo := repositories.NewBunJWKSRepository(ctx.DB)
 	refreshRepo := repositories.NewRefreshTokenRepository(ctx.DB)
 	keyService := jwtservices.NewKeyService(jwksRepo, ctx.Logger, coreToken)
@@ -79,6 +78,17 @@ func (p *mcpTokenPlugin) Init(ctx *models.PluginContext) error {
 	p.keys = cacheService
 	p.startCleanup(options.CleanupInterval, keyService, p.refresh, ctx.Logger)
 	return nil
+}
+
+// mcpTokenOptions keeps a rotated signing key verifying for as long as a refresh token it
+// signed can live. Authula's default grace is one hour against a seven-day refresh token, so
+// every 30-day rotation would strand each MCP client's refresh token and force it through
+// OAuth again.
+func mcpTokenOptions() jwtoptions.JWTPluginConfig {
+	options := jwtoptions.JWTPluginConfig{Enabled: true}
+	options.ApplyDefaults()
+	options.KeyRotationGracePeriod = options.RefreshExpiresIn
+	return options
 }
 
 type expiredKeyPurger interface {
