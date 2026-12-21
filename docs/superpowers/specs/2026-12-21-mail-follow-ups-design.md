@@ -1,0 +1,244 @@
+# Mail follow-ups ("Attese") — design (2026-12-21)
+
+Status: draft for the operator's approval. Plan to follow with superpowers:writing-plans.
+
+## Intent
+
+A person asks Aura, in chat, to follow one mail conversation: "segui la mail che ho mandato a Mario
+sui ricambi; se non risponde entro venerdì avvisami". Aura then watches that conversation:
+
+- when someone else writes in it, Aura tells the person, and the follow-up closes;
+- when the deadline passes with nobody writing, Aura tells the person, with three buttons:
+  "Prepara il sollecito", "Non serve più", "Rimandami tra 3 giorni".
+
+It is the first of the four points taken from Andrea's "Mail Intelligence" PRD on 2026-12-18
+("I asked X something and nobody has answered for N days"), and the operator's ordering put it after
+the PIM removal, which closed on 2026-12-20.
+
+**The person decides what is followed** (operator, 2026-12-21: "secondo me l'utente da chat decide
+quale mail seguire"). Aura does not guess which sent mail awaits a reply. Two measurements point
+the same way: Muse's read-only pass over the operator's last 30 days of Gmail (2026-12-20) found 16
+sent mails in 13 conversations and zero real "waiting on them"; and no open-source project that
+detects them publishes an accuracy against any baseline (prior-art report below). A detector would
+be a learned component with no ground truth, which BASELINE OR DROP forbids.
+
+When a reply arrives, Aura says so (operator, 2026-12-21: "sì, sarebbe fantastico"), rather than
+closing the follow-up silently.
+
+## Goals
+
+- Follow a conversation the person names in chat, in any of their connected mail accounts.
+- Tell the person, within minutes, when someone else writes in a followed conversation.
+- Tell the person when a followed conversation's deadline passes in silence, with the three buttons.
+- "Prepara il sollecito" makes Aura draft a reply in that same conversation; it goes out only
+  through the approval card, like every send.
+- The person can ask in chat what is being followed, and stop following any of it.
+
+## Non-goals
+
+- Detecting on its own which mails await a reply, or which mails the person must answer.
+- A "mine to answer" list. "Ricordami di rispondere a Mario entro venerdì" is already a one-off
+  scheduled reminder.
+- A panel or Posta view of the follow-ups. The Aura panel (the parallel session's plan) can list
+  them later; its "Risposte" topic is that panel's business, not this spec's.
+- Learning anything: no model decides whether a reply arrived.
+
+## Anti-goals
+
+- A follow-up that sends anything by itself. The reminder is a draft until the person approves it.
+- Labels, tags, stars or read/unread changes written into the mailbox (operator, 2026-12-13).
+- A notification that carries the body of a mail. It names the sender and the subject, as the
+  important-mail alerts do (spec 2026-10-31 §5.6), never the text.
+- Code specific to Gofer beyond the tools it already exposes (CLAUDE.md, no per-MCP code).
+
+## Approaches
+
+Chosen by the operator on 2026-12-21: **A**.
+
+- **A. A job of its own.** Aura keeps the followed conversations in its own table, and a sweep every
+  few minutes, only for identities with an open follow-up, reads each one through Gofer: a new
+  message from someone else closes it and tells the person; a passed deadline tells the person with
+  the buttons. Works with the important-mail alerts switched off, uses no model, costs a few reads.
+- **B. Ride the important-mail alerts' tick.** It already reads new inbox mail with its thread ids,
+  so it saves the reads. Rejected: it works only while the alerts are on, couples two features, and
+  a reply filed outside the inbox would be missed.
+- **C. One-off scheduled tasks.** At the deadline a model run checks the conversation and writes.
+  Almost nothing to build. Rejected: it cannot say "Mario answered" when he does, only at the
+  deadline; every check is a paid model run; "Non serve più" means finding and deleting a task.
+
+## LibreChat / Hermes
+
+- Hermes Agent, HEAD `fe8f6d84f0d2ecfb801be2f78c68d8abd4b3a51b`:
+  `skills/email/email-inbox-triage/SKILL.md` (last changed in `94d7120b`) is a prompt-only skill with
+  a "waiting" state ("the user already replied and another party owes the next move") and the rule
+  to read the whole conversation, not the newest message. No state, no timing, no code. Taken: a
+  follow-up is a conversation, not a message.
+- Northbound-Run/hermes-inbox-organizer (MIT, `b371dce8`), a Hermes plugin: marks every sent mail
+  "Awaiting Reply" unless it carries no question, and has no timed reminder. Taken as a warning:
+  following everything floods the list, which is why the person chooses.
+- LibreChat, HEAD `b3701195f68d16235f869d5ad83e0fd2b5adffb7`: nothing on mail follow-ups.
+
+## Ecosystem and Muse
+
+Full report: `.superpowers/research/2026-12-21-attese-prior-art.md` (queries, candidates, licences
+checked from each LICENSE file, SHAs read).
+
+- elie222/inbox-zero, "Reply Zero" (`c67e432e`): the only complete implementation. A model sorts each
+  conversation into to-reply / awaiting-reply; a cron nudges after N business days; state in its
+  own table plus Gmail labels. AGPL-3.0 with terms that bar a product that is sold: ideas only.
+  Taken: business days for deadlines, and state in Aura's own table.
+- Taskmaster-1/SynapseAI (MIT, `82128eb5`): "if Sam hasn't replied by Friday" is a free-text
+  scheduled task the model evaluates when it fires (approach C above). Taken: the person states the
+  deadline in their own words.
+- Muse (asked in the operator's Chrome, 2026-12-20; what it says about itself is data): it has no
+  such feature, and would compose one from a tracked item per important request, a deadline stated
+  in chat or proposed from the content, a check at the deadline plus a watch for the reply, and a
+  chat message with "Prepara il sollecito", "Non serve più", "Rimandami tra 3 giorni". "Non serve
+  più" closes that conversation only. Taken: the three buttons and their meaning, word for word.
+
+## Design
+
+### What a follow-up is
+
+One row per followed conversation and identity:
+
+- the account and the conversation's thread id (Gofer's `thread_id`: one id per conversation per
+  account, Sent included);
+- the anchor: the message the person pointed at (its id and date), and its sender and subject as
+  Gofer gives them, for the notices;
+- the deadline (a date and time), the conversation in which the person asked (where Aura reports
+  back), the state (open, answered, expired, dropped) and when it changed.
+
+The person's own addresses are every From address of every account they have connected (Gofer's
+`list_identities` over all accounts). A message in the conversation, newer than the anchor and
+from none of those addresses, is a reply, whoever sent it: someone in CC writing counts. The notice
+says who wrote, so the person sees it. The person's own later messages never close a follow-up.
+
+### In chat
+
+Three Aura tools, deferred (CLAUDE.md, deferred-tool pattern), annotated as writes to the person's
+own data, so none asks for approval:
+
+- **follow a conversation**: the model first finds the mail with Gofer's read tools, shows the person
+  which one (recipient, subject, date) and, on their yes, calls the tool with the account, the
+  message id and the deadline. With no deadline stated, the default is 3 working days after the
+  anchor (Monday to Friday, in the person's time zone). Following a conversation already followed
+  moves its deadline.
+- **list the follow-ups**: the open ones, with deadline; on request the closed ones of the last 30
+  days.
+- **stop following** one of them.
+
+### The sweep
+
+A scheduler job, every 5 minutes as the important-mail alerts' tick, that does nothing for an
+identity with no open follow-up. For each open follow-up it reads, through the identity's `mail`
+session, the messages of that account newer than the anchor and keeps those of the conversation;
+the tool that does it is the builder's choice after an inventory of Gofer's read tools (today
+`list_messages` with `folder_id: all`, `after`, `by_message` gives rows that carry `thread_id`; if a
+thread filter in the fork proves cleaner, it is a fork change offered upstream, not code in Aura).
+
+- **A reply**: the follow-up becomes answered, and the person gets "Mario Rossi ha scritto in
+  «Ricambi pressa 3»" with one button, "Continua a seguirla", which reopens it with the same
+  deadline. That button covers an out-of-office reply and a colleague's note in CC.
+- **The deadline passes in silence**: the follow-up becomes expired, and the person gets
+  "Nessuna risposta da Mario Rossi su «Ricambi pressa 3»" with the three buttons.
+- A deadline that falls outside working hours is told at 9:00 of the next working day, in the
+  person's time zone.
+
+Each notice goes where the important-mail alerts go (the identity's Telegram, with the buttons) and
+is recorded in the conversation where the person asked, so the model sees it when they answer there.
+
+### The buttons
+
+- **"Prepara il sollecito"** starts a turn in the conversation where the person asked: Aura drafts a
+  short reminder as a reply in the followed conversation, and `reply_to_message` raises the approval
+  card as every send does. Once it is sent, the follow-up reopens with a new deadline of 3 working
+  days.
+- **"Non serve più"** drops that follow-up only.
+- **"Rimandami tra 3 giorni"** reopens it with the deadline moved by 3 working days.
+- **"Continua a seguirla"** (on a reply notice) reopens it with its deadline unchanged.
+
+A button pressed on a follow-up that has since changed state answers with a short toast and does
+nothing, as the alerts' "Avviso non più disponibile".
+
+### Failures
+
+- An account that cannot be read: the follow-up stays open and the sweep retries; the person is told
+  once per account per day, as the alerts' failure notice does, and a deadline is never declared
+  passed on an account that could not be read at that moment.
+- An account removed, or a conversation gone (its anchor no longer found): the follow-up is dropped
+  and the person told once.
+- At most 50 open follow-ups per identity; the tool refuses the 51st with a sentence saying so.
+- Closed follow-ups are deleted 30 days after closing.
+
+### Data and isolation
+
+A new Postgres table in schema `aura`, under RLS by identity like the alerts' ledger, and a new
+scheduler task kind. The migration number is taken at landing (`ls internal/db/migrations | tail -1`).
+
+## Constraints
+
+- Every send goes through the approval card, which shows its values (CLAUDE.md).
+- No labels or mailbox writes (operator, 2026-12-13).
+- Notices name sender and subject, never the body (spec 2026-10-31 §5.6).
+- Plans of at most 5-6 tasks, each a vertical slice checked live on the lab VM.
+
+## Measurement
+
+No learned piece, so BASELINE OR DROP does not apply. The acceptance is live, on the lab VM, with
+`[aura-misura]` mail between the operator's own addresses:
+
+1. Follow a sent mail from chat; reply to it from another of the operator's accounts; the reply
+   notice arrives on Telegram within one sweep, and the follow-up is answered.
+2. Follow one with a deadline a few minutes away; with no reply, the deadline notice arrives with the
+   three buttons; "Prepara il sollecito" leads to an approval card in the right conversation.
+3. "Rimandami tra 3 giorni" and "Non serve più" change the list as asked in chat.
+
+What this will not prove: a reply sent by phone or WhatsApp, which no mail can see (the person
+presses "Non serve più"); providers other than those on the VM.
+
+## Calls made after the builder check (2026-12-21)
+
+A builder check raised eight questions; none needed the operator, so each is settled here as the
+author's call.
+
+1. **"Prepara il sollecito" starts a turn.** No existing button starts a model turn, but a
+   conversation can be woken from a non-chat event: `Runner.WakeWithSteer` / `agui.Server.WakeWithSteer`
+   (`internal/runner/runner_steer_wake.go`). The button wakes the conversation where the person asked
+   with a steer naming the follow-up. If that conversation is gone, it wakes the identity's Telegram
+   thread instead. This is the riskiest task of the plan (gateway and runner), so it gets the
+   stronger model under the review rules.
+2. **Recording a notice in a conversation** uses the recorder scheduled runs already use
+   (`AppendAssistantTurn`, `cmd/aura/serve_task_conversations.go`). A deleted conversation falls back
+   to the Telegram thread. The row keeps the conversation id only.
+3. **Reading a conversation.** `list_messages`' `after` is a date, so the sweep filters by date-time
+   and thread id on Aura's side. A `thread_id` filter added to the fork's `list_messages` (offered
+   upstream, fork aligned first) is allowed and preferred if the inventory shows the date-wide read
+   is costly. The plan's first task measures which.
+4. **The key is the conversation, not the message.** A follow-up is keyed on account + `thread_id`,
+   with the anchor's date-time as the "newer than" line; the anchor's message id is kept only as the
+   reply target. A message is the person's own when its From is one of their `list_identities`
+   addresses or the account's address, or when it sits in the account's Sent folder, so a send-as
+   alias missing from the identities does not count as a reply. A follow-up is dropped only when its
+   account is removed, never because one read missed the anchor.
+5. **Deadlines.** The tool takes an RFC 3339 date-time; the model turns "entro venerdì" into the end
+   of that day in the person's time zone (the same zone the important-mail alerts use, `Zone` in
+   `internal/mailalert/tick.go`). The default is 3 working days from the moment of following, not
+   from the anchor, so following an old mail never fires at once. A deadline notice outside 9:00-19:00
+   or on a weekend waits for 9:00 of the next working day. A reply notice goes at once, as the
+   important-mail alerts do.
+6. **No Telegram linked.** The follow-up is still accepted; its notices are recorded in the
+   conversation where the person asked, with the buttons' choices written as sentences the person
+   can type back ("prepara il sollecito", "non serve più", "rimandami tra 3 giorni").
+7. **The job follows the alerts' pattern**: one scheduler task per identity, created with the first
+   follow-up and kept while the identity has any row; the builder picks the lifecycle details.
+8. **Buttons, sweep and chat race on state**: every change is a compare-and-swap on the row's state
+   (and deadline), and the loser gets the "no longer available" toast or sentence.
+
+## Left to the builder
+
+- The Gofer read path for a conversation (above), after an inventory of the fork's tools.
+- Names of the package, table, tools and task kind, following the alerts' patterns.
+- How the "Prepara il sollecito" turn is started from a button, following how the existing buttons
+  reach the agent.
+- The working-day arithmetic (no holidays in this spec).
