@@ -239,9 +239,10 @@ describe('useMediaModelCatalog', () => {
         ? Promise.resolve(jsonResponse({ models: VIDEO_MODELS }))
         : pendingUntilAborted(call),
     );
-    const { result, rerender } = renderHook(({ kind }) => useMediaModelCatalog(kind, true), {
-      initialProps: { kind: 'video' as 'image' | 'video' },
-    });
+    const { result, rerender } = renderHook(
+      ({ kind }: { kind: 'image' | 'video' }) => useMediaModelCatalog(kind, true),
+      { initialProps: { kind: 'video' } },
+    );
     await waitFor(() => {
       expect(result.current.status).toBe('ready');
     });
