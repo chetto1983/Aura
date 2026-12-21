@@ -184,6 +184,49 @@ The header's bell is gone. Approval, draft and form cards are read inside the co
 
 - [ ] **Step 11: Verification file and stop.** Write `docs/superpowers/verification/2026-12-21-aura-panel.md`: the build, what was seen, the cards declined, and what it does not prove (spec, "What the E2E will not prove"). Commit it, then stop and evaluate with the operator.
 
+### Task 1b: A pending row in the tool's own words (after the Task 1 VM check, operator: "vai avanti")
+
+The VM check showed a mail approval in Da decidere titled by the whole gateway question: a dozen lines in a narrow column. The history row for the same card read "Send a message · a dvdmarchetto@gmail.com".
+
+**Files:**
+- Modify: `internal/db/queries/tool_approvals.sql`; regenerate `internal/db/sqlc/`.
+- Modify: the store that owns `aura.tool_approvals` reads (where `ListDecidedToolApprovals` is wrapped).
+- Modify: `internal/agui/approvals_api.go` and its test.
+- Modify: `web/src/approvals/useApprovals.ts` (type), `web/src/activity/PendingSection.tsx`, `web/src/activity/activityWords.ts` (the shared title formatter), `web/src/approvals/useThreadMessageDrafts.ts` (M2).
+- Modify: `web/vitest.stryker.config.ts` (M1).
+- Test: `web/src/activity/PendingSection.test.tsx`, and the Go tests named below.
+
+**Interfaces:**
+- **sqlc.** `ListToolApprovalTitles :many`. It selects `pause_token, title, recipients` from `aura.tool_approvals` where `identity_id = $1 AND pause_token = ANY($2::uuid[])`.
+- **Wire.** `approvalItem` gains `Title string \`json:"title,omitempty"\`` and `Recipients string \`json:"recipients,omitempty"\``, filled for tool-approval pauses from that read. `Approval` (web) gains `readonly title?: string; readonly recipients?: string`.
+- **Errors.** A failure of the titles read fails the whole response with a 500, as the pending read does. It never returns a partial list presented as complete.
+
+- [ ] **Step 1: Write the failing tests.**
+  - **Handler.** A pending tool approval whose record has title `Send a message` and recipients `dvdmarchetto@gmail.com` is listed with both fields. An ask_user question has neither. A titles-read error gives 500.
+  - **Integration.** Two identities: the titles read returns only the caller's tokens.
+  - **`PendingSection`.**
+    - An approval with a title reads `Send a message · a dvdmarchetto@gmail.com`, the history's own formatter.
+    - An approval without a title keeps `approvalQuestion`, clamped to two lines with CSS.
+    - The conversation title is the row's second line, not a side column.
+    - Resolving a draft invalidates `PENDING_DRAFTS_KEY` (M2).
+    - The conversation titles re-render when the conversations query fills after the first render (M3).
+
+- [ ] **Step 2: Run them and watch them fail.**
+
+- [ ] **Step 3: Implement.**
+  - The history's title formatter (`activityWords.ts`, the `title`/`recipients` join) becomes one exported helper, used by both the history and Da decidere.
+  - Delete the stale `ApprovalList.test.tsx` include from `vitest.stryker.config.ts` (M1).
+
+- [ ] **Step 4: Run them and watch them pass;** then typecheck and lint.
+
+- [ ] **Step 5: Build the bundle and commit:** `Title a pending approval in its tool's own words`.
+
+- [ ] **Step 6: VM E2E.**
+  - A mail to the operator's own address: its Da decidere row reads "Send a message · a <address>" on one or two lines, with the conversation title below.
+  - Decline it.
+
+- [ ] **Step 7: Update the verification file and stop.**
+
 ### Task 2: The panel's head
 
 **Files:**
