@@ -9,8 +9,8 @@ import { useNow } from '@/lib/useNow';
 import { useAnimateAura } from '@/theme/animate';
 
 // AgentPresence — Aura in 3D at the centre of the chat's header, or at the head of the Activity
-// panel while that shows: the loop of the state in a disc, and under it one line. The line says the state in words, which is what assistive tech
-// hears, in a live region that is visually hidden in idle; there the visible line is the name,
+// panel while that shows: the loop of the state in a disc, and under it one line. The line says
+// the state in words, which is what assistive tech hears, in a live region that is visually hidden in idle; there the visible line is the name,
 // out of the accessibility tree, so a screen reader never hears "Aura" on each return to idle.
 // While Aura works, the line counts the seconds from the moment it started showing them, out
 // of the live region, which would otherwise interrupt every second.

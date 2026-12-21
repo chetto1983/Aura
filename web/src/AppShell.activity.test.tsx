@@ -138,6 +138,8 @@ describe('AppShell — Aura at the head of the Activity panel', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Activity' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Activity' });
+    expect(within(dialog).getAllByRole('heading', { name: 'Activity' })).toHaveLength(1);
+    expect(within(dialog).getAllByRole('button', { name: /close/i })).toHaveLength(1);
     await waitFor(() => {
       expect(within(dialog).getByTestId('agent-presence')).toHaveAttribute(
         'data-state',

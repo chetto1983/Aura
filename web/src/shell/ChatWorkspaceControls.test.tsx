@@ -106,4 +106,18 @@ describe('ChatWorkspaceControls', () => {
     const voice = screen.getByRole('button', { name: 'Voice mode off' });
     expect(voice.parentElement?.className).toContain('col-start-3');
   });
+
+  it('holds the disc’s footprint while the panel shows, so the row keeps its height', () => {
+    const { container } = renderControls(vi.fn(), vi.fn(), false, true);
+    const space = container.querySelectorAll('[data-testid="presence-space"]');
+    expect(space).toHaveLength(2);
+    expect(space[0]?.className).toContain('h-11');
+    expect(space[0]?.className).toContain('md:h-14');
+    expect(space[0]?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('has no footprint placeholder while the disc shows', () => {
+    renderControls();
+    expect(screen.queryByTestId('presence-space')).toBeNull();
+  });
 });

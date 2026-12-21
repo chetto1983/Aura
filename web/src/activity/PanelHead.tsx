@@ -14,9 +14,11 @@ export function PanelHead({ onClose }: { readonly onClose: () => void }) {
     <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3">
       <AgentPresence variant="panel" />
       <div className="min-w-0 flex-1">
-        <h2 className="font-display text-[1.125rem] font-semibold text-text">{t('activity.title')}</h2>
+        <h2 className="font-display text-[1.125rem] font-semibold text-text">
+          {t('activity.title')}
+        </h2>
         {count > 0 ? (
-          <p className="text-[0.8125rem] text-text-muted">
+          <p aria-live="polite" className="text-[0.8125rem] text-text-muted">
             {t('activity.pendingCount', { count })}
           </p>
         ) : null}

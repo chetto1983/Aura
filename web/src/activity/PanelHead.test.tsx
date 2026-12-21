@@ -53,7 +53,9 @@ describe('PanelHead', () => {
   ])('with %i waiting it reads %s', async (count, words) => {
     serve(snapshot(), { approvals: Array.from({ length: count }, (_, n) => approval(n)) });
     renderHead();
-    expect(await screen.findByText(words)).toBeInTheDocument();
+    const line = await screen.findByText(words);
+    expect(line).toBeInTheDocument();
+    expect(line).toHaveAttribute('aria-live', 'polite');
   });
 
   it('has no count line when nothing waits', async () => {

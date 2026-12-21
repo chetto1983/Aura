@@ -12,6 +12,25 @@ interface ChatWorkspaceControlsProps {
   readonly onShareOpen: () => void;
 }
 
+// While the Activity panel shows, the disc is at its head: this holds the disc's footprint (the
+// disc, then the line under it) so the row keeps its height and the buttons do not move.
+function PresenceSpace() {
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        data-testid="presence-space"
+        className="col-start-2 row-start-1 h-11 md:h-14"
+      />
+      <div
+        aria-hidden="true"
+        data-testid="presence-space"
+        className="col-span-full row-start-2 h-[0.9375rem] md:col-span-1 md:col-start-2"
+      />
+    </>
+  );
+}
+
 export function ChatWorkspaceControls({
   artifactsActive,
   onArtifactsToggle,
@@ -27,8 +46,10 @@ export function ChatWorkspaceControls({
       <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-1 md:row-span-2">
         <WorkerActivityButton />
       </div>
-      {activityActive ? null : (
-        <AgentPresence activityActive={false} onActivityToggle={onActivityToggle} />
+      {activityActive ? (
+        <PresenceSpace />
+      ) : (
+        <AgentPresence activityActive={activityActive} onActivityToggle={onActivityToggle} />
       )}
       <div className="col-start-3 row-start-1 flex items-center justify-end gap-1 md:row-span-2">
         <VoiceModeToggle />

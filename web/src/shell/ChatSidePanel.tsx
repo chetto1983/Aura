@@ -208,7 +208,8 @@ export function SidePanelResizable({
 
 // Below `lg` the slot is routed through useSurfaceRestore's overlay slot, so it obeys "one heavy
 // overlay at a time" against the nav drawer. The Drawer has its own close control, except for
-// the browser and the artifact, whose views carry the close in their header (as on desktop).
+// the browser, the artifact and the activity panel, whose views carry the close in their header
+// (as on desktop); the dialog keeps its accessible name from the title.
 export function SidePanelDrawer({
   open,
   tenant,
@@ -241,12 +242,13 @@ export function SidePanelDrawer({
     else closeNow();
   };
   if (tenant === null) return null;
-  const ownHeader = tenant.kind === 'browser' || tenant.kind === 'artifact';
+  const wide = tenant.kind === 'browser' || tenant.kind === 'artifact';
+  const ownHeader = wide || tenant.kind === 'activity';
   return (
     <Drawer
       open={open}
       side="right"
-      wide={ownHeader}
+      wide={wide}
       hideHeader={ownHeader}
       contentKey={tenant.kind}
       title={panelTitle(tenant, t)}
