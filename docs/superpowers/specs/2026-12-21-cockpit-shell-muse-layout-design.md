@@ -5,7 +5,8 @@ Date: 2026-12-21. Status: draft.
   - one was the operator's: mail drafts in Da decidere, answered "sì";
   - four were settled as my calls, marked "builder check" in the text;
   - one was a correction: the cards move through a new slot in `ThreadViewport`.
-- **Next:** it waits for the operator's approval.
+- **Approved:** by the operator on 2026-12-21 ("va bene").
+- **Plan 1:** `docs/superpowers/plans/2026-12-21-aura-panel-and-cards-in-thread.md`.
 
 ## Why
 
