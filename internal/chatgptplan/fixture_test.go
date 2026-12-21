@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lestrrat-go/jwx/v3/jwa"
-	"github.com/lestrrat-go/jwx/v3/jwk"
-	"github.com/lestrrat-go/jwx/v3/jwt"
+	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jwk"
+	"github.com/lestrrat-go/jwx/v4/jwt"
 	"go.uber.org/goleak"
 	"golang.org/x/oauth2"
 
@@ -54,7 +54,7 @@ func newOIDC(t *testing.T) *oidcFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	private, err := jwk.Import(key)
+	private, err := jwk.Import[jwk.Key](key)
 	if err != nil {
 		t.Fatal(err)
 	}

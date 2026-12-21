@@ -46,6 +46,12 @@ func (*refusingRefreshStore) RefreshTokens(context.Context, string) (*jwtoptions
 	return nil, errors.New("not used")
 }
 
+func (*refusingRefreshStore) CleanupExpiredTokens(context.Context) error { return nil }
+
+func (*refusingRefreshStore) RevokeRefreshToken(context.Context, string) error {
+	return errors.New("not used")
+}
+
 func (s *refusingRefreshStore) StoreInitialRefreshToken(context.Context, string, string, time.Time) error {
 	s.calls++
 	return errors.New("first-party issuance must never store a refresh token")

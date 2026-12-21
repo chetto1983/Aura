@@ -4,15 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"time"
 
 	jwtservices "github.com/Authula/authula/plugins/jwt/services"
 	jwtoptions "github.com/Authula/authula/plugins/jwt/types"
 	authulaservices "github.com/Authula/authula/services"
 	"github.com/google/uuid"
-	"github.com/lestrrat-go/jwx/v3/jwa"
-	"github.com/lestrrat-go/jwx/v3/jwk"
-	"github.com/lestrrat-go/jwx/v3/jwt"
+	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jwk"
+	"github.com/lestrrat-go/jwx/v4/jwt"
 
 	"github.com/chetto1983/aura/internal/mcp"
 )
@@ -86,14 +87,7 @@ func (s *mcpTokenService) ValidateRefreshToken(ctx context.Context, token string
 	if err != nil {
 		return nil, fmt.Errorf("webauth: verify MCP refresh token: %w", err)
 	}
-	claims := make(map[string]any, len(parsed.Keys()))
-	for _, name := range parsed.Keys() {
-		var value any
-		if err := parsed.Get(name, &value); err != nil {
-			return nil, fmt.Errorf("webauth: read MCP token claim %q: %w", name, err)
-		}
-		claims[name] = value
-	}
+	claims := maps.Collect(parsed.Claims())
 	// Refresh tokens minted before amendment #212 carry the resource only in `aud`, which
 	// Authula drops before GenerateUserToken. Without this they would all fail their next
 	// refresh and every browser-authorized grant would need a new sign-in. They expire with
@@ -113,7 +107,7 @@ func (s *mcpTokenService) signingKey(ctx context.Context) (jwk.Key, error) {
 	if err != nil {
 		return nil, fmt.Errorf("webauth: decrypt MCP signing key: %w", err)
 	}
-	key, err := jwk.ParseKey([]byte(pem), jwk.WithPEM(true))
+	key, err := jwk.ParseKey([]byte(pem), jwk.WithX509(true))
 	if err != nil {
 		return nil, fmt.Errorf("webauth: parse MCP signing key: %w", err)
 	}

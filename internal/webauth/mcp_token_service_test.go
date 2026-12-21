@@ -16,8 +16,8 @@ import (
 	jwtservices "github.com/Authula/authula/plugins/jwt/services"
 	jwtoptions "github.com/Authula/authula/plugins/jwt/types"
 	authulaservices "github.com/Authula/authula/services"
-	"github.com/lestrrat-go/jwx/v3/jwk"
-	"github.com/lestrrat-go/jwx/v3/jwt"
+	"github.com/lestrrat-go/jwx/v4/jwk"
+	"github.com/lestrrat-go/jwx/v4/jwt"
 
 	"github.com/chetto1983/aura/internal/mcp"
 )
@@ -59,7 +59,7 @@ func newTestMCPTokenService(t *testing.T, refreshTTL time.Duration) *mcpTokenSer
 	if err != nil {
 		t.Fatal(err)
 	}
-	publicKey, err := jwk.Import(public)
+	publicKey, err := jwk.Import[jwk.Key](public)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,10 +97,9 @@ func assertMCPContract(t *testing.T, token jwt.Token, wantType string) {
 	issuer, _ := token.Issuer()
 	audience, _ := token.Audience()
 	subject, _ := token.Subject()
-	var clientID, scope, tokenType string
-	_ = token.Get("client_id", &clientID)
-	_ = token.Get("scope", &scope)
-	_ = token.Get("token_type", &tokenType)
+	clientID, _ := jwt.Get[string](token, "client_id")
+	scope, _ := jwt.Get[string](token, "scope")
+	tokenType, _ := jwt.Get[string](token, "token_type")
 	if issuer != mcp.AuraAuthorizationServerIssuer || !slices.Equal(audience, []string{testMCPResource}) ||
 		subject != testMCPSubject || clientID != mcpOAuthClientID || scope != mcp.AuraOAuthToolsScope || tokenType != wantType {
 		t.Fatalf("claims iss=%q aud=%v sub=%q client_id=%q scope=%q token_type=%q, want the MCP resource-server contract",
@@ -225,23 +224,13 @@ func (m *memoryRefreshStore) RevokeAllSessionTokens(_ context.Context, sessionID
 	return nil
 }
 
-type recordingBlacklist struct {
-	jwtservices.BlacklistService
-	sessions []string
-}
-
-func (b *recordingBlacklist) BlacklistAllSessionTokens(_ context.Context, sessionID string, _ time.Time) error {
-	b.sessions = append(b.sessions, sessionID)
-	return nil
-}
-
 // The claims Authula's v1.50 rotation drops (iss, aud, sub, client_id) must come back on
 // every refreshed token, and reuse of a rotated token must revoke the session family.
 func TestMCPTokenServiceSurvivesAuthulaRefreshRotation(t *testing.T) {
 	service := newTestMCPTokenService(t, time.Hour)
-	sessions, store, blacklist := &liveSession{}, &memoryRefreshStore{records: map[string]*jwtoptions.RefreshToken{}}, &recordingBlacklist{}
+	sessions, store := &liveSession{}, &memoryRefreshStore{records: map[string]*jwtoptions.RefreshToken{}}
 	refresher := jwtservices.NewRefreshTokenService(slog.New(slog.DiscardHandler), nil, sessions, service, store,
-		blacklist, 0, service.accessTTL, service.refreshTTL)
+		0, service.accessTTL, service.refreshTTL)
 
 	pair, err := service.GenerateUserToken(t.Context(), testLoginUser, testSession,
 		mcpTokenClaims(testMCPResource, mcp.AuraOAuthToolsScope, testMCPSubject, MCPProfile{}))
@@ -261,9 +250,9 @@ func TestMCPTokenServiceSurvivesAuthulaRefreshRotation(t *testing.T) {
 	if _, err := refresher.RefreshTokens(t.Context(), pair.RefreshToken); err == nil {
 		t.Fatal("rotated refresh token was accepted again")
 	}
-	if !slices.Equal(blacklist.sessions, []string{testSession}) || !slices.Equal(sessions.deleted, []string{testSession}) {
-		t.Fatalf("reuse after the grace period: blacklisted %v, deleted %v, want the session family revoked",
-			blacklist.sessions, sessions.deleted)
+	if !slices.Equal(sessions.deleted, []string{testSession}) {
+		t.Fatalf("reuse after the grace period: deleted %v, want the session family revoked",
+			sessions.deleted)
 	}
 }
 
@@ -272,7 +261,7 @@ func TestMCPTokenServiceRefreshesTokensMintedWithoutResourceClaim(t *testing.T) 
 	service := newTestMCPTokenService(t, time.Hour)
 	store := &memoryRefreshStore{records: map[string]*jwtoptions.RefreshToken{}}
 	refresher := jwtservices.NewRefreshTokenService(slog.New(slog.DiscardHandler), nil, &liveSession{}, service, store,
-		&recordingBlacklist{}, 0, service.accessTTL, service.refreshTTL)
+		0, service.accessTTL, service.refreshTTL)
 	key, err := service.signingKey(t.Context())
 	if err != nil {
 		t.Fatal(err)

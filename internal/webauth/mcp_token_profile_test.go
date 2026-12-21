@@ -116,3 +116,9 @@ func s256(verifier string) string {
 	digest := sha256.Sum256([]byte(verifier))
 	return base64.RawURLEncoding.EncodeToString(digest[:])
 }
+
+func (acceptingRefreshStore) CleanupExpiredTokens(context.Context) error { return nil }
+
+func (acceptingRefreshStore) RevokeRefreshToken(context.Context, string) error {
+	return errors.New("not used")
+}

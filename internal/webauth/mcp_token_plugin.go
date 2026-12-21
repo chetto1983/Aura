@@ -47,13 +47,6 @@ func (p *mcpTokenPlugin) Init(ctx *models.PluginContext) error {
 	if !ok {
 		return errors.New("webauth: Authula token service unavailable for MCP OAuth")
 	}
-	// Authula v1.50 blacklists the whole session when a revoked refresh token is reused
-	// after the grace period, and dereferences the blacklist without a nil check.
-	storage, ok := ctx.ServiceRegistry.Get(models.ServiceSecondaryStorage.String()).(authulaservices.SecondaryStorageService)
-	if !ok {
-		return errors.New("webauth: Authula secondary storage unavailable for MCP refresh-token reuse detection")
-	}
-
 	options := jwtoptions.JWTPluginConfig{Enabled: true}
 	options.ApplyDefaults()
 	jwksRepo := repositories.NewBunJWKSRepository(ctx.DB)
@@ -75,7 +68,6 @@ func (p *mcpTokenPlugin) Init(ctx *models.PluginContext) error {
 		accessTTL: options.ExpiresIn, refreshTTL: options.RefreshExpiresIn}
 	p.jwt = tokens
 	p.refresh = jwtservices.NewRefreshTokenService(ctx.Logger, ctx.EventBus, coreSession, tokens, refreshRepo,
-		jwtservices.NewBlacklistService(storage.GetStorage(), ctx.Logger),
 		options.RefreshGracePeriod, options.ExpiresIn, options.RefreshExpiresIn)
 	p.keys = cacheService
 	return nil
