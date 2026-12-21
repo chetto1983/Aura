@@ -126,3 +126,34 @@ Spec: `docs/superpowers/specs/2026-12-21-cockpit-shell-muse-layout-design.md`.
 - **A real narrow window or a phone.** The drawer was seen in an iframe, not in a narrow window or on a phone.
 - **A panel narrower than its default width.** The state line wraps there, and the head grows; this was not seen.
 - **Another identity.** It was not driven.
+
+## Task 3: the panel as the right slot's base (2026-12-21)
+
+**Build.**
+- Commits:
+  - `95c1a70ec`: the base tenant and `DesktopChatLayout`. `AppShell.tsx` went from 584 to 523 lines.
+  - `d4b7dbae1`: the Calm Prism shell fixture routes the base panel's reads, and three review minors.
+- Deployed as `aura:lab-d4b7dbae1` with `scripts/lab_vm_deploy.sh aura`, `--no-deps`.
+  - `aura-migrate` exited 0, and the container was healthy.
+  - The peer's `aura-gofer` stayed on `0.28.0-aura.5`.
+- Driven through the operator's signed-in cockpit at `https://192.168.101.158/`, with Claude in Chrome. Desktop window 1920 px wide.
+
+**What was seen.**
+1. **Clean storage.** `aura.shell.side-panel` was removed and the cockpit reloaded. The Activity panel was open, with the presence in its head, and the key stayed absent.
+2. **An artifact.** A new chat asked for `[aura-misura]` a small HTML artifact, "Prova slot". Aura built it with the web-artifacts tool.
+   - The artifact list opened by itself in the slot (`{"kind":"list"}`), replacing the base, and the disc moved back to the chat's controls.
+   - Opening `prova-slot.html` from the list showed the viewer.
+   - Closing the viewer returned to the list. Closing the list returned to the Activity panel, with the presence in its head and the key absent.
+3. **Collapsing.** The panel's close stored `{"collapsed":true}` and put the disc in the controls. After a reload the panel stayed collapsed.
+4. **Reopening.** Clicking the disc reopened the panel and cleared the key.
+5. **Narrow window.** In an 800 px iframe on the same origin, with clean storage (viewport 796 px), no drawer opened and the chat and composer were free. The disc was in the controls.
+
+**Cards the agent decided:** none. The artifact run raised no card. Its file `/workspace/artifacts/prova-slot.html` is in the operator's own box, marked by the `[aura-misura]` conversation.
+
+**Known, not covered by this task.** With the panel collapsed, a decision waiting in another conversation has no mark outside the panel. Following the spec, the list's amber dots in Plan 2 cover it.
+
+**What this does not prove.**
+- **The Calm Prism Playwright cases.** They need `aura serve` and run in CI. The two desktop screenshot baselines change by design, because the panel is now open, and are refreshed from CI's own render after the push.
+- **A real narrow window or a phone.** The narrow window was an iframe, not a real narrow window or a phone.
+- **Two tabs.** Collapsing is not synchronised between tabs. The hook never listened to the storage event.
+- **An auto-open while collapsed.** It shows its tenant and closes back to collapsed; this was not driven live.
