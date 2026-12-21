@@ -22,8 +22,14 @@
 #   taken yet: the fork still pins 2e60410 and gets it on its next bump.
 #   Then through 46e3a36 (2026-12-15, issue #374): one commit, FetchStickerPack now query-escapes the
 #   pack id; the bridge never calls FetchStickerPack.
+#   Then through 6986d87 (2026-12-16, issue #398): four commits, the binary decoder reads nibble 12
+#   as a colon, a dependency and proto refresh, and pair-code refresh_code notifications. None is a
+#   security fix; the fork takes them on its next bump.
 # llama.cpp: the release compose pins by tag and index digest (v1.1.1 is build b12977, commit
 #   1579b025). To move it, follow docs/dependency-updates.md.
+#   v1.2.0 reviewed on 2026-12-21 (issue #398) and not taken: no security fix (server service mode,
+#   new models, MoE cache, Llama Chat UI), and a move waits on the CPU/CUDA embedding measurement, so
+#   the pin stays v1.1.1.
 # gofer-upstream: the parent of chetto1983/gofer, whose `aura` branch the aura-gofer image is built
 #   from. The fork sits on 36d7643f (2026-12-20, merged into aura as dcf9ae60 and built as
 #   0.28.0-aura.2: theme backgrounds, launch screen, body loading, mobile Back, shared-inbox refresh);
@@ -37,8 +43,8 @@
 #   is rebuilt daily, so Dependabot's digest PRs carry no source change; a move of main is a change
 #   to the script that holds the Docker socket, and it is read before the pin moves with it.
 whatsapp-upstream	lharries/whatsapp-mcp	commit	main	7d6a06dcdce1f01dfb24f60e1030d5efba9f3b88	-	-
-whatsmeow	tulir/whatsmeow	commit	main	46e3a362c91994df9abbec43137b466f8ba323f0	-	-
-llama.cpp	ggml-org/llama.cpp	release	-	v1.1.1	-	-
+whatsmeow	tulir/whatsmeow	commit	main	6986d8707c02e6ddda2962e6acc32cfe9d84243f	-	-
+llama.cpp	ggml-org/llama.cpp	release	-	v1.2.0	-	-
 gofer-upstream	cristianadrielbraun/gofer	commit	master	36d7643fac91df11a9549f8df376a60dbcf82a0c	-	-
 autoheal	willfarrell/docker-autoheal	commit	main	f535158fbafcc34b2329249b5eaa1f3224cf9a32	-	-
 
