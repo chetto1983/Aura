@@ -69,7 +69,7 @@ autoheal	willfarrell/docker-autoheal	commit	main	f535158fbafcc34b2329249b5eaa1f3
 #   Dockerfiles' golang images but neither of these, and GitHub's jobs read go.mod.
 agent-browser	agent-browser	npm	-	0.45.1	docker/aura-sandbox/Dockerfile	-
 npm	npm	npm	-	11.21.3	docker/aura-sandbox/Dockerfile,docker/aura/Dockerfile	12.2.3
-pnpm	pnpm	npm	-	12.29.0	docker/aura-sandbox/Dockerfile	-
+pnpm	pnpm	npm	-	12.30.1	docker/aura-sandbox/Dockerfile	-
 parcel	parcel	npm	-	2.16.4	docker/aura-sandbox/Dockerfile	-
 parcel-resolver-tspaths	parcel-resolver-tspaths	npm	-	0.0.9	docker/aura-sandbox/Dockerfile	-
 html-inline	html-inline	npm	-	1.2.0	docker/aura-sandbox/Dockerfile	-
@@ -90,8 +90,8 @@ deadcode	golang.org/x/tools	go	-	v0.54.0	Makefile,.gitlab-ci.yml,.github/workflo
 go-mutesting	avito-tech/go-mutesting	commit	master	9ce5f731e32140feacf391dc683ff8bd32c3aa41	Makefile,.github/workflows/ci.yml,.github/workflows/skills.yml	-
 lefthook	evilmartians/lefthook	release	-	v2.3.3	Makefile,lefthook.yml	-
 sqlc	sqlc-dev/sqlc	release	-	v1.31.1	Makefile,.github/workflows/ci.yml	-
-ruff	ruff	pypi	-	0.17.7	ruff.toml,scripts/ruff.sh,Makefile,.gitlab-ci.yml,.github/workflows/ci.yml	-
+ruff	ruff	pypi	-	0.17.8	ruff.toml,scripts/ruff.sh,Makefile,.gitlab-ci.yml,.github/workflows/ci.yml	-
 vegeta	tsenart/vegeta	release	-	v12.13.0	.github/workflows/ci.yml	-
-osv-scanner	google/osv-scanner	release	-	v2.7.1	.github/workflows/security-scan.yml	-
+osv-scanner	google/osv-scanner	release	-	v2.8.0	.github/workflows/security-scan.yml	-
 trivy	aquasecurity/trivy	release	-	v0.77.0	.github/workflows/security-scan.yml	-
 golang	golang/go	golang	-	1.27.5	go.mod,.gitlab-ci.yml	-

@@ -39,7 +39,7 @@ quality:
 python-lint:
   image: python:3.12-slim-bookworm
   script:
-    - pip install --quiet ruff==0.17.7
+    - pip install --quiet ruff==0.17.8
     - bash scripts/ruff.sh check .
 
 # The updater, its consent channel and image homes, the publisher and the
