@@ -23,7 +23,7 @@ Seen on the way:
 - Aura says "ti avviso entro venerdì 23:59", but the deadline notice waits for working hours (Monday
   9:00 here). Task 3 puts that in the tool's description.
 - The confirmation is a text box to type "sì" in, not buttons: the model asked with `ask_user` and no
-  options.
+  options. The operator then removed the question: following is undone with one sentence (Task 2).
 
 **Not proven:** any notice (Tasks 2 and 3); a mail the person received; two mails with the same
 subject; a chat from Telegram.

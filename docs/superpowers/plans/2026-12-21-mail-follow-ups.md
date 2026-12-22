@@ -214,6 +214,7 @@ through `mountCaller`), telebot inline buttons.
 - **The task is ensured before the row is stored,** so a failure saves nothing. An existing task is rerouted when the person's Telegram changed and resumed when paused, as `mailAlert.switchOn` does. It stays when no row is left: an empty sweep is one query.
 - **The task is not listed** to the person (`IsListedKind` stays as it is): pausing it would silently mute the follow-ups; `stop` is how one is ended.
 - **A notice already earned is always told:** an error late in a tick (another account, the prune) does not swallow the notice of the rows already moved.
+- **No confirmation (operator, 2026-12-22).** The tool's description tells the model to follow at once when exactly one mail matches, saying which, and to ask only when several do.
 - **From Task 1's review, in this commit:** `followLine` prints Aura's own fields first and the mail's text last; the isolation test also reads and writes A's row under B's identity without the `identity_id` predicate; the comments in `cmd/aura` that still name `mailalert.Caller` or `mailalert.ErrNotConfigured`; the `ChangedAt` comment; a draft is refused by `ReadAnchor`; a sent mail with no To and some Cc awaits the first Cc.
 
 - [ ] **Step 1: Failing tests.**

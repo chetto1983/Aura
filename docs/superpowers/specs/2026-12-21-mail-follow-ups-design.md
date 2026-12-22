@@ -119,9 +119,11 @@ says who wrote, so the person sees it. The person's own later messages never clo
 Three Aura tools, deferred (CLAUDE.md, deferred-tool pattern), annotated as writes to the person's
 own data, so none asks for approval:
 
-- **follow a conversation**: the model first finds the mail with Gofer's read tools, shows the person
-  which one (recipient, subject, date) and, on their yes, calls the tool with the account, the
-  message id and the deadline. With no deadline stated, the default is 3 working days after the
+- **follow a conversation**: the model finds the mail with Gofer's read tools and, when exactly one
+  matches, calls the tool at once with the account, the message id and the deadline, then tells the
+  person which mail it is (recipient, subject, date). It asks which one only when several match
+  (operator, 2026-12-22, after the first live run asked "Seguo questa mail?": following is undone
+  with one sentence, so a confirmation protects nothing). With no deadline stated, the default is 3 working days after the
   anchor (Monday to Friday, in the person's time zone). Following a conversation already followed
   moves its deadline.
 - **list the follow-ups**: the open ones, with deadline; on request the closed ones of the last 30
