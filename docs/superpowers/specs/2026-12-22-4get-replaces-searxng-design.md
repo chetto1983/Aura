@@ -45,11 +45,25 @@ container. 4get is `luuul/4get` 1.0.69 in a throwaway container on the same VM.
   DuckDuckGo gave SearXNG a CAPTCHA on every query. SearXNG ships Startpage `inactive` because of a
   proof-of-work CAPTCHA. 4get took bursts of 12 queries, 3 at a time, on both.
 - **Fallbacks.**
-  - General: Startpage answered 7 of 7 on the VM, 20 results each. Brave gave a CAPTCHA, Google
-    needs an extra component (4play).
+  - General: Startpage answered 7 of 7 on the VM, 20 results each. Brave gave a CAPTCHA. Google is
+    treated below.
   - News: Brave answered 3 of 3 on the VM, on topic and dated, but 3 to 12 results per query had no
     host and it ignored the period. After dropping both kinds, 13 to 42 were left. Startpage news was
     off topic in Italian. Google News returns `/resolver` links instead of the page's address.
+
+**Google.** 4get reaches it in three ways, and none is used here:
+
+- `google` drives a real Firefox through the 4play extension, on a machine with a screen.
+- `google_api` needs a key for the Custom Search JSON API, which is closed to new customers and ends on
+  2027-01-01 (developers.google.com/custom-search/v1/overview).
+- `google_cse` works today: 7 of 7 general queries, 20 results each in 0.65–0.83 s, and a burst of 12,
+  all on the workstation. It borrows a public search engine ID that is not ours. Google lets existing
+  engines search the entire web only "until January 1, 2027"
+  (support.google.com/programmable-search/answer/12397162) and does not say what they return after.
+
+**SearXNG has the same exposure now.** Its `google cse` engine also borrows a public ID. With Brave
+rate-limited, it took part in 80 of the 98 results of four general queries on the VM, so general search
+may get much thinner after 2027-01-01 whatever is decided here.
 
 **What this does not prove:** that DuckDuckGo keeps answering for days. These are a few dozen queries,
 in one morning, from one public address, and DuckDuckGo suspended SearXNG "after a few queries" on
