@@ -61,7 +61,8 @@ func (t *MailFollowTool) Spec() Spec {
 	return Spec{
 		Name:    "mail_follow",
 		Summary: "Follow a mail conversation until someone answers or a deadline passes: follow, list, stop (segui mail, attese, risposta, sollecito, follow up, waiting for reply).",
-		Description: "Follows one mail conversation for the person, with a deadline, so that they are told when someone else writes in it or when the deadline passes in silence. " +
+		Description: "Follows one mail conversation for the person, with a deadline: they are told when someone else writes in it. A message from an address of the person's own accounts is not an answer. " +
+			"No notice comes when the deadline passes: never promise one; action=list shows the deadlines. " +
 			"Before action=follow, find the mail with the mail server's read tools. When exactly one matches what the person said, call follow at once, without asking, " +
 			"and tell them which mail it is (recipient, subject, date) and the deadline; ask which one only when several match. " +
 			"deadline: turn words such as 'entro venerdì' into the end of that day in the person's time zone, as RFC 3339; leave it out for the default, 3 working days from now. " +
