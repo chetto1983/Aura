@@ -4411,6 +4411,30 @@ This does not establish:
 - a mark outside a collapsed panel for a decision waiting in another conversation: there is none
   until the conversation list gets its amber dots.
 
+**2026-12-22: web_search answers through 4get, two engines deep, and SearXNG is on its way out.**
+Measured on the lab VM with ten queries, seven general and three news from the last week
+(`docs/superpowers/specs/2026-12-22-4get-replaces-searxng-design.md`):
+- SearXNG answered all ten in 0.28-2.59 s. Five of its 35 top-five general results were links with
+  no host, no news result in the top five had a date, and "sciopero treni dicembre 2026" found
+  nothing about Italian trains.
+- 4get (`luuul/4get` 1.0.69), through DuckDuckGo, answered all ten in 0.46-0.97 s, with 27-30 news
+  results per query, all dated within 8 days, in 32 MiB against 229.
+- Through 4get, a query holding `:`, `"`, `@` or "email" reads DuckDuckGo's plain HTML page, which
+  gave a CAPTCHA to 8 of 13. Startpage answered 24 of 24, and every `site:` result was on its site.
+- As a news fallback Brave answered on topic and dated, with some links that have no host and
+  without honouring the period. Startpage's news were off topic in Italian.
+
+So a general search asks DuckDuckGo, then Startpage. One with a domain, or holding any of those
+four, asks them the other way round. News asks DuckDuckGo news, then Brave news. The second engine
+runs only when the first fails. A result with no host is dropped, and so is a news article outside
+the period asked for or with no date. When both fail, the search is `web_search_unavailable`.
+SearXNG stays in the stack, unused, until a 72-round soak passes.
+
+This does not establish:
+- that DuckDuckGo keeps answering 4get for days: it suspended SearXNG after a few queries on
+  2026-11-29, and these are one morning's queries from one public address;
+- the same results from an appliance's own network.
+
 ## 13. MCP integrations
 
 The bridge uses the official MCP SDK and namespaced registration. Curation of Aura-owned
