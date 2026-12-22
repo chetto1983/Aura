@@ -141,6 +141,9 @@ to show them. Aura reads it as it reads `_meta.recipient_fields`
   durations stay in the menu beside Invia. A deletion, a command or a plugin keeps its words.
 - **A shared card** (several approvals) has the pencil on its open line. While its fields are open,
   no other line opens by itself.
+- **A closed line of a shared card** also shows the start of the first field in `message_fields`: the
+  subject of a mail, the text of a WhatsApp message. Three mails to the same person look the same
+  today (VM, 2026-12-22).
 
 ## The accept
 

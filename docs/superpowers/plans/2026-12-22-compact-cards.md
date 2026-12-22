@@ -170,7 +170,7 @@ function useApprovalGroup(approvals: readonly Approval[], callIds: readonly stri
 };
 ```
 
-- [ ] **Step 1: Write the failing reducer tests.** With calls `c1 c2 c3` in the thread and rows listed as `b, a, c`:
+- [x] **Step 1: Write the failing reducer tests.** With calls `c1 c2 c3` in the thread and rows listed as `b, a, c`:
   - `lists in the order of the calls`: tokens for `c1, c2, c3`; `open` and `lead` are the first; an approval without a known call goes last, in server order.
   - `a decision marks its line and opens the first one waiting`: `decided` on the first gives `declined`, `open` the second, `opened` one more.
   - `keeps a decided line when the server drops it`: `listed` without it leaves `declined`, never `gone`.
@@ -178,8 +178,8 @@ function useApprovalGroup(approvals: readonly Approval[], callIds: readonly stri
   - `an approval that arrives later joins at its place and does not steal the open line`.
   - `the group empties when nothing waits`, and `the next approval starts a new one`.
   - `toggling opens another line, or closes the open one, without a new lead`.
-- [ ] **Step 2: Run, see them fail; implement `approvalGroup`; run: PASS.** Only rows of `kind === 'approval'` and not `terminal` enter; a `terminal` row in the list becomes `gone`.
-- [ ] **Step 3: Write the failing card tests:**
+- [x] **Step 2: Run, see them fail; implement `approvalGroup`; run: PASS.** Only rows of `kind === 'approval'` and not `terminal` enter; a `terminal` row in the list becomes `gone`.
+- [x] **Step 3: Write the failing card tests:**
   - `one approval draws the single card, two draw one card with two lines`.
   - `a double click decides one call`: with fake timers and a resolve that answers at once, two clicks on `Approve once` give one POST; after 600 ms the next line's button is enabled.
   - `focus goes to the next line’s button, not to Approve`.
@@ -188,24 +188,24 @@ function useApprovalGroup(approvals: readonly Approval[], callIds: readonly stri
   - `a failed decision says why on its line, stays open and keeps the others`: 409 gives the busy text.
   - `Cancel run appears once and cancels with the first waiting token`.
   - `an ask_user question stays outside the card`.
-- [ ] **Step 4: Implement `ApprovalGroupCard` and wire it.** `data-lead-card` and `data-approval-token` sit on the open line's element; `ExternalStoreChat` passes the thread's tool call ids and gives `useHeldCard` the lead as `` `${lead}:${opened}` `` while anything waits. The announcement region of `ThreadApprovalCards` stays as it is. Read `useApprovalFocus.ts` before touching the focus: it finds a card by its token.
-- [ ] **Step 5: Run** the four files, `useThreadApprovals.test.tsx`, `useHeldCard.test.tsx` and `ExternalStoreChat.approvals.test.tsx`; typecheck; lint; knip.
-- [ ] **Step 6: Playwright on mocks,** `approval-group.spec.ts`, desktop and phone: three approvals with 40-line bodies; decline the first from its buttons at the bottom; the second line's top is in view within 1 px; a real `dblclick` on Approve posts once; a poll that drops the open row leaves the scroll where it was.
-- [ ] **Step 6a: The shell card in pairs, test first** (operator, 2026-12-22). `ApprovalValues` draws a shell approval (`approval.shell.command`) with the same `dl` as a gateway call, from `presentation.params`, never by splitting its text.
+- [x] **Step 4: Implement `ApprovalGroupCard` and wire it.** `data-lead-card` and `data-approval-token` sit on the open line's element; `ExternalStoreChat` passes the thread's tool call ids and gives `useHeldCard` the lead as `` `${lead}:${opened}` `` while anything waits. The announcement region of `ThreadApprovalCards` stays as it is. Read `useApprovalFocus.ts` before touching the focus: it finds a card by its token.
+- [x] **Step 5: Run** the four files, `useThreadApprovals.test.tsx`, `useHeldCard.test.tsx` and `ExternalStoreChat.approvals.test.tsx`; typecheck; lint; knip.
+- [x] **Step 6: Playwright on mocks,** `approval-group.spec.ts`, desktop and phone: three approvals with 40-line bodies; decline the first from its buttons at the bottom; the second line's top is in view within 1 px; a real `dblclick` on Approve posts once; a poll that drops the open row leaves the scroll where it was.
+- [x] **Step 6a: The shell card in pairs, test first** (operator, 2026-12-22). `ApprovalValues` draws a shell approval (`approval.shell.command`) with the same `dl` as a gateway call, from `presentation.params`, never by splitting its text.
   - Pairs, in order: `cwd`, `command`, then `env`, `background`, `timeout_ms` when present. Under them, as the tail: the sha256 line and `approval.question.shellScope`.
   - Labels, under `approval.question.shellFields`: `cwd` "cartella" / "directory", `command` "comando" / "command", `env` "variabili d'ambiente" / "environment variables", `background` "in background" / "in the background" with the value "sì" / "yes", `timeout` "timeout_ms" in both.
   - Heading: `approval.frame.shell`, "Comando nella shell" / "Shell command", with `shell_exec` as the caption.
   - Tests: a command of several lines, one of them `directory: /etc`, stays whole in the command's value; each option shows only when set; without `cwd`, `command` or `digest` the card shows the server's own question.
   - `approvalQuestion` keeps its shell text: other places still show it as one string.
-- [ ] **Step 6b: Task 1's minors.**
+- [x] **Step 6b: Task 1's minors.**
   - A committed test for `armed={false}`: the answers and the menu are disabled and send nothing.
   - The footer classes repeated in `ApprovalAnswers.tsx` and `QuestionCard.tsx` live in one place.
   - The comments in `ScheduledConsentCard.tsx` and its test say where the buttons are now (`ApprovalAnswers`).
   - The destructive icon has a name for screen readers: `approval.frame.destructive`, "Azione distruttiva" / "Destructive action".
   - A scheduled task's goal shows whole: the fold and its `showMore` / `showLess` copy go.
-- [ ] **Step 6c: The pause covers a card that arrives alone.** Rows may arrive one poll apart. A test: the only approval is decided, another arrives 100 ms later as a new group, and a click inside its first 600 ms sends nothing. A second row that joins while the first one's answer is in flight does not remount the first card: one POST, and its outcome is kept.
-- [ ] **Step 7: Build, commit** ("Put a turn's approvals in one card").
-- [ ] **Step 8: VM.** Three parallel mails to the operator's own address: decline the first in the cockpit, the second from Telegram (Telegram Web in the operator's Chrome), the third in the cockpit. Check order, the "Non più in attesa" line, that the run resumes once, and that nothing was sent. Record, then stop with the operator.
+- [x] **Step 6c: The pause covers a card that arrives alone.** Rows may arrive one poll apart. A test: the only approval is decided, another arrives 100 ms later as a new group, and a click inside its first 600 ms sends nothing. A second row that joins while the first one's answer is in flight does not remount the first card: one POST, and its outcome is kept.
+- [x] **Step 7: Build, commit** ("Put a turn's approvals in one card").
+- [x] **Step 8: VM.** Three parallel mails to the operator's own address: decline the first in the cockpit, the second from Telegram (Telegram Web in the operator's Chrome), the third in the cockpit. Check order, the "Non più in attesa" line, that the run resumes once, and that nothing was sent. Record, then stop with the operator.
 
 ---
 

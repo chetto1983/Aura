@@ -38,3 +38,37 @@ Spec: `docs/superpowers/specs/2026-12-22-compact-cards-design.md`.
 - Several approvals at once were not tried. Until Task 2, a fast double click can approve two calls on two separate cards (measured on mocks), so `master` is not pushed before it.
 - The 390 px check is an iframe in desktop Chrome: no touch, no phone keyboard.
 - Telegram's cards are not touched by this task and were not looked at.
+
+## Task 2: a turn's approvals in one card (2026-12-22)
+
+**Build.**
+- Commit `a71c63ae8`, on the VM in `aura:lab-5409afc75`, deployed by the peer session whose commits it also carries (migration 0192). The container was healthy.
+- Driven through the operator's signed-in cockpit with Claude in Chrome, in Italian and in the light theme. Thread 865 px tall.
+
+**Three mails in one step**, 24 lines each, to the operator's own address, subjects `[aura-misura] gruppo uno`, `due`, `tre`, in a new chat.
+1. One card: "3 richieste da approvare", "0 di 3", "Annulla esecuzione" once. The first mail is open with all its values, and its buttons are in view.
+2. **A real double click on Rifiuta** decided one mail only. The card says "1 di 3", the first line "Rifiutata", and the second mail is open with its buttons at the same place on the screen. The focus is on the second line's button, not on Approva.
+3. **A page opened halfway** on the same chat shows "2 richieste da approvare", with the second mail open.
+4. **The second mail declined from that other page.** In the first page its line says "Non più in attesa" and keeps its values, the counter says "2 di 3", the third line stays closed, and the thread's scroll is unchanged (274 px before and after).
+5. The third line opened by hand, with its values and its answers. Declined.
+6. Aura answered once, in view: none of the three mails was sent.
+
+**A shell command of two lines** (`mkfs.ext4 -V`, which prints a version, and an `echo`), with a timeout.
+1. The heading is "Comando nella shell" with `shell_exec` under it. The pairs are `cartella`, `comando` with both lines, and `timeout_ms`. The sha256 and the text on what the approval covers stand under them.
+2. At 390 px, in an iframe, the card is 366 px tall and whole in view with its buttons. The page does not scroll sideways.
+3. Declined: not run.
+
+**Seen by the peer session on the same image:** three mail sends came as one card, each "Approva una volta" opened the next, and all three were sent. This is its report, not a check of this session.
+
+**Cards the agent decided:** all four declined.
+- three `mail__send_message` approvals to the operator's own address;
+- one `shell_exec` approval for `mkfs.ext4 -V` and `echo`.
+
+**Seen, to improve.** Closed lines show the tool's title and the recipient. Three mails to the same person look the same until one opens them. The subject would tell them apart, but Aura cannot know which argument is the subject until the server says so: this goes with `message_fields` in `2026-12-22-edit-before-sending-design.md`.
+
+**Correction to the plan.** Step 8 asked to decline the second mail from Telegram. An approval raised in a cockpit chat does not reach Telegram, so another page did it: the same path in the card, a call that leaves the server's list with no outcome.
+
+**What this does not prove.**
+- That a second click 80 to 200 ms after the first is harmless on Approva: the double click here was on Rifiuta. The browser tests on mocks cover it at the same pixel.
+- Several approvals at once on a phone, on touch or with a screen reader.
+- An `ask_user` question waiting between two approvals.
