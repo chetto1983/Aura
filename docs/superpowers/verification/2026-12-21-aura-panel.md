@@ -186,9 +186,32 @@ Spec: `docs/superpowers/specs/2026-12-21-cockpit-shell-muse-layout-design.md`.
 - `[aura-misura] scheda intera 2`;
 - `[aura-misura] apertura scheda`.
 
+**Correction, 2026-12-22: these runs missed two defects.** Every conversation used above had a card, and none on the last build was new and long.
+1. **A conversation without a card opened at its first message** on a desktop window. `6f24693a4` introduced it: the empty cards region and the thread's spacing used up assistant-ui's opening jump. The final review found it.
+2. **The first card of a new chat was not brought into view.** The history hook left a chat that takes its id from its own run at "loading", so the thread never held the card. The re-review found it on mocks (the card's top at 574 px in a 551 px view, composer locked), and the live run on `aura:lab-55908dd9a` found it at the same time (top at -65 and -121 px).
+
+**Fixes:** `ed3fb623a` (one hold keeps the waiting card in view until the reader's first input), `82d4fefe8` (minors of the final review), `55908dd9a` (a card that arrives is brought to a reader who is up the thread), `e1fac870e` (a new chat is ready at once).
+
+**Live re-check** on `aura:lab-21dd16db7`, which contains `e1fac870e`, in the same cockpit. The card was a 24-line mail, 971 px tall.
+
+| Case | Result |
+|---|---|
+| Conversation with no card, loaded directly (on `aura:lab-55908dd9a`) | at its last message, 580 of 580 px |
+| First message of a new chat raises the card | card's top at 0 from its first frame |
+| Page reloaded with the card pending (on `aura:lab-55908dd9a`) | card's top at 0 |
+| Card opened from Da decidere, coming from another conversation | card's top at 0, no page reload |
+| Reader 1000 px above the bottom when the card arrives | card's top at 0 |
+| Reader then scrolls up | still where they left it 6 and 8 s later |
+| Card declined | the reply is followed to the bottom, 1996 of 1996 px |
+| 390 px, iframe on the same origin, four loads with the card pending | card's top at 0 in all four |
+
+**Headless Chrome on mocked APIs:** `approval-card-placement.spec.ts` gained the new-chat case, under a reply taller than the window. It failed 6 of 6 runs on the bundle before `e1fac870e`. On the committed bundle the placement and reach specs passed 18 of 18, on the desktop and phone projects.
+
+**Cards the agent decided in the re-check:** five `mail__send_message` approvals to the operator's own address, `[aura-misura] posizione scheda` and the same subject numbered 2 to 5. All declined, nothing sent.
+
 **What this does not prove.**
-- **The 390 px opening, every time.** The first of two loads on `f4cdf0bd5` measured the card's top at -220 px, and its hit test on "Rifiuta" failed. The second load measured 1 px and the button was hit. The first was not explained or reproduced.
-- **An existing conversation on the last build.** That case was measured on `b8100bf5c`, not again on `f4cdf0bd5`.
-- **A search hit with a card arriving late.** Only unit tests cover it.
-- **A real phone,** several cards pending at once, and an MCP form in the thread.
+- **Why one 390 px load was 220 px off** on `f4cdf0bd5`. It did not happen again; the likely cause, a card placed before the history was drawn, is an inference.
+- **One page reload during the re-check.** The cockpit reloads itself when the serving build changes; that this was the reason was not confirmed. A click in the panel does not reload, which was checked.
+- **A search hit with a card arriving late.** Tested on mocks only.
+- **A real phone, Safari, Firefox or a screen reader,** several cards pending at once, and an MCP form in the thread.
 - **The Playwright suite.** It runs in CI after the push.

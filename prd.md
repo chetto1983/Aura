@@ -4401,12 +4401,13 @@ Measured on the lab VM on 2026-12-21 and 2026-12-22, in the operator's cockpit
   WhatsApp message drafts from other conversations were seen there, each approval titled in its
   tool's own words. The panel's head counts them next to Aura's presence.
 - **Cards in the thread.** A pending card is read at full height in the conversation's own
-  scroll. A 24-line mail showed every line, and the card opened at its top in a new chat and
-  after a reload.
+  scroll. A 24-line mail showed every line, and the card opened at its top in a new chat, after
+  a reload, from Da decidere, and for a reader who was up the thread when it came. A reader who
+  then scrolls away is not pulled back. Without a card a conversation opens at its last message.
 
 This does not establish:
-- a real phone: narrow widths were measured in an iframe, and one of two loads at 390 px opened
-  220 px past the card's top, unexplained;
+- a real phone: narrow widths were measured in an iframe. On an earlier build one load at 390 px
+  opened 220 px past the card's top; four loads on the last build opened at it;
 - another identity's panel in the browser: isolation rests on the two-identity integration tests;
 - a mark outside a collapsed panel for a decision waiting in another conversation: there is none
   until the conversation list gets its amber dots.
