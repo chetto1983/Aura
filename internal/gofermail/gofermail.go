@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/mail"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -25,6 +26,30 @@ const (
 	// maxPages bounds one read: 5000 rows. A longer one is an error, never a silent cut.
 	maxPages = 50
 )
+
+const (
+	// AccountReadTimeout bounds one account's read in a sweep, a page or two: an account that hangs
+	// is cut there, so a few hung accounts still leave the run the rest of its time.
+	AccountReadTimeout = 30 * time.Second
+	// DayFilterSlack widens Gofer's date-only filters, which count days in the user's timezone.
+	DayFilterSlack = 24 * time.Hour
+	// NoSubject is what a notice quotes for a mail that has none.
+	NoSubject = "(senza oggetto)"
+)
+
+// providerNames is how a notice names an account: by its kind, never its address.
+var providerNames = map[string]string{"gmail": "Gmail", "microsoft": "Microsoft", "imap": "IMAP"}
+
+// ProviderName is the Italian notices' word for an account of that kind.
+func ProviderName(kind string) string {
+	if name, ok := providerNames[kind]; ok {
+		return name
+	}
+	if kind == "" {
+		return "Posta"
+	}
+	return kind
+}
 
 // Address is one sender or recipient.
 type Address struct {

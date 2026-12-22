@@ -36,8 +36,6 @@ type AccountError struct {
 }
 
 const (
-	// dayFilterSlack widens Gofer's date-only filters, which count days in the user's timezone.
-	dayFilterSlack = 24 * time.Hour
 	// leadRunes is how much of a body the decision model reads.
 	leadRunes = 600
 	// taggedWindow is how many days of mail one read of the tagged mail takes.
@@ -46,10 +44,8 @@ const (
 	cutMark = "\n[…]"
 )
 
-// accountReadTimeout bounds one account's read of the tick's two days, a page or two: an account
-// that hangs is cut there, so a few hung accounts still leave the run its judging. A var so a test
-// can shorten it.
-var accountReadTimeout = 30 * time.Second
+// accountReadTimeout is gofermail.AccountReadTimeout, a var so a test can shorten it.
+var accountReadTimeout = gofermail.AccountReadTimeout
 
 type wireFolder struct {
 	ID        string `json:"id"`
@@ -184,10 +180,10 @@ func InboxBetween(ctx context.Context, c gofermail.Caller, since, until time.Tim
 }
 
 func inboxBetween(ctx context.Context, c gofermail.Caller, since, until time.Time, timeout time.Duration) (accountsRead, error) {
-	after := since.Add(-dayFilterSlack).UTC().Format(time.DateOnly)
+	after := since.Add(-gofermail.DayFilterSlack).UTC().Format(time.DateOnly)
 	before := ""
 	if !until.IsZero() {
-		before = until.Add(dayFilterSlack).UTC().Format(time.DateOnly)
+		before = until.Add(gofermail.DayFilterSlack).UTC().Format(time.DateOnly)
 	}
 	undated := 0
 	read, err := eachAccount(ctx, c, timeout, func(ctx context.Context, a gofermail.Account) ([]Mail, error) {
@@ -237,8 +233,8 @@ func Tagged(ctx context.Context, c gofermail.Caller, tag string, from, to time.T
 		}
 		args := map[string]any{
 			"folder_id": "all", "by_message": true,
-			"after":  start.Add(-dayFilterSlack).UTC().Format(time.DateOnly),
-			"before": end.Add(dayFilterSlack).UTC().Format(time.DateOnly),
+			"after":  start.Add(-gofermail.DayFilterSlack).UTC().Format(time.DateOnly),
+			"before": end.Add(gofermail.DayFilterSlack).UTC().Format(time.DateOnly),
 		}
 		err := gofermail.ReadPages(ctx, c, "list_messages", args, func(m gofermail.Message) (bool, error) {
 			if !hasTag(m.Tags, tag) {

@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/chetto1983/aura/internal/gofermail"
 )
 
 const (
@@ -14,9 +16,6 @@ const (
 	// for an old mail tells its age (spec, Calls made).
 	lateAfter = 15 * time.Minute
 )
-
-// providerNames is how a notice names an account: by its kind, never its address.
-var providerNames = map[string]string{"gmail": "Gmail", "microsoft": "Microsoft", "imap": "IMAP"}
 
 // notice is the Italian alert for a tick's alerted mail, newest first: one line naming the account
 // kind, the sender and the subject, then the reason. Several alerts are numbered, as their answer
@@ -44,23 +43,13 @@ func notice(alerts []alert, now time.Time, loc *time.Location) string {
 func alertText(a alert, now time.Time, loc *time.Location) string {
 	subject := a.row.Text.Subject
 	if subject == "" {
-		subject = "(senza oggetto)"
+		subject = gofermail.NoSubject
 	}
 	why := a.row.Reason
 	if age := arrival(a.row.Received, now, loc); age != "" {
 		why = strings.TrimPrefix(why+" · "+age, " · ")
 	}
-	return fmt.Sprintf("📬 %s · %s — %s\n%s", providerName(a.kind), a.row.Text.From, subject, why)
-}
-
-func providerName(kind string) string {
-	if name, ok := providerNames[kind]; ok {
-		return name
-	}
-	if kind == "" {
-		return "Posta"
-	}
-	return kind
+	return fmt.Sprintf("📬 %s · %s — %s\n%s", gofermail.ProviderName(a.kind), a.row.Text.From, subject, why)
 }
 
 // arrival is when a late mail arrived, in the identity's zone: the time alone on the tick's day,

@@ -33,3 +33,12 @@ func TestAReadIsNotRetriedWhenNothingCanAnswer(t *testing.T) {
 		t.Fatalf("err %v after %d calls", err, calls)
 	}
 }
+
+// A notice names an account by its kind: an unknown kind as Gofer gives it, none as mail.
+func TestProviderName(t *testing.T) {
+	for kind, want := range map[string]string{"gmail": "Gmail", "microsoft": "Microsoft", "imap": "IMAP", "fastmail": "fastmail", "": "Posta"} {
+		if got := ProviderName(kind); got != want {
+			t.Errorf("ProviderName(%q) = %q, want %q", kind, got, want)
+		}
+	}
+}

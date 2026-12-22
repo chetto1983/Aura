@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/decide"
+	"github.com/chetto1983/aura/internal/gofermail"
 )
 
 const (
@@ -70,7 +71,7 @@ func alarmText(cause string, since, now time.Time, loc *time.Location) string {
 // accountAlarmText names the account by its provider, never its address. Gofer cannot tell a
 // sign-in that needs the person from any other failure, so the person is asked only after the hour.
 func accountAlarmText(kind string, since, now time.Time, loc *time.Location) string {
-	return "Non riesco a leggere l'account " + providerName(kind) + " " + sinceText(since, now, loc) +
+	return "Non riesco a leggere l'account " + gofermail.ProviderName(kind) + " " + sinceText(since, now, loc) +
 		": se continua, riautorizzalo in Posta"
 }
 

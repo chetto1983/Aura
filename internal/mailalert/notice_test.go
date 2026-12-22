@@ -74,9 +74,6 @@ func TestNoticeReasonListsEveryFactThatHeld(t *testing.T) {
 	if reasonLine(Context{}) != "" {
 		t.Fatal("no fact must be no reason")
 	}
-	if providerName("") != "Posta" || providerName("fastmail") != "fastmail" || providerName("microsoft") != "Microsoft" {
-		t.Fatal("provider names")
-	}
 }
 
 // The identity's zone tells the age; with none the notice reads UTC.
