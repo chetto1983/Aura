@@ -1,7 +1,8 @@
 # Compact approval and tool cards — design
 
 - **Date:** 2026-12-22
-- **Status:** draft, waiting for the operator's approval. No code before it.
+- **Status:** approved by the operator on 2026-12-22 ("ok").
+- **Plan:** `docs/superpowers/plans/2026-12-22-compact-cards.md`.
 - **Comes from:** `2026-12-21-cockpit-shell-muse-layout-design.md`, "Next: compact cards".
 - **Builder check:** done on 2026-12-22 against the code. It added the pause against a double click,
   the rule for calls decided elsewhere, the code name under the title, the target line and the
