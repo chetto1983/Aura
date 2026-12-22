@@ -38,6 +38,7 @@ type Message struct {
 	AccountID string    `json:"account_id"`
 	Date      string    `json:"date"`
 	From      Address   `json:"from"`
+	Subject   string    `json:"subject"`
 	To        []Address `json:"to"`
 	Tags      []string  `json:"tags"`
 	ThreadID  string    `json:"thread_id"`
@@ -52,6 +53,7 @@ type messagePage struct {
 // Account is one mail account.
 type Account struct {
 	ID        string `json:"id"`
+	Email     string `json:"email"`
 	Provider  string `json:"provider"`
 	MailSync  bool   `json:"mail_sync"`
 	SyncError string `json:"sync_error"`
@@ -80,16 +82,25 @@ func Call(ctx context.Context, c Caller, tool string, args map[string]any, out a
 	return nil
 }
 
-// MailAccounts is the accounts that sync mail.
-func MailAccounts(ctx context.Context, c Caller) ([]Account, error) {
+// Accounts is every account the person connected.
+func Accounts(ctx context.Context, c Caller) ([]Account, error) {
 	var answer struct {
 		Accounts []Account `json:"accounts"`
 	}
 	if err := Call(ctx, c, "list_accounts", map[string]any{}, &answer); err != nil {
 		return nil, err
 	}
+	return answer.Accounts, nil
+}
+
+// MailAccounts is the accounts that sync mail.
+func MailAccounts(ctx context.Context, c Caller) ([]Account, error) {
+	accounts, err := Accounts(ctx, c)
+	if err != nil {
+		return nil, err
+	}
 	var out []Account
-	for _, a := range answer.Accounts {
+	for _, a := range accounts {
 		if a.MailSync {
 			out = append(out, a)
 		}

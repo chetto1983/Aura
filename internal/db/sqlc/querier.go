@@ -125,6 +125,8 @@ type Querier interface {
 	ConversationOwner(ctx context.Context, conversationID string) (pgtype.UUID, error)
 	CountConversationsForIdentityPurge(ctx context.Context, identityID pgtype.UUID) (int64, error)
 	CountIngestionJobsByStatus(ctx context.Context, arg CountIngestionJobsByStatusParams) (int64, error)
+	// The open follow-ups other than this conversation's, which an upsert does not add to.
+	CountOtherOpenMailFollows(ctx context.Context, arg CountOtherOpenMailFollowsParams) (int64, error)
 	// Current durable work that has not reached a terminal completed/failed item state.
 	// This query owns the restart-safe backlog gauge; transition counters are not state.
 	CountRetentionBacklog(ctx context.Context) (int64, error)
@@ -578,6 +580,8 @@ type Querier interface {
 	ListLiveTasksOfKind(ctx context.Context, arg ListLiveTasksOfKindParams) ([]AuraSchedulerTasks, error)
 	ListMCPProfiles(ctx context.Context) ([]AuraMcpProfile, error)
 	ListMCPServers(ctx context.Context) ([]AuraMcpServer, error)
+	// The open follow-ups by deadline, then those closed after closed_since, the latest first.
+	ListMailFollows(ctx context.Context, arg ListMailFollowsParams) ([]AuraMailFollows, error)
 	// The cockpit scheduler board (GOV-03 write): active, pending_approval and paused tasks, so
 	// an operator sees a message awaiting its draft review beside the running tasks and can resume
 	// a paused one on-screen. Nothing is approved from the board: a message is approved from its
@@ -689,6 +693,9 @@ type Querier interface {
 	// The accounts that cannot be read, with since when, and those already named in an alarm; the row
 	// is locked, so two ticks take turns.
 	LockMailAlertAccountFailures(ctx context.Context, identityID pgtype.UUID) (LockMailAlertAccountFailuresRow, error)
+	// Holds one identity's follows until the transaction ends, so the open-row cap is counted and
+	// filled by one writer at a time.
+	LockMailFollows(ctx context.Context, identityID string) error
 	// Acquire this in a separate statement before the guarded insert. A lock inside
 	// that insert would retain a snapshot taken before waiting and race the cap.
 	// https://www.postgresql.org/docs/18/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS
@@ -974,6 +981,8 @@ type Querier interface {
 	// counted day rather than going back.
 	TakeMailAlertModelCall(ctx context.Context, arg TakeMailAlertModelCallParams) (int32, error)
 	TouchTelegramLastSeen(ctx context.Context, telegramUserID int64) error
+	// A compare-and-swap on the state. A NULL deadline or line_at leaves the column as it is.
+	TransitionMailFollow(ctx context.Context, arg TransitionMailFollowParams) (int64, error)
 	// A compare-and-set move; the Go side admits only the pairs of the state table. failed is set by
 	// the same move that ends a call, so the outcome lands with the state or not at all.
 	TransitionToolApproval(ctx context.Context, arg TransitionToolApprovalParams) (int64, error)
@@ -1057,6 +1066,9 @@ type Querier interface {
 	UpsertLLMProviderRoute(ctx context.Context, arg UpsertLLMProviderRouteParams) (AuraLlmProviderRoutes, error)
 	UpsertMCPProfile(ctx context.Context, arg UpsertMCPProfileParams) error
 	UpsertMCPServer(ctx context.Context, arg UpsertMCPServerParams) (AuraMcpServer, error)
+	// Following a conversation again reopens it with the new anchor and deadline. line_at never moves
+	// back, so a reply already told is not told twice.
+	UpsertMailFollow(ctx context.Context, arg UpsertMailFollowParams) (AuraMailFollows, error)
 	UpsertPIMProviderApp(ctx context.Context, arg UpsertPIMProviderAppParams) error
 	UpsertSetting(ctx context.Context, arg UpsertSettingParams) (AuraSettings, error)
 	// The per-identity skill catalog (migration 0118). Every statement carries owner_identity_id

@@ -1,0 +1,230 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/chetto1983/aura/internal/gofermail"
+	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/mailfollow"
+)
+
+// MailFollowTool follows mail conversations for the identity (spec 2026-12-21): follow, list, stop.
+// It is bound at serve boot; unbound, it only describes itself.
+type MailFollowTool struct {
+	Store mailFollowStore
+	Mail  gofermail.Caller
+	// Zone is the person's time zone.
+	Zone func(ctx context.Context, identityID string) *time.Location
+	Now  func() time.Time
+
+	routerOnce sync.Once
+	router     *ActionRouter
+}
+
+// mailFollowStore is the seam over *mailfollow.Store.
+type mailFollowStore interface {
+	Upsert(ctx context.Context, identityID string, f mailfollow.Follow) (mailfollow.Follow, error)
+	List(ctx context.Context, identityID string, closedSince time.Time) ([]mailfollow.Follow, error)
+	Transition(ctx context.Context, identityID string, id int64, from, to mailfollow.State, deadline, lineAt time.Time) (bool, error)
+}
+
+const (
+	followWorkdays = 3
+	followClosed   = 30 * 24 * time.Hour
+)
+
+const mailFollowParamsSchema = `{
+  "type": "object",
+  "properties": {
+    "action": {"type": "string", "enum": ["follow", "list", "stop"], "description": "follow (watch one mail's conversation), list (what is followed), stop (stop following one)."},
+    "account_id": {"type": "string", "description": "Required when action=follow: the mail account the message is in."},
+    "message_id": {"type": "string", "description": "Required when action=follow: the id of the message the person pointed at, as the mail tools return it."},
+    "deadline": {"type": "string", "description": "Optional for follow: an RFC 3339 date-time with offset, e.g. 2026-12-25T23:59:00+01:00. Omitted means 3 working days from now."},
+    "closed": {"type": "boolean", "description": "Optional for list: also show those answered, expired or stopped in the last 30 days."},
+    "id": {"type": "integer", "description": "Required when action=stop: the follow-up's number."}
+  },
+  "required": ["action"]
+}`
+
+// Spec returns the deferred manifest entry; the Summary's words are what tool_search matches.
+func (t *MailFollowTool) Spec() Spec {
+	return Spec{
+		Name:    "mail_follow",
+		Summary: "Follow a mail conversation until someone answers or a deadline passes: follow, list, stop (segui mail, attese, risposta, sollecito, follow up, waiting for reply).",
+		Description: "Follows one mail conversation for the person, with a deadline, so that they are told when someone else writes in it or when the deadline passes in silence. " +
+			"Before action=follow, find the mail with the mail server's read tools, show the person which one (recipient, subject, date) and wait for their yes. " +
+			"deadline: turn words such as 'entro venerdì' into the end of that day in the person's time zone, as RFC 3339; leave it out for the default, 3 working days from now. " +
+			"Following an already followed conversation moves its deadline. action=list shows the open follow-ups with their numbers, and with closed:true the closed ones; action=stop stops one by number. " +
+			"It sends no mail and changes nothing in the mailbox.",
+		Parameters:     json.RawMessage(mailFollowParamsSchema),
+		Deferred:       true,
+		Mutating:       true,
+		Multiplexed:    true,
+		OperationScope: OperationScopeAgent, OperationNormalizer: OperationNormalizerCanonical,
+		ReplayPolicy: ReplayToolResult,
+	}
+}
+
+// Execute dispatches the action through the router. A call with no identity is refused: there is no
+// mail session and no row to scope to.
+func (t *MailFollowTool) Execute(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+	if identityctx.IdentityID(ctx) == "" {
+		return ToolResult{}, errors.New("mail_follow: no signed-in identity in this context")
+	}
+	bound := t.Store != nil && t.Mail != nil && t.Zone != nil
+	return dispatchStoreAction(ctx, "mail_follow", raw, bound, "mail follow-ups are not available", t.actionRouter)
+}
+
+func (t *MailFollowTool) actionRouter() *ActionRouter {
+	t.routerOnce.Do(func() {
+		t.router = NewActionRouter(map[string]ActionFunc{"follow": t.follow, "list": t.list, "stop": t.stop})
+	})
+	return t.router
+}
+
+type mailFollowArgs struct {
+	AccountID string `json:"account_id"`
+	MessageID string `json:"message_id"`
+	Deadline  string `json:"deadline"`
+	Closed    bool   `json:"closed"`
+	ID        int64  `json:"id"`
+}
+
+func (t *MailFollowTool) args(ctx context.Context, raw json.RawMessage) (mailFollowArgs, string, *time.Location, error) {
+	var a mailFollowArgs
+	if err := json.Unmarshal(raw, &a); err != nil {
+		return a, "", nil, fmt.Errorf("mail_follow args: %w", err)
+	}
+	identityID := identityctx.IdentityID(ctx)
+	return a, identityID, t.Zone(ctx, identityID), nil
+}
+
+func (t *MailFollowTool) now() time.Time {
+	if t.Now != nil {
+		return t.Now()
+	}
+	return time.Now()
+}
+
+// follow reads the anchor and stores it. Anything it cannot read or check saves nothing.
+func (t *MailFollowTool) follow(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+	a, identityID, loc, err := t.args(ctx, raw)
+	if err != nil {
+		return ToolResult{}, err
+	}
+	account, message := strings.TrimSpace(a.AccountID), strings.TrimSpace(a.MessageID)
+	if account == "" || message == "" {
+		return ToolResult{}, errors.New("mail_follow follow: account_id and message_id are required")
+	}
+	deadline, err := t.deadline(a.Deadline, loc)
+	if err != nil {
+		return ToolResult{}, err
+	}
+	own, err := mailfollow.OwnAddresses(ctx, t.Mail)
+	if err != nil {
+		return ToolResult{}, notFollowed(err)
+	}
+	f, err := mailfollow.ReadAnchor(ctx, t.Mail, own, account, message)
+	if err != nil {
+		return ToolResult{}, notFollowed(err)
+	}
+	f.LineAt, f.Deadline = f.AnchorAt, deadline
+	if session := SessionIDFromContext(ctx); uuid.Validate(session) == nil {
+		f.Origin = session
+	}
+	stored, err := t.Store.Upsert(ctx, identityID, f)
+	if err != nil {
+		return ToolResult{}, notFollowed(err)
+	}
+	return NewResult(ctx, "Stored: "+followLine(stored, loc))
+}
+
+func notFollowed(err error) error {
+	switch {
+	case errors.Is(err, gofermail.ErrNotConfigured):
+		return fmt.Errorf("mail_follow follow: no mail account is connected, nothing was saved: %w", err)
+	case errors.Is(err, mailfollow.ErrTooMany):
+		return fmt.Errorf("mail_follow follow: %d follow-ups are already open, nothing was saved; stop one first: %w", mailfollow.MaxOpen, err)
+	default:
+		return fmt.Errorf("mail_follow follow: nothing was saved: %w", err)
+	}
+}
+
+func (t *MailFollowTool) deadline(stated string, loc *time.Location) (time.Time, error) {
+	now := t.now()
+	if stated == "" {
+		return mailfollow.AddWorkdays(now, followWorkdays, loc), nil
+	}
+	at, err := time.Parse(time.RFC3339, stated)
+	if err != nil {
+		return time.Time{}, errors.New("mail_follow follow: deadline must be an RFC 3339 date-time with offset, e.g. 2026-12-25T23:59:00+01:00; nothing was saved")
+	}
+	if !at.After(now) {
+		return time.Time{}, fmt.Errorf("mail_follow follow: the deadline %s is already past; nothing was saved", stated)
+	}
+	return at, nil
+}
+
+func followLine(f mailfollow.Follow, loc *time.Location) string {
+	return fmt.Sprintf("follow-up #%d [%s] «%s», awaiting %s, deadline %s, account_id %s, message_id %s",
+		f.ID, f.State, f.Subject, f.Counterpart, f.Deadline.In(loc).Format("Mon "+time.RFC3339), f.Account, f.AnchorID)
+}
+
+func (t *MailFollowTool) list(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+	a, identityID, loc, err := t.args(ctx, raw)
+	if err != nil {
+		return ToolResult{}, err
+	}
+	rows, err := t.Store.List(ctx, identityID, t.now().Add(-followClosed))
+	if err != nil {
+		return ToolResult{}, err
+	}
+	var out strings.Builder
+	for _, f := range rows {
+		if a.Closed || f.State == mailfollow.StateOpen {
+			out.WriteString(followLine(f, loc) + "\n")
+		}
+	}
+	if out.Len() == 0 {
+		return NewResult(ctx, "No mail follow-ups to show.")
+	}
+	return NewResult(ctx, out.String())
+}
+
+// stop drops an open or expired follow-up, the two that still wait for something.
+func (t *MailFollowTool) stop(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+	a, identityID, loc, err := t.args(ctx, raw)
+	if err != nil {
+		return ToolResult{}, err
+	}
+	rows, err := t.Store.List(ctx, identityID, time.Time{})
+	if err != nil {
+		return ToolResult{}, err
+	}
+	i := slices.IndexFunc(rows, func(f mailfollow.Follow) bool { return f.ID == a.ID })
+	if i < 0 {
+		return ToolResult{}, fmt.Errorf("mail_follow stop: %w: %d (action=list shows the numbers)", mailfollow.ErrUnknown, a.ID)
+	}
+	f := rows[i]
+	if f.State != mailfollow.StateOpen && f.State != mailfollow.StateExpired {
+		return ToolResult{}, fmt.Errorf("mail_follow stop: follow-up #%d is already closed (%s)", f.ID, f.State)
+	}
+	moved, err := t.Store.Transition(ctx, identityID, f.ID, f.State, mailfollow.StateDropped, time.Time{}, time.Time{})
+	if err != nil {
+		return ToolResult{}, err
+	}
+	if !moved {
+		return ToolResult{}, fmt.Errorf("mail_follow stop: follow-up #%d changed meanwhile; list and try again", f.ID)
+	}
+	f.State = mailfollow.StateDropped
+	return NewResult(ctx, "Stopped: "+followLine(f, loc))
+}

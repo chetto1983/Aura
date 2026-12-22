@@ -326,6 +326,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	// SetGovernanceWriteProviders call so the bundle stays the single seam (no second setter).
 	mcpWrite := buildMCPWriteProvider(chat.pool, live, execPreparer(chat.cfg))
 	bindMCPServerTool(chat.toolHandles.MCPServer, mcpWrite, live, chat.pool)
+	bindMailFollowTool(chat.toolHandles.MailFollow, chat)
 	skillsWrite := buildSkillsWriteProvider(chat.cfg, chat.pool, skillLoaders)
 	// The plugin board's backend is the chat's too: one implementation behind both surfaces.
 	var invalidateSkills func()

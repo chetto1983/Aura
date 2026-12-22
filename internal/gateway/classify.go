@@ -35,6 +35,7 @@ var multiplexedClassifiers = map[string]func(json.RawMessage) scoring.RiskTier{
 	"board":        classifyBoard,
 	"plugin_pack":  classifyPluginPack,
 	"mcp_server":   classifyMCPServer,
+	"mail_follow":  classifyMailFollow,
 }
 
 // classify is the monotone saturate-upward de-escalator (D-02). An action-multiplexed
@@ -172,6 +173,18 @@ var mcpServerFixedTiers = map[string]scoring.RiskTier{
 
 func classifyMCPServer(raw json.RawMessage) scoring.RiskTier {
 	return fixedTier(raw, mcpServerFixedTiers)
+}
+
+// mailFollowFixedTiers grades mail_follow (spec 2026-12-21). A follow-up is the person's own
+// reversible note: nothing here sends or deletes mail.
+var mailFollowFixedTiers = map[string]scoring.RiskTier{
+	"list":   scoring.Safe,
+	"follow": scoring.Normal,
+	"stop":   scoring.Normal,
+}
+
+func classifyMailFollow(raw json.RawMessage) scoring.RiskTier {
+	return fixedTier(raw, mailFollowFixedTiers)
 }
 
 // taskFixedTiers allow-lists the task actions with a FIXED tier: list and history (reads)

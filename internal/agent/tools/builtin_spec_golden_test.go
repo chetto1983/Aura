@@ -37,6 +37,7 @@ func builtinTools() []Tool {
 		// Excluding the pool-gated tool left it outside it; it belongs here.
 		&DocumentOpen{},
 		&SwarmSpawn{},
+		&MailFollowTool{},
 	}
 }
 

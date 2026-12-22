@@ -1,0 +1,43 @@
+// Package mailfollow keeps the mail conversations a person asked Aura to follow
+// (docs/superpowers/specs/2026-12-21-mail-follow-ups-design.md).
+package mailfollow
+
+import (
+	"errors"
+	"time"
+)
+
+// State is where a follow-up stands. Only an open one is watched.
+type State string
+
+// The four states.
+const (
+	StateOpen     State = "open"
+	StateAnswered State = "answered"
+	StateExpired  State = "expired"
+	StateDropped  State = "dropped"
+)
+
+// MaxOpen is the most conversations one identity follows at a time.
+const MaxOpen = 50
+
+var (
+	// ErrTooMany refuses the follow-up past MaxOpen.
+	ErrTooMany = errors.New("too many open follow-ups")
+	// ErrUnknown is a number the identity has no follow-up under.
+	ErrUnknown = errors.New("no follow-up with that number")
+)
+
+// Follow is one followed conversation, keyed on Gofer's account and thread id.
+type Follow struct {
+	ID int64
+	// AnchorID is the message the person pointed at, the reply target. Counterpart is who an answer
+	// is awaited from: a display name, else the address. Counterpart and Subject are the sender's
+	// text on one line.
+	Account, ThreadID, AnchorID, Counterpart, Subject string
+	// A message counts as new when it is newer than LineAt. ChangedAt is when State last changed.
+	AnchorAt, LineAt, Deadline, ChangedAt time.Time
+	// Origin is the conversation the person asked in, "" when there was none.
+	Origin string
+	State  State
+}

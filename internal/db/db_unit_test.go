@@ -437,8 +437,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0187 removes the scheduled tasks' consents to the retired calendar__ tools.
 	// 0188 records whether an approved call's tool returned an error.
 	// 0189 keeps a deleted task's id on its runs, with no foreign key, and prunes on NOT EXISTS.
-	if head != 189 {
-		t.Fatalf("MigrationHead=%d, want embedded head 189", head)
+	// 0190 adds the followed mail conversations and the mail_follow task kind.
+	if head != 190 {
+		t.Fatalf("MigrationHead=%d, want embedded head 190", head)
 	}
 }
 

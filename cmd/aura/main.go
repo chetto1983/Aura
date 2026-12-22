@@ -192,6 +192,9 @@ func buildBaseRegistryWithHandles(
 	reg.Register(tools.AskUser{}) // HITL pause primitive — the LLM must see ask_user in the live manifest
 	reg.Register(newTaskTool(ts, newSchedulerNotifier(cfg, reg), cfg.Timezone, reg))
 	reg.Register(newBoardTool(taskStorePool(ts)))
+	// mail_follow is bound at serve boot, where the mail mount lives (bindMailFollowTool).
+	handles.MailFollow = &tools.MailFollowTool{}
+	reg.Register(handles.MailFollow)
 	reg.Register(&tools.TodoTool{}) // working-memory scratchpad (Claude Code's TodoWrite), session-scoped
 
 	// ONE non-deferred skill tool; manifest rides in its Description (D-05/D-06). When

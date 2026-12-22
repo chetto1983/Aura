@@ -20,7 +20,9 @@ type runtimeToolHandles struct {
 	Pack *tools.PackTool
 	// MCPServer is mcp_server, retained so serve boot can bind it to the cockpit's MCP write
 	// provider once the live mount exists.
-	MCPServer     *tools.MCPServerTool
+	MCPServer *tools.MCPServerTool
+	// MailFollow is mail_follow, retained so serve boot can bind it to the database and the mail mount.
+	MailFollow    *tools.MailFollowTool
 	Memory        *mcptools.MountedServer
 	MemoryContext *mountedMemoryContext
 	// ShellPoll / ShellKill are retained so serve boot can wire their .Caps to the live

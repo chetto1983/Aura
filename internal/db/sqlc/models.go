@@ -519,6 +519,24 @@ type AuraMailAlertSettings struct {
 	FailingCause    pgtype.Text        `json:"failing_cause"`
 }
 
+type AuraMailFollows struct {
+	ID                   int64              `json:"id"`
+	IdentityID           pgtype.UUID        `json:"identity_id"`
+	Account              string             `json:"account"`
+	ThreadID             string             `json:"thread_id"`
+	AnchorID             string             `json:"anchor_id"`
+	Counterpart          string             `json:"counterpart"`
+	Subject              string             `json:"subject"`
+	AnchorAt             pgtype.Timestamptz `json:"anchor_at"`
+	LineAt               pgtype.Timestamptz `json:"line_at"`
+	Deadline             pgtype.Timestamptz `json:"deadline"`
+	ChangedAt            pgtype.Timestamptz `json:"changed_at"`
+	CreatedAt            pgtype.Timestamptz `json:"created_at"`
+	OriginConversationID pgtype.UUID        `json:"origin_conversation_id"`
+	State                string             `json:"state"`
+	LastFailureNotice    pgtype.Timestamptz `json:"last_failure_notice"`
+}
+
 // Append-only MCP-config-mutation audit ledger (Phase 29, MCPW-02). aura_app has SELECT+INSERT only; UPDATE/DELETE raise via a row trigger and TRUNCATE via a statement trigger (Pitfall 3). One immutable row per MCP config mutation, written inside the mutation db.WithTx.
 type AuraMcpAudit struct {
 	ID              pgtype.UUID        `json:"id"`
