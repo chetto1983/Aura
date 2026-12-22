@@ -72,7 +72,9 @@ export function useThreadHistory({
     }
     historyRequestRef.current += 1;
     const request = historyRequestRef.current;
-    const nextHistoryStatus = threadId.length === 0 ? 'ready' : 'loading';
+    // A chat that takes its id from its own first run, still streaming, has no history to load.
+    const adoptsLiveRun = isFirstThreadAdoption && isRunningRef.current;
+    const nextHistoryStatus = threadId.length === 0 || adoptsLiveRun ? 'ready' : 'loading';
     queueMicrotask(() => {
       if (request !== historyRequestRef.current) return;
       const current = historyReadinessRef.current;
@@ -93,7 +95,7 @@ export function useThreadHistory({
       clearLoadedMessages();
       return;
     }
-    if (isFirstThreadAdoption && isRunningRef.current) {
+    if (adoptsLiveRun) {
       historyAbortRef.current = null;
       return;
     }
@@ -102,10 +104,18 @@ export function useThreadHistory({
     historyAbortRef.current = controller;
     clearLoadedMessages();
 
+    // A send drops the load: what is on screen is the thread from then on. A switch or an
+    // unmount drops it too, but leaves this thread with nothing to say.
+    let left = false;
+    const dropped = () => {
+      if (!left) setHistoryReadiness({ threadId, status: 'ready' });
+    };
     void fetchThreadHistoryTree(threadId, controller.signal)
       .then((tree) => {
-        if (isAbortSignalAborted(controller.signal) || request !== historyRequestRef.current)
+        if (isAbortSignalAborted(controller.signal) || request !== historyRequestRef.current) {
+          dropped();
           return;
+        }
         const runtime = runtimeRef.current;
         if (runtime !== null) importThreadTree(runtime.thread, tree);
         setHistoryReadiness({ threadId, status: 'ready' });
@@ -116,6 +126,7 @@ export function useThreadHistory({
           request !== historyRequestRef.current ||
           (err instanceof DOMException && err.name === 'AbortError')
         ) {
+          dropped();
           return;
         }
         setMessages([assistantErrorMessage(loadErrorText)]);
@@ -126,6 +137,7 @@ export function useThreadHistory({
       });
 
     return () => {
+      left = true;
       controller.abort();
     };
   }, [

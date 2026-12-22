@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { CONV_ID, installCalmPrismFixture, openCalmPrism } from './support/calmPrismFixture';
 
 // A card known before the thread is opened (the panel polls every conversation's) is there
@@ -57,7 +57,58 @@ test('a thread opens at the top of its waiting card, history drawn after it', as
   });
   await openCalmPrism(page);
   await expect(page.locator('[data-message-id="msg-24"]')).toBeAttached({ timeout: 15_000 });
+  await expectCardAtTop(page);
+});
+
+// The operator's first message in a new chat: the thread takes its id from that run, so no
+// history is ever loaded, and assistant-ui still owes the run's jump to the bottom.
+test('a card raised by the first run of a new chat opens at its top', async ({ page }) => {
+  await installCalmPrismFixture(page, 'dark');
+  let cards: unknown[] = [];
+  await page.route('**/api/approvals', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(cards),
+    }),
+  );
+  await page.route('**/api/conversations', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ ID: CONV_ID, Title: '', TitleSet: false, Status: 'active' }),
+        })
+      : route.fallback(),
+  );
+  await page.route('**/agent/run', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    cards = [tallCard()];
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      body: [
+        { type: 'RUN_STARTED', threadId: CONV_ID, runId: 'first-run' },
+        { type: 'TEXT_MESSAGE_START', messageId: 'reply', role: 'assistant' },
+        { type: 'TEXT_MESSAGE_CONTENT', messageId: 'reply', delta: 'A paragraph.\n\n'.repeat(60) },
+        { type: 'TEXT_MESSAGE_END', messageId: 'reply' },
+        { type: 'RUN_FINISHED', threadId: CONV_ID, runId: 'first-run' },
+      ]
+        .map((frame) => `event: ${frame.type}\ndata: ${JSON.stringify(frame)}\n\n`)
+        .join(''),
+    });
+  });
+  await page.goto('/');
+  const composer = page.getByPlaceholder('Ask Aura');
+  await composer.fill('Send the mail');
+  await composer.press('Enter');
+  await expectCardAtTop(page);
+});
+
+async function expectCardAtTop(page: Page) {
   const card = page.locator(`[data-approval-token="${TOKEN}"]`);
+  // The approvals are polled, so the card can take a while to come.
+  await expect(card).toBeAttached({ timeout: 15_000 });
   await expect
     .poll(() =>
       card.evaluate((element) => {
@@ -71,4 +122,4 @@ test('a thread opens at the top of its waiting card, history drawn after it', as
       }),
     )
     .toBeLessThanOrEqual(1);
-});
+}
