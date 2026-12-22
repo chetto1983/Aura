@@ -39,8 +39,8 @@ closing the follow-up silently.
 - Detecting on its own which mails await a reply, or which mails the person must answer.
 - A "mine to answer" list. "Ricordami di rispondere a Mario entro venerdì" is already a one-off
   scheduled reminder.
-- A panel or Posta view of the follow-ups. The Aura panel (the parallel session's plan) can list
-  them later; its "Risposte" topic is that panel's business, not this spec's.
+- A Feed page, as Muse's, and a Posta view of the follow-ups. The follow-ups show in the Aura panel
+  instead (see In the Aura panel, operator 2026-12-22).
 - Learning anything: no model decides whether a reply arrived.
 
 ## Anti-goals
@@ -161,6 +161,29 @@ is recorded in the conversation where the person asked, so the model sees it whe
 A button pressed on a follow-up that has since changed state answers with a short toast and does
 nothing, as the alerts' "Avviso non più disponibile".
 
+### In the Aura panel (operator, 2026-12-22)
+
+Added after the approval, when the operator asked how the cockpit shows the follow-ups ("come
+https://muse.ai/feed?") and then "guarda anche openbots come fa". Muse's Feed is a stream of posts
+to scroll; OpenBot's is a list of things with a state: "Needs you", "Being handled" (what a Bot
+is working on and what it waits on) and "Done", with "Now" pushed and the rest kept for the list
+(`CopilotKit/OpenBot` `7fce7ae`, `docs/proactivity.md`, "Your Tasks list"). A follow-up has a
+state, so the operator chose OpenBot's shape ("ok"): no Feed page, and the follow-ups go in the
+right column the cockpit shell spec built (`2026-12-21-cockpit-shell-muse-layout-design.md`).
+
+- **Da decidere** (Approvazioni tab) lists the expired follow-ups, the only ones waiting for a
+  choice, with the same three buttons as Telegram.
+- **Aura aspetta**, a new section of the Attività tab, lists the open follow-ups (sender, subject,
+  deadline) with "Non serve più", and those answered in the last 3 days, marked "ha risposto", with
+  "Continua a seguirla".
+- A row opens the conversation where the person asked. "Prepara il sollecito" opens it with the
+  same synthesised message the Telegram button sends already in the message box (the cockpit's
+  existing composer draft, `useComposerDraft`), and the person presses Invia; a deleted
+  conversation gets a new one.
+- Telegram stays the "Now" channel: reply notices at once, deadline notices in working hours.
+
+The panel is the parallel session's work; this part starts after its plan is pushed.
+
 ### Failures
 
 - An account that cannot be read: the follow-up stays open and the sweep retries; the person is told
@@ -193,6 +216,8 @@ No learned piece, so BASELINE OR DROP does not apply. The acceptance is live, on
 2. Follow one with a deadline a few minutes away; with no reply, the deadline notice arrives with the
    three buttons; "Prepara il sollecito" leads to an approval card in the right conversation.
 3. "Rimandami tra 3 giorni" and "Non serve più" change the list as asked in chat.
+4. In the cockpit, the expired follow-up is in Da decidere and the open ones in Aura aspetta; a
+   button there changes the same row Telegram changes.
 
 What this will not prove: a reply sent by phone or WhatsApp, which no mail can see (the person
 presses "Non serve più"); providers other than those on the VM.

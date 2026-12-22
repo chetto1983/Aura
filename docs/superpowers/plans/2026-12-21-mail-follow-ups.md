@@ -17,6 +17,9 @@ prepares a reminder that goes out only through the approval card.
   delivered by the dispatcher's Tell/Offer path to the Telegram thread.
 - A Telegram callback `aura_follow` for the buttons. "Prepara il sollecito" runs a turn in the
   Telegram thread as if the person had typed the request.
+- In the cockpit, the Aura panel shows them (Task 5, added 2026-12-22): expired ones in Da decidere,
+  open and just-answered ones in a new "Aura aspetta" section, with the same buttons over two small
+  endpoints.
 
 **Tech Stack:** Go 1.27, Postgres (`aura.*`, sqlc, RLS by identity), `internal/cron` and
 `internal/cron/handlers`, `internal/agent/tools`, `internal/agent/mcptools` (`MountedServer.CallTool`
@@ -116,6 +119,7 @@ through `mountCaller`), telebot inline buttons.
 - `internal/channels/telegram/follow_feedback.go` — the `aura_follow` callback.
 - `cmd/aura/serve_mail_follow.go` — wiring (watch, task ensure, tool, callback deps);
   `serve_dispatch.go`, `main.go`, `serve_channels.go` — one line each.
+- `internal/agui/mail_follows_api.go` and `web/src/activity/{followsApi.ts,useFollows.ts,WaitingSection.tsx}` — the panel (Task 5).
 - `docs/superpowers/verification/2026-12-21-mail-follow-ups.md`.
 
 ---
@@ -271,4 +275,30 @@ Risky (Telegram turn path and the approval card): the implementer and the review
   2. Press "Prepara il sollecito" on Telegram: Aura drafts a reminder and the approval card on Telegram shows recipient, subject and body; approve it once (an E2E card the run raised itself).
   3. The reminder arrives at the operator's Microsoft address in the same conversation; within 10 minutes the follow-up is open again with a deadline 3 working days later (`cosa stai seguendo?`).
   4. Record every card approved, delete the test mails, update the verification file, **stop for the operator.**
-  5. After the operator's go: the push (with the peer's end-of-plan push if still pending), CI green on that SHA, and a whole-branch review before it.
+
+### Task 5: The follow-ups in the Aura panel
+
+Added 2026-12-22 (spec, "In the Aura panel"): OpenBot's shape, not a Feed page. Starts only after the
+parallel session's panel plan (`2026-12-21-aura-panel-and-cards-in-thread.md`) is pushed; tell that
+session before touching `web/src/activity/`.
+
+**Files:**
+- Create: `internal/agui/mail_follows_api.go`, `web/src/activity/followsApi.ts`, `web/src/activity/useFollows.ts`, `web/src/activity/WaitingSection.tsx`
+- Modify: `internal/mailfollow/store.go` (the answered-since window in `List`), `cmd/aura/serve_webui_routes.go`, `cmd/aura/serve_webui.go`, `web/src/activity/usePendingDecisions.ts`, `web/src/activity/PendingSection.tsx`, the Attività tab in `web/src/activity/ActivityPanel.tsx`, `web/src/i18n/resources.activity.ts` (en and it)
+- Test: `internal/agui/mail_follows_api_test.go`, `web/src/activity/WaitingSection.test.tsx`, `web/src/activity/PendingSection.test.tsx`
+
+**Interfaces:**
+- Consumes: Task 1's `List`, Task 3's `Store.Answer` and `Action`, Task 4's `prepareReminderText` copy (the web keeps the same Italian sentence; a Go test and a web test pin both to `"Prepara il sollecito per la conversazione seguita n. 42."`).
+- Produces:
+  - `GET /api/mail-follows` → `[{id, state, sender, recipient, subject, deadline, changed_at, conversation_id}]`: open rows, expired rows, and answered rows changed in the last 3 days; scoped with `scopedCtx` like `handleListPendingMessageDrafts`.
+  - `POST /api/mail-follows/{id}/answer` body `{"action":"drop"|"later"|"continue"}` → the row, or 409 with `{"error":"Non più disponibile"}` on `mailfollow.ErrUnknown`. No `prepare` action on the server: the web handles it.
+  - Web: `type MailFollow`, `useMailFollows(): UseQueryResult<readonly MailFollow[]>` (refetch interval as `useApprovals`), `useAnswerFollow()`; `PendingDecision` gains `{ readonly kind: 'follow'; readonly follow: MailFollow }` for expired rows; `WaitingSection` ("Aura aspetta") lists open rows, then answered ones marked "ha risposto".
+
+- [ ] **Step 1: Failing tests.**
+  - `TestListFollowsIsTheCallersOnly` and `TestAnswerFollowConflictIsNotAvailable` (agui).
+  - `PendingSection`: an expired follow-up shows `«subject»: nessuna risposta da {recipient}` with "Prepara il sollecito", "Non serve più", "Rimandami tra 3 giorni"; "Non serve più" posts `drop` and the row leaves; a 409 shows "Non più disponibile".
+  - `WaitingSection`: open rows with "entro ven 26 dic" and "Non serve più"; an answered row with "ha risposto" and "Continua a seguirla"; empty list → the section is not rendered.
+  - "Prepara il sollecito" opens `conversation_id` (or a new conversation when it is null or gone) with exactly the synthesised sentence in the composer, not sent.
+- [ ] **Step 2: Run them** (Go in WSL by `-run`; vitest on the touched spec files on Windows) → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS. **Step 5: Commit**: "Show the followed conversations in the Aura panel".
+- [ ] **Step 6: VM E2E with Claude in Chrome.** Deploy; one expired and one open `[aura-misura]` follow-up. The expired one is in Da decidere, the open one in Aura aspetta; "Rimandami tra 3 giorni" from the panel moves it into Aura aspetta, and the same button on Telegram then gets "Non più disponibile"; "Prepara il sollecito" opens the conversation with the sentence in the box. Record, delete the mails, **stop for the operator.**
+- [ ] **Step 7: After the operator's go:** a whole-branch review on `opus`, then the push (with the peer's end-of-plan push if still pending), CI green on that SHA.
