@@ -191,15 +191,12 @@ func (g *Gatherer) ownThread(ctx context.Context, m Mail) (bool, error) {
 // readSentThreads is the thread ids of the rows in the account's own Sent folders: a thread id is
 // one conversation per account, so another account's equal string means nothing.
 func (g *Gatherer) readSentThreads(ctx context.Context, account string) (map[string]time.Time, error) {
-	sent, err := foldersWithRole(ctx, g.c, "sent")
+	sent, err := gofermail.FoldersWithRole(ctx, g.c, account, "sent")
 	if err != nil {
 		return nil, err
 	}
 	first := map[string]time.Time{}
 	for _, f := range sent {
-		if f.AccountID != account {
-			continue
-		}
 		args := map[string]any{"folder_id": f.ID, "by_message": true}
 		err := gofermail.ReadPages(ctx, g.c, "list_messages", args, func(m gofermail.Message) (bool, error) {
 			if m.ThreadID == "" {

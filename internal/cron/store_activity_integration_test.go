@@ -71,6 +71,7 @@ func TestListUpcomingForIdentity(t *testing.T) {
 		t.Fatalf("PauseTask: %v", err)
 	}
 	ownedTask(t, s, ctx, a, KindRetentionSweep, "active")
+	ownedTask(t, s, ctx, a, KindMailFollow, "active")
 	ownedTask(t, s, ctx, b, KindReminder, "active")
 	// A fired one-shot waits for its deletion with no next fire: it will not fire again. A card
 	// awaiting its approval is listed whatever its fire time.

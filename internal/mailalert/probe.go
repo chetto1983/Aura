@@ -152,11 +152,11 @@ func sentSearches(ctx context.Context, c gofermail.Caller) (bool, error) {
 	if err != nil || len(accounts) == 0 {
 		return false, err
 	}
-	sent, err := foldersWithRole(ctx, c, "sent")
+	sent, err := gofermail.FoldersWithRole(ctx, c, "", "sent")
 	if err != nil {
 		return false, err
 	}
-	inboxes, err := foldersWithRole(ctx, c, "inbox")
+	inboxes, err := gofermail.FoldersWithRole(ctx, c, "", "inbox")
 	if err != nil {
 		return false, err
 	}

@@ -41,8 +41,6 @@ type mailFollowStore interface {
 
 const (
 	followWorkdays = 3
-	// followLookback bounds how far back the sweep starts reading for a mail just followed.
-	followLookback = 14 * 24 * time.Hour
 )
 
 const mailFollowParamsSchema = `{
@@ -142,7 +140,7 @@ func (t *MailFollowTool) follow(ctx context.Context, raw json.RawMessage) (ToolR
 		return ToolResult{}, notFollowed(err)
 	}
 	f.LineAt, f.Deadline = f.AnchorAt, deadline
-	if since := t.now().Add(-followLookback); since.After(f.LineAt) {
+	if since := t.now().Add(-mailfollow.Lookback); since.After(f.LineAt) {
 		f.LineAt = since
 	}
 	if session := SessionIDFromContext(ctx); uuid.Validate(session) == nil {

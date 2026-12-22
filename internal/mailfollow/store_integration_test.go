@@ -309,6 +309,36 @@ func TestSweepOutageColumnsRoundTripAndClaimOnce(t *testing.T) {
 	}
 }
 
+// An account's outage is told once a day, on whichever rows it has: a conversation followed after the
+// told one was stopped takes over the day, not the outage's start.
+func TestUpsertTakesOverTheDayOfItsAccountsOutage(t *testing.T) {
+	s, owner := storeFor(t)
+	told := upsert(t, s, owner, conversation("t-1"))
+	ctx := context.Background()
+	if err := s.MarkFailing(ctx, owner, "a1", t0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ClaimOutageNotice(ctx, owner, "a1", t0.Add(2*time.Hour), t0.Add(-22*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	move(t, s, owner, told.ID, StateOpen, StateDropped, time.Time{}, time.Time{})
+
+	for _, thread := range []string{"t-2", "t-1"} {
+		got := upsert(t, s, owner, conversation(thread))
+		if !got.FailureNotice.Equal(micro(t0.Add(2*time.Hour))) || !got.FailingSince.IsZero() {
+			t.Fatalf("%s: %+v", thread, got)
+		}
+	}
+	other := conversation("t-3")
+	other.Account = "a2"
+	if got := upsert(t, s, owner, other); !got.FailureNotice.IsZero() {
+		t.Fatalf("another account's day: %+v", got)
+	}
+	if claimed, err := s.ClaimOutageNotice(ctx, owner, "a1", t0.Add(3*time.Hour), t0.Add(-21*time.Hour)); err != nil || claimed {
+		t.Fatalf("told again the same day: %v, %v", claimed, err)
+	}
+}
+
 func TestSweepMovesTheLineOnlyForwardOnAnOpenRow(t *testing.T) {
 	s, owner := storeFor(t)
 	row := upsert(t, s, owner, conversation("t-1"))

@@ -15,15 +15,16 @@ import (
 )
 
 const (
-	// lineBehind is how old a watched row's line may grow before the sweep moves it to lineKept ago,
-	// so a follow-up that waits for weeks does not have the sweep page through weeks of mail.
-	lineBehind = 72 * time.Hour
-	lineKept   = 48 * time.Hour
+	// lineBehind is how old a watched row's line may grow before the sweep moves it to Lookback ago,
+	// so a follow-up that waits for weeks does not have the sweep page through weeks of mail. A read
+	// without an error does not prove Gofer's copy is current: a reply it syncs late keeps its old
+	// date, so the line stays well behind.
+	lineBehind = Lookback + 48*time.Hour
 	// outageAfter is how long an account may fail to read before the person is told, and
 	// outageEvery how often at most.
 	outageAfter = time.Hour
 	outageEvery = 24 * time.Hour
-	// noticeItems is how many follow-ups one notice lists; the rest are counted.
+	// noticeItems is how many follow-ups one tick closes, a line each: the rest stay open for the next.
 	noticeItems = 10
 )
 
@@ -62,14 +63,11 @@ type told struct {
 }
 
 func (t told) notice() string {
-	lines := slices.Clone(t.items[:min(len(t.items), noticeItems)])
+	lines := slices.Clone(t.items)
 	if len(lines) > 1 {
 		for i := range lines {
 			lines[i] = strconv.Itoa(i+1) + ". " + lines[i]
 		}
-	}
-	if rest := len(t.items) - len(lines); rest > 0 {
-		lines = append(lines, fmt.Sprintf("e altre %d", rest))
 	}
 	var parts []string
 	for _, part := range [][]string{lines, t.outages} {
@@ -79,6 +77,9 @@ func (t told) notice() string {
 	}
 	return strings.Join(parts, "\n\n")
 }
+
+// full is a tick that has closed all it can tell.
+func (t told) full() bool { return len(t.items) >= noticeItems }
 
 func (t told) summary() string {
 	unread := "none"
@@ -156,7 +157,7 @@ func (w *Watch) sweep(ctx context.Context, identityID string, now time.Time, ope
 		rows := byAccount[id]
 		i := slices.IndexFunc(accounts, func(a gofermail.Account) bool { return a.ID == id })
 		if i < 0 {
-			failed = append(failed, w.remove(ctx, identityID, rows, t))
+			failed = append(failed, w.missing(ctx, identityID, now, rows, t))
 			continue
 		}
 		messages, err := w.read(ctx, accounts[i], rows, own)
@@ -165,6 +166,8 @@ func (w *Watch) sweep(ctx context.Context, identityID string, now time.Time, ope
 		case ctx.Err() != nil:
 			return errors.Join(append(failed, ctx.Err())...)
 		case err != nil:
+			// The class alone: an error's text may carry an address or a mail's words.
+			slog.Warn("mail follow-ups: an account could not be read", "class", errorClass(err), "provider", accounts[i].Provider)
 			failed = append(failed, w.unreadable(ctx, identityID, now, accounts[i], rows, t))
 		default:
 			failed = append(failed, w.settle(ctx, identityID, now, rows, messages, t))
@@ -174,6 +177,20 @@ func (w *Watch) sweep(ctx context.Context, identityID string, now time.Time, ope
 }
 
 var errAccountNotSyncing = errors.New("the account is not syncing")
+
+// errorClass is why an account was not read, in words that carry nothing of the mail's.
+func errorClass(err error) string {
+	switch {
+	case errors.Is(err, errAccountNotSyncing):
+		return "not syncing"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "timeout"
+	case errors.Is(err, gofermail.ErrTooManyPages):
+		return "too many pages"
+	default:
+		return "call failed"
+	}
+}
 
 // read is what arrived in rows' conversations. An account Gofer does not sync, or could not sync,
 // holds stale mail: it is unreadable, not quiet.
@@ -200,8 +217,11 @@ func (w *Watch) settle(ctx context.Context, identityID string, now time.Time, ro
 		reply, ok := newestReply(messages, f)
 		if !ok {
 			if f.LineAt.Before(now.Add(-lineBehind)) {
-				failed = append(failed, w.Store.MoveLine(ctx, identityID, f.ID, now.Add(-lineBehind), now.Add(-lineKept)))
+				failed = append(failed, w.Store.MoveLine(ctx, identityID, f.ID, now.Add(-lineBehind), now.Add(-Lookback)))
 			}
+			continue
+		}
+		if t.full() {
 			continue
 		}
 		moved, err := w.Store.Transition(ctx, identityID, f.ID, StateOpen, StateAnswered, time.Time{}, reply.At)
@@ -225,10 +245,17 @@ func newestReply(messages []Message, f Follow) (Message, bool) {
 	return newest, !newest.At.IsZero()
 }
 
-// remove drops the follow-ups of an account the person no longer has.
-func (w *Watch) remove(ctx context.Context, identityID string, rows []Follow, t *told) error {
+// missing is an account the list of accounts lacks. Its follow-ups run the outage's clock, and are
+// dropped once it has run for outageAfter: an answer short of an account for a moment drops nothing.
+func (w *Watch) missing(ctx context.Context, identityID string, now time.Time, rows []Follow, t *told) error {
+	if now.Sub(outageStart(rows, now)) < outageAfter {
+		return w.Store.MarkFailing(ctx, identityID, rows[0].Account, now)
+	}
 	var failed []error
 	for _, f := range rows {
+		if t.full() {
+			break
+		}
 		moved, err := w.Store.Transition(ctx, identityID, f.ID, StateOpen, StateDropped, time.Time{}, time.Time{})
 		failed = append(failed, err)
 		if moved {
@@ -239,6 +266,17 @@ func (w *Watch) remove(ctx context.Context, identityID string, rows []Follow, t 
 	return errors.Join(failed...)
 }
 
+// outageStart is when the outage of rows' account began, now when it has none yet.
+func outageStart(rows []Follow, now time.Time) time.Time {
+	since := now
+	for _, f := range rows {
+		if !f.FailingSince.IsZero() && f.FailingSince.Before(since) {
+			since = f.FailingSince
+		}
+	}
+	return since
+}
+
 // unreadable keeps rows open and starts, or runs on in, the account's outage. It is told after
 // outageAfter and then at most every outageEvery, whichever row of the account it was told on.
 func (w *Watch) unreadable(ctx context.Context, identityID string, now time.Time, a gofermail.Account, rows []Follow, t *told) error {
@@ -247,11 +285,8 @@ func (w *Watch) unreadable(ctx context.Context, identityID string, now time.Time
 	if err := w.Store.MarkFailing(ctx, identityID, a.ID, now); err != nil {
 		return err
 	}
-	since, last := now, time.Time{}
+	since, last := outageStart(rows, now), time.Time{}
 	for _, f := range rows {
-		if !f.FailingSince.IsZero() && f.FailingSince.Before(since) {
-			since = f.FailingSince
-		}
 		if f.FailureNotice.After(last) {
 			last = f.FailureNotice
 		}

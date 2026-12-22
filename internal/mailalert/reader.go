@@ -47,28 +47,6 @@ const (
 // accountReadTimeout is gofermail.AccountReadTimeout, a var so a test can shorten it.
 var accountReadTimeout = gofermail.AccountReadTimeout
 
-type wireFolder struct {
-	ID        string `json:"id"`
-	AccountID string `json:"account_id"`
-	Role      string `json:"role"`
-}
-
-func foldersWithRole(ctx context.Context, c gofermail.Caller, role string) ([]wireFolder, error) {
-	var answer struct {
-		Folders []wireFolder `json:"folders"`
-	}
-	if err := gofermail.Call(ctx, c, "list_folders", map[string]any{}, &answer); err != nil {
-		return nil, err
-	}
-	var out []wireFolder
-	for _, f := range answer.Folders {
-		if f.Role == role {
-			out = append(out, f)
-		}
-	}
-	return out, nil
-}
-
 func toMail(m gofermail.Message) (Mail, error) {
 	// A zero date would make every Sent row count as written before the mail, or after it.
 	received, err := time.Parse(time.RFC3339, m.Date)
@@ -277,7 +255,7 @@ func FirstWroteTo(ctx context.Context, c gofermail.Caller, address string) (time
 	if bare == "" {
 		return time.Time{}, errors.New("no address to look for")
 	}
-	sent, err := foldersWithRole(ctx, c, "sent")
+	sent, err := gofermail.FoldersWithRole(ctx, c, "", "sent")
 	if err != nil {
 		return time.Time{}, err
 	}

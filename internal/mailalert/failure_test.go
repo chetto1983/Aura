@@ -48,7 +48,7 @@ func TestFailingAccountAlarmsOnceAfterAnHourOthersStillAlert(t *testing.T) {
 	g.inbox["a1"] = append([]map[string]any{row("2", "a1", "bob@x.it", now.Add(59*time.Minute))}, g.inbox["a1"]...)
 	g.read["2"] = map[string]any{"id": "2", "from": map[string]any{"name": "Bob Rossi", "email": "bob@x.it"}, "subject": "Offerta 2", "body": "ciao"}
 	out, err = tickAt(w, now.Add(time.Hour))
-	if err != nil || !strings.Contains(out.Notice, "Offerta 2") || !strings.HasSuffix(out.Notice, accountAlarm("outlook", "12:00")) {
+	if err != nil || !strings.Contains(out.Notice, "Offerta 2") || !strings.HasSuffix(out.Notice, accountAlarm("Microsoft", "12:00")) {
 		t.Fatalf("at 1 h: %q, %v", out.Notice, err)
 	}
 	if strings.Contains(out.Notice, "secret") {
@@ -73,7 +73,7 @@ func TestAnAccountWhoseReadFailsAlarmsLikeASyncError(t *testing.T) {
 	if out, err := w.Tick(context.Background(), tickOwner); err != nil || out.Notice != "" {
 		t.Fatalf("first: %q, %v", out.Notice, err)
 	}
-	if out, err := tickAt(w, now.Add(time.Hour)); err != nil || out.Notice != accountAlarm("outlook", "12:00") {
+	if out, err := tickAt(w, now.Add(time.Hour)); err != nil || out.Notice != accountAlarm("Microsoft", "12:00") {
 		t.Fatalf("1 h: %q, %v", out.Notice, err)
 	}
 }
@@ -110,7 +110,7 @@ func TestAccountBackCanAlarmAgain(t *testing.T) {
 	g.accounts[1]["sync_error"] = "down"
 	w := tickWatch(g, &fakeCRM{}, newFakeLedger(), now)
 	_, _ = w.Tick(context.Background(), tickOwner)
-	if out, err := tickAt(w, now.Add(time.Hour)); err != nil || out.Notice != accountAlarm("outlook", "12:00") {
+	if out, err := tickAt(w, now.Add(time.Hour)); err != nil || out.Notice != accountAlarm("Microsoft", "12:00") {
 		t.Fatalf("first alarm: %q, %v", out.Notice, err)
 	}
 	delete(g.accounts[1], "sync_error")
@@ -122,7 +122,7 @@ func TestAccountBackCanAlarmAgain(t *testing.T) {
 	if out, err := tickAt(w, back); err != nil || out.Notice != "" {
 		t.Fatalf("second failure at once: %q, %v", out.Notice, err)
 	}
-	if out, err := tickAt(w, back.Add(time.Hour)); err != nil || out.Notice != accountAlarm("outlook", "13:20") {
+	if out, err := tickAt(w, back.Add(time.Hour)); err != nil || out.Notice != accountAlarm("Microsoft", "13:20") {
 		t.Fatalf("second alarm: %q, %v", out.Notice, err)
 	}
 }
@@ -140,7 +140,7 @@ func TestTwoAccountsFailingAtDifferentTimesAreNamedAtTheirOwn(t *testing.T) {
 	if out, err := tickAt(w, now.Add(time.Hour)); err != nil || out.Notice != accountAlarm("Gmail", "12:00") {
 		t.Fatalf("1 h: %q, %v", out.Notice, err)
 	}
-	if out, err := tickAt(w, now.Add(90*time.Minute)); err != nil || out.Notice != accountAlarm("outlook", "12:30") {
+	if out, err := tickAt(w, now.Add(90*time.Minute)); err != nil || out.Notice != accountAlarm("Microsoft", "12:30") {
 		t.Fatalf("1 h 30: %q, %v", out.Notice, err)
 	}
 }
@@ -155,7 +155,7 @@ func TestEveryAccountFailingIsTransientThenNamedAfterTheHour(t *testing.T) {
 	if out, err := w.Tick(context.Background(), tickOwner); !errors.Is(err, ErrUnreachable) || out.Notice != "" {
 		t.Fatalf("first: %q, %v", out.Notice, err)
 	}
-	want := accountAlarm("Gmail", "12:00") + "\n" + accountAlarm("outlook", "12:00")
+	want := accountAlarm("Gmail", "12:00") + "\n" + accountAlarm("Microsoft", "12:00")
 	if out, err := tickAt(w, now.Add(time.Hour)); err != nil || out.Notice != want {
 		t.Fatalf("1 h: %q, %v", out.Notice, err)
 	}

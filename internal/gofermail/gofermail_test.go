@@ -36,9 +36,30 @@ func TestAReadIsNotRetriedWhenNothingCanAnswer(t *testing.T) {
 
 // A notice names an account by its kind: an unknown kind as Gofer gives it, none as mail.
 func TestProviderName(t *testing.T) {
-	for kind, want := range map[string]string{"gmail": "Gmail", "microsoft": "Microsoft", "imap": "IMAP", "fastmail": "fastmail", "": "Posta"} {
+	for kind, want := range map[string]string{"gmail": "Gmail", "outlook": "Microsoft", "imap": "IMAP", "fastmail": "fastmail", "": "Posta"} {
 		if got := ProviderName(kind); got != want {
 			t.Errorf("ProviderName(%q) = %q, want %q", kind, got, want)
 		}
+	}
+}
+
+// One account's folders are asked of Gofer by account and filtered by it again, so another's never
+// counts; "" is every account's, asked with no argument.
+func TestFoldersOfAnAccountAndARole(t *testing.T) {
+	var asked []any
+	c := callerFunc(func(_ context.Context, _ string, args map[string]any) (string, error) {
+		asked = append(asked, args["account_id"])
+		return `{"folders":[{"id":"1","account_id":"a1","role":"sent"},{"id":"2","account_id":"a2","role":"sent"},{"id":"3","account_id":"a1","role":"drafts"}]}`, nil
+	})
+	all, err := Folders(context.Background(), c, "")
+	if err != nil || len(all) != 3 || len(WithRole(all, "sent")) != 2 {
+		t.Fatalf("all %+v, %v", all, err)
+	}
+	one, err := Folders(context.Background(), c, "a1")
+	if err != nil || len(one) != 2 || len(WithRole(one, "sent")) != 1 || WithRole(one, "sent")[0].ID != "1" || WithRole(one, "trash") != nil {
+		t.Fatalf("one %+v, %v", one, err)
+	}
+	if asked[0] != nil || asked[1] != "a1" {
+		t.Fatalf("asked %v", asked)
 	}
 }

@@ -173,21 +173,37 @@ func TestOwnAddressesJoinsIdentitiesAndAccounts(t *testing.T) {
 	}
 }
 
-// The all folder holds every folder but Spam and Trash, so a reply filed outside the inbox is seen.
+// The account is searched, every folder but Spam and Trash, so a reply filed outside the inbox is
+// seen. A sent mail with an Inbox copy is one row there, filed in the inbox: only the search of Sent
+// tells that an alias wrote it.
 func TestSinceMarksOwnAndOthers(t *testing.T) {
 	line := tickNow.Add(-5 * time.Hour)
 	mail := newGofer()
-	mail.all["a1"] = []map[string]any{
+	alias := mailRow("2", "t-1", "Me", "alias@example.com", line.Add(2*time.Hour))
+	mail.put("a1", "inbox",
 		mailRow("1", "t-1", "Me", "ME@example.org", line.Add(time.Hour)),
-		mailRow("2", "t-1", "Me", "alias@example.com", line.Add(2*time.Hour)),
+		alias,
 		mailRow("3", "t-1", "Ada Rossi", "ada@example.net", line.Add(3*time.Hour)),
 		mailRow("4", "t-2", "Bob", "bob@example.net", line.Add(3*time.Hour)),
 		mailRow("5", "t-1", "Old", "old@example.net", line),
 		mailRow("6", "t-1", "", "", line.Add(time.Hour)),
+	)
+	mail.put("a1", "sent", alias, mailRow("7", "t-1", "Me", "alias@example.com", line.Add(4*time.Hour)))
+	got := since(t, mail, line, map[string]bool{"me@example.org": true})
+	if want := []string{"1 Me true", "2 Me true", "3 Ada Rossi false", "7 Me true"}; !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
 	}
-	mail.sent["a1"] = []map[string]any{mailRow("2", "t-1", "Me", "alias@example.com", line.Add(2*time.Hour))}
+	want := []string{"search_messages a1", "list_folders a1", "search_messages a1/sent"}
+	if !slices.Equal(mail.calls, want) {
+		t.Fatalf("calls %v", mail.calls)
+	}
+}
+
+// since reads conversation t-1 of account a1 past line, one "id from own" per message.
+func since(t *testing.T, mail *fakeGofer, line time.Time, own map[string]bool) []string {
+	t.Helper()
 	ctx := identityctx.WithIdentityID(context.Background(), tickOwner)
-	got, err := Since(ctx, mail, "a1", map[string]time.Time{"t-1": line}, map[string]bool{"me@example.org": true})
+	got, err := Since(ctx, mail, "a1", map[string]time.Time{"t-1": line}, own)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,36 +214,56 @@ func TestSinceMarksOwnAndOthers(t *testing.T) {
 		}
 		told = append(told, fmt.Sprintf("%s %s %v", m.ID, m.From, m.Own))
 	}
-	if want := []string{"1 Me true", "2 Me true", "3 Ada Rossi false"}; !slices.Equal(told, want) {
-		t.Fatalf("got %v, want %v", told, want)
+	return told
+}
+
+// An unsent reminder is neither a reply nor the person's own message. No row says it is a draft: its
+// folder does, and one written from an alias would otherwise read as someone else's.
+func TestSinceSkipsDrafts(t *testing.T) {
+	mail := newGofer()
+	mail.put("a1", "drafts",
+		mailRow("1", "t-1", "Me", "alias@example.com", tickNow), mailRow("2", "t-1", "Me", "me@example.org", tickNow))
+	if got := since(t, mail, tickNow.Add(-time.Hour), map[string]bool{"me@example.org": true}); len(got) != 0 {
+		t.Fatalf("got %v", got)
 	}
-	if mail.count("list_messages a1 all") != 1 || mail.count("list_messages a1 sent") != 1 {
+	if mail.count("search_messages a1/sent") != 0 {
+		t.Fatalf("a draft is no candidate: %v", mail.calls)
+	}
+}
+
+// The person's own message needs the folders, to tell it from a draft, and not Sent.
+func TestSinceReadsNoSentForTheirOwnMessage(t *testing.T) {
+	mail := newGofer()
+	mail.put("a1", "inbox", mailRow("1", "t-1", "Me", "me@example.org", tickNow))
+	since(t, mail, tickNow.Add(-time.Hour), map[string]bool{"me@example.org": true})
+	if want := []string{"search_messages a1", "list_folders a1"}; !slices.Equal(mail.calls, want) {
 		t.Fatalf("calls %v", mail.calls)
 	}
 }
 
-// An unsent reminder is neither a reply nor the person's own message.
-func TestSinceSkipsDrafts(t *testing.T) {
-	mail := newGofer()
-	draft := mailRow("1", "t-1", "Ada", "ada@example.net", tickNow)
-	draft["draft"] = true
-	mail.all["a1"] = []map[string]any{draft}
-	ctx := identityctx.WithIdentityID(context.Background(), tickOwner)
-	got, err := Since(ctx, mail, "a1", map[string]time.Time{"t-1": tickNow.Add(-time.Hour)}, map[string]bool{})
-	if err != nil || len(got) != 0 {
-		t.Fatalf("got %+v, %v", got, err)
+// Without the folders or Sent a draft or an alias would read as a reply.
+func TestSinceFailsWithItsFoldersOrSent(t *testing.T) {
+	for _, call := range []string{"list_folders/a1", "search_messages/a1/sent"} {
+		mail := newGofer()
+		replyFrom(mail, "a1", "t-1", "Ada", tickNow)
+		mail.fail[call] = errors.New("502")
+		ctx := identityctx.WithIdentityID(context.Background(), tickOwner)
+		got, err := Since(ctx, mail, "a1", map[string]time.Time{"t-1": tickNow.Add(-time.Hour)}, nil)
+		if err == nil || got != nil {
+			t.Errorf("%s: %+v, %v", call, got, err)
+		}
 	}
 }
 
 // Gofer's date filter counts whole days, so it starts a day before the oldest line.
 func TestSinceAsksFromADayBeforeTheOldestLine(t *testing.T) {
-	mail := &fakeMail{answers: map[string]any{"list_messages": map[string]any{}}}
+	mail := &fakeMail{answers: map[string]any{"search_messages": map[string]any{}}}
 	lines := map[string]time.Time{"t-1": tickNow, "t-2": tickNow.Add(-48 * time.Hour)}
 	if _, err := Since(context.Background(), mail, "a1", lines, nil); err != nil {
 		t.Fatal(err)
 	}
-	args := mail.args["list_messages"]
-	if args["after"] != "2026-12-19" || args["account_id"] != "a1" || args["folder_id"] != "all" || args["by_message"] != true {
+	args := mail.args["search_messages"]
+	if args["after"] != "2026-12-19" || args["account_id"] != "a1" || args["folder_id"] != nil {
 		t.Fatalf("args %v", args)
 	}
 }

@@ -3,6 +3,7 @@ package mailfollow
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/chetto1983/aura/internal/gofermail"
@@ -63,9 +64,11 @@ type Message struct {
 }
 
 // Since is account's messages newer than their conversation's line in lines, which is keyed on the
-// thread id: drafts, and rows with no readable date or sender, are left out. Spam and Trash are not
-// read. The Sent folder is read only when a message looks like someone else's: what the person wrote
-// from a send-as alias no identity names is their own too.
+// thread id: drafts, and rows with no readable date or sender, are left out. The account itself is
+// searched, every folder but Spam and Trash: Gofer's unified folders leave out an account switched
+// off in its view settings, and answer empty. The folders are read only when something arrived, and
+// Sent only when a message looks like someone else's: what the person wrote from a send-as alias no
+// identity names is their own too.
 func Since(ctx context.Context, c gofermail.Caller, account string, lines map[string]time.Time, own map[string]bool) ([]Message, error) {
 	var oldest time.Time
 	for _, line := range lines {
@@ -74,43 +77,90 @@ func Since(ctx context.Context, c gofermail.Caller, account string, lines map[st
 		}
 	}
 	after := oldest.Add(-gofermail.DayFilterSlack).UTC().Format(time.DateOnly)
-	read := func(folder string, visit func(gofermail.Message)) error {
-		args := map[string]any{"folder_id": folder, "account_id": account, "after": after, "by_message": true}
-		return gofermail.ReadPages(ctx, c, "list_messages", args, func(m gofermail.Message) (bool, error) {
-			if _, followed := lines[m.ThreadID]; followed && !m.Draft {
-				visit(m)
-			}
-			return true, nil
-		})
-	}
-	var out []Message
-	var senders []string // the bare address of each message in out
-	candidate := false
-	err := read("all", func(m gofermail.Message) {
-		at, err := time.Parse(time.RFC3339, m.Date)
-		bare := gofermail.BareAddress(m.From.Email)
-		if err != nil || !at.After(lines[m.ThreadID]) || bare == "" {
-			return
-		}
-		out = append(out, Message{
-			Account: account, ID: m.ID, ThreadID: m.ThreadID, From: nameOf(m.From), At: at, Own: own[bare],
-		})
-		senders = append(senders, bare)
-		candidate = candidate || !own[bare]
-	})
-	if err != nil || !candidate {
-		return out, err
-	}
-	sent := map[[2]string]bool{} // thread id, bare address
-	if err := read("sent", func(m gofermail.Message) {
-		sent[[2]string{m.ThreadID, gofermail.BareAddress(m.From.Email)}] = true
-	}); err != nil {
+	found, err := arrivedIn(ctx, c, account, after, lines)
+	if err != nil || len(found) == 0 {
 		return nil, err
 	}
-	for i := range out {
-		out[i].Own = out[i].Own || sent[[2]string{out[i].ThreadID, senders[i]}]
+	folders, err := gofermail.Folders(ctx, c, account)
+	if err != nil {
+		return nil, err
+	}
+	drafts := map[string]bool{}
+	for _, f := range gofermail.WithRole(folders, "drafts") {
+		drafts[f.ID] = true
+	}
+	found = slices.DeleteFunc(found, func(a arrival) bool { return drafts[a.folder] })
+	candidate := false
+	for i := range found {
+		found[i].Own = own[found[i].sender]
+		candidate = candidate || !found[i].Own
+	}
+	if candidate {
+		if err := markSent(ctx, c, gofermail.WithRole(folders, "sent"), after, found); err != nil {
+			return nil, err
+		}
+	}
+	var out []Message
+	for _, a := range found {
+		out = append(out, a.Message)
 	}
 	return out, nil
+}
+
+// arrival is a message with what tells whose it is: its folder and its sender's bare address.
+type arrival struct {
+	Message
+	folder, sender string
+}
+
+// arrivedIn is account's rows of the followed conversations newer than their lines.
+func arrivedIn(ctx context.Context, c gofermail.Caller, account, after string, lines map[string]time.Time) ([]arrival, error) {
+	var found []arrival
+	err := search(ctx, c, map[string]any{"account_id": account, "after": after}, func(m gofermail.Message) {
+		line, followed := lines[m.ThreadID]
+		at, err := time.Parse(time.RFC3339, m.Date)
+		bare := gofermail.BareAddress(m.From.Email)
+		if !followed || err != nil || !at.After(line) || bare == "" {
+			return
+		}
+		found = append(found, arrival{
+			Account: account, ID: m.ID, ThreadID: m.ThreadID, From: nameOf(m.From), At: at,
+			folder: m.FolderID, sender: bare,
+		})
+	})
+	return found, err
+}
+
+// markSent marks as the person's own what the Sent folders hold from the same sender in the same
+// conversation. A search of the whole account lists a message once, maybe under its Inbox copy, so
+// only a search of those folders tells.
+func markSent(ctx context.Context, c gofermail.Caller, sent []gofermail.Folder, after string, found []arrival) error {
+	// Gofer reads an empty folder_ids as every folder.
+	if len(sent) == 0 {
+		return nil
+	}
+	ids := make([]string, len(sent))
+	for i, f := range sent {
+		ids[i] = f.ID
+	}
+	wrote := map[[2]string]bool{} // thread id, bare address
+	if err := search(ctx, c, map[string]any{"folder_ids": ids, "after": after}, func(m gofermail.Message) {
+		wrote[[2]string{m.ThreadID, gofermail.BareAddress(m.From.Email)}] = true
+	}); err != nil {
+		return err
+	}
+	for i := range found {
+		found[i].Own = found[i].Own || wrote[[2]string{found[i].ThreadID, found[i].sender}]
+	}
+	return nil
+}
+
+// search visits every row search_messages answers to args.
+func search(ctx context.Context, c gofermail.Caller, args map[string]any, visit func(gofermail.Message)) error {
+	return gofermail.ReadPages(ctx, c, "search_messages", args, func(m gofermail.Message) (bool, error) {
+		visit(m)
+		return true, nil
+	})
 }
 
 // nameOf is how a party is named: the display name, else the address, on one bounded line.

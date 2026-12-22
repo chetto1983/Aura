@@ -3,7 +3,6 @@ package mailfollow
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -41,16 +40,16 @@ func tick(t *testing.T, w *Watch) Outcome {
 }
 
 func replyFrom(mail *fakeGofer, account, thread, name string, at time.Time) {
-	mail.all[account] = append(mail.all[account], mailRow("r-"+thread, thread, name, "ada@example.net", at))
+	mail.put(account, "inbox", mailRow("r-"+thread, thread, name, "ada@example.net", at))
 }
 
 func TestTickTellsAReply(t *testing.T) {
 	w, store, mail := world(watched(1, "a1", "t-1", "[aura-misura] attesa 1"))
 	at := tickNow.Add(-time.Hour)
-	mail.all["a1"] = []map[string]any{
+	mail.put("a1", "inbox",
 		mailRow("2", "t-1", "Old", "old@example.net", at.Add(-time.Minute)),
 		mailRow("3", "t-1", "Ada Rossi", "ada@example.net", at),
-	}
+	)
 	out := tick(t, w)
 	if out.Notice != "«[aura-misura] attesa 1»: ha scritto Ada Rossi." {
 		t.Fatalf("notice %q", out.Notice)
@@ -71,9 +70,9 @@ func TestTickTellsAReply(t *testing.T) {
 func TestTickTellsOnceAReplyFoundInTwoFolders(t *testing.T) {
 	w, _, mail := world(watched(1, "a1", "t-1", "s"))
 	at := tickNow.Add(-time.Hour)
-	mail.all["a1"] = []map[string]any{
+	mail.put("a1", "inbox",
 		mailRow("2", "t-1", "Ada", "ada@example.net", at), mailRow("7", "t-1", "Ada", "ada@example.net", at),
-	}
+	)
 	if got := tick(t, w).Notice; got != "«s»: ha scritto Ada." {
 		t.Fatalf("notice %q", got)
 	}
@@ -81,7 +80,7 @@ func TestTickTellsOnceAReplyFoundInTwoFolders(t *testing.T) {
 
 func TestTickNamesTheAddressWithoutANameAndASubjectlessMail(t *testing.T) {
 	w, _, mail := world(watched(1, "a1", "t-1", ""))
-	mail.all["a1"] = []map[string]any{mailRow("2", "t-1", "", "ADA@example.net", tickNow.Add(-time.Hour))}
+	mail.put("a1", "inbox", mailRow("2", "t-1", "", "ADA@example.net", tickNow.Add(-time.Hour)))
 	if got := tick(t, w).Notice; got != "«(senza oggetto)»: ha scritto ada@example.net." {
 		t.Fatalf("notice %q", got)
 	}
@@ -99,11 +98,11 @@ func TestTickKeepsTheNoticeOneBoundedLine(t *testing.T) {
 func TestTickIgnoresOwnMessagesWhileOpen(t *testing.T) {
 	w, store, mail := world(watched(1, "a1", "t-1", "s"))
 	// The person's other account, in cc to themselves.
-	mail.all["a1"] = []map[string]any{mailRow("2", "t-1", "Me", "me@example.org", tickNow.Add(-time.Hour))}
+	mail.put("a1", "inbox", mailRow("2", "t-1", "Me", "me@example.org", tickNow.Add(-time.Hour)))
 	if out := tick(t, w); out.Notice != "" || store.rows[0].State != StateOpen {
 		t.Fatalf("told %q, %+v", out.Notice, store.rows[0])
 	}
-	if mail.count("list_messages a1 sent") != 0 {
+	if mail.count("search_messages a1/sent") != 0 {
 		t.Fatalf("an own message is no candidate: %v", mail.calls)
 	}
 }
@@ -112,8 +111,8 @@ func TestTickTakesAnAliasFromSentAsTheirOwn(t *testing.T) {
 	w, store, mail := world(watched(1, "a1", "t-1", "s"))
 	at := tickNow.Add(-time.Hour)
 	// The send-as alias is in no identity: the Sent row and its inbox copy are both their own.
-	mail.all["a1"] = []map[string]any{mailRow("2", "t-1", "Me", "alias@example.com", at), mailRow("9", "t-1", "Me", "alias@example.com", at)}
-	mail.sent["a1"] = []map[string]any{mailRow("2", "t-1", "Me", "alias@example.com", at)}
+	mail.put("a1", "inbox", mailRow("2", "t-1", "Me", "alias@example.com", at), mailRow("9", "t-1", "Me", "alias@example.com", at))
+	mail.put("a1", "sent", mailRow("2", "t-1", "Me", "alias@example.com", at))
 	if out := tick(t, w); out.Notice != "" || store.rows[0].State != StateOpen {
 		t.Fatalf("told %q, %+v", out.Notice, store.rows[0])
 	}
@@ -133,7 +132,7 @@ func TestTickIgnoresMessagesAtOrBeforeLine(t *testing.T) {
 	w, store, mail := world(row)
 	replyFrom(mail, "a1", "t-1", "Ada", row.LineAt)
 	replyFrom(mail, "a1", "t-1", "Ada", row.LineAt.Add(-time.Second))
-	mail.all["a1"] = append(mail.all["a1"], map[string]any{
+	mail.put("a1", "inbox", map[string]any{
 		"id": "8", "thread_id": "t-1", "date": "yesterday", "from": address("Ada", "ada@example.net"),
 	})
 	out := tick(t, w)
@@ -152,30 +151,12 @@ func TestTickJoinsSeveralRepliesInOneNotice(t *testing.T) {
 	}
 }
 
-func TestTickCountsTheLinesPastTheTenth(t *testing.T) {
-	var rows []Follow
-	for i := range 12 {
-		rows = append(rows, watched(int64(i+1), "a1", fmt.Sprintf("t-%d", i), "s"))
-	}
-	w, _, mail := world(rows...)
-	for i := range 12 {
-		replyFrom(mail, "a1", fmt.Sprintf("t-%d", i), "Ada", tickNow.Add(-time.Hour))
-	}
-	lines := strings.Split(tick(t, w).Notice, "\n")
-	if len(lines) != noticeItems+1 || lines[noticeItems] != "e altre 2" {
-		t.Fatalf("lines %q", lines)
-	}
-	if mail.count("list_messages a1 all") != 1 {
-		t.Fatalf("an account is read once: %v", mail.calls)
-	}
-}
-
 func TestTickReadsSentOnlyForACandidate(t *testing.T) {
 	w, _, mail := world(watched(1, "a1", "t-1", "s"), watched(2, "a2", "t-2", "s"))
 	replyFrom(mail, "a2", "t-2", "Ada", tickNow.Add(-time.Hour))
 	replyFrom(mail, "a1", "other", "Ada", tickNow.Add(-time.Hour))
 	tick(t, w)
-	if mail.count("list_messages a1 sent") != 0 || mail.count("list_messages a2 sent") != 1 || mail.count("list_accounts") != 1 {
+	if mail.count("search_messages a1/sent") != 0 || mail.count("search_messages a2/sent") != 1 || mail.count("list_accounts") != 1 {
 		t.Fatalf("calls %v", mail.calls)
 	}
 }
@@ -200,8 +181,9 @@ func failingSince(since time.Duration) Follow {
 
 func TestTickKeepsFollowUpsOfAnUnreadableAccount(t *testing.T) {
 	for name, spoil := range map[string]func(*fakeGofer){
-		"the read fails": func(m *fakeGofer) { m.fail["list_messages/a1"] = errors.New("502 for ada@example.net") },
-		"Sent fails":     func(m *fakeGofer) { m.fail["list_messages/a1/sent"] = errors.New("502") },
+		"the read fails": func(m *fakeGofer) { m.fail["search_messages/a1"] = errors.New("502 for ada@example.net") },
+		"Sent fails":     func(m *fakeGofer) { m.fail["search_messages/a1/sent"] = errors.New("502") },
+		"folders fail":   func(m *fakeGofer) { m.fail["list_folders/a1"] = errors.New("502") },
 		"a sync_error":   func(m *fakeGofer) { m.accounts[0]["sync_error"] = "invalid grant for me@example.com" },
 		"mail sync off":  func(m *fakeGofer) { m.accounts[0]["mail_sync"] = false },
 	} {
@@ -262,9 +244,9 @@ func TestTickTellsAnOutageAfterAnHourAndOnceADay(t *testing.T) {
 		{26 * time.Hour, outage, true}, {27 * time.Hour, "", true},
 	} {
 		now = tickNow.Add(step.at)
-		delete(mail.fail, "list_messages/a1")
+		delete(mail.fail, "search_messages/a1")
 		if step.down {
-			mail.fail["list_messages/a1"] = errors.New("down")
+			mail.fail["search_messages/a1"] = errors.New("down")
 		}
 		if got := tick(t, w).Notice; got != step.want {
 			t.Fatalf("at %s: %q, want %q", step.at, got, step.want)
@@ -280,23 +262,9 @@ func TestTickTellsAnOutageOncePerAccount(t *testing.T) {
 	old := failingSince(3 * time.Hour)
 	old.FailureNotice = tickNow.Add(-time.Hour)
 	w, _, mail := world(old, watched(2, "a1", "t-2", "nuova"))
-	mail.fail["list_messages/a1"] = errors.New("down")
+	mail.fail["search_messages/a1"] = errors.New("down")
 	if got := tick(t, w).Notice; got != "" {
 		t.Fatalf("notice %q", got)
-	}
-}
-
-func TestTickMovesTheLineOfAWatchedRow(t *testing.T) {
-	behind, near, unread := watched(1, "a1", "t-1", "s"), watched(2, "a1", "t-2", "s"), watched(3, "a2", "t-3", "s")
-	behind.LineAt, near.LineAt, unread.LineAt = tickNow.Add(-73*time.Hour), tickNow.Add(-71*time.Hour), tickNow.Add(-73*time.Hour)
-	w, store, mail := world(behind, near, unread)
-	mail.fail["list_messages/a2"] = errors.New("down")
-	tick(t, w)
-	if got := store.rows[0]; !got.LineAt.Equal(tickNow.Add(-48*time.Hour)) || !got.ChangedAt.Equal(behind.ChangedAt) {
-		t.Fatalf("behind %+v", got)
-	}
-	if !store.rows[1].LineAt.Equal(near.LineAt) || !store.rows[2].LineAt.Equal(unread.LineAt) {
-		t.Fatalf("moved %+v", store.rows[1:])
 	}
 }
 
@@ -333,13 +301,13 @@ func TestTickTwiceAtOnceTellsOnce(t *testing.T) {
 func TestTickTellsWhatItMovedBeforeAnError(t *testing.T) {
 	for _, method := range []string{"transition/2", "move", "mark", "claim", "prune"} {
 		behind := watched(3, "a1", "t-3", "ferma")
-		behind.LineAt = tickNow.Add(-73 * time.Hour)
+		behind.LineAt = tickNow.Add(-20 * day)
 		down := failingSince(2 * time.Hour)
 		down.ID, down.Account = 4, "a2"
 		w, store, mail := world(watched(1, "a1", "t-1", "uno"), watched(2, "a1", "t-2", "due"), behind, down, longClosed())
 		replyFrom(mail, "a1", "t-1", "Ada", tickNow.Add(-time.Hour))
 		replyFrom(mail, "a1", "t-2", "Bob", tickNow.Add(-time.Hour))
-		mail.fail["list_messages/a2"] = errors.New("down")
+		mail.fail["search_messages/a2"] = errors.New("down")
 		store.fail[method] = errors.New("the database went away")
 		out, err := w.Tick(context.Background(), tickOwner)
 		if err != nil || !strings.Contains(out.Notice, "«uno»: ha scritto Ada.") {
@@ -365,7 +333,7 @@ func TestTickFailsWhenTheStoreDoesAndNothingIsToTell(t *testing.T) {
 func TestTickChangesNothingWhenAccountsCannotBeListed(t *testing.T) {
 	for _, tool := range []string{"list_accounts", "list_identities"} {
 		behind := watched(1, "a1", "t-1", "s")
-		behind.LineAt = tickNow.Add(-73 * time.Hour)
+		behind.LineAt = tickNow.Add(-20 * day)
 		w, store, mail := world(behind, watched(2, "gone", "t-2", "s"), longClosed())
 		mail.fail[tool] = errors.New("down")
 		out, err := w.Tick(context.Background(), tickOwner)
@@ -388,31 +356,6 @@ func TestTickChangesNothingWithNoAddressOfTheirOwn(t *testing.T) {
 }
 
 const removed = ": non la seguo più, il suo account di posta è stato rimosso."
-
-func TestTickDropsFollowUpsOfARemovedAccount(t *testing.T) {
-	expired := watched(3, "gone", "t-3", "scaduta")
-	expired.State = StateExpired
-	w, store, _ := world(watched(1, "gone", "t-1", "uno"), watched(2, "a1", "t-2", "due"), expired)
-	if got := tick(t, w).Notice; got != "«uno»"+removed {
-		t.Fatalf("notice %q", got)
-	}
-	if store.rows[0].State != StateDropped || store.rows[1].State != StateOpen || store.rows[2].State != StateExpired {
-		t.Fatalf("rows %+v", store.rows)
-	}
-	if got := tick(t, w).Notice; got != "" {
-		t.Fatalf("told twice: %q", got)
-	}
-}
-
-// An account list that answers empty lacks every account, the last one removed included.
-func TestTickDropsEveryFollowUpWhenNoAccountIsLeft(t *testing.T) {
-	w, store, mail := world(watched(1, "a1", "t-1", "uno"), watched(2, "a2", "t-2", "due"))
-	mail.accounts, mail.identities = []map[string]any{}, nil
-	want := "1. «uno»" + removed + "\n2. «due»" + removed
-	if got := tick(t, w).Notice; got != want || store.rows[0].State != StateDropped || store.rows[1].State != StateDropped {
-		t.Fatalf("notice %q, rows %+v", got, store.rows)
-	}
-}
 
 func TestTickPrunesClosedRowsAfterThirtyDays(t *testing.T) {
 	old, recent := watched(1, "a1", "t-1", "s"), watched(2, "a1", "t-2", "s")

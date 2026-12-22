@@ -11,20 +11,23 @@ WHERE identity_id = @identity_id AND state = 'open'
 
 -- name: UpsertMailFollow :one
 -- Following a conversation again reopens it with the new anchor and deadline. line_at never moves
--- back, so a reply already told is not told twice.
+-- back, so a reply already told is not told twice. The row takes over the day its account's outage
+-- was last told, whichever row that was told on, but not the outage's start: a closed row's is stale.
 INSERT INTO aura.mail_follows (
     identity_id, account, thread_id, anchor_id, counterpart, subject, anchor_at, line_at, deadline,
-    origin_conversation_id
+    origin_conversation_id, last_failure_notice
 ) VALUES (
     @identity_id, @account, @thread_id, @anchor_id, @counterpart, @subject, @anchor_at, @line_at,
-    @deadline, sqlc.narg(origin_conversation_id)
+    @deadline, sqlc.narg(origin_conversation_id),
+    (SELECT max(m.last_failure_notice) FROM aura.mail_follows m
+     WHERE m.identity_id = @identity_id AND m.account = @account)
 )
 ON CONFLICT (identity_id, account, thread_id) DO UPDATE SET
     anchor_id = EXCLUDED.anchor_id, counterpart = EXCLUDED.counterpart, subject = EXCLUDED.subject,
     anchor_at = EXCLUDED.anchor_at, line_at = GREATEST(aura.mail_follows.line_at, EXCLUDED.line_at),
     deadline = EXCLUDED.deadline, state = 'open', changed_at = now(),
     origin_conversation_id = COALESCE(EXCLUDED.origin_conversation_id, aura.mail_follows.origin_conversation_id),
-    failing_since = NULL
+    failing_since = NULL, last_failure_notice = EXCLUDED.last_failure_notice
 RETURNING *;
 
 -- name: ListMailFollows :many

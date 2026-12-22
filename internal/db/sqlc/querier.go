@@ -1079,7 +1079,8 @@ type Querier interface {
 	UpsertMCPProfile(ctx context.Context, arg UpsertMCPProfileParams) error
 	UpsertMCPServer(ctx context.Context, arg UpsertMCPServerParams) (AuraMcpServer, error)
 	// Following a conversation again reopens it with the new anchor and deadline. line_at never moves
-	// back, so a reply already told is not told twice.
+	// back, so a reply already told is not told twice. The row takes over the day its account's outage
+	// was last told, whichever row that was told on, but not the outage's start: a closed row's is stale.
 	UpsertMailFollow(ctx context.Context, arg UpsertMailFollowParams) (AuraMailFollows, error)
 	UpsertPIMProviderApp(ctx context.Context, arg UpsertPIMProviderAppParams) error
 	UpsertSetting(ctx context.Context, arg UpsertSettingParams) (AuraSettings, error)

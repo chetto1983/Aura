@@ -23,10 +23,11 @@ type IdentityRun struct {
 }
 
 // ListUpcomingForIdentity returns up to limit of one identity's tasks that will still fire or
-// await their approval, soonest first.
+// await their approval, soonest first. The sweep of the followed mail is left out: it is not a thing
+// the person scheduled, and the follow-ups are shown as their own rows.
 func (s *Store) ListUpcomingForIdentity(ctx context.Context, identityID string, limit int) ([]Task, error) {
 	rows, err := s.q.ListUpcomingForIdentity(ctx, sqlc.ListUpcomingForIdentityParams{
-		IdentityID: identityID, Kinds: IdentityTaskKinds(), RowLimit: int32(limit),
+		IdentityID: identityID, Kinds: identityKindsWithout(KindMailFollow), RowLimit: int32(limit),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list upcoming tasks of identity %q: %w", identityID, err)

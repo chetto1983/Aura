@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/mail"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -20,6 +21,9 @@ type Caller interface {
 
 // ErrNotConfigured is a mount the person does not have: the caller answers it without a call.
 var ErrNotConfigured = errors.New("the mount is not configured")
+
+// ErrTooManyPages is a read cut at its page bound.
+var ErrTooManyPages = errors.New("too many pages")
 
 const (
 	pageLimit = 100
@@ -38,7 +42,7 @@ const (
 )
 
 // providerNames is how a notice names an account: by its kind, never its address.
-var providerNames = map[string]string{"gmail": "Gmail", "microsoft": "Microsoft", "imap": "IMAP"}
+var providerNames = map[string]string{"gmail": "Gmail", "outlook": "Microsoft", "imap": "IMAP"}
 
 // ProviderName is the Italian notices' word for an account of that kind.
 func ProviderName(kind string) string {
@@ -68,7 +72,10 @@ type Message struct {
 	Tags      []string  `json:"tags"`
 	ThreadID  string    `json:"thread_id"`
 	ListID    string    `json:"list_id"`
-	Draft     bool      `json:"draft"`
+	// Draft is on read_message's answer alone: no listed or searched row says it (the fork's
+	// scanEmailRows does not fill it), so a row's draft is told by its folder.
+	Draft    bool   `json:"draft"`
+	FolderID string `json:"folder_id"`
 	// CC is on read_message's answer alone.
 	CC []Address `json:"cc"`
 }
@@ -136,6 +143,45 @@ func MailAccounts(ctx context.Context, c Caller) ([]Account, error) {
 	return out, nil
 }
 
+// Folder is one folder: its Role is "inbox", "sent", "drafts" and so on, empty for one of the person's.
+type Folder struct {
+	ID        string `json:"id"`
+	AccountID string `json:"account_id"`
+	Role      string `json:"role"`
+}
+
+// Folders is the folders of account, or of every account when it is "".
+func Folders(ctx context.Context, c Caller, account string) ([]Folder, error) {
+	args := map[string]any{}
+	if account != "" {
+		args["account_id"] = account
+	}
+	var answer struct {
+		Folders []Folder `json:"folders"`
+	}
+	if err := Call(ctx, c, "list_folders", args, &answer); err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(answer.Folders, func(f Folder) bool { return account != "" && f.AccountID != account }), nil
+}
+
+// FoldersWithRole is one read of Folders, of one role.
+func FoldersWithRole(ctx context.Context, c Caller, account, role string) ([]Folder, error) {
+	folders, err := Folders(ctx, c, account)
+	return WithRole(folders, role), err
+}
+
+// WithRole is the folders of that role.
+func WithRole(folders []Folder, role string) []Folder {
+	var out []Folder
+	for _, f := range folders {
+		if f.Role == role {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // ReadPages calls tool page after page, newest first, and hands each row to visit until it says stop.
 func ReadPages(ctx context.Context, c Caller, tool string, args map[string]any, visit func(Message) (more bool, err error)) error {
 	args["limit"] = pageLimit
@@ -157,7 +203,7 @@ func ReadPages(ctx context.Context, c Caller, tool string, args map[string]any, 
 		}
 		offset = page.NextOffset
 	}
-	return fmt.Errorf("%s: more than %d pages", tool, maxPages)
+	return fmt.Errorf("%s: %w, more than %d", tool, ErrTooManyPages, maxPages)
 }
 
 // BareAddress is the lower-cased address of "Ada <ADA@x.it>" or "ADA@x.it".

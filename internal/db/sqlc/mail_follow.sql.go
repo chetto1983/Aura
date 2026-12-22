@@ -228,17 +228,19 @@ func (q *Queries) TransitionMailFollow(ctx context.Context, arg TransitionMailFo
 const upsertMailFollow = `-- name: UpsertMailFollow :one
 INSERT INTO aura.mail_follows (
     identity_id, account, thread_id, anchor_id, counterpart, subject, anchor_at, line_at, deadline,
-    origin_conversation_id
+    origin_conversation_id, last_failure_notice
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8,
-    $9, $10
+    $9, $10,
+    (SELECT max(m.last_failure_notice) FROM aura.mail_follows m
+     WHERE m.identity_id = $1 AND m.account = $2)
 )
 ON CONFLICT (identity_id, account, thread_id) DO UPDATE SET
     anchor_id = EXCLUDED.anchor_id, counterpart = EXCLUDED.counterpart, subject = EXCLUDED.subject,
     anchor_at = EXCLUDED.anchor_at, line_at = GREATEST(aura.mail_follows.line_at, EXCLUDED.line_at),
     deadline = EXCLUDED.deadline, state = 'open', changed_at = now(),
     origin_conversation_id = COALESCE(EXCLUDED.origin_conversation_id, aura.mail_follows.origin_conversation_id),
-    failing_since = NULL
+    failing_since = NULL, last_failure_notice = EXCLUDED.last_failure_notice
 RETURNING id, identity_id, account, thread_id, anchor_id, counterpart, subject, anchor_at, line_at, deadline, changed_at, created_at, origin_conversation_id, state, last_failure_notice, failing_since
 `
 
@@ -256,7 +258,8 @@ type UpsertMailFollowParams struct {
 }
 
 // Following a conversation again reopens it with the new anchor and deadline. line_at never moves
-// back, so a reply already told is not told twice.
+// back, so a reply already told is not told twice. The row takes over the day its account's outage
+// was last told, whichever row that was told on, but not the outage's start: a closed row's is stale.
 func (q *Queries) UpsertMailFollow(ctx context.Context, arg UpsertMailFollowParams) (AuraMailFollows, error) {
 	row := q.db.QueryRow(ctx, upsertMailFollow,
 		arg.IdentityID,

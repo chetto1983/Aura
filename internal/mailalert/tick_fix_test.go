@@ -100,7 +100,7 @@ func TestTickMarksANewAccountSeenInsteadOfJudgingIt(t *testing.T) {
 	g.inbox["a2"] = append(g.inbox["a2"], row("10", "a2", "bob@x.it", now.Add(4*time.Minute)))
 	g.read["10"] = map[string]any{"id": "10", "from": map[string]any{"name": "Bob Rossi", "email": "bob@x.it"}, "subject": "Nuova"}
 	out, err = tickWatch(g, &fakeCRM{}, ledger, now.Add(5*time.Minute)).Tick(context.Background(), tickOwner)
-	if err != nil || out.Notice != "📬 outlook · Bob Rossi <bob@x.it> — Nuova\nle hai già scritto" {
+	if err != nil || out.Notice != "📬 Microsoft · Bob Rossi <bob@x.it> — Nuova\nle hai già scritto" {
 		t.Fatalf("the account's next mail: notice %q, err %v", out.Notice, err)
 	}
 }
@@ -137,7 +137,7 @@ func TestMarkSeenKnowsAnAccountWithAnEmptyInbox(t *testing.T) {
 	g.inbox["a2"] = []map[string]any{row("2", "a2", "bob@x.it", now.Add(time.Minute))}
 	g.read["2"] = map[string]any{"id": "2", "from": map[string]any{"name": "Bob Rossi", "email": "bob@x.it"}, "subject": "Prima"}
 	out, err := tickWatch(g, &fakeCRM{}, ledger, now.Add(5*time.Minute)).Tick(context.Background(), tickOwner)
-	if err != nil || out.Notice != "📬 outlook · Bob Rossi <bob@x.it> — Prima\nle hai già scritto" {
+	if err != nil || out.Notice != "📬 Microsoft · Bob Rossi <bob@x.it> — Prima\nle hai già scritto" {
 		t.Fatalf("notice %q, err %v", out.Notice, err)
 	}
 	ledger.failLearn = errors.New("postgres is down")

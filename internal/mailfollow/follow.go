@@ -21,6 +21,10 @@ const (
 // MaxOpen is the most conversations one identity follows at a time.
 const MaxOpen = 50
 
+// Lookback is how far back a followed conversation is read: where the line of a mail just followed
+// starts at the earliest, and where the sweep brings a line that fell behind.
+const Lookback = 14 * 24 * time.Hour
+
 // ClosedKept is how long a follow-up that is no longer open is kept.
 const ClosedKept = 30 * 24 * time.Hour
 

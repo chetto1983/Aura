@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -13,24 +14,32 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 )
 
-// fakeGofer is two accounts' mail: all and sent hold each account's rows by folder, fail an error by
-// "tool", "tool/account" or "tool/account/folder", hang an account whose reads end only with their
-// context.
+// fakeGofer is two accounts' mail as the fork answers it: a message is one row per folder it is filed
+// in, and no listed row says it is a draft. An account in off is switched off in Gofer's view
+// settings, which empties the unified folders for it. fail is an error by "tool" or "tool/target",
+// where target is the account or the folders searched; hang is an account whose search ends only
+// with its context, endless one whose search never runs out of pages.
 type fakeGofer struct {
-	mu         sync.Mutex
-	accounts   []map[string]any
-	identities []string
-	all, sent  map[string][]map[string]any
-	fail       map[string]error
-	hang       string
-	calls      []string
+	mu            sync.Mutex
+	accounts      []map[string]any
+	identities    []string
+	mail          map[string][]map[string]any
+	off, noFolder map[string]bool // noFolder is keyed by folder id, "a1/sent"
+	fail          map[string]error
+	hang, endless string
+	calls         []string
 }
+
+// fakeRoles are the folders each account has, in the order the fork picks the row of a message filed
+// in several (folderPlaceOrderSQL).
+var fakeRoles = []string{"inbox", "sent", "archive", "drafts", "junk", "trash"}
 
 func newGofer() *fakeGofer {
 	return &fakeGofer{
 		accounts:   []map[string]any{goferAccount("a1", "me@example.com", "gmail"), goferAccount("a2", "me@example.org", "imap")},
 		identities: []string{"me@example.com", "me@example.org"},
-		all:        map[string][]map[string]any{}, sent: map[string][]map[string]any{}, fail: map[string]error{},
+		mail:       map[string][]map[string]any{}, off: map[string]bool{}, noFolder: map[string]bool{},
+		fail: map[string]error{},
 	}
 }
 
@@ -42,6 +51,38 @@ func mailRow(id, thread, name, email string, at time.Time) map[string]any {
 	return map[string]any{"id": id, "thread_id": thread, "date": at.Format(time.RFC3339), "from": address(name, email)}
 }
 
+// put files rows in the account's folder of that role.
+func (f *fakeGofer) put(account, role string, rows ...map[string]any) {
+	for _, row := range rows {
+		filed := maps.Clone(row)
+		filed["folder_id"] = account + "/" + role
+		f.mail[account] = append(f.mail[account], filed)
+	}
+}
+
+// rows is what one listing or search of the account answers: from the day after on, filed in one of
+// folders, or, with none, every folder but Spam and Trash, one row per message.
+func (f *fakeGofer) rows(account, after string, folders []string) []map[string]any {
+	everywhere := len(folders) == 0
+	if everywhere {
+		for _, role := range fakeRoles[:4] {
+			folders = append(folders, account+"/"+role)
+		}
+	}
+	out, seen := []map[string]any{}, map[any]bool{}
+	for _, folder := range folders {
+		for _, row := range f.mail[account] {
+			date, _ := row["date"].(string)
+			if row["folder_id"] != folder || everywhere && seen[row["id"]] || len(date) >= 10 && date[:10] < after {
+				continue
+			}
+			seen[row["id"]] = true
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
 func (f *fakeGofer) Call(ctx context.Context, tool string, args map[string]any) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -50,8 +91,15 @@ func (f *fakeGofer) Call(ctx context.Context, tool string, args map[string]any) 
 	}
 	account, _ := args["account_id"].(string)
 	folder, _ := args["folder_id"].(string)
-	f.calls = append(f.calls, strings.TrimSpace(tool+" "+account+" "+folder))
-	for _, key := range []string{tool, tool + "/" + account, tool + "/" + account + "/" + folder} {
+	after, _ := args["after"].(string)
+	folders, scoped := args["folder_ids"].([]string)
+	target := account
+	if scoped {
+		target = strings.Join(folders, ",")
+		account, _, _ = strings.Cut(target, "/")
+	}
+	f.calls = append(f.calls, strings.Join(strings.Fields(tool+" "+target+" "+folder), " "))
+	for _, key := range []string{tool, tool + "/" + target} {
 		if err := f.fail[key]; err != nil {
 			return "", err
 		}
@@ -66,14 +114,33 @@ func (f *fakeGofer) Call(ctx context.Context, tool string, args map[string]any) 
 			list = append(list, map[string]any{"email": email})
 		}
 		out = map[string]any{"identities": list}
-	case "list_messages":
+	case "list_folders":
+		var list []map[string]any
+		for _, role := range fakeRoles {
+			if id := account + "/" + role; !f.noFolder[id] {
+				list = append(list, map[string]any{"id": id, "account_id": account, "role": role})
+			}
+		}
+		out = map[string]any{"folders": list}
+	case "search_messages":
 		if f.hang == account {
 			<-ctx.Done()
 			return "", ctx.Err()
 		}
-		rows := f.all[account]
-		if folder == "sent" {
-			rows = f.sent[account]
+		page := map[string]any{"messages": f.rows(account, after, folders)}
+		if f.endless == account {
+			offset, _ := args["offset"].(int)
+			page["next_offset"] = offset + 1
+		}
+		out = page
+	case "list_messages":
+		var listed []string
+		if folder != "all" {
+			listed = []string{account + "/" + folder}
+		}
+		rows := f.rows(account, after, listed)
+		if f.off[account] {
+			rows = nil
 		}
 		out = map[string]any{"messages": rows}
 	default:
