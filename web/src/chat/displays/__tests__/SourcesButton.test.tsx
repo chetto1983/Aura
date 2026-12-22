@@ -4,7 +4,6 @@ import '../../../i18n/i18n'; // side-effect: initialise i18next so t() resolves 
 import { SourcesButton } from '../SourcesButton';
 import { SourceExplorerProvider } from '../SourceExplorerContext';
 import { useSourceExplorer } from '../sourceExplorerControls';
-import { CitationBubble } from '../CitationBubble';
 import { aggregateAnswerSources } from '../answerSources';
 import type { DisplayPayload, DisplaySource } from '../types';
 
@@ -108,7 +107,6 @@ function Harness({ sources }: { readonly sources: readonly DisplaySource[] }) {
   return (
     <SourceExplorerProvider>
       <AnswerBar sources={sources} />
-      <CitationOpener source={BRAVO} />
     </SourceExplorerProvider>
   );
 }
@@ -125,19 +123,6 @@ function AnswerBar({ sources }: { readonly sources: readonly DisplaySource[] }) 
   );
 }
 
-function CitationOpener({ source: src }: { readonly source: DisplaySource }) {
-  const { openSources } = useSourceExplorer();
-  return (
-    <CitationBubble
-      number={src.index}
-      source={src}
-      onOpenSource={(refId) => {
-        openSources([src], refId);
-      }}
-    />
-  );
-}
-
 describe('shared Source Explorer (D-13: one sheet, two entry points, one registry)', () => {
   it('the "Sources (N)" button opens the shared sheet', () => {
     render(<Harness sources={SOURCES} />);
@@ -147,17 +132,6 @@ describe('shared Source Explorer (D-13: one sheet, two entry points, one registr
     // The sheet renders the registry rows.
     expect(screen.getByText('Alpha')).toBeTruthy();
     expect(screen.getByText('Bravo')).toBeTruthy();
-  });
-
-  it('a CitationBubble onOpenSource opens the SAME sheet focused to that source (D-04)', () => {
-    render(<Harness sources={SOURCES} />);
-    // The citation chip is the numbered button "2".
-    fireEvent.click(screen.getByRole('button', { name: /Source 2/ }));
-    const dialog = screen.getByRole('dialog');
-    expect(dialog).toBeTruthy();
-    // Focused on the Metadata of src-2 (the click-through target).
-    fireEvent.click(screen.getByRole('tab', { name: 'Metadata' }));
-    expect(screen.getByText('src-2')).toBeTruthy();
   });
 
   it('both openers render ONE dialog (shared state, not two sheets)', () => {

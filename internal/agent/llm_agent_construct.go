@@ -69,6 +69,7 @@ func NewLlmAgent(cfg LlmAgentConfig) *LlmAgent {
 		sources:              display.NewRegistry(),
 		background:           cfg.BackgroundCalls,
 	}
+	agent.seedSources(hist)
 	return agent
 }
 

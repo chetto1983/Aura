@@ -36,11 +36,9 @@ export interface ToolGroupMember {
 
 export interface ToolGroupProps {
   readonly members: readonly ToolGroupMember[];
-  /** Citation click-through forwarded to each member's expanded display. */
-  readonly onOpenSource?: ((display: DisplayPayload, refId: string) => void) | undefined;
 }
 
-export function ToolGroup({ members, onOpenSource }: ToolGroupProps) {
+export function ToolGroup({ members }: ToolGroupProps) {
   const { t, i18n } = useTranslation();
   const bodyId = useId();
   const [expanded, setExpanded] = useState(false);
@@ -120,18 +118,7 @@ export function ToolGroup({ members, onOpenSource }: ToolGroupProps) {
             {...(member.outcomeUnknown === true ? { outcomeUnknown: true } : {})}
             {...(member.startedAt !== undefined ? { startedAt: member.startedAt } : {})}
             {...(member.finishedAt !== undefined ? { finishedAt: member.finishedAt } : {})}
-            {...(member.display !== undefined
-              ? {
-                  display: member.display,
-                  ...(onOpenSource !== undefined
-                    ? {
-                        onOpenSource: (refId: string) => {
-                          if (member.display !== undefined) onOpenSource(member.display, refId);
-                        },
-                      }
-                    : {}),
-                }
-              : {})}
+            {...(member.display !== undefined ? { display: member.display } : {})}
             {...(member.mcpView !== undefined ? { mcpView: member.mcpView } : {})}
             {...(member.awaitingInput === true ? { awaitingInput: true } : {})}
           />

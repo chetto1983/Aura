@@ -8,8 +8,7 @@ import type { DisplaySource } from './types';
 // (MarkdownFormat.tsx:39-111) and DELIBERATELY DROPS its two bugs:
 //   1. elysia's `processTextWithCitations` end-append fallback — the model already
 //      places `[n]` inline next to the claim (D-05), so we splice in place only.
-//   2. nothing here touches images (elysia's `prose-img:hidden`) — DocumentDisplay
-//      renders images via the sanitized MarkdownText.
+//   2. nothing here touches images (elysia's `prose-img:hidden`).
 //
 // SECURITY — T-26-18 (spoofing): a `[n]` whose number is NOT in the code-owned
 // source registry resolves to NOTHING and is left as the literal `[n]` text — no
@@ -52,6 +51,10 @@ export function rehypeCitations({ byIndex }: RehypeCitationsOptions) {
   return (tree: Root): void => {
     visit(tree, 'text', (node: Text, index, parent) => {
       if (!parent || typeof index !== 'number') return;
+      // `arr[1]` is code, and a link cannot hold a button.
+      if (parent.type === 'element' && (parent.tagName === 'code' || parent.tagName === 'a')) {
+        return;
+      }
       const value = node.value;
       const matches = [...value.matchAll(CITATION_RE)];
       if (matches.length === 0) return;

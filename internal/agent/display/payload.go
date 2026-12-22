@@ -11,6 +11,9 @@ const (
 	KindWebResult Kind = "web_result"
 	// KindDocument identifies a fetched or extracted markdown document payload.
 	KindDocument Kind = "document"
+	// KindSources identifies a payload with nothing to draw but its Sources: a page read that
+	// failed. The call keeps its raw card.
+	KindSources Kind = "sources"
 	// KindCode identifies a shell, sandbox, or code-like text payload.
 	KindCode Kind = "code"
 	// KindLocalArtifact identifies a local file artifact payload.
@@ -36,7 +39,7 @@ const (
 // exactly the per-type field for Type is set, the rest omit. ToolCallID is the
 // sseAdapter correlation key (the reducer attaches the payload to the matching tool
 // part). Sources carries the per-turn registry (D-05) for any payload that consulted
-// web sources; it powers the citation hovercard + Source Explorer downstream.
+// web sources; it powers the answer's citations downstream.
 type Payload struct {
 	Type       Kind          `json:"type"`
 	ToolCallID string        `json:"tool_call_id"`

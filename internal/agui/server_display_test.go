@@ -169,13 +169,29 @@ func TestProjectDisplaySnapshotWireShape(t *testing.T) {
 	}
 }
 
+// Live, a question's sources are numbered from 1, and the answer cites those numbers.
+func TestReplayNumbersEachTurnFromOne(t *testing.T) {
+	user := func(text string) llm.Message { return llm.Message{Role: llm.RoleUser, Content: text} }
+	hist := []llm.Message{user("first")}
+	hist = append(hist, webSearchTurn("c1", []web.Result{
+		{Title: "A", URL: "https://a.test/x"}, {Title: "B", URL: "https://b.test/y"},
+	})...)
+	hist = append(hist, llm.Message{Role: llm.RoleAssistant, Content: "It is so [2]."}, user("second"))
+	hist = append(hist, webSearchTurn("c2", []web.Result{{Title: "C", URL: "https://c.test/z"}})...)
+
+	got := rederiveDisplaysWithFacts(hist, "", nil, nil)["c2"]
+	if got == nil || len(got.Sources) != 1 || got.Sources[0].Index != 1 || got.Sources[0].Title != "C" {
+		t.Fatalf("second question's sources = %+v, want C alone, numbered 1", got)
+	}
+}
+
 // TestRederiveDisplaysSharedRegistryStableRefIDs (D-06 / Pitfall 4): two web_search
-// turns in one thread accumulate into ONE registry on replay, so a repeated URL keeps a
-// stable RefID across turns — exactly as the live per-run registry does.
+// calls of one turn accumulate into ONE registry on replay, so a repeated URL keeps a
+// stable RefID across them — exactly as the live per-run registry does.
 func TestRederiveDisplaysSharedRegistryStableRefIDs(t *testing.T) {
 	hist := webSearchTurn("c1", []web.Result{{Title: "A", URL: "https://a.test/x"}})
 	hist = append(hist, webSearchTurn("c2", []web.Result{
-		{Title: "A", URL: "https://a.test/x"}, // same URL as turn 1 -> same RefID
+		{Title: "A", URL: "https://a.test/x"}, // same URL as c1 -> same RefID
 		{Title: "B", URL: "https://b.test/y"},
 	})...)
 

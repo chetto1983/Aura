@@ -140,9 +140,7 @@ export const displayEn = {
   citation: {
     aria: 'Source {{n}}: {{title}}',
     unknownTitle: 'Untitled source',
-    openSourceAria: 'Open source {{n}}',
-    cited: 'Cited',
-    consulted: 'Consulted',
+    unread: 'Aura could not open this page',
   },
   source: {
     // The answer-level "Sources (N)" affordance (D-13) + the read-only Source
@@ -423,9 +421,7 @@ export const displayIt = {
   citation: {
     aria: 'Fonte {{n}}: {{title}}',
     unknownTitle: 'Fonte senza titolo',
-    openSourceAria: 'Apri fonte {{n}}',
-    cited: 'Citata',
-    consulted: 'Consultata',
+    unread: 'Aura non è riuscita ad aprire questa pagina',
   },
   source: {
     sources: 'Fonti ({{count}})',

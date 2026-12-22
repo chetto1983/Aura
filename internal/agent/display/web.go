@@ -41,8 +41,7 @@ func normalizeWebSearch(toolCallID string, results []web.Result, reg *Registry) 
 
 // normalizeWebFetch maps a web_fetch result (web.Page, fetcher.go:22-28) to a
 // document Payload (DISP-01): the fetched markdown rendered through the sanitized
-// MarkdownText host. The fetched page is registered as a consulted source so it
-// shows in the Source Explorer.
+// MarkdownText host. The fetched page is registered as a source the answer can cite.
 func normalizeWebFetch(toolCallID string, page web.Page, reg *Registry) (Payload, bool) {
 	reg.Add(KindDocument, page.Title, page.URL, "", false)
 	reg.markFetch(page.URL, "")
@@ -59,26 +58,29 @@ func normalizeWebFetch(toolCallID string, page web.Page, reg *Registry) (Payload
 	}, true
 }
 
-// markFailedFetch marks the source a failed web_fetch was reading, when its preview is
-// the inline {error,reason,status_code} object. It reports whether it was one, so the
-// caller keeps the raw card for it.
-func markFailedFetch(in PreviewInput, reg *Registry) bool {
+// normalizeFailedFetch marks the source a failed web_fetch was reading, when its preview is
+// the inline {error,reason,status_code} object, and returns the turn's sources with it. A
+// page nobody listed, or a preview that is no failure, returns ok=false.
+func normalizeFailedFetch(in PreviewInput, reg *Registry) (Payload, bool) {
 	var failure struct {
 		Error      string `json:"error"`
 		Reason     string `json:"reason"`
 		StatusCode int    `json:"status_code"`
 	}
 	if json.Unmarshal([]byte(in.ResultPreview), &failure) != nil || failure.Error == "" {
-		return false
+		return Payload{}, false
 	}
 	var args struct {
 		URL string `json:"url"`
 	}
-	if json.Unmarshal([]byte(in.Arguments), &args) == nil {
-		we := web.WebError{Code: failure.Error, Reason: failure.Reason, StatusCode: failure.StatusCode}
-		reg.markFetch(args.URL, we.Error())
+	if json.Unmarshal([]byte(in.Arguments), &args) != nil {
+		return Payload{}, false
 	}
-	return true
+	we := web.WebError{Code: failure.Error, Reason: failure.Reason, StatusCode: failure.StatusCode}
+	if !reg.markFetch(args.URL, we.Error()) {
+		return Payload{}, false
+	}
+	return Payload{Type: KindSources, ToolCallID: in.ToolCallID, Sources: reg.Sources()}, true
 }
 
 // hostOf returns the lower-cased host of rawURL, or "" when it cannot be parsed

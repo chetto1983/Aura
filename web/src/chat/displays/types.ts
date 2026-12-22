@@ -155,6 +155,8 @@ export interface DisplaySource {
   readonly snippet?: string;
   readonly confidence?: number;
   readonly cited: boolean;
+  /** Why Aura could not open the page: she read only its excerpt. */
+  readonly unread?: string;
 }
 
 /**

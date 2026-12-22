@@ -1,30 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Code2, File, FileText, Globe, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import {
-  HoverCard,
-  HoverCardContent,
-  HoverCardPortal,
-  HoverCardTrigger,
-} from '@radix-ui/react-hover-card';
+import { safeExternalURL } from '../mcpapps/hostProtocol';
 import type { DisplayKind, DisplaySource } from './types';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
-// CitationBubble (D-04): the numbered citation chip. It is a real <button> (the
-// inline deep-search signature affordance) that:
-//   - opens a hovercard on HOVER and FOCUS (Radix, native) AND on TAP (we toggle
-//     the controlled `open` so the preview is reachable without a pointer — the
-//     ux-spec "hover is NEVER the only access path" rule, D-16);
-//   - shows the source type-icon + title + snippet from the code-owned Source
-//     registry (D-05);
-//   - on click fires `onOpenSource(refId)` so the host (26-06) opens the Source
-//     Explorer for that source.
-//
-// COLOR (UI-SPEC): a `cited` chip is accent (the one thing to click); a
-// `consulted`-only chip stays neutral. Accent is otherwise scarce.
+// CitationBubble: a source's number, and a card whose title opens the page. A popover, not a
+// hover card: Radix keeps a hover card's content out of the Tab order, so its link could not
+// be reached from the keyboard. The mouse opens the card without taking focus and closes it by
+// leaving; a press opens it to stay and moves to the link.
 // Presentation follows Tool UI Citation (49a870286facdbf28160cd647f0d337ebdc9b275,
-// MIT LICENSE.tool-ui); Aura's ref_id callback owns navigation and the hovercard.
+// MIT LICENSE.tool-ui).
+
+const OPEN_DELAY_MS = 80;
+// Long enough for the pointer to cross the gap between the number and the card.
+const CLOSE_DELAY_MS = 120;
 
 const ICON_FOR_KIND: Partial<Record<DisplayKind, LucideIcon>> = {
   web_result: Globe,
@@ -32,75 +23,132 @@ const ICON_FOR_KIND: Partial<Record<DisplayKind, LucideIcon>> = {
   code: Code2,
 };
 
-/** A small type glyph for the hovercard heading; falls back to a generic doc mark. */
-function KindIcon({ kind }: { readonly kind?: DisplayKind }) {
+function KindIcon({ kind }: { readonly kind: DisplayKind | undefined }) {
   const Icon = (kind !== undefined ? ICON_FOR_KIND[kind] : undefined) ?? File;
-  return <Icon data-icon aria-hidden="true" className="shrink-0 text-text-faint" />;
+  return <Icon data-icon aria-hidden="true" className="mt-0.5 shrink-0 text-text-faint" />;
 }
 
 export interface CitationBubbleProps {
-  /** The 1-based citation number rendered in the chip. */
+  /** The 1-based number the answer cites. */
   readonly number: number;
-  /** The resolved registry source (title/snippet/type/cited). */
   readonly source: DisplaySource;
-  /** Fired on click with the source ref_id — the host opens the Source Explorer. */
-  readonly onOpenSource?: (refId: string) => void;
 }
 
-export function CitationBubble({ number, source, onOpenSource }: CitationBubbleProps) {
+export function CitationBubble({ number, source }: CitationBubbleProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  // True while only the mouse holds the card open: focus is then left where it was.
+  const byMouse = useRef(false);
+  const timer = useRef<number | undefined>(undefined);
+  const link = useRef<HTMLAnchorElement | null>(null);
   const title = source.title ?? t('citation.unknownTitle');
+  const address = safeExternalURL(source.url);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const enter = (event: PointerEvent) => {
+    if (event.pointerType !== 'mouse') return;
+    window.clearTimeout(timer.current);
+    if (open) return;
+    timer.current = window.setTimeout(() => {
+      byMouse.current = true;
+      setOpen(true);
+    }, OPEN_DELAY_MS);
+  };
+  const leave = () => {
+    window.clearTimeout(timer.current);
+    if (!open || !byMouse.current) return;
+    timer.current = window.setTimeout(() => {
+      setOpen(false);
+    }, CLOSE_DELAY_MS);
+  };
+  const focusOnOpen = (event: Event) => {
+    // Radix never picks a link on its own.
+    if (byMouse.current || link.current !== null) event.preventDefault();
+    if (!byMouse.current) link.current?.focus();
+  };
+  const focusOnClose = (event: Event) => {
+    if (byMouse.current) event.preventDefault();
+  };
 
   return (
-    <HoverCard openDelay={80} closeDelay={120} open={open} onOpenChange={setOpen}>
-      <HoverCardTrigger asChild>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        window.clearTimeout(timer.current);
+        if (next) byMouse.current = false;
+        setOpen(next);
+      }}
+    >
+      <PopoverTrigger asChild>
         <Button
           type="button"
           data-slot="citation"
           data-tool-ui-id={source.ref_id}
-          variant={source.cited ? 'default' : 'secondary'}
-          // Tap path: a click toggles the controlled hovercard open AND opens the
-          // source explorer — so a touch user both sees the preview and navigates.
-          onClick={() => {
-            setOpen(true);
-            onOpenSource?.(source.ref_id);
+          variant="secondary"
+          onPointerEnter={enter}
+          onPointerLeave={leave}
+          onClick={(event) => {
+            if (!open || !byMouse.current) return;
+            // The press keeps the card the mouse opened; the trigger alone would close it.
+            event.preventDefault();
+            window.clearTimeout(timer.current);
+            byMouse.current = false;
+            link.current?.focus();
           }}
           aria-label={t('citation.aria', { n: number, title })}
           className="mx-0.5 inline-flex h-auto min-h-[1.25rem] min-w-[1.25rem] rounded-[var(--radius-sm)] px-1.5 py-0 align-baseline text-[0.75rem] tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-accent"
         >
           {number}
         </Button>
-      </HoverCardTrigger>
-      <HoverCardPortal>
-        <HoverCardContent
-          side="top"
-          align="start"
-          sideOffset={6}
-          className="z-50 w-72 rounded-[var(--radius-md)] border border-border bg-surface-2 p-3 shadow-[var(--shadow-md)]"
-        >
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-2">
-              <KindIcon {...(source.type !== undefined ? { kind: source.type } : {})} />
-              <span className="truncate text-sm font-medium text-text">{title}</span>
-              <Badge
-                variant={source.cited ? 'default' : 'secondary'}
-                className="ms-auto text-[0.75rem]"
-              >
-                {source.cited ? t('citation.cited') : t('citation.consulted')}
-              </Badge>
-            </div>
-            {source.snippet !== undefined && source.snippet.length > 0 ? (
-              <p className="line-clamp-3 text-[0.75rem] leading-snug text-text-muted">
-                {source.snippet}
-              </p>
-            ) : null}
-            {source.url !== undefined && source.url.length > 0 ? (
-              <span className="truncate text-[0.75rem] text-text-faint">{source.url}</span>
-            ) : null}
-          </div>
-        </HoverCardContent>
-      </HoverCardPortal>
-    </HoverCard>
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align="start"
+        sideOffset={6}
+        collisionPadding={8}
+        aria-label={title}
+        onPointerEnter={enter}
+        onPointerLeave={leave}
+        onOpenAutoFocus={focusOnOpen}
+        onCloseAutoFocus={focusOnClose}
+        className="flex max-w-[calc(100vw-1rem)] flex-col gap-1 rounded-[var(--radius-md)] border-border bg-surface-2 p-3 shadow-[var(--shadow-md)]"
+      >
+        <div className="flex items-start gap-2">
+          <KindIcon kind={source.type} />
+          {address === null ? (
+            <span className="line-clamp-3 min-w-0 text-sm font-medium text-text [overflow-wrap:anywhere]">
+              {title}
+            </span>
+          ) : (
+            <a
+              ref={link}
+              href={address}
+              target="_blank"
+              rel="noreferrer"
+              className="line-clamp-3 min-w-0 text-sm font-medium text-accent-text [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              {title}
+            </a>
+          )}
+        </div>
+        {source.snippet !== undefined && source.snippet.length > 0 ? (
+          <p className="line-clamp-3 text-[0.75rem] leading-snug text-text-muted">
+            {source.snippet}
+          </p>
+        ) : null}
+        {address === null ? null : (
+          <span className="truncate text-[0.75rem] text-text-faint">{address}</span>
+        )}
+        {source.unread !== undefined && source.unread.length > 0 ? (
+          <p className="text-[0.75rem] text-text-muted">{t('citation.unread')}</p>
+        ) : null}
+      </PopoverContent>
+    </Popover>
   );
 }

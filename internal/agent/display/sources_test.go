@@ -104,13 +104,15 @@ func TestRenderSourceListMarksASourceWhoseFetchFailed(t *testing.T) {
 		t.Fatalf("RenderSourceList =\n%q\nwant\n%q", got, want)
 	}
 	if got := reg.Sources()[0].Unread; got != "http_error status 403" {
-		t.Errorf("Sources()[0].Unread = %q, want the failure for the source explorer too", got)
+		t.Errorf("Sources()[0].Unread = %q, want the failure on the source itself", got)
 	}
 }
 
 func TestAFailedFetchOfAnUnlistedURLAddsNoSource(t *testing.T) {
 	reg := NewRegistry()
-	failFetch(t, reg, "https://guessed.test/page", `{"error":"http_error","status_code":404}`)
+	if p, ok := failFetch(t, reg, "https://guessed.test/page", `{"error":"http_error","status_code":404}`); ok {
+		t.Errorf("payload = %+v, want the raw card alone", p)
+	}
 	if got := reg.RenderSourceList(); got != "" {
 		t.Errorf("a URL nobody listed became source %q", got)
 	}
@@ -130,12 +132,22 @@ func TestALaterSuccessfulFetchClearsTheMark(t *testing.T) {
 	}
 }
 
-// A failed fetch keeps its raw card: only the registry learns from it.
-func failFetch(t *testing.T, reg *Registry, url, preview string) {
-	t.Helper()
-	args := `{"url":"` + url + `"}`
-	if _, ok := NormalizeToolPreview(PreviewInput{ToolCallID: "c", ToolName: "web_fetch",
-		Arguments: args, ResultPreview: preview}, reg); ok {
-		t.Fatalf("a failed fetch rendered a typed payload")
+// The cockpit learns that a listed page was not read only from a payload, and the failed
+// fetch may be the turn's last web call.
+func TestAFailedFetchOfAListedSourceCarriesTheSources(t *testing.T) {
+	reg := NewRegistry()
+	reg.Add(KindWebResult, "Page", "https://rs.test/a", "", false)
+	p, ok := failFetch(t, reg, "https://rs.test/a", `{"error":"http_error","status_code":403}`)
+	if !ok || p.Type != KindSources || p.ToolCallID != "c" || p.Document != nil {
+		t.Fatalf("payload = %+v (ok %v), want the sources and no document", p, ok)
 	}
+	if len(p.Sources) != 1 || p.Sources[0].Unread != "http_error status 403" {
+		t.Errorf("Sources = %+v, want the page marked as not read", p.Sources)
+	}
+}
+
+func failFetch(t *testing.T, reg *Registry, url, preview string) (Payload, bool) {
+	t.Helper()
+	return NormalizeToolPreview(PreviewInput{ToolCallID: "c", ToolName: "web_fetch",
+		Arguments: `{"url":"` + url + `"}`, ResultPreview: preview}, reg)
 }

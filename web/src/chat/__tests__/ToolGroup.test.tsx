@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '../../i18n/i18n';
 import { ToolGroup, type ToolGroupMember } from '../ToolGroup';
@@ -97,35 +97,6 @@ describe('ToolGroup (AC-10)', () => {
     expect(header.querySelector('.bg-danger')).toBeNull();
     expect(header.querySelector('.bg-success')).toBeNull();
     expect(header.querySelector('.bg-text-faint')).not.toBeNull();
-  });
-
-  it('forwards a member display citation click to onOpenSource with that display', () => {
-    const onOpenSource = vi.fn();
-    const display = {
-      type: 'document' as const,
-      tool_call_id: 'b',
-      document: { content_md: 'A claim [1].' },
-      sources: [
-        {
-          ref_id: 'src-1',
-          index: 1,
-          type: 'document' as const,
-          title: 'Cited',
-          url: 'https://x.test',
-          cited: true,
-        },
-      ],
-    };
-    render(
-      <ToolGroup
-        members={[member('a'), member('b', { display }), member('c')]}
-        onOpenSource={onOpenSource}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Grouped tool activity' }));
-    fireEvent.click(screen.getByRole('button', { name: 'tool_b activity' }));
-    fireEvent.click(screen.getByRole('button', { name: /Source 1/ }));
-    expect(onOpenSource).toHaveBeenCalledWith(display, 'src-1');
   });
 
   it('two-level disclosure: expanding the group reveals member rows, each individually expandable', () => {

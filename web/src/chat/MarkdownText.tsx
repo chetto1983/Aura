@@ -10,7 +10,7 @@ import { CodeHighlighter } from './codeHighlighter';
 // MarkdownText: the streaming chat host (the assistant-ui MarkdownTextPrimitive
 // bound to the current message part). It renders through the shared markdownConfig
 // pipeline (HARDEN-08 chokepoint) so the chat lane and the standalone DocumentDisplay
-// render identically. The citation document path injects rehypeCitations via
+// render identically. The answer (AnswerText) injects rehypeCitations via
 // `extraRehypePlugins` + the citation `span` renderer via `extraComponents` — an
 // internal MERGE, not a forked component (T-26-17): buildRehypePlugins keeps
 // rehype-sanitize LAST so an extra plugin can never bypass sanitization.

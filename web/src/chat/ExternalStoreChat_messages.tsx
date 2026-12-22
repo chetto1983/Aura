@@ -33,6 +33,7 @@ import { messageInterruptedReason } from './interruptedRound';
 import { InterruptedRoundNotice } from './InterruptedRoundNotice';
 import { GenerationToolDisplay } from './generation/GenerationToolDisplay';
 import { generationState } from './generation/generationState';
+import { AnswerText } from './AnswerText';
 import { MarkdownText } from './MarkdownText';
 import { ReasoningPill } from './ReasoningPill';
 import { ToolActivityCard } from './ToolActivityCard';
@@ -177,12 +178,8 @@ export function AssistantMessage({ conversationId }: { readonly conversationId: 
       <div data-message-content className="w-full min-w-0 space-y-2 overflow-x-auto">
         <MessagePrimitive.Parts
           components={{
-            // Assistant prose → sanitized markdown.
-            Text: () => (
-              <div className="w-full min-w-0 text-base leading-relaxed text-text">
-                <MarkdownText constrainProse />
-              </div>
-            ),
+            // Assistant prose → sanitized markdown, its [n] linked to the turn's sources.
+            Text: AnswerText,
             // CoT → the compact ReasoningPill (compact-chat spec §2.2). The part
             // wiring reads span timestamps + snapshot duration off the stored part.
             Reasoning: ReasoningPillPart,
@@ -322,8 +319,7 @@ export function AssistantSpeakerControl() {
 /**
  * AnswerSources mounts the "Sources (N)" affordance at the answer level (D-13). It
  * reads THIS assistant message's tool parts, aggregates the per-turn source
- * registries into one deduped list, and opens the SAME shared Source Explorer the
- * citation chips open (one sheet, two entry points, one registry).
+ * registries into one deduped list, and opens the Source Explorer over it.
  */
 function AnswerSources() {
   const { openSources } = useSourceExplorer();
@@ -378,10 +374,6 @@ export function ReasoningPillPart({ text }: { readonly text: string }) {
  * worker activity: a completed spawn call does not mean its children finished.
  * Order: a trusted inline display (a delivered image or clip is local_artifact),
  * then the generation frame of a running or detached media call, then grouping.
- *
- * Citation click-through (D-04): when the payload carries a source registry, a
- * chip click opens the SHARED Source Explorer (the same sheet the answer-level
- * "Sources (N)" button opens) over THIS turn's registry, focused on the refId.
  */
 export const ToolFallback: ToolCallMessagePartComponent = ({
   toolCallId,
@@ -391,7 +383,6 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
   isError,
   status,
 }) => {
-  const { openSources } = useSourceExplorer();
   const part = useAuiState((s) => s.part) as {
     display?: unknown;
     mcpView?: unknown;
@@ -411,9 +402,6 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
   const resultText = typeof result === 'string' ? result : undefined;
   const startedAt = typeof part.startedAt === 'number' ? part.startedAt : undefined;
   const finishedAt = typeof part.finishedAt === 'number' ? part.finishedAt : undefined;
-  const onOpenSource = (refId: string) => {
-    openSources(display?.sources ?? [], refId);
-  };
 
   if (display?.type === 'local_artifact') {
     const imageDisplays = trustedImageDisplays(content);
@@ -439,7 +427,6 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
         payload={display}
         toolName={toolName}
         argsText={argsText}
-        onOpenSource={onOpenSource}
         {...(resultText !== undefined ? { result: resultText } : {})}
         {...(isError !== undefined ? { isError } : {})}
       />
@@ -501,12 +488,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     // A collapsed group hides its rows, so its calls' form receipts go under the group.
     return (
       <>
-        <ToolGroup
-          members={members}
-          onOpenSource={(memberDisplay, refId) => {
-            openSources(memberDisplay.sources ?? [], refId);
-          }}
-        />
+        <ToolGroup members={members} />
         <ToolCallReceipts toolCallIds={run.ids} />
       </>
     );
@@ -526,7 +508,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
         {...(part.awaitingInput === true ? { awaitingInput: true } : {})}
         {...(startedAt !== undefined ? { startedAt } : {})}
         {...(finishedAt !== undefined ? { finishedAt } : {})}
-        {...(display !== undefined ? { display, onOpenSource } : {})}
+        {...(display !== undefined ? { display } : {})}
         {...(mcpView !== undefined ? { mcpView } : {})}
       />
       <ToolCallReceipts toolCallIds={[toolCallId]} />

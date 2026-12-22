@@ -40,12 +40,9 @@ export interface DisplayRouterProps {
   readonly argsText?: string;
   readonly result?: string;
   readonly isError?: boolean;
-  /** Citation click-through (26-06): forwarded to the evidence cards' chips so a
-   *  click opens the shared read-only Source Explorer for that refId (D-04). */
-  readonly onOpenSource?: (refId: string) => void;
 }
 
-export function DisplayRouter({ payload, argsText, result, onOpenSource }: DisplayRouterProps) {
+export function DisplayRouter({ payload, argsText, result }: DisplayRouterProps) {
   const { t } = useTranslation();
   const raw = () => <ToolResultPanel argsText={argsText} result={result} />;
   switch (payload.type) {
@@ -120,16 +117,12 @@ export function DisplayRouter({ payload, argsText, result, onOpenSource }: Displ
       );
     case 'document':
       return payload.document && typeof payload.document.content_md === 'string' ? (
-        <DocumentDisplay payload={payload} {...(onOpenSource ? { onOpenSource } : {})} />
+        <DocumentDisplay payload={payload} />
       ) : (
         raw()
       );
     case 'web_result':
-      return Array.isArray(payload.web_results) ? (
-        <WebResultDisplay payload={payload} {...(onOpenSource ? { onOpenSource } : {})} />
-      ) : (
-        raw()
-      );
+      return Array.isArray(payload.web_results) ? <WebResultDisplay payload={payload} /> : raw();
     case 'code':
       return payload.code &&
         typeof payload.code.body === 'string' &&

@@ -58,8 +58,6 @@ export interface ToolActivityCardProps {
   /** Typed display payload — the expanded body renders the DisplayRouter card. */
   readonly display?: DisplayPayload;
   readonly mcpView?: McpViewDescriptor;
-  /** Citation click-through for the expanded evidence displays (D-04). */
-  readonly onOpenSource?: (refId: string) => void;
 }
 
 export function ToolActivityCard({
@@ -76,7 +74,6 @@ export function ToolActivityCard({
   finishedAt,
   display,
   mcpView,
-  onOpenSource,
 }: ToolActivityCardProps) {
   const { t } = useTranslation();
   const bodyId = useId();
@@ -207,7 +204,6 @@ export function ToolActivityCard({
               {...(argsText !== undefined ? { argsText } : {})}
               {...(result !== undefined ? { result } : {})}
               {...(isError !== undefined ? { isError } : {})}
-              {...(onOpenSource !== undefined ? { onOpenSource } : {})}
             />
           </div>
         ) : mcpView === undefined ? (

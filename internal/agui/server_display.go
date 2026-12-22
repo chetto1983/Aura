@@ -96,8 +96,7 @@ type displaySnapshotToolCall struct {
 // the SAME display normalizer over each persisted tool-result turn and attaches the
 // re-derived payload to the matching assistant tool-call entry by tool_call_id, so a
 // reopened thread renders typed displays identically to live ("one normalizer for live
-// + replay"). It builds ONE registry for the whole thread and feeds it in turn order,
-// mirroring the live per-run registry, so source RefIDs/Index match the live run.
+// + replay"). Sources are numbered per turn, as the live run numbered them.
 //
 // The thread's rows add the rest: the ledger's end rows (facts: MCP displays and each
 // call's outcome) and the calls the operator refused by declining their card, keyed by
@@ -301,9 +300,9 @@ func consumeAuraContextBlock(value, closeTag string) (string, bool) {
 // per recognized tool-result turn. A RoleTool turn carries ToolCallID and, as Content, the
 // result the model read; the preview the live card was derived from is the ledger's raw
 // result when it holds this turn's, else that Content unframed (shownToolResult). It
-// returns the map keyed by tool_call_id. A single shared registry accumulates across all web
-// turns so cross-turn source RefIDs are stable — identical to the live per-run registry
-// (Pitfall 4 parity). facts are the thread's ledger rows, which supply the inputs a preview
+// returns the map keyed by tool_call_id. The registry restarts at each user message, as
+// the live one does: an answer cites the numbers its own turn listed (Pitfall 4 parity).
+// facts are the thread's ledger rows, which supply the inputs a preview
 // alone does not carry; raw is rawToolResults over the same rows, built once per snapshot.
 func rederiveDisplaysWithFacts(hist []llm.Message, conversationID string, facts []toolinvocations.Event, raw map[string]string) map[string]*display.Payload {
 	reg := display.NewRegistry()
@@ -311,6 +310,9 @@ func rederiveDisplaysWithFacts(hist []llm.Message, conversationID string, facts 
 	out := make(map[string]*display.Payload)
 	for i := range hist {
 		m := &hist[i]
+		if m.Role == llm.RoleUser {
+			reg = display.NewRegistry()
+		}
 		if m.Role != llm.RoleTool || m.ToolCallID == "" {
 			continue
 		}

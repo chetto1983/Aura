@@ -94,6 +94,18 @@ describe('rehypeCitations (DISP-03 / D-04)', () => {
     expect(merged).not.toContain('[1]'); // [1] was replaced by the chip
   });
 
+  it.each(['code', 'a'])('leaves a marker inside <%s> as text', (tagName) => {
+    const inner: Element = {
+      type: 'element',
+      tagName,
+      properties: {},
+      children: [{ type: 'text', value: 'arr[1]' }],
+    };
+    const tree: Root = { type: 'root', children: [inner] };
+    runPlugin(tree, [source(1, 'a')]);
+    expect(inner.children).toEqual([{ type: 'text', value: 'arr[1]' }]);
+  });
+
   it('resolves a MULTI-digit citation number (e.g. [12])', () => {
     const tree = paragraph('Deep cite [12] here.');
     runPlugin(tree, [source(12, 'twelve')]);

@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
 import '../../../i18n/i18n'; // side-effect: initialise i18next so t() resolves keys
 import { DisplayRouter } from '../DisplayRouter';
 import type { DisplayDiff, DisplayPayload } from '../types';
@@ -274,28 +274,4 @@ describe('DisplayRouter (DISP-02 / D-FALLBACK)', () => {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     },
   );
-
-  it('forwards onOpenSource to the document/web_result evidence cards (26-06)', () => {
-    const onOpenSource = vi.fn();
-    const doc: DisplayPayload = {
-      type: 'document',
-      tool_call_id: 'call-doc',
-      document: { content_md: 'A claim [1].' },
-      sources: [
-        {
-          ref_id: 'src-1',
-          index: 1,
-          type: 'document',
-          title: 'Cited',
-          url: 'https://x.test',
-          cited: true,
-        },
-      ],
-    };
-    render(<DisplayRouter payload={doc} toolName="web_fetch" onOpenSource={onOpenSource} />);
-    // The inline citation chip is rendered by DocumentDisplay; clicking it fires the
-    // forwarded callback (the DisplayRouter threaded onOpenSource through).
-    fireEvent.click(screen.getByRole('button', { name: /Source 1/ }));
-    expect(onOpenSource).toHaveBeenCalledWith('src-1');
-  });
 });

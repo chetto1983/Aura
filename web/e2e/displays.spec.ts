@@ -5,7 +5,7 @@ import { expandToolRow } from './support/toolRow';
 // displays.spec.ts — the Phase 26 typed-display protocol E2E matrix. It proves the
 // cockpit renders every DisplayPayload kind through the REAL in-browser DisplayRouter
 // (the same reducer→snapshot→part.display→ToolFallback→DisplayRouter path the live
-// aura.display CUSTOM event drives), plus the citation click-through, the answer-level
+// aura.display CUSTOM event drives), plus the answer's citations, the answer-level
 // "Sources (N)" button, the read-only Source Explorer, in-card pagination, and the
 // security postures (no SSRF internals in system_event, escaped code, sanitized
 // document, no-mailbox swarm). Runs on desktop chromium + mobile chrome/safari.
@@ -184,28 +184,22 @@ test.describe('Phase 26 — typed displays (desktop + mobile)', () => {
     await page.screenshot({ path: testInfo.outputPath('web-result-card.png'), fullPage: true });
   });
 
-  test('citation chip opens the read-only Source Explorer focused on the source', async ({
-    page,
-  }) => {
-    await openWith(page, 'Cited answer.', webResultPayload());
-    await expandToolRow(page);
-    await expect(page.getByText('Web results').first()).toBeVisible({ timeout: 15000 });
+  test('a [n] in the answer opens its page, from the keyboard too', async ({ page }) => {
+    await openWith(page, 'Cited answer [1].', webResultPayload());
 
-    // The first source is cited → its citation chip carries citation.aria "Source 1: …".
-    const chip = page.getByRole('button', { name: /Source 1:/ }).first();
-    await expect(chip).toBeVisible();
-    await chip.click();
+    const number = page.getByRole('button', { name: /^Source 1:/ });
+    await expect(number).toBeVisible({ timeout: 15000 });
+    await number.focus();
+    await page.keyboard.press('Enter');
 
-    // The shared Source Explorer dialog opens, focused to Metadata for that source.
-    const dialog = page.getByRole('dialog', { name: 'Sources' });
-    await expect(dialog).toBeVisible({ timeout: 10000 });
-    await expect(dialog.getByText('These views are read-only.')).toBeVisible();
-    // No governance-write control this milestone (T-26-19).
-    for (const label of ['Re-Analyze', 'Clear', 'Save', 'Edit', 'Apply']) {
-      await expect(dialog.getByRole('button', { name: new RegExp(label, 'i') })).toHaveCount(0);
-    }
+    const link = page.getByRole('link', { name: 'Result 1' });
+    await expect(link).toBeFocused();
+    await expect(link).toHaveAttribute('href', 'https://site1.example.com/p');
+    await expect(link).toHaveAttribute('target', '_blank');
+
     await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
+    await expect(link).toBeHidden();
+    await expect(number).toBeFocused();
   });
 
   test('"Sources (N)" button opens the Source Explorer with read-only Table/Metadata/Configuration', async ({

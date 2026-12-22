@@ -5,8 +5,7 @@ import { DocumentDisplay } from '../DocumentDisplay';
 import type { DisplayPayload, DisplaySource } from '../types';
 
 // DocumentDisplay (D-10 / D-04): renders web_fetch markdown through the sanitized
-// shared pipeline, with inline citations spliced at the claim position and images
-// rendered (elysia's prose-img:hidden dropped). Copy-text copies the raw markdown.
+// shared pipeline, with images rendered (elysia's prose-img:hidden dropped). Copy-text copies the raw markdown.
 
 function source(index: number, refId: string, cited = true): DisplaySource {
   return {
@@ -52,23 +51,17 @@ describe('DocumentDisplay (D-10 / D-04)', () => {
     expect((window as unknown as { __pwned?: number }).__pwned).toBeUndefined();
   });
 
-  it('splices an INLINE citation chip at the claim position (not end-appended)', async () => {
-    const md = 'The earth is round [1] per the source.';
+  it("keeps the page's own [1] as text, whatever the turn's first source is", async () => {
     render(
       <DocumentDisplay
         payload={payload({
-          document: { content_md: md },
+          document: { content_md: 'The earth is round [1] per the source.' },
           sources: [source(1, 'ref-earth')],
         })}
       />,
     );
-    // The chip is a button labelled by its source — proves rehypeCitations + the
-    // span renderer produced a live CitationBubble.
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Source 1: Reference 1' })).toBeTruthy();
-    });
-    // The surrounding prose remains; the raw `[1]` marker is gone (replaced by the chip).
-    expect(screen.getByText(/The earth is round/)).toBeTruthy();
+    expect(await screen.findByText('The earth is round [1] per the source.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Source 1/ })).toBeNull();
   });
 
   it('renders an image (drops elysia prose-img:hidden, D-04 fix 2)', async () => {
@@ -84,19 +77,6 @@ describe('DocumentDisplay (D-10 / D-04)', () => {
       expect(img?.getAttribute('loading')).toBe('lazy');
       expect(img?.getAttribute('referrerpolicy')).toBe('no-referrer');
     });
-  });
-
-  it('an unknown `[n]` (no registry entry) renders no live chip (T-26-18)', async () => {
-    const md = 'Unsupported [9] claim.';
-    render(
-      <DocumentDisplay
-        payload={payload({ document: { content_md: md }, sources: [source(1, 'a')] })}
-      />,
-    );
-    await waitFor(() => {
-      expect(screen.getByText(/Unsupported/)).toBeTruthy();
-    });
-    expect(screen.queryByRole('button', { name: /Source 9/ })).toBeNull();
   });
 
   it('copies the raw markdown via Copy text', () => {

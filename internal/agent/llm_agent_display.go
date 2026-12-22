@@ -1,6 +1,11 @@
 package agent
 
-import "github.com/chetto1983/aura/internal/agent/display"
+import (
+	"slices"
+
+	"github.com/chetto1983/aura/internal/agent/display"
+	"github.com/chetto1983/aura/internal/llm"
+)
 
 // deriveDisplay turns a completed tool run into a typed display.Payload while
 // accumulating its sources into the per-run registry (D-05). It is the live emit site
@@ -23,4 +28,31 @@ func (a *LlmAgent) deriveDisplay(in display.PreviewInput) (*display.Payload, boo
 	}
 	out := p
 	return &out, true
+}
+
+// seedSources lists again the sources this turn's earlier run found: an approval ends a run
+// and its answer starts another, which must go on with the same numbers. A new question ends
+// the history with a user message, so its list starts empty.
+func (a *LlmAgent) seedSources(hist []llm.Message) {
+	turn := hist
+	for i, m := range slices.Backward(hist) {
+		if m.Role == llm.RoleUser {
+			turn = hist[i+1:]
+			break
+		}
+	}
+	calls := make(map[string]llm.ToolCall)
+	for i := range turn {
+		for _, call := range turn[i].ToolCalls {
+			calls[call.ID] = call
+		}
+		call, ok := calls[turn[i].ToolCallID]
+		if turn[i].Role != llm.RoleTool || !ok {
+			continue
+		}
+		_, _ = a.deriveDisplay(display.PreviewInput{
+			ToolCallID: call.ID, ToolName: call.Function.Name,
+			Arguments: call.Function.Arguments, ResultPreview: PlainToolOutput(turn[i].Content),
+		})
+	}
 }

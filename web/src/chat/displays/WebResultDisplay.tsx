@@ -16,7 +16,7 @@ import { CitationBubble } from './CitationBubble';
 // referrerpolicy="no-referrer" + loading="lazy"; a broken image degrades to alt +
 // the domain chip (no toast).
 // Card framing follows Tool UI Link Preview at 49a870286facdbf28160cd647f0d337ebdc9b275
-// (MIT LICENSE.tool-ui); Aura keeps its explicit source URL and ref_id controls.
+// (MIT LICENSE.tool-ui); Aura keeps its explicit source URL and citation number.
 
 const IMAGE_PROXY = '/api/image-proxy';
 
@@ -58,10 +58,9 @@ function RelevanceMeter({ score }: { readonly score: number }) {
 interface ResultRowProps {
   readonly item: WebItem;
   readonly source?: DisplaySource;
-  readonly onOpenSource?: (refId: string) => void;
 }
 
-function ResultRow({ item, source, onOpenSource }: ResultRowProps) {
+function ResultRow({ item, source }: ResultRowProps) {
   const { t } = useTranslation();
   const domain = item.domain ?? (item.url.length > 0 ? safeHost(item.url) : '');
 
@@ -86,11 +85,7 @@ function ResultRow({ item, source, onOpenSource }: ResultRowProps) {
             {item.title}
           </a>
           {source !== undefined && item.ref_id !== undefined ? (
-            <CitationBubble
-              number={source.index}
-              source={source}
-              {...(onOpenSource ? { onOpenSource } : {})}
-            />
+            <CitationBubble number={source.index} source={source} />
           ) : null}
         </div>
         {item.snippet !== undefined && item.snippet.length > 0 ? (
@@ -131,11 +126,9 @@ export interface WebResultDisplayProps {
     readonly web_results?: readonly WebItem[];
     readonly sources?: readonly DisplaySource[];
   };
-  /** Forwarded to each citation chip — the host opens the Source Explorer. */
-  readonly onOpenSource?: (refId: string) => void;
 }
 
-export function WebResultDisplay({ payload, onOpenSource }: WebResultDisplayProps) {
+export function WebResultDisplay({ payload }: WebResultDisplayProps) {
   const { t } = useTranslation();
   const items = payload.web_results ?? [];
   const label = t('display.type.web_result');
@@ -168,7 +161,6 @@ export function WebResultDisplay({ payload, onOpenSource }: WebResultDisplayProp
               key={`${item.ref_id ?? item.url}-${String(i)}`}
               item={item}
               {...(source !== undefined ? { source } : {})}
-              {...(onOpenSource ? { onOpenSource } : {})}
             />
           );
         })}

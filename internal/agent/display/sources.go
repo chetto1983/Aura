@@ -56,11 +56,13 @@ func (r *Registry) Add(srcType Kind, title, rawURL, snippet string, cited bool) 
 
 // markFetch records how a fetch of rawURL ended on the source the registry already
 // lists for it: failure says why it was not read, "" that it was. A URL nobody
-// listed is not added — a failed fetch backs no claim.
-func (r *Registry) markFetch(rawURL, failure string) {
-	if idx, ok := r.byURL[normalizeURL(rawURL)]; ok {
+// listed is not added — a failed fetch backs no claim — and returns false.
+func (r *Registry) markFetch(rawURL, failure string) bool {
+	idx, ok := r.byURL[normalizeURL(rawURL)]
+	if ok {
 		r.items[idx].Unread = failure
 	}
+	return ok
 }
 
 // Sources returns the accumulated registry entries in stable Index order (a copy
