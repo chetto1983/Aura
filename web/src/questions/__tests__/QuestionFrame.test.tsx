@@ -40,6 +40,12 @@ describe('QuestionCard', () => {
     expect(form.querySelector('b')).toBeNull();
   });
 
+  // tailwind-merge drops a line height written before a font size.
+  it.each([false, true])('keeps the title line height with compact %s', (compact) => {
+    render(<QuestionCard titleId="t" title="Pick a city" compact={compact} />);
+    expect(screen.getByRole('heading').className).toContain('leading-tight');
+  });
+
   it('shows the step label and the segmented bar only on a form of more than one step', () => {
     const { rerender } = render(
       <QuestionCard titleId="t" title="One" step={{ current: 1, total: 1 }} />,

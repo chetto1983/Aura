@@ -84,8 +84,8 @@ export function QuestionCard({
               <h2
                 id={titleId}
                 className={cn(
-                  'leading-tight font-semibold wrap-anywhere',
                   compact ? 'text-sm' : 'text-lg',
+                  'leading-tight font-semibold wrap-anywhere',
                 )}
               >
                 {title}
