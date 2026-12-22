@@ -406,8 +406,26 @@ redesigning the cards.
 - **Not taken:** `elements-elicitation-form` (no date or number inputs, no countdown),
   `elements-option-list` for approvals (one click commits), and `elements-scroll-anchor` (a timed
   demo).
-- **Still to try:** the registry's tool-call elements (`elements-tool-call`,
-  `elements-tool-group`, `elements-tool-timeline`, `elements-run-activity`) against our tool cards.
+- **Tool cards, tried and chosen the same day** (operator: "molto bene, prossimo lavoro di UI/UX").
+  One turn with five tools, one of them failed, drawn both ways in a throwaway copy of the cockpit
+  at 1100 px and 390 px:
+
+  | State | Ours | `run-activity` |
+  |---|---|---|
+  | working | 147 px | 81 px |
+  | finished | 122 px | 62 px |
+  | list open | 254 px | 253 px, with `tool-call` rows |
+
+  - **Taken:** `elements-run-activity` as the one line for a turn's work, and `elements-tool-call`
+    for each tool, in plain words. An MCP tool uses the title its server declares.
+  - **Not taken:** `elements-tool-group` (run-activity already groups), `elements-tool-error`
+    (Aura has no per-tool retry or skip), `elements-agent-status` (the presence disc says it) and
+    `elements-tool-timeline` (read, not tried: the same job as run-activity).
+  - **To fix when adopting:** the closed line must say that a tool failed; `SwapLabel` in
+    `elements-surfaces` crashes under the React Compiler ("Should have a queue") and rendered only
+    with `"use no memo"`; its 27-31 px rows need a touch height; the open chevron did not turn.
+  - **Not measured:** a live run, a reasoning span inside the line, a refused, held or
+    interrupted call, and the typed displays our rows open.
 
 **Plan 2: rail and quiet list.**
 1. Measure the shadcn `sidebar` in the cockpit and settle the breakpoint table.
