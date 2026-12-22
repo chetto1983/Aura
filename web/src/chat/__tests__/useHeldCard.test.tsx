@@ -162,22 +162,19 @@ describe('useHeldCard', () => {
     expect(viewport().scrollTop).toBe(280);
   });
 
-  it('leaves a reader who is up the thread when the card arrives', () => {
+  // The run is parked and the composer locked: the reader must see why.
+  it('brings a card that arrives to a reader who is up the thread, once', () => {
     const { rerender } = render(<Thread />);
+    fireEvent.wheel(viewport());
     scrollTo(50);
-    rerender(<Thread leadCard="one" />);
-    resize({ cardTop: 900, height: 980 });
-    expect(viewport().scrollTop).toBe(50);
-  });
-
-  it('shows a card that arrives once the reader is back at the bottom', () => {
-    layout.height = 380;
-    const { rerender } = render(<Thread />);
-    scrollTo(50);
-    scrollTo(280);
-    layout.height = 460;
     rerender(<Thread leadCard="one" />);
     expect(viewport().scrollTop).toBe(360);
+
+    fireEvent.wheel(viewport());
+    scrollTo(50);
+    rerender(<Thread leadCard="one" messages={['late']} />);
+    resize({ cardTop: 900, height: 980 });
+    expect(viewport().scrollTop).toBe(50);
   });
 
   it('shows the next card once the first is answered, wherever its buttons left the reader', () => {

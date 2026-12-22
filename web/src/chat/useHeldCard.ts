@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, type RefObject } from 'react';
 
 /** Marks the card the thread holds in view (ThreadApprovalCards). */
 export const LEAD_CARD_ATTRIBUTE = 'data-lead-card';
@@ -72,31 +72,12 @@ interface HeldCard {
   readonly ready: boolean;
 }
 
-// Brings the lead card into view and holds it there. One that arrives while the reader is up
-// the thread leaves them where they are.
+// Brings each new lead card into view, wherever the reader is: the run is parked and the composer
+// locked until it is answered, so they must see why.
 export function useHeldCard({ viewportRef, viewportKey, leadCard, ready }: HeldCard) {
-  const readerIsUp = useRef(false);
-  const hadCard = useRef(false);
-
   useLayoutEffect(() => {
-    readerIsUp.current = false;
     const viewport = viewportRef.current;
-    if (!ready || viewport === null) return;
-    const onScroll = () => {
-      readerIsUp.current = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight > 1;
-    };
-    viewport.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      viewport.removeEventListener('scroll', onScroll);
-    };
-  }, [viewportRef, viewportKey, ready]);
-
-  useLayoutEffect(() => {
-    // The card after an answered one is always shown: the reader was at the cards.
-    const leaveReader = readerIsUp.current && !hadCard.current;
-    hadCard.current = leadCard !== undefined;
-    const viewport = viewportRef.current;
-    if (leadCard === undefined || !ready || leaveReader || viewport === null) return;
+    if (leadCard === undefined || !ready || viewport === null) return;
     return holdLeadCard(viewport);
   }, [viewportRef, viewportKey, leadCard, ready]);
 }
