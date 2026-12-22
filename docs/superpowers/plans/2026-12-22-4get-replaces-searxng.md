@@ -249,7 +249,8 @@ Reason rule: `engines_unresponsive` when at least one engine answered with a 4ge
   name. It shares `pim_remove`, renamed `retired_remove`. Add its stub wherever a test script stubs
   `retire_pim`. An appliance's leftover `SEARXNG_SECRET` stays in its `.env`.
 
-- [ ] **Step 5: Drop the relevance meter** from the result card and its type: nothing sends `score` since
+- [x] **Step 5: Drop the relevance meter** (done in
+  [2026-12-22-sources-like-openbot.md](2026-12-22-sources-like-openbot.md), Task 2) from the result card and its type: nothing sends `score` since
   Task 1. Check first that no other session holds `web/src` or `internal/webui/dist`, then rebuild from
   `D:\Aura\web`.
 

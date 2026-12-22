@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { fetchCRMSummary, type CRMEntity, type CRMSummary } from './crmApi';
-import { crmErrorText, formatAmount, formatDay } from './crmModel';
+import { crmErrorText, formatAmount } from './crmModel';
 import { DUE_GROUPS } from './myTasks';
 import { optionColorClass } from './optionColors';
 import { stagesSource } from './settings/settingsApi';
 import { useCRMCurrency } from './useCRMCurrency';
 import { useMyTasks } from './useMyTasks';
 import { Button } from '@/components/ui/button';
+import { formatDay } from '@/lib/day';
 
 interface Props {
   readonly onEntity: (entity: CRMEntity) => void;

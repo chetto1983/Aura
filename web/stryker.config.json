@@ -18,7 +18,6 @@
     "src/chat/voice/speechAdapter.ts",
     "src/chat/voice/dictationAdapter.ts",
     "src/chat/displays/answerSources.ts",
-    "src/chat/displays/sourceExplorerData.ts",
     "src/chat/displays/swarmRow.ts",
     "src/chat/displays/tableData.ts",
     "src/graph/graphApi.ts",

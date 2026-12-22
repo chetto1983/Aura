@@ -22,11 +22,11 @@ import {
   formatAmount,
   historyValue,
   guardPipeline,
-  localDay,
   NO_STAGE,
   stageColumns,
 } from './crmModel';
 import { HttpError } from '@/api/json';
+import { localDay } from '@/lib/day';
 
 // Fixtures in the shape Relaticle 3.14.1 answered on 2026-12-05 through /api/crm.
 const PERSON: CRMRecord = {

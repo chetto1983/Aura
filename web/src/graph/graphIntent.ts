@@ -14,7 +14,7 @@ import {
 // graphIntent.ts is the PURE, jsdom-testable core of the graph workspace: the intent
 // reducer (overview/expand/filter transitions), the active-filter dim/exclude logic, the
 // schema-driven label-family color mapper (D-02), and the contract→renderer projection.
-// Keeping the logic off the .tsx is the sourceExplorerData.ts idiom: directly unit- and
+// Keeping the logic off the .tsx makes it directly unit- and
 // mutation-tested without a browser canvas.
 //
 // COLOR is schema-DRIVEN from the brand accent ramp (D-02) — NOT a hard-coded per-label

@@ -153,18 +153,14 @@ type ChildReport struct {
 }
 
 // Source is one registry entry (D-05 / R5). RefID is the stable URL-keyed id the
-// model cites; Index is the 1-based display number; Cited distinguishes a source
-// the model referenced inline from one merely consulted (Source Explorer shows
-// all consulted, chips show cited).
+// model cites; Index is the 1-based number the answer cites it by.
 type Source struct {
-	RefID      string  `json:"ref_id"`
-	Index      int     `json:"index"`
-	Type       Kind    `json:"type,omitempty"`
-	Title      string  `json:"title,omitempty"`
-	URL        string  `json:"url,omitempty"`
-	Snippet    string  `json:"snippet,omitempty"`
-	Confidence float64 `json:"confidence,omitempty"`
-	Cited      bool    `json:"cited"`
+	RefID   string `json:"ref_id"`
+	Index   int    `json:"index"`
+	Type    Kind   `json:"type,omitempty"`
+	Title   string `json:"title,omitempty"`
+	URL     string `json:"url,omitempty"`
+	Snippet string `json:"snippet,omitempty"`
 	// Unread names why a fetch of this source failed; the model then holds only
 	// its search snippet. Empty for a source that was read or never fetched.
 	Unread string `json:"unread,omitempty"`

@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { fieldText, updateCRMRecord, type CRMEntity, type CRMRecord } from './crmApi';
-import { crmErrorText, formatDay } from './crmModel';
+import { crmErrorText } from './crmModel';
 import { ownerOf } from './crmSearch';
 import { DUE_GROUPS } from './myTasks';
 import { useMyTasks } from './useMyTasks';
 import { useOpenOwner } from './useOpenOwner';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { formatDay } from '@/lib/day';
 
 /** "Le mie attività": the open tasks assigned to the person who reads, by due day in their own
  * time zone, as Atomic CRM's dashboard lists them. A task opens the record it belongs to; ticking

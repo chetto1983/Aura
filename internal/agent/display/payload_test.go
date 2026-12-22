@@ -24,7 +24,7 @@ func TestPayloadRoundTripIdentity(t *testing.T) {
 					Domain: "example.com", PublishedAt: &published,
 					Thumbnail: "https://example.com/t.png", RefID: "src-1",
 				}},
-				Sources: []Source{{RefID: "src-1", Index: 1, Type: KindWebResult, Title: "Forecast", URL: "https://example.com/a", Cited: true}},
+				Sources: []Source{{RefID: "src-1", Index: 1, Type: KindWebResult, Title: "Forecast", URL: "https://example.com/a"}},
 			},
 		},
 		{name: "document", in: Payload{Type: KindDocument, ToolCallID: "c2", Document: &Document{Title: "Doc", URL: "https://x.test", ContentMD: "# Hello"}}},
@@ -93,17 +93,13 @@ func TestPayloadOmitsUnsetTypeFields(t *testing.T) {
 	}
 }
 
-// TestPayloadSourceCitedSerializes asserts the registry distinguishes cited vs
-// consulted: the cited boolean is always present (it is the chip/explorer filter).
-func TestPayloadSourceCitedSerializes(t *testing.T) {
-	for _, cited := range []bool{true, false} {
-		b, err := json.Marshal(Source{RefID: "src-1", Index: 1, Cited: cited})
-		if err != nil {
-			t.Fatalf("marshal: %v", err)
-		}
-		want := "\"cited\":" + map[bool]string{true: "true", false: "false"}[cited]
-		if !strings.Contains(string(b), want) {
-			t.Fatalf("Source(cited=%v) wire = %s, want substring %q", cited, b, want)
-		}
+// Nothing marks a source as cited: the numbers in the answer are the citations.
+func TestPayloadSourceHasNoCitedMark(t *testing.T) {
+	b, err := json.Marshal(Source{RefID: "src-1", Index: 1})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if got, want := string(b), `{"ref_id":"src-1","index":1}`; got != want {
+		t.Fatalf("Source wire = %s, want %s", got, want)
 	}
 }

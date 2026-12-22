@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import '../../../i18n/i18n'; // side-effect: initialise i18next so t() resolves keys
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import i18n from '../../../i18n/i18n';
 import { WebResultDisplay } from '../WebResultDisplay';
 import type { DisplayPayload, DisplaySource, WebItem } from '../types';
 
-// WebResultDisplay (DISP-02 / D-09): renders rich web_result cards — domain chip +
-// snippet + relevance meter (info, not accent) + published_at + citation bubble +
-// thumbnails routed through the SSRF-safe image-proxy (NEVER a raw external <img>),
-// paginated in-card (default 3/page). Threat: client-side SSRF via external img (T-26-15).
+// WebResultDisplay: a search step's results, five and then the rest on request. Thumbnails go
+// through the SSRF-safe image-proxy, NEVER a raw external <img> (T-26-15).
 
 function item(over: Partial<WebItem> = {}): WebItem {
   return {
@@ -15,8 +13,7 @@ function item(over: Partial<WebItem> = {}): WebItem {
     url: 'https://weather.example.com/rome',
     snippet: 'Sunny, high of 24C.',
     domain: 'weather.example.com',
-    score: 0.82,
-    published_at: '2026-06-17',
+    published_at: '2026-12-16T09:44:00Z',
     thumbnail: 'https://cdn.example.com/rome.jpg',
     ref_id: 'src-rome',
     ...over,
@@ -32,13 +29,62 @@ function payload(items: WebItem[], sources?: DisplaySource[]): DisplayPayload {
   };
 }
 
+const results = (count: number) =>
+  Array.from({ length: count }, (_, i) =>
+    item({ title: `Result ${String(i + 1)}`, url: `https://e.test/${String(i + 1)}` }),
+  );
+
 describe('WebResultDisplay (DISP-02 / D-09)', () => {
-  it('renders the domain chip, snippet, relevance hint and published date', () => {
-    render(<WebResultDisplay payload={payload([item()])} />);
+  it('shows five results, then the rest on request', () => {
+    render(<WebResultDisplay payload={payload(results(7))} />);
+    expect(screen.getAllByRole('link')).toHaveLength(5);
+
+    const more = screen.getByRole('button', { name: 'Show 2 more' });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(more);
+    expect(screen.getAllByRole('link')).toHaveLength(7);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer' }));
+    expect(screen.getAllByRole('link')).toHaveLength(5);
+  });
+
+  it('has no button when every result is shown', () => {
+    render(<WebResultDisplay payload={payload(results(5))} />);
+    expect(screen.getAllByRole('link')).toHaveLength(5);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('shows the whole title, the site, up to four lines of excerpt and the number as text', () => {
+    const source: DisplaySource = { ref_id: 'src-rome', index: 7 };
+    render(<WebResultDisplay payload={payload([item()], [source])} />);
+    const title = screen.getByText('Forecast for Rome');
+    expect(title.className).not.toContain('truncate');
+    expect(title.className).toContain('[overflow-wrap:anywhere]');
     expect(screen.getByText('weather.example.com')).toBeTruthy();
-    expect(screen.getByText('Sunny, high of 24C.')).toBeTruthy();
-    expect(screen.getByText('Relevance 0.82')).toBeTruthy();
-    expect(screen.getByText('Published 2026-06-17')).toBeTruthy();
+    expect(screen.getByText('Sunny, high of 24C.').className).toContain('line-clamp-4');
+    expect(screen.getByText('[7]')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('writes the date in the cockpit language, and leaves out one it cannot read', async () => {
+    await act(() => i18n.changeLanguage('it'));
+    try {
+      render(
+        <WebResultDisplay
+          payload={payload([item(), item({ title: 'Other', published_at: 'last week' })])}
+        />,
+      );
+      expect(screen.getByText('16 dic 2026')).toBeTruthy();
+      expect(screen.queryByText(/last week|Invalid/)).toBeNull();
+    } finally {
+      await act(() => i18n.changeLanguage('en'));
+    }
+  });
+
+  it('shows a result whose address is not a web page without a link', () => {
+    render(<WebResultDisplay payload={payload([item({ url: 'javascript:alert(1)' })])} />);
+    expect(screen.getByText('Forecast for Rome')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('routes the thumbnail through /api/image-proxy with referrerpolicy + lazy (T-26-15)', () => {
@@ -70,63 +116,15 @@ describe('WebResultDisplay (DISP-02 / D-09)', () => {
     }
   });
 
-  it('degrades a broken image to alt + domain chip (no toast)', () => {
+  it('drops a broken image and keeps the site and the title', () => {
     const { container } = render(<WebResultDisplay payload={payload([item()])} />);
     const img = container.querySelector('img');
     expect(img).not.toBeNull();
     if (img === null) throw new Error('expected an img');
     fireEvent.error(img);
-    // The image is removed; the domain chip + title remain (graceful degrade).
     expect(container.querySelector('img')).toBeNull();
     expect(screen.getByText('weather.example.com')).toBeTruthy();
     expect(screen.getByText('Forecast for Rome')).toBeTruthy();
-  });
-
-  it('renders a citation bubble when the item ref_id resolves in the registry', async () => {
-    const source: DisplaySource = {
-      ref_id: 'src-rome',
-      index: 1,
-      type: 'web_result',
-      title: 'Forecast for Rome',
-      snippet: 'Sunny.',
-      cited: true,
-    };
-    render(<WebResultDisplay payload={payload([item()], [source])} />);
-    const chip = screen.getByRole('button', { name: 'Source 1: Forecast for Rome' });
-    expect(chip).toBeTruthy();
-    fireEvent.focus(chip);
-    await waitFor(() => {
-      // The hovercard heading renders the source title.
-      expect(screen.getAllByText('Forecast for Rome').length).toBeGreaterThan(0);
-    });
-  });
-
-  it('the relevance meter is INFO-tinted, not accent (Color rule)', () => {
-    const { container } = render(<WebResultDisplay payload={payload([item()])} />);
-    const meterFill = container.querySelector('.bg-info');
-    expect(meterFill).not.toBeNull();
-    // No accent fill on the meter.
-    expect(container.querySelector('.bg-accent')).toBeNull();
-  });
-
-  it('paginates result groups at the default 3 per page', () => {
-    const many = Array.from({ length: 5 }, (_, i) =>
-      item({
-        title: `Result ${String(i)}`,
-        url: `https://e.test/${String(i)}`,
-        ref_id: `r${String(i)}`,
-      }),
-    );
-    render(<WebResultDisplay payload={payload(many)} />);
-    // Page 1 shows 3; "1–3 of 5" count is present.
-    expect(screen.getByText('1–3 of 5')).toBeTruthy();
-    expect(screen.getByText('Result 0')).toBeTruthy();
-    expect(screen.getByText('Result 2')).toBeTruthy();
-    expect(screen.queryByText('Result 3')).toBeNull();
-    // Next page reveals the rest.
-    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(screen.getByText('Result 3')).toBeTruthy();
-    expect(screen.getByText('Result 4')).toBeTruthy();
   });
 
   it('shows the empty state when there are no results', () => {

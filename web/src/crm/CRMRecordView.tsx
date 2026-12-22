@@ -11,11 +11,12 @@ import {
   type CRMShow,
 } from './crmApi';
 import { entryHref, fieldKind } from './crmForm';
-import { formatAmount, formatDay, relativeTime } from './crmModel';
+import { formatAmount, relativeTime } from './crmModel';
 import { readablePhones } from './phone';
 import { useCRMCurrency } from './useCRMCurrency';
 import { Button } from '@/components/ui/button';
 import { useNow } from '@/lib/useNow';
+import { formatDay } from '@/lib/day';
 
 interface Props {
   readonly entity: CRMEntity;

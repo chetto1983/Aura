@@ -25,7 +25,7 @@ func TestActionsDisplayRoundTrip(t *testing.T) {
 					Title: "Forecast", URL: "https://example.com/a", Snippet: "sunny",
 					Domain: "example.com", RefID: "src-1",
 				}},
-				Sources: []display.Source{{RefID: "src-1", Index: 1, Type: display.KindWebResult, Cited: true}},
+				Sources: []display.Source{{RefID: "src-1", Index: 1, Type: display.KindWebResult}},
 			},
 		},
 		Timestamp: time.Date(2026, 6, 18, 12, 0, 0, 0, time.UTC),

@@ -43,7 +43,6 @@ export interface WebItem {
   readonly url: string;
   readonly snippet?: string;
   readonly domain?: string;
-  readonly score?: number;
   readonly published_at?: string;
   readonly thumbnail?: string;
   readonly ref_id?: string;
@@ -145,7 +144,7 @@ export interface DisplayChildReport {
   readonly tool_call_id?: string;
 }
 
-/** A registry source entry (D-05) — powers citation hovercards + the explorer. */
+/** A registry source entry (D-05) — powers the answer's citations. */
 export interface DisplaySource {
   readonly ref_id: string;
   readonly index: number;
@@ -153,8 +152,6 @@ export interface DisplaySource {
   readonly title?: string;
   readonly url?: string;
   readonly snippet?: string;
-  readonly confidence?: number;
-  readonly cited: boolean;
   /** Why Aura could not open the page: she read only its excerpt. */
   readonly unread?: string;
 }

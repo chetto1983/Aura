@@ -33,8 +33,7 @@
           "type": "web_result",
           "title": "Forecast",
           "url": "https://weather.example.com/today",
-          "snippet": "sunny",
-          "cited": false
+          "snippet": "sunny"
         }
       ]
     }

@@ -9,9 +9,10 @@ import {
   type ReadProgress,
 } from './crmApi';
 import { crmCSV, downloadCSV } from './crmExport';
-import { crmErrorText, localDay } from './crmModel';
+import { crmErrorText } from './crmModel';
 import { ToolButton } from './ToolLabel';
 import { Button } from '@/components/ui/button';
+import { localDay } from '@/lib/day';
 
 interface Props {
   readonly entity: CRMEntity;

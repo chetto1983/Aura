@@ -1,24 +1,22 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { safeExternalURL } from '../mcpapps/hostProtocol';
 import type { DisplaySource, WebItem } from './types';
 import { DisplayCardShell } from './DisplayCardShell';
-import { DisplayPagination } from './DisplayPagination';
-import { CitationBubble } from './CitationBubble';
+import { Button } from '@/components/ui/button';
+import { formatDay, localDay } from '@/lib/day';
 
-// WebResultDisplay (D-09 / DISP-03): the rich web_result card. Per WebItem it shows
-// a domain chip + snippet + a relevance meter (INFO color, NOT accent — accent stays
-// for citations) + published_at + a citation bubble, plus a thumbnail/favicon. The
-// result groups paginate in-card (default 3/page).
+// WebResultDisplay: what a search found, as one list: the title opens the page, then the site and
+// its date, a few lines of the page, and the number an answer cites it by. After OpenBot's
+// research-results.tsx (CopilotKit/OpenBot, MIT).
 //
 // SECURITY — T-26-15 (client-side SSRF / tracking): every external image is fetched
 // through the backend image-proxy (`/api/image-proxy?url=…`, SSRF-safe, 26-03), never
 // a raw client `<img src="http…">` to an arbitrary host. The proxied <img> carries
-// referrerpolicy="no-referrer" + loading="lazy"; a broken image degrades to alt +
-// the domain chip (no toast).
-// Card framing follows Tool UI Link Preview at 49a870286facdbf28160cd647f0d337ebdc9b275
-// (MIT LICENSE.tool-ui); Aura keeps its explicit source URL and citation number.
+// referrerpolicy="no-referrer" + loading="lazy"; a broken image is dropped (no toast).
 
 const IMAGE_PROXY = '/api/image-proxy';
+const FIRST_SHOWN = 5;
 
 /** Build the proxied image src — the ONLY way an external image enters the DOM. */
 function proxiedSrc(url: string): string {
@@ -27,7 +25,7 @@ function proxiedSrc(url: string): string {
 
 function Thumbnail({ url, alt }: { readonly url: string; readonly alt: string }) {
   const [broken, setBroken] = useState(false);
-  if (broken) return null; // degrade silently to the alt text + domain chip
+  if (broken) return null;
   return (
     <img
       src={proxiedSrc(url)}
@@ -42,83 +40,73 @@ function Thumbnail({ url, alt }: { readonly url: string; readonly alt: string })
   );
 }
 
-/** A quiet INFO-tinted relevance meter (0..1 score → 0..100% width). Never accent. */
-function RelevanceMeter({ score }: { readonly score: number }) {
-  const pct = Math.max(0, Math.min(100, Math.round(score * 100)));
-  return (
-    <span
-      aria-hidden="true"
-      className="inline-flex h-1 w-12 overflow-hidden rounded-sm bg-surface-3"
-    >
-      <span className="h-full bg-info" style={{ width: `${String(pct)}%` }} />
-    </span>
-  );
+/** The day a page says it was published, or '' for a date that cannot be read. */
+function publishedDay(at: string | undefined, language: string): string {
+  const ms = Date.parse(at ?? '');
+  return Number.isNaN(ms) ? '' : formatDay(localDay(ms), language);
 }
+
+const TITLE_CLASS = 'min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]';
 
 interface ResultRowProps {
   readonly item: WebItem;
-  readonly source?: DisplaySource;
+  /** The number an answer cites this page by. */
+  readonly number: number | undefined;
 }
 
-function ResultRow({ item, source }: ResultRowProps) {
-  const { t } = useTranslation();
-  const domain = item.domain ?? (item.url.length > 0 ? safeHost(item.url) : '');
+function ResultRow({ item, number }: ResultRowProps) {
+  const { t, i18n } = useTranslation();
+  const address = safeExternalURL(item.url);
+  const about = [
+    item.domain ?? (address === null ? '' : new URL(address).hostname),
+    publishedDay(item.published_at, i18n.language),
+  ].filter((part) => part.length > 0);
 
   return (
-    <article
+    <li
       data-slot="link-preview"
       data-tool-ui-id={item.ref_id}
-      className="group flex min-w-0 gap-3 rounded-[var(--radius-md)] border border-border bg-surface p-3 shadow-xs transition-colors hover:border-border-strong"
+      className="flex min-w-0 gap-3 py-3 first:pt-0 last:pb-0"
     >
       {item.thumbnail !== undefined && item.thumbnail.length > 0 ? (
         <Thumbnail url={item.thumbnail} alt={item.title} />
       ) : null}
-      <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <a
-            href={item.url}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={t('display.webResult.visitAria', { title: item.title })}
-            className="truncate text-sm font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            {item.title}
-          </a>
-          {source !== undefined && item.ref_id !== undefined ? (
-            <CitationBubble number={source.index} source={source} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex items-start gap-3">
+          {address === null ? (
+            <span className={`${TITLE_CLASS} text-text`}>{item.title}</span>
+          ) : (
+            <a
+              href={address}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={t('display.webResult.visitAria', { title: item.title })}
+              className={`${TITLE_CLASS} text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
+            >
+              {item.title}
+            </a>
+          )}
+          {number !== undefined ? (
+            <span className="shrink-0 text-[0.75rem] leading-5 tabular-nums text-text-faint">
+              {`[${String(number)}]`}
+            </span>
           ) : null}
         </div>
-        {item.snippet !== undefined && item.snippet.length > 0 ? (
-          <p className="line-clamp-2 text-sm leading-relaxed text-text-muted">{item.snippet}</p>
+        {about.length > 0 ? (
+          <p className="flex flex-wrap gap-x-2 text-[0.75rem] text-text-faint">
+            {about.map((part) => (
+              <span key={part}>{part}</span>
+            ))}
+          </p>
         ) : null}
-        <div className="flex flex-wrap items-center gap-2 text-[0.75rem] text-text-faint">
-          {domain.length > 0 ? (
-            <span className="rounded-[var(--radius-pill)] bg-surface-2 px-1.5 py-0.5">
-              {domain}
-            </span>
-          ) : null}
-          {item.score !== undefined ? (
-            <span className="inline-flex items-center gap-1">
-              <RelevanceMeter score={item.score} />
-              {t('display.webResult.relevance', { score: item.score.toFixed(2) })}
-            </span>
-          ) : null}
-          {item.published_at !== undefined && item.published_at.length > 0 ? (
-            <span>{t('display.webResult.published', { date: item.published_at })}</span>
-          ) : null}
-        </div>
+        {item.snippet !== undefined && item.snippet.length > 0 ? (
+          <p className="line-clamp-4 text-sm leading-relaxed text-text-muted [overflow-wrap:anywhere]">
+            {item.snippet}
+          </p>
+        ) : null}
       </div>
-    </article>
+    </li>
   );
-}
-
-/** Best-effort hostname extraction; falls back to the raw string on a parse error. */
-function safeHost(url: string): string {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return url;
-  }
 }
 
 export interface WebResultDisplayProps {
@@ -130,15 +118,13 @@ export interface WebResultDisplayProps {
 
 export function WebResultDisplay({ payload }: WebResultDisplayProps) {
   const { t } = useTranslation();
+  const [all, setAll] = useState(false);
   const items = payload.web_results ?? [];
   const label = t('display.type.web_result');
-
-  // Resolve each item's citation source by ref_id (the registry is the truth, D-05).
-  const byRefId = useMemo(() => {
-    const map = new Map<string, DisplaySource>();
-    for (const source of payload.sources ?? []) map.set(source.ref_id, source);
-    return map;
-  }, [payload.sources]);
+  const numbers = useMemo(
+    () => new Map((payload.sources ?? []).map((source) => [source.ref_id, source.index])),
+    [payload.sources],
+  );
 
   if (items.length === 0) {
     return (
@@ -152,19 +138,31 @@ export function WebResultDisplay({ payload }: WebResultDisplayProps) {
   }
 
   return (
-    <DisplayCardShell label={label} meta={t('display.table.rowCount', { count: items.length })}>
-      <DisplayPagination>
-        {items.map((item, i) => {
-          const source = item.ref_id !== undefined ? byRefId.get(item.ref_id) : undefined;
-          return (
-            <ResultRow
-              key={`${item.ref_id ?? item.url}-${String(i)}`}
-              item={item}
-              {...(source !== undefined ? { source } : {})}
-            />
-          );
-        })}
-      </DisplayPagination>
+    <DisplayCardShell label={label} meta={t('chat.tool.meta.results', { count: items.length })}>
+      <ul className="divide-y divide-border">
+        {(all ? items : items.slice(0, FIRST_SHOWN)).map((item, i) => (
+          <ResultRow
+            key={`${item.url}-${String(i)}`}
+            item={item}
+            number={item.ref_id === undefined ? undefined : numbers.get(item.ref_id)}
+          />
+        ))}
+      </ul>
+      {items.length > FIRST_SHOWN ? (
+        <Button
+          type="button"
+          variant="ghost"
+          aria-expanded={all}
+          onClick={() => {
+            setAll((shown) => !shown);
+          }}
+          className="mt-2 text-[0.75rem] text-text-muted hover:text-text"
+        >
+          {all
+            ? t('display.webResult.showFewer')
+            : t('display.webResult.showMore', { count: items.length - FIRST_SHOWN })}
+        </Button>
+      ) : null}
     </DisplayCardShell>
   );
 }

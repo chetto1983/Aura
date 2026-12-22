@@ -5,8 +5,7 @@ import { expandToolRow } from './support/toolRow';
 // displays.spec.ts — the Phase 26 typed-display protocol E2E matrix. It proves the
 // cockpit renders every DisplayPayload kind through the REAL in-browser DisplayRouter
 // (the same reducer→snapshot→part.display→ToolFallback→DisplayRouter path the live
-// aura.display CUSTOM event drives), plus the answer's citations, the answer-level
-// "Sources (N)" button, the read-only Source Explorer, in-card pagination, and the
+// aura.display CUSTOM event drives), plus the answer's citations and the
 // security postures (no SSRF internals in system_event, escaped code, sanitized
 // document, no-mailbox swarm). Runs on desktop chromium + mobile chrome/safari.
 //
@@ -136,12 +135,11 @@ async function expectDiscClearOfControls(page: Page) {
 // ---- Fixtures: one DisplayPayload per kind (snake_case wire shape, 26-01) ----
 
 function webResultPayload(): Record<string, unknown> {
-  const results = Array.from({ length: 5 }, (_, i) => ({
+  const results = Array.from({ length: 7 }, (_, i) => ({
     title: `Result ${String(i + 1)}`,
     url: `https://site${String(i + 1)}.example.com/p`,
     snippet: `snippet body number ${String(i + 1)}`,
     domain: `site${String(i + 1)}.example.com`,
-    score: 0.9 - i * 0.1,
     ...(i < 2 ? { thumbnail: `https://img.example.com/${String(i)}.png` } : {}),
     ref_id: `src-${String(i + 1)}`,
   }));
@@ -152,13 +150,12 @@ function webResultPayload(): Record<string, unknown> {
     title: r.title,
     url: r.url,
     snippet: r.snippet,
-    cited: i === 0,
   }));
   return { type: 'web_result', tool_call_id: 'call-1', title: 'q', web_results: results, sources };
 }
 
 test.describe('Phase 26 — typed displays (desktop + mobile)', () => {
-  test('web_result renders a rich card with image-proxy thumbnails + in-card pagination', async ({
+  test('web_result renders a rich card with image-proxy thumbnails, five results and then the rest', async ({
     page,
   }, testInfo) => {
     await openWith(page, 'Here are results.', webResultPayload());
@@ -176,10 +173,9 @@ test.describe('Phase 26 — typed displays (desktop + mobile)', () => {
     const rawExternal = await page.locator('img[src^="http"]').count();
     expect(rawExternal).toBe(0);
 
-    // In-card pagination: 5 results, default 3/page → "1–3 of 5".
-    await expect(page.getByText('1–3 of 5').first()).toBeVisible();
-    await page.getByRole('button', { name: 'Next page' }).first().click();
-    await expect(page.getByText('4–5 of 5').first()).toBeVisible();
+    await expect(page.getByText('Result 6')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Show 2 more' }).click();
+    await expect(page.getByText('Result 7')).toBeVisible();
 
     await page.screenshot({ path: testInfo.outputPath('web-result-card.png'), fullPage: true });
   });
@@ -202,40 +198,10 @@ test.describe('Phase 26 — typed displays (desktop + mobile)', () => {
     await expect(number).toBeFocused();
   });
 
-  test('"Sources (N)" button opens the Source Explorer with read-only Table/Metadata/Configuration', async ({
-    page,
-  }, testInfo) => {
-    await openWith(page, 'Answer with sources.', webResultPayload());
-    await expandToolRow(page);
-    await expect(page.getByText('Web results').first()).toBeVisible({ timeout: 15000 });
-
-    const sourcesBtn = page.getByRole('button', { name: 'View 5 sources' });
-    await expect(sourcesBtn).toBeVisible();
-    await sourcesBtn.click();
-
-    const dialog = page.getByRole('dialog', { name: 'Sources' });
-    await expect(dialog).toBeVisible({ timeout: 10000 });
-    // Read-only tab strip.
-    await expect(dialog.getByRole('tab', { name: 'Table' })).toBeVisible();
-    await expect(dialog.getByRole('tab', { name: 'Metadata' })).toBeVisible();
-    await expect(dialog.getByRole('tab', { name: 'Configuration' })).toBeVisible();
-    // Table view: the read-only source search + at least one source row.
-    await expect(dialog.getByPlaceholder('Search sources')).toBeVisible();
-    await expect(dialog.getByText('Result 1').first()).toBeVisible();
-
-    await testInfo.attach('source-explorer.png', {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: 'image/png',
-    });
-
-    await dialog.getByRole('tab', { name: 'Configuration' }).click();
-    await expect(dialog.getByText('Configuration is read-only this release.')).toBeVisible();
-    // The whole sheet exposes NO write/destructive verbs.
-    for (const label of ['Re-Analyze', 'Clear', 'Save', 'Edit', 'Apply', 'Delete']) {
-      await expect(dialog.getByRole('button', { name: new RegExp(label, 'i') })).toHaveCount(0);
-    }
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
+  test('the answer has no Sources button and no window', async ({ page }) => {
+    await openWith(page, 'Answer with sources [1].', webResultPayload());
+    await expect(page.getByRole('button', { name: /^Source 1:/ })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('button', { name: /sources/i })).toHaveCount(0);
   });
 
   test('document card renders sanitized markdown and never executes injected script', async ({

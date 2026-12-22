@@ -2,20 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '../../i18n/i18n'; // side-effect: initialise i18next so t() resolves keys
 import { NodeInspector } from '../NodeInspector';
-import { sourcesForNode } from '../nodeSources';
 import { PathStrip } from '../PathStrip';
 import type { GraphEdge, GraphNode } from '../types';
 
 // NodeInspector / PathStrip cover the GRAPH-03 / D-03 / D-09 + SC3 obligations as unit
 // assertions (the full axe/keyboard run is the Task-4 Playwright spec): the read-only action
 // set (no add-note, no editable SQL), the citations list distinct from the open-source
-// action, the openSources cross-link, properties-as-text, and the non-hover access path
+// link, properties-as-text, and the non-hover access path
 // (node-list Enter selects = a canvas click).
-
-const openSources = vi.fn();
-vi.mock('../../chat/displays/sourceExplorerControls', () => ({
-  useSourceExplorer: () => ({ openSources }),
-}));
 
 function docNode(over: Partial<GraphNode> = {}): GraphNode {
   return {
@@ -42,7 +36,9 @@ describe('NodeInspector (read-only action set + citations)', () => {
       />,
     );
     expect(screen.getByRole('button', { name: 'Pin path' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open source' })).toBeTruthy();
+    const source = screen.getByRole('link', { name: 'Open source' });
+    expect(source.getAttribute('href')).toBe('https://example.test/a');
+    expect(source.getAttribute('target')).toBe('_blank');
     expect(screen.getByRole('button', { name: 'Expand neighbors' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Show ArcadeDB SQL' })).toBeTruthy();
     // T-27-02: add-note is NOT rendered (graph WRITES deferred to Phase 29).
@@ -80,24 +76,6 @@ describe('NodeInspector (read-only action set + citations)', () => {
     );
     expect(screen.getByText('No citations for this node.')).toBeTruthy();
     expect(screen.queryByText('Source A')).toBeNull();
-  });
-
-  it('inspector open-source action calls openSources with the node sources + refId', () => {
-    openSources.mockClear();
-    render(
-      <NodeInspector
-        node={docNode()}
-        query=""
-        onExpand={vi.fn()}
-        onPinPath={vi.fn()}
-        onClose={vi.fn()}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Open source' }));
-    expect(openSources).toHaveBeenCalledTimes(1);
-    const [sources, refId] = openSources.mock.calls[0] as [readonly { ref_id: string }[], string];
-    expect(refId).toBe('src-9');
-    expect(sources[0]?.ref_id).toBe('src-9');
   });
 
   it('inspector renders properties as TEXT (a script-like value is inert)', () => {
@@ -162,6 +140,22 @@ describe('NodeInspector (read-only action set + citations)', () => {
     expect(onExpand).toHaveBeenCalledWith(node);
   });
 
+  it.each([[{}], [{ url: 'javascript:alert(1)' }]])(
+    'inspector hides open-source for a source with no web address: %o',
+    (props) => {
+      render(
+        <NodeInspector
+          node={docNode({ props })}
+          query=""
+          onExpand={vi.fn()}
+          onPinPath={vi.fn()}
+          onClose={vi.fn()}
+        />,
+      );
+      expect(screen.queryByText('Open source')).toBeNull();
+    },
+  );
+
   it('inspector hides open-source for a non-document node + shows the empty state for none', () => {
     // A non-:Document/:Source/:Chunk node has no "open source" deep-link.
     render(
@@ -173,7 +167,7 @@ describe('NodeInspector (read-only action set + citations)', () => {
         onClose={vi.fn()}
       />,
     );
-    expect(screen.queryByRole('button', { name: 'Open source' })).toBeNull();
+    expect(screen.queryByText('Open source')).toBeNull();
 
     // No node selected → the empty inspector state.
     render(
@@ -251,21 +245,5 @@ describe('PathStrip (a11y parallel DOM + path mirror)', () => {
   it('path strip shows the empty path message when nothing is pinned', () => {
     render(<PathStrip nodes={NODES} edges={EDGES} pinnedPath={new Set()} onSelectNode={vi.fn()} />);
     expect(screen.getByText('No path selected')).toBeTruthy();
-  });
-});
-
-describe('sourcesForNode (pure cross-link projection)', () => {
-  it('projects the node url + refId into a single DisplaySource', () => {
-    const sources = sourcesForNode(docNode());
-    expect(sources).toHaveLength(1);
-    expect(sources[0]?.ref_id).toBe('src-9');
-    expect(sources[0]?.url).toBe('https://example.test/a');
-  });
-
-  it('omits url when the node has none, and falls back to id when ref_id is absent', () => {
-    const sources = sourcesForNode({ id: 'bare-1', labels: ['Document'] });
-    expect(sources[0]?.ref_id).toBe('bare-1'); // ref_id falls back to id
-    expect(sources[0]?.url).toBeUndefined(); // no url prop → omitted
-    expect(sources[0]?.title).toBe('bare-1'); // caption falls back to refId
   });
 });

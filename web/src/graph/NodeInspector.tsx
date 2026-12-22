@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Network, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useSourceExplorer } from '../chat/displays/sourceExplorerControls';
-import { isSourceNode, sourcesForNode } from './nodeSources';
+import { nodeAddress } from './nodeSources';
 import { nodeDisplayName } from './graphIntent';
 import type { GraphNode } from './types';
 import { Button } from '@/components/ui/button';
@@ -14,11 +13,9 @@ import { Button } from '@/components/ui/button';
 // `add note` is NOT rendered — graph WRITES are deferred to Phase 29 (T-27-02). The citations
 // list is a DISPLAYED field (the node.citations contract), DISTINCT from the open-source ACTION.
 //
-// The open-source action reuses the existing read-only SourceExplorerSheet via
-// useSourceExplorer().openSources — it builds NO new sheet. Opening the inspector moves focus
-// into it; the close button returns focus to the originating node-list item (GraphExplorer
+// Open source is a link to the node's page, shown only when it has one. Opening the inspector
+// moves focus into it; the close button returns focus to the originating node-list item (GraphExplorer
 // passes onClose). Every property value renders inside <span>{value}</span> so React escapes it.
-// sourcesForNode/isSourceNode are the pure cross-link projection (nodeSources.ts).
 
 function propEntries(node: GraphNode): readonly [string, string][] {
   const props = node.props ?? {};
@@ -37,7 +34,6 @@ export interface NodeInspectorProps {
 
 export function NodeInspector({ node, query, onExpand, onPinPath, onClose }: NodeInspectorProps) {
   const { t } = useTranslation();
-  const { openSources } = useSourceExplorer();
   const [queryOpen, setQueryOpen] = useState(false);
 
   if (node === undefined) {
@@ -55,6 +51,7 @@ export function NodeInspector({ node, query, onExpand, onPinPath, onClose }: Nod
 
   const labels = node.labels ?? [];
   const citations = node.citations ?? [];
+  const address = nodeAddress(node);
   const props = propEntries(node);
 
   return (
@@ -140,16 +137,11 @@ export function NodeInspector({ node, query, onExpand, onPinPath, onClose }: Nod
         >
           {t('graph.inspector.pinPath')}
         </Button>
-        {isSourceNode(node) ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              openSources(sourcesForNode(node), node.ref_id ?? node.id);
-            }}
-            className="text-accent-text hover:text-accent-text"
-          >
-            {t('graph.inspector.openSource')}
+        {address !== null ? (
+          <Button asChild variant="outline" className="text-accent-text hover:text-accent-text">
+            <a href={address} target="_blank" rel="noreferrer">
+              {t('graph.inspector.openSource')}
+            </a>
           </Button>
         ) : null}
         {query.length > 0 ? (

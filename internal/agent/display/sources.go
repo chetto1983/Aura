@@ -23,20 +23,15 @@ type Registry struct {
 // NewRegistry returns an empty per-turn source registry.
 func NewRegistry() *Registry { return &Registry{byURL: map[string]int{}} }
 
-// Add records a consulted source for rawURL, assigning a stable RefID + 1-based
-// Index on first sight and returning the existing entry's RefID on a repeat. An
-// empty/unparseable URL is skipped (returns ""). cited marks the source as
-// referenced; a later cited=true upgrades a previously-consulted entry (a source
-// the model cited is also one it consulted, never the reverse).
-func (r *Registry) Add(srcType Kind, title, rawURL, snippet string, cited bool) string {
+// Add records a source for rawURL, assigning a stable RefID + 1-based Index on
+// first sight and returning the existing entry's RefID on a repeat. An
+// empty/unparseable URL is skipped (returns "").
+func (r *Registry) Add(srcType Kind, title, rawURL, snippet string) string {
 	key := normalizeURL(rawURL)
 	if key == "" {
 		return ""
 	}
 	if idx, ok := r.byURL[key]; ok {
-		if cited {
-			r.items[idx].Cited = true
-		}
 		return r.items[idx].RefID
 	}
 	idx := len(r.items)
@@ -48,7 +43,6 @@ func (r *Registry) Add(srcType Kind, title, rawURL, snippet string, cited bool) 
 		Title:   title,
 		URL:     rawURL,
 		Snippet: snippet,
-		Cited:   cited,
 	})
 	r.byURL[key] = idx
 	return refID

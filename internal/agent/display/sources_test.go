@@ -9,9 +9,9 @@ import (
 // and Index across calls in a turn; a different URL gets the next number.
 func TestRegistryStableURLKeyedRefIDs(t *testing.T) {
 	reg := NewRegistry()
-	a1 := reg.Add(KindWebResult, "A", "https://example.com/a", "snippet a", false)
-	b1 := reg.Add(KindWebResult, "B", "https://example.com/b", "snippet b", false)
-	a2 := reg.Add(KindWebResult, "A again", "https://example.com/a", "snippet a", false)
+	a1 := reg.Add(KindWebResult, "A", "https://example.com/a", "snippet a")
+	b1 := reg.Add(KindWebResult, "B", "https://example.com/b", "snippet b")
+	a2 := reg.Add(KindWebResult, "A again", "https://example.com/a", "snippet a")
 
 	if a1 != "src-1" || b1 != "src-2" {
 		t.Fatalf("RefIDs = %q,%q, want src-1,src-2", a1, b1)
@@ -28,29 +28,10 @@ func TestRegistryStableURLKeyedRefIDs(t *testing.T) {
 // source key, so "#section" and "/" variants of one page share a RefID.
 func TestRegistryURLNormalizationCollapses(t *testing.T) {
 	reg := NewRegistry()
-	r1 := reg.Add(KindWebResult, "P", "https://example.com/page/", "", false)
-	r2 := reg.Add(KindWebResult, "P", "https://example.com/page#section", "", false)
+	r1 := reg.Add(KindWebResult, "P", "https://example.com/page/", "")
+	r2 := reg.Add(KindWebResult, "P", "https://example.com/page#section", "")
 	if r1 != r2 {
 		t.Fatalf("normalized URL variants got different RefIDs: %q vs %q", r1, r2)
-	}
-}
-
-// TestRegistryCitedVsConsulted (DISP-05): Add(cited=false) records a consulted
-// source; a later cited=true upgrades the SAME entry to cited (never the reverse).
-func TestRegistryCitedVsConsulted(t *testing.T) {
-	reg := NewRegistry()
-	reg.Add(KindWebResult, "A", "https://example.com/a", "", false)
-	if reg.Sources()[0].Cited {
-		t.Fatalf("source marked cited before any citation")
-	}
-	reg.Add(KindWebResult, "A", "https://example.com/a", "", true)
-	if !reg.Sources()[0].Cited {
-		t.Fatalf("cited=true did not upgrade the consulted source")
-	}
-	// A re-add with cited=false must NOT downgrade a cited source.
-	reg.Add(KindWebResult, "A", "https://example.com/a", "", false)
-	if !reg.Sources()[0].Cited {
-		t.Fatalf("cited source was downgraded by a later consulted add")
 	}
 }
 
@@ -58,10 +39,10 @@ func TestRegistryCitedVsConsulted(t *testing.T) {
 // must have a stable identity to be citable).
 func TestRegistryEmptyURLSkipped(t *testing.T) {
 	reg := NewRegistry()
-	if ref := reg.Add(KindWebResult, "x", "", "", false); ref != "" {
+	if ref := reg.Add(KindWebResult, "x", "", ""); ref != "" {
 		t.Fatalf("empty URL got RefID %q, want empty", ref)
 	}
-	if ref := reg.Add(KindWebResult, "x", "::not a url::", "", false); ref != "" {
+	if ref := reg.Add(KindWebResult, "x", "::not a url::", ""); ref != "" {
 		t.Fatalf("unparseable URL got RefID %q, want empty", ref)
 	}
 	if len(reg.Sources()) != 0 {
@@ -76,8 +57,8 @@ func TestRenderSourceListFormat(t *testing.T) {
 		t.Fatalf("empty registry rendered %q, want empty", got)
 	}
 	reg := NewRegistry()
-	reg.Add(KindWebResult, "Alpha", "https://a.test/x", "", false)
-	reg.Add(KindWebResult, "", "https://b.test/y", "", false) // empty title falls back to URL
+	reg.Add(KindWebResult, "Alpha", "https://a.test/x", "")
+	reg.Add(KindWebResult, "", "https://b.test/y", "") // empty title falls back to URL
 	got := reg.RenderSourceList()
 	want := "[1] Alpha — https://a.test/x\n[2] https://b.test/y — https://b.test/y"
 	if got != want {
@@ -93,8 +74,8 @@ func TestRenderSourceListFormat(t *testing.T) {
 // failed fetch now marks the source, so the model knows it holds only a snippet.
 func TestRenderSourceListMarksASourceWhoseFetchFailed(t *testing.T) {
 	reg := NewRegistry()
-	reg.Add(KindWebResult, "SiePortal", "https://sieportal.test/detail", "16 documents", false)
-	reg.Add(KindWebResult, "Datasheet", "https://rs.test/a.pdf", "", false)
+	reg.Add(KindWebResult, "SiePortal", "https://sieportal.test/detail", "16 documents")
+	reg.Add(KindWebResult, "Datasheet", "https://rs.test/a.pdf", "")
 	failFetch(t, reg, "https://sieportal.test/detail", `{"error":"http_error","message":"non-success status","status_code":403}`)
 	failFetch(t, reg, "https://rs.test/a.pdf", `{"error":"extraction_failed","reason":"pdf_without_text","message":"scan"}`)
 
@@ -120,7 +101,7 @@ func TestAFailedFetchOfAnUnlistedURLAddsNoSource(t *testing.T) {
 
 func TestALaterSuccessfulFetchClearsTheMark(t *testing.T) {
 	reg := NewRegistry()
-	reg.Add(KindWebResult, "Page", "https://p.test/a", "", false)
+	reg.Add(KindWebResult, "Page", "https://p.test/a", "")
 	failFetch(t, reg, "https://p.test/a", `{"error":"timeout","message":"fetch timed out"}`)
 	page := `{"title":"Page","url":"https://p.test/a","content_md":"read at last","links":null}`
 	if _, ok := NormalizeToolPreview(PreviewInput{ToolCallID: "c2", ToolName: "web_fetch",
@@ -136,7 +117,7 @@ func TestALaterSuccessfulFetchClearsTheMark(t *testing.T) {
 // fetch may be the turn's last web call.
 func TestAFailedFetchOfAListedSourceCarriesTheSources(t *testing.T) {
 	reg := NewRegistry()
-	reg.Add(KindWebResult, "Page", "https://rs.test/a", "", false)
+	reg.Add(KindWebResult, "Page", "https://rs.test/a", "")
 	p, ok := failFetch(t, reg, "https://rs.test/a", `{"error":"http_error","status_code":403}`)
 	if !ok || p.Type != KindSources || p.ToolCallID != "c" || p.Document != nil {
 		t.Fatalf("payload = %+v (ok %v), want the sources and no document", p, ok)

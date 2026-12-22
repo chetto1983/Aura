@@ -23,9 +23,6 @@ import { turnBrowser } from './browser/liveBrowserSession';
 import { messageBudgetLimit } from './budgetLimit';
 import { BudgetLimitNotice } from './BudgetLimitNotice';
 import { DisplayRouter } from './displays/DisplayRouter';
-import { aggregateAnswerSources } from './displays/answerSources';
-import { useSourceExplorer } from './displays/sourceExplorerControls';
-import { SourcesButton } from './displays/SourcesButton';
 import { isDisplayPayload, type DisplayPayload } from './displays/types';
 import { isMcpViewDescriptor } from './mcpapps/hostProtocol';
 import { hasAnswerText } from './ExternalStoreChat_folds';
@@ -44,9 +41,8 @@ import { backendSeqOf } from './messageSeq';
 // ExternalStoreChat_messages — the presentational message-render components split
 // out of ExternalStoreChat.tsx (refactor-on-touch, CLAUDE.md 600-LOC cap). These
 // are stateless renderers that read message/part state via assistant-ui hooks; they
-// hold no runtime/stream state (that stays in ExternalStoreChat). The Phase-26
-// typed-display + Source Explorer seams (ToolFallback → DisplayRouter, AnswerSources
-// → SourcesButton) live here.
+// hold no runtime/stream state (that stays in ExternalStoreChat). The typed-display
+// seam (ToolFallback → DisplayRouter) lives here.
 
 interface UserMessageProps {
   readonly onAssetRetry: (assetID: string) => void;
@@ -212,8 +208,7 @@ export function AssistantMessage({ conversationId }: { readonly conversationId: 
             : t('admin.credit.turnErrorGeneric')}
         </p>
       </MessagePrimitive.Error>
-      {/* Assistant action bar: Copy + Reload (regenerate) + the answer-level
-          "Sources (N)" affordance (D-13). The feedback rating group is deferred;
+      {/* Assistant action bar: Copy + Reload (regenerate). The feedback rating group is deferred;
           Reload forks an assistant-turn branch. Rendered ONLY on messages that
           carry a real answer (non-empty text part): tool-card-only and
           reasoning-only turns show no Copy/Regenerate/TTS (operator directive —
@@ -244,9 +239,6 @@ export function AssistantMessage({ conversationId }: { readonly conversationId: 
           <BranchPicker />
         </ActionBarPrimitive.Root>
       ) : null}
-      {/* The "Sources (N)" affordance lives OUTSIDE the hover-only action bar so the
-          evidence count is always visible (D-13); hidden when N=0. */}
-      <AnswerSources />
     </MessagePrimitive.Root>
   );
 }
@@ -313,25 +305,6 @@ export function AssistantSpeakerControl() {
         </span>
       ) : null}
     </>
-  );
-}
-
-/**
- * AnswerSources mounts the "Sources (N)" affordance at the answer level (D-13). It
- * reads THIS assistant message's tool parts, aggregates the per-turn source
- * registries into one deduped list, and opens the Source Explorer over it.
- */
-function AnswerSources() {
-  const { openSources } = useSourceExplorer();
-  const content = useAuiState((s) => s.message.content);
-  const sources = aggregateAnswerSources(content);
-  return (
-    <SourcesButton
-      sources={sources}
-      onOpen={(srcs) => {
-        openSources(srcs);
-      }}
-    />
   );
 }
 

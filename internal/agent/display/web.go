@@ -28,7 +28,7 @@ func normalizeWebSearch(toolCallID string, results []web.Result, reg *Registry) 
 			item.PublishedAt = r.Metadata.PublishedAt
 			item.Thumbnail = r.Metadata.Thumbnail
 		}
-		item.RefID = reg.Add(KindWebResult, r.Title, r.URL, r.Snippet, false)
+		item.RefID = reg.Add(KindWebResult, r.Title, r.URL, r.Snippet)
 		items = append(items, item)
 	}
 	return Payload{
@@ -43,7 +43,7 @@ func normalizeWebSearch(toolCallID string, results []web.Result, reg *Registry) 
 // document Payload (DISP-01): the fetched markdown rendered through the sanitized
 // MarkdownText host. The fetched page is registered as a source the answer can cite.
 func normalizeWebFetch(toolCallID string, page web.Page, reg *Registry) (Payload, bool) {
-	reg.Add(KindDocument, page.Title, page.URL, "", false)
+	reg.Add(KindDocument, page.Title, page.URL, "")
 	reg.markFetch(page.URL, "")
 	return Payload{
 		Type:       KindDocument,

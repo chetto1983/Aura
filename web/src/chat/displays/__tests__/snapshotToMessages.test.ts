@@ -16,9 +16,7 @@ const webDisplay: DisplayPayload = {
   web_results: [
     { title: 'Meteo Roma', url: 'https://example.com/meteo', snippet: 'sunny 25C', ref_id: 's1' },
   ],
-  sources: [
-    { ref_id: 's1', index: 1, type: 'web_result', url: 'https://example.com/meteo', cited: true },
-  ],
+  sources: [{ ref_id: 's1', index: 1, type: 'web_result', url: 'https://example.com/meteo' }],
 };
 
 describe('snapshotToMessages — D-06 replay projection', () => {

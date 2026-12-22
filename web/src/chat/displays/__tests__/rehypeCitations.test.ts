@@ -12,8 +12,8 @@ import type { DisplaySource } from '../types';
 // claim position (NOT end-appended), backed by the code-owned source registry; an
 // `[n]` whose number is not in the registry is left as literal text (T-26-18).
 
-function source(index: number, refId: string, cited = true): DisplaySource {
-  return { ref_id: refId, index, title: `Source ${String(index)}`, cited };
+function source(index: number, refId: string): DisplaySource {
+  return { ref_id: refId, index, title: `Source ${String(index)}` };
 }
 
 /** A hast Root holding a single paragraph with one text child = `value`. */

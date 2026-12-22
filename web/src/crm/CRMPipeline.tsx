@@ -17,9 +17,7 @@ import {
   crmErrorText,
   dealCard,
   formatAmount,
-  formatDay,
   guardPipeline,
-  localDay,
   NO_STAGE,
   stageColumns,
   type DealCard,
@@ -32,6 +30,7 @@ import { boardWords } from '@/board/boardLocale';
 import { useWideView } from '@/documents/useWideView';
 import { useNow } from '@/lib/useNow';
 import { useThemeMode } from '@/theme/useThemeMode';
+import { formatDay, localDay } from '@/lib/day';
 
 const MINUTE_MS = 60_000;
 

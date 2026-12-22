@@ -21,7 +21,7 @@ import { fetchGraphSchema, GRAPH_QUERY_PATH, GRAPH_SCHEMA_PATH, postGraphQuery }
 import type { GraphResult, GraphSchema } from '../types';
 
 // Exhaustive unit coverage for the PURE graph core (graphIntent.ts) + the credentialed
-// fetch wrappers (graphApi.ts) — the sourceExplorerData.ts idiom: logic off the .tsx,
+// fetch wrappers (graphApi.ts): logic off the .tsx,
 // directly mutation-tested without importing the browser renderer. The 401-reject cases pin
 // requirement B3 / threat T-27-03.
 

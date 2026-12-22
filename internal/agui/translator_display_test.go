@@ -22,7 +22,7 @@ func sampleDisplay() *display.Payload {
 	return &display.Payload{
 		Type: display.KindWebResult, ToolCallID: "call-1", Title: "meteo",
 		WebResults: []display.WebItem{{Title: "Forecast", URL: "https://weather.example.com/today", Snippet: "sunny", Domain: "weather.example.com", RefID: "src-1"}},
-		Sources:    []display.Source{{RefID: "src-1", Index: 1, Type: display.KindWebResult, Title: "Forecast", URL: "https://weather.example.com/today", Snippet: "sunny", Cited: false}},
+		Sources:    []display.Source{{RefID: "src-1", Index: 1, Type: display.KindWebResult, Title: "Forecast", URL: "https://weather.example.com/today", Snippet: "sunny"}},
 	}
 }
 

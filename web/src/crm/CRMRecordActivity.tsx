@@ -10,12 +10,13 @@ import {
   type CRMOption,
   type CRMRecord,
 } from './crmApi';
-import { crmErrorText, formatDay } from './crmModel';
+import { crmErrorText } from './crmModel';
 import { Section } from './CRMRecordView';
 import { CRMRichText } from './CRMRichText';
 import { blankHtml } from '@/components/mailHtml';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
+import { formatDay } from '@/lib/day';
 
 export type LinkedKind = 'notes' | 'tasks';
 

@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -93,9 +92,6 @@ vi.mock('../chat/composer/useReasoningCapabilities', () => ({
 }));
 vi.mock('../chat/voice/useVoiceCapabilities', () => ({
   useVoiceCapabilities: () => ({ tts: false, stt: false }),
-}));
-vi.mock('../chat/displays/SourceExplorerContext', () => ({
-  SourceExplorerProvider: ({ children }: { readonly children: ReactNode }) => children,
 }));
 
 vi.mock('../files/FilesWorkspace', () => ({

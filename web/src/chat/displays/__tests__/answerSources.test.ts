@@ -5,7 +5,6 @@ import type { DisplaySource } from '../types';
 const source = (index: number, over: Partial<DisplaySource> = {}): DisplaySource => ({
   ref_id: `src-${String(index)}`,
   index,
-  cited: false,
   ...over,
 });
 

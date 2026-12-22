@@ -14,7 +14,6 @@ function source(over: Partial<DisplaySource> = {}): DisplaySource {
     title: 'Weather forecast',
     snippet: 'Sunny with a high of 24C.',
     url: URL,
-    cited: false,
     ...over,
   };
 }
@@ -92,7 +91,7 @@ describe('CitationBubble', () => {
   );
 
   it('names a source that has no title', () => {
-    render(<CitationBubble number={1} source={{ ref_id: 'src-x', index: 1, cited: false }} />);
+    render(<CitationBubble number={1} source={{ ref_id: 'src-x', index: 1 }} />);
     expect(screen.getByRole('button', { name: 'Source 1: Untitled source' })).toBeTruthy();
   });
 });

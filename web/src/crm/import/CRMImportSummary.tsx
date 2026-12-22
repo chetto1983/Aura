@@ -2,10 +2,10 @@ import { Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CRMEntity } from '../crmApi';
 import { csvSeparator, csvText, downloadCSV } from '../crmExport';
-import { localDay } from '../crmModel';
 import { problemText, type ImportRow, type ParsedCSV } from './csvImport';
 import type { ImportResult, RowOutcome } from './importRunner';
 import { Button } from '@/components/ui/button';
+import { localDay } from '@/lib/day';
 
 /** Failed rows listed in the dialog; the file holds them all. */
 const SHOWN_FAILURES = 10;

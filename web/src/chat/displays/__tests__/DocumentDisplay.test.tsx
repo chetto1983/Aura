@@ -7,7 +7,7 @@ import type { DisplayPayload, DisplaySource } from '../types';
 // DocumentDisplay (D-10 / D-04): renders web_fetch markdown through the sanitized
 // shared pipeline, with images rendered (elysia's prose-img:hidden dropped). Copy-text copies the raw markdown.
 
-function source(index: number, refId: string, cited = true): DisplaySource {
+function source(index: number, refId: string): DisplaySource {
   return {
     ref_id: refId,
     index,
@@ -15,7 +15,6 @@ function source(index: number, refId: string, cited = true): DisplaySource {
     title: `Reference ${String(index)}`,
     snippet: `Snippet ${String(index)}`,
     url: `https://example.com/${refId}`,
-    cited,
   };
 }
 

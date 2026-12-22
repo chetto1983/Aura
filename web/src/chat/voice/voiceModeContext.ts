@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 import type { VoiceCapabilities } from './useVoiceCapabilities';
 
 // voiceModeContext — the context object + consumer hook for the ephemeral voice
-// mode (D-06). Kept in a NON-component module (mirroring sourceExplorerControls.ts)
+// mode (D-06). Kept in a NON-component module
 // so VoiceModeProvider.tsx stays component-only (react-refresh/only-export-components).
 // useVoiceMode returns a DISABLED default when no provider is mounted, so the speaker
 // control degrades to "absent" outside the provider (e.g. the isolated chat tests)
