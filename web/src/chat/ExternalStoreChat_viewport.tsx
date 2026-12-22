@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ThreadPrimitive, useAuiEvent, type ThreadMessageLike } from '@assistant-ui/react';
 import type { ThreadOpenAt } from './ExternalStoreChat_props';
 import { messageIdAtSeq } from './messageSeq';
-import { ThreadScrollContext } from './ThreadScrollContext';
+import { useHeldCard } from './useHeldCard';
 
 /** How long the message a search hit opened stays marked ([data-search-hit], motion.css). */
 const SEARCH_HIT_MARK_MS = 2400;
@@ -15,8 +15,8 @@ interface ThreadViewportProps {
   readonly messages: readonly ThreadMessageLike[];
   /** This thread's history has loaded. */
   readonly historyReady: boolean;
-  /** A card waits for the operator: the run is parked, so nothing below it should be followed. */
-  readonly cardsPending: boolean;
+  /** The card waiting on the operator: the run is parked, so nothing below it is followed. */
+  readonly leadCard: string | undefined;
   readonly children: ReactNode;
 }
 
@@ -30,7 +30,7 @@ export function ThreadViewport({
   openAt,
   messages,
   historyReady,
-  cardsPending,
+  leadCard,
   children,
 }: ThreadViewportProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -42,8 +42,9 @@ export function ThreadViewport({
   const targetId = pending && historyReady ? messageIdAtSeq(messages, openAt.seq) : undefined;
   // A hit on a turn the thread does not draw has nothing to hold the view on.
   const holding = pending && (!historyReady || targetId !== undefined);
-  const ready = historyReady && !holding;
-  const scroll = useMemo(() => ({ viewportRef, ready }), [ready]);
+  const toBottom = !holding && leadCard === undefined;
+  const viewportKey = openAt?.nonce ?? 0;
+  useHeldCard({ viewportRef, viewportKey, leadCard, ready: historyReady && !holding });
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -82,19 +83,18 @@ export function ThreadViewport({
       // A new viewport for every hit: assistant-ui can still owe a jump to the bottom from
       // an earlier thread (one that never overflowed never settles it), and it takes that
       // jump on the next content resize whatever autoScroll says. A fresh one owes nothing.
-      key={openAt?.nonce ?? 0}
+      key={viewportKey}
       ref={viewportRef}
       className={className}
       // With a card pending nothing takes the reader to the bottom, so the thread opens, and
-      // stays, at the card (ScrolledIntoView places it): autoScroll off, because the follow runs
-      // on the resize the card's arrival causes (followGrowth, @assistant-ui/store
-      // thread-viewport-auto-scroll), and no jump on open or on a thread switch. They come back
-      // when the card is answered.
-      autoScroll={!holding && !cardsPending}
-      scrollToBottomOnInitialize={!holding && !cardsPending}
-      scrollToBottomOnThreadSwitch={!holding && !cardsPending}
+      // stays, at the card (useHeldCard): autoScroll off, because the follow runs on the resize
+      // the card's arrival causes (followGrowth, @assistant-ui/store thread-viewport-auto-scroll),
+      // and no jump on open or on a thread switch. They come back when the card is answered.
+      autoScroll={toBottom}
+      scrollToBottomOnInitialize={toBottom}
+      scrollToBottomOnThreadSwitch={toBottom}
     >
-      <ThreadScrollContext.Provider value={scroll}>{children}</ThreadScrollContext.Provider>
+      {children}
     </ThreadPrimitive.Viewport>
   );
 }

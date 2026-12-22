@@ -3,11 +3,11 @@ import { useState, type ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
+import { LEAD_CARD_ATTRIBUTE } from '../../chat/useHeldCard';
 import { ThreadApprovalCards } from '../ThreadApprovalCards';
 import type { Approval } from '../useApprovals';
 import type { ApprovalResolution } from '../useThreadApprovals';
 import type { MessageDraft, ThreadMessageDrafts } from '../useThreadMessageDrafts';
-import { ThreadScrollContext } from '../../chat/ThreadScrollContext';
 
 function approval(over: Partial<Approval> & Pick<Approval, 'token' | 'conversation_id'>): Approval {
   return { kind: 'clarification', question: 'Pick one', priority: 0, ...over };
@@ -157,166 +157,54 @@ describe('ThreadApprovalCards active-thread presentation', () => {
     expect(region.className).not.toContain('overscroll-contain');
   });
 
-  describe('bringing a newly mounted card into view', () => {
-    // jsdom has no layout: the thread is 100 high and a card sits 300 below its top.
-    function inThread(holding: boolean) {
-      const viewport = document.createElement('div');
-      const rect = vi
-        .spyOn(Element.prototype, 'getBoundingClientRect')
-        .mockImplementation(function (this: Element) {
-          const [top, bottom] = this === viewport ? [0, 100] : [300, 380];
-          return { top, bottom, left: 0, right: 0, width: 0, height: bottom - top } as DOMRect;
-        });
-      const value = { viewportRef: { current: viewport }, ready: !holding };
-      const wrap = (ui: ReactNode) => (
-        <QueryClientProvider client={client()}>
-          <ThreadScrollContext.Provider value={value}>{ui}</ThreadScrollContext.Provider>
-        </QueryClientProvider>
+  // The thread finds the card it brings into view by this mark (useHeldCard).
+  it('marks the lead card alone, whichever kind it is', () => {
+    vi.stubGlobal('fetch', stubResolve([]));
+    const draft: MessageDraft = {
+      id: 'draft-1',
+      conversation_id: 'c-1',
+      status: 'pending',
+      arguments: { recipient: 'a@b.it', message: 'Hi' },
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+    };
+    const messageDrafts = {
+      drafts: [draft],
+      isPending: true,
+      isResolving: false,
+      error: null,
+      resolve: vi.fn(),
+    } as unknown as ThreadMessageDrafts;
+    const form = {
+      question: {
+        run_id: 'run-1',
+        id: 'form-1',
+        server: 'forms',
+        message: 'm',
+        fields: [],
+        deadline: '2026-09-25T10:05:00Z',
+      },
+    };
+    const cards = (leadCard?: string) => (
+      <QueryClientProvider client={qc}>
+        <ThreadApprovalCards
+          approvals={[approval({ token: 't-1', conversation_id: 'c-1' })]}
+          messageDrafts={messageDrafts}
+          elicitations={[form]}
+          leadCard={leadCard}
+        />
+      </QueryClientProvider>
+    );
+    const qc = client();
+    const { rerender } = render(cards());
+    const marks = () =>
+      Array.from(screen.getByTestId('thread-approvals').querySelectorAll(':scope > div')).map(
+        (card) => card.hasAttribute(LEAD_CARD_ATTRIBUTE),
       );
-      return {
-        viewport,
-        wrap,
-        restore: () => {
-          rect.mockRestore();
-        },
-      };
+    expect(marks()).toEqual([false, false, false]);
+    for (const [index, id] of ['draft-1', 't-1', 'form-1'].entries()) {
+      rerender(cards(id));
+      expect(marks(), id).toEqual([0, 1, 2].map((at) => at === index));
     }
-
-    const one = approval({ token: 't-1', conversation_id: 'c-1' });
-    const two = approval({ token: 't-2', conversation_id: 'c-1', question: 'Second' });
-
-    it('scrolls the thread alone, once per lead card, and not again on a re-render', () => {
-      vi.stubGlobal('fetch', stubResolve([]));
-      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
-      const { viewport, wrap, restore } = inThread(false);
-      const wheel = vi.fn();
-      viewport.addEventListener('wheel', wheel);
-      const { rerender } = render(wrap(<ThreadApprovalCards approvals={[one]} />));
-      expect(viewport.scrollTop).toBe(280);
-      expect(wheel).toHaveBeenCalledTimes(1);
-
-      viewport.scrollTop = 0;
-      rerender(wrap(<ThreadApprovalCards approvals={[one]} isStreaming />));
-      expect(viewport.scrollTop).toBe(0);
-
-      // A second card waits below the first: the reader stays at the first.
-      rerender(wrap(<ThreadApprovalCards approvals={[one, two]} isStreaming />));
-      expect(viewport.scrollTop).toBe(0);
-
-      // The first answered: the next one is the reader's, placed once.
-      rerender(wrap(<ThreadApprovalCards approvals={[two]} isStreaming />));
-      expect(viewport.scrollTop).toBe(280);
-      viewport.scrollTop = 0;
-      rerender(wrap(<ThreadApprovalCards approvals={[two]} />));
-      expect(viewport.scrollTop).toBe(0);
-      expect(scrollIntoView).not.toHaveBeenCalled();
-      restore();
-      scrollIntoView.mockRestore();
-    });
-
-    it('leaves a closed card where it is', () => {
-      vi.stubGlobal('fetch', stubResolve([]));
-      const { viewport, wrap, restore } = inThread(false);
-      render(wrap(<ThreadApprovalCards approvals={[{ ...one, terminal: true }]} />));
-      expect(viewport.scrollTop).toBe(0);
-      restore();
-    });
-
-    it('waits for the thread to settle, then places the card once', () => {
-      vi.stubGlobal('fetch', stubResolve([]));
-      const { viewport, restore } = inThread(true);
-      const cards = <ThreadApprovalCards approvals={[one]} />;
-      const at = (ready: boolean) => (
-        <QueryClientProvider client={client()}>
-          <ThreadScrollContext.Provider value={{ viewportRef: { current: viewport }, ready }}>
-            {cards}
-          </ThreadScrollContext.Provider>
-        </QueryClientProvider>
-      );
-      const { rerender } = render(at(false));
-      expect(viewport.scrollTop).toBe(0);
-      rerender(at(true));
-      expect(viewport.scrollTop).toBe(280);
-      viewport.scrollTop = 0;
-      rerender(at(false));
-      rerender(at(true));
-      expect(viewport.scrollTop).toBe(0);
-      restore();
-    });
-
-    it('lands a card taller than the thread with its top at the thread top', () => {
-      vi.stubGlobal('fetch', stubResolve([]));
-      const { viewport, wrap, restore } = inThread(false);
-      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
-        this: Element,
-      ) {
-        const [top, bottom] = this === viewport ? [0, 100] : [300, 900];
-        return { top, bottom } as DOMRect;
-      });
-      render(wrap(<ThreadApprovalCards approvals={[one]} />));
-      expect(viewport.scrollTop).toBe(300);
-      restore();
-    });
-
-    it('leaves a card already in view where it is', () => {
-      vi.stubGlobal('fetch', stubResolve([]));
-      const { viewport, wrap, restore } = inThread(false);
-      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
-        () => ({ top: 10, bottom: 60 }) as DOMRect,
-      );
-      render(wrap(<ThreadApprovalCards approvals={[one]} />));
-      expect(viewport.scrollTop).toBe(0);
-      restore();
-    });
-
-    it('does not move a thread held on a search hit', () => {
-      vi.stubGlobal('fetch', stubResolve([]));
-      const { viewport, wrap, restore } = inThread(true);
-      const { rerender } = render(wrap(<ThreadApprovalCards approvals={[]} />));
-      rerender(wrap(<ThreadApprovalCards approvals={[one]} />));
-      expect(viewport.scrollTop).toBe(0);
-      restore();
-    });
-
-    it('does the same for a message draft and an MCP form', () => {
-      vi.stubGlobal('fetch', stubResolve([]));
-      const draft: MessageDraft = {
-        id: 'draft-1',
-        conversation_id: 'c-1',
-        status: 'pending',
-        arguments: { recipient: 'a@b.it', message: 'Hi' },
-        expires_at: new Date(Date.now() + 60_000).toISOString(),
-      };
-      const messageDrafts = {
-        drafts: [draft],
-        isPending: true,
-        isResolving: false,
-        error: null,
-        resolve: vi.fn(),
-      } as unknown as ThreadMessageDrafts;
-      const form = {
-        question: {
-          run_id: 'run-1',
-          id: 'form-1',
-          server: 'forms',
-          message: 'm',
-          fields: [],
-          deadline: '2026-09-25T10:05:00Z',
-        },
-      };
-      for (const holding of [false, true]) {
-        const { viewport, wrap, restore } = inThread(holding);
-        const { unmount } = render(
-          wrap(<ThreadApprovalCards approvals={[]} messageDrafts={messageDrafts} />),
-        );
-        expect(viewport.scrollTop, `draft, holding ${String(holding)}`).toBe(holding ? 0 : 280);
-        unmount();
-        viewport.scrollTop = 0;
-        render(wrap(<ThreadApprovalCards approvals={[]} elicitations={[form]} isStreaming />));
-        expect(viewport.scrollTop, `form, holding ${String(holding)}`).toBe(holding ? 0 : 280);
-        restore();
-      }
-    });
   });
 
   it('keeps the announcement region mounted when the approval list is empty', () => {

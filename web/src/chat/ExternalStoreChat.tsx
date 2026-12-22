@@ -16,6 +16,7 @@ import {
   CONVERSATION_ROT_EVENTS_KEY,
   useConversation,
 } from '../conversations/useConversations';
+import { leadCardId } from '../approvals/leadCard';
 import { ThreadApprovalCards } from '../approvals/ThreadApprovalCards';
 import { useThreadMessageDrafts } from '../approvals/useThreadMessageDrafts';
 import { useThreadApprovals } from '../approvals/useThreadApprovals';
@@ -367,6 +368,7 @@ export function ExternalStoreChat({
 
   const threadApprovals = useThreadApprovals(threadId, resumeRun, dispatchApprovalFocus);
   const messageDrafts = useThreadMessageDrafts(threadId, isRunning, resumeRun);
+  const leadCard = leadCardId(messageDrafts.drafts, threadApprovals.approvals, elicitations.items);
   usePublishChatActivity({
     threadId,
     running: isRunning,
@@ -442,17 +444,13 @@ export function ExternalStoreChat({
                 overflow-hidden wrapper, which the browser then scrolled when a card closed,
                 lifting the composer off the bottom (lab VM, 2026-11-27). */}
               <ThreadViewport
-                className="relative min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4"
+                className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4 [&>*+*]:mt-4"
                 openAt={openAt?.threadId === threadId ? openAt : undefined}
                 messages={messages}
                 historyReady={
                   historyReadiness.threadId === threadId && historyReadiness.status === 'ready'
                 }
-                cardsPending={
-                  threadApprovals.isPending ||
-                  messageDrafts.isPending ||
-                  elicitations.items.some(isPendingQuestion)
-                }
+                leadCard={leadCard}
               >
                 <AuiIf condition={(s) => s.thread.isEmpty}>
                   <div className="grid h-full place-items-center py-8 text-center">
@@ -501,6 +499,7 @@ export function ExternalStoreChat({
                   approvals={threadApprovals.approvals}
                   messageDrafts={messageDrafts}
                   elicitations={elicitations.items}
+                  leadCard={leadCard}
                   isStreaming={isRunning}
                   onResolutionStarted={threadApprovals.onResolutionStarted}
                   onResolutionFailed={threadApprovals.onResolutionFailed}

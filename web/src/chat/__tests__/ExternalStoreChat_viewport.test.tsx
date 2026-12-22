@@ -1,10 +1,10 @@
 import { act, render, screen } from '@testing-library/react';
-import { useContext, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { ThreadOpenAt } from '../ExternalStoreChat_props';
 import { ThreadViewport } from '../ExternalStoreChat_viewport';
-import { ThreadScrollContext } from '../ThreadScrollContext';
+import { LEAD_CARD_ATTRIBUTE } from '../useHeldCard';
 
 // ThreadViewport is assistant-ui's Viewport with the bottom pinning held off while a search hit
 // is on screen. The double here exposes the three pinning props as attributes and captures the
@@ -64,11 +64,11 @@ function viewport(
   {
     historyReady = true,
     drawn = MESSAGES,
-    cardsPending = false,
+    leadCard,
   }: {
     historyReady?: boolean;
     drawn?: readonly ThreadMessageLike[];
-    cardsPending?: boolean;
+    leadCard?: string;
   } = {},
 ) {
   return (
@@ -77,11 +77,12 @@ function viewport(
       openAt={openAt}
       messages={MESSAGES}
       historyReady={historyReady}
-      cardsPending={cardsPending}
+      leadCard={leadCard}
     >
       {drawn.map((message) => (
         <div key={message.id} data-message-id={message.id} />
       ))}
+      {leadCard !== undefined ? <div {...{ [LEAD_CARD_ATTRIBUTE]: '' }} /> : null}
     </ThreadViewport>
   );
 }
@@ -135,37 +136,42 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function HoldProbe() {
-  const thread = useContext(ThreadScrollContext);
-  return <span data-testid="probe">{String(thread?.ready)}</span>;
-}
-
 describe('ThreadViewport', () => {
   // The run is parked behind the card, and assistant-ui's follow-the-bottom would take the
   // reader past the card's top;
   it('opens at the card, not the bottom, while one waits, and goes back when none does', () => {
-    const { rerender } = render(viewport(undefined, { cardsPending: true }));
+    const { rerender } = render(viewport(undefined, { leadCard: 'card' }));
     expect(pinning()).toEqual(HELD);
     rerender(viewport(undefined));
     expect(pinning()).toEqual(DEFAULT);
   });
 
-  it('tells what it draws that the thread has settled once no search hit holds the view', () => {
-    render(
-      <ThreadViewport
-        className=""
-        openAt={hit(3)}
-        messages={MESSAGES}
-        historyReady
-        cardsPending={false}
-      >
-        <div data-message-id="msg-3" />
-        <HoldProbe />
-      </ThreadViewport>,
-    );
-    expect(screen.getByTestId('probe').textContent).toBe('false');
+  // The card sits 280 below the view: placed, the thread is scrolled there.
+  it('leaves a search hit alone, and shows the waiting card once the hit is gone', () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const [top, bottom] = this.hasAttribute(LEAD_CARD_ATTRIBUTE) ? [300, 380] : [0, 100];
+      return { top, bottom } as DOMRect;
+    });
+    const { rerender } = render(viewport(hit(3)));
+    rerender(viewport(hit(3), { leadCard: 'card' }));
+    expect(screen.getByTestId('viewport').scrollTop).toBe(0);
+    rerender(viewport(undefined, { leadCard: 'card' }));
+    expect(screen.getByTestId('viewport').scrollTop).toBe(280);
+  });
+
+  it('shows the waiting card when a run starts and releases the hit', () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const [top, bottom] = this.hasAttribute(LEAD_CARD_ATTRIBUTE) ? [300, 380] : [0, 100];
+      return { top, bottom } as DOMRect;
+    });
+    render(viewport(hit(3), { leadCard: 'card' }));
+    expect(screen.getByTestId('viewport').scrollTop).toBe(0);
     startRun();
-    expect(screen.getByTestId('probe').textContent).toBe('true');
+    expect(screen.getByTestId('viewport').scrollTop).toBe(280);
   });
 
   it('leaves the bottom pinning on when no search hit opened the thread', () => {

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LEAD_CARD_ATTRIBUTE } from '../chat/useHeldCard';
 import { ElicitationCard } from '../questions/ElicitationCard';
-import { isPendingQuestion, type ElicitationItem } from '../questions/useThreadElicitations';
+import type { ElicitationItem } from '../questions/useThreadElicitations';
 import { InlineApprovalCard } from './InlineApprovalCard';
 import { MessageDraftCard } from './MessageDraftCard';
-import { ScrolledIntoView } from './ScrolledIntoView';
 import type { Approval } from './useApprovals';
 import type { ApprovalResolution, ApprovalResolutionAttempt } from './useThreadApprovals';
 import type { ThreadMessageDrafts } from './useThreadMessageDrafts';
@@ -22,6 +22,8 @@ export interface ThreadApprovalCardsProps {
    *  drops an unanswered form with its run and a receipt with the next run, so each one here
    *  is still worth showing. */
   readonly elicitations?: readonly ElicitationItem[];
+  /** The card the thread holds in view (leadCardId). */
+  readonly leadCard?: string | undefined;
   readonly isStreaming?: boolean;
   readonly onResolutionStarted?: (attempt: ApprovalResolutionAttempt) => void;
   readonly onResolutionFailed?: (attempt: ApprovalResolutionAttempt) => void | Promise<void>;
@@ -32,6 +34,7 @@ export function ThreadApprovalCards({
   approvals,
   messageDrafts,
   elicitations = [],
+  leadCard,
   isStreaming,
   onResolutionStarted,
   onResolutionFailed,
@@ -39,11 +42,7 @@ export function ThreadApprovalCards({
 }: ThreadApprovalCardsProps) {
   const { t } = useTranslation();
   const [announcement, setAnnouncement] = useState<Announcement>({ id: 0, text: '' });
-  const lead = [
-    ...(messageDrafts?.drafts ?? []).filter((draft) => draft.status === 'pending').map((d) => d.id),
-    ...approvals.filter((approval) => approval.terminal !== true).map((a) => a.token),
-    ...elicitations.filter(isPendingQuestion).map((item) => item.question.id),
-  ][0];
+  const marked = (id: string) => (id === leadCard ? { [LEAD_CARD_ATTRIBUTE]: '' } : {});
   const streaming = isStreaming !== undefined ? { isStreaming } : {};
 
   function handleResolved(resolution: ApprovalResolution) {
@@ -60,7 +59,8 @@ export function ThreadApprovalCards({
   // The cards are the last thing in the thread's own scroller, at full height: a card taller
   // than the screen (a plugin install on a phone, operator report 2026-10-28; a long mail
   // draft, 2026-12-21) is read and reached by scrolling the thread, never clipped by the
-  // composer. Empty, the region is `contents` so the thread's space-y adds no gap for it.
+  // composer. Empty, the region is `contents`: without a box, the top margin the thread gives
+  // every child after the first takes no room.
   return (
     <div
       data-testid="thread-approvals"
@@ -71,19 +71,16 @@ export function ThreadApprovalCards({
       }
     >
       {messageDrafts?.drafts.map((draft) => (
-        <ScrolledIntoView key={draft.id} lead={draft.id === lead}>
+        <div key={draft.id} {...marked(draft.id)}>
           <MessageDraftCard
             draft={draft}
             busy={messageDrafts.isResolving}
             onResolve={messageDrafts.resolve}
           />
-        </ScrolledIntoView>
+        </div>
       ))}
       {approvals.map((approval) => (
-        <ScrolledIntoView
-          key={approval.token}
-          lead={approval.token === lead && approval.terminal !== true}
-        >
+        <div key={approval.token} {...marked(approval.token)}>
           <InlineApprovalCard
             approval={approval}
             {...streaming}
@@ -91,15 +88,12 @@ export function ThreadApprovalCards({
             {...(onResolutionFailed !== undefined ? { onResolutionFailed } : {})}
             onResolved={handleResolved}
           />
-        </ScrolledIntoView>
+        </div>
       ))}
       {elicitations.map((item) => (
-        <ScrolledIntoView
-          key={item.question.id}
-          lead={item.question.id === lead && isPendingQuestion(item)}
-        >
+        <div key={item.question.id} {...marked(item.question.id)}>
           <ElicitationCard item={item} {...streaming} />
-        </ScrolledIntoView>
+        </div>
       ))}
       <p
         key={announcement.id}
