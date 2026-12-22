@@ -251,7 +251,9 @@ func (s *memoryFollows) MoveLine(_ context.Context, identityID string, id int64,
 	if err := s.failed("move", identityID); err != nil {
 		return err
 	}
-	swept := func(f Follow) bool { return f.State == StateOpen || f.State == StateExpired }
+	swept := func(f Follow) bool {
+		return f.State == StateOpen || f.State == StateExpired || f.State == StateUndelivered
+	}
 	s.each(func(f Follow) bool { return f.ID == id && swept(f) && f.LineAt.Before(behind) },
 		func(f *Follow) { f.LineAt = line })
 	return nil
@@ -302,4 +304,22 @@ func (s *memoryFollows) Prune(_ context.Context, identityID string, closedBefore
 		return f.State != StateOpen && !f.ChangedAt.After(closedBefore)
 	})
 	return nil
+}
+
+func (s *memoryFollows) Postpone(_ context.Context, identityID string, id int64, judged, next, lineAt time.Time) (bool, error) {
+	if s.beforeSwap != nil {
+		s.beforeSwap()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.failed(fmt.Sprintf("transition/%d", id), identityID); err != nil {
+		return false, err
+	}
+	match := func(f Follow) bool { return f.ID == id && f.State == StateOpen && f.Deadline.Equal(judged) }
+	return s.each(match, func(f *Follow) {
+		f.Deadline = next
+		if lineAt.After(f.LineAt) {
+			f.LineAt = lineAt
+		}
+	}) == 1, nil
 }

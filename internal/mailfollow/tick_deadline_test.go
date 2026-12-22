@@ -273,20 +273,128 @@ func TestTickMovesTheLineOfAnExpiredRow(t *testing.T) {
 	}
 }
 
-// An undelivered row is closed: what a person writes after the report is told once it is followed
-// again, its line having passed the report alone.
+func undelivered(id int64) Follow {
+	row := due(id, "a1", "t-1", "s")
+	row.State = StateUndelivered
+	return row
+}
+
+func reportFrom(mail *fakeGofer, id string, at time.Time) {
+	mail.put("a1", "inbox", mailRow(id, "t-1", "x", "postmaster@example.net", at))
+}
+
+// The same senders report a delay the server is still retrying: the mail can arrive and be answered.
 func TestTickTellsAReplyThatFollowsAReport(t *testing.T) {
 	w, store, mail := world(watched(1, "a1", "t-1", "s"))
-	mail.put("a1", "inbox", mailRow("2", "t-1", "x", "postmaster@example.net", tickNow.Add(-time.Hour)))
+	reportFrom(mail, "2", tickNow.Add(-time.Hour))
 	tick(t, w)
 	replyFrom(mail, "a1", "t-1", "Ada", tickNow.Add(-time.Minute))
-	if out := tick(t, w); out.Notice != "" || store.rows[0].State != StateUndelivered {
-		t.Fatalf("closed: %+v", out)
+	out := tick(t, w)
+	if out.Notice != "«s»: ha scritto Ada." || store.rows[0].State != StateAnswered {
+		t.Fatalf("%+v, row %+v", out, store.rows[0])
 	}
-	if _, err := answer(context.Background(), store, tickOwner, 1, ActionContinue, tickNow, time.UTC); err != nil {
-		t.Fatal(err)
+}
+
+func TestTickSaysNothingOfASecondReport(t *testing.T) {
+	row := undelivered(1)
+	w, store, mail := world(row)
+	at := tickNow.Add(-time.Minute)
+	reportFrom(mail, "3", at)
+	out := tick(t, w)
+	got := store.rows[0]
+	if out.Notice != "" || out.Buttons != nil || got.State != StateUndelivered || !got.LineAt.Equal(at) ||
+		!got.ChangedAt.Equal(row.ChangedAt) {
+		t.Fatalf("%+v, row %+v", out, got)
 	}
-	if got := tick(t, w).Notice; got != "«s»: ha scritto Ada." {
-		t.Fatalf("notice %q", got)
+}
+
+func TestTickReopensAnUndeliveredMailSentAgain(t *testing.T) {
+	older, newer := tickNow.Add(-time.Hour), tickNow.Add(-time.Minute)
+	for name, c := range map[string]struct {
+		report, own time.Time
+		to          State
+	}{
+		"sent again after the report": {older, newer, StateOpen},
+		"the report of what was sent": {newer, older, StateUndelivered},
+		"sent again, no report":       {time.Time{}, newer, StateOpen},
+	} {
+		w, store, mail := world(undelivered(1))
+		if !c.report.IsZero() {
+			reportFrom(mail, "3", c.report)
+		}
+		sentByMe(mail, "t-1", c.own)
+		out := tick(t, w)
+		got := store.rows[0]
+		if out.Notice != "" || got.State != c.to {
+			t.Errorf("%s: %+v, row %+v", name, out, got)
+		}
+		if c.to == StateOpen && !got.Deadline.Equal(AddWorkdays(c.own, 3, time.UTC)) {
+			t.Errorf("%s: deadline %s", name, got.Deadline)
+		}
+	}
+}
+
+func TestTickMovesTheLineOfAnUndeliveredRow(t *testing.T) {
+	row := undelivered(1)
+	row.LineAt = tickNow.Add(-17 * day)
+	w, store, _ := world(row)
+	tick(t, w)
+	if got := store.rows[0]; got.State != StateUndelivered || !got.LineAt.Equal(tickNow.Add(-Lookback)) {
+		t.Fatalf("row %+v", got)
+	}
+}
+
+// The deadline is Friday evening and the person writes again on Saturday, before Monday's notice.
+func TestTickTakesAReminderSentBeforeTheNoticeAsANewDeadline(t *testing.T) {
+	loc := rome(t)
+	deadline := time.Date(2026, 12, 18, 20, 0, 0, 0, loc)
+	saturday := time.Date(2026, 12, 19, 11, 0, 0, 0, loc)
+	row := watched(1, "a1", "t-1", "s")
+	row.Deadline, row.LineAt, row.ChangedAt = deadline, deadline.Add(-day), deadline.Add(-day)
+	for name, c := range map[string]struct {
+		own, now time.Time
+		state    State
+		deadline time.Time
+	}{
+		"after the deadline, before the notice": {saturday, saturday.Add(time.Hour), StateOpen, AddWorkdays(saturday, 3, loc)},
+		"after the deadline, at notice time": {
+			saturday, time.Date(2026, 12, 21, 9, 0, 0, 0, loc), StateOpen, AddWorkdays(saturday, 3, loc),
+		},
+		"before the deadline": {deadline.Add(-time.Hour), time.Date(2026, 12, 21, 9, 0, 0, 0, loc), StateExpired, deadline},
+		"at the deadline":     {deadline, time.Date(2026, 12, 21, 9, 0, 0, 0, loc), StateExpired, deadline},
+	} {
+		w, store, mail := world(row)
+		inRome(t, w)
+		w.Now = func() time.Time { return c.now }
+		sentByMe(mail, "t-1", c.own)
+		out := tick(t, w)
+		got := store.rows[0]
+		if (out.Notice != "") != (c.state == StateExpired) || got.State != c.state || !got.Deadline.Equal(c.deadline) ||
+			!got.LineAt.Equal(c.own) {
+			t.Errorf("%s: %+v, row %+v", name, out, got)
+		}
+		if c.state == StateOpen && !got.ChangedAt.Equal(row.ChangedAt) {
+			t.Errorf("%s: the state did not change: %s", name, got.ChangedAt)
+		}
+	}
+}
+
+func TestTickPostponesOnlyTheDeadlineItJudged(t *testing.T) {
+	w, store, mail := world(due(1, "a1", "t-1", "s"))
+	sentByMe(mail, "t-1", tickNow.Add(-time.Minute))
+	moved := tickNow.Add(48 * time.Hour)
+	store.beforeSwap = func() { store.rows[0].Deadline = moved }
+	if out := tick(t, w); out.Notice != "" || !store.rows[0].Deadline.Equal(moved) || store.rows[0].State != StateOpen {
+		t.Fatalf("%+v, row %+v", out, store.rows[0])
+	}
+}
+
+// A reply in the same read as the late reminder still wins.
+func TestTickTellsAReplyOverALateReminder(t *testing.T) {
+	w, store, mail := world(due(1, "a1", "t-1", "s"))
+	replyFrom(mail, "a1", "t-1", "Ada", tickNow.Add(-2*time.Minute))
+	sentByMe(mail, "t-1", tickNow.Add(-time.Minute))
+	if got := tick(t, w).Notice; got != "«s»: ha scritto Ada." || store.rows[0].State != StateAnswered {
+		t.Fatalf("notice %q, row %+v", got, store.rows[0])
 	}
 }

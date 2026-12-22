@@ -126,3 +126,33 @@ func TestSweepExpiresOnlyTheDeadlineItRead(t *testing.T) {
 		t.Fatalf("line %s", got.LineAt)
 	}
 }
+
+func TestSweepPostponesOnlyTheDeadlineItRead(t *testing.T) {
+	s, owner := storeFor(t)
+	read := upsert(t, s, owner, conversation("t-1"))
+	ctx := context.Background()
+	next, line := t0.Add(240*time.Hour), t0.Add(time.Hour)
+	if ok, err := s.Postpone(ctx, owner, read.ID, read.Deadline.Add(time.Hour), next, line); err != nil || ok {
+		t.Fatalf("another deadline was postponed: %v, %v", ok, err)
+	}
+	if ok, err := s.Postpone(ctx, owner, read.ID, read.Deadline, next, line); err != nil || !ok {
+		t.Fatalf("postpone: %v, %v", ok, err)
+	}
+	got := only(t, s, owner)
+	if got.State != StateOpen || !got.Deadline.Equal(micro(next)) || !got.LineAt.Equal(micro(line)) ||
+		!got.ChangedAt.Equal(read.ChangedAt) {
+		t.Fatalf("row %+v", got)
+	}
+	if !move(t, s, owner, got.ID, StateOpen, StateUndelivered, time.Time{}, time.Time{}) {
+		t.Fatal("open to undelivered")
+	}
+	if ok, err := s.Postpone(ctx, owner, got.ID, got.Deadline, next.Add(time.Hour), line); err != nil || ok {
+		t.Fatalf("a closed row was postponed: %v, %v", ok, err)
+	}
+	if err := s.MoveLine(ctx, owner, got.ID, t0.Add(2*time.Hour), t0.Add(3*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if got = only(t, s, owner); !got.LineAt.Equal(micro(t0.Add(3 * time.Hour))) {
+		t.Fatalf("line %s", got.LineAt)
+	}
+}

@@ -181,7 +181,7 @@ func (q *Queries) MarkMailFollowsFailing(ctx context.Context, arg MarkMailFollow
 
 const moveMailFollowLine = `-- name: MoveMailFollowLine :exec
 UPDATE aura.mail_follows SET line_at = $1
-WHERE identity_id = $2 AND id = $3 AND state IN ('open', 'expired') AND line_at < $4::timestamptz
+WHERE identity_id = $2 AND id = $3 AND state IN ('open', 'expired', 'undelivered') AND line_at < $4::timestamptz
 `
 
 type MoveMailFollowLineParams struct {
@@ -201,6 +201,34 @@ func (q *Queries) MoveMailFollowLine(ctx context.Context, arg MoveMailFollowLine
 		arg.Behind,
 	)
 	return err
+}
+
+const postponeMailFollow = `-- name: PostponeMailFollow :execrows
+UPDATE aura.mail_follows SET deadline = $1, line_at = GREATEST(line_at, $2)
+WHERE identity_id = $3 AND id = $4 AND state = 'open' AND deadline = $5
+`
+
+type PostponeMailFollowParams struct {
+	NextDeadline pgtype.Timestamptz `json:"next_deadline"`
+	LineAt       pgtype.Timestamptz `json:"line_at"`
+	IdentityID   pgtype.UUID        `json:"identity_id"`
+	ID           int64              `json:"id"`
+	Deadline     pgtype.Timestamptz `json:"deadline"`
+}
+
+// Gives an open follow-up a new deadline, only in place of the one the sweep judged.
+func (q *Queries) PostponeMailFollow(ctx context.Context, arg PostponeMailFollowParams) (int64, error) {
+	result, err := q.db.Exec(ctx, postponeMailFollow,
+		arg.NextDeadline,
+		arg.LineAt,
+		arg.IdentityID,
+		arg.ID,
+		arg.Deadline,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const pruneMailFollows = `-- name: PruneMailFollows :exec

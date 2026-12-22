@@ -70,7 +70,7 @@ type Message struct {
 // searched, every folder but Spam and Trash: Gofer's unified folders leave out an account switched
 // off in its view settings, and answer empty. The folders are read only when something arrived, and
 // Sent only when a message looks like someone else's, for what the person wrote from a send-as alias
-// no identity names is their own too, or when a thread of wantSent got a message of their own.
+// no identity names is their own too, or when a thread of wantSent got a message.
 func Since(ctx context.Context, c gofermail.Caller, account string, lines map[string]time.Time, own, wantSent map[string]bool,
 ) ([]Message, error) {
 	var oldest time.Time
@@ -143,8 +143,9 @@ func isReport(address string) bool {
 }
 
 // markSent marks as the person's own what the Sent folders hold from the same sender in the same
-// conversation, and as Sent the very messages they hold: an older one there vouches for no draft. A search of the whole account lists a message once, maybe under its Inbox copy, so
-// only a search of those folders tells.
+// conversation, and as Sent the very messages they hold: an older one there vouches for no draft. A
+// search of the whole account lists a message once, maybe under its Inbox copy, so only a search of
+// those folders tells.
 func markSent(ctx context.Context, c gofermail.Caller, sent []gofermail.Folder, after string, found []arrival) error {
 	// Gofer reads an empty folder_ids as every folder.
 	if len(sent) == 0 {

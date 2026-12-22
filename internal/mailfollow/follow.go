@@ -8,7 +8,7 @@ import (
 )
 
 // State is where a follow-up stands. An open one is watched for an answer and its deadline, an
-// expired one for a late answer.
+// expired or undelivered one for a late answer.
 type State string
 
 // The five states. An undelivered mail got a delivery report back, not an answer.
@@ -24,6 +24,12 @@ const (
 // DefaultWorkdays is how far off a deadline is set when the person states none, and how far
 // "Rimandami tra 3 giorni" moves one.
 const DefaultWorkdays = 3
+
+// Watched says whether the sweep still reads the conversation of a row in this state. An
+// undelivered one is: the same senders report a delay the server is still retrying.
+func (s State) Watched() bool {
+	return s == StateOpen || s == StateExpired || s == StateUndelivered
+}
 
 // MaxOpen is the most conversations one identity follows at a time.
 const MaxOpen = 50

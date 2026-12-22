@@ -33,6 +33,7 @@ var accountReadTimeout = gofermail.AccountReadTimeout
 type follows interface {
 	rowStore
 	Expire(ctx context.Context, identityID string, id int64, deadline, lineAt time.Time) (bool, error)
+	Postpone(ctx context.Context, identityID string, id int64, judged, next, lineAt time.Time) (bool, error)
 	MoveLine(ctx context.Context, identityID string, id int64, behind, line time.Time) error
 	MarkFailing(ctx context.Context, identityID, account string, now time.Time) error
 	ClearFailing(ctx context.Context, identityID, account string) error
@@ -50,9 +51,10 @@ type Watch struct {
 }
 
 // Tick tells who wrote in the followed conversations since their lines and which deadlines passed
-// in silence, and forgets the follow-ups closed long ago. Every state change is a swap made before its line is written, so two ticks, or a
-// tick and a stop, never tell one twice. A sweep with something to tell ends well whatever failed
-// after: the text of a failed run is not pushed, and the row has already moved.
+// in silence, and forgets the follow-ups closed long ago. Every state change is a swap made before
+// its line is written, so two ticks, or a tick and a stop, never tell one twice. A sweep with
+// something to tell ends well whatever failed after: the text of a failed run is not pushed, and
+// the row has already moved.
 func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 	if identityID == "" {
 		return Outcome{}, errors.New("the follow-ups need an identity")
@@ -73,7 +75,7 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 			swept = append(swept, f)
 		case !f.ChangedAt.After(now.Add(-ClosedKept)):
 			stale = true
-		case f.State == StateExpired:
+		case f.State.Watched():
 			swept = append(swept, f)
 		}
 	}
@@ -92,7 +94,7 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 	return out, err
 }
 
-// sweep reads each account of the open and expired rows once. It changes nothing unless the accounts and the
+// sweep reads each account of the watched rows once. It changes nothing unless the accounts and the
 // person's addresses could be listed.
 func (w *Watch) sweep(ctx context.Context, identityID string, now time.Time, swept []Follow, t *told) error {
 	accounts, err := gofermail.Accounts(ctx, w.Mail)
@@ -122,7 +124,7 @@ func (w *Watch) sweep(ctx context.Context, identityID string, now time.Time, swe
 			failed = append(failed, w.missing(ctx, identityID, now, rows, t))
 			continue
 		}
-		messages, err := w.read(ctx, accounts[i], rows, own)
+		messages, err := w.read(ctx, accounts[i], now, rows, own)
 		switch {
 		// The run ending is not the account's failure.
 		case ctx.Err() != nil:
@@ -156,19 +158,20 @@ func errorClass(err error) string {
 
 // read is what arrived in rows' conversations. An account Gofer does not sync, or could not sync,
 // holds stale mail: it is unreadable, not quiet.
-func (w *Watch) read(ctx context.Context, a gofermail.Account, rows []Follow, own map[string]bool) ([]Message, error) {
+func (w *Watch) read(ctx context.Context, a gofermail.Account, now time.Time, rows []Follow, own map[string]bool,
+) ([]Message, error) {
 	if !a.MailSync || a.SyncError != "" {
 		return nil, errAccountNotSyncing
 	}
-	lines, expired := make(map[string]time.Time, len(rows)), map[string]bool{}
+	lines, wantSent := make(map[string]time.Time, len(rows)), map[string]bool{}
 	for _, f := range rows {
 		lines[f.ThreadID] = f.LineAt
-		// Only a message the Sent folders hold reopens an expired follow-up.
-		expired[f.ThreadID] = f.State == StateExpired
+		// Only a message the Sent folders hold reopens a follow-up or moves its passed deadline.
+		wantSent[f.ThreadID] = f.State != StateOpen || f.Deadline.Before(now)
 	}
 	ctx, cancel := context.WithTimeout(ctx, accountReadTimeout)
 	defer cancel()
-	return Since(ctx, w.Mail, a.ID, lines, own, expired)
+	return Since(ctx, w.Mail, a.ID, lines, own, wantSent)
 }
 
 // missing is an account the list of accounts lacks. Its open follow-ups run the outage's clock, and

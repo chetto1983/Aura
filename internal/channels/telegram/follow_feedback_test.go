@@ -17,9 +17,10 @@ import (
 
 // fakeFollowAnswers stands in for the store: row 7 belongs to owner.
 type fakeFollowAnswers struct {
-	owner  string
-	err    error
-	scoped []string
+	owner    string
+	deadline time.Time // zero is Friday 26 December 2025 at nine
+	err      error
+	scoped   []string
 }
 
 func (f *fakeFollowAnswers) Answer(ctx context.Context, identityID string, id int64, _ mailfollow.Action) (mailfollow.Follow, error) {
@@ -30,7 +31,11 @@ func (f *fakeFollowAnswers) Answer(ctx context.Context, identityID string, id in
 	if id != 7 || identityID != f.owner {
 		return mailfollow.Follow{}, mailfollow.ErrUnknown
 	}
-	return mailfollow.Follow{ID: id, Deadline: time.Date(2025, 12, 26, 9, 0, 0, 0, time.UTC)}, nil
+	deadline := f.deadline
+	if deadline.IsZero() {
+		deadline = time.Date(2025, 12, 26, 9, 0, 0, 0, time.UTC)
+	}
+	return mailfollow.Follow{ID: id, Deadline: deadline}, nil
 }
 
 func pressFollow(t *testing.T, tg *Telegram, chatID int64, data string) string {
@@ -115,5 +120,24 @@ func TestFollowButtonsPressTheirOwnEndpoint(t *testing.T) {
 	want := []string{"aura_follow", "aura_follow", "aura_follow", "aura_alert", "aura_alert"}
 	if !slices.Equal(rows, []int{1, 2, 2}) || !slices.Equal(uniques, want) {
 		t.Fatalf("rows %v, uniques %v", rows, uniques)
+	}
+}
+
+// The toast names the day the notice comes: a deadline on Friday evening is told on Monday.
+func TestFollowFeedbackNamesTheDayOfTheNotice(t *testing.T) {
+	t.Parallel()
+	rome, err := time.LoadLocation("Europe/Rome")
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := profileAccount()
+	answers := &fakeFollowAnswers{owner: owner.IdentityID, deadline: time.Date(2026, 12, 25, 20, 0, 0, 0, rome)}
+	tg := dispatchChannel(t, &recordingTurn{}, func(d *Deps) {
+		d.MailFollows = answers
+		d.profileAccounts = profileAccountFake{acct: owner}
+	})
+	got := pressFollow(t, tg, owner.TelegramUserID, mailfollow.AnswerData(7, mailfollow.ActionLater))
+	if got != "Te lo ricordo lun 28" {
+		t.Fatalf("answered %q", got)
 	}
 }

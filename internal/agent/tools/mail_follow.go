@@ -46,7 +46,7 @@ const mailFollowParamsSchema = `{
     "account_id": {"type": "string", "description": "Required when action=follow: the mail account the message is in."},
     "message_id": {"type": "string", "description": "Required when action=follow: the id of the message the person pointed at, as the mail tools return it."},
     "deadline": {"type": "string", "description": "Optional for follow: an RFC 3339 date-time with offset, e.g. 2026-12-25T23:59:00+01:00. Omitted means 3 working days from now."},
-    "closed": {"type": "boolean", "description": "Optional for list: also show those answered, undelivered, expired or stopped in the last 30 days."},
+    "closed": {"type": "boolean", "description": "Optional for list: also show those answered or stopped in the last 30 days."},
     "id": {"type": "integer", "description": "Required when action=stop: the follow-up's number."}
   },
   "required": ["action"]
@@ -59,11 +59,11 @@ func (t *MailFollowTool) Spec() Spec {
 		Summary: "Follow a mail conversation until someone answers or a deadline passes: follow, list, stop (segui mail, attese, risposta, sollecito, follow up, waiting for reply).",
 		Description: "Follows one mail conversation for the person, with a deadline: they are told when someone else writes in it. A message from an address of the person's own accounts is not an answer. " +
 			"They are also told when the mail comes back as not delivered, and when the deadline passes with nobody writing. " +
-			"A deadline notice goes only Monday to Friday from 9:00 to 19:00: one falling outside is told at 9:00 of the next working day, so promise it for then. " +
+			"A deadline notice goes only Monday to Friday from 9:00 to 19:00: one falling outside is told at the first 9:00 of a working day after it, so promise it for then. " +
 			"Before action=follow, find the mail with the mail server's read tools. When exactly one matches what the person said, call follow at once, without asking, " +
 			"and tell them which mail it is (recipient, subject, date) and the deadline; ask which one only when several match. " +
 			"deadline: turn words such as 'entro venerdì' into the end of that day in the person's time zone, as RFC 3339; leave it out for the default, 3 working days from now. " +
-			"Following an already followed conversation moves its deadline. action=list shows the open follow-ups with their numbers, and with closed:true the closed ones; action=stop stops one by number. " +
+			"Following an already followed conversation moves its deadline. action=list shows the follow-ups still watched (open, expired, not delivered) with their numbers and state, and with closed:true also the answered and stopped ones; action=stop stops a watched one by number. " +
 			"It sends no mail and changes nothing in the mailbox.",
 		Parameters:     json.RawMessage(mailFollowParamsSchema),
 		Deferred:       true,
@@ -198,7 +198,7 @@ func (t *MailFollowTool) list(ctx context.Context, raw json.RawMessage) (ToolRes
 	}
 	var out strings.Builder
 	for _, f := range rows {
-		if a.Closed || f.State == mailfollow.StateOpen {
+		if a.Closed || f.State.Watched() {
 			out.WriteString(followLine(f, loc) + "\n")
 		}
 	}
@@ -208,7 +208,7 @@ func (t *MailFollowTool) list(ctx context.Context, raw json.RawMessage) (ToolRes
 	return NewResult(ctx, out.String())
 }
 
-// stop drops an open or expired follow-up, the two that still wait for something.
+// stop drops a watched follow-up: one that still waits for something.
 func (t *MailFollowTool) stop(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
 	a, identityID, loc, err := t.args(ctx, raw)
 	if err != nil {
@@ -223,7 +223,7 @@ func (t *MailFollowTool) stop(ctx context.Context, raw json.RawMessage) (ToolRes
 		return ToolResult{}, fmt.Errorf("mail_follow stop: %w: %d (action=list shows the numbers)", mailfollow.ErrUnknown, a.ID)
 	}
 	f := rows[i]
-	if f.State != mailfollow.StateOpen && f.State != mailfollow.StateExpired {
+	if !f.State.Watched() {
 		return ToolResult{}, fmt.Errorf("mail_follow stop: follow-up #%d is already closed (%s)", f.ID, f.State)
 	}
 	moved, err := t.Store.Transition(ctx, identityID, f.ID, f.State, mailfollow.StateDropped, time.Time{}, time.Time{})

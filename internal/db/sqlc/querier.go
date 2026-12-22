@@ -799,6 +799,8 @@ type Querier interface {
 	// The operator pause: an active task stops firing until resumed. Returns rows affected so a
 	// task that is not active (pending, already paused, cancelled, absent) maps to a miss.
 	PauseTaskRow(ctx context.Context, id pgtype.UUID) (int64, error)
+	// Gives an open follow-up a new deadline, only in place of the one the sweep judged.
+	PostponeMailFollow(ctx context.Context, arg PostponeMailFollowParams) (int64, error)
 	PromoteAssetToLibrary(ctx context.Context, arg PromoteAssetToLibraryParams) (AuraAssets, error)
 	// The daemon has no DELETE on the ledger: aura.prune_ended_runs (0184) removes the runs whose
 	// task is gone and that ended before @ended_before, for one identity or, when NULL, all of them.

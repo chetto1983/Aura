@@ -48,7 +48,8 @@ func (t *Telegram) answerFollow(daemonCtx context.Context, cb *tele.Callback) st
 	case action == mailfollow.ActionDrop:
 		return "Non la seguo più"
 	case action == mailfollow.ActionLater:
-		return "Te lo ricordo " + mailfollow.ShortDay(f.Deadline)
+		// The day the notice comes, which a deadline at night or on a weekend is not.
+		return "Te lo ricordo " + mailfollow.ShortDay(mailfollow.NoticeAt(f.Deadline, f.Deadline.Location()))
 	default:
 		return "La seguo ancora"
 	}

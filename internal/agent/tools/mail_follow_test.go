@@ -328,10 +328,17 @@ func TestListShowsOpenThenClosed(t *testing.T) {
 	store.rows = []mailfollow.Follow{
 		row(1, mailfollow.StateOpen, "aperta", now), row(2, mailfollow.StateAnswered, "risposta", now.Add(-time.Hour)),
 		row(3, mailfollow.StateDropped, "vecchia", now.Add(-31*24*time.Hour)),
+		row(4, mailfollow.StateExpired, "scaduta", now), row(5, mailfollow.StateUndelivered, "rimbalzata", now),
 	}
 	out, err = runFollow(t, tool, `{"action":"list"}`)
 	if err != nil || !strings.Contains(out, "aperta") || strings.Contains(out, "#2") {
 		t.Fatalf("open list %q, %v", out, err)
+	}
+	// Every watched row is listed with its state, so a typed "non serve più" finds it.
+	for _, want := range []string{"#1 [open]", "#4 [expired]", "#5 [undelivered]"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("watched list lacks %q: %s", want, out)
+		}
 	}
 	for _, want := range []string{"2026-12-24T10:00:00+01:00", "account_id a1", "message_id 41", "Mario"} {
 		if !strings.Contains(out, want) {
@@ -353,6 +360,26 @@ func TestFollowSpecIsDeferredAndCarriesItsTriggerWords(t *testing.T) {
 	for _, word := range []string{"segui mail", "attese", "risposta", "sollecito", "follow up", "waiting for reply"} {
 		if !strings.Contains(spec.Summary, word) {
 			t.Errorf("summary lacks %q", word)
+		}
+	}
+}
+
+func TestStopDropsAnUndeliveredMail(t *testing.T) {
+	tool, store, _ := followTool(t)
+	store.rows = []mailfollow.Follow{row(5, mailfollow.StateUndelivered, "rimbalzata", tool.Now())}
+	if _, err := runFollow(t, tool, `{"action":"stop","id":5}`); err != nil || store.rows[0].State != mailfollow.StateDropped {
+		t.Fatalf("%v, rows %+v", err, store.rows)
+	}
+}
+
+func TestFollowSpecSaysWhenALateDeadlineIsTold(t *testing.T) {
+	description := (&MailFollowTool{}).Spec().Description
+	for _, want := range []string{
+		"at the first 9:00 of a working day after it",
+		"still watched (open, expired, not delivered)",
+	} {
+		if !strings.Contains(description, want) {
+			t.Errorf("description lacks %q", want)
 		}
 	}
 }

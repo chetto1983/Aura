@@ -11,14 +11,15 @@ import (
 // verdict is what one good read means for a row. The zero value is nothing.
 type verdict struct {
 	to State
-	// deadline is the new one of a reopened row. line is empty for a change nobody is told.
-	deadline time.Time
-	line     string
-	actions  []Action
+	// deadline is the new one of a row the person wrote in again. line is empty for a change nobody
+	// is told. seen moves the line of a row that stays as it is.
+	deadline, seen time.Time
+	line           string
+	actions        []Action
 }
 
 // judge decides a row on what arrived past its line. A person's message wins over a delivery report,
-// and both over the person's own reminder and over the deadline.
+// and both over the person's own message and over the deadline.
 func judge(f Follow, messages []Message, now time.Time, loc *time.Location) verdict {
 	if reply, ok := newest(messages, f, func(m Message) bool { return !m.Own && !m.Report }); ok {
 		return verdict{
@@ -26,18 +27,31 @@ func judge(f Follow, messages []Message, now time.Time, loc *time.Location) verd
 			line: fmt.Sprintf("«%s»: ha scritto %s.", subjectOf(f), reply.From),
 		}
 	}
-	if _, ok := newest(messages, f, func(m Message) bool { return !m.Own && m.Report }); ok {
+	report, reported := newest(messages, f, func(m Message) bool { return !m.Own && m.Report })
+	if reported && f.State != StateUndelivered {
 		// "Non risulta": the same senders also report a delay the server is still retrying.
 		return verdict{
 			to: StateUndelivered, actions: []Action{ActionContinue},
 			line: fmt.Sprintf("«%s»: non risulta consegnata.", subjectOf(f)),
 		}
 	}
-	if f.State == StateExpired {
-		if own, ok := newest(messages, f, func(m Message) bool { return m.Own && m.Sent }); ok {
-			return verdict{to: StateOpen, deadline: AddWorkdays(own.At, DefaultWorkdays, loc)}
+	own, sent := newest(messages, f, func(m Message) bool { return m.Own && m.Sent })
+	reopened := func() verdict {
+		return verdict{to: StateOpen, deadline: AddWorkdays(own.At, DefaultWorkdays, loc)}
+	}
+	if f.State != StateOpen {
+		switch {
+		// A report newer than what the person sent is about it.
+		case sent && own.At.After(report.At):
+			return reopened()
+		case reported:
+			return verdict{seen: report.At}
 		}
 		return verdict{}
+	}
+	// Written again after the deadline, and before its notice could go.
+	if sent && own.At.After(f.Deadline) {
+		return reopened()
 	}
 	// A notice comes due in working hours, however long ago the deadline passed.
 	if now.Before(f.Deadline) || !NoticeAt(now, loc).Equal(now) {
@@ -70,7 +84,10 @@ func (w *Watch) settle(ctx context.Context, identityID string, now time.Time, ro
 	for _, f := range rows {
 		v := judge(f, messages, now, loc)
 		if v.to == "" {
-			if f.LineAt.Before(now.Add(-lineBehind)) {
+			switch {
+			case !v.seen.IsZero():
+				failed = append(failed, w.Store.MoveLine(ctx, identityID, f.ID, v.seen, v.seen))
+			case f.LineAt.Before(now.Add(-lineBehind)):
 				failed = append(failed, w.Store.MoveLine(ctx, identityID, f.ID, now.Add(-lineBehind), now.Add(-Lookback)))
 			}
 			continue
@@ -90,8 +107,12 @@ func (w *Watch) settle(ctx context.Context, identityID string, now time.Time, ro
 // apply swaps the row to the verdict's state, its line moved past every message considered.
 func (w *Watch) apply(ctx context.Context, identityID string, f Follow, v verdict, messages []Message) (bool, error) {
 	last, _ := newest(messages, f, func(Message) bool { return true })
-	if v.to == StateExpired {
+	switch v.to {
+	case StateExpired:
 		return w.Store.Expire(ctx, identityID, f.ID, f.Deadline, last.At)
+	// The state stays open: the swap is on the deadline that was judged.
+	case f.State:
+		return w.Store.Postpone(ctx, identityID, f.ID, f.Deadline, v.deadline, last.At)
 	}
 	return w.Store.Transition(ctx, identityID, f.ID, f.State, v.to, v.deadline, last.At)
 }
