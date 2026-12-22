@@ -96,11 +96,11 @@ Routes, with the exact parameters 4get reads:
 `language` is matched on its first subtag, lower-cased (`it-IT` → `it`). A language outside the table
 sends no `country`.
 
-- [ ] **Step 1: Amend the PRD.** In `prd.md` §12, one dated paragraph (`2026-12-22`): the ten-query
+- [x] **Step 1: Amend the PRD.** In `prd.md` §12, one dated paragraph (`2026-12-22`): the ten-query
   comparison, the CAPTCHA on operator queries, the routes above, and what the measurement does not
   prove (one address, one day). It cites the spec. Commit it alone.
 
-- [ ] **Step 2: Write the route tests** in `fourget_test.go`, over a pure function:
+- [x] **Step 2: Write the route tests** in `fourget_test.go`, over a pure function:
 
 ```go
 type route struct {
@@ -130,7 +130,7 @@ func routes(p SearchParams, now time.Time) [2]route
 
 Every route also carries `s` and `scraper`.
 
-- [ ] **Step 3: Write the search tests** in `search_test.go`, against an `httptest` server that answers
+- [x] **Step 3: Write the search tests** in `search_test.go`, against an `httptest` server that answers
   per `scraper`. Port `TestValidHostname`, `TestDomainAllowed` and `TestConvIDFrom` unchanged. New tests:
 
 | Test | Set-up | Assertion |
@@ -152,18 +152,18 @@ Every route also carries `s` and `scraper`.
 Reason rule: `engines_unresponsive` when at least one engine answered with a 4get `status`, otherwise
 `search_unreachable`.
 
-- [ ] **Step 4: Run them and see them fail.** From WSL:
+- [x] **Step 4: Run them and see them fail.** From WSL:
   `time go test -race -count=1 -run 'TestRoutes|TestSearch_|TestValidHostname|TestDomainAllowed|TestConvIDFrom' ./internal/web/`
   Expected: build failure, `routes` undefined.
 
-- [ ] **Step 5: Implement** `search.go` and `fourget.go`, and delete the three `searxng*` files.
+- [x] **Step 5: Implement** `search.go` and `fourget.go`, and delete the three `searxng*` files.
   `func (c *Client) ask(ctx context.Context, r route) ([]fourgetResult, error)` makes one call; keep
   today's 4 MiB body limit, `DisableKeepAlives` and User-Agent. Cite `scraper/ddg.php` in the comment on
   the operator-query rule, and `lib/frontend.php` on the `npt` check.
 
-- [ ] **Step 6: Run them again.** Same command. Expected: `ok`. Then `go vet -tags web_integration ./internal/web/`.
+- [x] **Step 6: Run them again.** Same command. Expected: `ok`. Then `go vet -tags web_integration ./internal/web/`.
 
-- [ ] **Step 7: Move the callers.** Config field and tests; `aura web doctor` prints `FOURGET_URL` and
+- [x] **Step 7: Move the callers.** Config field and tests; `aura web doctor` prints `FOURGET_URL` and
   "4get probe failed"; the smoke script reads `FOURGET_URL`; `Score` leaves `display/web.go`. In the
   tool spec, "score" leaves the metadata description and these texts are exact:
   - Summary: `Search the public web.`
@@ -172,31 +172,31 @@ Reason rule: `engines_unresponsive` when at least one engine answered with a 4ge
 
   Regenerate `deferred_manifest.json` with the command its test prints.
 
-- [ ] **Step 8: Add the service.** `compose.yaml`: `fourget` beside `searxng`, healthcheck
+- [x] **Step 8: Add the service.** `compose.yaml`: `fourget` beside `searxng`, healthcheck
   `curl -fsS -o /dev/null http://127.0.0.1/ami4get` (interval 10s, timeout 5s, retries 10,
   start_period 20s), `FOURGET_PROTO: http`; `aura` gets `FOURGET_URL: http://fourget:80` in place of
   `SEARXNG_URL`. Update `composeServices`, the autoheal lists (120 s window) and the pin test
   (`^luuul/4get:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$`). `.env.example`: `FOURGET_URL`,
   `AURA_FOURGET_PORT`. Regenerate the payload manifest.
 
-- [ ] **Step 9: Move the live tier.** `fourget_integration_test.go` keeps `TestMain` and
+- [x] **Step 9: Move the live tier.** `fourget_integration_test.go` keeps `TestMain` and
   `TestFetch_Live`. `TestSearch_Live` runs one general, one `domains` and one news search: it passes on
   results or `engines_unresponsive`, and fails on `search_unreachable`. The CI job starts `fourget`,
   waits for `aura-4get` healthy and exports `FOURGET_URL=http://127.0.0.1:18081`.
 
-- [ ] **Step 10: Teach the lab deploy.** `lab_vm_deploy.sh aura|ingest|all [service...]`: it ships the
+- [x] **Step 10: Teach the lab deploy.** `lab_vm_deploy.sh aura|ingest|all [service...]`: it ships the
   commit's `compose.yaml` to `/opt/aura/lab/compose.yaml`, uses it in place of `/opt/aura/compose.yaml`,
   and runs `compose up -d --no-deps --pull missing <service...>` before restarting aura. With no service
   named, only the compose file used changes. Check with `bash -n` and `shellcheck`.
 
-- [ ] **Step 11: Run the touched tests**, two commands side by side from WSL:
+- [x] **Step 11: Run the touched tests**, two commands side by side from WSL:
   `go test -race -count=1 -run 'WebSearch|WebFetch|Manifest|Golden' ./internal/agent/tools/` and
   `go test -count=1 -run 'Autoheal|ComposePins|ThirdPartyImages|AuraServiceCanResolve|ProductionContainerArtifacts|RetiredEnvKeys|CLI' ./cmd/aura/`,
   then `./internal/config/`, `./internal/obs/` and `./internal/agent/display/`. Expected: `ok`.
 
-- [ ] **Step 12: Commit** by pathspec: `Answer web_search through 4get`.
+- [x] **Step 12: Commit** by pathspec: `Answer web_search through 4get`.
 
-- [ ] **Step 13: E2E on the lab VM.** `bash scripts/lab_vm_deploy.sh aura fourget`, then in the cockpit
+- [x] **Step 13: E2E on the lab VM.** `bash scripts/lab_vm_deploy.sh aura fourget`, then in the cockpit
   through Claude in Chrome:
   - the spec's ten queries, asked as questions: note engine, relevance and one opened link each;
   - one question limited to a site, and one with a quoted phrase: Startpage answers;
