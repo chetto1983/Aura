@@ -152,7 +152,7 @@ two date helpers; `resources.display.ts`; Go `payload.go`, `sources.go`, `web.go
 **Interfaces — produces:** `Registry.Add(srcType Kind, title,
 rawURL, snippet string) string`; `nodeAddress(node: GraphNode): string | undefined` in `nodeSources.ts`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `WebResultDisplay.test.tsx`: of 7 results, 5 show; "Show 2 more" shows 7 and becomes "Show fewer"; with
     5 there is no button; the title link has no `truncate` class and opens a new tab; the excerpt has
     `line-clamp-4`; `2026-12-16T09:44:00Z` in Italian reads "16 dic 2026"; a date that does not parse is
@@ -161,24 +161,24 @@ rawURL, snippet string) string`; `nodeAddress(node: GraphNode): string | undefin
     link nor button.
   - `sources_test.go`: `Add` takes four arguments, and the JSON of a `Source` has no `cited` key.
 
-- [ ] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 2: Run them.** Expected: FAIL.
 
-- [ ] **Step 3: Implement the list, then delete the window** and every `onOpenSource` / `openSources`,
+- [x] **Step 3: Implement the list, then delete the window** and every `onOpenSource` / `openSources`,
   `cited` and `score`. `DisplayPagination` stays: `TableDisplay` uses it. Remove the i18n keys that lose
   their last reader (`source.*`, `display.webResult.relevance`, `display.webResult.published`), add
   `display.webResult.showMore` and `showFewer`.
 
-- [ ] **Step 4: Run them again**, with every spec file touched, and the Go packages `display`, `agui` and
+- [x] **Step 4: Run them again**, with every spec file touched, and the Go packages `display`, `agui` and
   `agent` with `-run 'Source|Display|Registry'`. Expected: PASS. In `web/e2e/displays.spec.ts` the
   pagination test becomes "Show N more", and the "Sources (N)" test becomes "there is no Sources button".
   Then lint, typecheck, knip and the build.
   `git grep -nE 'SourceExplorer|SourcesButton|onOpenSource|openSources' web/src web/e2e` prints nothing.
 
-- [ ] **Step 5: Tick Step 5 of Task 2 in the 4get plan**, with a pointer here: the relevance meter is gone.
+- [x] **Step 5: Tick Step 5 of Task 2 in the 4get plan**, with a pointer here: the relevance meter is gone.
 
-- [ ] **Step 6: Commit** by pathspec: "List web results in their step and drop the Sources window".
+- [x] **Step 6: Commit** by pathspec: "List web results in their step and drop the Sources window".
 
-- [ ] **Step 7: Lab VM**, same way: the train-strike question's step opens to five results with title, site
+- [x] **Step 7: Lab VM**, same way: the train-strike question's step opens to five results with title, site
   and date, and "Mostra altri" shows the rest; no "Fonti" button; a source node in the graph; keyboard and
   390 px. Update the verification file, delete the test chats this plan created, then **stop with the
   operator**.

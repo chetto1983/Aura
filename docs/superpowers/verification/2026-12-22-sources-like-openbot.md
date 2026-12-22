@@ -38,3 +38,29 @@ No approval card was raised. Cost of the two questions: $0.28.
 
 The committed bundle changed in most chunks: `node_modules` was older than the lockfile when the last ones
 were built, and `npm ci` came first this time.
+
+## Task 2: results in the step, and no window
+
+Same VM and Chrome, `aura:lab-1b7422a0c`: `21dd16db7` plus `eb0138bee` and `0ec39be7b`, still without the mail
+sweep, database on 0190.
+
+| Check | Result |
+|---|---|
+| The search step of the train-strike question | five of eight results: whole title, site, day ("18 dic 2026"), excerpt, number, thumbnail |
+| "Mostra altri 3" | all eight, and the button reads "Mostra meno"; pressing it again leaves five |
+| Links | every title opens an `http(s)` address in a new tab |
+| The chat with seven searches that showed "Fonti (73)" | no "Fonti" button; its 12 numbers in the answer are buttons |
+| Keyboard | Enter opens the step, Tab goes through the five titles to "Mostra altri", Enter shows the rest and keeps focus on the button |
+| A 390 px frame | titles wrap, nothing leaves the list, the page does not scroll sideways |
+| A node in the graph | the inspector works and offers no "Apri fonte" |
+
+Automated: 2175 vitest tests (one timed out with every suite running at once and passed alone), the display
+and replay tests of the three Go packages with `-race`, the mutation configuration's own tests, lint,
+typecheck, dead code, format, and the pre-commit hook.
+
+### What this does not prove
+
+- "Apri fonte" on a real node. The graph on the VM has no node of the types it looks for (`Document`,
+  `Source`, `Chunk`): documents there are `IndexedDocument` and `Passage`. The window never opened from that
+  graph either. Only the unit tests show the link.
+- The Playwright cases for the list and the missing button: CI runs them after the push.
