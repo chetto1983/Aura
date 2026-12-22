@@ -8,6 +8,7 @@ Date: 2026-12-21. Status: draft.
 - **Approved:** by the operator on 2026-12-21 ("va bene").
 - **Plan 1:** `docs/superpowers/plans/2026-12-21-aura-panel-and-cards-in-thread.md`. Its tasks are built and checked on the VM (2026-12-22); the final review and the push follow.
 - **Next, before Plan 2:** the compact cards (operator, 2026-12-22), see the plan outline.
+  Their spec: `2026-12-22-compact-cards-design.md`.
 
 ## Why
 
@@ -266,8 +267,20 @@ What Muse does:
   - The chat list opens as a drawer.
   - A dock carries ≡, which opens a sheet with the rest.
 
-Not done: asking Muse directly how its layout behaves. Its weekly limit was hit on 2026-12-21 and
-resets on Thursday 2026-12-24 at 15:05. The questions are owed before Plan 3 (mobile).
+**Secondary chats** (the operator had Muse asked on 2026-12-22; its own account, except where seen):
+- One main chat, and under it the secondary ones, with a + to add one (seen).
+- The person opens one from the app, or Muse does when asked: with the main chat's context, or empty.
+- They share memory, files, goals and connectors, not the transcript.
+- An approval appears in the chat whose work raised it, and in the panel's list.
+- Work the main chat hands to a secondary one brings its result back to the main one.
+- A scheduled task answers in the chat that made it, or in the main one if that is archived.
+- They never close by themselves: the person archives or deletes them.
+
+For Plan 2 only: Aura's conversations are all equal today, and whether one becomes the main one is
+the operator's choice, not decided here.
+
+Not done: asking Muse how its mobile layout behaves. It answered again on 2026-12-22. The questions
+are owed before Plan 3 (mobile).
 
 ## OpenBot
 
@@ -448,7 +461,7 @@ redesigning the cards.
 3. The conversation column with the state dots (amber, working).
 4. Answer open questions 1 and 2 and apply them.
 
-**Plan 3: mobile.** Ask Muse first (after 2026-12-24 15:05).
+**Plan 3: mobile.** Ask Muse first.
 1. The dock.
 2. The ≡ sheet.
 3. The panel as a bottom sheet.
