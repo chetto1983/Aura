@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chetto1983/aura/internal/gofermail"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -362,7 +364,7 @@ func TestAMountCallNeedsAnIdentityAndAMount(t *testing.T) {
 		t.Fatalf("no identity: %v", err)
 	}
 	ctx := identityctx.WithIdentityID(context.Background(), alertOwner)
-	if _, err := caller.Call(ctx, "list_accounts", nil); !errors.Is(err, mailalert.ErrNotConfigured) {
+	if _, err := caller.Call(ctx, "list_accounts", nil); !errors.Is(err, gofermail.ErrNotConfigured) {
 		t.Fatalf("no mount: %v", err)
 	}
 }

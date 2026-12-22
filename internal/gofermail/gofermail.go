@@ -1,0 +1,148 @@
+// Package gofermail reads the identity's mail through Gofer's MCP tools on the `mail` mount. Every
+// shape here is the fork's own (internal/handler/mcp_tools_read.go, branch aura).
+package gofermail
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/mail"
+	"strings"
+	"unicode"
+)
+
+// Caller makes one call on the identity's `mail` session and returns the tool's text (JSON).
+type Caller interface {
+	Call(ctx context.Context, tool string, args map[string]any) (string, error)
+}
+
+// ErrNotConfigured is a mount the person does not have: the caller answers it without a call.
+var ErrNotConfigured = errors.New("the mount is not configured")
+
+const (
+	pageLimit = 100
+	// maxPages bounds one read: 5000 rows. A longer one is an error, never a silent cut.
+	maxPages = 50
+)
+
+// Address is one sender or recipient.
+type Address struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+// Message is one message row.
+type Message struct {
+	ID        string    `json:"id"`
+	AccountID string    `json:"account_id"`
+	Date      string    `json:"date"`
+	From      Address   `json:"from"`
+	To        []Address `json:"to"`
+	Tags      []string  `json:"tags"`
+	ThreadID  string    `json:"thread_id"`
+	ListID    string    `json:"list_id"`
+}
+
+type messagePage struct {
+	Messages   []Message `json:"messages"`
+	NextOffset int       `json:"next_offset"`
+}
+
+// Account is one mail account.
+type Account struct {
+	ID        string `json:"id"`
+	Provider  string `json:"provider"`
+	MailSync  bool   `json:"mail_sync"`
+	SyncError string `json:"sync_error"`
+}
+
+// Call makes one read. A read that fails while the run lives is made once more: one dropped
+// connection or one 502 would otherwise cost a run that account, or the whole inbox. Every tool
+// called through it only reads.
+func Call(ctx context.Context, c Caller, tool string, args map[string]any, out any) error {
+	text, err := c.Call(ctx, tool, args)
+	if err != nil && ctx.Err() == nil && !errors.Is(err, ErrNotConfigured) {
+		text, err = c.Call(ctx, tool, args)
+	}
+	if err != nil {
+		if ctx.Err() != nil {
+			return fmt.Errorf("%s: %w", tool, ctx.Err())
+		}
+		if errors.Is(err, ErrNotConfigured) {
+			return fmt.Errorf("%s: %w", tool, ErrNotConfigured)
+		}
+		return fmt.Errorf("%s: call failed", tool)
+	}
+	if err := json.Unmarshal([]byte(text), out); err != nil {
+		return fmt.Errorf("%s: unreadable answer", tool)
+	}
+	return nil
+}
+
+// MailAccounts is the accounts that sync mail.
+func MailAccounts(ctx context.Context, c Caller) ([]Account, error) {
+	var answer struct {
+		Accounts []Account `json:"accounts"`
+	}
+	if err := Call(ctx, c, "list_accounts", map[string]any{}, &answer); err != nil {
+		return nil, err
+	}
+	var out []Account
+	for _, a := range answer.Accounts {
+		if a.MailSync {
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
+// ReadPages calls tool page after page, newest first, and hands each row to visit until it says stop.
+func ReadPages(ctx context.Context, c Caller, tool string, args map[string]any, visit func(Message) (more bool, err error)) error {
+	args["limit"] = pageLimit
+	offset := 0
+	for range maxPages {
+		args["offset"] = offset
+		var page messagePage
+		if err := Call(ctx, c, tool, args, &page); err != nil {
+			return err
+		}
+		for _, m := range page.Messages {
+			more, err := visit(m)
+			if err != nil || !more {
+				return err
+			}
+		}
+		if page.NextOffset <= offset {
+			return nil
+		}
+		offset = page.NextOffset
+	}
+	return fmt.Errorf("%s: more than %d pages", tool, maxPages)
+}
+
+// BareAddress is the lower-cased address of "Ada <ADA@x.it>" or "ADA@x.it".
+func BareAddress(s string) string {
+	s = strings.TrimSpace(s)
+	if parsed, err := mail.ParseAddress(s); err == nil {
+		return strings.ToLower(parsed.Address)
+	}
+	// A sender can be written "<name> <address>", and a name such as "Rossi, Ada" carries an
+	// unquoted comma that RFC 5322 refuses: its angle brackets still hold the address.
+	if open, end := strings.LastIndex(s, "<"), strings.LastIndex(s, ">"); open >= 0 && end > open {
+		return strings.ToLower(strings.TrimSpace(s[open+1 : end]))
+	}
+	return strings.ToLower(s)
+}
+
+// OneLine puts mail text on one line. It also drops every control character that is not a line
+// break or a tab: Postgres text refuses U+0000, so one such byte in a subject would fail the write.
+func OneLine(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) && !unicode.IsSpace(r) {
+			return -1
+		}
+		return r
+	}, s)
+	return strings.Join(strings.Fields(s), " ")
+}

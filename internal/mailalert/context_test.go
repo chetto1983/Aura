@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/chetto1983/aura/internal/gofermail"
 )
 
 type fakeCRM struct {
@@ -171,7 +173,7 @@ func TestGatherEmptyFromIsAnError(t *testing.T) {
 }
 
 type countingCaller struct {
-	Caller
+	gofermail.Caller
 	calls map[string]int
 }
 

@@ -6,13 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chetto1983/aura/internal/gofermail"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/chetto1983/aura/internal/agent/mcptools"
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/identityctx"
-	"github.com/chetto1983/aura/internal/mailalert"
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
@@ -41,7 +42,7 @@ func TestAMemoryMountedAfterABootWithNoMCPReachesTheAlertsArm(t *testing.T) {
 		t.Fatal("no ticker")
 	}
 	ctx := identityctx.WithIdentityID(context.Background(), alertOwner)
-	if _, err := ticker.watch.Memory(ctx, "anna@example.com", time.Now()); !errors.Is(err, mailalert.ErrNotConfigured) {
+	if _, err := ticker.watch.Memory(ctx, "anna@example.com", time.Now()); !errors.Is(err, gofermail.ErrNotConfigured) {
 		t.Fatalf("before the mount: %v", err)
 	}
 
@@ -55,7 +56,7 @@ func TestAMemoryMountedAfterABootWithNoMCPReachesTheAlertsArm(t *testing.T) {
 		t.Fatal("the live memory mount did not reach the context the alerts' arm was bound to")
 	}
 	// The test host has no session, so the call fails; it fails at the mount, not as absent.
-	if _, err := ticker.watch.Memory(ctx, "anna@example.com", time.Now()); err == nil || errors.Is(err, mailalert.ErrNotConfigured) {
+	if _, err := ticker.watch.Memory(ctx, "anna@example.com", time.Now()); err == nil || errors.Is(err, gofermail.ErrNotConfigured) {
 		t.Fatalf("after the mount the arm still finds no memory: %v", err)
 	}
 }

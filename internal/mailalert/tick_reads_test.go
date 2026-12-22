@@ -47,28 +47,6 @@ func TestOneFailedReadIsMadeOnceMore(t *testing.T) {
 	}
 }
 
-// A mount that is not there is not asked again, and neither is a read cut by the run's end.
-func TestAReadIsNotRetriedWhenNothingCanAnswer(t *testing.T) {
-	calls := 0
-	absent := callerFunc(func(context.Context, string, map[string]any) (string, error) {
-		calls++
-		return "", ErrNotConfigured
-	})
-	if _, err := mailAccounts(context.Background(), absent); !errors.Is(err, ErrNotConfigured) || calls != 1 {
-		t.Fatalf("err %v after %d calls", err, calls)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	calls = 0
-	ending := callerFunc(func(context.Context, string, map[string]any) (string, error) {
-		calls++
-		cancel()
-		return "", errors.New("connection reset")
-	})
-	if _, err := mailAccounts(ctx, ending); !errors.Is(err, context.Canceled) || calls != 1 {
-		t.Fatalf("err %v after %d calls", err, calls)
-	}
-}
-
 // hungAccount never answers a read of one account's inbox, as a Gofer whose sync of it is wedged.
 type hungAccount struct {
 	*fakeGofer

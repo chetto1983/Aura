@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/chetto1983/aura/internal/gofermail"
 )
 
 func TestF05WeighsPrecision(t *testing.T) {
@@ -198,7 +200,7 @@ func TestMeasurePartialContextFailureCountsOnlyThatMail(t *testing.T) {
 }
 
 type boundSpy struct {
-	Caller
+	gofermail.Caller
 	before []any
 }
 

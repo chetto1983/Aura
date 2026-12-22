@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"testing"
 	"time"
+
+	"github.com/chetto1983/aura/internal/gofermail"
 )
 
 // Ruling 4: a person without the CRM module is judged on what they have. A CRM that answers
@@ -13,7 +15,7 @@ import (
 func TestTickJudgesWithoutACRMItDoesNotHave(t *testing.T) {
 	now := fixedNow()
 	g := tickWorld(now, row("1", "a1", "bob@x.it", now.Add(-2*time.Minute)), row("2", "a1", "eve@y.it", now.Add(-3*time.Minute)))
-	crm := &fakeCRM{err: fmt.Errorf("search: %w", ErrNotConfigured)}
+	crm := &fakeCRM{err: fmt.Errorf("search: %w", gofermail.ErrNotConfigured)}
 	ledger := newFakeLedger()
 	out, err := tickWatch(g, crm, ledger, now).Tick(context.Background(), tickOwner)
 	if err != nil || out.Notice != "📬 Gmail · Bob Rossi <bob@x.it> — Offerta 1\nle hai già scritto" {
@@ -40,15 +42,15 @@ func TestACRMThatFailsIsNotAnAbsentCRM(t *testing.T) {
 
 func TestTheCRMSearcherSaysWhenItHasNoMount(t *testing.T) {
 	absent := callerFunc(func(context.Context, string, map[string]any) (string, error) {
-		return "", fmt.Errorf("mount: %w", ErrNotConfigured)
+		return "", fmt.Errorf("mount: %w", gofermail.ErrNotConfigured)
 	})
-	if _, _, err := (CRMSearcher{Caller: absent}).Lookup(context.Background(), "bob@x.it"); !errors.Is(err, ErrNotConfigured) {
+	if _, _, err := (CRMSearcher{Caller: absent}).Lookup(context.Background(), "bob@x.it"); !errors.Is(err, gofermail.ErrNotConfigured) {
 		t.Fatalf("err = %v", err)
 	}
 	down := callerFunc(func(context.Context, string, map[string]any) (string, error) {
 		return "", errors.New("crm down")
 	})
-	if _, _, err := (CRMSearcher{Caller: down}).Lookup(context.Background(), "bob@x.it"); err == nil || errors.Is(err, ErrNotConfigured) {
+	if _, _, err := (CRMSearcher{Caller: down}).Lookup(context.Background(), "bob@x.it"); err == nil || errors.Is(err, gofermail.ErrNotConfigured) {
 		t.Fatalf("err = %v", err)
 	}
 }

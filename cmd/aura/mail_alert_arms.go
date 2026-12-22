@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chetto1983/aura/internal/gofermail"
+
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/identityctx"
@@ -54,7 +56,7 @@ func boundedLookup(lookup mailalert.ArmLookup) mailalert.ArmLookup {
 // sends (serve_memory_context.go), and renders it as the preload does. The address is quoted:
 // memory_recall's schema ranks first a fact or turn carrying a quoted phrase verbatim. as_of, an
 // RFC3339 instant in that schema, keeps out facts that were not yet valid when the mail arrived.
-func memoryArmLookup(c mailalert.Caller) mailalert.ArmLookup {
+func memoryArmLookup(c gofermail.Caller) mailalert.ArmLookup {
 	return func(ctx context.Context, address string, asOf time.Time) (string, error) {
 		text, err := c.Call(ctx, "memory_recall", map[string]any{
 			"mode": "semantic", "query": `"` + address + `"`, "limit": defaultPreloadTopK,
@@ -117,7 +119,7 @@ func documentArmLookup(library tools.DocumentLibrary) mailalert.ArmLookup {
 			IdentityID: identityctx.IdentityID(ctx), Query: subject, Limit: 1,
 		})
 		if errors.Is(err, errDocumentLibraryNotConfigured) {
-			return "", mailalert.ErrNotConfigured
+			return "", gofermail.ErrNotConfigured
 		}
 		if err != nil || response.Abstained {
 			return "", err

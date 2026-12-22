@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chetto1983/aura/internal/gofermail"
+
 	"github.com/chetto1983/aura/internal/decide"
 )
 
@@ -492,7 +494,7 @@ func TestArmsThatFailLeaveTheMailUnjudged(t *testing.T) {
 	now := fixedNow()
 	g := tickWorld(now, row("1", "a1", "bob@x.it", now.Add(-time.Minute)), row("2", "a1", "eve@y.it", now.Add(-2*time.Minute)))
 	memory := &armRecorder{answer: "fatto", fail: map[string]error{
-		"bob@x.it": fmt.Errorf("memory_recall: %w", ErrNotConfigured), "eve@y.it": errors.New("memory down"),
+		"bob@x.it": fmt.Errorf("memory_recall: %w", gofermail.ErrNotConfigured), "eve@y.it": errors.New("memory down"),
 	}}
 	documents := &armRecorder{answer: "passo"}
 	s := chosen("")

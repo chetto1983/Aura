@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chetto1983/aura/internal/gofermail"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/chetto1983/aura/internal/agui"
@@ -124,10 +126,10 @@ func TestTheMailAlertArmsReadTheRuntimesLibraryAndMemory(t *testing.T) {
 		t.Fatalf("warned %d times: %s", got, logs())
 	}
 	ctx := identityctx.WithIdentityID(context.Background(), alertOwner)
-	if _, err := ticker.watch.Documents(ctx, "fattura", time.Now()); !errors.Is(err, mailalert.ErrNotConfigured) {
+	if _, err := ticker.watch.Documents(ctx, "fattura", time.Now()); !errors.Is(err, gofermail.ErrNotConfigured) {
 		t.Fatalf("documents: %v", err)
 	}
-	if _, err := ticker.watch.Memory(ctx, "anna@example.com", time.Now()); !errors.Is(err, mailalert.ErrNotConfigured) {
+	if _, err := ticker.watch.Memory(ctx, "anna@example.com", time.Now()); !errors.Is(err, gofermail.ErrNotConfigured) {
 		t.Fatalf("memory: %v", err)
 	}
 }

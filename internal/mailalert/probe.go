@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/chetto1983/aura/internal/gofermail"
 )
 
 // Probe is what Gofer's tools gave on one identity's mail, as counts and booleans: no sender,
@@ -41,11 +43,11 @@ var syncSettle = 5 * time.Second
 
 // RunProbe reads the newest window inbox mails across the accounts and asks Gofer each question
 // the pipeline will rely on.
-func RunProbe(ctx context.Context, c Caller, now time.Time, window int) (Probe, error) {
+func RunProbe(ctx context.Context, c gofermail.Caller, now time.Time, window int) (Probe, error) {
 	if window <= 0 {
 		return Probe{}, errors.New("the window is a positive count of mails")
 	}
-	accounts, err := mailAccounts(ctx, c)
+	accounts, err := gofermail.MailAccounts(ctx, c)
 	if err != nil {
 		return Probe{}, err
 	}
@@ -108,11 +110,11 @@ func kinds(reads ...[]AccountError) []string {
 // sampleHeaders reads sampleReads mails spread across the window, one by one: a reply header
 // (in_reply_to) or a thread or bulk key in read_message says what the full message carries. A
 // read that fails is counted and skipped, unless the context is done.
-func sampleHeaders(ctx context.Context, c Caller, mails []Mail) (thread, bulk bool, failures int, err error) {
+func sampleHeaders(ctx context.Context, c gofermail.Caller, mails []Mail) (thread, bulk bool, failures int, err error) {
 	for i := range min(sampleReads, len(mails)) {
 		m := mails[i*len(mails)/sampleReads]
 		var raw map[string]any
-		if err := call(ctx, c, "read_message", map[string]any{"message_id": m.ID, "max_chars": 1}, &raw); err != nil {
+		if err := gofermail.Call(ctx, c, "read_message", map[string]any{"message_id": m.ID, "max_chars": 1}, &raw); err != nil {
 			if ctx.Err() != nil {
 				return false, false, failures, ctx.Err()
 			}
@@ -132,7 +134,7 @@ func sampleHeaders(ctx context.Context, c Caller, mails []Mail) (thread, bulk bo
 }
 
 // tagFound takes a tag seen on the window's rows and asks Tagged for it over the window's dates.
-func tagFound(ctx context.Context, c Caller, window []Mail) (bool, error) {
+func tagFound(ctx context.Context, c gofermail.Caller, window []Mail) (bool, error) {
 	for _, m := range window {
 		if len(m.Tags) == 0 {
 			continue
@@ -145,8 +147,8 @@ func tagFound(ctx context.Context, c Caller, window []Mail) (bool, error) {
 
 // sentSearches is true when every account that has an inbox folder has a Sent folder and search_messages answers on them.
 // A call that fails is an error, not "no Sent folder".
-func sentSearches(ctx context.Context, c Caller) (bool, error) {
-	accounts, err := mailAccounts(ctx, c)
+func sentSearches(ctx context.Context, c gofermail.Caller) (bool, error) {
+	accounts, err := gofermail.MailAccounts(ctx, c)
 	if err != nil || len(accounts) == 0 {
 		return false, err
 	}
@@ -178,7 +180,7 @@ func sentSearches(ctx context.Context, c Caller) (bool, error) {
 
 // stableIDs reads the window again after one sync_accounts. Every id of the first read that is
 // still inside the second window must be there, and an empty window proves nothing.
-func stableIDs(ctx context.Context, c Caller, first []Mail, window int) (bool, error) {
+func stableIDs(ctx context.Context, c gofermail.Caller, first []Mail, window int) (bool, error) {
 	if len(first) == 0 {
 		return false, nil
 	}

@@ -8,6 +8,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/chetto1983/aura/internal/gofermail"
+
 	"github.com/chetto1983/aura/internal/decide"
 )
 
@@ -50,7 +52,7 @@ var (
 // CleanSentence is the person's criterion as it is kept: on one line, with no control character,
 // which Postgres text would refuse, and at most SentenceRunes characters.
 func CleanSentence(s string) (string, error) {
-	s = oneLine(s)
+	s = gofermail.OneLine(s)
 	if utf8.RuneCountInString(s) > SentenceRunes {
 		return "", ErrSentenceTooLong
 	}
@@ -182,7 +184,7 @@ func (w *Watch) judgeOne(ctx context.Context, g *Gatherer, mail Mail, m *model, 
 	case mail.Bulk:
 		row.Verdict = VerdictSkippedList
 		return row, false
-	case bareAddress(mail.From) == "":
+	case gofermail.BareAddress(mail.From) == "":
 		return settled(row, Baseline(Context{}))
 	case !hasTime(ctx):
 		return row, false
@@ -306,7 +308,7 @@ func (m *model) background(ctx context.Context, mail Mail, text Text) (string, e
 			continue
 		}
 		found, err := arm.lookup(ctx, query, mail.Received)
-		if errors.Is(err, ErrNotConfigured) {
+		if errors.Is(err, gofermail.ErrNotConfigured) {
 			continue
 		}
 		if err != nil {

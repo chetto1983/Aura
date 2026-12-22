@@ -4,15 +4,14 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/chetto1983/aura/internal/gofermail"
 )
 
 // Context is what the operator's own data says about one mail's sender and conversation.
 type Context struct {
 	InCRM, OpenDeal, WroteBefore, OwnThread bool
 }
-
-// ErrNotConfigured is a mount the person does not have: the caller answers it without a call.
-var ErrNotConfigured = errors.New("the mount is not configured")
 
 // CRM looks an address up in the team CRM.
 type CRM interface {
@@ -34,7 +33,7 @@ type crmHit struct {
 
 // CRMSearcher is a CRM over the `crm` mount's `search` tool (internal/mcp/crm_records.go, CRMSearch).
 type CRMSearcher struct {
-	Caller Caller
+	Caller gofermail.Caller
 }
 
 func (s CRMSearcher) search(ctx context.Context, query string) ([]crmHit, error) {
@@ -42,7 +41,7 @@ func (s CRMSearcher) search(ctx context.Context, query string) ([]crmHit, error)
 		Results []crmHit `json:"results"`
 	}
 	args := map[string]any{"query": query, "limit": crmSearchLimit}
-	if err := call(ctx, s.Caller, "search", args, &answer); err != nil {
+	if err := gofermail.Call(ctx, s.Caller, "search", args, &answer); err != nil {
 		return nil, err
 	}
 	return answer.Results, nil
@@ -90,7 +89,7 @@ func (s CRMSearcher) Lookup(ctx context.Context, address string) (bool, bool, er
 // when it answers. A CRM the person does not have gives no CRM facts (Ruling 4), and is not asked
 // again in the run.
 type Gatherer struct {
-	c          Caller
+	c          gofermail.Caller
 	crm        CRM
 	noCRM      bool
 	deals      map[string]crmAnswer
@@ -114,7 +113,7 @@ type sentThreads struct {
 }
 
 // NewGatherer gathers over one mail session and one CRM.
-func NewGatherer(c Caller, crm CRM) *Gatherer {
+func NewGatherer(c gofermail.Caller, crm CRM) *Gatherer {
 	return &Gatherer{
 		c: c, crm: crm, deals: map[string]crmAnswer{},
 		firstWrote: map[string]firstWrite{}, threads: map[string]sentThreads{},
@@ -126,7 +125,7 @@ func NewGatherer(c Caller, crm CRM) *Gatherer {
 // something known on arrival. A call that fails is an error: a mail is never gathered as "no"
 // for want of an answer.
 func (g *Gatherer) Gather(ctx context.Context, m Mail) (Context, error) {
-	address := bareAddress(m.From)
+	address := gofermail.BareAddress(m.From)
 	if address == "" {
 		return Context{}, errors.New("a mail with no sender")
 	}
@@ -150,7 +149,7 @@ func (g *Gatherer) lookup(ctx context.Context, address string) (crmAnswer, error
 		return got, nil
 	}
 	in, deal, err := g.crm.Lookup(ctx, address)
-	if errors.Is(err, ErrNotConfigured) {
+	if errors.Is(err, gofermail.ErrNotConfigured) {
 		g.noCRM = true
 		return crmAnswer{}, nil
 	}
@@ -202,7 +201,7 @@ func (g *Gatherer) readSentThreads(ctx context.Context, account string) (map[str
 			continue
 		}
 		args := map[string]any{"folder_id": f.ID, "by_message": true}
-		err := readPages(ctx, g.c, "list_messages", args, func(m wireMessage) (bool, error) {
+		err := gofermail.ReadPages(ctx, g.c, "list_messages", args, func(m gofermail.Message) (bool, error) {
 			if m.ThreadID == "" {
 				return true, nil
 			}

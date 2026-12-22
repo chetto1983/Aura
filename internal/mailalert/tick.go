@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chetto1983/aura/internal/gofermail"
 	"github.com/chetto1983/aura/internal/identityctx"
 )
 
@@ -22,7 +23,7 @@ const ledgerKeep = 60 * 24 * time.Hour
 // when nil; Memory and Documents are the context arms' lookups, read only when the person switched
 // them on.
 type Watch struct {
-	Mail              Caller
+	Mail              gofermail.Caller
 	CRM               CRM
 	Ledger            Ledger
 	Now               func() time.Time

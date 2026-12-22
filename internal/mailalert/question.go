@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/chetto1983/aura/internal/gofermail"
+
 	"github.com/chetto1983/aura/internal/decide"
 )
 
@@ -89,9 +91,9 @@ func Examples(tune []Marked, m Mail, k int) []Marked {
 	if k <= 0 {
 		return nil
 	}
-	from := bareAddress(m.From)
+	from := gofermail.BareAddress(m.From)
 	rank := func(it Marked) int {
-		address := bareAddress(it.Mail.From)
+		address := gofermail.BareAddress(it.Mail.From)
 		switch {
 		case address == from:
 			return 0

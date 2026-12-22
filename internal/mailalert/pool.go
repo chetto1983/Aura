@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 	"time"
+
+	"github.com/chetto1983/aura/internal/gofermail"
 )
 
 const (
@@ -27,7 +29,7 @@ func poolEntry(r Row, tagged bool, feedback string) (Marked, bool) {
 	if r.Text == (Text{}) || r.Verdict == VerdictBaselineRejected || r.Verdict == VerdictBaselineRejectedAlerted {
 		return Marked{}, false
 	}
-	it := Marked{Mail: Mail{Account: r.Account, ID: r.MessageID, From: bareAddress(r.Text.From), Received: r.Received}, Text: r.Text}
+	it := Marked{Mail: Mail{Account: r.Account, ID: r.MessageID, From: gofermail.BareAddress(r.Text.From), Received: r.Received}, Text: r.Text}
 	yes, marked := rowMark(r.Verdict, tagged, feedback)
 	if !marked {
 		return Marked{}, false

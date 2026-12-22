@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chetto1983/aura/internal/gofermail"
+
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/db/sqlc"
 	"github.com/chetto1983/aura/internal/documents"
@@ -257,7 +259,7 @@ func TestAnUnconfiguredDocumentLibraryIsNoDocuments(t *testing.T) {
 		"nothing behind it":   &documentLibrary{},
 		"retriever not built": &documentLibrary{retrievalErr: errors.New("no pool")},
 	} {
-		if _, err := documentArmLookup(library)(ctx, "Offerta 42", time.Now()); !errors.Is(err, mailalert.ErrNotConfigured) {
+		if _, err := documentArmLookup(library)(ctx, "Offerta 42", time.Now()); !errors.Is(err, gofermail.ErrNotConfigured) {
 			t.Fatalf("%s: err = %v", name, err)
 		}
 	}

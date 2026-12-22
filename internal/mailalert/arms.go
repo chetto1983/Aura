@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/chetto1983/aura/internal/gofermail"
 )
 
 // The optional context arms (spec, step 3): each is measured alone against the model without it.
@@ -64,7 +66,7 @@ func WithArm(t Text, extra string) Text {
 // armText is one arm's text as the model reads it: collapsed first, so a fact or a passage cannot
 // forge the judged-mail header or an example line, then cut at armRunes.
 func armText(extra string) string {
-	extra = oneLine(extra)
+	extra = gofermail.OneLine(extra)
 	if runes := []rune(extra); len(runes) > armRunes {
 		extra = string(runes[:armRunes])
 	}
@@ -75,7 +77,7 @@ func armText(extra string) string {
 // sender's bare address for memory, the subject for documents.
 func armQuery(name string, m Mail, t Text) string {
 	if name == ArmMemory {
-		return bareAddress(m.From)
+		return gofermail.BareAddress(m.From)
 	}
 	return strings.TrimSpace(t.Subject)
 }
@@ -103,7 +105,7 @@ func readArm(ctx context.Context, name string, lookup ArmLookup, mails []Marked)
 			failed++
 			last = err
 			reads.Errors.add(it.Yes)
-		case oneLine(text) == "":
+		case gofermail.OneLine(text) == "":
 			reads.Empty.add(it.Yes)
 		default:
 			texts[it.Mail.key()] = text

@@ -7,6 +7,8 @@ import (
 	"io"
 	"math/rand/v2"
 	"time"
+
+	"github.com/chetto1983/aura/internal/gofermail"
 )
 
 // Marked is one window mail, whether the operator tagged it, its gathered context, and its text
@@ -127,7 +129,7 @@ const splitSeed = 20261216
 // Measure marks the window's inbox mail by tag, scores the baseline on the test half, then the
 // model arms when asked. An account that could not be read fails the measurement: its mail would
 // count as gone or as untagged for want of a read.
-func Measure(ctx context.Context, c Caller, crm CRM, req Request) (Report, error) {
+func Measure(ctx context.Context, c gofermail.Caller, crm CRM, req Request) (Report, error) {
 	if req.Tag == "" || req.To.Before(req.From) {
 		return Report{}, errors.New("a tag and a window that ends after it starts")
 	}
@@ -166,7 +168,7 @@ func Measure(ctx context.Context, c Caller, crm CRM, req Request) (Report, error
 // mark takes each inbox mail off pending and keeps the ones every arm can score. List mail is
 // skipped before its context is gathered, and before the split, so both halves are stratified on
 // the mail that is scored. withText reads each kept mail's text, which the model arms need.
-func (r *Report) mark(ctx context.Context, c Caller, crm CRM, inbox []Mail, pending map[string]bool, withText bool) ([]Marked, error) {
+func (r *Report) mark(ctx context.Context, c gofermail.Caller, crm CRM, inbox []Mail, pending map[string]bool, withText bool) ([]Marked, error) {
 	var marked []Marked
 	g := NewGatherer(c, crm)
 	for _, m := range inbox {

@@ -20,6 +20,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/chetto1983/aura/internal/gofermail"
+
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/chetto1983/aura/internal/decide"
@@ -47,7 +49,7 @@ const (
 )
 
 // mailCallerOpener opens the identity's session on one mount; the returned func closes it.
-type mailCallerOpener func(ctx context.Context) (mailalert.Caller, func(), error)
+type mailCallerOpener func(ctx context.Context) (gofermail.Caller, func(), error)
 
 // deciderOpener reads the decision model's route; a route that is off is a nil Decider. The
 // returned func closes what the route's key is read from.
@@ -113,7 +115,7 @@ func mailAlertMain(ctx context.Context, args []string, out, errOut io.Writer, op
 // measureMail prints the report. The decision route is read, and the context arm opened, before any
 // mail body is. A route that cannot be read or is off, or a model arm that stopped, still prints
 // the baseline, then exits 1; an arm that cannot be opened exits 1 before any decision call.
-func measureMail(ctx context.Context, caller mailalert.Caller, flags mailAlertFlags, open mailAlertOpeners, out, errOut io.Writer) int {
+func measureMail(ctx context.Context, caller gofermail.Caller, flags mailAlertFlags, open mailAlertOpeners, out, errOut io.Writer) int {
 	crmCaller, closeCRM, err := open.crm(ctx)
 	if err != nil {
 		_, _ = fmt.Fprintln(errOut, "could not open the crm session")
@@ -260,7 +262,7 @@ func jsonAnswer(payload mcp.ToolPayload) string {
 }
 
 func openMountCaller(name string) mailCallerOpener {
-	return func(ctx context.Context) (mailalert.Caller, func(), error) {
+	return func(ctx context.Context) (gofermail.Caller, func(), error) {
 		server, ok, err := effectiveManagedMCPServer(name)
 		if err != nil {
 			return nil, nil, err

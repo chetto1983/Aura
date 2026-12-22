@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chetto1983/aura/internal/gofermail"
+
 	"github.com/chetto1983/aura/internal/decide"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mailalert"
@@ -19,7 +21,7 @@ import (
 const mailAlertIdentity = "11111111-1111-1111-1111-111111111111"
 
 func neverOpened(t *testing.T) mailAlertOpeners {
-	never := func(context.Context) (mailalert.Caller, func(), error) {
+	never := func(context.Context) (gofermail.Caller, func(), error) {
 		t.Fatal("a usage error must not open a session")
 		return nil, nil, nil
 	}
@@ -95,7 +97,7 @@ func (a answers) Call(ctx context.Context, tool string, args map[string]any) (st
 
 func TestMailAlertProbePrintsNoMail(t *testing.T) {
 	var seen string
-	open := func(context.Context) (mailalert.Caller, func(), error) {
+	open := func(context.Context) (gofermail.Caller, func(), error) {
 		return answers{identity: &seen}, func() {}, nil
 	}
 	var out, errOut bytes.Buffer
@@ -120,7 +122,7 @@ func TestMailAlertProbePrintsNoMail(t *testing.T) {
 }
 
 func TestMailAlertOpenFailureExitsOne(t *testing.T) {
-	open := func(context.Context) (mailalert.Caller, func(), error) { return nil, nil, errors.New("no mail mount") }
+	open := func(context.Context) (gofermail.Caller, func(), error) { return nil, nil, errors.New("no mail mount") }
 	var out, errOut bytes.Buffer
 	args := []string{"probe", "--identity=" + mailAlertIdentity}
 	if code := mailAlertMain(context.Background(), args, &out, &errOut, mailAlertOpeners{mail: open}); code != 1 || out.Len() != 0 {
@@ -192,7 +194,7 @@ func measureArgs(extra ...string) []string {
 
 // measureOpeners serves rows mails and the decider decide; reads counts read_message calls.
 func measureOpeners(rows int, reads *int, decider mailalert.Decider) mailAlertOpeners {
-	open := func(context.Context) (mailalert.Caller, func(), error) {
+	open := func(context.Context) (gofermail.Caller, func(), error) {
 		return measureAnswers{rows: rows, reads: reads}, func() {}, nil
 	}
 	return mailAlertOpeners{mail: open, crm: open, decide: func(context.Context) (mailalert.Decider, func(), error) {

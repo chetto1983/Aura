@@ -13,6 +13,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/chetto1983/aura/internal/gofermail"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/chetto1983/aura/internal/agent/mcptools"
@@ -346,7 +348,7 @@ func (c mountCaller) Call(ctx context.Context, tool string, args map[string]any)
 	}
 	host := c.host()
 	if host == nil {
-		return "", mailalert.ErrNotConfigured
+		return "", gofermail.ErrNotConfigured
 	}
 	payload, err := host.CallTool(ctx, tool, args)
 	if err != nil {
