@@ -101,7 +101,7 @@
   - `useApprovalAnswer(props: Omit<InlineApprovalCardProps, 'isStreaming'>): { submit(action: ResolveAction, content?: string, shown?: string): void; busy: boolean; error: Error | null; outcome: 'answered' | 'declined' | 'cancelled' | undefined; given: string }`
   - `<ApprovalValues approval />` and `<ApprovalAnswers approval answer={useApprovalAnswer(...)} armed?: boolean />`; `armed={false}` disables every answer.
 
-- [ ] **Step 1: Write the failing tests for the split**
+- [x] **Step 1: Write the failing tests for the split**
 
 ```ts
 it('reads one pair per argument and keeps a value’s own lines', () => {
@@ -122,21 +122,21 @@ it('shows arguments that are not an object as one value', () => {
 });
 ```
 
-- [ ] **Step 2: Run them, see them fail:** `npx vitest run src/approvals/__tests__/approvalArgs.test.ts`. Expected: `argPairs` is not defined.
-- [ ] **Step 3: Implement `argPairs`.** It is `parseGatewayArgs` of `internal/approvaltext/presentation_gateway.go` in TypeScript: same rules, same results. Run the tests: PASS.
-- [ ] **Step 4: Write the failing card tests** in `InlineApprovalCard.test.tsx`:
+- [x] **Step 2: Run them, see them fail:** `npx vitest run src/approvals/__tests__/approvalArgs.test.ts`. Expected: `argPairs` is not defined.
+- [x] **Step 3: Implement `argPairs`.** It is `parseGatewayArgs` of `internal/approvaltext/presentation_gateway.go` in TypeScript: same rules, same results. Run the tests: PASS.
+- [x] **Step 4: Write the failing card tests** in `InlineApprovalCard.test.tsx`:
   - `one click approves once`: a card with the three scopes; clicking `Approve once` posts `{action:'accept', content:'gateway_scope:once:mail__send_message'}`.
   - `the longer scopes are in the menu, naming what they cover`: opening `Other durations` shows both labels of today; choosing "always" posts the always value.
   - `a card offering only once has no menu`.
   - `shows the title, the code name under it, and none of the machine words`: `Send a message` and `mail__send_message` present; `WITHHELD`, `risk=` and `Review the scope` absent.
   - `keeps the target and what was left out under the values`: both `tail` lines present.
   - `an approval whose options are not scopes keeps its rows and the grey button`, `one with no options keeps the free reply`: the present tests, kept.
-- [ ] **Step 5: Write the failing values tests** in `InlineApprovalCardValues.test.tsx`: each name is a `dt`, its value the matching `dd`; a value with line breaks keeps them (`whitespace-pre-wrap`) and every line is in the text; an HTML body is text. The existing `approval-args` test id moves to the `dl`.
-- [ ] **Step 6: Implement the card,** moving the logic out of `InlineApprovalCard` without changing the attempt lifecycle (`onResolutionStarted` before the request, the same `attemptId` through success and failure). "Annulla esecuzione" goes to the top corner through `CancelControl`, confirmation included. Shell, plugin, consent, cancel-task and remove-server approvals keep their present text as the body.
-- [ ] **Step 7: Run** the three files plus `ScheduledConsentCard.test.tsx` and `ThreadApprovalCards.test.tsx`; typecheck; lint; knip. Expected: PASS and clean.
-- [ ] **Step 8: Playwright on mocks:** update `web/e2e/approval-card-reach.spec.ts` and `approval-card-placement.spec.ts` to the new buttons and run both, desktop and phone projects.
-- [ ] **Step 9: Build, commit** ("Shorten the approval card").
-- [ ] **Step 10: VM.** One mail of 24 lines to the operator's own address: every line readable, card's top in view, its height measured; decline it. A shell approval: its command and scope text readable; decline it. Record in `docs/superpowers/verification/2026-12-22-compact-cards.md`, then stop with the operator.
+- [x] **Step 5: Write the failing values tests** in `InlineApprovalCardValues.test.tsx`: each name is a `dt`, its value the matching `dd`; a value with line breaks keeps them (`whitespace-pre-wrap`) and every line is in the text; an HTML body is text. The existing `approval-args` test id moves to the `dl`.
+- [x] **Step 6: Implement the card,** moving the logic out of `InlineApprovalCard` without changing the attempt lifecycle (`onResolutionStarted` before the request, the same `attemptId` through success and failure). "Annulla esecuzione" goes to the top corner through `CancelControl`, confirmation included. Shell, plugin, consent, cancel-task and remove-server approvals keep their present text as the body.
+- [x] **Step 7: Run** the three files plus `ScheduledConsentCard.test.tsx` and `ThreadApprovalCards.test.tsx`; typecheck; lint; knip. Expected: PASS and clean.
+- [x] **Step 8: Playwright on mocks:** update `web/e2e/approval-card-reach.spec.ts` and `approval-card-placement.spec.ts` to the new buttons and run both, desktop and phone projects.
+- [x] **Step 9: Build, commit** ("Shorten the approval card").
+- [x] **Step 10: VM.** One mail of 24 lines to the operator's own address: every line readable, card's top in view, its height measured; decline it. A shell approval: its command and scope text readable; decline it. Record in `docs/superpowers/verification/2026-12-22-compact-cards.md`, then stop with the operator.
 
 ---
 

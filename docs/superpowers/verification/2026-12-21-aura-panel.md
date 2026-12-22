@@ -23,7 +23,7 @@ Spec: `docs/superpowers/specs/2026-12-21-cockpit-shell-muse-layout-design.md`.
 4. Conversation C was a new, empty chat. The panel opened from the presence disc. The Approvazioni trigger carried the amber dot, with the accessible name "Approvazioni 1 da decidere" after the first card was declined.
 5. The Approvazioni tab showed **Da decidere** with both rows, each beside its conversation's title:
    - the mail approval;
-   - "Messaggio a 393248682022@s.whatsapp.net".
+   - "Messaggio a …@s.whatsapp.net" (the operator's own number).
 
    The WhatsApp row can only come from the new `GET /api/message-drafts/pending`, so the route answers through the real daemon.
 6. Clicking the WhatsApp row opened conversation A with its card, and the panel stayed open.
