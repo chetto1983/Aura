@@ -165,7 +165,7 @@ type LlmAgent struct {
 	// path, NEVER messages[0]). It also feeds the typed-display Payload emitted on each
 	// web tool-result Event (DISP-01). A fresh LlmAgent per turn resets it; one that resumes
 	// a turn after an approval reads the turn's sources back first (seedSources). Replay
-	// restarts its own at each user message, so both number a turn alike.
+	// walks the same rule (display.TurnSources), so both number a turn alike.
 	sources *display.Registry
 
 	// background is the process-wide registry a slow call moves to (BackgroundCalls in

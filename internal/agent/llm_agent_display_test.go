@@ -27,7 +27,7 @@ func searchedTurn(preview string) []llm.Message {
 // model reads.
 func sourcesAfterSearch(t *testing.T, turns []llm.Message) string {
 	t.Helper()
-	a := NewLlmAgent(LlmAgentConfig{UserTurns: turns})
+	a := NewLlmAgent(LlmAgentConfig{SourceHistory: turns})
 	if _, ok := a.deriveDisplay(display.PreviewInput{
 		ToolCallID: "c2", ToolName: "web_search", ResultPreview: secondSearch,
 	}); !ok {
@@ -50,6 +50,18 @@ func TestANewQuestionStartsItsSourcesFromOne(t *testing.T) {
 		llm.Message{Role: llm.RoleAssistant, Content: "It is so [2]."},
 		llm.Message{Role: llm.RoleUser, Content: "second"})
 	if got, want := sourcesAfterSearch(t, turns), "[1] C — https://c.test/z"; got != want {
+		t.Errorf("sources =\n%s\nwant\n%s", got, want)
+	}
+}
+
+// What the person writes while Aura works is a user row after a tool result: a run that resumes
+// the turn later still goes on from the sources found before it.
+func TestAMessageDuringTheWorkKeepsTheSources(t *testing.T) {
+	turns := append(searchedTurn(firstSearch),
+		llm.Message{Role: llm.RoleUser, Content: "only this year"},
+		llm.Message{Role: llm.RoleUser, Content: "and in Italian"})
+	want := "[1] A — https://a.test/x\n[2] B — https://b.test/y\n[3] C — https://c.test/z"
+	if got := sourcesAfterSearch(t, turns); got != want {
 		t.Errorf("sources =\n%s\nwant\n%s", got, want)
 	}
 }

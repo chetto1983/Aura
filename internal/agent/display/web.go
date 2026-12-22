@@ -83,6 +83,45 @@ func normalizeFailedFetch(in PreviewInput, reg *Registry) (Payload, bool) {
 	return Payload{Type: KindSources, ToolCallID: in.ToolCallID, Sources: reg.Sources()}, true
 }
 
+// normalizeLongFetch clears the failure on the source a later web_fetch did read, when the page is
+// too long for its preview: the JSON arrives cut, or with a footer after it, and does not decode as
+// a web.Page. It returns ok=false when the preview is no page or the list does not change.
+func normalizeLongFetch(in PreviewInput, reg *Registry) (Payload, bool) {
+	var page web.Page
+	if json.Unmarshal([]byte(in.ResultPreview), &page) == nil {
+		return Payload{}, false
+	}
+	read := leadingURL(in.ResultPreview)
+	if read == "" || !reg.unread(read) {
+		return Payload{}, false
+	}
+	reg.markFetch(read, "")
+	return Payload{Type: KindSources, ToolCallID: in.ToolCallID, Sources: reg.Sources()}, true
+}
+
+// leadingURL reads "url" from the start of a web.Page whose JSON may be cut after it, or "".
+func leadingURL(preview string) string {
+	dec := json.NewDecoder(strings.NewReader(preview))
+	if open, err := dec.Token(); err != nil || open != json.Delim('{') {
+		return ""
+	}
+	for dec.More() {
+		key, err := dec.Token()
+		if err != nil {
+			return ""
+		}
+		var value any
+		if dec.Decode(&value) != nil {
+			return ""
+		}
+		if key == "url" {
+			address, _ := value.(string)
+			return address
+		}
+	}
+	return ""
+}
+
 // hostOf returns the lower-cased host of rawURL, or "" when it cannot be parsed
 // (the Domain field is a display hint, never a security decision).
 func hostOf(rawURL string) string {

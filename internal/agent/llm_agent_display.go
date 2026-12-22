@@ -1,8 +1,6 @@
 package agent
 
 import (
-	"slices"
-
 	"github.com/chetto1983/aura/internal/agent/display"
 	"github.com/chetto1983/aura/internal/llm"
 )
@@ -31,28 +29,24 @@ func (a *LlmAgent) deriveDisplay(in display.PreviewInput) (*display.Payload, boo
 }
 
 // seedSources lists again the sources this turn's earlier run found: an approval ends a run
-// and its answer starts another, which must go on with the same numbers. A new question ends
-// the history with a user message, so its list starts empty.
-func (a *LlmAgent) seedSources(hist []llm.Message) {
-	turn := hist
-	for i, m := range slices.Backward(hist) {
-		if m.Role == llm.RoleUser {
-			turn = hist[i+1:]
-			break
-		}
-	}
+// and its answer starts another, which must go on with the same numbers. A new question starts
+// its list empty (display.TurnSources).
+func (a *LlmAgent) seedSources(rows []llm.Message) {
+	turn := display.NewTurnSources()
 	calls := make(map[string]llm.ToolCall)
-	for i := range turn {
-		for _, call := range turn[i].ToolCalls {
+	for _, m := range rows {
+		turn = turn.After(m)
+		a.sources = turn.List
+		for _, call := range m.ToolCalls {
 			calls[call.ID] = call
 		}
-		call, ok := calls[turn[i].ToolCallID]
-		if turn[i].Role != llm.RoleTool || !ok {
+		call, ok := calls[m.ToolCallID]
+		if m.Role != llm.RoleTool || !ok {
 			continue
 		}
 		_, _ = a.deriveDisplay(display.PreviewInput{
 			ToolCallID: call.ID, ToolName: call.Function.Name,
-			Arguments: call.Function.Arguments, ResultPreview: PlainToolOutput(turn[i].Content),
+			Arguments: call.Function.Arguments, ResultPreview: PlainToolOutput(m.Content),
 		})
 	}
 }

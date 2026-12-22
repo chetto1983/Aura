@@ -69,7 +69,7 @@ func NewLlmAgent(cfg LlmAgentConfig) *LlmAgent {
 		sources:              display.NewRegistry(),
 		background:           cfg.BackgroundCalls,
 	}
-	agent.seedSources(hist)
+	agent.seedSources(cfg.SourceHistory)
 	return agent
 }
 
@@ -121,6 +121,10 @@ type LlmAgentConfig struct {
 	// answers wrongly (see internal/agent/tools/clock.go for the measurement).
 	Location  *time.Location
 	UserTurns []llm.Message
+	// SourceHistory is the conversation as its rows hold it, without the messages the runner
+	// composes (the memory block sits mid-turn on a resume): the turn's source list is rebuilt
+	// from it (seedSources). Nil starts from an empty list.
+	SourceHistory []llm.Message
 	// Classifier is the SHARED long-lived reasoning-tier classifier (anchors built
 	// once, reused across turns). Production injects this via the Runner so the
 	// static curated-anchor build is amortized rather than paid per turn.

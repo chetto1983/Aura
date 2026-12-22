@@ -105,7 +105,7 @@ type displaySnapshotToolCall struct {
 func projectDisplaySnapshotWithFacts(turns []conversations.DisplayTurn, conversationID string, facts []toolinvocations.Event, closed map[toolapprovals.CallKey]toolapprovals.Status) displaySnapshotEvent {
 	hist := conversations.DisplayMessages(turns)
 	raw := rawToolResults(hist, conversationID, facts)
-	displays := rederiveDisplaysWithFacts(hist, conversationID, facts, raw)
+	displays := rederiveDisplaysWithFacts(turns, conversationID, facts, raw)
 	views := replayMCPViews(hist, conversationID, facts)
 	outcomes := callOutcomes(hist, conversationID, facts)
 	recoveryResults := make(map[string]string)
@@ -296,34 +296,35 @@ func consumeAuraContextBlock(value, closeTag string) (string, bool) {
 	return after, true
 }
 
-// rederiveDisplaysWithFacts walks the persisted history in order and re-derives a display.Payload
-// per recognized tool-result turn. A RoleTool turn carries ToolCallID and, as Content, the
-// result the model read; the preview the live card was derived from is the ledger's raw
-// result when it holds this turn's, else that Content unframed (shownToolResult). It
-// returns the map keyed by tool_call_id. The registry restarts at each user message, as
-// the live one does: an answer cites the numbers its own turn listed (Pitfall 4 parity).
+// rederiveDisplaysWithFacts re-derives a display.Payload per recognized tool-result turn, keyed
+// by tool_call_id. A RoleTool turn carries ToolCallID and, as Content, the result the model read;
+// the preview the live card was derived from is the ledger's raw result when it holds this turn's,
+// else that Content unframed (shownToolResult). Each turn goes on from the source list of the one
+// it continues, so a branch numbers what its own run found and never what a sibling did
+// (display.TurnSources, Pitfall 4 parity). A turn whose parent is not drawn goes on from the turn
+// before it, as its message does.
 // facts are the thread's ledger rows, which supply the inputs a preview
 // alone does not carry; raw is rawToolResults over the same rows, built once per snapshot.
-func rederiveDisplaysWithFacts(hist []llm.Message, conversationID string, facts []toolinvocations.Event, raw map[string]string) map[string]*display.Payload {
-	reg := display.NewRegistry()
-	inputs := previewInputsByCallIDWithFacts(hist, conversationID, facts)
+func rederiveDisplaysWithFacts(turns []conversations.DisplayTurn, conversationID string, facts []toolinvocations.Event, raw map[string]string) map[string]*display.Payload {
+	inputs := previewInputsByCallIDWithFacts(conversations.DisplayMessages(turns), conversationID, facts)
 	out := make(map[string]*display.Payload)
-	for i := range hist {
-		m := &hist[i]
-		if m.Role == llm.RoleUser {
-			reg = display.NewRegistry()
+	last := display.NewTurnSources()
+	at := map[int]display.TurnSources{0: last}
+	for _, turn := range turns {
+		m := turn.Message
+		if parent, drawn := at[turn.ParentSeq]; drawn {
+			last = parent
 		}
-		if m.Role != llm.RoleTool || m.ToolCallID == "" {
-			continue
+		last = last.After(m)
+		if in, found := inputs[m.ToolCallID]; found && m.Role == llm.RoleTool && in.ToolName != "" {
+			last = last.Fork()
+			in.ResultPreview = shownToolResult(m, raw)
+			if p, ok := display.NormalizeToolPreview(in, last.List); ok {
+				out[m.ToolCallID] = &p
+			}
 		}
-		in, found := inputs[m.ToolCallID]
-		if !found || in.ToolName == "" {
-			continue
-		}
-		in.ResultPreview = shownToolResult(*m, raw)
-		if p, ok := display.NormalizeToolPreview(in, reg); ok {
-			payload := p
-			out[m.ToolCallID] = &payload
+		if turn.Seq > 0 {
+			at[turn.Seq] = last
 		}
 	}
 	return out

@@ -320,7 +320,7 @@ func (r *Runner) turnLocked(ctx context.Context, convID string, input turnInput)
 		turn := readTurnContext(history, input, cfg, assets.TurnAttachments(ctx))
 		tr.contextKey, tr.userText = turn.key, turn.text
 		la, ic, cancelAgent, err := r.buildAgent(
-			ctx, convID, requestID, agentHistory, r.turnReading(ctx, tr, turn), parked.approvedCalls(),
+			ctx, convID, requestID, agentHistory, withoutMemory(history, memory), r.turnReading(ctx, tr, turn), parked.approvedCalls(),
 		)
 		if err != nil {
 			r.persistAutoTitle(ctx, convID, conversations.FallbackTitle(input.titleSource()))
@@ -447,7 +447,8 @@ func (r *Runner) appendUserTurn(ctx context.Context, convID, content string) (in
 // duplicated. reading binds the dispatched user turn to memory and to its decision
 // sink (runner_turn_recall.go); the zero value is a run without a dispatched turn. approved are the
 // accepted calls of the parked turn the run continues, which it executes before its first model call.
-func (r *Runner) buildAgent(ctx context.Context, convID string, requestID uuid.UUID, history []llm.Message,
+// sourceRows are the rows the turn's source list is rebuilt from (agent.LlmAgentConfig.SourceHistory).
+func (r *Runner) buildAgent(ctx context.Context, convID string, requestID uuid.UUID, history, sourceRows []llm.Message,
 	reading agent.TurnReading, approved []tools.ApprovedCall,
 ) (*agent.LlmAgent, agent.InvocationContext, context.CancelFunc, error) {
 	runtime := r.llmSnapshot(ctx)
@@ -489,6 +490,7 @@ func (r *Runner) buildAgent(ctx context.Context, convID string, requestID uuid.U
 		TurnReading:       reading,
 		ParkApprovals:     r.toolApprovals != nil,
 		ApprovedCalls:     approved,
+		SourceHistory:     sourceRows,
 	})
 	ic := agent.InvocationContext{
 		Ctx:       boundedCtx,

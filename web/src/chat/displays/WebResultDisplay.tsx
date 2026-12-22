@@ -93,7 +93,7 @@ function ResultRow({ item, number }: ResultRowProps) {
           ) : null}
         </div>
         {about.length > 0 ? (
-          <p className="flex flex-wrap gap-x-2 text-[0.75rem] text-text-faint">
+          <p className="flex flex-wrap gap-x-2 text-[0.75rem] text-text-faint [overflow-wrap:anywhere]">
             {about.map((part) => (
               <span key={part}>{part}</span>
             ))}

@@ -35,8 +35,9 @@ type PreviewInput struct {
 //
 // Every other tool, an empty preview, an inline {error,…} preview, or malformed JSON
 // returns (Payload{}, false) so the caller keeps the raw escaped card (D-FALLBACK).
-// The registry is untouched by all of them but one: a failed web_fetch marks the
-// source it was reading as not read and returns the sources alone (KindSources).
+// The registry is untouched by all of them but two: a failed web_fetch marks the source it
+// was reading as not read, one that later read it whole clears the mark, and both return
+// the sources alone (KindSources).
 // Replay passes the same Arguments and preview, so replay D-FALLBACK == live D-FALLBACK still holds.
 func NormalizeToolPreview(in PreviewInput, reg *Registry) (Payload, bool) {
 	if in.ResultPreview == "" || reg == nil {
@@ -44,6 +45,9 @@ func NormalizeToolPreview(in PreviewInput, reg *Registry) (Payload, bool) {
 	}
 	if in.ToolName == "web_fetch" {
 		if p, ok := normalizeFailedFetch(in, reg); ok {
+			return p, true
+		}
+		if p, ok := normalizeLongFetch(in, reg); ok {
 			return p, true
 		}
 	}

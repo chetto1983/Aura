@@ -296,7 +296,7 @@ func (f *fakeConvStore) Compact(_ context.Context, id string, leafSeq int, cfg c
 // real loader injects as a user-role turn right after a leading system turn
 // (conversations.injectAlwaysBlock). Caller holds the lock.
 func (f *fakeConvStore) managedMessagesLocked(id string, cfg conversations.ContextConfig) []llm.Message {
-	out := f.messagesLocked(id)
+	out := withFakeMemory(f.messagesLocked(id), cfg.TransientContext)
 	if cfg.AlwaysBlock == "" {
 		return out
 	}
@@ -305,6 +305,22 @@ func (f *fakeConvStore) managedMessagesLocked(id string, cfg conversations.Conte
 		start = 1
 	}
 	return slices.Insert(out, start, llm.Message{Role: llm.RoleUser, Content: cfg.AlwaysBlock})
+}
+
+// withFakeMemory puts the memory block where conversations.injectTransientContext does: before the
+// last user message, or before the parked turn on a run that continues one.
+func withFakeMemory(msgs []llm.Message, memory *conversations.TransientContext) []llm.Message {
+	if memory == nil {
+		return msgs
+	}
+	at := len(msgs)
+	for i, m := range slices.Backward(msgs) {
+		if memory.BeforeParkedTurn && len(m.ToolCalls) > 0 || !memory.BeforeParkedTurn && m.Role == llm.RoleUser {
+			at = i
+			break
+		}
+	}
+	return slices.Insert(msgs, at, llm.Message{Role: llm.RoleUser, Content: memory.Content})
 }
 
 // messagesLocked rebuilds the loop messages from the persisted turns (the same

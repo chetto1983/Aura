@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/chetto1983/aura/internal/agent"
+	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/llm"
 )
 
@@ -47,4 +48,15 @@ func currentRoundModelHistory(history []llm.Message, visibleUserMsg, modelUserMs
 		}
 	}
 	return append(out, llm.Message{Role: llm.RoleUser, Content: *modelUserMsg})
+}
+
+// withoutMemory is history without the block the loader put in for this run: a user message
+// nobody wrote, which on a resume sits in the middle of the turn.
+func withoutMemory(history []llm.Message, memory *conversations.TransientContext) []llm.Message {
+	if memory == nil {
+		return history
+	}
+	return slices.DeleteFunc(slices.Clone(history), func(m llm.Message) bool {
+		return m.Role == llm.RoleUser && m.Content == memory.Content
+	})
 }

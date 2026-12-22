@@ -59,6 +59,12 @@ func (r *Registry) markFetch(rawURL, failure string) bool {
 	return ok
 }
 
+// unread reports whether rawURL is listed with a fetch that failed.
+func (r *Registry) unread(rawURL string) bool {
+	idx, ok := r.byURL[normalizeURL(rawURL)]
+	return ok && r.items[idx].Unread != ""
+}
+
 // Sources returns the accumulated registry entries in stable Index order (a copy
 // so the caller cannot mutate the registry's backing slice).
 func (r *Registry) Sources() []Source {

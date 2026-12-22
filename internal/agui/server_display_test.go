@@ -80,7 +80,7 @@ func TestPreviewInputsByCallIDPreservesArgumentsAndResult(t *testing.T) {
 		t.Fatalf("tool result preview lost: %+v", in)
 	}
 	live, liveOK := display.NormalizeToolPreview(in, display.NewRegistry())
-	replay := rederiveDisplaysWithFacts(hist, "", nil, nil)["with-args"]
+	replay := rederiveDisplaysWithFacts(linearTurns(hist), "", nil, nil)["with-args"]
 	if !liveOK || replay == nil {
 		t.Fatalf("display missing: live=%v replay=%+v", liveOK, replay)
 	}
@@ -179,7 +179,7 @@ func TestReplayNumbersEachTurnFromOne(t *testing.T) {
 	hist = append(hist, llm.Message{Role: llm.RoleAssistant, Content: "It is so [2]."}, user("second"))
 	hist = append(hist, webSearchTurn("c2", []web.Result{{Title: "C", URL: "https://c.test/z"}})...)
 
-	got := rederiveDisplaysWithFacts(hist, "", nil, nil)["c2"]
+	got := rederiveDisplaysWithFacts(linearTurns(hist), "", nil, nil)["c2"]
 	if got == nil || len(got.Sources) != 1 || got.Sources[0].Index != 1 || got.Sources[0].Title != "C" {
 		t.Fatalf("second question's sources = %+v, want C alone, numbered 1", got)
 	}
@@ -195,7 +195,7 @@ func TestRederiveDisplaysSharedRegistryStableRefIDs(t *testing.T) {
 		{Title: "B", URL: "https://b.test/y"},
 	})...)
 
-	displays := rederiveDisplaysWithFacts(hist, "", nil, nil)
+	displays := rederiveDisplaysWithFacts(linearTurns(hist), "", nil, nil)
 	d1, d2 := displays["c1"], displays["c2"]
 	if d1 == nil || d2 == nil {
 		t.Fatalf("missing re-derived displays: c1=%v c2=%v", d1, d2)

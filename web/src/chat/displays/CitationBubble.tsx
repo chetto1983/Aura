@@ -138,7 +138,7 @@ export function CitationBubble({ number, source }: CitationBubbleProps) {
           )}
         </div>
         {source.snippet !== undefined && source.snippet.length > 0 ? (
-          <p className="line-clamp-3 text-[0.75rem] leading-snug text-text-muted">
+          <p className="line-clamp-3 text-[0.75rem] leading-snug text-text-muted [overflow-wrap:anywhere]">
             {source.snippet}
           </p>
         ) : null}
