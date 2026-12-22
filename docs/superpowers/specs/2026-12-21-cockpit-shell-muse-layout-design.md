@@ -6,7 +6,8 @@ Date: 2026-12-21. Status: draft.
   - four were settled as my calls, marked "builder check" in the text;
   - one was a correction: the cards move through a new slot in `ThreadViewport`.
 - **Approved:** by the operator on 2026-12-21 ("va bene").
-- **Plan 1:** `docs/superpowers/plans/2026-12-21-aura-panel-and-cards-in-thread.md`.
+- **Plan 1:** `docs/superpowers/plans/2026-12-21-aura-panel-and-cards-in-thread.md`. Its tasks are built and checked on the VM (2026-12-22); the final review and the push follow.
+- **Next, before Plan 2:** the compact cards (operator, 2026-12-22), see the plan outline.
 
 ## Why
 
@@ -391,6 +392,22 @@ Each plan is pushed before the next one starts.
    - The thread scrolls to a new card.
    - The 2026-10-28 phone case (buttons below the clip) is re-checked at 390px.
    - VM: a long mail card on desktop and at phone width, all of it readable, buttons reachable.
+
+**Next: compact cards** (operator, 2026-12-22: "usa pure anche per le tool card, tutto più compatto").
+It gets its own spec and plan, and lands before Plan 2. It lifts this spec's non-goal of not
+redesigning the cards.
+- **Scope:** the approval card and the tool-call cards in the thread, both more compact.
+- **Source of the layout:** assistant-ui's `elements-approval-card`, tried next to ours on
+  2026-12-22 with the same 24-line mail: 565 px tall, with line breaks added, against our 971 px.
+  Part of the difference is its smaller text and fewer choices.
+- **Taken:** a plain title, and each value beside its name.
+- **Kept from ours:** the three scopes, Rifiuta, Annulla esecuzione, 44 px buttons and the
+  value's line breaks. The stock element has only Deny and two of the scopes.
+- **Not taken:** `elements-elicitation-form` (no date or number inputs, no countdown),
+  `elements-option-list` for approvals (one click commits), and `elements-scroll-anchor` (a timed
+  demo).
+- **Still to try:** the registry's tool-call elements (`elements-tool-call`,
+  `elements-tool-group`, `elements-tool-timeline`, `elements-run-activity`) against our tool cards.
 
 **Plan 2: rail and quiet list.**
 1. Measure the shadcn `sidebar` in the cockpit and settle the breakpoint table.

@@ -4391,6 +4391,26 @@ This does not establish:
   `javascript_required`;
 - a challenge inside the browser: none appeared, so the handoff path ran nowhere.
 
+**2026-12-22: the right slot's base is the Aura panel, and approval cards live in the thread.**
+Measured on the lab VM on 2026-12-21 and 2026-12-22, in the operator's cockpit
+(`docs/superpowers/verification/2026-12-21-aura-panel.md`):
+- **Base tenant.** On a desktop the slot opens with the panel. An artifact list or viewer
+  replaces it and closes back to it. Collapsing it survives a reload. Below 64rem it does not
+  open by itself.
+- **No bell.** What waits for the person is in the panel's Da decidere. Tool approvals and
+  WhatsApp message drafts from other conversations were seen there, each approval titled in its
+  tool's own words. The panel's head counts them next to Aura's presence.
+- **Cards in the thread.** A pending card is read at full height in the conversation's own
+  scroll. A 24-line mail showed every line, and the card opened at its top in a new chat and
+  after a reload.
+
+This does not establish:
+- a real phone: narrow widths were measured in an iframe, and one of two loads at 390 px opened
+  220 px past the card's top, unexplained;
+- another identity's panel in the browser: isolation rests on the two-identity integration tests;
+- a mark outside a collapsed panel for a decision waiting in another conversation: there is none
+  until the conversation list gets its amber dots.
+
 ## 13. MCP integrations
 
 The bridge uses the official MCP SDK and namespaced registration. Curation of Aura-owned

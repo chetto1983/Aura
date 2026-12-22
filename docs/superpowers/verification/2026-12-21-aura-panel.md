@@ -157,3 +157,38 @@ Spec: `docs/superpowers/specs/2026-12-21-cockpit-shell-muse-layout-design.md`.
 - **A real narrow window or a phone.** The narrow window was an iframe, not a real narrow window or a phone.
 - **Two tabs.** Collapsing is not synchronised between tabs. The hook never listened to the storage event.
 - **An auto-open while collapsed.** It shows its tenant and closes back to collapsed; this was not driven live.
+
+## Task 4: cards inside the thread (2026-12-21 and 2026-12-22)
+
+**Build.**
+- Commits:
+  - `6f24693a4`: the cards move into the thread's scroll;
+  - `6854b5d50`: a search hit keeps the view when a card arrives;
+  - `b8100bf5c`: the arguments lose their own scroll box;
+  - `f4cdf0bd5`: a thread opens at its pending card's top.
+- Deployed three times with `scripts/lab_vm_deploy.sh aura`: `aura:lab-6854b5d50`, `aura:lab-b8100bf5c`, `aura:lab-f4cdf0bd5`. `aura-migrate` exited 0 and the container was healthy each time.
+- Driven through the operator's signed-in cockpit at `https://192.168.101.158/`, with Claude in Chrome, desktop window. Test case: a mail to the operator's own address with a 24-line body.
+
+**What the live runs found, and fixed before closing.**
+1. **The arguments had a second scrollbar.** On `6854b5d50` their box was 310 px tall for 573 px of text, and it was scrolled to its end, so the recipient, the subject and lines 1-10 were hidden. On `b8100bf5c` there is no inner scroll and all 24 lines show.
+2. **A card taller than the thread opened at its bottom.**
+   - assistant-ui's follow-the-bottom ran after the card's own scroll. `b8100bf5c` fixed it for a card arriving in an existing conversation: the card's top was at the thread's top, and a trace of every scroll write showed nothing after it.
+   - Two cases still failed there: the first reply of a new chat (top at -325 px) and a reload with the card pending (top at -473 px).
+   - On `f4cdf0bd5` both opened with the card's top at 0 px. The card was 971 px tall.
+
+**What was seen.**
+1. The card is the last thing in the thread, above the composer, which no longer covers it. Its buttons can be clicked.
+2. At 390 px, in an iframe on the same origin, "Rifiuta" is reached by scrolling the thread.
+
+**Cards the agent decided:** four `mail__send_message` approvals to the operator's own address, all declined, nothing sent. Their subjects:
+- `[aura-misura] scheda lunga`;
+- `[aura-misura] scheda intera`;
+- `[aura-misura] scheda intera 2`;
+- `[aura-misura] apertura scheda`.
+
+**What this does not prove.**
+- **The 390 px opening, every time.** The first of two loads on `f4cdf0bd5` measured the card's top at -220 px, and its hit test on "Rifiuta" failed. The second load measured 1 px and the button was hit. The first was not explained or reproduced.
+- **An existing conversation on the last build.** That case was measured on `b8100bf5c`, not again on `f4cdf0bd5`.
+- **A search hit with a card arriving late.** Only unit tests cover it.
+- **A real phone,** several cards pending at once, and an MCP form in the thread.
+- **The Playwright suite.** It runs in CI after the push.
