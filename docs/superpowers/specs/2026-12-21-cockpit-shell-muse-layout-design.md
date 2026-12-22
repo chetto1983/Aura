@@ -427,6 +427,21 @@ redesigning the cards.
   - **Not measured:** a live run, a reasoning span inside the line, a refused, held or
     interrupted call, and the typed displays our rows open.
 
+- **Several approvals at once** (operator, 2026-12-22: three parallel calls draw three full cards in
+  a row, "non è semplice capire"; shape approved the same day). Each parked call has a card of its
+  own (`2026-11-27-unified-tool-approval-design.md`), and `ThreadApprovalCards` draws them all in full.
+  - One card holds them: a title with the count, and one line per call with its title, recipient and
+    state.
+  - One call is open at a time, with all its values. Deciding it opens the next, and clicking a line
+    opens that one.
+  - Each call is decided on its own values. There is no "approve all": nobody accepts what they
+    have not seen. "Rifiuta tutte" is left out until asked for.
+  - A single call shows no list.
+  - **Hermes** (`fe8f6d84f0`, `apps/desktop/src/components/assistant-ui/tool/approval.tsx`): a card
+    stack, one request at a time with its position and total. Aura takes that and keeps the whole
+    list in view.
+  - **VM:** three parallel mails to the operator's own address, decided one by one.
+
 **Plan 2: rail and quiet list.**
 1. Measure the shadcn `sidebar` in the cockpit and settle the breakpoint table.
 2. The rail and the ≡ menu, and the header row removed.
