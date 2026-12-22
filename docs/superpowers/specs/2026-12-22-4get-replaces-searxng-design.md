@@ -1,7 +1,8 @@
 # 4get replaces SearXNG behind web_search: design (2026-12-22)
 
 Status: approved by the operator on 2026-12-22, with approach 1 below and Parallel as plan B. The
-soak (step 0) comes first; superpowers:writing-plans only if it passes.
+soak (step 0) was to come before any code. The same day the operator decided not to wait ("se funziona
+già meglio di quello attuale lo metterei"): it now runs beside the work and gates only SearXNG's removal.
 
 ## Intent
 
@@ -82,7 +83,11 @@ Read in the image's source or seen in its answers.
 - **An unknown filter value is ignored in silence**, for example country `xx`.
 - **Period filters differ.** DuckDuckGo: `newer=YYYY-MM-DD` for web, `date=d|w|m` for news. Startpage:
   `time=d|w|m|y`. Brave news has none.
-- **`site:` works** on web searches with both engines. On DuckDuckGo news it returned nothing.
+- **`site:` belongs to Startpage.** A query holding `:`, `"`, `@` or the word "email" makes 4get read
+  DuckDuckGo's plain HTML page (`scraper/ddg.php`, `web()`), which gave a CAPTCHA to 8 of 13 such
+  queries, while ordinary queries beside them kept answering. Startpage took 24 of these
+  queries, 3 at a time, and every `site:` result was on its site. On DuckDuckGo news `site:` returned
+  nothing. All measured on the VM on 2026-12-22.
 - **`date` is Unix seconds**, or null.
 - **`MAX_SEARCHES = 100` applies only with `BOT_PROTECTION=1`**, which is off by default.
 
@@ -140,11 +145,12 @@ the cockpit's result card do not change shape. `FOURGET_URL` replaces `SEARXNG_U
 | Search | First | Fallback |
 |---|---|---|
 | general | DuckDuckGo | Startpage |
+| general, with `domains` or a query holding `:`, `"`, `@` or "email" | Startpage | DuckDuckGo |
 | news | DuckDuckGo news | Brave news |
-| news with `domains` | DuckDuckGo web with `site:` and the period | Startpage web, same filters |
+| news with `domains` | Startpage web with `site:` and the period | DuckDuckGo web, same filters |
 
 - The fallback runs when the first engine fails, not when it answers with no results. Both share the
-  existing `AURA_WEB_SEARCH_TIMEOUT_SEC` deadline.
+  existing `AURA_WEB_SEARCH_TIMEOUT_SEC` deadline, and the first engine gets at most half of it.
 - If both fail, the model reads `web_search_unavailable`. It is not cached.
 - Results with no host are dropped, whatever the engine.
 - When a period is asked for on news, results outside it or with no date are dropped in Go, because
@@ -164,12 +170,13 @@ The updater does not use `--remove-orphans`, so it gets one idempotent step that
 decoded 4get answer, results or engine error, and fails when 4get is unreachable or not JSON. When an
 answer has an `npt`, the test also checks that it names the engine asked for.
 
-## Step 0: soak on the lab VM, before any code
+## Step 0: soak on the lab VM
 
 4get alone, in a throwaway container on the VM, for 72 hours. Nothing in Aura changes. A script sends:
 
-- every hour: 4 general and 2 news queries to DuckDuckGo, 1 to Startpage, 1 to Brave news, 1 to
-  Parallel (outside 4get, to know what plan B is worth);
+- every hour: 3 general and 2 news queries to DuckDuckGo, 1 plain and 1 `site:` or quoted query to
+  Startpage, 1 to Brave news, 1 to Parallel (outside 4get, to know what plan B is worth). The first
+  round, before the CAPTCHA finding, had 4 general queries and no `site:` one;
 - every 8 hours: a burst of 12 general queries to DuckDuckGo, 3 at a time.
 
 That is about 250 queries a day. The 72 hours are 72 hourly rounds that ran: a round missed because the
@@ -177,22 +184,21 @@ VM was off is made up, not counted as a failure. An answer with no usable link c
 It passes when all of these hold:
 
 - DuckDuckGo answers at least 95% of the queries, general and news counted separately;
-- Startpage and Brave news each answer at least 90%;
+- Startpage answers at least 95%, now that it comes first for some searches, and Brave news at least 90%;
 - DuckDuckGo is never out for more than one hour.
 
-Parallel has no threshold. If the soak fails, the result goes to the operator with plan B and approaches
-2 and 3 reopened, and no code is written.
+Parallel has no threshold. If the soak fails, SearXNG stays, and the result goes to the operator with
+plan B and approaches 2 and 3 reopened.
 
 ## Acceptance
 
-On the lab VM, through the real agent, after a few days with SearXNG still installed but unused:
+On the lab VM, through the real agent, with SearXNG still installed but unused:
 
 - the ten queries above, asked in chat, give on-topic answers with links that open;
 - a last-week news question cites only articles from that week;
 - with 4get stopped, the agent says search is unavailable and does not say nothing was found.
 
-SearXNG is removed in the plan's last task, after this. The plan is pushed once, at the end, so no
-appliance changes before then.
+SearXNG is removed in the plan's last task, after this and the soak. The plan is pushed once, at the end.
 
 ## Risks
 
@@ -209,5 +215,4 @@ appliance changes before then.
 
 ## Left to the plan
 
-File layout in `internal/web`, the language table, the healthcheck command, and a check that
-DuckDuckGo web accepts `site:` and `newer` together: each was tested alone.
+File layout in `internal/web`, the language table and the healthcheck command.
