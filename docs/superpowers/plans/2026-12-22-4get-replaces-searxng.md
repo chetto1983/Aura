@@ -233,19 +233,19 @@ Reason rule: `engines_unresponsive` when at least one engine answered with a 4ge
 - Consumes: Task 1's `fourget` service.
 - Produces: `retire_searxng` in `deploy/aura-update-consent.sh`, called after `retire_pim`.
 
-- [ ] **Step 1: Record the soak.** Add `soak.py report` to the verification file, amend `prd.md` §12 with
+- [x] **Step 1: Record the soak.** Add `soak.py report` to the verification file, amend `prd.md` §12 with
   the numbers, commit.
 
-- [ ] **Step 2: Write the failing tests.**
+- [x] **Step 2: Write the failing tests.**
   - `TestSearxngIsRetired`: `compose.yaml`, `.env.example`, `scripts/install.sh`,
     `scripts/install_env.sh` and `.goreleaser.yaml` contain no `searxng` in any case.
   - `aura_update_searxng_retire_test.sh`, on `aura_update_pim_retire_test.sh`'s docker stub: with
     `aura-searxng` and its image present, both go; with neither, docker removes nothing; when docker
     refuses, the function still returns 0 and logs it.
 
-- [ ] **Step 3: Run them and see them fail.**
+- [x] **Step 3: Run them and see them fail.**
 
-- [ ] **Step 4: Remove SearXNG** from the files above. `retire_searxng` removes the container
+- [x] **Step 4: Remove SearXNG** from the files above. `retire_searxng` removes the container
   `aura-searxng` and the images of `ghcr.io/searxng/searxng` and `searxng/searxng`; it has no volume to
   name. It shares `pim_remove`, renamed `retired_remove`. Add its stub wherever a test script stubs
   `retire_pim`. An appliance's leftover `SEARXNG_SECRET` stays in its `.env`.
@@ -255,14 +255,14 @@ Reason rule: `engines_unresponsive` when at least one engine answered with a 4ge
   Task 1. Check first that no other session holds `web/src` or `internal/webui/dist`, then rebuild from
   `D:\Aura\web`.
 
-- [ ] **Step 6: Run the touched tests**: the two new ones, the updater's three stub scripts, the
+- [x] **Step 6: Run the touched tests**: the two new ones, the updater's three stub scripts, the
   artifact tests in `cmd/aura`, `internal/stackhealth`, and vitest on the touched spec file. Then
   `git grep -il searxng`: only history (`docs/`, `CHANGELOG.md`, `prd.md`, `.planning/`), the spike skill
   sources and the retirement step itself may remain.
 
-- [ ] **Step 7: Commit** by pathspec: `Remove SearXNG`.
+- [x] **Step 7: Commit** by pathspec: `Remove SearXNG`.
 
-- [ ] **Step 8: E2E on the lab VM.** Deploy, run `retire_searxng` as the updater would, check that
+- [x] **Step 8: E2E on the lab VM.** Deploy, run `retire_searxng` as the updater would, check that
   `aura-searxng` is gone and one search still answers. Remove the soak: crontab line, container
   `spike-4get`, `~/spike-4get`. Update the verification file.
 

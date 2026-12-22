@@ -37,3 +37,29 @@ Seen on the way:
 
 **Not proven:** the second engine answering live, which only the unit tests show; DuckDuckGo over days,
 which the soak measures (2 rounds by then, no failure); an appliance; Telegram.
+
+## Task 2: SearXNG removed (2026-12-22)
+
+Commits `5877e7cdf` and `a7df2ae4f`. The operator dropped the 72-round soak as a gate; it was stopped after 3
+of 72 hourly rounds, with 39 of 39 calls answered:
+
+| Engine | Page | Answered | Median | Slowest |
+|---|---|---|---|---|
+| DuckDuckGo | general | 22 of 22 | 0.91 s | 2.35 s |
+| DuckDuckGo | news | 6 of 6 | 0.58 s | 0.66 s |
+| Startpage | general | 5 of 5 | 0.98 s | 1.04 s |
+| Brave | news | 3 of 3 | 0.72 s | 0.72 s |
+| two DuckDuckGo calls at once | general | 3 of 3 | 1.26 s | 1.50 s |
+
+- **The updater's own `retire_searxng`,** sourced from `deploy/aura-update-consent.sh` at `a7df2ae4f` and run
+  as root on the lab VM: `aura-searxng` and its one image are gone, no other container or image is. A second
+  run does and prints nothing. The disk went from 92% to 91%.
+- **With SearXNG gone,** on `aura:lab-82aed878a`, a general search and last week's news on ansa.it answered from
+  inside the container.
+- **The soak is gone too:** its container, its files and its crontab line.
+- **The independent review** walked through an existing appliance's next update by reading the scripts. Search
+  is down from aura's restart until 4get's image, about 57 MB, is pulled; the next tick retries a failed pull.
+  It found the empty news answer that `a7df2ae4f` corrects.
+
+**Not proven:** a whole update on an appliance, from the pull to `retire_searxng`: only its script tests and the
+function itself ran. DuckDuckGo over days: three hours were measured.
