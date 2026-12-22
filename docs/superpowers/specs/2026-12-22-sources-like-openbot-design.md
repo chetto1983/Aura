@@ -1,6 +1,7 @@
 # Web sources in the chat, the way OpenBot shows them: design (2026-12-22)
 
-Status: draft for the operator's approval. "La ui delle fonti è da rifare", then, asked where the sources
+Status: approved by the operator on 2026-12-22, then corrected the same day while the plan was being
+written (see "Correction"). "La ui delle fonti è da rifare", then, asked where the sources
 should go, "come openbot" (operator, 2026-12-22).
 
 ## Intent
@@ -16,8 +17,27 @@ Seen on the lab VM on 2026-12-22, on an answer built from seven searches:
   window empty.
 - Every row says "Consultata". Aura had opened none of those pages. The label can say nothing else for a
   web source: no server code ever marks one as cited (`internal/agent/display/web.go` passes `false`).
-- A `[5]` in the answer opens the same window on a Metadata tab, not the page.
+- A `[5]` in the answer is plain text: it opens nothing. Only the numbers inside a search step or a page
+  read are buttons, and they open the window on a Metadata tab, not the page.
+- A page Aura read that has its own `[1]` footnotes shows them as Aura's source 1, a different page.
 - A page Aura could not open carries the reason (`unread`), and no component shows it.
+
+## Correction (2026-12-22)
+
+The approved text said the answer's `[n]` already showed a preview card "as today". It does not:
+`rehypeCitations` is applied only to a page read (`DocumentDisplay`), never to the answer. What the
+operator approved does not change; the work does, because the numbers must first be right:
+
+- **Numbers after a reload.** Live, sources are numbered from 1 at each question. On a reload the server
+  numbers them across the whole chat (`rederiveDisplaysWithFacts`), so the second answer's `[1]` would
+  open the first answer's page.
+- **Numbers after an approval.** A run resumed after a card starts its numbering again at 1, with the
+  turn's earlier sources forgotten.
+- **Pages that could not be opened.** The failure is recorded, but it leaves the server only if another
+  web call follows it.
+
+How often it matters, on the lab VM, counts only: of 7 answers that used the web in the last 60 days, 4
+carry `[n]`. It does not say how often the numbers were the right ones.
 
 ## Prior art
 
@@ -61,9 +81,10 @@ An opened `web_search` step:
   the cockpit's language); at most four lines of excerpt; the citation number. Five results, then
   "Mostra altri N" / "Mostra meno" instead of pages. The thumbnail stays when there is one. The relevance
   meter goes: nothing sends a score since 4get.
-- **Citation `[n]` in the answer.** Hover, focus or tap shows the preview card, as today. The card's title
-  becomes the link to the page. The number itself no longer opens anything else, so a tap on a phone shows
-  the preview first. The "Citata / Consultata" badge goes. When Aura tried to open the page and could not,
+- **Citation `[n]` in the answer.** The number becomes a button. Hover, a tap or Enter shows a preview card
+  whose title is the link to the page, so a tap on a phone shows the preview first. A number inside code
+  stays text, and so does one that matches no source. Inside a page Aura read, `[n]` is the page's own
+  text and is never a button. The "Citata / Consultata" badge goes. When Aura tried to open the page and could not,
   the card says "Aura non è riuscita ad aprire questa pagina".
 - **A source with no address** (a document passage) keeps the preview, with no link.
 - **Removed.** The "Fonti (N)" button, the window with its Table, Metadata and Configuration tabs, its
