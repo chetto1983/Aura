@@ -448,6 +448,11 @@ export function ExternalStoreChat({
                 historyReady={
                   historyReadiness.threadId === threadId && historyReadiness.status === 'ready'
                 }
+                cardsPending={
+                  threadApprovals.isPending ||
+                  messageDrafts.isPending ||
+                  elicitations.items.some(isPendingQuestion)
+                }
               >
                 <AuiIf condition={(s) => s.thread.isEmpty}>
                   <div className="grid h-full place-items-center py-8 text-center">

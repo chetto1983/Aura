@@ -64,10 +64,21 @@ function viewport(
   {
     historyReady = true,
     drawn = MESSAGES,
-  }: { historyReady?: boolean; drawn?: readonly ThreadMessageLike[] } = {},
+    cardsPending = false,
+  }: {
+    historyReady?: boolean;
+    drawn?: readonly ThreadMessageLike[];
+    cardsPending?: boolean;
+  } = {},
 ) {
   return (
-    <ThreadViewport className="" openAt={openAt} messages={MESSAGES} historyReady={historyReady}>
+    <ThreadViewport
+      className=""
+      openAt={openAt}
+      messages={MESSAGES}
+      historyReady={historyReady}
+      cardsPending={cardsPending}
+    >
       {drawn.map((message) => (
         <div key={message.id} data-message-id={message.id} />
       ))}
@@ -130,9 +141,24 @@ function HoldProbe() {
 }
 
 describe('ThreadViewport', () => {
+  // The run is parked behind the card, and assistant-ui's follow-the-bottom would take the
+  // reader past the card's top; the initial and thread-switch jumps stay on.
+  it('stops following the bottom while a card waits, and follows again when none does', () => {
+    const { rerender } = render(viewport(undefined, { cardsPending: true }));
+    expect(pinning()).toEqual(['false', 'true', 'true']);
+    rerender(viewport(undefined));
+    expect(pinning()).toEqual(DEFAULT);
+  });
+
   it('tells what it draws whether a search hit holds the view, until a run starts', () => {
     render(
-      <ThreadViewport className="" openAt={hit(3)} messages={MESSAGES} historyReady>
+      <ThreadViewport
+        className=""
+        openAt={hit(3)}
+        messages={MESSAGES}
+        historyReady
+        cardsPending={false}
+      >
         <div data-message-id="msg-3" />
         <HoldProbe />
       </ThreadViewport>,

@@ -15,6 +15,8 @@ interface ThreadViewportProps {
   readonly messages: readonly ThreadMessageLike[];
   /** This thread's history has loaded. */
   readonly historyReady: boolean;
+  /** A card waits for the operator: the run is parked, so nothing below it should be followed. */
+  readonly cardsPending: boolean;
   readonly children: ReactNode;
 }
 
@@ -28,6 +30,7 @@ export function ThreadViewport({
   openAt,
   messages,
   historyReady,
+  cardsPending,
   children,
 }: ThreadViewportProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -75,13 +78,16 @@ export function ThreadViewport({
 
   return (
     <ThreadPrimitive.Viewport
+      // With a card pending autoScroll is off: its follow-the-bottom runs on the resize the card's
+      // arrival causes (followGrowth, @assistant-ui/store thread-viewport-auto-scroll) and would
+      // undo the card's own scroll to its top.
       // A new viewport for every hit: assistant-ui can still owe a jump to the bottom from
       // an earlier thread (one that never overflowed never settles it), and it takes that
       // jump on the next content resize whatever autoScroll says. A fresh one owes nothing.
       key={openAt?.nonce ?? 0}
       ref={viewportRef}
       className={className}
-      autoScroll={!holding}
+      autoScroll={!holding && !cardsPending}
       scrollToBottomOnInitialize={!holding}
       scrollToBottomOnThreadSwitch={!holding}
     >

@@ -207,6 +207,20 @@ describe('ThreadApprovalCards active-thread presentation', () => {
       scrollIntoView.mockRestore();
     });
 
+    it('lands a card taller than the thread with its top at the thread top', () => {
+      vi.stubGlobal('fetch', stubResolve([]));
+      const { viewport, wrap, restore } = inThread(false);
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        const [top, bottom] = this === viewport ? [0, 100] : [300, 900];
+        return { top, bottom } as DOMRect;
+      });
+      render(wrap(<ThreadApprovalCards approvals={[one]} />));
+      expect(viewport.scrollTop).toBe(300);
+      restore();
+    });
+
     it('leaves a card already in view where it is', () => {
       vi.stubGlobal('fetch', stubResolve([]));
       const { viewport, wrap, restore } = inThread(false);

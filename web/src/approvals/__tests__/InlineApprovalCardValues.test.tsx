@@ -54,14 +54,13 @@ describe('InlineApprovalCard values', () => {
     expect(container.querySelector('img')).toBeNull();
   });
 
-  // A long body scrolls inside its own box, so the card's buttons stay in reach; the box holds the
+  // A long body shows whole, with no box or scrollbar of its own (the thread scrolls); it holds the
   // arguments exactly as the gateway wrote them, as selectable text, and what was left out follows.
-  it('scrolls the arguments in a box of their own', () => {
+  it('shows the arguments whole, as selectable text', () => {
     const { container, getByTestId } = renderCard();
     const box = getByTestId('approval-args');
     expect(box.textContent).toBe(ARGS);
-    expect(box.className).toMatch(/max-h-80/);
-    expect(box.className).toMatch(/overflow-y-auto/);
+    expect(box.className).not.toMatch(/max-h-|overflow-/);
     expect(box.className).toMatch(/select-text/);
     expect(container.querySelector('[id$="-question"]')?.textContent).toContain(
       `${ARGS}… 3 more characters not shown`,

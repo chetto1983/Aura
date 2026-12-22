@@ -39,15 +39,16 @@ import { Textarea } from '@/components/ui/textarea';
 
 type CardState = 'pending' | 'answered' | 'declined' | 'cancelled';
 
-// The gateway card's arguments can run to a long mail body: they scroll in a box of their own, so
-// the card's buttons stay in reach, and stay selectable as text.
+// The gateway card's arguments can run to a long mail body: they show whole, as selectable text,
+// and the thread scrolls to reach the card's buttons. A box of their own hid lines and the
+// recipient behind a second scrollbar, and an approval must show what it approves.
 function approvalDescription(approval: Approval, t: TFunction): ReactNode {
   const parts = gatewayQuestionParts(approval, t);
   if (!parts) return approvalQuestion(approval, t);
   return (
     <>
       {parts.head}
-      <span data-testid="approval-args" className="block max-h-80 overflow-y-auto select-text">
+      <span data-testid="approval-args" className="block select-text">
         {parts.args}
       </span>
       {parts.tail}
