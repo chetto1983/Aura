@@ -125,7 +125,7 @@ export function rowTone(row: ActivityRow): RowTone {
   return 'neutral';
 }
 
-function present(text: string | undefined): text is string {
+export function present(text: string | undefined): text is string {
   return text !== undefined && text !== '';
 }
 

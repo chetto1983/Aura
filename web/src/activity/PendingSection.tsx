@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { approvalQuestion } from '../approvals/approvalQuestion';
 import { CONVERSATIONS_KEY, type Conversation } from '../conversations/useConversations';
 import { Entry, Section } from './ActivityParts';
-import { approvalTitle, TONE_LED } from './activityWords';
+import { approvalTitle, present, TONE_LED } from './activityWords';
 import { usePendingDecisions, type PendingDecision } from './usePendingDecisions';
 
 // Da decidere: every approval, question and message draft waiting for the person, each linked to
@@ -48,9 +48,7 @@ export function PendingSection() {
   const titleFor = (item: PendingDecision): string => {
     if (item.kind === 'approval') {
       const { approval } = item;
-      return approval.title !== undefined && approval.title !== ''
-        ? approvalTitle(approval, t)
-        : approvalQuestion(approval, t);
+      return present(approval.title) ? approvalTitle(approval, t) : approvalQuestion(approval, t);
     }
     const recipient = item.draft.arguments.recipient;
     return typeof recipient === 'string' && recipient.trim() !== ''

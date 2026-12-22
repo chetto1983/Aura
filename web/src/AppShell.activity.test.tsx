@@ -35,6 +35,9 @@ vi.mock('./conversations/useConversations', () => ({
 }));
 vi.mock('./approvals/ThreadApprovalCards', () => ({ ThreadApprovalCards: () => null }));
 vi.mock('./conversations/ConversationSidebar', () => ({ ConversationSidebar: () => null }));
+vi.mock('./governance/GovernanceWorkspace', () => ({
+  default: () => <div data-testid="governance" />,
+}));
 vi.mock('./chat/RuntimeFooter', () => ({ RuntimeFooter: () => null }));
 vi.mock('./shell/BottomDock', () => ({
   BottomDock: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -129,6 +132,29 @@ describe('AppShell — Aura at the head of the Activity panel', () => {
       expect(presences()[0]).toHaveAttribute('data-state', 'idle');
     });
     expect(presences()[0]).toHaveAttribute('data-variant', 'panel');
+  });
+
+  it('is not stored as collapsed when its link to every task is followed', async () => {
+    renderShell(true);
+    await screen.findByTestId('chat-lane');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'See all activity' }));
+    await screen.findByTestId('governance');
+    expect(localStorage.getItem('aura.shell.side-panel')).toBeNull();
+  });
+
+  it('closes the drawer below lg when its link to every task is followed', async () => {
+    renderShell(false);
+    await screen.findByTestId('chat-lane');
+    fireEvent.click(await screen.findByRole('button', { name: 'Activity' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Activity' });
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'See all activity' }));
+
+    await screen.findByTestId('governance');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Activity' })).toBeNull();
+    });
   });
 
   it('shows it in the drawer below lg too', async () => {

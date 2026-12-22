@@ -19,7 +19,9 @@
   justify-self: center;
 }
 
+/* One line of text-[0.75rem] leading-tight, held also by the empty line of the header's space. */
 .aura-presence__line {
+  min-block-size: 0.9375rem;
   grid-column: 1 / -1;
   grid-row: 2;
   justify-self: center;

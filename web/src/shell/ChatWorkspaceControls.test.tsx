@@ -113,6 +113,7 @@ describe('ChatWorkspaceControls', () => {
     expect(space).toHaveLength(2);
     expect(space[0]?.className).toBe('aura-presence__disc');
     expect(space[0]?.getAttribute('aria-hidden')).toBe('true');
+    expect(space[1]?.className).toBe('aura-presence__line');
   });
 
   it('has no footprint placeholder while the disc shows, whose box has the placeholder’s class', () => {

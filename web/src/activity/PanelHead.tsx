@@ -17,11 +17,10 @@ export function PanelHead({ onClose }: { readonly onClose: () => void }) {
       <h2 className="col-start-2 row-start-1 font-display text-[1.125rem] font-semibold text-text">
         {t('activity.title')}
       </h2>
-      {count > 0 ? (
-        <p aria-live="polite" className="col-start-2 row-start-2 text-[0.8125rem] text-text-muted">
-          {t('activity.pendingCount', { count })}
-        </p>
-      ) : null}
+      {/* Always mounted: a screen reader misses a live region inserted already filled. */}
+      <p aria-live="polite" className="col-start-2 row-start-2 text-[0.8125rem] text-text-muted">
+        {count > 0 ? t('activity.pendingCount', { count }) : null}
+      </p>
       <Button
         type="button"
         variant="ghost"

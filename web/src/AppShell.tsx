@@ -141,7 +141,7 @@ export function AppShell() {
   // base, the list, a worker, the browser or an artifact), desktop/mobile, the persisted choice,
   // and the dynamic panel IDs.
   const side = useSidePanel(surfaces, CHAT_SHELL_PANEL_IDS, activeThreadId, packPinsIntoComposer);
-  const { autoOpen, close: closeSidePanel, open: openSide } = side;
+  const { autoOpen, close: closeSidePanel, open: openSide, isDesktop: sideIsDesktop } = side;
   // Handlers get a click event; `close` would read it as its `intent`.
   const closeSide = useCallback(() => {
     closeSidePanel();
@@ -156,9 +156,10 @@ export function AppShell() {
     openSide({ kind: 'list' });
   }, [openSide]);
   const openGovernance = useCallback(() => {
-    closeSidePanel();
+    // A desktop's panel leaves with the chat; closing it would store it as collapsed by the person.
+    if (!sideIsDesktop) closeSidePanel();
     setSurface('governance');
-  }, [closeSidePanel, setSurface]);
+  }, [closeSidePanel, setSurface, sideIsDesktop]);
 
   // 37F plan 14: useSharePanel owns the share modal's open/closed state (not persisted, no
   // desktop/mobile split — see useSharePanel.ts). Plan 37F-15 (below) mounts the actual

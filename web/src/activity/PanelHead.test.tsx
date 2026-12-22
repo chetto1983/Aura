@@ -58,13 +58,23 @@ describe('PanelHead', () => {
     expect(line).toHaveAttribute('aria-live', 'polite');
   });
 
-  it('has no count line when nothing waits', async () => {
+  it('has an empty count line when nothing waits', async () => {
     const fetchMock = serve(snapshot());
     renderHead();
     await vi.waitFor(() => {
       expect(fetchMock).toHaveBeenCalled();
     });
     expect(screen.queryByText(/ti aspett/)).toBeNull();
+    expect(document.querySelector('p[aria-live]')).toBeEmptyDOMElement();
+  });
+
+  // A screen reader misses a live region that is inserted already filled.
+  it('fills the live region that was there before the count', async () => {
+    serve(snapshot(), { approvals: [approval(0)] });
+    renderHead();
+    const region = document.querySelector('p[aria-live]');
+    expect(region).toBeEmptyDOMElement();
+    expect(await screen.findByText('1 decisione ti aspetta')).toBe(region);
   });
 
   it('seats the state line in the text column beside the disc, not under it', () => {
