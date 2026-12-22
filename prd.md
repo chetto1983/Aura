@@ -4431,7 +4431,13 @@ runs only when the first fails. A result with no host is dropped, and so is a ne
 the period asked for or with no date. When both fail, the search is `web_search_unavailable`.
 SearXNG left the stack the same day, on the operator's word, without waiting for the 72-round soak
 that was to gate it: 2 rounds had run, and all 30 searches had answered. An update removes its
-container and images from an appliance (`retire_searxng`). Its `.env` keys stay there, read by nothing.
+container and images from an appliance (`retire_searxng`). `SEARXNG_SECRET` stays in the `.env`: an
+earlier `compose.yaml`, put back by hand or by an older image, fails every command without it.
+
+When the period drops every article the engine found, the search is `web_search_unavailable`
+(`nothing_dated_in_period`), not an empty list, and it is not cached. The review of the change found it:
+4get reads DuckDuckGo's HTML page for a query with a domain and gives its results no date, so with
+Startpage refusing, "last week's news from ansa.it" read as "nothing found".
 
 This does not establish:
 - that DuckDuckGo keeps answering 4get for days: it suspended SearXNG after a few queries on

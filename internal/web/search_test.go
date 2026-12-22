@@ -256,6 +256,38 @@ func TestSearch_NewsKeepsOnlyThePeriod(t *testing.T) {
 	}
 }
 
+// DuckDuckGo's HTML page, the second engine of a news search on a domain, dates nothing, and Brave
+// ignores the period: what they found is dropped, and "nothing found" would be false.
+func TestSearch_NewsNotDatedInsideThePeriodIsNotAnEmptyAnswer(t *testing.T) {
+	old := time.Now().AddDate(0, 0, -20).Unix()
+	for name, tc := range map[string]struct {
+		engines map[string]http.HandlerFunc
+		domains []string
+		asked   string
+	}{
+		"undated, on a domain": {map[string]http.HandlerFunc{"startpage": failing(captcha), "ddg": answering(nil, hit("https://ansa.it/1", nil))},
+			[]string{"ansa.it"}, "startpage,ddg,startpage,ddg"},
+		"all too old": {map[string]http.HandlerFunc{"ddg": failing(captcha), "brave": answering(nil, hit("https://n.it/20", old))},
+			nil, "ddg,brave,ddg,brave"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, f := searchClient(t, tc.engines)
+			for range 2 {
+				_, err := c.Search(context.Background(), SearchParams{Query: "q", Category: "news", TimeRange: "week", Domains: tc.domains})
+				assertWebErr(t, err, CodeSearchUnavailable, ReasonNothingDated)
+			}
+			if f.asked() != tc.asked {
+				t.Errorf("the failure was cached: asked %q", f.asked())
+			}
+		})
+	}
+	// An article on another site is no news of the period either way.
+	c, _ := searchClient(t, map[string]http.HandlerFunc{"startpage": answering(nil, hit("https://other.it/1", nil))})
+	if res := mustSearch(t, c, SearchParams{Query: "q", Category: "news", TimeRange: "week", Domains: []string{"ansa.it"}}); len(res) != 0 {
+		t.Errorf("results = %+v", res)
+	}
+}
+
 func TestSearch_NewsWithoutPeriodKeepsUndated(t *testing.T) {
 	c, _ := searchClient(t, map[string]http.HandlerFunc{"ddg": answering(nil, hit("https://n.it/undated", nil))})
 	if got := urlsOf(mustSearch(t, c, SearchParams{Query: "q", Category: "news"})); got != "https://n.it/undated" {

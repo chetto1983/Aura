@@ -80,7 +80,10 @@ func (c *Client) Search(ctx context.Context, params SearchParams) ([]Result, err
 		return nil, &WebError{Code: CodeSearchUnavailable, Reason: ReasonSearchUnreachable, Message: "search backend unavailable"}
 	}
 
-	results := mapResults(found, engine, params, now)
+	results, undated := mapResults(found, engine, params, now)
+	if len(results) == 0 && undated > 0 {
+		return nil, &WebError{Code: CodeSearchUnavailable, Reason: ReasonNothingDated, Message: "articles were found but none could be dated inside the period, so this is not an empty result; search again without the period, or retry later"}
+	}
 	if b, mErr := json.Marshal(results); mErr == nil {
 		c.cache.set(key, b, searchCacheTTL)
 	}
@@ -114,17 +117,22 @@ func (c *Client) askInTurn(ctx context.Context, pair [2]route) ([]fourgetResult,
 }
 
 // mapResults keeps what the search asked for: a link web_fetch can open, on a requested domain
-// (D-13, fewer results rather than an off-domain one) and, for news, inside the period.
-func mapResults(found []fourgetResult, engine string, params SearchParams, now time.Time) []Result {
+// (D-13, fewer results rather than an off-domain one) and, for news, inside the period. undated
+// counts what only the period left out.
+func mapResults(found []fourgetResult, engine string, params SearchParams, now time.Time) (out []Result, undated int) {
 	var oldest time.Time
 	if period, ok := periods[params.TimeRange]; ok && params.Category == "news" {
 		// A day of slack: engines round relative dates ("7 days ago").
 		oldest = now.AddDate(0, 0, -period.days-1)
 	}
-	out := make([]Result, 0, len(found))
+	out = make([]Result, 0, len(found))
 	for _, f := range found {
 		published := f.published()
-		if hostname(f.URL) == "" || !domainAllowed(f.URL, params.Domains) || published.Before(oldest) {
+		if hostname(f.URL) == "" || !domainAllowed(f.URL, params.Domains) {
+			continue
+		}
+		if published.Before(oldest) {
+			undated++
 			continue
 		}
 		r := Result{Title: f.Title, URL: f.URL, Snippet: f.Description}
@@ -140,7 +148,7 @@ func mapResults(found []fourgetResult, engine string, params SearchParams, now t
 			break
 		}
 	}
-	return out
+	return out, undated
 }
 
 // siteRewrite turns the hostname-only domain set into a `site:a OR site:b` clause,

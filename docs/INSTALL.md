@@ -199,6 +199,11 @@ docker compose pull
 docker compose up -d
 ```
 
+These two commands keep the `compose.yaml` already on disk. A release that adds or removes a service
+needs the installer run again first. An install from before 22 December 2026 is one of them: without the
+new `compose.yaml`, web searches answer that search is not configured. After the installer, remove the
+old search service with `docker rm -f aura-searxng`.
+
 ## Backups
 
 Postgres dumps and hourly ArcadeDB archives run on their own; see

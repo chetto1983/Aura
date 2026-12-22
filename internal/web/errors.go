@@ -41,9 +41,12 @@ const (
 	// ReasonEnginesUnresponsive is 4get answering that the engines did not (a CAPTCHA, a
 	// refusal): "nothing found" would be false.
 	ReasonEnginesUnresponsive = "engines_unresponsive"
-	ReasonPrivateOrMetadata   = "private_or_metadata_target"
-	ReasonRedirectToBlocked   = "redirect_to_blocked_target"
-	ReasonInvalidTarget       = "invalid_target"
+	// ReasonNothingDated is a news search whose engine found articles, none of them dated inside
+	// the period: the second engines do not date them, or ignore the period.
+	ReasonNothingDated      = "nothing_dated_in_period"
+	ReasonPrivateOrMetadata = "private_or_metadata_target"
+	ReasonRedirectToBlocked = "redirect_to_blocked_target"
+	ReasonInvalidTarget     = "invalid_target"
 	// ReasonPeerResetStream is the peer tearing down an established HTTP/2 stream
 	// (RST_STREAM, typically INTERNAL_ERROR) after TLS completed and the request
 	// headers were sent — the shape a WAF uses to refuse a client it dislikes

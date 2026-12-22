@@ -169,7 +169,8 @@ retire_pim() {
 }
 
 # SearXNG left the stack on 2026-12-22, 4get answering web_search. It kept no volume. Its files
-# under INSTALL_DIR/searxng and its .env keys stay, read by nothing. Delete it with retire_pim.
+# under INSTALL_DIR/searxng stay, read by nothing. SEARXNG_SECRET stays in .env on purpose, so it is
+# not in RETIRED_ENV_KEYS: every compose.yaml before that day fails without it. Delete it with retire_pim.
 retire_searxng() { retired_service searxng aura-searxng searxng/searxng; }
 
 # retired_service <what> <container> <repository> removes a retired service's container, then

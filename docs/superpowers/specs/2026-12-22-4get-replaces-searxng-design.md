@@ -205,7 +205,9 @@ SearXNG is removed in the plan's last task, after this and the soak. The plan is
 
 - **4get can stop working without notice.** It gets through by presenting itself as Firefox, down to
   the TLS handshake, to sites that try to refuse automated queries. The fallback covers one engine
-  failing, not 4get breaking. The way back is a revert of the plan's commits.
+  failing, not 4get breaking. The way back is a revert of the plan's commits, plus one line in
+  `scripts/appliance_posture.sh` that generates `SEARXNG_SECRET`: a machine installed after them has no
+  such key, and the old `compose.yaml` fails every command without it.
 - **Third-party image.** `luuul/4get` is the image 4get's own docs and compose file use. It is
   published on Docker Hub, which limits anonymous pulls, and runs Apache's parent process as root. The
   digest pin fixes what runs, and Trivy scans it weekly. Building it ourselves is possible and is not
