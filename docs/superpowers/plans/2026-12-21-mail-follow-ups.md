@@ -222,7 +222,7 @@ through `mountCaller`), telebot inline buttons.
 - **No confirmation (operator, 2026-12-22).** The tool's description tells the model to follow at once when exactly one mail matches, saying which, and to ask only when several do.
 - **From Task 1's review, in this commit:** `followLine` prints Aura's own fields first and the mail's text last; the isolation test also reads and writes A's row under B's identity without the `identity_id` predicate; the comments in `cmd/aura` that still name `mailalert.Caller` or `mailalert.ErrNotConfigured`; the `ChangedAt` comment; a draft is refused by `ReadAnchor`; a sent mail with no To and some Cc awaits the first Cc.
 
-- [ ] **Step 1: Failing tests.**
+- [x] **Step 1: Failing tests.**
   - `TestSinceMarksOwnAndOthers` (reader): fixtures for `all` and `sent` pages; a row from an identity address → Own; a row read from Sent with a From not in the list (an alias) → Own; a row from someone in a non-inbox folder → not Own (Review Focus 1, 2).
   - `TestTickTellsAReply`: open row, a newer message from someone else in the thread → state answered, `line_at` = that message, notice `«[aura-misura] attesa 1»: ha scritto Ada Rossi.` (sender's display name when Gofer gives one, else the address).
   - `TestSinceSkipsDrafts`: a `draft: true` row of the thread is in no answer.
@@ -240,15 +240,15 @@ through `mountCaller`), telebot inline buttons.
   - `TestMailFollowHandlerTellsAndOffers` (handlers): a fake Watch → `job.Tell` gets the notice and a framed record; a failing Tick is a quiet error (`SuppressSchedulerNotification`), as `MailAlertHandler`.
   - `TestMailFollowKindIsAnIdentityKind` and the integration `TestOneMailFollowTaskPerIdentity` (the unique index refuses a second live task).
 
-- [ ] **Step 2: Run them** (`-run 'TestSince|TestTick|TestMailFollow|TestOneMailFollow'` on `./internal/mailfollow/ ./internal/cron/...`) → FAIL.
+- [x] **Step 2: Run them** (`-run 'TestSince|TestTick|TestMailFollow|TestOneMailFollow'` on `./internal/mailfollow/ ./internal/cron/...`) → FAIL.
 
-- [ ] **Step 3: Implement** `OwnAddresses`, `Since`, `Watch.Tick` (for each open row: read the account once per tick, keep the row's thread, act on the newest non-own message newer than `line_at`; then prune), the handler on `MailAlertHandler`'s shape, the kind in every touch point listed above, and the registration in `serve_dispatch.go`. Buttons on the reply notice come in Task 3.
+- [x] **Step 3: Implement** `OwnAddresses`, `Since`, `Watch.Tick` (for each open row: read the account once per tick, keep the row's thread, act on the newest non-own message newer than `line_at`; then prune), the handler on `MailAlertHandler`'s shape, the kind in every touch point listed above, and the registration in `serve_dispatch.go`. Buttons on the reply notice come in Task 3.
 
-- [ ] **Step 4: Run the tests** of Step 2, plus the integration tests under `db_integration` → PASS.
+- [x] **Step 4: Run the tests** of Step 2, plus the integration tests under `db_integration` → PASS.
 
-- [ ] **Step 5: Commit**: "Tell the person when someone writes in a followed conversation".
+- [x] **Step 5: Commit**: "Tell the person when someone writes in a followed conversation".
 
-- [ ] **Step 6: VM E2E.**
+- [x] **Step 6: VM E2E.**
   1. Deploy. Follow `[aura-misura] attesa 1` again (Task 1's mail).
   2. Every address of a connected account is the person's own, so a reply from the Microsoft account is not told: check that first. Then send `[aura-misura] attesa 1b` to an address that does not exist and follow it: the mail server's "not delivered" answer lands in the same conversation from an address that is not the person's. Within 10 minutes the Telegram thread shows the reply notice, and the cockpit's "cosa stai seguendo?" shows it answered.
   3. Record in the verification file how long one tick took (`agent_job_runs` duration) with the operator's accounts: over 30 seconds opens the Gofer `thread_id` filter as its own fork task.
@@ -269,6 +269,10 @@ through `mountCaller`), telebot inline buttons.
   - `func AnswerData(id int64, a Action) string` → `"mf|42|r"`; `func ParseAnswer(data string) (id int64, a Action, ok bool)` (strict, as `mailalert.ParseAnswer`).
   - `func (s *Store) Answer(ctx context.Context, identityID string, id int64, a Action, now time.Time, loc *time.Location) (Follow, error)`: drop → dropped; later → open with `AddWorkdays(now, 3, loc)`; continue → open, deadline unchanged, or `AddWorkdays(now, 3, loc)` when it has passed; prepare → no state change, returns the row. A row not in the state the action needs → `ErrUnknown`.
   - Callback unique `"aura_follow"`; `Deps.MailFollows interface { Answer(ctx context.Context, identityID string, id int64, a mailfollow.Action) (mailfollow.Follow, error) }` (cmd/aura binds now and zone).
+
+**Rulings before the task (2026-12-22, from Task 2's re-review and VM run):**
+- An own message reopens an expired follow-up only when the Sent folders hold it, never by its From alone: a draft with a second copy is not always told by its folder.
+- The tool's description says for now that no notice comes at the deadline: this task replaces that sentence.
 
 - [ ] **Step 1: Failing tests.**
   - `TestNoticeAtWaitsForWorkingHours`: Fri 20:30 → Mon 09:00; Sat 12:00 → Mon 09:00; Tue 08:10 → Tue 09:00; Tue 14:00 → Tue 14:00; Tue 19:00 → Wed 09:00 (zone Europe/Rome).
