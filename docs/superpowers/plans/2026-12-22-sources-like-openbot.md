@@ -81,7 +81,7 @@ Deleted in Task 2: `SourceExplorerContext.tsx`, `SourceExplorerSheet.tsx`, `sour
 - TS: `turnSources(messages: readonly TurnMessage[], index: number): readonly DisplaySource[]` (a stable
   reference); `AnswerText()`; `CitationBubble({ number, source })`; `DisplaySource.unread?: string`.
 
-- [ ] **Step 1: Write the failing Go tests.**
+- [x] **Step 1: Write the failing Go tests.**
   - `display.TestAFailedFetchOfAListedSourceCarriesTheSources`: after a search listing `https://rs.test/a`,
     a `web_fetch` preview `{"error":"http_error","status_code":403}` returns `ok`, `Type == KindSources`,
     no `Document`, and `Sources[0].Unread == "http_error status 403"`. This replaces the "keeps its raw
@@ -94,18 +94,18 @@ Deleted in Task 2: `SourceExplorerContext.tsx`, `SourceExplorerSheet.tsx`, `sour
     call, framed tool result (A, B). After a new search (C), `a.sources.RenderSourceList()` lists
     `[1] A`, `[2] B`, `[3] C`. With `UserTurns` ending in a user message, the list starts empty.
 
-- [ ] **Step 2: Run them.** From WSL:
+- [x] **Step 2: Run them.** From WSL:
   `go test -race -count=1 -run 'AFailedFetch|ReplayNumbers|ReplayKeeps|AResumedRun' ./internal/agent/display/ ./internal/agui/ ./internal/agent/`.
   Expected: FAIL on the assertions, or on the undefined `KindSources`.
 
-- [ ] **Step 3: Implement.** `rederiveDisplaysWithFacts` replaces `reg` at each `llm.RoleUser` message;
+- [x] **Step 3: Implement.** `rederiveDisplaysWithFacts` replaces `reg` at each `llm.RoleUser` message;
   correct its comment, which claims parity it did not have. `seedSources` runs in `NewLlmAgent`: for each
   tool result after the last user message, `display.NormalizeToolPreview` with the call's name, arguments
   and `PlainToolOutput(content)`.
 
-- [ ] **Step 4: Run them again.** Expected: `ok` for the three packages.
+- [x] **Step 4: Run them again.** Expected: `ok` for the three packages.
 
-- [ ] **Step 5: Write the failing web tests.**
+- [x] **Step 5: Write the failing web tests.**
   - `answerSources.test.ts`: the last list of the turn wins and carries `unread`; the list spans the turn's
     messages (a replayed turn is one message per model call); a list from before the user's message is
     never used; two calls on the same messages return the same reference.
@@ -116,21 +116,21 @@ Deleted in Task 2: `SourceExplorerContext.tsx`, `SourceExplorerSheet.tsx`, `sour
     a missing address give no link; no "Cited" or "Consulted" text.
   - `DocumentDisplay.test.tsx`: a page's own `[1]` stays text even with a source 1.
 
-- [ ] **Step 6: Run them.** From `D:\Aura\web`: `npx vitest run` on the four spec files. Expected: FAIL.
+- [x] **Step 6: Run them.** From `D:\Aura\web`: `npx vitest run` on the four spec files. Expected: FAIL.
 
-- [ ] **Step 7: Implement.** `AnswerText` is a top-level component, passed as `Text` to
+- [x] **Step 7: Implement.** `AnswerText` is a top-level component, passed as `Text` to
   `MessagePrimitive.Parts`: the inline arrow used today remounts the text at each render.
   `rehypeCitations` skips text whose parent is `code`. `DocumentDisplay` loses the citation plugin and its
   `span` renderer. `CitationBubble` loses `onOpenSource`, the badge and the `cited` colours; the step rows
   keep using it until Task 2. New key `citation.unread`; `citation.cited` and `citation.consulted` go.
 
-- [ ] **Step 8: Run them again**, with `ToolGroup`, `DisplayRouter` and `WebResultDisplay` specs. Expected:
+- [x] **Step 8: Run them again**, with `ToolGroup`, `DisplayRouter` and `WebResultDisplay` specs. Expected:
   PASS. In `web/e2e/displays.spec.ts` the citation test clicks `[1]` in the answer and expects the link.
   Then, at the same time: `npm run lint`, `npm run typecheck`, `npm run knip`. Then `npm run build`.
 
-- [ ] **Step 9: Commit** by pathspec: "Open a cited page from its number in the answer".
+- [x] **Step 9: Commit** by pathspec: "Open a cited page from its number in the answer".
 
-- [ ] **Step 10: Lab VM.** `bash scripts/lab_vm_deploy.sh aura`, then in the operator's Chrome, on
+- [x] **Step 10: Lab VM.** `bash scripts/lab_vm_deploy.sh aura`, then in the operator's Chrome, on
   `[aura-misura]` chats:
   - a web question whose answer has `[n]`: card, title, right page;
   - a second web question in that chat, then a reload: the second answer's `[1]` opens its own page;
