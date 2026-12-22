@@ -265,22 +265,27 @@ through `mountCaller`), telebot inline buttons.
 - Consumes: Task 2's `Watch`, `Outcome`, `Button`; Task 1's `Transition`, `AddWorkdays`, `NoticeAt`.
 - Produces:
   - `func NoticeAt(deadline time.Time, loc *time.Location) time.Time` in `workdays.go` (moved here from Task 1: until the deadline branch calls it, the dead-code gate refuses it).
-  - `type Action byte` with `ActionPrepare = 's'`, `ActionDrop = 'n'`, `ActionLater = 'r'`, `ActionContinue = 'k'`.
+  - `type Action byte` with `ActionDrop = 'n'`, `ActionLater = 'r'`, `ActionContinue = 'k'`.
   - `func AnswerData(id int64, a Action) string` → `"mf|42|r"`; `func ParseAnswer(data string) (id int64, a Action, ok bool)` (strict, as `mailalert.ParseAnswer`).
-  - `func (s *Store) Answer(ctx context.Context, identityID string, id int64, a Action, now time.Time, loc *time.Location) (Follow, error)`: drop → dropped; later → open with `AddWorkdays(now, 3, loc)`; continue → open, deadline unchanged, or `AddWorkdays(now, 3, loc)` when it has passed; prepare → no state change, returns the row. A row not in the state the action needs → `ErrUnknown`.
+  - `func (s *Store) Answer(ctx context.Context, identityID string, id int64, a Action, now time.Time, loc *time.Location) (Follow, error)`: drop → dropped; later → open with `AddWorkdays(now, 3, loc)`; continue → open, deadline unchanged, or `AddWorkdays(now, 3, loc)` when it has passed. A row not in the state the action needs → `ErrUnknown`.
   - Callback unique `"aura_follow"`; `Deps.MailFollows interface { Answer(ctx context.Context, identityID string, id int64, a mailfollow.Action) (mailfollow.Follow, error) }` (cmd/aura binds now and zone).
 
 **Rulings before the task (2026-12-22, from Task 2's re-review and VM run):**
 - An own message reopens an expired follow-up only when the Sent folders hold it, never by its From alone: a draft with a second copy is not always told by its folder.
 - The tool's description says for now that no notice comes at the deadline: this task replaces that sentence.
+- **A non-delivery answer is not a reply (operator, 2026-12-22: "va bene").** The first live notice read "ha scritto Mail Delivery Subsystem". A message whose sender's local part is `mailer-daemon` or `postmaster`, or starts with `microsoftexchange` (case ignored), is a delivery report: the notice is `«{subject}»: non risulta consegnata.`, with "Continua a seguirla". "Non risulta" because the same senders also report a delay the server is still retrying. The row goes to a new state `undelivered` (migration, the CHECK widened), so neither the list nor the panel calls it answered; it is closed like `answered`: same prune, "continua" and following again reopen it. When the same read holds a person's message and a report, the person's message wins: it is a reply.
+- **Expired rows are watched too.** A reply that comes after "nessuna risposta", late or synced late, moves `expired` to `answered` and is told like any other; the person's own later message in Sent reopens the row in silence. So the sweep reads the accounts of open and expired rows, and its line rules hold for both.
+- **"Prepara il sollecito" is not offered before it works.** This task offers "Non serve più" and "Rimandami tra 3 giorni"; Task 4 adds the third button first in the row. The sentence for a person without Telegram names all three: typed, the model already does it with its own tools.
+- A deadline and a reply in the same tick: the reply wins. A deadline is judged only on an account read without error in that tick.
 
 - [ ] **Step 1: Failing tests.**
   - `TestNoticeAtWaitsForWorkingHours`: Fri 20:30 → Mon 09:00; Sat 12:00 → Mon 09:00; Tue 08:10 → Tue 09:00; Tue 14:00 → Tue 14:00; Tue 19:00 → Wed 09:00 (zone Europe/Rome).
-  - `TestTickTellsAPassedDeadline`: open row, deadline passed and `NoticeAt` reached, no reply → expired, notice `«[aura-misura] attesa 2»: nessuna risposta da {counterpart} entro ven 26 dic.`, buttons "Prepara il sollecito", "Non serve più", "Rimandami tra 3 giorni" with `AnswerData`.
+  - `TestTickTellsAPassedDeadline`: open row, deadline passed and `NoticeAt` reached, no reply → expired, notice `«[aura-misura] attesa 2»: nessuna risposta da {counterpart} entro ven 26 dic.`, buttons "Non serve più", "Rimandami tra 3 giorni" with `AnswerData`.
   - `TestTickWaitsForWorkingHours`: deadline passed on Saturday → no notice until Monday 09:00.
   - `TestTickDoesNotExpireAnUnreadableAccount` (Review Focus 3).
   - `TestReplyNoticeOffersContinue`: the reply notice carries "Continua a seguirla".
   - `TestTickReopensAfterOwnReminder`: expired row, an own message newer than `line_at` → open, deadline = 3 working days after it, `line_at` moved, no notice.
+  - `TestTickTellsAnUndeliveredMail` (each of the three senders; a report and a person's reply in one read → the reply), `TestTickTellsAReplyAfterTheDeadline`, `TestTickIgnoresADraftOfTheReminder` (own From, not in Sent → still expired).
   - `TestAnswerDataFitsTelegram`: `fitsCallback("aura_follow", AnswerData(math.MaxInt64, ActionLater))` is true.
   - `TestParseAnswerRejectsForgedData` ("mf|x|r", "mf|1|z", "ma|1|y", "").
   - `TestAnswerTwiceChangesOnce` (integration, Review Focus 4): later then later again on an expired row → the second is `ErrUnknown`; drop after drop likewise.
@@ -289,11 +294,11 @@ through `mountCaller`), telebot inline buttons.
 
 - [ ] **Step 2: Run them** → FAIL.
 
-- [ ] **Step 3: Implement** the tool description's sentence that a deadline passed outside Monday-Friday 9:00-19:00 is told at 9:00 of the next working day (Task 1's VM run: Aura promised a notice by Friday 23:59), the deadline branch of `Tick`, `answer.go`, the callback on `onAlertFeedback`'s shape (`requireLinkedCallback`, `scopeTurnToIdentity`, toast, keyboard kept), its registration next to `alertCallbackUnique` and its wiring. "Prepara il sollecito" answers with a toast only in this task ("Arriva in un prossimo passo") — Task 4 gives it its turn.
+- [ ] **Step 3: Implement** the tool description's sentence that a deadline passed outside Monday-Friday 9:00-19:00 is told at 9:00 of the next working day (Task 1's VM run: Aura promised a notice by Friday 23:59), the deadline branch of `Tick`, `answer.go`, the callback on `onAlertFeedback`'s shape (`requireLinkedCallback`, `scopeTurnToIdentity`, toast, keyboard kept), its registration next to `alertCallbackUnique` and its wiring.
 
 - [ ] **Step 4: Run the tests** → PASS. **Step 5: Commit**: "Tell a passed deadline and answer its buttons".
 
-- [ ] **Step 6: VM E2E.** Follow a sent `[aura-misura] attesa 2` with a deadline a few minutes ahead inside working hours (or note that the run happens outside them and set the deadline into the next window). The deadline notice reaches Telegram with the three buttons; "Rimandami tra 3 giorni" moves it (seen in "cosa stai seguendo?"); pressing it again gets "Non più disponibile"; "Non serve più" on another drops it. Record, delete the mails, **stop for the operator.**
+- [ ] **Step 6: VM E2E.** Follow a sent `[aura-misura] attesa 2` with a deadline a few minutes ahead inside working hours (or note that the run happens outside them and set the deadline into the next window). The deadline notice reaches Telegram with its two buttons; "Rimandami tra 3 giorni" moves it (seen in "cosa stai seguendo?"); pressing it again gets "Non più disponibile"; "Non serve più" on another drops it. Record, delete the mails, **stop for the operator.**
 
 ### Task 4: "Prepara il sollecito"
 
@@ -304,6 +309,7 @@ Risky (Telegram turn path and the approval card): the implementer and the review
 - Test: `internal/channels/telegram/follow_feedback_test.go`, `internal/agent/tools/mail_follow_test.go`
 
 **Interfaces:**
+- Adds: `ActionPrepare = 's'`, its button first in the deadline notice's row, and its case in `Answer` (no state change, returns the row).
 - Consumes: Task 3's callback and `Answer`; the Telegram path a typed message takes (`bot_dispatch_turn.go`, `handleTurn` / `scopeTurnToIdentity`) — the implementer reads it and calls it with a synthesised text, never a parallel turn runner.
 - Produces: `func prepareReminderText(id int64) string` → `"Prepara il sollecito per la conversazione seguita n. 42."`
 
@@ -338,7 +344,7 @@ session before touching `web/src/activity/`.
 - Produces:
   - `GET /api/mail-follows` → `[{id, state, counterpart, subject, deadline, changed_at, conversation_id}]`: open rows, expired rows, and answered rows changed in the last 3 days; scoped with `scopedCtx` like `handleListPendingMessageDrafts`.
   - `POST /api/mail-follows/{id}/answer` body `{"action":"drop"|"later"|"continue"}` → the row, or 409 with `{"error":"Non più disponibile"}` on `mailfollow.ErrUnknown`. No `prepare` action on the server: the web handles it.
-  - Web: `type MailFollow`, `useMailFollows(): UseQueryResult<readonly MailFollow[]>` (refetch every 60 s, as the Activity snapshot: the panel is the right slot's base on a desktop, so it loads on every page), `useAnswerFollow()`; `PendingDecision` gains `{ readonly kind: 'follow'; readonly follow: MailFollow }` for expired rows, which therefore count in PanelHead's "N decisioni ti aspettano" line, on purpose (an expired follow-up waits for a choice); its row keeps PendingSection's shape (the shared formatter in `activityWords.ts`, the conversation title as second line); `WaitingSection` ("Aura aspetta") lists open rows, then answered ones marked "ha risposto".
+  - Web: `type MailFollow`, `useMailFollows(): UseQueryResult<readonly MailFollow[]>` (refetch every 60 s, as the Activity snapshot: the panel is the right slot's base on a desktop, so it loads on every page), `useAnswerFollow()`; `PendingDecision` gains `{ readonly kind: 'follow'; readonly follow: MailFollow }` for expired rows, which therefore count in PanelHead's "N decisioni ti aspettano" line, on purpose (an expired follow-up waits for a choice); its row keeps PendingSection's shape (the shared formatter in `activityWords.ts`, the conversation title as second line); `WaitingSection` ("Aura aspetta") lists open rows, then answered ones marked "ha risposto" and undelivered ones marked "non consegnata".
 
 - [ ] **Step 1: Failing tests.**
   - `TestListFollowsIsTheCallersOnly` and `TestAnswerFollowConflictIsNotAvailable` (agui).
