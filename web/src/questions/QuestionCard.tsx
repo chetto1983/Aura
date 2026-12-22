@@ -13,9 +13,16 @@ export type QuestionVariant = 'default' | 'destructive';
 export interface QuestionCardProps {
   readonly titleId: string;
   readonly title: ReactNode;
+  /** Small and muted, under the title. */
+  readonly caption?: ReactNode;
   readonly description?: ReactNode;
+  /** The element that describes the card: the description, or one among the children. */
   readonly descriptionId?: string;
   readonly icon?: ReactNode;
+  /** In the top corner, away from the answers. */
+  readonly action?: ReactNode;
+  /** A smaller title and tighter paddings: the approval card. */
+  readonly compact?: boolean;
   /** Above the step label: the MCP form's server chip, tool name and countdown. */
   readonly header?: ReactNode;
   readonly step?: { readonly current: number; readonly total: number };
@@ -29,9 +36,12 @@ export interface QuestionCardProps {
 export function QuestionCard({
   titleId,
   title,
+  caption,
   description,
   descriptionId,
   icon,
+  action,
+  compact = false,
   header,
   step,
   variant = 'default',
@@ -41,18 +51,18 @@ export function QuestionCard({
   children,
 }: QuestionCardProps) {
   const { t } = useTranslation();
-  const described = description !== undefined && descriptionId !== undefined;
   return (
     <div
       role="form"
       aria-labelledby={titleId}
-      {...(described ? { 'aria-describedby': descriptionId } : {})}
+      {...(descriptionId !== undefined ? { 'aria-describedby': descriptionId } : {})}
       data-slot="card"
       data-variant={variant}
       tabIndex={-1}
       {...dataAttributes}
       className={cn(
-        'flex w-full flex-col gap-4 rounded-2xl border bg-surface-2 p-5 text-text shadow-xs',
+        'flex w-full flex-col rounded-2xl border bg-surface-2 text-text shadow-xs',
+        compact ? 'gap-2 p-3' : 'gap-4 p-5',
         'motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300',
         variant === 'destructive' ? 'border-danger/60' : 'border-accent/40',
       )}
@@ -67,11 +77,25 @@ export function QuestionCard({
         </div>
       ) : null}
       <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          {icon}
-          <h2 id={titleId} className="text-lg leading-tight font-semibold">
-            {title}
-          </h2>
+        <div className="flex flex-wrap items-center gap-x-2">
+          <div className="flex min-w-0 grow basis-40 items-center gap-2">
+            {icon}
+            <div className="min-w-0">
+              <h2
+                id={titleId}
+                className={cn(
+                  'leading-tight font-semibold wrap-anywhere',
+                  compact ? 'text-sm' : 'text-lg',
+                )}
+              >
+                {title}
+              </h2>
+              {caption !== undefined ? (
+                <p className="text-xs wrap-anywhere text-text-muted">{caption}</p>
+              ) : null}
+            </div>
+          </div>
+          {action !== undefined ? <div className="ms-auto">{action}</div> : null}
         </div>
         {description !== undefined ? (
           <p

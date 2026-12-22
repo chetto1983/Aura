@@ -38,7 +38,6 @@ describe('i18n bundle parity (en ↔ it)', () => {
       'governance.skills.collidingRestore',
       'approval.frame.approval',
       'approval.frame.input',
-      'approval.frame.review',
       'approval.lock',
     ];
     for (const key of required) {

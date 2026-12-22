@@ -1,80 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReactNode } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import '../../i18n/i18n';
-import { InlineApprovalCard } from '../InlineApprovalCard';
 import type { ApprovalResolution } from '../useThreadApprovals';
-import type { Approval } from '../useApprovals';
-
-function approval(over: Partial<Approval> & Pick<Approval, 'token' | 'conversation_id'>): Approval {
-  return {
-    kind: 'clarification',
-    question: 'Which city should I check?',
-    priority: 0,
-    ...over,
-  };
-}
-
-interface ResolveCall {
-  readonly url: string;
-  readonly body: { action: string; content?: string };
-}
-
-// A fetch double that records the resolve POSTs (so the verb + content payload can
-// be asserted). Resolve answers 200 + the ResolveDirective (Phase A); `outcome` scripts the
-// runner's verdict, `fail` makes resolve 403/500 instead.
-function stubResolve(calls: ResolveCall[], fail = false, outcome = 'continue') {
-  return vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    if (url.includes('/resolve') && init?.method === 'POST') {
-      const body = JSON.parse(init.body as string) as { action: string; content?: string };
-      calls.push({ url, body });
-      if (fail) return Promise.resolve(new Response('forbidden', { status: 403 }));
-      return Promise.resolve(
-        new Response(JSON.stringify({ outcome, remaining: 0 }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      );
-    }
-    // /agent/run re-drive (continue-after-resume) + approvals poll → benign 200.
-    return Promise.resolve(new Response('[]', { status: 200 }));
-  });
-}
-
-function client() {
-  return new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-}
-
-function renderCard(props: {
-  approval: Approval;
-  isStreaming?: boolean;
-  onResolved?: (resolution: unknown) => void;
-  onResolutionStarted?: (resolution: unknown) => void;
-  onResolutionFailed?: (resolution: unknown) => void;
-}) {
-  const qc = client();
-  const Wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={qc}>{children}</QueryClientProvider>
-  );
-  return render(
-    <InlineApprovalCard
-      approval={props.approval}
-      {...(props.isStreaming !== undefined ? { isStreaming: props.isStreaming } : {})}
-      {...(props.onResolved !== undefined ? { onResolved: props.onResolved } : {})}
-      {...(props.onResolutionStarted !== undefined
-        ? { onResolutionStarted: props.onResolutionStarted }
-        : {})}
-      {...(props.onResolutionFailed !== undefined
-        ? { onResolutionFailed: props.onResolutionFailed }
-        : {})}
-    />,
-    { wrapper: Wrapper },
-  );
-}
+import { approval, renderCard, stubResolve, type ResolveCall } from './approvalCardHarness';
 
 describe('InlineApprovalCard (APRV-02/03 / D-03/D-05/D-06)', () => {
   let calls: ResolveCall[];
@@ -352,12 +280,12 @@ describe('InlineApprovalCard (APRV-02/03 / D-03/D-05/D-06)', () => {
     renderCard({ approval: risky });
 
     expect(screen.getByText('Approval required')).toBeTruthy();
-    expect(screen.getByText('Review the scope and consequence before continuing.')).toBeTruthy();
+    expect(screen.queryByText(/Review the scope/)).toBeNull();
     expect(screen.queryByText(/container|install|activate/i)).toBeNull();
     expect(screen.queryByText('resume-secret-123')).toBeNull();
-    expect(
-      screen.getByText((_, element) => element?.textContent === risky.question).className,
-    ).toMatch(/whitespace-pre-wrap/);
+    const text = document.querySelector('[id$="-question"] p');
+    expect(text?.textContent).toBe(risky.question);
+    expect(text?.className).toMatch(/whitespace-pre-wrap/);
 
     fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
     await waitFor(() => {
@@ -420,77 +348,6 @@ describe('InlineApprovalCard (APRV-02/03 / D-03/D-05/D-06)', () => {
     expect(calls[0]?.body).toEqual({ action: 'accept', content: 'Milan' });
   });
 
-  it('an approval shows the gateway scopes as a single choice and Approve sends the chosen scope', async () => {
-    renderCard({
-      approval: approval({
-        token: 't-scope',
-        conversation_id: 'c-1',
-        kind: 'approval',
-        options: [
-          { label: 'Approve once', value: 'gateway_scope:once:shell_exec' },
-          { label: 'Approve for this conversation', value: 'gateway_scope:session:shell_exec' },
-        ],
-      }),
-    });
-    const approve = screen.getByRole<HTMLButtonElement>('button', { name: 'Approve' });
-    expect(approve.disabled).toBe(true);
-    fireEvent.click(
-      screen.getByRole('option', { name: 'Approve shell_exec for this conversation' }),
-    );
-    expect(approve.disabled).toBe(false);
-    fireEvent.click(approve);
-    await waitFor(() => {
-      expect(calls).toHaveLength(1);
-    });
-    expect(calls[0]?.body).toEqual({
-      action: 'accept',
-      content: 'gateway_scope:session:shell_exec',
-    });
-  });
-
-  // Ruling T12-C4: a tool's own card (a destructive shell command) carries one option, once, so
-  // it is a choice and never a free reply an empty answer could accept.
-  it('a tool-sourced shell card is an explicit once choice with no text field', async () => {
-    renderCard({
-      approval: approval({
-        token: 't-shell',
-        conversation_id: 'c-1',
-        kind: 'approval',
-        question: 'Approve shell_exec command?',
-        options: [{ label: 'Approve once', value: 'gateway_scope:once:shell_exec' }],
-        presentation: {
-          key: 'approval.shell.command',
-          params: { cwd: '/workspace/proj', command: 'rm -rf build', digest: 'ab12' },
-        },
-      }),
-    });
-    expect(screen.queryByRole('textbox')).toBeNull();
-    fireEvent.click(screen.getByRole('option', { name: 'Approve once' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    await waitFor(() => {
-      expect(calls).toHaveLength(1);
-    });
-    expect(calls[0]?.body).toEqual({ action: 'accept', content: 'gateway_scope:once:shell_exec' });
-  });
-
-  it('a gateway approval graded destructive draws the destructive variant', () => {
-    renderCard({
-      approval: approval({
-        token: 't-rm',
-        conversation_id: 'c-1',
-        kind: 'approval',
-        question: 'Approve shell_exec?',
-        options: [{ label: 'Approve once', value: 'gateway_scope:once:shell_exec' }],
-        presentation: {
-          key: 'approval.gateway.mutation',
-          params: { tool: 'shell_exec', risk: 'destructive', args: 'rm -rf /tmp/x' },
-        },
-      }),
-    });
-    expect(screen.getByRole('form').getAttribute('data-variant')).toBe('destructive');
-    expect(screen.getByRole('button', { name: 'Approve' }).className).toContain('bg-destructive');
-  });
-
   it('a gateway approval names the card it acts on', () => {
     renderCard({
       approval: approval({
@@ -518,7 +375,7 @@ describe('InlineApprovalCard (APRV-02/03 / D-03/D-05/D-06)', () => {
     renderCard({
       approval: approval({ token: 't-plain', conversation_id: 'c-1', kind: 'approval' }),
     });
-    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
     fireEvent.change(screen.getByPlaceholderText('Type your answer'), {
       target: { value: 'yes, go ahead' },
     });
@@ -538,36 +395,13 @@ describe('InlineApprovalCard (APRV-02/03 / D-03/D-05/D-06)', () => {
         options: ['Yes', 'No'],
       }),
     });
-    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
     fireEvent.click(screen.getByRole('option', { name: 'No' }));
     fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
     await waitFor(() => {
       expect(calls).toHaveLength(1);
     });
     expect(calls[0]?.body).toEqual({ action: 'accept', content: 'No' });
-  });
-
-  // Measured 2026-11-27: a Yes/No approval from the model asked to review a scope it has not got.
-  it.each([
-    [
-      'the gateway offers scopes',
-      [{ label: 'Approve once', value: 'gateway_scope:once:board' }],
-      true,
-    ],
-    ['the reply is free text', undefined, true],
-    ['the model offers its own options', ['Yes', 'No'], false],
-  ] as const)('warns about scope and consequence only when %s', (_case, options, warns) => {
-    renderCard({
-      approval: approval({
-        token: 't-scope',
-        conversation_id: 'c-1',
-        kind: 'approval',
-        ...(options !== undefined ? { options: [...options] } : {}),
-      }),
-    });
-    expect(screen.queryByText('Review the scope and consequence before continuing.') !== null).toBe(
-      warns,
-    );
   });
 
   it('two options with one value are still two rows, and the chosen one is shown', async () => {

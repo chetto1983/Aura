@@ -138,28 +138,24 @@ describe('ExternalStoreChat approval gate', () => {
     [
       'en',
       'Approval required',
-      'Review the scope and consequence before continuing.',
       'Expired — auto-resolved.',
       'Answer the request above to continue.',
     ],
     [
       'it',
       'Approvazione richiesta',
-      'Controlla ambito e conseguenze prima di continuare.',
       'Scaduta — risolta automaticamente.',
       'Rispondi alla richiesta qui sopra per continuare.',
     ],
   ] as const)(
     'renders the exact %s approval frame, terminal state, and accessible lock copy',
-    async (language, frame, review, terminal, lock) => {
+    async (language, frame, terminal, lock) => {
       await i18n.changeLanguage(language);
       const terminalRow: Approval = {
         ...row('expired', 'Old approval'),
         kind: 'approval',
         terminal: true,
       };
-      // The review line belongs to a scope to review: the gateway's rows. An approval offering
-      // the model's own options carries none (2026-11-27).
       const pendingRow: Approval = {
         ...row('pending', 'Current approval'),
         kind: 'approval',
@@ -169,9 +165,6 @@ describe('ExternalStoreChat approval gate', () => {
       renderChat(<ExternalStoreChat threadId="c-1" />);
 
       expect(await screen.findAllByText(frame)).toHaveLength(2);
-      // The review line asks for a decision, so only the pending card carries it: a closed
-      // approval is a read-only receipt (spec 2026-09-25 §Cockpit, "After answering").
-      expect(screen.getAllByText(review)).toHaveLength(1);
       expect(screen.getByText(terminal).textContent).toBe(terminal);
       const composer = await screen.findByTestId('chat-composer');
       const hintId = composer.getAttribute('aria-describedby');
@@ -321,7 +314,7 @@ describe('ExternalStoreChat approval gate', () => {
     [
       'en',
       [
-        'Approve skill_manage (risk=destructive)?',
+        'skill_manage',
         'Approve the shell_exec command?',
         'Approve plugin install?',
         'Approve plugin removal?',
@@ -331,7 +324,7 @@ describe('ExternalStoreChat approval gate', () => {
     [
       'it',
       [
-        'Approva skill_manage (rischio=destructive)?',
+        'skill_manage',
         'Approva il comando shell_exec?',
         "Approva l'installazione del plugin?",
         'Approva la rimozione del plugin?',

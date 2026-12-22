@@ -3,7 +3,6 @@ export const approvalEn = {
     frame: {
       approval: 'Approval required',
       input: 'Input required',
-      review: 'Review the scope and consequence before continuing.',
     },
     lock: 'Answer the request above to continue.',
     question: {
@@ -65,6 +64,7 @@ export const approvalEn = {
       once: 'Approve once',
       session: 'Approve {{subject}} for this conversation',
       always: 'Always approve {{subject}}, tasks included',
+      more: 'Other durations',
     },
     card: {
       freeText: 'Your answer',
@@ -92,7 +92,6 @@ export const approvalIt = {
     frame: {
       approval: 'Approvazione richiesta',
       input: 'Input richiesto',
-      review: 'Controlla ambito e conseguenze prima di continuare.',
     },
     lock: 'Rispondi alla richiesta qui sopra per continuare.',
     question: {
@@ -152,6 +151,7 @@ export const approvalIt = {
       once: 'Approva una volta',
       session: 'Approva {{subject}} per questa conversazione',
       always: 'Approva sempre, anche nei task: {{subject}}',
+      more: 'Altre durate',
     },
     card: {
       freeText: 'La tua risposta',

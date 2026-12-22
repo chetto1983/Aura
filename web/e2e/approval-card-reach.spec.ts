@@ -38,6 +38,38 @@ function pluginInstall() {
   };
 }
 
+const MAIL_TOKEN = 'mail-reach-token';
+const MAIL_TOOL = 'mail__send_message';
+
+// A mail longer than the phone, with a value and a name no line can hold.
+function mail() {
+  const scope = (name: string) => ({ label: name, value: `gateway_scope:${name}:${MAIL_TOOL}` });
+  const lines = Array.from({ length: 48 }, (_, i) => `Riga ${String(i + 1)}`);
+  return {
+    token: MAIL_TOKEN,
+    conversation_id: CONV_ID,
+    kind: 'approval',
+    question: `Approve ${MAIL_TOOL}?`,
+    title: 'Send a message',
+    options: ['once', 'session', 'always'].map(scope),
+    priority: 0,
+    presentation: {
+      key: 'approval.gateway.mutation',
+      params: {
+        tool: MAIL_TOOL,
+        risk: 'destructive',
+        args: [
+          'to: a@example.test',
+          `link: https://example.test/${'x'.repeat(400)}`,
+          `${'reply_to_'.repeat(8)}id: 7`,
+          `body: ${lines.join('\n  ')}\n  \n  to: someone@else.test`,
+          'note: ',
+        ].join('\n'),
+      },
+    },
+  };
+}
+
 // reachable is a finger's test: the centre of the element is inside the viewport and the
 // element is what a tap there hits, so neither a clipping ancestor nor an overlay hides it.
 async function reachable(target: Locator): Promise<boolean> {
@@ -51,9 +83,10 @@ async function reachable(target: Locator): Promise<boolean> {
   });
 }
 
-// scrollUntilReachable scrolls the boxes a finger can scroll, nearest first: the page, and any
-// ancestor whose overflow is auto or scroll. An overflow-hidden one is skipped, as a touch skips
-// it. Not page.mouse.wheel: mobile WebKit refuses it, and the iPhone is the phone that matters.
+// scrollUntilReachable scrolls the boxes a finger can scroll, up or down, nearest first: the page,
+// and any ancestor whose overflow is auto or scroll. An overflow-hidden one is skipped, as a touch
+// skips it. Not page.mouse.wheel: mobile WebKit refuses it, and the iPhone is the phone that
+// matters.
 async function scrollUntilReachable(target: Locator) {
   await target.evaluate((element) => {
     for (let box = element.parentElement; box !== null; box = box.parentElement) {
@@ -63,7 +96,10 @@ async function scrollUntilReachable(target: Locator) {
       if (!scrollable) continue;
       const bottom = Math.min(box.getBoundingClientRect().bottom, innerHeight);
       const below = element.getBoundingClientRect().bottom - bottom;
+      const top = Math.max(box.getBoundingClientRect().top, 0);
+      const above = element.getBoundingClientRect().top - top;
       if (below > 0) box.scrollTop += below;
+      else if (above < 0) box.scrollTop += above;
     }
   });
   expect(await reachable(target), 'no box a finger can scroll brings it within reach').toBe(true);
@@ -75,22 +111,19 @@ async function tap(page: Page, target: Locator) {
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 
-test('a long approval keeps its answer within a finger on a phone', async ({
-  page,
-  baseURL,
-}, testInfo) => {
+// openOnPhone opens the thread with one card waiting and returns the answers sent for it.
+async function openOnPhone(page: Page, card: { token: string }) {
   await page.setViewportSize(PHONE);
-  const health = collectBrowserHealth(page, new URL(baseURL ?? 'http://127.0.0.1:9080').origin);
   await installCalmPrismFixture(page, 'dark');
   await page.route('**/api/approvals', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify([pluginInstall()]),
+      body: JSON.stringify([card]),
     }),
   );
   const resolved: unknown[] = [];
-  await page.route(`**/api/approvals/${PLUGIN_TOKEN}/resolve`, (route) => {
+  await page.route(`**/api/approvals/${card.token}/resolve`, (route) => {
     resolved.push(route.request().postDataJSON());
     return route.fulfill({
       status: 200,
@@ -99,6 +132,18 @@ test('a long approval keeps its answer within a finger on a phone', async ({
     });
   });
   await openCalmPrism(page);
+  return resolved;
+}
+
+const healthOf = (page: Page, baseURL: string | undefined) =>
+  collectBrowserHealth(page, new URL(baseURL ?? 'http://127.0.0.1:9080').origin);
+
+test('a long approval keeps its answer within a finger on a phone', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const health = healthOf(page, baseURL);
+  const resolved = await openOnPhone(page, pluginInstall());
 
   const footer = page.getByRole('contentinfo');
   await footer.getByRole('button', { name: 'Show telemetry details' }).click();
@@ -110,11 +155,11 @@ test('a long approval keeps its answer within a finger on a phone', async ({
     ratio: 1,
   });
 
+  // Cancel run is in the card's top corner, away from the answers.
+  await scrollUntilReachable(card.getByRole('button', { name: 'Cancel run' }));
   const answer = card.getByRole('button', { name: 'Answer' });
   await scrollUntilReachable(answer);
-  for (const name of ['Decline', 'Cancel run']) {
-    expect(await reachable(card.getByRole('button', { name })), name).toBe(true);
-  }
+  expect(await reachable(card.getByRole('button', { name: 'Decline' })), 'Decline').toBe(true);
   await testInfo.attach('approval-reached.png', {
     body: await page.screenshot(),
     contentType: 'image/png',
@@ -127,5 +172,54 @@ test('a long approval keeps its answer within a finger on a phone', async ({
 
   await expect(card.getByText('Answered.')).toBeVisible();
   expect(resolved).toEqual([{ action: 'accept', content: 'ok' }]);
+  health.assertClean();
+});
+
+test('a long mail shows every value on a phone, and one tap approves it once', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const health = healthOf(page, baseURL);
+  const resolved = await openOnPhone(page, mail());
+  const card = page.locator(`[data-approval-token="${MAIL_TOKEN}"]`);
+  await expect(card).toBeVisible({ timeout: 15_000 });
+
+  // Nothing is cut, hidden in a scroll of its own, or wider than the card.
+  const clipped = await card.evaluate((element) =>
+    [element, ...element.querySelectorAll('dl, dl *, h2, p')]
+      .filter(
+        (box) =>
+          box.scrollWidth > box.clientWidth + 1 ||
+          /auto|scroll/.test(getComputedStyle(box).overflowY),
+      )
+      .map((box) => box.outerHTML.slice(0, 120)),
+  );
+  expect(clipped).toEqual([]);
+  const body = card.locator('dd').nth(3);
+  await expect(body).toHaveText(/Riga 1\n[^]*Riga 48\n\nto: someone@else\.test$/, {
+    useInnerText: true,
+  });
+  await scrollUntilReachable(body.locator('xpath=../following-sibling::div/dt'));
+
+  const more = card.getByRole('button', { name: 'Other durations' });
+  await scrollUntilReachable(more);
+  await tap(page, more);
+  const always = page.getByRole('menuitem', {
+    name: `Always approve ${MAIL_TOOL}, tasks included`,
+  });
+  await expect(always).toBeInViewport({ ratio: 1 });
+  await testInfo.attach('mail-menu.png', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  });
+  await page.keyboard.press('Escape');
+  await expect(always).toBeHidden();
+  expect(resolved).toEqual([]);
+
+  const approve = card.getByRole('button', { name: 'Approve once' });
+  expect(await reachable(approve)).toBe(true);
+  await tap(page, approve);
+  await expect(card.getByText('Answered.')).toBeVisible();
+  expect(resolved).toEqual([{ action: 'accept', content: `gateway_scope:once:${MAIL_TOOL}` }]);
   health.assertClean();
 });

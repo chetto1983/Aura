@@ -7,7 +7,6 @@ export const questionCardEn = {
   questionCard: {
     step: 'Step {{current}} of {{total}}',
     progress: 'Form progress',
-    approve: 'Approve',
     next: 'Next',
     back: 'Back',
     skip: 'Skip',
@@ -63,7 +62,6 @@ export const questionCardIt = {
   questionCard: {
     step: 'Passo {{current}} di {{total}}',
     progress: 'Avanzamento del modulo',
-    approve: 'Approva',
     next: 'Avanti',
     back: 'Indietro',
     skip: 'Salta',

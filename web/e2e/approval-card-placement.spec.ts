@@ -20,14 +20,23 @@ function history() {
 }
 
 function tallCard() {
-  const body = Array.from({ length: 40 }, (_, i) => `  line ${String(i + 1)}`).join('\n');
+  const body = Array.from({ length: 40 }, (_, i) => `line ${String(i + 1)}`).join('\n  ');
   return {
     token: TOKEN,
     conversation_id: CONV_ID,
     kind: 'approval',
-    question: `Approve mail__send_message?\nto: a@example.test\nbody: |\n${body}`,
-    options: ['Approve', 'Deny'],
+    question: 'Approve mail__send_message?',
+    title: 'Send a message',
+    options: [{ label: 'Approve once', value: 'gateway_scope:once:mail__send_message' }],
     priority: 0,
+    presentation: {
+      key: 'approval.gateway.mutation',
+      params: {
+        tool: 'mail__send_message',
+        risk: 'destructive',
+        args: `to: a@example.test\nbody: ${body}`,
+      },
+    },
   };
 }
 

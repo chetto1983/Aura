@@ -17,6 +17,9 @@ const repoRoot = repositoryRoot(fileURLToPath(new URL('.', import.meta.url)));
 
 const mutationTests = [
   'src/approvals/__tests__/InlineApprovalCard.test.tsx',
+  'src/approvals/__tests__/InlineApprovalCardScopes.test.tsx',
+  'src/approvals/__tests__/InlineApprovalCardValues.test.tsx',
+  'src/approvals/__tests__/approvalArgs.test.ts',
   'src/approvals/__tests__/ThreadApprovalCards.test.tsx',
   'src/approvals/__tests__/approvalState.test.ts',
   // The question frame (spec 2026-09-25): the ask_user adapter's suites above reach it too.
