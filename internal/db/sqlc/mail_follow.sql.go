@@ -75,6 +75,33 @@ func (q *Queries) CountOtherOpenMailFollows(ctx context.Context, arg CountOtherO
 	return count, err
 }
 
+const expireMailFollow = `-- name: ExpireMailFollow :execrows
+UPDATE aura.mail_follows SET
+    state = 'expired', changed_at = now(), line_at = GREATEST(line_at, $1)
+WHERE identity_id = $2 AND id = $3 AND state = 'open' AND deadline = $4
+`
+
+type ExpireMailFollowParams struct {
+	LineAt     pgtype.Timestamptz `json:"line_at"`
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	ID         int64              `json:"id"`
+	Deadline   pgtype.Timestamptz `json:"deadline"`
+}
+
+// Expires an open follow-up only on the deadline the sweep judged: one moved meanwhile waits for it.
+func (q *Queries) ExpireMailFollow(ctx context.Context, arg ExpireMailFollowParams) (int64, error) {
+	result, err := q.db.Exec(ctx, expireMailFollow,
+		arg.LineAt,
+		arg.IdentityID,
+		arg.ID,
+		arg.Deadline,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const listMailFollows = `-- name: ListMailFollows :many
 SELECT id, identity_id, account, thread_id, anchor_id, counterpart, subject, anchor_at, line_at, deadline, changed_at, created_at, origin_conversation_id, state, last_failure_notice, failing_since FROM aura.mail_follows
 WHERE identity_id = $1 AND (state = 'open' OR changed_at > $2)
@@ -154,7 +181,7 @@ func (q *Queries) MarkMailFollowsFailing(ctx context.Context, arg MarkMailFollow
 
 const moveMailFollowLine = `-- name: MoveMailFollowLine :exec
 UPDATE aura.mail_follows SET line_at = $1
-WHERE identity_id = $2 AND id = $3 AND state = 'open' AND line_at < $4::timestamptz
+WHERE identity_id = $2 AND id = $3 AND state IN ('open', 'expired') AND line_at < $4::timestamptz
 `
 
 type MoveMailFollowLineParams struct {
@@ -164,7 +191,7 @@ type MoveMailFollowLineParams struct {
 	Behind     pgtype.Timestamptz `json:"behind"`
 }
 
-// Brings a watched row's line forward when it fell behind, so a read stays a few days long.
+// Brings the line of a swept row forward when it fell behind, so a read stays a few days long.
 // changed_at is about the state and stays.
 func (q *Queries) MoveMailFollowLine(ctx context.Context, arg MoveMailFollowLineParams) error {
 	_, err := q.db.Exec(ctx, moveMailFollowLine,

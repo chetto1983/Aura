@@ -1,0 +1,119 @@
+package telegram
+
+import (
+	"context"
+	"errors"
+	"math"
+	"slices"
+	"testing"
+	"time"
+
+	tele "gopkg.in/telebot.v4"
+
+	"github.com/chetto1983/aura/internal/channels"
+	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/mailfollow"
+)
+
+// fakeFollowAnswers stands in for the store: row 7 belongs to owner.
+type fakeFollowAnswers struct {
+	owner  string
+	err    error
+	scoped []string
+}
+
+func (f *fakeFollowAnswers) Answer(ctx context.Context, identityID string, id int64, _ mailfollow.Action) (mailfollow.Follow, error) {
+	f.scoped = append(f.scoped, identityctx.IdentityID(ctx)+"="+identityID)
+	if f.err != nil {
+		return mailfollow.Follow{}, f.err
+	}
+	if id != 7 || identityID != f.owner {
+		return mailfollow.Follow{}, mailfollow.ErrUnknown
+	}
+	return mailfollow.Follow{ID: id, Deadline: time.Date(2025, 12, 26, 9, 0, 0, 0, time.UTC)}, nil
+}
+
+func pressFollow(t *testing.T, tg *Telegram, chatID int64, data string) string {
+	t.Helper()
+	bot := &dispatchBot{}
+	cb := &tele.Callback{Message: chatMsg(chatID), Sender: &tele.User{ID: chatID}, Data: data}
+	if err := tg.onFollowFeedback(context.Background())(tele.NewContext(bot, tele.Update{Callback: cb})); err != nil {
+		t.Fatalf("press %q: %v", data, err)
+	}
+	got := bot.responseTexts()
+	if len(got) != 1 {
+		t.Fatalf("press %q answered %v, want one toast", data, got)
+	}
+	return got[0]
+}
+
+func TestFollowFeedbackToasts(t *testing.T) {
+	t.Parallel()
+	owner := profileAccount()
+	answers := &fakeFollowAnswers{owner: owner.IdentityID}
+	tg := dispatchChannel(t, &recordingTurn{}, func(d *Deps) {
+		d.MailFollows = answers
+		d.profileAccounts = profileAccountFake{acct: owner}
+	})
+	for data, want := range map[string]string{
+		mailfollow.AnswerData(8, mailfollow.ActionDrop): "Non più disponibile",
+		"mf|7|z": "Non più disponibile",
+		"ma|7|y": "Non più disponibile",
+		mailfollow.AnswerData(7, mailfollow.ActionDrop):     "Non la seguo più",
+		mailfollow.AnswerData(7, mailfollow.ActionLater):    "Te lo ricordo ven 26",
+		mailfollow.AnswerData(7, mailfollow.ActionContinue): "La seguo ancora",
+	} {
+		if got := pressFollow(t, tg, owner.TelegramUserID, data); got != want {
+			t.Errorf("%q answered %q, want %q", data, got, want)
+		}
+	}
+	for _, scoped := range answers.scoped {
+		if scoped != owner.IdentityID+"="+owner.IdentityID {
+			t.Errorf("answered as %q", scoped)
+		}
+	}
+	answers.err = errors.New("down")
+	if got := pressFollow(t, tg, owner.TelegramUserID, mailfollow.AnswerData(7, mailfollow.ActionDrop)); got != alertFailedToast {
+		t.Errorf("a failure answered %q", got)
+	}
+}
+
+func TestFollowFeedbackWithoutAStoreSaysItIsGone(t *testing.T) {
+	t.Parallel()
+	owner := profileAccount()
+	tg := dispatchChannel(t, &recordingTurn{}, func(d *Deps) { d.profileAccounts = profileAccountFake{acct: owner} })
+	data := mailfollow.AnswerData(7, mailfollow.ActionDrop)
+	if got := pressFollow(t, tg, owner.TelegramUserID, data); got != "Non più disponibile" {
+		t.Fatalf("answered %q", got)
+	}
+}
+
+func TestAnswerDataFitsTelegram(t *testing.T) {
+	t.Parallel()
+	if !fitsCallback("aura_follow", mailfollow.AnswerData(math.MaxInt64, mailfollow.ActionLater)) {
+		t.Fatal("the largest answer does not fit")
+	}
+}
+
+// Each follow-up's buttons share a row and press back to the follow endpoint; alerts keep theirs.
+func TestFollowButtonsPressTheirOwnEndpoint(t *testing.T) {
+	t.Parallel()
+	markup := alertKeyboard([]channels.Button{
+		{Text: "1 · Continua a seguirla", Data: mailfollow.AnswerData(3, mailfollow.ActionContinue)},
+		{Text: "2 · Non serve più", Data: mailfollow.AnswerData(9, mailfollow.ActionDrop)},
+		{Text: "2 · Rimandami tra 3 giorni", Data: mailfollow.AnswerData(9, mailfollow.ActionLater)},
+		{Text: "Utile", Data: "ma|9|y"}, {Text: "Non utile", Data: "ma|9|n"},
+	})
+	var rows []int
+	var uniques []string
+	for _, row := range markup.InlineKeyboard {
+		rows = append(rows, len(row))
+		for _, b := range row {
+			uniques = append(uniques, b.Unique)
+		}
+	}
+	want := []string{"aura_follow", "aura_follow", "aura_follow", "aura_alert", "aura_alert"}
+	if !slices.Equal(rows, []int{1, 2, 2}) || !slices.Equal(uniques, want) {
+		t.Fatalf("rows %v, uniques %v", rows, uniques)
+	}
+}

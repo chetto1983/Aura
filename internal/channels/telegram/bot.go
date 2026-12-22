@@ -170,6 +170,10 @@ type Deps struct {
 	// answers that the alert is gone, and nothing is written.
 	MailAlerts mailAlertFeedback
 
+	// MailFollows applies the answers pressed on a mail follow-up's notice (follow_feedback.go). Nil: a
+	// press answers that it is gone.
+	MailFollows mailFollowAnswers
+
 	// Steer is the shared process-wide mid-turn steer inbox (amendment #132,
 	// D-01/D-12) — the SAME *steer.PostgresStore instance the composition root
 	// also wires into agui.Server.SetSteerInbox, so a cockpit steer and a

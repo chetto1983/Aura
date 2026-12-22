@@ -64,3 +64,25 @@ func TestMailFollowHandlerFailureIsKeptOffThePush(t *testing.T) {
 		t.Fatalf("no watch: %v", err)
 	}
 }
+
+// Without Telegram nothing shows a button: the choices are written for the person to type.
+func TestNoTelegramNoticeSaysTheChoices(t *testing.T) {
+	const notice = "«s»: nessuna risposta da Ada entro ven 26 dic."
+	const choices = "Rispondi «prepara il sollecito», «non serve più» o «rimandami tra 3 giorni»."
+	out := mailfollow.Outcome{Notice: notice, Typed: choices, Buttons: []mailfollow.Button{{Text: "Non serve più", Data: "mf|1|n"}}}
+	var said told
+	if _, err := (MailFollowHandler{Watch: &fakeMailFollows{out: out}}).Run(alertCtx(), Job{Tell: said.tell}); err != nil {
+		t.Fatal(err)
+	}
+	if got := agent.PlainRecord(said.record); got != notice+"\n\n"+choices {
+		t.Fatalf("recorded %q", got)
+	}
+	var offered []Button
+	job := Job{Tell: said.tell, Offer: func(b []Button) { offered = b }}
+	if _, err := (MailFollowHandler{Watch: &fakeMailFollows{out: out}}).Run(alertCtx(), job); err != nil {
+		t.Fatal(err)
+	}
+	if said.notice != notice || agent.PlainRecord(said.record) != notice || len(offered) != 1 || offered[0] != Button(out.Buttons[0]) {
+		t.Fatalf("with buttons: notice %q, offered %+v", said.notice, offered)
+	}
+}

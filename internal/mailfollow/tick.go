@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/chetto1983/aura/internal/gofermail"
@@ -24,7 +22,7 @@ const (
 	// outageEvery how often at most.
 	outageAfter = time.Hour
 	outageEvery = 24 * time.Hour
-	// noticeItems is how many follow-ups one tick closes, a line each: the rest stay open for the next.
+	// noticeItems is how many follow-ups one tick tells, a line each: the rest wait for the next.
 	noticeItems = 10
 )
 
@@ -33,8 +31,8 @@ var accountReadTimeout = gofermail.AccountReadTimeout
 
 // follows is what the sweep needs of *Store.
 type follows interface {
-	List(ctx context.Context, identityID string, closedSince time.Time) ([]Follow, error)
-	Transition(ctx context.Context, identityID string, id int64, from, to State, deadline, lineAt time.Time) (bool, error)
+	rowStore
+	Expire(ctx context.Context, identityID string, id int64, deadline, lineAt time.Time) (bool, error)
 	MoveLine(ctx context.Context, identityID string, id int64, behind, line time.Time) error
 	MarkFailing(ctx context.Context, identityID, account string, now time.Time) error
 	ClearFailing(ctx context.Context, identityID, account string) error
@@ -46,52 +44,13 @@ type follows interface {
 type Watch struct {
 	Store follows
 	Mail  gofermail.Caller
-	Now   func() time.Time
+	// Zone is the person's time zone, in which a deadline is judged and named. Nil is UTC.
+	Zone func(ctx context.Context, identityID string) *time.Location
+	Now  func() time.Time
 }
 
-// Outcome is what one sweep tells: Notice is what the person reads, empty when there is nothing, and
-// Summary the counts for the run's ledger, never a sender, a subject or an address.
-type Outcome struct {
-	Notice, Summary string
-}
-
-// told is what one sweep has to say: a line per follow-up that closed, a sentence per account it
-// could not read, and the counts.
-type told struct {
-	items, outages, unread  []string
-	open, answered, removed int
-}
-
-func (t told) notice() string {
-	lines := slices.Clone(t.items)
-	if len(lines) > 1 {
-		for i := range lines {
-			lines[i] = strconv.Itoa(i+1) + ". " + lines[i]
-		}
-	}
-	var parts []string
-	for _, part := range [][]string{lines, t.outages} {
-		if len(part) > 0 {
-			parts = append(parts, strings.Join(part, "\n"))
-		}
-	}
-	return strings.Join(parts, "\n\n")
-}
-
-// full is a tick that has closed all it can tell.
-func (t told) full() bool { return len(t.items) >= noticeItems }
-
-func (t told) summary() string {
-	unread := "none"
-	if len(t.unread) > 0 {
-		slices.Sort(t.unread)
-		unread = strings.Join(slices.Compact(t.unread), ",")
-	}
-	return fmt.Sprintf("open=%d answered=%d removed=%d unread=%s", t.open, t.answered, t.removed, unread)
-}
-
-// Tick tells who wrote in the followed conversations since their lines, and forgets the follow-ups
-// closed long ago. Every state change is a swap made before its line is written, so two ticks, or a
+// Tick tells who wrote in the followed conversations since their lines and which deadlines passed
+// in silence, and forgets the follow-ups closed long ago. Every state change is a swap made before its line is written, so two ticks, or a
 // tick and a stop, never tell one twice. A sweep with something to tell ends well whatever failed
 // after: the text of a failed run is not pushed, and the row has already moved.
 func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
@@ -104,24 +63,27 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 	if err != nil {
 		return Outcome{}, err
 	}
-	var open []Follow
+	var swept []Follow
+	var t told
 	stale := false
 	for _, f := range rows {
 		switch {
 		case f.State == StateOpen:
-			open = append(open, f)
+			t.open++
+			swept = append(swept, f)
 		case !f.ChangedAt.After(now.Add(-ClosedKept)):
 			stale = true
+		case f.State == StateExpired:
+			swept = append(swept, f)
 		}
 	}
-	t := told{open: len(open)}
-	if len(open) > 0 {
-		err = w.sweep(ctx, identityID, now, open, &t)
+	if len(swept) > 0 {
+		err = w.sweep(ctx, identityID, now, swept, &t)
 	}
 	if stale && err == nil {
 		err = w.Store.Prune(ctx, identityID, now.Add(-ClosedKept))
 	}
-	out := Outcome{Notice: t.notice(), Summary: t.summary()}
+	out := t.outcome()
 	if err != nil && out.Notice != "" {
 		slog.Warn("mail follow-ups: the sweep told what it could", "error", err)
 		out.Summary += " failed=store"
@@ -130,9 +92,9 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 	return out, err
 }
 
-// sweep reads each account of the open rows once. It changes nothing unless the accounts and the
+// sweep reads each account of the open and expired rows once. It changes nothing unless the accounts and the
 // person's addresses could be listed.
-func (w *Watch) sweep(ctx context.Context, identityID string, now time.Time, open []Follow, t *told) error {
+func (w *Watch) sweep(ctx context.Context, identityID string, now time.Time, swept []Follow, t *told) error {
 	accounts, err := gofermail.Accounts(ctx, w.Mail)
 	if err != nil {
 		return err
@@ -146,7 +108,7 @@ func (w *Watch) sweep(ctx context.Context, identityID string, now time.Time, ope
 	}
 	byAccount := map[string][]Follow{}
 	var order []string
-	for _, f := range open {
+	for _, f := range swept {
 		if byAccount[f.Account] == nil {
 			order = append(order, f.Account)
 		}
@@ -198,61 +160,29 @@ func (w *Watch) read(ctx context.Context, a gofermail.Account, rows []Follow, ow
 	if !a.MailSync || a.SyncError != "" {
 		return nil, errAccountNotSyncing
 	}
-	lines := make(map[string]time.Time, len(rows))
+	lines, expired := make(map[string]time.Time, len(rows)), map[string]bool{}
 	for _, f := range rows {
 		lines[f.ThreadID] = f.LineAt
+		// Only a message the Sent folders hold reopens an expired follow-up.
+		expired[f.ThreadID] = f.State == StateExpired
 	}
 	ctx, cancel := context.WithTimeout(ctx, accountReadTimeout)
 	defer cancel()
-	return Since(ctx, w.Mail, a.ID, lines, own)
+	return Since(ctx, w.Mail, a.ID, lines, own, expired)
 }
 
-// settle closes the rows someone else wrote in, and moves the line of the others that fell behind.
-func (w *Watch) settle(ctx context.Context, identityID string, now time.Time, rows []Follow, messages []Message, t *told) error {
-	var failed []error
-	if slices.ContainsFunc(rows, func(f Follow) bool { return !f.FailingSince.IsZero() }) {
-		failed = append(failed, w.Store.ClearFailing(ctx, identityID, rows[0].Account))
-	}
-	for _, f := range rows {
-		reply, ok := newestReply(messages, f)
-		if !ok {
-			if f.LineAt.Before(now.Add(-lineBehind)) {
-				failed = append(failed, w.Store.MoveLine(ctx, identityID, f.ID, now.Add(-lineBehind), now.Add(-Lookback)))
-			}
-			continue
-		}
-		if t.full() {
-			continue
-		}
-		moved, err := w.Store.Transition(ctx, identityID, f.ID, StateOpen, StateAnswered, time.Time{}, reply.At)
-		failed = append(failed, err)
-		if moved {
-			t.answered++
-			t.items = append(t.items, fmt.Sprintf("«%s»: ha scritto %s.", subjectOf(f), reply.From))
-		}
-	}
-	return errors.Join(failed...)
-}
-
-// newestReply is the latest message of f's conversation, past its line, that is not the person's own.
-func newestReply(messages []Message, f Follow) (Message, bool) {
-	var newest Message
-	for _, m := range messages {
-		if m.ThreadID == f.ThreadID && !m.Own && m.At.After(f.LineAt) && m.At.After(newest.At) {
-			newest = m
-		}
-	}
-	return newest, !newest.At.IsZero()
-}
-
-// missing is an account the list of accounts lacks. Its follow-ups run the outage's clock, and are
-// dropped once it has run for outageAfter: an answer short of an account for a moment drops nothing.
+// missing is an account the list of accounts lacks. Its open follow-ups run the outage's clock, and
+// are dropped once it has run for outageAfter: an answer short of an account for a moment drops
+// nothing. An expired one has nothing left to lose.
 func (w *Watch) missing(ctx context.Context, identityID string, now time.Time, rows []Follow, t *told) error {
 	if now.Sub(outageStart(rows, now)) < outageAfter {
 		return w.Store.MarkFailing(ctx, identityID, rows[0].Account, now)
 	}
 	var failed []error
 	for _, f := range rows {
+		if f.State != StateOpen {
+			continue
+		}
 		if t.full() {
 			break
 		}
@@ -260,7 +190,7 @@ func (w *Watch) missing(ctx context.Context, identityID string, now time.Time, r
 		failed = append(failed, err)
 		if moved {
 			t.removed++
-			t.items = append(t.items, fmt.Sprintf("«%s»: non la seguo più, il suo account di posta è stato rimosso.", subjectOf(f)))
+			t.items = append(t.items, item{line: fmt.Sprintf("«%s»: non la seguo più, il suo account di posta è stato rimosso.", subjectOf(f))})
 		}
 	}
 	return errors.Join(failed...)

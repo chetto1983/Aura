@@ -32,3 +32,23 @@ func TestAddWorkdaysSkipsTheWeekend(t *testing.T) {
 		}
 	}
 }
+
+func TestNoticeAtWaitsForWorkingHours(t *testing.T) {
+	loc := rome(t)
+	at := func(day, hour, minute int) time.Time { return time.Date(2026, 12, day, hour, minute, 0, 0, loc) }
+	for _, c := range []struct{ deadline, want time.Time }{
+		{at(25, 20, 30), at(28, 9, 0)}, // Friday evening to Monday
+		{at(26, 12, 0), at(28, 9, 0)},  // Saturday
+		{at(27, 23, 59), at(28, 9, 0)}, // Sunday night
+		{at(22, 8, 10), at(22, 9, 0)},  // Tuesday before nine
+		{at(22, 9, 0), at(22, 9, 0)},
+		{at(22, 14, 0), at(22, 14, 0)},
+		{at(22, 19, 0), at(23, 9, 0)},
+		// Over the end of summer time, nine is still nine.
+		{time.Date(2026, 10, 24, 12, 0, 0, 0, loc), time.Date(2026, 10, 26, 9, 0, 0, 0, loc)},
+	} {
+		if got := NoticeAt(c.deadline.UTC(), loc); !got.Equal(c.want) {
+			t.Errorf("NoticeAt(%s) = %s, want %s", c.deadline, got, c.want)
+		}
+	}
+}

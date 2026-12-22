@@ -242,6 +242,8 @@ type Querier interface {
 	// Only the winner creates the terminal run. Return the current delivery details from
 	// the cancelled row so the outbox cannot use a destination changed since the scan.
 	ExpireLapsedApproval(ctx context.Context, arg ExpireLapsedApprovalParams) (ExpireLapsedApprovalRow, error)
+	// Expires an open follow-up only on the deadline the sweep judged: one moved meanwhile waits for it.
+	ExpireMailFollow(ctx context.Context, arg ExpireMailFollowParams) (int64, error)
 	ExpireMessageDraft(ctx context.Context, arg ExpireMessageDraftParams) (AuraMessageDrafts, error)
 	// A scheduled draft whose time came unreviewed, or whose approval outlived its review.
 	ExpireScheduledMessageDraft(ctx context.Context, arg ExpireScheduledMessageDraftParams) (AuraMessageDrafts, error)
@@ -773,7 +775,7 @@ type Querier interface {
 	MarkSteerRowExpired(ctx context.Context, arg MarkSteerRowExpiredParams) (int64, error)
 	MarkUnknownRecovery(ctx context.Context, id pgtype.UUID) error
 	MoveBoardCard(ctx context.Context, arg MoveBoardCardParams) (AuraBoardCards, error)
-	// Brings a watched row's line forward when it fell behind, so a read stays a few days long.
+	// Brings the line of a swept row forward when it fell behind, so a read stays a few days long.
 	// changed_at is about the state and stays.
 	MoveMailFollowLine(ctx context.Context, arg MoveMailFollowLineParams) error
 	NextConversationTurnSeq(ctx context.Context, conversationID pgtype.UUID) (int32, error)

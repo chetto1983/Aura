@@ -12,7 +12,7 @@ import (
 	"github.com/chetto1983/aura/internal/db/sqlc"
 )
 
-// Store is the follow-ups in Postgres (migrations 0190 and 0191). Every call runs as the identity, so RLS
+// Store is the follow-ups in Postgres (migrations 0190 to 0192). Every call runs as the identity, so RLS
 // keeps one person's mail out of another's reach.
 type Store struct {
 	pool *pgxpool.Pool
@@ -92,6 +92,19 @@ func (s *Store) Transition(ctx context.Context, identityID string, id int64, fro
 	return moved == 1 && err == nil, err
 }
 
+// Expire expires an open follow-up whose deadline is still deadline, and reports false otherwise.
+func (s *Store) Expire(ctx context.Context, identityID string, id int64, deadline, lineAt time.Time) (bool, error) {
+	var moved int64
+	err := s.tx(ctx, identityID, func(q *sqlc.Queries, identity pgtype.UUID) error {
+		var err error
+		moved, err = q.ExpireMailFollow(ctx, sqlc.ExpireMailFollowParams{
+			IdentityID: identity, ID: id, Deadline: optionalTime(deadline), LineAt: optionalTime(lineAt),
+		})
+		return err
+	})
+	return moved == 1 && err == nil, err
+}
+
 // Prune deletes the follow-ups closed before closedBefore.
 func (s *Store) Prune(ctx context.Context, identityID string, closedBefore time.Time) error {
 	return s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
@@ -129,7 +142,7 @@ func (s *Store) ClaimOutageNotice(ctx context.Context, identityID, account strin
 	return claimed > 0 && err == nil, err
 }
 
-// MoveLine sets an open follow-up's line when it is older than behind.
+// MoveLine sets the line of an open or expired follow-up when it is older than behind.
 func (s *Store) MoveLine(ctx context.Context, identityID string, id int64, behind, line time.Time) error {
 	return s.tx(ctx, identityID, func(q *sqlc.Queries, identity pgtype.UUID) error {
 		return q.MoveMailFollowLine(ctx, sqlc.MoveMailFollowLineParams{

@@ -16,6 +16,7 @@ func watched(id int64, account, thread, subject string) Follow {
 	return Follow{
 		ID: id, Account: account, ThreadID: thread, Subject: subject, Counterpart: "Ada Rossi", State: StateOpen,
 		LineAt: tickNow.Add(-2 * time.Hour), ChangedAt: tickNow.Add(-2 * time.Hour),
+		Deadline: tickNow.Add(72 * time.Hour),
 	}
 }
 
@@ -163,7 +164,7 @@ func TestTickReadsSentOnlyForACandidate(t *testing.T) {
 
 func TestTickDoesNothingWithNoOpenRow(t *testing.T) {
 	closed := watched(1, "a1", "t-1", "s")
-	closed.State = StateExpired
+	closed.State = StateAnswered
 	w, store, mail := world(closed)
 	store.fail["prune"] = errors.New("nothing is old enough to prune")
 	if out := tick(t, w); out.Notice != "" || len(mail.calls) != 0 || store.lists != 1 || store.writes != 0 {
@@ -360,7 +361,7 @@ const removed = ": non la seguo più, il suo account di posta è stato rimosso."
 func TestTickPrunesClosedRowsAfterThirtyDays(t *testing.T) {
 	old, recent := watched(1, "a1", "t-1", "s"), watched(2, "a1", "t-2", "s")
 	old.State, old.ChangedAt = StateAnswered, tickNow.Add(-30*24*time.Hour-time.Second)
-	recent.State, recent.ChangedAt = StateExpired, tickNow.Add(-29*24*time.Hour)
+	recent.State, recent.ChangedAt = StateDropped, tickNow.Add(-29*24*time.Hour)
 	w, store, mail := world(old, recent)
 	tick(t, w)
 	if len(store.rows) != 1 || store.rows[0].ID != 2 || len(mail.calls) != 0 {

@@ -1,0 +1,292 @@
+package mailfollow
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+// due is an open row whose deadline passed an hour ago, on a working day at noon.
+func due(id int64, account, thread, subject string) Follow {
+	row := watched(id, account, thread, subject)
+	row.Deadline = tickNow.Add(-time.Hour)
+	return row
+}
+
+func expired(id int64, account, thread, subject string) Follow {
+	row := due(id, account, thread, subject)
+	row.State = StateExpired
+	return row
+}
+
+func inRome(t *testing.T, w *Watch) *time.Location {
+	t.Helper()
+	loc := rome(t)
+	w.Zone = func(context.Context, string) *time.Location { return loc }
+	return loc
+}
+
+func sentByMe(mail *fakeGofer, thread string, at time.Time) {
+	mail.put("a1", "sent", mailRow("s-"+thread, thread, "Me", "me@example.com", at))
+}
+
+const typed = "Rispondi «prepara il sollecito», «non serve più» o «rimandami tra 3 giorni»."
+
+func TestTickTellsAPassedDeadline(t *testing.T) {
+	w, store, _ := world(watched(7, "a1", "t-1", "[aura-misura] attesa 2"))
+	loc := inRome(t, w)
+	store.rows[0].Deadline = time.Date(2025, 12, 26, 17, 0, 0, 0, loc)
+	w.Now = func() time.Time { return time.Date(2025, 12, 29, 12, 0, 0, 0, loc) }
+	out := tick(t, w)
+	if out.Notice != "«[aura-misura] attesa 2»: nessuna risposta da Ada Rossi entro ven 26 dic." || out.Typed != typed {
+		t.Fatalf("notice %q, typed %q", out.Notice, out.Typed)
+	}
+	want := []Button{
+		{Text: "Non serve più", Data: AnswerData(7, ActionDrop)},
+		{Text: "Rimandami tra 3 giorni", Data: AnswerData(7, ActionLater)},
+	}
+	if !slices.Equal(out.Buttons, want) || store.rows[0].State != StateExpired ||
+		out.Summary != "open=1 answered=0 removed=0 expired=1 unread=none" {
+		t.Fatalf("buttons %+v, row %+v, summary %q", out.Buttons, store.rows[0], out.Summary)
+	}
+	if again := tick(t, w); again.Notice != "" || again.Buttons != nil || again.Typed != "" {
+		t.Fatalf("told twice: %+v", again)
+	}
+}
+
+func TestTickWaitsForWorkingHours(t *testing.T) {
+	loc := rome(t)
+	at := func(month time.Month, day, hour, minute, second int) time.Time {
+		return time.Date(2026, month, day, hour, minute, second, 0, loc)
+	}
+	utc := func(hour, minute int) time.Time { return time.Date(2026, 10, 26, hour, minute, 0, 0, time.UTC) }
+	for name, c := range map[string]struct {
+		deadline, now time.Time
+		told          bool
+	}{
+		"Saturday":                  {at(12, 19, 12, 0, 0), at(12, 19, 13, 0, 0), false},
+		"Sunday":                    {at(12, 19, 12, 0, 0), at(12, 20, 12, 0, 0), false},
+		"Monday before nine":        {at(12, 19, 12, 0, 0), at(12, 21, 8, 59, 59), false},
+		"Monday at nine":            {at(12, 19, 12, 0, 0), at(12, 21, 9, 0, 0), true},
+		"Friday evening":            {at(12, 18, 19, 30, 0), at(12, 18, 19, 31, 0), false},
+		"the last second":           {at(12, 22, 10, 0, 0), at(12, 22, 18, 59, 59), true},
+		"at seven":                  {at(12, 22, 10, 0, 0), at(12, 22, 19, 0, 0), false},
+		"the deadline is now":       {at(12, 22, 10, 0, 0), at(12, 22, 10, 0, 0), true},
+		"a second early":            {at(12, 22, 10, 0, 0), at(12, 22, 9, 59, 59), false},
+		"after summer time, before": {at(10, 24, 12, 0, 0), utc(7, 59), false},
+		"after summer time, at":     {at(10, 24, 12, 0, 0), utc(8, 0), true},
+		// An account that was down past the deadline is not told at night.
+		"long past, on a Saturday": {at(12, 15, 12, 0, 0), at(12, 19, 12, 0, 0), false},
+	} {
+		row := watched(1, "a1", "t-1", "")
+		row.Deadline, row.LineAt, row.ChangedAt = c.deadline, c.now.Add(-time.Hour), c.now.Add(-time.Hour)
+		w, store, _ := world(row)
+		inRome(t, w)
+		w.Now = func() time.Time { return c.now }
+		out := tick(t, w)
+		if told := out.Notice != ""; told != c.told || (store.rows[0].State == StateExpired) != c.told {
+			t.Errorf("%s: notice %q, state %s", name, out.Notice, store.rows[0].State)
+		}
+		if c.told && !strings.HasPrefix(out.Notice, "«(senza oggetto)»: nessuna risposta da Ada Rossi entro ") {
+			t.Errorf("%s: notice %q", name, out.Notice)
+		}
+	}
+}
+
+func TestTickDoesNotExpireAnUnreadableAccount(t *testing.T) {
+	for name, spoil := range map[string]func(*fakeGofer){
+		"accounts fail":   func(m *fakeGofer) { m.fail["list_accounts"] = errors.New("502") },
+		"identities fail": func(m *fakeGofer) { m.fail["list_identities"] = errors.New("502") },
+		"the read fails":  func(m *fakeGofer) { m.fail["search_messages/a1"] = errors.New("502") },
+		"Sent fails": func(m *fakeGofer) {
+			replyFrom(m, "a1", "t-1", "Ada", tickNow.Add(-time.Minute))
+			m.fail["search_messages/a1/sent"] = errors.New("502")
+		},
+		"folders fail": func(m *fakeGofer) {
+			sentByMe(m, "t-1", tickNow.Add(-time.Minute))
+			m.fail["list_folders/a1"] = errors.New("502")
+		},
+		"a sync_error":     func(m *fakeGofer) { m.accounts[0]["sync_error"] = "invalid grant" },
+		"the account left": func(m *fakeGofer) { m.accounts = m.accounts[1:] },
+	} {
+		w, store, mail := world(due(1, "a1", "t-1", "s"), expired(2, "a1", "t-2", "s"))
+		spoil(mail)
+		out, _ := w.Tick(context.Background(), tickOwner)
+		if out.Notice != "" || store.rows[0].State != StateOpen || store.rows[1].State != StateExpired {
+			t.Errorf("%s: %+v, rows %+v", name, out, store.rows)
+		}
+	}
+}
+
+// The person follows the conversation again while the sweep reads: the old deadline expires nothing.
+func TestTickExpiresOnlyTheDeadlineItJudged(t *testing.T) {
+	w, store, _ := world(due(1, "a1", "t-1", "s"))
+	store.beforeSwap = func() { store.rows[0].Deadline = tickNow.Add(48 * time.Hour) }
+	if out := tick(t, w); out.Notice != "" || out.Buttons != nil || store.rows[0].State != StateOpen {
+		t.Fatalf("%+v, row %+v", out, store.rows[0])
+	}
+}
+
+// A deadline and a reply in the same tick: the reply wins.
+func TestReplyNoticeOffersContinue(t *testing.T) {
+	w, _, mail := world(due(4, "a1", "t-1", "s"))
+	replyFrom(mail, "a1", "t-1", "Ada", tickNow.Add(-time.Minute))
+	out := tick(t, w)
+	want := []Button{{Text: "Continua a seguirla", Data: AnswerData(4, ActionContinue)}}
+	if out.Notice != "«s»: ha scritto Ada." || !slices.Equal(out.Buttons, want) || out.Typed != "" {
+		t.Fatalf("%+v", out)
+	}
+}
+
+func TestTickNumbersTheButtonsOfSeveralFollowUps(t *testing.T) {
+	w, _, mail := world(watched(3, "a1", "t-1", "uno"), due(9, "a1", "t-2", "due"))
+	replyFrom(mail, "a1", "t-1", "Ada", tickNow.Add(-time.Minute))
+	out := tick(t, w)
+	if !strings.HasPrefix(out.Notice, "1. «uno»: ha scritto Ada.\n2. «due»: nessuna risposta da ") {
+		t.Fatalf("notice %q", out.Notice)
+	}
+	want := []Button{
+		{Text: "1 · Continua a seguirla", Data: AnswerData(3, ActionContinue)},
+		{Text: "2 · Non serve più", Data: AnswerData(9, ActionDrop)},
+		{Text: "2 · Rimandami tra 3 giorni", Data: AnswerData(9, ActionLater)},
+	}
+	if !slices.Equal(out.Buttons, want) {
+		t.Fatalf("buttons %+v", out.Buttons)
+	}
+}
+
+func TestTickTellsAReplyAfterTheDeadline(t *testing.T) {
+	w, store, mail := world(expired(1, "a1", "t-1", "s"))
+	replyFrom(mail, "a1", "t-1", "Ada", tickNow.Add(-time.Minute))
+	// The person's own reminder in the same read: the reply wins.
+	sentByMe(mail, "t-1", tickNow.Add(-30*time.Second))
+	out := tick(t, w)
+	if out.Notice != "«s»: ha scritto Ada." || store.rows[0].State != StateAnswered ||
+		out.Summary != "open=0 answered=1 removed=0 unread=none" {
+		t.Fatalf("%+v, row %+v", out, store.rows[0])
+	}
+	if !store.rows[0].LineAt.Equal(tickNow.Add(-30 * time.Second)) {
+		t.Fatalf("line %s", store.rows[0].LineAt)
+	}
+}
+
+func TestTickReopensAfterOwnReminder(t *testing.T) {
+	w, store, mail := world(expired(1, "a1", "t-1", "s"))
+	loc := inRome(t, w)
+	at := tickNow.Add(-time.Minute)
+	sentByMe(mail, "t-1", at)
+	out := tick(t, w)
+	got := store.rows[0]
+	if out.Notice != "" || out.Buttons != nil || got.State != StateOpen || !got.LineAt.Equal(at) ||
+		!got.Deadline.Equal(AddWorkdays(at, 3, loc)) {
+		t.Fatalf("%+v, row %+v", out, got)
+	}
+}
+
+// A draft with a second copy is not told by its folder: only Sent says a reminder went out, and the
+// anchor sitting there vouches for nothing newer.
+func TestTickIgnoresADraftOfTheReminder(t *testing.T) {
+	row := expired(1, "a1", "t-1", "s")
+	w, store, mail := world(row)
+	sentByMe(mail, "t-1", row.LineAt)
+	mail.put("a1", "archive", mailRow("d", "t-1", "Me", "me@example.com", tickNow.Add(-time.Minute)))
+	if out := tick(t, w); out.Notice != "" || store.rows[0].State != StateExpired {
+		t.Fatalf("%+v, row %+v", out, store.rows[0])
+	}
+	if mail.count("search_messages a1/sent") != 1 {
+		t.Fatalf("calls %v", mail.calls)
+	}
+}
+
+// A reminder written by hand before the deadline must not reopen the row after its notice.
+func TestTickExpiresPastAReminderSentBeforeTheDeadline(t *testing.T) {
+	w, store, mail := world(due(1, "a1", "t-1", "s"))
+	at := tickNow.Add(-90 * time.Minute)
+	sentByMe(mail, "t-1", at)
+	if out := tick(t, w); out.Notice == "" || !store.rows[0].LineAt.Equal(at) {
+		t.Fatalf("%+v, row %+v", out, store.rows[0])
+	}
+	if tick(t, w); store.rows[0].State != StateExpired {
+		t.Fatalf("row %+v", store.rows[0])
+	}
+}
+
+func TestTickTellsAnUndeliveredMail(t *testing.T) {
+	at := tickNow.Add(-time.Hour)
+	open := map[State]string{StateOpen: "1", StateExpired: "0"}
+	for _, sender := range []string{
+		"MAILER-DAEMON@googlemail.com", "Postmaster@example.net", "MicrosoftExchange329e71ec88ae4615@example.net",
+	} {
+		for _, row := range []Follow{watched(5, "a1", "t-1", "s"), expired(5, "a1", "t-1", "s")} {
+			w, store, mail := world(row)
+			mail.put("a1", "inbox", mailRow("2", "t-1", "Ada Rossi", sender, at))
+			out := tick(t, w)
+			want := []Button{{Text: "Continua a seguirla", Data: AnswerData(5, ActionContinue)}}
+			summary := "open=" + open[row.State] + " answered=0 removed=0 undelivered=1 unread=none"
+			if out.Notice != "«s»: non risulta consegnata." || !slices.Equal(out.Buttons, want) || out.Summary != summary ||
+				store.rows[0].State != StateUndelivered || !store.rows[0].LineAt.Equal(at) {
+				t.Errorf("%s from %s: %+v, row %+v", sender, row.State, out, store.rows[0])
+			}
+		}
+	}
+}
+
+// Only the address's local part says a message is a report, never the name shown with it.
+func TestTickTakesThePersonsMessageOverAReport(t *testing.T) {
+	older, newer := tickNow.Add(-time.Hour), tickNow.Add(-time.Minute)
+	for name, times := range map[string][2]time.Time{"report last": {older, newer}, "report first": {newer, older}} {
+		w, store, mail := world(watched(1, "a1", "t-1", "s"))
+		mail.put("a1", "inbox",
+			mailRow("2", "t-1", "Mail Delivery Subsystem", "ada@mailer-daemon.example", times[0]),
+			mailRow("3", "t-1", "Ada", "mailer-daemon@example.net", times[1]),
+		)
+		if got := tick(t, w).Notice; got != "«s»: ha scritto Mail Delivery Subsystem." {
+			t.Errorf("%s: notice %q", name, got)
+		}
+		// Continued, the report already read is not news.
+		store.rows[0].State = StateOpen
+		if got := tick(t, w).Notice; got != "" {
+			t.Errorf("%s: then told %q", name, got)
+		}
+	}
+}
+
+func TestTickIgnoresAReportOlderThanTheLine(t *testing.T) {
+	row := watched(1, "a1", "t-1", "s")
+	w, store, mail := world(row)
+	mail.put("a1", "inbox", mailRow("2", "t-1", "x", "postmaster@example.net", row.LineAt))
+	if out := tick(t, w); out.Notice != "" || store.rows[0].State != StateOpen {
+		t.Fatalf("%+v", out)
+	}
+}
+
+func TestTickMovesTheLineOfAnExpiredRow(t *testing.T) {
+	row := expired(1, "a1", "t-1", "s")
+	row.LineAt = tickNow.Add(-17 * day)
+	w, store, _ := world(row)
+	tick(t, w)
+	if got := store.rows[0]; got.State != StateExpired || !got.LineAt.Equal(tickNow.Add(-Lookback)) {
+		t.Fatalf("row %+v", got)
+	}
+}
+
+// An undelivered row is closed: what a person writes after the report is told once it is followed
+// again, its line having passed the report alone.
+func TestTickTellsAReplyThatFollowsAReport(t *testing.T) {
+	w, store, mail := world(watched(1, "a1", "t-1", "s"))
+	mail.put("a1", "inbox", mailRow("2", "t-1", "x", "postmaster@example.net", tickNow.Add(-time.Hour)))
+	tick(t, w)
+	replyFrom(mail, "a1", "t-1", "Ada", tickNow.Add(-time.Minute))
+	if out := tick(t, w); out.Notice != "" || store.rows[0].State != StateUndelivered {
+		t.Fatalf("closed: %+v", out)
+	}
+	if _, err := answer(context.Background(), store, tickOwner, 1, ActionContinue, tickNow, time.UTC); err != nil {
+		t.Fatal(err)
+	}
+	if got := tick(t, w).Notice; got != "«s»: ha scritto Ada." {
+		t.Fatalf("notice %q", got)
+	}
+}

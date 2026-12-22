@@ -41,7 +41,26 @@ func mailFollowHandler(chat *chatEnv) handlers.MailFollowHandler {
 	return handlers.MailFollowHandler{Watch: &mailfollow.Watch{
 		Store: mailfollow.NewStore(chat.pool),
 		Mail:  mountCaller{host: chat.mountHost(mcpmanager.MailServerName)},
+		Zone:  chat.locale().Location,
 	}}
+}
+
+// followAnswers applies a button press at the time it is made, in the person's zone.
+type followAnswers struct {
+	store *mailfollow.Store
+	zone  func(ctx context.Context, identityID string) *time.Location
+}
+
+func (f followAnswers) Answer(ctx context.Context, identityID string, id int64, a mailfollow.Action) (mailfollow.Follow, error) {
+	return f.store.Answer(ctx, identityID, id, a, time.Now().UTC(), f.zone(ctx, identityID))
+}
+
+// mailFollowAnswers is what Telegram's buttons answer to, nil without a database.
+func mailFollowAnswers(chat *chatEnv) *followAnswers {
+	if chat.pool == nil {
+		return nil
+	}
+	return &followAnswers{store: mailfollow.NewStore(chat.pool), zone: chat.locale().Location}
 }
 
 // ensureMailFollowTask makes sure the person's sweep runs and reports where their mail does.

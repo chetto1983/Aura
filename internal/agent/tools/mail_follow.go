@@ -39,10 +39,6 @@ type mailFollowStore interface {
 	Transition(ctx context.Context, identityID string, id int64, from, to mailfollow.State, deadline, lineAt time.Time) (bool, error)
 }
 
-const (
-	followWorkdays = 3
-)
-
 const mailFollowParamsSchema = `{
   "type": "object",
   "properties": {
@@ -50,7 +46,7 @@ const mailFollowParamsSchema = `{
     "account_id": {"type": "string", "description": "Required when action=follow: the mail account the message is in."},
     "message_id": {"type": "string", "description": "Required when action=follow: the id of the message the person pointed at, as the mail tools return it."},
     "deadline": {"type": "string", "description": "Optional for follow: an RFC 3339 date-time with offset, e.g. 2026-12-25T23:59:00+01:00. Omitted means 3 working days from now."},
-    "closed": {"type": "boolean", "description": "Optional for list: also show those answered, expired or stopped in the last 30 days."},
+    "closed": {"type": "boolean", "description": "Optional for list: also show those answered, undelivered, expired or stopped in the last 30 days."},
     "id": {"type": "integer", "description": "Required when action=stop: the follow-up's number."}
   },
   "required": ["action"]
@@ -62,7 +58,8 @@ func (t *MailFollowTool) Spec() Spec {
 		Name:    "mail_follow",
 		Summary: "Follow a mail conversation until someone answers or a deadline passes: follow, list, stop (segui mail, attese, risposta, sollecito, follow up, waiting for reply).",
 		Description: "Follows one mail conversation for the person, with a deadline: they are told when someone else writes in it. A message from an address of the person's own accounts is not an answer. " +
-			"No notice comes when the deadline passes: never promise one; action=list shows the deadlines. " +
+			"They are also told when the mail comes back as not delivered, and when the deadline passes with nobody writing. " +
+			"A deadline notice goes only Monday to Friday from 9:00 to 19:00: one falling outside is told at 9:00 of the next working day, so promise it for then. " +
 			"Before action=follow, find the mail with the mail server's read tools. When exactly one matches what the person said, call follow at once, without asking, " +
 			"and tell them which mail it is (recipient, subject, date) and the deadline; ask which one only when several match. " +
 			"deadline: turn words such as 'entro venerdì' into the end of that day in the person's time zone, as RFC 3339; leave it out for the default, 3 working days from now. " +
@@ -171,7 +168,7 @@ func notFollowed(err error) error {
 func (t *MailFollowTool) deadline(stated string, loc *time.Location) (time.Time, error) {
 	now := t.now()
 	if stated == "" {
-		return mailfollow.AddWorkdays(now, followWorkdays, loc), nil
+		return mailfollow.AddWorkdays(now, mailfollow.DefaultWorkdays, loc), nil
 	}
 	at, err := time.Parse(time.RFC3339, stated)
 	if err != nil {

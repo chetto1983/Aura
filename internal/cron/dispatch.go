@@ -223,7 +223,10 @@ func (d *Dispatch) Dispatch(ctx context.Context, task Task, c *Claim) (err error
 	defer cancel()
 	task = d.homeTask(ctx, task)
 	var told toldText
-	job := Job{TaskID: task.ID, Payload: task.Payload, StepBudget: task.StepBudget, RunID: c.RunID, MissedSince: c.MissedSince, OriginConversationID: task.OriginConversationID, Tell: told.tell, Offer: told.offer}
+	job := Job{TaskID: task.ID, Payload: task.Payload, StepBudget: task.StepBudget, RunID: c.RunID, MissedSince: c.MissedSince, OriginConversationID: task.OriginConversationID, Tell: told.tell}
+	if task.NotifyRoute != string(RouteStdout) {
+		job.Offer = told.offer
+	}
 	summary, runErr := h.Run(runCtx, job)
 
 	status := "completed"

@@ -75,7 +75,8 @@ type Job struct {
 	// Tell sets the notification's and the origin record's text for this run, leaving the
 	// returned summary to the ledger. Nil outside the dispatcher.
 	Tell func(notice, record string)
-	// Offer sets the answer buttons that go out with the told notice. Nil outside the dispatcher.
+	// Offer sets the answer buttons that go out with the told notice. Nil where the notice shows none:
+	// outside the dispatcher, and on stdout.
 	Offer func(buttons []Button)
 }
 

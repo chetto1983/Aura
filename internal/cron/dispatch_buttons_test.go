@@ -166,3 +166,25 @@ func TestAFailedRunOffersNoButtons(t *testing.T) {
 		t.Fatalf("pushes %v, want the failure as text: %v", channel.calls, want)
 	}
 }
+
+type offerProbe struct {
+	offeringHandler
+	offered bool
+}
+
+func (h *offerProbe) Run(_ context.Context, job Job) (string, error) {
+	h.offered = job.Offer != nil
+	return "", nil
+}
+
+// A handler words its notice by whether buttons go with it, and stdout shows none.
+func TestStdoutOffersNoButtons(t *testing.T) {
+	for route, want := range map[NotifyRoute]bool{RouteStdout: false, RouteTelegram: true} {
+		h := &offerProbe{meta: offering().meta}
+		channel := &buttonChannel{}
+		dispatchOffer(t, h, DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel}, alertTask(route, 7))
+		if h.offered != want {
+			t.Errorf("%s: offered %v", route, h.offered)
+		}
+	}
+}

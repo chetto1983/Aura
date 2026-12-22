@@ -207,7 +207,7 @@ func (s *memoryFollows) List(_ context.Context, identityID string, since time.Ti
 	return out, s.failed("list", identityID)
 }
 
-func (s *memoryFollows) Transition(_ context.Context, identityID string, id int64, from, to State, _, lineAt time.Time) (bool, error) {
+func (s *memoryFollows) Transition(_ context.Context, identityID string, id int64, from, to State, deadline, lineAt time.Time) (bool, error) {
 	if s.beforeSwap != nil {
 		s.beforeSwap()
 	}
@@ -218,6 +218,27 @@ func (s *memoryFollows) Transition(_ context.Context, identityID string, id int6
 	}
 	return s.each(func(f Follow) bool { return f.ID == id && f.State == from }, func(f *Follow) {
 		f.State, f.ChangedAt = to, tickNow
+		if !deadline.IsZero() {
+			f.Deadline = deadline
+		}
+		if lineAt.After(f.LineAt) {
+			f.LineAt = lineAt
+		}
+	}) == 1, nil
+}
+
+func (s *memoryFollows) Expire(_ context.Context, identityID string, id int64, deadline, lineAt time.Time) (bool, error) {
+	if s.beforeSwap != nil {
+		s.beforeSwap()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.failed(fmt.Sprintf("transition/%d", id), identityID); err != nil {
+		return false, err
+	}
+	judged := func(f Follow) bool { return f.ID == id && f.State == StateOpen && f.Deadline.Equal(deadline) }
+	return s.each(judged, func(f *Follow) {
+		f.State, f.ChangedAt = StateExpired, tickNow
 		if lineAt.After(f.LineAt) {
 			f.LineAt = lineAt
 		}
@@ -230,7 +251,8 @@ func (s *memoryFollows) MoveLine(_ context.Context, identityID string, id int64,
 	if err := s.failed("move", identityID); err != nil {
 		return err
 	}
-	s.each(func(f Follow) bool { return f.ID == id && f.State == StateOpen && f.LineAt.Before(behind) },
+	swept := func(f Follow) bool { return f.State == StateOpen || f.State == StateExpired }
+	s.each(func(f Follow) bool { return f.ID == id && swept(f) && f.LineAt.Before(behind) },
 		func(f *Follow) { f.LineAt = line })
 	return nil
 }

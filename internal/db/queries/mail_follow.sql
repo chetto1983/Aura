@@ -44,6 +44,12 @@ UPDATE aura.mail_follows SET
     line_at = GREATEST(line_at, sqlc.narg(line_at))
 WHERE identity_id = @identity_id AND id = @id AND state = @from_state;
 
+-- name: ExpireMailFollow :execrows
+-- Expires an open follow-up only on the deadline the sweep judged: one moved meanwhile waits for it.
+UPDATE aura.mail_follows SET
+    state = 'expired', changed_at = now(), line_at = GREATEST(line_at, sqlc.narg(line_at))
+WHERE identity_id = @identity_id AND id = @id AND state = 'open' AND deadline = @deadline;
+
 -- name: PruneMailFollows :exec
 -- The follow-ups closed long ago.
 DELETE FROM aura.mail_follows
@@ -67,7 +73,7 @@ WHERE identity_id = @identity_id AND account = @account AND state = 'open'
   AND (last_failure_notice IS NULL OR last_failure_notice <= @due_before::timestamptz);
 
 -- name: MoveMailFollowLine :exec
--- Brings a watched row's line forward when it fell behind, so a read stays a few days long.
+-- Brings the line of a swept row forward when it fell behind, so a read stays a few days long.
 -- changed_at is about the state and stays.
 UPDATE aura.mail_follows SET line_at = @line_at
-WHERE identity_id = @identity_id AND id = @id AND state = 'open' AND line_at < @behind::timestamptz;
+WHERE identity_id = @identity_id AND id = @id AND state IN ('open', 'expired') AND line_at < @behind::timestamptz;

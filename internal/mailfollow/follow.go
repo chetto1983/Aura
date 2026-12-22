@@ -7,16 +7,23 @@ import (
 	"time"
 )
 
-// State is where a follow-up stands. Only an open one is watched.
+// State is where a follow-up stands. An open one is watched for an answer and its deadline, an
+// expired one for a late answer.
 type State string
 
-// The four states.
+// The five states. An undelivered mail got a delivery report back, not an answer.
 const (
 	StateOpen     State = "open"
 	StateAnswered State = "answered"
 	StateExpired  State = "expired"
 	StateDropped  State = "dropped"
+
+	StateUndelivered State = "undelivered"
 )
+
+// DefaultWorkdays is how far off a deadline is set when the person states none, and how far
+// "Rimandami tra 3 giorni" moves one.
+const DefaultWorkdays = 3
 
 // MaxOpen is the most conversations one identity follows at a time.
 const MaxOpen = 50

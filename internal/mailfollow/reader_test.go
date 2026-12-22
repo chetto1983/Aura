@@ -203,7 +203,7 @@ func TestSinceMarksOwnAndOthers(t *testing.T) {
 func since(t *testing.T, mail *fakeGofer, line time.Time, own map[string]bool) []string {
 	t.Helper()
 	ctx := identityctx.WithIdentityID(context.Background(), tickOwner)
-	got, err := Since(ctx, mail, "a1", map[string]time.Time{"t-1": line}, own)
+	got, err := Since(ctx, mail, "a1", map[string]time.Time{"t-1": line}, own, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +248,7 @@ func TestSinceFailsWithItsFoldersOrSent(t *testing.T) {
 		replyFrom(mail, "a1", "t-1", "Ada", tickNow)
 		mail.fail[call] = errors.New("502")
 		ctx := identityctx.WithIdentityID(context.Background(), tickOwner)
-		got, err := Since(ctx, mail, "a1", map[string]time.Time{"t-1": tickNow.Add(-time.Hour)}, nil)
+		got, err := Since(ctx, mail, "a1", map[string]time.Time{"t-1": tickNow.Add(-time.Hour)}, nil, nil)
 		if err == nil || got != nil {
 			t.Errorf("%s: %+v, %v", call, got, err)
 		}
@@ -259,7 +259,7 @@ func TestSinceFailsWithItsFoldersOrSent(t *testing.T) {
 func TestSinceAsksFromADayBeforeTheOldestLine(t *testing.T) {
 	mail := &fakeMail{answers: map[string]any{"search_messages": map[string]any{}}}
 	lines := map[string]time.Time{"t-1": tickNow, "t-2": tickNow.Add(-48 * time.Hour)}
-	if _, err := Since(context.Background(), mail, "a1", lines, nil); err != nil {
+	if _, err := Since(context.Background(), mail, "a1", lines, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	args := mail.args["search_messages"]

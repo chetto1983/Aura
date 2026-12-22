@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/chetto1983/aura/internal/gofermail"
@@ -56,20 +57,22 @@ func ownAddresses(ctx context.Context, c gofermail.Caller, accounts []gofermail.
 }
 
 // Message is one message of a followed conversation. From is who wrote, as a notice names them: the
-// display name, else the address. Own is the person's own message.
+// display name, else the address. Own is the person's own message, Sent one the Sent folders hold,
+// and Report a delivery report from a mail system.
 type Message struct {
 	Account, ID, ThreadID, From string
 	At                          time.Time
-	Own                         bool
+	Own, Sent, Report           bool
 }
 
 // Since is account's messages newer than their conversation's line in lines, which is keyed on the
 // thread id: drafts, and rows with no readable date or sender, are left out. The account itself is
 // searched, every folder but Spam and Trash: Gofer's unified folders leave out an account switched
 // off in its view settings, and answer empty. The folders are read only when something arrived, and
-// Sent only when a message looks like someone else's: what the person wrote from a send-as alias no
-// identity names is their own too.
-func Since(ctx context.Context, c gofermail.Caller, account string, lines map[string]time.Time, own map[string]bool) ([]Message, error) {
+// Sent only when a message looks like someone else's, for what the person wrote from a send-as alias
+// no identity names is their own too, or when a thread of wantSent got a message of their own.
+func Since(ctx context.Context, c gofermail.Caller, account string, lines map[string]time.Time, own, wantSent map[string]bool,
+) ([]Message, error) {
 	var oldest time.Time
 	for _, line := range lines {
 		if oldest.IsZero() || line.Before(oldest) {
@@ -90,12 +93,12 @@ func Since(ctx context.Context, c gofermail.Caller, account string, lines map[st
 		drafts[f.ID] = true
 	}
 	found = slices.DeleteFunc(found, func(a arrival) bool { return drafts[a.folder] })
-	candidate := false
+	needsSent := false
 	for i := range found {
 		found[i].Own = own[found[i].sender]
-		candidate = candidate || !found[i].Own
+		needsSent = needsSent || !found[i].Own || wantSent[found[i].ThreadID]
 	}
-	if candidate {
+	if needsSent {
 		if err := markSent(ctx, c, gofermail.WithRole(folders, "sent"), after, found); err != nil {
 			return nil, err
 		}
@@ -127,12 +130,20 @@ func arrivedIn(ctx context.Context, c gofermail.Caller, account, after string, l
 			Account: account, ID: m.ID, ThreadID: m.ThreadID, From: nameOf(m.From), At: at,
 			folder: m.FolderID, sender: bare,
 		})
+		found[len(found)-1].Report = isReport(bare)
 	})
 	return found, err
 }
 
+// isReport says whether a bare lower-case address is a mail system's, which answers that a mail was
+// not delivered. Only the address decides: a display name is anybody's to write.
+func isReport(address string) bool {
+	local, _, _ := strings.Cut(address, "@")
+	return local == "mailer-daemon" || local == "postmaster" || strings.HasPrefix(local, "microsoftexchange")
+}
+
 // markSent marks as the person's own what the Sent folders hold from the same sender in the same
-// conversation. A search of the whole account lists a message once, maybe under its Inbox copy, so
+// conversation, and as Sent the very messages they hold: an older one there vouches for no draft. A search of the whole account lists a message once, maybe under its Inbox copy, so
 // only a search of those folders tells.
 func markSent(ctx context.Context, c gofermail.Caller, sent []gofermail.Folder, after string, found []arrival) error {
 	// Gofer reads an empty folder_ids as every folder.
@@ -143,14 +154,24 @@ func markSent(ctx context.Context, c gofermail.Caller, sent []gofermail.Folder, 
 	for i, f := range sent {
 		ids[i] = f.ID
 	}
-	wrote := map[[2]string]bool{} // thread id, bare address
+	type message struct {
+		thread, sender string
+		at             int64 // zero for any message of the sender's
+	}
+	held := map[message]bool{}
 	if err := search(ctx, c, map[string]any{"folder_ids": ids, "after": after}, func(m gofermail.Message) {
-		wrote[[2]string{m.ThreadID, gofermail.BareAddress(m.From.Email)}] = true
+		sender := gofermail.BareAddress(m.From.Email)
+		held[message{thread: m.ThreadID, sender: sender}] = true
+		if at, err := time.Parse(time.RFC3339, m.Date); err == nil {
+			held[message{m.ThreadID, sender, at.Unix()}] = true
+		}
 	}); err != nil {
 		return err
 	}
 	for i := range found {
-		found[i].Own = found[i].Own || wrote[[2]string{found[i].ThreadID, found[i].sender}]
+		f := &found[i]
+		f.Own = f.Own || held[message{thread: f.ThreadID, sender: f.sender}]
+		f.Sent = held[message{f.ThreadID, f.sender, f.At.Unix()}]
 	}
 	return nil
 }

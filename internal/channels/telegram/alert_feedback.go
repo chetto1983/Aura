@@ -4,13 +4,14 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"slices"
+	"strings"
 
 	tele "gopkg.in/telebot.v4"
 
 	"github.com/chetto1983/aura/internal/channels"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mailalert"
+	"github.com/chetto1983/aura/internal/mailfollow"
 )
 
 var _ channels.ButtonDeliverer = (*Telegram)(nil)
@@ -44,38 +45,60 @@ func (t *Telegram) push(ctx context.Context, identityID string, telegramUserID i
 	return t.pushToAccount(ctx, identityID, telegramUserID, text, markup)
 }
 
-// alertKeyboard lays the answers out two to a row, one alert's pair on each. An answer that does
-// not fit Telegram's callback cap would make Telegram refuse the whole message, so the notice then
-// goes without its answers: losing the answers costs less than losing the alert.
+// alertKeyboard lays the answers out at most two to a row, those on one alert or follow-up together.
+// An answer that does not fit Telegram's callback cap would make Telegram refuse the whole message,
+// so the notice then goes without its answers: losing the answers costs less than losing the alert.
 func alertKeyboard(buttons []channels.Button) *tele.ReplyMarkup {
 	if len(buttons) == 0 {
 		return nil
 	}
 	markup := &tele.ReplyMarkup{}
-	for pair := range slices.Chunk(buttons, 2) {
-		row := make([]tele.InlineButton, 0, len(pair))
-		for _, b := range pair {
-			if !fitsCallback(alertCallbackUnique, b.Data) {
-				slog.Warn("telegram alert: an answer does not fit Telegram's callback cap; the notice goes without answers",
-					"data_bytes", len(b.Data))
-				return nil
-			}
-			row = append(row, tele.InlineButton{Unique: alertCallbackUnique, Text: b.Text, Data: b.Data})
+	last := ""
+	for _, b := range buttons {
+		unique := answerEndpoint(b.Data)
+		if !fitsCallback(unique, b.Data) {
+			slog.Warn("telegram alert: an answer does not fit Telegram's callback cap; the notice goes without answers",
+				"data_bytes", len(b.Data))
+			return nil
 		}
-		markup.InlineKeyboard = append(markup.InlineKeyboard, row)
+		rows := markup.InlineKeyboard
+		if n := len(rows); n == 0 || len(rows[n-1]) == 2 || answersOn(b.Data) != last {
+			markup.InlineKeyboard = append(rows, nil)
+		}
+		row := &markup.InlineKeyboard[len(markup.InlineKeyboard)-1]
+		*row = append(*row, tele.InlineButton{Unique: unique, Text: b.Text, Data: b.Data})
+		last = answersOn(b.Data)
 	}
 	return markup
+}
+
+// answerEndpoint is where a button's data is read back: a follow-up's, else an alert's.
+func answerEndpoint(data string) string {
+	if _, _, ok := mailfollow.ParseAnswer(data); ok {
+		return followCallbackUnique
+	}
+	return alertCallbackUnique
+}
+
+// answersOn is what a button's data answers: all but its last field, the answer itself.
+func answersOn(data string) string {
+	return data[:strings.LastIndex(data, "|")+1]
 }
 
 // onAlertFeedback keeps an answer pressed on an alert, as the chat's linked identity. The keyboard
 // stays: the person may change their mind, and the last press wins.
 func (t *Telegram) onAlertFeedback(daemonCtx context.Context) tele.HandlerFunc {
+	return t.onAnswer(daemonCtx, t.answerAlert)
+}
+
+// onAnswer toasts how answer went for a linked chat's press.
+func (t *Telegram) onAnswer(daemonCtx context.Context, answer func(context.Context, *tele.Callback) string) tele.HandlerFunc {
 	return func(c tele.Context) error {
 		cb := c.Callback()
 		if !t.requireLinkedCallback(daemonCtx, c, cb) {
 			return nil
 		}
-		_ = c.Respond(&tele.CallbackResponse{Text: t.answerAlert(daemonCtx, cb)})
+		_ = c.Respond(&tele.CallbackResponse{Text: answer(daemonCtx, cb)})
 		return nil
 	}
 }

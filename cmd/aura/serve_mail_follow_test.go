@@ -14,6 +14,7 @@ import (
 	"github.com/chetto1983/aura/internal/channels/telegram"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/cron"
+	"github.com/chetto1983/aura/internal/mailfollow"
 )
 
 func TestBindMailFollowNeedsADatabase(t *testing.T) {
@@ -96,5 +97,18 @@ func TestMailFollowHandlerNeedsADatabase(t *testing.T) {
 	}
 	if handler := mailFollowHandler(&chatEnv{pool: &pgxpool.Pool{}, cfg: &config.Config{}}); handler.Watch == nil {
 		t.Fatal("no watch with a database")
+	}
+}
+
+func TestMailFollowAnswersNeedADatabase(t *testing.T) {
+	if answers := mailFollowAnswers(&chatEnv{cfg: &config.Config{}}); answers != nil {
+		t.Fatalf("answers without a database: %+v", answers)
+	}
+	chat := &chatEnv{pool: &pgxpool.Pool{}, cfg: &config.Config{}}
+	if mailFollowAnswers(chat) == nil {
+		t.Fatal("no answers with a database")
+	}
+	if handler := mailFollowHandler(chat); handler.Watch.(*mailfollow.Watch).Zone == nil {
+		t.Fatal("the sweep has no time zone")
 	}
 }

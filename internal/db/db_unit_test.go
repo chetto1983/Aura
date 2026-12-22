@@ -439,8 +439,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0189 keeps a deleted task's id on its runs, with no foreign key, and prunes on NOT EXISTS.
 	// 0190 adds the followed mail conversations and the mail_follow task kind.
 	// 0191 keeps when a followed account first failed to read.
-	if head != 191 {
-		t.Fatalf("MigrationHead=%d, want embedded head 191", head)
+	// 0192 adds the undelivered state of a followed conversation.
+	if head != 192 {
+		t.Fatalf("MigrationHead=%d, want embedded head 192", head)
 	}
 }
 
