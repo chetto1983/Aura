@@ -1,7 +1,7 @@
 # 4get replaces SearXNG behind web_search: design (2026-12-22)
 
-Status: draft for the operator's approval. The operator chose the approach on 2026-12-22
-(approach 1 below). Next: the soak (step 0), then superpowers:writing-plans.
+Status: approved by the operator on 2026-12-22, with approach 1 below and Parallel as plan B. The
+soak (step 0) comes first; superpowers:writing-plans only if it passes.
 
 ## Intent
 
@@ -96,6 +96,21 @@ Read in the image's source or seen in its answers.
    $0.008 each, and every query goes to one US company under an account. Not measured: keyless access
    answered 429 to all ten queries from our address.
 
+**Plan B: Parallel's keyless search** (`https://search.parallel.ai/mcp`), if the soak fails or 4get stops
+working later. OpenBot gives every Bot three such services with no key: Parallel, Exa and Firecrawl
+(`CopilotKit/OpenBot` `10f50bb`, `docs/web-research.md`), and Hermes can use the same three
+(`plugins/web/keyless_mcp.py`). The ten queries, from the workstation, with the news period written in
+the query:
+
+| | Answered | Time | |
+|---|---|---|---|
+| Parallel | 9 of 10 | 0.59–0.80 s | the tenth hit the free limit |
+| Exa | 6 of 10 | 0.45–0.67 s | the free limit hit from the first query |
+| Firecrawl | 10 of 10 | 2.2–5.4 s | less relevant: Facebook and a 2020 article for the museum's hours |
+
+They are official services, so no CAPTCHA, but the free limits are per address and every query goes to
+one company. That is why this is plan B and not the design.
+
 Considered and left:
 
 - **Whoogle:** archived. Its README says it has returned no results since 2026-07-24.
@@ -153,16 +168,20 @@ answer has an `npt`, the test also checks that it names the engine asked for.
 
 4get alone, in a throwaway container on the VM, for 72 hours. Nothing in Aura changes. A script sends:
 
-- every hour: 4 general and 2 news queries to DuckDuckGo, 1 to Startpage, 1 to Brave news;
+- every hour: 4 general and 2 news queries to DuckDuckGo, 1 to Startpage, 1 to Brave news, 1 to
+  Parallel (outside 4get, to know what plan B is worth);
 - every 8 hours: a burst of 12 general queries to DuckDuckGo, 3 at a time.
 
-That is about 230 queries a day. It passes when all of these hold:
+That is about 250 queries a day. The 72 hours are 72 hourly rounds that ran: a round missed because the
+VM was off is made up, not counted as a failure. An answer with no usable link counts as not answered.
+It passes when all of these hold:
 
 - DuckDuckGo answers at least 95% of the queries, general and news counted separately;
 - Startpage and Brave news each answer at least 90%;
 - DuckDuckGo is never out for more than one hour.
 
-If it fails, the result goes to the operator with approaches 2 and 3 reopened, and no code is written.
+Parallel has no threshold. If the soak fails, the result goes to the operator with plan B and approaches
+2 and 3 reopened, and no code is written.
 
 ## Acceptance
 
