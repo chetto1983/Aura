@@ -1303,51 +1303,6 @@ services:
       retries: 10
       start_period: 20s
 
-  # The previous web_search backend. Nothing asks it since 2026-12-22; it stays until 4get's
-  # soak passes (docs/superpowers/plans/2026-12-22-4get-replaces-searxng.md, Task 2).
-  searxng:
-    # ghcr.io, not Docker Hub: same digest, no anonymous pull rate limit. The updater's
-    # image cleanup compares repositories across registries, so the old Docker Hub tag
-    # still goes (deploy/aura-image-update.sh image_repository).
-    # latest@sha256, not the date tag: Dependabot compares no date-hash tag whose hash starts
-    # with a digit, which is 10 tags in 16, while it refreshes a pinned digest every week (spec
-    # 2026-11-30-sidecar-update-tracking, Q2). The image's org.opencontainers.image.version label
-    # names the build a digest is.
-    image: ghcr.io/searxng/searxng:latest@sha256:7d1e975e820c560e7779ed6b6e60d813027211b43114f2cc2b41ce4b065f5f23
-    container_name: aura-searxng
-    restart: unless-stopped
-    labels:
-      autoheal: "true"
-    environment:
-      SEARXNG_SECRET: ${SEARXNG_SECRET:?SEARXNG_SECRET required in .env}
-      # Unset, it stays unset in the container and settings.yml's contact_url applies;
-      # SearXNG reads this name over the file (searx/settings_defaults.py).
-      SEARXNG_CONTACT_URL:
-    entrypoint: ["/bin/sh", "-lc"]
-    command:
-      - |
-        : "$${SEARXNG_SECRET:?SEARXNG_SECRET required in .env}"
-        sed "s/__AURA_SEARXNG_SECRET__/$${SEARXNG_SECRET}/g" /etc/searxng/settings.template.yml > /etc/searxng/settings.yml
-        chown searxng:searxng /etc/searxng/settings.yml
-        chmod 0644 /etc/searxng/settings.yml
-        exec /usr/local/searxng/entrypoint.sh
-    ports:
-      - "127.0.0.1:${AURA_SEARXNG_PORT:-18080}:8080"
-    volumes:
-      # Read-only so a compromised container cannot rewrite its own config (D-04,
-      # T-07-02). Compose renders only the installer-generated secret into the
-      # in-container settings.yml at boot; the checked-in file stays a template.
-      - ./searxng/settings.yml:/etc/searxng/settings.template.yml:ro
-      - ./searxng/limiter.toml:/etc/searxng/limiter.toml:ro
-    networks:
-      - aura-web
-    healthcheck:
-      test: ["CMD-SHELL", "wget --header='X-Forwarded-For: 127.0.0.1' --header='X-Real-IP: 127.0.0.1' -qO- http://localhost:8080/healthz || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 20s
-
   # ↓↓ Slice 9c — multimodal CPU sidecars (Phase 13, UX-04) ↓↓
   # Three thin OpenAI-compat CPU sidecars. Aura talks to each over the
   # Docker network (the telegram voice/photo/tts/documents clients), never with Go
@@ -1972,7 +1927,7 @@ volumes:
 networks:
   aura-tunnel:
     driver: bridge
-  # Local SearXNG bridge: host-loopback published; default Docker NAT egress
-  # remains enabled so metasearch can reach upstream engines.
+  # 4get's bridge: host-loopback published; default Docker NAT egress remains enabled so it
+  # can reach the search engines.
   aura-web:
     driver: bridge

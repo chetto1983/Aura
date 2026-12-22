@@ -528,6 +528,7 @@ apply_update() {
 
   refresh_boxes_and_mounts
   retire_pim
+  retire_searxng
 
   # The images this apply superseded, the untagged ones a moving tag left behind, and orphaned
   # volumes, once the stack runs on the new pins.

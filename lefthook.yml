@@ -92,7 +92,6 @@ pre-push:
         - "deploy/**"
         - "docker/**"
         - "observability/**"
-        - "searxng/**"
         - "web/**"
         - "packages/create-aura/**"
       exclude:
@@ -100,7 +99,6 @@ pre-push:
         - "deploy/*.md"
         - "docker/*.md"
         - "observability/*.md"
-        - "searxng/*.md"
       run: bash scripts/pushed_tree.sh prepare
     - name: gates
       group:
@@ -144,7 +142,6 @@ pre-push:
               - "deploy/**"
               - "docker/**"
               - "observability/**"
-              - "searxng/**"
               - "scripts/**"
             exclude:
               - "*.md"

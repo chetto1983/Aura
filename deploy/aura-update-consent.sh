@@ -157,36 +157,48 @@ service_behind() {
 # that never ran it and every later apply change nothing. The volume carries the compose
 # project's prefix, read from aura's container label; with no aura container no volume is named.
 # docker refusing any of them is logged and left to the next apply: a leftover PIM must never
-# fail an update. Here, like container_time, for the updater's cap. Delete retire_pim and
-# pim_remove once every appliance has updated past this release.
+# fail an update. Here, like container_time, for the updater's cap. Delete it once every
+# appliance has updated past this release.
 retire_pim() {
-  local volume line repo tag id ref
+  local volume
+  retired_service pim aura-pim-mcp aura-pim-mcp
+  volume="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' \
+    "$(docker compose ps -q aura)" 2>/dev/null)_aura-pim-data" || return 0
+  docker volume inspect "${volume}" >/dev/null 2>&1 || return 0
+  retired_remove pim volume "${volume}" volume rm "${volume}"
+}
+
+# SearXNG left the stack on 2026-12-22, 4get answering web_search. It kept no volume. Its files
+# under INSTALL_DIR/searxng and its .env keys stay, read by nothing. Delete it with retire_pim.
+retire_searxng() { retired_service searxng aura-searxng searxng/searxng; }
+
+# retired_service <what> <container> <repository> removes a retired service's container, then
+# its images: every tag of the repository, whichever registry it was pulled from, and an
+# untagged one by its id.
+retired_service() {
+  local what="$1" container="$2" repository="$3" line repo tag id ref
   local -a images
-  if docker container inspect aura-pim-mcp >/dev/null 2>&1; then
-    pim_remove container aura-pim-mcp rm -f aura-pim-mcp
+  if docker container inspect "${container}" >/dev/null 2>&1; then
+    retired_remove "${what}" container "${container}" rm -f "${container}"
   fi
   mapfile -t images < <(docker image ls --format '{{.Repository}} {{.Tag}} {{.ID}}')
   for line in "${images[@]}"; do
     read -r repo tag id <<<"${line}"
-    [[ "${repo}" == aura-pim-mcp || "${repo}" == */aura-pim-mcp ]] || continue
+    [[ "${repo}" == "${repository}" || "${repo}" == */"${repository}" ]] || continue
     ref="${repo}:${tag}"
     [[ "${tag}" != '<none>' ]] || ref="${id}"
-    pim_remove image "${ref}" rmi "${ref}"
+    retired_remove "${what}" image "${ref}" rmi "${ref}"
   done
-  volume="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' \
-    "$(docker compose ps -q aura)" 2>/dev/null)_aura-pim-data" || return 0
-  docker volume inspect "${volume}" >/dev/null 2>&1 || return 0
-  pim_remove volume "${volume}" volume rm "${volume}"
 }
 
-# pim_remove <kind> <name> <docker args...> runs one removal and logs it, never failing.
-pim_remove() {
-  local kind="$1" name="$2" err
-  shift 2
+# retired_remove <what> <kind> <name> <docker args...> runs one removal and logs it, never failing.
+retired_remove() {
+  local what="$1" kind="$2" name="$3" err
+  shift 3
   if err="$(docker "$@" 2>&1 >/dev/null)"; then
-    echo "pim: ${kind} ${name} removed."
+    echo "${what}: ${kind} ${name} removed."
   else
-    echo "pim: ${kind} ${name} kept: ${err##*$'\n'}"
+    echo "${what}: ${kind} ${name} kept: ${err##*$'\n'}"
   fi
 }
 

@@ -58,7 +58,7 @@ include it — but never include live credentials or third-party data.
 ## Out of scope
 
 - Vulnerabilities in third-party services run as sidecars (ArcadeDB, the
-  embedding model server, SearXNG, the MCP recipe servers) — report those
+  embedding model server, 4get, the MCP recipe servers) — report those
   upstream; tell us if Aura's configuration makes them exploitable. Aura's own
   `cmd/arcadedb-mcp` is **in** scope: it is first-party code.
 - Findings that require an already-compromised host or physical access.

@@ -74,7 +74,7 @@ func TestContainerObserverReadsHealthOnlyWhileRunning(t *testing.T) {
 		service("c-mcp", "aura-arcadedb-mcp", "arcadedb-mcp", stale),
 		service("c-pg", "aura-postgres", "postgres", running(memoryStart, container.Unhealthy)),
 		service("c-odd", "aura-garage", "garage", running(memoryStart, "paused-ish")),
-		service("c-loop", "aura-searxng", "searxng", restarting),
+		service("c-loop", "aura-4get", "fourget", restarting),
 		service("c-paused", "aura-whatsapp", "whatsapp", paused),
 	}}
 	observer, reader := newTestObserver(t, docker, nil)
@@ -86,7 +86,7 @@ func TestContainerObserverReadsHealthOnlyWhileRunning(t *testing.T) {
 		{"arcadedb-mcp", "stopped"}: 1,
 		{"postgres", "unhealthy"}:   1,
 		{"garage", "none"}:          1,
-		{"searxng", "stopped"}:      1,
+		{"fourget", "stopped"}:      1,
 		{"whatsapp", "stopped"}:     1,
 	})
 }

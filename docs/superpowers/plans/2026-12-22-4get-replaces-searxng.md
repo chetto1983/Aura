@@ -210,7 +210,8 @@ Reason rule: `engines_unresponsive` when at least one engine answered with a 4ge
 
 ### Task 2: SearXNG leaves the stack
 
-**Starts only when** the soak has passed and the operator has said go. If it fails, stop: SearXNG stays.
+**Started on 2026-12-22 on the operator's word, without the soak** ("già adesso funziona meglio"): 2 of its
+72 rounds had run, with 30 of 30 searches answered. It was to start only once the soak had passed.
 
 **Files:**
 - Delete: `searxng/settings.yml`, `searxng/limiter.toml`

@@ -80,6 +80,7 @@ on_apply_exit() { :; }
 image_revision() { :; }
 record_mcp_sidecars() { :; }
 retire_pim() { :; }
+retire_searxng() { :; }
 rerun_if_asked_meanwhile() { :; }
 LIB
   # aura_image_home_test.sh drives the real image-home functions.
@@ -209,6 +210,7 @@ apply_case() { # <memory: running|stopped> <readyz: ready|never>
         'compose exec -T aura aura version' | 'image prune --force') echo "docker $*" >>steps ;;
         # The retired PIM's leftovers, its volume still in use: the apply says so and goes on.
         'container inspect aura-pim-mcp' | 'volume inspect aura_aura-pim-data') ;;
+        'container inspect aura-searxng') return 1 ;;
         'image ls --format {{.Repository}} {{.Tag}} {{.ID}}') ;;
         'rm -f aura-pim-mcp') echo "docker $*" >>steps ;;
         'compose ps -q aura') echo aura-id ;;

@@ -47,8 +47,6 @@
 !docker/garage/**
 !docker/arcadedb/
 !docker/arcadedb/backup.json
-!searxng/
-!searxng/**
 !observability/
 !observability/**
 

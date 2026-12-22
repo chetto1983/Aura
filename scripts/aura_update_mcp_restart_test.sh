@@ -46,6 +46,7 @@ restart_payload_readers() { :; }
 remove_superseded_images() { :; }
 remove_orphan_volumes() { :; }
 retire_pim() { :; }
+retire_searxng() { :; }
 image_id() { echo image-id; }
 # The real one where the sandbox is unpinned: it must not reach docker at all.
 stale_boxes() { if [[ "${PINS}" == 0 ]]; then updater_stale_boxes; else echo "${STALE}"; fi; }

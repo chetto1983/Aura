@@ -346,14 +346,14 @@ sandbox-images:
 sandbox-image-contract: sandbox-images
 	bash scripts/sandbox_image_contract_test.sh
 
-# Packs install.sh and the 37 files it installs into one self-extracting archive, so an
+# Packs install.sh and the files it installs into one self-extracting archive, so an
 # appliance install fetches nothing from a moving git ref. Needs makeself (WSL/Linux only;
 # apt-get install -y makeself).
 installer-artifact:
 	bash scripts/build_installer.sh dist/install-appliance.run
 
 # Refreshes the hash inventory that scripts/payload_manifest_gate.sh checks. Run this after
-# touching any of the 37 payload files and commit the result -- the gate fails closed
+# touching any of the payload files and commit the result -- the gate fails closed
 # otherwise. Refuses if a payload file is dirty in git (freezing uncommitted bytes into the
 # manifest would make CI red for a reason nobody could explain later).
 payload-manifest:

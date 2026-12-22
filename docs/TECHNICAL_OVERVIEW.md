@@ -14,7 +14,7 @@ underlying turn runtime. The intended appliance audience includes small organiza
 that want to operate their own assistant and choose their model provider.
 
 The runtime is a Go binary, accompanied by Compose services. Postgres, ArcadeDB,
-Garage, embeddings, ingestion, web search (SearXNG), speech-to-text and text-to-speech,
+Garage, embeddings, ingestion, web search (4get), speech-to-text and text-to-speech,
 the Caddy front door, integration sidecars and optional local-model, OCR and
 observability services are separate processes. "One binary" describes the
 application, not the whole stack.

@@ -124,10 +124,6 @@ func TestProductionContainerArtifactsMatchFatImageContract(t *testing.T) {
 		"garage:",
 		"image: ${AURA_GARAGE_IMAGE:-dxflrs/garage:",
 		"GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?GARAGE_RPC_SECRET required in .env}",
-		"SEARXNG_SECRET: ${SEARXNG_SECRET:?SEARXNG_SECRET required in .env}",
-		"/etc/searxng/settings.template.yml",
-		"/etc/searxng/limiter.toml",
-		"__AURA_SEARXNG_SECRET__",
 		"127.0.0.1:${AURA_GARAGE_PORT:-3900}:3900",
 		// Parameterised, exactly like AURA_ARCADEDB_MCP_IMAGE below: the DEFAULT is still
 		// docker/garage/garage.toml, so the shipped posture is unchanged, but a host with no
@@ -300,7 +296,6 @@ func TestProductionContainerArtifactsMatchFatImageContract(t *testing.T) {
 	for _, retired := range []string{
 		"GK000000000000000000000000",
 		"0000000000000000000000000000000000000000000000000000000000000000",
-		"aura-searxng-internal-only-change-via-SEARXNG_SECRET",
 	} {
 		if strings.Contains(compose+garageBootstrap, retired) {
 			t.Fatalf("container artifacts still contain retired dummy secret %q", retired)

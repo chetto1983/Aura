@@ -4412,7 +4412,7 @@ This does not establish:
 - a mark outside a collapsed panel for a decision waiting in another conversation: there is none
   until the conversation list gets its amber dots.
 
-**2026-12-22: web_search answers through 4get, two engines deep, and SearXNG is on its way out.**
+**2026-12-22: web_search answers through 4get, two engines deep, and SearXNG has left the stack.**
 Measured on the lab VM with ten queries, seven general and three news from the last week
 (`docs/superpowers/specs/2026-12-22-4get-replaces-searxng-design.md`):
 - SearXNG answered all ten in 0.28-2.59 s. Five of its 35 top-five general results were links with
@@ -4429,7 +4429,9 @@ So a general search asks DuckDuckGo, then Startpage. One with a domain, or holdi
 four, asks them the other way round. News asks DuckDuckGo news, then Brave news. The second engine
 runs only when the first fails. A result with no host is dropped, and so is a news article outside
 the period asked for or with no date. When both fail, the search is `web_search_unavailable`.
-SearXNG stays in the stack, unused, until a 72-round soak passes.
+SearXNG left the stack the same day, on the operator's word, without waiting for the 72-round soak
+that was to gate it: 2 rounds had run, and all 30 searches had answered. An update removes its
+container and images from an appliance (`retire_searxng`). Its `.env` keys stay there, read by nothing.
 
 This does not establish:
 - that DuckDuckGo keeps answering 4get for days: it suspended SearXNG after a few queries on

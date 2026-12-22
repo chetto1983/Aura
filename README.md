@@ -70,7 +70,7 @@ waiting time is trimmed.</sub>
 - **Multi-channel** — CLI REPL, Telegram (voice/photo/docs/HITL), and a web cockpit over AG-UI/SSE with mid-turn steering, approvals, voice input/output, and live settings.
 - **Studio** — image and video generation in the cockpit ([docs/STUDIO.md](docs/STUDIO.md)).
 - **Documents, photos and video** — the agent edits spreadsheets, Word documents, decks, PDFs, photos and video sequences through the Craft apps' MCP servers, run in the identity's box and fenced to its workspace.
-- **Bundled integrations** — mail, calendar and contacts (Gofer: IMAP/SMTP, Gmail, Outlook, iCloud and JMAP accounts), WhatsApp (unofficial client), web search through a bundled SearXNG, snapshot share links to a conversation, and Cloudflare remote access.
+- **Bundled integrations** — mail, calendar and contacts (Gofer: IMAP/SMTP, Gmail, Outlook, iCloud and JMAP accounts), WhatsApp (unofficial client), web search through a bundled 4get, snapshot share links to a conversation, and Cloudflare remote access.
 
 Where Aura sits next to Open WebUI and LibreChat: [docs/COMPARISON.md](docs/COMPARISON.md).
 

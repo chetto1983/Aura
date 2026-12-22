@@ -7,8 +7,8 @@ pair the optional messaging sidecars. The two-command path is in the
 ## What the appliance runs
 
 The default stack brings up Aura (with its migration one-shot), Postgres, ArcadeDB and
-its MCP, Garage, the local embedding sidecar, document ingestion, SearXNG,
-speech-to-text and text-to-speech, the PIM and WhatsApp MCP sidecars, the Cloudflare
+its MCP, Garage, the local embedding sidecar, document ingestion, 4get for
+web search, speech-to-text and text-to-speech, Gofer for mail, the WhatsApp MCP sidecar, the Cloudflare
 tunnel supervisor (idle until enabled), and Caddy in front of the Authula sign-in.
 Compose profiles add the rest: `localllm` (a llama.cpp server with Gemma 4 12B QAT),
 `ocr`, `observability` (Prometheus, Tempo, Grafana) and `sandbox` (the Docker socket
@@ -93,7 +93,6 @@ AURA_ARCADEDB_TENANT_SECRET=$(New-Hex)
 AURA_IMAGE=ghcr.io/chetto1983/aura:vX.Y.Z
 AURA_ACCESS_TOKEN=$(New-Hex)
 AURA_AUTHULA_SECRET=$(New-Hex)
-SEARXNG_SECRET=$(New-Hex)
 AURA_OBJECTSTORE_ACCESS_KEY=GK$((New-Hex).Substring(0,24))
 AURA_OBJECTSTORE_SECRET_KEY=$(New-Hex)
 GARAGE_RPC_SECRET=$(New-Hex)

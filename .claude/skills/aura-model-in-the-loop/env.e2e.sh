@@ -37,7 +37,6 @@ export ARCADEDB_ADMIN_USER=root ARCADEDB_ADMIN_PASSWORD=ci-test-password
 # db-migrate memory-up-core` fails on these even though it starts none of their services
 # (measured 2026-12-10). The values are ci.yml's dummies.
 export AURA_ACCESS_TOKEN=ci-not-a-secret AURA_GARAGE_ADMIN_TOKEN=ci-not-a-secret
-export SEARXNG_SECRET=00000000000000000000000000000000000000000000000000000000000000b2
 # The CPU embedder and its model cache, as ci.yml runs them. The overlay mounts
 # $AURA_CI_LLAMA_CACHE_DIR/llama.cpp, the directory AURA_EMBED_MODEL_DIR names above.
 export COMPOSE_FILE=compose.yaml:.github/compose.ci-cache.yaml AURA_CI_LLAMA_CACHE_DIR=/tmp/aura-ci-cache/llama.cpp

@@ -97,7 +97,7 @@ func checkLlamaVariant(t *testing.T, rel, ref, variant string, variants map[stri
 }
 
 // Dependabot proposes a newer image only for a tag it can compare (dependabot-core 198c21e0d,
-// docker/lib/dependabot/docker/tag.rb). A SearXNG date-hash tag whose hash starts with a digit
+// docker/lib/dependabot/docker/tag.rb). A date-hash tag whose hash starts with a digit
 // opens no PR at all, and an alpine3.NN suffix must match exactly, so a new Alpine stops
 // Postgres's PRs: both stalled for a month before (spec 2026-11-30-sidecar-update-tracking,
 // Q2). The shape is the contract, not the version, so a correct bump stays green. Postgres is
@@ -109,11 +109,10 @@ func checkLlamaVariant(t *testing.T, rel, ref, variant string, variants map[stri
 func TestComposePinsDependabotCanMove(t *testing.T) {
 	compose := readProjectFile(t, repoRootForTest(t), "compose.yaml")
 	for repo, shape := range map[string]string{
-		"ghcr.io/searxng/searxng": `^ghcr\.io/searxng/searxng:latest@sha256:[0-9a-f]{64}$`,
-		"luuul/4get":              `^luuul/4get:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$`,
-		"postgres":                `^postgres:18\.\d+-alpine@sha256:[0-9a-f]{64}$`,
-		"arcadedata/arcadedb":     `^arcadedata/arcadedb:\d+\.\d+\.\d+-native@sha256:[0-9a-f]{64}$`,
-		"willfarrell/autoheal":    `^willfarrell/autoheal:latest@sha256:[0-9a-f]{64}$`,
+		"luuul/4get":           `^luuul/4get:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$`,
+		"postgres":             `^postgres:18\.\d+-alpine@sha256:[0-9a-f]{64}$`,
+		"arcadedata/arcadedb":  `^arcadedata/arcadedb:\d+\.\d+\.\d+-native@sha256:[0-9a-f]{64}$`,
+		"willfarrell/autoheal": `^willfarrell/autoheal:latest@sha256:[0-9a-f]{64}$`,
 	} {
 		refs := composeImages(compose, repo)
 		if len(refs) == 0 {

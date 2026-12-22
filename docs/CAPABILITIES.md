@@ -47,7 +47,7 @@ Release evidence is governed by [Release readiness](release-readiness.md).
 | Skills | Owned/shared skills, grants, install, use, archive and restore; builtins have a protected lifecycle |
 | MCP | Managed registry in Postgres, HTTP and stdio connections, preparation and per-identity authorization |
 | MCP views | Mounted servers can expose UI resources rendered through the cockpit |
-| Integrations | Per-identity mail/calendar/contacts (Google, Microsoft 365, Outlook.com, IMAP, ICS) and WhatsApp through MCP sidecars; private SearXNG web search |
+| Integrations | Per-identity mail/calendar/contacts (Google, Microsoft 365, Outlook.com, IMAP, ICS) and WhatsApp through MCP sidecars; private 4get web search |
 | Share links | Conversation snapshot links with expiry, revocation and audit; the public tier is off by default |
 | Recovery access | Audited operator recovery paths and controlled deprovisioning |
 | Sandbox | Per-identity execution boxes and deployment-dependent egress/isolation controls |

@@ -101,7 +101,6 @@ dockers_v2:
       - deploy
       - observability
       - scripts
-      - searxng
     labels:
       org.opencontainers.image.title: Aura
       org.opencontainers.image.source: https://github.com/chetto1983/Aura

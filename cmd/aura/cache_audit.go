@@ -336,7 +336,7 @@ func setupAuditSkills(runDir string) (*config.Config, func(), error) {
 // auditSearchEngine is the deterministic, network-free web_search engine the cache
 // audit injects (replacing web.NewClient) so the D-05 source-list fixture (turn-08)
 // produces a STABLE numbered list — exercising the tail-inject path that must leave
-// messages[0] byte-identical, with no SearXNG dependency.
+// messages[0] byte-identical, with no search engine behind it.
 type auditSearchEngine struct{}
 
 func (auditSearchEngine) Search(_ context.Context, _ web.SearchParams) ([]web.Result, error) {

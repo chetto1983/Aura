@@ -121,13 +121,12 @@ updates:
 
   # Every third-party image in compose.yaml, compose.cpu.yaml and compose.vulkan.yaml, one PR
   # each: a red bump in a group would block the others. No `allow`: the allow-list of one image
-  # let SearXNG sit on one pin for a month (2026-10-24 to 2026-11-29). A dependency name is the
+  # let another sit on one pin for a month (2026-10-24 to 2026-11-29). A dependency name is the
   # image without its registry, and a ${VAR:-default} line is read by its default
   # (dependabot-core 198c21e0d, docker/lib/dependabot/docker_compose/file_parser.rb).
   # A tag the parser cannot compare opens no PR at all (docker/lib/dependabot/docker/tag.rb), so
-  # SearXNG and Postgres are pinned as `latest@sha256` and `18.N-alpine@sha256`
+  # 4get and Postgres are pinned as `X.Y.Z@sha256` and `18.N-alpine@sha256`
   # (docs/superpowers/specs/2026-11-30-sidecar-update-tracking-design.md, Q2).
-  # Weekly: SearXNG's latest moves several times a day.
   - package-ecosystem: docker-compose
     directory: "/"
     schedule:

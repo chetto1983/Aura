@@ -103,7 +103,7 @@ func TestAutohealWatchesOnlyTheLabelledServices(t *testing.T) {
 	slices.Sort(labelled)
 	want := []string{
 		"arcadedb-mcp", "aura", "aura-llama-decide", "aura-llama-embed",
-		"fourget", "searxng", "whatsapp",
+		"fourget", "whatsapp",
 	}
 	if !slices.Equal(labelled, want) {
 		t.Errorf("services labelled autoheal=true = %v, want %v", labelled, want)
@@ -162,8 +162,7 @@ func TestAutohealedServicesFitTheirStartWindow(t *testing.T) {
 	}
 	inventoried := map[string]time.Duration{
 		"aura": 390 * time.Second, "arcadedb-mcp": 140 * time.Second, "aura-llama-embed": 600 * time.Second,
-		"aura-llama-decide": 600 * time.Second, "fourget": 120 * time.Second, "searxng": 120 * time.Second,
-		"whatsapp": 150 * time.Second,
+		"aura-llama-decide": 600 * time.Second, "fourget": 120 * time.Second, "whatsapp": 150 * time.Second,
 	}
 	windows := map[string]time.Duration{}
 	for name, svc := range document.Services {

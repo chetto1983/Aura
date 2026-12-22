@@ -3,6 +3,7 @@
 Status: approved by the operator on 2026-12-22, with approach 1 below and Parallel as plan B. The
 soak (step 0) was to come before any code. The same day the operator decided not to wait ("se funziona
 già meglio di quello attuale lo metterei"): it now runs beside the work and gates only SearXNG's removal.
+Later that day the operator dropped that gate too: SearXNG goes with the soak at 2 of 72 rounds.
 
 ## Intent
 

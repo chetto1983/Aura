@@ -298,7 +298,7 @@ readable_by_sidecars() {
 # probe, which reads compose.yaml as the login user, never saw an existing install (2026-10-14).
 create_install_dirs() {
   as_root mkdir -p "$INSTALL_DIR" "$INSTALL_DIR/caddy" "$INSTALL_DIR/deploy" "$INSTALL_DIR/backups" \
-    "$INSTALL_DIR/scripts" "$INSTALL_DIR/searxng" "$INSTALL_DIR/update" \
+    "$INSTALL_DIR/scripts" "$INSTALL_DIR/update" \
     "$INSTALL_DIR/observability/grafana/dashboards" \
     "$INSTALL_DIR/observability/grafana/provisioning/dashboards" \
     "$INSTALL_DIR/observability/grafana/provisioning/datasources" \
@@ -521,8 +521,6 @@ download_file deploy/aura-update-consent.sh deploy/aura-update-consent.sh
 download_file deploy/aura-image-home.sh deploy/aura-image-home.sh
 download_file deploy/aura-health.sh deploy/aura-health.sh
 download_file deploy/aura-update-request.path deploy/aura-update-request.path
-download_file searxng/settings.yml searxng/settings.yml
-download_file searxng/limiter.toml searxng/limiter.toml
 download_file scripts/garage_bootstrap.sh scripts/garage_bootstrap.sh
 download_file scripts/install_env.sh scripts/install_env.sh
 download_file scripts/appliance_posture.sh scripts/appliance_posture.sh
