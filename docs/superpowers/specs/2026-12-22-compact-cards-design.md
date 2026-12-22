@@ -144,7 +144,11 @@ scopes are in a menu beside the main button.
 - **Gone:** "rischio=destructive", "Questa azione mutante resta BLOCCATA" and
   "Controlla ambito e conseguenze". The red border and the icon keep saying it is a destructive
   action.
-- **Other approvals** (a shell command, a plugin, a scheduled task's consent) take the same frame
+- **A shell command** (operator, 2026-12-22, after Task 1's VM check) shows pairs too: directory,
+  command, and the environment names, the background run and the timeout when the call sets them.
+  - Heading: "Comando nella shell", with `shell_exec` under it.
+  - Under the values: the sha256 and the text on what the approval covers.
+- **Other approvals** (a plugin, a scheduled task's consent) take the same frame
   and keep their present text inside. Their answers follow what the server offers:
   - scopes: the button and its menu;
   - other options: the option rows and the grey button, as today;
