@@ -194,7 +194,7 @@ through `mountCaller`), telebot inline buttons.
 ### Task 2: The sweep tells when someone writes
 
 **Files:**
-- Create: `internal/mailfollow/tick.go`, `internal/cron/handlers/mail_follow.go`
+- Create: `internal/mailfollow/tick.go`, `internal/cron/handlers/mail_follow.go`, `internal/db/migrations/0191_mail_follow_failing_since.{up,down}.sql` (number at landing)
 - Modify: `internal/mailfollow/{reader.go,store.go}`, `internal/cron/store.go` (`KindMailFollow`), `internal/cron/store_manage.go` (`IdentityTaskKinds`), `internal/cron/store_activity.go:47` (leave it out of the Activity runs, as `mail_alert`), `internal/cron/task_home.go:47,105`, `internal/cron/handlers/handler.go` (`KindMailFollow`), `cmd/aura/serve_mail_follow.go`, `cmd/aura/serve_dispatch.go:72`
 - Test: `internal/mailfollow/tick_test.go`, `internal/mailfollow/reader_test.go`, `internal/cron/handlers/mail_follow_test.go`, `internal/cron/mail_follow_integration_test.go`
 
@@ -205,7 +205,16 @@ through `mountCaller`), telebot inline buttons.
   - `type Button struct{ Text, Data string }`; `type Outcome struct { Notice, Summary string; Buttons []Button }`.
   - `type Watch struct { Store *Store; Mail gofermail.Caller; Zone func(ctx context.Context, identityID string) *time.Location; Now func() time.Time }`; `func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error)`.
   - `cron.KindMailFollow` / `handlers.KindMailFollow` = `"mail_follow"`; `handlers.MailFollowHandler{Watch MailFollows}` with `MailFollows interface { Tick(ctx context.Context, identityID string) (mailfollow.Outcome, error) }`.
-  - `func ensureMailFollowTask(ctx context.Context, chat *chatEnv, identityID string) error` in `serve_mail_follow.go`, called by the tool's `follow` after a successful upsert: creates the identity's `mail_follow` task (every 5 minutes, payload `{"text":"Mail seguite"}`) with the delivery `mailAlertRoute.DeliveryFor` gives, when `ListLiveTasksOfKind` finds none.
+  - `func ensureMailFollowTask(ctx context.Context, chat *chatEnv, identityID string) error` in `serve_mail_follow.go`, called by the tool's `follow` before the upsert: creates the identity's `mail_follow` task (every 5 minutes, payload `{"text":"Mail seguite"}`) with the delivery `mailAlertRoute.DeliveryFor` gives, when `ListLiveTasksOfKind` finds none.
+
+**Rulings before the task (2026-12-22, from reading the alerts' code and Task 1's review):**
+- **A tick reads days, not months.** `follow` sets `line_at` to the later of the anchor's date and 14 days ago, and a tick that read an account moves the line of its watched rows to 48 hours ago when it is more than 72 hours behind (own query, `changed_at` untouched, never backwards). Without it a follow-up on an old mail pages the whole mailbox every 5 minutes, and past `gofermail`'s 50 pages never reads again.
+- **One read per account when nothing is new.** The Sent folder is read only when the `all` read holds a message of a followed conversation that looks like someone else's.
+- **An outage is told after an hour, then once a day,** as the alerts do: migration 0191 adds `failing_since timestamptz NULL`, set by the first failed read of the account and cleared by a good one. An account is unreadable when its read fails or hangs past its own timeout, when Gofer gives it a `sync_error`, or when its mail sync is off; it is removed only when a `list_accounts` that answered lacks it. A tick whose `list_accounts` or `list_identities` fails changes nothing.
+- **The task is ensured before the row is stored,** so a failure saves nothing. An existing task is rerouted when the person's Telegram changed and resumed when paused, as `mailAlert.switchOn` does. It stays when no row is left: an empty sweep is one query.
+- **The task is not listed** to the person (`IsListedKind` stays as it is): pausing it would silently mute the follow-ups; `stop` is how one is ended.
+- **A notice already earned is always told:** an error late in a tick (another account, the prune) does not swallow the notice of the rows already moved.
+- **From Task 1's review, in this commit:** `followLine` prints Aura's own fields first and the mail's text last; the isolation test also reads and writes A's row under B's identity without the `identity_id` predicate; the comments in `cmd/aura` that still name `mailalert.Caller` or `mailalert.ErrNotConfigured`; the `ChangedAt` comment; a draft is refused by `ReadAnchor`; a sent mail with no To and some Cc awaits the first Cc.
 
 - [ ] **Step 1: Failing tests.**
   - `TestSinceMarksOwnAndOthers` (reader): fixtures for `all` and `sent` pages; a row from an identity address → Own; a row read from Sent with a From not in the list (an alias) → Own; a row from someone in a non-inbox folder → not Own (Review Focus 1, 2).
@@ -215,6 +224,11 @@ through `mountCaller`), telebot inline buttons.
   - `TestTickIgnoresMessagesOfOtherThreads` and `TestTickIgnoresMessagesAtOrBeforeLine`.
   - `TestTickJoinsSeveralRepliesInOneNotice`: two answered rows → one notice, numbered lines.
   - `TestTickKeepsFollowUpsOfAnUnreadableAccount`: `list_messages` fails for account A → A's rows stay open, account B's reply is told; the Outcome's Summary names the unread account by kind only; the notice says once per day "Non riesco a leggere la posta di {kind}: le mail seguite lì restano in attesa." using `last_failure_notice`.
+  - `TestTickTellsAnOutageAfterAnHourAndOnceADay`: failing for 59 minutes → nothing; 61 → told; again within 24 hours → nothing; a good read clears it.
+  - `TestTickMovesTheLineOfAWatchedRow`: a row 73 hours behind → 48 hours ago, `changed_at` unchanged; 71 hours → untouched; an unread account's row → untouched.
+  - `TestTickReadsSentOnlyForACandidate`.
+  - `TestTickTellsWhatItMovedBeforeAnError`.
+  - `TestTickChangesNothingWhenAccountsCannotBeListed`.
   - `TestTickDropsFollowUpsOfARemovedAccount`: `list_accounts` lacks the account → rows dropped, told once.
   - `TestTickPrunesClosedRowsAfterThirtyDays`.
   - `TestMailFollowHandlerTellsAndOffers` (handlers): a fake Watch → `job.Tell` gets the notice and a framed record; a failing Tick is a quiet error (`SuppressSchedulerNotification`), as `MailAlertHandler`.
