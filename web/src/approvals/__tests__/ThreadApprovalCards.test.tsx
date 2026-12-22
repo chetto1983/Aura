@@ -167,7 +167,7 @@ describe('ThreadApprovalCards active-thread presentation', () => {
           const [top, bottom] = this === viewport ? [0, 100] : [300, 380];
           return { top, bottom, left: 0, right: 0, width: 0, height: bottom - top } as DOMRect;
         });
-      const value = { viewportRef: { current: viewport }, holding };
+      const value = { viewportRef: { current: viewport }, ready: !holding };
       const wrap = (ui: ReactNode) => (
         <QueryClientProvider client={client()}>
           <ThreadScrollContext.Provider value={value}>{ui}</ThreadScrollContext.Provider>
@@ -185,26 +185,63 @@ describe('ThreadApprovalCards active-thread presentation', () => {
     const one = approval({ token: 't-1', conversation_id: 'c-1' });
     const two = approval({ token: 't-2', conversation_id: 'c-1', question: 'Second' });
 
-    it('scrolls the thread alone, once per card, and not again on a re-render', () => {
+    it('scrolls the thread alone, once per lead card, and not again on a re-render', () => {
       vi.stubGlobal('fetch', stubResolve([]));
       const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
       const { viewport, wrap, restore } = inThread(false);
+      const wheel = vi.fn();
+      viewport.addEventListener('wheel', wheel);
       const { rerender } = render(wrap(<ThreadApprovalCards approvals={[one]} />));
       expect(viewport.scrollTop).toBe(280);
+      expect(wheel).toHaveBeenCalledTimes(1);
 
       viewport.scrollTop = 0;
       rerender(wrap(<ThreadApprovalCards approvals={[one]} isStreaming />));
       expect(viewport.scrollTop).toBe(0);
 
+      // A second card waits below the first: the reader stays at the first.
       rerender(wrap(<ThreadApprovalCards approvals={[one, two]} isStreaming />));
-      expect(viewport.scrollTop).toBe(280);
+      expect(viewport.scrollTop).toBe(0);
 
-      viewport.scrollTop = 0;
+      // The first answered: the next one is the reader's, placed once.
       rerender(wrap(<ThreadApprovalCards approvals={[two]} isStreaming />));
+      expect(viewport.scrollTop).toBe(280);
+      viewport.scrollTop = 0;
+      rerender(wrap(<ThreadApprovalCards approvals={[two]} />));
       expect(viewport.scrollTop).toBe(0);
       expect(scrollIntoView).not.toHaveBeenCalled();
       restore();
       scrollIntoView.mockRestore();
+    });
+
+    it('leaves a closed card where it is', () => {
+      vi.stubGlobal('fetch', stubResolve([]));
+      const { viewport, wrap, restore } = inThread(false);
+      render(wrap(<ThreadApprovalCards approvals={[{ ...one, terminal: true }]} />));
+      expect(viewport.scrollTop).toBe(0);
+      restore();
+    });
+
+    it('waits for the thread to settle, then places the card once', () => {
+      vi.stubGlobal('fetch', stubResolve([]));
+      const { viewport, restore } = inThread(true);
+      const cards = <ThreadApprovalCards approvals={[one]} />;
+      const at = (ready: boolean) => (
+        <QueryClientProvider client={client()}>
+          <ThreadScrollContext.Provider value={{ viewportRef: { current: viewport }, ready }}>
+            {cards}
+          </ThreadScrollContext.Provider>
+        </QueryClientProvider>
+      );
+      const { rerender } = render(at(false));
+      expect(viewport.scrollTop).toBe(0);
+      rerender(at(true));
+      expect(viewport.scrollTop).toBe(280);
+      viewport.scrollTop = 0;
+      rerender(at(false));
+      rerender(at(true));
+      expect(viewport.scrollTop).toBe(0);
+      restore();
     });
 
     it('lands a card taller than the thread with its top at the thread top', () => {

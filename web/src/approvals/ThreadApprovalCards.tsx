@@ -1,10 +1,10 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ThreadScrollContext } from '../chat/ThreadScrollContext';
 import { ElicitationCard } from '../questions/ElicitationCard';
-import type { ElicitationItem } from '../questions/useThreadElicitations';
+import { isPendingQuestion, type ElicitationItem } from '../questions/useThreadElicitations';
 import { InlineApprovalCard } from './InlineApprovalCard';
 import { MessageDraftCard } from './MessageDraftCard';
+import { ScrolledIntoView } from './ScrolledIntoView';
 import type { Approval } from './useApprovals';
 import type { ApprovalResolution, ApprovalResolutionAttempt } from './useThreadApprovals';
 import type { ThreadMessageDrafts } from './useThreadMessageDrafts';
@@ -28,32 +28,6 @@ export interface ThreadApprovalCardsProps {
   readonly onResolved?: (resolution: ApprovalResolution) => void | Promise<void>;
 }
 
-// Scrolls the thread, and nothing above it, the least that shows the card; a card taller than
-// the thread shows its top, where reading starts.
-function scrollNearest(viewport: HTMLElement, card: HTMLElement) {
-  const view = viewport.getBoundingClientRect();
-  const box = card.getBoundingClientRect();
-  const above = box.top - view.top;
-  const below = box.bottom - view.bottom;
-  if (above < 0) viewport.scrollTop += above;
-  else if (below > 0) viewport.scrollTop += Math.min(below, above);
-}
-
-// A card that arrives while the reader is up the thread, or while a reply streams, is brought
-// on screen once. While the thread holds a search hit it stays put: the hit is what was asked for.
-function ScrolledIntoView({ children }: { readonly children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const thread = useContext(ThreadScrollContext);
-  useEffect(() => {
-    const viewport = thread?.viewportRef.current;
-    if (thread?.holding !== false || !viewport || !ref.current) return;
-    scrollNearest(viewport, ref.current);
-    // Once per mounted card: a later change of the hold is not a new card.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return <div ref={ref}>{children}</div>;
-}
-
 export function ThreadApprovalCards({
   approvals,
   messageDrafts,
@@ -65,6 +39,11 @@ export function ThreadApprovalCards({
 }: ThreadApprovalCardsProps) {
   const { t } = useTranslation();
   const [announcement, setAnnouncement] = useState<Announcement>({ id: 0, text: '' });
+  const lead = [
+    ...(messageDrafts?.drafts ?? []).filter((draft) => draft.status === 'pending').map((d) => d.id),
+    ...approvals.filter((approval) => approval.terminal !== true).map((a) => a.token),
+    ...elicitations.filter(isPendingQuestion).map((item) => item.question.id),
+  ][0];
   const streaming = isStreaming !== undefined ? { isStreaming } : {};
 
   function handleResolved(resolution: ApprovalResolution) {
@@ -92,7 +71,7 @@ export function ThreadApprovalCards({
       }
     >
       {messageDrafts?.drafts.map((draft) => (
-        <ScrolledIntoView key={draft.id}>
+        <ScrolledIntoView key={draft.id} lead={draft.id === lead}>
           <MessageDraftCard
             draft={draft}
             busy={messageDrafts.isResolving}
@@ -101,7 +80,10 @@ export function ThreadApprovalCards({
         </ScrolledIntoView>
       ))}
       {approvals.map((approval) => (
-        <ScrolledIntoView key={approval.token}>
+        <ScrolledIntoView
+          key={approval.token}
+          lead={approval.token === lead && approval.terminal !== true}
+        >
           <InlineApprovalCard
             approval={approval}
             {...streaming}
@@ -112,7 +94,10 @@ export function ThreadApprovalCards({
         </ScrolledIntoView>
       ))}
       {elicitations.map((item) => (
-        <ScrolledIntoView key={item.question.id}>
+        <ScrolledIntoView
+          key={item.question.id}
+          lead={item.question.id === lead && isPendingQuestion(item)}
+        >
           <ElicitationCard item={item} {...streaming} />
         </ScrolledIntoView>
       ))}

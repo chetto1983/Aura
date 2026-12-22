@@ -42,7 +42,8 @@ export function ThreadViewport({
   const targetId = pending && historyReady ? messageIdAtSeq(messages, openAt.seq) : undefined;
   // A hit on a turn the thread does not draw has nothing to hold the view on.
   const holding = pending && (!historyReady || targetId !== undefined);
-  const scroll = useMemo(() => ({ viewportRef, holding }), [holding]);
+  const ready = historyReady && !holding;
+  const scroll = useMemo(() => ({ viewportRef, ready }), [ready]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -78,18 +79,20 @@ export function ThreadViewport({
 
   return (
     <ThreadPrimitive.Viewport
-      // With a card pending autoScroll is off: its follow-the-bottom runs on the resize the card's
-      // arrival causes (followGrowth, @assistant-ui/store thread-viewport-auto-scroll) and would
-      // undo the card's own scroll to its top.
       // A new viewport for every hit: assistant-ui can still owe a jump to the bottom from
       // an earlier thread (one that never overflowed never settles it), and it takes that
       // jump on the next content resize whatever autoScroll says. A fresh one owes nothing.
       key={openAt?.nonce ?? 0}
       ref={viewportRef}
       className={className}
+      // With a card pending nothing takes the reader to the bottom, so the thread opens, and
+      // stays, at the card (ScrolledIntoView places it): autoScroll off, because the follow runs
+      // on the resize the card's arrival causes (followGrowth, @assistant-ui/store
+      // thread-viewport-auto-scroll), and no jump on open or on a thread switch. They come back
+      // when the card is answered.
       autoScroll={!holding && !cardsPending}
-      scrollToBottomOnInitialize={!holding}
-      scrollToBottomOnThreadSwitch={!holding}
+      scrollToBottomOnInitialize={!holding && !cardsPending}
+      scrollToBottomOnThreadSwitch={!holding && !cardsPending}
     >
       <ThreadScrollContext.Provider value={scroll}>{children}</ThreadScrollContext.Provider>
     </ThreadPrimitive.Viewport>

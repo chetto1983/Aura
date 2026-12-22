@@ -137,20 +137,20 @@ afterEach(() => {
 
 function HoldProbe() {
   const thread = useContext(ThreadScrollContext);
-  return <span data-testid="probe">{String(thread?.holding)}</span>;
+  return <span data-testid="probe">{String(thread?.ready)}</span>;
 }
 
 describe('ThreadViewport', () => {
   // The run is parked behind the card, and assistant-ui's follow-the-bottom would take the
-  // reader past the card's top; the initial and thread-switch jumps stay on.
-  it('stops following the bottom while a card waits, and follows again when none does', () => {
+  // reader past the card's top;
+  it('opens at the card, not the bottom, while one waits, and goes back when none does', () => {
     const { rerender } = render(viewport(undefined, { cardsPending: true }));
-    expect(pinning()).toEqual(['false', 'true', 'true']);
+    expect(pinning()).toEqual(HELD);
     rerender(viewport(undefined));
     expect(pinning()).toEqual(DEFAULT);
   });
 
-  it('tells what it draws whether a search hit holds the view, until a run starts', () => {
+  it('tells what it draws that the thread has settled once no search hit holds the view', () => {
     render(
       <ThreadViewport
         className=""
@@ -163,9 +163,9 @@ describe('ThreadViewport', () => {
         <HoldProbe />
       </ThreadViewport>,
     );
-    expect(screen.getByTestId('probe').textContent).toBe('true');
-    startRun();
     expect(screen.getByTestId('probe').textContent).toBe('false');
+    startRun();
+    expect(screen.getByTestId('probe').textContent).toBe('true');
   });
 
   it('leaves the bottom pinning on when no search hit opened the thread', () => {
