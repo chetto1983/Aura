@@ -1,18 +1,12 @@
-import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CalendarClock } from 'lucide-react';
 import type { ConsentSubject, ScheduledConsent } from './scheduledConsent';
 import { cadenceText } from './cadence';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 
 // ScheduledConsentCard is the body of an agent_job's approval card: what the task does, when,
 // and each destructive tool its runs may use, with whom it reaches, or a line saying its runs use
 // none (spec 2026-12-01, amended 2026-12-03: no trial, so no mark). It follows
-// MessageDraftCard's layout; the approval's buttons stay InlineApprovalCard's.
-
-/** A goal longer than this starts clamped to a few lines, with a control to read it whole. */
-const GOAL_CLAMP_CHARS = 180;
+// MessageDraftCard's layout; the approval's buttons are ApprovalAnswers'.
 
 export interface ScheduledConsentCardProps {
   readonly consent: ScheduledConsent;
@@ -20,9 +14,6 @@ export interface ScheduledConsentCardProps {
 
 export function ScheduledConsentCard({ consent }: ScheduledConsentCardProps) {
   const { t, i18n } = useTranslation();
-  const goalId = useId();
-  const [expanded, setExpanded] = useState(false);
-  const long = consent.goal.length > GOAL_CLAMP_CHARS;
   const title = t('approval.question.scheduledConsent.title');
   const cadence = cadenceText(consent.schedule, i18n.language, t);
 
@@ -39,34 +30,7 @@ export function ScheduledConsentCard({ consent }: ScheduledConsentCardProps) {
       <div className="space-y-3">
         <div className="space-y-1">
           <p className="text-xs text-text-muted">{t('approval.question.scheduledConsent.goal')}</p>
-          <p
-            id={goalId}
-            className={cn(
-              'whitespace-pre-wrap text-sm wrap-anywhere text-text',
-              long && !expanded && 'line-clamp-3',
-            )}
-          >
-            {consent.goal}
-          </p>
-          {long ? (
-            <Button
-              type="button"
-              variant="ghost"
-              aria-expanded={expanded}
-              aria-controls={goalId}
-              onClick={() => {
-                setExpanded((open) => !open);
-              }}
-              // The variant's 44px floor and 13px semibold would outsize the xs labels around it.
-              className="h-auto min-h-0 px-0 py-0.5 text-xs font-normal text-text-muted hover:bg-transparent hover:text-text hover:underline"
-            >
-              {t(
-                expanded
-                  ? 'approval.question.scheduledConsent.showLess'
-                  : 'approval.question.scheduledConsent.showMore',
-              )}
-            </Button>
-          ) : null}
+          <p className="whitespace-pre-wrap text-sm wrap-anywhere text-text">{consent.goal}</p>
         </div>
 
         <dl className="grid grid-cols-2 gap-3 text-sm">

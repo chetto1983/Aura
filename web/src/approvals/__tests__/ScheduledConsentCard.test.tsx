@@ -1,12 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, screen, within } from '@testing-library/react';
 import i18n from '../../i18n/i18n';
-import { InlineApprovalCard } from '../InlineApprovalCard';
 import { parseScheduledConsent } from '../scheduledConsent';
 import { cadenceText } from '../cadence';
 import type { Approval } from '../useApprovals';
+import { renderCard } from './approvalCardHarness';
 
 const PARAMS = {
   goal: '[aura-misura] summarise the week on go.dev and mail it to me',
@@ -29,14 +27,6 @@ function consentApproval(params: Record<string, string> = PARAMS): Approval {
   };
 }
 
-function renderCard(approval: Approval) {
-  const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
-  const Wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={qc}>{children}</QueryClientProvider>
-  );
-  return render(<InlineApprovalCard approval={approval} />, { wrapper: Wrapper });
-}
-
 afterEach(async () => {
   // Unmount first: a language change re-renders a mounted card outside act.
   cleanup();
@@ -46,7 +36,7 @@ afterEach(async () => {
 describe('ScheduledConsentCard', () => {
   it('shows the goal, cadence, first run and one row per subject with its bindings', async () => {
     await i18n.changeLanguage('it');
-    renderCard(consentApproval());
+    renderCard({ approval: consentApproval() });
     const card = screen.getByRole('region', { name: 'Attività pianificata' });
     expect(within(card).getByText(PARAMS.goal)).toBeTruthy();
     expect(within(card).getByText('Alle 07:30, ogni giorno')).toBeTruthy();
@@ -72,7 +62,7 @@ describe('ScheduledConsentCard', () => {
       within(card).getByText('Strumenti distruttivi che le sue esecuzioni possono usare'),
     ).toBeTruthy();
 
-    // The approval's own controls are InlineApprovalCard's, unchanged.
+    // The approval's own controls are ApprovalAnswers', beside this body.
     expect(screen.getByRole('button', { name: 'Rifiuta' })).toBeTruthy();
     expect(card.querySelector('[aria-invalid]')).toBeNull();
   });
@@ -81,12 +71,12 @@ describe('ScheduledConsentCard', () => {
   // recipients and neither ✓ nor ⚠.
   it('TestTheCardShowsNoMark: shows each destructive subject with its recipients and no mark', async () => {
     await i18n.changeLanguage('it');
-    renderCard(
-      consentApproval({
+    renderCard({
+      approval: consentApproval({
         ...PARAMS,
         tools: '- calendar__send_email (recipients: davide@example.com); - notes add',
       }),
-    );
+    });
     const card = screen.getByRole('region', { name: 'Attività pianificata' });
     const [send, notes] = within(card).getAllByRole('listitem') as [HTMLElement, HTMLElement];
     expect(within(send).getByText('calendar__send_email')).toBeTruthy();
@@ -98,34 +88,20 @@ describe('ScheduledConsentCard', () => {
   // The cockpit half of the Go test TestACardWithNothingDestructiveSaysSo, fed its literal.
   it('says so when the runs take no destructive action', async () => {
     await i18n.changeLanguage('it');
-    renderCard(consentApproval({ ...PARAMS, tools: 'none' }));
+    renderCard({ approval: consentApproval({ ...PARAMS, tools: 'none' }) });
     const card = screen.getByRole('region', { name: 'Attività pianificata' });
     expect(within(card).queryByRole('list')).toBeNull();
     expect(within(card).getByText('Le sue esecuzioni non usano azioni distruttive.')).toBeTruthy();
     expect(screen.queryByText('Canonical consent question')).toBeNull();
   });
 
-  it('clamps a long goal and expands it on request', () => {
-    const goal = 'Read the news. '.repeat(30);
-    renderCard(consentApproval({ ...PARAMS, goal }));
-    const toggle = screen.getByRole('button', { name: 'Show all' });
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    // It reads as the xs muted labels around it, not as the variant's 13px semibold button.
-    expect(toggle.className).toContain('text-xs');
-    expect(toggle.className).not.toContain('text-[13px]');
-    expect(toggle.className).not.toContain('min-h-[44px]');
-    const text = screen.getByText(goal.trim(), { exact: false });
-    expect(text.className).toContain('line-clamp-3');
-    fireEvent.click(toggle);
-    expect(screen.getByRole('button', { name: 'Show less' }).getAttribute('aria-expanded')).toBe(
-      'true',
-    );
-    expect(text.className).not.toContain('line-clamp-3');
-  });
-
-  it('shows a short goal whole, with no control', () => {
-    renderCard(consentApproval());
-    expect(screen.queryByRole('button', { name: 'Show all' })).toBeNull();
+  // The standing rule: a card shows what it approves, whole.
+  it('shows a long goal whole, with nothing to unfold', () => {
+    const goal = 'Read the news.\n'.repeat(30).trim();
+    renderCard({ approval: consentApproval({ ...PARAMS, goal }) });
+    const text = screen.getByText((_, element) => element?.textContent === goal);
+    expect(text.className).not.toMatch(/line-clamp|truncate|max-h-|overflow-/);
+    expect(document.querySelector('[aria-expanded]')).toBeNull();
   });
 
   it('falls back to the canonical question when the card does not parse', () => {
@@ -137,7 +113,7 @@ describe('ScheduledConsentCard', () => {
       { ...PARAMS, tools: '' },
       { goal: 'g' },
     ]) {
-      const { unmount } = renderCard(consentApproval(params));
+      const { unmount } = renderCard({ approval: consentApproval(params) });
       expect(screen.getByText('Canonical consent question')).toBeTruthy();
       expect(screen.queryByRole('region', { name: 'Scheduled task' })).toBeNull();
       unmount();

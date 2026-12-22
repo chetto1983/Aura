@@ -155,6 +155,17 @@ export function refuseDeclinedCall(
   );
 }
 
+/** The thread's tool calls, in the order Aura made them. */
+export function toolCallIdsInOrder(messages: readonly ThreadMessageLike[]): readonly string[] {
+  return messages.flatMap((message) =>
+    typeof message.content === 'string'
+      ? []
+      : message.content.flatMap((part) =>
+          part.type === 'tool-call' && part.toolCallId !== undefined ? [part.toolCallId] : [],
+        ),
+  );
+}
+
 export function assistantErrorMessage(text: string): ThreadMessageLike {
   return {
     id: crypto.randomUUID(),

@@ -1,5 +1,9 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import type { Approval } from '../approvals/useApprovals';
+import { LEAD_CARD_ATTRIBUTE } from './useHeldCard';
+
+/** Marks what takes the focus in a card, when it is not the card itself. */
+export const CARD_FOCUS_ATTRIBUTE = 'data-card-focus';
 
 interface FocusIntent {
   readonly session: number;
@@ -113,7 +117,11 @@ export function useApprovalFocus(
             : Array.from(document.querySelectorAll<HTMLElement>('[data-approval-token]')).find(
                 (element) => element.dataset.approvalToken === next.token,
               );
-        target?.focus();
+        // An approval whose line is closed has no card of its own: the lead is the line that
+        // opened. Someone already working in the card keeps their place.
+        const card = target ?? document.querySelector<HTMLElement>(`[${LEAD_CARD_ATTRIBUTE}]`);
+        if (card === null || card.contains(document.activeElement)) return;
+        (card.querySelector<HTMLElement>(`[${CARD_FOCUS_ATTRIBUTE}]`) ?? card).focus();
       });
     },
     [cancelFrame, schedulePendingComposer],

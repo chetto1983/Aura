@@ -1,0 +1,282 @@
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Check, ChevronDown, Clock, Minus, X, type LucideIcon } from 'lucide-react';
+import { CARD_FOCUS_ATTRIBUTE } from '../chat/useApprovalFocus';
+import { LEAD_CARD_ATTRIBUTE } from '../chat/useHeldCard';
+import { ApprovalAnswers, FailedAnswer } from './ApprovalAnswers';
+import { AnswerReceipt, ApprovalFrame, CancelRun } from './ApprovalFrame';
+import { waits, type ApprovalGroup, type ApprovalLine } from './approvalGroup';
+import { approvalHeading } from './approvalQuestion';
+import { isDestructiveApproval } from './approvalState';
+import { ApprovalValues } from './ApprovalValues';
+import { useOpeningPause } from './openingPause';
+import { outcomeOf, useApprovalAnswer, type ApprovalAnswerProps } from './useApprovalAnswer';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+
+type Lifecycle = Omit<ApprovalAnswerProps, 'approval'>;
+
+interface ApprovalGroupCardProps extends Lifecycle {
+  readonly group: ApprovalGroup;
+  readonly onDecided: (token: string, state: 'approved' | 'declined') => void;
+  readonly onToggle: (token: string) => void;
+  /** The thread holds this card in view, at its open line. */
+  readonly lead: boolean;
+  /** True while the owning run is actively streaming; gates cancel confirmation. */
+  readonly isStreaming?: boolean;
+}
+
+/**
+ * The approvals waiting in the thread (spec 2026-12-22). One is a card with its values and its
+ * answers; several are a card with a line each, one open at a time. It is one tree for both, so
+ * an approval that joins while another is being answered, or replied to, remounts nothing.
+ */
+export function ApprovalGroupCard(props: ApprovalGroupCardProps) {
+  const { lines } = props.group;
+  const first = lines.find(waits) ?? lines[0];
+  return first === undefined ? null : <GroupCard {...props} first={first} />;
+}
+
+function GroupCard({
+  group,
+  first,
+  onDecided,
+  onToggle,
+  lead,
+  isStreaming,
+  onResolutionStarted,
+  onResolutionFailed,
+  onResolved,
+}: ApprovalGroupCardProps & { readonly first: ApprovalLine }) {
+  const { t } = useTranslation();
+  const { lines, open, opened } = group;
+  const baseId = useId();
+  const rested = useOpeningPause(opened);
+  const [answering, setAnswering] = useState(0);
+  const cancel = useApprovalAnswer({
+    approval: first.approval,
+    onResolutionStarted,
+    onResolutionFailed,
+    onResolved,
+  });
+  const openLine = useRef<HTMLButtonElement>(null);
+  const focused = useRef(opened);
+  useEffect(() => {
+    if (focused.current === opened) return;
+    focused.current = opened;
+    // useHeldCard brings the line into view.
+    openLine.current?.focus({ preventScroll: true });
+  }, [opened]);
+
+  const answers: Lifecycle = {
+    onResolutionStarted: (attempt) => {
+      setAnswering((count) => count + 1);
+      cancel.dismissError();
+      onResolutionStarted?.(attempt);
+    },
+    onResolutionFailed: (attempt) => {
+      setAnswering((count) => count - 1);
+      return onResolutionFailed?.(attempt);
+    },
+    onResolved: (resolution) => {
+      setAnswering((count) => count - 1);
+      const outcome = outcomeOf(resolution.outcome, resolution.action);
+      if (outcome !== 'cancelled') {
+        onDecided(resolution.approval.token, outcome === 'answered' ? 'approved' : 'declined');
+      }
+      return onResolved?.(resolution);
+    },
+  };
+
+  const grouped = lines.length > 1;
+  const cancelled = cancel.outcome !== undefined;
+  const panelId = (index: number) => `${baseId}-${String(index)}-question`;
+  const marks = (token: string) => ({
+    'data-approval-token': token,
+    ...(lead ? { [LEAD_CARD_ATTRIBUTE]: '' } : {}),
+  });
+  const heading = grouped
+    ? {
+        title: t('approval.group.title', { count: lines.length }),
+        caption: t('approval.group.progress', {
+          done: lines.filter((line) => !waits(line)).length,
+          total: lines.length,
+        }),
+      }
+    : {
+        ...approvalHeading(first.approval, t),
+        descriptionId: panelId(0),
+        dataAttributes: marks(first.approval.token),
+      };
+  return (
+    <ApprovalFrame
+      {...heading}
+      titleId={`${baseId}-title`}
+      destructive={lines.some((line) => isDestructiveApproval(line.approval))}
+      action={
+        cancelled || !lines.some(waits) ? undefined : (
+          <CancelRun
+            answer={cancel}
+            isStreaming={isStreaming}
+            disabled={!rested || answering > 0}
+            className="text-text-muted"
+          />
+        )
+      }
+    >
+      <div
+        {...(grouped ? { role: 'list' } : {})}
+        className={cn('flex flex-col', grouped && 'divide-y divide-border')}
+      >
+        {lines.map((line, index) => {
+          const { token } = line.approval;
+          const isOpen = token === open;
+          return (
+            <GroupLine
+              key={token}
+              {...answers}
+              line={line}
+              grouped={grouped}
+              open={isOpen}
+              marks={grouped && isOpen ? marks(token) : undefined}
+              panelId={panelId(index)}
+              toggleRef={isOpen ? openLine : undefined}
+              onToggle={onToggle}
+              armed={(rested || token !== group.lead) && !cancel.busy}
+              cancelled={cancelled}
+            />
+          );
+        })}
+      </div>
+      <FailedAnswer error={cancel.error} />
+      <AnswerReceipt outcome={cancel.outcome} given="" />
+    </ApprovalFrame>
+  );
+}
+
+interface GroupLineProps extends Lifecycle {
+  readonly line: ApprovalLine;
+  /** False for an approval alone in its card, which has no line of its own to open. */
+  readonly grouped: boolean;
+  readonly open: boolean;
+  readonly marks: Readonly<Record<`data-${string}`, string>> | undefined;
+  readonly panelId: string;
+  readonly toggleRef: RefObject<HTMLButtonElement | null> | undefined;
+  readonly onToggle: (token: string) => void;
+  readonly armed: boolean;
+  readonly cancelled: boolean;
+}
+
+function GroupLine({
+  line,
+  grouped,
+  open,
+  marks,
+  panelId,
+  toggleRef,
+  onToggle,
+  armed,
+  cancelled,
+  ...lifecycle
+}: GroupLineProps) {
+  const { t } = useTranslation();
+  const { approval } = line;
+  const answer = useApprovalAnswer({ ...lifecycle, approval });
+  // A poll can drop the row before its own answer comes back: until then it is not gone.
+  const state = line.state === 'gone' && answer.busy ? 'waiting' : line.state;
+  const { title, caption } = approvalHeading(approval, t);
+  return (
+    <div {...(grouped ? { role: 'listitem' } : {})} {...marks}>
+      {grouped ? (
+        <LineToggle
+          approval={approval}
+          title={title}
+          state={state}
+          open={open}
+          panelId={panelId}
+          toggleRef={toggleRef}
+          onToggle={onToggle}
+        />
+      ) : null}
+      {open ? (
+        <div className={cn('flex flex-col gap-2', grouped && 'pb-2')}>
+          {grouped && caption !== undefined ? (
+            <p className="text-xs wrap-anywhere text-text-muted">{caption}</p>
+          ) : null}
+          <div id={panelId}>
+            <ApprovalValues approval={approval} />
+          </div>
+          {state === 'waiting' && answer.outcome === undefined && !cancelled ? (
+            <ApprovalAnswers approval={approval} answer={answer} armed={armed} />
+          ) : null}
+          {grouped && state !== 'waiting' ? null : (
+            <AnswerReceipt outcome={answer.outcome} given={answer.given} />
+          )}
+        </div>
+      ) : state === 'waiting' ? (
+        <FailedAnswer error={answer.error} />
+      ) : null}
+    </div>
+  );
+}
+
+const STATES: Record<
+  ApprovalLine['state'],
+  { readonly icon: LucideIcon; readonly tone: string; readonly label?: string }
+> = {
+  waiting: { icon: Clock, tone: 'text-warning' },
+  approved: { icon: Check, tone: 'text-success', label: 'approval.group.approved' },
+  declined: { icon: X, tone: 'text-text-muted', label: 'approval.group.declined' },
+  gone: { icon: Minus, tone: 'text-text-muted', label: 'approval.group.gone' },
+};
+
+interface LineToggleProps
+  extends ApprovalLine, Pick<GroupLineProps, 'open' | 'panelId' | 'toggleRef' | 'onToggle'> {
+  readonly title: string;
+}
+
+function LineToggle({
+  approval,
+  title,
+  state,
+  open,
+  panelId,
+  toggleRef,
+  onToggle,
+}: LineToggleProps) {
+  const { t } = useTranslation();
+  const { icon: Icon, tone, label } = STATES[state];
+  return (
+    <Button
+      ref={toggleRef}
+      type="button"
+      variant="ghost"
+      aria-expanded={open}
+      {...{ [CARD_FOCUS_ATTRIBUTE]: '' }}
+      {...(open ? { 'aria-controls': panelId } : {})}
+      onClick={() => {
+        onToggle(approval.token);
+      }}
+      // The focus comes here when the line before is decided. With Enter still held from that
+      // answer, the browser would work this line at every repeat.
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && event.repeat) event.preventDefault();
+      }}
+      className="w-full px-1 text-start whitespace-normal"
+    >
+      <Icon aria-hidden="true" className={cn('size-4', tone)} />
+      <span className="flex min-w-0 grow items-baseline gap-2 text-[0.8125rem] font-normal">
+        <span className="font-medium wrap-anywhere">{title}</span>
+        {/* It gives way to the outcome: a line that grew would move the thread under the reader. */}
+        <span className="min-w-16 flex-1 truncate text-text-muted">{approval.recipients}</span>
+      </span>
+      {label === undefined ? null : (
+        <span className="shrink-0 text-xs font-normal text-text-muted">{t(label)}</span>
+      )}
+      <ChevronDown
+        aria-hidden="true"
+        className={cn('size-4 text-text-muted', open && 'rotate-180')}
+      />
+    </Button>
+  );
+}

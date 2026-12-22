@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '../../i18n/i18n';
+import { ApprovalAnswers } from '../ApprovalAnswers';
+import type { ApprovalAnswer } from '../useApprovalAnswer';
 import type { Approval } from '../useApprovals';
 import { approval, renderCard, stubResolve, type ResolveCall } from './approvalCardHarness';
 
@@ -210,8 +212,8 @@ describe('InlineApprovalCard with gateway scopes', () => {
       }),
     });
     expect(screen.queryByRole('textbox')).toBeNull();
-    const card = screen.getByRole('form', { name: 'Approval required' });
-    for (const line of ['directory: /workspace/proj', 'rm -rf build', 'sha256: ab12']) {
+    const card = screen.getByRole('form', { name: 'Shell command' });
+    for (const line of ['/workspace/proj', 'rm -rf build', 'sha256: ab12']) {
       expect(card.textContent).toContain(line);
     }
     fireEvent.click(button('Approve once'));
@@ -224,6 +226,40 @@ describe('InlineApprovalCard with gateway scopes', () => {
   it('a gateway approval graded destructive draws the destructive variant', () => {
     renderCard({ approval: mailApproval() });
     expect(screen.getByRole('form').getAttribute('data-variant')).toBe('destructive');
+    expect(screen.getByRole('img', { name: 'Destructive action' })).toBeTruthy();
     expect(button('Approve once').className).toContain('bg-destructive');
+  });
+
+  it.each([
+    ['a scope', mailApproval()],
+    ['a reply', mailApproval({ options: [] })],
+    ['a choice', mailApproval({ options: ['Yes', 'No'] })],
+  ])('an answer not armed is disabled and sends nothing: %s', (_, request) => {
+    const submit = vi.fn();
+    const answer: ApprovalAnswer = {
+      submit,
+      busy: false,
+      error: null,
+      dismissError: vi.fn(),
+      outcome: undefined,
+      given: '',
+    };
+    render(<ApprovalAnswers approval={request} answer={answer} armed={false} />);
+    const controls = screen
+      .getAllByRole<HTMLButtonElement>('button')
+      .concat(screen.queryAllByRole<HTMLButtonElement>('option'))
+      .concat(screen.queryAllByRole<HTMLButtonElement>('textbox'));
+    expect(controls.length).toBeGreaterThan(2);
+    for (const control of controls) {
+      expect(control.disabled).toBe(true);
+      fireEvent.click(control);
+      fireEvent.keyDown(control, { key: 'Enter' });
+    }
+    // jsdom gives a disabled trigger the key a browser would not.
+    for (const item of screen.queryAllByRole('menuitem')) {
+      expect(item.getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(item);
+    }
+    expect(submit).not.toHaveBeenCalled();
   });
 });

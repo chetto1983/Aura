@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import i18n from '../../i18n/i18n';
 import type { Approval } from '../../approvals/useApprovals';
 import { ExternalStoreChat } from '../ExternalStoreChat';
@@ -315,7 +315,7 @@ describe('ExternalStoreChat approval gate', () => {
       'en',
       [
         'skill_manage',
-        'Approve the shell_exec command?',
+        'Shell command',
         'Approve plugin install?',
         'Approve plugin removal?',
         'Approve cancelling a task not scheduled in this chat?',
@@ -325,7 +325,7 @@ describe('ExternalStoreChat approval gate', () => {
       'it',
       [
         'skill_manage',
-        'Approva il comando shell_exec?',
+        'Comando nella shell',
         "Approva l'installazione del plugin?",
         'Approva la rimozione del plugin?',
         "Approva l'annullamento di un'attività non pianificata in questa chat?",
@@ -389,10 +389,16 @@ describe('ExternalStoreChat approval gate', () => {
       renderChat(<ExternalStoreChat threadId="c-1" />);
 
       const cards = await screen.findByTestId('thread-approvals');
-      await waitFor(() => {
-        for (const line of lines) expect(cards.textContent).toContain(line);
-      });
-      expect(cards.textContent).not.toContain('Approve this call?');
+      // The five share a card: each shows what it approves once its line is open.
+      const rows = await within(cards).findAllByRole('listitem');
+      expect(rows).toHaveLength(lines.length);
+      for (const [index, line] of lines.entries()) {
+        const item = first(rows.slice(index));
+        const toggle = first(within(item).getAllByRole('button'));
+        if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
+        expect(item.textContent).toContain(line);
+        expect(item.textContent).not.toContain('Approve this call?');
+      }
       const composer = await screen.findByTestId('chat-composer');
       expect(composer.getAttribute('aria-disabled')).toBe('true');
     },
@@ -423,12 +429,17 @@ describe('ExternalStoreChat approval gate', () => {
     );
     renderChat(<ExternalStoreChat threadId="c-1" />);
 
-    fireEvent.click(first(await screen.findAllByRole('option', { name: 'Yes' })));
-    fireEvent.click(first(screen.getAllByRole('button', { name: 'Answer' })));
-    await waitFor(() => {
-      expect(screen.getAllByRole('button', { name: 'Decline' })).toHaveLength(1);
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
+    // Each line takes an answer 600 ms after it opened by itself.
+    const enabled = async (role: string, name: string) => {
+      await waitFor(() => {
+        expect(screen.getByRole<HTMLButtonElement>(role, { name }).disabled).toBe(false);
+      });
+      return screen.getByRole(role, { name });
+    };
+    fireEvent.click(await enabled('option', 'Yes'));
+    fireEvent.click(await enabled('button', 'Answer'));
+    await screen.findByText('1 of 2');
+    fireEvent.click(await enabled('button', 'Decline'));
 
     // Each row: how many times it says Refused (the visible word and the sr-only status).
     await waitFor(() => {
@@ -436,5 +447,131 @@ describe('ExternalStoreChat approval gate', () => {
         screen.getAllByTestId('tool-row').map((r) => within(r).queryAllByText('Refused').length),
       ).toEqual([0, 2]);
     });
+  });
+
+  // The server's order is arbitrary for calls made together; the history knows Aura's.
+  it('lists the approvals in the order of the calls, once the history says it', async () => {
+    const call = (id: string) => ({
+      id,
+      type: 'function',
+      function: { name: 'board', arguments: '{}' },
+      awaitingInput: true,
+    });
+    const parked = (token: string, id: string): Approval => ({
+      ...row(token, `Approve ${id}?`),
+      kind: 'approval',
+      tool_call_id: id,
+    });
+    const history = [{ id: 'm', role: 'assistant', toolCalls: ['a', 'b', 'c'].map(call) }];
+    vi.stubGlobal(
+      'fetch',
+      approvalsFetch([parked('gc', 'c'), parked('ga', 'a'), parked('gb', 'b')], [], history),
+    );
+    renderChat(<ExternalStoreChat threadId="c-1" />);
+    expect(await screen.findByText('Approve a?')).toBeTruthy();
+    const rows = screen.getAllByRole('listitem');
+    expect(rows.map((item) => item.dataset.approvalToken)).toEqual(['ga', undefined, undefined]);
+    fireEvent.click(first(within(first(rows.slice(2))).getAllByRole('button')));
+    expect(screen.getByText('Approve c?')).toBeTruthy();
+  });
+
+  /** Holds every resolve's reply until it is let go. */
+  function heldReplies(answers: ReturnType<typeof vi.fn>) {
+    let letGo: () => void = () => undefined;
+    const fetchStub = vi.fn(async (input: string, init?: RequestInit) => {
+      const response = await (answers as unknown as typeof fetch)(input, init);
+      if (init?.method === 'POST' && input.endsWith('/resolve')) {
+        await new Promise<void>((resolve) => {
+          letGo = resolve;
+        });
+      }
+      return response;
+    });
+    vi.stubGlobal('fetch', fetchStub);
+    return () => {
+      act(() => {
+        letGo();
+      });
+    };
+  }
+
+  function renderThread() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const thread = (id: string) => (
+      <QueryClientProvider client={client}>
+        <ExternalStoreChat threadId={id} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(thread('c-1'));
+    return {
+      open: (id: string) => {
+        rerender(thread(id));
+      },
+      poll: () => act(() => client.refetchQueries({ queryKey: ['approvals'] })),
+    };
+  }
+
+  async function declineOnly(answers: ReturnType<typeof vi.fn>) {
+    const decline = await screen.findByRole<HTMLButtonElement>('button', { name: 'Decline' });
+    await waitFor(() => {
+      expect(decline.disabled).toBe(false);
+    });
+    fireEvent.click(decline);
+    await waitFor(() => {
+      expect(answers).toHaveBeenCalledWith('/api/approvals/gate/resolve', expect.anything());
+    });
+  }
+
+  // A poll between the decision and its reply takes the card away; the run must still resume.
+  it('resumes the run when a poll drops the last approval before its reply comes back', async () => {
+    const runRequests: RequestInit[] = [];
+    const answers = approvalsFetch(
+      [{ ...row('gate', 'Approve it?'), kind: 'approval' }],
+      runRequests,
+    );
+    const letGo = heldReplies(answers);
+    const { poll } = renderThread();
+    await declineOnly(answers);
+    await poll();
+    await waitFor(() => {
+      expect(screen.queryByText('Approve it?')).toBeNull();
+    });
+    expect(runRequests).toHaveLength(0);
+    letGo();
+    await waitFor(() => {
+      expect(runRequests).toHaveLength(1);
+    });
+  });
+
+  // Call ids repeat across threads: a late reply must not mark another thread's call.
+  it('a reply that comes back after a thread switch marks and resumes nothing there', async () => {
+    const call = { id: 'a', type: 'function', function: { name: 'board', arguments: '{}' } };
+    const history = [{ id: 'm', role: 'assistant', toolCalls: [call] }];
+    const runRequests: RequestInit[] = [];
+    const base = approvalsFetch(
+      [{ ...row('gate', 'Approve it?'), kind: 'approval', tool_call_id: 'a' }],
+      runRequests,
+      history,
+    ) as unknown as typeof fetch;
+    const answers = vi.fn((input: string, init?: RequestInit) =>
+      input === '/threads/c-2/messages'
+        ? Promise.resolve(historyResponse(history))
+        : base(input, init),
+    );
+    const letGo = heldReplies(answers);
+    const { open } = renderThread();
+    await declineOnly(answers);
+    open('c-2');
+    expect(screen.queryByText('Approve it?')).toBeNull();
+    await waitFor(() => {
+      expect(answers).toHaveBeenCalledWith('/threads/c-2/messages', expect.anything());
+    });
+    expect(await screen.findByTestId('tool-row')).toBeTruthy();
+    letGo();
+    await waitFor(() => {
+      expect(screen.getByTestId('thread-approvals').textContent).toBe('Declined.');
+    });
+    expect(screen.queryByText('Refused')).toBeNull();
+    expect(runRequests).toHaveLength(0);
   });
 });

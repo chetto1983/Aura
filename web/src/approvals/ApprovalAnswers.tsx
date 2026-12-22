@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
 import { ariaInvalid } from '../a11y/aria';
+import { QuestionFooter } from '../questions/QuestionCard';
 import { QuestionOptions } from '../questions/QuestionOptions';
 import {
   isDestructiveApproval,
@@ -205,7 +206,7 @@ export function ApprovalReply({
         </div>
       )}
       <FailedAnswer error={answer.error} />
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+      <QuestionFooter>
         <div className="flex flex-wrap items-center gap-2">
           <DeclineButton answer={answer} disabled={locked} />
           {cancel}
@@ -219,7 +220,7 @@ export function ApprovalReply({
         >
           {t('approval.card.answer')}
         </Button>
-      </div>
+      </QuestionFooter>
     </>
   );
 }
@@ -246,7 +247,7 @@ function DeclineButton({ answer, disabled }: DeclineButtonProps) {
   );
 }
 
-function FailedAnswer({ error }: { readonly error: Error | null }) {
+export function FailedAnswer({ error }: { readonly error: Error | null }) {
   const { t } = useTranslation();
   if (error === null) return null;
   return (

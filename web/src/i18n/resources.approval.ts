@@ -3,6 +3,15 @@ export const approvalEn = {
     frame: {
       approval: 'Approval required',
       input: 'Input required',
+      shell: 'Shell command',
+      destructive: 'Destructive action',
+    },
+    group: {
+      title: '{{count}} requests to approve',
+      progress: '{{done}} of {{total}}',
+      approved: 'Approved',
+      declined: 'Declined',
+      gone: 'No longer waiting',
     },
     lock: 'Answer the request above to continue.',
     question: {
@@ -21,6 +30,14 @@ export const approvalEn = {
       shellTimeout: 'timeout_ms: {{timeout}}',
       shellScope:
         'Approving covers this command text in this directory, and whatever that text points to when it runs.',
+      shellFields: {
+        cwd: 'directory',
+        command: 'command',
+        env: 'environment variables',
+        background: 'in the background',
+        yes: 'yes',
+        timeout: 'timeout_ms',
+      },
       once: 'once',
       plugin: {
         install:
@@ -54,8 +71,6 @@ export const approvalEn = {
         everyMinutes_other: 'Every {{count}} minutes',
         when: 'First run',
         tools: 'Destructive tools its runs may use',
-        showMore: 'Show all',
-        showLess: 'Show less',
       },
     },
     // The gateway's approval scopes (amendment #127). It ships a stable code and an
@@ -92,6 +107,15 @@ export const approvalIt = {
     frame: {
       approval: 'Approvazione richiesta',
       input: 'Input richiesto',
+      shell: 'Comando nella shell',
+      destructive: 'Azione distruttiva',
+    },
+    group: {
+      title: '{{count}} richieste da approvare',
+      progress: '{{done}} di {{total}}',
+      approved: 'Approvata',
+      declined: 'Rifiutata',
+      gone: 'Non più in attesa',
     },
     lock: 'Rispondi alla richiesta qui sopra per continuare.',
     question: {
@@ -110,6 +134,14 @@ export const approvalIt = {
       shellTimeout: 'timeout_ms: {{timeout}}',
       shellScope:
         "L'approvazione vale per il testo di questo comando in questa directory, e per ciò a cui quel testo rimanda quando viene eseguito.",
+      shellFields: {
+        cwd: 'cartella',
+        command: 'comando',
+        env: "variabili d'ambiente",
+        background: 'in background',
+        yes: 'sì',
+        timeout: 'timeout_ms',
+      },
       once: 'una volta',
       plugin: {
         install:
@@ -143,8 +175,6 @@ export const approvalIt = {
         everyMinutes_other: 'Ogni {{count}} minuti',
         when: 'Prima esecuzione',
         tools: 'Strumenti distruttivi che le sue esecuzioni possono usare',
-        showMore: 'Mostra tutto',
-        showLess: 'Mostra meno',
       },
     },
     scope: {

@@ -107,12 +107,15 @@ export function QuestionCard({
         ) : null}
       </div>
       {children}
-      {footer !== undefined ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">{footer}</div>
-      ) : null}
+      {footer !== undefined ? <QuestionFooter>{footer}</QuestionFooter> : null}
       {status}
     </div>
   );
+}
+
+/** The row of a question's answers, at the bottom of its card. */
+export function QuestionFooter({ children }: { readonly children: ReactNode }) {
+  return <div className="flex flex-wrap items-center justify-between gap-2 pt-2">{children}</div>;
 }
 
 interface StepBarProps {

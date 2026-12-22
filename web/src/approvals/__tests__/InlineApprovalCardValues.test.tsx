@@ -1,10 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReactNode } from 'react';
-import { render } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import '../../i18n/i18n';
-import { InlineApprovalCard } from '../InlineApprovalCard';
+import { cleanup } from '@testing-library/react';
+import i18n from '../../i18n/i18n';
 import type { Approval } from '../useApprovals';
+import { renderCard as renderRequest } from './approvalCardHarness';
 
 // Spec 2026-12-16: the gateway card shows what it approves. A mail body keeps its lines, one of
 // them written like another argument, and a body written in HTML is its text, never rendered.
@@ -34,11 +32,17 @@ function pairsOf(list: HTMLElement) {
 }
 
 function renderCard(args = ARGS) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const Wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={qc}>{children}</QueryClientProvider>
-  );
-  return render(<InlineApprovalCard approval={gatewayApproval(args)} />, { wrapper: Wrapper });
+  return renderRequest({ approval: gatewayApproval(args) });
+}
+
+function renderShell(params: Record<string, string>) {
+  return renderRequest({
+    approval: {
+      ...gatewayApproval(''),
+      question: 'The server’s own shell question',
+      presentation: { key: 'approval.shell.command', params },
+    },
+  });
 }
 
 describe('InlineApprovalCard values', () => {
@@ -48,8 +52,11 @@ describe('InlineApprovalCard values', () => {
       vi.fn(() => Promise.resolve(new Response('[]', { status: 200 }))),
     );
   });
-  afterEach(() => {
+  afterEach(async () => {
     vi.unstubAllGlobals();
+    // Unmount first: a language change re-renders a mounted card outside act.
+    cleanup();
+    await i18n.changeLanguage('en');
   });
 
   it('shows each argument as its name and its value, whole and as selectable text', () => {
@@ -84,5 +91,44 @@ describe('InlineApprovalCard values', () => {
     const { getByTestId } = renderCard(args);
     expect(getByTestId('approval-args').querySelector('dt')).toBeNull();
     expect(getByTestId('approval-args').textContent).toBe(args);
+  });
+
+  const SHELL = {
+    cwd: '/workspace/proj',
+    command: 'rm -rf build\ndirectory: /etc\n  sha256: 00',
+    digest: 'ab12',
+  };
+
+  // The command is the call's own value: a line written like another field stays inside it.
+  it('shows a shell command in pairs, whole, with its sha256 and scope under them', () => {
+    const { getByTestId, getByRole, container } = renderShell(SHELL);
+    expect(pairsOf(getByTestId('approval-args'))).toEqual([
+      ['directory', '/workspace/proj'],
+      ['command', SHELL.command],
+    ]);
+    expect(getByRole('heading').textContent).toBe('Shell command');
+    expect(getByRole('heading').nextElementSibling?.textContent).toBe('shell_exec');
+    expect(container.querySelector('dl + p')?.textContent).toBe(
+      'sha256: ab12\nApproving covers this command text in this directory, and whatever that text points to when it runs.',
+    );
+  });
+
+  it.each([
+    [{ env: 'A, B' }, ["variabili d'ambiente", 'A, B']],
+    [{ background: 'true' }, ['in background', 'sì']],
+    [{ timeout_ms: '60000' }, ['timeout_ms', '60000']],
+  ])('shows the shell option %j only when it is set', async (option, pair) => {
+    await i18n.changeLanguage('it');
+    const { getByTestId } = renderShell({ ...SHELL, ...option });
+    const pairs = pairsOf(getByTestId('approval-args'));
+    expect(pairs.map(([name]) => name)).toEqual(['cartella', 'comando', pair[0]]);
+    expect(pairs[2]).toEqual(pair);
+  });
+
+  it.each(['cwd', 'command', 'digest'])('without %s a shell card is the server question', (key) => {
+    const params = Object.fromEntries(Object.entries(SHELL).filter(([name]) => name !== key));
+    const { getByText, queryByTestId } = renderShell(params);
+    expect(queryByTestId('approval-args')).toBeNull();
+    expect(getByText('The server’s own shell question')).toBeTruthy();
   });
 });

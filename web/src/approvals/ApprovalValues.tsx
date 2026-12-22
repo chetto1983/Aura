@@ -1,13 +1,12 @@
 import { useTranslation } from 'react-i18next';
-import { argPairs } from './approvalArgs';
-import { approvalQuestion, gatewayQuestionParts } from './approvalQuestion';
+import { approvalPairs, approvalQuestion } from './approvalQuestion';
 import { ScheduledConsentCard } from './ScheduledConsentCard';
 import { parseScheduledConsent } from './scheduledConsent';
 import type { Approval } from './useApprovals';
 import { cn } from '@/lib/utils';
 
 /**
- * What an approval asks to approve. A gateway call shows every value whole, beside its name or,
+ * What an approval asks to approve. A tool's call shows every value whole, beside its name or,
  * with line breaks, under it, and the thread scrolls: a box of their own hid lines and the
  * recipient behind a second scrollbar. An agent_job's consent reads as its own card; any other
  * approval, and a card whose params do not parse, is its text.
@@ -16,7 +15,7 @@ export function ApprovalValues({ approval }: { readonly approval: Approval }) {
   const { t } = useTranslation();
   const consent = parseScheduledConsent(approval.presentation);
   if (consent !== null) return <ScheduledConsentCard consent={consent} />;
-  const parts = gatewayQuestionParts(approval, t);
+  const parts = approvalPairs(approval, t);
   if (parts === null) {
     return (
       <p className="text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere text-text-muted select-text">
@@ -24,7 +23,7 @@ export function ApprovalValues({ approval }: { readonly approval: Approval }) {
       </p>
     );
   }
-  const pairs = argPairs(parts.args);
+  const { pairs, tail } = parts;
   const hasLines = (index: number) => pairs[index]?.value.includes('\n') === true;
   return (
     <div className="flex flex-col gap-1.5 text-[0.8125rem] leading-snug">
@@ -50,8 +49,8 @@ export function ApprovalValues({ approval }: { readonly approval: Approval }) {
           </div>
         ))}
       </dl>
-      {parts.tail === '' ? null : (
-        <p className="px-3 whitespace-pre-wrap wrap-anywhere text-text-muted">{parts.tail}</p>
+      {tail === '' ? null : (
+        <p className="px-3 whitespace-pre-wrap wrap-anywhere text-text-muted">{tail}</p>
       )}
     </div>
   );

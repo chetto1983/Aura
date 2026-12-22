@@ -16,6 +16,7 @@ import {
   CONVERSATION_ROT_EVENTS_KEY,
   useConversation,
 } from '../conversations/useConversations';
+import { useApprovalGroup } from '../approvals/approvalGroup';
 import { leadCardId } from '../approvals/leadCard';
 import { ThreadApprovalCards } from '../approvals/ThreadApprovalCards';
 import { useThreadMessageDrafts } from '../approvals/useThreadMessageDrafts';
@@ -46,6 +47,7 @@ import {
   isAbortError,
   placeAssistant,
   refuseDeclinedCall,
+  toolCallIdsInOrder,
   userMessage,
 } from './ExternalStoreChat_folds';
 import { useAssetActions } from './ExternalStoreChat_assets';
@@ -70,6 +72,7 @@ import { useApprovalFocus } from './useApprovalFocus';
 import { useWorkerReportRefresh } from './workers/useWorkerReportRefresh';
 
 const ignoreDraftPrompt = () => undefined;
+const NO_APPROVALS: readonly Approval[] = [];
 
 export function ExternalStoreChat({
   threadId,
@@ -367,7 +370,19 @@ export function ExternalStoreChat({
 
   const threadApprovals = useThreadApprovals(threadId, resumeRun, dispatchApprovalFocus);
   const messageDrafts = useThreadMessageDrafts(threadId, isRunning, resumeRun);
-  const leadCard = leadCardId(messageDrafts.drafts, threadApprovals.approvals, elicitations.items);
+  // The history says the order of the calls, so the shared card waits for it.
+  const historySettled =
+    historyReadiness.threadId === threadId && historyReadiness.status !== 'loading';
+  const approvalGroup = useApprovalGroup(
+    historySettled ? threadApprovals.approvals : NO_APPROVALS,
+    toolCallIdsInOrder(messages),
+  );
+  const leadCard = leadCardId(
+    messageDrafts.drafts,
+    threadApprovals.approvals,
+    approvalGroup.group,
+    elicitations.items,
+  );
   usePublishChatActivity({
     threadId,
     running: isRunning,
@@ -493,6 +508,7 @@ export function ExternalStoreChat({
 
               <ThreadApprovalCards
                 approvals={threadApprovals.approvals}
+                approvalGroup={approvalGroup}
                 messageDrafts={messageDrafts}
                 elicitations={elicitations.items}
                 leadCard={leadCard}
@@ -500,7 +516,9 @@ export function ExternalStoreChat({
                 onResolutionStarted={threadApprovals.onResolutionStarted}
                 onResolutionFailed={threadApprovals.onResolutionFailed}
                 onResolved={(resolution) => {
-                  setMessages((prev) => refuseDeclinedCall(prev, resolution));
+                  // An answer can come back after a thread switch, and call ids repeat.
+                  if (resolution.approval.conversation_id === elicitationRef.current.threadId)
+                    setMessages((prev) => refuseDeclinedCall(prev, resolution));
                   return threadApprovals.onResolved(resolution);
                 }}
               />

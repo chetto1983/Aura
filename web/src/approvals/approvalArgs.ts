@@ -1,4 +1,4 @@
-interface ArgPair {
+export interface ArgPair {
   readonly name: string;
   readonly value: string;
 }

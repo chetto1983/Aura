@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ElicitationItem } from '../../questions/useThreadElicitations';
-import { leadCardId } from '../leadCard';
+import { approvalGroup, NO_GROUP } from '../approvalGroup';
+import { groupLeadId, leadCardId } from '../leadCard';
 import type { Approval } from '../useApprovals';
 import type { MessageDraft, MessageDraftStatus } from '../useThreadMessageDrafts';
 
@@ -26,25 +27,55 @@ const form = (id: string, outcome?: 'accepted'): ElicitationItem => ({
   ...(outcome ? { outcome } : {}),
 });
 
+const listed = (...approvals: readonly Approval[]) =>
+  approvalGroup(NO_GROUP, { type: 'listed', approvals, callIds: [] });
+
 describe('leadCardId', () => {
   it('takes the first waiting card in the order the thread draws them', () => {
-    expect(leadCardId([draft('d')], [approval('a')], [form('f')])).toBe('d');
-    expect(leadCardId([], [approval('a'), approval('b')], [form('f')])).toBe('a');
-    expect(leadCardId([], [], [form('f'), form('g')])).toBe('f');
+    const rows = [approval('a'), approval('b')];
+    expect(leadCardId([draft('d')], rows, listed(...rows), [form('f')])).toBe('d');
+    expect(leadCardId([], rows, listed(...rows), [form('f')])).toBe('a:1');
+    expect(leadCardId([], [], NO_GROUP, [form('f'), form('g')])).toBe('f');
   });
 
   it('skips the ones already closed', () => {
-    expect(
-      leadCardId(
-        [draft('d', 'sent')],
-        [approval('a', true), approval('b')],
-        [form('f', 'accepted')],
-      ),
-    ).toBe('b');
+    const rows = [approval('a', true), approval('b')];
+    expect(leadCardId([draft('d', 'sent')], rows, listed(...rows), [form('f', 'accepted')])).toBe(
+      'b:1',
+    );
+  });
+
+  it('is new for each line that opens by itself, and only for those', () => {
+    const rows = [approval('a'), approval('b')];
+    const group = listed(...rows);
+    const elsewhere = approvalGroup(group, {
+      type: 'listed',
+      approvals: rows.slice(1),
+      callIds: [],
+    });
+    expect(leadCardId([], rows.slice(1), elsewhere, [])).toBe(groupLeadId(group));
+    const next = approvalGroup(group, { type: 'decided', token: 'a', state: 'approved' });
+    expect(leadCardId([], rows, next, [])).toBe('b:2');
+  });
+
+  it('leaves an approval decided here, though the server still lists it', () => {
+    const group = approvalGroup(listed(approval('a')), {
+      type: 'decided',
+      token: 'a',
+      state: 'approved',
+    });
+    expect(leadCardId([], [approval('a')], group, [form('f')])).toBe('f');
+  });
+
+  // The thread must not run to its bottom while the history that orders the calls is loading.
+  it('counts an approval the group does not hold yet, and a question', () => {
+    expect(leadCardId([], [approval('a')], NO_GROUP, [])).toBe('a');
+    const question = { ...approval('q'), kind: 'clarification' };
+    expect(leadCardId([], [question, approval('a')], listed(approval('a')), [])).toBe('q');
   });
 
   // Its receipt stays in the thread, and nobody has anything to decide about it.
   it('does not count an expired draft as a card waiting', () => {
-    expect(leadCardId([draft('d', 'expired')], [], [])).toBeUndefined();
+    expect(leadCardId([draft('d', 'expired')], [], NO_GROUP, [])).toBeUndefined();
   });
 });

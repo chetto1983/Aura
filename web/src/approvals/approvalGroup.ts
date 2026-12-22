@@ -1,0 +1,175 @@
+import { useState } from 'react';
+import type { Approval } from './useApprovals';
+
+// The approvals of a turn share one card and are decided one at a time (spec 2026-12-22). This is
+// what that card remembers and the server's list does not: the order, the open line, and the
+// lines already closed, until nothing waits any more.
+
+type LineState = 'waiting' | 'approved' | 'declined' | 'gone';
+type Decision = 'approved' | 'declined';
+
+export interface ApprovalLine {
+  readonly approval: Approval;
+  readonly state: LineState;
+}
+
+export interface ApprovalGroup {
+  readonly lines: readonly ApprovalLine[];
+  /** The open line's token. */
+  readonly open: string | undefined;
+  /** The token of the last line that opened by itself. */
+  readonly lead: string | undefined;
+  /** Counts those openings, across groups: a new one pauses its answers and comes into view. */
+  readonly opened: number;
+  /** Counts the groups: a new one shares nothing with the last. */
+  readonly id: number;
+}
+
+export type GroupEvent =
+  | {
+      readonly type: 'listed';
+      readonly approvals: readonly Approval[];
+      readonly callIds: readonly string[];
+    }
+  | { readonly type: 'decided'; readonly token: string; readonly state: Decision }
+  | { readonly type: 'toggled'; readonly token: string };
+
+export const NO_GROUP: ApprovalGroup = {
+  lines: [],
+  open: undefined,
+  lead: undefined,
+  opened: 0,
+  id: 0,
+};
+
+export function waits(line: ApprovalLine): boolean {
+  return line.state === 'waiting';
+}
+
+export function approvalGroup(group: ApprovalGroup, event: GroupEvent): ApprovalGroup {
+  switch (event.type) {
+    case 'listed':
+      return listed(group, event.approvals, event.callIds);
+    case 'decided':
+      return decided(group, event.token, event.state);
+    case 'toggled':
+      return { ...group, open: group.open === event.token ? undefined : event.token };
+  }
+}
+
+function listed(
+  group: ApprovalGroup,
+  approvals: readonly Approval[],
+  callIds: readonly string[],
+): ApprovalGroup {
+  const pending = new Map(
+    approvals
+      .filter((row) => row.kind === 'approval' && row.terminal !== true)
+      .map((row) => [row.token, row]),
+  );
+  const isListed = ({ approval }: ApprovalLine) => pending.has(approval.token);
+  const wasOver = !group.lines.some(waits);
+  const conversation = approvals[0]?.conversation_id;
+  const kept = group.lines.filter(
+    (line) => line.approval.conversation_id === conversation && (!wasOver || isListed(line)),
+  );
+  const known = new Set(kept.map((line) => line.approval.token));
+  const lines = inCallOrder(
+    [
+      ...kept.map((line) => relisted(line, pending.get(line.approval.token))),
+      ...[...pending.values()]
+        .filter((row) => !known.has(row.token))
+        .map((approval): ApprovalLine => ({ approval, state: 'waiting' })),
+    ],
+    callIds,
+  );
+  const waiting = lines.some(waits);
+  // A decided line the list has not let go of yet keeps the group: without it that row would
+  // read as waiting again.
+  if (!waiting && !lines.some(isListed)) {
+    return group.lines.length === 0
+      ? group
+      : { ...group, lines: [], open: undefined, lead: undefined };
+  }
+  if (kept.length === 0) return openNext({ ...group, lines, id: group.id + 1 });
+  if (wasOver && waiting) return openNext({ ...group, lines });
+  const same =
+    lines.length === group.lines.length && lines.every((line, at) => line === group.lines[at]);
+  return same ? group : { ...group, lines };
+}
+
+/** A line after a new list: one that waited and is not in it was closed elsewhere. */
+function relisted(line: ApprovalLine, row: Approval | undefined): ApprovalLine {
+  if (row === undefined) return waits(line) ? { ...line, state: 'gone' } : line;
+  const state = line.state === 'gone' ? 'waiting' : line.state;
+  return row === line.approval && state === line.state ? line : { approval: row, state };
+}
+
+// The server's order is arbitrary for calls made together; the thread knows the order Aura made
+// them in. A call the thread does not know goes last, and keeps its place there.
+function inCallOrder(lines: ApprovalLine[], callIds: readonly string[]): ApprovalLine[] {
+  const place = ({ approval }: ApprovalLine) => {
+    // The last one: call ids repeat across rounds.
+    const at = callIds.lastIndexOf(approval.tool_call_id ?? '');
+    return at < 0 ? callIds.length : at;
+  };
+  return lines.sort((left, right) => place(left) - place(right));
+}
+
+function decided(group: ApprovalGroup, token: string, state: Decision): ApprovalGroup {
+  const line = group.lines.find(({ approval }) => approval.token === token);
+  if (line === undefined || line.state === 'approved' || line.state === 'declined') return group;
+  const next = {
+    ...group,
+    lines: group.lines.map((other) => (other === line ? { ...line, state } : other)),
+  };
+  // A line the person opened by hand meanwhile is under their pointer: it stays.
+  const reading = next.lines.some((other) => waits(other) && other.approval.token === group.open);
+  return reading ? next : openNext(next);
+}
+
+function openNext(group: ApprovalGroup): ApprovalGroup {
+  const next = group.lines.find(waits)?.approval.token;
+  if (next === undefined) return group;
+  return { ...group, open: next, lead: next, opened: group.opened + 1 };
+}
+
+export interface ThreadApprovalGroup {
+  readonly group: ApprovalGroup;
+  readonly decided: (token: string, state: Decision) => void;
+  readonly toggle: (token: string) => void;
+}
+
+interface Held {
+  readonly group: ApprovalGroup;
+  readonly approvals?: readonly Approval[];
+  readonly calls?: string;
+}
+
+/** The group of the thread's approvals. callIds are the thread's tool calls, in order. */
+export function useApprovalGroup(
+  approvals: readonly Approval[],
+  callIds: readonly string[],
+): ThreadApprovalGroup {
+  const [held, setHeld] = useState<Held>({ group: NO_GROUP });
+  const calls = callIds.join('\n');
+  let group = held.group;
+  // While rendering, not in an effect: no commit then draws one thread's lines in another, or a
+  // new row outside the card.
+  if (held.approvals !== approvals || held.calls !== calls) {
+    group = approvalGroup(group, { type: 'listed', approvals, callIds });
+    setHeld({ group, approvals, calls });
+  }
+  const send = (event: GroupEvent) => {
+    setHeld((current) => ({ ...current, group: approvalGroup(current.group, event) }));
+  };
+  return {
+    group,
+    decided: (token, state) => {
+      send({ type: 'decided', token, state });
+    },
+    toggle: (token) => {
+      send({ type: 'toggled', token });
+    },
+  };
+}

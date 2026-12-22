@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import { argPairs, type ArgPair } from './approvalArgs';
 import {
   parseScheduledConsent,
   SCHEDULED_CONSENT_KEY,
@@ -73,7 +74,7 @@ function pluginParams(params: Readonly<Record<string, string>>, t: TFunction) {
  * and the lines after them; null for any other card. The arguments are the call's values, one
  * "name: value" per line, a value's later lines indented, writeOnly ones masked; omitted and
  * omitted_args count what the card's limit left out (internal/gateway/approve_args.go). */
-export function gatewayQuestionParts(
+function gatewayQuestionParts(
   approval: Approval,
   t: TFunction,
 ): { head: string; args: string; tail: string } | null {
@@ -93,6 +94,56 @@ export function gatewayQuestionParts(
       .filter(Boolean)
       .join('\n'),
   };
+}
+
+/** What an approval asks to approve, as name and value pairs with the lines that follow them; null
+ * when it has no such values, or they do not read: the card is then its question. */
+export function approvalPairs(
+  approval: Approval,
+  t: TFunction,
+): { pairs: readonly ArgPair[]; tail: string } | null {
+  if (approval.presentation?.key === SHELL_KEY) return shellPairs(approval.presentation, t);
+  const parts = gatewayQuestionParts(approval, t);
+  return parts === null ? null : { pairs: argPairs(parts.args), tail: parts.tail };
+}
+
+// From the call's own values, never by splitting its text: a command may hold any line.
+function shellPairs(
+  presentation: ApprovalPresentation,
+  t: TFunction,
+): { pairs: readonly ArgPair[]; tail: string } | null {
+  if (!hasParams(presentation, 'cwd', 'command', 'digest')) return null;
+  const { params } = presentation;
+  const label = (field: string) => t(`approval.question.shellFields.${field}`);
+  const pair = (field: string, value: string | undefined) =>
+    value === undefined || value === '' ? [] : [{ name: label(field), value }];
+  return {
+    pairs: [
+      { name: label('cwd'), value: params.cwd ?? '' },
+      { name: label('command'), value: params.command ?? '' },
+      ...pair('env', params.env),
+      ...pair('background', params.background && label('yes')),
+      ...pair('timeout', params.timeout_ms),
+    ],
+    tail: `sha256: ${params.digest ?? ''}\n${t('approval.question.shellScope')}`,
+  };
+}
+
+/** The title the tool's server declares, with the tool's code name under it to say whose title it
+ * is; without one, the code name alone; a plain "approval" when the request names no tool. */
+export function approvalHeading(
+  approval: Approval,
+  t: TFunction,
+): { title: string; caption?: string } {
+  if (approval.presentation?.key === SHELL_KEY) {
+    return { title: t('approval.frame.shell'), caption: 'shell_exec' };
+  }
+  const tool = approval.presentation?.params.tool ?? '';
+  const title = approval.title ?? '';
+  if (title === '' || title === tool) {
+    return { title: tool === '' ? t('approval.frame.approval') : tool };
+  }
+  return tool === '' ? { title } : { title, caption: tool };
 }
 
 /** Render recognized semantic metadata in the active locale; legacy/invalid rows stay verbatim. */

@@ -4,10 +4,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
 import { LEAD_CARD_ATTRIBUTE } from '../../chat/useHeldCard';
-import { ThreadApprovalCards } from '../ThreadApprovalCards';
 import type { Approval } from '../useApprovals';
 import type { ApprovalResolution } from '../useThreadApprovals';
 import type { MessageDraft, ThreadMessageDrafts } from '../useThreadMessageDrafts';
+import { ThreadCards } from './ThreadCards';
 
 function approval(over: Partial<Approval> & Pick<Approval, 'token' | 'conversation_id'>): Approval {
   return { kind: 'clarification', question: 'Pick one', priority: 0, ...over };
@@ -59,10 +59,7 @@ function renderCards(
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
   );
   return render(
-    <ThreadApprovalCards
-      approvals={approvals}
-      {...(onResolved !== undefined ? { onResolved } : {})}
-    />,
+    <ThreadCards approvals={approvals} {...(onResolved !== undefined ? { onResolved } : {})} />,
     { wrapper: Wrapper },
   );
 }
@@ -76,7 +73,7 @@ function StatefulCards({
 }) {
   const [rows, setRows] = useState(initial);
   return (
-    <ThreadApprovalCards
+    <ThreadCards
       approvals={rows}
       onResolved={(resolution) => {
         const token = (resolution as { approval: Approval }).approval.token;
@@ -186,7 +183,7 @@ describe('ThreadApprovalCards active-thread presentation', () => {
     };
     const cards = (leadCard?: string) => (
       <QueryClientProvider client={qc}>
-        <ThreadApprovalCards
+        <ThreadCards
           approvals={[approval({ token: 't-1', conversation_id: 'c-1' })]}
           messageDrafts={messageDrafts}
           elicitations={[form]}
@@ -220,7 +217,7 @@ describe('ThreadApprovalCards active-thread presentation', () => {
     const qc = client();
     render(
       <QueryClientProvider client={qc}>
-        <ThreadApprovalCards
+        <ThreadCards
           approvals={[approval({ token: 't-1', conversation_id: 'c-1' })]}
           onResolutionStarted={() => {
             order.push('start');
@@ -294,7 +291,7 @@ describe('ThreadApprovalCards active-thread presentation', () => {
     });
     render(
       <QueryClientProvider client={client()}>
-        <ThreadApprovalCards
+        <ThreadCards
           approvals={[approval({ token: 't-1', conversation_id: 'c-1' })]}
           elicitations={[
             { question: form('open') },

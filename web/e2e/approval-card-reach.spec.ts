@@ -135,6 +135,12 @@ async function openOnPhone(page: Page, card: { token: string }) {
   return resolved;
 }
 
+// A card that opened by itself takes no answer for its first 600 ms, and a disabled button is not
+// what a tap there hits.
+async function takesAnswers(card: Locator) {
+  await expect(card.getByRole('button', { name: 'Decline' })).toBeEnabled();
+}
+
 const healthOf = (page: Page, baseURL: string | undefined) =>
   collectBrowserHealth(page, new URL(baseURL ?? 'http://127.0.0.1:9080').origin);
 
@@ -155,6 +161,7 @@ test('a long approval keeps its answer within a finger on a phone', async ({
     ratio: 1,
   });
 
+  await takesAnswers(card);
   // Cancel run is in the card's top corner, away from the answers.
   await scrollUntilReachable(card.getByRole('button', { name: 'Cancel run' }));
   const answer = card.getByRole('button', { name: 'Answer' });
@@ -183,6 +190,7 @@ test('a long mail shows every value on a phone, and one tap approves it once', a
   const resolved = await openOnPhone(page, mail());
   const card = page.locator(`[data-approval-token="${MAIL_TOKEN}"]`);
   await expect(card).toBeVisible({ timeout: 15_000 });
+  await takesAnswers(card);
 
   // Nothing is cut, hidden in a scroll of its own, or wider than the card.
   const clipped = await card.evaluate((element) =>

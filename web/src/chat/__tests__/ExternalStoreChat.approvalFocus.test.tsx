@@ -5,6 +5,8 @@ import { useCallback, type ReactElement, type RefObject } from 'react';
 import '../../i18n/i18n';
 import type { Approval } from '../../approvals/useApprovals';
 import { ExternalStoreChat } from '../ExternalStoreChat';
+import { CARD_FOCUS_ATTRIBUTE } from '../useApprovalFocus';
+import { LEAD_CARD_ATTRIBUTE } from '../useHeldCard';
 
 const h = vi.hoisted(() => ({
   approvals: [] as Approval[],
@@ -249,6 +251,28 @@ describe('ExternalStoreChat approval focus ownership', () => {
     expect(frames.cancel).toHaveBeenCalledTimes(1);
     expect(frames.callbacks.size).toBe(0);
     expect(document.activeElement).not.toBe(screen.getByTestId('focus-composer'));
+  });
+
+  // Only the open line of the shared card carries its token; the next request in the server's order
+  // may be a closed one.
+  it('for a closed line goes to the open one, at its button, unless the focus is already there', () => {
+    const frames = installFrameQueue();
+    renderFocusChat('a');
+    const line = document.createElement('div');
+    line.setAttribute(LEAD_CARD_ATTRIBUTE, '');
+    line.innerHTML = `<button ${CARD_FOCUS_ATTRIBUTE}>line</button><button>approve</button>`;
+    document.body.append(line);
+    const [toggle, approve] = line.querySelectorAll('button');
+
+    requestFocus(row('closed'));
+    frames.runNext();
+    expect(document.activeElement).toBe(toggle);
+
+    approve?.focus();
+    requestFocus(row('closed'));
+    frames.runNext();
+    expect(document.activeElement).toBe(approve);
+    line.remove();
   });
 
   it('keeps only the newest card-focus request and runs one frame', () => {

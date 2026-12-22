@@ -1,9 +1,10 @@
 import { vi } from 'vitest';
-import type { ReactNode } from 'react';
-import { render } from '@testing-library/react';
+import type { ComponentProps, ReactElement } from 'react';
+import { act, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { InlineApprovalCard } from '../InlineApprovalCard';
+import { OPENING_PAUSE_MS } from '../openingPause';
 import type { Approval } from '../useApprovals';
+import { RequestCard } from './ThreadCards';
 
 export function approval(
   over: Partial<Approval> & Pick<Approval, 'token' | 'conversation_id'>,
@@ -43,35 +44,20 @@ export function stubResolve(calls: ResolveCall[], fail = false, outcome = 'conti
   });
 }
 
-function client() {
-  return new QueryClient({
+export function withClient(ui: ReactElement): ReactElement {
+  const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+  return <QueryClientProvider client={client}>{ui}</QueryClientProvider>;
 }
 
-export function renderCard(props: {
-  approval: Approval;
-  isStreaming?: boolean;
-  onResolved?: (resolution: unknown) => void;
-  onResolutionStarted?: (resolution: unknown) => void;
-  onResolutionFailed?: (resolution: unknown) => void;
-}) {
-  const qc = client();
-  const Wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={qc}>{children}</QueryClientProvider>
-  );
-  return render(
-    <InlineApprovalCard
-      approval={props.approval}
-      {...(props.isStreaming !== undefined ? { isStreaming: props.isStreaming } : {})}
-      {...(props.onResolved !== undefined ? { onResolved: props.onResolved } : {})}
-      {...(props.onResolutionStarted !== undefined
-        ? { onResolutionStarted: props.onResolutionStarted }
-        : {})}
-      {...(props.onResolutionFailed !== undefined
-        ? { onResolutionFailed: props.onResolutionFailed }
-        : {})}
-    />,
-    { wrapper: Wrapper },
-  );
+/** Renders one request, past the pause in which a card that opened by itself takes no answer. */
+export function renderCard(props: ComponentProps<typeof RequestCard>) {
+  vi.useFakeTimers();
+  const view = render(withClient(<RequestCard {...props} />));
+  act(() => {
+    vi.advanceTimersByTime(OPENING_PAUSE_MS);
+  });
+  vi.useRealTimers();
+  return view;
 }

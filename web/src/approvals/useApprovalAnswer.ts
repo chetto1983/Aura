@@ -12,11 +12,12 @@ type AnswerOutcome = 'answered' | 'declined' | 'cancelled';
 export interface ApprovalAnswerProps {
   readonly approval: Approval;
   /** Notify the shared thread gate after a successful local resolution. */
-  readonly onResolved?: (resolution: ApprovalResolution) => void | Promise<void>;
+  readonly onResolved?: ((resolution: ApprovalResolution) => void | Promise<void>) | undefined;
   /** Notify the gate before the resolve request starts so Cancel owns the generation. */
-  readonly onResolutionStarted?: (attempt: ApprovalResolutionAttempt) => void;
+  readonly onResolutionStarted?: ((attempt: ApprovalResolutionAttempt) => void) | undefined;
   /** Release a matching lifecycle attempt if its resolve request fails. */
-  readonly onResolutionFailed?: (attempt: ApprovalResolutionAttempt) => void | Promise<void>;
+  readonly onResolutionFailed?:
+    ((attempt: ApprovalResolutionAttempt) => void | Promise<void>) | undefined;
 }
 
 export interface ApprovalAnswer {
@@ -25,6 +26,7 @@ export interface ApprovalAnswer {
   readonly submit: (action: ResolveAction, content?: string, shown?: string) => void;
   readonly busy: boolean;
   readonly error: Error | null;
+  readonly dismissError: () => void;
   readonly outcome: AnswerOutcome | undefined;
   readonly given: string;
 }
@@ -36,7 +38,10 @@ export interface ApprovalAnswer {
  * ('continue'/'pending'), where the receipt reflects what the operator just did while the turn
  * goes on.
  */
-function outcomeOf(verdict: ResolveOutcome, action: ResolveAction): AnswerOutcome {
+export function outcomeOf(
+  verdict: ResolveOutcome | undefined,
+  action: ResolveAction,
+): AnswerOutcome {
   switch (verdict) {
     case 'approved':
       return 'answered';
@@ -74,25 +79,33 @@ export function useApprovalAnswer({
       attemptId: `${baseId}:${String(attemptSequence.current)}`,
     };
     onResolutionStarted?.(attempt);
-    resolve.mutate(
+    const answer =
       action === 'accept'
         ? { token: approval.token, action, content }
-        : { token: approval.token, action },
-      {
-        onSuccess: (directive) => {
-          setGiven(shown);
-          setOutcome(outcomeOf(directive.outcome, action));
-          // The verdict rides along so the thread gate re-drives the turn only when the model
-          // actually has more work ('continue'); a scheduled gate is already complete.
-          void onResolved?.({ ...attempt, outcome: directive.outcome });
-        },
-        onError: () => {
-          sent.current = false;
-          void onResolutionFailed?.(attempt);
-        },
+        : { token: approval.token, action };
+    // The promise, not mutate's callbacks: those are dropped once the card is off the screen, and
+    // a poll can take it away before the answer comes back. The run would then never resume.
+    resolve.mutateAsync(answer).then(
+      (directive) => {
+        setGiven(shown);
+        setOutcome(outcomeOf(directive.outcome, action));
+        // The verdict rides along so the thread gate re-drives the turn only when the model
+        // actually has more work ('continue'); a scheduled gate is already complete.
+        void onResolved?.({ ...attempt, outcome: directive.outcome });
+      },
+      () => {
+        sent.current = false;
+        void onResolutionFailed?.(attempt);
       },
     );
   }
 
-  return { submit, busy: resolve.isPending, error: resolve.error, outcome, given };
+  return {
+    submit,
+    busy: resolve.isPending,
+    error: resolve.error,
+    dismissError: resolve.reset,
+    outcome,
+    given,
+  };
 }
