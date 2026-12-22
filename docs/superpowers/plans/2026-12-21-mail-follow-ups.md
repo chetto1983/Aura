@@ -118,6 +118,7 @@ through `mountCaller`), telebot inline buttons.
   - "Continua a seguirla" after the deadline has passed gives 3 working days from now: an unchanged
     past deadline would announce "nessuna risposta" about someone who has just written.
   - Reopening (a button, or the person's own reminder) does not count against the 50.
+  - A draft cannot be followed (Task 2 adds the refusal): nobody can answer an unsent mail.
 
 ## File structure
 
@@ -154,18 +155,17 @@ through `mountCaller`), telebot inline buttons.
   - `type State string` with `StateOpen = "open"`, `StateAnswered = "answered"`, `StateExpired = "expired"`, `StateDropped = "dropped"`.
   - `type Follow struct { ID int64; Account, ThreadID, AnchorID, Counterpart, Subject string; AnchorAt, LineAt, Deadline, ChangedAt time.Time; Origin string; State State }` (Counterpart: a display name when Gofer gives one, else the address, on one line).
   - `var ErrTooMany`, `var ErrUnknown`; `const MaxOpen = 50`.
-  - `func AddWorkdays(from time.Time, n int, loc *time.Location) time.Time`; `func NoticeAt(deadline time.Time, loc *time.Location) time.Time`.
+  - `func AddWorkdays(from time.Time, n int, loc *time.Location) time.Time`.
   - Package `gofermail` (see the rulings), with `mailalert` moved onto it and its behaviour unchanged.
   - `func OwnAddresses(ctx context.Context, c gofermail.Caller) (map[string]bool, error)` (`list_identities` plus `list_accounts`' addresses, lower-cased bare).
   - `func ReadAnchor(ctx context.Context, c gofermail.Caller, own map[string]bool, account, messageID string) (Follow, error)` (fills Account, ThreadID, AnchorID, Counterpart, Subject, AnchorAt via `read_message` with `max_chars: 1`; an answer whose `account_id` is not `account`, or with no `thread_id` or readable date, is an error).
   - `func NewStore(pool *pgxpool.Pool) *Store`; `(*Store) Upsert(ctx, identityID string, f Follow) (Follow, error)` (an open row for the same account+thread gets the new deadline; a closed one is reopened; refuses with `ErrTooMany` past `MaxOpen`); `(*Store) List(ctx, identityID string, closedSince time.Time) ([]Follow, error)` (open first, then closed after `closedSince`); `(*Store) Transition(ctx, identityID string, id int64, from, to State, deadline, lineAt time.Time) (bool, error)` (zero times leave the column unchanged; false when the row is not in `from`).
   - Tool `mail_follow`, actions `follow {account_id, message_id, deadline?}`, `list {closed?: bool}`, `stop {id}`.
 
-- [ ] **Step 1: Migration 0190.** Table `aura.mail_follows`: `id bigserial PK`, `identity_id uuid NOT NULL REFERENCES aura.identities(id) ON DELETE CASCADE`, `account text`, `thread_id text`, `anchor_id text`, `counterpart text`, `subject text`, `anchor_at`, `line_at`, `deadline`, `changed_at`, `created_at timestamptz`, `origin_conversation_id uuid NULL`, `state text CHECK (state IN ('open','answered','expired','dropped'))`, `last_failure_notice timestamptz NULL` (Task 2), `UNIQUE (identity_id, account, thread_id)`. RLS and grants exactly as `mail_alert_ledger` in 0175 (policies `mail_follows_owner_isolation`, `mail_follows_require_identity`, GUC `app.current_identity`). Widen `scheduler_tasks_kind_check` with the list in `0183_remove_pim_watch.up.sql` plus `'mail_follow'`, and add `scheduler_tasks_one_mail_follow` on the 0175 pattern. Down reverses both.
+- [x] **Step 1: Migration 0190.** Table `aura.mail_follows`: `id bigserial PK`, `identity_id uuid NOT NULL REFERENCES aura.identities(id) ON DELETE CASCADE`, `account text`, `thread_id text`, `anchor_id text`, `counterpart text`, `subject text`, `anchor_at`, `line_at`, `deadline`, `changed_at`, `created_at timestamptz`, `origin_conversation_id uuid NULL`, `state text CHECK (state IN ('open','answered','expired','dropped'))`, `last_failure_notice timestamptz NULL` (Task 2), `UNIQUE (identity_id, account, thread_id)`. RLS and grants exactly as `mail_alert_ledger` in 0175 (policies `mail_follows_owner_isolation`, `mail_follows_require_identity`, GUC `app.current_identity`). Widen `scheduler_tasks_kind_check` with the list in `0183_remove_pim_watch.up.sql` plus `'mail_follow'`, and add `scheduler_tasks_one_mail_follow` on the 0175 pattern. Down reverses both.
 
-- [ ] **Step 2: Failing tests.**
+- [x] **Step 2: Failing tests.**
   - `TestAddWorkdaysSkipsTheWeekend`: Fri 2026-12-25 10:00 Europe/Rome + 3 → Wed 2026-12-30 10:00; Mon + 3 → Thu.
-  - `TestNoticeAtWaitsForWorkingHours`: Fri 20:30 → Mon 09:00; Sat 12:00 → Mon 09:00; Tue 08:10 → Tue 09:00; Tue 14:00 → Tue 14:00 (zone Europe/Rome).
   - `TestReadAnchorTakesThreadAndHeaders`: a fake Caller answering `read_message` with a fixture of the fork's JSON (thread_id, from, to, subject, date) → the Follow fields; a row without `thread_id` → error.
   - `TestCounterpartIsTheOtherParty`: a mail the person sent → its first To that is not their own; a mail they received → its From.
   - `TestUpsertKeepsOneRowPerConversation` (integration): two upserts for the same account+thread → one row, deadline from the second; a dropped row upserted again → open; `line_at` never moves back.
@@ -176,15 +176,15 @@ through `mountCaller`), telebot inline buttons.
   - `TestFollowRefusesAPastDeadline`, `TestFollowNeedsAccountAndMessage`, `TestStopUnknownIDSaysSo`, `TestListShowsOpenThenClosed` (tool).
   - `TestMailFollowIsNotGated`: the gateway classifies `follow` and `stop` as Normal and `list` as Safe.
 
-- [ ] **Step 3: Run them.** `cd /mnt/d/Aura && go test -race -count=1 -run 'TestAddWorkdays|TestNoticeAt|TestReadAnchor|TestFollow|TestStopUnknown|TestListShows|TestMailFollowIsNotGated' ./internal/mailfollow/ ./internal/agent/tools/ ./internal/gateway/` → FAIL (undefined).
+- [x] **Step 3: Run them.** `cd /mnt/d/Aura && go test -race -count=1 -run 'TestAddWorkdays|TestReadAnchor|TestFollow|TestStopUnknown|TestListShows|TestMailFollowIsNotGated' ./internal/mailfollow/ ./internal/agent/tools/ ./internal/gateway/` → FAIL (undefined).
 
-- [ ] **Step 4: Implement** the package files above, the sqlc queries, and the tool on the board's multiplexed shape (`NewActionRouter`, `Deferred: true`, `Mutating: true`, `Multiplexed: true`). Its Summary carries the trigger words "segui mail, attese, risposta, sollecito, follow up, waiting for reply". Its description tells the model: find the mail with Gofer's read tools first and show the person which one (recipient, subject, date) before calling `follow`; turn "entro venerdì" into the end of that day in the person's zone as RFC 3339; leave `deadline` out for the default. `follow` reads the anchor with `ReadAnchor` through the identity's `mail` mount, stores `origin_conversation_id` from `tools.SessionIDFromContext` when it is a UUID, sets `line_at = anchor_at`, and answers with the follow-up's number, subject, counterpart and deadline. `cmd/aura/serve_mail_follow.go` builds the tool from `chat` (store, `mountCaller{host: chat.mountHost(mcpmanager.MailServerName)}`, `chat.locale()`); a nil pool keeps the Store a genuine nil interface, as `newBoardTool`.
+- [x] **Step 4: Implement** the package files above, the sqlc queries, and the tool on the board's multiplexed shape (`NewActionRouter`, `Deferred: true`, `Mutating: true`, `Multiplexed: true`). Its Summary carries the trigger words "segui mail, attese, risposta, sollecito, follow up, waiting for reply". Its description tells the model: find the mail with Gofer's read tools first and show the person which one (recipient, subject, date) before calling `follow`; turn "entro venerdì" into the end of that day in the person's zone as RFC 3339; leave `deadline` out for the default. `follow` reads the anchor with `ReadAnchor` through the identity's `mail` mount, stores `origin_conversation_id` from `tools.SessionIDFromContext` when it is a UUID, sets `line_at = anchor_at`, and answers with the follow-up's number, subject, counterpart and deadline. `cmd/aura/serve_mail_follow.go` builds the tool from `chat` (store, `mountCaller{host: chat.mountHost(mcpmanager.MailServerName)}`, `chat.locale()`); a nil pool keeps the Store a genuine nil interface, as `newBoardTool`.
 
-- [ ] **Step 5: Run the tests** of Step 3, plus `go test -race -count=1 -tags db_integration -run 'TestUpsert|TestRowsStay|TestTransition' ./internal/mailfollow/` with the composed DSNs → PASS.
+- [x] **Step 5: Run the tests** of Step 3, plus `go test -race -count=1 -tags db_integration -run 'TestUpsert|TestRowsStay|TestTransition' ./internal/mailfollow/` with the composed DSNs → PASS.
 
-- [ ] **Step 6: Commit** by pathspec: "Follow a mail conversation from chat".
+- [x] **Step 6: Commit** by pathspec: "Follow a mail conversation from chat".
 
-- [ ] **Step 7: VM E2E.**
+- [x] **Step 7: VM E2E.**
   1. `bash scripts/lab_vm_deploy.sh aura`.
   2. From the operator's Gmail, send `[aura-misura] attesa 1` to the operator's Microsoft address.
   3. In the cockpit: "segui la mail [aura-misura] attesa 1 che ho mandato; se non risponde entro venerdì avvisami". Aura shows the mail and asks; on yes, it follows it and answers with number and deadline (Friday 23:59).
@@ -230,7 +230,7 @@ through `mountCaller`), telebot inline buttons.
 
 - [ ] **Step 6: VM E2E.**
   1. Deploy. Follow `[aura-misura] attesa 1` again (Task 1's mail).
-  2. From the Microsoft account, reply to it. Within 10 minutes the Telegram thread shows the reply notice, and the cockpit's "cosa stai seguendo?" shows it answered.
+  2. Every address of a connected account is the person's own, so a reply from the Microsoft account is not told: check that first. Then send `[aura-misura] attesa 1b` to an address that does not exist and follow it: the mail server's "not delivered" answer lands in the same conversation from an address that is not the person's. Within 10 minutes the Telegram thread shows the reply notice, and the cockpit's "cosa stai seguendo?" shows it answered.
   3. Record in the verification file how long one tick took (`agent_job_runs` duration) with the operator's accounts: over 30 seconds opens the Gofer `thread_id` filter as its own fork task.
   4. Delete the test mails; **stop for the operator.**
 
@@ -244,12 +244,14 @@ through `mountCaller`), telebot inline buttons.
 **Interfaces:**
 - Consumes: Task 2's `Watch`, `Outcome`, `Button`; Task 1's `Transition`, `AddWorkdays`, `NoticeAt`.
 - Produces:
+  - `func NoticeAt(deadline time.Time, loc *time.Location) time.Time` in `workdays.go` (moved here from Task 1: until the deadline branch calls it, the dead-code gate refuses it).
   - `type Action byte` with `ActionPrepare = 's'`, `ActionDrop = 'n'`, `ActionLater = 'r'`, `ActionContinue = 'k'`.
   - `func AnswerData(id int64, a Action) string` → `"mf|42|r"`; `func ParseAnswer(data string) (id int64, a Action, ok bool)` (strict, as `mailalert.ParseAnswer`).
   - `func (s *Store) Answer(ctx context.Context, identityID string, id int64, a Action, now time.Time, loc *time.Location) (Follow, error)`: drop → dropped; later → open with `AddWorkdays(now, 3, loc)`; continue → open, deadline unchanged, or `AddWorkdays(now, 3, loc)` when it has passed; prepare → no state change, returns the row. A row not in the state the action needs → `ErrUnknown`.
   - Callback unique `"aura_follow"`; `Deps.MailFollows interface { Answer(ctx context.Context, identityID string, id int64, a mailfollow.Action) (mailfollow.Follow, error) }` (cmd/aura binds now and zone).
 
 - [ ] **Step 1: Failing tests.**
+  - `TestNoticeAtWaitsForWorkingHours`: Fri 20:30 → Mon 09:00; Sat 12:00 → Mon 09:00; Tue 08:10 → Tue 09:00; Tue 14:00 → Tue 14:00; Tue 19:00 → Wed 09:00 (zone Europe/Rome).
   - `TestTickTellsAPassedDeadline`: open row, deadline passed and `NoticeAt` reached, no reply → expired, notice `«[aura-misura] attesa 2»: nessuna risposta da {counterpart} entro ven 26 dic.`, buttons "Prepara il sollecito", "Non serve più", "Rimandami tra 3 giorni" with `AnswerData`.
   - `TestTickWaitsForWorkingHours`: deadline passed on Saturday → no notice until Monday 09:00.
   - `TestTickDoesNotExpireAnUnreadableAccount` (Review Focus 3).
@@ -263,7 +265,7 @@ through `mountCaller`), telebot inline buttons.
 
 - [ ] **Step 2: Run them** → FAIL.
 
-- [ ] **Step 3: Implement** the deadline branch of `Tick`, `answer.go`, the callback on `onAlertFeedback`'s shape (`requireLinkedCallback`, `scopeTurnToIdentity`, toast, keyboard kept), its registration next to `alertCallbackUnique` and its wiring. "Prepara il sollecito" answers with a toast only in this task ("Arriva in un prossimo passo") — Task 4 gives it its turn.
+- [ ] **Step 3: Implement** the tool description's sentence that a deadline passed outside Monday-Friday 9:00-19:00 is told at 9:00 of the next working day (Task 1's VM run: Aura promised a notice by Friday 23:59), the deadline branch of `Tick`, `answer.go`, the callback on `onAlertFeedback`'s shape (`requireLinkedCallback`, `scopeTurnToIdentity`, toast, keyboard kept), its registration next to `alertCallbackUnique` and its wiring. "Prepara il sollecito" answers with a toast only in this task ("Arriva in un prossimo passo") — Task 4 gives it its turn.
 
 - [ ] **Step 4: Run the tests** → PASS. **Step 5: Commit**: "Tell a passed deadline and answer its buttons".
 
