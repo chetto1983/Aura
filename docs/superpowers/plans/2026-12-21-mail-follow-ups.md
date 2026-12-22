@@ -292,7 +292,7 @@ session before touching `web/src/activity/`.
 - Produces:
   - `GET /api/mail-follows` → `[{id, state, sender, recipient, subject, deadline, changed_at, conversation_id}]`: open rows, expired rows, and answered rows changed in the last 3 days; scoped with `scopedCtx` like `handleListPendingMessageDrafts`.
   - `POST /api/mail-follows/{id}/answer` body `{"action":"drop"|"later"|"continue"}` → the row, or 409 with `{"error":"Non più disponibile"}` on `mailfollow.ErrUnknown`. No `prepare` action on the server: the web handles it.
-  - Web: `type MailFollow`, `useMailFollows(): UseQueryResult<readonly MailFollow[]>` (refetch interval as `useApprovals`), `useAnswerFollow()`; `PendingDecision` gains `{ readonly kind: 'follow'; readonly follow: MailFollow }` for expired rows; `WaitingSection` ("Aura aspetta") lists open rows, then answered ones marked "ha risposto".
+  - Web: `type MailFollow`, `useMailFollows(): UseQueryResult<readonly MailFollow[]>` (refetch every 60 s, as the Activity snapshot: the panel is the right slot's base on a desktop, so it loads on every page), `useAnswerFollow()`; `PendingDecision` gains `{ readonly kind: 'follow'; readonly follow: MailFollow }` for expired rows, which therefore count in PanelHead's "N decisioni ti aspettano" line, on purpose (an expired follow-up waits for a choice); its row keeps PendingSection's shape (the shared formatter in `activityWords.ts`, the conversation title as second line); `WaitingSection` ("Aura aspetta") lists open rows, then answered ones marked "ha risposto".
 
 - [ ] **Step 1: Failing tests.**
   - `TestListFollowsIsTheCallersOnly` and `TestAnswerFollowConflictIsNotAvailable` (agui).
