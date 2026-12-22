@@ -64,3 +64,32 @@ typecheck, dead code, format, and the pre-commit hook.
   `Source`, `Chunk`): documents there are `IndexedDocument` and `Passage`. The window never opened from that
   graph either. Only the unit tests show the link.
 - The Playwright cases for the list and the missing button: CI runs them after the push.
+
+## After the review: the same numbers in every run
+
+Commit `723276fed`, same VM and Chrome, `aura:lab-30ef048fb`, database on 0191. The account has memories: all
+nine runs whose memory block was logged carried 635 bytes of them. Each number was opened by clicking it and
+reading the link of its card.
+
+| Case | Result |
+|---|---|
+| Search, a question card, the answer, another search | the answer cites 2, 13 and 18: the second search went on from 11. The three pages are the cited ones, live and after a reload |
+| A message sent while Aura searched, then a background worker whose report resumed the turn | the last answer cites 9, 11, 24 and 39, one for each of the four searches made before; same pages live and after a reload |
+| "Rigenera" on an answer with two searches | 1, 11 and 13 open the same pages in the new answer |
+| Three answers to one question, each with its own search (Massiola, Torresina, Cissone) | after a reload the lists read start each at 1 with their own ten pages; the answer about Cissone opens the page about Cissone |
+
+- The three answers were made with the call the button makes, at the turn before the search. The button itself
+  forks after the searches, so its answers rarely search again.
+- The card answered was the test's own question ("MariaDB"). No approval card was raised. Cost: about $0.45.
+- During a regeneration the page reloaded once by itself and showed the conversation as it was. It did not happen
+  again. The cockpit reloads when the updater reports a new build, and the build had just changed: likely the
+  cause, not proven.
+
+### What this does not prove
+
+- A resume after an approved action: the runner's test covers it, the live check used a question card.
+- A long page read after a failed read, and a very long address in the list: only the unit tests and the style
+  rule.
+- A turn so long that it is summarized, with a message sent during it and then a resume: the list is read back
+  from the conversation the model gets, so the numbers can start again from 1 there.
+- Results over 8,000 bytes are still shown raw and not numbered.
