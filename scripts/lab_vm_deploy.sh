@@ -3,8 +3,10 @@
 # minutes instead of waiting for CI and the edge image; the push happens once, when every task
 # of the plan is done (operator, 2026-12-16).
 #
-#   bash scripts/lab_vm_deploy.sh aura|ingest|all      (run in WSL; the script is not executable)
+#   bash scripts/lab_vm_deploy.sh aura|ingest|all [service...]   (run in WSL; not executable)
 #
+# service... are compose services the commit adds or changes: each is brought up from the
+# commit's compose.yaml, which every lab deploy uses in place of the installed one.
 # aura    rebuilds cmd/aura, runs the migrations with it (aura-migrate), restarts aura.
 # ingest  rebuilds cmd/aura-ingest-supervisor and copies services/ingest, restarts aura-ingest.
 #
@@ -19,7 +21,9 @@
 set -euo pipefail
 
 target=${1:-}
-case "$target" in aura | ingest | all) ;; *) echo "usage: $0 aura|ingest|all" >&2; exit 2 ;; esac
+case "$target" in aura | ingest | all) ;; *) echo "usage: $0 aura|ingest|all [service...]" >&2; exit 2 ;; esac
+shift
+services=$*
 
 config=${AURA_LAB_VM_CONFIG:-$HOME/.config/aura/lab-vm.env}
 # shellcheck disable=SC1090
@@ -51,6 +55,8 @@ git -C "$repo" archive "$rev" | tar -x -C "$build/src"
   fi
 )
 
+cp "$build/src/compose.yaml" "$build/out/compose.yaml"
+
 export SSHPASS=$AURA_LAB_VM_PASSWORD
 ssh_opts=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
 remote_dir=/tmp/aura-lab-$short
@@ -60,13 +66,15 @@ sshpass -e scp -q -r "${ssh_opts[@]}" "$build/out/." "$login:$remote_dir/"
 
 # The password travels on stdin with the script, never in a command line.
 {
-  printf 'PW=%q\nTARGET=%q\nREV=%q\nSHORT=%q\nDIR=%q\n' "$AURA_LAB_VM_PASSWORD" "$target" "$rev" "$short" "$remote_dir"
+  printf 'PW=%q\nTARGET=%q\nREV=%q\nSHORT=%q\nDIR=%q\nSERVICES=%q\n' \
+    "$AURA_LAB_VM_PASSWORD" "$target" "$rev" "$short" "$remote_dir" "$services"
   cat <<'REMOTE'
 set -euo pipefail
 S() { printf '%s\n' "$PW" | sudo -S -p '' "$@"; }
 overlay=/opt/aura/lab/compose.lab.yaml
+stack=/opt/aura/lab/compose.yaml
 compose() {
-  S docker compose -p aura --project-directory /opt/aura -f /opt/aura/compose.yaml \
+  S docker compose -p aura --project-directory /opt/aura -f "$stack" \
     -f /opt/aura/compose.cpu.yaml -f "$overlay" "$@"
 }
 # The image a lab child is built FROM: the one this lab image was built from, else the running one.
@@ -100,6 +108,10 @@ printf 'services:\n  aura:\n    image: %s\n  aura-migrate:\n    image: %s\n  aur
   "$aura_image" "$aura_image" "$ingest_image" > "$DIR/compose.lab.yaml"
 S mkdir -p /opt/aura/lab
 S cp "$DIR/compose.lab.yaml" "$overlay"
+S cp "$DIR/compose.yaml" "$stack"
+for service in $SERVICES; do
+  compose up -d --no-deps --pull missing "$service" 2>&1 | tail -1
+done
 
 if [ "$TARGET" != ingest ]; then
   compose up -d --no-deps --pull never aura-migrate >/dev/null 2>&1

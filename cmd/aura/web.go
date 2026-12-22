@@ -17,7 +17,7 @@ import (
 // collides with the existing top-level `tools` (plural) manifest printer. Output
 // is human-readable only (no JSON operator output, D-45); every path exits with a
 // sysexits code (exec.go: 70 unreachable / 71 infra / 64 usage). It NEVER falls
-// back to a public SearXNG instance (D-05/D-44) — SEARXNG_URL is the only backend.
+// back to a public 4get instance (D-05/D-44) — FOURGET_URL is the only backend.
 func runWeb(args []string) {
 	if len(args) == 0 {
 		fmt.Fprintln(os.Stderr, "usage: aura web {doctor|tool <web_search|web_fetch> '<json args>'}")
@@ -34,18 +34,18 @@ func runWeb(args []string) {
 	}
 }
 
-// runWebDoctor checks the web stack the way an operator would (D-44): SEARXNG_URL
+// runWebDoctor checks the web stack the way an operator would (D-44): FOURGET_URL
 // set → reachable + JSON round-trip → a tiny live search succeeds. It uses
 // config.LoadDB() so it does NOT require OPENROUTER_API_KEY. Distinct exit codes:
-// 64 when SEARXNG_URL is unset (not configured), 70 when the backend is
+// 64 when FOURGET_URL is unset (not configured), 70 when the backend is
 // unreachable / not returning JSON, 0 on a clean round-trip. No public fallback.
 func runWebDoctor() {
 	cfg := config.LoadDB()
-	if strings.TrimSpace(cfg.SearxngURL) == "" {
-		fmt.Fprintln(os.Stderr, "aura web doctor: SEARXNG_URL is not configured — set it to the in-network SearXNG /search endpoint (no public fallback)")
+	if strings.TrimSpace(cfg.FourgetURL) == "" {
+		fmt.Fprintln(os.Stderr, "aura web doctor: FOURGET_URL is not configured — set it to the in-network 4get base URL (no public fallback)")
 		os.Exit(exitUsage)
 	}
-	fmt.Printf("SEARXNG_URL: %s\n", cfg.SearxngURL)
+	fmt.Printf("FOURGET_URL: %s\n", cfg.FourgetURL)
 
 	client := web.NewClient(cfg)
 	ctx := context.Background()
@@ -56,7 +56,7 @@ func runWebDoctor() {
 	if err != nil {
 		// A *web.WebError here is the sanitized unavailable/unreachable signal — print
 		// its safe headline (never an IP/host) and exit unreachable.
-		fmt.Fprintf(os.Stderr, "aura web doctor: SearXNG probe failed: %s\n", err.Error())
+		fmt.Fprintf(os.Stderr, "aura web doctor: 4get probe failed: %s\n", err.Error())
 		os.Exit(exitUnreachable)
 	}
 	fmt.Printf("reachable: yes (JSON round-trip OK; probe returned %d result(s))\n", len(results))

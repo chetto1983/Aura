@@ -17,7 +17,7 @@
 # failure is 83%). Timing is reported per phase (build / chat / verify).
 #
 # Run from the repo root (or anywhere; it cds itself). Requires: the compose stack
-# up (postgres + searxng), .env present, host python with openpyxl, docker CLI.
+# up (postgres + fourget), .env present, host python with openpyxl, docker CLI.
 #
 #   ./scripts/chat-e2e-gate.sh
 #

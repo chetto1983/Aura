@@ -59,7 +59,7 @@ func TestProductionContainerArtifactsMatchFatImageContract(t *testing.T) {
 		"AURA_CONTEXT_PREVIEW_CAP_BYTES: ${AURA_CONTEXT_PREVIEW_CAP_BYTES:-30000}",
 		"AURA_SHOW_REASONING: ${AURA_SHOW_REASONING:-true}",
 		"AURA_COMPLETION_GATE: ${AURA_COMPLETION_GATE:-true}",
-		"SEARXNG_URL: http://searxng:8080/search",
+		"FOURGET_URL: http://fourget:80",
 		"AURA_WEB_FETCH_MAX_BODY_BYTES: ${AURA_WEB_FETCH_MAX_BODY_BYTES:-5000000}",
 		"AURA_WEB_FETCH_TIMEOUT_SEC: ${AURA_WEB_FETCH_TIMEOUT_SEC:-10}",
 		"AURA_SCHEDULER_TZ: ${AURA_SCHEDULER_TZ:-Europe/Rome}",
@@ -361,15 +361,15 @@ func TestArcadeDBMCPImageStaysGoOnly(t *testing.T) {
 	}
 }
 
-func TestAuraServiceCanResolveContainerInternalSearxng(t *testing.T) {
+func TestAuraServiceCanResolveContainerInternal4get(t *testing.T) {
 	root := repoRootForTest(t)
 	compose := readProjectFile(t, root, "compose.yaml")
 	aura := composeServiceBlock(t, compose, "aura")
-	if !strings.Contains(aura, "SEARXNG_URL: http://searxng:8080/search") {
-		t.Fatalf("aura service must keep the container-internal SearXNG URL:\n%s", aura)
+	if !strings.Contains(aura, "FOURGET_URL: http://fourget:80") {
+		t.Fatalf("aura service must keep the container-internal 4get URL:\n%s", aura)
 	}
 	if !regexp.MustCompile(`(?m)^    networks:\n      - default\n      - aura-web$`).MatchString(aura) {
-		t.Fatalf("aura service must join default and aura-web networks so SEARXNG_URL resolves:\n%s", aura)
+		t.Fatalf("aura service must join default and aura-web networks so FOURGET_URL resolves:\n%s", aura)
 	}
 }
 

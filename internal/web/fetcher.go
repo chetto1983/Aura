@@ -340,3 +340,9 @@ func (c *Client) fetchToCache(rawURL string, p Page) {
 		c.cache.set(cacheKey("fetch", rawURL), b, 0) // 0 → defaultCacheTTL
 	}
 }
+
+// isRetryableStatus reports whether a status warrants the single retry: 408, 429,
+// or any 5xx (D-42). A 4xx other than 408/429 is never retried.
+func isRetryableStatus(code int) bool {
+	return code == http.StatusRequestTimeout || code == http.StatusTooManyRequests || code/100 == 5
+}

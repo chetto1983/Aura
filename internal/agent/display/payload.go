@@ -63,7 +63,6 @@ type WebItem struct {
 	URL         string  `json:"url"`
 	Snippet     string  `json:"snippet,omitempty"`
 	Domain      string  `json:"domain,omitempty"`
-	Score       float64 `json:"score,omitempty"`
 	PublishedAt *string `json:"published_at,omitempty"`
 	Thumbnail   string  `json:"thumbnail,omitempty"`
 	RefID       string  `json:"ref_id,omitempty"`

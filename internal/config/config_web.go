@@ -37,10 +37,10 @@ import (
 const defaultWebUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
 	"(KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36"
 
-// applyWebDefaults fills the web_search/web_fetch knobs. SEARXNG_URL has an empty
+// applyWebDefaults fills the web_search/web_fetch knobs. FOURGET_URL has an empty
 // default on purpose (D-05): missing is fail-closed at call time, never a boot error.
 func applyWebDefaults(cfg *Config) {
-	cfg.SearxngURL = os.Getenv("SEARXNG_URL")
+	cfg.FourgetURL = os.Getenv("FOURGET_URL")
 	cfg.WebDNSPinTTLSec = envutil.IntDefault("AURA_WEB_DNS_PIN_TTL_SEC", 60)
 	cfg.WebFetchMaxBodyBytes = envutil.IntDefault("AURA_WEB_FETCH_MAX_BODY_BYTES", 5_000_000)
 	cfg.WebCachePersistent = envutil.BoolDefault("AURA_WEB_CACHE_PERSISTENT", false)

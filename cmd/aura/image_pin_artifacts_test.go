@@ -110,6 +110,7 @@ func TestComposePinsDependabotCanMove(t *testing.T) {
 	compose := readProjectFile(t, repoRootForTest(t), "compose.yaml")
 	for repo, shape := range map[string]string{
 		"ghcr.io/searxng/searxng": `^ghcr\.io/searxng/searxng:latest@sha256:[0-9a-f]{64}$`,
+		"luuul/4get":              `^luuul/4get:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$`,
 		"postgres":                `^postgres:18\.\d+-alpine@sha256:[0-9a-f]{64}$`,
 		"arcadedata/arcadedb":     `^arcadedata/arcadedb:\d+\.\d+\.\d+-native@sha256:[0-9a-f]{64}$`,
 		"willfarrell/autoheal":    `^willfarrell/autoheal:latest@sha256:[0-9a-f]{64}$`,

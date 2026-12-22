@@ -13,8 +13,8 @@ import (
 // in-memory response cache; a leaked persistConn, dial goroutine, or cache janitor
 // would trip here. Mirrors the split harness in internal/agent/tools/main_test.go.
 //
-// The live-SearXNG tier lives behind the //go:build web_integration tag (it needs
-// a reachable SEARXNG_URL and the public internet); that build carries its own
+// The live tier lives behind the //go:build web_integration tag (it needs
+// a reachable FOURGET_URL and the public internet); that build carries its own
 // goleak TestMain so the integration path is leak-checked too. This untagged file
 // covers the SSRF classifier, DNS pin, html extraction, and error-taxonomy
 // contracts with httptest + injectable resolvers, no real network.

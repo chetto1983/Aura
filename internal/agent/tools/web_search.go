@@ -45,19 +45,19 @@ func (e *WebSearch) Spec() Spec {
   "type": "object",
   "properties": {
     "query": {"type": "string", "description": "The search query. Plain words; no engine-specific operators are needed."},
-    "max_results": {"type": "integer", "minimum": 1, "maximum": 25, "description": "Optional cap on the number of results returned (default: the server cap). Omit to use the default."},
+    "max_results": {"type": "integer", "minimum": 1, "maximum": 25, "description": "Optional cap on the number of results returned. A general search returns about 10 to 20, a news search up to 25."},
     "category": {"type": "string", "enum": ["general", "news"], "description": "Result category. general (default): broad web results, reference pages, and current structured facts (a live price, a definition). news: recent reporting — use it WITH time_range:day|week for the latest developments, breaking events, or 'what happened recently' queries."},
     "language": {"type": "string", "description": "Optional BCP-47-ish language hint (e.g. en, it, de). Omit for the engine default."},
     "time_range": {"type": "string", "enum": ["day", "week", "month", "year"], "description": "Optional recency window for engines that support it. Use day or week for breaking/recent topics. Omit for no time filter."},
     "domains": {"type": "array", "items": {"type": "string"}, "description": "Optional list of bare hostnames (e.g. wikipedia.org) to restrict results to. Hostnames only — no scheme or path."},
-    "include_metadata": {"type": "boolean", "description": "When true, attach a metadata tier (engine, score, category, published_at, thumbnail) to each result. Default false keeps the lean {title,url,snippet} shape."}
+    "include_metadata": {"type": "boolean", "description": "When true, attach a metadata tier (engine, category, published_at, thumbnail) to each result. Default false keeps the lean {title,url,snippet} shape."}
   },
   "required": ["query"]
 }`)
 	return Spec{
 		Name:    "web_search",
-		Summary: "Search the public web via the configured SearXNG instance.",
-		Description: "Search the public web through the configured private SearXNG meta-search instance and get back a ranked list of {title, url, snippet} results. " +
+		Summary: "Search the public web.",
+		Description: "Search the public web and get back a ranked list of {title, url, snippet} results, about 10 for a general search. " +
 			"Use it to find pages, recent news, or candidate URLs you can then read with web_fetch. " +
 			"Research that needs several searches or several pages read with web_fetch belongs in a worker: " +
 			"call swarm_spawn with one goal that states the question and the answer format, with the source URL of each fact, " +
@@ -75,7 +75,7 @@ func (e *WebSearch) Spec() Spec {
 }
 
 // Execute unmarshals the args, delegates to the hardened engine, and routes the
-// outcome through NewResult. A *web.WebError (e.g. searxng unavailable / not
+// outcome through NewResult. A *web.WebError (e.g. search unavailable / not
 // configured) is sanitized to inline {error,reason,message} JSON so the model
 // self-corrects (D-41) — it is NOT a Go error. Only a genuine non-web infra
 // fault propagates as a Go error to the loop.

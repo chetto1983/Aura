@@ -118,7 +118,7 @@ func TestWeb_SanitizedInlineError(t *testing.T) {
 	})
 
 	t.Run("web_search", func(t *testing.T) {
-		unavailErr := &web.WebError{Code: web.CodeSearchUnavailable, Reason: web.ReasonSearxngUnreachable, Message: "search backend unavailable"}
+		unavailErr := &web.WebError{Code: web.CodeSearchUnavailable, Reason: web.ReasonSearchUnreachable, Message: "search backend unavailable"}
 		ws := &WebSearch{Engine: &fakeSearchEngine{err: unavailErr}}
 		ctx := ctxWith(t, "sess-e", "call-e2")
 		res, err := ws.Execute(ctx, json.RawMessage(`{"query":"x"}`))
@@ -126,7 +126,7 @@ func TestWeb_SanitizedInlineError(t *testing.T) {
 			t.Fatalf("a sanitized unavailable must be an inline ToolResult, not a Go error: %v", err)
 		}
 		assertSanitized(t, res.Preview)
-		assertInlineFailure(t, res, "web_search_unavailable (searxng_unreachable)")
+		assertInlineFailure(t, res, "web_search_unavailable (search_unreachable)")
 	})
 }
 

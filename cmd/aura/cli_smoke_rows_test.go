@@ -148,5 +148,5 @@ var cliSmokeRows = []cliSmokeRow{
 	{name: "docs_search_fails_without_the_document_store", argv: []string{"docs", "search", "fattura"},
 		exit: 1, stderr: "route document cards"},
 	{name: "objectstore_bootstrap", argv: []string{"objectstore", "bootstrap"}, stdout: "skipped for filesystem-dev"},
-	{name: "web_doctor_without_searxng", argv: []string{"web", "doctor"}, exit: exitUsage, stderr: "SEARXNG_URL is not configured"},
+	{name: "web_doctor_without_4get", argv: []string{"web", "doctor"}, exit: exitUsage, stderr: "FOURGET_URL is not configured"},
 }

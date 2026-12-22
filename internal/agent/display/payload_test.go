@@ -21,7 +21,7 @@ func TestPayloadRoundTripIdentity(t *testing.T) {
 				Type: KindWebResult, ToolCallID: "call-1", Title: "meteo",
 				WebResults: []WebItem{{
 					Title: "Forecast", URL: "https://example.com/a", Snippet: "sunny",
-					Domain: "example.com", Score: 0.9, PublishedAt: &published,
+					Domain: "example.com", PublishedAt: &published,
 					Thumbnail: "https://example.com/t.png", RefID: "src-1",
 				}},
 				Sources: []Source{{RefID: "src-1", Index: 1, Type: KindWebResult, Title: "Forecast", URL: "https://example.com/a", Cited: true}},

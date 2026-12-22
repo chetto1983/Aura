@@ -39,7 +39,7 @@ func TestWebSearch_DeferredSpec(t *testing.T) {
 	if !strings.Contains(schema, `"general"`) || !strings.Contains(schema, `"news"`) {
 		t.Errorf("web_search category enum must be general|news, schema=%s", schema)
 	}
-	// D-10/T-07-31: NO raw SearXNG pass-through controls in the model-visible schema.
+	// D-10/T-07-31: NO raw backend pass-through controls in the model-visible schema.
 	for _, forbidden := range []string{`"engines"`, `"safesearch"`, `"pageno"`, `"format"`} {
 		if strings.Contains(schema, forbidden) {
 			t.Errorf("web_search schema leaks a forbidden raw control %s (D-10): %s", forbidden, schema)

@@ -3,7 +3,7 @@
 //	aura serve              — run the long-lived agent runtime (default in production)
 //	aura shell              — interactive REPL against the agent loop
 //	aura agent dry-run      — drive a mock LoopAgent through the Budget tree, one Event per JSON line (SC#4)
-//	aura web <sub>          — web tooling: doctor (SearXNG reachability) | tool web_search/web_fetch '<json>'
+//	aura web <sub>          — web tooling: doctor (4get reachability) | tool web_search/web_fetch '<json>'
 //	aura doctor             - aggregate runtime dependency health check
 //	aura tools              — print the tool manifest (active + deferred)
 //	aura db <sub>           — Postgres lifecycle (migrate|ping|status|reset)

@@ -81,12 +81,12 @@ type Config struct {
 	RunDirSweepIntervalSec   int  // AURA_RUN_DIR_SWEEP_INTERVAL_SEC — periodic sidecar-sweep cadence in `serve` (M-06); <=0 disables the worker (boot sweep still runs)
 	ReasoningPersistMaxRunes int  // AURA_REASONING_PERSIST_MAX_RUNES — display-only per-turn CoT persistence cap (amendment #91); <=0 disables persistence
 
-	// Phase 7 (Slice 5) web_search/web_fetch knobs. SearxngURL is the upstream-
-	// canonical name (NO AURA_ prefix); an empty value is NOT boot-fatal — it is
-	// surfaced as web_search_unavailable{searxng_not_configured} at call time
+	// Phase 7 (Slice 5) web_search/web_fetch knobs. FourgetURL has no
+	// AURA_ prefix, like every sidecar URL; an empty value is NOT boot-fatal — it is
+	// surfaced as web_search_unavailable{search_not_configured} at call time
 	// (D-05/D-06) so `aura db migrate` and every non-web subcommand keep working.
 	// No allowlist/loopback escape hatch lands here (D-30).
-	SearxngURL           string // SEARXNG_URL — local SearXNG /search endpoint; empty default, fail-closed at call time
+	FourgetURL           string // FOURGET_URL — base URL of the local 4get; empty default, fail-closed at call time
 	WebDNSPinTTLSec      int    // AURA_WEB_DNS_PIN_TTL_SEC — per-conversation DNS pin TTL (D-25)
 	WebFetchMaxBodyBytes int    // AURA_WEB_FETCH_MAX_BODY_BYTES — raw HTTP response body download ceiling (DoS guard); the LLM-facing markdown preview/spillover is governed by the agent tool-result preview cap (tools.NewResult), NOT this field
 	WebCachePersistent   bool   // AURA_WEB_CACHE_PERSISTENT — opt-in disk cache; default false = in-memory (D-32)

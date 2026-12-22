@@ -182,7 +182,7 @@ services:
       # call so the same-round retry -- the only reachable replay trigger, see
       # llm_agent_replay_probe.go -- runs for real, then disarms for the process.
       AURA_TEST_FORCE_REPLAY_PROBE: ${AURA_TEST_FORCE_REPLAY_PROBE:-}
-      SEARXNG_URL: http://searxng:8080/search
+      FOURGET_URL: http://fourget:80
       AURA_WEB_DNS_PIN_TTL_SEC: ${AURA_WEB_DNS_PIN_TTL_SEC:-60}
       AURA_WEB_FETCH_MAX_BODY_BYTES: ${AURA_WEB_FETCH_MAX_BODY_BYTES:-5000000}
       AURA_WEB_CACHE_PERSISTENT: ${AURA_WEB_CACHE_PERSISTENT:-false}
@@ -1279,10 +1279,32 @@ services:
       retries: 12
       start_period: 30s
 
-  # Local SearXNG backend. Aura reaches it through Compose DNS on aura-web via
-  # SEARXNG_URL; the host reaches it through loopback for local doctor/smoke probes.
-  # SearXNG needs outbound egress to query upstream engines; loopback publishing
-  # keeps the service local without cutting off metasearch.
+  # web_search's backend (prd.md §12, 2026-12-22). Aura reaches it through Compose DNS on
+  # aura-web via FOURGET_URL; the host reaches it through loopback for doctor and smoke probes.
+  # It needs outbound egress to query the search engines.
+  fourget:
+    # The tag names a version Dependabot can compare, so a release opens a PR.
+    image: luuul/4get:1.0.69@sha256:cf8a433dbea61d1f92aea1e46d8f62b3983526813eb4e0051df138da8bdf4b65
+    container_name: aura-4get
+    restart: unless-stopped
+    labels:
+      autoheal: "true"
+    environment:
+      FOURGET_PROTO: http
+    ports:
+      - "127.0.0.1:${AURA_FOURGET_PORT:-18081}:80"
+    networks:
+      - aura-web
+    healthcheck:
+      # The instance's own description: it asks no search engine.
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1/ami4get || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # The previous web_search backend. Nothing asks it since 2026-12-22; it stays until 4get's
+  # soak passes (docs/superpowers/plans/2026-12-22-4get-replaces-searxng.md, Task 2).
   searxng:
     # ghcr.io, not Docker Hub: same digest, no anonymous pull rate limit. The updater's
     # image cleanup compares repositories across registries, so the old Docker Hub tag

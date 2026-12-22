@@ -15,8 +15,8 @@
 #   - [2002:a9fe:a9fe::1]      — IMDS carried in 6to4 (netguard). Before 2026-10-26 both
 #                                passed the gate and died at the dial as http_error.
 #
-# The fetch path is independent of SEARXNG_URL (the SSRF gate fires before any
-# search backend is touched), so this runs without a live SearXNG container.
+# The fetch path is independent of FOURGET_URL (the SSRF gate fires before any
+# search backend is touched), so this runs without a live 4get container.
 #
 # Invoke (repo root):  bash scripts/ssrf_smoke.sh
 set -euo pipefail

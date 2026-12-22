@@ -64,7 +64,7 @@ var cliExemptions = map[string]string{
 	"skills share":              "needs a second identity, which identity create cannot make unattended",
 	"skills unshare":            "needs a share from skills share",
 	"skills snippet exec":       "runs code in the identity's sandbox box",
-	"web tool web_search":       "needs SearXNG",
+	"web tool web_search":       "needs 4get",
 	"web tool web_fetch":        "fetches from the network",
 }
 

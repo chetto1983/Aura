@@ -26,7 +26,7 @@ func clearPostgresEnv(t *testing.T) {
 		"AURA_OTEL_EXPORTER", "AURA_OTEL_ENDPOINT", "AURA_METRICS_BIND",
 		"AURA_OBSERVABILITY_CHECK_ENABLED",
 		"AURA_SANDBOX_AGENT_URL", "AURA_SANDBOX_AGENT_TIMEOUT_SEC", "AURA_SANDBOX_AGENT_TOKEN",
-		"SEARXNG_URL", "AURA_WEB_DNS_PIN_TTL_SEC", "AURA_WEB_FETCH_MAX_BODY_BYTES",
+		"FOURGET_URL", "AURA_WEB_DNS_PIN_TTL_SEC", "AURA_WEB_FETCH_MAX_BODY_BYTES",
 		"AURA_WEB_CACHE_PERSISTENT", "AURA_WEB_SEARCH_TIMEOUT_SEC",
 		"AURA_WEB_FETCH_TIMEOUT_SEC", "AURA_WEB_USER_AGENT",
 
@@ -390,20 +390,20 @@ func TestReasoningPersistMaxRunes_DefaultAndOverride(t *testing.T) {
 
 // TestWebDefaults_AppliedAndNotFatal asserts the Phase 7 (Slice 5) web knobs:
 // the AURA_WEB_* defaults land, and — critically (D-05/D-06) — an unset
-// SEARXNG_URL is NOT a boot error. Web tools are optional; `aura db migrate` and
-// every non-web subcommand must load config without SEARXNG configured. Missing
-// SEARXNG_URL is surfaced as web_search_unavailable{searxng_not_configured} at
+// FOURGET_URL is NOT a boot error. Web tools are optional; `aura db migrate` and
+// every non-web subcommand must load config without a search backend. Missing
+// FOURGET_URL is surfaced as web_search_unavailable{search_not_configured} at
 // call time, not here.
 func TestWebDefaults_AppliedAndNotFatal(t *testing.T) {
-	clearPostgresEnv(t) // also clears every SEARXNG_URL / AURA_WEB_* knob
+	clearPostgresEnv(t) // also clears every FOURGET_URL / AURA_WEB_* knob
 
-	// LoadDB() must succeed with SEARXNG_URL unset — no panic, no error path.
+	// LoadDB() must succeed with FOURGET_URL unset — no panic, no error path.
 	cfg := LoadDB()
 	if cfg == nil { //nolint:staticcheck // SA5011 false positive: t.Fatal below halts execution via runtime.Goexit
-		t.Fatal("LoadDB() returned nil with SEARXNG_URL unset")
+		t.Fatal("LoadDB() returned nil with FOURGET_URL unset")
 	}
-	if cfg.SearxngURL != "" { //nolint:staticcheck // SA5011 false positive: t.Fatal (line above) halts execution via runtime.Goexit
-		t.Errorf("SearxngURL: want empty default (fail-closed at call time), got %q", cfg.SearxngURL)
+	if cfg.FourgetURL != "" { //nolint:staticcheck // SA5011 false positive: t.Fatal (line above) halts execution via runtime.Goexit
+		t.Errorf("FourgetURL: want empty default (fail-closed at call time), got %q", cfg.FourgetURL)
 	}
 	if cfg.WebDNSPinTTLSec != 60 {
 		t.Errorf("WebDNSPinTTLSec: want default 60, got %d", cfg.WebDNSPinTTLSec)
@@ -438,17 +438,17 @@ func TestWebDefaults_AppliedAndNotFatal(t *testing.T) {
 	// LoadServe() with a placeholder LLM key must also load the web fields without error.
 	full, err := LoadServe()
 	if err != nil {
-		t.Fatalf("LoadServe() errored with SEARXNG_URL unset: %v", err)
+		t.Fatalf("LoadServe() errored with FOURGET_URL unset: %v", err)
 	}
-	if full.SearxngURL != "" {
-		t.Errorf("LoadServe(): SearxngURL must stay empty when unset, got %q", full.SearxngURL)
+	if full.FourgetURL != "" {
+		t.Errorf("LoadServe(): FourgetURL must stay empty when unset, got %q", full.FourgetURL)
 	}
 }
 
-// TestWebEnvOverrides asserts each AURA_WEB_* / SEARXNG_URL field honors its env.
+// TestWebEnvOverrides asserts each AURA_WEB_* / FOURGET_URL field honors its env.
 func TestWebEnvOverrides(t *testing.T) {
 	clearPostgresEnv(t)
-	t.Setenv("SEARXNG_URL", "http://searxng:8080/search")
+	t.Setenv("FOURGET_URL", "http://fourget:80")
 	t.Setenv("AURA_WEB_DNS_PIN_TTL_SEC", "120")
 	t.Setenv("AURA_WEB_FETCH_MAX_BODY_BYTES", "48000")
 	t.Setenv("AURA_WEB_CACHE_PERSISTENT", "true")
@@ -457,8 +457,8 @@ func TestWebEnvOverrides(t *testing.T) {
 	t.Setenv("AURA_WEB_USER_AGENT", "Aura/1.0 custom")
 
 	cfg := LoadDB()
-	if cfg.SearxngURL != "http://searxng:8080/search" {
-		t.Errorf("SearxngURL override not applied: %q", cfg.SearxngURL)
+	if cfg.FourgetURL != "http://fourget:80" {
+		t.Errorf("FourgetURL override not applied: %q", cfg.FourgetURL)
 	}
 	if cfg.WebDNSPinTTLSec != 120 {
 		t.Errorf("WebDNSPinTTLSec override not applied: %d", cfg.WebDNSPinTTLSec)

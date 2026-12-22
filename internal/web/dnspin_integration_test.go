@@ -17,12 +17,12 @@ import (
 // the pin TTL through the SAME conversation and asserts the second fetch reuses
 // the IP pinned by the first — so a rebind that flips the host's A record between
 // the two fetches cannot redirect the second connection to a private target
-// (D-25/T-07-12). It runs live, so it is gated on SEARXNG_URL the same way as the
+// (D-25/T-07-12). It runs live, so it is gated on FOURGET_URL the same way as the
 // rest of the web_integration tier (the env presence is the "stack is up" signal;
-// a real SearXNG instance is not required for the fetch path, but the tier as a
-// whole is CI-gated by SEARXNG_URL — no-skip-as-green).
+// a real 4get instance is not required for the fetch path, but the tier as a
+// whole is CI-gated by FOURGET_URL — no-skip-as-green).
 func TestDNSRebind(t *testing.T) {
-	_ = testenv.Require(t, "SEARXNG_URL") // gate the whole tier on the stack being up
+	_ = testenv.Require(t, "FOURGET_URL") // gate the whole tier on the stack being up
 
 	c := liveClient(t)
 	const conv = "rebind-conv"

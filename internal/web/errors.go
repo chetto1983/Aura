@@ -36,11 +36,10 @@ const (
 // Stable, non-sensitive reason strings. Reasons name a CLASS of block, never a
 // concrete IP/host/CIDR (D-27): "private_or_metadata_target" not "169.254.169.254".
 const (
-	ReasonSearxngNotConfigured = "searxng_not_configured"
-	ReasonSearxngUnreachable   = "searxng_unreachable"
-	// ReasonEnginesUnresponsive is SearXNG answering with no results while some engines it
-	// asked did not answer (a timeout, or a suspension lasting up to an hour): "nothing found"
-	// may be false.
+	ReasonSearchNotConfigured = "search_not_configured"
+	ReasonSearchUnreachable   = "search_unreachable"
+	// ReasonEnginesUnresponsive is 4get answering that the engines did not (a CAPTCHA, a
+	// refusal): "nothing found" would be false.
 	ReasonEnginesUnresponsive = "engines_unresponsive"
 	ReasonPrivateOrMetadata   = "private_or_metadata_target"
 	ReasonRedirectToBlocked   = "redirect_to_blocked_target"

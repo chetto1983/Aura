@@ -705,11 +705,11 @@ jobs:
           git diff --exit-code internal/db/sqlc/
 
   web-integration-test:
-    name: Web tools (SSRF smoke + web_integration tier, live SearXNG)
+    name: Web tools (SSRF smoke + web_integration tier, live 4get)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Slice 5 (Phase 7). SearXNG is published on runner loopback only, matching
-    # the local product install shape. SEARXNG_URL is exported so the
+    # Slice 5 (Phase 7). 4get is published on runner loopback only, matching
+    # the local product install shape. FOURGET_URL is exported so the
     # web_integration envOrSkip helper t.Fatal's under $CI when it is unset; a
     # skipped tier fails the job, never passes it green (CLAUDE.md no-skip-as-green).
     # The SSRF block smoke (SC#3) needs no backend (the gate fires before any dial),
@@ -730,27 +730,27 @@ jobs:
       - name: SSRF block smoke (SC#3, no backend needed)
         run: bash scripts/ssrf_smoke.sh
 
-      - name: Bring up SearXNG (loopback only)
-        run: docker compose up -d searxng
+      - name: Bring up 4get (loopback only)
+        run: docker compose up -d fourget
 
-      - name: Wait for SearXNG healthy
+      - name: Wait for 4get healthy
         run: |
           for i in $(seq 1 30); do
-            status="$(docker inspect -f '{{.State.Health.Status}}' aura-searxng 2>/dev/null || echo starting)"
-            echo "searxng health: $status"
+            status="$(docker inspect -f '{{.State.Health.Status}}' aura-4get 2>/dev/null || echo starting)"
+            echo "4get health: $status"
             [ "$status" = "healthy" ] && exit 0
             sleep 5
           done
-          echo "SearXNG did not become healthy" >&2
-          docker logs aura-searxng --tail 50 || true
+          echo "4get did not become healthy" >&2
+          docker logs aura-4get --tail 50 || true
           exit 1
 
-      - name: Live web_integration tier (runner loopback SearXNG)
+      - name: Live web_integration tier (runner loopback 4get)
         # Run the tagged tests from the runner host against the loopback-published
-        # SearXNG endpoint. SEARXNG_URL is the only backend (no public fallback,
+        # 4get endpoint. FOURGET_URL is the only backend (no public fallback,
         # D-05/D-44).
         env:
-          SEARXNG_URL: http://127.0.0.1:18080/search
+          FOURGET_URL: http://127.0.0.1:18081
         run: bash scripts/go_test_ledger.sh web-integration -race -count=1 -tags web_integration ./internal/web/
 
       - name: Tear down

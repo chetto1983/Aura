@@ -2,7 +2,7 @@
 // tools. It owns the full request path so the two thin tool adapters in
 // internal/agent/tools stay free of cross-cutting concerns:
 //
-//   - searxng client  — query build, JSON parse, domain post-filter (D-07..D-14)
+//   - 4get client     — engine routes, JSON parse, domain and period filters (D-07..D-14)
 //   - ssrf classifier — net/netip blocklist, fail-closed public-web-only (D-24..D-28)
 //   - dns pin cache   — per-conversation TTL pin, anti-rebinding (D-25)
 //   - pinned transport — dial-only-the-pinned-IP + manual redirect revalidate (D-29)

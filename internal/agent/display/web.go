@@ -8,9 +8,9 @@ import (
 	"github.com/chetto1983/aura/internal/web"
 )
 
-// normalizeWebSearch maps a web_search result ([]web.Result, searxng.go:30-45) to
+// normalizeWebSearch maps a web_search result ([]web.Result) to
 // a web_result Payload (DISP-01). One WebItem per hit, Domain derived from the URL
-// host, the metadata tier (Score/PublishedAt/Thumbnail) lifted from ResultMetadata
+// host, the metadata tier (PublishedAt/Thumbnail) lifted from ResultMetadata
 // when present, and a stable URL-keyed RefID assigned via the per-turn Registry so
 // each hit is a consulted source (D-05). An empty result set still yields a
 // recognized (true) web_result payload — "no hits" is a valid typed display.
@@ -25,7 +25,6 @@ func normalizeWebSearch(toolCallID string, results []web.Result, reg *Registry) 
 			Domain:  hostOf(r.URL),
 		}
 		if r.Metadata != nil {
-			item.Score = r.Metadata.Score
 			item.PublishedAt = r.Metadata.PublishedAt
 			item.Thumbnail = r.Metadata.Thumbnail
 		}

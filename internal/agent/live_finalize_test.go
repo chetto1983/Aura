@@ -21,9 +21,9 @@
 // The default lane (no tag) excludes this file entirely.
 //
 // AC9 additionally needs the live web tools (web_search / web_fetch over a runtime
-// SearXNG, SEARXNG_URL); that env is required-but-skippable the same way.
+// 4get, FOURGET_URL); that env is required-but-skippable the same way.
 //
-// REPRODUCE (operator, paid; stack up SearXNG for AC9):
+// REPRODUCE (operator, paid; stack up 4get for AC9):
 //
 //	set -a; . ./.env; set +a
 //	export PATH="$HOME/.local/bin:$HOME/go/bin:$PATH"
@@ -112,13 +112,13 @@ func TestLiveToolChoiceNone(t *testing.T) {
 }
 
 // TestLiveMeteoCaraglio (AC9): the exact Phase-7 repro prompt driven through the
-// REAL LlmAgent + REAL web tools (web_search / web_fetch over runtime SearXNG)
+// REAL LlmAgent + REAL web tools (web_search / web_fetch over runtime 4get)
 // meteoRuns consecutive times. EVERY run's terminal Event must carry non-empty
 // LLMResponse.Content (the always-return-an-answer contract); the observed failure
 // rate must be 0. A scored report is written to docs/ (never /tmp — CLAUDE.md).
 func TestLiveMeteoCaraglio(t *testing.T) {
 	testenv.Require(t, "OPENROUTER_API_KEY")
-	testenv.Require(t, "SEARXNG_URL") // the web tools need a runtime SearXNG backend
+	testenv.Require(t, "FOURGET_URL") // the web tools need a runtime 4get backend
 	cfg := loadLiveLLM(t)
 	client := openai_compat.New(cfg)
 	reg := registryForLive(t)

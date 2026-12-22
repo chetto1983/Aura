@@ -13,7 +13,7 @@ func TestNormalizeWebSearch(t *testing.T) {
 	published := "2026-06-18"
 	results := []web.Result{
 		{Title: "Forecast", URL: "https://weather.example.com/today", Snippet: "sunny",
-			Metadata: &web.ResultMetadata{Score: 0.91, PublishedAt: &published, Thumbnail: "https://weather.example.com/t.png"}},
+			Metadata: &web.ResultMetadata{PublishedAt: &published, Thumbnail: "https://weather.example.com/t.png"}},
 		{Title: "News", URL: "https://news.example.org/a", Snippet: "headline"},
 	}
 	reg := NewRegistry()
@@ -31,7 +31,7 @@ func TestNormalizeWebSearch(t *testing.T) {
 	if w0.Domain != "weather.example.com" {
 		t.Fatalf("Domain = %q, want weather.example.com", w0.Domain)
 	}
-	if w0.Score != 0.91 || w0.PublishedAt == nil || *w0.PublishedAt != published || w0.Thumbnail == "" {
+	if w0.PublishedAt == nil || *w0.PublishedAt != published || w0.Thumbnail == "" {
 		t.Fatalf("metadata not lifted from ResultMetadata: %+v", w0)
 	}
 	if w0.RefID != "src-1" || p.WebResults[1].RefID != "src-2" {
@@ -41,7 +41,7 @@ func TestNormalizeWebSearch(t *testing.T) {
 		t.Fatalf("Sources = %d, want 2", len(p.Sources))
 	}
 	// Tier-1 result (no metadata) keeps the metadata fields zero.
-	if p.WebResults[1].Score != 0 || p.WebResults[1].PublishedAt != nil {
+	if p.WebResults[1].PublishedAt != nil {
 		t.Fatalf("tier-1 result leaked metadata: %+v", p.WebResults[1])
 	}
 }
