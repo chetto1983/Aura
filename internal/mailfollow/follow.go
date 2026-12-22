@@ -21,6 +21,9 @@ const (
 // MaxOpen is the most conversations one identity follows at a time.
 const MaxOpen = 50
 
+// ClosedKept is how long a follow-up that is no longer open is kept.
+const ClosedKept = 30 * 24 * time.Hour
+
 var (
 	// ErrTooMany refuses the follow-up past MaxOpen.
 	ErrTooMany = errors.New("too many open follow-ups")
@@ -35,8 +38,12 @@ type Follow struct {
 	// is awaited from: a display name, else the address. Counterpart and Subject are the sender's
 	// text on one line.
 	Account, ThreadID, AnchorID, Counterpart, Subject string
-	// A message counts as new when it is newer than LineAt. ChangedAt is when State last changed.
+	// A message counts as new when it is newer than LineAt. ChangedAt is when the conversation was
+	// last followed or State last changed.
 	AnchorAt, LineAt, Deadline, ChangedAt time.Time
+	// FailingSince is when the account first failed to read, zero while it reads; FailureNotice is
+	// when that was last told.
+	FailingSince, FailureNotice time.Time
 	// Origin is the conversation the person asked in, "" when there was none.
 	Origin string
 	State  State

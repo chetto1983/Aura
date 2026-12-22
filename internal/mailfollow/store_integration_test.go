@@ -3,7 +3,7 @@
 // The live-Postgres tier of the follow-ups: one row per conversation, the cap under a race, the
 // compare-and-swap, and one person's rows out of another's reach.
 //
-//	go test -tags db_integration -run 'TestUpsert|TestRowsStay|TestTransition' ./internal/mailfollow/
+//	go test -tags db_integration -run 'TestUpsert|TestRowsStay|TestTransition|TestSweep' ./internal/mailfollow/
 package mailfollow
 
 import (
@@ -11,12 +11,14 @@ import (
 	"errors"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/chetto1983/aura/internal/dbtest/pgtest"
+	"github.com/chetto1983/aura/internal/identityctx"
 )
 
 func storeFor(t *testing.T) (*Store, string) {
@@ -187,6 +189,33 @@ func TestRowsStayInTheirIdentity(t *testing.T) {
 	if got := list(t, s, a); len(got) != 1 || got[0] != row {
 		t.Fatalf("A's row changed: %+v", got)
 	}
+	// RLS alone, with no identity_id predicate in the statements.
+	ctx := context.Background()
+	// A is the positive control: a mistyped setting would hide the row from both.
+	for identity, want := range map[string]int64{a: 1, b: 0} {
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.current_identity', $1, true)`, identity); err != nil {
+			t.Fatal(err)
+		}
+		tag, err := tx.Exec(ctx, `UPDATE aura.mail_follows SET state = 'dropped' WHERE id = $1`, row.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var n int64
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM aura.mail_follows WHERE id = $1`, row.ID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != want || tag.RowsAffected() != want {
+			t.Errorf("%s read %d and wrote %d of A's rows, want %d", identity, n, tag.RowsAffected(), want)
+		}
+		if err := tx.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func TestTransitionIsCompareAndSwap(t *testing.T) {
@@ -229,5 +258,125 @@ func TestRowsStayOrderedOpenThenRecentlyClosed(t *testing.T) {
 	recent, err := s.List(context.Background(), owner, time.Now().Add(time.Hour))
 	if err != nil || len(recent) != 2 {
 		t.Fatalf("closed before the bound must be left out: %+v, %v", recent, err)
+	}
+}
+
+func only(t *testing.T, s *Store, owner string) Follow {
+	t.Helper()
+	got := list(t, s, owner)
+	if len(got) != 1 {
+		t.Fatalf("rows %+v", got)
+	}
+	return got[0]
+}
+
+func TestSweepOutageColumnsRoundTripAndClaimOnce(t *testing.T) {
+	s, owner := storeFor(t)
+	upsert(t, s, owner, conversation("t-1"))
+	ctx := context.Background()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(s.MarkFailing(ctx, owner, "a1", t0))
+	must(s.MarkFailing(ctx, owner, "a1", t0.Add(time.Hour)))
+	if got := only(t, s, owner); !got.FailingSince.Equal(micro(t0)) || !got.FailureNotice.IsZero() {
+		t.Fatalf("the outage keeps its start: %+v", got)
+	}
+	var claims atomic.Int32
+	for _, err := range race(8, func(int) error {
+		claimed, err := s.ClaimOutageNotice(ctx, owner, "a1", t0.Add(2*time.Hour), t0.Add(-22*time.Hour))
+		if claimed {
+			claims.Add(1)
+		}
+		return err
+	}) {
+		must(err)
+	}
+	if claims.Load() != 1 {
+		t.Fatalf("%d claims", claims.Load())
+	}
+	must(s.ClearFailing(ctx, owner, "a1"))
+	got := only(t, s, owner)
+	if !got.FailingSince.IsZero() || !got.FailureNotice.Equal(micro(t0.Add(2*time.Hour))) {
+		t.Fatalf("a good read ends the outage and keeps the day: %+v", got)
+	}
+	must(s.MarkFailing(ctx, owner, "a1", t0))
+	if again := upsert(t, s, owner, conversation("t-1")); !again.FailingSince.IsZero() {
+		t.Fatalf("following again starts clean: %+v", again)
+	}
+}
+
+func TestSweepMovesTheLineOnlyForwardOnAnOpenRow(t *testing.T) {
+	s, owner := storeFor(t)
+	row := upsert(t, s, owner, conversation("t-1"))
+	ctx := context.Background()
+	for _, behind := range []time.Time{t0, t0.Add(-time.Hour)} {
+		if err := s.MoveLine(ctx, owner, row.ID, behind, t0.Add(48*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		if got := only(t, s, owner); got != row {
+			t.Fatalf("a line that is not behind stays: %+v", got)
+		}
+	}
+	if err := s.MoveLine(ctx, owner, row.ID, t0.Add(time.Hour), t0.Add(2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	got := only(t, s, owner)
+	if !got.LineAt.Equal(micro(t0.Add(2*time.Hour))) || !got.ChangedAt.Equal(row.ChangedAt) {
+		t.Fatalf("moved %+v", got)
+	}
+}
+
+func TestSweepPrunesOnlyOldClosedRows(t *testing.T) {
+	s, owner := storeFor(t)
+	open := upsert(t, s, owner, conversation("open"))
+	closed := upsert(t, s, owner, conversation("closed"))
+	move(t, s, owner, closed.ID, StateOpen, StateAnswered, time.Time{}, time.Time{})
+	ctx := context.Background()
+	if err := s.Prune(ctx, owner, time.Now().Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(t, s, owner); len(got) != 2 {
+		t.Fatalf("a row closed just now stays: %+v", got)
+	}
+	if err := s.Prune(ctx, owner, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if got := only(t, s, owner); got.ID != open.ID {
+		t.Fatalf("left %+v", got)
+	}
+}
+
+// ownerMail answers for a seeded identity as fakeGofer does for its fixed one.
+type ownerMail struct{ *fakeGofer }
+
+func (m ownerMail) Call(ctx context.Context, tool string, args map[string]any) (string, error) {
+	return m.fakeGofer.Call(identityctx.WithIdentityID(ctx, tickOwner), tool, args)
+}
+
+// The sweep over the real store: a reply is told once, two ticks at once included.
+func TestSweepTellsAReplyOnceFromPostgres(t *testing.T) {
+	s, owner := storeFor(t)
+	f := conversation("t-1")
+	f.LineAt = time.Now().Add(-2 * time.Hour)
+	upsert(t, s, owner, f)
+	mail := newGofer()
+	replyFrom(mail, "a1", "t-1", "Ada", time.Now().Add(-time.Hour))
+	w := &Watch{Store: s, Mail: ownerMail{mail}}
+	notices := make(chan string, 2)
+	for _, err := range race(2, func(int) error {
+		out, err := w.Tick(context.Background(), owner)
+		notices <- out.Notice
+		return err
+	}) {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if both := <-notices + <-notices; both != "«Ricambi è»: ha scritto Ada." {
+		t.Fatalf("told %q", both)
 	}
 }

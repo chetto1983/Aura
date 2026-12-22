@@ -4,12 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/gofermail"
+	"github.com/chetto1983/aura/internal/identityctx"
 )
 
 // fakeMail answers as the fork's handlers do.
@@ -80,6 +83,7 @@ func TestReadAnchorRefusesWhatItCannotFollow(t *testing.T) {
 		"no date":         func(m map[string]any) { m["date"] = "" },
 		"a bad date":      func(m map[string]any) { m["date"] = "yesterday" },
 		"sent, no To":     func(m map[string]any) { delete(m, "to") },
+		"a draft":         func(m map[string]any) { m["draft"] = true },
 		"received, no From": func(m map[string]any) {
 			m["from"] = address("", "")
 		},
@@ -107,11 +111,16 @@ func TestCounterpartIsTheOtherParty(t *testing.T) {
 	// A mail between the person's own accounts still awaits the one it was written to.
 	toSelf := message()
 	toSelf["to"] = []any{address("", "me@example.org")}
+	// Sent with no To: the first Cc is who was written to.
+	copied := message()
+	delete(copied, "to")
+	copied["cc"] = []any{address("Carla", "carla@example.net"), address("Dora", "dora@example.net")}
 	for name, c := range map[string]struct {
 		m    map[string]any
 		want string
 	}{
-		"sent": {sent, "anna@example.net"}, "received": {received, "Anna"}, "to oneself": {toSelf, "me@example.org"},
+		"sent, Cc only": {copied, "Carla"},
+		"sent":          {sent, "anna@example.net"}, "received": {received, "Anna"}, "to oneself": {toSelf, "me@example.org"},
 	} {
 		got, err := readAnchor(t, c.m)
 		if err != nil || got.Counterpart != c.want {
@@ -161,5 +170,64 @@ func TestOwnAddressesJoinsIdentitiesAndAccounts(t *testing.T) {
 	empty := &fakeMail{answers: map[string]any{"list_identities": map[string]any{}, "list_accounts": map[string]any{}}}
 	if _, err := OwnAddresses(context.Background(), empty); err == nil {
 		t.Error("no own address at all must be an error: every anchor would read as received")
+	}
+}
+
+// The all folder holds every folder but Spam and Trash, so a reply filed outside the inbox is seen.
+func TestSinceMarksOwnAndOthers(t *testing.T) {
+	line := tickNow.Add(-5 * time.Hour)
+	mail := newGofer()
+	mail.all["a1"] = []map[string]any{
+		mailRow("1", "t-1", "Me", "ME@example.org", line.Add(time.Hour)),
+		mailRow("2", "t-1", "Me", "alias@example.com", line.Add(2*time.Hour)),
+		mailRow("3", "t-1", "Ada Rossi", "ada@example.net", line.Add(3*time.Hour)),
+		mailRow("4", "t-2", "Bob", "bob@example.net", line.Add(3*time.Hour)),
+		mailRow("5", "t-1", "Old", "old@example.net", line),
+		mailRow("6", "t-1", "", "", line.Add(time.Hour)),
+	}
+	mail.sent["a1"] = []map[string]any{mailRow("2", "t-1", "Me", "alias@example.com", line.Add(2*time.Hour))}
+	ctx := identityctx.WithIdentityID(context.Background(), tickOwner)
+	got, err := Since(ctx, mail, "a1", map[string]time.Time{"t-1": line}, map[string]bool{"me@example.org": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var told []string
+	for _, m := range got {
+		if m.Account != "a1" || m.ThreadID != "t-1" {
+			t.Fatalf("message %+v", m)
+		}
+		told = append(told, fmt.Sprintf("%s %s %v", m.ID, m.From, m.Own))
+	}
+	if want := []string{"1 Me true", "2 Me true", "3 Ada Rossi false"}; !slices.Equal(told, want) {
+		t.Fatalf("got %v, want %v", told, want)
+	}
+	if mail.count("list_messages a1 all") != 1 || mail.count("list_messages a1 sent") != 1 {
+		t.Fatalf("calls %v", mail.calls)
+	}
+}
+
+// An unsent reminder is neither a reply nor the person's own message.
+func TestSinceSkipsDrafts(t *testing.T) {
+	mail := newGofer()
+	draft := mailRow("1", "t-1", "Ada", "ada@example.net", tickNow)
+	draft["draft"] = true
+	mail.all["a1"] = []map[string]any{draft}
+	ctx := identityctx.WithIdentityID(context.Background(), tickOwner)
+	got, err := Since(ctx, mail, "a1", map[string]time.Time{"t-1": tickNow.Add(-time.Hour)}, map[string]bool{})
+	if err != nil || len(got) != 0 {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+}
+
+// Gofer's date filter counts whole days, so it starts a day before the oldest line.
+func TestSinceAsksFromADayBeforeTheOldestLine(t *testing.T) {
+	mail := &fakeMail{answers: map[string]any{"list_messages": map[string]any{}}}
+	lines := map[string]time.Time{"t-1": tickNow, "t-2": tickNow.Add(-48 * time.Hour)}
+	if _, err := Since(context.Background(), mail, "a1", lines, nil); err != nil {
+		t.Fatal(err)
+	}
+	args := mail.args["list_messages"]
+	if args["after"] != "2026-12-19" || args["account_id"] != "a1" || args["folder_id"] != "all" || args["by_message"] != true {
+		t.Fatalf("args %v", args)
 	}
 }

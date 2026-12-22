@@ -255,7 +255,7 @@ func (m *mailAlert) SetEnabled(ctx context.Context, identityID string, on bool) 
 	}
 	switch {
 	case on && found && task.Status == "active":
-		if err := m.reroute(ctx, identityID, task); err != nil {
+		if err := rerouteMailTask(ctx, m.tasks, m.routes, identityID, task); err != nil {
 			slog.Warn("mail alerts: the route could not be moved, the alerts report where they did", "error", err)
 		}
 	case on:
@@ -287,29 +287,31 @@ func (m *mailAlert) switchOn(ctx context.Context, identityID string, task cron.T
 		return err
 	}
 	if !found {
-		return m.create(ctx, identityID)
+		return createMailTask(ctx, m.tasks, m.routes, m.zones.Location(ctx, identityID), identityID, cron.KindMailAlert, mailAlertTitle)
 	}
-	if err := m.reroute(ctx, identityID, task); err != nil {
+	if err := rerouteMailTask(ctx, m.tasks, m.routes, identityID, task); err != nil {
 		return err
 	}
 	_, err := m.tasks.ResumeTask(ctx, task.ID, time.Now().UTC())
 	return err
 }
 
-// reroute moves the task to where the person's mail reports now: a Telegram linked after the
-// switch-on gets the pushes from the next switch-on (I3).
-func (m *mailAlert) reroute(ctx context.Context, identityID string, task cron.Task) error {
-	delivery, err := m.routes.DeliveryFor(ctx, identityID)
+// rerouteMailTask moves a mail sweep's task to where the person's mail reports now: a Telegram
+// linked since it was created gets the pushes from here on (I3).
+func rerouteMailTask(ctx context.Context, tasks mailAlertTasks, routes mailAlertRoute, identityID string, task cron.Task) error {
+	delivery, err := routes.DeliveryFor(ctx, identityID)
 	if err != nil || !delivery.movedFrom(task) {
 		return err
 	}
-	return m.tasks.SetTaskDelivery(ctx, task.ID, delivery.Route, delivery.OriginConversationID, delivery.TelegramRecipients)
+	return tasks.SetTaskDelivery(ctx, task.ID, delivery.Route, delivery.OriginConversationID, delivery.TelegramRecipients)
 }
 
-// create schedules the tick every five minutes, the scheduler's shortest, on the person's route.
-func (m *mailAlert) create(ctx context.Context, identityID string) error {
-	schedule, err := cron.ParseSchedule(string(cron.KindEvery), "", cron.MinScheduleEveryMinutes, time.Time{},
-		m.zones.Location(ctx, identityID).String())
+// createMailTask schedules a mail sweep every five minutes, the scheduler's shortest, on the
+// person's route. title names the conversation a person without Telegram reads it in.
+func createMailTask(ctx context.Context, tasks mailAlertTasks, routes mailAlertRoute, loc *time.Location,
+	identityID string, kind cron.TaskKind, title string,
+) error {
+	schedule, err := cron.ParseSchedule(string(cron.KindEvery), "", cron.MinScheduleEveryMinutes, time.Time{}, loc.String())
 	if err != nil {
 		return err
 	}
@@ -317,30 +319,30 @@ func (m *mailAlert) create(ctx context.Context, identityID string) error {
 	if err != nil {
 		return err
 	}
-	delivery, err := m.routes.DeliveryFor(ctx, identityID)
+	delivery, err := routes.DeliveryFor(ctx, identityID)
 	if err != nil {
 		return err
 	}
-	payload, err := json.Marshal(map[string]string{"text": mailAlertTitle})
+	payload, err := json.Marshal(map[string]string{"text": title})
 	if err != nil {
 		return err
 	}
-	_, err = m.tasks.CreateTask(ctx, cron.CreateTaskParams{
-		Kind: cron.KindMailAlert, Spec: schedule, Payload: payload, NextRunAt: next,
+	_, err = tasks.CreateTask(ctx, cron.CreateTaskParams{
+		Kind: kind, Spec: schedule, Payload: payload, NextRunAt: next,
 		NotifyRoute: delivery.Route, IdentityID: identityID,
 		OriginConversationID: delivery.OriginConversationID, TelegramRecipients: delivery.TelegramRecipients,
 	})
 	return err
 }
 
-// mountCaller is a mailalert.Caller on a live mount, on the session of the identity in ctx.
+// mountCaller is a gofermail.Caller on a live mount, on the session of the identity in ctx.
 type mountCaller struct {
 	host func() *mcptools.MountedServer
 }
 
 var errMountNoIdentity = errors.New("a mount call needs an identity to scope to")
 
-// Call answers an absent mount with mailalert.ErrNotConfigured: a person without the CRM module
+// Call answers an absent mount with gofermail.ErrNotConfigured: a person without the CRM module
 // is judged without CRM facts, not left unjudged (Ruling 4).
 func (c mountCaller) Call(ctx context.Context, tool string, args map[string]any) (string, error) {
 	if identityctx.IdentityID(ctx) == "" {

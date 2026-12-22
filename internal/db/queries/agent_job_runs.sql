@@ -48,8 +48,8 @@ WHERE id = $1;
 -- name: ListRunsForIdentity :many
 -- agent_job_runs has no RLS: its identity_id, copied from the task when the run opened, is the
 -- isolation, and keeps a fired one-shot's runs readable after its task is deleted (0184).
--- @kinds is what the Activity panel shows (cron.IdentityTaskKinds minus the mail alerts, whose
--- own rows come from their facts).
+-- @kinds is what the Activity panel shows (cron.IdentityTaskKinds minus the two mail sweeps, which
+-- run every few minutes; the alerts' rows come from their own facts).
 SELECT id, task_id, status, step_budget, started_at, last_heartbeat_at,
     completed_with_hash, summary, last_error, missed_since, paused_state_token, completed_at,
     identity_id, task_kind, task_payload, origin_conversation_id

@@ -12,7 +12,7 @@ import (
 	"github.com/chetto1983/aura/internal/db/sqlc"
 )
 
-// Store is the follow-ups in Postgres (migration 0190). Every call runs as the identity, so RLS
+// Store is the follow-ups in Postgres (migrations 0190 and 0191). Every call runs as the identity, so RLS
 // keeps one person's mail out of another's reach.
 type Store struct {
 	pool *pgxpool.Pool
@@ -92,6 +92,52 @@ func (s *Store) Transition(ctx context.Context, identityID string, id int64, fro
 	return moved == 1 && err == nil, err
 }
 
+// Prune deletes the follow-ups closed before closedBefore.
+func (s *Store) Prune(ctx context.Context, identityID string, closedBefore time.Time) error {
+	return s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
+		return q.PruneMailFollows(ctx, sqlc.PruneMailFollowsParams{IdentityID: id, ClosedBefore: optionalTime(closedBefore)})
+	})
+}
+
+// MarkFailing notes that account could not be read at now.
+func (s *Store) MarkFailing(ctx context.Context, identityID, account string, now time.Time) error {
+	return s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
+		return q.MarkMailFollowsFailing(ctx, sqlc.MarkMailFollowsFailingParams{
+			IdentityID: id, Account: account, Now: optionalTime(now),
+		})
+	})
+}
+
+// ClearFailing ends account's outage.
+func (s *Store) ClearFailing(ctx context.Context, identityID, account string) error {
+	return s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
+		return q.ClearMailFollowsFailing(ctx, sqlc.ClearMailFollowsFailingParams{IdentityID: id, Account: account})
+	})
+}
+
+// ClaimOutageNotice reports whether the caller is the one to tell account's outage, which it is
+// when nothing was told since dueBefore.
+func (s *Store) ClaimOutageNotice(ctx context.Context, identityID, account string, now, dueBefore time.Time) (bool, error) {
+	var claimed int64
+	err := s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
+		var err error
+		claimed, err = q.ClaimMailFollowOutageNotice(ctx, sqlc.ClaimMailFollowOutageNoticeParams{
+			IdentityID: id, Account: account, Now: optionalTime(now), DueBefore: optionalTime(dueBefore),
+		})
+		return err
+	})
+	return claimed > 0 && err == nil, err
+}
+
+// MoveLine sets an open follow-up's line when it is older than behind.
+func (s *Store) MoveLine(ctx context.Context, identityID string, id int64, behind, line time.Time) error {
+	return s.tx(ctx, identityID, func(q *sqlc.Queries, identity pgtype.UUID) error {
+		return q.MoveMailFollowLine(ctx, sqlc.MoveMailFollowLineParams{
+			IdentityID: identity, ID: id, Behind: optionalTime(behind), LineAt: optionalTime(line),
+		})
+	})
+}
+
 func (s *Store) tx(ctx context.Context, identityID string, fn func(*sqlc.Queries, pgtype.UUID) error) error {
 	id, err := db.ParseUUID("identity_id", identityID)
 	if err != nil {
@@ -110,6 +156,7 @@ func fromRow(r sqlc.AuraMailFollows) Follow {
 		ID: r.ID, Account: r.Account, ThreadID: r.ThreadID, AnchorID: r.AnchorID,
 		Counterpart: r.Counterpart, Subject: r.Subject, AnchorAt: r.AnchorAt.Time, LineAt: r.LineAt.Time,
 		Deadline: r.Deadline.Time, ChangedAt: r.ChangedAt.Time, State: State(r.State),
+		FailingSince: r.FailingSince.Time, FailureNotice: r.LastFailureNotice.Time,
 	}
 	if r.OriginConversationID.Valid {
 		f.Origin = uuid.UUID(r.OriginConversationID.Bytes).String()

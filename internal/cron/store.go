@@ -76,6 +76,11 @@ type TaskKind string
 // KindMailAlert is a person's important-mail alerts, one per identity (migration 0175). Only the
 // cockpit's switch creates, pauses and resumes it: the person sees it in the task tool's list
 // (IsListedKind), and nothing else stops it. Its literal MUST equal handlers.KindMailAlert.
+//
+// KindMailFollow is the sweep of the mail conversations a person follows, one per identity
+// (migration 0190). The first follow creates it and it is on no board and no task list: paused, it
+// would silently mute the follow-ups, which the person ends one by one. Its literal MUST equal
+// handlers.KindMailFollow.
 const (
 	KindReminder           TaskKind = "reminder"
 	KindAgentJob           TaskKind = "agent_job"
@@ -95,6 +100,7 @@ const (
 	KindMemoryMentionLink   TaskKind = "memory_mention_link"
 	KindMemoryTidy          TaskKind = "memory_tidy"
 	KindMailAlert           TaskKind = "mail_alert"
+	KindMailFollow          TaskKind = "mail_follow"
 )
 
 // Store wraps a pgx pool and the generated Queries — the identity-04-02 canonical

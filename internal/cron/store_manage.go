@@ -19,26 +19,26 @@ import (
 )
 
 // personKinds is what a person schedules and may stop. With the memory tidy and the mail alerts,
-// which only their switches stop, it is also all an identity's deactivation or purge may touch:
-// enrolment hands the deployment's sweeps to the operator's identity (retireLegacyLocalIdentity),
-// so owning a task does not make it that person's. The queries take the list as a parameter, so Go
-// and SQL cannot name two different sets.
+// which only their switches stop, and the follow-ups' sweep, it is also all an identity's
+// deactivation or purge may touch: enrolment hands the deployment's sweeps to the operator's
+// identity (retireLegacyLocalIdentity), so owning a task does not make it that person's. The queries
+// take the list as a parameter, so Go and SQL cannot name two different sets.
 var personKinds = []TaskKind{KindReminder, KindAgentJob, KindMessage}
 
-// identityKindsWithout is IdentityTaskKinds without one kind: a deactivation pauses all but the
-// message, which it cancels instead, and the Activity panel's runs leave out the mail alerts.
-func identityKindsWithout(k TaskKind) []string {
-	return slices.DeleteFunc(IdentityTaskKinds(), func(kind string) bool { return kind == string(k) })
+// identityKindsWithout is IdentityTaskKinds without some: a deactivation pauses all but the
+// message, which it cancels instead, and the Activity panel's runs leave out the mail sweeps.
+func identityKindsWithout(without ...TaskKind) []string {
+	return slices.DeleteFunc(IdentityTaskKinds(), func(kind string) bool { return slices.Contains(without, TaskKind(kind)) })
 }
 
-// IdentityTaskKinds is every kind an identity owns: what a person schedules, plus the memory tidy and
-// the mail alerts. The system's own sweeps are not in it.
+// IdentityTaskKinds is every kind an identity owns: what a person schedules, plus the memory tidy,
+// the mail alerts and the follow-ups' sweep. The system's own sweeps are not in it.
 func IdentityTaskKinds() []string {
-	kinds := make([]string, 0, len(personKinds)+2)
+	kinds := make([]string, 0, len(personKinds)+3)
 	for _, kind := range personKinds {
 		kinds = append(kinds, string(kind))
 	}
-	return append(kinds, string(KindMemoryTidy), string(KindMailAlert))
+	return append(kinds, string(KindMemoryTidy), string(KindMailAlert), string(KindMailFollow))
 }
 
 // IsUserManageableKind reports whether a task kind is operator-managed (reminder, agent_job,

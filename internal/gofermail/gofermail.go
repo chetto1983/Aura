@@ -68,6 +68,9 @@ type Message struct {
 	Tags      []string  `json:"tags"`
 	ThreadID  string    `json:"thread_id"`
 	ListID    string    `json:"list_id"`
+	Draft     bool      `json:"draft"`
+	// CC is on read_message's answer alone.
+	CC []Address `json:"cc"`
 }
 
 type messagePage struct {

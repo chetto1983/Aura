@@ -24,7 +24,9 @@ type MailFollowTool struct {
 	Mail  gofermail.Caller
 	// Zone is the person's time zone.
 	Zone func(ctx context.Context, identityID string) *time.Location
-	Now  func() time.Time
+	// Ensure makes sure the identity's sweep runs, without which no follow-up would be told.
+	Ensure func(ctx context.Context, identityID string) error
+	Now    func() time.Time
 
 	routerOnce sync.Once
 	router     *ActionRouter
@@ -39,7 +41,8 @@ type mailFollowStore interface {
 
 const (
 	followWorkdays = 3
-	followClosed   = 30 * 24 * time.Hour
+	// followLookback bounds how far back the sweep starts reading for a mail just followed.
+	followLookback = 14 * 24 * time.Hour
 )
 
 const mailFollowParamsSchema = `{
@@ -61,7 +64,8 @@ func (t *MailFollowTool) Spec() Spec {
 		Name:    "mail_follow",
 		Summary: "Follow a mail conversation until someone answers or a deadline passes: follow, list, stop (segui mail, attese, risposta, sollecito, follow up, waiting for reply).",
 		Description: "Follows one mail conversation for the person, with a deadline, so that they are told when someone else writes in it or when the deadline passes in silence. " +
-			"Before action=follow, find the mail with the mail server's read tools, show the person which one (recipient, subject, date) and wait for their yes. " +
+			"Before action=follow, find the mail with the mail server's read tools. When exactly one matches what the person said, call follow at once, without asking, " +
+			"and tell them which mail it is (recipient, subject, date) and the deadline; ask which one only when several match. " +
 			"deadline: turn words such as 'entro venerdì' into the end of that day in the person's time zone, as RFC 3339; leave it out for the default, 3 working days from now. " +
 			"Following an already followed conversation moves its deadline. action=list shows the open follow-ups with their numbers, and with closed:true the closed ones; action=stop stops one by number. " +
 			"It sends no mail and changes nothing in the mailbox.",
@@ -80,7 +84,7 @@ func (t *MailFollowTool) Execute(ctx context.Context, raw json.RawMessage) (Tool
 	if identityctx.IdentityID(ctx) == "" {
 		return ToolResult{}, errors.New("mail_follow: no signed-in identity in this context")
 	}
-	bound := t.Store != nil && t.Mail != nil && t.Zone != nil
+	bound := t.Store != nil && t.Mail != nil && t.Zone != nil && t.Ensure != nil
 	return dispatchStoreAction(ctx, "mail_follow", raw, bound, "mail follow-ups are not available", t.actionRouter)
 }
 
@@ -138,8 +142,14 @@ func (t *MailFollowTool) follow(ctx context.Context, raw json.RawMessage) (ToolR
 		return ToolResult{}, notFollowed(err)
 	}
 	f.LineAt, f.Deadline = f.AnchorAt, deadline
+	if since := t.now().Add(-followLookback); since.After(f.LineAt) {
+		f.LineAt = since
+	}
 	if session := SessionIDFromContext(ctx); uuid.Validate(session) == nil {
 		f.Origin = session
+	}
+	if err := t.Ensure(ctx, identityID); err != nil {
+		return ToolResult{}, notFollowed(err)
 	}
 	stored, err := t.Store.Upsert(ctx, identityID, f)
 	if err != nil {
@@ -174,9 +184,11 @@ func (t *MailFollowTool) deadline(stated string, loc *time.Location) (time.Time,
 	return at, nil
 }
 
+// followLine puts Aura's own fields first and the mail's text last, so a subject or a name cannot
+// pass for one of them.
 func followLine(f mailfollow.Follow, loc *time.Location) string {
-	return fmt.Sprintf("follow-up #%d [%s] «%s», awaiting %s, deadline %s, account_id %s, message_id %s",
-		f.ID, f.State, f.Subject, f.Counterpart, f.Deadline.In(loc).Format("Mon "+time.RFC3339), f.Account, f.AnchorID)
+	return fmt.Sprintf("follow-up #%d [%s], deadline %s, account_id %s, message_id %s, awaiting %s, subject «%s»",
+		f.ID, f.State, f.Deadline.In(loc).Format("Mon "+time.RFC3339), f.Account, f.AnchorID, f.Counterpart, f.Subject)
 }
 
 func (t *MailFollowTool) list(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
@@ -184,7 +196,7 @@ func (t *MailFollowTool) list(ctx context.Context, raw json.RawMessage) (ToolRes
 	if err != nil {
 		return ToolResult{}, err
 	}
-	rows, err := t.Store.List(ctx, identityID, t.now().Add(-followClosed))
+	rows, err := t.Store.List(ctx, identityID, t.now().Add(-mailfollow.ClosedKept))
 	if err != nil {
 		return ToolResult{}, err
 	}

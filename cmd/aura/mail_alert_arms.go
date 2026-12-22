@@ -110,7 +110,7 @@ func turnTime(value string) (time.Time, bool) {
 
 // documentArmLookup is the top passage for a subject, from the retrieval document_search runs,
 // scoped to the identity on the context. A document with no passage is skipped: its text is not
-// in the answer. A library that is not configured answers mailalert.ErrNotConfigured, so a person
+// in the answer. A library that is not configured answers gofermail.ErrNotConfigured, so a person
 // without one is judged without documents, as without the CRM. Retrieval has no time bound, so
 // asOf is not used.
 func documentArmLookup(library tools.DocumentLibrary) mailalert.ArmLookup {

@@ -23,7 +23,8 @@ ON CONFLICT (identity_id, account, thread_id) DO UPDATE SET
     anchor_id = EXCLUDED.anchor_id, counterpart = EXCLUDED.counterpart, subject = EXCLUDED.subject,
     anchor_at = EXCLUDED.anchor_at, line_at = GREATEST(aura.mail_follows.line_at, EXCLUDED.line_at),
     deadline = EXCLUDED.deadline, state = 'open', changed_at = now(),
-    origin_conversation_id = COALESCE(EXCLUDED.origin_conversation_id, aura.mail_follows.origin_conversation_id)
+    origin_conversation_id = COALESCE(EXCLUDED.origin_conversation_id, aura.mail_follows.origin_conversation_id),
+    failing_since = NULL
 RETURNING *;
 
 -- name: ListMailFollows :many
@@ -39,3 +40,31 @@ UPDATE aura.mail_follows SET
     deadline = COALESCE(sqlc.narg(deadline), deadline),
     line_at = GREATEST(line_at, sqlc.narg(line_at))
 WHERE identity_id = @identity_id AND id = @id AND state = @from_state;
+
+-- name: PruneMailFollows :exec
+-- The follow-ups closed long ago.
+DELETE FROM aura.mail_follows
+WHERE identity_id = @identity_id AND state <> 'open' AND changed_at <= @closed_before;
+
+-- name: MarkMailFollowsFailing :exec
+-- An account that could not be read: an outage already on keeps its start.
+UPDATE aura.mail_follows SET failing_since = COALESCE(failing_since, @now::timestamptz)
+WHERE identity_id = @identity_id AND account = @account AND state = 'open';
+
+-- name: ClearMailFollowsFailing :exec
+-- A good read ends the outage. last_failure_notice stays: it is told once a day.
+UPDATE aura.mail_follows SET failing_since = NULL
+WHERE identity_id = @identity_id AND account = @account AND failing_since IS NOT NULL;
+
+-- name: ClaimMailFollowOutageNotice :execrows
+-- Claims the account's outage sentence. A second tick re-checks the row it waited for and claims
+-- nothing.
+UPDATE aura.mail_follows SET last_failure_notice = @now::timestamptz
+WHERE identity_id = @identity_id AND account = @account AND state = 'open'
+  AND (last_failure_notice IS NULL OR last_failure_notice <= @due_before::timestamptz);
+
+-- name: MoveMailFollowLine :exec
+-- Brings a watched row's line forward when it fell behind, so a read stays a few days long.
+-- changed_at is about the state and stays.
+UPDATE aura.mail_follows SET line_at = @line_at
+WHERE identity_id = @identity_id AND id = @id AND state = 'open' AND line_at < @behind::timestamptz;

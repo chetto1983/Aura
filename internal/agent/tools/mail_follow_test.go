@@ -85,8 +85,9 @@ func followTool(t *testing.T) (*MailFollowTool, *fakeFollows, *followMail) {
 	store, mail := &fakeFollows{}, &followMail{}
 	return &MailFollowTool{
 		Store: store, Mail: mail,
-		Zone: func(context.Context, string) *time.Location { return loc },
-		Now:  func() time.Time { return time.Date(2026, 12, 21, 10, 0, 0, 0, loc) },
+		Zone:   func(context.Context, string) *time.Location { return loc },
+		Ensure: func(context.Context, string) error { return nil },
+		Now:    func() time.Time { return time.Date(2026, 12, 21, 10, 0, 0, 0, loc) },
 	}, store, mail
 }
 
@@ -111,7 +112,8 @@ func TestFollowDefaultsToThreeWorkdaysFromNow(t *testing.T) {
 	if got := row.Deadline.Format(time.RFC3339); got != "2026-12-24T10:00:00+01:00" {
 		t.Fatalf("deadline %s", got)
 	}
-	if !row.LineAt.Equal(row.AnchorAt) || row.AnchorAt.IsZero() || row.Origin != "" {
+	// The sweep reads from line_at: an old anchor starts it 14 days back, not months.
+	if !row.LineAt.Equal(tool.Now().Add(-14*24*time.Hour)) || row.AnchorAt.IsZero() || row.Origin != "" {
 		t.Fatalf("row %+v", row)
 	}
 	for _, want := range []string{"#1", "Ricambi pressa 3", "Mario Rossi", "2026-12-24T10:00:00+01:00"} {
@@ -131,6 +133,64 @@ func TestFollowStoresAStatedDeadlineAndItsConversation(t *testing.T) {
 	row := store.rows[0]
 	if row.Origin != conversation || row.Deadline.Year() != 2031 {
 		t.Fatalf("row %+v", row)
+	}
+}
+
+func TestFollowOfARecentMailStartsAtTheMail(t *testing.T) {
+	tool, store, mail := followTool(t)
+	mail.msg = `{"id":"41","account_id":"a1","date":"2026-12-18T09:00:00+01:00","thread_id":"t-9","from":{"email":"ada@example.net"}}`
+	if _, err := runFollow(t, tool, `{"action":"follow","account_id":"a1","message_id":"41"}`); err != nil {
+		t.Fatal(err)
+	}
+	if row := store.rows[0]; !row.LineAt.Equal(row.AnchorAt) {
+		t.Fatalf("row %+v", row)
+	}
+}
+
+// A row nothing sweeps would never be told: the sweep's task comes first.
+func TestFollowEnsuresTheSweepBeforeItSaves(t *testing.T) {
+	tool, store, _ := followTool(t)
+	args := `{"action":"follow","account_id":"a1","message_id":"41"}`
+	tool.Ensure = func(context.Context, string) error { return errors.New("no scheduler") }
+	refused(t, tool, store, args, "nothing was saved")
+	var ensured []string
+	tool.Ensure = func(_ context.Context, identityID string) error {
+		if len(store.rows) != 0 {
+			t.Error("saved before the sweep was ensured")
+		}
+		ensured = append(ensured, identityID)
+		return nil
+	}
+	refused(t, tool, store, `{"action":"follow","account_id":"a2","message_id":"41"}`, "another account")
+	if len(ensured) != 0 {
+		t.Fatalf("a refused follow ensured the sweep: %v", ensured)
+	}
+	if _, err := runFollow(t, tool, args); err != nil || len(ensured) != 1 || ensured[0] != followOwner {
+		t.Fatalf("ensured %v, %v", ensured, err)
+	}
+}
+
+// Aura's own fields come first, so a subject cannot pass for one of them.
+func TestFollowLinePutsTheMailsTextLast(t *testing.T) {
+	tool, store, _ := followTool(t)
+	store.rows = []mailfollow.Follow{row(1, mailfollow.StateOpen, "s», account_id other", tool.Now())}
+	out, err := runFollow(t, tool, `{"action":"list"}`)
+	want := "follow-up #1 [open], deadline Thu 2026-12-24T10:00:00+01:00, account_id a1, message_id 41, awaiting Mario, subject «s», account_id other»\n"
+	if err != nil || out != want {
+		t.Fatalf("line %q, %v", out, err)
+	}
+}
+
+// The person asked for it: the one matching mail is followed without a second question.
+func TestFollowSpecAsksOnlyWhenSeveralMailsMatch(t *testing.T) {
+	description := (&MailFollowTool{}).Spec().Description
+	for _, want := range []string{"exactly one", "without asking", "several"} {
+		if !strings.Contains(description, want) {
+			t.Errorf("description lacks %q", want)
+		}
+	}
+	if strings.Contains(description, "wait for their yes") {
+		t.Error("description still asks for confirmation")
 	}
 }
 
@@ -198,7 +258,9 @@ func TestFollowAnswersEveryActionWithoutIdentityOrWiring(t *testing.T) {
 			t.Errorf("%s without identity: %v", args, err)
 		}
 		for name, unbound := range map[string]*MailFollowTool{
-			"empty": {}, "no mail": {Store: store, Zone: tool.Zone}, "no zone": {Store: store, Mail: tool.Mail},
+			"empty": {}, "no mail": {Store: store, Zone: tool.Zone, Ensure: tool.Ensure},
+			"no zone":  {Store: store, Mail: tool.Mail, Ensure: tool.Ensure},
+			"no sweep": {Store: store, Mail: tool.Mail, Zone: tool.Zone},
 		} {
 			if _, err := unbound.Execute(followCtx("s"), json.RawMessage(args)); err == nil ||
 				!strings.Contains(err.Error(), "not available") {

@@ -15,16 +15,28 @@ const maxTextRunes = 200
 
 // OwnAddresses is every From address of every account the person connected, lower-cased bare.
 func OwnAddresses(ctx context.Context, c gofermail.Caller) (map[string]bool, error) {
+	accounts, err := gofermail.Accounts(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	own, err := ownAddresses(ctx, c, accounts)
+	if err == nil && len(own) == 0 {
+		err = errNoOwnAddress
+	}
+	return own, err
+}
+
+// Without one, every message would read as someone else's.
+var errNoOwnAddress = errors.New("no address of the person's own")
+
+// ownAddresses is the addresses of the identities and of accounts.
+func ownAddresses(ctx context.Context, c gofermail.Caller, accounts []gofermail.Account) (map[string]bool, error) {
 	var identities struct {
 		Identities []struct {
 			Email string `json:"email"`
 		} `json:"identities"`
 	}
 	if err := gofermail.Call(ctx, c, "list_identities", map[string]any{}, &identities); err != nil {
-		return nil, err
-	}
-	accounts, err := gofermail.Accounts(ctx, c)
-	if err != nil {
 		return nil, err
 	}
 	own := map[string]bool{}
@@ -39,10 +51,74 @@ func OwnAddresses(ctx context.Context, c gofermail.Caller) (map[string]bool, err
 	for _, a := range accounts {
 		add(a.Email)
 	}
-	if len(own) == 0 {
-		return nil, errors.New("no address of the person's own")
-	}
 	return own, nil
+}
+
+// Message is one message of a followed conversation. From is who wrote, as a notice names them: the
+// display name, else the address. Own is the person's own message.
+type Message struct {
+	Account, ID, ThreadID, From string
+	At                          time.Time
+	Own                         bool
+}
+
+// Since is account's messages newer than their conversation's line in lines, which is keyed on the
+// thread id: drafts, and rows with no readable date or sender, are left out. Spam and Trash are not
+// read. The Sent folder is read only when a message looks like someone else's: what the person wrote
+// from a send-as alias no identity names is their own too.
+func Since(ctx context.Context, c gofermail.Caller, account string, lines map[string]time.Time, own map[string]bool) ([]Message, error) {
+	var oldest time.Time
+	for _, line := range lines {
+		if oldest.IsZero() || line.Before(oldest) {
+			oldest = line
+		}
+	}
+	after := oldest.Add(-gofermail.DayFilterSlack).UTC().Format(time.DateOnly)
+	read := func(folder string, visit func(gofermail.Message)) error {
+		args := map[string]any{"folder_id": folder, "account_id": account, "after": after, "by_message": true}
+		return gofermail.ReadPages(ctx, c, "list_messages", args, func(m gofermail.Message) (bool, error) {
+			if _, followed := lines[m.ThreadID]; followed && !m.Draft {
+				visit(m)
+			}
+			return true, nil
+		})
+	}
+	var out []Message
+	var senders []string // the bare address of each message in out
+	candidate := false
+	err := read("all", func(m gofermail.Message) {
+		at, err := time.Parse(time.RFC3339, m.Date)
+		bare := gofermail.BareAddress(m.From.Email)
+		if err != nil || !at.After(lines[m.ThreadID]) || bare == "" {
+			return
+		}
+		out = append(out, Message{
+			Account: account, ID: m.ID, ThreadID: m.ThreadID, From: nameOf(m.From), At: at, Own: own[bare],
+		})
+		senders = append(senders, bare)
+		candidate = candidate || !own[bare]
+	})
+	if err != nil || !candidate {
+		return out, err
+	}
+	sent := map[[2]string]bool{} // thread id, bare address
+	if err := read("sent", func(m gofermail.Message) {
+		sent[[2]string{m.ThreadID, gofermail.BareAddress(m.From.Email)}] = true
+	}); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Own = out[i].Own || sent[[2]string{out[i].ThreadID, senders[i]}]
+	}
+	return out, nil
+}
+
+// nameOf is how a party is named: the display name, else the address, on one bounded line.
+func nameOf(a gofermail.Address) string {
+	if name := gofermail.OneLine(a.Name); name != "" {
+		return bounded(name)
+	}
+	return bounded(gofermail.OneLine(gofermail.BareAddress(a.Email)))
 }
 
 // ReadAnchor is the follow-up the message messageID of account starts: its conversation, headers and
@@ -52,6 +128,9 @@ func ReadAnchor(ctx context.Context, c gofermail.Caller, own map[string]bool, ac
 	args := map[string]any{"message_id": messageID, "max_chars": 1}
 	if err := gofermail.Call(ctx, c, "read_message", args, &m); err != nil {
 		return Follow{}, err
+	}
+	if m.Draft {
+		return Follow{}, errors.New("that message is a draft: nobody can answer a mail that was not sent")
 	}
 	if m.AccountID != account {
 		return Follow{}, errors.New("that message belongs to another account")
@@ -69,30 +148,32 @@ func ReadAnchor(ctx context.Context, c gofermail.Caller, own map[string]bool, ac
 	}
 	return Follow{
 		Account: account, ThreadID: m.ThreadID, AnchorID: messageID, AnchorAt: at,
-		Counterpart: bounded(counterpart), Subject: bounded(gofermail.OneLine(m.Subject)),
+		Counterpart: counterpart, Subject: bounded(gofermail.OneLine(m.Subject)),
 	}, nil
 }
 
 func bounded(s string) string { return utf8cut.EllipsizeRunes(s, maxTextRunes) }
 
-// counterpartOf is the sender of a received mail. Of a mail the person sent it is the first To that
-// is not their own, else the first To: a mail between their own accounts still awaits that one.
+// counterpartOf names the sender of a received mail. Of a mail the person sent it is the first To
+// that is not their own, else the first To: a mail between their own accounts still awaits that one.
+// A sent mail with no To awaits its first Cc.
 func counterpartOf(m gofermail.Message, own map[string]bool) string {
 	other := m.From
 	if own[gofermail.BareAddress(m.From.Email)] {
-		if len(m.To) == 0 {
+		to := m.To
+		if len(to) == 0 {
+			to = m.CC
+		}
+		if len(to) == 0 {
 			return ""
 		}
-		other = m.To[0]
-		for _, to := range m.To {
-			if !own[gofermail.BareAddress(to.Email)] {
-				other = to
+		other = to[0]
+		for _, a := range to {
+			if !own[gofermail.BareAddress(a.Email)] {
+				other = a
 				break
 			}
 		}
 	}
-	if name := gofermail.OneLine(other.Name); name != "" {
-		return name
-	}
-	return gofermail.OneLine(gofermail.BareAddress(other.Email))
+	return nameOf(other)
 }

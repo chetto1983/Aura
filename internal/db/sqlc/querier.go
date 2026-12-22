@@ -86,6 +86,9 @@ type Querier interface {
 	// on the row's latest version, so two ticks racing claim it once between them: no row means it was
 	// already told, or the stretch is younger than the hour.
 	ClaimMailAlertFailingAlarm(ctx context.Context, arg ClaimMailAlertFailingAlarmParams) (ClaimMailAlertFailingAlarmRow, error)
+	// Claims the account's outage sentence. A second tick re-checks the row it waited for and claims
+	// nothing.
+	ClaimMailFollowOutageNotice(ctx context.Context, arg ClaimMailFollowOutageNoticeParams) (int64, error)
 	ClaimMediaJobDelivery(ctx context.Context, arg ClaimMediaJobDeliveryParams) (AuraMediaJob, error)
 	ClaimMessageDraftSend(ctx context.Context, arg ClaimMessageDraftSendParams) (AuraMessageDrafts, error)
 	ClaimRetentionItems(ctx context.Context, arg ClaimRetentionItemsParams) ([]AuraRetentionOperationItems, error)
@@ -99,6 +102,8 @@ type Querier interface {
 	// A tick showed the cause the stretch began with working again: the stretch is over, and a later one
 	// may alarm again. A stretch begun under another cause runs on.
 	ClearMailAlertFailing(ctx context.Context, arg ClearMailAlertFailingParams) error
+	// A good read ends the outage. last_failure_notice stays: it is told once a day.
+	ClearMailFollowsFailing(ctx context.Context, arg ClearMailFollowsFailingParams) error
 	// The asset must be deliverable by BindMediaJobAssetDelivery when the job completes: owned,
 	// in the job's conversation, an accepted agent video that is not deleted.
 	CompleteMediaJob(ctx context.Context, arg CompleteMediaJobParams) (AuraMediaJob, error)
@@ -621,8 +626,8 @@ type Querier interface {
 	ListRunningToolApprovals(ctx context.Context, identityID pgtype.UUID) ([]AuraToolApprovals, error)
 	// agent_job_runs has no RLS: its identity_id, copied from the task when the run opened, is the
 	// isolation, and keeps a fired one-shot's runs readable after its task is deleted (0184).
-	// @kinds is what the Activity panel shows (cron.IdentityTaskKinds minus the mail alerts, whose
-	// own rows come from their facts).
+	// @kinds is what the Activity panel shows (cron.IdentityTaskKinds minus the two mail sweeps, which
+	// run every few minutes; the alerts' rows come from their own facts).
 	ListRunsForIdentity(ctx context.Context, arg ListRunsForIdentityParams) ([]AuraAgentJobRuns, error)
 	ListRunsForTask(ctx context.Context, arg ListRunsForTaskParams) ([]AuraAgentJobRuns, error)
 	ListSettings(ctx context.Context) ([]AuraSettings, error)
@@ -724,6 +729,8 @@ type Querier interface {
 	// @cause, unless one is already running, which keeps its start and its cause. It creates the
 	// person's settings row with its defaults if they never chose.
 	MarkMailAlertFailing(ctx context.Context, arg MarkMailAlertFailingParams) error
+	// An account that could not be read: an outage already on keeps its start.
+	MarkMailFollowsFailing(ctx context.Context, arg MarkMailFollowsFailingParams) error
 	MarkMessageDraftOutcome(ctx context.Context, arg MarkMessageDraftOutcomeParams) (AuraMessageDrafts, error)
 	// A row outlives its push as a trail, but its text does not: a body can name a mail's sender and
 	// subject, and this table holds those only while the push waits.
@@ -766,6 +773,9 @@ type Querier interface {
 	MarkSteerRowExpired(ctx context.Context, arg MarkSteerRowExpiredParams) (int64, error)
 	MarkUnknownRecovery(ctx context.Context, id pgtype.UUID) error
 	MoveBoardCard(ctx context.Context, arg MoveBoardCardParams) (AuraBoardCards, error)
+	// Brings a watched row's line forward when it fell behind, so a read stays a few days long.
+	// changed_at is about the state and stays.
+	MoveMailFollowLine(ctx context.Context, arg MoveMailFollowLineParams) error
 	NextConversationTurnSeq(ctx context.Context, conversationID pgtype.UUID) (int32, error)
 	// 51-06b (SWARM-06 SC#4, Task 1): a claim-loop worker's AwaitingInput report parks its
 	// row instead of succeeding, failing or dead-lettering. The conditional UPDATE (status
@@ -792,6 +802,8 @@ type Querier interface {
 	// task is gone and that ended before @ended_before, for one identity or, when NULL, all of them.
 	PruneEndedRuns(ctx context.Context, arg PruneEndedRunsParams) (int64, error)
 	PruneMailAlertLedger(ctx context.Context, arg PruneMailAlertLedgerParams) (int64, error)
+	// The follow-ups closed long ago.
+	PruneMailFollows(ctx context.Context, arg PruneMailFollowsParams) error
 	// The D-06/D-07/D-08 durable steer/delegation-result queue. Push and Drain satisfy a
 	// LOCKED interface contract (Push(conv, source, text string) error /
 	// Drain(conv string) []Message) that carries neither an identity nor a context.Context,

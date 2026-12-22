@@ -41,10 +41,10 @@ type TaskOriginSetter interface {
 }
 
 // answersInItsOwnConversation is a kind that needs a conversation even when nobody scheduled it
-// from one: agent_job and the memory tidy for their ledger key, and the mail alerts because their
+// from one: agent_job and the memory tidy for their ledger key, and the mail sweeps because their
 // record is how the agent knows which mail "aprila" means.
 func answersInItsOwnConversation(kind TaskKind) bool {
-	return kind == KindAgentJob || kind == KindMemoryTidy || kind == KindMailAlert
+	return kind == KindAgentJob || kind == KindMemoryTidy || isMailSweep(kind)
 }
 
 // homeTask gives a task a conversation of its own when the one it answers in is gone or was
@@ -56,7 +56,7 @@ func answersInItsOwnConversation(kind TaskKind) bool {
 // conversation of its own and keeps it. While the origin exists nothing changes, a check that
 // cannot be answered moves nothing, and a kind with no use for a conversation is left alone.
 //
-// Mail alerts reporting on Telegram are the exception to moving: /clear deletes their thread, and the
+// Mail sweeps reporting on Telegram are the exception to moving: /clear deletes their thread, and the
 // thread comes back under the same id, the only one the person's next message reaches.
 func (d *Dispatch) homeTask(ctx context.Context, task Task) Task {
 	home, err := d.resolveTaskHome(ctx, task)
@@ -92,7 +92,7 @@ func (d *Dispatch) resolveTaskHome(ctx context.Context, task Task) (Task, error)
 	if restorer, ok := convs.(TaskThreadRestorer); ok && keepsItsThread(task) {
 		// Best-effort: the push does not need the row, and only this run's record is lost.
 		if err := restorer.RestoreTaskConversation(ctx, task.OriginConversationID, task.IdentityID); err != nil {
-			slog.Warn("cron: the mail alerts' thread could not be restored; this run's record is lost",
+			slog.Warn("cron: the mail sweep's thread could not be restored; this run's record is lost",
 				"task", task.ID, "conversation", task.OriginConversationID, "err", err)
 			return task, err
 		}
@@ -102,8 +102,11 @@ func (d *Dispatch) resolveTaskHome(ctx context.Context, task Task) (Task, error)
 }
 
 func keepsItsThread(task Task) bool {
-	return task.Kind == KindMailAlert && task.NotifyRoute == string(RouteTelegram)
+	return isMailSweep(task.Kind) && task.NotifyRoute == string(RouteTelegram)
 }
+
+// isMailSweep is the kinds that read a person's mail every few minutes.
+func isMailSweep(kind TaskKind) bool { return kind == KindMailAlert || kind == KindMailFollow }
 
 // The caller binds the new conversation to the task. Expiry binds it in the same
 // transaction as the origin notice, after the old conversation's pause has closed.

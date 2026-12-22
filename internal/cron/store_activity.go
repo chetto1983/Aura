@@ -39,12 +39,12 @@ func (s *Store) ListUpcomingForIdentity(ctx context.Context, identityID string, 
 }
 
 // ListRunsForIdentity returns the runs of one identity's tasks that started in [from, to),
-// oldest first, those of a deleted one-shot included. The mail alerts are left out: a run of
-// theirs fires every few minutes and says nothing; their own facts are the panel's rows.
+// oldest first, those of a deleted one-shot included. The two mail sweeps are left out: a run of
+// theirs fires every few minutes and says nothing; the alerts' own facts are the panel's rows.
 func (s *Store) ListRunsForIdentity(ctx context.Context, identityID string, from, to time.Time) ([]IdentityRun, error) {
 	rows, err := s.q.ListRunsForIdentity(ctx, sqlc.ListRunsForIdentityParams{
 		IdentityID: identityID,
-		Kinds:      identityKindsWithout(KindMailAlert),
+		Kinds:      identityKindsWithout(KindMailAlert, KindMailFollow),
 		FromTime:   pgtype.Timestamptz{Time: from, Valid: true},
 		ToTime:     pgtype.Timestamptz{Time: to, Valid: true},
 	})

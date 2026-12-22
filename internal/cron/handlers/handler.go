@@ -38,6 +38,9 @@ const (
 	KindMessage        TaskKind = "message"
 	// KindMailAlert is a person's important-mail alerts. Its literal MUST equal cron.KindMailAlert.
 	KindMailAlert TaskKind = "mail_alert"
+	// KindMailFollow is the sweep of a person's followed mail. Its literal MUST equal
+	// cron.KindMailFollow.
+	KindMailFollow TaskKind = "mail_follow"
 )
 
 // HandlerMeta is the per-kind static contract (Slice 0.9): the kind it serves, its

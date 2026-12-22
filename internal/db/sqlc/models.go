@@ -535,6 +535,7 @@ type AuraMailFollows struct {
 	OriginConversationID pgtype.UUID        `json:"origin_conversation_id"`
 	State                string             `json:"state"`
 	LastFailureNotice    pgtype.Timestamptz `json:"last_failure_notice"`
+	FailingSince         pgtype.Timestamptz `json:"failing_since"`
 }
 
 // Append-only MCP-config-mutation audit ledger (Phase 29, MCPW-02). aura_app has SELECT+INSERT only; UPDATE/DELETE raise via a row trigger and TRUNCATE via a statement trigger (Pitfall 3). One immutable row per MCP config mutation, written inside the mutation db.WithTx.

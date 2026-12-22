@@ -1,0 +1,36 @@
+package handlers
+
+import (
+	"context"
+	"errors"
+
+	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/mailfollow"
+)
+
+var errMailFollowUnconfigured = errors.New("the mail follow-ups have no database to read")
+
+// MailFollows runs one identity's sweep. The live *mailfollow.Watch satisfies it.
+type MailFollows interface {
+	Tick(ctx context.Context, identityID string) (mailfollow.Outcome, error)
+}
+
+// MailFollowHandler sweeps the mail conversations a person follows
+// (docs/superpowers/specs/2026-12-21-mail-follow-ups-design.md).
+type MailFollowHandler struct {
+	Watch MailFollows
+}
+
+// Meta declares the kind. A missed sweep is not caught up: the next one reads from the same lines.
+func (MailFollowHandler) Meta() HandlerMeta {
+	return HandlerMeta{Kind: KindMailFollow, MaxDuration: mailSweepMaxDuration}
+}
+
+// Run tells who wrote, and returns the sweep's counts to the run's ledger.
+func (h MailFollowHandler) Run(ctx context.Context, job Job) (string, error) {
+	if h.Watch == nil {
+		return "", quietSweepError{errMailFollowUnconfigured}
+	}
+	out, err := h.Watch.Tick(ctx, identityctx.IdentityID(ctx))
+	return endSweep(job, out.Notice, out.Summary, err)
+}

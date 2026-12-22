@@ -11,6 +11,50 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const claimMailFollowOutageNotice = `-- name: ClaimMailFollowOutageNotice :execrows
+UPDATE aura.mail_follows SET last_failure_notice = $1::timestamptz
+WHERE identity_id = $2 AND account = $3 AND state = 'open'
+  AND (last_failure_notice IS NULL OR last_failure_notice <= $4::timestamptz)
+`
+
+type ClaimMailFollowOutageNoticeParams struct {
+	Now        pgtype.Timestamptz `json:"now"`
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	Account    string             `json:"account"`
+	DueBefore  pgtype.Timestamptz `json:"due_before"`
+}
+
+// Claims the account's outage sentence. A second tick re-checks the row it waited for and claims
+// nothing.
+func (q *Queries) ClaimMailFollowOutageNotice(ctx context.Context, arg ClaimMailFollowOutageNoticeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimMailFollowOutageNotice,
+		arg.Now,
+		arg.IdentityID,
+		arg.Account,
+		arg.DueBefore,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const clearMailFollowsFailing = `-- name: ClearMailFollowsFailing :exec
+UPDATE aura.mail_follows SET failing_since = NULL
+WHERE identity_id = $1 AND account = $2 AND failing_since IS NOT NULL
+`
+
+type ClearMailFollowsFailingParams struct {
+	IdentityID pgtype.UUID `json:"identity_id"`
+	Account    string      `json:"account"`
+}
+
+// A good read ends the outage. last_failure_notice stays: it is told once a day.
+func (q *Queries) ClearMailFollowsFailing(ctx context.Context, arg ClearMailFollowsFailingParams) error {
+	_, err := q.db.Exec(ctx, clearMailFollowsFailing, arg.IdentityID, arg.Account)
+	return err
+}
+
 const countOtherOpenMailFollows = `-- name: CountOtherOpenMailFollows :one
 SELECT count(*) FROM aura.mail_follows
 WHERE identity_id = $1 AND state = 'open'
@@ -32,7 +76,7 @@ func (q *Queries) CountOtherOpenMailFollows(ctx context.Context, arg CountOtherO
 }
 
 const listMailFollows = `-- name: ListMailFollows :many
-SELECT id, identity_id, account, thread_id, anchor_id, counterpart, subject, anchor_at, line_at, deadline, changed_at, created_at, origin_conversation_id, state, last_failure_notice FROM aura.mail_follows
+SELECT id, identity_id, account, thread_id, anchor_id, counterpart, subject, anchor_at, line_at, deadline, changed_at, created_at, origin_conversation_id, state, last_failure_notice, failing_since FROM aura.mail_follows
 WHERE identity_id = $1 AND (state = 'open' OR changed_at > $2)
 ORDER BY (state <> 'open'), CASE WHEN state = 'open' THEN deadline END, changed_at DESC, id
 `
@@ -68,6 +112,7 @@ func (q *Queries) ListMailFollows(ctx context.Context, arg ListMailFollowsParams
 			&i.OriginConversationID,
 			&i.State,
 			&i.LastFailureNotice,
+			&i.FailingSince,
 		); err != nil {
 			return nil, err
 		}
@@ -87,6 +132,63 @@ SELECT pg_advisory_xact_lock(hashtextextended('aura.mail_follows:' || $1::text, 
 // filled by one writer at a time.
 func (q *Queries) LockMailFollows(ctx context.Context, identityID string) error {
 	_, err := q.db.Exec(ctx, lockMailFollows, identityID)
+	return err
+}
+
+const markMailFollowsFailing = `-- name: MarkMailFollowsFailing :exec
+UPDATE aura.mail_follows SET failing_since = COALESCE(failing_since, $1::timestamptz)
+WHERE identity_id = $2 AND account = $3 AND state = 'open'
+`
+
+type MarkMailFollowsFailingParams struct {
+	Now        pgtype.Timestamptz `json:"now"`
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	Account    string             `json:"account"`
+}
+
+// An account that could not be read: an outage already on keeps its start.
+func (q *Queries) MarkMailFollowsFailing(ctx context.Context, arg MarkMailFollowsFailingParams) error {
+	_, err := q.db.Exec(ctx, markMailFollowsFailing, arg.Now, arg.IdentityID, arg.Account)
+	return err
+}
+
+const moveMailFollowLine = `-- name: MoveMailFollowLine :exec
+UPDATE aura.mail_follows SET line_at = $1
+WHERE identity_id = $2 AND id = $3 AND state = 'open' AND line_at < $4::timestamptz
+`
+
+type MoveMailFollowLineParams struct {
+	LineAt     pgtype.Timestamptz `json:"line_at"`
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	ID         int64              `json:"id"`
+	Behind     pgtype.Timestamptz `json:"behind"`
+}
+
+// Brings a watched row's line forward when it fell behind, so a read stays a few days long.
+// changed_at is about the state and stays.
+func (q *Queries) MoveMailFollowLine(ctx context.Context, arg MoveMailFollowLineParams) error {
+	_, err := q.db.Exec(ctx, moveMailFollowLine,
+		arg.LineAt,
+		arg.IdentityID,
+		arg.ID,
+		arg.Behind,
+	)
+	return err
+}
+
+const pruneMailFollows = `-- name: PruneMailFollows :exec
+DELETE FROM aura.mail_follows
+WHERE identity_id = $1 AND state <> 'open' AND changed_at <= $2
+`
+
+type PruneMailFollowsParams struct {
+	IdentityID   pgtype.UUID        `json:"identity_id"`
+	ClosedBefore pgtype.Timestamptz `json:"closed_before"`
+}
+
+// The follow-ups closed long ago.
+func (q *Queries) PruneMailFollows(ctx context.Context, arg PruneMailFollowsParams) error {
+	_, err := q.db.Exec(ctx, pruneMailFollows, arg.IdentityID, arg.ClosedBefore)
 	return err
 }
 
@@ -135,8 +237,9 @@ ON CONFLICT (identity_id, account, thread_id) DO UPDATE SET
     anchor_id = EXCLUDED.anchor_id, counterpart = EXCLUDED.counterpart, subject = EXCLUDED.subject,
     anchor_at = EXCLUDED.anchor_at, line_at = GREATEST(aura.mail_follows.line_at, EXCLUDED.line_at),
     deadline = EXCLUDED.deadline, state = 'open', changed_at = now(),
-    origin_conversation_id = COALESCE(EXCLUDED.origin_conversation_id, aura.mail_follows.origin_conversation_id)
-RETURNING id, identity_id, account, thread_id, anchor_id, counterpart, subject, anchor_at, line_at, deadline, changed_at, created_at, origin_conversation_id, state, last_failure_notice
+    origin_conversation_id = COALESCE(EXCLUDED.origin_conversation_id, aura.mail_follows.origin_conversation_id),
+    failing_since = NULL
+RETURNING id, identity_id, account, thread_id, anchor_id, counterpart, subject, anchor_at, line_at, deadline, changed_at, created_at, origin_conversation_id, state, last_failure_notice, failing_since
 `
 
 type UpsertMailFollowParams struct {
@@ -184,6 +287,7 @@ func (q *Queries) UpsertMailFollow(ctx context.Context, arg UpsertMailFollowPara
 		&i.OriginConversationID,
 		&i.State,
 		&i.LastFailureNotice,
+		&i.FailingSince,
 	)
 	return i, err
 }

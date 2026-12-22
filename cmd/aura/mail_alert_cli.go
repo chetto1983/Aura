@@ -236,7 +236,7 @@ func parseMailAlertFlags(verb string, args []string) (mailAlertFlags, bool) {
 	return f, true
 }
 
-// sessionCaller is a mailalert.Caller on one open session of the named mount.
+// sessionCaller is a gofermail.Caller on one open session of the named mount.
 type sessionCaller struct {
 	session *sdkmcp.ClientSession
 	server  string
