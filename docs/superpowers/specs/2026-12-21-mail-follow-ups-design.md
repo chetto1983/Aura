@@ -235,7 +235,9 @@ author's call.
    with a steer naming the follow-up. If that conversation is gone, it wakes the identity's Telegram
    thread instead. This is the riskiest task of the plan (gateway and runner), so it gets the
    stronger model under the review rules.
-2. **Recording a notice in a conversation** uses the recorder scheduled runs already use
+2. *(Superseded 2026-12-22: a notice is recorded where it is delivered, the person's Telegram thread
+   or the conversation the task opens, as the alerts do. The Aura panel shows the follow-ups in the
+   cockpit, so the asking conversation gets no second record.)* **Recording a notice in a conversation** uses the recorder scheduled runs already use
    (`AppendAssistantTurn`, `cmd/aura/serve_task_conversations.go`). A deleted conversation falls back
    to the Telegram thread. The row keeps the conversation id only.
 3. **Reading a conversation.** `list_messages`' `after` is a date, so the sweep filters by date-time

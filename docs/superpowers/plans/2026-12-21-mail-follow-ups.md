@@ -208,8 +208,13 @@ through `mountCaller`), telebot inline buttons.
   - `func ensureMailFollowTask(ctx context.Context, chat *chatEnv, identityID string) error` in `serve_mail_follow.go`, called by the tool's `follow` before the upsert: creates the identity's `mail_follow` task (every 5 minutes, payload `{"text":"Mail seguite"}`) with the delivery `mailAlertRoute.DeliveryFor` gives, when `ListLiveTasksOfKind` finds none.
 
 **Rulings before the task (2026-12-22, from reading the alerts' code and Task 1's review):**
-- **A tick reads days, not months.** `follow` sets `line_at` to the later of the anchor's date and 14 days ago, and a tick that read an account moves the line of its watched rows to 48 hours ago when it is more than 72 hours behind (own query, `changed_at` untouched, never backwards). Without it a follow-up on an old mail pages the whole mailbox every 5 minutes, and past `gofermail`'s 50 pages never reads again.
+- **A tick reads days, not months.** `follow` sets `line_at` to the later of the anchor's date and 14 days ago, and a tick that read an account moves the line of its watched rows to 14 days ago when it is more than 16 days behind (own query, `changed_at` untouched, never backwards). Without it a follow-up on an old mail pages the whole mailbox every 5 minutes, and past `gofermail`'s 50 pages never reads again.
 - **One read per account when nothing is new.** The Sent folder is read only when the `all` read holds a message of a followed conversation that looks like someone else's.
+- **Changed by the task's review (2026-12-22):**
+  - The read is `search_messages {account_id, after}`, not the unified folders: Gofer answers those empty, without an error, for an account the person switched off in its view settings.
+  - A row never carries `draft` (the fork's `scanEmailRows` does not fill it), so a draft is told by its folder's role. Task 3's own-reminder branch depends on it.
+  - The line moves only past 16 days (first ruled 72 hours): a stalled Gofer sync delivers a reply late with its old date.
+  - An account missing from `list_accounts` is dropped after an hour, not at once.
 - **An outage is told after an hour, then once a day,** as the alerts do: migration 0191 adds `failing_since timestamptz NULL`, set by the first failed read of the account and cleared by a good one. An account is unreadable when its read fails or hangs past its own timeout, when Gofer gives it a `sync_error`, or when its mail sync is off; it is removed only when a `list_accounts` that answered lacks it. A tick whose `list_accounts` or `list_identities` fails changes nothing.
 - **The task is ensured before the row is stored,** so a failure saves nothing. An existing task is rerouted when the person's Telegram changed and resumed when paused, as `mailAlert.switchOn` does. It stays when no row is left: an empty sweep is one query.
 - **The task is not listed** to the person (`IsListedKind` stays as it is): pausing it would silently mute the follow-ups; `stop` is how one is ended.
@@ -226,7 +231,7 @@ through `mountCaller`), telebot inline buttons.
   - `TestTickJoinsSeveralRepliesInOneNotice`: two answered rows → one notice, numbered lines.
   - `TestTickKeepsFollowUpsOfAnUnreadableAccount`: `list_messages` fails for account A → A's rows stay open, account B's reply is told; the Outcome's Summary names the unread account by kind only; the notice says once per day "Non riesco a leggere la posta di {kind}: le mail seguite lì restano in attesa." using `last_failure_notice`.
   - `TestTickTellsAnOutageAfterAnHourAndOnceADay`: failing for 59 minutes → nothing; 61 → told; again within 24 hours → nothing; a good read clears it.
-  - `TestTickMovesTheLineOfAWatchedRow`: a row 73 hours behind → 48 hours ago, `changed_at` unchanged; 71 hours → untouched; an unread account's row → untouched.
+  - `TestTickMovesTheLineOfAWatchedRow`: a row 16 days and an hour behind → 14 days ago, `changed_at` unchanged; 15 days → untouched; an unread account's row → untouched.
   - `TestTickReadsSentOnlyForACandidate`.
   - `TestTickTellsWhatItMovedBeforeAnError`.
   - `TestTickChangesNothingWhenAccountsCannotBeListed`.
