@@ -318,6 +318,8 @@ test('over a phone’s keyboard, or in a low window, the line written and Save s
   if (isMobile) await shrink(500);
   await expectReachable(subject(page));
   await expectReachable(button(page, 'Salva'));
+  // Where a field does not grow with its text, the person can.
+  await expect(body(page)).toHaveCSS('resize', 'vertical');
   await attach(page, testInfo, 'subject');
 
   await body(page).focus();

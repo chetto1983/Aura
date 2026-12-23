@@ -111,7 +111,7 @@ export function MessageFieldsEditor({ approval, edit, onClosed }: MessageFieldsE
           {isLine ? (
             <Input {...props} className="bg-surface text-base md:text-sm" />
           ) : (
-            <Textarea {...props} className="resize-none bg-surface" />
+            <Textarea {...props} className="resize-y bg-surface" />
           )}
           {invalid ? (
             <p id={`${id}-error`} role="alert" className="pt-1 text-danger">
