@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import i18n from '../../i18n/i18n';
+import { useCapabilities } from '../../admin/useAdmin';
 import { PasswordChangeGate } from '../PasswordChangeGate';
 
 const originalLocation = window.location;
@@ -73,20 +79,6 @@ describe('PasswordChangeGate', () => {
     expect(screen.queryByRole('form', { name: tr('title') })).toBeNull();
   });
 
-  it('renders the cockpit when /api/me cannot be read: the server gate still refuses its routes', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
-        Promise.resolve(
-          new Response(JSON.stringify({ error: 'account state unavailable' }), { status: 503 }),
-        ),
-      ),
-    );
-    renderGate();
-    expect(await screen.findByText('the cockpit')).toBeTruthy();
-    expect(screen.queryByRole('form', { name: tr('title') })).toBeNull();
-  });
-
   it('shows neither while /api/me is still loading', () => {
     vi.stubGlobal(
       'fetch',
@@ -95,6 +87,170 @@ describe('PasswordChangeGate', () => {
     renderGate();
     expect(screen.queryByText('the cockpit')).toBeNull();
     expect(screen.queryByRole('form', { name: tr('title') })).toBeNull();
+  });
+
+  describe('while /api/me does not answer', () => {
+    const UNANSWERED = 'Aura is not answering. Trying again shortly.';
+
+    /** `/api/me` answers what `answer` says at each request, and counts them. */
+    function stubAura(answer: () => Response | 'down') {
+      const me = { requests: 0 };
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => {
+          me.requests += 1;
+          const response = answer();
+          return response === 'down'
+            ? Promise.reject(new TypeError('Failed to fetch'))
+            : Promise.resolve(response);
+        }),
+      );
+      return me;
+    }
+
+    const bad = () => new Response('bad gateway', { status: 502 });
+    const good = () =>
+      new Response(JSON.stringify({ identity_id: 'ada', capabilities: [] }), { status: 200 });
+
+    const elapse = (ms: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+
+    function Sibling() {
+      useCapabilities();
+      return null;
+    }
+
+    function mountGate(sibling = false) {
+      const client = new QueryClient();
+      const tree = (other: boolean) => (
+        <QueryClientProvider client={client}>
+          {other ? <Sibling /> : null}
+          <PasswordChangeGate>
+            <input aria-label="draft" />
+          </PasswordChangeGate>
+        </QueryClientProvider>
+      );
+      const view = render(tree(sibling));
+      return {
+        client,
+        addSibling: () => {
+          view.rerender(tree(true));
+        },
+      };
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      focusManager.setFocused(undefined);
+      onlineManager.setOnline(true);
+    });
+
+    it.each([
+      ['a 502', bad],
+      ['a 403', () => new Response('forbidden', { status: 403 })],
+      ['a body that is not JSON', () => new Response('<html>', { status: 200 })],
+      ['no connection', () => 'down' as const],
+    ])('keeps the cockpit unmounted and says so after %s', async (_what, answer) => {
+      const me = stubAura(answer);
+      mountGate();
+      await elapse(0);
+      expect(screen.getByRole('status').textContent).toBe(UNANSWERED);
+      expect(screen.queryByRole('textbox', { name: 'draft' })).toBeNull();
+      expect(me.requests).toBe(1);
+    });
+
+    it('asks once every five seconds, whatever else reads who the caller is', async () => {
+      const me = stubAura(bad);
+      const gate = mountGate();
+      await elapse(0);
+      gate.addSibling();
+      await elapse(4_999);
+      expect(me.requests).toBe(1);
+      await elapse(1);
+      expect(me.requests).toBe(2);
+      await elapse(10_000);
+      expect(me.requests).toBe(4);
+    });
+
+    it('keeps the same page in place while it asks again', async () => {
+      let answer: () => void = () => undefined;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          () =>
+            new Promise<Response>((resolve) => {
+              answer = () => {
+                resolve(bad());
+              };
+            }),
+        ),
+      );
+      mountGate();
+      answer();
+      await elapse(0);
+      const page = screen.getByRole('status');
+      await elapse(5_000);
+      expect(screen.getByRole('status')).toBe(page);
+      expect(page.textContent).toBe(UNANSWERED);
+    });
+
+    it('asks at once from its button, and opens the cockpit when Aura answers', async () => {
+      let up = false;
+      const me = stubAura(() => (up ? good() : bad()));
+      mountGate();
+      await elapse(0);
+      up = true;
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      await elapse(0);
+      expect(screen.getByRole('textbox', { name: 'draft' })).toBeTruthy();
+      expect(me.requests).toBe(2);
+      await elapse(20_000);
+      expect(me.requests).toBe(2);
+    });
+
+    it('says Aura does not answer when the browser is offline from the start', async () => {
+      const me = stubAura(good);
+      onlineManager.setOnline(false);
+      mountGate();
+      await elapse(0);
+      expect(screen.getByRole('status').textContent).toBe(UNANSWERED);
+      expect(me.requests).toBe(0);
+      await act(async () => {
+        onlineManager.setOnline(true);
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByRole('textbox', { name: 'draft' })).toBeTruthy();
+    });
+
+    it('does not ask while the page is hidden', async () => {
+      const me = stubAura(bad);
+      mountGate();
+      await elapse(0);
+      focusManager.setFocused(false);
+      await elapse(20_000);
+      expect(me.requests).toBe(1);
+    });
+
+    it('leaves the cockpit and a draft alone when a later read fails', async () => {
+      let up = true;
+      const me = stubAura(() => (up ? good() : bad()));
+      const { client } = mountGate();
+      await elapse(0);
+      const draft = screen.getByRole<HTMLInputElement>('textbox', { name: 'draft' });
+      fireEvent.change(draft, { target: { value: 'half a sentence' } });
+      up = false;
+      await act(() => client.invalidateQueries({ queryKey: ['me'] }));
+      expect(me.requests).toBe(2);
+      expect(screen.getByRole('textbox', { name: 'draft' })).toBe(draft);
+      expect(draft.value).toBe('half a sentence');
+      await elapse(20_000);
+      expect(me.requests).toBe(2);
+    });
   });
 
   it('reloads the sign-in page after the change', async () => {

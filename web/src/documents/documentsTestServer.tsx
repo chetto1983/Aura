@@ -400,13 +400,21 @@ function newClient(retry: number | false) {
   return new QueryClient({ defaultOptions: { queries: { retry, retryDelay: 1 } } });
 }
 
+/** A client that knows the caller, as the cockpit's does: PasswordChangeGate has read /api/me
+ *  before any page mounts. */
+export function documentsClient(retry: number | false = false) {
+  const client = newClient(retry);
+  client.setQueryData(['me'], { identity_id: 'documents-test', capabilities: [] });
+  return client;
+}
+
 /** renderDocuments opens the cockpit's documents; retry is what the app's query client retries,
  * which a query that sets its own retry must not follow. */
 export function renderDocuments(path = '/documents/library', retry: number | false = false) {
   const router = createMemoryRouter([{ path: '/documents/*', element: <DocumentsSurface /> }], {
     initialEntries: [path],
   });
-  const client = newClient(retry);
+  const client = documentsClient(retry);
   const view = render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />

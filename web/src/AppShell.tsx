@@ -66,13 +66,10 @@ export function AppShell() {
   // identity lacks identity.create. The filtering is cosmetic — the routes are gated
   // server-side by RequireCapability — but keeps a non-admin session from ever landing on a
   // control it cannot use. A non-admin asking for an admin-only page, from storage or from the
-  // history, is shown the chat; until the capabilities are read, the page's own loading line.
-  const { isAdmin, isLoading: capabilitiesLoading, contextWindow } = useCapabilities();
+  // history, is shown the chat. PasswordChangeGate has read the capabilities before this mounts.
+  const { isAdmin, contextWindow } = useCapabilities();
   const liveModes = visibleModes(MODES, isAdmin);
-  const { surface, unjudged, setSurface, showAddress } = useRoutedSurface(
-    liveModes,
-    capabilitiesLoading,
-  );
+  const { surface, setSurface, showAddress } = useRoutedSurface(liveModes);
   const showConversationNavigation = surface === 'chat';
   const createConversation = useCreateConversation();
   const [selectedId, setSelectedId] = useState(routeId ?? '');
@@ -378,9 +375,7 @@ export function AppShell() {
     >
       <div className="min-h-0 flex-1 overflow-hidden">
         <Suspense fallback={loadingLine}>
-          {unjudged ? (
-            loadingLine
-          ) : surface === 'studio' ? (
+          {surface === 'studio' ? (
             <StudioWorkspace />
           ) : surface === 'graph' ? (
             <GraphExplorer />

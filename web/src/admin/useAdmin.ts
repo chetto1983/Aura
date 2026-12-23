@@ -32,12 +32,20 @@ const IDENTITIES_KEY = ['admin', 'identities'] as const;
  * loading or on error, isAdmin is false, so admin surfaces never flash to a user whose grants
  * are unconfirmed.
  */
-export function useCapabilities() {
+export function useCapabilities({ retryEvery }: { readonly retryEvery?: number } = {}) {
   const query = useQuery({
     queryKey: ['me'],
     queryFn: fetchMe,
     retry: false,
     staleTime: 60_000,
+    // A reader that mounts after a failure must not ask again by itself: with no data that reads
+    // as loading, and the gate answered by unmounting the reader, which then mounted and asked.
+    retryOnMount: false,
+    // Only the gate passes `retryEvery`, so there is one timer however many read the answer.
+    refetchInterval: (current) =>
+      current.state.data === undefined && current.state.errorUpdateCount > 0
+        ? (retryEvery ?? false)
+        : false,
   });
   const capabilities = query.data?.capabilities ?? [];
   const rawWindow = query.data?.context_window;
@@ -47,7 +55,12 @@ export function useCapabilities() {
     identityName: query.data?.name ?? '',
     isAdmin: hasCapability(capabilities, IDENTITY_CREATE),
     isLoading: query.isLoading,
-    isError: query.isError,
+    answered: query.data !== undefined,
+    // True from the first failure until an answer, through the requests in between. A read that
+    // is paused because the browser is offline counts: nothing is in flight to wait for.
+    unanswered:
+      query.data === undefined && (query.errorUpdateCount > 0 || query.fetchStatus === 'paused'),
+    retry: () => void query.refetch({ cancelRefetch: false }),
     // contextWindow is undefined while loading/erroring/unwired (context_window <= 0) so
     // RuntimeFooter's own DEFAULT_CONTEXT_WINDOW fallback applies instead of a false 0-token gauge.
     contextWindow:

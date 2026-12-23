@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import DocumentsSurface from './DocumentsSurface';
-import { stubServer } from './documentsTestServer';
+import { documentsClient, stubServer } from './documentsTestServer';
 import i18n from '@/i18n/i18n';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -36,9 +36,7 @@ it('persists a query without UI-only keys, reopens it in a fresh session, and ed
     });
     return {
       ...render(
-        <QueryClientProvider
-          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-        >
+        <QueryClientProvider client={documentsClient()}>
           <RouterProvider router={router} />
         </QueryClientProvider>,
       ),

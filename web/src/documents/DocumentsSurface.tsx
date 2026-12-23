@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { useTranslation } from 'react-i18next';
 import { Files, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { DocumentsNavigation } from './DocumentsNavigation';
-import { DocumentsPending, DocumentsPhoneBar } from './DocumentsPhoneBar';
+import { DocumentsPhoneBar } from './DocumentsPhoneBar';
 import { DocumentsOverview } from './DocumentsOverview';
 import { DocumentUpload, UploadQueue } from './DocumentUpload';
 import { IngestionStatus } from './IngestionStatus';
@@ -41,16 +41,8 @@ function shortcutArea(destination: string): ShortcutArea {
 }
 
 export default function DocumentsSurface({ mobileMenu }: { readonly mobileMenu?: ReactNode }) {
-  const { identityId, isError } = useCapabilities();
-  const { t } = useTranslation();
-  if (!identityId)
-    return (
-      <DocumentsPending mobileMenu={mobileMenu}>
-        <p role={isError ? 'alert' : 'status'} className="p-5">
-          {t(isError ? 'documents.loadFailed' : 'documents.loading')}
-        </p>
-      </DocumentsPending>
-    );
+  // The cockpit mounts only with /api/me answered, so the identity is known here.
+  const { identityId } = useCapabilities();
   return <Surface key={identityId} identity={identityId} mobileMenu={mobileMenu} />;
 }
 function Surface({

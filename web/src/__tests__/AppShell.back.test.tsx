@@ -4,7 +4,7 @@ import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import i18n from '../i18n/i18n';
+import '../i18n/i18n';
 import { AppShell } from '../AppShell';
 import { PrepareReminderContext } from '../activity/prepareReminderContext';
 import type { ComposerDraftPrompt } from '../chat/Composer';
@@ -17,8 +17,6 @@ import { mediaQueryList } from '../test/mediaQuery';
 
 const me = vi.hoisted(() => ({
   isAdmin: true,
-  loading: false,
-  answered: new Set<() => void>(),
   governance: vi.fn(),
   chat: vi.fn(),
   create: () => Promise.resolve({ ID: 'conv-new' }),
@@ -26,19 +24,9 @@ const me = vi.hoisted(() => ({
   confirmDelete: undefined as (() => void) | undefined,
 }));
 
-vi.mock('../admin/useAdmin', async () => {
-  const { useSyncExternalStore } = await import('react');
-  const subscribe = (answer: () => void) => {
-    me.answered.add(answer);
-    return () => me.answered.delete(answer);
-  };
-  return {
-    useCapabilities: () => {
-      const isLoading = useSyncExternalStore(subscribe, () => me.loading);
-      return { isAdmin: me.isAdmin && !isLoading, isLoading };
-    },
-  };
-});
+vi.mock('../admin/useAdmin', () => ({
+  useCapabilities: () => ({ isAdmin: me.isAdmin }),
+}));
 vi.mock('../onboarding/onboardingApi', () => ({
   fetchOnboardingStatus: () => Promise.resolve({ required: false }),
 }));
@@ -244,7 +232,6 @@ beforeEach(() => {
   me.isAdmin = true;
   me.governance.mockClear();
   me.chat.mockClear();
-  me.loading = false;
   me.create = () => Promise.resolve({ ID: 'conv-new' });
   window.matchMedia = (query: string) => mediaQueryList(query, false);
   worker = new EventTarget();
@@ -428,39 +415,6 @@ describe('AppShell — Back returns to the page before', () => {
     expect(moves).toHaveLength(before);
     expect(router.state.location.pathname).toBe('/documents');
   });
-
-  async function answerCapabilities() {
-    await act(async () => {
-      me.loading = false;
-      me.answered.forEach((answer) => {
-        answer();
-      });
-      await Promise.resolve();
-    });
-  }
-
-  it.each([
-    ['an admin', true, 'governance'],
-    ['a member', false, 'chat'],
-  ])(
-    'shows %s the page’s loading line until it is known who they are',
-    async (_who, isAdmin, ends) => {
-      me.isAdmin = isAdmin;
-      me.loading = true;
-      localStorage.setItem('aura.shell.surface', 'governance');
-      cockpit({ pathname: '/', state: { surface: 'governance' } });
-      expect(await screen.findByText(i18n.t('governance.loading'))).toBeTruthy();
-      expect(me.chat).not.toHaveBeenCalled();
-      expect(me.governance).not.toHaveBeenCalled();
-      expect(localStorage.getItem('aura.shell.surface')).toBe('governance');
-
-      await answerCapabilities();
-      await act(() => Promise.resolve());
-      expect(page()).toBe(ends);
-      expect(me.governance.mock.calls.length > 0).toBe(isAdmin);
-      expect(me.chat.mock.calls.length > 0).toBe(!isAdmin);
-    },
-  );
 
   it.each(['/?settings=mail', '/?onboarding=1'])(
     'cleans %s without adding an entry, under StrictMode too',

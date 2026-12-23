@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { KeyRound } from 'lucide-react';
 import { useCapabilities } from '../admin/useAdmin';
 import { LanguageSwitcher } from '../i18n/LanguageSwitcher';
+import { ErrorPage } from '../RouteErrorView';
 import { useLogoutSession } from '../shell/useLogoutSession';
 import { PasswordChangeForm } from './PasswordChangeForm';
 import { goToSignIn } from './passwordChangeApi';
@@ -10,15 +11,29 @@ import { RouteSkeletonFallback } from '@/components/skeleton';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
+const RETRY_EVERY_MS = 5_000;
+
 /**
- * Mounts the cockpit only once /api/me says its password is the person's own. An identity an
- * admin created with a password meets the change screen first: the server refuses every other
- * route to it (password_change_required) until the change goes through.
+ * Mounts the cockpit only once /api/me has answered and says its password is the person's own.
+ * While it has not answered the gate keeps the place and asks again by itself; an answer it
+ * already has survives a later read that fails. An identity an admin created with a password
+ * meets the change screen first: the server refuses every other route to it
+ * (password_change_required) until the change goes through.
  */
 export function PasswordChangeGate({ children }: { readonly children: ReactNode }) {
-  const { passwordChangeRequired, isLoading } = useCapabilities();
-  if (isLoading) return <RouteSkeletonFallback />;
-  return passwordChangeRequired ? <RequiredPasswordChange /> : children;
+  const { passwordChangeRequired, answered, unanswered, retry } = useCapabilities({
+    retryEvery: RETRY_EVERY_MS,
+  });
+  const { t } = useTranslation();
+  if (answered) return passwordChangeRequired ? <RequiredPasswordChange /> : children;
+  if (!unanswered) return <RouteSkeletonFallback />;
+  return (
+    <ErrorPage
+      quiet
+      title={t('errorBoundary.unanswered')}
+      action={{ label: t('errorBoundary.retry'), run: retry }}
+    />
+  );
 }
 
 function RequiredPasswordChange() {

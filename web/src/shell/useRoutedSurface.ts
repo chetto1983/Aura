@@ -41,10 +41,9 @@ function withSurface(state: unknown, surface: SurfaceIntent) {
 /**
  * The cockpit's page. Documents has addresses; every other page is named in the history entry, so
  * Back and Forward move between pages while the address stays. `modes` is what this identity may
- * see; while `loading` says that is not known yet, a page outside them is `unjudged`: named, for
- * the shell to show as loading, and not to be mounted.
+ * see: a page outside them is shown as the chat.
  */
-export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES, loading = false) {
+export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES) {
   const location = useLocation();
   const navigate = useNavigate();
   const address = `${location.pathname}${location.search}${location.hash}`;
@@ -63,16 +62,14 @@ export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES, loadin
   const asked = stated ?? memory.page;
   // A blocked router transition must leave the document (and its dirty editor) mounted.
   const wanted = inDocuments ? 'documents' : asked === 'documents' ? 'chat' : asked;
-  const unjudged = loading && !modes.includes(wanted);
-  const surface: SurfaceIntent = unjudged || modes.includes(wanted) ? wanted : 'chat';
+  const surface: SurfaceIntent = modes.includes(wanted) ? wanted : 'chat';
 
   const restoring = useRef(
     location.pathname === '/' && stated === undefined && memory.page === 'documents',
   );
   // By entry, not by effect run: a second run (StrictMode) would put this render's address back
-  // over the one a one-shot link has just cleaned. And as soon as the entry renders, without
-  // waiting for `loading`: a later replace would undo whatever navigation had started meanwhile.
-  // So it names the page asked for, and the gate judges it at every render.
+  // over the one a one-shot link has just cleaned. It names the page asked for, and `modes` judges
+  // it at every render.
   const settled = useRef('');
   useEffect(() => {
     if (settled.current === location.key) return;
@@ -87,8 +84,8 @@ export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES, loadin
 
   // What is shown, not what was asked for: a refused navigation is not the page to reopen.
   useEffect(() => {
-    if (!loading) storeSurface(surface);
-  }, [loading, surface]);
+    storeSurface(surface);
+  }, [surface]);
 
   const setSurface = useCallback(
     (next: SurfaceIntent, path?: string, options?: { readonly replace?: boolean }) => {
@@ -124,5 +121,5 @@ export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES, loadin
     [navigate],
   );
 
-  return { surface, unjudged, setSurface, showAddress };
+  return { surface, setSurface, showAddress };
 }

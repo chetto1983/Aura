@@ -83,7 +83,7 @@ describe('useCapabilities', () => {
     );
     const { result } = renderHook(() => useCapabilities(), { wrapper: wrapper() });
     await waitFor(() => {
-      expect(result.current.isError).toBe(true);
+      expect(result.current.unanswered).toBe(true);
     });
     expect(result.current.isAdmin).toBe(false);
   });

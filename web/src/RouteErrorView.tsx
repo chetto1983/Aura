@@ -4,21 +4,39 @@ import i18n from './i18n/i18n';
 import { isStaleChunkError, reloadOnce } from './staleChunk';
 import { Button } from '@/components/ui/button';
 
-/** The page shown in place of a broken one. It needs no provider, so any boundary can use it. */
-export function ErrorPage({ title, hint }: { readonly title: string; readonly hint?: string }) {
+/** The page shown in place of another. It needs no provider, so any boundary can use it. It offers
+ *  a reload unless the caller has a lighter way to try again. A `quiet` page is a state being
+ *  waited out: its title is announced politely and nothing else of it. */
+export function ErrorPage({
+  title,
+  hint,
+  quiet = false,
+  action,
+}: {
+  readonly title: string;
+  readonly hint?: string;
+  readonly quiet?: boolean;
+  readonly action?: { readonly label: string; readonly run: () => void };
+}) {
   return (
-    <div role="alert" className="grid h-dvh place-items-center bg-bg px-6 text-center text-text">
+    <div
+      role={quiet ? undefined : 'alert'}
+      className="grid h-dvh place-items-center bg-bg px-6 text-center text-text"
+    >
       <div className="max-w-md">
-        <p className="text-sm font-medium text-text">{title}</p>
+        <p role={quiet ? 'status' : undefined} className="text-sm font-medium text-text">
+          {title}
+        </p>
         {hint === undefined ? null : <p className="mt-2 text-xs text-text-muted">{hint}</p>}
         <Button
           type="button"
           className="mt-4"
           onClick={() => {
-            window.location.reload();
+            if (action === undefined) window.location.reload();
+            else action.run();
           }}
         >
-          {i18n.t('errorBoundary.reload')}
+          {action?.label ?? i18n.t('errorBoundary.reload')}
         </Button>
       </div>
     </div>

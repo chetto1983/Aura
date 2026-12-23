@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import DocumentsSurface from './DocumentsSurface';
-import { stubServer } from './documentsTestServer';
+import { documentsClient, stubServer } from './documentsTestServer';
 import type { SavedView } from './workspaceApi';
 import i18n from '@/i18n/i18n';
 
@@ -41,7 +41,7 @@ async function mountPinnedViews() {
     }
     return original(input, init);
   });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = documentsClient();
   client.setQueryData(['documents-views', 'other-identity'], [{ id: 'private-view' }]);
   const router = createMemoryRouter([{ path: '/documents/*', element: <DocumentsSurface /> }], {
     initialEntries: ['/documents/library?q=Cedar&display=cards'],
