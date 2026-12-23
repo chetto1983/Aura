@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/db"
@@ -450,6 +451,17 @@ VALUES ($1, 'waiting', gen_random_uuid(), now() + $2::text::interval, now() + $3
 	row, err := q.ClaimPushNotice(t.Context())
 	if err != nil {
 		t.Fatal(err)
+	}
+	// A window that ends now holds nothing: the notice is due again in this very instant.
+	var now pgtype.Timestamptz
+	if err := tx.QueryRow(t.Context(), `SELECT now()`).Scan(&now); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.HoldPushNotice(t.Context(), sqlc.HoldPushNoticeParams{ID: row.ID, QuietUntil: now}); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := q.ClaimPushNotice(t.Context()); err != nil || again.ID != row.ID {
+		t.Errorf("after a window ending now: claimed %+v, %v; want the same notice", again, err)
 	}
 	for i, want := range []time.Duration{
 		30 * time.Second, time.Minute, 2 * time.Minute, 4 * time.Minute, 5 * time.Minute, 5 * time.Minute,
