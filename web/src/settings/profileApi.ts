@@ -99,6 +99,12 @@ export async function saveProfile(profile: ProfileDoc): Promise<ProfileDoc> {
   return readProfile(res);
 }
 
+/** Changes only `fields`. The write replaces the whole document, so what it sends is read just
+ * before it: a change made on another page or device meanwhile is not undone. */
+export async function patchProfile(fields: Partial<ProfileDoc>): Promise<ProfileDoc> {
+  return saveProfile({ ...(await fetchProfile()), ...fields });
+}
+
 // The lists are edited as one comma-separated line each: seven separate list editors would
 // bury the four fields that matter, and every entry here is a short phrase.
 export function parseList(raw: string): string[] {

@@ -1,3 +1,4 @@
+import { listEn, listIt } from './resources.settings.list';
 import { mailEn, mailIt } from './resources.settings.mail';
 import { pushEn, pushIt } from './resources.settings.push';
 import { quietHoursEn, quietHoursIt } from './resources.settings.quietHours';
@@ -7,6 +8,7 @@ import { claudeEn, claudeIt, providerEn, providerIt } from './resources.settings
 
 export const settingsEn = {
   settings: {
+    ...listEn,
     rail: {
       label: 'Settings sections',
     },
@@ -267,6 +269,7 @@ export const settingsEn = {
 
 export const settingsIt = {
   settings: {
+    ...listIt,
     rail: {
       label: 'Sezioni impostazioni',
     },
