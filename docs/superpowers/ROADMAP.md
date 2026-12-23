@@ -74,25 +74,27 @@ Finish these first.
 
 Designs that are approved or asked for, with no plan yet. The operator sets the order.
 
-1. **The deletion card names the mails.** Moving mail to the Trash asks with the messages' numbers
-   only, so nobody can tell what goes. The operator put it right after edit-before-sending
-   (2026-12-23). What a number stands for comes from the server's own declaration or answer, with no
-   per-server code in Aura. To spec.
-2. **Phone notifications, part 2**: mail notices and their choice, alert buttons in the panel,
-   reminders and task results, the list of devices
-   ([spec](specs/2026-12-23-push-notifications-design.md)). After part 1 is live.
-3. **The scheduled task's card in the panel**, for members too: on/off, what it may do, run history,
-   edit in chat, run now. Today the panel's upcoming rows open nothing, and only an admin gets the link
-   to the full board. To spec.
-4. **Correct or forget a memory from the cockpit**, with each fact's date and source. The graph view is
-   read-only today. No approval: memory is not destructive. To spec.
-5. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
-   into. Small. Done together with 4.
-6. **The cockpit shell on Muse's layout**, plans 2 to 4: the rail and the quiet list, mobile, the
+1. **The cockpit shell on Muse's layout**, plans 2 to 4: the rail and the quiet list, mobile, the
    composer and a visual pass ([spec](specs/2026-12-21-cockpit-shell-muse-layout-design.md)). Two
    questions in the spec are the operator's before plan 2. For mobile, the 2026-12-23 study adds: one
    behaviour for every drawer and sheet, theme and language within reach, and an acceptance run on a
-   real Android phone. The chat's height with the keyboard open is in the phone-fixes plan.
+   real Android phone. The chat's height with the keyboard open is in the phone-fixes plan. The
+   operator put it first on 2026-12-23. For the phone they chose the
+   mock-up with a thin title and five tabs; its spec is being written. The phone comes before the rail.
+2. **The deletion card names the mails.** Moving mail to the Trash asks with the messages' numbers
+   only, so nobody can tell what goes. The operator put it right after edit-before-sending
+   (2026-12-23). What a number stands for comes from the server's own declaration or answer, with no
+   per-server code in Aura. To spec.
+3. **Phone notifications, part 2**: mail notices and their choice, alert buttons in the panel,
+   reminders and task results, the list of devices
+   ([spec](specs/2026-12-23-push-notifications-design.md)). After part 1 is live.
+4. **The scheduled task's card in the panel**, for members too: on/off, what it may do, run history,
+   edit in chat, run now. Today the panel's upcoming rows open nothing, and only an admin gets the link
+   to the full board. To spec.
+5. **Correct or forget a memory from the cockpit**, with each fact's date and source. The graph view is
+   read-only today. No approval: memory is not destructive. To spec.
+6. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
+   into. Small. Done together with 5.
 7. **A proactive Feed** (item 13), in this order: the silent run, the check before the model, the Feed
    surface, the follow-up review. To spec. Two requirements from the Muse study of 2026-12-23: every
    item says why it was sent, and one free-text instruction box steers the Feed instead of settings.
@@ -102,7 +104,7 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    closed CRM plans never ran there: the requirements' §14 scenarios with a real model, and a deal
    dragged on a real phone.
 
-Items 2 to 4 come from the Muse study of 2026-12-23. The operator set the order the same day.
+Items 4 to 6 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
 ## Owed by closed plans
 
