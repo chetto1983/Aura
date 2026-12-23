@@ -7,7 +7,7 @@ import { ApprovalAnswers, FailedAnswer } from './ApprovalAnswers';
 import { AnswerReceipt, ApprovalFrame, CancelRun } from './ApprovalFrame';
 import { waits, type ApprovalGroup, type ApprovalLine } from './approvalGroup';
 import { approvalHeading } from './approvalQuestion';
-import { isDestructiveApproval } from './approvalState';
+import { decidedWords, isDestructiveApproval } from './approvalState';
 import { ApprovalValues } from './ApprovalValues';
 import { useOpeningPause } from './openingPause';
 import { outcomeOf, useApprovalAnswer, type ApprovalAnswerProps } from './useApprovalAnswer';
@@ -158,7 +158,7 @@ function GroupCard({
         })}
       </div>
       <FailedAnswer error={cancel.error} />
-      <AnswerReceipt outcome={cancel.outcome} given="" />
+      <AnswerReceipt approval={first.approval} outcome={cancel.outcome} given="" />
     </ApprovalFrame>
   );
 }
@@ -217,7 +217,7 @@ function GroupLine({
             <ApprovalAnswers approval={approval} answer={answer} armed={armed} />
           ) : null}
           {grouped && state !== 'waiting' ? null : (
-            <AnswerReceipt outcome={answer.outcome} given={answer.given} />
+            <AnswerReceipt approval={approval} outcome={answer.outcome} given={answer.given} />
           )}
         </div>
       ) : state === 'waiting' ? (
@@ -253,7 +253,12 @@ function LineToggle({
   onToggle,
 }: LineToggleProps) {
   const { t } = useTranslation();
-  const { icon: Icon, tone, label } = STATES[state];
+  const { icon: Icon, tone, label: word } = STATES[state];
+  const label =
+    word !== undefined && (state === 'approved' || state === 'declined')
+      ? decidedWords(approval, state, word)
+      : word;
+  const subject = approval.message?.subject ?? '';
   return (
     <Button
       ref={toggleRef}
@@ -273,10 +278,16 @@ function LineToggle({
       className="w-full px-1 text-start whitespace-normal"
     >
       <Icon aria-hidden="true" className={cn('size-4', tone)} />
-      <span className="flex min-w-0 grow items-baseline gap-2 text-[0.8125rem] font-normal">
-        <span className="font-medium wrap-anywhere">{title}</span>
-        {/* It gives way to the outcome: a line that grew would move the thread under the reader. */}
-        <span className="min-w-16 flex-1 truncate text-text-muted">{approval.recipients}</span>
+      <span className="flex min-w-0 grow flex-col text-[0.8125rem] font-normal">
+        <span className="flex items-baseline gap-2">
+          <span className="font-medium wrap-anywhere">{title}</span>
+          {/* It gives way to the outcome: a line that grew would move the thread under the reader. */}
+          <span className="min-w-16 flex-1 truncate text-text-muted">{approval.recipients}</span>
+        </span>
+        {/* Two messages to one person differ only here. Open, the line shows it among its values. */}
+        {open || subject === '' ? null : (
+          <span className="truncate text-text-muted">{subject}</span>
+        )}
       </span>
       {label === undefined ? null : (
         <span className="shrink-0 text-xs font-normal text-text-muted">{t(label)}</span>

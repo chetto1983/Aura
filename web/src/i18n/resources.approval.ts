@@ -81,6 +81,13 @@ export const approvalEn = {
       always: 'Always approve {{subject}}, tasks included',
       more: 'Other durations',
     },
+    // A message that leaves is sent or not sent. "Sent" is the decision, not proof of delivery.
+    message: {
+      send: 'Send',
+      decline: "Don't send",
+      sent: 'Sent',
+      notSent: 'Not sent',
+    },
     card: {
       freeText: 'Your answer',
       freeTextPlaceholder: 'Type your answer',
@@ -182,6 +189,12 @@ export const approvalIt = {
       session: 'Approva {{subject}} per questa conversazione',
       always: 'Approva sempre, anche nei task: {{subject}}',
       more: 'Altre durate',
+    },
+    message: {
+      send: 'Invia',
+      decline: 'Non inviare',
+      sent: 'Inviata',
+      notSent: 'Non inviata',
     },
     card: {
       freeText: 'La tua risposta',

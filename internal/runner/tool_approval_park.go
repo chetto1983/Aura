@@ -75,7 +75,7 @@ func parkedCallRecord(identityID string, pause askuser.InsertParams, a *agent.Pa
 		Brief:   utf8cut.RunePrefix(approvaltext.Brief(a.Presentation), recordBriefRunes),
 		Binding: utf8cut.RunePrefix(a.Binding, recordNoteRunes), RanNote: utf8cut.RunePrefix(a.RanNote, recordNoteRunes),
 		GrantTool: a.SubjectTool, GrantAction: a.SubjectAction,
-		Title: recordLine(a.Title), Recipients: recordLine(a.Recipients),
+		Title: recordLine(a.Title), Recipients: recordLine(a.Recipients), MessageFields: a.MessageFields,
 	}
 }
 

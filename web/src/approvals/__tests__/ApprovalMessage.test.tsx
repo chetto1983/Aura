@@ -1,0 +1,153 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import i18n from '../../i18n/i18n';
+import type { Approval } from '../useApprovals';
+import {
+  approval,
+  renderCard,
+  stubResolve,
+  withClient,
+  type ResolveCall,
+} from './approvalCardHarness';
+import { ThreadCards } from './ThreadCards';
+
+// A message that leaves is sent or not sent (spec 2026-12-22 "edit before sending"); every other
+// approval keeps its words, in the same card too.
+
+function gated(token: string, tool: string, over: Partial<Approval> = {}): Approval {
+  return approval({
+    token,
+    conversation_id: 'conv',
+    kind: 'approval',
+    question: `Approve ${tool}?`,
+    tool_call_id: token,
+    options: ['once', 'session', 'always'].map((scope) => ({
+      label: scope,
+      value: `gateway_scope:${scope}:${tool}`,
+    })),
+    presentation: {
+      key: 'approval.gateway.mutation',
+      params: { tool, risk: 'destructive', args: `body: for ${token}` },
+    },
+    ...over,
+  });
+}
+
+const mail = (token: string, subject: string): Approval =>
+  gated(token, 'mail__send_message', {
+    title: 'Send a message',
+    recipients: 'anna@x.test',
+    message: { fields: ['subject', 'body'], subject },
+  });
+const deletion = gated('deletion', 'mail__delete_event', {
+  title: 'Delete an event',
+  recipients: 'anna@x.test',
+});
+
+const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
+const items = () => screen.getAllByRole('listitem');
+
+describe('an approval that is a message', () => {
+  let calls: ResolveCall[];
+  beforeEach(() => {
+    calls = [];
+    vi.stubGlobal('fetch', stubResolve(calls));
+  });
+  afterEach(async () => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    await i18n.changeLanguage('en');
+  });
+
+  async function pass(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  /** Shows the rows past the pause of the card that opened, on the test's clock. */
+  async function show(...rows: readonly Approval[]) {
+    vi.useFakeTimers();
+    render(withClient(<ThreadCards approvals={rows} callIds={rows.map((row) => row.token)} />));
+    await pass(600);
+  }
+
+  async function press(name: string) {
+    act(() => {
+      button(name).click();
+    });
+    await pass(600);
+  }
+
+  it.each([
+    ['en', 'Send', "Don't send", 'Sent', 'Not sent'],
+    ['it', 'Invia', 'Non inviare', 'Inviata', 'Non inviata'],
+  ])('alone, in %s: its answers and how it ended', async (language, send, decline, sent, not) => {
+    await i18n.changeLanguage(language);
+    const { unmount } = renderCard({ approval: mail('m1', 'Offerta') });
+    fireEvent.click(button(send));
+    expect((await screen.findAllByText(sent)).length).toBeGreaterThan(0);
+    unmount();
+    renderCard({ approval: mail('m2', 'Offerta') });
+    fireEvent.click(button(decline));
+    expect((await screen.findAllByText(not)).length).toBeGreaterThan(0);
+    expect(calls.map((call) => call.body)).toEqual([
+      { action: 'accept', content: 'gateway_scope:once:mail__send_message' },
+      { action: 'decline' },
+    ]);
+  });
+
+  it('the longer durations keep their words, and one of them sends too', async () => {
+    renderCard({ approval: mail('m1', 'Offerta') });
+    fireEvent.keyDown(button('Other durations'), { key: 'Enter' });
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Approve mail__send_message for this conversation',
+      'Always approve mail__send_message, tasks included',
+    ]);
+    fireEvent.click(screen.getByRole('menuitem', { name: /for this conversation/ }));
+    expect((await screen.findAllByText('Sent')).length).toBeGreaterThan(0);
+  });
+
+  it('closed lines to one person are told apart by their subject, an open one shows its values', async () => {
+    await show(mail('m1', 'Offerta quadri'), mail('m2', 'Ordine 42'), mail('m3', ''));
+    const [first, second, third] = items() as [HTMLElement, HTMLElement, HTMLElement];
+    expect(first.textContent).not.toContain('Offerta quadri');
+    expect(within(first).getByText('for m1')).toBeTruthy();
+    expect(within(second).getByRole('button').textContent).toBe(
+      'Send a messageanna@x.testOrdine 42',
+    );
+    expect(within(third).getByRole('button').textContent).toBe('Send a messageanna@x.test');
+  });
+
+  it('a message and a deletion in one card each keep their own words', async () => {
+    await show(mail('m1', 'Offerta quadri'), deletion, mail('m2', 'Ordine 42'));
+    expect(screen.getByRole('form', { name: '3 requests to approve' })).toBeTruthy();
+    await press('Send');
+    expect(items()[0]?.textContent).toBe('Send a messageanna@x.testOfferta quadriSent');
+
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(screen.queryByRole('button', { name: "Don't send" })).toBeNull();
+    expect(items()[1]?.textContent).toContain('for deletion');
+    await press('Decline');
+    expect(items()[1]?.textContent).toBe('Delete an eventanna@x.testDeclined');
+
+    await press("Don't send");
+    // The last one stays open, on the values that were not sent.
+    expect(items()[2]?.textContent).toMatch(/^Send a messageanna@x\.testNot sent.*for m2$/);
+    expect(calls.map(({ url, body }) => `${body.action} ${url.split('/').at(-2) ?? ''}`)).toEqual([
+      'accept m1',
+      'decline deletion',
+      'decline m2',
+    ]);
+  });
+
+  it('what is said aloud follows the approval answered', async () => {
+    await show(deletion, mail('m1', 'Offerta quadri'));
+    const spoken = () => screen.getByTestId('thread-approvals').lastElementChild?.textContent;
+    await press('Approve once');
+    expect(spoken()).toBe('Answered.');
+    await press("Don't send");
+    expect(spoken()).toBe('Not sent');
+  });
+});

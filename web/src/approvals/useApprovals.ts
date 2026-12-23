@@ -43,6 +43,15 @@ export interface Approval {
   /** A tool approval's declared title and whom it sends to, as its history row reads them. */
   readonly title?: string;
   readonly recipients?: string;
+  /** Set when the call is a message that leaves; absent for any other approval. */
+  readonly message?: ApprovalMessage;
+}
+
+export interface ApprovalMessage {
+  /** The arguments the operator may correct before it is sent, in order; empty when none. */
+  readonly fields: readonly string[];
+  /** The start of the first of them, on one line. */
+  readonly subject: string;
 }
 
 export interface ApprovalPresentation {

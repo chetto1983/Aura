@@ -94,6 +94,14 @@ type Spec struct {
 	// people it sends to (_meta.recipient_fields, set by the bridge), which a scheduled run's
 	// consent binds. Runtime-only.
 	RecipientFields []string `json:"-"`
+	// DeclaresMessage marks a Destructive MCP tool whose calls are messages that leave
+	// (_meta.message_fields, set by the bridge). MessageFields are the arguments that are the
+	// message's own text, in the order to show them; empty says it has none. A call with one of
+	// the MessageUnless arguments true sends nothing and is no message. gateway.MessageFields
+	// reads them for one call. Runtime-only.
+	DeclaresMessage bool     `json:"-"`
+	MessageFields   []string `json:"-"`
+	MessageUnless   []string `json:"-"`
 	// Title is the human title an MCP server declares for the tool (Tool.Title, else
 	// Annotations.Title), in the server's own language; "" for a tool that declares none,
 	// built-ins included. An approval card's record keeps it. Runtime-only.

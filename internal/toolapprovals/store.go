@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -18,6 +20,7 @@ import (
 	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
+	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
 // Status is where a parked call stands. Only the moves in transitions exist.
@@ -66,7 +69,9 @@ type CallKey struct {
 
 // Input is what the park round writes. ExecuteArgs are the arguments the accept runs and may hold
 // message content: never log them. Title and Recipients are the card's words for its history: the
-// tool's declared title and whom it sends to, writeOnly ones masked.
+// tool's declared title and whom it sends to, writeOnly ones masked. MessageFields are the arguments
+// the operator may correct before the accept, in order: nil when the call is not a message, empty
+// when it is one with nothing to edit.
 type Input struct {
 	IdentityID, ConversationID, PauseToken, ToolCallID string
 	// AssistantSeq is the seq CommitPause gives the parked assistant turn.
@@ -76,10 +81,11 @@ type Input struct {
 	ExecuteArgs                                                  json.RawMessage
 	Fingerprint, Binding, RanNote, Brief, GrantTool, GrantAction string
 	Title, Recipients                                            string
+	MessageFields                                                []string
 }
 
 // LineRunes is the CHECK bound of Title and Recipients (migration 0186), in characters: one line of
-// the Activity panel.
+// the Activity panel. A Heading's Subject keeps to it.
 const LineRunes = 120
 
 // Record is a stored parked call. Scope and OperatorID are empty until a decision sets them.
@@ -130,6 +136,7 @@ func (s *Store) InsertTx(ctx context.Context, q *sqlc.Queries, in Input) error {
 		ExecuteArgs: in.ExecuteArgs, ExecuteFingerprint: in.Fingerprint,
 		ReviewBinding: in.Binding, RanNote: in.RanNote, Brief: in.Brief,
 		GrantTool: in.GrantTool, GrantAction: in.GrantAction, Title: in.Title, Recipients: in.Recipients,
+		MessageFields: in.MessageFields,
 	}); err != nil {
 		return fmt.Errorf("insert tool approval %s: %w", in.ToolCallID, err)
 	}
@@ -279,8 +286,26 @@ func (s *Store) DecidedBetween(ctx context.Context, ownerID string, from, to tim
 	return decided, nil
 }
 
-// Heading is how a card's history row names it: the tool's declared title and whom it sends to.
-type Heading struct{ Title, Recipients string }
+// Heading is how a card's history row names it: the tool's declared title and whom it sends to. For
+// a message, MessageFields are the record's (Input) and Subject is the start of the first one, on
+// one line: what tells two closed cards to the same person apart.
+type Heading struct {
+	Title, Recipients string
+	MessageFields     []string
+	Subject           string
+}
+
+// subjectLine is a message's text as one line of LineRunes: line breaks and runs of spaces fold to
+// one space, and the control and invisible format characters no card shows are dropped.
+func subjectLine(text string) string {
+	visible := strings.Map(func(r rune) rune {
+		if !unicode.IsSpace(r) && (unicode.IsControl(r) || unicode.Is(unicode.Cf, r)) {
+			return -1
+		}
+		return r
+	}, text)
+	return utf8cut.EllipsizeRunes(strings.Join(strings.Fields(visible), " "), LineRunes)
+}
 
 // Titles returns the heading of each of the owner's records parked by one of the pauses, keyed by
 // pause token. A pause no call parked, such as an ask_user question, has no entry.
@@ -307,7 +332,10 @@ func (s *Store) Titles(ctx context.Context, ownerID string, pauseTokens []string
 			return fmt.Errorf("list tool approval titles: %w", err)
 		}
 		for _, row := range rows {
-			headings[row.PauseToken.String()] = Heading{Title: row.Title, Recipients: row.Recipients}
+			headings[row.PauseToken.String()] = Heading{
+				Title: row.Title, Recipients: row.Recipients,
+				MessageFields: row.MessageFields, Subject: subjectLine(row.Subject),
+			}
 		}
 		return nil
 	})
@@ -457,7 +485,7 @@ func recordFromRow(row sqlc.AuraToolApprovals) Record {
 		ToolName: row.ToolName, Source: Source(row.Source), ExecuteArgs: json.RawMessage(row.ExecuteArgs),
 		Fingerprint: row.ExecuteFingerprint, Binding: row.ReviewBinding, RanNote: row.RanNote,
 		Brief: row.Brief, GrantTool: row.GrantTool, GrantAction: row.GrantAction,
-		Title: row.Title, Recipients: row.Recipients,
+		Title: row.Title, Recipients: row.Recipients, MessageFields: row.MessageFields,
 		Status: Status(row.Status), Scope: row.ApprovalScope.String,
 		OperatorID: row.OperatorID.String(), DecidedAt: row.DecidedAt.Time,
 	}

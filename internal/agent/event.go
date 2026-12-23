@@ -118,6 +118,8 @@ type ParkedTurn struct {
 // or always answer is keyed on. CallIndex is the call's position in ParkedTurn.Calls. Binding
 // and RanNote are a tool review's (tools.CallReview). Title is the tool's declared title and
 // Recipients whom the executed arguments send to (gateway.CardRecipients), for the card's history.
+// MessageFields are the arguments the operator may correct (gateway.MessageFields): nil when the
+// call is not a message, empty when it is one with nothing to edit.
 type ParkedApproval struct {
 	Source                     string // "gateway" or "tool", the record's source
 	ToolName                   string
@@ -127,6 +129,7 @@ type ParkedApproval struct {
 	Presentation               approvaltext.Presentation
 	SubjectTool, SubjectAction string
 	Binding, RanNote           string
+	MessageFields              []string
 	CallIndex                  int
 }
 

@@ -39,10 +39,13 @@ const (
 )
 
 // Presentation is persisted inside resume_context beside the canonical question. Key is stable
-// API; Params contain data only, never prose or instructions.
+// API; Params contain data only, never prose or instructions. Message says the call is a message
+// that leaves (gateway.MessageFields): Telegram, which reads the pause and not the record, then
+// answers it with "Invia". A card stored before the field existed is not one.
 type Presentation struct {
-	Key    string            `json:"key"`
-	Params map[string]string `json:"params"`
+	Key     string            `json:"key"`
+	Params  map[string]string `json:"params"`
+	Message bool              `json:"message,omitempty"`
 }
 
 // WithoutPresentation removes the card a model or a tool put in a resume context: only the runner

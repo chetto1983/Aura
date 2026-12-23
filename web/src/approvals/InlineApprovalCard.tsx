@@ -57,7 +57,7 @@ export function InlineApprovalCard({ isStreaming, ...props }: InlineApprovalCard
       {isTerminal(approval) ? (
         <ExpiredReceipt />
       ) : answer.outcome !== undefined ? (
-        <AnswerReceipt outcome={answer.outcome} given={answer.given} />
+        <AnswerReceipt approval={approval} outcome={answer.outcome} given={answer.given} />
       ) : (
         <ApprovalReply
           approval={approval}

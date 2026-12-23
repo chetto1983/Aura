@@ -88,7 +88,8 @@ func hasTerminal(calls []llm.ToolCall) bool {
 //     ask policy still gives one card; otherwise it offers once, and "always" for the subject the
 //     tool names (T12-C4), so no surface offers a free reply where a choice belongs;
 //   - the gateway source is the gateway's reading (D7): a call a grant answers, and one the
-//     production profile refuses, are not needed.
+//     production profile refuses, are not needed. On dev and local_trusted it asks about a message
+//     that leaves, and nothing else.
 //
 // A review error is not an approval either: its dispatch would deny or refuse it, so it is
 // refused here with the error's own words, which carry the reason the model can act on (a
@@ -149,6 +150,7 @@ func (a *LlmAgent) withholdForApproval(ctx context.Context, call llm.ToolCall, i
 		}
 	case review.Needed && !own.Needed:
 		approval.Source, approval.ExecuteArgs, approval.Presentation = approvalSourceGateway, raw, review.Presentation
+		approval.MessageFields = review.MessageFields
 		if carder, ok := tool.(tools.GatewayCardReviewer); ok {
 			shown, err := carder.GatewayCard(reviewCtx, raw)
 			if err != nil {

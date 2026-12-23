@@ -18,7 +18,8 @@ import (
 
 // Review is the gateway's answer to "does this call need the operator?". When Needed, it
 // carries the card: the question, its presentation and the scope options the operator
-// chooses from, and the subject a session or always answer is keyed on.
+// chooses from, and the subject a session or always answer is keyed on. MessageFields is what the
+// operator may correct before the call is sent (MessageFields).
 //
 // Denied reports that Decide would refuse the call at its dispatch, so a tool's own review
 // never parks a call that could not run (L4).
@@ -29,6 +30,7 @@ type Review struct {
 	Presentation               approvaltext.Presentation
 	Options                    []ScopeOption
 	SubjectTool, SubjectAction string
+	MessageFields              []string
 }
 
 // needKind is what the decide-only reading concluded, one value per exit of Decide's order.
@@ -107,7 +109,7 @@ func (g *Gateway) needFor(ctx context.Context, spec tools.Spec, rawArgs json.Raw
 }
 
 // gatedNeed is step 7 of Decide's order for a call the tier or an ask policy gates.
-// Both callers of needFor return on a profile that is not Strict, so here !GrantsApply is
+// Neither caller reads needFor on a profile that is not Strict, so here !GrantsApply is
 // server_production: the profile that trusts no approver.
 func (g *Gateway) gatedNeed(ctx context.Context, rawArgs json.RawMessage, key ReservationKey, n *need) {
 	if !GrantsApply(g.profile) {
@@ -155,19 +157,26 @@ var errInvalidCard = errors.New("gateway: the approval card for this call is not
 
 // Review reports whether the call needs the operator and, if so, the card to park it with.
 // It reserves nothing and records nothing; the call's dispatch decides again after the
-// accept. A send the message review owns is never the gateway's card. The card shows every
+// accept. On a profile that is not Strict only a message needs one (messageNeed). A send the
+// message review owns is never the gateway's card. The card shows every
 // argument's value, a writeOnly one masked (renderCardArgs); what runs is pinned by the stored
 // fingerprint. The describer is asked only for a call that needs the operator. Its error, like
 // errInvalidCard for a call whose card would not be valid, parks nothing: the caller refuses the
 // call with the error's text, and the call is never dispatched.
 func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessage, key ReservationKey, describer tools.ApprovalDescriber) (Review, error) {
-	if g == nil || !g.profile.Strict() {
+	if g == nil {
 		return Review{}, nil
 	}
 	if _, outbound := messagedrafts.TrustedOutboundTarget(spec); outbound {
 		return Review{Tier: classify(spec, raw)}, nil
 	}
-	n := g.needFor(ctx, spec, raw, key, readConsent(ctx, spec, raw).covers())
+	consented := readConsent(ctx, spec, raw).covers()
+	var n need
+	if g.profile.Strict() {
+		n = g.needFor(ctx, spec, raw, key, consented)
+	} else {
+		n = messageNeed(ctx, spec, raw, key, consented)
+	}
 	if n.kind != needApproval {
 		return Review{Tier: n.tier, Denied: n.kind.refused()}, nil
 	}
@@ -182,6 +191,8 @@ func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessa
 	card := approvaltext.Presentation{Key: approvaltext.GatewayKey, Params: map[string]string{
 		"tool": n.spec.Name, "risk": string(n.tier), "args": args.Text,
 	}}
+	fields := MessageFields(spec, raw)
+	card.Message = fields != nil
 	if args.OmittedChars > 0 {
 		card.Params["omitted"] = strconv.Itoa(args.OmittedChars)
 	}
@@ -194,13 +205,18 @@ func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessa
 	if !approvaltext.Valid(card) {
 		return Review{Tier: n.tier}, errInvalidCard
 	}
+	options := scopeOptions(n.subject, n.policy)
+	if !GrantsApply(g.profile) {
+		options = options[:1] // RecordGrant keeps nothing longer than once here
+	}
 	return Review{
 		Needed:        true,
 		Tier:          n.tier,
 		Question:      gatewayApprovalQuestion(n.spec, n.tier, args),
 		Presentation:  card,
-		Options:       scopeOptions(n.subject, n.policy),
+		Options:       options,
 		SubjectTool:   n.subject.Tool,
 		SubjectAction: n.subject.Action,
+		MessageFields: fields,
 	}, nil
 }

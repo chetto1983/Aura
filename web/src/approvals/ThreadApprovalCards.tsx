@@ -8,7 +8,7 @@ import type { ThreadApprovalGroup } from './approvalGroup';
 import { InlineApprovalCard } from './InlineApprovalCard';
 import { groupLeadId } from './leadCard';
 import { MessageDraftCard } from './MessageDraftCard';
-import { isTerminal } from './approvalState';
+import { decidedWords, isTerminal } from './approvalState';
 import type { Approval } from './useApprovals';
 import type { ApprovalResolution, ApprovalResolutionAttempt } from './useThreadApprovals';
 import type { ThreadMessageDrafts } from './useThreadMessageDrafts';
@@ -53,11 +53,12 @@ export function ThreadApprovalCards({
   const streaming = isStreaming !== undefined ? { isStreaming } : {};
 
   function handleResolved(resolution: ApprovalResolution) {
+    const { approval, action } = resolution;
     const key =
-      resolution.action === 'accept'
-        ? 'approval.card.answered'
-        : resolution.action === 'decline'
-          ? 'approval.card.declined'
+      action === 'accept'
+        ? decidedWords(approval, 'approved', 'approval.card.answered')
+        : action === 'decline'
+          ? decidedWords(approval, 'declined', 'approval.card.declined')
           : 'approval.card.cancelled';
     setAnnouncement((last) => ({ id: last.id + 1, text: t(key) }));
     void onResolved?.(resolution);

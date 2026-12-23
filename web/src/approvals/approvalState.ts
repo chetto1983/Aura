@@ -22,6 +22,16 @@ export function isDestructiveApproval(approval: Pick<Approval, 'presentation'>):
   return approval.presentation?.params.risk === 'destructive';
 }
 
+/** The words for how an approval was decided: a message was sent or not, any other keeps its own. */
+export function decidedWords(
+  approval: Pick<Approval, 'message'>,
+  state: 'approved' | 'declined',
+  otherwise: string,
+): string {
+  if (approval.message === undefined) return otherwise;
+  return state === 'approved' ? 'approval.message.sent' : 'approval.message.notSent';
+}
+
 /** One rendered choice: the label the operator reads, the value the server records. */
 export interface ApprovalOption {
   readonly label: string;

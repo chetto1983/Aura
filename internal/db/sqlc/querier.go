@@ -658,6 +658,9 @@ type Querier interface {
 	ListToolApprovalCalls(ctx context.Context, arg ListToolApprovalCallsParams) ([]ListToolApprovalCallsRow, error)
 	// The words a pending card's history row will read, for Da decidere: by pause token, the token of
 	// its approvals item. RLS scopes the table too; the identity filter is the explicit predicate on top.
+	// subject is the start of the first field the person may change, never a writeOnly one or a recipient.
+	// It is cut here because the list is polled and a body can be hundreds of kilobytes; 500 characters
+	// leave the 120 the line shows after its spaces are folded.
 	ListToolApprovalTitles(ctx context.Context, arg ListToolApprovalTitlesParams) ([]ListToolApprovalTitlesRow, error)
 	ListToolApprovalsOfTurn(ctx context.Context, arg ListToolApprovalsOfTurnParams) ([]AuraToolApprovals, error)
 	ListToolInvocationsByConversation(ctx context.Context, conversationID pgtype.UUID) ([]AuraToolInvocations, error)

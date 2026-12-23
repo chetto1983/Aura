@@ -73,9 +73,7 @@ func schemaJSON(t *sdkmcp.Tool) json.RawMessage {
 func (b *bridgedTool) refreshSpec(t *sdkmcp.Tool) {
 	params, summary, description := specFieldsFromToolDef(t, b.policy)
 	spec := b.Spec()
-	oldMutating := spec.Mutating
-	oldDestructive := spec.Destructive
-	oldRecipientFields := spec.RecipientFields
+	old := spec
 	oldRequired := requiredArgNames(spec.Parameters)
 	spec.Summary = summary
 	spec.Description = description + browserOpenRule(b.policy, b.name, spec.Name)
@@ -89,29 +87,23 @@ func (b *bridgedTool) refreshSpec(t *sdkmcp.Tool) {
 	// reported by warnIfDeferralWouldFlip on the reconnect path, never applied.
 	spec.Deferred = b.policy.deferredTool(b.name)
 	spec.Mutating, spec.Destructive = mcpToolRisk(b.policy, t)
-	spec.RecipientFields = recipientFields(t, spec.Destructive)
+	declareArguments(&spec, t)
 	applyMCPOperationMetadata(&spec)
-	if oldMutating != spec.Mutating {
+	if old.Mutating != spec.Mutating {
 		slog.Warn("mcp tool mutating flag changed on reconnect",
 			"tool", spec.Name,
-			"old_mutating", oldMutating,
+			"old_mutating", old.Mutating,
 			"new_mutating", spec.Mutating,
 		)
 	}
-	if oldDestructive != spec.Destructive {
+	if old.Destructive != spec.Destructive {
 		slog.Warn("mcp tool destructive flag changed on reconnect",
 			"tool", spec.Name,
-			"old_destructive", oldDestructive,
+			"old_destructive", old.Destructive,
 			"new_destructive", spec.Destructive,
 		)
 	}
-	if !slices.Equal(oldRecipientFields, spec.RecipientFields) {
-		slog.Warn("mcp tool recipient fields changed on reconnect",
-			"tool", spec.Name,
-			"old_recipient_fields", strings.Join(oldRecipientFields, ","),
-			"new_recipient_fields", strings.Join(spec.RecipientFields, ","),
-		)
-	}
+	warnDeclarationsChanged(old, spec)
 	if newRequired := requiredArgNames(params); !slices.Equal(oldRequired, newRequired) {
 		slog.Warn("mcp tool required args changed on reconnect",
 			"tool", spec.Name,
@@ -181,9 +173,9 @@ func specFromToolDefWithPolicy(namespace string, t *sdkmcp.Tool, policy bridgePo
 		TrustedRecipeSource: policy.recipeSource,
 		TrustedRecipeTool:   t.Name,
 		MCPServer:           namespace,
-		RecipientFields:     recipientFields(t, destructive),
 		Title:               declaredTitle(t),
 	}
+	declareArguments(&spec, t)
 	applyMCPOperationMetadata(&spec)
 	return spec
 }
@@ -195,36 +187,6 @@ func declaredTitle(t *sdkmcp.Tool) string {
 		return t.Title
 	}
 	return t.Annotations.Title
-}
-
-const recipientFieldsMetaKey = "recipient_fields"
-
-// recipientFields are the argument fields a tool declares, in _meta.recipient_fields, as naming
-// the people it sends to (docs/superpowers/specs/2026-12-03-gofer-send-recipients-design.md). Only
-// a Destructive tool's declaration is kept: fields never make a tool outbound on their own. A value
-// that is not a non-empty list of non-blank strings declares nothing, all or nothing, so the tool
-// stays Destructive with recipients no consent can bind, like any undeclared server's.
-func recipientFields(t *sdkmcp.Tool, destructive bool) []string {
-	value, declared := t.Meta[recipientFieldsMetaKey]
-	if !declared || !destructive {
-		return nil
-	}
-	list, _ := value.([]any)
-	fields := make([]string, 0, len(list))
-	for _, item := range list {
-		field, _ := item.(string)
-		if strings.TrimSpace(field) == "" {
-			fields = nil
-			break
-		}
-		fields = append(fields, field)
-	}
-	if len(fields) == 0 {
-		slog.Warn("mcp tool recipient_fields is not a list of field names; the tool's recipients stay unbound",
-			"tool", t.Name, "recipient_fields", utf8cut.ValidPrefix(fmt.Sprint(value), maxMCPArgDescBytes))
-		return nil
-	}
-	return fields
 }
 
 func applyMCPOperationMetadata(spec *tools.Spec) {

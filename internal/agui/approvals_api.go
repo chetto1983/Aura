@@ -202,6 +202,17 @@ type approvalItem struct {
 	// sanitized as the activity read sanitizes them; writeOnly recipients were masked at park time.
 	Title      string `json:"title,omitempty"`
 	Recipients string `json:"recipients,omitempty"`
+	// Message is set when the parked call is a message that leaves (gateway.MessageFields).
+	Message *approvalMessage `json:"message,omitempty"`
+}
+
+// approvalMessage is what the card of a message needs beyond its values: the arguments the operator
+// may correct, an empty list when there are none, and the start of the first, which tells its closed
+// line from another's. The subject is a value the gateway's card shows, so it is not sanitized
+// (gatewayCard).
+type approvalMessage struct {
+	Fields  []string `json:"fields"`
+	Subject string   `json:"subject"`
 }
 
 // handleListApprovals returns ListPendingAll(ctx, limit) projected to JSON — the
@@ -250,6 +261,9 @@ func (s *Server) handleListApprovals(w http.ResponseWriter, r *http.Request) {
 			item.ToolCallID = p.ToolCallID
 			heading := headings[p.Token]
 			item.Title, item.Recipients = SanitizeString(heading.Title), SanitizeString(heading.Recipients)
+			if heading.MessageFields != nil {
+				item.Message = &approvalMessage{Fields: heading.MessageFields, Subject: heading.Subject}
+			}
 		}
 		items = append(items, item)
 	}

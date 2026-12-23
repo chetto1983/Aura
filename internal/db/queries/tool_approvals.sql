@@ -2,8 +2,8 @@
 INSERT INTO aura.tool_approvals (
     identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name,
     source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action,
-    title, recipients
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17);
+    title, recipients, message_fields
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18);
 
 -- name: DecideToolApproval :one
 -- The one-shot decision of a parked call: only a pending record moves, so a second resolve
@@ -86,7 +86,12 @@ WHERE id = @id
 -- name: ListToolApprovalTitles :many
 -- The words a pending card's history row will read, for Da decidere: by pause token, the token of
 -- its approvals item. RLS scopes the table too; the identity filter is the explicit predicate on top.
-SELECT pause_token, title, recipients FROM aura.tool_approvals
+-- subject is the start of the first field the person may change, never a writeOnly one or a recipient.
+-- It is cut here because the list is polled and a body can be hundreds of kilobytes; 500 characters
+-- leave the 120 the line shows after its spaces are folded.
+SELECT pause_token, title, recipients, message_fields,
+       COALESCE(left(execute_args ->> message_fields[1], 500), '')::text AS subject
+FROM aura.tool_approvals
 WHERE identity_id = @identity_id
   AND pause_token = ANY(@pause_tokens::uuid[]);
 

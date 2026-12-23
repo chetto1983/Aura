@@ -48,7 +48,7 @@ interface AnswersProps {
 
 /**
  * An approval's answers, as the server offers them: gateway scopes are "once" in one click with
- * the longer ones in a menu; anything else is an ApprovalReply.
+ * the longer ones in a menu; anything else is an ApprovalReply. For a message, once is Send.
  */
 export function ApprovalAnswers({ approval, answer, armed = true }: AnswersProps) {
   const { t } = useTranslation();
@@ -72,28 +72,29 @@ export function ApprovalAnswers({ approval, answer, armed = true }: AnswersProps
   const locked = answer.busy || !armed;
   const variant = isDestructiveApproval(approval) ? 'destructive' : 'default';
   const longer = options.filter((option) => option !== once);
-  const approve = (option: ApprovalOption) => {
-    answer.submit('accept', option.value, scopeLabel(option));
+  const onceLabel = approval.message === undefined ? scopeLabel(once) : t('approval.message.send');
+  const approve = (option: ApprovalOption, label: string) => {
+    answer.submit('accept', option.value, label);
   };
   return (
     <>
       <FailedAnswer error={answer.error} />
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <DeclineButton answer={answer} disabled={locked} />
+        <DeclineButton approval={approval} answer={answer} disabled={locked} />
         <span className="flex">
           <Button
             type="button"
             variant={variant}
             disabled={locked}
             onClick={() => {
-              approve(once);
+              approve(once, onceLabel);
             }}
             className={cn(
               'rounded-full text-[0.8125rem] focus-visible:z-10',
               longer.length > 0 && 'rounded-e-none',
             )}
           >
-            {scopeLabel(once)}
+            {onceLabel}
           </Button>
           {longer.length > 0 ? (
             <DropdownMenu>
@@ -118,7 +119,7 @@ export function ApprovalAnswers({ approval, answer, armed = true }: AnswersProps
                     key={option.value}
                     disabled={locked}
                     onSelect={() => {
-                      approve(option);
+                      approve(option, scopeLabel(option));
                     }}
                     className="min-h-11 wrap-anywhere"
                   >
@@ -208,7 +209,7 @@ export function ApprovalReply({
       <FailedAnswer error={answer.error} />
       <QuestionFooter>
         <div className="flex flex-wrap items-center gap-2">
-          <DeclineButton answer={answer} disabled={locked} />
+          <DeclineButton approval={approval} answer={answer} disabled={locked} />
           {cancel}
         </div>
         <Button
@@ -226,11 +227,12 @@ export function ApprovalReply({
 }
 
 interface DeclineButtonProps {
+  readonly approval: Approval;
   readonly answer: ApprovalAnswer;
   readonly disabled: boolean;
 }
 
-function DeclineButton({ answer, disabled }: DeclineButtonProps) {
+function DeclineButton({ approval, answer, disabled }: DeclineButtonProps) {
   const { t } = useTranslation();
   return (
     <Button
@@ -242,7 +244,7 @@ function DeclineButton({ answer, disabled }: DeclineButtonProps) {
       }}
       className="text-[0.8125rem] text-text-muted hover:text-text"
     >
-      {t('approval.card.decline')}
+      {t(approval.message === undefined ? 'approval.card.decline' : 'approval.message.decline')}
     </Button>
   );
 }

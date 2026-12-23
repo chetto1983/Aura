@@ -62,8 +62,8 @@ type GrantRequest struct {
 	Scope                                                       ApprovalScope
 }
 
-// GrantsApply reports whether a profile records and reads session and always grants. Gateway
-// approvals exist only under single_user_hardened: dev and local_trusted gate nothing, and
+// GrantsApply reports whether a profile records and reads session and always grants. Only
+// single_user_hardened does: dev and local_trusted ask about a message alone, each time, and
 // server_production refuses every gated call before a grant is read (WR-01).
 func GrantsApply(profile config.RuntimeProfile) bool {
 	return profile == config.ProfileSingleUserHardened

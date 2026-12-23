@@ -124,21 +124,25 @@ func (h *hitl) prompt(ctx context.Context, bot botSender, chatID int64, convID s
 	switch p.Kind {
 	case "approval":
 		question, whole := localizedApprovalQuestion(p)
-		if !whole {
+		markup := approvalMarkup(p.Token)
+		switch {
+		case !whole:
 			// Telegram cut the card to fit one message, so it offers no accept: nobody can
 			// approve what they cannot see. The card says the cockpit shows it whole.
-			return h.send(bot, to, question, &tele.ReplyMarkup{InlineKeyboard: [][]tele.InlineButton{approvalDecisionRow(p.Token)[1:]}})
+			markup.InlineKeyboard = [][]tele.InlineButton{approvalDecisionRow(p.Token)[1:]}
+		case len(decodeOptions(p.Options)) > 0:
+			// An approval that carries options is one the gateway attached approval SCOPES to
+			// (amendment #127): the operator picks how long their yes lasts, not merely whether
+			// it is a yes. Without this branch the fixed Sì/No keyboard answered with an empty
+			// content, which the gateway resolves to the narrowest scope — correct, but it
+			// silently withheld a choice the operator had been offered. A bare approval keeps
+			// the fixed keyboard.
+			markup = approvalScopeMarkup(p.Token, p.Options)
 		}
-		// An approval that carries options is one the gateway attached approval SCOPES to
-		// (amendment #127): the operator picks how long their yes lasts, not merely whether
-		// it is a yes. Without this branch the fixed Sì/No keyboard answered with an empty
-		// content, which the gateway resolves to the narrowest scope — correct, but it
-		// silently withheld a choice the operator had been offered. A bare approval keeps
-		// the fixed keyboard.
-		if len(decodeOptions(p.Options)) > 0 {
-			return h.send(bot, to, question, approvalScopeMarkup(p.Token, p.Options))
+		if card, ok := approvaltext.FromContext(p.ResumeContext); ok && card.Message {
+			sayMessageWords(markup)
 		}
-		return h.send(bot, to, question, approvalMarkup(p.Token))
+		return h.send(bot, to, question, markup)
 	case "choice":
 		return h.send(bot, to, p.Question, choiceMarkup(p.Token, p.Options))
 	default: // clarification (free-text): force the client into a reply
@@ -342,6 +346,25 @@ func approvalScopeMarkup(token string, raw json.RawMessage) *tele.ReplyMarkup {
 		Unique: callbackUnique, Text: "Rifiuta", Data: callbackData(token, askuser.ActionDecline, ""),
 	}})
 	return mk
+}
+
+// messageWords are the buttons of a message that leaves, by the words any other approval has. The
+// longer scopes keep theirs: they are about the tool, not about this message.
+var messageWords = map[string]string{
+	"Approva":            "Invia",
+	scopeGrammar["once"]: "Invia",
+	"Rifiuta":            "Non inviare",
+}
+
+// sayMessageWords rewords an approval keyboard for a message; what each button answers is the same.
+func sayMessageWords(markup *tele.ReplyMarkup) {
+	for _, row := range markup.InlineKeyboard {
+		for i := range row {
+			if word, ok := messageWords[row[i].Text]; ok {
+				row[i].Text = word
+			}
+		}
+	}
 }
 
 // scopeGrammar is this channel's copy for the gateway's approval scopes. The gateway ships

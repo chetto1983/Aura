@@ -101,8 +101,8 @@ const insertToolApproval = `-- name: InsertToolApproval :exec
 INSERT INTO aura.tool_approvals (
     identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name,
     source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action,
-    title, recipients
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+    title, recipients, message_fields
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
 `
 
 type InsertToolApprovalParams struct {
@@ -123,6 +123,7 @@ type InsertToolApprovalParams struct {
 	GrantAction        string      `json:"grant_action"`
 	Title              string      `json:"title"`
 	Recipients         string      `json:"recipients"`
+	MessageFields      []string    `json:"message_fields"`
 }
 
 func (q *Queries) InsertToolApproval(ctx context.Context, arg InsertToolApprovalParams) error {
@@ -144,6 +145,7 @@ func (q *Queries) InsertToolApproval(ctx context.Context, arg InsertToolApproval
 		arg.GrantAction,
 		arg.Title,
 		arg.Recipients,
+		arg.MessageFields,
 	)
 	return err
 }
@@ -439,7 +441,9 @@ func (q *Queries) ListToolApprovalCalls(ctx context.Context, arg ListToolApprova
 }
 
 const listToolApprovalTitles = `-- name: ListToolApprovalTitles :many
-SELECT pause_token, title, recipients FROM aura.tool_approvals
+SELECT pause_token, title, recipients, message_fields,
+       COALESCE(left(execute_args ->> message_fields[1], 500), '')::text AS subject
+FROM aura.tool_approvals
 WHERE identity_id = $1
   AND pause_token = ANY($2::uuid[])
 `
@@ -450,13 +454,18 @@ type ListToolApprovalTitlesParams struct {
 }
 
 type ListToolApprovalTitlesRow struct {
-	PauseToken pgtype.UUID `json:"pause_token"`
-	Title      string      `json:"title"`
-	Recipients string      `json:"recipients"`
+	PauseToken    pgtype.UUID `json:"pause_token"`
+	Title         string      `json:"title"`
+	Recipients    string      `json:"recipients"`
+	MessageFields []string    `json:"message_fields"`
+	Subject       string      `json:"subject"`
 }
 
 // The words a pending card's history row will read, for Da decidere: by pause token, the token of
 // its approvals item. RLS scopes the table too; the identity filter is the explicit predicate on top.
+// subject is the start of the first field the person may change, never a writeOnly one or a recipient.
+// It is cut here because the list is polled and a body can be hundreds of kilobytes; 500 characters
+// leave the 120 the line shows after its spaces are folded.
 func (q *Queries) ListToolApprovalTitles(ctx context.Context, arg ListToolApprovalTitlesParams) ([]ListToolApprovalTitlesRow, error) {
 	rows, err := q.db.Query(ctx, listToolApprovalTitles, arg.IdentityID, arg.PauseTokens)
 	if err != nil {
@@ -466,7 +475,13 @@ func (q *Queries) ListToolApprovalTitles(ctx context.Context, arg ListToolApprov
 	items := []ListToolApprovalTitlesRow{}
 	for rows.Next() {
 		var i ListToolApprovalTitlesRow
-		if err := rows.Scan(&i.PauseToken, &i.Title, &i.Recipients); err != nil {
+		if err := rows.Scan(
+			&i.PauseToken,
+			&i.Title,
+			&i.Recipients,
+			&i.MessageFields,
+			&i.Subject,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
