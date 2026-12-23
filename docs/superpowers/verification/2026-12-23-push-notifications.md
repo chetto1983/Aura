@@ -58,8 +58,11 @@ memory tools came back at the next renewal of their access, at 13:50:23.
 has its own worker and its own push subscription, and the browser's permission is the address's. The operator had
 turned Gofer's notifications on in its settings on 2026-12-21 (they are off by default). Once Aura's notices gave
 the address the permission, opening Posta on the phone subscribed it too (14:04:32), and new mail showed with
-sender and subject. Aura's sign-out did not stop that. It now drops every subscription of the address (tests
-only: not yet run on the phone).
+sender and subject. Aura's sign-out did not stop that. It now drops every subscription of the address.
+Checked on the phone with `aura:edge` at `9d915b676`: signed out at 15:58:09, Aura's device row was gone nine
+seconds later. Gofer's row stayed until its next push: a `[aura-misura]` mail sent at 15:59 was refused by the
+push service, and by 15:59:35 Gofer had dropped the row. The operator signed in again and the phone registered
+anew at 16:02:16.
 
 ## Gates
 
@@ -79,4 +82,5 @@ only: not yet run on the phone).
 - A notice already shown is not withdrawn when its card is answered elsewhere: that is part 2.
 
 **Cards the agent decided:** the deletion of its own test mail (message 3711, twice: the first try failed because
-Gofer was being restarted), and the test questions. The operator approved the test mail on the phone.
+Gofer was being restarted), the test questions, and the mail "[aura-misura] uscita dal telefono" to the
+operator's own address. The operator approved the first test mail on the phone.
