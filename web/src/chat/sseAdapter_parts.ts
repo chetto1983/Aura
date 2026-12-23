@@ -1,4 +1,5 @@
 import type { ThreadMessageLike } from '@assistant-ui/react';
+import { isSentEdits, type SentEdit } from '../approvals/sentEdits';
 import type { AguiFrame, ChatPart, ReasoningPart, TextPart, ToolPart } from './sseAdapter_frames';
 import type { BudgetLimit, TurnUsage } from './sseAdapter_usage';
 
@@ -100,6 +101,16 @@ export function isToolOutcome(
     typeof v.tool_call_id === 'string' &&
     (v.outcome === 'error' || v.outcome === 'refused' || v.outcome === 'held')
   );
+}
+
+/** The `aura.tool_edits` CUSTOM payload: what the person changed in the message the call named by
+ *  `tool_call_id` sends. It comes right behind the call's arguments, before the send ends. */
+export function isToolEdits(
+  value: unknown,
+): value is { readonly tool_call_id: string; readonly edits: readonly SentEdit[] } {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as { readonly tool_call_id?: unknown; readonly edits?: unknown };
+  return typeof v.tool_call_id === 'string' && isSentEdits(v.edits);
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { SentEdit } from '../approvals/sentEdits';
 import type { DisplayPayload } from './displays/types';
 import type { McpViewDescriptor } from './mcpapps/hostProtocol';
 
@@ -157,6 +158,8 @@ export interface ToolPart {
   readonly awaitingInput?: boolean;
   /** Replay only: the call was parked for the operator's approval, whatever its state since. */
   readonly parked?: boolean;
+  /** What the person changed in the message this call sent: CUSTOM/aura.tool_edits live. */
+  readonly edits?: readonly SentEdit[];
   /** The call did not succeed: CUSTOM/aura.tool_outcome live, the snapshot's isError on replay. */
   readonly isError?: boolean;
   /** The call was refused, a decision rather than a fault. A refused call is also isError. */
@@ -205,6 +208,7 @@ export interface SnapshotToolCall {
   readonly mcpView?: unknown;
   readonly awaitingInput?: unknown;
   readonly parked?: unknown;
+  readonly edits?: unknown;
 }
 
 export interface SnapshotMessage {

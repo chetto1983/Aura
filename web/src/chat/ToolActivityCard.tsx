@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { ToolCallMessagePartStatus } from '@assistant-ui/react';
+import { sentArgs, type SentEdit } from '../approvals/sentEdits';
 import { DisplayRouter } from './displays/DisplayRouter';
 import { McpViewFrame } from './mcpapps/McpViewFrame';
 import type { McpViewDescriptor } from './mcpapps/hostProtocol';
@@ -38,6 +39,8 @@ export interface ToolActivityCardProps {
   readonly awaitingInput?: boolean;
   /** The person answered this question, and the history has not brought the answer yet. */
   readonly answered?: boolean;
+  /** What the person changed in the message this call sent. */
+  readonly edits?: readonly SentEdit[];
   readonly partStatus?: ToolCallMessagePartStatus;
   /** Epoch-ms when the tool call started (AG-UI TOOL_CALL_START). Optional. */
   readonly startedAt?: number;
@@ -52,7 +55,7 @@ export interface ToolActivityCardProps {
 
 export function ToolActivityCard({
   toolName,
-  argsText,
+  argsText: calledWith,
   result,
   isError,
   refused,
@@ -60,6 +63,7 @@ export function ToolActivityCard({
   outcomeUnknown,
   awaitingInput,
   answered,
+  edits,
   partStatus,
   startedAt,
   finishedAt,
@@ -70,6 +74,8 @@ export function ToolActivityCard({
   const { t } = useTranslation();
   const [open, toggle] = useWorkOpen(openKey);
   const label = useToolLabel()(toolName);
+  const argsText =
+    edits === undefined || calledWith === undefined ? calledWith : sentArgs(calledWith, edits);
   const status = toolStatus({
     result,
     isError,
@@ -87,10 +93,11 @@ export function ToolActivityCard({
     finishedAt,
     running,
   );
-  // Result meta appears only on a success (§3.1 — absent while running).
-  const meta = status === 'done' ? resultMeta(display, result) : null;
+  // Result meta appears only on a success (§3.1 — absent while running), and gives way to the word
+  // that a message was corrected: a phone's row has no room for both and whom it went to.
+  const meta = status === 'done' && edits === undefined ? resultMeta(display, result) : null;
 
-  let metaText: string | null = null;
+  let metaText = edits === undefined ? null : t('approval.edit.edited');
   if (meta !== null) {
     metaText =
       meta.text ??
@@ -105,6 +112,7 @@ export function ToolActivityCard({
   const trailing = (
     <>
       <span className={quiet ? 'sr-only' : tone}>{word}</span>
+      {metaText !== null && !quiet ? <span aria-hidden="true">·</span> : null}
       {metaText !== null ? <span data-testid="tool-meta">{metaText}</span> : null}
       {metaText !== null && elapsed !== null ? <span aria-hidden="true">·</span> : null}
       {elapsed !== null ? (
@@ -139,6 +147,7 @@ export function ToolActivityCard({
       {status === 'interrupted' ? (
         <p className="px-3 pt-2 text-xs text-text-muted">{t('chat.tool.interruptedDetail')}</p>
       ) : null}
+      {edits !== undefined ? <SentEdits edits={edits} /> : null}
       {display !== undefined ? (
         <div className="p-2">
           <DisplayRouter
@@ -158,5 +167,30 @@ export function ToolActivityCard({
         </div>
       ) : null}
     </WorkRow>
+  );
+}
+
+/** The texts the person changed, as they accepted them. */
+function SentEdits({ edits }: { readonly edits: readonly SentEdit[] }) {
+  const { t } = useTranslation();
+  return (
+    <dl className="flex max-h-80 flex-col gap-2 overflow-y-auto px-3 pt-2 text-[0.8125rem] leading-snug">
+      {edits.map(({ name, value, omittedChars = 0 }) => (
+        <div key={name}>
+          <dt className="text-text-muted">
+            {name}
+            <span className="ms-2 text-xs text-accent-text">{t('approval.edit.edited')}</span>
+          </dt>
+          <dd className="whitespace-pre-wrap wrap-anywhere">
+            {value}
+            {omittedChars > 0 ? (
+              <p className="text-text-muted">
+                {t('approval.question.omitted', { count: omittedChars })}
+              </p>
+            ) : null}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }

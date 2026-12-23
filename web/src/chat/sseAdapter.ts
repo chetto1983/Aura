@@ -8,6 +8,7 @@ import {
   discardText,
   ensureText,
   isDiscardNotice,
+  isToolEdits,
   isToolOutcome,
   ensureTool,
   frameTimestamp,
@@ -43,6 +44,7 @@ import type { GarageDocumentScope } from './composer/garageMentions';
 //   TOOL_CALL_START(name)/ARGS/END/RESULT  → a { type: "tool-call" } part (raw result)
 //   CUSTOM aura.tool_outcome               → isError (+ refused) on that tool part; held alone
 //                                            for a call that never ran
+//   CUSTOM aura.tool_edits                 → what the person changed in the message it sends
 //   STATE_DELTA { tool_call_id }           → a tool-result marker → tool part (Pitfall 2)
 //   STATE_DELTA { usage keys }             → footer usage (NOT a message part)
 //   RUN_FINISHED(success)                  → status: complete
@@ -317,6 +319,10 @@ export function reduceFrame(state: AssistantTurnState, frame: AguiFrame): Assist
             ? { ...part, held: true }
             : { ...part, isError: true, ...(outcome === 'refused' ? { refused: true } : {}) },
         );
+      }
+      if (frame.name === 'aura.tool_edits' && isToolEdits(frame.value)) {
+        const { tool_call_id: id, edits } = frame.value;
+        writeTool(state, { ...ensureTool(state, id, ''), edits });
       }
       // aura.steer (amendment #132, STEER-03) and aura.elicitation* (spec 2026-09-25) are
       // deliberately NOT handled here: they fall through to the default no-op below every

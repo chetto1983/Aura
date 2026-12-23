@@ -1,3 +1,4 @@
+import type { SentEdit } from '../approvals/sentEdits';
 import { messageBudgetLimit } from './budgetLimit';
 import { generationState } from './generation/generationState';
 import { messageInterruptedReason } from './interruptedRound';
@@ -32,6 +33,8 @@ export interface WorkPart {
   readonly awaitingInput?: boolean;
   /** Parked for an approval; a question waits without it. */
   readonly parked?: boolean;
+  /** What the person changed in the message the call sent. */
+  readonly edits?: readonly SentEdit[];
   /** A question the person answered, whose answer has not come back from the server. */
   readonly answered?: boolean;
   readonly display?: { readonly type?: string; readonly code?: { readonly cancelled?: boolean } };
@@ -147,8 +150,8 @@ function replaysInPlace(messages: readonly WorkMessage[]): ReadonlyMap<WorkPart,
       }
       // Named as it was asked: what the dedup guard answers has no name, and the accepted
       // arguments come back in another key order.
-      const { toolName = '', argsText = '' } = asked;
-      drawnAs.set(asked, { ...part, toolName, argsText });
+      const { toolName = '', argsText = '', edits = part.edits } = asked;
+      drawnAs.set(asked, { ...part, toolName, argsText, ...(edits && { edits }) });
       drawnAs.set(part, BLANK);
     }
   }

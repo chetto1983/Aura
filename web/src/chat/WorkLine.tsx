@@ -72,6 +72,7 @@ function WorkStepRow({ part, openKey, besideCalls }: WorkStepRowProps) {
       {...(part.outcomeUnknown === true ? { outcomeUnknown: true } : {})}
       {...(part.awaitingInput === true ? { awaitingInput: true } : {})}
       {...(part.answered === true ? { answered: true } : {})}
+      {...(part.edits !== undefined ? { edits: part.edits } : {})}
       {...(part.startedAt !== undefined ? { startedAt: part.startedAt } : {})}
       {...(part.finishedAt !== undefined ? { finishedAt: part.finishedAt } : {})}
       {...(display !== undefined ? { display } : {})}

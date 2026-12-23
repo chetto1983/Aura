@@ -1,4 +1,5 @@
 import { getJSON } from '../api/json';
+import type { SentEdit } from '../approvals/sentEdits';
 import type { SchedulerTask } from '../governance/governanceApi';
 
 export const ACTIVITY_PATH = '/api/activity';
@@ -30,6 +31,8 @@ export interface ActivityRow {
   /** What the card's length limit cut from details: characters and whole arguments. */
   readonly omittedChars?: number;
   readonly omittedArgs?: number;
+  /** What the person changed in the message before accepting it; details has the texts sent. */
+  readonly edits?: readonly SentEdit[];
   /** An accepted call whose tool then returned an error. */
   readonly failed?: boolean;
   readonly toolName?: string;

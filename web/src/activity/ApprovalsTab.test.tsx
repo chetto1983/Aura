@@ -105,6 +105,19 @@ describe('ApprovalsTab', () => {
     });
   });
 
+  it('says a message was corrected before it was sent, and shows the text that was', async () => {
+    const edits = [{ name: 'subject', value: 'Offerta 2' }];
+    const details = 'to: anna@x.test\nsubject: Offerta 2';
+    serve(snapshot({}, { approvals: [{ ...APPROVAL, scope: 'once', details, edits }] }));
+    renderPanel();
+    await openApprovals();
+    expect(
+      await screen.findByText('Approvata · solo questa volta · Modificato'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Dettagli' }));
+    expect(screen.getByText(/subject: Offerta 2/)).toBeInTheDocument();
+  });
+
   it('says a failed approved call failed', async () => {
     serve(snapshot({}, { approvals: [{ ...APPROVAL, scope: 'once', failed: true }] }));
     renderPanel();

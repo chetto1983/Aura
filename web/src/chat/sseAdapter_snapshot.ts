@@ -1,4 +1,5 @@
 import type { ThreadMessageLike } from '@assistant-ui/react';
+import { isSentEdits } from '../approvals/sentEdits';
 import { isDisplayPayload } from './displays/types';
 import { isMcpViewDescriptor } from './mcpapps/hostProtocol';
 import { isInterruptedReason } from './interruptedRound';
@@ -121,6 +122,7 @@ function toolCallsFromSnapshot(value: unknown): ToolPart[] {
       ...(isMcpViewDescriptor(call.mcpView) ? { mcpView: call.mcpView } : {}),
       ...(call.awaitingInput === true ? { awaitingInput: true } : {}),
       ...(call.parked === true ? { parked: true } : {}),
+      ...(isSentEdits(call.edits) ? { edits: call.edits } : {}),
     });
   }
   return parts;
