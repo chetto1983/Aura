@@ -163,7 +163,7 @@ func (p *identitySessionPool) open(ctx context.Context, owner string) (*MountedS
 		mcp.ReleaseSession(session)
 		return nil, nil, nil, err
 	}
-	if err := p.validate(advertised); err != nil {
+	if err := p.applyListing(advertised); err != nil {
 		_ = session.Close()
 		return nil, nil, nil, err
 	}
@@ -172,12 +172,16 @@ func (p *identitySessionPool) open(ctx context.Context, owner string) (*MountedS
 	return child, session, advertised, nil
 }
 
-func (p *identitySessionPool) validate(advertised []*sdkmcp.Tool) error {
+// applyListing accepts a new session's tools only when they are the mounted ones, and refreshes
+// the shared specs from them: a server replaced in place under a stateless protocol ends no session
+// and pushes no tools/list_changed, so this listing can be the only news of it (measured 2026-12-23).
+func (p *identitySessionPool) applyListing(advertised []*sdkmcp.Tool) error {
 	p.parent.mu.Lock()
 	defer p.parent.mu.Unlock()
 	if err := p.parent.validateToolSetLocked(advertised); err != nil {
 		return fmt.Errorf("identity-scoped session: %w", err)
 	}
+	p.parent.refreshSpecsLocked(advertised)
 	return nil
 }
 

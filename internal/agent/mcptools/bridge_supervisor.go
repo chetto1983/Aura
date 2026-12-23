@@ -429,13 +429,12 @@ func (s *MountedServer) refreshSpecsLocked(advertised []*sdkmcp.Tool) {
 	// carries the identical frozen policy (bridgeToolsWithPolicy scores it once),
 	// so any tracked tool answers for the mount.
 	for _, bt := range s.bridged {
-		warnIfDeferralWouldFlip(s.name, bt.policy, advertised)
+		warnIfDeferralWouldFlip(s.name, bt.policy, visibleTools(bt.policy.recipeSource, advertised))
 		break
 	}
 	changed := false
 	for _, t := range advertised {
-		if bt, ok := s.bridged[t.Name]; ok {
-			bt.refreshSpec(t)
+		if bt, ok := s.bridged[t.Name]; ok && bt.refreshSpec(t) {
 			changed = true
 		}
 	}
