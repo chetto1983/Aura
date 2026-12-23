@@ -107,11 +107,13 @@ export function AppShell() {
     requestComposerDraft,
     consumeComposerDraft,
   } = useComposerDraft(closeNav);
+  // The side panel's drawer can stay open over another page.
   const packPinsIntoComposer = useCallback(
     (text: string) => {
+      setSurface('chat');
       requestComposerDraft(text, true);
     },
-    [requestComposerDraft],
+    [requestComposerDraft, setSurface],
   );
   const { logoutPending, logout } = useLogoutSession();
   // The onboarding+provisioning wizard is a full-screen overlay (D-04), opened by an explicit

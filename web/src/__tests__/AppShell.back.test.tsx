@@ -15,7 +15,11 @@ import { mediaQueryList } from '../test/mediaQuery';
 // Back moves between the cockpit's pages: each thing a person does to change page adds one history
 // entry, whichever control they used.
 
-const me = vi.hoisted(() => ({ isAdmin: true, governance: vi.fn() }));
+const me = vi.hoisted(() => ({
+  isAdmin: true,
+  governance: vi.fn(),
+  packPins: undefined as ((text: string) => void) | undefined,
+}));
 
 vi.mock('../admin/useAdmin', () => ({
   useCapabilities: () => ({ isAdmin: me.isAdmin, isLoading: false }),
@@ -32,6 +36,16 @@ vi.mock('../conversations/useConversations', () => ({
 }));
 vi.mock('../approvals/ThreadApprovalCards', () => ({ ThreadApprovalCards: () => null }));
 vi.mock('../chat/RuntimeFooter', () => ({ RuntimeFooter: () => null }));
+// The real panel; the test only keeps hold of what its pins are packed through.
+vi.mock('../shell/useSidePanel', async (importActual) => {
+  const actual = await importActual<typeof import('../shell/useSidePanel')>();
+  return {
+    useSidePanel: (...args: Parameters<typeof actual.useSidePanel>) => {
+      me.packPins = args[3];
+      return actual.useSidePanel(...args);
+    },
+  };
+});
 vi.mock('../shell/BottomDock', () => ({ BottomDock: () => null }));
 vi.mock('../mail/PostaWorkspace', () => ({ PostaWorkspace: () => null }));
 vi.mock('../documents/DocumentsSurface', () => ({ default: () => null }));
@@ -279,6 +293,34 @@ describe('AppShell — Back returns to the page before', () => {
     expect(pushes()).toEqual(['PUSH /', 'PUSH /c/told?from=push']);
     await back(router);
     expect(page()).toBe('posta');
+  });
+
+  it('brings the chat forward for packed pins, in one entry, and adds none from the chat', async () => {
+    const { pushes } = cockpit('/c/before');
+    await screen.findByTestId('chat');
+    act(() => me.packPins?.('pinned'));
+    expect(pushes()).toEqual([]);
+    await tap('go posta');
+    await act(async () => {
+      me.packPins?.('pinned again');
+      await Promise.resolve();
+    });
+    expect(pushes()).toEqual(['PUSH /c/before', 'PUSH /c/before']);
+    expect(page()).toBe('chat');
+  });
+
+  it('follows a tapped notification into Documents', async () => {
+    const { pushes } = cockpit();
+    await act(async () => {
+      worker.dispatchEvent(
+        new MessageEvent('message', {
+          data: { type: 'aura:open', path: '/documents/library?q=a' },
+        }),
+      );
+      await Promise.resolve();
+    });
+    expect(pushes()).toEqual(['PUSH /documents/library?q=a']);
+    expect(page()).toBe('documents');
   });
 
   it('keeps the chat’s page on the first message of a new conversation', async () => {
