@@ -116,7 +116,7 @@ func TestRenderProfileBlockNamesTheDefaultChannelAndWhereToChangeIt(t *testing.T
 
 	for _, want := range []string{
 		"Default channel for reminders and scheduled results: telegram",
-		"Where reminders and scheduled results go is a setting, not a memory: when the operator states a rule for it, tell them to set it in the cockpit's Profile panel.",
+		"Where reminders and scheduled results go is a setting, not a memory: when the operator states a rule for it, tell them to set it in the cockpit, under Settings > Notifications.",
 	} {
 		if !strings.Contains(block, want) {
 			t.Errorf("block lacks %q:\n%s", want, block)

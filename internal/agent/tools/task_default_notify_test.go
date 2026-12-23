@@ -10,7 +10,7 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 )
 
-// fakeDefaults is the operator's default channel by identity, the Profile panel's setting.
+// fakeDefaults is the operator's default channel by identity, set under Settings > Notifications.
 type fakeDefaults map[string]string
 
 func (f fakeDefaults) DefaultNotify(_ context.Context, identityID string) string {
@@ -90,8 +90,8 @@ func TestNoDefaultStillAsksAndPointsToTheProfilePanel(t *testing.T) {
 		t.Fatalf("schedule: %v", err)
 	}
 	status, message := directiveStatus(t, res)
-	if status != "delivery_choice_required" || !strings.Contains(message, "Profile panel") {
-		t.Fatalf("directive = %q / %q, want the choice and the Profile panel", status, message)
+	if status != "delivery_choice_required" || !strings.Contains(message, "Settings > Notifications") {
+		t.Fatalf("directive = %q / %q, want the choice and where the default is set", status, message)
 	}
 	if store.created.Kind != "" {
 		t.Fatalf("persisted %+v before the operator chose", store.created)

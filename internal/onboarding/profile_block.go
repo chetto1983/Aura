@@ -22,7 +22,7 @@ import (
 const profileBlockTag = "operator_profile"
 
 const profileChannelRule = "Where reminders and scheduled results go is a setting, not a memory: " +
-	"when the operator states a rule for it, tell them to set it in the cockpit's Profile panel."
+	"when the operator states a rule for it, tell them to set it in the cockpit, under Settings > Notifications."
 
 // RenderProfileBlock renders the answers into the always-block, or "" when there is nothing
 // to say. Empty fields are omitted entirely: a line reading "Company: " teaches the model

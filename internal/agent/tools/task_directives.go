@@ -41,7 +41,7 @@ func taskNotifyChoiceRequiredResult() ToolResult {
 			{"label": "Telegram", "value": string(cron.RouteTelegram)},
 			{"label": "WhatsApp", "value": string(cron.RouteWhatsApp)},
 		},
-		Message: "No task was created. Call ask_user with kind=\"choice\", the question and options above. After the operator answers, call task action=\"schedule\" again with notify set to the selected option value, and tell them this choice can be saved as their default channel in the cockpit's Profile panel.",
+		Message: "No task was created. Call ask_user with kind=\"choice\", the question and options above. After the operator answers, call task action=\"schedule\" again with notify set to the selected option value, and tell them this choice can be saved as their default channel in the cockpit, under Settings > Notifications.",
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
