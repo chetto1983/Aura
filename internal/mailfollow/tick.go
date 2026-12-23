@@ -145,7 +145,7 @@ func (w *Watch) sweepAccount(ctx context.Context, identityID string, now time.Ti
 	messages, err := w.read(reading, a, now, rows, own)
 	if err == nil {
 		late, settled = w.settle(ctx, identityID, now, rows, messages, t)
-		err = w.anchored(reading, late)
+		late, err = w.anchored(reading, late)
 	}
 	switch {
 	// The run ending is not the account's failure.
@@ -154,9 +154,8 @@ func (w *Watch) sweepAccount(ctx context.Context, identityID string, now time.Ti
 	case err != nil:
 		// The class alone: an error's text may carry an address or a mail's words.
 		slog.Warn("mail follow-ups: an account could not be read", "class", errorClass(err), "provider", a.Provider)
-		return errors.Join(settled, w.unreadable(ctx, identityID, now, a, rows, t))
-	}
-	if slices.ContainsFunc(rows, func(f Follow) bool { return !f.FailingSince.IsZero() }) {
+		settled = errors.Join(settled, w.unreadable(ctx, identityID, now, a, rows, t))
+	case slices.ContainsFunc(rows, func(f Follow) bool { return !f.FailingSince.IsZero() }):
 		settled = errors.Join(settled, w.Store.ClearFailing(ctx, identityID, a.ID))
 	}
 	return errors.Join(settled, w.expire(ctx, identityID, late, t))

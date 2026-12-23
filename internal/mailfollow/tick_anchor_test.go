@@ -134,8 +134,8 @@ func TestTickTellsOnceThatAConversationIsGone(t *testing.T) {
 	}
 }
 
-// Whatever else read_message answers says nothing of the conversation: the deadline waits, and an
-// hour of it is an outage like any other.
+// Whatever else read_message answers says nothing of the conversation: its deadline waits, the others
+// of the account are told, and an hour of it is an outage like any other.
 func TestTickKeepsTheDeadlineWhenTheAnchorCannotBeRead(t *testing.T) {
 	answers := func(text string) func(*fakeGofer) {
 		return func(m *fakeGofer) {
@@ -157,8 +157,9 @@ func TestTickKeepsTheDeadlineWhenTheAnchorCannotBeRead(t *testing.T) {
 		w.Now = func() time.Time { return now }
 		spoil(mail)
 		out := tick(t, w)
-		first.FailingSince, second.FailingSince = tickNow, tickNow
-		if out.Notice != "" || store.rows[0] != first || store.rows[1] != second || !strings.HasSuffix(out.Summary, "unread=Gmail") {
+		first.FailingSince = tickNow
+		if out.Notice != "«due»: nessuna risposta da Ada Rossi entro mar 22 dic." || store.rows[0] != first ||
+			store.rows[1].State != StateExpired || !strings.HasSuffix(out.Summary, "unread=Gmail") {
 			t.Errorf("%s: %+v, rows %+v", name, out, store.rows)
 		}
 		now = tickNow.Add(time.Hour)
@@ -166,7 +167,7 @@ func TestTickKeepsTheDeadlineWhenTheAnchorCannotBeRead(t *testing.T) {
 			t.Errorf("%s: after an hour %q", name, got)
 		}
 		clear(mail.fail)
-		if got := tick(t, w).Notice; !strings.Contains(got, "«uno»: nessuna risposta") || !strings.Contains(got, "«due»: nessuna risposta") {
+		if got := tick(t, w).Notice; got != unanswered {
 			t.Errorf("%s: then %q", name, got)
 		}
 		if failing(store) != 0 {

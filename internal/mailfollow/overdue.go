@@ -18,16 +18,24 @@ type overdue struct {
 }
 
 // anchored finds where the anchor of each row is now. Gofer makes a thread id itself and moves
-// conversations to another, so silence under the old one proves nothing.
-func (w *Watch) anchored(ctx context.Context, rows []overdue) error {
-	for i := range rows {
-		m, err := anchorMessage(ctx, w.Mail, rows[i].Account, rows[i].AnchorID)
+// conversations to another, so silence under the old one proves nothing. It returns the rows it could
+// tell, for one message that cannot be read says nothing of the others.
+func (w *Watch) anchored(ctx context.Context, rows []overdue) ([]overdue, error) {
+	var found []overdue
+	var failed []error
+	for _, row := range rows {
+		m, err := anchorMessage(ctx, w.Mail, row.Account, row.AnchorID)
 		if err != nil && !errors.Is(err, gofermail.ErrNoMessage) {
-			return err
+			failed = append(failed, err)
+			if ctx.Err() != nil {
+				break
+			}
+			continue
 		}
-		rows[i].thread = m.ThreadID
+		row.thread = m.ThreadID
+		found = append(found, row)
 	}
-	return nil
+	return found, errors.Join(failed...)
 }
 
 // expire tells the deadlines of rows whose conversation is where it was. One that moved is read in its
