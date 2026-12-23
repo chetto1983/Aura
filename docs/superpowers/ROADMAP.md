@@ -94,6 +94,11 @@ The four CRM rows are worth running only if the Go sidecar is not near.
   a run is live.
 - **Expired MCP refresh tokens and keys are never purged.** Authula 1.52 moved the cleanup into a loop
   Aura's own token plugin does not run. Rows pile up; access is not affected.
+- **Ended sign-in sessions are never cleaned up.** Authula's cleanup is off in Aura, so
+  `MaxSessionsPerUser` has no effect and expired rows stay.
+- **A deferred tool loaded in an earlier run and never called** is accepted but not declared to the
+  model, which then sends arrays as strings. It fails closed
+  ([measured](verification/2026-12-02-gofer-serves-aura-identities.md)).
 - **Garage can lose the last acknowledged writes on a hard reset** (prd.md §17). The reconciler is
   deferred.
 - **Memory tidy.** The baseline out of sample, and a Sunday run started by the clock.
@@ -101,10 +106,13 @@ The four CRM rows are worth running only if the Go sidecar is not near.
   unsent pins be dropped without a warning when the panel or the chat changes?
 - **Local sidecars off.** The status reads `unknown` for about 14 s after a boot that stops Kokoro.
 - **OpenRouter provider sort.** Whether it moves a fresh session, and whether 90 s lets a fallback end.
+- **Document exact terms.** Whether to report ArcadeDB's phrase order upstream is the operator's call.
 - **Pack install.** Four improvements from the agent's account
   ([list](verification/2026-10-25-pack-install-lab-vm.md)).
 - **create-aura.** Findings I2-I8 of the final review were never traced.
 - **Remote MCP credentials.** Two deferred minors, for the next touch of the live mount.
+
+What a closed plan's run did not prove stays in its verification file, not here.
 
 ## Consolidation inventory
 
