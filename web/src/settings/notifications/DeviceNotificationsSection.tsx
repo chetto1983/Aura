@@ -1,10 +1,10 @@
 import { useId } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BellRing } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useRemoteAccess } from '../remoteAccess/useRemoteAccess';
-import { fetchPushKey } from './pushApi';
-import { readPushSupport, turnOffPush, turnOnPush, type PushSupport } from './pushDevice';
+import { turnOffPush, turnOnPush, type PushSupport } from './pushDevice';
+import { PUSH_SUPPORT_KEY, usePushSupport } from './usePushSupport';
 import { Spinner } from '@/components/Spinner';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -12,8 +12,6 @@ import { Switch } from '@/components/ui/switch';
 // DeviceNotificationsSection turns this browser's notifications on and off. Where they cannot work
 // the switch is replaced by the sentence that says what to do. It draws nothing on a server that
 // sends none.
-
-const PUSH_KEY = ['settings', 'push'] as const;
 
 /** What each state says under the heading; on and ready have the switch beside it too. */
 const SENTENCES = {
@@ -24,11 +22,6 @@ const SENTENCES = {
   'home-screen': 'settings.push.homeScreen',
   unsupported: 'settings.push.unsupported',
 } as const;
-
-/** Null on a server that sends no notifications. */
-async function readHere(): Promise<PushSupport | null> {
-  return (await fetchPushKey()) === null ? null : readPushSupport();
-}
 
 async function turnTo(on: boolean): Promise<PushSupport> {
   if (on) return turnOnPush();
@@ -63,20 +56,12 @@ export function DeviceNotificationsSection({
   const turn = useMutation({
     mutationFn: turnTo,
     onSuccess: (next) => {
-      queryClient.setQueryData<PushSupport | null>(PUSH_KEY, next);
+      queryClient.setQueryData<PushSupport | null>(PUSH_SUPPORT_KEY, next);
     },
     // It may have been done halfway, so the state is read again.
-    onError: () => queryClient.invalidateQueries({ queryKey: PUSH_KEY }),
+    onError: () => queryClient.invalidateQueries({ queryKey: PUSH_SUPPORT_KEY }),
   });
-  // The person may come back from the browser's settings, or sign in after somebody else: the state
-  // is read again each time, and the last one is kept only while this section is open.
-  const status = useQuery({
-    queryKey: PUSH_KEY,
-    queryFn: readHere,
-    retry: false,
-    gcTime: 0,
-    refetchOnWindowFocus: !turn.isPending,
-  });
+  const status = usePushSupport({ refetchOnWindowFocus: !turn.isPending });
 
   if (status.isLoadingError) {
     return (
@@ -107,7 +92,7 @@ export function DeviceNotificationsSection({
               disabled={turn.isPending}
               onCheckedChange={(next) => {
                 // What a read that is still running finds is older than the press.
-                void queryClient.cancelQueries({ queryKey: PUSH_KEY });
+                void queryClient.cancelQueries({ queryKey: PUSH_SUPPORT_KEY });
                 turn.mutate(next);
               }}
               className="data-[state=checked]:bg-info"

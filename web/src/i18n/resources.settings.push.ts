@@ -1,5 +1,6 @@
-// The notifications on this device, on the Profile pane (DeviceNotificationsSection). Each state
-// that has no switch has the one sentence that says what to do.
+// The notifications on this device, on the Profile pane (DeviceNotificationsSection) and in the
+// chat's offer (NotifyOffer). Each state that has no switch has the one sentence that says what
+// to do.
 
 export const pushEn = {
   heading: 'Notifications on this device',
@@ -13,6 +14,11 @@ export const pushEn = {
   unsupported: 'This browser cannot receive notifications.',
   unread: "Couldn't read this device's notifications.",
   error: "Couldn't save. Try again.",
+  offer: {
+    question: 'Should I tell you even when Aura is closed?',
+    accept: 'Turn on',
+    later: 'Not now',
+  },
 } as const;
 
 export const pushIt = {
@@ -29,4 +35,9 @@ export const pushIt = {
   unsupported: 'Questo navigatore non può ricevere le notifiche.',
   unread: 'Non riesco a leggere le notifiche di questo dispositivo.',
   error: 'Non sono riuscita a salvare. Riprova.',
+  offer: {
+    question: 'Vuoi che ti avvisi anche ad Aura chiusa?',
+    accept: 'Attiva',
+    later: 'Non ora',
+  },
 } as const;

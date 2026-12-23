@@ -62,6 +62,7 @@ import { useLiveRunAttach } from './ExternalStoreChat_liveRun';
 import { useSteerSend } from './ExternalStoreChat_steer';
 import { ThreadViewport } from './ExternalStoreChat_viewport';
 import { SteerNotice } from './SteerNotice';
+import { NotifyOffer } from './NotifyOffer';
 import { cancelRun, streamRunResilient } from './sseResume';
 import { useRunUsageLifecycle } from './runUsage';
 import { useRunUsageBaseline } from './useRunUsageBaseline';
@@ -387,13 +388,15 @@ export function ExternalStoreChat({
     approvalGroup.group,
     elicitations.items,
   );
+  // A draft awaiting review locks the composer as an approval does, so it is one.
+  const approvalPending = threadApprovals.isPending || messageDrafts.isPending;
+  const questionPending = elicitations.items.some(isPendingQuestion);
   usePublishChatActivity({
     threadId,
     running: isRunning,
     runThreadId,
-    // A draft awaiting review locks the composer as an approval does, so it is one.
-    approvalPending: threadApprovals.isPending || messageDrafts.isPending,
-    questionPending: elicitations.items.some(isPendingQuestion),
+    approvalPending,
+    questionPending,
     lastTurnFailed: endsInError(messages),
     lastTurnParked: endsParked(messages),
   });
@@ -549,6 +552,7 @@ export function ExternalStoreChat({
                 </p>
               ) : null}
               <SteerNotice notice={steer.notice} refusal={steer.refusal} />
+              <NotifyOffer waiting={approvalPending || questionPending} />
 
               <Composer
                 inputRef={composerInputRef}

@@ -85,10 +85,22 @@ export function openPushBrowser({
   // The Web Locks API as the browser keeps it: one holder at a time, in the order they asked.
   let turn: Promise<unknown> = Promise.resolve();
   setNavigator('locks', {
-    request: (_: string, work: () => Promise<unknown>) => {
-      const mine = turn.then(work, work);
-      turn = mine;
-      return mine;
+    request: (_: string, { signal }: LockOptions, work: () => Promise<unknown>) => {
+      let granted = false;
+      const grant = () => {
+        signal?.throwIfAborted();
+        granted = true;
+        return work();
+      };
+      const mine = turn.then(grant, grant);
+      turn = mine.catch(() => undefined);
+      // An abort takes back a request that is still waiting, never a lock already held.
+      return new Promise((resolve, reject) => {
+        signal?.addEventListener('abort', () => {
+          if (!granted) reject(new DOMException('aborted', 'AbortError'));
+        });
+        mine.then(resolve, reject);
+      });
     },
   });
   setNavigator('serviceWorker', {
@@ -128,9 +140,14 @@ interface PushServer {
 /** Answers with the given statuses; returns the writes it was asked for, method and path first. */
 export function servePush(answers: PushServer = {}) {
   const writes: [string, unknown][] = [];
-  const answer = async (status: number, body: unknown) => {
+  const answer = async (status: number, body: unknown, signal?: AbortSignal | null) => {
     if (answers.delay !== undefined) {
-      await new Promise((resolve) => setTimeout(resolve, answers.delay));
+      await new Promise((resolve, reject) => {
+        setTimeout(resolve, answers.delay);
+        signal?.addEventListener('abort', () => {
+          reject(new DOMException('aborted', 'AbortError'));
+        });
+      });
     }
     return new Response(status === 204 ? null : JSON.stringify(body), { status });
   };
@@ -142,7 +159,8 @@ export function servePush(answers: PushServer = {}) {
         `${init.method} ${url}`,
         typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
       ]);
-      return answer((init.method === 'PUT' ? answers.put : answers.delete) ?? 204, {});
+      const status = (init.method === 'PUT' ? answers.put : answers.delete) ?? 204;
+      return answer(status, {}, init.signal);
     }),
   );
   return writes;

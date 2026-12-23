@@ -22,6 +22,6 @@ export function savePushDevice(id: string, subscription: PushSubscription): Prom
   });
 }
 
-export function removePushDevice(id: string): Promise<void> {
-  return sendJSON('DELETE', `/api/push/devices/${id}`);
+export function removePushDevice(id: string, signal?: AbortSignal): Promise<void> {
+  return sendJSON('DELETE', `/api/push/devices/${id}`, undefined, signal);
 }

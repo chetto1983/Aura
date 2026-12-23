@@ -31,10 +31,23 @@ const OFF_MARK_KEY = 'aura.push.off';
 /**
  * Reading, turning on and turning off each ask both the server and the browser, so they run one at a
  * time, over every tab: an off pressed during a read would otherwise be undone by the save the read
- * still had to send.
+ * still had to send. The signal gives up the wait for its turn.
  */
-function oneAtATime<T>(change: () => Promise<T>): Promise<T> {
-  return navigator.locks.request('aura.push', change);
+function oneAtATime<T>(change: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  return navigator.locks.request('aura.push', signal === undefined ? {} : { signal }, change);
+}
+
+/** Ends as `work` does, or rejects once the signal aborts: nothing a browser does takes one. */
+function within<T>(signal: AbortSignal | undefined, work: Promise<T>): Promise<T> {
+  if (signal === undefined) return work;
+  return new Promise<T>((resolve, reject) => {
+    const giveUp = () => {
+      reject(new DOMException('took too long', 'AbortError'));
+    };
+    if (signal.aborted) giveUp();
+    else signal.addEventListener('abort', giveUp, { once: true });
+    work.then(resolve, reject);
+  });
 }
 
 /** The worker registerSW.js registers too; null where the browser refuses it for the address. */
@@ -163,18 +176,56 @@ async function subscribeHere(worker: ServiceWorkerRegistration): Promise<PushSup
   return 'on';
 }
 
-/** The server forgets the device first: if it cannot, the device is still on and the switch says so. */
-export async function turnOffPush(): Promise<void> {
+async function dropSubscription(): Promise<void> {
+  const worker = await navigator.serviceWorker.getRegistration('/');
+  await (await worker?.pushManager.getSubscription())?.unsubscribe();
+}
+
+/** The server forgets the device first: if it cannot, the device is still on and the switch says so.
+ * Past the signal nothing more is asked of anyone, and the lock is free again. */
+export async function turnOffPush(signal?: AbortSignal): Promise<void> {
   if (!('serviceWorker' in navigator)) return;
   localStorage.setItem(OFF_MARK_KEY, crypto.randomUUID());
   turningOn = undefined;
-  await oneAtATime(async () => {
+  const forget = async () => {
     const id = localStorage.getItem(DEVICE_ID_KEY);
     if (id === null) return;
-    await removePushDevice(id);
-    const worker = await navigator.serviceWorker.getRegistration('/');
-    await (await worker?.pushManager.getSubscription())?.unsubscribe();
-  });
+    await removePushDevice(id, signal);
+    signal?.throwIfAborted();
+    await dropSubscription();
+  };
+  await oneAtATime(() => within(signal, forget()), signal);
+}
+
+/** How long a sign-out waits for the server to forget this device, and then for the browser. */
+const LEAVE_SERVER_MS = 2500;
+const LEAVE_BROWSER_MS = 500;
+
+function limit(ms: number): AbortSignal {
+  const controller = new AbortController();
+  setTimeout(() => {
+    controller.abort();
+  }, ms);
+  return controller.signal;
+}
+
+/**
+ * Turns this browser off for a sign-out, which it never holds up or fails. Unlike the switch, it
+ * drops the subscription even when the server could not be told: nothing may reach a phone nobody
+ * is signed in on, and the push service then answers for the device that it is gone.
+ */
+export async function leavePush(): Promise<void> {
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    await turnOffPush(limit(LEAVE_SERVER_MS));
+  } catch {
+    // The subscription goes all the same.
+  }
+  try {
+    await within(limit(LEAVE_BROWSER_MS), dropSubscription());
+  } catch {
+    // A browser that cannot drop it keeps it until whoever signs in next saves or removes it.
+  }
 }
 
 /** Saves this browser's subscription for the person signed in, at each start of the cockpit. A
