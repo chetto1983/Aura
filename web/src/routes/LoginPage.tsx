@@ -172,13 +172,23 @@ export function LoginPage() {
     );
   }
 
+  // The config carries the CSRF token: a submit that beats its answer waits for it, and one
+  // that finds the read failed (Aura restarting) reads it again.
+  async function signInConfig(): Promise<AuthConfig> {
+    const read = await configRead.current;
+    if (read !== null && read.authula !== null) return read;
+    configRead.current = readAuthConfig();
+    const retried = await configRead.current;
+    setAuthConfig(retried);
+    return retried;
+  }
+
   async function signInAuthula(
     email: string,
     password: string,
     donePath: string,
   ): Promise<SubmitOutcome> {
-    // The config carries the CSRF token: a submit that beats its answer waits for it.
-    const config = (await configRead.current) ?? authConfig;
+    const config = await signInConfig();
     const res = await fetch(authulaPath(config, '/email-password/sign-in'), {
       method: 'POST',
       headers: authulaHeaders(config),
@@ -204,9 +214,10 @@ export function LoginPage() {
   function enterCockpit(path: string) {
     queryClient.clear();
     forgetSessionEnd();
-    // The mail client is Gofer's own pages behind Caddy, not a route of this SPA.
+    // The mail client is Gofer's own pages behind Caddy, not a route of this SPA. Either way
+    // the login page leaves the history, or Back would show it to a signed-in person.
     if (path.startsWith('/MailClient/')) {
-      window.location.assign(path);
+      window.location.replace(path);
       return;
     }
     void navigate(path, { replace: true });

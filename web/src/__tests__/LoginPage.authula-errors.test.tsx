@@ -180,13 +180,15 @@ describe('LoginPage sign-in failure', () => {
   });
 
   it('says the server is unreachable when the request never lands', async () => {
-    const { alert, password } = await failSignIn(() =>
+    const { alert, email, password } = await failSignIn(() =>
       Promise.reject(new TypeError('Failed to fetch')),
     );
 
     expect(alert.textContent).toBe(
       "Couldn't reach Aura. Check the server is running and try again.",
     );
+    expect(email.getAttribute('aria-invalid')).toBeNull();
+    expect(password.getAttribute('aria-invalid')).toBeNull();
     expect(password.value).toBe('correct-horse');
   });
 

@@ -219,8 +219,8 @@ describe('LoginPage return to the mail client', () => {
     Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
   });
 
-  it('loads the mail client page after a password sign-in', async () => {
-    const assign = vi.fn();
+  it('loads the mail client page in place of the login page', async () => {
+    const replace = vi.fn();
     Object.defineProperty(window, 'location', {
       configurable: true,
       value: {
@@ -228,7 +228,7 @@ describe('LoginPage return to the mail client', () => {
         href: `${originalLocation.origin}/login?next=%2FMailClient%2Femail%2F42`,
         pathname: '/login',
         search: '?next=%2FMailClient%2Femail%2F42',
-        assign,
+        replace,
       },
     });
     vi.stubGlobal(
@@ -243,7 +243,7 @@ describe('LoginPage return to the mail client', () => {
     await submitCredentials();
 
     await vi.waitFor(() => {
-      expect(assign.mock.calls).toEqual([['/MailClient/email/42']]);
+      expect(replace.mock.calls).toEqual([['/MailClient/email/42']]);
     });
   });
 });
@@ -273,6 +273,56 @@ describe('LoginPage submit before the auth config has answered', () => {
     expect(url).toBe('/auth/email-password/sign-in');
     expect(init.headers).toMatchObject({ 'X-AUTHULA-CSRF-TOKEN': 'csrf-token' });
     expect(init.body).toBe('{"email":"member@example.com","password":"correct-horse"}');
+  });
+});
+
+// Aura restarting while the page loads: the page must not need a reload once Aura is back.
+describe('LoginPage after a failed auth config read', () => {
+  const failedRead = () => Promise.resolve(new Response('starting', { status: 503 }));
+
+  it('reads it again on submit, and the code step has its token too', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(failedRead)
+      .mockResolvedValueOnce(authulaConfig())
+      .mockResolvedValueOnce(new Response('{"totp_redirect":true}', { status: 200 }))
+      .mockResolvedValueOnce(new Response('{"session":{"id":"s1"}}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderWithCachedAdmin();
+
+    await submitCredentials();
+    fireEvent.change(await screen.findByLabelText('Verification code'), {
+      target: { value: '123456' },
+    });
+    fireEvent.submit(screen.getByRole('form', { name: 'Sign in' }));
+
+    await screen.findByText('cockpit home');
+    expect(fetchMock.mock.calls.map(([url]) => url as string)).toEqual([
+      '/api/auth/config',
+      '/api/auth/config',
+      '/auth/email-password/sign-in',
+      '/auth/totp/verify',
+    ]);
+  });
+
+  it('says the server is unreachable while the read fails, and tries again next time', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(failedRead)
+      .mockImplementationOnce(failedRead)
+      .mockResolvedValueOnce(authulaConfig())
+      .mockResolvedValueOnce(new Response('{"session":{"id":"s1"}}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderWithCachedAdmin();
+
+    await submitCredentials();
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(i18n.t('login.errors.network'));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    await submitCredentials();
+    await screen.findByText('cockpit home');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });
 
