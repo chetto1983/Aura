@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConversation } from '../conversations/useConversations';
 import { ContextBudgetGauge } from './ContextBudgetGauge';
@@ -37,7 +37,6 @@ export function RuntimeFooter({
 }: RuntimeFooterProps) {
   const { t } = useTranslation();
   const { data: conv } = useConversation(conversationId);
-  const detailId = `footer-telemetry-detail-${useId()}`;
   const turn = usageState.usage ?? null;
   const seed = seedSession(conv);
   const session = useRunSessionUsage(
@@ -108,7 +107,6 @@ export function RuntimeFooter({
       className="shell-runtime-footer bg-surface px-3 py-2 sm:px-4"
     >
       <div
-        id={detailId}
         data-testid="footer-visible-metrics"
         className="flex flex-wrap items-center gap-x-6 gap-y-2"
       >

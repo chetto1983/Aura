@@ -494,7 +494,7 @@ test.describe('cockpit chat — core-value loop (E2E)', () => {
 
     // 4) The runtime footer shows non-zero tokens/cost after the turn (CHAT-04).
     const footer = page.getByRole('contentinfo').or(page.locator('footer'));
-    const detail = footer.locator('[id^="footer-telemetry-detail-"]');
+    const detail = footer.getByTestId('footer-visible-metrics');
     // A phone shows no cost line; the figures reach its document all the same.
     if (testInfo.project.name.startsWith('mobile')) {
       await expect(detail).toBeHidden();

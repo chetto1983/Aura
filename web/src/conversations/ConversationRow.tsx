@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Archive, Download, MoreHorizontal, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ariaInvalid } from '../a11y/aria';
+import { useCloseRequest } from '../shell/useCloseRequest';
 import { exportConversationMarkdown } from './exportConversation';
 import { displayTitle, isArchived, type Conversation } from './useConversations';
 import { Badge } from '@/components/ui/badge';
@@ -90,6 +91,13 @@ export function ConversationRow({
     }
   }, [editing]);
 
+  function closeMenu() {
+    setMenuOpen(false);
+    setMenuPosition(null);
+  }
+
+  useCloseRequest(menuOpen, closeMenu);
+
   useEffect(() => {
     if (!menuOpen) return;
 
@@ -97,14 +105,13 @@ export function ConversationRow({
       const target = event.target as Node;
       if (rowRef.current?.contains(target)) return;
       if (menuRef.current?.contains(target)) return;
-      setMenuOpen(false);
-      setMenuPosition(null);
+      closeMenu();
     }
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        setMenuOpen(false);
-        setMenuPosition(null);
+        event.preventDefault();
+        closeMenu();
       }
     }
 

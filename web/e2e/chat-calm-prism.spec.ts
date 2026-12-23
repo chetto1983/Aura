@@ -244,7 +244,7 @@ test.describe('Calm Prism Chrome contracts', () => {
     await expect(errorCard.getByText("Couldn't resume this run", { exact: false })).toBeVisible();
 
     // A phone has no cost line.
-    const detail = page.locator('[id^="footer-telemetry-detail-"]');
+    const detail = page.getByTestId('footer-visible-metrics');
     if (mobile) {
       await expect(page.getByRole('contentinfo')).toBeHidden();
     } else {

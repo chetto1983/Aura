@@ -260,17 +260,4 @@ describe('RuntimeFooter run/session ownership', () => {
     );
     expect(visibleMetrics()).toContain('Session 1.9k');
   });
-
-  it('gives each footer instance a distinct disclosure relationship', () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={client}>
-        <RuntimeFooter usageState={event(0, 'idle')} conversationId="c-1" />
-        <RuntimeFooter usageState={event(0, 'idle')} conversationId="c-2" />
-      </QueryClientProvider>,
-    );
-
-    const ids = screen.getAllByTestId('footer-visible-metrics').map((detail) => detail.id);
-    expect(new Set(ids).size).toBe(2);
-  });
 });

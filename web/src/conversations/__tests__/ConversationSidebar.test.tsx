@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import '../../i18n/i18n';
+import {
+  closeRequest,
+  liveWatchers,
+  stubCloseWatcher,
+} from '../../shell/__tests__/closeWatcherStub';
 import { ConversationSidebar } from '../ConversationSidebar';
 import type { Conversation, SearchResult } from '../useConversations';
 
@@ -123,6 +128,26 @@ describe('ConversationSidebar (CHAT-02 / D-07)', () => {
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('closes the actions menu on the system Back, and takes Escape for itself', async () => {
+    stubCloseWatcher();
+    renderSidebar();
+    await screen.findByText('Latest run');
+
+    openActions('Latest run');
+    expect(liveWatchers()).toHaveLength(1);
+    act(() => {
+      closeRequest();
+    });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(liveWatchers()).toHaveLength(0);
+
+    // An Escape left unprevented would go on to whatever layer is below, as a close request.
+    openActions('Latest run');
+    expect(fireEvent.keyDown(window, { key: 'Escape' })).toBe(false);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(liveWatchers()).toHaveLength(0);
   });
 
   it('announces a pending list via a role=status skeleton (loading state)', async () => {
