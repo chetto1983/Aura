@@ -66,7 +66,7 @@ export function NotifyOffer({ waiting }: { readonly waiting: boolean }) {
     setTurning(false);
   }
 
-  if (waiting || later || support !== 'ready') return null;
+  if (!raised || waiting || later || support !== 'ready') return null;
   return (
     <section
       aria-labelledby={questionId}
