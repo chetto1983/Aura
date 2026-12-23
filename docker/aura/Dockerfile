@@ -94,7 +94,7 @@ ARG VCS_REF=""
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -X main.commit=${VCS_REF}" -o /out/aura ./cmd/aura
 
 # The same digest as docker/aura-sandbox/Dockerfile's base; Dependabot moves both weekly.
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 
 # A cached RUN keeps the packages it installed for as long as the base digest and its own line
 # stay the same, so a fix to a package the base does not carry never arrived: on 2026-10-24
