@@ -169,7 +169,7 @@ On a realme with Android 15 and Chrome 159, Aura installed, 360×726 CSS px, bui
 
 **Added on 2026-12-23**, two commits of their own, after Task 4's:
 - [ ] **Step 7: Back with the focus in a frame.** The phone showed it: after a tap inside an HTML artifact or a document editor, Back does not reach `CloseWatcher` and the page changes under the open layer. While a layer is open and `document.activeElement` is an `IFRAME`, `useCloseRequest` prevents a cancelable `navigate` event of type `traverse` and closes the top layer. Commit "Close the open panel when Back comes from inside a frame".
-- [ ] **Step 8: No page bar at the bottom, one menu button** (the operator, phone in hand). `ModeTabBar` goes, with its strings and tests; every page stays reachable from the drawer. Bacheca and CRM lose the second menu button next to their title. Documenti keeps its own: Aura's header is hidden there. Commit "Drop the phone's bottom page bar and the second menu button".
+- [ ] **Step 8: No page bar at the bottom, one menu button** (the operator, phone in hand). `ModeTabBar` goes, with its strings and tests; every page stays reachable from the drawer. Bacheca and CRM lose the second menu button next to their title. Documenti keeps its own: Aura's header is hidden there. Posta's stays too: it is Gofer's, and opens the mail folders and accounts (the operator asked to be careful with it). Commit "Drop the phone's bottom page bar and the second menu button".
 
 ### Task 4: Back returns to the page before
 

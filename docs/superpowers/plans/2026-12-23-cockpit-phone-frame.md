@@ -53,7 +53,7 @@
   - `react-modal-sheet` 5.7.1 and Base UI are alive, but bring another dialog layer too.
   - `Drawer` already has the focus trap, the scroll lock, Escape, and after the fixes plan Back and swipe. What is missing is one side and one direction.
 - **What waits is the first part of the panel.** Its content is `ApprovalsTab`, unchanged. The avatar carries the count on every page, so the bar comes first and the panel second.
-- **Posta gets the bar.** With nothing at the bottom, Gofer's pages would have no way to the drawer.
+- **Posta gets the bar.** With nothing at the bottom, Gofer's pages would have no way to the drawer. Gofer's own row stays whole under it: its menu button opens the mail folders and accounts, not Aura's drawer.
 - **Bacheca, CRM and Documenti:** the bar takes their title; their own controls stay in a second row. Bacheca and CRM have already lost their second menu button (fixes plan).
 - **"Working" outside the chat** comes from the open conversation's `live_run_id`, which its query already polls while a run is live.
 
