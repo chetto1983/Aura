@@ -5,7 +5,8 @@ import { useCapabilities } from '../admin/useAdmin';
 import { usePhoneShell } from '../shell/breakpoints';
 import type { SurfaceIntent } from '../shell/modes';
 import type { useRoutedSurface } from '../shell/useRoutedSurface';
-import { parentOf, settingsPage, type SettingsPageId } from './settingsSections';
+import { useAuthulaAnswer } from './securityApi';
+import { parentOf, settingsPage, visiblePages, type SettingsPageId } from './settingsSections';
 import { settingsEntry, useSettingsPage } from './useSettingsPage';
 
 // What the shell needs of the settings: the one-shot link, their name in the phone's bar, and what
@@ -22,23 +23,27 @@ function wayTo(page: SettingsPageId): SettingsPageId[] {
 /**
  * `?settings=<id>` opens a page of the settings and leaves the address. On a phone the list, and
  * the page's parent if it has one, are put under it, so Back has somewhere to go. An id nobody has
- * opens nothing. `onOpen` runs when a page opens.
+ * opens nothing, and a page this person has not opens the list. `onOpen` runs when a page opens.
  */
 export function useSettingsLink(onOpen: () => void) {
   const location = useLocation();
   const navigate = useNavigate();
   const phone = usePhoneShell();
   const { isAdmin, answered } = useCapabilities();
+  const asked = new URLSearchParams(location.search).get('settings');
+  const asksSecurity = asked === 'security';
+  const authula = useAuthulaAnswer(asksSecurity);
   // By entry, not by effect run: StrictMode runs an effect twice, and a later link is a new entry.
   const followed = useRef('');
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const asked = params.get('settings');
     if (asked === null || followed.current === location.key) return;
+    // Security waits to know whether there is one: opened blindly, it would be a second list.
+    if (asksSecurity && authula === undefined) return;
     followed.current = location.key;
 
     const page = settingsPage(asked);
     if (page === undefined) {
+      const params = new URLSearchParams(location.search);
       params.delete('settings');
       const search = params.size === 0 ? '' : `?${params.toString()}`;
       void navigate(`${location.pathname}${search}${location.hash}`, {
@@ -48,8 +53,8 @@ export function useSettingsLink(onOpen: () => void) {
       return;
     }
 
-    const refused = page.adminOnly && answered && !isAdmin;
-    const way = refused ? [] : wayTo(page.id);
+    const seen = visiblePages(isAdmin || !answered, authula ?? false);
+    const way = seen.includes(page) ? wayTo(page.id) : [];
     async function follow() {
       // One at a time: a navigation still on its way is dropped by the next.
       await navigate('/', {
@@ -63,7 +68,7 @@ export function useSettingsLink(onOpen: () => void) {
     }
     onOpen();
     void follow();
-  }, [answered, isAdmin, location, navigate, onOpen, phone]);
+  }, [answered, asked, asksSecurity, authula, isAdmin, location, navigate, onOpen, phone]);
 }
 
 /** The shell's setSurface, except that Impostazioni chosen on a page of theirs opens the list on a
@@ -92,8 +97,8 @@ export function useSettingsChoice(surface: SurfaceIntent, setSurface: SetSurface
   );
 }
 
-/** What the phone's bar shows while the settings are open: the page's name, and the arrow to where
- * it was opened from. */
+/** The phone's bar on every page but the chat: the page's name and, on a page of the settings, the
+ * arrow to where it was opened from. */
 export function useSettingsBar(surface: SurfaceIntent): {
   readonly title: string;
   readonly onBack: (() => void) | undefined;

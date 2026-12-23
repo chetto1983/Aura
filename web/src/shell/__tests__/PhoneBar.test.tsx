@@ -38,6 +38,24 @@ describe('PhoneBar', () => {
     expect(onAura).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ['en', 'Back'],
+    ['it', 'Indietro'],
+  ])(
+    'has the way back in the menu’s place on a page opened from another: %s',
+    async (lng, name) => {
+      await i18n.changeLanguage(lng);
+      const onBack = vi.fn();
+      const { onMenu } = mount({ onBack, updateWaiting: true });
+      const [first] = screen.getAllByRole('button');
+      expect(first).toHaveAccessibleName(name);
+      expect(screen.queryByRole('button', { name: /^Menu/ })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(onBack).toHaveBeenCalledOnce();
+      expect(onMenu).not.toHaveBeenCalled();
+    },
+  );
+
   it('makes the title a button with an arrow only when it opens something', () => {
     const onTitle = vi.fn();
     mount({ onTitle });

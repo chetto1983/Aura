@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
-import { openPage } from './support/openPage';
+import { drawerButton, openPage } from './support/openPage';
 
 // The settings over the real shell, router and history: one list, one page per topic. The person's
 // own settings are fixtures, so nothing here is written to the stack.
@@ -22,7 +22,9 @@ async function installSettings(page: Page) {
 
 const list = (page: Page) => page.getByRole('navigation', { name: 'Settings', exact: true });
 const row = (page: Page, name: string) => list(page).getByRole('button', { name, exact: true });
+/** The page's only h1: in the page on a desktop, in the shell's bar on a phone. */
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
+const arrow = (page: Page) => page.getByRole('button', { name: 'Back', exact: true });
 const deviceSwitch = (page: Page) =>
   page.getByRole('switch', { name: 'Notifications on this device' });
 const historyLength = (page: Page) => page.evaluate(() => window.history.length);
@@ -61,30 +63,36 @@ test.describe('on a phone', () => {
       taps += 1;
     };
 
-    await tap(page.getByRole('button', { name: /^(Open navigation|Menu)/ }).first());
+    await tap(drawerButton(page).first());
     const drawer = page.getByRole('dialog', { name: 'Aura' });
     await expect(drawer).toBeVisible();
-    // The phone frame keeps Settings one step further, in the drawer's More.
-    const more = drawer.getByRole('button', { name: 'More', exact: true });
-    if (await more.isVisible()) await tap(more);
-    await tap(
-      page.getByRole('dialog').getByRole('button', { name: 'Settings', exact: true }).last(),
-    );
+    await tap(drawer.getByRole('button', { name: 'More', exact: true }));
+    const more = page.getByRole('dialog', { name: 'More' });
+    await tap(more.getByRole('button', { name: 'Settings', exact: true }));
     await tap(row(page, 'Notifications'));
 
     await expect(deviceSwitch(page)).toBeInViewport({ ratio: 1 });
     expect(taps).toBeLessThanOrEqual(4);
   });
 
-  test('Back returns to the list where it was, then to the chat', async ({ page }) => {
+  test('the arrow and Back return to the row, then Back to the chat', async ({ page }) => {
     await gotoAuthenticated(page, '/');
     const shell = page.locator('.aura-shell');
     await expect(shell).toHaveAttribute('data-surface', 'chat', { timeout: 15_000 });
     await openPage(page, 'Settings');
     await row(page, 'Shared links').tap();
-    await expect(title(page, 'Shared links')).toBeFocused();
+    await expect(title(page, 'Shared links')).toHaveCount(1);
+    await expect(page.getByRole('region', { name: 'Shared links', exact: true })).toBeFocused();
     await expect(list(page)).toHaveCount(0);
 
+    // The arrow goes back in the history: it adds nothing, and the next Back leaves the settings.
+    const before = await historyLength(page);
+    await arrow(page).tap();
+    await expect(row(page, 'Shared links')).toBeFocused();
+    await expect(arrow(page)).toHaveCount(0);
+    expect(await historyLength(page)).toBe(before);
+    await row(page, 'Shared links').tap();
+    await expect(title(page, 'Shared links')).toBeVisible();
     await page.goBack();
     await expect(row(page, 'Shared links')).toBeFocused();
     await page.goBack();
@@ -93,13 +101,13 @@ test.describe('on a phone', () => {
 
   test('a link opens its page over the list, and a reload keeps the place', async ({ page }) => {
     await gotoAuthenticated(page, '/?settings=reminders');
-    await expect(title(page, 'Reminders and results')).toBeAttached({ timeout: 15_000 });
+    await expect(title(page, 'Reminders and results')).toBeVisible({ timeout: 15_000 });
     await expect(page).toHaveURL(/\/$/);
     await page.reload();
-    await expect(title(page, 'Reminders and results')).toBeAttached({ timeout: 15_000 });
-    await page.goBack();
-    await expect(title(page, 'Notifications')).toBeAttached();
-    await page.goBack();
+    await expect(title(page, 'Reminders and results')).toBeVisible({ timeout: 15_000 });
+    await arrow(page).tap();
+    await expect(title(page, 'Notifications')).toBeVisible();
+    await arrow(page).tap();
     await expect(list(page)).toBeVisible();
   });
 

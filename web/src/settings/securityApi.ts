@@ -9,8 +9,8 @@ export interface TotpEnrollment {
   readonly backupCodes: readonly string[];
 }
 
-/** Whether the deployment signs in through Authula; false while unknown, or while nobody asks. */
-export function useAuthulaProvider(enabled: boolean): boolean {
+/** Whether the deployment signs in through Authula; undefined while unknown, or while nobody asks. */
+export function useAuthulaAnswer(enabled: boolean): boolean | undefined {
   // A failed config read comes back as null, not as an error, so a finite staleTime is what lets
   // a transient failure recover on the next mount instead of hiding the pane until reload (focus
   // refetches nothing: refetchOnWindowFocus is off app-wide).
@@ -21,7 +21,12 @@ export function useAuthulaProvider(enabled: boolean): boolean {
     retry: false,
     staleTime: 60_000,
   });
-  return query.data != null;
+  return query.data === undefined ? undefined : query.data !== null;
+}
+
+/** The same, false while unknown. */
+export function useAuthulaProvider(enabled: boolean): boolean {
+  return useAuthulaAnswer(enabled) ?? false;
 }
 
 async function postOrThrow(path: string, body: unknown): Promise<Response> {

@@ -4,6 +4,7 @@ import { usePendingDecisions } from '../activity/usePendingDecisions';
 import { AwayChatActivity } from '../chat/presence/AwayChatActivity';
 import { activeWorkers, useWatchWorker } from '../chat/workers/workerWatchControls';
 import { displayTitle, useConversation } from '../conversations/useConversations';
+import { useSettingsBar } from '../settings/settingsShell';
 import { useUpdateCenter } from '../update/updateCenterContext';
 import { MoreSheet } from './MoreSheet';
 import { PhoneBar } from './PhoneBar';
@@ -48,8 +49,9 @@ export function PhoneShellBar({
   const { workers, statuses } = useWatchWorker();
   const update = useUpdateCenter();
   const { count } = usePendingDecisions();
+  const page = useSettingsBar(surface);
   const title = !chat
-    ? t(`shell.modes.${surface}`)
+    ? page.title
     : conversationId === ''
       ? t('conversations.new')
       : conversation === undefined
@@ -61,6 +63,7 @@ export function PhoneShellBar({
       <PhoneBar
         title={title}
         onMenu={onMenu}
+        onBack={page.onBack}
         updateWaiting={update?.indicatorVisible === true}
         pendingCount={count}
         onAura={onAura}

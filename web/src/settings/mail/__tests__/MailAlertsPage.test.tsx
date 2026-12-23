@@ -80,11 +80,19 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
+/** The switch once its read has answered: until then it is there, and not to be pressed. */
+async function known() {
+  await waitFor(() => {
+    expect(screen.getByRole('switch', MAIL)).toBeEnabled();
+  });
+  return screen.getByRole('switch', MAIL);
+}
+
 describe('ImportantMailRows', () => {
   it('is off until the person turns it on, and the switch reads and writes enabled', async () => {
     const { sent } = serve({ status: 200, body: OFF });
     drawRows();
-    const toggle = await screen.findByRole('switch', MAIL);
+    const toggle = await known();
     expect(toggle).not.toBeChecked();
     fireEvent.click(toggle);
     await waitFor(() => {
@@ -103,7 +111,7 @@ describe('ImportantMailRows', () => {
   it('says under the switch what is sent, and to which route', async () => {
     serve({ status: 200, body: OFF });
     drawRows();
-    const toggle = await screen.findByRole('switch', MAIL);
+    const toggle = await known();
     const consent = screen.getByText(/sender, the subject and the first 600 characters/);
     expect(consent).toHaveTextContent("decision model's route");
     expect(toggle).toHaveAccessibleDescription(consent.textContent ?? '');
@@ -113,17 +121,38 @@ describe('ImportantMailRows', () => {
     const open = vi.fn();
     serve({ status: 200, body: OFF });
     drawRows(open);
-    const toggle = await screen.findByRole('switch', MAIL);
-    expect(screen.queryByRole('button')).toBeNull();
+    const toggle = await known();
+    const words = screen.getByRole('button', { name: 'Which mail matters' });
+    expect(words).toBeDisabled();
     fireEvent.click(toggle);
-    fireEvent.click(await screen.findByRole('button', { name: 'Which mail matters' }));
+    await waitFor(() => {
+      expect(words).toBeEnabled();
+    });
+    fireEvent.click(words);
     expect(open).toHaveBeenCalledOnce();
   });
+
+  it.each([OFF, { ...OFF, enabled: true }])(
+    'has its rows in place before the read answers %j, and moves nothing then',
+    async (stored) => {
+      serve({ status: 200, body: stored });
+      const { container } = drawRows();
+      const toggle = screen.getByRole('switch', MAIL);
+      expect(toggle).toBeDisabled();
+      fireEvent.click(toggle);
+      const rows = [...container.children];
+      expect(rows).toHaveLength(2);
+      await known();
+      expect(toggle.getAttribute('aria-checked')).toBe(String(stored.enabled));
+      expect([...container.children]).toEqual(rows);
+      expect(fetch).toHaveBeenCalledOnce();
+    },
+  );
 
   it('keeps the switch where it was and says so when a save fails', async () => {
     serve({ status: 200, body: OFF }, { status: 500, body: { error: 'mail_alert_failed' } });
     drawRows();
-    fireEvent.click(await screen.findByRole('switch', MAIL));
+    fireEvent.click(await known());
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
     expect(screen.getByRole('switch', MAIL)).not.toBeChecked();
   });
@@ -131,7 +160,7 @@ describe('ImportantMailRows', () => {
   it('holds the switch while its save is in flight', async () => {
     const release = holdTheSave();
     drawRows();
-    const toggle = await screen.findByRole('switch', MAIL);
+    const toggle = await known();
     fireEvent.click(toggle);
     await waitFor(() => {
       expect(toggle).toBeDisabled();
@@ -276,7 +305,9 @@ describe.each([
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't read your mail alerts.");
     serve({ status: 200, body: OFF });
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect((await screen.findAllByRole('switch')).length).toBeGreaterThan(0);
+    await waitFor(() => {
+      expect(screen.getAllByRole('switch')[0]).toBeEnabled();
+    });
   });
 
   it('speaks Italian', async () => {

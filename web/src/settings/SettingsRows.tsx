@@ -76,10 +76,21 @@ interface LinkRowProps {
   readonly value?: ReactNode;
   /** Given by a list that stays beside its pages on a desktop, where the open one is marked. */
   readonly current?: boolean;
+  /** It leads nowhere yet, and keeps its place. */
+  readonly disabled?: boolean;
   readonly onOpen: () => void;
 }
 
-export function LinkRow({ id, icon: Icon, label, hint, value, current, onOpen }: LinkRowProps) {
+export function LinkRow({
+  id,
+  icon: Icon,
+  label,
+  hint,
+  value,
+  current,
+  disabled = false,
+  onOpen,
+}: LinkRowProps) {
   const textId = useId();
   const describedBy = [
     hint === undefined ? '' : `${textId}-hint`,
@@ -91,7 +102,7 @@ export function LinkRow({ id, icon: Icon, label, hint, value, current, onOpen }:
     <Item
       asChild
       className={cn(
-        'cursor-pointer transition-colors hover:bg-surface-2',
+        'cursor-pointer transition-colors hover:bg-surface-2 disabled:pointer-events-none disabled:opacity-50',
         current !== undefined &&
           'md:min-h-[46px] md:rounded-md md:px-3 md:py-1.5 aria-[current=page]:bg-surface-2',
       )}
@@ -99,6 +110,7 @@ export function LinkRow({ id, icon: Icon, label, hint, value, current, onOpen }:
       <button
         id={id}
         type="button"
+        disabled={disabled}
         aria-current={current === true ? 'page' : undefined}
         aria-labelledby={`${textId}-label`}
         aria-describedby={describedBy === '' ? undefined : describedBy}

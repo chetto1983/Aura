@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { AppShell } from '../AppShell';
 import '../i18n/i18n';
 import { fetchOnboardingStatus } from '../onboarding/onboardingApi';
+import { servePhone } from '../test/settingsServer';
 
 // A member in the real shell and the real Settings workspace (spec A1, 2026-11-20): Settings is
 // theirs to open, the list carries only the pages of their own, and no deep link reaches an admin
@@ -37,14 +38,15 @@ const ROUTES: Record<string, unknown> = {
   },
 };
 
-function stubServer(): string[] {
+function stubServer(more: Record<string, unknown> = {}): string[] {
   const paths: string[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
       const url = new URL(input instanceof Request ? input.url : String(input), 'http://cockpit');
       paths.push(url.pathname);
-      const body = ROUTES[url.pathname] ?? { ok: true, ready: true, deps: {} };
+      const body = more[url.pathname] ??
+        ROUTES[url.pathname] ?? { ok: true, ready: true, deps: {} };
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
     }),
   );
@@ -150,5 +152,48 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
       within(list).getByRole('button', { name: 'Notifications' }).getAttribute('aria-current'),
     ).toBe('page');
     expect(screen.queryByRole('heading', { name: 'Sidecar and cloud backends' })).toBeNull();
+  });
+
+  describe('on a phone', () => {
+    const titles = () => screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent);
+
+    beforeEach(() => {
+      servePhone(true);
+    });
+
+    it('has one title and the way back in the bar, on the page as on the list', async () => {
+      stubServer();
+      renderShellAt('/?settings=permissions');
+      const page = await screen.findByRole('region', { name: "Aura's permissions" }, LAZY);
+      expect(page).toBeTruthy();
+      expect(titles()).toEqual(["Aura's permissions"]);
+      expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      const list = await findList();
+      expect(titles()).toEqual(['Settings']);
+      expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy();
+      fireEvent.click(within(list).getByRole('button', { name: 'Shared links' }));
+      await waitFor(() => {
+        expect(titles()).toEqual(['Shared links']);
+      });
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Shared links');
+    });
+
+    it.each([
+      ['authula', 'Security', { surface: 'settings', settings: 'security', settingsUnder: true }],
+      ['tailscale', 'Settings', { surface: 'settings' }],
+    ])('follows a link to Security once it knows of %s', async (provider, title, state) => {
+      stubServer({ '/api/auth/config': { provider } });
+      const router = renderShellAt('/?settings=security');
+      await waitFor(() => {
+        expect(router.state.location.state).toEqual(state);
+      });
+      await waitFor(() => {
+        expect(titles()).toEqual([title]);
+      });
+      expect(router.state.location.search).toBe('');
+      expect(router.state.historyAction).toBe(provider === 'authula' ? 'PUSH' : 'REPLACE');
+    });
   });
 });

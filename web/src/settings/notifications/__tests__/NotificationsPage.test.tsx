@@ -62,7 +62,11 @@ describe('NotificationsPage', () => {
 
   it('opens which mail matters, and the channel with the one in use beside it', async () => {
     const { open } = draw();
-    fireEvent.click(await screen.findByRole('button', { name: 'Which mail matters' }));
+    const words = screen.getByRole('button', { name: 'Which mail matters' });
+    await waitFor(() => {
+      expect(words).toBeEnabled();
+    });
+    fireEvent.click(words);
     const channel = screen.getByRole('button', { name: 'Reminders and results' });
     await waitFor(() => {
       expect(channel).toHaveAccessibleDescription('Telegram');
@@ -81,7 +85,9 @@ describe('NotificationsPage', () => {
     await waitFor(() => {
       expect(fetch).toHaveBeenCalledTimes(4);
     });
-    expect(screen.queryByRole('switch')).toBeNull();
+    await waitFor(() => {
+      expect(screen.queryByRole('switch')).toBeNull();
+    });
     expect(screen.queryByText('When')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: 'Reminders and results' })).toBeInTheDocument();

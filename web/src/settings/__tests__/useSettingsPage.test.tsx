@@ -21,6 +21,7 @@ vi.mock('../../admin/useAdmin', () => ({
 }));
 vi.mock('../securityApi', () => ({
   useAuthulaProvider: (enabled: boolean) => enabled && caller.authula,
+  useAuthulaAnswer: (enabled: boolean) => (enabled ? caller.authula : undefined),
 }));
 
 function Cockpit({ onLink }: { readonly onLink: () => void }) {
@@ -388,9 +389,13 @@ describe('the page of the settings', () => {
       expect(onLink).not.toHaveBeenCalled();
     });
 
-    it('shows a member who follows an admin link the list, once', async () => {
-      caller.isAdmin = false;
-      const { pushes } = await cockpit(['/?settings=model']);
+    it.each([
+      ['a member who follows an admin link', 'model', { isAdmin: false }],
+      ['whoever follows Security without Authula', 'security', { authula: false }],
+    ])('shows %s the list, once', async (_case, id, who) => {
+      Object.assign(caller, who);
+      const { router, pushes } = await cockpit([`/?settings=${id}`]);
+      expect(router.state.location.state).toEqual({ surface: 'settings' });
       expect(shown()).toBe('settings/list');
       expect(pushes()).toBe(0);
     });

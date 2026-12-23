@@ -36,6 +36,7 @@ export const listEn = {
     when: 'When',
     error: "Couldn't save. Try again.",
   },
+  back: 'Back',
   technical: 'Technical details',
 } as const;
 
@@ -75,5 +76,6 @@ export const listIt = {
     when: 'Quando',
     error: 'Non sono riuscita a salvare. Riprova.',
   },
+  back: 'Indietro',
   technical: 'Dettagli tecnici',
 } as const;

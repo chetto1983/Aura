@@ -14,31 +14,33 @@ import { Textarea } from '@/components/ui/textarea';
 // off until chosen. One save at a time: every control waits while one is in flight. They draw
 // nothing where there is no database, and offer a retry when they cannot read.
 
-/** The rows of Notifications. */
+/** The rows of Notifications. Both are there before the read answers and whatever it says, so that
+ * nothing under them moves while a finger is on its way. */
 export function ImportantMailRows({ onOpen }: { readonly onOpen: () => void }) {
   const { t } = useTranslation();
   const { status, save } = useMailAlert();
   if (status.isError) return <Unread onRetry={() => void status.refetch()} />;
-  if (status.data === undefined || status.data === null) return null;
+  if (status.data === null) return null;
+  const enabled = status.data?.enabled ?? false;
   return (
     <>
       <SwitchRow
         label={t('settings.notifications.mail')}
         hint={t('settings.mail.alert.consent')}
-        checked={status.data.enabled}
+        checked={enabled}
         busy={save.isPending}
+        disabled={status.data === undefined}
         error={save.isError ? t('settings.mail.alert.error') : undefined}
-        onChange={(enabled) => {
-          save.mutate({ enabled });
+        onChange={(next) => {
+          save.mutate({ enabled: next });
         }}
       />
-      {status.data.enabled ? (
-        <LinkRow
-          id={settingsRowId('mail-alerts')}
-          label={t('settings.pages.mail-alerts')}
-          onOpen={onOpen}
-        />
-      ) : null}
+      <LinkRow
+        id={settingsRowId('mail-alerts')}
+        label={t('settings.pages.mail-alerts')}
+        disabled={!enabled}
+        onOpen={onOpen}
+      />
     </>
   );
 }

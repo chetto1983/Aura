@@ -1,4 +1,4 @@
-import { ChevronDown, Menu } from 'lucide-react';
+import { ChevronDown, ChevronLeft, Menu } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AgentPresence } from '../chat/presence/AgentPresence';
 import { Button } from '@/components/ui/button';
@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 interface PhoneBarProps {
   readonly title: string;
   readonly onMenu: () => void;
+  /** Present on a page opened from another: an arrow takes the menu button's place. */
+  readonly onBack?: (() => void) | undefined;
   readonly updateWaiting: boolean;
   readonly pendingCount: number;
   readonly onAura: () => void;
@@ -16,9 +18,12 @@ interface PhoneBarProps {
   readonly panelOpen?: boolean;
 }
 
+const EDGE_BUTTON = 'relative size-12 shrink-0 text-text-muted hover:bg-surface-2 hover:text-text';
+
 export function PhoneBar({
   title,
   onMenu,
+  onBack,
   updateWaiting,
   pendingCount,
   onAura,
@@ -36,23 +41,36 @@ export function PhoneBar({
 
   return (
     <header className="flex h-[calc(3.375rem+env(safe-area-inset-top))] min-w-0 items-center gap-1 border-b border-border bg-surface px-1 pt-[env(safe-area-inset-top)]">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label={t(updateWaiting ? 'phone.menuUpdate' : 'phone.menu')}
-        onClick={onMenu}
-        className="relative size-12 shrink-0 text-text-muted hover:bg-surface-2 hover:text-text"
-      >
-        <Menu aria-hidden="true" />
-        {updateWaiting ? (
-          <span
-            aria-hidden="true"
-            data-testid="update-dot"
-            className="absolute top-2.5 right-2.5 size-2 rounded-full bg-info"
-          />
-        ) : null}
-      </Button>
+      {onBack === undefined ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={t(updateWaiting ? 'phone.menuUpdate' : 'phone.menu')}
+          onClick={onMenu}
+          className={EDGE_BUTTON}
+        >
+          <Menu aria-hidden="true" />
+          {updateWaiting ? (
+            <span
+              aria-hidden="true"
+              data-testid="update-dot"
+              className="absolute top-2.5 right-2.5 size-2 rounded-full bg-info"
+            />
+          ) : null}
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={t('settings.back')}
+          onClick={onBack}
+          className={EDGE_BUTTON}
+        >
+          <ChevronLeft aria-hidden="true" className="size-6" />
+        </Button>
+      )}
       <h1 className="min-w-0 flex-1 text-center text-[0.95rem] font-semibold text-text">
         {onTitle === undefined ? (
           <span className="block truncate">{title}</span>

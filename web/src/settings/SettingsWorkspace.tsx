@@ -49,10 +49,12 @@ export default function SettingsWorkspace({ onCreateIdentity }: SettingsWorkspac
   const shown = settingsPage(page ?? (phone ? undefined : 'notifications'));
   const listRef = useRef<HTMLDivElement>(null);
   const listTop = useRef(0);
+  const pageRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
-  // The focus follows the person: into the page they open, and back to its row. The first page
-  // shown takes no focus, as nobody opened it from here.
+  // The focus follows the person: into the page they open, and back to its row. On a phone the
+  // title is the shell's bar's, so the page takes the focus, named with it. The first page shown
+  // takes none, as nobody opened it from here.
   const before = useRef(page);
   useLayoutEffect(() => {
     const left = before.current;
@@ -65,7 +67,7 @@ export default function SettingsWorkspace({ onCreateIdentity }: SettingsWorkspac
       left !== undefined && parentOf(left) === page
         ? document.getElementById(settingsRowId(left))
         : null;
-    (row ?? titleRef.current)?.focus({ preventScroll: true });
+    (row ?? titleRef.current ?? pageRef.current)?.focus({ preventScroll: true });
   }, [page, phone]);
 
   function openPage(next: SettingsPageId) {
@@ -87,7 +89,13 @@ export default function SettingsWorkspace({ onCreateIdentity }: SettingsWorkspac
       )}
       {shown === undefined ? null : (
         // Keyed by the page, so that each one starts from its top.
-        <div key={shown.id} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <section
+          key={shown.id}
+          ref={pageRef}
+          tabIndex={-1}
+          aria-label={t(shown.labelKey)}
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none"
+        >
           <div
             className={cn(
               'mx-auto flex w-full flex-col gap-5 px-4 pt-3 pb-12 md:px-8 md:pt-7',
@@ -95,23 +103,25 @@ export default function SettingsWorkspace({ onCreateIdentity }: SettingsWorkspac
               shown.adminOnly ? 'max-w-5xl' : 'max-w-3xl',
             )}
           >
-            <h1
-              ref={titleRef}
-              tabIndex={-1}
-              className={cn(
-                'font-display text-[1.75rem] leading-tight font-semibold text-text outline-none',
-                (phone || HEADED_BY_THEIR_PANEL.has(shown.id)) && 'sr-only',
-              )}
-            >
-              {t(shown.labelKey)}
-            </h1>
+            {phone ? null : (
+              <h1
+                ref={titleRef}
+                tabIndex={-1}
+                className={cn(
+                  'font-display text-[1.75rem] leading-tight font-semibold text-text outline-none',
+                  HEADED_BY_THEIR_PANEL.has(shown.id) && 'sr-only',
+                )}
+              >
+                {t(shown.labelKey)}
+              </h1>
+            )}
             <SettingsPageBody
               page={shown.id}
               onCreateIdentity={onCreateIdentity}
               onOpen={openPage}
             />
           </div>
-        </div>
+        </section>
       )}
     </div>
   );

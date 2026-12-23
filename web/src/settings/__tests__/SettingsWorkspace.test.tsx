@@ -75,12 +75,15 @@ function draw(
 
 const list = () => screen.queryByRole('navigation', { name: 'Settings' });
 const row = (name: string) => screen.getByRole('button', { name });
+/** The open page, named with its title. On a phone the title itself is in the shell's bar. */
+const page = (name: string) => screen.queryByRole('region', { name });
+const anyPage = () => document.querySelector('section[tabindex="-1"]');
 const title = () => screen.queryByRole('heading', { level: 1 });
 
 async function press(name: string) {
   fireEvent.click(await screen.findByRole('button', { name }));
   await waitFor(() => {
-    expect(title()).toHaveTextContent(name);
+    expect(anyPage()).toHaveAccessibleName(name);
   });
 }
 async function back(router: ReturnType<typeof draw>['router']) {
@@ -105,24 +108,26 @@ describe('SettingsWorkspace', () => {
     it('shows the list, or the page of the row pressed, never both', async () => {
       const { router } = draw(MEMBER);
       expect(list()).toBeInTheDocument();
-      expect(title()).toBeNull();
+      expect(anyPage()).toBeNull();
       await press("Aura's permissions");
       expect(list()).toBeNull();
       expect(screen.getByText('Approvals panel')).toBeInTheDocument();
+      // The bar has the page's only title.
+      expect(title()).toBeNull();
       await back(router);
       expect(list()).toBeInTheDocument();
-      expect(title()).toBeNull();
+      expect(anyPage()).toBeNull();
       expect(screen.queryByText('Approvals panel')).toBeNull();
     });
 
-    it('sends the focus to the title, and on the way back to the row, where the list was', async () => {
+    it('sends the focus to the page, and on the way back to the row, where the list was', async () => {
       const { router, container } = draw(MEMBER, { strict: true });
       const scroller = () => container.querySelector('[data-settings-list]');
       const before = scroller();
       if (before === null) throw new Error('no list');
       before.scrollTop = 300;
       await press('Shared links');
-      expect(title()).toHaveFocus();
+      expect(page('Shared links')).toHaveFocus();
       await back(router);
       expect(row('Shared links')).toHaveFocus();
       expect(scroller()).not.toBe(before);
@@ -131,7 +136,7 @@ describe('SettingsWorkspace', () => {
 
     it('leaves the focus alone at the start', () => {
       draw(MEMBER, { entry: at('sharing') });
-      expect(title()).toHaveTextContent('Shared links');
+      expect(page('Shared links')).toBeInTheDocument();
       expect(document.body).toHaveFocus();
     });
 
@@ -141,7 +146,7 @@ describe('SettingsWorkspace', () => {
       fireEvent.click(first);
       fireEvent.click(second);
       await waitFor(() => {
-        expect(title()).toBeInTheDocument();
+        expect(anyPage()).toBeInTheDocument();
       });
       await back(router);
       expect(list()).toBeInTheDocument();
@@ -158,6 +163,7 @@ describe('SettingsWorkspace', () => {
       expect(router.state.location.key).toBe(key);
 
       await press('Telegram');
+      expect(title()).toHaveFocus();
       expect(list()).toBeInTheDocument();
       expect(row('Telegram')).toHaveAttribute('aria-current', 'page');
       expect(row('Notifications')).not.toHaveAttribute('aria-current');
