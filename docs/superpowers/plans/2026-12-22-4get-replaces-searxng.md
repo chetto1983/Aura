@@ -266,5 +266,5 @@ Reason rule: `engines_unresponsive` when at least one engine answered with a 4ge
   `aura-searxng` is gone and one search still answers. Remove the soak: crontab line, container
   `spike-4get`, `~/spike-4get`. Update the verification file.
 
-- [ ] **Step 9: Final whole-branch review, then push** with the WSL recipe in CLAUDE.md, and watch CI on
+- [x] **Step 9: Final whole-branch review, then push** with the WSL recipe in CLAUDE.md, and watch CI on
   the pushed SHA.
