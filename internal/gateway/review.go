@@ -212,7 +212,7 @@ func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessa
 	return Review{
 		Needed:        true,
 		Tier:          n.tier,
-		Question:      gatewayApprovalQuestion(n.spec, n.tier, args),
+		Question:      CardQuestion(card),
 		Presentation:  card,
 		Options:       options,
 		SubjectTool:   n.subject.Tool,

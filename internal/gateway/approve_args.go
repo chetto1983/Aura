@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/approvaltext"
@@ -39,7 +38,7 @@ func renderCardArgs(schema, raw json.RawMessage) (approvaltext.FittedArgs, error
 	root := parseSecretSchema(schema)
 	if raw[0] != '{' {
 		value, err := cardValue(raw, root)
-		return fitCardArgs([]approvaltext.GatewayArg{{Value: visibleText(value)}}), err
+		return fitCardArgs([]approvaltext.GatewayArg{{Value: approvaltext.VisibleText(value)}}), err
 	}
 	members, err := objectMembers(raw)
 	if err != nil {
@@ -54,7 +53,7 @@ func renderCardArgs(schema, raw json.RawMessage) (approvaltext.FittedArgs, error
 		if err != nil {
 			return approvaltext.FittedArgs{}, err
 		}
-		args = append(args, approvaltext.GatewayArg{Name: cardName(m.key), Value: visibleText(value)})
+		args = append(args, approvaltext.GatewayArg{Name: cardName(m.key), Value: approvaltext.VisibleText(value)})
 	}
 	return fitCardArgs(args), nil
 }
@@ -216,19 +215,4 @@ func walkJSON(raw []byte, open json.Delim, each func(*json.Decoder) error) error
 		return errArgsNotJSON
 	}
 	return nil
-}
-
-// visibleText drops what no surface can show and a card may not carry: control characters, NUL
-// included, other than line breaks and tabs, and the invisible format characters (bidi controls,
-// zero-width and tag characters) approvalLine drops from names.
-func visibleText(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r == '\n' || r == '\t' {
-			return r
-		}
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
-			return -1
-		}
-		return r
-	}, strings.ToValidUTF8(s, "�"))
 }

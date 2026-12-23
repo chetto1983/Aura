@@ -66,22 +66,22 @@ type ResolvedApproval struct {
 	OperatorID string
 }
 
-// gatewayApprovalQuestion is the card's canonical question: the tool name, the tier and the
+// CardQuestion is the canonical question of a gateway card: the tool name, the tier and the
 // arguments as the card shows them, writeOnly values masked (renderCardArgs).
-func gatewayApprovalQuestion(spec tools.Spec, tier scoring.RiskTier, args approvaltext.FittedArgs) string {
+func CardQuestion(card approvaltext.Presentation) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Approve %s (risk=%s)?\nThis mutating action is WITHHELD until you accept.\nargs: %s",
-		spec.Name, tier, args.Text)
-	for _, left := range []struct {
-		count       int
-		one, plural string
-	}{{args.OmittedChars, "character", "characters"}, {args.OmittedArgs, "argument", "arguments"}} {
+		card.Params["tool"], card.Params["risk"], card.Params["args"])
+	for _, left := range []struct{ count, one, plural string }{
+		{card.Params["omitted"], "character", "characters"},
+		{card.Params["omitted_args"], "argument", "arguments"},
+	} {
 		word := left.plural
-		if left.count == 1 {
+		if left.count == "1" {
 			word = left.one
 		}
-		if left.count > 0 {
-			fmt.Fprintf(&b, "\n… %d more %s not shown: the card has a length limit.", left.count, word)
+		if left.count != "" {
+			fmt.Fprintf(&b, "\n… %s more %s not shown: the card has a length limit.", left.count, word)
 		}
 	}
 	return b.String()
