@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/chetto1983/aura/internal/agent"
+	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
@@ -23,9 +25,14 @@ func expiredText(tool, what string) string {
 }
 
 // unknownText answers an accepted call that started and left no result: a crash or a cancel
-// between its Start and its result (D4.1).
-func unknownText(tool, what string) string {
-	return "The approved call " + parkedCall(tool, what) + " was interrupted; its outcome is unknown. Check its effect before retrying it."
+// between its Start and its result (D4.1). A message says what the operator changed in it first, as
+// its result would have.
+func unknownText(rec toolapprovals.Record) string {
+	call := "The approved call " + parkedCall(rec.ToolName, rec.Brief) + " was interrupted"
+	if rec.MessageFields == nil {
+		return call + "; its outcome is unknown. Check its effect before retrying it."
+	}
+	return agent.OperatorNote(rec.OperatorEdits) + call + ". " + tools.UnconfirmedMessage
 }
 
 // legacyText answers a pause of a retired challenge type (D15), whatever the operator chose.

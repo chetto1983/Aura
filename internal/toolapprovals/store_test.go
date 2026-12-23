@@ -35,6 +35,7 @@ func TestMalformedInputIsUnavailableBeforeAnyQuery(t *testing.T) {
 		"open, malformed owner":       func() error { _, err := store.Open(ctx, "x", conv); return err },
 		"calls, malformed conv":       func() error { _, err := store.Calls(ctx, owner, "x"); return err },
 		"decided, malformed owner":    func() error { _, err := store.Decided(ctx, "x", conv, 4); return err },
+		"finish, malformed owner":     func() error { return store.Finish(ctx, "x", token, CallUnknown) },
 		"stale, malformed owner":      func() error { _, err := store.StaleAccepted(ctx, "x", time.Now()); return err },
 		"titles, malformed owner":     func() error { _, err := store.Titles(ctx, "x", []string{token}); return err },
 		"titles, malformed pause":     func() error { _, err := store.Titles(ctx, owner, []string{token, "x"}); return err },

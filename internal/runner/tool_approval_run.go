@@ -142,7 +142,7 @@ func (p parkedTurnPlan) persistedCalls() map[string]persistedCall {
 
 // prepareParkedTurn settles the conversation's open parked turn at the start of a turn, under the
 // thread lock (D4), and decides what the turn does about it:
-//  1. a running record becomes done when its result landed, unknown otherwise;
+//  1. a running record whose call is no longer running becomes unknown;
 //  2. an accepted record past the window of its turn's last decision closes as not_run;
 //  3. a turn with a message closes the open records as not_run, before its user turn lands, and a
 //     branch leaf that named the head before steps 1-3 then names the head after them, so the user
@@ -296,8 +296,10 @@ func (r *Runner) settleOpenTurn(ctx context.Context, convID string, head int, st
 	return state, open, moved, err
 }
 
-// recoverRunning is step 1 (D4.1): a call that started and has its result on the path is done; one
-// without it was interrupted, and its call is answered with the unknown text. Nothing runs it again.
+// recoverRunning is step 1 (D4.1): a call that started and left no result was interrupted, and is
+// answered with the unknown text. One whose answer is on the path had gone to the background when the
+// process that ran it died (inBackground leaves a live one out): its record ends unknown, and the
+// answer it has stands. Nothing runs either again.
 // The store's answer is conversation-wide, and call ids repeat across rounds, so when the run's path
 // reaches the parked turn the result must be on it. A record another process moved between the
 // read and the move is that process's to answer, as in closeParkedTurn. It returns the number of
@@ -323,12 +325,12 @@ func (r *Runner) recoverRunning(ctx context.Context, convID string, head int, st
 			})
 		}
 		if committed {
-			err = r.toolApprovals.Transition(ctx, owner, rec.ID, toolapprovals.StatusRunning, toolapprovals.StatusDone)
+			err = r.toolApprovals.Finish(ctx, owner, rec.ID, toolapprovals.CallUnknown)
 		} else {
-			err = r.resumeCommitter.CommitParkedOutcome(ctx, rec.ID, toolapprovals.StatusRunning, toolapprovals.StatusUnknown, toolapprovals.CallSucceeded,
+			err = r.resumeCommitter.CommitParkedOutcome(ctx, rec.ID, toolapprovals.StatusRunning, toolapprovals.StatusUnknown, toolapprovals.CallUnknown,
 				conversations.AppendTurnParams{
 					ConversationID: convID, Role: llm.RoleTool, ToolCallID: rec.ToolCallID,
-					Content: unknownText(rec.ToolName, rec.Brief),
+					Content: unknownText(rec),
 				})
 		}
 		if errors.Is(err, toolapprovals.ErrUnavailable) {
@@ -374,8 +376,7 @@ func (r *Runner) closeForMessage(ctx context.Context, convID string) error {
 
 // settleStaleRecords is the sweep's half of D21 and D4.1 for the context's identity: an accepted
 // call whose turn is fully decided and whose window lapsed is closed as not_run, and a running
-// call left by a crash or a killed process is recovered (done when its result landed, unknown
-// otherwise). It settles a conversation only while no turn holds its lock: a live turn's prelude
+// call left by a crash or a killed process is recovered as unknown. It settles a conversation only while no turn holds its lock: a live turn's prelude
 // runs under that lock and settles its own records, so a free lock means nothing of the
 // conversation is running in this process. StaleAccepted's candidates are read by decision time;
 // the turn's own state decides.

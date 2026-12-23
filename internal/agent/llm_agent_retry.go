@@ -212,6 +212,9 @@ func (a *LlmAgent) executeToolWithRetries(ctx context.Context, tool tools.Tool, 
 			if finalErr := a.finishToolCall(callCtx, result, callErr, operationAcquired); finalErr != nil {
 				slog.Warn("background tool call finalization", "tool", tool.Spec().Name, "err", finalErr)
 			}
+			if call, ok := tools.ApprovedCallFor(callCtx); ok && a.approvedCallEnded != nil {
+				a.approvedCallEnded(callCtx, call, result, callErr)
+			}
 		}
 		// One ledger lifecycle spans all read retries/backoff, independently of whether
 		// an operation claim exists. Never install this hook before Allow/no-replay.

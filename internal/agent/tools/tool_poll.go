@@ -68,7 +68,7 @@ func (p *ToolPoll) Execute(ctx context.Context, raw json.RawMessage) (ToolResult
 	state, ok := p.Calls.poll(ctx, id, a.Cancel)
 	if !ok {
 		// A call of another conversation reads exactly like one that never existed.
-		return ToolResult{}, fmt.Errorf("tool_poll: unknown task_id %q, or its result was already read", id)
+		return ToolResult{}, fmt.Errorf("tool_poll: unknown task_id %q, or its result was already read. A call lost when Aura restarted may have acted: do not repeat it before checking", id)
 	}
 	switch {
 	case state.status == BackgroundCallRunning:

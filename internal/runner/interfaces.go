@@ -160,6 +160,7 @@ type ToolApprovalStore interface {
 	Open(ctx context.Context, ownerID, conversationID string) ([]toolapprovals.Record, error)
 	Decided(ctx context.Context, ownerID, conversationID string, assistantSeq int) ([]toolapprovals.Record, error)
 	Transition(ctx context.Context, ownerID, id string, from, to toolapprovals.Status) error
+	Finish(ctx context.Context, ownerID, id string, result toolapprovals.CallResult) error
 	ResultCommitted(ctx context.Context, ownerID string, r toolapprovals.Record) (bool, error)
 	StaleAccepted(ctx context.Context, ownerID string, decidedBefore time.Time) ([]toolapprovals.Record, error)
 	Running(ctx context.Context, ownerID string) ([]toolapprovals.Record, error)

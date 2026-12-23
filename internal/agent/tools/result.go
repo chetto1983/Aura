@@ -43,6 +43,9 @@ const (
 	// MetaCancelled marks a call that may have acted without its answer: one stopped while it ran,
 	// whose output is cut, or one that failed unconfirmed (UnconfirmedError).
 	MetaCancelled = "cancelled"
+	// MetaInBackground marks the notice that stands in for the result of a call still running in the
+	// background (background_calls.go).
+	MetaInBackground = "in_background"
 )
 
 // AcceptedFactEvidence is the closed structured projection of one successful

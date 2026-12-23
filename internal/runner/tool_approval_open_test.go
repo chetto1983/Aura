@@ -76,6 +76,10 @@ func (s *recordStore) Transition(_ context.Context, _, id string, from, to toola
 	return toolapprovals.ErrUnavailable
 }
 
+func (s *recordStore) Finish(ctx context.Context, owner, id string, result toolapprovals.CallResult) error {
+	return s.Transition(ctx, owner, id, toolapprovals.StatusRunning, result.Status())
+}
+
 func (*recordStore) ResultCommitted(context.Context, string, toolapprovals.Record) (bool, error) {
 	return false, nil
 }
@@ -279,7 +283,7 @@ func TestRecordInterruptedRoundSkipsAnOpenParkedTurn(t *testing.T) {
 		t.Fatalf("next turn: %v", err)
 	}
 	turns := h.conv.turns[h.convID]
-	if next := turns[before]; next.Role != llm.RoleTool || next.ToolCallID != "G" || next.Content != unknownText("skill_manage", gatedBrief) {
+	if next := turns[before]; next.Role != llm.RoleTool || next.ToolCallID != "G" || next.Content != gatedUnknown {
 		t.Fatalf("the turn after the parked turn's results = %+v, want G's unknown answer", next)
 	}
 	if h.records.status("rec-1") != toolapprovals.StatusUnknown {

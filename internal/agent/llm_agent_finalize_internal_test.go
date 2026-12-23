@@ -191,7 +191,7 @@ func TestStubDigest_UnknownCallIDLabelsTool(t *testing.T) {
 // is also a turn of the history, so a tag the frame's folding brought to life stays inert.
 func TestStubDigestShowsThePlainOutput(t *testing.T) {
 	a, _ := synthAgent("s")
-	edited := operatorNote([]approvaltext.FieldValue{{Name: "body", Value: strings.Repeat("a", stubBulletCap)}})
+	edited := OperatorNote([]approvaltext.FieldValue{{Name: "body", Value: strings.Repeat("a", stubBulletCap)}})
 	a.history = append(a.history,
 		llm.Message{Role: llm.RoleTool, ToolCallID: "1", Content: edited + FrameUntrustedPromptContent("mail__send_message", `sent to "Anna" <anna@example.com>`)},
 		llm.Message{Role: llm.RoleTool, ToolCallID: "2", Content: "found" + "\n" + auraNote(researchNote)},

@@ -37,7 +37,7 @@ func TestASweepInAnotherProcessLeavesTheCallOneAnswer(t *testing.T) {
 	}
 	_, reqs := c.next(c.r)
 	answers := toolAnswers(t, pool, c.convID, "G")
-	if len(answers) != 1 || answers[0] != unknownText("skill_manage", gatedBrief) {
+	if len(answers) != 1 || answers[0] != gatedUnknown {
 		t.Fatalf("G's tool turns = %q, want the sweep's answer alone", answers)
 	}
 	if len(reqs) != 1 || c.ran.Load() != 1 || c.status(tokens["G"]) != string(toolapprovals.StatusUnknown) {

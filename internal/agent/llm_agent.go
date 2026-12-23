@@ -82,8 +82,9 @@ type LlmAgent struct {
 	parkApprovals bool
 	// approvedCalls run before the first model call (llm_agent_approved.go); approvedRun holds
 	// them by call id only while that dispatch runs.
-	approvedCalls []tools.ApprovedCall
-	approvedRun   map[string]tools.ApprovedCall
+	approvedCalls     []tools.ApprovedCall
+	approvedRun       map[string]tools.ApprovedCall
+	approvedCallEnded func(context.Context, tools.ApprovedCall, tools.ToolResult, error)
 	// unparkable answers the calls of this round that need the operator but cannot be parked.
 	unparkable map[string]tools.ToolResult
 	steer      SteerInbox // nil means drainSteer is a no-op, like a nil gateway means Allow (D-12)

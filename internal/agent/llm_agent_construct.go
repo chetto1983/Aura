@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent/display"
@@ -57,6 +58,7 @@ func NewLlmAgent(cfg LlmAgentConfig) *LlmAgent {
 		messageDrafts:        cfg.MessageDrafts,
 		parkApprovals:        cfg.ParkApprovals,
 		approvedCalls:        cfg.ApprovedCalls,
+		approvedCallEnded:    cfg.ApprovedCallEnded,
 		steer:                cfg.Steer,
 		ledger:               cfg.Ledger,
 		ledgerConvID:         ledgerConvID,
@@ -152,7 +154,10 @@ type LlmAgentConfig struct {
 	// order. The run executes them as one dispatch batch before its first model call
 	// (llm_agent_approved.go); their accept authorizes that dispatch and nothing after it.
 	ApprovedCalls []tools.ApprovedCall
-	Steer         SteerInbox // optional mid-turn redirect inbox; nil means drain is a no-op
+	// ApprovedCallEnded receives how an accepted call that left its turn ended. One that ends in its
+	// turn is told by its End event.
+	ApprovedCallEnded func(ctx context.Context, call tools.ApprovedCall, res tools.ToolResult, err error)
+	Steer             SteerInbox // optional mid-turn redirect inbox; nil means drain is a no-op
 	// Ledger is the optional verification evidence ledger the verify-on-stop gate
 	// reads. nil disables that gate (tests/standalone, and any deployment with no
 	// Postgres pool behind NewEvidenceStore).

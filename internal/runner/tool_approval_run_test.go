@@ -255,15 +255,17 @@ func TestClosingAParkedTurnAnswersEachCallThatHasNotRun(t *testing.T) {
 	}
 }
 
-func TestRecoveryReadsWhetherARunningCallLeftItsResult(t *testing.T) {
+// Nothing runs a running record's call any more, so it ends unknown: the result and the record move
+// in one transaction, and the only answer a running record can have is that the call went to the
+// background. Such a call gets no second answer.
+func TestRecoveryAnswersARunningCallOnce(t *testing.T) {
 	cases := map[string]struct {
-		committed, resultOnPath bool
-		want                    toolapprovals.Status
+		committed, resultOnPath, answered bool
 	}{
-		"result on the path":          {committed: true, resultOnPath: true, want: toolapprovals.StatusDone},
-		"result off the path":         {committed: true, want: toolapprovals.StatusUnknown},
-		"no result":                   {want: toolapprovals.StatusUnknown},
-		"a reply the store never had": {resultOnPath: true, want: toolapprovals.StatusUnknown},
+		"an answer on the path":       {committed: true, resultOnPath: true},
+		"an answer off the path":      {committed: true, answered: true},
+		"no answer":                   {answered: true},
+		"a reply the store never had": {resultOnPath: true, answered: true},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -271,13 +273,14 @@ func TestRecoveryReadsWhetherARunningCallLeftItsResult(t *testing.T) {
 			h.record("rec-1", "G", toolapprovals.StatusRunning, time.Now())
 			h.r.toolApprovals = committedRecords{recordStore: h.records, committed: tc.committed}
 			if tc.resultOnPath {
-				h.appendTurn(t, conversations.AppendTurnParams{Role: llm.RoleTool, ToolCallID: "G", Content: "deleted"})
+				h.appendTurn(t, conversations.AppendTurnParams{Role: llm.RoleTool, ToolCallID: "G", Content: "in progress"})
 			}
+			before := h.turnCount()
 			if _, _, err := h.r.settleParkedTurn(ownedCtx(), h.convID, 0, time.Now()); err != nil {
 				t.Fatal(err)
 			}
-			if got := h.records.status("rec-1"); got != tc.want {
-				t.Fatalf("record = %s, want %s", got, tc.want)
+			if got := h.records.status("rec-1"); got != toolapprovals.StatusUnknown || (h.turnCount() > before) != tc.answered {
+				t.Fatalf("record = %s, turns %d -> %d; want unknown, answered %v", got, before, h.turnCount(), tc.answered)
 			}
 		})
 	}
@@ -413,7 +416,7 @@ func TestTheSweepRecoversARunningCallOnlyWhileNoTurnRuns(t *testing.T) {
 	if n, err := h.r.settleStaleRecords(ownedCtx(), time.Now()); err != nil || n != 1 || h.records.status("rec-1") != toolapprovals.StatusUnknown {
 		t.Fatalf("with no turn: closed %d, %v, record %s; want it unknown", n, err, h.records.status("rec-1"))
 	}
-	if last := h.lastTurn(); last.ToolCallID != "G" || last.Content != unknownText("skill_manage", gatedBrief) {
+	if last := h.lastTurn(); last.ToolCallID != "G" || last.Content != gatedUnknown {
 		t.Fatalf("last turn = %+v, want G's unknown answer", last)
 	}
 	if unlock, ok := h.r.TryLockThread(ownedCtx(), h.convID); !ok {

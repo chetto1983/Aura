@@ -47,7 +47,7 @@ func TestACallAnotherProcessRecoveredKeepsOneAnswer(t *testing.T) {
 		t.Errorf("turn: %v", err)
 	}
 	answers := h.answersFor("G")
-	if len(answers) != 1 || answers[0] != unknownText("skill_manage", gatedBrief) {
+	if len(answers) != 1 || answers[0] != gatedUnknown {
 		t.Fatalf("answers for G = %q, want only the unknown one", answers)
 	}
 	if got := h.records.status("G"); got != toolapprovals.StatusUnknown {

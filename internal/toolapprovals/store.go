@@ -400,6 +400,16 @@ func (s *Store) Transition(ctx context.Context, ownerID, id string, from, to Sta
 	})
 }
 
+// Finish ends a running record with its call's result, in an identity transaction of its own.
+func (s *Store) Finish(ctx context.Context, ownerID, id string, result CallResult) error {
+	if _, err := parseKey(ownerID); err != nil {
+		return err
+	}
+	return db.WithIdentityTx(ctx, s.pool, ownerID, func(q *sqlc.Queries) error {
+		return s.FinishTx(ctx, q, id, StatusRunning, result.Status(), result)
+	})
+}
+
 func allowed(from, to Status) bool { return slices.Contains(transitions[from], to) }
 
 // SetScope stores the scope that took effect for an accepted record, which its reservation then

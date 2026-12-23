@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent"
+	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/cachemetrics"
 	"github.com/chetto1983/aura/internal/conversations"
@@ -243,9 +244,10 @@ func (r *Runner) persistToolTurnEvent(ctx context.Context, tr *turnTracker, ti *
 			Held:           ti.Held,
 		}
 		var err error
-		if call.recordID != "" {
-			err = r.settleApprovedCall(ctx, call, turn, ti.Refused || ti.Held, callResult(ti))
+		if call.recordID != "" && ti.Meta[tools.MetaInBackground] != true {
+			err = r.settleApprovedCall(ctx, call, turn, ti.Refused || ti.Held, callResult(ti.Status, ti.Error))
 		} else {
+			// A call still running in the background leaves its record running (endBackgroundCall).
 			err = r.Conv.AppendTurn(ctx, turn)
 		}
 		if err != nil {

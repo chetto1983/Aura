@@ -59,23 +59,23 @@ func TestAPendingCloseThatLosesItsClaimLeavesTheWinnersAnswer(t *testing.T) {
 }
 
 // A3: a message from a tab whose leaf is the parked turn itself settles on the path written last,
-// where the running call's committed result sits after the parked turn: the call is done, and no
-// unknown answer is appended next to its real result.
-func TestAMessageOnTheParkedTurnKeepsAResultOnTheHead(t *testing.T) {
+// where the answer of a call lost in the background sits after the parked turn: no unknown answer is
+// appended next to it.
+func TestAMessageOnTheParkedTurnKeepsAnAnswerOnTheHead(t *testing.T) {
 	msg := "something else"
 	h := newOpenHarness(t)
 	h.record("rec-1", "G", toolapprovals.StatusRunning, time.Now())
 	h.r.toolApprovals = committedRecords{recordStore: h.records, committed: true}
-	h.appendTurn(t, conversations.AppendTurnParams{Role: llm.RoleTool, ToolCallID: "G", Content: "deleted"})
+	h.appendTurn(t, conversations.AppendTurnParams{Role: llm.RoleTool, ToolCallID: "G", Content: "in progress"})
 	before := h.turnCount()
 	if _, _, err := h.r.prepareParkedTurn(WithBranchLeaf(ownedCtx(), openParkedSeq), h.convID, turnInput{visibleUserMsg: &msg}); err != nil {
 		t.Fatal(err)
 	}
-	if got := h.records.status("rec-1"); got != toolapprovals.StatusDone {
-		t.Fatalf("record = %s, want done: its result is on the head", got)
+	if got := h.records.status("rec-1"); got != toolapprovals.StatusUnknown {
+		t.Fatalf("record = %s, want unknown: nothing runs it any more", got)
 	}
 	if h.turnCount() != before {
-		t.Fatalf("turns %d -> %d: an answer was appended next to the call's real result", before, h.turnCount())
+		t.Fatalf("turns %d -> %d: a second answer was appended next to the call's own", before, h.turnCount())
 	}
 }
 

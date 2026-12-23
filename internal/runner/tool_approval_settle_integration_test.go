@@ -80,27 +80,8 @@ func TestCrashAfterTheClaimBecomesOutcomeUnknown(t *testing.T) {
 	_, reqs := c.next(c.r)
 	assertRequestValid(t, reqs[0])
 	if c.ran.Load() != 0 || c.status(tokens["G"]) != string(toolapprovals.StatusUnknown) ||
-		lastToolMessage(reqs[0], "G") != unknownText("skill_manage", gatedBrief) {
+		lastToolMessage(reqs[0], "G") != gatedUnknown {
 		t.Fatalf("ran = %d, record = %s, G = %q", c.ran.Load(), c.status(tokens["G"]), lastToolMessage(reqs[0], "G"))
-	}
-}
-
-// A crash after the result landed and before the record moved: the next turn marks it done.
-func TestRunningWithACommittedResultBecomesDone(t *testing.T) {
-	c := newContinuation(t, migratedRunnerPool(t), nil, []llm.ToolCall{callG}, agenttest.TextChunks("stop", "ok"))
-	tokens := c.park()
-	c.answer(c.r, tokens["G"], askuser.ActionAccept)
-	if err := c.store.Transition(ownerCtx(), localIdentityID, c.recordOf("G").ID, toolapprovals.StatusAccepted, toolapprovals.StatusRunning); err != nil {
-		t.Fatal(err)
-	}
-	if err := c.conv.AppendTurn(ownerCtx(), conversations.AppendTurnParams{
-		ConversationID: c.convID, Role: llm.RoleTool, ToolCallID: "G", Content: "ran skill_manage",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	c.next(c.r)
-	if c.ran.Load() != 0 || c.status(tokens["G"]) != string(toolapprovals.StatusDone) || len(toolAnswers(t, c.pool, c.convID, "G")) != 1 {
-		t.Fatalf("ran = %d, record = %s, tool turns = %d", c.ran.Load(), c.status(tokens["G"]), len(toolAnswers(t, c.pool, c.convID, "G")))
 	}
 }
 
@@ -152,7 +133,7 @@ func TestUserMessageAfterACrashContinuesTheUnknownAnswer(t *testing.T) {
 	}
 	reqs := c.client.RecordedRequests()[before:]
 	assertRequestValid(t, reqs[0])
-	if got := lastToolMessage(reqs[0], "G"); c.ran.Load() != 0 || got != unknownText("skill_manage", gatedBrief) {
+	if got := lastToolMessage(reqs[0], "G"); c.ran.Load() != 0 || got != gatedUnknown {
 		t.Fatalf("ran = %d, G = %q", c.ran.Load(), got)
 	}
 }

@@ -25,6 +25,9 @@ const parkOwner = "00000000-0000-0000-0000-000000000001"
 // gatedBrief is the card's short "what" of gatedDeleteArgs.
 const gatedBrief = "(args: action: delete; name: obsolete-skill)"
 
+// gatedUnknown is what the model reads of the gated call once it was interrupted.
+var gatedUnknown = unknownText(toolapprovals.Record{ToolName: "skill_manage", Brief: gatedBrief})
+
 // visibleReplySuffix opens the instruction answerTurn appends to an interactive answer.
 const visibleReplySuffix = "\n\nAlways respond to the user with a visible assistant message"
 
@@ -130,6 +133,10 @@ func (*approvalCommitter) Transition(context.Context, string, string, toolapprov
 
 func (*approvalCommitter) ResultCommitted(context.Context, string, toolapprovals.Record) (bool, error) {
 	return false, nil
+}
+
+func (*approvalCommitter) Finish(context.Context, string, string, toolapprovals.CallResult) error {
+	return errors.New("not used by the resume path")
 }
 
 func (*approvalCommitter) StaleAccepted(context.Context, string, time.Time) ([]toolapprovals.Record, error) {

@@ -3,7 +3,6 @@ package gateway
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"time"
 
@@ -90,19 +89,27 @@ func (g *Gateway) FinishCall(ctx context.Context, result tools.ToolResult, callE
 	if g == nil || !g.profile.Strict() {
 		return
 	}
-	if callErr == nil && result.Meta != nil {
-		if inline, ok := (*result.Meta)[tools.MetaToolError].(string); ok && inline != "" {
-			callErr = errors.New(inline)
-		}
-	}
-	status, errText := toolinvocations.StatusOK, ""
-	if callErr != nil {
-		status, errText = toolinvocations.StatusError, callErr.Error()
-	}
-	if result.Cancelled() || tools.IsUnconfirmed(callErr) {
-		status = toolinvocations.StatusCanceled
-	}
+	status, errText := CallStatus(result, callErr)
 	g.closeUnobservedReservation(ctx, status, errText, result)
+}
+
+// CallStatus is the ledger status a call that ran ends in, and its error if it had one, returned or
+// inline in its result.
+func CallStatus(result tools.ToolResult, callErr error) (status, errText string) {
+	if result.Meta != nil {
+		errText, _ = (*result.Meta)[tools.MetaToolError].(string)
+	}
+	if callErr != nil {
+		errText = callErr.Error()
+	}
+	switch {
+	case result.Cancelled() || tools.IsUnconfirmed(callErr):
+		return toolinvocations.StatusCanceled, errText
+	case errText != "":
+		return toolinvocations.StatusError, errText
+	default:
+		return toolinvocations.StatusOK, ""
+	}
 }
 
 // closeUnobservedReservation appends the terminal `end` row for a dispatch the gateway

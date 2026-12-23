@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/redact"
@@ -38,12 +37,12 @@ func (r *Runner) startApprovedCall(ctx context.Context, call persistedCall, tool
 	return nil
 }
 
-// callResult is what the call's record says of its end.
-func callResult(ti *agent.ToolInvocation) toolapprovals.CallResult {
+// callResult is what the call's record says of its end, from its ledger status and error.
+func callResult(status, errText string) toolapprovals.CallResult {
 	switch {
-	case ti.Status == toolinvocations.StatusCanceled:
+	case status == toolinvocations.StatusCanceled:
 		return toolapprovals.CallUnknown
-	case ti.Error != "":
+	case errText != "":
 		return toolapprovals.CallFailed
 	default:
 		return toolapprovals.CallSucceeded

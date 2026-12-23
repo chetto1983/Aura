@@ -185,7 +185,7 @@ func TestRecoveryAnswersEveryRunningCallAndOnlyThose(t *testing.T) {
 	if g, hs := h.records.status("rec-g"), h.records.status("rec-h"); g != toolapprovals.StatusAccepted || hs != toolapprovals.StatusUnknown {
 		t.Fatalf("records G %s, H %s; want G accepted and H unknown", g, hs)
 	}
-	if last := h.lastTurn(); last.ToolCallID != "H" || last.Content != unknownText("skill_manage", gatedBrief) {
+	if last := h.lastTurn(); last.ToolCallID != "H" || last.Content != gatedUnknown {
 		t.Fatalf("last turn = %+v, want H's unknown answer", last)
 	}
 }

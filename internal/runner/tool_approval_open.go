@@ -59,7 +59,8 @@ func (s parkedTurnState) accepted() []toolapprovals.Record {
 }
 
 // openParkedTurn is the one predicate every site that would write after a parked turn reads: it
-// holds while any record of the conversation is pending, accepted or running. A context without
+// holds while any record of the conversation is pending, accepted or running. A call that left its
+// turn for the background keeps its record running and nothing waits for it. A context without
 // the conversation's owner is scoped to it first, as a turn is. The run's path ends at the
 // context's branch leaf.
 func (r *Runner) openParkedTurn(ctx context.Context, convID string) (parkedTurnState, bool, error) {
@@ -79,8 +80,15 @@ func (r *Runner) openParkedTurnOn(ctx context.Context, convID string, leaf int) 
 	}
 	owner := identityctx.IdentityID(ctx)
 	open, err := r.toolApprovals.Open(ctx, owner, convID)
-	if err != nil || len(open) == 0 {
+	if err != nil {
 		return parkedTurnState{}, false, err
+	}
+	background, err := r.inBackground(ctx, owner, open)
+	if err != nil {
+		return parkedTurnState{}, true, err
+	}
+	if open = slices.DeleteFunc(open, background); len(open) == 0 {
+		return parkedTurnState{}, false, nil
 	}
 	if r.paths == nil {
 		return parkedTurnState{}, true, errors.New("runner: an open parked turn needs Deps.Paths")
@@ -93,6 +101,7 @@ func (r *Runner) openParkedTurnOn(ctx context.Context, convID string, leaf int) 
 	if state.Records, err = r.toolApprovals.Decided(ctx, owner, convID, state.AssistantSeq); err != nil {
 		return parkedTurnState{}, true, fmt.Errorf("read the parked turn's records: %w", err)
 	}
+	state.Records = slices.DeleteFunc(state.Records, background)
 	pending, err := r.pause.ListPending(ctx, convID)
 	if err != nil {
 		return parkedTurnState{}, true, fmt.Errorf("read the parked turn's cards: %w", err)

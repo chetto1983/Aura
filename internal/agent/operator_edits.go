@@ -22,16 +22,18 @@ const maxNotedEditBytes = 16 << 10
 // untrusted frame: it is Aura speaking, as its tag says. A call that did not run changed nothing,
 // and has none.
 func (a *LlmAgent) withOperatorNote(run toolRunResult) string {
-	edits := a.approvedRun[run.ToolCallID].OperatorEdits
-	if len(edits) == 0 || !run.Executed || run.Refused || run.Result.NotRun {
+	if !run.Executed || run.Refused || run.Result.NotRun {
 		return run.Preview
 	}
-	return operatorNote(edits) + run.Preview
+	return OperatorNote(a.approvedRun[run.ToolCallID].OperatorEdits) + run.Preview
 }
 
-// operatorNote names each edited field with its new text as a JSON string. The text can quote
-// somebody else's words: escaped, it neither ends the note nor opens a tag.
-func operatorNote(edits []approvaltext.FieldValue) string {
+// OperatorNote names each edited field with its new text as a JSON string, "" when nothing was
+// edited. The text can quote somebody else's words: escaped, it neither ends the note nor opens a tag.
+func OperatorNote(edits []approvaltext.FieldValue) string {
+	if len(edits) == 0 {
+		return ""
+	}
 	lines := make([]string, len(edits))
 	for i, edit := range edits {
 		shown := utf8cut.Prefix(edit.Value, maxNotedEditBytes)

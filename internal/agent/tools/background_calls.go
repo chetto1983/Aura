@@ -265,6 +265,22 @@ func (b *BackgroundCalls) promote(turn context.Context, tool string, call detach
 	return task, nil
 }
 
+// Running reports whether the conversation's call toolCallID left its turn and has not ended. It
+// still runs while its result hook does.
+func (b *BackgroundCalls) Running(sessionID, toolCallID string) bool {
+	if b == nil {
+		return false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, task := range b.calls {
+		if !task.settled && task.sessionID == sessionID && ToolCallIDFromContext(task.call.ctx) == toolCallID {
+			return true
+		}
+	}
+	return false
+}
+
 // runningFor counts owner's calls still running. The caller holds mu.
 func (b *BackgroundCalls) runningFor(owner string) int {
 	n := 0
@@ -533,7 +549,12 @@ func promotedResult(ctx context.Context, id, tool string, window time.Duration) 
 	if err != nil {
 		return ToolResult{}, err
 	}
-	return runtimeResult(ctx, string(body))
+	res, err := runtimeResult(ctx, string(body))
+	if err != nil {
+		return ToolResult{}, err
+	}
+	res.Meta = &ToolResultMeta{MetaInBackground: true}
+	return res, nil
 }
 
 // runtimeResult is text Aura itself writes about a call -- that it moved, that it is still

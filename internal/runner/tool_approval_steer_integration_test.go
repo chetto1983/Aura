@@ -247,7 +247,7 @@ func TestTheExpirySweepRecoversARunningCallNoTurnReaches(t *testing.T) {
 	if got := c.status(tokens["G"]); got != string(toolapprovals.StatusUnknown) {
 		t.Fatalf("record = %s, want unknown", got)
 	}
-	if answers := toolAnswers(t, c.pool, c.convID, "G"); len(answers) != 1 || answers[0] != unknownText("skill_manage", gatedBrief) {
+	if answers := toolAnswers(t, c.pool, c.convID, "G"); len(answers) != 1 || answers[0] != gatedUnknown {
 		t.Fatalf("G's answers = %q, want the unknown text once", answers)
 	}
 	if at := c.steerExpiry("and the logs"); !at.Valid || at.Time.Sub(time.Now().Add(time.Hour)).Abs() > time.Minute {

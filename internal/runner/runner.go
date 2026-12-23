@@ -493,6 +493,7 @@ func (r *Runner) buildAgent(ctx context.Context, convID string, requestID uuid.U
 		TurnReading:       reading,
 		ParkApprovals:     r.toolApprovals != nil,
 		ApprovedCalls:     approved,
+		ApprovedCallEnded: r.endBackgroundCall,
 		SourceHistory:     sourceRows,
 	})
 	ic := agent.InvocationContext{

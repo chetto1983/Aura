@@ -25,6 +25,8 @@ import (
 type mailSend struct {
 	mu   sync.Mutex
 	sent []string
+	// answer is how the send ends, nil for one that goes out at once.
+	answer func(context.Context) error
 }
 
 func (*mailSend) Spec() tools.Spec {
@@ -35,10 +37,15 @@ func (*mailSend) Spec() tools.Spec {
 	return spec
 }
 
-func (m *mailSend) Execute(_ context.Context, raw json.RawMessage) (tools.ToolResult, error) {
+func (m *mailSend) Execute(ctx context.Context, raw json.RawMessage) (tools.ToolResult, error) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	m.sent = append(m.sent, string(raw))
+	m.mu.Unlock()
+	if m.answer != nil {
+		if err := m.answer(ctx); err != nil {
+			return tools.ToolResult{}, err
+		}
+	}
 	return tools.ToolResult{Preview: "sent"}, nil
 }
 
