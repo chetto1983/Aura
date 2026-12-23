@@ -1209,7 +1209,7 @@ services:
     # stale the way a hand-pasted digest did (spec 2026-11-30-sidecar-update-tracking, Q3).
     # AURA_WHATSAPP_MCP_DEV_IMAGE is for development only; the updater retires
     # AURA_WHATSAPP_MCP_IMAGE from appliance .env files, where it would outrank the pin.
-    image: ${AURA_WHATSAPP_MCP_DEV_IMAGE:-ghcr.io/chetto1983/whatsapp-mcp:0.3.6@sha256:2fa56d2db99e38e9e24fa1cdbbbfea7f84fffde6223f76bc1bfb0d6f17766f8b}
+    image: ${AURA_WHATSAPP_MCP_DEV_IMAGE:-ghcr.io/chetto1983/whatsapp-mcp:0.4.0@sha256:812d495ed32bebe0e43c680336ffedb7e9ee0801cc486ab649767c4e5444833a}
     pull_policy: ${AURA_WHATSAPP_MCP_PULL_POLICY:-missing}
     container_name: aura-whatsapp
     restart: unless-stopped

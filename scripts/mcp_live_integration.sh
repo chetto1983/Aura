@@ -76,7 +76,7 @@ done
 
 ARCADE_IMAGE="$(sed -nE 's/^    image: (arcadedata\/arcadedb:[^[:space:]]+)$/\1/p' compose.yaml | head -1)"
 [ -n "$ARCADE_IMAGE" ] || { echo "FATAL: no arcadedb image in compose.yaml" >&2; exit 1; }
-WHATSAPP_IMAGE="${AURA_WHATSAPP_MCP_DEV_IMAGE:-ghcr.io/chetto1983/whatsapp-mcp:0.3.6@sha256:2fa56d2db99e38e9e24fa1cdbbbfea7f84fffde6223f76bc1bfb0d6f17766f8b}"
+WHATSAPP_IMAGE="${AURA_WHATSAPP_MCP_DEV_IMAGE:-ghcr.io/chetto1983/whatsapp-mcp:0.4.0@sha256:812d495ed32bebe0e43c680336ffedb7e9ee0801cc486ab649767c4e5444833a}"
 CRM_IMAGE=aura-crm:mcp-live
 random_hex() { od -An -tx1 -N"$1" /dev/urandom | tr -d ' \n'; }
 # A pulled image has a registry digest; a locally built override (AURA_WHATSAPP_MCP_DEV_IMAGE) has none,
