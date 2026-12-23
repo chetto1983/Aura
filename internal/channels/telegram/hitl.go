@@ -73,7 +73,9 @@ type hitl struct {
 }
 
 type callbackOutcome struct {
-	action    string
+	action string
+	// message is an answer to a message that leaves, whose buttons and toast have their own words.
+	message   bool
 	content   string
 	submitted bool
 	resumed   bool
@@ -139,7 +141,7 @@ func (h *hitl) prompt(ctx context.Context, bot botSender, chatID int64, convID s
 			// the fixed keyboard.
 			markup = approvalScopeMarkup(p.Token, p.Options)
 		}
-		if card, ok := approvaltext.FromContext(p.ResumeContext); ok && card.Message {
+		if isMessage(p) {
 			sayMessageWords(markup)
 		}
 		return h.send(bot, to, question, markup)
@@ -176,8 +178,9 @@ func (h *hitl) handleCallbackResult(
 	if !ok {
 		return callbackOutcome{}
 	}
-	out := callbackOutcome{action: action}
-	if p, review := h.reviewPause(ctx, convID, token); review {
+	p, review := h.reviewPause(ctx, convID, token)
+	out := callbackOutcome{action: action, message: isMessage(p)}
+	if review {
 		out = h.resolveReview(ctx, convID, p, action, value)
 		if !out.submitted {
 			return out
@@ -346,6 +349,19 @@ func approvalScopeMarkup(token string, raw json.RawMessage) *tele.ReplyMarkup {
 		Unique: callbackUnique, Text: "Rifiuta", Data: callbackData(token, askuser.ActionDecline, ""),
 	}})
 	return mk
+}
+
+// isMessage reports a parked call that is a message that leaves, as its stored card says.
+func isMessage(p askuser.Pending) bool {
+	card, ok := approvaltext.FromContext(p.ResumeContext)
+	return ok && card.Message
+}
+
+// messageToasts are what a press on a message says. The answer is taken before the message is sent,
+// so they name the decision and never say it left.
+var messageToasts = map[string]string{
+	askuser.ActionAccept:  "Invio approvato ✓",
+	askuser.ActionDecline: "Invio rifiutato",
 }
 
 // messageWords are the buttons of a message that leaves, by the words any other approval has. The

@@ -2,9 +2,10 @@ package gateway
 
 import (
 	"strings"
-	"unicode"
 
 	"golang.org/x/text/unicode/norm"
+
+	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
 // maxApprovalLineRunes bounds one line of operator-visible approval text (spec 2026-10-12).
@@ -24,18 +25,11 @@ const approvalStripped = "<>&\"`"
 // It is structural: it stops markup and line forgery. It is not an injection defence, and the
 // words it keeps can still say anything.
 func approvalLine(s string) string {
-	mapped := strings.Map(func(r rune) rune {
-		switch {
-		case unicode.IsSpace(r):
-			return ' '
-		case unicode.IsControl(r), unicode.Is(unicode.Cf, r), strings.ContainsRune(approvalStripped, r):
+	unmarked := strings.Map(func(r rune) rune {
+		if strings.ContainsRune(approvalStripped, r) {
 			return -1
 		}
 		return r
 	}, norm.NFKC.String(s))
-	line := strings.Join(strings.Fields(mapped), " ")
-	if runes := []rune(line); len(runes) > maxApprovalLineRunes {
-		line = strings.TrimRight(string(runes[:maxApprovalLineRunes]), " ")
-	}
-	return line
+	return strings.TrimRight(utf8cut.RunePrefix(utf8cut.OneLine(unmarked), maxApprovalLineRunes), " ")
 }

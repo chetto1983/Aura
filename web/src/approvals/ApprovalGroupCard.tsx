@@ -122,7 +122,8 @@ function GroupCard({
     <ApprovalFrame
       {...heading}
       titleId={`${baseId}-title`}
-      destructive={lines.some((line) => isDestructiveApproval(line.approval))}
+      destructive={lines.some((line) => waits(line) && isDestructiveApproval(line.approval))}
+      messages={lines.every((line) => line.approval.message !== undefined)}
       action={
         !lines.some(waits) ? undefined : (
           <CancelRun

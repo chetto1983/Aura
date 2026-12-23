@@ -40,14 +40,18 @@ const mail = (token: string, subject: string) =>
 const lineAt = (page: Page, index: number) =>
   page.getByTestId('thread-approvals').getByRole('listitem').nth(index);
 
-async function openThread(page: Page, theme: CalmPrismTheme) {
+const deletion = gated('event', 'mail__delete_event', 'event_id: 1807', {
+  title: 'Delete an event',
+});
+const MAILS = [mail('first', 'Ordine 42'), mail('second', LONG)];
+const MIXED = [...MAILS, deletion, mail('third', 'Sopralluogo di giovedì')];
+
+async function openThread(page: Page, theme: CalmPrismTheme, rows: typeof MIXED, language = 'en') {
   await installCalmPrismFixture(page, theme);
-  let waiting = [
-    mail('first', 'Ordine 42'),
-    mail('second', LONG),
-    gated('event', 'mail__delete_event', 'event_id: 1807', { title: 'Delete an event' }),
-    mail('third', 'Sopralluogo di giovedì'),
-  ];
+  await page.addInitScript((chosen) => {
+    localStorage.setItem('aura.language', chosen);
+  }, language);
+  let waiting = rows;
   const posts: string[] = [];
   await page.route('**/threads/*/messages', (route) =>
     route.fulfill({
@@ -67,9 +71,15 @@ async function openThread(page: Page, theme: CalmPrismTheme) {
     await route.fulfill({ json: { outcome, remaining: waiting.length } });
   });
   await openCalmPrism(page);
-  await expect(lineAt(page, 0)).toContainText('Buongiorno', { timeout: 15_000 });
+  await expect(page.getByTestId('approval-args')).toBeVisible({ timeout: 15_000 });
   return posts;
 }
+
+const variant = (page: Page) =>
+  page.getByTestId('thread-approvals').getByRole('form').getAttribute('data-variant');
+
+// Each test sets its own width, so one project covers both.
+test.skip(({ isMobile }) => isMobile, 'runs once, on the desktop project');
 
 for (const { name, width, height } of [
   { name: 'desktop', width: 1280, height: 900 },
@@ -78,7 +88,7 @@ for (const { name, width, height } of [
   for (const theme of ['dark', 'light'] as const) {
     test(`messages and a deletion in one card, ${name}, ${theme}`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height });
-      const posts = await openThread(page, theme);
+      const posts = await openThread(page, theme, MIXED);
       const line = (index: number) => lineAt(page, index);
       const shot = async (label: string) => {
         await testInfo.attach(`${label}.png`, {
@@ -100,6 +110,7 @@ for (const { name, width, height } of [
         expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width);
       }
       await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+      expect(await variant(page)).toBe('destructive');
       await shot('waiting');
 
       await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -116,6 +127,8 @@ for (const { name, width, height } of [
       await page.getByRole('button', { name: 'Decline' }).click();
       await expect(line(2)).toContainText('Declined');
       await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+      // The deletion is answered: what is left is a message.
+      expect(await variant(page)).toBe('default');
       await shot('last');
       expect(posts).toEqual(['accept first', 'decline second', 'decline event']);
       const overflow = await page.evaluate(
@@ -123,5 +136,29 @@ for (const { name, width, height } of [
       );
       expect(overflow).toBeLessThanOrEqual(0);
     });
+
+    for (const { label, rows, send, decline, drawn } of [
+      { label: 'messaggi', rows: MAILS, send: 'Invia', decline: 'Non inviare', drawn: 'default' },
+      { label: 'misti', rows: MIXED, send: 'Invia', decline: 'Non inviare', drawn: 'destructive' },
+      {
+        label: 'eliminazione',
+        rows: [deletion],
+        send: 'Approva una volta',
+        decline: 'Rifiuta',
+        drawn: 'destructive',
+      },
+    ]) {
+      test(`in Italian, ${label}, ${name}, ${theme}`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height });
+        await openThread(page, theme, rows, 'it');
+        await expect(page.getByRole('button', { name: send, exact: true })).toBeEnabled();
+        await expect(page.getByRole('button', { name: decline, exact: true })).toBeVisible();
+        expect(await variant(page)).toBe(drawn);
+        await testInfo.attach('card.png', {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      });
+    }
   }
 }

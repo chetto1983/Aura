@@ -667,7 +667,7 @@ type Querier interface {
 	// its approvals item. RLS scopes the table too; the identity filter is the explicit predicate on top.
 	// subject is the start of the first field the person may change, never a writeOnly one or a recipient.
 	// It is cut here because the list is polled and a body can be hundreds of kilobytes; 500 characters
-	// leave the 120 the line shows after its spaces are folded.
+	// leave the 120 the line shows after its spaces are folded, and "…" says more was cut.
 	ListToolApprovalTitles(ctx context.Context, arg ListToolApprovalTitlesParams) ([]ListToolApprovalTitlesRow, error)
 	ListToolApprovalsOfTurn(ctx context.Context, arg ListToolApprovalsOfTurnParams) ([]AuraToolApprovals, error)
 	ListToolInvocationsByConversation(ctx context.Context, conversationID pgtype.UUID) ([]AuraToolInvocations, error)

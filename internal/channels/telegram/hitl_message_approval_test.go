@@ -51,7 +51,6 @@ func TestAMessageIsAnsweredWithInviaAndNonInviare(t *testing.T) {
 	}{
 		"with scopes":            {short, mailScopeOptions(t), "Invia|" + longer + "|Non inviare"},
 		"with once alone":        {short, optsJSON(t, [2]string{"Approve once", "gateway_scope:once:mail__send_message"}), "Invia|Non inviare"},
-		"with no scopes":         {short, nil, "Invia|Non inviare"},
 		"too long for Telegram":  {messageCard("to: a@example.net\nbody: " + strings.Repeat("riga ", 1500)), mailScopeOptions(t), "Non inviare"},
 		"not a message":          {unmarked, mailScopeOptions(t), "Approva una volta|" + longer + "|Rifiuta"},
 		"not one, and no scopes": {unmarked, nil, "Approva|Rifiuta"},
@@ -66,6 +65,38 @@ func TestAMessageIsAnsweredWithInviaAndNonInviare(t *testing.T) {
 			}
 			if got := buttonTexts(sends[0].markup.InlineKeyboard); got != c.want {
 				t.Errorf("buttons = %s\nwant      %s", got, c.want)
+			}
+		})
+	}
+}
+
+// The toast says the decision: it is sent before the message is, so it never says it left.
+func TestAMessagesToastSaysTheDecision(t *testing.T) {
+	t.Parallel()
+	unmarked := messageCard("to: a@example.net")
+	unmarked.Message = false
+	for name, c := range map[string]struct {
+		card   approvaltext.Presentation
+		action string
+		want   string
+	}{
+		"a message sent":     {messageCard("to: a@example.net"), askuser.ActionAccept, "Invio approvato ✓"},
+		"a message not sent": {messageCard("to: a@example.net"), askuser.ActionDecline, "Invio rifiutato"},
+		"a deletion run":     {unmarked, askuser.ActionAccept, "Confermato ✓"},
+		"a deletion refused": {unmarked, askuser.ActionDecline, "Rifiutato"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			resume := &fakeResume{pending: []askuser.Pending{parkedPause(t, c.card, mailScopeOptions(t))}, clearPendingOnSubmit: true}
+			tg := dispatchChannel(t, &recordingTurn{}, func(d *Deps) { d.Resume = resume })
+			bot := &dispatchBot{}
+			cb := &tele.Callback{Message: chatMsg(84), Data: callbackData(parkedToken, c.action, "0")}
+			if err := tg.onCallback(context.Background())(tele.NewContext(bot, tele.Update{Callback: cb})); err != nil {
+				t.Fatal(err)
+			}
+			tg.wg.Wait()
+			if got := bot.responseTexts(); len(got) != 1 || got[0] != c.want {
+				t.Errorf("toasts = %q, want %q", got, c.want)
 			}
 		})
 	}

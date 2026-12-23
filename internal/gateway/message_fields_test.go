@@ -53,10 +53,20 @@ func TestMessageFields(t *testing.T) {
 		"nobody is named":             {nil, `{"subject":"s","body":"b"}`, nil},
 		"an empty list of recipients": {nil, `{"to":[],"cc":"","body":"b"}`, nil},
 		"no recipient is declared":    {func(s *tools.Spec) { s.RecipientFields = nil }, `{"to":"a@x.it","body":"b"}`, nil},
-		"unreadable recipients":       {nil, `{"to":42,"body":"b"}`, nil},
-		"not an object":               {nil, `["a@x.it"]`, nil},
-		"null":                        {nil, `null`, nil},
-		"not JSON":                    {nil, `{`, nil},
+		"a blank recipient":           {nil, `{"to":" ","cc":null,"body":"b"}`, nil},
+		"nobody, in another case":     {nil, `{"TO":[],"Cc":"","body":"b"}`, nil},
+
+		// Somebody is named, in a spelling Go's parser refuses and a mail server may not.
+		"an address as its own name":     {nil, `{"to":"info@acme.it <info@acme.it>","body":"b"}`, []string{"body"}},
+		"a colon in the name":            {nil, `{"to":["Banco: Avisos <a@example.com>"],"body":"b"}`, []string{"body"}},
+		"brackets in the name":           {nil, `{"to":"Acme [Acquisti] <a@x.it>","body":"b"}`, []string{"body"}},
+		"a bad cc beside a good to":      {nil, `{"to":"a@x.it","cc":"b@x.it; c@x.it","body":"b"}`, []string{"body"}},
+		"a recipient that is a number":   {nil, `{"to":42,"body":"b"}`, []string{"body"}},
+		"a recipient under another case": {nil, `{"TO":"a@x.it","body":"b"}`, []string{"body"}},
+		"not an object":                  {nil, `["a@x.it"]`, none},
+		"null":                           {nil, `null`, none},
+		"not JSON":                       {nil, `{`, none},
+		"no arguments":                   {nil, ``, none},
 
 		"draft_only true":              {nil, `{"to":"a@x.it","body":"b","draft_only":true}`, nil},
 		"draft_only true, with spaces": {nil, `{"to":"a@x.it","body":"b","draft_only": true }`, nil},
@@ -64,6 +74,8 @@ func TestMessageFields(t *testing.T) {
 		"draft_only a string":          {nil, `{"to":"a@x.it","body":"b","draft_only":"true"}`, []string{"body"}},
 		"draft_only a number":          {nil, `{"to":"a@x.it","body":"b","draft_only":1}`, []string{"body"}},
 		"draft_only null":              {nil, `{"to":"a@x.it","body":"b","draft_only":null}`, []string{"body"}},
+		"draft_only in another case":   {nil, `{"to":"a@x.it","body":"b","Draft_Only":true}`, nil},
+		"draft_only spelled twice":     {nil, `{"to":"a@x.it","body":"b","draft_only":true,"Draft_Only":false}`, []string{"body"}},
 		"another argument true":        {nil, `{"to":"a@x.it","body":"b","urgent":true}`, []string{"body"}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -79,13 +91,19 @@ func TestMessageFields(t *testing.T) {
 	}
 }
 
-// A masked recipient is somebody.
+// A recipient the card hides is somebody too, read or not.
 func TestMessageFieldsWithAHiddenRecipient(t *testing.T) {
 	t.Parallel()
 	spec := sendSpec()
 	spec.RecipientFields = []string{"pin"}
-	if got := MessageFields(spec, json.RawMessage(`{"pin":"a@x.it","body":"b"}`)); !reflect.DeepEqual(got, []string{"body"}) {
-		t.Errorf("fields = %#v, want the body", got)
+	for args, want := range map[string][]string{
+		`{"pin":"a@x.it","body":"b"}`:          {"body"},
+		`{"pin":"a@x.it <a@x.it>","body":"b"}`: {"body"},
+		`{"pin":"","body":"b"}`:                nil,
+	} {
+		if got := MessageFields(spec, json.RawMessage(args)); !reflect.DeepEqual(got, want) {
+			t.Errorf("MessageFields(%s) = %#v, want %#v", args, got, want)
+		}
 	}
 }
 
@@ -114,6 +132,32 @@ func TestReviewParksAMessageOffTheStrictProfiles(t *testing.T) {
 			t.Fatalf("%s: args = %q", profile, args)
 		}
 		assertReviewWroteNothing(t, store)
+	}
+}
+
+// A mail whose recipient Aura cannot read is asked about on every profile that lets it run: its
+// server may read it and send. The card shows the value as it is, and the closed line names nobody
+// rather than a guess.
+func TestReviewAsksAboutAMessageWithUnreadableRecipients(t *testing.T) {
+	t.Parallel()
+	for _, profile := range []config.RuntimeProfile{config.ProfileDev, config.ProfileLocalTrusted, config.ProfileSingleUserHardened} {
+		for args, shown := range map[string]string{
+			`{"to":"info@acme.it <info@acme.it>","body":"b"}`:     "to: info@acme.it <info@acme.it>\nbody: b",
+			`{"to":"a@x.it","cc":"b@x.it; c@x.it","body":"b"}`:    "to: a@x.it\ncc: b@x.it; c@x.it\nbody: b",
+			`{"to":["Banco: Avisos <a@example.com>"],"body":"b"}`: "to: Banco: Avisos <a@example.com>\nbody: b",
+		} {
+			g, _, ctx := personOn(profile)
+			r, err := g.Review(ctx, sendSpec(), json.RawMessage(args), testKey(), nil)
+			if err != nil || !r.Needed || !r.Presentation.Message || !reflect.DeepEqual(r.MessageFields, []string{"body"}) {
+				t.Errorf("%s, %s: Review = %+v, %v; want a message's card", profile, args, r, err)
+			}
+			if got := r.Presentation.Params["args"]; got != shown {
+				t.Errorf("%s: args = %q, want %q", profile, got, shown)
+			}
+			if got := CardRecipients(sendSpec(), json.RawMessage(args)); got != "" {
+				t.Errorf("%s: the line names %q", args, got)
+			}
+		}
 	}
 }
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ShieldCheck, TriangleAlert } from 'lucide-react';
+import { MessageSquareText, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { CancelControl } from '../questions/CancelControl';
 import { QuestionCard, type QuestionCardProps } from '../questions/QuestionCard';
 import { QuestionReceipt, type ReceiptTone } from '../questions/QuestionReceipt';
@@ -16,10 +16,12 @@ interface ApprovalFrameProps extends Pick<
   'titleId' | 'descriptionId' | 'title' | 'caption' | 'action' | 'dataAttributes'
 > {
   readonly destructive: boolean;
+  /** Everything it asks about is a message: it is drawn as a question is. */
+  readonly messages: boolean;
   readonly children: ReactNode;
 }
 
-export function ApprovalFrame({ destructive, ...card }: ApprovalFrameProps) {
+export function ApprovalFrame({ destructive, messages, ...card }: ApprovalFrameProps) {
   const { t } = useTranslation();
   return (
     <QuestionCard
@@ -32,6 +34,8 @@ export function ApprovalFrame({ destructive, ...card }: ApprovalFrameProps) {
             aria-label={t('approval.frame.destructive')}
             className="size-4 shrink-0 text-danger"
           />
+        ) : messages ? (
+          <MessageSquareText aria-hidden="true" className="size-4 shrink-0 text-accent-text" />
         ) : (
           <ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-warning" />
         )

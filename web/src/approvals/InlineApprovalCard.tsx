@@ -38,6 +38,7 @@ export function InlineApprovalCard({ isStreaming, ...props }: InlineApprovalCard
         {...frame}
         {...approvalHeading(approval, t)}
         destructive={isDestructiveApproval(approval)}
+        messages={approval.message !== undefined}
       >
         <div id={descriptionId}>
           <ApprovalValues approval={approval} />

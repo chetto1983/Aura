@@ -252,8 +252,12 @@ func (t *Telegram) onCallback(daemonCtx context.Context) tele.HandlerFunc {
 		// The toast follows the verdict, never precedes it: measured 2026-11-12, a press on an
 		// expired card answered "Confermato ✓" while nothing was resolved. A successful press is
 		// acknowledged before any continuation turn starts rendering.
-		out := t.hitlFor(c, chatID).handleCallbackResult(ctx, cb.Data, convID(chatID), func(callbackOutcome) {
-			_ = c.Respond(callbackToast(action, valid))
+		out := t.hitlFor(c, chatID).handleCallbackResult(ctx, cb.Data, convID(chatID), func(out callbackOutcome) {
+			toast := callbackToast(action, valid)
+			if words, ok := messageToasts[action]; ok && out.message {
+				toast.Text = words
+			}
+			_ = c.Respond(toast)
 			t.disarmCallbackKeyboard(c.Bot(), cb.Message)
 			t.trackPausePrompt(chatID, nil) // this prompt is now disarmed; drop the tracked handle
 		})

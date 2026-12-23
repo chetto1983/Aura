@@ -142,6 +142,46 @@ describe('an approval that is a message', () => {
     ]);
   });
 
+  // Red says an answer destroys something: a message sent is not that.
+  const danger = () => screen.queryByRole('img', { name: 'Destructive action' });
+  const variant = () => screen.getByRole('form').getAttribute('data-variant');
+
+  it.each([
+    ['alone', [mail('m1', 'Offerta')]],
+    ['with another', [mail('m1', 'Offerta'), mail('m2', 'Ordine 42')]],
+  ])(
+    'a message %s is not drawn as destructive, and Send is the primary button',
+    async (_, rows) => {
+      await show(...rows);
+      expect(danger()).toBeNull();
+      expect(variant()).toBe('default');
+      for (const name of ['Send', 'Other durations']) {
+        expect(button(name).className).toContain('bg-primary');
+      }
+    },
+  );
+
+  it('a deletion alone keeps its red', async () => {
+    await show(deletion);
+    expect(danger()).toBeTruthy();
+    expect(variant()).toBe('destructive');
+    expect(button('Approve once').className).toContain('bg-destructive');
+  });
+
+  it('a shared card is red only while a deletion in it waits', async () => {
+    await show(mail('m1', 'Offerta'), deletion, mail('m2', 'Ordine 42'));
+    expect(danger()).toBeTruthy();
+    expect(variant()).toBe('destructive');
+    expect(button('Send').className).toContain('bg-primary');
+    await press('Send');
+    expect(danger()).toBeTruthy();
+    expect(button('Approve once').className).toContain('bg-destructive');
+    await press('Decline');
+    expect(danger()).toBeNull();
+    expect(variant()).toBe('default');
+    expect(button('Send').className).toContain('bg-primary');
+  });
+
   it('what is said aloud follows the approval answered', async () => {
     await show(deletion, mail('m1', 'Offerta quadri'));
     const spoken = () => screen.getByTestId('thread-approvals').lastElementChild?.textContent;

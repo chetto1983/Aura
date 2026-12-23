@@ -88,9 +88,10 @@ WHERE id = @id
 -- its approvals item. RLS scopes the table too; the identity filter is the explicit predicate on top.
 -- subject is the start of the first field the person may change, never a writeOnly one or a recipient.
 -- It is cut here because the list is polled and a body can be hundreds of kilobytes; 500 characters
--- leave the 120 the line shows after its spaces are folded.
+-- leave the 120 the line shows after its spaces are folded, and "…" says more was cut.
 SELECT pause_token, title, recipients, message_fields,
-       COALESCE(left(execute_args ->> message_fields[1], 500), '')::text AS subject
+       COALESCE(left(execute_args ->> message_fields[1], 500)
+           || CASE WHEN length(execute_args ->> message_fields[1]) > 500 THEN '…' ELSE '' END, '')::text AS subject
 FROM aura.tool_approvals
 WHERE identity_id = @identity_id
   AND pause_token = ANY(@pause_tokens::uuid[]);

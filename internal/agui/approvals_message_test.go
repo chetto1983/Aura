@@ -22,8 +22,8 @@ func TestListApprovalsMarksAMessage(t *testing.T) {
 			{Token: question, Kind: "clarification", ToolCallID: "ask-1", Question: "Quale città?"},
 		},
 		titles: map[string]toolapprovals.Heading{
-			mail:       {Title: "Send a message", MessageFields: []string{"subject", "body"}, Subject: subject},
-			invitation: {Title: "Respond to event", MessageFields: []string{}},
+			mail:       {Title: "Send a message", Recipients: "anna@example.com", MessageFields: []string{"subject", "body"}, Subject: subject},
+			invitation: {Title: "Respond to event", Recipients: "bruno@example.com", MessageFields: []string{}},
 			deletion:   {Title: "Delete event", Recipients: "anna@example.com"},
 		},
 	}

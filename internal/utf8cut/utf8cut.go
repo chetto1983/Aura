@@ -9,6 +9,7 @@ package utf8cut
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -59,6 +60,19 @@ func EllipsizeRunes(s string, n int) string {
 		return s
 	}
 	return RunePrefix(s, n-1) + "…"
+}
+
+// OneLine folds s to one line before it is cut to a label: every run of line breaks and spaces is
+// one space, and the control and invisible format characters (bidi overrides, zero-width and tag
+// characters) are dropped, so no text can reorder or hide the words around it.
+func OneLine(s string) string {
+	visible := strings.Map(func(r rune) rune {
+		if !unicode.IsSpace(r) && (unicode.IsControl(r) || unicode.Is(unicode.Cf, r)) {
+			return -1
+		}
+		return r
+	}, s)
+	return strings.Join(strings.Fields(visible), " ")
 }
 
 // ValidPrefix is Prefix over s with each invalid UTF-8 sequence replaced by U+FFFD first, so

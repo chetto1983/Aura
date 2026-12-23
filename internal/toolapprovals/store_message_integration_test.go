@@ -67,6 +67,8 @@ func TestHeadingSubjectIsOneLine(t *testing.T) {
 		"5000 characters":          {map[string]any{"subject": strings.Repeat("è", 5000)}, []string{"subject"}, strings.Repeat("è", 119) + "…"},
 		"exactly 120":              {map[string]any{"subject": strings.Repeat("🙂", 120)}, []string{"subject"}, strings.Repeat("🙂", 120)},
 		"what markup would escape": {map[string]any{"subject": `R&D <"bozza"> 'x'`}, []string{"subject"}, `R&D <"bozza"> 'x'`},
+		"cut by the query":         {map[string]any{"subject": "Offerta" + strings.Repeat(" ", 600) + "scaduta"}, []string{"subject"}, "Offerta …"},
+		"500 characters, whole":    {map[string]any{"subject": "Offerta" + strings.Repeat(" ", 486) + "scaduta"}, []string{"subject"}, "Offerta scaduta"},
 		"only invisible":           {map[string]any{"subject": "\u200b\u202e\n"}, []string{"subject"}, ""},
 		"nothing to edit":          {map[string]any{"subject": "Offerta"}, []string{}, ""},
 	} {

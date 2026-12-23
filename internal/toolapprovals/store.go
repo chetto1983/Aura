@@ -8,9 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
-	"unicode"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -295,18 +293,6 @@ type Heading struct {
 	Subject           string
 }
 
-// subjectLine is a message's text as one line of LineRunes: line breaks and runs of spaces fold to
-// one space, and the control and invisible format characters no card shows are dropped.
-func subjectLine(text string) string {
-	visible := strings.Map(func(r rune) rune {
-		if !unicode.IsSpace(r) && (unicode.IsControl(r) || unicode.Is(unicode.Cf, r)) {
-			return -1
-		}
-		return r
-	}, text)
-	return utf8cut.EllipsizeRunes(strings.Join(strings.Fields(visible), " "), LineRunes)
-}
-
 // Titles returns the heading of each of the owner's records parked by one of the pauses, keyed by
 // pause token. A pause no call parked, such as an ask_user question, has no entry.
 func (s *Store) Titles(ctx context.Context, ownerID string, pauseTokens []string) (map[string]Heading, error) {
@@ -334,7 +320,7 @@ func (s *Store) Titles(ctx context.Context, ownerID string, pauseTokens []string
 		for _, row := range rows {
 			headings[row.PauseToken.String()] = Heading{
 				Title: row.Title, Recipients: row.Recipients,
-				MessageFields: row.MessageFields, Subject: subjectLine(row.Subject),
+				MessageFields: row.MessageFields, Subject: utf8cut.EllipsizeRunes(utf8cut.OneLine(row.Subject), LineRunes),
 			}
 		}
 		return nil

@@ -16,10 +16,13 @@ export function isTerminal(approval: Pick<Approval, 'terminal'>): boolean {
 
 /**
  * True when the gateway graded the approval's action Destructive (scoring.Destructive, carried
- * as the presentation's `risk` param): the card then draws its destructive variant.
+ * as the presentation's `risk` param): the card then draws its destructive variant. A message is
+ * graded so because it cannot be taken back, but sending it destroys nothing: it is not drawn red.
  */
-export function isDestructiveApproval(approval: Pick<Approval, 'presentation'>): boolean {
-  return approval.presentation?.params.risk === 'destructive';
+export function isDestructiveApproval(
+  approval: Pick<Approval, 'presentation' | 'message'>,
+): boolean {
+  return approval.message === undefined && approval.presentation?.params.risk === 'destructive';
 }
 
 /** The words for how an approval was decided: a message was sent or not, any other keeps its own. */

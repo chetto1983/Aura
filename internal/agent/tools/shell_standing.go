@@ -3,8 +3,8 @@ package tools
 import (
 	"context"
 	"path"
-	"strings"
-	"unicode"
+
+	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
 // StandingApprovals answers whether the caller's identity holds an "always" for one subject.
@@ -32,20 +32,7 @@ func shellStandingAction(command, cwd string) string {
 }
 
 func clipLine(s string, limit int) string {
-	visible := strings.Map(func(r rune) rune {
-		switch {
-		case unicode.IsSpace(r):
-			return ' '
-		case unicode.IsControl(r), unicode.Is(unicode.Cf, r):
-			return -1
-		}
-		return r
-	}, s)
-	line := strings.Join(strings.Fields(visible), " ")
-	if runes := []rune(line); len(runes) > limit {
-		return string(runes[:limit-1]) + "…"
-	}
-	return line
+	return utf8cut.EllipsizeRunes(utf8cut.OneLine(s), limit)
 }
 
 // standingActionFor is the call's standing subject, or "" where no "always" applies: nothing
