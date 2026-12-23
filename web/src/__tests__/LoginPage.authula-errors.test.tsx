@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import i18n from '../i18n/i18n';
@@ -41,6 +41,26 @@ function authulaConfigResponse() {
   );
 }
 
+/** The config answer, and when the page has read it: a submit before that posts without the token
+ * the config carries, and fails as a network error. */
+function authulaConfig() {
+  let done = (): void => undefined;
+  const read = new Promise<void>((resolve) => {
+    done = resolve;
+  });
+  const answer = async () => {
+    const res = await authulaConfigResponse();
+    const text = res.text.bind(res);
+    res.text = async () => {
+      const body = await text();
+      done();
+      return body;
+    };
+    return res;
+  };
+  return { answer, read };
+}
+
 const LOGIN_ARIA_TOKEN_VALUES: Readonly<Record<string, readonly string[]>> = {
   'aria-busy': ['true', 'false'],
   'aria-hidden': ['true', 'false'],
@@ -79,12 +99,14 @@ describe('LoginPage Authula error accessibility', () => {
   });
 
   it('marks Authula credential errors with axe-valid aria-invalid tokens', async () => {
+    const config = authulaConfig();
     const fetchMock = vi
       .fn()
-      .mockImplementationOnce(() => authulaConfigResponse())
+      .mockImplementationOnce(config.answer)
       .mockResolvedValueOnce(new Response('unauthorized', { status: 401 }));
     vi.stubGlobal('fetch', fetchMock);
     const { container } = renderLogin();
+    await act(() => config.read);
 
     const email = await screen.findByLabelText('Operator email');
     const password = screen.getByLabelText('Password');
@@ -99,9 +121,10 @@ describe('LoginPage Authula error accessibility', () => {
   });
 
   it('marks Authula code errors with axe-valid aria-invalid tokens', async () => {
+    const config = authulaConfig();
     const fetchMock = vi
       .fn()
-      .mockImplementationOnce(() => authulaConfigResponse())
+      .mockImplementationOnce(config.answer)
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ totp_redirect: true }), {
           status: 200,
@@ -111,6 +134,7 @@ describe('LoginPage Authula error accessibility', () => {
       .mockResolvedValueOnce(new Response('unauthorized', { status: 401 }));
     vi.stubGlobal('fetch', fetchMock);
     const { container } = renderLogin();
+    await act(() => config.read);
 
     fireEvent.change(await screen.findByLabelText('Operator email'), {
       target: { value: 'operator@example.com' },

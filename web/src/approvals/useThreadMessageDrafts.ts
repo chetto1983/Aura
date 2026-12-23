@@ -102,6 +102,8 @@ export function useThreadMessageDrafts(
   return {
     drafts,
     isPending: drafts.length > 0,
+    /** The thread's drafts have not been read yet. */
+    isLoading: query.isLoading,
     isResolving: mutation.isPending,
     error: mutation.error ?? query.error,
     resolve,

@@ -41,6 +41,8 @@ describe('leavePush', () => {
     expect(writes).toEqual([savedPush(1), removedPush()]);
     expect(browser.held()).toBeNull();
     expect(localStorage.getItem('aura.push.off')).not.toBeNull();
+    // A sign-out is not a "Not now": whoever signs in next may be offered again.
+    expect(localStorage.getItem('aura.push.offer.later')).toBeNull();
   });
 
   it('drops the subscription when the server refuses the removal', async () => {

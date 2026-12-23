@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BellRing } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useRemoteAccess } from '../remoteAccess/useRemoteAccess';
+import { keepOfferRefused } from './offerMemory';
 import { turnOffPush, turnOnPush, type PushSupport } from './pushDevice';
 import { PUSH_SUPPORT_KEY, usePushSupport } from './usePushSupport';
 import { Spinner } from '@/components/Spinner';
@@ -55,7 +56,9 @@ export function DeviceNotificationsSection({
   const queryClient = useQueryClient();
   const turn = useMutation({
     mutationFn: turnTo,
-    onSuccess: (next) => {
+    onSuccess: (next, on) => {
+      // Turned off by hand: the chat does not offer it again.
+      if (!on) keepOfferRefused();
       queryClient.setQueryData<PushSupport | null>(PUSH_SUPPORT_KEY, next);
     },
     // It may have been done halfway, so the state is read again.

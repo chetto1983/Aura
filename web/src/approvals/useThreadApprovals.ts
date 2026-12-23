@@ -487,6 +487,7 @@ export function useThreadApprovals(
   return {
     approvals,
     isPending: pendingApprovals.length > 0,
+    isLoading: query.isLoading,
     onResolutionStarted,
     onResolutionFailed,
     onResolved,

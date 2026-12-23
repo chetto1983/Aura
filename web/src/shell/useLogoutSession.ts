@@ -1,7 +1,9 @@
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { authPost } from '../auth/authConfig';
 import { leavePush } from '../settings/notifications/pushDevice';
+import { PUSH_SUPPORT_KEY } from '../settings/notifications/usePushSupport';
 
 // Kept out of AppShell.tsx, which sits at the 600-line cap.
 
@@ -17,10 +19,12 @@ export interface LogoutSession {
 }
 
 // Removes this device's notifications, which needs the session, then posts the Authula sign-out
-// with its CSRF header and routes to /login only once the server has ended the session. A non-Authula provider, a load failure or a refused sign-out leaves
-// the operator in the cockpit: navigating away would show a logout while the session lives on.
+// with its CSRF header and routes to /login only once the server has ended the session. A
+// non-Authula provider, a load failure or a refused sign-out leaves the operator in the cockpit:
+// navigating away would show a logout while the session lives on.
 export function useLogoutSession(): LogoutSession {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [logoutPending, setLogoutPending] = useState(false);
 
   const logout = useCallback(async () => {
@@ -35,8 +39,10 @@ export function useLogoutSession(): LogoutSession {
     } catch {
       // No Authula config, no CSRF token or a network failure: a refused sign-out too.
     }
+    // Still signed in, with this device off: whatever was read of it is not so any more.
+    void queryClient.resetQueries({ queryKey: PUSH_SUPPORT_KEY });
     setLogoutPending(false);
-  }, [logoutPending, navigate]);
+  }, [logoutPending, navigate, queryClient]);
 
   return { logoutPending, logout };
 }

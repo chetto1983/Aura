@@ -37,5 +37,9 @@ describe('ExternalStoreChat and the notifications offer', () => {
     fireEvent.click(await screen.findByRole('option', { name: 'Yes' }));
     fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
     expect(await screen.findByText(QUESTION)).toBeInTheDocument();
+    const later = screen.getByRole('button', { name: 'Not now' });
+    later.focus();
+    fireEvent.click(later);
+    expect(document.activeElement).toBe(screen.getByPlaceholderText('Ask Aura'));
   });
 });

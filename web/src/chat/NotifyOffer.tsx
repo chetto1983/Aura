@@ -1,53 +1,55 @@
 import { useEffect, useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import {
+  cardWasRaised,
+  keepCardRaised,
+  keepOfferRefused,
+  offerWasRefused,
+} from '../settings/notifications/offerMemory';
 import { turnOnPush, type PushSupport } from '../settings/notifications/pushDevice';
 import { PUSH_SUPPORT_KEY, usePushSupport } from '../settings/notifications/usePushSupport';
 import { Spinner } from '@/components/Spinner';
 import { Button } from '@/components/ui/button';
 
 // NotifyOffer asks, above the composer, whether this device should be told when Aura waits. It shows
-// once a card or a question was raised in this browser, and never while one waits.
+// once a card or a question was raised in this browser, and never while one waits or may be on its
+// way.
 
-const RAISED_KEY = 'aura.push.offer.raised';
-const LATER_KEY = 'aura.push.offer.later';
+/** A temporary tunnel's address: the phone refuses notifications there and then calls the site
+ * unsafe (measured 2026-12-23), so the offer is made from the person's own hostname only. */
+const isTemporaryAddress = () => window.location.hostname.endsWith('.trycloudflare.com');
 
-// A storage that refuses costs only the memory across starts.
-function kept(key: string): boolean {
-  try {
-    return localStorage.getItem(key) !== null;
-  } catch {
-    return false;
-  }
+interface NotifyOfferProps {
+  /** A card or a question waits. */
+  readonly waiting: boolean;
+  /** One may still arrive: a run is in progress, or the thread is not read yet. */
+  readonly unsettled: boolean;
+  /** A press made the offer leave, and its buttons with it. */
+  readonly onLeft: () => void;
 }
 
-function keep(key: string): void {
-  try {
-    localStorage.setItem(key, '1');
-  } catch {
-    // Nothing to do about it.
-  }
-}
-
-export function NotifyOffer({ waiting }: { readonly waiting: boolean }) {
+export function NotifyOffer({ waiting, unsettled, onLeft }: NotifyOfferProps) {
   const { t } = useTranslation();
   const questionId = useId();
   const queryClient = useQueryClient();
-  const [raised, setRaised] = useState(() => kept(RAISED_KEY));
+  const [raised, setRaised] = useState(cardWasRaised);
   const [dismissed, setDismissed] = useState(false);
   const [turning, setTurning] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [unanswered, setUnanswered] = useState(false);
   if (waiting && !raised) setRaised(true);
-  const later = dismissed || kept(LATER_KEY);
+  const hidden =
+    !raised || waiting || unsettled || dismissed || offerWasRefused() || isTemporaryAddress();
   // Reading a device that is on saves it again, and there is nothing to offer it.
   const isOn = queryClient.getQueryData(PUSH_SUPPORT_KEY) === 'on';
   const support = usePushSupport({
-    enabled: raised && !later && !waiting && !isOn,
+    enabled: !hidden && !isOn,
     refetchOnWindowFocus: !turning,
   }).data;
 
   useEffect(() => {
-    if (waiting) keep(RAISED_KEY);
+    if (waiting) keepCardRaised();
   }, [waiting]);
 
   // Called from the press with nothing awaited before turnOnPush: a browser asks the permission
@@ -55,10 +57,14 @@ export function NotifyOffer({ waiting }: { readonly waiting: boolean }) {
   async function accept() {
     setTurning(true);
     setFailed(false);
+    setUnanswered(false);
     void queryClient.cancelQueries({ queryKey: PUSH_SUPPORT_KEY });
     try {
       const next = await turnOnPush();
       queryClient.setQueryData<PushSupport | null>(PUSH_SUPPORT_KEY, next);
+      if (next !== 'ready') onLeft();
+      // An on that an off cancelled ends `ready` too, with the question already answered.
+      else if (Notification.permission !== 'granted') setUnanswered(true);
     } catch {
       setFailed(true);
       await queryClient.invalidateQueries({ queryKey: PUSH_SUPPORT_KEY });
@@ -66,7 +72,7 @@ export function NotifyOffer({ waiting }: { readonly waiting: boolean }) {
     setTurning(false);
   }
 
-  if (!raised || waiting || later || support !== 'ready') return null;
+  if (hidden || support !== 'ready') return null;
   return (
     <section
       aria-labelledby={questionId}
@@ -82,8 +88,9 @@ export function NotifyOffer({ waiting }: { readonly waiting: boolean }) {
           size="sm"
           disabled={turning}
           onClick={() => {
-            keep(LATER_KEY);
+            keepOfferRefused();
             setDismissed(true);
+            onLeft();
           }}
         >
           {t('settings.push.offer.later')}
@@ -99,6 +106,11 @@ export function NotifyOffer({ waiting }: { readonly waiting: boolean }) {
           {t('settings.push.offer.accept')}
         </Button>
       </div>
+      {unanswered ? (
+        <p role="status" className="basis-full text-[13px] text-text-muted">
+          {t('settings.push.unanswered')}
+        </p>
+      ) : null}
       {failed ? (
         <p role="alert" className="basis-full text-[13px] text-danger">
           {t('settings.push.error')}

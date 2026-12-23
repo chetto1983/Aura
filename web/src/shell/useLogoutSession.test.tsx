@@ -1,16 +1,23 @@
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closePushBrowser, openPushBrowser, PUSH_KEY_BYTES } from '../test/pushBrowser';
 import { useLogoutSession } from './useLogoutSession';
 
+let client = new QueryClient();
+
 function wrapper({ children }: { readonly children: ReactNode }) {
-  return <MemoryRouter>{children}</MemoryRouter>;
+  return (
+    <QueryClientProvider client={client}>
+      <MemoryRouter>{children}</MemoryRouter>
+    </QueryClientProvider>
+  );
 }
 
 /** The server: an Authula sign-out, and the removal answered with `remove`. */
-function serve(remove: () => Promise<Response>) {
+function serve(remove: () => Promise<Response>, signOutStatus = 200) {
   const calls: string[] = [];
   vi.stubGlobal(
     'fetch',
@@ -21,7 +28,8 @@ function serve(remove: () => Promise<Response>) {
           Response.json({ provider: 'authula', auth_base_path: '/auth', csrf_token: 't' }),
         );
       }
-      return url.startsWith('/api/push/') ? remove() : Promise.resolve(Response.json({}));
+      if (url.startsWith('/api/push/')) return remove();
+      return Promise.resolve(Response.json({}, { status: signOutStatus }));
     }),
   );
   return calls;
@@ -33,6 +41,7 @@ async function signOut() {
 }
 
 beforeEach(() => {
+  client = new QueryClient();
   localStorage.clear();
   localStorage.setItem('aura.push.device', 'd-1');
 });
@@ -52,6 +61,14 @@ describe('useLogoutSession', () => {
       'POST /auth/sign-out',
     ]);
     expect(browser.held()).toBeNull();
+  });
+
+  it('forgets what was read of this device when the sign-out is refused', async () => {
+    serve(() => Promise.resolve(new Response(null, { status: 204 })), 403);
+    openPushBrowser({ permission: 'granted', subscribed: PUSH_KEY_BYTES });
+    client.setQueryData(['settings', 'push'], 'on');
+    await signOut();
+    expect(client.getQueryData(['settings', 'push'])).toBeUndefined();
   });
 
   it('ends the session when the removal fails', async () => {

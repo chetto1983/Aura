@@ -18,11 +18,13 @@ const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20))
 const offer = () => screen.queryByText(QUESTION);
 const button = (name: string) => screen.getByRole('button', { name });
 
+const onLeft = vi.fn();
+
 function draw(waiting = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const tree = (now: boolean) => (
+  const tree = (now: boolean, unsettled = false) => (
     <QueryClientProvider client={client}>
-      <NotifyOffer waiting={now} />
+      <NotifyOffer waiting={now} unsettled={unsettled} onLeft={onLeft} />
     </QueryClientProvider>
   );
   const view = render(tree(waiting));
@@ -30,6 +32,9 @@ function draw(waiting = false) {
     ...view,
     card: (now: boolean) => {
       view.rerender(tree(now));
+    },
+    unsettle: (now: boolean) => {
+      view.rerender(tree(false, now));
     },
   };
 }
@@ -43,6 +48,7 @@ function answered() {
 
 beforeEach(() => {
   localStorage.clear();
+  onLeft.mockClear();
 });
 
 afterEach(async () => {
@@ -75,6 +81,36 @@ describe('NotifyOffer', () => {
     expect(offer()).toBeNull();
   });
 
+  it('holds still, and reads nothing, while a card may be on its way', async () => {
+    servePush();
+    openPushBrowser();
+    const view = draw(false);
+    view.unsettle(true);
+    await settle();
+    // Nothing raised: a run or a load is not a card.
+    view.unsettle(false);
+    await settle();
+    expect(offer()).toBeNull();
+    expect(localStorage.getItem('aura.push.offer.raised')).toBeNull();
+    view.card(true);
+    view.unsettle(true);
+    await settle();
+    expect(offer()).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    view.unsettle(false);
+    expect(await screen.findByText(QUESTION)).toBeInTheDocument();
+  });
+
+  it('is not offered from a temporary tunnel', async () => {
+    servePush();
+    openPushBrowser();
+    vi.stubGlobal('location', { hostname: 'some-words-here.trycloudflare.com' });
+    answered();
+    await settle();
+    expect(offer()).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('is offered again at the next start of this browser', async () => {
     servePush();
     openPushBrowser();
@@ -104,6 +140,7 @@ describe('NotifyOffer', () => {
       expect(offer()).toBeNull();
     });
     expect(writes).toEqual([savedPush(1)]);
+    expect(onLeft).toHaveBeenCalledOnce();
   });
 
   it('is busy, and still only asking, while the worker is on its way', async () => {
@@ -139,6 +176,10 @@ describe('NotifyOffer', () => {
     await settle();
     expect(button('Turn on')).toBeEnabled();
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      "The browser's question was closed without an answer. Press again to answer it.",
+    );
+    expect(onLeft).not.toHaveBeenCalled();
   });
 
   it('leaves when notifications are refused', async () => {
@@ -150,6 +191,7 @@ describe('NotifyOffer', () => {
     await waitFor(() => {
       expect(offer()).toBeNull();
     });
+    expect(onLeft).toHaveBeenCalledOnce();
   });
 
   it('says it could not save, and stays', async () => {
@@ -169,6 +211,7 @@ describe('NotifyOffer', () => {
     await screen.findByText(QUESTION);
     fireEvent.click(button('Not now'));
     expect(offer()).toBeNull();
+    expect(onLeft).toHaveBeenCalledOnce();
     view.card(true);
     view.card(false);
     await settle();
@@ -246,14 +289,14 @@ describe('NotifyOffer', () => {
 });
 
 describe('NotifyOffer beside the switch in Settings', () => {
-  it('follows the switch, and remembers only that it was said no', async () => {
+  it("takes the switch's off for a Not now", async () => {
     servePush();
     openPushBrowser({ permission: 'granted', subscribed: PUSH_KEY_BYTES });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const tree = (waiting: boolean) => (
       <QueryClientProvider client={client}>
         <DeviceNotificationsSection onOpenRemoteAccess={null} />
-        <NotifyOffer waiting={waiting} />
+        <NotifyOffer waiting={waiting} unsettled={false} onLeft={onLeft} />
       </QueryClientProvider>
     );
     const view = render(tree(false));
@@ -268,6 +311,8 @@ describe('NotifyOffer beside the switch in Settings', () => {
     expect(offer()).toBeNull();
     view.rerender(tree(true));
     view.rerender(tree(false));
-    expect(await screen.findByText(QUESTION)).toBeInTheDocument();
+    await settle();
+    expect(offer()).toBeNull();
+    expect(localStorage.getItem('aura.push.offer.later')).not.toBeNull();
   });
 });

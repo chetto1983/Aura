@@ -25,6 +25,7 @@ const ROUTES: Record<string, unknown> = {
   '/api/me': { identity_id: 'member', capabilities: MEMBER_CAPABILITIES },
   '/api/conversations': [],
   '/api/profile': {},
+  '/api/mail-alert': { enabled: false, sentence: '', memory: false, documents: false },
   '/api/settings/chatgpt/status': {
     connected: false,
     email: '',
@@ -116,6 +117,7 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
     await waitFor(() => {
       expect(router.state.location.search).toBe('');
     });
+    expect(await screen.findByRole('textbox', { name: 'Alert me for…' })).toBeTruthy();
     expect(screen.queryByText(/Provider OAuth apps/)).toBeNull();
     expect(paths).not.toContain('/api/mail/provider-apps');
   });

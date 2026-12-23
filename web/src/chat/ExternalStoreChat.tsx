@@ -552,7 +552,16 @@ export function ExternalStoreChat({
                 </p>
               ) : null}
               <SteerNotice notice={steer.notice} refusal={steer.refusal} />
-              <NotifyOffer waiting={approvalPending || questionPending} />
+              <NotifyOffer
+                waiting={approvalPending || questionPending}
+                unsettled={
+                  isRunning ||
+                  !historySettled ||
+                  threadApprovals.isLoading ||
+                  messageDrafts.isLoading
+                }
+                onLeft={() => composerInputRef.current?.focus()}
+              />
 
               <Composer
                 inputRef={composerInputRef}
