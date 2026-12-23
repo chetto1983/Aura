@@ -80,12 +80,23 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    composer and a visual pass ([spec](specs/2026-12-21-cockpit-shell-muse-layout-design.md)). Two
    questions in the spec are the operator's before plan 2.
 3. **A proactive Feed** (item 13), in this order: the silent run, the check before the model, the Feed
-   surface, the follow-up review. To spec.
+   surface, the follow-up review. To spec. Two requirements from the Muse study of 2026-12-23: every
+   item says why it was sent, and one free-text instruction box steers the Feed instead of settings.
 4. **Goals, offers and one library** (item 14). To spec with item 13.
 5. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are. To spec. It retires the
    Relaticle image, its patch and the per-recipe CRM risk code. Its run on the lab VM covers what the
    closed CRM plans never ran there: the requirements' §14 scenarios with a real model, and a deal
    dragged on a real phone.
+6. **The scheduled task's card in the panel**, for members too: on/off, what it may do, run history,
+   edit in chat, run now. Today the panel's upcoming rows open nothing, and only an admin gets the link
+   to the full board. To spec.
+7. **Correct or forget a memory from the cockpit**, with each fact's date and source. The graph view is
+   read-only today. No approval: memory is not destructive. To spec.
+8. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
+   into. Small. To spec.
+
+Items 6 to 8 come from the Muse study of 2026-12-23. They were added at the end; their place is still to
+be decided.
 
 ## Owed by closed plans
 
