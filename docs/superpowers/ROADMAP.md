@@ -45,7 +45,8 @@ Finish these first.
 
 | Plan | What is left |
 |---|---|
-| [phone-fixes](plans/2026-12-23-phone-fixes.md) | Not started, five tasks: a deploy, the sign-in messages, Back and swipe, pages in the history, room for the chat. After push-notifications-1 |
+| [phone-fixes](plans/2026-12-23-phone-fixes.md) | In progress. Task 1 (a deploy) checked on the phone; Tasks 2-5: the sign-in messages, Back and swipe, pages in the history, room for the chat |
+| [cockpit-phone-frame](plans/2026-12-23-cockpit-phone-frame.md) | Not started, four tasks: five places and Decidere, one thin bar, the conversations, a one-row composer. After phone-fixes |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
@@ -74,13 +75,10 @@ Finish these first.
 
 Designs that are approved or asked for, with no plan yet. The operator sets the order.
 
-1. **The cockpit shell on Muse's layout**, plans 2 to 4: the rail and the quiet list, mobile, the
-   composer and a visual pass ([spec](specs/2026-12-21-cockpit-shell-muse-layout-design.md)). Two
-   questions in the spec are the operator's before plan 2. For mobile, the 2026-12-23 study adds: one
-   behaviour for every drawer and sheet, theme and language within reach, and an acceptance run on a
-   real Android phone. The chat's height with the keyboard open is in the phone-fixes plan. The
-   operator put it first on 2026-12-23. For the phone they chose the
-   mock-up with a thin title and five tabs; its spec is being written. The phone comes before the rail.
+1. **The cockpit shell on Muse's layout**, what is left after the phone's frame: the rail and the quiet
+   list on a desktop, then a visual pass ([spec](specs/2026-12-21-cockpit-shell-muse-layout-design.md)).
+   Two questions in the spec are the operator's first. The operator put the shell first on 2026-12-23, the
+   phone before the desktop ([spec](specs/2026-12-23-cockpit-phone-frame-design.md)).
 2. **The deletion card names the mails.** Moving mail to the Trash asks with the messages' numbers
    only, so nobody can tell what goes. The operator put it right after edit-before-sending
    (2026-12-23). What a number stands for comes from the server's own declaration or answer, with no

@@ -1,6 +1,6 @@
 # The cockpit's frame on a phone — design
 
-Date: 2026-12-23. Status: draft, not approved yet. Builder check done (sonnet, 2026-12-23): four questions and four
+Date: 2026-12-23. Status: approved by the operator on 2026-12-23. Builder check done (sonnet, 2026-12-23): four questions and four
 wrong or missing points, all settled below as my calls, marked "builder check".
 
 The operator chose mock-up **B, "Titolo sottile"**, among three on 2026-12-23
