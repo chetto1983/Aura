@@ -363,8 +363,16 @@ describe('AppShell — Back returns to the page before', () => {
     const { router, moves } = cockpit('/c/before');
     await tap('go posta');
     await tap('delete open conversation');
-    expect(moves.at(-2)).toBe('REPLACE /');
+    expect(moves.slice(-2)).toEqual(['REPLACE /', 'REPLACE /']);
     expect(router.state.location.state).toEqual({ surface: 'posta' });
+    expect(page()).toBe('posta');
+  });
+
+  // A reload on a conversation's address: the entry says Posta, the address says chat.
+  it('stays on Posta when the open conversation is deleted after a reload there', async () => {
+    const { router } = cockpit({ pathname: '/c/abc', state: { surface: 'posta' } });
+    await tap('delete open conversation');
+    expect(router.state.location.pathname).toBe('/');
     expect(page()).toBe('posta');
   });
 
@@ -404,7 +412,7 @@ describe('AppShell — Back returns to the page before', () => {
       me.confirmDelete?.();
       await Promise.resolve();
     });
-    expect(moves.at(-2)).toBe('REPLACE /');
+    expect(moves.slice(-2)).toEqual(['REPLACE /', 'REPLACE /']);
     expect(router.state.location.state).toEqual({ surface: 'posta' });
     expect(page()).toBe('posta');
   });

@@ -52,10 +52,11 @@ export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES, loadin
   const stated = inDocuments ? undefined : knownSurface(stateKeys(location.state).surface);
 
   // For an entry that names no page: the last one an entry named or a person asked for. A cockpit
-  // opened on a conversation's address (a tapped notification, a link) starts on the chat.
+  // opened on a conversation's address that names none (a tapped notification, a link) starts on
+  // the chat.
   const [memory, setMemory] = useState(() => ({
     stated,
-    page: location.pathname.startsWith('/c/') ? 'chat' : storedSurface(),
+    page: stated ?? (location.pathname.startsWith('/c/') ? 'chat' : storedSurface()),
   }));
   if (stated !== memory.stated) setMemory({ stated, page: stated ?? memory.page });
 
