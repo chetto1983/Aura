@@ -8,6 +8,7 @@ package mcp
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"io"
 	"net/http"
 	"os"
@@ -59,11 +60,7 @@ func TestWhatsAppServerLiveTenantIsolation(t *testing.T) {
 		t.Error("WhatsApp MCP InitializeResult().ProtocolVersion is empty")
 	}
 	advertised := drainSDKToolsForTest(t, ctx, sessionA)
-	for _, name := range []string{"search_contacts", "list_messages", "list_chats", "send_message", "get_media_data"} {
-		if !hasWhatsAppTool(advertised, name) {
-			t.Fatalf("WhatsApp MCP did not advertise %q", name)
-		}
-	}
+	assertWhatsAppDeclarations(t, advertised)
 
 	startWhatsAppRuntime(t, ctx, whatsAppTenantA)
 	startWhatsAppRuntime(t, ctx, whatsAppTenantB)
@@ -143,11 +140,37 @@ func callWhatsApp(t *testing.T, ctx context.Context, session *sdkmcp.ClientSessi
 	return text
 }
 
-func hasWhatsAppTool(advertised []*sdkmcp.Tool, name string) bool {
-	for _, def := range advertised {
-		if def.Name == name {
-			return true
+// assertWhatsAppDeclarations compares the running image's tools/list with the file captured from it.
+// Aura reads a send's tier, recipients and text from there alone, so an image that moves one of them
+// must move the file and the test that reads it (internal/agent/mcptools).
+func assertWhatsAppDeclarations(t *testing.T, advertised []*sdkmcp.Tool) {
+	t.Helper()
+	raw, err := os.ReadFile("../agent/mcptools/testdata/whatsapp_tools_list.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var captured []*sdkmcp.Tool
+	if err := json.Unmarshal(raw, &captured); err != nil {
+		t.Fatal(err)
+	}
+	byName := func(tools []*sdkmcp.Tool) map[string]string {
+		out := make(map[string]string, len(tools))
+		for _, tool := range tools {
+			encoded, err := json.Marshal(tool)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out[tool.Name] = string(encoded)
+		}
+		return out
+	}
+	want, got := byName(captured), byName(advertised)
+	for name := range want {
+		if got[name] != want[name] {
+			t.Errorf("%s: the image serves\n%s\nwant\n%s", name, got[name], want[name])
 		}
 	}
-	return false
+	if len(got) != len(want) {
+		t.Errorf("the image serves %d tools, want %d", len(got), len(want))
+	}
 }

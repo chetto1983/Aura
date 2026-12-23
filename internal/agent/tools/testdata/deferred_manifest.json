@@ -6451,16 +6451,14 @@
   {
     "name": "whatsapp__download_media",
     "deferred": true,
-    "summary": "Download media from a WhatsApp message and get the local file path. Required args: message_id, chat_jid.",
-    "description": "Download media from a WhatsApp message and get the local file path.\n\n    Args:\n        message_id: The ID of the message containing the media\n        chat_jid: The JID of the chat containing the message\n\n    Returns:\n        A dictionary containing success status, a status message, and the file path if successful",
+    "summary": "Download the media of a received WhatsApp message. Required args: message_id, chat_jid.",
+    "description": "Download the media of a received WhatsApp message.\n\n    Returns JSON with the file's name, MIME type, size and file path, plus a resource\n    link a client reads the bytes back through. The path is where the bridge stored\n    the file, inside this server's container; send_file accepts it only when\n    WHATSAPP_MEDIA_ROOTS includes the bridge's store directory.\n\n    Args:\n        message_id: The ID of the message containing the media\n        chat_jid: The JID of the chat containing the message",
     "parameters": {
       "properties": {
         "chat_jid": {
-          "title": "Chat Jid",
           "type": "string"
         },
         "message_id": {
-          "title": "Message Id",
           "type": "string"
         }
       },
@@ -6468,7 +6466,6 @@
         "message_id",
         "chat_jid"
       ],
-      "title": "download_mediaArguments",
       "type": "object"
     }
   },
@@ -6480,19 +6477,16 @@
     "parameters": {
       "properties": {
         "chat_jid": {
-          "title": "Chat Jid",
           "type": "string"
         },
         "include_last_message": {
           "default": true,
-          "title": "Include Last Message",
           "type": "boolean"
         }
       },
       "required": [
         "chat_jid"
       ],
-      "title": "get_chatArguments",
       "type": "object"
     }
   },
@@ -6512,8 +6506,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Identifier"
+          "default": null
         },
         "phone": {
           "anyOf": [
@@ -6524,8 +6517,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Phone"
+          "default": null
         },
         "phone_number": {
           "anyOf": [
@@ -6536,11 +6528,9 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Phone Number"
+          "default": null
         }
       },
-      "title": "get_contactArguments",
       "type": "object"
     }
   },
@@ -6552,24 +6542,20 @@
     "parameters": {
       "properties": {
         "jid": {
-          "title": "Jid",
           "type": "string"
         },
         "limit": {
           "default": 20,
-          "title": "Limit",
           "type": "integer"
         },
         "page": {
           "default": 0,
-          "title": "Page",
           "type": "integer"
         }
       },
       "required": [
         "jid"
       ],
-      "title": "get_contact_chatsArguments",
       "type": "object"
     }
   },
@@ -6581,14 +6567,12 @@
     "parameters": {
       "properties": {
         "sender_phone_number": {
-          "title": "Sender Phone Number",
           "type": "string"
         }
       },
       "required": [
         "sender_phone_number"
       ],
-      "title": "get_direct_chat_by_contactArguments",
       "type": "object"
     }
   },
@@ -6600,14 +6584,12 @@
     "parameters": {
       "properties": {
         "jid": {
-          "title": "Jid",
           "type": "string"
         }
       },
       "required": [
         "jid"
       ],
-      "title": "get_last_interactionArguments",
       "type": "object"
     }
   },
@@ -6619,11 +6601,9 @@
     "parameters": {
       "properties": {
         "chat_jid": {
-          "title": "Chat Jid",
           "type": "string"
         },
         "message_id": {
-          "title": "Message Id",
           "type": "string"
         }
       },
@@ -6631,7 +6611,6 @@
         "message_id",
         "chat_jid"
       ],
-      "title": "get_media_dataArguments",
       "type": "object"
     }
   },
@@ -6644,23 +6623,19 @@
       "properties": {
         "after": {
           "default": 5,
-          "title": "After",
           "type": "integer"
         },
         "before": {
           "default": 5,
-          "title": "Before",
           "type": "integer"
         },
         "message_id": {
-          "title": "Message Id",
           "type": "string"
         }
       },
       "required": [
         "message_id"
       ],
-      "title": "get_message_contextArguments",
       "type": "object"
     }
   },
@@ -6673,17 +6648,14 @@
       "properties": {
         "include_last_message": {
           "default": true,
-          "title": "Include Last Message",
           "type": "boolean"
         },
         "limit": {
           "default": 50,
-          "title": "Limit",
           "type": "integer"
         },
         "page": {
           "default": 0,
-          "title": "Page",
           "type": "integer"
         },
         "query": {
@@ -6695,16 +6667,13 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Query"
+          "default": null
         },
         "sort_by": {
           "default": "last_active",
-          "title": "Sort By",
           "type": "string"
         }
       },
-      "title": "list_chatsArguments",
       "type": "object"
     }
   },
@@ -6724,8 +6693,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "After"
+          "default": null
         },
         "before": {
           "anyOf": [
@@ -6736,8 +6704,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Before"
+          "default": null
         },
         "chat_jid": {
           "anyOf": [
@@ -6748,32 +6715,26 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Chat Jid"
+          "default": null
         },
         "context_after": {
           "default": 1,
-          "title": "Context After",
           "type": "integer"
         },
         "context_before": {
           "default": 1,
-          "title": "Context Before",
           "type": "integer"
         },
         "include_context": {
           "default": true,
-          "title": "Include Context",
           "type": "boolean"
         },
         "limit": {
           "default": 50,
-          "title": "Limit",
           "type": "integer"
         },
         "page": {
           "default": 0,
-          "title": "Page",
           "type": "integer"
         },
         "query": {
@@ -6785,8 +6746,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Query"
+          "default": null
         },
         "sender_phone_number": {
           "anyOf": [
@@ -6797,16 +6757,13 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Sender Phone Number"
+          "default": null
         },
         "sort_by": {
           "default": "newest",
-          "title": "Sort By",
           "type": "string"
         }
       },
-      "title": "list_messagesArguments",
       "type": "object"
     }
   },
@@ -6818,14 +6775,12 @@
     "parameters": {
       "properties": {
         "query": {
-          "title": "Query",
           "type": "string"
         }
       },
       "required": [
         "query"
       ],
-      "title": "search_contactsArguments",
       "type": "object"
     }
   },
@@ -6833,15 +6788,13 @@
     "name": "whatsapp__send_audio_message",
     "deferred": true,
     "summary": "Send any audio file as a WhatsApp audio message to the specified recipient. For group messages use the JID. If it errors due to ffmpeg not being installed, use send_file instead. Required args: recipient, media_path.",
-    "description": "Send any audio file as a WhatsApp audio message to the specified recipient. For group messages use the JID. If it errors due to ffmpeg not being installed, use send_file instead.\n\n    Args:\n        recipient: The recipient - either a phone number with country code but no + or other symbols,\n                 or a JID (e.g., \"123456789@s.whatsapp.net\" or a group JID like \"123456789@g.us\")\n        media_path: The absolute path to the audio file to send (will be converted to Opus .ogg if it's not a .ogg file)\n\n    Returns:\n        A dictionary containing success status and a status message",
+    "description": "Send any audio file as a WhatsApp audio message to the specified recipient. For group messages use the JID. If it errors due to ffmpeg not being installed, use send_file instead.\n\n    Args:\n        recipient: The recipient - either a phone number with country code but no + or other symbols,\n                 or a JID (e.g., \"123456789@s.whatsapp.net\" or a group JID like \"123456789@g.us\")\n        media_path: The absolute path to the audio file to send (will be converted to Opus .ogg if it's not a .ogg file)\n\n    Returns:\n        A dictionary with success true and a status message. A send that failed is an error whose\n        `effect` says what happened: \"none\", nothing went out; \"unknown\", it may have gone out, so\n        do not send it again before checking the chat.",
     "parameters": {
       "properties": {
         "media_path": {
-          "title": "Media Path",
           "type": "string"
         },
         "recipient": {
-          "title": "Recipient",
           "type": "string"
         }
       },
@@ -6849,7 +6802,6 @@
         "recipient",
         "media_path"
       ],
-      "title": "send_audio_messageArguments",
       "type": "object"
     }
   },
@@ -6857,15 +6809,13 @@
     "name": "whatsapp__send_file",
     "deferred": true,
     "summary": "Send a file such as a picture, raw audio, video or document via WhatsApp to the specified recipient. For group messages use the JID. Required args: recipient, media_path.",
-    "description": "Send a file such as a picture, raw audio, video or document via WhatsApp to the specified recipient. For group messages use the JID.\n\n    Args:\n        recipient: The recipient - either a phone number with country code but no + or other symbols,\n                 or a JID (e.g., \"123456789@s.whatsapp.net\" or a group JID like \"123456789@g.us\")\n        media_path: The absolute path to the media file to send (image, video, document)\n\n    Returns:\n        A dictionary containing success status and a status message",
+    "description": "Send a file such as a picture, raw audio, video or document via WhatsApp to the specified recipient. For group messages use the JID.\n\n    Args:\n        recipient: The recipient - either a phone number with country code but no + or other symbols,\n                 or a JID (e.g., \"123456789@s.whatsapp.net\" or a group JID like \"123456789@g.us\")\n        media_path: The absolute path to the media file to send (image, video, document)\n\n    Returns:\n        A dictionary with success true and a status message. A send that failed is an error whose\n        `effect` says what happened: \"none\", nothing went out; \"unknown\", it may have gone out, so\n        do not send it again before checking the chat.",
     "parameters": {
       "properties": {
         "media_path": {
-          "title": "Media Path",
           "type": "string"
         },
         "recipient": {
-          "title": "Recipient",
           "type": "string"
         }
       },
@@ -6873,7 +6823,6 @@
         "recipient",
         "media_path"
       ],
-      "title": "send_fileArguments",
       "type": "object"
     }
   },
@@ -6881,30 +6830,25 @@
     "name": "whatsapp__send_message",
     "deferred": true,
     "summary": "Send a WhatsApp message to a person or group. For group chats use the JID. Required args: recipient, message.",
-    "description": "Send a WhatsApp message to a person or group. For group chats use the JID.\n\n    Args:\n        recipient: The recipient - either a phone number with country code but no + or other symbols,\n                 or a JID (e.g., \"123456789@s.whatsapp.net\" or a group JID like \"123456789@g.us\")\n        message: The message text to send\n        quoted_message_id: ID of the message to reply to (optional). When set, the sent\n                           message will appear as a quoted reply in WhatsApp.\n        quoted_sender_jid: Full JID of the author of the quoted message. Required for\n                           group replies so WhatsApp renders the correct attribution.\n        quoted_content: Text content of the quoted message, used for the reply preview.\n                        Only plain text is supported; media previews are not included.\n\n    Returns:\n        A dictionary containing success status and a status message",
+    "description": "Send a WhatsApp message to a person or group. For group chats use the JID.\n\n    Args:\n        recipient: The recipient - either a phone number with country code but no + or other symbols,\n                 or a JID (e.g., \"123456789@s.whatsapp.net\" or a group JID like \"123456789@g.us\")\n        message: The message text to send\n        quoted_message_id: ID of the message to reply to (optional). When set, the sent\n                           message will appear as a quoted reply in WhatsApp.\n        quoted_sender_jid: Full JID of the author of the quoted message. Required for\n                           group replies so WhatsApp renders the correct attribution.\n        quoted_content: Text content of the quoted message, used for the reply preview.\n                        Only plain text is supported; media previews are not included.\n\n    Returns:\n        A dictionary with success true and a status message. A send that failed is an error whose\n        `effect` says what happened: \"none\", nothing went out; \"unknown\", it may have gone out, so\n        do not send it again before checking the chat.",
     "parameters": {
       "properties": {
         "message": {
-          "title": "Message",
           "type": "string"
         },
         "quoted_content": {
           "default": "",
-          "title": "Quoted Content",
           "type": "string"
         },
         "quoted_message_id": {
           "default": "",
-          "title": "Quoted Message Id",
           "type": "string"
         },
         "quoted_sender_jid": {
           "default": "",
-          "title": "Quoted Sender Jid",
           "type": "string"
         },
         "recipient": {
-          "title": "Recipient",
           "type": "string"
         }
       },
@@ -6912,7 +6856,6 @@
         "recipient",
         "message"
       ],
-      "title": "send_messageArguments",
       "type": "object"
     }
   },
@@ -6920,29 +6863,24 @@
     "name": "whatsapp__send_reaction",
     "deferred": true,
     "summary": "Send (or remove) a reaction to a WhatsApp message. Required args: recipient, message_id, emoji.",
-    "description": "Send (or remove) a reaction to a WhatsApp message.\n\n    Args:\n        recipient: The chat JID the message belongs to (e.g., \"12025551234@s.whatsapp.net\"\n                   or a group JID like \"123456789@g.us\")\n        message_id: The ID of the message to react to\n        emoji: The reaction emoji (e.g., \"👍\"). Pass an empty string to remove the reaction.\n        from_me: Whether the original message was sent by the current user (default False)\n        sender_jid: JID of the original message sender — required for group messages when\n                    from_me is False so the bridge can build the correct WhatsApp key\n\n    Returns:\n        A dictionary containing success status and a status message",
+    "description": "Send (or remove) a reaction to a WhatsApp message.\n\n    Args:\n        recipient: The chat JID the message belongs to (e.g., \"12025551234@s.whatsapp.net\"\n                   or a group JID like \"123456789@g.us\")\n        message_id: The ID of the message to react to\n        emoji: The reaction emoji (e.g., \"👍\"). Pass an empty string to remove the reaction.\n        from_me: Whether the original message was sent by the current user (default False)\n        sender_jid: JID of the original message sender — required for group messages when\n                    from_me is False so the bridge can build the correct WhatsApp key\n\n    Returns:\n        A dictionary with success true and a status message. A send that failed is an error whose\n        `effect` says what happened: \"none\", nothing went out; \"unknown\", it may have gone out, so\n        do not send it again before checking the chat.",
     "parameters": {
       "properties": {
         "emoji": {
-          "title": "Emoji",
           "type": "string"
         },
         "from_me": {
           "default": false,
-          "title": "From Me",
           "type": "boolean"
         },
         "message_id": {
-          "title": "Message Id",
           "type": "string"
         },
         "recipient": {
-          "title": "Recipient",
           "type": "string"
         },
         "sender_jid": {
           "default": "",
-          "title": "Sender Jid",
           "type": "string"
         }
       },
@@ -6951,7 +6889,6 @@
         "message_id",
         "emoji"
       ],
-      "title": "send_reactionArguments",
       "type": "object"
     }
   }
