@@ -153,7 +153,16 @@ describe('ConversationSidebar (CHAT-02 / D-07)', () => {
     expect(liveWatchers()).toHaveLength(0);
   });
 
-  it('closes the actions menu before the drawer that holds it', async () => {
+  it.each([
+    ['Back', closeRequest],
+    [
+      'Escape',
+      () => {
+        const inside = screen.queryByRole('menuitem', { name: 'Rename' });
+        fireEvent.keyDown(inside ?? screen.getByRole('dialog'), { key: 'Escape' });
+      },
+    ],
+  ])('gives %s to the actions menu before the drawer that holds it', async (_how, ask) => {
     stubCloseWatcher();
     const onClose = vi.fn();
     renderSidebar({
@@ -167,12 +176,12 @@ describe('ConversationSidebar (CHAT-02 / D-07)', () => {
     openActions('Latest run');
 
     act(() => {
-      closeRequest();
+      ask();
     });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
     act(() => {
-      closeRequest();
+      ask();
     });
     expect(onClose).toHaveBeenCalledOnce();
   });

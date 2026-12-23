@@ -357,3 +357,94 @@ describe('LoginPage in the history', () => {
     expect(screen.queryByRole('form', { name: 'Sign in' })).toBeNull();
   });
 });
+
+// The token's cookie lives 24 hours and a sign-out in another tab drops it: a page left open
+// holds a dead one, and Authula refuses it with 403 before it looks at what was sent.
+describe('LoginPage with a CSRF token that has died', () => {
+  const SIGN_IN = 'POST /auth/email-password/sign-in';
+  const CONFIG = 'GET /api/auth/config';
+
+  /** Each config read hands out the next token; each POST gets the next answer, then the last. */
+  function serve(...answers: (() => Response)[]) {
+    const calls: string[] = [];
+    let reads = 0;
+    let posts = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        const line = `${init?.method ?? 'GET'} ${url}`;
+        if (url === '/api/auth/config') {
+          calls.push(line);
+          reads += 1;
+          return Promise.resolve(
+            Response.json({ provider: 'authula', csrf_token: `token-${String(reads)}` }),
+          );
+        }
+        const token = new Headers(init?.headers).get('X-AUTHULA-CSRF-TOKEN') ?? '';
+        calls.push(`${line} ${token}`);
+        const answer = answers[Math.min(posts, answers.length - 1)];
+        posts += 1;
+        return Promise.resolve(answer?.());
+      }),
+    );
+    return calls;
+  }
+
+  const refused = () => new Response('{}', { status: 403 });
+  const accepted = () => new Response('{"session":{"id":"s1"}}', { status: 200 });
+
+  it('signs in on the same press with a new token', async () => {
+    const calls = serve(refused, accepted);
+    renderWithCachedAdmin();
+
+    await submitCredentials();
+
+    await screen.findByText('cockpit home');
+    expect(calls).toEqual([CONFIG, `${SIGN_IN} token-1`, CONFIG, `${SIGN_IN} token-2`]);
+  });
+
+  it('tries once more and no further against a server that keeps refusing', async () => {
+    const calls = serve(refused);
+    renderWithCachedAdmin();
+
+    await submitCredentials();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('login.errors.unavailable'));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(calls).toEqual([CONFIG, `${SIGN_IN} token-1`, CONFIG, `${SIGN_IN} token-2`]);
+  });
+
+  it('reads nothing again after a wrong password', async () => {
+    const calls = serve(() => new Response('{}', { status: 401 }));
+    renderWithCachedAdmin();
+
+    await submitCredentials();
+
+    await screen.findByRole('alert');
+    expect(calls).toEqual([CONFIG, `${SIGN_IN} token-1`]);
+  });
+
+  it('gives the two-factor code a new token too', async () => {
+    const calls = serve(
+      () => new Response('{"totp_redirect":true}', { status: 200 }),
+      refused,
+      accepted,
+    );
+    renderWithCachedAdmin();
+
+    await submitCredentials();
+    fireEvent.change(await screen.findByLabelText('Verification code'), {
+      target: { value: '123456' },
+    });
+    fireEvent.submit(screen.getByRole('form', { name: 'Sign in' }));
+
+    await screen.findByText('cockpit home');
+    expect(calls).toEqual([
+      CONFIG,
+      `${SIGN_IN} token-1`,
+      'POST /auth/totp/verify token-1',
+      CONFIG,
+      'POST /auth/totp/verify token-2',
+    ]);
+  });
+});

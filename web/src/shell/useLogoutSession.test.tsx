@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook } from '@testing-library/react';
+import { createMemoryRouter, MemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closePushBrowser, openPushBrowser, PUSH_KEY_BYTES } from '../test/pushBrowser';
 import { useLogoutSession } from './useLogoutSession';
@@ -69,6 +70,47 @@ describe('useLogoutSession', () => {
     client.setQueryData(['settings', 'push'], 'on');
     await signOut();
     expect(client.getQueryData(['settings', 'push'])).toBeUndefined();
+  });
+
+  it('empties the cache only once the signed-in page is gone, and asks for nothing more', async () => {
+    serve(() => Promise.resolve(new Response(null, { status: 204 })));
+    const read = vi.fn(() => Promise.resolve('the operator'));
+    function SignedIn() {
+      const { data } = useQuery({ queryKey: ['me'], queryFn: read });
+      const { logout } = useLogoutSession();
+      return <button onClick={() => void logout()}>{data}</button>;
+    }
+    const router = createMemoryRouter([
+      { path: '/', element: <SignedIn /> },
+      { path: '/login', element: <p>the sign-in page</p> },
+    ]);
+    const clear = client.clear.bind(client);
+    const clearedUnder: string[] = [];
+    vi.spyOn(client, 'clear').mockImplementation(() => {
+      clearedUnder.push(screen.queryByRole('button') === null ? 'sign-in' : 'signed in');
+      clear();
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'the operator' }));
+
+    await screen.findByText('the sign-in page');
+    await vi.waitFor(() => {
+      expect(clearedUnder).toEqual(['sign-in']);
+    });
+    expect(client.getQueryCache().getAll()).toEqual([]);
+    expect(read).toHaveBeenCalledOnce();
+  });
+
+  it('keeps what it has read when the sign-out is refused', async () => {
+    serve(() => Promise.resolve(new Response(null, { status: 204 })), 403);
+    client.setQueryData(['me'], 'the operator');
+    await signOut();
+    expect(client.getQueryData(['me'])).toBe('the operator');
   });
 
   it('ends the session when the removal fails', async () => {

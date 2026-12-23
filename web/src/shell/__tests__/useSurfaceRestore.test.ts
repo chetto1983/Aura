@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { useSurfaceRestore } from '../useSurfaceRestore';
 
 // §3.1c "one heavy surface at a time, remembered" — the shell-level intent-restore
-// reducer. Distinct from the mode-persistence hook (useSurfaceIntent) and from the
-// DOM focus-restore the Drawer already does. Pure state logic, unit-tested here.
+// reducer. Distinct from the DOM focus-restore the Drawer already does. Pure state logic,
+// unit-tested here.
 describe('useSurfaceRestore (§3.1c intent-aware restore)', () => {
   it('starts idle: nothing open, nothing remembered', () => {
     const { result } = renderHook(() => useSurfaceRestore());

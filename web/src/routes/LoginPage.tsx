@@ -183,18 +183,30 @@ export function LoginPage() {
     return retried;
   }
 
+  // Authula refuses a dead CSRF token with 403 before it looks at what was sent, so the same
+  // request goes once more with a new one and counts as no second guess.
+  async function postAuthula(path: string, body: unknown) {
+    async function send() {
+      const config = await signInConfig();
+      return fetch(authulaPath(config, path), {
+        method: 'POST',
+        headers: authulaHeaders(config),
+        body: JSON.stringify(body),
+        credentials: 'same-origin',
+      });
+    }
+    const res = await send();
+    if (res.status !== 403) return res;
+    configRead.current = null;
+    return send();
+  }
+
   async function signInAuthula(
     email: string,
     password: string,
     donePath: string,
   ): Promise<SubmitOutcome> {
-    const config = await signInConfig();
-    const res = await fetch(authulaPath(config, '/email-password/sign-in'), {
-      method: 'POST',
-      headers: authulaHeaders(config),
-      body: JSON.stringify({ email, password }),
-      credentials: 'same-origin',
-    });
+    const res = await postAuthula('/email-password/sign-in', { email, password });
     if (!res.ok) {
       setError(signInErrorOf(res.status));
       return 'failed';
@@ -228,14 +240,9 @@ export function LoginPage() {
     const code = data.get('code');
     const trustDevice = data.get('trust_device') === 'on';
     const path = useBackupCode ? '/totp/verify-backup-code' : '/totp/verify';
-    const res = await fetch(authulaPath(authConfig, path), {
-      method: 'POST',
-      headers: authulaHeaders(authConfig),
-      body: JSON.stringify({
-        code: typeof code === 'string' ? code : '',
-        trust_device: trustDevice,
-      }),
-      credentials: 'same-origin',
+    const res = await postAuthula(path, {
+      code: typeof code === 'string' ? code : '',
+      trust_device: trustDevice,
     });
     if (res.ok) {
       enterCockpit(returnPath);

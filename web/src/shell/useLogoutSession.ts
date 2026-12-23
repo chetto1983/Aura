@@ -19,9 +19,9 @@ export interface LogoutSession {
 }
 
 // Removes this device's notifications, which needs the session, then posts the Authula sign-out
-// with its CSRF header and routes to /login only once the server has ended the session. A
-// non-Authula provider, a load failure or a refused sign-out leaves the operator in the cockpit:
-// navigating away would show a logout while the session lives on.
+// with its CSRF header. Only once the server has ended the session does it route to /login and drop
+// what was read in it. A non-Authula provider, a load failure or a refused sign-out leaves the
+// operator in the cockpit: navigating away would show a logout while the session lives on.
 export function useLogoutSession(): LogoutSession {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -33,7 +33,9 @@ export function useLogoutSession(): LogoutSession {
     await leavePush();
     try {
       if (await endSession()) {
-        void navigate('/login', { replace: true });
+        // The signed-in page goes first: still on screen, it would ask again for what was cleared.
+        await navigate('/login', { replace: true, flushSync: true });
+        queryClient.clear();
         return;
       }
     } catch {

@@ -140,7 +140,7 @@ describe('LoginPage sign-in failure', () => {
   async function failSignIn(answer: () => Promise<Response>) {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockImplementationOnce(authulaConfigResponse).mockImplementationOnce(answer),
+      vi.fn((url: string) => (url === '/api/auth/config' ? authulaConfigResponse() : answer())),
     );
     const { container } = renderLogin();
     const email = await screen.findByLabelText<HTMLInputElement>('Operator email');

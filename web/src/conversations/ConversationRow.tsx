@@ -116,10 +116,11 @@ export function ConversationRow({
     }
 
     window.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown);
+    // Capture: a drawer holding the row listens on `document`, which bubbling reaches first.
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
       window.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
     };
   }, [menuOpen]);
 

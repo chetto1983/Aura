@@ -11,7 +11,7 @@ export function DocumentsPhoneBar({ children }: { readonly children: ReactNode }
 }
 
 // Aura's header is hidden on a phone here, so the menu button is the only way out: it cannot wait
-// for the page, whose code or caller may never arrive.
+// for the page, whose code may never arrive.
 export function DocumentsPending({
   mobileMenu,
   children,
