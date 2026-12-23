@@ -1,7 +1,7 @@
 # Notifications on the phone without Telegram: design
 
-Date: 2026-12-23. Status: draft. The builder check is done: six questions, all settled as calls marked
-*(call)* below, and the phone measurement is in. It awaits the operator's approval.
+Date: 2026-12-23. Status: approved. The builder check is done: six questions, all settled as calls marked
+*(call)* below, and the phone measurement is in. Approved by the operator on 2026-12-23.
 
 ## Why
 
