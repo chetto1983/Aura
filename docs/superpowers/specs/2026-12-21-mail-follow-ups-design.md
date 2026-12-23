@@ -1,6 +1,6 @@
 # Mail follow-ups ("Attese") — design (2026-12-21)
 
-Status: draft for the operator's approval. Plan to follow with superpowers:writing-plans.
+Status: approved by the operator 2026-12-21. Plan: `docs/superpowers/plans/2026-12-21-mail-follow-ups.md`.
 
 ## Intent
 
@@ -107,7 +107,7 @@ One row per followed conversation and identity:
 - the anchor: the message the person pointed at (its id and date), and its sender and subject as
   Gofer gives them, for the notices;
 - the deadline (a date and time), the conversation in which the person asked (where Aura reports
-  back), the state (open, answered, expired, dropped) and when it changed.
+  back), the state (open, answered, undelivered, expired, dropped) and when it changed.
 
 The person's own addresses are every From address of every account they have connected (Gofer's
 `list_identities` over all accounts). A message in the conversation, newer than the anchor and
@@ -126,8 +126,8 @@ own data, so none asks for approval:
   with one sentence, so a confirmation protects nothing). With no deadline stated, the default is 3 working days after the
   anchor (Monday to Friday, in the person's time zone). Following a conversation already followed
   moves its deadline.
-- **list the follow-ups**: the open ones, with deadline; on request the closed ones of the last 30
-  days.
+- **list the follow-ups**: those still watched (open, expired, undelivered), with state and deadline;
+  on request also the answered and stopped ones of the last 30 days.
 - **stop following** one of them.
 
 ### The sweep
@@ -144,8 +144,17 @@ thread filter in the fork proves cleaner, it is a fork change offered upstream, 
   deadline. That button covers an out-of-office reply and a colleague's note in CC.
 - **The deadline passes in silence**: the follow-up becomes expired, and the person gets
   "Nessuna risposta da Mario Rossi su «Ricambi pressa 3»" with the three buttons.
-- A deadline that falls outside working hours is told at 9:00 of the next working day, in the
-  person's time zone.
+- A deadline that falls outside working hours is told at the first 9:00 of a working day after it, in
+  the person's time zone.
+- **The mail comes back undelivered** (operator, 2026-12-22, after the first live notice read "ha
+  scritto Mail Delivery Subsystem"): a message from `mailer-daemon`, `postmaster` or an address
+  starting with `microsoftexchange` is a delivery report, not a reply. The follow-up becomes
+  undelivered, and the person gets "«Ricambi pressa 3»: non risulta consegnata." with "Continua a
+  seguirla". "Non risulta" because the same senders also report a delay the server is still retrying.
+  When the same read holds a person's message too, that is a reply and it wins.
+- Expired and undelivered follow-ups are still read for the 30 days they are kept. A late reply is
+  told like any other; a message the person wrote again themselves, found in Sent, reopens the
+  follow-up in silence with 3 working days.
 
 Each notice goes where the important-mail alerts go (the identity's Telegram, with the buttons) and
 is recorded in the conversation where the person asked, so the model sees it when they answer there.
@@ -158,7 +167,8 @@ is recorded in the conversation where the person asked, so the model sees it whe
   days.
 - **"Non serve più"** drops that follow-up only.
 - **"Rimandami tra 3 giorni"** reopens it with the deadline moved by 3 working days.
-- **"Continua a seguirla"** (on a reply notice) reopens it with its deadline unchanged.
+- **"Continua a seguirla"** (on a reply or non-delivery notice) reopens it with its deadline
+  unchanged, or 3 working days from now when that has passed.
 
 A button pressed on a follow-up that has since changed state answers with a short toast and does
 nothing, as the alerts' "Avviso non più disponibile".
@@ -176,8 +186,8 @@ right column the cockpit shell spec built (`2026-12-21-cockpit-shell-muse-layout
 - **Da decidere** (Approvazioni tab) lists the expired follow-ups, the only ones waiting for a
   choice, with the same three buttons as Telegram.
 - **Aura aspetta**, a new section of the Attività tab, lists the open follow-ups (sender, subject,
-  deadline) with "Non serve più", and those answered in the last 3 days, marked "ha risposto", with
-  "Continua a seguirla".
+  deadline) with "Non serve più", and those answered or come back undelivered in the last 3 days,
+  marked "ha risposto" or "non consegnata", with "Continua a seguirla".
 - A row opens the conversation where the person asked. "Prepara il sollecito" opens it with the
   same synthesised message the Telegram button sends already in the message box (the cockpit's
   existing composer draft, `useComposerDraft`), and the person presses Invia; a deleted
@@ -254,7 +264,7 @@ author's call.
    of that day in the person's time zone (the same zone the important-mail alerts use, `Zone` in
    `internal/mailalert/tick.go`). The default is 3 working days from the moment of following, not
    from the anchor, so following an old mail never fires at once. A deadline notice outside 9:00-19:00
-   or on a weekend waits for 9:00 of the next working day. A reply notice goes at once, as the
+   or on a weekend waits for the first 9:00 of a working day after it. A reply notice goes at once, as the
    important-mail alerts do.
 6. **No Telegram linked.** The follow-up is still accepted; its notices are recorded in the
    conversation where the person asked, with the buttons' choices written as sentences the person
