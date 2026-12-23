@@ -30,7 +30,7 @@ const listed = (
 ): GroupEvent => ({ type: 'listed', approvals, callIds });
 const decided = (token: string, state: 'approved' | 'declined' = 'declined'): GroupEvent => ({
   type: 'decided',
-  token,
+  approval: [a, b, c].find((known) => known.token === token) ?? row(token),
   state,
 });
 const toggled = (token: string): GroupEvent => ({ type: 'toggled', token });
@@ -215,6 +215,21 @@ describe('approvalGroup', () => {
   });
 });
 
+// The texts corrected in a message are what its line shows once it is sent, whatever the server
+// still lists.
+it('a decided line keeps the approval it was answered with', () => {
+  const corrected = { ...a, question: 'Corrected' };
+  const group = after(listed([a, b]), {
+    type: 'decided',
+    approval: corrected,
+    state: 'approved',
+  });
+  expect(group.lines[0]).toEqual({ approval: corrected, state: 'approved' });
+  const listedStill = approvalGroup(group, listed([a, b]));
+  expect(listedStill.lines[0]?.approval).toBe(corrected);
+  expect(approvalGroup(listedStill, listed([b])).lines[0]?.approval).toBe(corrected);
+});
+
 describe('useApprovalGroup', () => {
   it('follows the rows and the calls in the same render, and its own events', () => {
     const { result, rerender } = renderHook(
@@ -225,7 +240,7 @@ describe('useApprovalGroup', () => {
     const now = () => lines(result.current.group);
     expect(now()).toEqual(['a waiting', 'b waiting']);
     act(() => {
-      result.current.decided('a', 'approved');
+      result.current.decided(a, 'approved');
     });
     expect(now()).toEqual(['a approved', 'b waiting']);
     act(() => {

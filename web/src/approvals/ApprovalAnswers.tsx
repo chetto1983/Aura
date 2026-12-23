@@ -5,6 +5,7 @@ import { ariaInvalid } from '../a11y/aria';
 import { QuestionFooter } from '../questions/QuestionCard';
 import { QuestionOptions } from '../questions/QuestionOptions';
 import {
+  failureWords,
   isDestructiveApproval,
   offersOnlyScopes,
   parseOptions,
@@ -12,7 +13,7 @@ import {
   type ApprovalOption,
 } from './approvalState';
 import type { ApprovalAnswer } from './useApprovalAnswer';
-import { isConversationBusy, type Approval } from './useApprovals';
+import type { Approval } from './useApprovals';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -46,11 +47,16 @@ interface AnswersProps {
   readonly armed?: boolean;
 }
 
+interface ApprovalAnswersProps extends AnswersProps {
+  /** Drawn before them: a message's pencil. */
+  readonly edit?: ReactNode;
+}
+
 /**
  * An approval's answers, as the server offers them: gateway scopes are "once" in one click with
  * the longer ones in a menu; anything else is an ApprovalReply. For a message, once is Send.
  */
-export function ApprovalAnswers({ approval, answer, armed = true }: AnswersProps) {
+export function ApprovalAnswers({ approval, answer, armed = true, edit }: ApprovalAnswersProps) {
   const { t } = useTranslation();
   const scopeLabel = useScopeLabel();
   const labelId = useId();
@@ -80,6 +86,7 @@ export function ApprovalAnswers({ approval, answer, armed = true }: AnswersProps
     <>
       <FailedAnswer error={answer.error} />
       <div className="flex flex-wrap items-center justify-end gap-2">
+        {edit}
         <DeclineButton approval={approval} answer={answer} disabled={locked} />
         <span className="flex">
           <Button
@@ -242,7 +249,7 @@ function DeclineButton({ approval, answer, disabled }: DeclineButtonProps) {
       onClick={() => {
         answer.submit('decline');
       }}
-      className="text-[0.8125rem] text-text-muted hover:text-text"
+      className="px-3 text-[0.8125rem] text-text-muted hover:text-text"
     >
       {t(approval.message === undefined ? 'approval.card.decline' : 'approval.message.decline')}
     </Button>
@@ -251,7 +258,11 @@ function DeclineButton({ approval, answer, disabled }: DeclineButtonProps) {
 
 export function FailedAnswer({ error }: { readonly error: Error | null }) {
   const { t } = useTranslation();
-  if (error === null) return null;
+  return error === null ? null : <CardAlert>{t(failureWords(error))}</CardAlert>;
+}
+
+/** What went wrong at a card that still waits. */
+export function CardAlert({ children }: { readonly children: ReactNode }) {
   return (
     <Alert
       role="status"
@@ -260,9 +271,7 @@ export function FailedAnswer({ error }: { readonly error: Error | null }) {
       variant="destructive"
       className="bg-surface"
     >
-      <AlertDescription>
-        {t(isConversationBusy(error) ? 'approval.card.busy' : 'approval.card.error')}
-      </AlertDescription>
+      <AlertDescription>{children}</AlertDescription>
     </Alert>
   );
 }

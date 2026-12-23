@@ -54,14 +54,18 @@ describe('leadCardId', () => {
       callIds: [],
     });
     expect(leadCardId([], rows.slice(1), elsewhere, [])).toBe(groupLeadId(group));
-    const next = approvalGroup(group, { type: 'decided', token: 'a', state: 'approved' });
+    const next = approvalGroup(group, {
+      type: 'decided',
+      approval: approval('a'),
+      state: 'approved',
+    });
     expect(leadCardId([], rows, next, [])).toBe('group:2');
   });
 
   it('leaves an approval decided here, though the server still lists it', () => {
     const group = approvalGroup(listed(approval('a')), {
       type: 'decided',
-      token: 'a',
+      approval: approval('a'),
       state: 'approved',
     });
     expect(leadCardId([], [approval('a')], group, [form('f')])).toBe('f');

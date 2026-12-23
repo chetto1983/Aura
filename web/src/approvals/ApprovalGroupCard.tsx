@@ -3,22 +3,26 @@ import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown, Clock, Minus, X, type LucideIcon } from 'lucide-react';
 import { CARD_FOCUS_ATTRIBUTE } from '../chat/useApprovalFocus';
 import { LEAD_CARD_ATTRIBUTE, showTop } from '../chat/useHeldCard';
-import { ApprovalAnswers, FailedAnswer } from './ApprovalAnswers';
+import { ApprovalAnswers, CardAlert, FailedAnswer } from './ApprovalAnswers';
 import { AnswerReceipt, ApprovalFrame, CancelRun } from './ApprovalFrame';
 import { waits, type ApprovalGroup, type ApprovalLine } from './approvalGroup';
 import { approvalHeading } from './approvalQuestion';
 import { decidedWords, isDestructiveApproval } from './approvalState';
 import { ApprovalValues } from './ApprovalValues';
+import { EditButton, MessageFieldsEditor } from './MessageFieldsEditor';
+import { openEdit, useMessageEdit, withTexts } from './messageEdits';
 import { useOpeningPause } from './openingPause';
 import { outcomeOf, useApprovalAnswer, type ApprovalAnswerProps } from './useApprovalAnswer';
+import type { Approval } from './useApprovals';
+import { useEditFocus } from './useEditFocus';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-type Lifecycle = Omit<ApprovalAnswerProps, 'approval'>;
+type Lifecycle = Omit<ApprovalAnswerProps, 'approval' | 'correction'>;
 
 interface ApprovalGroupCardProps extends Lifecycle {
   readonly group: ApprovalGroup;
-  readonly onDecided: (token: string, state: 'approved' | 'declined') => void;
+  readonly onDecided: (approval: Approval, state: 'approved' | 'declined') => void;
   readonly onCancelled: (token: string) => void;
   readonly onToggle: (token: string) => void;
   /** The thread holds this card in view, at its open line. */
@@ -54,6 +58,10 @@ function GroupCard({
   const { lines, open, opened, shown } = group;
   const baseId = useId();
   const rested = useOpeningPause(shown);
+  // The answers come back under the pointer that pressed Save or Cancel.
+  const [closings, setClosings] = useState(0);
+  const settled = useOpeningPause(closings);
+  const writing = useMessageEdit(open ?? '').draft !== undefined;
   const [answering, setAnswering] = useState(0);
   const cancel = useApprovalAnswer({
     approval: first.approval,
@@ -91,10 +99,10 @@ function GroupCard({
     },
     onResolved: (resolution) => {
       setAnswering((count) => count - 1);
-      const { token } = resolution.approval;
-      const outcome = outcomeOf(resolution.outcome, resolution.action);
-      if (outcome === 'cancelled') onCancelled(token);
-      else onDecided(token, outcome === 'answered' ? 'approved' : 'declined');
+      const { approval, action } = resolution;
+      const outcome = outcomeOf(resolution.outcome, action);
+      if (outcome === 'cancelled') onCancelled(approval.token);
+      else onDecided(approval, outcome === 'answered' ? 'approved' : 'declined');
       return onResolved?.(resolution);
     },
   };
@@ -130,7 +138,7 @@ function GroupCard({
           <CancelRun
             answer={cancel}
             isStreaming={isStreaming}
-            disabled={!rested || answering > 0}
+            disabled={!rested || !settled || writing || answering > 0}
             className="text-text-muted"
           />
         )
@@ -154,7 +162,11 @@ function GroupCard({
               panelId={panelId(index)}
               toggleRef={isOpen ? openLine : undefined}
               onToggle={onToggle}
-              armed={rested && !cancel.busy}
+              rested={rested}
+              armed={rested && settled && !cancel.busy}
+              onFieldsClosed={() => {
+                setClosings((count) => count + 1);
+              }}
             />
           );
         })}
@@ -174,7 +186,11 @@ interface GroupLineProps extends Lifecycle {
   readonly panelId: string;
   readonly toggleRef: RefObject<HTMLButtonElement | null> | undefined;
   readonly onToggle: (token: string) => void;
+  /** The pause after the line opened is over. */
+  readonly rested: boolean;
+  /** Its answers may be given. */
   readonly armed: boolean;
+  readonly onFieldsClosed: () => void;
 }
 
 function GroupLine({
@@ -185,14 +201,26 @@ function GroupLine({
   panelId,
   toggleRef,
   onToggle,
+  rested,
   armed,
+  onFieldsClosed,
   ...lifecycle
 }: GroupLineProps) {
   const { t } = useTranslation();
-  const { approval } = line;
-  const answer = useApprovalAnswer({ ...lifecycle, approval });
+  const edit = useMessageEdit(line.approval.token);
+  const { whole = {}, saved } = edit;
+  const corrected = withTexts(line.approval, whole, saved);
+  const answer = useApprovalAnswer({
+    ...lifecycle,
+    approval: line.approval,
+    correction: corrected === line.approval ? undefined : { approval: corrected, edits: saved },
+  });
   // A poll can drop the row before its own answer comes back: until then it is not gone.
   const state = line.state === 'gone' && answer.busy ? 'waiting' : line.state;
+  const waiting = state === 'waiting';
+  const approval = waiting ? (answer.sent ?? corrected) : line.approval;
+  const writing = waiting && !answer.busy && edit.draft !== undefined;
+  const { panel, pencil, moves } = useEditFocus(writing);
   const { title, caption } = approvalHeading(approval, t);
   return (
     <div {...(grouped ? { role: 'listitem' } : {})} {...marks}>
@@ -212,17 +240,47 @@ function GroupLine({
           {grouped && caption !== undefined ? (
             <p className="text-xs wrap-anywhere text-text-muted">{caption}</p>
           ) : null}
-          <div id={panelId}>
-            <ApprovalValues approval={approval} />
+          <div id={panelId} ref={panel}>
+            {writing ? (
+              <MessageFieldsEditor
+                approval={line.approval}
+                edit={edit}
+                onClosed={() => {
+                  moves();
+                  onFieldsClosed();
+                }}
+              />
+            ) : (
+              <ApprovalValues approval={approval} />
+            )}
           </div>
-          {state === 'waiting' ? (
-            <ApprovalAnswers approval={approval} answer={answer} armed={armed} />
+          {waiting && edit.failed ? <CardAlert>{t('approval.edit.loadError')}</CardAlert> : null}
+          {waiting ? (
+            <ApprovalAnswers
+              approval={approval}
+              answer={answer}
+              armed={armed && !writing}
+              edit={
+                writing || (approval.message?.fields ?? []).length === 0 ? null : (
+                  <EditButton
+                    ref={pencil}
+                    reading={edit.reading}
+                    disabled={!rested || answer.busy}
+                    onOpen={() => {
+                      moves();
+                      answer.dismissError();
+                      void openEdit(approval.token);
+                    }}
+                  />
+                )
+              }
+            />
           ) : null}
-          {grouped && state !== 'waiting' ? null : (
+          {grouped && !waiting ? null : (
             <AnswerReceipt approval={approval} outcome={answer.outcome} given={answer.given} />
           )}
         </div>
-      ) : state === 'waiting' ? (
+      ) : waiting ? (
         <FailedAnswer error={answer.error} />
       ) : null}
     </div>

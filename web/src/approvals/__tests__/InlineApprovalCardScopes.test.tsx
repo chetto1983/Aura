@@ -243,6 +243,7 @@ describe('InlineApprovalCard with gateway scopes', () => {
       dismissError: vi.fn(),
       outcome: undefined,
       given: '',
+      sent: undefined,
     };
     render(<ApprovalAnswers approval={request} answer={answer} armed={false} />);
     const controls = screen

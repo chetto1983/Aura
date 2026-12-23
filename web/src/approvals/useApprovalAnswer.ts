@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import type { Texts } from './messageEdits';
 import type { ApprovalResolution, ApprovalResolutionAttempt } from './useThreadApprovals';
 import {
   useResolveApproval,
@@ -11,6 +12,8 @@ type AnswerOutcome = 'answered' | 'declined' | 'cancelled';
 
 export interface ApprovalAnswerProps {
   readonly approval: Approval;
+  /** What an accept sends in place of the message as it was written. */
+  readonly correction?: { readonly approval: Approval; readonly edits: Texts } | undefined;
   /** Notify the shared thread gate after a successful local resolution. */
   readonly onResolved?: ((resolution: ApprovalResolution) => void | Promise<void>) | undefined;
   /** Notify the gate before the resolve request starts so Cancel owns the generation. */
@@ -29,6 +32,9 @@ export interface ApprovalAnswer {
   readonly dismissError: () => void;
   readonly outcome: AnswerOutcome | undefined;
   readonly given: string;
+  /** The approval with the texts it was accepted with, from the press on: the correction itself is
+   *  dropped as soon as a poll finds the approval gone, which can be before the reply. */
+  readonly sent: Approval | undefined;
 }
 
 /**
@@ -57,6 +63,7 @@ export function outcomeOf(
 /** One approval's answer: the request, the attempt the thread gate follows, and how it ended. */
 export function useApprovalAnswer({
   approval,
+  correction,
   onResolved,
   onResolutionStarted,
   onResolutionFailed,
@@ -64,24 +71,27 @@ export function useApprovalAnswer({
   const resolve = useResolveApproval();
   const [outcome, setOutcome] = useState<AnswerOutcome>();
   const [given, setGiven] = useState('');
+  const [sent, setSent] = useState<Approval>();
   const attemptSequence = useRef(0);
   // isPending reaches the buttons a tick after the click, so it alone lets a second click out.
-  const sent = useRef(false);
+  const answered = useRef(false);
   const baseId = useId();
 
   function submit(action: ResolveAction, content = '', shown = '') {
-    if (sent.current) return;
-    sent.current = true;
+    if (answered.current) return;
+    answered.current = true;
     attemptSequence.current += 1;
+    const corrected = action === 'accept' ? correction : undefined;
     const attempt: ApprovalResolution = {
-      approval,
+      approval: corrected?.approval ?? approval,
       action,
       attemptId: `${baseId}:${String(attemptSequence.current)}`,
     };
     onResolutionStarted?.(attempt);
+    setSent(corrected?.approval);
     const answer =
       action === 'accept'
-        ? { token: approval.token, action, content }
+        ? { token: approval.token, action, content, edits: corrected?.edits }
         : { token: approval.token, action };
     // The promise, not mutate's callbacks: those are dropped once the card is off the screen, and
     // a poll can take it away before the answer comes back. The run would then never resume.
@@ -94,7 +104,8 @@ export function useApprovalAnswer({
         void onResolved?.({ ...attempt, outcome: directive.outcome });
       },
       () => {
-        sent.current = false;
+        answered.current = false;
+        setSent(undefined);
         void onResolutionFailed?.(attempt);
       },
     );
@@ -107,5 +118,6 @@ export function useApprovalAnswer({
     dismissError: resolve.reset,
     outcome,
     given,
+    sent,
   };
 }

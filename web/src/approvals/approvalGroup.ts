@@ -33,7 +33,7 @@ export type GroupEvent =
       readonly approvals: readonly Approval[];
       readonly callIds: readonly string[];
     }
-  | { readonly type: 'decided'; readonly token: string; readonly state: Decision }
+  | { readonly type: 'decided'; readonly approval: Approval; readonly state: Decision }
   | { readonly type: 'cancelled'; readonly token: string }
   | { readonly type: 'toggled'; readonly token: string };
 
@@ -54,7 +54,7 @@ export function approvalGroup(group: ApprovalGroup, event: GroupEvent): Approval
     case 'listed':
       return listed(group, event.approvals, event.callIds);
     case 'decided':
-      return decided(group, event.token, event.state);
+      return decided(group, event.approval, event.state);
     case 'cancelled':
       return cancelled(group, event.token);
     case 'toggled':
@@ -103,11 +103,12 @@ function listed(
   return same ? group : { ...group, lines };
 }
 
-/** A line after a new list: one that waited and is not in it was closed elsewhere. */
+/** A line after a new list: one that waited and is not in it was closed elsewhere, and one closed
+ *  here keeps what it was closed on. */
 function relisted(line: ApprovalLine, row: Approval | undefined): ApprovalLine {
+  if (!waits(line) && line.state !== 'gone') return line;
   if (row === undefined) return waits(line) ? { ...line, state: 'gone' } : line;
-  const state = line.state === 'gone' ? 'waiting' : line.state;
-  return row === line.approval && state === line.state ? line : { approval: row, state };
+  return row === line.approval && waits(line) ? line : { approval: row, state: 'waiting' };
 }
 
 // The server's order is arbitrary for calls made together; the thread knows the order Aura made
@@ -121,12 +122,13 @@ function inCallOrder(lines: ApprovalLine[], callIds: readonly string[]): Approva
   return lines.sort((left, right) => place(left) - place(right));
 }
 
-function decided(group: ApprovalGroup, token: string, state: Decision): ApprovalGroup {
-  const line = group.lines.find(({ approval }) => approval.token === token);
+/** The line keeps the approval as it was answered, with the texts corrected in it. */
+function decided(group: ApprovalGroup, approval: Approval, state: Decision): ApprovalGroup {
+  const line = group.lines.find((other) => other.approval.token === approval.token);
   if (line === undefined || (!waits(line) && line.state !== 'gone')) return group;
   const next = {
     ...group,
-    lines: group.lines.map((other) => (other === line ? { ...line, state } : other)),
+    lines: group.lines.map((other) => (other === line ? { approval, state } : other)),
   };
   // A line the person opened by hand meanwhile is under their pointer: it stays.
   const reading = next.lines.some((other) => waits(other) && other.approval.token === group.open);
@@ -155,7 +157,7 @@ function openNext(group: ApprovalGroup): ApprovalGroup {
 
 export interface ThreadApprovalGroup {
   readonly group: ApprovalGroup;
-  readonly decided: (token: string, state: Decision) => void;
+  readonly decided: (approval: Approval, state: Decision) => void;
   /** The run was cancelled through this line. */
   readonly cancelled: (token: string) => void;
   readonly toggle: (token: string) => void;
@@ -186,8 +188,8 @@ export function useApprovalGroup(
   };
   return {
     group,
-    decided: (token, state) => {
-      send({ type: 'decided', token, state });
+    decided: (approval, state) => {
+      send({ type: 'decided', approval, state });
     },
     cancelled: (token) => {
       send({ type: 'cancelled', token });

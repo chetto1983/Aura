@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ACTIVITY_KEY } from '../activity/activityApi';
+import { postJSON } from '../api/json';
+import { keepEdits, type Texts } from './messageEdits';
 import { APPROVAL_GRANTS_KEY } from './useApprovalGrants';
 
 // useApprovals is the APRV-01/02/03 data layer over the plan-25-02 thin REST
@@ -52,6 +54,8 @@ export interface ApprovalMessage {
   readonly fields: readonly string[];
   /** The start of the first of them, on one line. */
   readonly subject: string;
+  /** The ones corrected on this page (withTexts): the server never sends it. */
+  readonly edited?: readonly string[];
 }
 
 export interface ApprovalPresentation {
@@ -71,6 +75,8 @@ export interface ResolveVars {
    * caller MUST NOT pass operator text on a decline (deny != accept, T-25-17).
    */
   readonly content?: string;
+  /** The texts the operator corrected in the message an accept sends, by field. */
+  readonly edits?: Texts | undefined;
 }
 
 export const APPROVALS_KEY = 'approvals';
@@ -87,7 +93,9 @@ async function fetchApprovals(): Promise<Approval[]> {
   // The endpoint returns a JSON array; coerce defensively so a non-array body
   // (e.g. an unexpected envelope) can never crash a downstream .filter/.length.
   const body: unknown = await res.json();
-  return Array.isArray(body) ? (body as Approval[]) : [];
+  const rows = Array.isArray(body) ? (body as Approval[]) : [];
+  keepEdits(new Set(rows.map((row) => row.token)));
+  return rows;
 }
 
 /**
@@ -104,31 +112,16 @@ export interface ResolveDirective {
   readonly remaining: number;
 }
 
-/** The server answers 409 while another turn holds the conversation: the card stays open. */
-export function isConversationBusy(error: Error | null): boolean {
-  return error?.message === 'HTTP 409';
-}
-
 // The resolve POST returns 200 with the ResolveDirective; a non-2xx (incl. the 403 capability
 // gate and the 404 already-resolved) is a thrown error the mutation surfaces.
-async function postResolve(vars: ResolveVars): Promise<ResolveDirective> {
+function postResolve({ token, action, content, edits }: ResolveVars): Promise<ResolveDirective> {
   // accept carries the operator content; decline/cancel send NO content — the
   // server owns the declined/auto-resolve text (T-25-17 footgun guard at the wire).
   const body =
-    vars.action === 'accept'
-      ? { action: vars.action, content: vars.content ?? '' }
-      : { action: vars.action };
-  const res = await fetch(`/api/approvals/${encodeURIComponent(vars.token)}/resolve`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'same-origin',
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    throw new Error(`HTTP ${String(res.status)}`);
-  }
-  const parsed: unknown = await res.json();
-  return parsed as ResolveDirective;
+    action === 'accept'
+      ? { action, content: content ?? '', ...(edits === undefined ? {} : { edits }) }
+      : { action };
+  return postJSON(`/api/approvals/${encodeURIComponent(token)}/resolve`, body);
 }
 
 /**

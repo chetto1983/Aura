@@ -25,3 +25,10 @@ export function argPairs(args: string): readonly ArgPair[] {
   }
   return pairs;
 }
+
+/** The pairs as the card's own text, which argPairs reads back. */
+export function argsText(pairs: readonly ArgPair[]): string {
+  return pairs
+    .map(({ name, value }) => (name === '' ? '' : `${name}: `) + value.replaceAll('\n', '\n  '))
+    .join('\n');
+}

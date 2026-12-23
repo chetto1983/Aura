@@ -211,3 +211,17 @@
   animation: aura-scroll-fade linear both;
   animation-timeline: scroll(self inline);
 }
+
+/* A message being corrected in its card. Its Save bar stays at the bottom of the thread, so the
+   line being written has to stop above it. */
+[data-thread-viewport]:has([data-message-editor]) {
+  scroll-padding-block-end: 4rem;
+}
+
+/* A phone's keyboard leaves a few lines of the page: they go to the text being corrected. The
+   composer waits for the card's answer anyway. */
+@media (max-height: 36rem) and (pointer: coarse) {
+  body:has([data-message-editor]) :is(.chat-composer, .shell-bottom-dock) {
+    display: none;
+  }
+}

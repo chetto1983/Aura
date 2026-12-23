@@ -88,6 +88,16 @@ export const approvalEn = {
       sent: 'Sent',
       notSent: 'Not sent',
     },
+    edit: {
+      open: 'Edit',
+      save: 'Save',
+      cancel: 'Cancel',
+      edited: 'Edited',
+      empty: 'This field cannot be empty.',
+      loadError: 'The full text could not be read. Try again.',
+      refused:
+        'Your changes were not accepted and nothing was sent. Correct the text and try again.',
+    },
     card: {
       freeText: 'Your answer',
       freeTextPlaceholder: 'Type your answer',
@@ -195,6 +205,16 @@ export const approvalIt = {
       decline: 'Non inviare',
       sent: 'Inviata',
       notSent: 'Non inviata',
+    },
+    edit: {
+      open: 'Modifica',
+      save: 'Salva',
+      cancel: 'Annulla',
+      edited: 'Modificato',
+      empty: 'Questo campo non può restare vuoto.',
+      loadError: 'Non riesco a leggere il testo intero. Riprova.',
+      refused:
+        'Le modifiche non sono state accettate e non è partito niente. Correggi il testo e riprova.',
     },
     card: {
       freeText: 'La tua risposta',

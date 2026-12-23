@@ -1,9 +1,19 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { approvalPairs, approvalQuestion } from './approvalQuestion';
 import { ScheduledConsentCard } from './ScheduledConsentCard';
 import { parseScheduledConsent } from './scheduledConsent';
 import type { Approval } from './useApprovals';
+import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+
+interface ApprovalValuesProps {
+  readonly approval: Approval;
+  /** The field drawn in place of a value, by its name; none for one that stays as it is. */
+  readonly field?: (
+    name: string,
+  ) => { readonly id: string; readonly control: ReactNode } | undefined;
+}
 
 /**
  * What an approval asks to approve. A tool's call shows every value whole, beside its name or,
@@ -11,7 +21,7 @@ import { cn } from '@/lib/utils';
  * recipient behind a second scrollbar. An agent_job's consent reads as its own card; any other
  * approval, and a card whose params do not parse, is its text.
  */
-export function ApprovalValues({ approval }: { readonly approval: Approval }) {
+export function ApprovalValues({ approval, field }: ApprovalValuesProps) {
   const { t } = useTranslation();
   const consent = parseScheduledConsent(approval.presentation);
   if (consent !== null) return <ScheduledConsentCard consent={consent} />;
@@ -23,29 +33,56 @@ export function ApprovalValues({ approval }: { readonly approval: Approval }) {
       </p>
     );
   }
-  const { pairs, tail } = parts;
-  const hasLines = (index: number) => pairs[index]?.value.includes('\n') === true;
+  const { tail } = parts;
+  const pairs = parts.pairs.map((pair) => ({
+    ...pair,
+    field: field?.(pair.name),
+    // While they are written in, the fields themselves say which values change.
+    edited: field === undefined && approval.message?.edited?.includes(pair.name) === true,
+  }));
+  const mark = (
+    <span className="ms-2 text-xs text-accent-text select-none">{t('approval.edit.edited')}</span>
+  );
+  const stacked = (index: number) =>
+    pairs[index]?.field !== undefined || pairs[index]?.value.includes('\n') === true;
   return (
     <div className="flex flex-col gap-1.5 text-[0.8125rem] leading-snug">
       <dl
         data-testid="approval-args"
         className="grid grid-cols-[fit-content(40%)_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg bg-bg/50 px-3 py-2 select-text"
       >
-        {pairs.map(({ name, value }, index) => (
+        {pairs.map(({ name, value, field: written, edited }, index) => (
           <div
             // By position: the arguments never reorder, and a call may repeat a name.
             key={index}
             className={cn(
               'col-span-2',
-              !hasLines(index) && name !== '' && 'grid grid-cols-subgrid',
+              !stacked(index) && name !== '' && 'grid grid-cols-subgrid',
               // A rule on both sides of a value with lines: where it ends must be plain to see.
               index > 0 &&
-                (hasLines(index) || hasLines(index - 1)) &&
+                (stacked(index) || stacked(index - 1)) &&
                 'mt-0.5 border-t border-border pt-1.5',
             )}
           >
-            {name === '' ? null : <dt className="wrap-anywhere text-text-muted">{name}</dt>}
-            <dd className="whitespace-pre-wrap wrap-anywhere">{value}</dd>
+            {name === '' ? null : (
+              <dt className="wrap-anywhere text-text-muted">
+                {written === undefined ? (
+                  name
+                ) : (
+                  <Label
+                    htmlFor={written.id}
+                    className="pb-1 text-[0.8125rem] font-normal text-text-muted"
+                  >
+                    {name}
+                  </Label>
+                )}
+                {edited && stacked(index) ? mark : null}
+              </dt>
+            )}
+            <dd className="whitespace-pre-wrap wrap-anywhere">
+              {written?.control ?? value}
+              {edited && !stacked(index) ? mark : null}
+            </dd>
           </div>
         ))}
       </dl>
