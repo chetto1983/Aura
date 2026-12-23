@@ -153,15 +153,18 @@ thread filter in the fork proves cleaner, it is a fork change offered upstream, 
   seguirla". "Non risulta" because the same senders also report a delay the server is still retrying.
   When the same read holds a person's message too, that is a reply and it wins.
 - Expired and undelivered follow-ups are still read for the 30 days they are kept. A late reply is
-  told like any other; a message the person wrote again themselves, found in Sent, reopens the
-  follow-up in silence with 3 working days.
+  told like any other; a message the person wrote again themselves after the deadline (or after the
+  report), found in Sent, reopens the follow-up in silence with 3 working days.
+- Only someone else's message moves the line a follow-up reads from. A reply and the person's own
+  reminder can cross: the reply, downloaded later and dated earlier, must still be told.
 
 Each notice goes where the important-mail alerts go (the identity's Telegram, with the buttons) and
-is recorded in the conversation where the person asked, so the model sees it when they answer there.
+is recorded there (call 2 below).
 
 ### The buttons
 
-- **"Prepara il sollecito"** starts a turn in the conversation where the person asked: Aura drafts a
+- **"Prepara il sollecito"** starts a turn in the person's Telegram thread (in the panel, it opens the
+  conversation where they asked with the request ready to send): Aura drafts a
   short reminder as a reply in the followed conversation, and `reply_to_message` raises the approval
   card as every send does. Once it is sent, the follow-up reopens with a new deadline of 3 working
   days.
@@ -201,8 +204,18 @@ The panel is the parallel session's work; this part starts after its plan is pus
 - An account that cannot be read: the follow-up stays open and the sweep retries; the person is told
   once per account per day, as the alerts' failure notice does, and a deadline is never declared
   passed on an account that could not be read at that moment.
-- An account removed, or a conversation gone (its anchor no longer found): the follow-up is dropped
-  and the person told once.
+- No account can be listed at all (the mail server down, the mail app removed): nothing changes, and
+  after an hour the person is told once a day "Non riesco a leggere la posta: le mail seguite restano
+  in attesa."
+- An account removed: after an hour its open follow-ups are dropped and the person is told once.
+- Gofer's conversation id is not permanent: archiving the mail from a phone on an IMAP account, or an
+  older mail synced later, gives the conversation another one. Before a deadline is told, the anchor
+  is read again: a new id is followed from there; an anchor that no longer exists drops the follow-up
+  and the person is told once "«…»: non trovo più questa conversazione nella posta, quindi smetto di
+  seguirla."
+  The anchor is read only when a deadline is about to be told. A reply in a conversation that moved is
+  therefore told at the deadline, and one that comes after it, in a conversation that moved since, is
+  not told.
 - At most 50 open follow-ups per identity; the tool refuses the 51st with a sentence saying so.
 - Closed follow-ups are deleted 30 days after closing.
 
