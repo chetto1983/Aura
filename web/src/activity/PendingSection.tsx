@@ -47,10 +47,11 @@ function conversationOf(item: CardDecision): string {
 
 export function PendingSection() {
   const { t } = useTranslation();
-  const { items, isError } = usePendingDecisions();
+  const { items, isError, followsReadAt } = usePendingDecisions();
   const titleOf = useCachedConversationTitles();
-  const { answer, pending, failure } = useAnswerFollow();
-  if (items.length === 0 && !isError && failure === null) return null;
+  const nothing = items.length === 0 && !isError;
+  const { answer, gone, pending, failure } = useAnswerFollow(followsReadAt, nothing);
+  if (nothing && failure === null) return null;
   const follows = items.flatMap((item) => (item.kind === 'follow' ? [item.follow] : []));
   const titleFor = (item: CardDecision): string => {
     if (item.kind === 'approval') {
@@ -86,6 +87,7 @@ export function PendingSection() {
                   }
                   busy={pending.includes(follow.id)}
                   answer={answer}
+                  gone={gone}
                 />
               );
             }

@@ -68,12 +68,7 @@ func (s *Server) handleListMailFollows(w http.ResponseWriter, r *http.Request) {
 		if !mailFollowListed(f, shownSince) {
 			continue
 		}
-		wire, err := s.mailFollowWire(ctx, identityID, f, linked)
-		if err != nil {
-			mailFollowFailed(w, identityID, err)
-			return
-		}
-		out = append(out, wire)
+		out = append(out, s.mailFollowWire(ctx, identityID, f, linked))
 	}
 	writeJSON(w, out)
 }
@@ -90,22 +85,23 @@ func mailFollowListed(f mailfollow.Follow, shownSince time.Time) bool {
 }
 
 // mailFollowWire is f as the panel reads it. Its conversation is named only while it is still the
-// person's: linked keeps the answer for each one already looked up.
+// person's, and a lookup that fails costs the row that link alone: linked keeps the answer for each one
+// already looked up.
 func (s *Server) mailFollowWire(ctx context.Context, identityID string, f mailfollow.Follow, linked map[string]bool,
-) (mailFollowWire, error) {
+) mailFollowWire {
 	wire := mailFollowWire{
 		ID: f.ID, State: string(f.State),
 		Counterpart: SanitizeString(f.Counterpart), Subject: SanitizeString(f.Subject),
 		Deadline: f.Deadline.UTC().Format(time.RFC3339), ChangedAt: f.ChangedAt.UTC().Format(time.RFC3339),
 	}
 	if f.Origin == "" {
-		return wire, nil
+		return wire
 	}
 	there, known := linked[f.Origin]
 	if !known {
 		_, err := s.conv.GetForIdentity(ctx, f.Origin, identityID)
 		if err != nil && !errors.Is(err, conversations.ErrConversationNotFound) {
-			return mailFollowWire{}, err
+			slog.Warn("agui: a follow-up's conversation could not be looked up", "follow_id", f.ID)
 		}
 		there = err == nil
 		linked[f.Origin] = there
@@ -113,7 +109,7 @@ func (s *Server) mailFollowWire(ctx context.Context, identityID string, f mailfo
 	if there {
 		wire.Origin = &f.Origin
 	}
-	return wire, nil
+	return wire
 }
 
 func (s *Server) handleAnswerMailFollow(w http.ResponseWriter, r *http.Request) {
@@ -151,12 +147,7 @@ func (s *Server) handleAnswerMailFollow(w http.ResponseWriter, r *http.Request) 
 		mailFollowFailed(w, identityID, err)
 		return
 	}
-	wire, err := s.mailFollowWire(ctx, identityID, f, map[string]bool{})
-	if err != nil {
-		mailFollowFailed(w, identityID, err)
-		return
-	}
-	writeJSON(w, wire)
+	writeJSON(w, s.mailFollowWire(ctx, identityID, f, map[string]bool{}))
 }
 
 // mailFollowFailed logs the cause, a store error that names no mail, and answers 500 without it.

@@ -27,13 +27,17 @@ const (
 	answerSep  = "|"
 )
 
-// answerable is the states each answer may find the row in: those of the notice that offers it,
+// answerable says in which states each answer may find the row: those of the notice that offers it,
 // except that a follow-up can be stopped for as long as it is watched.
-var answerable = map[Action][]State{
-	ActionPrepare:  {StateExpired},
-	ActionDrop:     {StateOpen, StateExpired, StateUndelivered},
-	ActionLater:    {StateExpired},
-	ActionContinue: {StateAnswered, StateUndelivered},
+var answerable = map[Action]func(State) bool{
+	ActionPrepare:  oneOf(StateExpired),
+	ActionDrop:     State.Watched,
+	ActionLater:    oneOf(StateExpired),
+	ActionContinue: oneOf(StateAnswered, StateUndelivered),
+}
+
+func oneOf(states ...State) func(State) bool {
+	return func(s State) bool { return slices.Contains(states, s) }
 }
 
 // AnswerData is the data of the button that answers follow-up id with a.
@@ -75,7 +79,8 @@ func answer(ctx context.Context, rows rowStore, identityID string, id int64, a A
 		return Follow{}, err
 	}
 	i := slices.IndexFunc(all, func(f Follow) bool { return f.ID == id })
-	if i < 0 || !slices.Contains(answerable[a], all[i].State) {
+	allowed := answerable[a]
+	if i < 0 || allowed == nil || !allowed(all[i].State) {
 		return Follow{}, ErrUnknown
 	}
 	f := all[i]

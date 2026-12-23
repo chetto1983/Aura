@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import i18n from '../i18n/i18n';
@@ -25,15 +25,15 @@ const UNDELIVERED: MailFollow = {
 };
 
 function renderSection() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={client}>
       <MemoryRouter>
         <WaitingSection timeZone="Europe/Rome" />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 async function settle(fetchMock: ReturnType<typeof serve>) {
@@ -51,6 +51,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  cleanup();
   vi.unstubAllGlobals();
   await i18n.changeLanguage('en');
 });
@@ -112,14 +113,19 @@ describe('WaitingSection', () => {
     expect(post?.[1]?.body).toBe(JSON.stringify({ action }));
   });
 
-  it('keeps saying a row is gone after it left', async () => {
+  it('keeps saying a row is gone after it left, until the next refresh', async () => {
     serve(snapshot(), { follows: [OPEN], answerStatus: 409 });
-    renderSection();
+    const client = renderSection();
     fireEvent.click(await screen.findByRole('button', { name: /^Non serve più/ }));
     await waitFor(() => {
       expect(screen.queryByRole('link', { name: 'Offerta' })).toBeNull();
     });
     expect(screen.getByRole('alert')).toHaveTextContent('Non più disponibile');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    await act(() => client.invalidateQueries({ queryKey: ['mail-follows'] }));
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Aura aspetta' })).toBeNull();
+    });
   });
 
   it.each([

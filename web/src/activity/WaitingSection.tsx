@@ -34,10 +34,11 @@ function statusOf(follow: MailFollow, t: TFunction, timeZone: string, language: 
 
 export function WaitingSection({ timeZone }: { readonly timeZone: string }) {
   const { t, i18n } = useTranslation();
-  const { data, isError } = useMailFollows();
-  const { answer, pending, failure } = useAnswerFollow();
+  const { data, isError, dataUpdatedAt } = useMailFollows();
   const rows = waiting(data ?? []);
-  if (rows.length === 0 && failure === null && !isError) return null;
+  const nothing = rows.length === 0 && !isError;
+  const { answer, pending, failure } = useAnswerFollow(dataUpdatedAt, nothing);
+  if (nothing && failure === null) return null;
   return (
     <Section heading={t('activity.waiting')}>
       {isError ? (

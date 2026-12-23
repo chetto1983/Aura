@@ -23,13 +23,16 @@ interface Answer {
   readonly action: FollowAnswer;
 }
 
+const LIST = { queryKey: [MAIL_FOLLOWS_KEY], queryFn: fetchMailFollows, retry: false };
+
 export function useMailFollows(): UseQueryResult<readonly MailFollow[]> {
-  return useQuery({
-    queryKey: [MAIL_FOLLOWS_KEY],
-    queryFn: fetchMailFollows,
-    refetchInterval: REFRESH_MS,
-    retry: false,
-  });
+  return useQuery({ ...LIST, refetchInterval: REFRESH_MS });
+}
+
+/** Reads the list again now, for a row about to act on it, without watching it a second time. */
+export function useRereadFollows(): () => Promise<readonly MailFollow[]> {
+  const queryClient = useQueryClient();
+  return () => queryClient.query({ ...LIST, staleTime: 0 });
 }
 
 /** Why the last answer was not applied: another surface moved the row first, or the save failed. */
@@ -37,26 +40,35 @@ export type AnswerFailure = 'gone' | 'failed';
 
 /**
  * Answers a follow-up. `pending` holds the rows with an answer on its way, until the list has been
- * read again; the failure outlives its row, which a refresh may take off the list.
+ * read again. The failure outlives its row, which a refresh may take off the list; a later read that
+ * leaves the section nothing else to show (`nothingElse`, as of `readAt`) takes it away.
  */
-export function useAnswerFollow() {
+export function useAnswerFollow(readAt: number, nothingElse: boolean) {
   const queryClient = useQueryClient();
-  const [failure, setFailure] = useState<AnswerFailure | null>(null);
+  const [notice, setNotice] = useState<{ kind: AnswerFailure; readAt?: number } | null>(null);
+  const lastReadAt = () => queryClient.getQueryState(LIST.queryKey)?.dataUpdatedAt ?? 0;
   const mutation = useMutation({
     mutationKey: ANSWER_KEY,
     mutationFn: ({ id, action }: Answer) => postFollowAnswer(id, action),
     onError: (error) => {
-      setFailure(error instanceof HttpError && error.status === 409 ? 'gone' : 'failed');
+      setNotice({ kind: error instanceof HttpError && error.status === 409 ? 'gone' : 'failed' });
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: [MAIL_FOLLOWS_KEY] }),
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: LIST.queryKey });
+      setNotice((told) => (told === null ? null : { ...told, readAt: lastReadAt() }));
+    },
   });
   const pending = useMutationState({
     filters: { mutationKey: ANSWER_KEY, status: 'pending' },
     select: (running) => (running.state.variables as Answer).id,
   });
   const answer = (id: number, action: FollowAnswer) => {
-    setFailure(null);
+    setNotice(null);
     mutation.mutate({ id, action });
   };
-  return { answer, pending, failure };
+  const gone = () => {
+    setNotice({ kind: 'gone', readAt: lastReadAt() });
+  };
+  if (nothingElse && notice?.readAt !== undefined && readAt > notice.readAt) setNotice(null);
+  return { answer, gone, pending, failure: notice?.kind ?? null };
 }

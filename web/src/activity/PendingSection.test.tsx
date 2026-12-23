@@ -376,3 +376,76 @@ describe('PendingSection, the expired follow-ups', () => {
     });
   });
 });
+
+describe('PendingSection, a follow-up that moved on', () => {
+  const listKey = { queryKey: ['mail-follows'] };
+
+  it.each([
+    ['is gone', []],
+    ['is open again', [{ ...EXPIRED, state: 'open' as const }]],
+  ])('prepares nothing for one that %s since the last read', async (_how, follows) => {
+    serve(snapshot(), { approvals: [APPROVAL], follows: [EXPIRED] });
+    const prepare = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <PrepareReminderContext.Provider value={prepare}>
+            <PendingSection />
+          </PrepareReminderContext.Provider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole('link', { name: /Offerta/ });
+    serve(snapshot(), { approvals: [APPROVAL], follows });
+    press(/^Prepara il sollecito/);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Non più disponibile');
+    expect(screen.queryByRole('link', { name: /Offerta/ })).toBeNull();
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it('prepares nothing when the row cannot be read again', async () => {
+    serve(snapshot(), { follows: [EXPIRED] });
+    const prepare = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <PrepareReminderContext.Provider value={prepare}>
+            <PendingSection />
+          </PrepareReminderContext.Provider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole('link', { name: /Offerta/ });
+    serve(snapshot(), { followsStatus: 500 });
+    press(/^Prepara il sollecito/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Impossibile caricare le decisioni in attesa.',
+    );
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it('watches the list once, however many rows it holds', async () => {
+    serve(snapshot(), { follows: [EXPIRED, { ...EXPIRED, id: 43, subject: 'Altra' }] });
+    const { client } = renderSection();
+    await screen.findByRole('link', { name: /Altra/ });
+    expect(client.getQueryCache().find(listKey)?.getObserversCount()).toBe(1);
+  });
+
+  it('takes its notice away at the refresh after the one that removed the last row', async () => {
+    serve(snapshot(), { follows: [EXPIRED], answerStatus: 409 });
+    const { client } = renderSection();
+    await screen.findByRole('link', { name: /Offerta/ });
+    press(/^Non serve più/);
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: /Offerta/ })).toBeNull();
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Non più disponibile');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    await act(() => client.invalidateQueries(listKey));
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Da decidere' })).toBeNull();
+    });
+  });
+});

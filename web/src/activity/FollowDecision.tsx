@@ -5,7 +5,7 @@ import { followSubject, TONE_LED } from './activityWords';
 import { FollowChoices } from './FollowParts';
 import { reminderSentence, type FollowAnswer, type MailFollow } from './followsApi';
 import { PrepareReminderContext } from './prepareReminderContext';
-import { useMailFollows } from './useFollows';
+import { useRereadFollows } from './useFollows';
 
 /** An expired follow-up in Da decidere, with the choices Telegram's notice offers. */
 export function FollowDecision({
@@ -14,23 +14,37 @@ export function FollowDecision({
   conversationTitle,
   busy,
   answer,
+  gone,
 }: {
   readonly follow: MailFollow;
   readonly all: readonly MailFollow[];
   readonly conversationTitle: string;
   readonly busy: boolean;
   readonly answer: (id: number, action: FollowAnswer) => void;
+  /** Says the row is no longer there to act on. */
+  readonly gone: () => void;
 }) {
   const { t } = useTranslation();
   const prepareReminder = useContext(PrepareReminderContext);
-  const { refetch } = useMailFollows();
+  const reread = useRereadFollows();
   const [preparing, setPreparing] = useState(false);
   const prepare = async () => {
     setPreparing(true);
-    // The list may be a minute old, and its conversation deleted since.
-    const { data } = await refetch();
-    const now = data?.find((other) => other.id === follow.id) ?? follow;
-    setPreparing(false);
+    let rows: readonly MailFollow[];
+    try {
+      // The list may be a minute old: the row moved on, or its conversation deleted since.
+      rows = await reread();
+    } catch {
+      // The section says the list could not be read.
+      return;
+    } finally {
+      setPreparing(false);
+    }
+    const now = rows.find((other) => other.id === follow.id);
+    if (now?.state !== 'expired') {
+      gone();
+      return;
+    }
     prepareReminder(now.conversation_id, reminderSentence(follow.id));
   };
   const who = { subject: followSubject(follow, t), counterpart: follow.counterpart };

@@ -1,9 +1,11 @@
 package agui
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -155,10 +157,31 @@ func TestFollowsOfAGoneConversationHaveNoLink(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"conversation_id":null`) {
 		t.Fatalf("answer %d %s", rec.Code, rec.Body.String())
 	}
-	down := followServer(follows, failingConvStore{&fakeConvStore{}})
-	rec = callFollows(down, http.MethodGet, "/api/mail-follows", "alice", "")
-	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "example.com") {
-		t.Fatalf("a failed conversation read answered %d %s", rec.Code, rec.Body.String())
+}
+
+// A conversation that cannot be looked up costs its row the link, and nothing else: the list is read,
+// and a choice already saved is not reported as failed.
+func TestAFailedConversationLookupCostsAFollowOnlyItsLink(t *testing.T) {
+	var logged bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	row := followRow(7, mailfollow.StateOpen, time.Now())
+	row.Origin = followConv
+	follows := &fakeMailFollows{rows: map[string][]mailfollow.Follow{"alice": {row}}}
+	s := followServer(follows, failingConvStore{&fakeConvStore{}})
+
+	rec := callFollows(s, http.MethodGet, "/api/mail-follows", "alice", "")
+	if got := listedFollows(t, rec); rec.Code != http.StatusOK || len(got) != 1 || got[0]["conversation_id"] != nil {
+		t.Fatalf("list %d %s", rec.Code, rec.Body.String())
+	}
+	rec = callFollows(s, http.MethodPost, "/api/mail-follows/7/answer", "alice", `{"action":"drop"}`)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"conversation_id":null`) || len(follows.answered) != 1 {
+		t.Fatalf("answer %d %s", rec.Code, rec.Body.String())
+	}
+	log := logged.String()
+	if !strings.Contains(log, "follow_id=7") || strings.Contains(log, "example.com") || strings.Contains(log, "Offerta") {
+		t.Fatalf("log %q", log)
 	}
 }
 

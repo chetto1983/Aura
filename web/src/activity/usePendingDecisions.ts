@@ -18,6 +18,8 @@ export function usePendingDecisions(): {
   readonly items: readonly PendingDecision[];
   readonly count: number;
   readonly isError: boolean;
+  /** When the follow-ups were last read. */
+  readonly followsReadAt: number;
 } {
   const approvals = useApprovals();
   const drafts = usePendingMessageDrafts();
@@ -40,5 +42,6 @@ export function usePendingDecisions(): {
     items,
     count: items.length,
     isError: approvals.isError || drafts.isError || follows.isError,
+    followsReadAt: follows.dataUpdatedAt,
   };
 }
