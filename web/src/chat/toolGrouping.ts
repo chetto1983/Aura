@@ -56,8 +56,9 @@ export interface WorkRun {
   /** One per part, the same when history redraws the stream it came from. */
   readonly keys: readonly string[];
   readonly progress: 'running' | 'waiting' | 'done';
-  /** The thread stopped for the person during it, so its times would count their answer. */
-  readonly waited: boolean;
+  /** How long it took is not to be said: the thread stopped for the person during it, or was cut
+   *  short after its last step, at a time nobody recorded. */
+  readonly untimed: boolean;
   /** It called something before it stopped. Until history brings the call the person is asked
    *  about, that one step is all there is to see of two. */
   readonly stoppedAfterWork: boolean;
@@ -90,7 +91,7 @@ interface OpenRun {
   readonly members: { readonly at: string; readonly key: string; readonly part: WorkPart }[];
   /** Something is drawn after it: the next step begins another run. */
   ended: boolean;
-  waited: boolean;
+  untimed: boolean;
   stoppedAfterWork: boolean;
 }
 
@@ -161,6 +162,15 @@ function pastPause(part: WorkPart, resumed: boolean): WorkPart {
   // An approved call runs next. A withheld message has no record of its answer in the thread.
   const runs = resumed && part.parked === true;
   return { ...part, awaitingInput: false, status: { type: runs ? 'running' : 'complete' } };
+}
+
+/** Whether it failed or was stopped with a step as the last thing it did. The error it failed with
+ *  is its last text, and the server gives that the time of the step before it. */
+function cutAfterStep({ status, parts }: WorkMessage, drawn: readonly WorkSlot[]): boolean {
+  if (status?.type !== 'incomplete') return false;
+  if (status.reason === 'cancelled') return drawn.at(-1)?.run ?? true;
+  if (status.reason !== 'error') return false;
+  return drawn.filter(({ index }) => index !== parts.length - 1).at(-1)?.run ?? true;
 }
 
 /** What a message draws under its parts, which also ends a run. */
@@ -236,7 +246,7 @@ function layOut(messages: readonly WorkMessage[]): Layout {
         return;
       }
       if (open === null) {
-        open = { turn, members: [], ended: false, waited: false, stoppedAfterWork: false };
+        open = { turn, members: [], ended: false, untimed: false, stoppedAfterWork: false };
         found.push(open);
         // Not named by its first part: history takes a run's first reasoning away.
         drawn.push({ key: slotKey('run'), index: p, run: true });
@@ -246,8 +256,9 @@ function layOut(messages: readonly WorkMessage[]): Layout {
       open.members.push({ at: `${String(m)}:${String(p)}`, key, part });
     });
     const stopped = found.at(-1);
+    if (stopped?.turn === turn && cutAfterStep(message, drawn)) stopped.untimed = true;
     if (stopped?.turn === turn && stoppedForPerson(message)) {
-      stopped.waited = true;
+      stopped.untimed = true;
       // Every call made beside the one asked about has its result by the time the run stops.
       stopped.stoppedAfterWork ||= stopped.members.some(({ part }) => part.result !== undefined);
     }
@@ -258,13 +269,13 @@ function layOut(messages: readonly WorkMessage[]): Layout {
   });
 
   const steps = new Map<string, WorkStep>();
-  for (const { turn: at, members, ended, waited, stoppedAfterWork } of found) {
+  for (const { turn: at, members, ended, untimed, stoppedAfterWork } of found) {
     const latest = at === lastTurn && members === found.at(-1)?.members;
     const run: WorkRun = {
       parts: members.map(({ part }) => part),
       keys: members.map(({ key }) => key),
       progress: paused && latest ? 'waiting' : running && latest && !ended ? 'running' : 'done',
-      waited,
+      untimed,
       stoppedAfterWork,
     };
     for (const { at: place, part, key } of members) steps.set(place, { run, part, key });
@@ -317,7 +328,7 @@ function samePart(a: WorkPart, b: WorkPart): boolean {
 export function sameRun(a: WorkRun, b: WorkRun): boolean {
   return (
     a.progress === b.progress &&
-    a.waited === b.waited &&
+    a.untimed === b.untimed &&
     a.stoppedAfterWork === b.stoppedAfterWork &&
     a.parts.length === b.parts.length &&
     a.keys.every((key, i) => key === b.keys[i]) &&

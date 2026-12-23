@@ -39,8 +39,8 @@ export function stepStatus(part: WorkPart): ToolStatus {
 }
 
 /** When a run began and ended, as far as this tab saw it. */
-export function workTimes({ parts, waited }: WorkRun): WorkTimes {
-  if (waited || parts.some((part) => part.worked === null)) {
+export function workTimes({ parts, untimed }: WorkRun): WorkTimes {
+  if (untimed || parts.some((part) => part.worked === null)) {
     return { startedAt: undefined, finishedAt: undefined };
   }
   const rows = parts.filter(isRow);

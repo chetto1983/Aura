@@ -9,7 +9,7 @@ const run = (parts: WorkPart[], over: Partial<WorkRun> = {}): WorkRun => ({
   parts,
   keys: parts.map((_, i) => String(i)),
   progress: 'done',
-  waited: false,
+  untimed: false,
   stoppedAfterWork: false,
   ...over,
 });
@@ -60,7 +60,7 @@ describe('workSummary', () => {
       tool({ startedAt: 4000, finishedAt: 21000 }),
     ];
     expect(workSummary(run(timed))).toMatchObject({ startedAt: 1000, finishedAt: 21000 });
-    expect(workSummary(run(timed, { waited: true }))).toMatchObject(NO_TIMES);
+    expect(workSummary(run(timed, { untimed: true }))).toMatchObject(NO_TIMES);
     expect(workSummary(run([tool(), tool()]))).toMatchObject(NO_TIMES);
   });
 

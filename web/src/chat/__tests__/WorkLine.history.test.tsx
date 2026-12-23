@@ -2,6 +2,7 @@ import type { ThreadMessageLike } from '@assistant-ui/react';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
+import { stopRunning } from '../ExternalStoreChat_folds';
 import { withHistory } from '../workers/useWorkerReportRefresh';
 import {
   answer,
@@ -46,6 +47,38 @@ afterEach(() => {
 
 const refreshed = (thread: Thread, messages: ThreadMessageLike[]): Thread => ({
   messages: withHistory(thread.messages, messages),
+});
+
+// The server stamps RUN_ERROR with the time of the event before it (translator.go, eventTime), so
+// how long the model was waited for in between is not known here.
+describe('a run cut short after its last step', () => {
+  const work = [...call('a', 'web_search', 1000, 2000), ...call('b', 'web_fetch', 2000, 2500)];
+  const timedOut = { type: 'RUN_ERROR', message: 'deadline exceeded', timestamp: 2500 };
+
+  it('says its steps and no duration, live and once history says why', () => {
+    const thread = liveRun()(...work, timedOut);
+    const view = setup(thread);
+    expect(lineText()).toBe('2 steps');
+    const stored = history(
+      ...round(1, [{ id: 'a' }]),
+      ...round(3, [{ id: 'b', name: 'web_fetch' }]),
+      answer({ content: '[run interrupted]', interrupted: 'timeout' }),
+    );
+    view.show(refreshed(thread, stored));
+    expect(screen.getByText(/did not answer in time/)).toBeTruthy();
+    expect(lineText()).toBe('2 steps');
+  });
+
+  it('says no duration either when the person stopped it', () => {
+    const { messages } = liveRun()(...work);
+    setup({ messages: stopRunning([...messages]) });
+    expect(lineText()).toBe('2 steps');
+  });
+
+  it('keeps the duration of work whose answer had begun', () => {
+    setup(liveRun()(...work, ...say('t', 'It is'), timedOut));
+    expect(lineText()).toBe('Worked for 1.5 s · 2 steps');
+  });
 });
 
 describe('the refresh at the end of a run', () => {
