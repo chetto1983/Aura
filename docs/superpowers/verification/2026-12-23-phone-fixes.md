@@ -141,3 +141,34 @@ page. It came back by itself.
 **Found here, older than this work:** with the keyboard open, a tap on "Auto" opens its list, then the keyboard
 closes, the window changes height, and the list closes by itself within 0.3 s. The old build does the same. Every
 drop-down list of the cockpit is that component. And Back over an open list leaves the page.
+
+## After the final review: lists, menus, and a server that does not answer
+
+2026-12-23, the same phone, `aura:lab-228a75cb5`. Real taps and Back presses; `/api/me` was cut off in the
+browser only, over DevTools.
+
+| Case | Before | After |
+|---|---|---|
+| "Auto" tapped with the keyboard open | The list closes by itself within 0.3 s | Still open after 2.4 s, with the keyboard gone |
+| Back over an open list: "Auto", Bacheca's priority, Studio's model | Leaves the page | Closes the list, same page |
+| Back over Studio's options and the status box | Not measured | Closes it, same page |
+| Back over a conversation's menu in the drawer | Not measured | The first closes the menu, the second the drawer |
+| `/api/me` does not answer | 10 to 20 requests a second, no message | "Aura non risponde. Riprovo tra poco."; 3 requests in 15 s; the cockpit comes back by itself |
+
+**Found here, in no test:**
+- With an ended session the "Aura non risponde" page showed for a moment before the sign-in page.
+- CRM's "Nuovo contatto" covers the whole phone, and Back changed page under it: what was typed was lost.
+- Bacheca's card editor is wider than the phone (394 px in 360): "Salva" and the fields are cut on the right.
+
+Both of the first two are fixed, and checked on `aura:lab-bbb760c6d`; the third is in the phone frame's plan.
+
+| Case | Result |
+|---|---|
+| "Nuovo contatto" left empty, Back | The panel closes, still CRM |
+| The same with a name typed | Back closes the keyboard, then asks "Scartare quello che hai scritto?"; Back on the question keeps the text; "Scarta" closes the panel. Nothing was saved |
+| Back over the CRM's filters, a server in Governance, a card in Bacheca | Each closes, same page |
+| A made-up ended session on the first `/api/me` | The skeleton, then the sign-in page: "Aura non risponde" never shows |
+
+**Not proven on the phone:** the same question while an existing record is edited, and from the company link in
+its header (the CRM there has no records; tests cover both); the graph's sheets; a sign-in page left open for more
+than 24 hours, which now reads a new token and tries once more (tests).

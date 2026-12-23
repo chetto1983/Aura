@@ -86,7 +86,7 @@ thread is at least 190 px: today it is 68. In the drawer the conversations get a
 | Chat controls: voice, share, artifacts | a sheet opened from the conversation's title, which shows a small arrow |
 | Chat controls: active workers | the same sheet; the arrow by the title carries a dot while one works |
 | Cost and context line | Aura's panel |
-| Nine tabs at the bottom | gone (removed with `2026-12-23-phone-fixes.md`) |
+| Nine tabs at the bottom | gone (removed with the phone fixes) |
 | The nine pages in the drawer | seven there, Governance and Impostazioni in Altro |
 | Composer: attachments, skills, effort | "+" |
 | Composer: Steer and Stop | the two buttons after the field |
@@ -140,7 +140,7 @@ today. Governance stays hidden from members and refused by the server.
 
 ## Plan outline
 
-It starts after `2026-12-23-phone-fixes.md` is closed: Back, swipe, page history and the keyboard rule are
+It builds on the phone fixes, closed on 2026-12-23: Back, swipe, page history and the keyboard rule are
 its ground. Each task ends on the operator's phone.
 
 1. **The thin bar** on every page, with the count, the conversation's sheet and Altro.

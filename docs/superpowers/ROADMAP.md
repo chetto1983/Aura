@@ -42,8 +42,7 @@ Finish these first.
 
 | Plan | What is left |
 |---|---|
-| [phone-fixes](plans/2026-12-23-phone-fixes.md) | In progress. Task 1 (a deploy) checked on the phone; Tasks 2-5: the sign-in messages, Back and swipe, pages in the history, room for the chat |
-| [cockpit-phone-frame](plans/2026-12-23-cockpit-phone-frame.md) | Not started, four tasks: one thin bar, what waits in Aura's panel, one drawer, a one-row composer. After phone-fixes |
+| [cockpit-phone-frame](plans/2026-12-23-cockpit-phone-frame.md) | Not started, four tasks: one thin bar, what waits in Aura's panel, one drawer, a one-row composer |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
@@ -125,6 +124,17 @@ Items 4 to 6 come from the Muse study of 2026-12-23. The operator set the order 
   are the gateway's. The `AuraIdempotencyIndeterminate` alert counts ordinary cockpit runs, so it fires
   with nothing wrong. And a reservation the reconciler closed with an unknown result is replayed as an
   allowed call with an empty answer.
+- **Phone fixes.** [What was checked](verification/2026-12-23-phone-fixes.md). Left:
+  - Back to a conversation deleted meanwhile passes through several entries that say nothing.
+  - Back drops unsaved text in Governance's forms and in Bacheca's card editor, as their X does.
+    Bacheca's card menu, SVAR's own, does not answer Back: SVAR says neither when it opens nor how to
+    close it.
+  - A phone turned upright with a dialog open over the CRM's record: the first Back takes the record.
+  - Posta: Back over Gofer's open folder menu leaves the page. The fix is Gofer's, as an upstream PR.
+  - Authula answers an unknown address in 1 ms and a wrong password in 118 ms, so the time tells which
+    addresses exist. Reporting it upstream is the operator's call.
+  - Components built before `obs.InitRuntime` log at INFO, whatever the level set.
+  - `shell.spec` runs on Chromium only: no WebKit in CI.
 - **Security scan, issue #398.** The findings left after the sandbox image was cleaned.
 - **A scheduled result appears in an open chat only after a reload.** The conversation polls only while
   a run is live.

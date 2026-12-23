@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- **Starts after** `2026-12-23-phone-fixes.md` is closed. It uses `useCloseRequest`, the drawer's swipe, `setSurface(next, path?)`, the history state, `LogoutButton`, `ThreadScrollToEnd`.
+- **Builds on** the phone fixes, closed on 2026-12-23 ([what was checked](../verification/2026-12-23-phone-fixes.md)). It uses `useCloseRequest`, the drawer's swipe, `setSurface(next, path?)`, the history state, `LogoutButton`, `ThreadScrollToEnd`.
 - **From 48rem up nothing changes:** no pixel, no DOM, no order of focus. The calm-prism desktop pictures stay as they are.
 - **What the phone stops using is deleted,** with its tests and its strings: `MobileAppSidebar` and what it alone uses. The nine tabs went with the fixes plan. No flag and no second shell.
 - **No new dependency.** No new endpoint, no change to what an endpoint returns.
@@ -93,6 +93,7 @@
   - `MoreSheet`: Governance and Impostazioni for an admin, no Governance for a member; then theme, language, status, update, community link, sign-out with its question. Choosing a page closes the sheet and goes there in one history entry. It opens after the drawer has closed.
   - Presence: with the chat not mounted, a conversation whose `live_run_id` is set shows "working"; when it empties, idle.
   - Every page, Posta included, has the bar once, with its title.
+  - Bacheca's card editor fits a 360 px page and a 320 px one: its toolbar wraps and its fields shrink (measured 2026-12-23: 394 px in 360, "Salva" cut). The CSS is in `board/board.css`; the E2E spec measures it.
 - [ ] **Step 2: Run** the touched vitest files. Expected: FAIL.
 - [ ] **Step 3: Implement.** Below the breakpoint `ShellHeader`, `ChatWorkspaceControls` and the footer under the chat are not rendered. Until Task 2 the avatar opens today's panel, on its approvals tab when something waits.
 - [ ] **Step 4: Run** the same files and those of the pages touched. Expected: PASS.
