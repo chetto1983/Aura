@@ -26,10 +26,18 @@ Spec: `docs/superpowers/specs/2026-12-22-edit-before-sending-design.md`.
 
 **A deletion.** One old test mail to the Trash: "Rifiuta" and "Approva una volta", with the red frame. Declined, and the mail stayed where it was.
 
+**The published Gofer** (`0.28.0-aura.7`, tag on the fork's `1299315e`), put on the VM at 14:45 UTC with Aura on `lab-1cd27cb55`. Subject `[aura-misura] bozza sette`, to the operator's own address.
+1. A draft was saved, then sent by its `draft_id` with its subject and no text. The card showed no text. Approved: Gofer refused it ("this would send an empty message: the draft's own subject and text are not used, so give the text to send"), and nothing left.
+2. The same draft sent with its text: approved, sent and received. The draft was gone.
+3. A reply with `html_body` alone: approved and sent. Its plain text part, read back from the mailbox, holds the answer above the quote.
+4. The two mails went to the Trash, through an approved deletion.
+
 **Seen on the way, not part of the task.**
 - The first request for the events got no answer from the model's provider, and the cockpit said so. The line of steps said "Ho lavorato 1,5 s" after about three minutes.
 - The deletion card shows only the number of the message (`message_ids 100`), not its subject.
 
-**Cards the agent decided,** all on `[aura-misura]` content and all declined: six `mail__send_message` to the operator's own address, two `mail__create_event`, one `mail__delete_messages`.
+**Cards the agent decided,** all on `[aura-misura]` content.
+- Declined: six `mail__send_message` to the operator's own address, two `mail__create_event`, one `mail__delete_messages`.
+- Approved: two `mail__send_message` (one refused by Gofer, one sent) and one `mail__reply_to_message`, all to the operator's own address, and one `mail__delete_messages` for the two mails sent.
 
-**What this does not prove.** Nothing was sent, so "Inviata" was not seen live. Telegram's words were checked by tests only. WhatsApp declares its messages from Task 3 on.
+**What this does not prove.** "Inviata" on a line of a shared card was not seen live: the mails that were sent had a card each. Telegram's words were checked by tests only. WhatsApp declares its messages from Task 3 on.
