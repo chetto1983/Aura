@@ -45,6 +45,7 @@ Finish these first.
 
 | Plan | What is left |
 |---|---|
+| [phone-fixes](plans/2026-12-23-phone-fixes.md) | Not started, five tasks: a deploy, the sign-in messages, Back and swipe, pages in the history, room for the chat. After push-notifications-1 |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
@@ -73,40 +74,31 @@ Finish these first.
 
 Designs that are approved or asked for, with no plan yet. The operator sets the order.
 
-1. **Phone fixes for the cockpit**, one small plan that does not wait for the new shell. Measured in a
-   simulated phone on 2026-12-23. To plan.
-   - A cockpit left open across a deploy shows a raw error page on a screen it had not loaded yet. It
-     should recover by itself, or offer a reload.
-   - The side drawer closes by swipe and by the Back button.
-   - Signing out asks first.
-   - The chat gets a button that jumps to its end.
-   - Inputs are 16 px, and the cost line leaves the phone.
-2. **Phone notifications, part 2**: mail notices and their choice, alert buttons in the panel,
+1. **Phone notifications, part 2**: mail notices and their choice, alert buttons in the panel,
    reminders and task results, the list of devices
    ([spec](specs/2026-12-23-push-notifications-design.md)). After part 1 is live.
-3. **The scheduled task's card in the panel**, for members too: on/off, what it may do, run history,
+2. **The scheduled task's card in the panel**, for members too: on/off, what it may do, run history,
    edit in chat, run now. Today the panel's upcoming rows open nothing, and only an admin gets the link
    to the full board. To spec.
-4. **Correct or forget a memory from the cockpit**, with each fact's date and source. The graph view is
+3. **Correct or forget a memory from the cockpit**, with each fact's date and source. The graph view is
    read-only today. No approval: memory is not destructive. To spec.
-5. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
-   into. Small. Done together with 4.
-6. **The cockpit shell on Muse's layout**, plans 2 to 4: the rail and the quiet list, mobile, the
+4. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
+   into. Small. Done together with 3.
+5. **The cockpit shell on Muse's layout**, plans 2 to 4: the rail and the quiet list, mobile, the
    composer and a visual pass ([spec](specs/2026-12-21-cockpit-shell-muse-layout-design.md)). Two
-   questions in the spec are the operator's before plan 2. For mobile, the 2026-12-23 study adds: the
-   chat keeps its height when the keyboard is open (120 of 500 px today), one behaviour for every
-   drawer and sheet, theme and language within reach, and an acceptance run on a real Android phone.
-7. **A proactive Feed** (item 13), in this order: the silent run, the check before the model, the Feed
+   questions in the spec are the operator's before plan 2. For mobile, the 2026-12-23 study adds: one
+   behaviour for every drawer and sheet, theme and language within reach, and an acceptance run on a
+   real Android phone. The chat's height with the keyboard open is in the phone-fixes plan.
+6. **A proactive Feed** (item 13), in this order: the silent run, the check before the model, the Feed
    surface, the follow-up review. To spec. Two requirements from the Muse study of 2026-12-23: every
    item says why it was sent, and one free-text instruction box steers the Feed instead of settings.
-8. **Goals, offers and one library** (item 14). To spec with item 13.
-9. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are. To spec. It retires the
+7. **Goals, offers and one library** (item 14). To spec with item 13.
+8. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are. To spec. It retires the
    Relaticle image, its patch and the per-recipe CRM risk code. Its run on the lab VM covers what the
    closed CRM plans never ran there: the requirements' §14 scenarios with a real model, and a deal
    dragged on a real phone.
 
-Item 1 comes from the phone study and items 3 to 5 from the Muse study, both of 2026-12-23. The operator
-set the order of items 2 to 9 the same day.
+Items 2 to 4 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
 ## Owed by closed plans
 
