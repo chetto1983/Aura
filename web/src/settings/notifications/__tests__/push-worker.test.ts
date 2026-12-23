@@ -34,6 +34,7 @@ function startWorker(windows: readonly FakeWindow[] = []) {
     },
     registration: {
       showNotification: vi.fn(() => Promise.resolve()),
+      getNotifications: vi.fn((): Promise<{ timestamp: number }[]> => Promise.resolve([])),
       pushManager: { subscribe: vi.fn(() => Promise.resolve()) },
     },
     clients: {
@@ -84,10 +85,38 @@ describe('the push part of the worker', () => {
         body: 'Invia un messaggio',
         tag: 'waiting-42',
         lang: 'it',
-        renotify: true,
+        renotify: false,
         icon: '/pwa-192.png',
         data: { path: '/c/42?a=1#b' },
       },
+    );
+  });
+
+  const card = pushed('{"notification":{"title":"Conferma","tag":"waiting-42"}}');
+
+  it.each([
+    ['replaces one just shown without ringing again', 5_000, false],
+    ['rings again over one older than a minute', 61_000, true],
+  ])('%s', async (_, age, renotify) => {
+    const { self, fire } = startWorker();
+    self.registration.getNotifications.mockResolvedValue([{ timestamp: Date.now() - age }]);
+    await fire('push', card);
+    expect(self.registration.getNotifications).toHaveBeenCalledExactlyOnceWith({
+      tag: 'waiting-42',
+    });
+    expect(self.registration.showNotification).toHaveBeenCalledExactlyOnceWith(
+      'Conferma',
+      expect.objectContaining({ tag: 'waiting-42', renotify }),
+    );
+  });
+
+  it('shows the notice when the ones on screen cannot be read', async () => {
+    const { self, fire } = startWorker();
+    self.registration.getNotifications.mockRejectedValue(new TypeError('unavailable'));
+    await fire('push', card);
+    expect(self.registration.showNotification).toHaveBeenCalledExactlyOnceWith(
+      'Conferma',
+      expect.objectContaining({ renotify: false }),
     );
   });
 
@@ -100,6 +129,7 @@ describe('the push part of the worker', () => {
   ])('shows "Aura" for a push that is not its own: %s', async (_, event) => {
     const { self, fire } = startWorker();
     await fire('push', event);
+    expect(self.registration.getNotifications).not.toHaveBeenCalled();
     expect(self.registration.showNotification).toHaveBeenCalledExactlyOnceWith(
       'Aura',
       // A browser refuses renotify without a tag.

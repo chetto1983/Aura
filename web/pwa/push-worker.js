@@ -25,6 +25,27 @@ function noticeOf(data) {
   return { title: 'Aura' };
 }
 
+/**
+ * Whether taking the last notice's place should sound. The cards of one round arrive within seconds
+ * and ring once; a later notice of the same conversation rings again. With none shown the browser
+ * rings anyway, and of two that race the second replaces the first silently.
+ */
+async function ringsAgain(tag) {
+  if (tag === '') return false;
+  try {
+    const [shown] = await self.registration.getNotifications({ tag });
+    return shown !== undefined && Date.now() - shown.timestamp > 60_000;
+  } catch {
+    // The notice matters more than its sound.
+    return false;
+  }
+}
+
+async function show(title, options) {
+  const renotify = await ringsAgain(options.tag);
+  return self.registration.showNotification(title, { ...options, renotify });
+}
+
 // The routes main.tsx draws the cockpit on. A client's url is the one its page was loaded with, so a
 // cockpit entered from /login does not match, and the tap opens another at the right place.
 const COCKPIT = /^\/($|c\/|documents($|\/))/;
@@ -47,11 +68,9 @@ self.addEventListener('push', (event) => {
   if (event.notification) return;
   const { title, body = '', tag = '', navigate } = noticeOf(event.data);
   event.waitUntil(
-    self.registration.showNotification(title, {
+    show(title, {
       body,
       tag,
-      // The next notice of the same conversation takes the last one's place, and sounds too.
-      renotify: tag !== '',
       lang: 'it',
       icon: '/pwa-192.png',
       data: { path: noticePath(navigate) },
