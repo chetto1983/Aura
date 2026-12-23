@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 
 // The way back to a dismissed or postponed update decision: quiet by design, it only reopens
 // the dialog and never decides anything itself.
-export function UpdateIndicator() {
+export function UpdateIndicator({ onOpen }: { readonly onOpen?: () => void }) {
   const { t } = useTranslation();
   const center = useUpdateCenter();
   if (center?.status === undefined || !center.indicatorVisible) return null;
@@ -19,7 +19,10 @@ export function UpdateIndicator() {
       data-state={center.status.state}
       aria-label={label}
       title={label}
-      onClick={center.openDialog}
+      onClick={() => {
+        center.openDialog();
+        onOpen?.();
+      }}
       className="update-indicator relative rounded-full text-text-muted hover:text-text"
     >
       <CircleArrowUp aria-hidden="true" />

@@ -28,6 +28,14 @@ export const SURFACE_LOADING = {
   settings: 'settings.loading',
 } as const satisfies Record<SurfaceIntent, string>;
 
+/** Where the header's and Altro's community link go. */
+export const COMMUNITY_URL = 'https://github.com/chetto1983/Aura/discussions';
+
+/** The pages the phone's drawer leaves to Altro. */
+export function isMoreMode(mode: SurfaceIntent): mode is 'governance' | 'settings' {
+  return mode === 'governance' || mode === 'settings';
+}
+
 // ADMIN_MODES are the administrator-only surfaces (MUSR-01 / D-03), hidden from the nav of an
 // identity without identity.create — a cosmetic hide layered over the authoritative server-side
 // RequireCapability gate. Settings is not one since 2026-11-20 (spec A1): every identity owns its

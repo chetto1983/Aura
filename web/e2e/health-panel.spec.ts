@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
+import { openMoreOnPhone } from './support/openPage';
 
 // WEB-04: the embedded operator shell summarizes runtime readiness in the header, and
 // the chip opens the detailed panel. The main shell must not reserve a redundant right
@@ -15,6 +16,7 @@ test.describe('runtime readiness status', () => {
 
   test('renders header readiness without the old right rail', async ({ page }, testInfo) => {
     await gotoAuthenticated(page, '/');
+    await openMoreOnPhone(page);
 
     await expect(
       page.getByRole('status', {
@@ -34,6 +36,7 @@ test.describe('runtime readiness status', () => {
 
   test('opens the runtime detail from the header chip', async ({ page }) => {
     await gotoAuthenticated(page, '/');
+    await openMoreOnPhone(page);
 
     await page
       .getByRole('button', {

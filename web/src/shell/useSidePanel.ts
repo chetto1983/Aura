@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DESKTOP_QUERY } from './breakpoints';
 import type { SidePanelSlot } from './sidePanelContext';
 import { usePinKeeper } from './usePinKeeper';
 import type { CloseIntent, SurfaceRestore } from './useSurfaceRestore';
@@ -44,10 +45,9 @@ export const SIDE_PANEL_IDS = {
   artifact: 'chat-artifact',
 } as const;
 
-// The `lg` breakpoint (64rem) mirrors the CSS container-query at which the chat rail collapses;
-// at/above it the slot is a ResizablePanel, below it a right Drawer. Its DOM membership is decided
-// in JS: a CSS-hidden panel would still claim group width.
-const DESKTOP_QUERY = '(min-width: 64rem)';
+// DESKTOP_QUERY is the `lg` breakpoint, where the CSS collapses the chat rail: at/above it the
+// slot is a ResizablePanel, below it a right Drawer. Its DOM membership is decided in JS: a
+// CSS-hidden panel would still claim group width.
 const STORAGE_KEY = 'aura.shell.side-panel';
 const RETIRED_KEYS = ['aura.shell.artifacts-open', 'aura.shell.worker-pane'];
 

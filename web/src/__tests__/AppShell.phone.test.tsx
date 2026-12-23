@@ -1,0 +1,260 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { AppShell } from '../AppShell';
+import '../i18n/i18n';
+import { PHONE_QUERY } from '../shell/breakpoints';
+import { switchableMatchMedia } from '../test/mediaQuery';
+import { closeRequest, liveWatchers, stubCloseWatcher } from '../shell/__tests__/closeWatcherStub';
+
+// The shell below 48rem: one bar, its two sheets, and what the chat publishes once it is gone.
+
+vi.mock('../chat/ExternalStoreChat', () => ({
+  ExternalStoreChat: () => <textarea aria-label="composer" />,
+}));
+vi.mock('../activity/ActivityPanel', () => import('@/test/activityPanelStub'));
+vi.mock('../onboarding/onboardingApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../onboarding/onboardingApi')>()),
+  fetchOnboardingStatus: vi.fn(() =>
+    Promise.resolve({ required: false, completed: true, skipped: false, routeRequired: false }),
+  ),
+}));
+vi.mock('../documents/DocumentsSurface', () => ({ default: () => <div>documents page</div> }));
+vi.mock('../board/BoardWorkspace', () => ({ default: () => <div>board page</div> }));
+vi.mock('../crm/CRMWorkspace', () => ({ default: () => <div>crm page</div> }));
+vi.mock('../studio/StudioWorkspace', () => ({ default: () => <div>studio page</div> }));
+vi.mock('../graph/GraphExplorer', () => ({ default: () => <div>graph page</div> }));
+vi.mock('../governance/GovernanceWorkspace', () => ({ default: () => <div>governance page</div> }));
+vi.mock('../settings/SettingsWorkspace', () => ({ default: () => <div>settings page</div> }));
+
+const server = { liveRunId: '', approvals: 0 };
+let media: ReturnType<typeof switchableMatchMedia>;
+
+const conversation = () => ({
+  ID: 'c1',
+  Title: 'Offerta quadri',
+  TitleSet: true,
+  Status: 'active',
+  CreatedAt: '2026-12-23T00:00:00Z',
+  TotalInputTokens: 0,
+  TotalOutputTokens: 0,
+  TotalCachedTokens: 0,
+  TotalCostUSD: 0,
+  ...(server.liveRunId === '' ? {} : { live_run_id: server.liveRunId }),
+});
+
+beforeEach(() => {
+  localStorage.clear();
+  server.liveRunId = '';
+  server.approvals = 0;
+  media = switchableMatchMedia(true, PHONE_QUERY);
+  vi.stubGlobal('matchMedia', media.matchMedia);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), 'http://cockpit');
+      const routes: Record<string, unknown> = {
+        '/api/me': { identity_id: 'local', capabilities: ['identity.create', 'agent.run'] },
+        '/api/conversations': [conversation()],
+        '/api/conversations/c1': conversation(),
+        '/api/approvals': Array.from({ length: server.approvals }, (_, i) => ({
+          token: `t${String(i)}`,
+          conversation_id: 'c1',
+          kind: 'input',
+          question: 'q',
+          priority: 0,
+        })),
+        '/api/message-drafts/pending': [],
+        '/api/mail-follows': [],
+        '/api/voice/capabilities': { tts: true, stt: true },
+      };
+      const body = routes[url.pathname] ?? { ok: true, ready: true, deps: {} };
+      return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+    }),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function open(entry = '/c/c1') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const shell = <AppShell />;
+  const routes = [
+    { path: '/c/:id', element: shell },
+    { path: '/*', element: shell },
+  ];
+  const router = createMemoryRouter(routes, {
+    initialEntries: [entry],
+  });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return { ...view, router, client };
+}
+
+const titleButton = () => screen.findByRole('button', { name: /Offerta quadri.*actions/ });
+const heading = () => screen.getByRole('heading', { level: 1 });
+const presence = () => screen.getByTestId('agent-presence').getAttribute('data-state');
+const drawer = () => screen.getByRole('dialog', { name: 'Aura' });
+
+async function goTo(name: string) {
+  fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+  const pages = within(drawer()).getByRole('navigation', { name: 'Modes' });
+  const direct = within(pages).queryByRole('button', { name });
+  if (direct !== null) {
+    fireEvent.click(direct);
+    return;
+  }
+  fireEvent.click(within(pages).getByRole('button', { name: 'More' }));
+  expect(screen.queryByRole('dialog', { name: 'Aura' })).toBeNull();
+  fireEvent.click(
+    await within(screen.getByRole('dialog', { name: 'More' })).findByRole('button', { name }),
+  );
+}
+
+describe('AppShell on a phone', () => {
+  it('has one bar with the conversation’s title and no header, controls or cost line', async () => {
+    const { container } = open();
+    expect(await titleButton()).toBeTruthy();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(container.querySelector('.shell-header')).toBeNull();
+    expect(container.querySelector('[data-chat-workspace-controls]')).toBeNull();
+    expect(screen.queryByRole('contentinfo')).toBeNull();
+    expect(container.querySelector('.shell-bottom-dock')).not.toBeNull();
+  });
+
+  it.each([
+    ['Mail', 'iframe[title="Mail"]'],
+    ['Board', 'board page'],
+    ['Documents', 'documents page'],
+    ['CRM', 'crm page'],
+    ['Studio', 'studio page'],
+    ['Graph', 'graph page'],
+    ['Governance', 'governance page'],
+    ['Settings', 'settings page'],
+  ])('has the bar once on %s, titled with it', async (name, content) => {
+    const { container, router } = open();
+    await titleButton();
+    await goTo(name);
+    await waitFor(() => {
+      const found = content.startsWith('iframe')
+        ? container.querySelector(content)
+        : screen.queryByText(content);
+      expect(found).not.toBeNull();
+    });
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([name]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(router.state.historyAction).toBe('PUSH');
+  });
+
+  it('lists seven pages and More in the drawer', async () => {
+    open();
+    await titleButton();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    const pages = within(drawer()).getByRole('navigation', { name: 'Modes' });
+    expect(
+      within(pages)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Chat', 'Mail', 'Board', 'CRM', 'Studio', 'Graph', 'Documents', 'More']);
+  });
+
+  it('opens Share once the conversation’s sheet has gone', async () => {
+    open();
+    fireEvent.click(await titleButton());
+    const sheet = screen.getByRole('dialog', { name: 'Conversation actions' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Share conversation' }));
+    expect(screen.queryByRole('dialog', { name: 'Conversation actions' })).toBeNull();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  });
+
+  it('leaves Back with Share alone once it has taken the sheet’s place', async () => {
+    stubCloseWatcher();
+    open();
+    fireEvent.click(await titleButton());
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Conversation actions' })).getByRole('button', {
+        name: 'Share conversation',
+      }),
+    );
+    expect(liveWatchers()).toHaveLength(1);
+    act(() => {
+      closeRequest();
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await titleButton()).toBeTruthy();
+  });
+
+  it('drops Altro across 48rem too', async () => {
+    open();
+    await titleButton();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(within(drawer()).getByRole('button', { name: 'More' }));
+    act(() => {
+      media.set(false);
+    });
+    act(() => {
+      media.set(true);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps the composer and its text, and drops the sheet, across 48rem', async () => {
+    const { container } = open();
+    const composer = await screen.findByRole('textbox', { name: 'composer' });
+    fireEvent.change(composer, { target: { value: 'a draft' } });
+    fireEvent.click(await titleButton());
+    act(() => {
+      media.set(false);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(container.querySelector('.shell-header')).not.toBeNull();
+    expect(container.querySelector('[data-chat-workspace-controls]')).not.toBeNull();
+    expect(screen.getByRole('textbox', { name: 'composer' })).toBe(composer);
+    act(() => {
+      media.set(true);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(composer).toHaveProperty('value', 'a draft');
+  });
+
+  it('opens Aura’s panel from the avatar', async () => {
+    open();
+    await titleButton();
+    fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
+    expect(screen.getByRole('dialog', { name: 'Activity' })).toBeTruthy();
+  });
+
+  it('counts what waits on every page', async () => {
+    server.approvals = 2;
+    open();
+    await goTo('CRM');
+    expect(
+      await screen.findByRole('button', { name: 'Activity, 2 decisions are waiting' }),
+    ).toBeTruthy();
+  });
+
+  it('says Aura is working from another page while the conversation’s run goes on', async () => {
+    const { client } = open();
+    await titleButton();
+    expect(presence()).toBe('idle');
+    // The run started after the chat read the conversation: leaving has to read it again.
+    server.liveRunId = 'r1';
+    await goTo('CRM');
+    await waitFor(() => {
+      expect(presence()).toBe('working');
+    });
+    expect(heading().textContent).toBe('CRM');
+
+    server.liveRunId = '';
+    await act(() => client.refetchQueries({ queryKey: ['conversation', 'c1'] }));
+    await waitFor(() => {
+      expect(presence()).toBe('idle');
+    });
+  });
+});

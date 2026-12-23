@@ -1,15 +1,13 @@
 import { Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { liveWorkerStatus, useWatchWorker } from './workerWatchControls';
+import { activeWorkers, useWatchWorker } from './workerWatchControls';
 import { Button } from '@/components/ui/button';
 
 export function WorkerActivityButton() {
   const { t } = useTranslation();
   const { workers, statuses, watchWorker } = useWatchWorker();
   if (workers.length === 0) return null;
-  const active = workers.filter((worker) =>
-    ['running', 'needs_user_input', 'stalled'].includes(liveWorkerStatus(worker, statuses)),
-  );
+  const active = activeWorkers(workers, statuses);
   const selected = active.at(-1) ?? workers.at(-1);
   return (
     <Button

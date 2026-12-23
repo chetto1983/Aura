@@ -8,6 +8,7 @@ import {
   SkeletonPage,
   SkeletonText,
 } from './Skeleton';
+import { usePhoneShell } from '@/shell/breakpoints';
 
 interface AnnouncedSkeletonProps {
   announce?: boolean;
@@ -39,6 +40,16 @@ function ThemeSwitcherSkeleton() {
       <SkeletonButton className="mx-0.5" size="sm" width="2rem" />
       <SkeletonButton className="mx-0.5" size="sm" width="2rem" />
     </div>
+  );
+}
+
+function PhoneBarSkeleton() {
+  return (
+    <header className="flex h-[calc(3.375rem+env(safe-area-inset-top))] items-center gap-3 border-b border-border bg-surface px-2 pt-[env(safe-area-inset-top)]">
+      <SkeletonButton size="md" width="2.5rem" />
+      <SkeletonText className="flex-1" size="sm" widths="8rem" />
+      <SkeletonAvatar size={40} />
+    </header>
   );
 }
 
@@ -138,32 +149,35 @@ function RuntimeWorkspaceSkeleton() {
   );
 }
 
-function BottomDockSkeleton() {
+function BottomDockSkeleton({ phone }: { readonly phone: boolean }) {
   return (
-    <div className="shell-bottom-dock grid border-t border-border bg-surface">
-      <div className="shell-runtime-footer flex flex-wrap items-center gap-x-6 gap-y-2 px-3 py-2 sm:px-4">
-        <SkeletonText size="xs" widths="3rem" />
-        <SkeletonText size="xs" widths="4rem" />
-        <SkeletonText size="xs" widths="3.25rem" />
-        <SkeletonBlock className="min-w-[10rem]" height={6} radius="full" />
-      </div>
+    <div className="shell-bottom-dock grid border-t border-border bg-surface max-md:empty:border-t-0">
+      {phone ? null : (
+        <div className="shell-runtime-footer flex flex-wrap items-center gap-x-6 gap-y-2 px-3 py-2 sm:px-4">
+          <SkeletonText size="xs" widths="3rem" />
+          <SkeletonText size="xs" widths="4rem" />
+          <SkeletonText size="xs" widths="3.25rem" />
+          <SkeletonBlock className="min-w-[10rem]" height={6} radius="full" />
+        </div>
+      )}
     </div>
   );
 }
 
 export function AppShellSkeleton({ label = 'Loading cockpit...' }: AnnouncedSkeletonProps) {
+  const phone = usePhoneShell();
   return (
     <SkeletonPage
       className="aura-shell-skeleton relative grid h-[100dvh] min-h-0 overflow-hidden bg-bg text-text [grid-template-rows:auto_minmax(0,1fr)_auto]"
       label={label}
     >
-      <ShellHeaderSkeleton />
+      {phone ? <PhoneBarSkeleton /> : <ShellHeaderSkeleton />}
       <main className="grid min-h-0 grid-cols-1 lg:grid-cols-[15rem_minmax(0,1fr)_19rem]">
         <ShellNavigationSkeleton />
         <ChatWorkspaceSkeleton />
         <RuntimeWorkspaceSkeleton />
       </main>
-      <BottomDockSkeleton />
+      <BottomDockSkeleton phone={phone} />
     </SkeletonPage>
   );
 }

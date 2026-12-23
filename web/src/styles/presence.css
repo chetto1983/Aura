@@ -101,3 +101,20 @@
   text-overflow: clip;
   white-space: normal;
 }
+
+/* The phone bar's avatar (PhoneBar.tsx): the disc is the button, a thumb wide, and the state's
+   dot sits on its lower corner. */
+.aura-presence[data-variant='bar'] .aura-presence__disc {
+  --aura-loop-size: 2.5rem;
+  display: grid;
+  place-items: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+}
+
+.aura-presence[data-variant='bar'] .aura-presence__dot {
+  position: absolute;
+  inset-block-end: 0.25rem;
+  inset-inline-end: 0.25rem;
+  pointer-events: none;
+}

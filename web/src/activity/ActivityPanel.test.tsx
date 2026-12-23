@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import i18n from '../i18n/i18n';
+import { PHONE_QUERY } from '../shell/breakpoints';
+import { switchableMatchMedia } from '../test/mediaQuery';
 import { APPROVAL, renderPanel, serve, snapshot, TASK, urlOf } from '../test/activityServer';
 
 const mocks = vi.hoisted(() => ({
@@ -27,6 +29,48 @@ afterEach(() => {
 });
 
 describe('ActivityPanel', () => {
+  const selected = () => screen.getByRole('tab', { selected: true }).textContent;
+
+  // The queries are read before the panel opens, as the phone's bar has already counted them.
+  const WAITING = {
+    token: 'tok-1',
+    conversation_id: 'conv-1',
+    kind: 'input',
+    question: 'Quale indirizzo?',
+    priority: 0,
+  };
+
+  async function reopen(phone: boolean, approvals: (typeof WAITING)[]) {
+    vi.stubGlobal('matchMedia', switchableMatchMedia(phone, PHONE_QUERY).matchMedia);
+    serve(snapshot(), { approvals });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderPanel(vi.fn(), client);
+    await screen.findByRole('heading', { name: 'Oggi' });
+    await waitFor(() => {
+      expect(client.isFetching()).toBe(0);
+    });
+    cleanup();
+    renderPanel(vi.fn(), client);
+    return client;
+  }
+
+  it('opens on Approvazioni on a phone when something waits, and stays there', async () => {
+    const client = await reopen(true, [WAITING]);
+    expect(selected()).toContain('Approvazioni');
+    act(() => {
+      client.setQueryData(['approvals'], []);
+    });
+    expect(selected()).toContain('Approvazioni');
+  });
+
+  it.each([
+    ['a phone with nothing waiting', true, []],
+    ['a desktop with something waiting', false, [WAITING]],
+  ])('opens on Attività on %s', async (_, phone, approvals) => {
+    await reopen(phone, approvals);
+    expect(selected()).toContain('Attività');
+  });
+
   it('shows the next tasks and the two days', async () => {
     serve(snapshot());
     renderPanel();

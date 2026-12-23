@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { VoiceModeProvider } from '../chat/voice/VoiceModeProvider';
 import { SidePanelResizable } from './ChatSidePanel';
 import { ChatWorkspaceControls } from './ChatWorkspaceControls';
+import { ConversationSheet } from './ConversationSheet';
 import type { SidePanelState } from './useSidePanel';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 
@@ -19,6 +20,8 @@ interface DesktopChatLayoutProps {
   readonly onClosePanel: () => void;
   readonly onOpenBoard: () => void;
   readonly onShowList: () => void;
+  /** Below the phone breakpoint: the controls row gives way to this sheet. */
+  readonly conversationSheet?: { readonly open: boolean; readonly onClose: () => void } | undefined;
 }
 
 // Chat's three columns: the resizable conversation rail, the workspace and the right slot.
@@ -33,6 +36,7 @@ export function DesktopChatLayout({
   onClosePanel,
   onOpenBoard,
   onShowList,
+  conversationSheet,
 }: DesktopChatLayoutProps) {
   const { t } = useTranslation();
   const layout = useDefaultLayout({
@@ -76,16 +80,27 @@ export function DesktopChatLayout({
         style={{ overflow: 'hidden' }}
       >
         <VoiceModeProvider>
-          <div className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)]">
-            <ChatWorkspaceControls
-              artifactsActive={side.listShown}
-              onArtifactsToggle={side.toggleList}
-              activityActive={side.activityShown}
-              onActivityToggle={side.toggleActivity}
-              onShareOpen={onShareOpen}
-            />
+          <div
+            className={`grid h-full min-h-0 ${conversationSheet ? 'grid-rows-[minmax(0,1fr)]' : 'grid-rows-[auto_minmax(0,1fr)]'}`}
+          >
+            {conversationSheet ? null : (
+              <ChatWorkspaceControls
+                artifactsActive={side.listShown}
+                onArtifactsToggle={side.toggleList}
+                activityActive={side.activityShown}
+                onActivityToggle={side.toggleActivity}
+                onShareOpen={onShareOpen}
+              />
+            )}
             {workspace}
           </div>
+          {conversationSheet ? (
+            <ConversationSheet
+              {...conversationSheet}
+              onShareOpen={onShareOpen}
+              onShowList={onShowList}
+            />
+          ) : null}
         </VoiceModeProvider>
       </ResizablePanel>
       {side.panelMounted && side.tenant !== null ? (

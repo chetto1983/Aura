@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
 import { chooseValue } from './support/select';
+import { drawerButton } from './support/openPage';
 
 // onboarding.spec.ts - Phase 28 Plan 06 E2E. It proves the full-screen onboarding wizard is a
 // shell overlay, not a governance tab, and drives the happy path against mocked routes:
@@ -129,7 +130,7 @@ async function openOnboarding(page: Page) {
   await gotoAuthenticated(page, `/c/${CONV_ID}`);
 
   const settingsButtons = page.getByRole('button', { name: 'Settings' });
-  const openNavigation = page.getByRole('button', { name: 'Open navigation' });
+  const openNavigation = drawerButton(page);
   await expect
     .poll(
       async () =>
@@ -142,7 +143,17 @@ async function openOnboarding(page: Page) {
     await openNavigation.click();
     const mobileNavigation = page.getByRole('dialog', { name: 'Aura' });
     await expect(mobileNavigation).toBeVisible();
-    await mobileNavigation.getByRole('button', { name: 'Settings' }).click();
+    const settings = mobileNavigation.getByRole('button', { name: 'Settings' });
+    // A phone keeps Settings behind More.
+    if ((await settings.count()) === 0) {
+      await mobileNavigation.getByRole('button', { name: /^More/ }).click();
+      await page
+        .getByRole('dialog', { name: 'More' })
+        .getByRole('button', { name: 'Settings' })
+        .click();
+    } else {
+      await settings.click();
+    }
   } else {
     await waitForVisibleCandidate(settingsButtons);
     await clickFirstVisible(settingsButtons);

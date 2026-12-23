@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
-import { openPage, pageControls } from './support/openPage';
+import { drawerButton, openMoreOnPhone, openPage, pageControls } from './support/openPage';
 
 // RED until 23-03 wires `aura serve` to mount internal/webui at "/" over the real
 // Vite build. Today the served bytes are the placeholder (or serve has no web mount
@@ -259,6 +259,14 @@ async function expectDialogCentered(
     .toBe('1');
 }
 
+/** What says the shell is up: its brand, or on a phone the bar's title. */
+function shellTitle(page: Page, isMobile: boolean) {
+  const banner = page.getByRole('banner');
+  return isMobile
+    ? banner.getByRole('heading', { level: 1 })
+    : banner.getByText('Aura', { exact: true }).first();
+}
+
 test.describe('embedded operator shell', () => {
   test('applies dark theme + operator density before paint', async ({ page }) => {
     await gotoAuthenticated(page, '/');
@@ -269,12 +277,10 @@ test.describe('embedded operator shell', () => {
     await expect(html).toHaveAttribute('data-density', /compact|operator|review/);
   });
 
-  test('shows the Aura brand and no marketing-hero copy', async ({ page }) => {
+  test('shows the Aura brand and no marketing-hero copy', async ({ page, isMobile }) => {
     await installShellUiRoutes(page);
     await gotoAuthenticated(page, '/');
-    await expect(page.getByRole('banner').getByText('Aura', { exact: true }).first()).toBeVisible({
-      timeout: 15000,
-    });
+    await expect(shellTitle(page, isMobile)).toBeVisible({ timeout: 15000 });
     const body = (await page.locator('body').innerText()).toLowerCase();
     for (const phrase of MARKETING_HERO_BLOCKLIST) {
       expect(body).not.toContain(phrase);
@@ -284,6 +290,7 @@ test.describe('embedded operator shell', () => {
   test('shows logout in the layout and returns to login', async ({ page }) => {
     await installShellUiRoutes(page);
     await gotoAuthenticated(page, '/', { isolatedSession: true });
+    await openMoreOnPhone(page);
 
     const signOut = page.getByRole('button', { name: 'Sign out' });
     await expect(signOut).toBeVisible({ timeout: 15000 });
@@ -303,6 +310,7 @@ test.describe('embedded operator shell', () => {
     await installShellUiRoutes(page);
     await countCloseRequests(page);
     await gotoAuthenticated(page, '/');
+    await openMoreOnPhone(page);
 
     const signOut = page.getByRole('button', { name: 'Sign out' });
     const signOutQuestion = page.getByRole('dialog', { name: 'Sign out of Aura?' });
@@ -312,9 +320,11 @@ test.describe('embedded operator shell', () => {
     await expect(signOutQuestion).toHaveCount(0);
     await expect(signOut).toBeFocused();
     await expect(page).not.toHaveURL(/\/login/);
+    // A phone's sign-out is inside Altro: it closes too before going on.
+    if (isMobile) await page.keyboard.press('Escape');
 
     await openPage(page, 'Chat');
-    const openNavigation = page.getByRole('button', { name: 'Open navigation' }).first();
+    const openNavigation = drawerButton(page).first();
     const drawer = page.getByRole('dialog', { name: 'Aura' });
     if (isMobile) {
       await openNavigation.click();
@@ -390,7 +400,7 @@ test.describe('embedded operator shell', () => {
     await installShellUiRoutes(page);
     await gotoAuthenticated(page, '/');
     const shell = page.locator('.aura-shell');
-    const openNavigation = page.getByRole('button', { name: 'Open navigation' }).first();
+    const openNavigation = drawerButton(page).first();
     const drawer = page.getByRole('dialog', { name: 'Aura' });
 
     // A previous entry to go back to: the chat, then the graph.
@@ -471,14 +481,14 @@ test.describe('embedded operator shell', () => {
   }, testInfo) => {
     await installShellUiRoutes(page);
     await gotoAuthenticated(page, '/');
-    await expect(page.getByRole('banner').getByText('Aura', { exact: true }).first()).toBeVisible({
+    await expect(shellTitle(page, testInfo.project.use.isMobile === true)).toBeVisible({
       timeout: 15000,
     });
     await openPage(page, 'Chat');
     await expectChatComposerDocked(page);
     await validateConversationRailResize(page, testInfo);
 
-    const openNavigation = page.getByRole('button', { name: 'Open navigation' });
+    const openNavigation = drawerButton(page);
     if (await openNavigation.isVisible()) {
       await openNavigation.click();
       await expect(page.getByRole('dialog', { name: 'Aura' })).toBeVisible();

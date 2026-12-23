@@ -1,5 +1,6 @@
 import { conversationsEn, conversationsIt } from './resources.conversations';
 import { shellEn, shellIt } from './resources.shell';
+import { phoneEn, phoneIt } from './resources.phone';
 import { adminEn, adminIt } from './resources.admin';
 import { chatActivityEn, chatActivityIt } from './resources.chatactivity';
 import { chatPresenceEn, chatPresenceIt } from './resources.presence';
@@ -69,6 +70,7 @@ export const resources = {
       messageDraft: messageDraftEn,
       richText: richTextEn,
       ...shellEn,
+      ...phoneEn,
       chat: {
         scrollToBottom: 'Scroll to bottom',
         streaming: 'Streaming',
@@ -307,6 +309,7 @@ export const resources = {
       messageDraft: messageDraftIt,
       richText: richTextIt,
       ...shellIt,
+      ...phoneIt,
       chat: {
         scrollToBottom: 'Vai in fondo',
         streaming: 'Streaming',

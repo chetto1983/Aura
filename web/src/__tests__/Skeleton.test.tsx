@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import {
   AppShellSkeleton,
@@ -17,6 +17,8 @@ import {
   SkeletonText,
 } from '../components/skeleton';
 import i18n from '../i18n/i18n';
+import { PHONE_QUERY } from '../shell/breakpoints';
+import { switchableMatchMedia } from '../test/mediaQuery';
 
 describe('skeleton primitives', () => {
   it('renders blocks, text, avatar, and button placeholders as non-semantic visuals', () => {
@@ -133,5 +135,20 @@ describe('app skeletons', () => {
 
     await i18n.changeLanguage('it');
     expect(screen.getByText('Caricamento accesso...')).toBeTruthy();
+  });
+});
+
+describe('the boot skeleton on a phone', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('measures like the thin bar: no header and no cost line', () => {
+    vi.stubGlobal('matchMedia', switchableMatchMedia(true, PHONE_QUERY).matchMedia);
+    const { container } = render(<AppShellSkeleton />);
+    expect(container.querySelector('header')?.className).toContain('h-[calc(3.375rem');
+    expect(container.querySelectorAll('header')).toHaveLength(1);
+    expect(container.querySelector('.shell-runtime-footer')).toBeNull();
+    expect(container.querySelector('.shell-bottom-dock')).not.toBeNull();
   });
 });

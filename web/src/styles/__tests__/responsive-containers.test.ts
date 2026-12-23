@@ -5,23 +5,15 @@ import { describe, expect, it } from 'vitest';
 const css = readFileSync(resolve(process.cwd(), 'src/styles/responsive-containers.css'), 'utf8');
 
 describe('responsive shell containers', () => {
-  it('keeps the mobile Documents surface inside the shell with the bottom dock available', () => {
-    expect(css).toContain(".aura-shell[data-surface='documents']");
-    expect(css).toContain('grid-template-rows: minmax(0, 1fr) auto !important;');
-    expect(css).toContain(".aura-shell[data-surface='documents'] .shell-header");
-    expect(css).not.toContain(
-      ".aura-shell[data-surface='documents'] .shell-header,\n  .aura-shell[data-surface='documents'] .shell-bottom-dock",
-    );
-    expect(css).not.toMatch(
-      /\.aura-shell\[data-surface='documents'\]\s+\.shell-bottom-dock\s*\{\s*display:\s*none/i,
-    );
+  it('leaves the Documents page’s safe area to the phone’s bar', () => {
+    expect(css).toContain(".aura-shell[data-surface='documents'] .documents-library-header");
+    expect(css).not.toContain('safe-area-inset-top');
+    expect(css).not.toContain(".aura-shell[data-surface='documents'] .shell-bottom-dock");
   });
 
-  it('takes the cost line off a phone, upright and on its side', () => {
-    const upright = css.slice(css.indexOf('@container aura-shell (max-width: 44rem)'));
-    const onItsSide = css.slice(css.indexOf('@media (max-height: 34rem) and (pointer: coarse)'));
-    expect(upright.slice(0, upright.indexOf('\n}'))).toContain('.shell-runtime-footer');
-    expect(onItsSide.slice(0, onItsSide.indexOf('\n}'))).toContain('.shell-runtime-footer');
+  it('takes the cost line off a touch screen with little height', () => {
+    const short = css.slice(css.indexOf('@media (max-height: 34rem) and (pointer: coarse)'));
+    expect(short.slice(0, short.indexOf('\n}'))).toContain('.shell-runtime-footer');
   });
 
   it('brings the header back a moment after a field is left, so a tap still lands', () => {

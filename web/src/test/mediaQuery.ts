@@ -15,12 +15,14 @@ export function mediaQueryList(query: string, matches: boolean): MediaQueryList 
 
 /** A matchMedia whose answer a test flips: every list it handed out reports the new answer and
  *  tells its `change` listeners, as a resized window does. */
-export function switchableMatchMedia(initial: boolean) {
+export function switchableMatchMedia(initial: boolean, only?: string) {
   let matches = initial;
   const listeners = new Set<(event: Event) => void>();
   const matchMedia = (query: string): MediaQueryList => {
     const list = mediaQueryList(query, matches);
-    Object.defineProperty(list, 'matches', { get: () => matches });
+    // With `only`, every other query keeps answering no.
+    const answers = only === undefined || query === only;
+    Object.defineProperty(list, 'matches', { get: () => answers && matches });
     list.addEventListener = (_type: string, listener: (event: Event) => void) => {
       listeners.add(listener);
     };

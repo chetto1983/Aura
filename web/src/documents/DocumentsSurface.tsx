@@ -18,6 +18,7 @@ import type { ShortcutArea } from '@/lib/shortcuts';
 import { Drawer } from '@/shell/Drawer';
 import { Button } from '@/components/ui/button';
 import { useCapabilities } from '@/admin/useAdmin';
+import { usePhoneShell } from '@/shell/breakpoints';
 
 const DocumentsWorkspace = lazy(() => import('./DocumentsWorkspace'));
 const FilesWorkspace = lazy(() => import('@/files/FilesWorkspace'));
@@ -62,6 +63,7 @@ function Surface({
   const [drawer, setDrawer] = useState(false);
   const [compact, setCompact] = useState(false);
   const [trashed, setTrashed] = useState<TrashedDocument | null>(null);
+  const phone = usePhoneShell();
   const closeUndo = useCallback(() => {
     setTrashed(null);
   }, []);
@@ -232,7 +234,10 @@ function Surface({
           >
             <Files aria-hidden="true" />
           </Button>
-          <span className="font-semibold">{title}</span>
+          {/* The phone's bar already says "Documents": only a section's own name is new. */}
+          {phone && title === t('documents.title') ? null : (
+            <span className="font-semibold">{title}</span>
+          )}
         </DocumentsPhoneBar>
         {uploads.items.length > 0 && destination !== 'processing' && (
           <Link

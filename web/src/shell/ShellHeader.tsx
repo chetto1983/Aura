@@ -6,11 +6,9 @@ import { UpdateIndicator } from '../update/UpdateIndicator';
 import { LogoutButton } from './LogoutButton';
 import { ModeSwitcher } from './ModeSwitcher';
 import { RuntimeStatusChip } from './RuntimeStatusChip';
-import type { SurfaceIntent } from './modes';
+import { COMMUNITY_URL, type SurfaceIntent } from './modes';
 import { BrandMark } from '@/components/BrandMark';
 import { Button } from '@/components/ui/button';
-
-const COMMUNITY_URL = 'https://github.com/chetto1983/Aura/discussions';
 
 export function ShellHeader({
   activeMode,

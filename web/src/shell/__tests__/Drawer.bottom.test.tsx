@@ -1,0 +1,150 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import '../../i18n/i18n';
+import { Drawer, type DrawerCloseIntent } from '../Drawer';
+import { closeRequest, liveWatchers, stubCloseWatcher } from './closeWatcherStub';
+
+// The sheet: a Drawer from the bottom, closed by dragging it down.
+
+const HEIGHT = 400;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  stubCloseWatcher();
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(HEIGHT);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function mount() {
+  const onClose = vi.fn<(intent?: DrawerCloseIntent) => void>();
+  render(
+    <Drawer open side="bottom" title="Altro" onClose={onClose}>
+      <button type="button">row</button>
+      <input aria-label="search" />
+    </Drawer>,
+  );
+  return onClose;
+}
+
+const handle = () => screen.getByTestId('sheet-handle');
+const content = () => screen.getByTestId('sheet-content');
+
+/** A drag from y=100 to `y`, its two moves `ms` apart. */
+function drag(target: Element, y: number, ms: number, x = 0) {
+  const at = (clientY: number, clientX = 100) => [{ clientX, clientY }];
+  fireEvent.touchStart(target, { touches: at(100) });
+  fireEvent.touchMove(target, { touches: at(100 + (y - 100) / 2, 100 + x / 2) });
+  vi.advanceTimersByTime(ms);
+  fireEvent.touchMove(target, { touches: at(y, 100 + x) });
+  fireEvent.touchEnd(target, { touches: [], changedTouches: at(y, 100 + x) });
+}
+
+describe('Drawer — a sheet from the bottom', () => {
+  it('is as high as its content, up to 85% of the page, and has a handle', () => {
+    mount();
+    const panel = screen.getByRole('dialog', { name: 'Altro' });
+    expect(panel.className).toContain('max-h-[85dvh]');
+    expect(panel.className).toContain('bottom-0');
+    expect(panel.className).not.toContain('h-[100dvh]');
+    expect(handle()).toBeTruthy();
+  });
+
+  it('closes on a drag of its handle past 35% of its height', () => {
+    const onClose = mount();
+    drag(handle(), 100 + HEIGHT * 0.36, 2000);
+    expect(onClose.mock.calls).toEqual([['swipe']]);
+  });
+
+  it('closes on a quick flick, faster than 0.3 px/ms', () => {
+    const onClose = mount();
+    drag(handle(), 160, 50);
+    expect(onClose.mock.calls).toEqual([['swipe']]);
+  });
+
+  it('stays on a short, slow drag', () => {
+    const onClose = mount();
+    drag(handle(), 100 + HEIGHT * 0.3, 2000);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('stays on an upward or a sideways drag', () => {
+    const onClose = mount();
+    drag(handle(), 0, 10);
+    drag(handle(), 130, 10, 200);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('closes on a drag inside its content while that content is at its top', () => {
+    const onClose = mount();
+    drag(screen.getByRole('button', { name: 'row' }), 400, 100);
+    expect(onClose.mock.calls).toEqual([['swipe']]);
+  });
+
+  it('leaves a drag to scrolled content', () => {
+    const onClose = mount();
+    content().scrollTop = 40;
+    drag(screen.getByRole('button', { name: 'row' }), 400, 100);
+    expect(onClose).not.toHaveBeenCalled();
+    drag(handle(), 400, 100);
+    expect(onClose.mock.calls).toEqual([['swipe']]);
+  });
+
+  it('leaves a drag that starts in a field alone', () => {
+    const onClose = mount();
+    drag(screen.getByRole('textbox'), 400, 100);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('closes on Back, Escape and the backdrop as an explicit dismiss', () => {
+    const onClose = mount();
+    act(() => {
+      closeRequest();
+    });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close panel' })[0] as Element);
+    expect(onClose.mock.calls).toEqual([['explicit'], ['explicit'], ['explicit']]);
+  });
+
+  it('returns focus to what opened it', () => {
+    function Opener() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(true);
+            }}
+          >
+            opener
+          </button>
+          <Drawer
+            open={open}
+            side="bottom"
+            title="Altro"
+            onClose={() => {
+              setOpen(false);
+            }}
+          >
+            <button type="button">row</button>
+          </Drawer>
+        </>
+      );
+    }
+    render(<Opener />);
+    const opener = screen.getByRole('button', { name: 'opener' });
+    opener.focus();
+    fireEvent.click(opener);
+    expect(document.activeElement).not.toBe(opener);
+    drag(handle(), 400, 100);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(opener);
+    expect(liveWatchers()).toHaveLength(0);
+  });
+});

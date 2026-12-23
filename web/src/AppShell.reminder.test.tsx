@@ -8,6 +8,7 @@ import { AppShell } from './AppShell';
 import type { ComposerDraftPrompt } from './chat/Composer';
 import { FOLLOW, serve, snapshot, urlOf } from './test/activityServer';
 import { mediaQueryList } from './test/mediaQuery';
+import { DESKTOP_QUERY } from './shell/breakpoints';
 
 // "Prepara il sollecito" in the Activity panel reaches the composer of the right conversation and
 // sends nothing. The chat stub shows what the composer was handed; the composer's own handling of a
@@ -52,7 +53,8 @@ vi.mock('./shell/MobileAppSidebar', () => ({
 vi.mock('./shell/ShellHeader', () => ({ ShellHeader: () => <header /> }));
 
 function renderShell(isDesktop: boolean) {
-  window.matchMedia = (query: string) => mediaQueryList(query, isDesktop);
+  window.matchMedia = (query: string) =>
+    mediaQueryList(query, isDesktop && query === DESKTOP_QUERY);
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}

@@ -52,6 +52,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { HttpError } from '@/api/json';
 import { useWideView } from '@/documents/useWideView';
+import { usePhoneShell } from '@/shell/breakpoints';
 import { useNow } from '@/lib/useNow';
 import { useThemeMode } from '@/theme/useThemeMode';
 import './board.css';
@@ -128,6 +129,8 @@ export default function BoardWorkspace({ onDiscuss }: BoardWorkspaceProps) {
   const confirmedDelete = useRef<string | null>(null);
   const controlsId = useId();
   const wide = useWideView();
+  // The phone's bar holds the page's title.
+  const phone = usePhoneShell();
   const shown = useShownCards(api);
   useEditorCloseRequest(api);
   const now = useNow(MINUTE_MS);
@@ -287,7 +290,7 @@ export default function BoardWorkspace({ onDiscuss }: BoardWorkspaceProps) {
       <header
         className={`flex items-center gap-2 px-3 py-2 ${controlsOpen ? '' : 'border-b border-border'}`}
       >
-        <h1 className="text-[15px] font-semibold text-text">{t('board.title')}</h1>
+        {phone ? null : <h1 className="text-[15px] font-semibold text-text">{t('board.title')}</h1>}
         <div className="ml-auto flex min-w-0 items-center gap-1">
           {activeFilterCount > 0 && (
             <span

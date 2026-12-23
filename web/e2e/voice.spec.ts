@@ -367,6 +367,7 @@ test.describe('cockpit voice lane — speaker + dictation + hands-free + degrade
   test('voice mode: the hands-free overlay sends the transcript as a TEXT turn and speaks the reply', async ({
     page,
     context,
+    isMobile,
   }) => {
     test.setTimeout(120_000);
     let assertions = 0;
@@ -428,6 +429,8 @@ test.describe('cockpit voice lane — speaker + dictation + hands-free + degrade
     await gotoAuthenticated(page, `/c/${CONV_ID}`);
 
     // The toggle is offered only with BOTH legs wired; it opens the overlay.
+    // A phone's voice switch is in the sheet the conversation's title opens.
+    if (isMobile) await page.getByRole('heading', { level: 1 }).getByRole('button').click();
     await page.getByRole('button', { name: /Voice mode/ }).click();
     const overlay = page.getByTestId('voice-overlay');
     await expect(overlay).toBeVisible({ timeout: 10000 });

@@ -8,6 +8,7 @@ import { AppShell } from './AppShell';
 import { useSidePanelSlot, type SidePanelSlot } from './shell/sidePanelContext';
 import { htmlVersions } from './test/htmlArtifactVersions';
 import { mediaQueryList, switchableMatchMedia } from './test/mediaQuery';
+import { DESKTOP_QUERY } from './shell/breakpoints';
 
 // AppShell 37B plan 07 — the Artefatti panel INTEGRATION into the chat shell:
 //  - a header doc toggle shows/hides the panel; open/closed state persists (D-03);
@@ -74,7 +75,8 @@ const SEED_2PANEL = JSON.stringify({ 'chat-navigation': 220, 'chat-workspace': 8
 const TOGGLE_LABEL = 'Toggle the artifacts panel';
 
 function setViewport(isDesktop: boolean): void {
-  window.matchMedia = (query: string) => mediaQueryList(query, isDesktop);
+  window.matchMedia = (query: string) =>
+    mediaQueryList(query, isDesktop && query === DESKTOP_QUERY);
 }
 
 // A minimal in-router control so a test can drive a real thread change (routeId → activeThreadId)
@@ -224,7 +226,7 @@ describe('AppShell — what comes back when the side panel closes below lg', () 
 describe('AppShell — the navigation drawer across the lg breakpoint', () => {
   // CSS hides it from `lg` up, but an open drawer still takes the next Back.
   it('closes when the window widens, and stays closed when it narrows again', async () => {
-    const media = switchableMatchMedia(false);
+    const media = switchableMatchMedia(false, DESKTOP_QUERY);
     window.matchMedia = media.matchMedia;
     const { container } = renderShell();
     await screen.findByTestId('chat-lane');
@@ -353,7 +355,7 @@ describe('AppShell — unsent pins across the lg breakpoint', () => {
   ];
 
   it('keeps the pins, their notes and numbering through a flip both ways', async () => {
-    const media = switchableMatchMedia(true);
+    const media = switchableMatchMedia(true, DESKTOP_QUERY);
     window.matchMedia = media.matchMedia;
     renderShell();
     await screen.findByTestId('chat-lane');
@@ -379,7 +381,7 @@ describe('AppShell — unsent pins across the lg breakpoint', () => {
   });
 
   it('another tenant still discards them', async () => {
-    const media = switchableMatchMedia(true);
+    const media = switchableMatchMedia(true, DESKTOP_QUERY);
     window.matchMedia = media.matchMedia;
     renderShell();
     await screen.findByTestId('chat-lane');

@@ -25,6 +25,9 @@ export async function expectInsideViewport(locator: Locator, page: Page, label =
   expect(box.y + box.height, evidence).toBeLessThanOrEqual(viewport.height);
 }
 
+/** What sits over the thread: the chat's controls row, or a phone's bar. */
+export const CHAT_TOP = '[data-chat-workspace-controls], .aura-shell > header:not(.shell-header)';
+
 export function intersects(a: BoundingBox, b: BoundingBox) {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
@@ -70,7 +73,7 @@ export async function expectNoHorizontalOverflow(page: Page) {
 }
 
 export async function expectCalmPrismGeometry(page: Page) {
-  const controls = page.locator('[data-chat-workspace-controls]');
+  const controls = page.locator(CHAT_TOP);
   const firstContent = page.locator('[data-message-content]').first();
   const firstAction = page.locator('[data-message-actions]').first();
   const firstProse = page.locator('[data-message-prose]').first();

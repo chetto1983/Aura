@@ -66,34 +66,12 @@
   }
 }
 
-@container aura-shell (max-width: 44rem) {
-  .shell-header {
-    grid-template-columns: auto minmax(0, 1fr) auto !important;
-  }
-
-  .shell-nav-trigger {
-    display: flex !important;
-  }
-
-  .shell-mode-switcher,
-  .shell-side-nav,
-  .shell-header__wide-only,
-  .shell-runtime-footer {
-    display: none !important;
-  }
-
-  /* The dock still has a child, so its max-md:empty does not take the line away. */
-  .shell-bottom-dock:has(> .shell-runtime-footer) {
-    border-top-width: 0;
-  }
-}
-
 /* A touch screen with little height left is a phone with its keyboard open, or on its side: while
    a text field is typed in, the header gives its rows to the page. It comes back only after a
    moment, because a tap elsewhere takes the focus away before its click, and a page that moved in
    between would lose it. */
 @media (max-height: 34rem) and (pointer: coarse) {
-  /* A phone on its side is wider than 44rem and has no room for the cost line either. */
+  /* A wide phone on its side gets the desktop's frame, with no room for the cost line. */
   .shell-runtime-footer {
     display: none;
   }
@@ -145,22 +123,11 @@
   }
 }
 
-@media (max-width: 44rem) {
-  .aura-shell[data-surface='documents'] {
-    grid-template-rows: minmax(0, 1fr) auto !important;
-  }
-
-  .aura-shell[data-surface='documents'] .shell-header {
-    display: none !important;
-  }
-
-  .aura-shell[data-surface='documents'] .shell-main {
-    min-height: 0;
-  }
-
+/* The phone's frame (breakpoints.ts): its bar titles the page and holds the top safe area. */
+@media (max-width: 47.999rem) {
   .aura-shell[data-surface='documents'] .documents-library-header {
     border-bottom: 0;
-    padding-top: calc(env(safe-area-inset-top, 0px) + 1rem);
+    padding-top: 1rem;
   }
 
   .aura-shell[data-surface='documents'] .documents-filter-bar {

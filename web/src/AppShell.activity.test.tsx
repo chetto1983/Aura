@@ -8,6 +8,7 @@ import { AppShell } from './AppShell';
 import { IDLE_CHAT_ACTIVITY, usePublishChatActivity } from './chat/presence/chatActivity';
 import { serve, snapshot } from './test/activityServer';
 import { mediaQueryList } from './test/mediaQuery';
+import { DESKTOP_QUERY } from './shell/breakpoints';
 
 // The Activity panel's head shows Aura's presence, so ChatActivityProvider must wrap the panel as
 // well as the chat: on the desktop panel and in the drawer below `lg`. The chat stub publishes an
@@ -62,7 +63,8 @@ function NavHelper() {
 }
 
 function renderShell(isDesktop: boolean) {
-  window.matchMedia = (query: string) => mediaQueryList(query, isDesktop);
+  window.matchMedia = (query: string) =>
+    mediaQueryList(query, isDesktop && query === DESKTOP_QUERY);
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}

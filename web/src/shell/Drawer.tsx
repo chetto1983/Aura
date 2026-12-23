@@ -6,6 +6,7 @@ import { focusFirstDescendant, focusFirstWhenLost, trapTabKey } from '../a11y/fo
 import { useCloseRequest } from './useCloseRequest';
 import { useEdgeSwipe } from './useEdgeSwipe';
 import { useScrollLock } from './useScrollLock';
+import { useSheetDrag } from './useSheetDrag';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -18,7 +19,8 @@ export type DrawerCloseIntent = 'explicit' | 'swipe';
 export interface DrawerProps {
   readonly open: boolean;
   readonly title: string;
-  readonly side: 'left' | 'right';
+  /** 'bottom' is a sheet: as high as its content up to 85% of the page, dragged down to close. */
+  readonly side: 'left' | 'right' | 'bottom';
   /** Full width on a phone, for a tenant that is a page rather than a menu. */
   readonly wide?: boolean;
   /** For a tenant whose own header already holds the title and a close control. */
@@ -49,17 +51,20 @@ export function Drawer({
   const closeBySwipe = () => {
     onClose('swipe');
   };
+  const sheet = side === 'bottom';
   const { ref: swipeRef } = useEdgeSwipe(
     side === 'left'
       ? { isLeftOpen: open, onLeftClose: closeBySwipe }
-      : { isRightOpen: open, onRightClose: closeBySwipe },
+      : { isRightOpen: open && !sheet, onRightClose: closeBySwipe },
   );
+  const dragRef = useSheetDrag(sheet, closeBySwipe);
   const setPanel = useCallback(
     (node: HTMLDivElement | null) => {
       panelRef.current = node;
       swipeRef(node);
+      dragRef(node);
     },
-    [swipeRef],
+    [dragRef, swipeRef],
   );
 
   useEffect(() => {
@@ -118,12 +123,29 @@ export function Drawer({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`absolute top-0 flex h-[100dvh] ${wide ? 'w-full' : 'w-[min(22rem,88vw)]'} flex-col overflow-hidden border-border bg-surface shadow-[var(--shadow-drawer)] ${
-          side === 'left' ? 'left-0 border-r' : 'right-0 border-l'
+        className={`absolute flex flex-col overflow-hidden border-border bg-surface shadow-[var(--shadow-drawer)] ${
+          sheet
+            ? 'inset-x-0 bottom-0 max-h-[85dvh] rounded-t-xl border-t pb-[env(safe-area-inset-bottom)]'
+            : `top-0 h-[100dvh] ${wide ? 'w-full' : 'w-[min(22rem,88vw)]'} ${
+                side === 'left' ? 'left-0 border-r' : 'right-0 border-l'
+              }`
         }`}
       >
+        {sheet ? (
+          <div
+            data-sheet-handle
+            data-testid="sheet-handle"
+            aria-hidden="true"
+            className="flex h-6 shrink-0 touch-none items-center justify-center"
+          >
+            <span className="h-1 w-10 rounded-full bg-border-strong" />
+          </div>
+        ) : null}
         {hideHeader ? null : (
-          <div className="flex min-h-14 items-center justify-between gap-3 border-b border-border px-3">
+          <div
+            data-sheet-handle={sheet ? true : undefined}
+            className="flex min-h-14 items-center justify-between gap-3 border-b border-border px-3"
+          >
             <h2 className="font-display text-base text-text">{title}</h2>
             <Button
               type="button"
@@ -139,7 +161,12 @@ export function Drawer({
             </Button>
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        <div
+          data-testid={sheet ? 'sheet-content' : undefined}
+          className={`min-h-0 overflow-y-auto ${sheet ? 'flex-auto overscroll-contain' : 'flex-1'}`}
+        >
+          {children}
+        </div>
       </div>
     </div>,
     document.body,

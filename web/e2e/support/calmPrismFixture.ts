@@ -1,6 +1,7 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { stubNoCompaction } from './compactionRoute';
 import { stubEmptyWorkerStatuses } from './workerStatusRoute';
+import { CHAT_TOP } from './calmPrismGeometry';
 
 export const CONV_ID = '88888888-8888-8888-8888-888888888888';
 export const EMPTY_CONV_ID = '88888888-8888-8888-8888-888888888889';
@@ -307,7 +308,7 @@ export async function enterShell(page: Page, path: string) {
 export async function openCalmPrism(page: Page, empty = false, verifyContract = true) {
   await enterShell(page, `/c/${empty ? EMPTY_CONV_ID : CONV_ID}`);
   await page.evaluate(() => document.fonts.ready);
-  if (verifyContract) await expect(page.locator('[data-chat-workspace-controls]')).toBeVisible();
+  if (verifyContract) await expect(page.locator(CHAT_TOP)).toBeVisible();
 }
 
 export async function revealCalmPrismMatrix(page: Page, includeApprovals = true) {

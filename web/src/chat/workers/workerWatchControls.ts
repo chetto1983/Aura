@@ -36,3 +36,13 @@ export function liveWorkerStatus(
 ): SwarmStatus {
   return statuses.get(worker.child_id)?.status ?? worker.status;
 }
+
+/** The workers still at it: running, waiting for an answer, or stalled. */
+export function activeWorkers(
+  workers: readonly DisplayChildReport[],
+  statuses: ReadonlyMap<string, WorkerStatus>,
+): readonly DisplayChildReport[] {
+  return workers.filter((worker) =>
+    ['running', 'needs_user_input', 'stalled'].includes(liveWorkerStatus(worker, statuses)),
+  );
+}

@@ -8,7 +8,10 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 export function LogoutButton({
   pending,
   onLogout,
+  labelled = false,
 }: {
+  /** A row with its words, for a sheet. */
+  readonly labelled?: boolean;
   readonly pending: boolean;
   readonly onLogout: () => void;
 }) {
@@ -29,15 +32,18 @@ export function LogoutButton({
         <Button
           data-slot="button"
           type="button"
-          variant="outline"
-          size="icon"
+          variant={labelled ? 'ghost' : 'outline'}
+          size={labelled ? 'default' : 'icon'}
           aria-label={label}
           aria-busy={pending}
           title={label}
           disabled={pending}
-          className="text-text-muted hover:border-border-strong hover:text-text disabled:cursor-wait"
+          className={`text-text-muted hover:border-border-strong hover:text-text disabled:cursor-wait ${
+            labelled ? 'min-h-12 w-full justify-start gap-3 px-3 text-[0.95rem] font-medium' : ''
+          }`}
         >
           <LogOut data-icon="icon" aria-hidden="true" focusable="false" />
+          {labelled ? label : null}
         </Button>
       }
       title={t('shell.logoutConfirm.title')}

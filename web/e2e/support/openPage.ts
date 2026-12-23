@@ -2,9 +2,10 @@ import { expect, type Page } from '@playwright/test';
 
 const SWITCHER = /^(Primary|Principale)$/;
 
-function drawerButton(page: Page) {
+/** The button that opens the navigation drawer: the header's, or the phone bar's menu. */
+export function drawerButton(page: Page) {
   return page
-    .getByRole('button', { name: /^(Open navigation|Apri navigazione)$/ })
+    .getByRole('button', { name: /^(Open navigation|Apri navigazione|Menu(, .*)?)$/ })
     .filter({ visible: true });
 }
 
@@ -13,7 +14,19 @@ export function pageControls(page: Page) {
   return page.getByRole('navigation', { name: SWITCHER }).or(drawerButton(page)).first();
 }
 
-/** Opens a page of the cockpit: from the header where its switcher shows, else from the drawer. */
+const MORE = /^(More|Altro)/;
+
+/** On a phone, opens Altro through the drawer: sign-out, status and two of the pages are there.
+ *  From the phone breakpoint up those sit in the header, and this does nothing. */
+export async function openMoreOnPhone(page: Page) {
+  await expect(pageControls(page)).toBeVisible({ timeout: 15_000 });
+  if (await page.getByRole('navigation', { name: SWITCHER }).isVisible()) return;
+  await drawerButton(page).first().click();
+  await page.getByRole('button', { name: MORE }).click();
+}
+
+/** Opens a page of the cockpit: from the header where its switcher shows, else from the drawer,
+ *  where a phone keeps Governance and Settings behind its More button. */
 export async function openPage(page: Page, name: string | RegExp) {
   await expect(pageControls(page)).toBeVisible({ timeout: 15_000 });
   const switcher = page.getByRole('navigation', { name: SWITCHER });
@@ -22,8 +35,16 @@ export async function openPage(page: Page, name: string | RegExp) {
     return;
   }
   await drawerButton(page).first().click();
+  const pages = page.getByRole('navigation', { name: /^(Modes|Modalità)$/ });
+  await expect(pages).toBeVisible();
+  const direct = pages.getByRole('button', { name, exact: true });
+  if ((await direct.count()) > 0) {
+    await direct.click();
+    return;
+  }
+  await pages.getByRole('button', { name: MORE }).click();
   await page
-    .getByRole('navigation', { name: /^(Modes|Modalità)$/ })
+    .getByRole('dialog', { name: /^(More|Altro)$/ })
     .getByRole('button', { name, exact: true })
     .click();
 }

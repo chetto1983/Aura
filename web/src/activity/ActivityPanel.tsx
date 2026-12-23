@@ -5,6 +5,7 @@ import { APPROVALS_PANEL_ATTRIBUTE } from '../chat/useApprovalFocus';
 import type { SchedulerTask } from '../governance/governanceApi';
 import { runWords } from '../governance/scheduleWords';
 import { requestGovernanceSection } from '../governance/sectionRequest';
+import { usePhoneShell } from '../shell/breakpoints';
 import { ledClass } from '../governance/statusStyle';
 import { taskName } from '../governance/taskName';
 import type { ActivityRow, ActivitySnapshot } from './activityApi';
@@ -114,8 +115,13 @@ export function ActivityPanel({
 }) {
   const { t, i18n } = useTranslation();
   const { data, isError } = useActivity();
-  const [tab, setTab] = useState<PanelTab>('activity');
   const pending = usePendingDecisions();
+  // A phone's bar counts what waits on the avatar that opens this: it opens on that list. Chosen
+  // once, so answering the last card does not move the person to another tab.
+  const phone = usePhoneShell();
+  const [tab, setTab] = useState<PanelTab>(() =>
+    phone && pending.count > 0 ? 'approvals' : 'activity',
+  );
   // Governance is an admin surface: a member who followed the link would be sent back to the chat.
   const { isAdmin } = useCapabilities();
   return (

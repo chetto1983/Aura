@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { documentsClient, stubServer } from './documentsTestServer';
 import DocumentsSurface from './DocumentsSurface';
 import i18n from '@/i18n/i18n';
+import { PHONE_QUERY } from '@/shell/breakpoints';
 
 vi.mock('@/files/FilesWorkspace', () => ({ default: () => <p>file manager</p> }));
 
@@ -105,7 +106,7 @@ it('keeps mobile search and file type visible while secondary controls open on r
   vi.stubGlobal(
     'matchMedia',
     vi.fn((query: string) => ({
-      matches: query === '(max-width: 767px)',
+      matches: query === PHONE_QUERY,
       media: query,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),

@@ -8,6 +8,20 @@
   max-width: 100%;
 }
 
+/* On a phone SVAR's toolbar is wider than the page and does not wrap, and the editor's one grid
+   column takes its width (measured 2026-12-23: 394px in a 360px page, "Save" cut). */
+@media (max-width: 47.999rem) {
+  .wx-sidearea .wx-editor-kanban.aura-board-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aura-board-editor .wx-toolbar {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+    height: auto;
+  }
+}
+
 .aura-board-progress {
   appearance: none;
   height: 4px;

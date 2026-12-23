@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
+import { drawerButton } from './support/openPage';
 
 // A search hit opens its thread on the matched message. Before, the thread opened at the
 // bottom, where assistant-ui keeps every thread, and a match in an early turn sat thousands of
@@ -84,7 +85,7 @@ test.describe('a search hit opens its thread on the match', () => {
     const search = page
       .getByRole('searchbox', { name: 'Search conversations' })
       .filter({ visible: true });
-    const openNavigation = page.getByRole('button', { name: 'Open navigation' });
+    const openNavigation = drawerButton(page);
     await expect(search.or(openNavigation)).toBeVisible();
     if (await openNavigation.isVisible()) await openNavigation.click();
     await search.fill(MARKER);

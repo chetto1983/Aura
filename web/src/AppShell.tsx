@@ -1,12 +1,15 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { Menu, SquarePen } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router';
 import { RuntimeFooter } from './chat/RuntimeFooter';
-import { ConversationSidebar } from './conversations/ConversationSidebar';
 import { PostaWorkspace } from './mail/PostaWorkspace';
 import { DocumentsPending } from './documents/DocumentsPhoneBar';
 import { BottomDock } from './shell/BottomDock';
+import { usePhoneShell } from './shell/breakpoints';
+import { ChatNavigation } from './shell/ChatNavigation';
+import { PhoneShellBar } from './shell/PhoneShellBar';
+import { useShellSheet } from './shell/useShellSheet';
 import { Drawer } from './shell/Drawer';
 import { MobileAppSidebar } from './shell/MobileAppSidebar';
 import { ShellHeader } from './shell/ShellHeader';
@@ -18,6 +21,7 @@ import { isSettingsSectionId } from './settings/settingsSections';
 import { storeSettingsSection } from './settings/useSettingsSection';
 import { useSurfaceRestore } from './shell/useSurfaceRestore';
 import { useCapabilities } from './admin/useAdmin';
+import { ShellOnboarding } from './onboarding/ShellOnboarding';
 import { useFirstRunGate } from './onboarding/useFirstRunGate';
 import { useRunUsageOwner } from './chat/useRunUsageOwner';
 import { useCreateConversation } from './conversations/useConversations';
@@ -52,9 +56,6 @@ const DocumentsSurface = lazy(() => import('./documents/DocumentsSurface'));
 const BoardWorkspace = lazy(() => import('./board/BoardWorkspace'));
 const CRMWorkspace = lazy(() => import('./crm/CRMWorkspace'));
 const SettingsWorkspace = lazy(() => import('./settings/SettingsWorkspace'));
-
-const OnboardingWizard = lazy(() => import('./onboarding/OnboardingWizard'));
-const FirstRunSetup = lazy(() => import('./onboarding/FirstRunSetup'));
 
 const CHAT_SHELL_PANEL_IDS = ['chat-navigation', 'chat-workspace'];
 
@@ -157,6 +158,11 @@ export function AppShell() {
       openSide({ kind: 'worker', childId });
     },
     [openSide],
+  );
+  const phone = usePhoneShell();
+  const [sheet, setSheet] = useShellSheet(
+    surface,
+    !phone || surfaces.navOpen || surfaces.overlayOpen,
   );
   const showList = useCallback(() => {
     openSide({ kind: 'list' });
@@ -280,27 +286,21 @@ export function AppShell() {
   // No swipe opens the navigation from `lg` up: CSS hides it there.
   const edgeSwipe = useEdgeSwipe(sideIsDesktop ? {} : { onLeftEdge: surfaces.openNav });
 
+  const conversationList = (
+    <ChatNavigation
+      creating={createConversation.isPending}
+      onNew={() => {
+        void startNewConversation();
+      }}
+      activeId={activeThreadId}
+      onSelect={selectThread}
+      onOpenHit={openSearchHit}
+      onDeleted={handleConversationDeleted}
+    />
+  );
   const navigation = (
     <div className="flex h-full min-h-0 flex-col gap-2 bg-surface px-3 py-3">
-      <Button
-        type="button"
-        variant="ghost"
-        disabled={createConversation.isPending}
-        aria-busy={createConversation.isPending}
-        onClick={() => {
-          void startNewConversation();
-        }}
-        className="h-11 min-h-11 w-full justify-start rounded-lg bg-surface-2 px-3 text-[14px] font-semibold text-text hover:bg-surface-3"
-      >
-        <SquarePen data-icon="inline-start" aria-hidden="true" focusable="false" />
-        {createConversation.isPending ? t('conversations.newPending') : t('conversations.new')}
-      </Button>
-      <ConversationSidebar
-        activeId={activeThreadId}
-        onSelect={selectThread}
-        onOpenHit={openSearchHit}
-        onDeleted={handleConversationDeleted}
-      />
+      {conversationList}
     </div>
   );
 
@@ -324,28 +324,20 @@ export function AppShell() {
   }
 
   const mobileNavigation = (
-    <MobileAppSidebar activeMode={surface} onModeSelect={selectMobileMode} modes={liveModes}>
-      <div className="flex h-full min-h-0 flex-col gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          disabled={createConversation.isPending}
-          aria-busy={createConversation.isPending}
-          onClick={() => {
-            void startNewConversation();
-          }}
-          className="h-11 min-h-11 w-full justify-start rounded-lg bg-surface-2 px-3 text-[14px] font-semibold text-text hover:bg-surface-3"
-        >
-          <SquarePen aria-hidden="true" focusable="false" />
-          {createConversation.isPending ? t('conversations.newPending') : t('conversations.new')}
-        </Button>
-        <ConversationSidebar
-          activeId={activeThreadId}
-          onSelect={selectThread}
-          onOpenHit={openSearchHit}
-          onDeleted={handleConversationDeleted}
-        />
-      </div>
+    <MobileAppSidebar
+      activeMode={surface}
+      onModeSelect={selectMobileMode}
+      modes={liveModes}
+      onMore={
+        phone
+          ? () => {
+              surfaces.closeNav();
+              setSheet('more');
+            }
+          : undefined
+      }
+    >
+      <div className="flex h-full min-h-0 flex-col gap-2">{conversationList}</div>
     </MobileAppSidebar>
   );
 
@@ -353,16 +345,17 @@ export function AppShell() {
   // open draft) when Chat swaps the rest of the main around it.
   const posta = <PostaWorkspace active={surface === 'posta'} />;
 
-  const inDocuments = surface === 'documents';
+  // From the phone breakpoint to `lg`, Documents draws its own menu row, loading or not.
+  const ownRow = surface === 'documents' && !phone;
   const waitingLine = (
     <div
       role="status"
-      className={`grid place-items-center text-sm text-text-muted ${inDocuments ? 'min-h-0 flex-1' : 'h-full'}`}
+      className={`grid place-items-center text-sm text-text-muted ${ownRow ? 'min-h-0 flex-1' : 'h-full'}`}
     >
       {t(SURFACE_LOADING[surface])}
     </div>
   );
-  const loadingLine = inDocuments ? (
+  const loadingLine = ownRow ? (
     <DocumentsPending mobileMenu={mobileNavButton}>{waitingLine}</DocumentsPending>
   ) : (
     waitingLine
@@ -382,7 +375,7 @@ export function AppShell() {
           ) : surface === 'governance' ? (
             <GovernanceWorkspace />
           ) : surface === 'documents' ? (
-            <DocumentsSurface mobileMenu={mobileNavButton} />
+            <DocumentsSurface mobileMenu={phone ? undefined : mobileNavButton} />
           ) : surface === 'board' ? (
             <BoardWorkspace onDiscuss={discussCard} />
           ) : surface === 'crm' ? (
@@ -429,20 +422,39 @@ export function AppShell() {
                 data-surface={surface}
                 {...edgeSwipe}
               >
-                <ShellHeader
-                  activeMode={surface}
-                  modes={liveModes}
-                  onModeSelect={(next) => {
-                    setSurface(next);
-                    if (next !== 'chat') surfaces.closeNav();
-                  }}
-                  onNavigationOpen={surfaces.openNav}
-                  navigationAvailable
-                  logoutPending={logoutPending}
-                  onLogout={() => {
-                    void logout();
-                  }}
-                />
+                {phone ? (
+                  <PhoneShellBar
+                    surface={surface}
+                    conversationId={activeThreadId}
+                    modes={liveModes}
+                    sheet={sheet}
+                    onSheet={setSheet}
+                    onSelect={setSurface}
+                    onMenu={surfaces.openNav}
+                    onAura={() => {
+                      openSide({ kind: 'activity' });
+                    }}
+                    logoutPending={logoutPending}
+                    onLogout={() => {
+                      void logout();
+                    }}
+                  />
+                ) : (
+                  <ShellHeader
+                    activeMode={surface}
+                    modes={liveModes}
+                    onModeSelect={(next) => {
+                      setSurface(next);
+                      if (next !== 'chat') surfaces.closeNav();
+                    }}
+                    onNavigationOpen={surfaces.openNav}
+                    navigationAvailable
+                    logoutPending={logoutPending}
+                    onLogout={() => {
+                      void logout();
+                    }}
+                  />
+                )}
 
                 {/* Chat keeps the resizable conversation rail while the workspace gets the
           remaining row width; runtime readiness is summarized in the header. */}
@@ -458,6 +470,16 @@ export function AppShell() {
                       onClosePanel={closeSide}
                       onOpenBoard={openGovernance}
                       onShowList={showList}
+                      conversationSheet={
+                        phone
+                          ? {
+                              open: sheet === 'conversation',
+                              onClose: () => {
+                                setSheet(null);
+                              },
+                            }
+                          : undefined
+                      }
                     />
                   </main>
                 ) : (
@@ -468,7 +490,7 @@ export function AppShell() {
                 )}
 
                 <BottomDock>
-                  {surface === 'chat' && (
+                  {surface === 'chat' && !phone && (
                     <RuntimeFooter
                       usageState={usageState}
                       conversationId={activeThreadId}
@@ -499,46 +521,14 @@ export function AppShell() {
                   onShowList={showList}
                 />
 
-                {/* Full-screen onboarding wizard overlay (D-04) — a lazy chunk covering the shell when
-          active. It is NOT a surface/mode; an explicit trigger opens it and its own close button
-          (or completion) dismisses it. */}
-                {onboardingOpen ? (
-                  <Suspense
-                    fallback={
-                      <div
-                        role="status"
-                        className="fixed inset-0 z-50 grid place-items-center bg-bg text-sm text-text-muted"
-                      >
-                        {t('onboarding.starting')}
-                      </div>
-                    }
-                  >
-                    <OnboardingWizard
-                      onClose={() => {
-                        setOnboardingOpen(false);
-                      }}
-                    />
-                  </Suspense>
-                ) : null}
-                {firstRun.open ? (
-                  <Suspense
-                    fallback={
-                      <div
-                        role="status"
-                        className="fixed inset-0 z-50 grid place-items-center bg-bg text-sm text-text-muted"
-                      >
-                        {t('onboarding.starting')}
-                      </div>
-                    }
-                  >
-                    <FirstRunSetup
-                      onClose={firstRun.close}
-                      profileRequired={firstRun.status?.required ?? true}
-                      routeRequired={firstRun.status?.routeRequired ?? false}
-                    />
-                  </Suspense>
-                ) : null}
-                {/* 37F plan 15: the conditional-mount idiom above (onboarding/profile wizards) — mounted
+                <ShellOnboarding
+                  wizardOpen={onboardingOpen}
+                  onWizardClose={() => {
+                    setOnboardingOpen(false);
+                  }}
+                  firstRun={firstRun}
+                />
+                {/* 37F plan 15: the conditional-mount idiom of the onboarding overlays — mounted
           only while open, so ShareModal's internal state resets to 'idle' fresh every time
           (D-01: never resumes a stale tier selection or a previous mint's state). */}
                 {shareModalState === 'open' ? (

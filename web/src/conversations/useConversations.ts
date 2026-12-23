@@ -190,8 +190,10 @@ export function useRenameConversation() {
   return useMutation({
     mutationFn: ({ id, title }: RenameVars) =>
       mutate(`/api/conversations/${encodeURIComponent(id)}/rename`, 'POST', { title }),
-    onSuccess: () => {
+    onSuccess: (_, { id }) => {
       void queryClient.invalidateQueries({ queryKey: [CONVERSATIONS_KEY] });
+      // The phone's bar titles the chat from the single row.
+      void queryClient.invalidateQueries({ queryKey: [CONVERSATION_KEY, id], exact: true });
     },
   });
 }

@@ -492,18 +492,18 @@ test.describe('cockpit chat — core-value loop (E2E)', () => {
     await expect(page.getByText('Procedo: ecco il risultato.')).toBeVisible({ timeout: 15000 });
     tokenChunkAssertions += 1;
 
-    // 4) The runtime footer shows non-zero tokens/cost after the turn (CHAT-04).
+    // 4) The runtime footer shows non-zero tokens/cost after the turn (CHAT-04). A phone has no
+    // cost line under the chat.
     const footer = page.getByRole('contentinfo').or(page.locator('footer'));
     const detail = footer.getByTestId('footer-visible-metrics');
-    // A phone shows no cost line; the figures reach its document all the same.
     if (testInfo.project.name.startsWith('mobile')) {
-      await expect(detail).toBeHidden();
+      await expect(detail).toHaveCount(0);
     } else {
       await expect(detail).toBeVisible({ timeout: 15000 });
+      await expect(detail).toContainText('$', { timeout: 15000 });
+      // Non-zero token figure: the per-turn prompt+completion (120+18 or 140+22) is rendered.
+      await expect(detail).toContainText(/1[0-9]{2}/);
     }
-    await expect(detail).toContainText('$', { timeout: 15000 });
-    // Non-zero token figure: the per-turn prompt+completion (120+18 or 140+22) is rendered.
-    await expect(detail).toContainText(/1[0-9]{2}/);
     tokenChunkAssertions += 1;
 
     // COUNTED-ASSERTION GUARD: at least one streamed-token assertion executed, so a 0-token

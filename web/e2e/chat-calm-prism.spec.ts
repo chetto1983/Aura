@@ -258,7 +258,8 @@ test.describe('Calm Prism Chrome contracts', () => {
     baseURL,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'chrome');
-    await page.setViewportSize({ width: 720, height: 500 });
+    // The narrowest window that keeps the desktop's frame: below 48rem it is the phone's.
+    await page.setViewportSize({ width: 768, height: 500 });
     const health = collectBrowserHealth(page, origin(baseURL));
     await openMatrix(page, 'dark');
     await page.emulateMedia({

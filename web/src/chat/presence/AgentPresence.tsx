@@ -57,14 +57,20 @@ export interface AgentPresenceProps {
   /** Both present: the disc is the button that opens the Activity panel. */
   readonly activityActive?: boolean;
   readonly onActivityToggle?: () => void;
-  /** 'panel' sits at the head of the Activity panel, off the controls' grid. */
-  readonly variant?: 'controls' | 'panel';
+  /** 'panel' sits at the head of the Activity panel, off the controls' grid; 'bar' is the
+   *  phone bar's avatar, whose words are heard and not shown. */
+  readonly variant?: 'controls' | 'panel' | 'bar';
+  /** 'bar' only: the button's name, which carries the count, and what it opens. */
+  readonly label?: string;
+  readonly onOpen?: () => void;
 }
 
 export function AgentPresence({
   activityActive,
   onActivityToggle,
   variant = 'controls',
+  label,
+  onOpen,
 }: AgentPresenceProps) {
   const { t } = useTranslation();
   const activity = useChatActivity();
@@ -85,6 +91,30 @@ export function AgentPresence({
   });
 
   const idle = state === 'idle';
+  if (variant === 'bar') {
+    return (
+      <div
+        className="aura-presence"
+        data-state={state}
+        data-variant={variant}
+        data-testid="agent-presence"
+      >
+        <button
+          type="button"
+          aria-label={label}
+          aria-haspopup="dialog"
+          onClick={onOpen}
+          className="aura-presence__disc rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
+        >
+          <AuraLoop state={state} still={still} />
+        </button>
+        <span role="status" className="sr-only">
+          {t(lineKey(state))}
+        </span>
+        {idle ? null : <span aria-hidden="true" className="aura-presence__dot" />}
+      </div>
+    );
+  }
   return (
     <div
       className="aura-presence"
