@@ -17,6 +17,24 @@ describe('responsive shell containers', () => {
     );
   });
 
+  it('takes the cost line off a phone, upright and on its side', () => {
+    const upright = css.slice(css.indexOf('@container aura-shell (max-width: 44rem)'));
+    const onItsSide = css.slice(css.indexOf('@media (max-height: 34rem) and (pointer: coarse)'));
+    expect(upright.slice(0, upright.indexOf('\n}'))).toContain('.shell-runtime-footer');
+    expect(onItsSide.slice(0, onItsSide.indexOf('\n}'))).toContain('.shell-runtime-footer');
+  });
+
+  it('brings the header back a moment after a field is left, so a tap still lands', () => {
+    expect(css).toContain('max-height 0s 0.3s');
+    expect(css).toContain("input:focus:not(\n          [type='checkbox']");
+  });
+
+  it('keeps a field at 16px on a touch screen, against any class', () => {
+    expect(css).toMatch(
+      /@media \(pointer: coarse\) \{\s+:is\(input, textarea, select\):not\(#_\) \{\s+font-size: max\(1rem, 16px\);/,
+    );
+  });
+
   it('styles no page bar', () => {
     expect(css).not.toContain('shell-mode-tabbar');
   });

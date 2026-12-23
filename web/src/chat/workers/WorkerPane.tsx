@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   AssistantRuntimeProvider,
@@ -14,6 +14,7 @@ import {
 import { ToolFallback } from '../ExternalStoreChat_messages';
 import { isTerminalSwarmStatus, statusLabelKey } from '../displays/swarmRow';
 import { MarkdownText } from '../MarkdownText';
+import { ThreadScrollToEnd } from '../ThreadScrollToEnd';
 import { useThreadWorkOpen, WorkOpenContext } from '../workOpen';
 import { WorkParts } from '../WorkParts';
 import { openWorkerStream } from './workerStream';
@@ -260,12 +261,7 @@ export function WorkerPane({ conversationId, childId, onClose }: WorkerPaneProps
                   ) : null}
                   <ThreadPrimitive.Messages>{() => <WorkerMessage />}</ThreadPrimitive.Messages>
                 </ThreadPrimitive.Viewport>
-                <ThreadPrimitive.ScrollToBottom
-                  aria-label={t('swarm.latestActivity')}
-                  className="absolute bottom-3 right-3 grid size-11 place-items-center rounded-full border border-border bg-surface shadow-md disabled:hidden"
-                >
-                  <ArrowDown className="size-4" aria-hidden="true" />
-                </ThreadPrimitive.ScrollToBottom>
+                <ThreadScrollToEnd label={t('swarm.latestActivity')} />
               </ThreadPrimitive.Root>
             </ReadonlyThreadProvider>
           </AssistantRuntimeProvider>

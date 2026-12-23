@@ -2,8 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { collectBrowserHealth } from './support/browserHealth';
 import { CONV_ID, installCalmPrismFixture, openCalmPrism } from './support/calmPrismFixture';
 
-// The operator's report of 2026-10-28: on a 360 px phone, with the telemetry footer open, a
-// plugin-install approval showed its question and its answer field, and nothing below them —
+// The operator's report of 2026-10-28: on a 360 px phone, with the telemetry footer open (the
+// phone shows none since 2026-12-23), a plugin-install approval showed its question and its answer field, and nothing below them —
 // no Answer, no Decline, no composer. Playwright's click() scrolls every ancestor, an
 // overflow-hidden one included, so a spec that clicks would pass where a finger cannot. This
 // one scrolls only what a finger can scroll and acts at the pixel.
@@ -151,8 +151,6 @@ test('a long approval keeps its answer within a finger on a phone', async ({
   const health = healthOf(page, baseURL);
   const resolved = await openOnPhone(page, pluginInstall());
 
-  const footer = page.getByRole('contentinfo');
-  await footer.getByRole('button', { name: 'Show telemetry details' }).click();
   const card = page.locator(`[data-approval-token="${PLUGIN_TOKEN}"]`);
   await expect(card.getByText('broker-analysis-mcp', { exact: false })).toBeVisible({
     timeout: 15_000,

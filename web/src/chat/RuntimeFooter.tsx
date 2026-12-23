@@ -108,7 +108,10 @@ export function RuntimeFooter({
   const ctxPct = contextPercent(usedTokens, window);
 
   return (
-    <footer aria-label={t('footer.runtimeLabel')} className="bg-surface px-3 py-2 sm:px-4">
+    <footer
+      aria-label={t('footer.runtimeLabel')}
+      className="shell-runtime-footer bg-surface px-3 py-2 sm:px-4"
+    >
       <div
         data-testid="footer-visible-metrics"
         className="flex flex-wrap items-center gap-x-6 gap-y-2"

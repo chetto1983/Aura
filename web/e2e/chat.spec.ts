@@ -495,15 +495,15 @@ test.describe('cockpit chat — core-value loop (E2E)', () => {
     // 4) The runtime footer shows non-zero tokens/cost after the turn (CHAT-04).
     const footer = page.getByRole('contentinfo').or(page.locator('footer'));
     const detail = footer.locator('[id^="footer-telemetry-detail-"]');
-    // <sm viewports collapse the full instrument cluster behind a tap-to-expand
-    // disclosure (RuntimeFooter AC-7); expand it on mobile so the detail is visible.
+    // A phone shows no cost line; the figures reach its document all the same.
     if (testInfo.project.name.startsWith('mobile')) {
-      await footer.locator('button[aria-controls^="footer-telemetry-detail-"]').click();
+      await expect(detail).toBeHidden();
+    } else {
+      await expect(detail).toBeVisible({ timeout: 15000 });
     }
-    await expect(detail).toBeVisible({ timeout: 15000 });
-    await expect(detail.getByText('$', { exact: false }).first()).toBeVisible();
+    await expect(detail).toContainText('$', { timeout: 15000 });
     // Non-zero token figure: the per-turn prompt+completion (120+18 or 140+22) is rendered.
-    await expect(detail.getByText(/1[0-9]{2}/).first()).toBeVisible();
+    await expect(detail).toContainText(/1[0-9]{2}/);
     tokenChunkAssertions += 1;
 
     // COUNTED-ASSERTION GUARD: at least one streamed-token assertion executed, so a 0-token

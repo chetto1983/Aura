@@ -44,6 +44,11 @@ vi.mock('@assistant-ui/react', async () => {
   };
 });
 
+// The button needs a real runtime, and has its own test.
+vi.mock('../ThreadScrollToEnd', () => ({
+  ThreadScrollToEnd: () => <button type="button">jump to end</button>,
+}));
+
 function persisted(seq: number): ThreadMessageLike {
   return {
     id: `msg-${String(seq)}`,
@@ -147,6 +152,14 @@ describe('ThreadViewport', () => {
   });
 
   // The card sits 280 below the view: placed, the thread is scrolled there.
+  it('offers no way to the end over a waiting card', () => {
+    const { rerender } = render(viewport(undefined, { leadCard: 'token' }));
+    expect(screen.queryByRole('button', { name: 'jump to end' })).toBeNull();
+
+    rerender(viewport(undefined));
+    expect(screen.getByRole('button', { name: 'jump to end' })).toBeDefined();
+  });
+
   it('leaves a search hit alone, and shows the waiting card once the hit is gone', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,

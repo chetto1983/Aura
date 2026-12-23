@@ -97,6 +97,7 @@ export const resources = {
         },
         presence: chatPresenceEn,
         empty: chatEmptyEn,
+        scrollToEnd: 'Go to the last message',
         liveRun: {
           hint: 'A run is still in progress. Type to redirect it, or tap Stop.',
         },
@@ -332,6 +333,7 @@ export const resources = {
         },
         presence: chatPresenceIt,
         empty: chatEmptyIt,
+        scrollToEnd: 'Vai all’ultimo messaggio',
         liveRun: {
           hint: "Un'esecuzione è ancora in corso. Scrivi per reindirizzarla, oppure premi Ferma.",
         },

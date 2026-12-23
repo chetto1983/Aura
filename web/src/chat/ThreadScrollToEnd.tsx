@@ -1,0 +1,21 @@
+import type { ReactNode } from 'react';
+import { AuiIf, ThreadPrimitive } from '@assistant-ui/react';
+import { ArrowDown } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+
+// The way back to a thread's end: there only while the reader is above it, and never on an empty
+// thread, whose greeting can be taller than a short screen. It sits in the corner of the nearest
+// positioned ancestor, which wraps the thread's scroller.
+export function ThreadScrollToEnd({ label }: { readonly label?: string }): ReactNode {
+  const { t } = useTranslation();
+  return (
+    <AuiIf condition={(s) => !s.thread.isEmpty}>
+      <ThreadPrimitive.ScrollToBottom
+        aria-label={label ?? t('chat.scrollToEnd')}
+        className="absolute bottom-3 right-3 grid size-11 min-h-[44px] min-w-[44px] place-items-center rounded-full border border-border bg-surface shadow-md disabled:hidden"
+      >
+        <ArrowDown className="size-4" aria-hidden="true" />
+      </ThreadPrimitive.ScrollToBottom>
+    </AuiIf>
+  );
+}

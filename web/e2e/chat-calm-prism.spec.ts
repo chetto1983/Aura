@@ -243,15 +243,10 @@ test.describe('Calm Prism Chrome contracts', () => {
     await errorCard.getByRole('button', { name: 'Answer' }).click();
     await expect(errorCard.getByText("Couldn't resume this run", { exact: false })).toBeVisible();
 
-    const footer = page.getByRole('contentinfo');
-    const detail = footer.locator('[id^="footer-telemetry-detail-"]');
+    // A phone has no cost line.
+    const detail = page.locator('[id^="footer-telemetry-detail-"]');
     if (mobile) {
-      await expect(detail).toBeHidden();
-      await expect(footer.getByTestId('footer-disclosure-cue')).toBeVisible();
-      await footer.getByRole('button', { name: 'Show telemetry details' }).click();
-      await expect(detail).toBeVisible();
-      await footer.getByRole('button', { name: 'Hide telemetry details' }).click();
-      await expect(detail).toBeHidden();
+      await expect(page.getByRole('contentinfo')).toBeHidden();
     } else {
       await expect(detail).toBeVisible();
     }

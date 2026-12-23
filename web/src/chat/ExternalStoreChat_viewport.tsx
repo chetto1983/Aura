@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ThreadPrimitive, useAuiEvent, type ThreadMessageLike } from '@assistant-ui/react';
 import type { ThreadOpenAt } from './ExternalStoreChat_props';
 import { messageIdAtSeq } from './messageSeq';
+import { ThreadScrollToEnd } from './ThreadScrollToEnd';
 import { THREAD_ATTRIBUTE, useHeldCard } from './useHeldCard';
 
 /** How long the message a search hit opened stays marked ([data-search-hit], motion.css). */
@@ -79,24 +80,28 @@ export function ThreadViewport({
   }, [pending, historyReady, targetId, openAt]);
 
   return (
-    <ThreadPrimitive.Viewport
-      // A new viewport for every hit: assistant-ui can still owe a jump to the bottom from
-      // an earlier thread (one that never overflowed never settles it), and it takes that
-      // jump on the next content resize whatever autoScroll says. A fresh one owes nothing.
-      key={viewportKey}
-      ref={viewportRef}
-      {...{ [THREAD_ATTRIBUTE]: '' }}
-      className={className}
-      // With a card pending nothing takes the reader to the bottom, so the thread opens, and
-      // stays, at the card (useHeldCard): autoScroll off, because the follow runs on the resize
-      // the card's arrival causes (followGrowth, @assistant-ui/store thread-viewport-auto-scroll),
-      // and no jump on open or on a thread switch. They come back when the card is answered.
-      autoScroll={toBottom}
-      scrollToBottomOnInitialize={toBottom}
-      scrollToBottomOnThreadSwitch={toBottom}
-    >
-      {children}
-    </ThreadPrimitive.Viewport>
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <ThreadPrimitive.Viewport
+        // A new viewport for every hit: assistant-ui can still owe a jump to the bottom from
+        // an earlier thread (one that never overflowed never settles it), and it takes that
+        // jump on the next content resize whatever autoScroll says. A fresh one owes nothing.
+        key={viewportKey}
+        ref={viewportRef}
+        {...{ [THREAD_ATTRIBUTE]: '' }}
+        className={className}
+        // With a card pending nothing takes the reader to the bottom, so the thread opens, and
+        // stays, at the card (useHeldCard): autoScroll off, because the follow runs on the resize
+        // the card's arrival causes (followGrowth, @assistant-ui/store thread-viewport-auto-scroll),
+        // and no jump on open or on a thread switch. They come back when the card is answered.
+        autoScroll={toBottom}
+        scrollToBottomOnInitialize={toBottom}
+        scrollToBottomOnThreadSwitch={toBottom}
+      >
+        {children}
+      </ThreadPrimitive.Viewport>
+      {/* Not while a card waits: the button would lie over the card's answers. */}
+      {leadCard === undefined ? <ThreadScrollToEnd /> : null}
+    </div>
   );
 }
 

@@ -75,8 +75,71 @@
 
   .shell-mode-switcher,
   .shell-side-nav,
-  .shell-header__wide-only {
+  .shell-header__wide-only,
+  .shell-runtime-footer {
     display: none !important;
+  }
+
+  /* The dock still has a child, so its max-md:empty does not take the line away. */
+  .shell-bottom-dock:has(> .shell-runtime-footer) {
+    border-top-width: 0;
+  }
+}
+
+/* A touch screen with little height left is a phone with its keyboard open, or on its side: while
+   a text field is typed in, the header gives its rows to the page. It comes back only after a
+   moment, because a tap elsewhere takes the focus away before its click, and a page that moved in
+   between would lose it. */
+@media (max-height: 34rem) and (pointer: coarse) {
+  /* A phone on its side is wider than 44rem and has no room for the cost line either. */
+  .shell-runtime-footer {
+    display: none;
+  }
+
+  .shell-bottom-dock:has(> .shell-runtime-footer) {
+    border-top-width: 0;
+  }
+
+  .shell-header {
+    max-height: 10rem;
+    transition:
+      max-height 0s 0.3s,
+      min-height 0s 0.3s,
+      padding 0s 0.3s,
+      border-width 0s 0.3s,
+      visibility 0s 0.3s;
+  }
+
+  .aura-shell:has(
+      textarea:focus,
+      input:focus:not(
+          [type='checkbox'],
+          [type='radio'],
+          [type='range'],
+          [type='button'],
+          [type='submit'],
+          [type='reset'],
+          [type='file'],
+          [type='color']
+        )
+    )
+    .shell-header {
+    visibility: hidden;
+    overflow: hidden;
+    min-height: 0;
+    max-height: 0;
+    padding-block: 0;
+    border-width: 0;
+    transition: none;
+  }
+}
+
+/* Under 16px a phone zooms into the field, and the root is 15.5px. Outside every layer, as the
+   `font: inherit` of atmosphere.css that it has to beat. The :not() weighs as an id, so that no
+   class rule, SVAR's `.wx-input` ones included, makes a field small again. */
+@media (pointer: coarse) {
+  :is(input, textarea, select):not(#_) {
+    font-size: max(1rem, 16px);
   }
 }
 
