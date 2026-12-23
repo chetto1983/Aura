@@ -38,10 +38,9 @@ func renderToolResultForPrompt(toolName string, res tools.ToolResult) string {
 	// untrusted wrap it would only ever see the already-HTML-escaped form and
 	// silently no-op (T-52-19). The TRUSTED branch is the one that matters: it
 	// does no escaping of its own, so without this call a forged marker there
-	// would reach history exactly as trusted as a genuine one (T-52-10). A forged <aura_note>
-	// is escaped the same way (research_note.go), and a forged note of the operator's edits is
-	// marked as the tool's (operator_edits.go).
-	scrubbed := scrubOperatorNotes(scrubHostTags(res.Preview))
+	// would reach history exactly as trusted as a genuine one (T-52-10). An <aura_note> tag is
+	// escaped the same way (aura_note.go).
+	scrubbed := scrubHostTags(res.Preview)
 	source, ok := untrustedSource(toolName, res)
 	if !ok {
 		return scrubbed
@@ -95,7 +94,7 @@ var toolOutputFrame = regexp.MustCompile(`(?s)\A<tool_output source="[^"]*` + fr
 // and on a fourth search after it, are left out.
 // Like ShowRecord, its output never goes back to a model.
 func PlainToolOutput(content string) string {
-	content = withoutOperatorNote(withoutResearchNote(content))
+	content = withoutAuraNotes(content)
 	quoted := toolOutputFrame.FindStringSubmatch(content)
 	if quoted == nil {
 		return content

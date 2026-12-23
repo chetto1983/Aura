@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -102,8 +103,8 @@ func TestAMailIsCorrectedInItsCardOverHTTP(t *testing.T) {
 		t.Fatalf("the thread = %.2000s; want the model's own call, its edits, and no note", thread)
 	}
 	reqs := h.client.RecordedRequests()
-	if answers := toolMessages(reqs[len(reqs)-1], "M"); len(answers) != 1 || !strings.HasPrefix(answers[0],
-		"The operator edited your message before approving it. These fields differ from your call:\nsubject = \"Offerta aggiornata\"\n\n<tool_output ") {
+	note := regexp.MustCompile(`\A<aura_note nonce="[0-9a-f]{16}">The operator edited your message before approving it\. These fields differ from your call:\nsubject = "Offerta aggiornata"</aura_note>\n<tool_output `)
+	if answers := toolMessages(reqs[len(reqs)-1], "M"); len(answers) != 1 || !note.MatchString(answers[0]) {
 		t.Fatalf("the model read %q", answers)
 	}
 

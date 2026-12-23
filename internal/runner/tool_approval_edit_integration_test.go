@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -144,9 +145,10 @@ func TestAnEditedAcceptRunsWhatItsCardShows(t *testing.T) {
 	if s := m.status(m.tokens["M"]); s != string(toolapprovals.StatusDone) {
 		t.Fatalf("record = %s, want done: the reservation takes the edited arguments", s)
 	}
-	// The stored turn is what every later round reads: the note first, and for a person the result alone.
+	// The stored turn is what every later round reads: Aura's note first, and for a person the result alone.
 	answers := toolAnswers(t, pool, m.convID, "M")
-	if len(answers) != 1 || !strings.HasPrefix(answers[0], "The operator edited your message before approving it. These fields differ from your call:\nbody = \"Ciao Anna,") ||
+	note := regexp.MustCompile(`\A<aura_note nonce="[0-9a-f]{16}">The operator edited your message before approving it\. These fields differ from your call:\nbody = "Ciao Anna,[^<\n]*"</aura_note>\n<tool_output `)
+	if len(answers) != 1 || !note.MatchString(answers[0]) ||
 		strings.Contains(answers[0], "subject = ") || agent.PlainToolOutput(answers[0]) != "sent" {
 		t.Fatalf("the model reads %q, want the edited body alone before the result", answers)
 	}

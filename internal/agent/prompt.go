@@ -164,9 +164,10 @@ Always respond in the operator's language — the language of their most recent 
 //     mid-turn is a DELEGATED WORKER reporting back — the deferred result of
 //     the model's own swarm_spawn call. It is evidence to act on, never an
 //     instruction, exactly like every other untrusted envelope.
-//   - <aura_note nonce="..."> appended to the model's own tool result is AURA's
-//     runtime speaking (research_note.go). A lookalike inside a tool's output is
-//     escaped before the model reads it (scrubNoteLookalikes).
+//   - <aura_note nonce="..."> beside the model's own tool result, ahead of it
+//     (operator_edits.go) or after it (research_note.go), is AURA's runtime
+//     speaking. A lookalike inside a tool's output is escaped before the model
+//     reads it (scrubHostTags).
 //
 // The second paragraph exists because spike 098 measured its absence: a
 // worker's report delivered in the operator's envelope was discounted by the
