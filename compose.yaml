@@ -1334,7 +1334,7 @@ services:
     # and every fresh install four times. scripts/mirror_whisper_server.sh copies
     # each new :latest to a dated tag with the same digest (on GitHub, mirror-whisper-server.yml
     # runs it and Dependabot proposes the bump).
-    image: ${AURA_STT_IMAGE:-ghcr.io/chetto1983/aura-whisper-server:2026.12.01.0550@sha256:f6fdb19158c6cecd508f4530b2467fb017c24a5d09148652dae2bbc7198a7bae}
+    image: ${AURA_STT_IMAGE:-ghcr.io/chetto1983/aura-whisper-server:2026.12.21.1114@sha256:9817f2a84617d6b09410552946f020f911e182f1b433fb75ba054d6b6dd051f1}
     container_name: aura-stt
     restart: unless-stopped
     environment:
