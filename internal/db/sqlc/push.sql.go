@@ -20,6 +20,50 @@ func (q *Queries) ClaimPushEndpoint(ctx context.Context, endpointHash []byte) er
 	return err
 }
 
+const claimPushNotice = `-- name: ClaimPushNotice :one
+UPDATE aura.push_notices SET due_at = now() + interval '1 minute'
+WHERE id = (
+    SELECT n.id FROM aura.push_notices n
+    WHERE n.due_at <= now() AND n.expires_at > now()
+    ORDER BY n.due_at, n.id
+    LIMIT 1
+    FOR UPDATE SKIP LOCKED
+)
+RETURNING id, identity_id, ref, told, floor(extract(epoch FROM expires_at - now()))::integer AS seconds_left
+`
+
+type ClaimPushNoticeRow struct {
+	ID          pgtype.UUID   `json:"id"`
+	IdentityID  pgtype.UUID   `json:"identity_id"`
+	Ref         pgtype.UUID   `json:"ref"`
+	Told        []pgtype.UUID `json:"told"`
+	SecondsLeft int32         `json:"seconds_left"`
+}
+
+// ClaimPushNotice takes the notice due the longest, for one minute. No transaction stays open while
+// it is sent: another sweep skips the row, and a sweep that died leaves it due again.
+func (q *Queries) ClaimPushNotice(ctx context.Context) (ClaimPushNoticeRow, error) {
+	row := q.db.QueryRow(ctx, claimPushNotice)
+	var i ClaimPushNoticeRow
+	err := row.Scan(
+		&i.ID,
+		&i.IdentityID,
+		&i.Ref,
+		&i.Told,
+		&i.SecondsLeft,
+	)
+	return i, err
+}
+
+const deleteExpiredPushNotices = `-- name: DeleteExpiredPushNotices :exec
+DELETE FROM aura.push_notices WHERE expires_at <= now()
+`
+
+func (q *Queries) DeleteExpiredPushNotices(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteExpiredPushNotices)
+	return err
+}
+
 const deletePushDevice = `-- name: DeletePushDevice :exec
 DELETE FROM aura.push_devices WHERE identity_id = $1 AND device_id = $2
 `
@@ -51,6 +95,30 @@ func (q *Queries) DeletePushDeviceTwin(ctx context.Context, arg DeletePushDevice
 	return err
 }
 
+const deletePushEndpoint = `-- name: DeletePushEndpoint :exec
+DELETE FROM aura.push_devices WHERE identity_id = $1 AND endpoint_hash = $2
+`
+
+type DeletePushEndpointParams struct {
+	IdentityID   pgtype.UUID `json:"identity_id"`
+	EndpointHash []byte      `json:"endpoint_hash"`
+}
+
+// By its endpoint, not its id: the browser may have saved a new subscription under the same id since.
+func (q *Queries) DeletePushEndpoint(ctx context.Context, arg DeletePushEndpointParams) error {
+	_, err := q.db.Exec(ctx, deletePushEndpoint, arg.IdentityID, arg.EndpointHash)
+	return err
+}
+
+const deletePushNotice = `-- name: DeletePushNotice :exec
+DELETE FROM aura.push_notices WHERE id = $1
+`
+
+func (q *Queries) DeletePushNotice(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deletePushNotice, id)
+	return err
+}
+
 const getPushKeys = `-- name: GetPushKeys :one
 SELECT public_key, private_key_enc FROM aura.push_keys
 `
@@ -65,6 +133,22 @@ func (q *Queries) GetPushKeys(ctx context.Context) (GetPushKeysRow, error) {
 	var i GetPushKeysRow
 	err := row.Scan(&i.PublicKey, &i.PrivateKeyEnc)
 	return i, err
+}
+
+const holdPushNotice = `-- name: HoldPushNotice :exec
+UPDATE aura.push_notices SET due_at = LEAST(now() + interval '5 minutes', $1::timestamptz)
+WHERE id = $2
+`
+
+type HoldPushNoticeParams struct {
+	QuietUntil pgtype.Timestamptz `json:"quiet_until"`
+	ID         pgtype.UUID        `json:"id"`
+}
+
+// HoldPushNotice looks again within 5 minutes, so a window that changed meanwhile counts.
+func (q *Queries) HoldPushNotice(ctx context.Context, arg HoldPushNoticeParams) error {
+	_, err := q.db.Exec(ctx, holdPushNotice, arg.QuietUntil, arg.ID)
+	return err
 }
 
 const insertPushKeysIfAbsent = `-- name: InsertPushKeysIfAbsent :exec
@@ -122,6 +206,34 @@ func (q *Queries) ListPushDevices(ctx context.Context, identityID pgtype.UUID) (
 	return items, nil
 }
 
+const markPushNoticeTold = `-- name: MarkPushNoticeTold :exec
+UPDATE aura.push_notices SET told = array_append(told, $1::uuid) WHERE id = $2
+`
+
+type MarkPushNoticeToldParams struct {
+	DeviceID pgtype.UUID `json:"device_id"`
+	ID       pgtype.UUID `json:"id"`
+}
+
+func (q *Queries) MarkPushNoticeTold(ctx context.Context, arg MarkPushNoticeToldParams) error {
+	_, err := q.db.Exec(ctx, markPushNoticeTold, arg.DeviceID, arg.ID)
+	return err
+}
+
+const queuePushNotice = `-- name: QueuePushNotice :exec
+INSERT INTO aura.push_notices (identity_id, kind, ref, due_at, expires_at)
+SELECT p.identity_id, 'waiting', p.token, now() + interval '20 seconds', now() + interval '24 hours'
+FROM aura.paused_states p
+WHERE p.token = $1
+  AND EXISTS (SELECT 1 FROM aura.push_devices d WHERE d.identity_id = p.identity_id)
+`
+
+// QueuePushNotice runs in the transaction that wrote the pause. A person with no device gets no row.
+func (q *Queries) QueuePushNotice(ctx context.Context, pauseToken pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, queuePushNotice, pauseToken)
+	return err
+}
+
 const replacePushKeys = `-- name: ReplacePushKeys :exec
 UPDATE aura.push_keys SET public_key = $1, private_key_enc = $2
 WHERE public_key = $3
@@ -136,6 +248,19 @@ type ReplacePushKeysParams struct {
 // ReplacePushKeys names the pair it replaces, so of two that find it unreadable only one wins.
 func (q *Queries) ReplacePushKeys(ctx context.Context, arg ReplacePushKeysParams) error {
 	_, err := q.db.Exec(ctx, replacePushKeys, arg.PublicKey, arg.PrivateKeyEnc, arg.ReplacedPublicKey)
+	return err
+}
+
+const retryPushNotice = `-- name: RetryPushNotice :exec
+UPDATE aura.push_notices
+SET due_at = now() + LEAST(interval '30 seconds' * power(2, LEAST(attempts, 4)), interval '5 minutes'),
+    attempts = attempts + 1
+WHERE id = $1
+`
+
+// RetryPushNotice waits 30 seconds, then 1, 2 and 4 minutes, then 5 each time.
+func (q *Queries) RetryPushNotice(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, retryPushNotice, id)
 	return err
 }
 

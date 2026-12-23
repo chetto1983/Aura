@@ -169,6 +169,7 @@ func runServe(args []string) {
 	env.approvalExpirySweeper.Start(ctx)
 	env.messageDraftRecovery.SweepNow(ctx)
 	env.messageDraftRecovery.Start(ctx)
+	env.pushNotices.Start(lifecycleCtx)
 	env.steerQueueSweeper.SweepNow(ctx)
 	env.steerQueueSweeper.Start(ctx)
 	env.assetProcessingWorker.Start(ctx)
@@ -539,6 +540,7 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 		sweeper:                   sweeper,
 		approvalExpirySweeper:     approvalExpirySweeper,
 		messageDraftRecovery:      newMessageDraftRecoverySweeper(messagedrafts.NewStore(chat.pool), chat.identity),
+		pushNotices:               newPushNotices(chat),
 		consentUpgrade:            newConsentUpgradePass(chat, store, dispatch),
 		steerQueueSweeper:         steerQueueSweeper,
 		assetProcessingWorker:     assetProcessingWorker,

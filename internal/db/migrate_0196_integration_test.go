@@ -14,9 +14,7 @@ func TestMigrate0196AddsPushDevicesAndReverts(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	admin, migrateURL, appURL := fresh0093Database(t, ctx, "aura_migrate0196_push_devices")
-	if _, err := Migrate(ctx, migrateURL); err != nil {
-		t.Fatal(err)
-	}
+	migrateToVersion(t, ctx, migrateURL, admin, 196)
 	app, err := Open(ctx, &Config{URL: appURL})
 	if err != nil {
 		t.Fatal(err)

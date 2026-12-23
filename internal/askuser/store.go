@@ -146,8 +146,20 @@ func (s *Store) InsertTx(ctx context.Context, q *sqlc.Queries, p InsertParams) e
 	if err != nil {
 		return err
 	}
-	if err := q.InsertPausedState(ctx, arg); err != nil {
+	if err := writePause(ctx, q, arg); err != nil {
 		return fmt.Errorf("insert paused state %s: %w", p.Token, err)
+	}
+	return nil
+}
+
+// writePause writes the pause and the notice that tells the person's devices of it. They stand or
+// fall together: a statement that fails has already ended the caller's transaction.
+func writePause(ctx context.Context, q *sqlc.Queries, arg sqlc.InsertPausedStateParams) error {
+	if err := q.InsertPausedState(ctx, arg); err != nil {
+		return err
+	}
+	if err := q.QueuePushNotice(ctx, arg.Token); err != nil {
+		return fmt.Errorf("queue its notice: %w", err)
 	}
 	return nil
 }
@@ -204,7 +216,7 @@ func (s *Store) Insert(ctx context.Context, p InsertParams) error {
 		return err
 	}
 	if err := s.scoped(ctx, func(q *sqlc.Queries) error {
-		return q.InsertPausedState(ctx, arg)
+		return writePause(ctx, q, arg)
 	}); err != nil {
 		return fmt.Errorf("insert paused state %s: %w", p.Token, err)
 	}

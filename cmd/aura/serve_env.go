@@ -64,6 +64,10 @@ type serveEnv struct {
 	// messageDraftRecovery closes the message drafts nobody reopens: reviews past their expiry and
 	// dispatches past the cutoff, per identity, at boot and every minute.
 	messageDraftRecovery *conversations.Sweeper
+	// pushNotices tells people's devices what waits for them; nil without a database or the secret
+	// that seals a device. runServe Starts it on the lifecycle ctx, so a push service that hangs
+	// does not hold the drain, which Stops it.
+	pushNotices *conversations.Sweeper
 	// consentUpgrade finishes migration 0166: it closes the creation pauses of the agent_jobs
 	// 0166 cancelled and tells the operator about each task 0166 paused. runServe runs it at
 	// every start, after the channels start; after the first it finds nothing to do. Stopped in

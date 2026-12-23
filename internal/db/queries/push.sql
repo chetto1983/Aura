@@ -37,3 +37,49 @@ DELETE FROM aura.push_devices WHERE identity_id = $1 AND device_id = $2;
 SELECT device_id, endpoint_enc, p256dh, auth_enc, origin FROM aura.push_devices
 WHERE identity_id = $1
 ORDER BY created_at, device_id;
+
+-- By its endpoint, not its id: the browser may have saved a new subscription under the same id since.
+-- name: DeletePushEndpoint :exec
+DELETE FROM aura.push_devices WHERE identity_id = $1 AND endpoint_hash = $2;
+
+-- QueuePushNotice runs in the transaction that wrote the pause. A person with no device gets no row.
+-- name: QueuePushNotice :exec
+INSERT INTO aura.push_notices (identity_id, kind, ref, due_at, expires_at)
+SELECT p.identity_id, 'waiting', p.token, now() + interval '20 seconds', now() + interval '24 hours'
+FROM aura.paused_states p
+WHERE p.token = sqlc.arg(pause_token)
+  AND EXISTS (SELECT 1 FROM aura.push_devices d WHERE d.identity_id = p.identity_id);
+
+-- name: DeleteExpiredPushNotices :exec
+DELETE FROM aura.push_notices WHERE expires_at <= now();
+
+-- ClaimPushNotice takes the notice due the longest, for one minute. No transaction stays open while
+-- it is sent: another sweep skips the row, and a sweep that died leaves it due again.
+-- name: ClaimPushNotice :one
+UPDATE aura.push_notices SET due_at = now() + interval '1 minute'
+WHERE id = (
+    SELECT n.id FROM aura.push_notices n
+    WHERE n.due_at <= now() AND n.expires_at > now()
+    ORDER BY n.due_at, n.id
+    LIMIT 1
+    FOR UPDATE SKIP LOCKED
+)
+RETURNING id, identity_id, ref, told, floor(extract(epoch FROM expires_at - now()))::integer AS seconds_left;
+
+-- name: MarkPushNoticeTold :exec
+UPDATE aura.push_notices SET told = array_append(told, sqlc.arg(device_id)::uuid) WHERE id = sqlc.arg(id);
+
+-- HoldPushNotice looks again within 5 minutes, so a window that changed meanwhile counts.
+-- name: HoldPushNotice :exec
+UPDATE aura.push_notices SET due_at = LEAST(now() + interval '5 minutes', sqlc.arg(quiet_until)::timestamptz)
+WHERE id = sqlc.arg(id);
+
+-- RetryPushNotice waits 30 seconds, then 1, 2 and 4 minutes, then 5 each time.
+-- name: RetryPushNotice :exec
+UPDATE aura.push_notices
+SET due_at = now() + LEAST(interval '30 seconds' * power(2, LEAST(attempts, 4)), interval '5 minutes'),
+    attempts = attempts + 1
+WHERE id = $1;
+
+-- name: DeletePushNotice :exec
+DELETE FROM aura.push_notices WHERE id = $1;

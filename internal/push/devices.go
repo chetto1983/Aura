@@ -130,6 +130,18 @@ func (s *Store) Remove(ctx context.Context, identityID, deviceID string) error {
 	return nil
 }
 
+// forget removes a device its push service no longer knows, unless the browser renewed it meanwhile.
+func (s *Store) forget(ctx context.Context, person pgtype.UUID, d Device) error {
+	hash := sha256.Sum256([]byte(d.Endpoint))
+	err := db.WithIdentityTx(ctx, s.pool, person.String(), func(q *sqlc.Queries) error {
+		return q.DeletePushEndpoint(ctx, sqlc.DeletePushEndpointParams{IdentityID: person, EndpointHash: hash[:]})
+	})
+	if err != nil {
+		return fmt.Errorf("push: remove a device that is gone: %w", err)
+	}
+	return nil
+}
+
 // Devices lists the person's devices, the oldest first. One sealed under an earlier
 // AURA_AUTHULA_SECRET is left out: it subscribes again when its cockpit next starts.
 func (s *Store) Devices(ctx context.Context, identityID string) ([]Device, error) {

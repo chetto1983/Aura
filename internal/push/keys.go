@@ -1,6 +1,7 @@
 // Package push tells a person's devices something with the cockpit closed, over Web Push
 // (docs/superpowers/specs/2026-12-23-push-notifications-design.md): the install's key pair, the
-// browsers that turned the notifications on, and one message to one of them.
+// browsers that turned the notifications on, one message to one of them, and the sweep that tells
+// them what waits for their person.
 //
 // Nothing here names a device's endpoint, its keys or a notice's words in an error or a log line: a
 // line names the push service's host and its answer.

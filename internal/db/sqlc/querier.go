@@ -95,6 +95,9 @@ type Querier interface {
 	ClaimMediaJobDelivery(ctx context.Context, arg ClaimMediaJobDeliveryParams) (AuraMediaJob, error)
 	ClaimMessageDraftSend(ctx context.Context, arg ClaimMessageDraftSendParams) (AuraMessageDrafts, error)
 	ClaimPushEndpoint(ctx context.Context, endpointHash []byte) error
+	// ClaimPushNotice takes the notice due the longest, for one minute. No transaction stays open while
+	// it is sent: another sweep skips the row, and a sweep that died leaves it due again.
+	ClaimPushNotice(ctx context.Context) (ClaimPushNoticeRow, error)
 	ClaimRetentionItems(ctx context.Context, arg ClaimRetentionItemsParams) ([]AuraRetentionOperationItems, error)
 	// The fire-time claim: an approved draft whose time has come and whose review still stands.
 	// It is the one-send boundary of a scheduled message (approved -> dispatching).
@@ -194,6 +197,7 @@ type Querier interface {
 	DeleteConversationForIdentity(ctx context.Context, arg DeleteConversationForIdentityParams) (int64, error)
 	DeleteConversationForIdentityIfReservation(ctx context.Context, arg DeleteConversationForIdentityIfReservationParams) (int64, error)
 	DeleteConversationsForIdentityPurge(ctx context.Context, identityID pgtype.UUID) (int64, error)
+	DeleteExpiredPushNotices(ctx context.Context) error
 	DeleteExpiredTelegramSetupPending(ctx context.Context, cutoff pgtype.Timestamptz) (int64, error)
 	DeleteExpiredVerificationEvents(ctx context.Context, createdAt pgtype.Timestamptz) error
 	// Retention, mirroring the original's two-branch prune: state that was edited before
@@ -213,6 +217,9 @@ type Querier interface {
 	DeletePushDevice(ctx context.Context, arg DeletePushDeviceParams) error
 	// The same browser under a new id, as after its storage was cleared.
 	DeletePushDeviceTwin(ctx context.Context, arg DeletePushDeviceTwinParams) error
+	// By its endpoint, not its id: the browser may have saved a new subscription under the same id since.
+	DeletePushEndpoint(ctx context.Context, arg DeletePushEndpointParams) error
+	DeletePushNotice(ctx context.Context, id pgtype.UUID) error
 	DeleteSetting(ctx context.Context, key string) error
 	// A one-shot task is finished once it fired (it keeps status 'active' with its next fire
 	// cleared) or was cancelled. Once nothing is left for it to do -- no run still running, no
@@ -384,6 +391,8 @@ type Querier interface {
 	HasGatewayApprovalGrant(ctx context.Context, arg HasGatewayApprovalGrantParams) (bool, error)
 	HasToolResultAfterSeq(ctx context.Context, arg HasToolResultAfterSeqParams) (bool, error)
 	HeartbeatIngestionJob(ctx context.Context, arg HeartbeatIngestionJobParams) (AuraIngestionJobs, error)
+	// HoldPushNotice looks again within 5 minutes, so a window that changed meanwhile counts.
+	HoldPushNotice(ctx context.Context, arg HoldPushNoticeParams) error
 	// Holds the conversation's queued rows behind an open parked turn: a NULL expires_at never
 	// expires (the sweep skips it, Drain and the nudge queries read it as live), so a steer
 	// waits for the turn to close instead of lapsing while the operator decides. A worker's row
@@ -785,6 +794,7 @@ type Querier interface {
 	// per-token loop (internal/askuser/store.go) call this SAME query — there is one fenced
 	// predicate to drift, not two independently-written ones.
 	MarkPausedStateResumedFenced(ctx context.Context, arg MarkPausedStateResumedFencedParams) (int64, error)
+	MarkPushNoticeTold(ctx context.Context, arg MarkPushNoticeToldParams) error
 	// WHERE ... AND expired_at IS NULL is the idempotency gate: a second sweep pass over an
 	// already-expired row affects 0 rows rather than re-writing a duplicate conversation
 	// trace (D-07's "the sweep is idempotent").
@@ -842,6 +852,8 @@ type Querier interface {
 	// cheap owner-only probe (conversationOwner) only when execrows is 0 -- never a second
 	// round trip on the (overwhelmingly common) success path.
 	PushSteerRow(ctx context.Context, arg PushSteerRowParams) (int64, error)
+	// QueuePushNotice runs in the transaction that wrote the pause. A person with no device gets no row.
+	QueuePushNotice(ctx context.Context, pauseToken pgtype.UUID) error
 	// A library upload onto a name the library already holds replaces that file: the key is the
 	// name's (libraryObjectID), so the row holding it goes back to presigned with the new upload's
 	// name, type and declared size, and finalize checks the new bytes against the new declaration.
@@ -923,6 +935,8 @@ type Querier interface {
 	// finalize or a retry moved on meanwhile is left alone.
 	RetireIdleAssets(ctx context.Context, arg RetireIdleAssetsParams) error
 	RetryIngestionJob(ctx context.Context, arg RetryIngestionJobParams) (RetryIngestionJobRow, error)
+	// RetryPushNotice waits 30 seconds, then 1, 2 and 4 minutes, then 5 each time.
+	RetryPushNotice(ctx context.Context, id pgtype.UUID) error
 	RetryRetentionItem(ctx context.Context, arg RetryRetentionItemParams) (int64, error)
 	RevokeCapability(ctx context.Context, arg RevokeCapabilityParams) error
 	RevokeGatewayApprovalGrant(ctx context.Context, arg RevokeGatewayApprovalGrantParams) (int64, error)

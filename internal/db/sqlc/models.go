@@ -738,6 +738,17 @@ type AuraPushKeys struct {
 	PrivateKeyEnc []byte `json:"private_key_enc"`
 }
 
+type AuraPushNotices struct {
+	ID         pgtype.UUID        `json:"id"`
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	Kind       string             `json:"kind"`
+	Ref        pgtype.UUID        `json:"ref"`
+	DueAt      pgtype.Timestamptz `json:"due_at"`
+	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
+	Attempts   int32              `json:"attempts"`
+	Told       []pgtype.UUID      `json:"told"`
+}
+
 // Generic resource ACL (migration 0118, amendment #214), shaped on LibreChat's aclEntry: principal_type x resource_type x perm_bits, one table for every shareable resource. This slice writes only resource_type='skill' and principal_type in (identity, public); 'group' is admitted by the enum and deliberately not built. resource_id carries no foreign key on purpose -- the two AFTER DELETE triggers keep it free of orphans without pinning the column to one table.
 type AuraResourceAcl struct {
 	ResourceType  string             `json:"resource_type"`
