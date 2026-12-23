@@ -69,13 +69,14 @@ Image `aura:lab-5409afc75` (master, 0192 applied, `aura-migrate` exit 0), Gofer 
 | Send `[aura-misura] attesa 2` and `attesa 3` to the operator's Microsoft address, `attesa 4` to an address on `example.com` | One card holding the three sends, each approved once |
 | "Segui tutte e tre. Per attesa 2 e attesa 3 avvisami se nessuno risponde entro le 17:31 di oggi, per attesa 4 il termine normale." | Three follow-ups with the right deadlines. Aura said that answers from the person's own addresses do not count, and that the third deadline falls on Christmas Day |
 | The mail server's answer to `attesa 4` | Three minutes after the send, on Telegram: «[aura-misura] attesa 4»: non risulta consegnata. with "Continua a seguirla" |
-| "Continua a seguirla" | Toast "La seguo ancora"; open again with its deadline, and the same report was not told again by the next six sweeps |
+| "Continua a seguirla" | Toast "La seguo ancora"; open again with its deadline, and the same report was not told again by the next five sweeps |
 | The deadline of 17:31 | The host went off at about 17:30 with no sweep in between. Back on at 8:33 the next day, the sweeps of 8:39, 8:44, 8:49 and 8:55 told nothing; the one of 9:00:58 told both on Telegram, numbered, with two buttons each |
 | "2 · Rimandami tra 3 giorni" | Open again, deadline Monday 28 December at 9:01 (three working days) |
 | The same button again | Toast "Non più disponibile", nothing changed |
 | "1 · Non serve più" | Toast "Non la seguo più"; dropped |
 
-The sweeps took between 0.07 and 0.22 seconds with three rows on one account.
+The sweeps took between 0.07 and 0.22 seconds with three rows on one account, but for the one of 8:44:
+7.25 seconds, while the host was building in WSL and starting Docker. Its cause was not looked into.
 
 Cards answered by the agent, all raised by this run: the three sends, once each.
 
