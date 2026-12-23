@@ -103,12 +103,16 @@ func (g *Gateway) Decide(ctx context.Context, spec tools.Spec, rawArgs json.RawM
 		}
 	}
 	operationVerdict, proceed := g.beginOperation(ctx, spec, rawArgs, key, tier)
-	if !proceed {
-		return operationVerdict, nil
+	verdict := operationVerdict
+	if proceed {
+		verdict = g.reserve(ctx, spec, rawArgs, key, tier, n.operatorID, n.scope, n.policy)
+		verdict.OperationDecision = operationVerdict.OperationDecision
+		verdict.OperationClaimToken = operationVerdict.OperationClaimToken
 	}
-	verdict := g.reserve(ctx, spec, rawArgs, key, tier, n.operatorID, n.scope, n.policy)
-	verdict.OperationDecision = operationVerdict.OperationDecision
-	verdict.OperationClaimToken = operationVerdict.OperationClaimToken
+	if verdict.Replay != nil && MessageFields(spec, rawArgs) != nil {
+		// The earlier send's result would read as a second message that went out.
+		return g.refuseMessage(ctx, spec, rawArgs, key, RefusalSentAlready, sentAlreadyReason), nil
+	}
 	return verdict, nil
 }
 

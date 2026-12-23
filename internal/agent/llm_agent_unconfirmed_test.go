@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"io"
@@ -10,6 +11,10 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/gateway"
+	"github.com/chetto1983/aura/internal/idempotency"
+	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
@@ -53,6 +58,43 @@ func TestAMessageThatMayHaveGoneOut(t *testing.T) {
 				t.Errorf("sent %d times, want once", len(c.mail.ran))
 			}
 		})
+	}
+}
+
+// Two identical messages approved together leave once, and the second does not read as sent.
+func TestTheSameMessageApprovedTwice(t *testing.T) {
+	const args = `{"to":"anna@example.com","subject":"Offerta","body":"Ciao"}`
+	mail := &mailTool{spec: fixtureSpec("mail__send_message", true), log: &execLog{}, res: tools.ToolResult{Preview: "sent"}}
+	mail.spec.Destructive = true
+	declareMail(&mail.spec)
+	calls := make([]llm.ToolCall, 2)
+	for i, id := range []string{"M1", "M2"} {
+		calls[i] = toolCall(id, "mail__send_message", args)
+	}
+	f := newPreludeFixture(t, preludeOptions{
+		history: parkedHistory(calls), registry: func(r *tools.Registry, _ *execLog) { r.Register(mail) },
+		approved: []tools.ApprovedCall{approvedCall("M1", "mail__send_message", args), approvedCall("M2", "mail__send_message", args)},
+	})
+	f.agent.gateway.SetOperationRegistry(&replayingOperationRegistry{})
+	ctx, err := idempotency.WithOperation(personCtx(), idempotency.Operation{
+		Key:         idempotency.OperationKey{IdentityID: identityctx.IdentityID(personCtx()), Scope: idempotency.ScopeHTTPMutation, Key: "run"},
+		Fingerprint: sha256.Sum256([]byte("run")), ClaimToken: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ends := map[string]*ToolInvocation{}
+	for _, ev := range f.run(t, ctx) {
+		if ti := ev.Actions.ToolInvocation; ti != nil && ti.Event == ToolInvocationEnd {
+			ends[ti.ToolCallID] = ti
+		}
+	}
+	if first := ends["M1"]; first == nil || first.Status != "ok" || first.ResultPreview != "sent" || len(mail.ran) != 1 {
+		t.Fatalf("the first = %+v after %d sends, want it sent once", first, len(mail.ran))
+	}
+	if second := ends["M2"]; second == nil || !second.Refused || second.RefusalCode != gateway.RefusalSentAlready ||
+		!strings.Contains(second.HistoryContent, "not sent twice") {
+		t.Fatalf("the second = %+v, want it refused as sent already", second)
 	}
 }
 

@@ -63,6 +63,7 @@ const (
 		"It needs an update: tell the person; do not retry"
 	unconfirmedSendReason = "an earlier message to this recipient may have gone out and nothing confirmed it, so this one was not sent. " +
 		"Tell the person; send again only if they ask for it"
+	sentAlreadyReason = "this very message had just gone out, so it was not sent twice"
 )
 
 // decideReviewedMessage lets a claimed draft through if this is exactly the send it was claimed for.

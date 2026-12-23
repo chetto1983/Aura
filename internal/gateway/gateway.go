@@ -112,6 +112,7 @@ const (
 	RefusalNotParked       = "approval_not_parked"
 	RefusalMessageReview   = "message_review"
 	RefusalUnconfirmedSend = "unconfirmed_send"
+	RefusalSentAlready     = "sent_already"
 	RefusalOutsideConsent  = "outside_consent"
 	RefusalRecipient       = "recipient"
 )
