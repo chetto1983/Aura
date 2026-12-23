@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/chetto1983/aura/internal/dbtest/pgtest"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
+	"github.com/chetto1983/aura/internal/messagedrafts"
 	"github.com/chetto1983/aura/internal/push"
 	"github.com/chetto1983/aura/internal/runner"
 	"github.com/chetto1983/aura/internal/toolapprovals"
@@ -30,19 +32,31 @@ func TestWaitingPausesReadsTheParkedCall(t *testing.T) {
 	pauses, cards := askuser.NewWithPauseTTL(pool, 3600), toolapprovals.NewStore(pool)
 	committer := runner.NewPoolResumeCommitter(pool, conv, pauses)
 	committer.SetToolApprovals(cards)
-	reader := waitingPauses{pauses: pauses, cards: cards}
+	drafts := messagedrafts.NewStore(pool)
+	reader := waitingPauses{pauses: pauses, pauseTTL: time.Hour, cards: cards, drafts: drafts}
 
 	convID := uuid.NewString()
 	if _, err := conv.Create(ctx, conversations.CreateParams{ID: convID, IdentityID: anna, Model: "test", Metadata: []byte(`{}`)}); err != nil {
 		t.Fatal(err)
 	}
-	card, question := uuid.NewString(), uuid.NewString()
-	err := committer.CommitPause(ctx,
+	draft, err := drafts.Create(ctx, messagedrafts.DraftInput{
+		IdentityID: anna, ConversationID: convID, ToolCallID: "c", RegisteredToolName: "whatsapp__send_message",
+		Target:       messagedrafts.Target{Recipe: "recipe:whatsapp", Tool: "send_message"},
+		OriginalArgs: json.RawMessage(`{"recipient":"+390000000000","message":"Titolo segreto"}`),
+		ExpiresAt:    time.Now().Add(30 * time.Minute),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	card, question, review := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	written := time.Now()
+	err = committer.CommitPause(ctx,
 		conversations.AppendTurnParams{ConversationID: convID, Role: llm.RoleAssistant, ToolCalls: json.RawMessage(
-			`[{"id":"a","type":"function","function":{"name":"mail__send","arguments":"{}"}},{"id":"b","type":"function","function":{"name":"ask_user","arguments":"{}"}}]`)},
+			`[{"id":"a","type":"function","function":{"name":"mail__send","arguments":"{}"}},{"id":"b","type":"function","function":{"name":"ask_user","arguments":"{}"}},{"id":"c","type":"function","function":{"name":"whatsapp__send_message","arguments":"{}"}}]`)},
 		[]askuser.InsertParams{
 			{Token: card, ConversationID: convID, Kind: "approval", Question: "Send?", ToolCallID: "a", ResumeContext: json.RawMessage(`{"type":"tool_approval"}`)},
 			{Token: question, ConversationID: convID, Kind: "clarification", Question: "Which?", ToolCallID: "b"},
+			{Token: review, ConversationID: convID, Kind: "approval", Question: "Review", ToolCallID: "c", ResumeContext: json.RawMessage(`{"type":"message_draft","draft_id":"` + draft.ID + `"}`)},
 		},
 		[]toolapprovals.Input{{
 			IdentityID: anna, ConversationID: convID, PauseToken: card, ToolCallID: "a", ToolName: "mail__send",
@@ -52,22 +66,34 @@ func TestWaitingPausesReadsTheParkedCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reads := func(person, token string, want push.Waiting) {
+	// closesIn is counted from the moment the pauses were written; the clocks may differ a little.
+	reads := func(person, token string, want push.Waiting, closesIn time.Duration) {
 		t.Helper()
-		if got, err := reader.Waiting(t.Context(), person, token); err != nil || got != want {
+		got, err := reader.Waiting(t.Context(), person, token)
+		if off := got.Closes.Sub(written.Add(closesIn)); got.Open && off.Abs() > 5*time.Second {
+			t.Errorf("closes %s off %s after it was written", off, closesIn)
+		}
+		got.Closes = time.Time{}
+		if err != nil || got != want {
 			t.Errorf("reads %+v, %v; want %+v", got, err, want)
 		}
 	}
-	reads(anna, card, push.Waiting{Open: true, ConversationID: convID, Kind: push.WaitingApproval, Title: "Send a message"})
-	reads(anna, question, push.Waiting{Open: true, ConversationID: convID})
-	reads(bruno, card, push.Waiting{})
+	reads(anna, card, push.Waiting{Open: true, ConversationID: convID, Kind: push.WaitingApproval, Title: "Send a message"}, time.Hour)
+	reads(anna, question, push.Waiting{Open: true, ConversationID: convID}, time.Hour)
+	reads(anna, review, push.Waiting{Open: true, ConversationID: convID, Kind: push.WaitingDraft}, 30*time.Minute)
+	reads(bruno, card, push.Waiting{}, 0)
+
+	if _, err := drafts.Decline(ctx, anna, draft.ID); err != nil {
+		t.Fatal(err)
+	}
+	reads(anna, review, push.Waiting{}, 0)
 
 	if err := pauses.MarkResumed(ctx, question, askuser.ResumeAnswer{Action: askuser.ActionAccept, Content: "sì"}); err != nil {
 		t.Fatal(err)
 	}
-	reads(anna, question, push.Waiting{})
+	reads(anna, question, push.Waiting{}, 0)
 	if err := conv.Delete(ctx, convID); err != nil {
 		t.Fatal(err)
 	}
-	reads(anna, card, push.Waiting{})
+	reads(anna, card, push.Waiting{}, 0)
 }

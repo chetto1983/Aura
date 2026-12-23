@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/askuser"
@@ -15,39 +16,45 @@ import (
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
-// pushStore is what the cockpit's notification switch writes to. Without a database, or without the
-// secret that seals it, it is absent: the routes answer 503 and the switch is not drawn.
-func pushStore(chat *chatEnv) (*push.Store, bool) {
+// pushStore is what the cockpit's notification switch writes to and the notices are sent from.
+// Without a database, or without the secret that seals it, it is nil: the routes answer 503, the
+// switch is not drawn and nothing is sent.
+func pushStore(chat *chatEnv) *push.Store {
 	if chat.pool == nil || chat.cfg == nil {
-		return nil, false
+		return nil
 	}
 	store, err := push.New(chat.pool, chat.cfg.AuthulaSecret)
 	if err != nil {
 		slog.Warn("push notifications unavailable", "err", err)
-		return nil, false
+		return nil
 	}
-	return store, true
+	return store
 }
 
 // newPushNotices tells people's devices what waits for them; nil where no device can be kept.
-func newPushNotices(chat *chatEnv) *conversations.Sweeper {
-	store, ok := pushStore(chat)
-	if !ok {
+func newPushNotices(chat *chatEnv, devices *push.Store) *conversations.Sweeper {
+	if devices == nil {
 		return nil
 	}
-	return store.NewSweeper(waitingPauses{
-		pauses: chat.pause, cards: toolapprovals.NewStore(chat.pool),
+	return devices.NewSweeper(waitingPauses{
+		pauses: chat.pause, pauseTTL: time.Duration(chat.cfg.AskUser.PauseTTLSec) * time.Second,
+		cards: toolapprovals.NewStore(chat.pool), drafts: messagedrafts.NewStore(chat.pool),
 	}, quietHoursEnd(chat))
 }
 
 // waitingPauses reads a pause for the notice about it: whether it can still be answered, by the
-// store the resume reads it through, and what it asks.
+// store the resume reads it through, until when, and what it asks. pauseTTL is that store's own, 0
+// when its pauses do not expire.
 type waitingPauses struct {
 	pauses interface {
 		GetByToken(ctx context.Context, token string) (askuser.Pending, error)
 	}
-	cards interface {
+	pauseTTL time.Duration
+	cards    interface {
 		Titles(ctx context.Context, ownerID string, pauseTokens []string) (map[string]toolapprovals.Heading, error)
+	}
+	drafts interface {
+		Get(ctx context.Context, ownerID, draftID string) (messagedrafts.Draft, error)
 	}
 }
 
@@ -56,7 +63,7 @@ func (w waitingPauses) Waiting(ctx context.Context, identityID, token string) (p
 	if err != nil {
 		return push.Waiting{}, fmt.Errorf("read the title of what waits: %w", err)
 	}
-	// Last, so that an answer given meanwhile is seen.
+	// After the title, so that an answer given meanwhile is seen.
 	pause, err := w.pauses.GetByToken(identityctx.WithIdentityID(ctx, identityID), token)
 	if errors.Is(err, askuser.ErrPauseNotFound) || errors.Is(err, askuser.ErrPauseExpired) {
 		return push.Waiting{}, nil
@@ -65,11 +72,39 @@ func (w waitingPauses) Waiting(ctx context.Context, identityID, token string) (p
 		return push.Waiting{}, fmt.Errorf("read what waits: %w", err)
 	}
 	waiting := push.Waiting{Open: true, ConversationID: pause.ConversationID}
+	if w.pauseTTL > 0 {
+		waiting.Closes = pause.CreatedAt.Add(w.pauseTTL)
+	}
 	switch {
 	case messagedrafts.IsReviewPause(pause.ResumeContext):
 		waiting.Kind = push.WaitingDraft
+		return w.untilDraftCloses(ctx, identityID, pause, waiting)
 	case approvaltext.IsToolApproval(pause.ResumeContext):
 		waiting.Kind, waiting.Title = push.WaitingApproval, headings[token].Title
+	}
+	return waiting, nil
+}
+
+// untilDraftCloses is the review of a draft, which closes before its pause does: at the draft's
+// expiry, or at the send time of a scheduled one. A draft no longer pending is not open.
+func (w waitingPauses) untilDraftCloses(ctx context.Context, identityID string, pause askuser.Pending, waiting push.Waiting) (push.Waiting, error) {
+	id, _ := messagedrafts.PauseDraftID(pause.ResumeContext)
+	draft, err := w.drafts.Get(ctx, identityID, id)
+	if errors.Is(err, messagedrafts.ErrUnavailable) {
+		return push.Waiting{}, nil
+	}
+	if err != nil {
+		return push.Waiting{}, fmt.Errorf("read the draft that waits: %w", err)
+	}
+	if draft.Status != messagedrafts.StatusPending {
+		return push.Waiting{}, nil
+	}
+	closes := draft.ExpiresAt
+	if draft.Scheduled() {
+		closes = draft.SendAt
+	}
+	if waiting.Closes.IsZero() || closes.Before(waiting.Closes) {
+		waiting.Closes = closes
 	}
 	return waiting, nil
 }

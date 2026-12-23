@@ -3,13 +3,10 @@ package push
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"log/slog"
-	"net/http"
 	"strings"
 	"testing"
 	"time"
-	"unicode/utf8"
 )
 
 const testConversation = "6d1c5f0e-6b1d-4a53-9f43-0d6d2a3a8f33"
@@ -32,47 +29,6 @@ func TestSweepSaysWhatWaits(t *testing.T) {
 		}
 		if got := c.waiting.message(23 * time.Hour); got != want {
 			t.Errorf("%s = %+v, want %+v", name, got, want)
-		}
-	}
-}
-
-// A tool names itself, at any length: its title is cut between two characters so that the notice
-// always fits the record, and a notice that fits is left whole.
-func TestSendCutsALongTitle(t *testing.T) {
-	const limit = 1945 // 2048 less the header, the seal and the delimiter
-	service, phone, pair := newPushService(t, http.StatusCreated), newBrowser(t), testPair(t)
-	sent := func(body string) (payload, shown string) {
-		t.Helper()
-		if err := service.sendTo(t, phone, pair, Message{Title: "Aura", Body: body, Path: "/c/42", Tag: "waiting-42"}); err != nil {
-			t.Fatalf("a body of %d bytes is not sent: %v", len(body), err)
-		}
-		payload = phone.open(t, service.body)
-		var got declarative
-		if err := json.Unmarshal([]byte(payload), &got); err != nil {
-			t.Fatalf("the device cannot read %q: %v", payload, err)
-		}
-		return payload, got.Notification.Body
-	}
-	empty, _ := sent("")
-	room := limit - len(empty)
-	if payload, shown := sent(strings.Repeat("a", room)); shown != strings.Repeat("a", room) || len(payload) != limit {
-		t.Errorf("a body that just fits was cut to %d of %d bytes", len(shown), room)
-	}
-	for name, body := range map[string]string{
-		"one byte too long": strings.Repeat("a", room+1),
-		"two bytes each":    strings.Repeat("è", 2000),
-		"three bytes each":  strings.Repeat("€", 2000),
-		"four bytes each":   strings.Repeat("🎈", 2000),
-		"mixed":             strings.Repeat("aè€🎈", 1000),
-		"escaped":           strings.Repeat("<", 2000),
-	} {
-		payload, shown := sent(body)
-		if len(payload) > limit || !utf8.ValidString(shown) || strings.ContainsRune(shown, utf8.RuneError) {
-			t.Errorf("%s: %d bytes, shown as %q", name, len(payload), shown)
-		}
-		start, cut := strings.CutSuffix(shown, "…")
-		if !cut || (start == "" && name != "escaped") || !strings.HasPrefix(body, start) {
-			t.Errorf("%s: shown as %q, want the title's start and an ellipsis", name, shown)
 		}
 	}
 }

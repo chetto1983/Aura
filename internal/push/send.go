@@ -10,8 +10,6 @@ import (
 	"time"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
-
-	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
 // ErrGone reports a device whose browser dropped the subscription: nothing will reach it again.
@@ -21,9 +19,7 @@ const (
 	// recordBytes is under webpush-go's default of 4096, which Firefox on Android refuses
 	// (its issue 95).
 	recordBytes = 2048
-	// payloadBytes is what a record holds besides its header (86), its seal (16) and a delimiter.
-	payloadBytes = recordBytes - 86 - 16 - 1
-	sendTimeout  = 10 * time.Second
+	sendTimeout = 10 * time.Second
 )
 
 // Message is one notice. Path is where a tap opens the cockpit; of two notices with the same Tag a
@@ -69,27 +65,14 @@ func (s *Store) Send(ctx context.Context, d Device, m Message) error {
 	return deliver(ctx, s.client, pair, d, m)
 }
 
-// encode is the notice as the device reads it. A body too long for the record is cut.
-func encode(d Device, m Message) ([]byte, error) {
-	notification := declarativeNotification{
-		Title: m.Title, Body: m.Body, Navigate: d.Origin + m.Path, Lang: "it", Tag: m.Tag,
-	}
-	payload, err := json.Marshal(declarative{WebPush: 8030, Notification: notification})
-	over := len(payload) - payloadBytes
-	if err != nil || over <= 0 {
-		return payload, err
-	}
-	// Every byte of the body takes at least one of the payload.
-	notification.Body = utf8cut.Prefix(m.Body, len(m.Body)-over-len("…")) + "…"
-	return json.Marshal(declarative{WebPush: 8030, Notification: notification})
-}
-
 func deliver(ctx context.Context, client *http.Client, pair keyPair, d Device, m Message) error {
 	endpoint, err := url.Parse(d.Endpoint)
 	if err != nil {
 		return ErrEndpoint
 	}
-	payload, err := encode(d, m)
+	payload, err := json.Marshal(declarative{WebPush: 8030, Notification: declarativeNotification{
+		Title: m.Title, Body: m.Body, Navigate: d.Origin + m.Path, Lang: "it", Tag: m.Tag,
+	}})
 	if err != nil {
 		return fmt.Errorf("push: encode the notice: %w", err)
 	}

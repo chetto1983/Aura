@@ -163,10 +163,6 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	if quiet, ok := quietHours(chat); ok {
 		aguiServer.SetQuietHours(quiet)
 	}
-	// The browsers that turned the notifications on.
-	if store, ok := pushStore(chat); ok {
-		aguiServer.SetPush(store)
-	}
 	// The Documenti view: the library with the fields the operator keeps on each document.
 	if fields := newRuntimeDocumentFields(chat.cfg, "documents API"); fields != nil {
 		aguiServer.SetDocumentFieldsStore(fields)

@@ -104,8 +104,8 @@ func TestSweepTellsAnOpenPauseOnce(t *testing.T) {
 		t.Errorf("the phone shows %s", got)
 	}
 	// 24 hours less the moment since the pause was written.
-	if s.ttl < "86390" || s.ttl > "86400" {
-		t.Errorf("TTL %s, want what is left of a day", s.ttl)
+	if s.ttl < 86390 || s.ttl > 86400 {
+		t.Errorf("TTL %d, want what is left of a day", s.ttl)
 	}
 	s.sweep()
 	if n := s.told("phone"); n != 1 {
@@ -142,6 +142,44 @@ func TestSweepIsSilentOnAnAnsweredPause(t *testing.T) {
 	}
 	if n := s.told("phone"); n != 0 {
 		t.Errorf("the phone was told %d times of pauses nobody can answer", n)
+	}
+}
+
+// The push service keeps a notice for a phone that is off only while its card can be answered.
+func TestSweepSendsForAsLongAsTheCardStands(t *testing.T) {
+	const day = 24 * 60 * 60
+	for name, c := range map[string]struct {
+		closesIn time.Duration
+		none     bool
+		ttl      int
+	}{
+		"a draft with 30 minutes left":    {closesIn: 30 * time.Minute, ttl: 30 * 60},
+		"no moment of its own":            {none: true, ttl: day},
+		"a moment after the notice's own": {closesIn: 48 * time.Hour, ttl: day},
+		"it closes now":                   {},
+		"it closed a minute ago":          {closesIn: -time.Minute},
+		"less than a second left":         {closesIn: 900 * time.Millisecond},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newStreet(t)
+			s.device("phone")
+			token := s.pause()
+			s.waiting = func(string) (Waiting, error) {
+				w := Waiting{Open: true, ConversationID: s.conv, Kind: WaitingDraft}
+				if !c.none {
+					w.Closes = time.Now().Add(c.closesIn)
+				}
+				return w, nil
+			}
+			s.sweep()
+			s.gone(token)
+			if n := s.told("phone"); (n == 1) != (c.ttl > 0) {
+				t.Errorf("the phone was told %d times", n)
+			}
+			if s.ttl > c.ttl || s.ttl < c.ttl-10 {
+				t.Errorf("TTL %d, want at most %d and close to it", s.ttl, c.ttl)
+			}
+		})
 	}
 }
 

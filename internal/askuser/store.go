@@ -23,6 +23,7 @@ import (
 	"math"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
@@ -101,6 +102,7 @@ type Pending struct {
 	ProxiedFromChildID string
 	PendingActionID    string
 	OwningWorkerID     string
+	CreatedAt          time.Time
 }
 
 // ResumeAnswer is the AM-02 resolution payload persisted as resumed_answer jsonb.
@@ -530,6 +532,7 @@ func fromRow(r sqlc.AuraPausedStates) Pending {
 		ProxiedFromChildID: proxiedChild,
 		PendingActionID:    pendingActionID,
 		OwningWorkerID:     owningWorker,
+		CreatedAt:          r.CreatedAt.Time,
 	}
 }
 

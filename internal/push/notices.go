@@ -28,12 +28,14 @@ const (
 )
 
 // Waiting is a pause as a notice tells it. Title is the declared title of the tool an approval is
-// about, empty when it has none.
+// about, empty when it has none. Closes is when the pause can no longer be answered, zero when it
+// has no such moment.
 type Waiting struct {
 	Open           bool
 	ConversationID string
 	Kind           WaitingKind
 	Title          string
+	Closes         time.Time
 }
 
 // WaitingReader reads one of the person's pauses. A pause that is answered, expired or gone is not
@@ -135,7 +137,15 @@ func (w sweeper) tell(ctx context.Context, notice sqlc.ClaimPushNoticeRow) error
 	if err != nil || !waiting.Open {
 		return err
 	}
-	message := waiting.message(time.Duration(notice.SecondsLeft) * time.Second)
+	ttl := time.Duration(notice.SecondsLeft) * time.Second
+	if !waiting.Closes.IsZero() {
+		ttl = min(ttl, time.Until(waiting.Closes))
+	}
+	// A push service counts whole seconds.
+	if ttl < time.Second {
+		return nil
+	}
+	message := waiting.message(ttl)
 	failed := make([]error, len(owed))
 	var sends sync.WaitGroup
 	for i, device := range owed {

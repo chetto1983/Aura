@@ -344,6 +344,10 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 	// wiring (onboarding/bootstrap/password-reset) stays below, once auth/authulaProvider
 	// exist.
 	aguiServer, runRegistry := wireAGUIServer(ctx, chat, store, scheduler, readinessState, ownerExports, shareAPI, objectStore)
+	devices := pushStore(chat)
+	if devices != nil {
+		aguiServer.SetPush(devices)
+	}
 	wireMediaCatalog(aguiServer, media)
 	wireStudio(aguiServer, chat, media, mediaWatcher)
 	// A token saved from Settings or the setup wizard swaps the running Telegram channel
@@ -540,7 +544,7 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 		sweeper:                   sweeper,
 		approvalExpirySweeper:     approvalExpirySweeper,
 		messageDraftRecovery:      newMessageDraftRecoverySweeper(messagedrafts.NewStore(chat.pool), chat.identity),
-		pushNotices:               newPushNotices(chat),
+		pushNotices:               newPushNotices(chat, devices),
 		consentUpgrade:            newConsentUpgradePass(chat, store, dispatch),
 		steerQueueSweeper:         steerQueueSweeper,
 		assetProcessingWorker:     assetProcessingWorker,

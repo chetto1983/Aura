@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -44,7 +45,7 @@ type street struct {
 	// answering runs while a device's push service holds the request.
 	answering func(device string)
 	bodies    map[string][]byte
-	ttl       string
+	ttl       int
 }
 
 func newStreet(t *testing.T) *street {
@@ -79,7 +80,8 @@ func (s *street) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	s.mu.Lock()
 	s.hits[device]++
-	s.bodies[device], s.ttl = body, r.Header.Get("TTL")
+	s.bodies[device] = body
+	s.ttl, _ = strconv.Atoi(r.Header.Get("TTL"))
 	status, answering := s.status[device], s.answering
 	s.mu.Unlock()
 	if answering != nil {
