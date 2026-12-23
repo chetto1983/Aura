@@ -313,7 +313,7 @@ export function ExternalStoreChat({
     [],
   );
 
-  const historyReadiness = useThreadHistory({
+  const { historyReadiness, afterAnswer } = useThreadHistory({
     threadId,
     runtimeRef,
     usageThreadRef,
@@ -372,7 +372,7 @@ export function ExternalStoreChat({
   });
 
   const threadApprovals = useThreadApprovals(threadId, resumeRun, dispatchApprovalFocus);
-  const messageDrafts = useThreadMessageDrafts(threadId, isRunning, resumeRun);
+  const messageDrafts = useThreadMessageDrafts(threadId, isRunning, resumeRun, afterAnswer);
   // The history says the order of the calls, so the shared card waits for it.
   const historySettled =
     historyReadiness.threadId === threadId && historyReadiness.status !== 'loading';
@@ -529,7 +529,7 @@ export function ExternalStoreChat({
                   onResolutionFailed={threadApprovals.onResolutionFailed}
                   onResolved={(resolution) => {
                     setMessages((prev) => settleApproval(prev, resolution));
-                    return threadApprovals.onResolved(resolution);
+                    return afterAnswer(() => threadApprovals.onResolved(resolution));
                   }}
                 />
               </ThreadViewport>

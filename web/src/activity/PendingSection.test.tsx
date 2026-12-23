@@ -176,7 +176,12 @@ describe('PendingSection', () => {
     const { wrapper } = renderSection();
     await screen.findByRole('link', { name: 'Messaggio a marco@rossi.example' });
     serve(snapshot());
-    const thread = renderHook(() => useThreadMessageDrafts('conv-b', false, vi.fn()), { wrapper });
+    const thread = renderHook(
+      () => useThreadMessageDrafts('conv-b', false, vi.fn(), (follow) => follow()),
+      {
+        wrapper,
+      },
+    );
     await act(() => thread.result.current.resolve({ id: DRAFT.id, action: 'decline' }));
     await waitFor(() => {
       expect(screen.queryByRole('link', { name: 'Messaggio a marco@rossi.example' })).toBeNull();

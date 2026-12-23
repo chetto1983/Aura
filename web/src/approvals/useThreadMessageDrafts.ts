@@ -61,6 +61,7 @@ export function useThreadMessageDrafts(
   threadId: string,
   isRunning: boolean,
   resumeRun: () => Promise<void>,
+  afterAnswer: (follow: () => Promise<void>) => Promise<void>,
 ) {
   const queryClient = useQueryClient();
   const query = useQuery({
@@ -78,14 +79,15 @@ export function useThreadMessageDrafts(
   }, [isRunning, queryClient, threadId]);
   const mutation = useMutation({
     mutationFn: postMessageDraftResolution,
-    onSuccess: async (resolution) => {
-      await Promise.all(
-        [[MESSAGE_DRAFTS_KEY, threadId], PENDING_DRAFTS_KEY].map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey }),
-        ),
-      );
-      if (resolution.outcome === 'continue') await resumeRun();
-    },
+    onSuccess: (resolution) =>
+      afterAnswer(async () => {
+        await Promise.all(
+          [[MESSAGE_DRAFTS_KEY, threadId], PENDING_DRAFTS_KEY].map((queryKey) =>
+            queryClient.invalidateQueries({ queryKey }),
+          ),
+        );
+        if (resolution.outcome === 'continue') await resumeRun();
+      }),
   });
   const resolve = useCallback(
     (input: ResolveMessageDraft) => mutation.mutateAsync(input),

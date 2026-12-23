@@ -122,6 +122,8 @@ type MessagePart = Exclude<ThreadMessageLike['content'], string>[number];
 
 /** Ended by the person: what it streamed stays. */
 const ENDED = { type: 'incomplete', reason: 'cancelled' } as const;
+/** Ended at the call it waited for the person about. */
+const ENDED_AT_PAUSE = { type: 'incomplete', reason: 'tool-calls' } as const;
 
 /** Where the thread stands: a message sent while a run streams comes after its reply. */
 const lastReply = (messages: readonly ThreadMessageLike[]) =>
@@ -171,7 +173,7 @@ export function settleApproval(
   const waited =
     last.status?.type === 'requires-action' || content.some((part, i) => part !== last.content[i]);
   if (!waited) return messages;
-  const status = action === 'cancel' ? ENDED : last.status;
+  const status = action === 'cancel' ? ENDED_AT_PAUSE : last.status;
   return replaceAt(messages, at, { ...last, content, status });
 }
 

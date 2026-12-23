@@ -41,7 +41,7 @@ describe('useThreadHistory', () => {
     rerender({ ...initial, threadId: 'conv-new' });
     await act(() => Promise.resolve());
 
-    expect(result.current).toEqual({ threadId: 'conv-new', status: 'ready' });
+    expect(result.current.historyReadiness).toEqual({ threadId: 'conv-new', status: 'ready' });
     expect(fetchMock).not.toHaveBeenCalled();
   });
   it('is ready when a send drops the history still loading', async () => {
@@ -60,7 +60,7 @@ describe('useThreadHistory', () => {
     const initial = { ...args(), threadId: 'conv-a' };
     const { result } = renderHook(() => useThreadHistory(initial));
     await act(() => Promise.resolve());
-    expect(result.current.status).toBe('loading');
+    expect(result.current.historyReadiness.status).toBe('loading');
 
     // What beginRun does to a load in flight.
     await act(async () => {
@@ -71,7 +71,7 @@ describe('useThreadHistory', () => {
 
     expect(signal?.aborted).toBe(true);
     expect(initial.setMessages).not.toHaveBeenCalledWith([expect.anything()]);
-    expect(result.current).toEqual({ threadId: 'conv-a', status: 'ready' });
+    expect(result.current.historyReadiness).toEqual({ threadId: 'conv-a', status: 'ready' });
   });
 
   it('leaves the new thread loading when the old load is dropped by a switch', async () => {
@@ -94,6 +94,34 @@ describe('useThreadHistory', () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(result.current).toEqual({ threadId: 'conv-b', status: 'loading' });
+    expect(result.current.historyReadiness).toEqual({ threadId: 'conv-b', status: 'loading' });
+  });
+
+  // A worker's approval can be answered while the conversation's own run still streams: a history
+  // laid over that reply would take it off the screen.
+  it('an answer reads no history while a run streams, nor once a later answer came', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response('{"messages":[]}')));
+    vi.stubGlobal('fetch', fetchMock);
+    const initial = { ...args(), threadId: 'conv-a' };
+    const { result } = renderHook(() => useThreadHistory(initial));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(result.current.historyReadiness.status).not.toBe('loading');
+    fetchMock.mockClear();
+
+    initial.isRunningRef.current = true;
+    await act(() => result.current.afterAnswer(() => Promise.resolve()));
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    initial.isRunningRef.current = false;
+    await act(() =>
+      result.current.afterAnswer(async () => {
+        initial.historyRequestRef.current += 1;
+        await Promise.resolve();
+      }),
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await act(() => result.current.afterAnswer(() => Promise.resolve()));
+    expect(fetchMock).toHaveBeenCalled();
   });
 });

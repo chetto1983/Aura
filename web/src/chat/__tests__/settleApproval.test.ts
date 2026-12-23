@@ -73,7 +73,7 @@ describe('settleApproval', () => {
       ['c', 'held'],
       ['q', 'answered'],
     ]);
-    expect(settled?.status).toEqual({ type: 'incomplete', reason: 'cancelled' });
+    expect(settled?.status).toEqual({ type: 'incomplete', reason: 'tool-calls' });
   });
 
   it('changes nothing in a thread that is not paused', () => {

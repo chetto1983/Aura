@@ -1,8 +1,17 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from 'react';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { assistantErrorMessage, isAbortSignalAborted } from './ExternalStoreChat_folds';
 import { importThreadTree, type TreeImporter } from './ExternalStoreChat_tree';
-import { fetchThreadHistoryTree } from './threadHistory';
+import { fetchThreadHistory, fetchThreadHistoryTree } from './threadHistory';
+import { withHistory } from './workers/useWorkerReportRefresh';
 
 // ExternalStoreChat_history — the thread's history load, split out of ExternalStoreChat.tsx
 // on touch (600-LOC cap, the _streams/_branches precedent) when the load came to import the
@@ -27,9 +36,17 @@ export interface ThreadHistoryArgs {
   readonly historyRequestRef: RefObject<number>;
   readonly historyAbortRef: RefObject<AbortController | null>;
   readonly setIsRunning: (running: boolean) => void;
-  readonly setMessages: (messages: ThreadMessageLike[]) => void;
+  readonly setMessages: Dispatch<SetStateAction<ThreadMessageLike[]>>;
   readonly usageLifecycle: { readonly clear: () => void };
   readonly loadErrorText: string;
+}
+
+export interface ThreadHistory {
+  readonly historyReadiness: HistoryReadiness;
+  /** Call it when the server has taken an answer to a pause: the history read before the answer
+   *  no longer owns the list, and one read after it follows. `follow` is what the answer sets
+   *  going: a run it starts takes the list, and refreshes at its own end. */
+  readonly afterAnswer: (follow: () => Promise<void>) => Promise<void>;
 }
 
 export function useThreadHistory({
@@ -45,7 +62,7 @@ export function useThreadHistory({
   setMessages,
   usageLifecycle,
   loadErrorText,
-}: ThreadHistoryArgs): HistoryReadiness {
+}: ThreadHistoryArgs): ThreadHistory {
   const [historyReadiness, setHistoryReadiness] = useState<HistoryReadiness>({
     threadId,
     status: threadId.length === 0 ? 'ready' : 'loading',
@@ -55,6 +72,8 @@ export function useThreadHistory({
     historyReadinessRef.current = historyReadiness;
   }, [historyReadiness]);
 
+  // Counts the loads an answer overtook, each to be made again.
+  const [overtaken, setOvertaken] = useState(0);
   useEffect(() => {
     const isFirstThreadAdoption = usageThreadRef.current === threadId;
     if (isFirstThreadAdoption) {
@@ -142,6 +161,7 @@ export function useThreadHistory({
     };
   }, [
     threadId,
+    overtaken,
     usageLifecycle,
     loadErrorText,
     runtimeRef,
@@ -155,5 +175,28 @@ export function useThreadHistory({
     setMessages,
   ]);
 
-  return historyReadiness;
+  const afterAnswer = useCallback(
+    async (follow: () => Promise<void>) => {
+      if (historyReadinessRef.current.status === 'loading') {
+        setOvertaken((loads) => loads + 1);
+        await follow();
+        return;
+      }
+      historyRequestRef.current += 1;
+      const request = historyRequestRef.current;
+      await follow();
+      // A run, a send, a later answer or another thread owns the list from here on.
+      if (request !== historyRequestRef.current || isRunningRef.current) return;
+      // Not awaited: the card is done with. When it fails, what the answer said stays on screen.
+      void fetchThreadHistory(threadId)
+        .then((history) => {
+          if (request !== historyRequestRef.current) return;
+          setMessages((previous) => withHistory(previous, history));
+        })
+        .catch(() => undefined);
+    },
+    [threadId, historyRequestRef, isRunningRef, setMessages],
+  );
+
+  return { historyReadiness, afterAnswer };
 }

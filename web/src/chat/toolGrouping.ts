@@ -116,6 +116,11 @@ function isPaused(message: WorkMessage): boolean {
   return message.status?.type === 'requires-action' || message.parts.some(awaits);
 }
 
+/** Paused, or ended by a cancel at its pause (settleApproval). */
+function stoppedForPerson(message: WorkMessage): boolean {
+  return isPaused(message) || message.status?.reason === 'tool-calls';
+}
+
 /**
  * The resumed run replays an approved call in a message of its own, while history's part still
  * waits. They are one step, drawn where the call was made, as the next history draws it. Only a
@@ -239,7 +244,7 @@ function layOut(messages: readonly WorkMessage[]): Layout {
       open.members.push({ at: `${String(m)}:${String(p)}`, key, part });
     });
     const stopped = found.at(-1);
-    if (stopped?.turn === turn && isPaused(message)) {
+    if (stopped?.turn === turn && stoppedForPerson(message)) {
       stopped.waited = true;
       // Every call made beside the one asked about has its result by the time the run stops.
       stopped.stoppedAfterWork ||= stopped.members.some(({ part }) => part.result !== undefined);

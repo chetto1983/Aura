@@ -1,18 +1,39 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n/i18n';
 import type { Approval } from '../../approvals/useApprovals';
 import { ExternalStoreChat } from '../ExternalStoreChat';
-import { approvalsFetch, row } from './approvalChatHarness';
+import { WorkerWatchContext, type WorkerWatchController } from '../workers/workerWatchControls';
+import { approvalsFetch, historyResponse, row } from './approvalChatHarness';
 import { sendPrompt, sseBody } from './chatTestHarness';
-import { asked, call, end, FINISHED, PAUSED, round, rows, say, start } from './workHarness';
+import {
+  asked,
+  call,
+  end,
+  FINISHED,
+  must,
+  PAUSED,
+  round,
+  rows,
+  say,
+  start,
+  type Made,
+} from './workHarness';
 
 // A turn's line through a pause, in the whole chat: what the person answers in this tab, after a
-// reload or before the history came, and Stop. Nothing here refreshes the history at a run's end,
-// as when that request fails: the line has to be right without it.
+// reload or before the history came, and Stop. Unless a test gives `reads`, no history comes at a
+// run's end or after an answer, as when those requests fail: the line has to be right without it.
 
 type Raw = Record<string, unknown>;
+
+function deferred() {
+  let resolve: (response: Response) => void = () => undefined;
+  const promise = new Promise<Response>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -41,6 +62,14 @@ function stream(frames: readonly object[], open = false): Response {
   return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
 }
 
+const WATCH: WorkerWatchController = {
+  workers: [],
+  statuses: new Map(),
+  registerWorkers: () => () => undefined,
+  watchWorker: () => undefined,
+  viewReport: () => undefined,
+};
+
 /** The chat of c-1 over a server with this history, these approvals and these runs in turn. */
 function chat(options: {
   readonly history?: readonly Raw[];
@@ -48,8 +77,12 @@ function chat(options: {
   readonly runs?: readonly (() => Response)[];
   /** The approvals are listed only from the first run's end. */
   readonly afterRun?: boolean;
+  /** What each read of the history gets, in place of `history`; the last one repeats. */
+  readonly reads?: readonly (() => Promise<Response>)[];
+  /** One WhatsApp draft, answered while other calls still wait. */
+  readonly draft?: Raw;
 }) {
-  const { history = [], pending = [], runs = [], afterRun = false } = options;
+  const { history = [], pending = [], runs = [], afterRun = false, reads = [], draft } = options;
   const server = approvalsFetch(
     pending,
     [],
@@ -57,6 +90,7 @@ function chat(options: {
   ) as unknown as typeof fetch;
   let listed = !afterRun;
   let ran = 0;
+  let read = 0;
   const posted: string[] = [];
   vi.stubGlobal(
     'fetch',
@@ -67,20 +101,41 @@ function chat(options: {
         ran += 1;
         return Promise.resolve(run());
       }
+      if (input === '/threads/c-1/messages' && reads.length > 0) {
+        read += 1;
+        return (reads[read - 1] ?? reads.at(-1))?.();
+      }
+      if (input === '/threads/c-1/messages' && posted.some((url) => url.endsWith('/resolve')))
+        return Promise.reject(new TypeError('offline'));
+      if (draft !== undefined && input.startsWith('/api/message-drafts')) {
+        const body = input.endsWith('/resolve')
+          ? { status: 'declined', outcome: 'pending', remaining: 1 }
+          : posted.some((url) => url.endsWith('/resolve'))
+            ? []
+            : [draft];
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+      }
       if (input === '/api/approvals' && !listed)
         return Promise.resolve(new Response('[]', { status: 200 }));
       return server(input, init);
     }),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const tree = (threadId: string) => (
+  const tree = (threadId: string, watch: WorkerWatchController | null = null) => (
     <QueryClientProvider client={client}>
-      <ExternalStoreChat threadId={threadId} />
+      <WorkerWatchContext value={watch}>
+        <ExternalStoreChat threadId={threadId} />
+      </WorkerWatchContext>
     </QueryClientProvider>
   );
   const view = render(tree('c-1'));
   return {
     posted,
+    reads: () => read,
+    /** What the worker stream says at a run's end, which refreshes the history. */
+    finished: (run_id: string) => {
+      view.rerender(tree('c-1', { ...WATCH, coordinator: { run_id, status: 'finished' } }));
+    },
     show: (threadId: string) => {
       view.rerender(tree(threadId));
     },
@@ -244,7 +299,7 @@ describe('before the history brings the call asked about', () => {
   it('cancelled: the line stops waiting', async () => {
     await ask({ pending: [approval('b')], runs: [paused] });
     await press('button', 'Cancel run');
-    await becomes('Worked for 2 s · 2 steps');
+    await becomes('2 steps');
   });
 
   it('refused: the line ends, and an older call with the same id is left as it was', async () => {
@@ -283,4 +338,177 @@ it('Stop ends the line, and the call it cut has no known result', async () => {
   await becomes('2 steps · 1 with no known result');
   expect(screen.queryByTestId('work-current')).toBeNull();
   expect(posted).toContain('/agent/runs/r1/cancel');
+});
+
+// The refresh a pause starts can land after the answer, though it was read while the call waited.
+describe('the history read before the answer lands after it', () => {
+  const paused = () =>
+    stream([
+      { type: 'RUN_STARTED', threadId: 'c-1', runId: 'r1' },
+      ...call('a', 'web_search', 1000, 2000),
+      ...call('d', 'web_search', 2000, 3000),
+      PAUSED,
+    ]);
+  const snapshot = (made: readonly Made[]) =>
+    historyResponse([
+      { id: 'msg-0', role: 'user', content: 'go' },
+      ...round(1, [{ id: 'a' }, { id: 'd' }, ...made]),
+    ]);
+  const answered = (id: string, result: Raw): Made => ({
+    id,
+    name: 'mail__send_message',
+    marks: { parked: true },
+    result,
+  });
+
+  /** The chat paused by a live run, with the refresh of that pause still in flight. */
+  async function pausedWithRefreshHeld(
+    pending: readonly Approval[],
+    fresh: () => Promise<Response>,
+    runs: readonly (() => Response)[] = [],
+  ) {
+    const held = deferred();
+    const view = chat({
+      afterRun: true,
+      pending,
+      runs: [paused, ...runs],
+      reads: [() => Promise.resolve(historyResponse([])), () => held.promise, fresh],
+    });
+    await waitFor(() => {
+      expect(view.reads()).toBe(1);
+    });
+    await act(() => Promise.resolve());
+    sendPrompt('go');
+    await waiting();
+    view.finished('r1');
+    await view.list();
+    expect(view.reads()).toBe(2);
+    return {
+      ...view,
+      landOld: () =>
+        act(async () => {
+          held.resolve(snapshot(pending.map((p) => asked(p.tool_call_id ?? ''))));
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }),
+    };
+  }
+
+  it('run cancelled: never waits again, and the fresh read tells what did not run', async () => {
+    const fresh = deferred();
+    const view = await pausedWithRefreshHeld([approval('b')], () => fresh.promise);
+    await press('button', 'Cancel run');
+    await becomes('2 steps');
+    await view.landOld();
+    expect(lineOf()).toBe('2 steps');
+    await waitFor(() => {
+      expect(view.reads()).toBe(3);
+    });
+    fresh.resolve(snapshot([answered('b', { held: true })]));
+    await becomes('3 steps · 1 not run');
+  });
+
+  it('run cancelled and the fresh read fails: the line keeps what the answer said', async () => {
+    const view = await pausedWithRefreshHeld([approval('b')], () =>
+      Promise.reject(new TypeError('offline')),
+    );
+    await press('button', 'Cancel run');
+    await waitFor(() => {
+      expect(view.reads()).toBe(3);
+    });
+    await view.landOld();
+    expect(lineOf()).toBe('2 steps');
+  });
+
+  it('one of two calls refused: it stays refused while the other waits', async () => {
+    const view = await pausedWithRefreshHeld([approval('b'), approval('c')], () =>
+      Promise.resolve(snapshot([answered('b', { isError: true, refused: true }), asked('c')])),
+    );
+    await press('button', 'Decline');
+    await screen.findByText('1 of 2');
+    await waitFor(() => {
+      expect(view.reads()).toBe(3);
+    });
+    await view.landOld();
+    fireEvent.click(screen.getByRole('button', { name: /waiting for you/ }));
+    expect(rows().map((r) => r.textContent.includes('Refused'))).toEqual([
+      false,
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  it('a WhatsApp draft declined while a call waits: its row ends', async () => {
+    const send = (over: Partial<Made>): Made => ({ id: 'w', name: 'whatsapp__send', ...over });
+    chat({
+      pending: [approval('b')],
+      draft: {
+        id: 'd1',
+        conversation_id: 'c-1',
+        status: 'pending',
+        arguments: { recipient: '1', message: 'hi' },
+        expires_at: '2030-01-01T00:00:00Z',
+      },
+      reads: [
+        () =>
+          Promise.resolve(
+            snapshot([send({ marks: { awaitingInput: true }, result: null }), asked('b')]),
+          ),
+        () =>
+          Promise.resolve(
+            snapshot([send({ result: { isError: true, refused: true } }), asked('b')]),
+          ),
+      ],
+    });
+    await waiting();
+    fireEvent.click(screen.getByRole('button', { name: /waiting for you/ }));
+    const card = screen.getByText(i18n.t('messageDraft.whatsappTitle')).closest('section');
+    fireEvent.click(
+      within(must(card)).getByRole('button', { name: i18n.t('messageDraft.decline') }),
+    );
+    await waitFor(() => {
+      expect(rows()[2]?.textContent).toContain('Refused');
+    });
+    expect(lineOf()).toBe('Paused · waiting for you · 1 refused');
+  });
+
+  it('refused, with a run that goes on: that run refreshes, not the answer', async () => {
+    const view = await pausedWithRefreshHeld(
+      [approval('b')],
+      () => Promise.reject(new Error('no read of its own')),
+      [() => stream([...say('t', 'All right.'), FINISHED])],
+    );
+    await press('button', 'Decline');
+    await screen.findByText('All right.');
+    await view.landOld();
+    expect(lineOf()).toBe('2 steps');
+    expect(view.reads()).toBe(2);
+  });
+});
+
+it('an answer given while the thread loads: it loads again, after the answer', async () => {
+  const old = deferred();
+  const user = { id: 'msg-0', role: 'user', content: 'go' };
+  const after = [user, ...round(1, [{ id: 'a' }, { id: 'q', name: 'ask_user' }])];
+  const view = chat({
+    pending: [question],
+    reads: [() => old.promise, () => Promise.resolve(historyResponse(after))],
+  });
+  await press('button', 'Cancel run');
+  await waitFor(() => {
+    expect(view.reads()).toBe(2);
+  });
+  await act(async () => {
+    old.resolve(
+      historyResponse([
+        user,
+        ...round(1, [
+          { id: 'a' },
+          { id: 'q', name: 'ask_user', marks: { awaitingInput: true }, result: null },
+        ]),
+      ]),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  expect(lineOf()).toBe('2 steps');
 });
