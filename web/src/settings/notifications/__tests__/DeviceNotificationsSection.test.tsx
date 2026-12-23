@@ -175,6 +175,19 @@ describe('DeviceNotificationsSection', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('keeps the switch when a later read fails', async () => {
+    vi.mocked(readPushSupport).mockResolvedValueOnce('on').mockRejectedValue(new Error('offline'));
+    draw();
+    expect(await toggle()).toBeChecked();
+    window.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => {
+      expect(readPushSupport).toHaveBeenCalledTimes(2);
+    });
+    await act(() => Promise.resolve());
+    expect(await toggle()).toBeChecked();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('draws nothing on a server that sends none, and says when it cannot read', async () => {
     serve({ key: 503 });
     const { container, unmount } = draw();

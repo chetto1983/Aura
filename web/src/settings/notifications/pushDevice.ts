@@ -25,6 +25,15 @@ function deviceId(): string {
   return made;
 }
 
+/**
+ * Reading, turning on and turning off each ask both the server and the browser, so they run one at a
+ * time, over every tab: an off pressed during a read would otherwise be undone by the save the read
+ * still had to send.
+ */
+function oneAtATime<T>(change: () => Promise<T>): Promise<T> {
+  return navigator.locks.request('aura.push', change);
+}
+
 /** The worker registerSW.js registers too; null where the browser refuses it for the address. */
 async function pushWorker(): Promise<ServiceWorkerRegistration | null> {
   try {
@@ -45,31 +54,41 @@ function keyOf(subscription: PushSubscription): string {
     .replaceAll('=', '');
 }
 
-/** Gives the server this browser's subscription, making it when there is none. One made with
- * another key, from before the install changed its own, cannot be sent to and is made again. */
-async function saveSubscription(worker: ServiceWorkerRegistration): Promise<void> {
+/** Gives the server the subscription this browser holds, or a new one for null. One made with another
+ * key, from before the install changed its own, cannot be sent to and is made again. */
+async function saveSubscription(
+  worker: ServiceWorkerRegistration,
+  held: PushSubscription | null,
+): Promise<void> {
   const key = await fetchPushKey();
   if (key === null) throw new Error('this server sends no notifications');
-  await navigator.serviceWorker.ready;
-  let subscription = await worker.pushManager.getSubscription();
+  let subscription = held;
   if (subscription !== null && keyOf(subscription) !== key) {
     await subscription.unsubscribe();
     subscription = null;
   }
-  subscription ??= await worker.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: key,
-  });
+  if (subscription === null) {
+    await navigator.serviceWorker.ready;
+    subscription = await worker.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: key,
+    });
+  }
   await savePushDevice(deviceId(), subscription);
 }
 
 /**
  * What the switch shows. A subscription counts as `on` only once the server took it again: the one
- * this browser holds may be saved for whoever signed in here before.
+ * this browser holds may be saved for whoever signed in here before. Without one it is off, and
+ * reading never makes one.
  */
 export async function readPushSupport(): Promise<PushSupport> {
   if (!window.isSecureContext) return 'address';
   if (!('serviceWorker' in navigator)) return 'unsupported';
+  return oneAtATime(readHere);
+}
+
+async function readHere(): Promise<PushSupport> {
   const worker = await pushWorker();
   if (worker === null) return 'address';
   if (!('PushManager' in window) || !('Notification' in window)) {
@@ -77,8 +96,9 @@ export async function readPushSupport(): Promise<PushSupport> {
   }
   if (Notification.permission === 'denied') return 'blocked';
   if (Notification.permission !== 'granted') return 'ready';
-  if ((await worker.pushManager.getSubscription()) === null) return 'ready';
-  await saveSubscription(worker);
+  const held = await worker.pushManager.getSubscription();
+  if (held === null) return 'ready';
+  await saveSubscription(worker, held);
   return 'on';
 }
 
@@ -90,19 +110,23 @@ let turningOn: Promise<PushSupport> | undefined;
  * are one: measured 2026-12-23, they made two subscriptions.
  */
 export function turnOnPush(): Promise<PushSupport> {
-  turningOn ??= subscribeHere().finally(() => {
+  turningOn ??= askAndSubscribe().finally(() => {
     turningOn = undefined;
   });
   return turningOn;
 }
 
-async function subscribeHere(): Promise<PushSupport> {
+async function askAndSubscribe(): Promise<PushSupport> {
   const answer = await Notification.requestPermission();
   if (answer !== 'granted') return answer === 'denied' ? 'blocked' : 'ready';
+  return oneAtATime(subscribeHere);
+}
+
+async function subscribeHere(): Promise<PushSupport> {
   const worker = await pushWorker();
   if (worker === null) return 'address';
   try {
-    await saveSubscription(worker);
+    await saveSubscription(worker, await worker.pushManager.getSubscription());
   } catch (error) {
     await (await worker.pushManager.getSubscription())?.unsubscribe();
     throw error;
@@ -112,11 +136,14 @@ async function subscribeHere(): Promise<PushSupport> {
 
 /** The server forgets the device first: if it cannot, the device is still on and the switch says so. */
 export async function turnOffPush(): Promise<void> {
-  const id = localStorage.getItem(DEVICE_ID_KEY);
-  if (id === null) return;
-  await removePushDevice(id);
-  const worker = await navigator.serviceWorker.getRegistration('/');
-  await (await worker?.pushManager.getSubscription())?.unsubscribe();
+  if (!('serviceWorker' in navigator)) return;
+  await oneAtATime(async () => {
+    const id = localStorage.getItem(DEVICE_ID_KEY);
+    if (id === null) return;
+    await removePushDevice(id);
+    const worker = await navigator.serviceWorker.getRegistration('/');
+    await (await worker?.pushManager.getSubscription())?.unsubscribe();
+  });
 }
 
 /** Saves this browser's subscription for the person signed in, at each start of the cockpit. A

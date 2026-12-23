@@ -8,14 +8,21 @@ const ORIGIN = 'https://aura.example.it';
 const SOURCE = readFileSync('pwa/push-worker.js', 'utf8');
 
 interface FakeWindow {
+  readonly url: string;
   readonly frameType: string;
   readonly focused: boolean;
   readonly focus: ReturnType<typeof vi.fn>;
   readonly postMessage: ReturnType<typeof vi.fn>;
 }
 
-function page(focused = false, frameType = 'top-level'): FakeWindow {
-  return { frameType, focused, focus: vi.fn(() => Promise.resolve()), postMessage: vi.fn() };
+function page(focused = false, frameType = 'top-level', path = '/'): FakeWindow {
+  return {
+    url: ORIGIN + path,
+    frameType,
+    focused,
+    focus: vi.fn(() => Promise.resolve()),
+    postMessage: vi.fn(),
+  };
 }
 
 function startWorker(windows: readonly FakeWindow[] = []) {
@@ -77,6 +84,7 @@ describe('the push part of the worker', () => {
         body: 'Invia un messaggio',
         tag: 'waiting-42',
         lang: 'it',
+        renotify: true,
         icon: '/pwa-192.png',
         data: { path: '/c/42?a=1#b' },
       },
@@ -94,7 +102,8 @@ describe('the push part of the worker', () => {
     await fire('push', event);
     expect(self.registration.showNotification).toHaveBeenCalledExactlyOnceWith(
       'Aura',
-      expect.objectContaining({ body: '', data: { path: '/' } }),
+      // A browser refuses renotify without a tag.
+      expect.objectContaining({ body: '', tag: '', renotify: false, data: { path: '/' } }),
     );
   });
 
@@ -108,6 +117,8 @@ describe('the push part of the worker', () => {
     'https://evil.example/c/42',
     'https://aura.example.it.evil.example/',
     'http://aura.example.it/c/42',
+    'https://aura.example.it//evil.example/x',
+    'https://aura.example.it/\\evil.example/x',
     'javascript:alert(1)',
     'https://',
     7,
@@ -133,6 +144,36 @@ describe('the push part of the worker', () => {
     expect(behind.postMessage).not.toHaveBeenCalled();
     expect(mail.postMessage).not.toHaveBeenCalled();
     expect(self.clients.openWindow).not.toHaveBeenCalled();
+  });
+
+  // main.tsx lists the routes; the ones that draw the cockpit are the ones that listen.
+  it.each(
+    [
+      ...readFileSync('src/main.tsx', 'utf8').matchAll(/\{ path: '(\/[^']*)', element: (.*) \}/g),
+    ].map(
+      ([, path = '', element]) =>
+        [path.replace(/:\w+/, '42').replace('*', 'x/y'), element === 'cockpit'] as const,
+    ),
+  )('brings %s forward only if it is the cockpit: %s', async (path, isCockpit) => {
+    const open = page(true, 'top-level', path);
+    const { self, fire } = startWorker([open]);
+    await fire('notificationclick', tapped('/c/7').event);
+    expect(open.focus).toHaveBeenCalledTimes(isCockpit ? 1 : 0);
+    expect(open.postMessage).toHaveBeenCalledTimes(isCockpit ? 1 : 0);
+    expect(self.clients.openWindow).toHaveBeenCalledTimes(isCockpit ? 0 : 1);
+  });
+
+  it.each([
+    '/api/files/fattura.pdf',
+    '/MailClient/',
+    '/apps/writer/',
+    '/documentsx',
+    '/cx',
+    '/nowhere',
+  ])('does not take a tab on %s for the cockpit', async (path) => {
+    const { self, fire } = startWorker([page(true, 'top-level', path)]);
+    await fire('notificationclick', tapped('/c/7').event);
+    expect(self.clients.openWindow).toHaveBeenCalledExactlyOnceWith('/c/7');
   });
 
   it('opens a cockpit when none is', async () => {

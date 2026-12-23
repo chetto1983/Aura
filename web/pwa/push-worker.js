@@ -1,12 +1,14 @@
 // The notifications of /sw.js: vite.config.ts appends this file to the worker it writes. A push
 // carries a Declarative Web Push message (internal/push/send.go).
 
-/** Where a tap opens the cockpit: an address of this origin, home instead of anything else. */
+/** Where a tap opens the cockpit: an address of this origin, home instead of anything else. A path
+ * that starts with two slashes would be read as another site's address. */
 function noticePath(navigate) {
   if (typeof navigate !== 'string') return '/';
   try {
     const url = new URL(navigate, self.location.origin);
-    return url.origin === self.location.origin ? url.pathname + url.search + url.hash : '/';
+    if (url.origin !== self.location.origin || url.pathname.startsWith('//')) return '/';
+    return url.pathname + url.search + url.hash;
   } catch {
     return '/';
   }
@@ -23,11 +25,17 @@ function noticeOf(data) {
   return { title: 'Aura' };
 }
 
+// The routes main.tsx draws the cockpit on. A client's url is the one its page was loaded with, so a
+// cockpit entered from /login does not match, and the tap opens another at the right place.
+const COCKPIT = /^\/($|c\/|documents($|\/))/;
+
 /** Brings the open cockpit forward and tells it where to go (usePushNotices), or opens one. */
 async function openCockpit(path) {
   const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   // The mail surface and the previews are frames of the same origin.
-  const pages = windows.filter((client) => client.frameType === 'top-level');
+  const pages = windows.filter(
+    (client) => client.frameType === 'top-level' && COCKPIT.test(new URL(client.url).pathname),
+  );
   const page = pages.find((client) => client.focused) ?? pages[0];
   if (page === undefined) return self.clients.openWindow(path);
   page.postMessage({ type: 'aura:open', path });
@@ -42,6 +50,8 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(title, {
       body,
       tag,
+      // The next notice of the same conversation takes the last one's place, and sounds too.
+      renotify: tag !== '',
       lang: 'it',
       icon: '/pwa-192.png',
       data: { path: noticePath(navigate) },

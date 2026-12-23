@@ -65,19 +65,20 @@ export function DeviceNotificationsSection({
     onSuccess: (next) => {
       queryClient.setQueryData<PushSupport | null>(PUSH_KEY, next);
     },
+    // It may have been done halfway, so the state is read again.
+    onError: () => queryClient.invalidateQueries({ queryKey: PUSH_KEY }),
   });
   // The person may come back from the browser's settings, or sign in after somebody else: the state
-  // is read again each time, and a kept one is never shown.
+  // is read again each time, and the last one is kept only while this section is open.
   const status = useQuery({
     queryKey: PUSH_KEY,
     queryFn: readHere,
     retry: false,
     gcTime: 0,
-    refetchOnWindowFocus: true,
-    enabled: !turn.isPending,
+    refetchOnWindowFocus: !turn.isPending,
   });
 
-  if (status.isError) {
+  if (status.isLoadingError) {
     return (
       <section aria-labelledby={headingId} className="flex max-w-3xl flex-col gap-3">
         <Heading id={headingId} />
@@ -103,6 +104,8 @@ export function DeviceNotificationsSection({
               checked={support === 'on'}
               disabled={turn.isPending}
               onCheckedChange={(next) => {
+                // What a read that is still running finds is older than the press.
+                void queryClient.cancelQueries({ queryKey: PUSH_KEY });
                 turn.mutate(next);
               }}
               className="data-[state=checked]:bg-info"
