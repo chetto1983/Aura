@@ -378,7 +378,7 @@ func TestListOneGivesTheReplyTarget(t *testing.T) {
 func TestFollowSpecSaysHowToPrepareAReminder(t *testing.T) {
 	description := (&MailFollowTool{}).Spec().Description
 	for _, want := range []string{
-		"«prepara il sollecito per la conversazione seguita n. N»", "list {id}", "reply_to_message", "recipients", "asks the person", "answered or dropped by now",
+		"«prepara il sollecito per la conversazione seguita n. N»", "list {id}", "reply_to_message", "recipients", "asks the person", "answered or dropped by now", "already sent or waiting for approval",
 	} {
 		if !strings.Contains(description, want) {
 			t.Errorf("description lacks %q", want)
