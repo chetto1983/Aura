@@ -15,6 +15,21 @@ interface PushBrowser {
   /** The key of a subscription the browser already holds. */
   readonly subscribed?: ArrayBuffer;
   readonly register?: () => Promise<unknown>;
+  /** A newer worker the browser has not finished putting in place. */
+  readonly pending?: 'installing' | 'waiting';
+  /** False at a first install, where no worker is active yet. */
+  readonly active?: boolean;
+}
+
+function pendingWorker(state: ServiceWorkerState) {
+  const worker = Object.assign(new EventTarget(), {
+    state,
+    step: (next: ServiceWorkerState) => {
+      worker.state = next;
+      worker.dispatchEvent(new Event('statechange'));
+    },
+  });
+  return worker;
 }
 
 function subscription(endpoint: string, key: ArrayBuffer, drop: () => void) {
@@ -33,6 +48,8 @@ export function openPushBrowser({
   answer = 'granted',
   subscribed,
   register,
+  pending,
+  active = true,
 }: PushBrowser = {}) {
   let held: ReturnType<typeof subscription> | null = null;
   let made = 0;
@@ -45,7 +62,16 @@ export function openPushBrowser({
   };
   if (subscribed !== undefined) hold(subscribed);
   const subscribe = vi.fn(() => Promise.resolve(held ?? hold(PUSH_KEY_BYTES)));
-  const worker = { pushManager: { getSubscription: () => Promise.resolve(held), subscribe } };
+  const newer =
+    pending === undefined
+      ? null
+      : pendingWorker(pending === 'installing' ? 'installing' : 'installed');
+  const worker = {
+    active: active ? {} : null,
+    installing: pending === 'installing' ? newer : null,
+    waiting: pending === 'waiting' ? newer : null,
+    pushManager: { getSubscription: () => Promise.resolve(held), subscribe },
+  };
   const notification = {
     permission,
     requestPermission: vi.fn(() => {
@@ -72,7 +98,12 @@ export function openPushBrowser({
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   });
-  return { subscribe, notification, held: () => held };
+  return {
+    subscribe,
+    notification,
+    held: () => held,
+    step: (next: ServiceWorkerState) => newer?.step(next),
+  };
 }
 
 export function setNavigator(name: 'locks' | 'serviceWorker' | 'standalone', value: unknown) {

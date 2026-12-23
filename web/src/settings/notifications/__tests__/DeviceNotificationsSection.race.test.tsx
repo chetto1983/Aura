@@ -11,6 +11,7 @@ import {
   servePush,
 } from '../../../test/pushBrowser';
 import { DeviceNotificationsSection } from '../DeviceNotificationsSection';
+import { turnOffPush } from '../pushDevice';
 
 // The section over the real pushDevice, with a server that takes 800 ms for each answer: what the
 // person pressed last is what the browser and the server are left with.
@@ -57,6 +58,37 @@ describe('DeviceNotificationsSection on a slow server', () => {
       expect(writes.at(-1)).toEqual(removedPush());
     },
   );
+
+  it('is busy until the newer worker is in place', async () => {
+    servePush();
+    const browser = openPushBrowser({ pending: 'installing' });
+    draw();
+    await wait(100);
+    fireEvent.click(toggle());
+    await wait(60_000);
+    expect(toggle()).toBeDisabled();
+    expect(toggle()).not.toBeChecked();
+    browser.step('activated');
+    await wait(100);
+    expect(toggle()).toBeChecked();
+    expect(toggle()).toBeEnabled();
+  });
+
+  // An off from another tab, or a sign-out, is not a question left without an answer.
+  it('says nothing about the question when an off cancels the wait', async () => {
+    servePush();
+    const browser = openPushBrowser({ pending: 'installing' });
+    draw();
+    await wait(100);
+    fireEvent.click(toggle());
+    await wait(100);
+    await act(() => turnOffPush());
+    browser.step('activated');
+    await wait(100);
+    expect(toggle()).not.toBeChecked();
+    expect(toggle()).toBeEnabled();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
 
   it('saves the device once for one press', async () => {
     const writes = servePush({ delay: 800 });

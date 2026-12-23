@@ -80,6 +80,10 @@ func spaFallback(sub fs.FS, apiPrefixes []string, fileSrv http.Handler) http.Han
 			http.ServeFileFS(w, r, sub, indexHTML)
 			return
 		}
+		// Measured 2026-12-23: without it Cloudflare kept an old worker for four hours.
+		if p == "sw.js" {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
 		if p == "manifest.webmanifest" {
 			w.Header().Set("Content-Type", "application/manifest+json; charset=utf-8")
 		}

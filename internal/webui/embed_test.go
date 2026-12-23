@@ -145,6 +145,20 @@ func TestSPAFallback(t *testing.T) {
 		}
 	})
 
+	t.Run("only the worker is revalidated at every use", func(t *testing.T) {
+		resp, _ := get(t, "/sw.js")
+		if ct := resp.Header.Get("Content-Type"); resp.StatusCode != http.StatusOK || !strings.Contains(ct, "javascript") {
+			t.Fatalf("/sw.js: status = %d, Content-Type = %q, want the worker", resp.StatusCode, ct)
+		}
+		if cc := resp.Header.Get("Cache-Control"); cc != "no-cache" {
+			t.Fatalf("/sw.js Cache-Control = %q, want no-cache", cc)
+		}
+		asset, _ := get(t, "/assets/"+firstDistJSAsset(t))
+		if cc := asset.Header.Get("Cache-Control"); cc != "" {
+			t.Fatalf("hashed asset Cache-Control = %q, want none", cc)
+		}
+	})
+
 	t.Run("web manifest carries explicit utf-8 content type", func(t *testing.T) {
 		resp, body := get(t, "/manifest.webmanifest")
 		if resp.StatusCode != http.StatusOK {

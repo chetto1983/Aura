@@ -277,3 +277,127 @@ describe('keepPushSaved', () => {
     await expect(keepPushSaved()).resolves.toBeUndefined();
   });
 });
+
+// Until the new worker is active the old one, which may show no notification, answers for the page.
+describe('a newer worker on its way', () => {
+  const settled = () => vi.advanceTimersByTimeAsync(100);
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  it.each(['installing', 'waiting'] as const)(
+    'subscribes only once the %s worker is activated',
+    async (pending) => {
+      const writes = servePush();
+      const browser = openPushBrowser({ pending });
+      const on = turnOnPush();
+      for (const state of ['installed', 'activating'] as const) {
+        await settled();
+        browser.step(state);
+        await settled();
+        expect(browser.subscribe).not.toHaveBeenCalled();
+        expect(writes).toEqual([]);
+      }
+      browser.step('activated');
+      expect(await on).toBe('on');
+      expect(writes).toEqual([savedPush(1)]);
+    },
+  );
+
+  it('goes on with the active worker when the newer one turns redundant', async () => {
+    const writes = servePush();
+    const browser = openPushBrowser({ pending: 'installing' });
+    const on = turnOnPush();
+    await settled();
+    expect(browser.subscribe).not.toHaveBeenCalled();
+    browser.step('redundant');
+    expect(await on).toBe('on');
+    expect(writes).toEqual([savedPush(1)]);
+  });
+
+  // With no active worker `ready` never answers, and it is awaited holding the lock.
+  it('fails, holding nothing, when the first worker turns redundant', async () => {
+    const writes = servePush();
+    const browser = openPushBrowser({ pending: 'installing', active: false });
+    Object.defineProperty(navigator.serviceWorker, 'ready', {
+      value: new Promise(() => undefined),
+    });
+    const on = expect(turnOnPush()).rejects.toThrow('worker');
+    await settled();
+    browser.step('redundant');
+    await on;
+    await turnOffPush();
+    expect(writes).toEqual([]);
+  });
+
+  it('holds no read of a device that is on', async () => {
+    const writes = servePush();
+    openPushBrowser({ permission: 'granted', subscribed: PUSH_KEY_BYTES, pending: 'installing' });
+    expect(await readPushSupport()).toBe('on');
+    expect(writes).toEqual([savedPush(1)]);
+  });
+
+  it('holds no read while a device is being turned on', async () => {
+    servePush();
+    const browser = openPushBrowser({ pending: 'installing' });
+    const on = turnOnPush();
+    await settled();
+    expect(await readPushSupport()).toBe('ready');
+    browser.step('activated');
+    await on;
+  });
+
+  it('holds no off, and an off pressed meanwhile wins', async () => {
+    const writes = servePush();
+    const browser = openPushBrowser({ pending: 'installing' });
+    const on = turnOnPush();
+    await settled();
+    await turnOffPush();
+    browser.step('activated');
+    expect(await on).toBe('ready');
+    expect(browser.subscribe).not.toHaveBeenCalled();
+    expect(writes).toEqual([]);
+  });
+
+  it('takes an on pressed after that off', async () => {
+    const writes = servePush();
+    const browser = openPushBrowser({ pending: 'installing' });
+    const first = turnOnPush();
+    await settled();
+    await turnOffPush();
+    const second = turnOnPush();
+    await settled();
+    browser.step('activated');
+    expect(await Promise.all([first, second])).toEqual(['ready', 'on']);
+    expect(browser.subscribe).toHaveBeenCalledOnce();
+    expect(writes).toEqual([savedPush(1)]);
+  });
+
+  it('is turned off by another tab too', async () => {
+    const writes = servePush();
+    const browser = openPushBrowser({ pending: 'installing' });
+    const on = turnOnPush();
+    await settled();
+    vi.resetModules();
+    const otherTab = await import('../pushDevice');
+    await otherTab.turnOffPush();
+    browser.step('activated');
+    expect(await on).toBe('ready');
+    expect(writes).toEqual([]);
+  });
+
+  it('makes one device of two presses, and of a second tab', async () => {
+    const writes = servePush();
+    const browser = openPushBrowser({ pending: 'installing' });
+    const presses = [turnOnPush(), turnOnPush()];
+    vi.resetModules();
+    const otherTab = await import('../pushDevice');
+    presses.push(otherTab.turnOnPush());
+    await settled();
+    browser.step('activated');
+    expect(await Promise.all(presses)).toEqual(['on', 'on', 'on']);
+    expect(browser.notification.requestPermission).toHaveBeenCalledTimes(2);
+    expect(browser.subscribe).toHaveBeenCalledOnce();
+    expect(writes).toEqual([savedPush(1), savedPush(1)]);
+  });
+});

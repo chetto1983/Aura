@@ -90,6 +90,8 @@ export function DeviceNotificationsSection({
   }
   const support = status.data;
   if (support === undefined || support === null) return null;
+  // An on that an off cancelled ends `ready` too, with the question already answered.
+  const granted = 'Notification' in window && Notification.permission === 'granted';
 
   return (
     <section aria-labelledby={headingId} className="flex max-w-3xl flex-col items-start gap-3">
@@ -119,7 +121,7 @@ export function DeviceNotificationsSection({
       {support === 'address' && onOpenRemoteAccess !== null ? (
         <RemoteAccessLink onOpen={onOpenRemoteAccess} />
       ) : null}
-      {support === 'ready' && turn.isSuccess && turn.variables ? (
+      {support === 'ready' && turn.isSuccess && turn.variables && !granted ? (
         <p role="status" className="text-[13px] text-text-muted">
           {t('settings.push.unanswered')}
         </p>

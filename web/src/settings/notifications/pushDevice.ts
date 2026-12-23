@@ -25,6 +25,9 @@ function deviceId(): string {
   return made;
 }
 
+/** Changed by every off, in whichever tab: an on that was still waiting then does nothing. */
+const OFF_MARK_KEY = 'aura.push.off';
+
 /**
  * Reading, turning on and turning off each ask both the server and the browser, so they run one at a
  * time, over every tab: an off pressed during a read would otherwise be undone by the save the read
@@ -43,6 +46,26 @@ async function pushWorker(): Promise<ServiceWorkerRegistration | null> {
     if (error instanceof DOMException && error.name === 'SecurityError') return null;
     throw error;
   }
+}
+
+/**
+ * Resolves once no newer worker is on its way. Until then the old one answers, and one from before
+ * notifications shows none. Measured 2026-12-23: about 40 s after an update.
+ */
+async function newestWorker(worker: ServiceWorkerRegistration): Promise<void> {
+  const newer = worker.installing ?? worker.waiting;
+  if (newer === null) return;
+  await new Promise<void>((resolve) => {
+    const look = () => {
+      if (newer.state !== 'activated' && newer.state !== 'redundant') return;
+      newer.removeEventListener('statechange', look);
+      resolve();
+    };
+    newer.addEventListener('statechange', look);
+    look();
+  });
+  // A first install that failed leaves no worker at all, and `ready` would never answer.
+  if (worker.active === null) throw new Error('no worker could be installed');
 }
 
 /** The key a subscription was made with, in the server's URL-safe base64. */
@@ -110,21 +133,27 @@ let turningOn: Promise<PushSupport> | undefined;
  * are one: measured 2026-12-23, they made two subscriptions.
  */
 export function turnOnPush(): Promise<PushSupport> {
-  turningOn ??= askAndSubscribe().finally(() => {
-    turningOn = undefined;
+  if (turningOn !== undefined) return turningOn;
+  const mine = askAndSubscribe(localStorage.getItem(OFF_MARK_KEY)).finally(() => {
+    if (turningOn === mine) turningOn = undefined;
   });
-  return turningOn;
+  turningOn = mine;
+  return mine;
 }
 
-async function askAndSubscribe(): Promise<PushSupport> {
+async function askAndSubscribe(offMark: string | null): Promise<PushSupport> {
   const answer = await Notification.requestPermission();
   if (answer !== 'granted') return answer === 'denied' ? 'blocked' : 'ready';
-  return oneAtATime(subscribeHere);
-}
-
-async function subscribeHere(): Promise<PushSupport> {
   const worker = await pushWorker();
   if (worker === null) return 'address';
+  // Outside the lock: neither an off nor a read waits for an install.
+  await newestWorker(worker);
+  return oneAtATime(async () =>
+    localStorage.getItem(OFF_MARK_KEY) === offMark ? subscribeHere(worker) : 'ready',
+  );
+}
+
+async function subscribeHere(worker: ServiceWorkerRegistration): Promise<PushSupport> {
   try {
     await saveSubscription(worker, await worker.pushManager.getSubscription());
   } catch (error) {
@@ -137,6 +166,8 @@ async function subscribeHere(): Promise<PushSupport> {
 /** The server forgets the device first: if it cannot, the device is still on and the switch says so. */
 export async function turnOffPush(): Promise<void> {
   if (!('serviceWorker' in navigator)) return;
+  localStorage.setItem(OFF_MARK_KEY, crypto.randomUUID());
+  turningOn = undefined;
   await oneAtATime(async () => {
     const id = localStorage.getItem(DEVICE_ID_KEY);
     if (id === null) return;
