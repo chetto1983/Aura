@@ -1,7 +1,8 @@
-import { type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { Select as SelectPrimitive } from 'radix-ui';
 import { selectItemClass, selectMenuClass, selectTriggerClass } from './select-classes';
+import { useClosableOpen } from '@/shell/useClosableOpen';
 import { cn } from '@/lib/utils';
 
 // The cockpit's one select, drawn after the work board's filters (2026-10-10): a rounded
@@ -42,6 +43,31 @@ export interface SelectProps {
   readonly 'aria-describedby'?: string | undefined;
 }
 
+// Radix closes the list on any resize of the window. On a phone the list takes the focus from the
+// field being typed in, the keyboard leaves and the window grows: it closed under the finger. Only
+// a change of width (a turned phone, a resized window) is a reason to close. Returns whether the
+// resize now being handled changed the height alone.
+function useHeightOnlyResize(open: boolean): () => boolean {
+  const heightOnly = useRef(false);
+  useEffect(() => {
+    if (!open) return undefined;
+    let width = window.innerWidth;
+    const onResize = () => {
+      heightOnly.current = window.innerWidth === width;
+      width = window.innerWidth;
+      window.setTimeout(() => {
+        heightOnly.current = false;
+      });
+    };
+    // Capture: it has to run before Radix's own listener on the same window.
+    window.addEventListener('resize', onResize, true);
+    return () => {
+      window.removeEventListener('resize', onResize, true);
+    };
+  }, [open]);
+  return useCallback(() => heightOnly.current, []);
+}
+
 export function Select({
   value,
   onValueChange,
@@ -56,6 +82,8 @@ export function Select({
   onCloseAutoFocus,
   ...triggerProps
 }: SelectProps) {
+  const [shown, change] = useClosableOpen(open, undefined, onOpenChange);
+  const heightOnlyResize = useHeightOnlyResize(shown);
   // "" is an option only when one is listed; otherwise it is Radix's "nothing chosen", which
   // shows the placeholder.
   const emptyIsOption = options.some((option) => option.value === '');
@@ -71,8 +99,11 @@ export function Select({
         onValueChange(next === EMPTY_VALUE ? '' : next);
       }}
       {...(disabled === undefined ? {} : { disabled })}
-      {...(open === undefined ? {} : { open })}
-      {...(onOpenChange === undefined ? {} : { onOpenChange })}
+      open={shown}
+      onOpenChange={(next) => {
+        if (!next && heightOnlyResize()) return;
+        change(next);
+      }}
     >
       <SelectPrimitive.Trigger
         id={id}

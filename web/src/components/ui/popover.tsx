@@ -3,12 +3,24 @@
 import * as React from "react"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
+import { useClosableOpen } from "@/shell/useClosableOpen"
 import { cn } from "@/lib/utils"
 
 function Popover({
+  open,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />
+  const [shown, change] = useClosableOpen(open, defaultOpen, onOpenChange)
+  return (
+    <PopoverPrimitive.Root
+      data-slot="popover"
+      {...props}
+      open={shown}
+      onOpenChange={change}
+    />
+  )
 }
 
 function PopoverTrigger({

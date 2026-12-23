@@ -228,3 +228,30 @@ test.describe('cockpit composer reasoning-effort selector — dynamic levels + a
     expect(domAssertions).toBeGreaterThanOrEqual(3);
   });
 });
+
+// On a phone the list took the focus, the keyboard left, the window grew, and Radix closed the
+// list on that resize (measured, 2026-12-23).
+test('the effort list survives the keyboard closing and closes when the width changes', async ({
+  page,
+}) => {
+  await installComposerRoutes(page);
+  await gotoAuthenticated(page, `/c/${PLAIN_ID}`);
+  // A list closed by a resize leaves the page a few hundred milliseconds later (274 ms on the
+  // phone), so "still open" has to be read after that.
+  const resizeTo = async (width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(800);
+  };
+  await page.setViewportSize({ width: 412, height: 500 });
+  await page.getByPlaceholder('Ask Aura').click();
+  await page.getByRole('combobox', { name: 'Reasoning effort' }).click();
+  const list = page.getByRole('listbox');
+  await expect(list).toBeVisible();
+
+  for (const height of [840, 500]) {
+    await resizeTo(412, height);
+    await expect(list).toBeVisible();
+  }
+  await resizeTo(600, 500);
+  await expect(list).toHaveCount(0);
+});
