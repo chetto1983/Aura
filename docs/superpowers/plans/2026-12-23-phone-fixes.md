@@ -167,6 +167,10 @@ On a realme with Android 15 and Chrome 159, Aura installed, 360×726 CSS px, bui
 - [ ] **Step 5: Commit** "Close the drawer with Back or a swipe, and ask before signing out".
 - [ ] **Step 6: Phone.** Drawer, side panel, Documenti's menu and Studio's history: each closes by swipe and by Back, and the page stays. The conversations drawer open and the question that deletes one over it: one Back closes the question only and deletes nothing, the next closes the drawer. A drawer opened by swiping from the edge closes with Back too. Sign-out question open: Back closes it and the session lives. "Esci" is pressed only with the operator.
 
+**Added on 2026-12-23**, two commits of their own, after Task 4's:
+- [ ] **Step 7: Back with the focus in a frame.** The phone showed it: after a tap inside an HTML artifact or a document editor, Back does not reach `CloseWatcher` and the page changes under the open layer. While a layer is open and `document.activeElement` is an `IFRAME`, `useCloseRequest` prevents a cancelable `navigate` event of type `traverse` and closes the top layer. Commit "Close the open panel when Back comes from inside a frame".
+- [ ] **Step 8: No page bar at the bottom, one menu button** (the operator, phone in hand). `ModeTabBar` goes, with its strings and tests; every page stays reachable from the drawer. Bacheca and CRM lose the second menu button next to their title. Documenti keeps its own: Aura's header is hidden there. Commit "Drop the phone's bottom page bar and the second menu button".
+
 ### Task 4: Back returns to the page before
 
 **Files:** Modify `web/src/shell/useRoutedSurface.ts`, `web/src/AppShell.tsx` (the calls that open a conversation). Test `web/src/shell/useRoutedSurface.test.tsx`, `web/e2e/shell.spec.ts`.
@@ -196,17 +200,17 @@ On a realme with Android 15 and Chrome 159, Aura installed, 360×726 CSS px, bui
 
 - [ ] **Step 1: Failing e2e spec** on `mobile-chrome`, touch on, a conversation of 30 messages, one waiting approval in a second case:
   - at 360×726 no cost line;
-  - at 360×471 with the composer focused: no header, no dock, and the thread is at least **235** px high, half of the page;
-  - focus lost: header and dock are back. At 726×360 with nothing focused: the tabs are there;
+  - at 360×471 with the composer focused: no header, nothing under the composer, and the thread is at least **235** px high, half of the page;
+  - focus lost: the header is back. At 726×360 with nothing focused: the header is there;
   - with the approval waiting and the composer focused, its last button scrolls fully into the thread;
-  - tapping the send button while the composer is focused sends the message: the dock coming back must not move the button away from the finger;
+  - tapping the send button while the composer is focused sends the message: the header coming back must not move the button away from the finger;
   - scrolled up, the jump button shows (44×44 at least) and brings the last message into view; at the end it is hidden;
   - the composer's computed font size is 16 px;
   - on the `chrome` project at 1280×471 with a mouse, nothing hides.
 - [ ] **Step 2: Run** `npx playwright test e2e/phone-room.spec.ts --project=mobile-chrome --project=chrome`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
   - Under the existing `aura-shell (max-width: 44rem)` container rule, hide the footer by its new class `shell-runtime-footer`.
-  - `@media (max-height: 34rem) and (pointer: coarse)`: when `.aura-shell` `:has()` a focused input or textarea, hide `.shell-header` and `.shell-bottom-dock`, and set the grid rows to `minmax(0, 1fr)`, as the documents rule does.
+  - `@media (max-height: 34rem) and (pointer: coarse)`: when `.aura-shell` `:has()` a focused input or textarea, hide `.shell-header`, and set the grid rows to `minmax(0, 1fr)`, as the documents rule does.
   - `@media (pointer: coarse)`: inputs, textareas and selects at `max(1rem, 16px)`.
   - The button sits in a positioned wrapper around the viewport, above the composer, and never over a waiting card's buttons.
 - [ ] **Step 4: Run** the spec, `e2e/approval-card-reach.spec.ts`, `e2e/shell-overscroll.spec.ts` and the two vitest files. Expected: PASS. Calm-prism pictures that change are redone and named in the commit.

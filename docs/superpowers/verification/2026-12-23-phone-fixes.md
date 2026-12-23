@@ -61,3 +61,25 @@ database is back.
 
 Seen and left alone: Authula answers an unknown address in about 1 ms and a wrong password in about 118 ms, so
 the time still tells them apart.
+
+## Task 3: Back and the finger close what is open
+
+2026-12-23, the operator's Android phone (Chrome 159, the installed app), `aura:lab-28a1c863f` on the lab VM.
+Every tap, swipe and Back was a real input over ADB; the page was only read. Nothing was confirmed or deleted.
+
+| Layer | Back | Swipe |
+|---|---|---|
+| The navigation drawer, opened by its button | Closes it, same page | Closes it |
+| The same, opened by a swipe from the edge | Closes it | - |
+| The side panel | Closes it | Closes it |
+| Documenti's menu, and the navigation over Documenti | Closes it, still `/documents` | Closes it |
+| Studio's history | Closes it | Closes it |
+| "Vuoi uscire da Aura?" | Closes it; `/api/me` still answers 200, and the same with "Resta" | - |
+| The question that deletes a conversation, over the drawer | The first closes the question, the second the drawer; 73 conversations before and after | - |
+| A document's preview, over the side panel | The first closes the preview, the second the panel | - |
+| An HTML artifact in the panel | The first returns to the list, the second closes the panel | - |
+
+**Found here, and in no test:** after a tap inside an HTML artifact the focus is in its frame, and Back does not
+reach `CloseWatcher`. The page changed under the open panel, 5 times out of 5. In a document editor, which is a
+frame too, unsaved edits would go. The browser does announce that change: a `navigate` event of type `traverse`,
+cancelable, 3 times out of 3, and preventing it keeps the page.

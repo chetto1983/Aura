@@ -46,7 +46,7 @@ Finish these first.
 | Plan | What is left |
 |---|---|
 | [phone-fixes](plans/2026-12-23-phone-fixes.md) | In progress. Task 1 (a deploy) checked on the phone; Tasks 2-5: the sign-in messages, Back and swipe, pages in the history, room for the chat |
-| [cockpit-phone-frame](plans/2026-12-23-cockpit-phone-frame.md) | Not started, four tasks: five places and Decidere, one thin bar, the conversations, a one-row composer. After phone-fixes |
+| [cockpit-phone-frame](plans/2026-12-23-cockpit-phone-frame.md) | Not started, four tasks: one thin bar, what waits in Aura's panel, one drawer, a one-row composer. After phone-fixes |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
