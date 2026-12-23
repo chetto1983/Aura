@@ -6,8 +6,14 @@ export const profileEn = {
     loading: 'Loading your profile...',
     error: "Couldn't load your profile. Check the server and try again.",
     saved: 'Profile saved.',
-    saveError:
-      "Couldn't save: {{message}}. Your changes are still here — fix the value and try again.",
+    saveError: "Couldn't save. Your changes are still here: try again.",
+    refused: {
+      tooLong:
+        '{{field}} is too long, the limit is {{max}} characters (accented letters count double).',
+      tooMany: '{{field}}: at most {{max}} entries.',
+      entryTooLong:
+        '{{field}}: one entry is too long, the limit is {{max}} characters (accented letters count double).',
+    },
     fields: {
       name: 'Name',
       role: 'Role',
@@ -46,8 +52,14 @@ export const profileIt = {
     loading: 'Caricamento del profilo...',
     error: 'Impossibile caricare il profilo. Controlla il server e riprova.',
     saved: 'Profilo salvato.',
-    saveError:
-      'Salvataggio non riuscito: {{message}}. Le modifiche sono ancora qui — correggi il valore e riprova.',
+    saveError: 'Non sono riuscita a salvare. Le modifiche sono ancora qui: riprova.',
+    refused: {
+      tooLong:
+        '{{field}}: testo troppo lungo, il limite è {{max}} caratteri (le lettere accentate contano doppio).',
+      tooMany: '{{field}}: al massimo {{max}} voci.',
+      entryTooLong:
+        '{{field}}: una voce è troppo lunga, il limite è {{max}} caratteri (le lettere accentate contano doppio).',
+    },
     fields: {
       name: 'Nome',
       role: 'Ruolo',

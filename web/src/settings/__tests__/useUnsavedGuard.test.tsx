@@ -158,10 +158,27 @@ describe('the question before unsaved text is lost', () => {
 
     await leave(router);
     await asked();
+    const asker = document.querySelector('[aria-label="Name"], input');
     press('Leave without saving');
     expect(await there()).toBeInTheDocument();
     await unquestioned();
+    // Nothing takes the focus back to where the question was asked from.
+    await new Promise((restored) => setTimeout(restored, 10));
+    expect(document.activeElement).not.toBe(asker);
     expect(profileShown()).toBeNull();
+  });
+
+  it('puts the focus back where the person was, on stay', async () => {
+    servePhone(true);
+    const { router } = draw();
+    await openProfile();
+    name().focus();
+    await back(router);
+    await asked();
+    press('Stay');
+    await waitFor(() => {
+      expect(name()).toHaveFocus();
+    });
   });
 
   it('asks once on two Backs in a row, and keeps the text', async () => {
@@ -242,6 +259,49 @@ describe('the question before unsaved text is lost', () => {
     expect(question()).toBeNull();
   });
 
+  it.each([
+    ['succeeds', 200],
+    ['fails', 500],
+  ])('does not call the text lost while a save that %s is on its way', async (_end, status) => {
+    servePhone(true);
+    draw();
+    await openProfile();
+    const served = fetch;
+    let answer: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method !== 'PUT') return served(input, init);
+        await answered;
+        return new Response(init.body as string, { status });
+      }),
+    );
+    press('Save profile');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled();
+    });
+    press('Graph');
+    const waiting = await screen.findByRole('dialog', { name: 'Saving your changes' });
+    expect(waiting).toHaveTextContent('You will go on as soon as they are saved.');
+    expect(screen.queryByText('If you leave now you lose them.')).toBeNull();
+    await act(async () => {
+      answer();
+      await answered;
+    });
+    if (status === 200) {
+      expect(await graph()).toBeInTheDocument();
+      expect(question()).toBeNull();
+      return;
+    }
+    expect(await asked()).toHaveTextContent('They could not be saved.');
+    press('Stay');
+    await unquestioned();
+    expect(name().value).toBe('Bea');
+  });
+
   it('still asks after a save that failed', async () => {
     servePhone(true);
     draw();
@@ -251,7 +311,7 @@ describe('the question before unsaved text is lost', () => {
       vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
     );
     press('Save profile');
-    await screen.findByText(/Failed to fetch/);
+    await screen.findByText(/Couldn't save/);
     expect(holdsTheTab()).toBe(true);
     press('Graph');
     expect(await asked()).toBeInTheDocument();

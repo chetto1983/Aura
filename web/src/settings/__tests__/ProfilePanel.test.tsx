@@ -222,13 +222,13 @@ describe('ProfilePanel', () => {
     const server = serveProfile();
     const client = drawPanel();
     await loaded();
-    type('Expertise', 'Go, Postgres, ');
+    type('Expertise', 'Go, Postgres, SQL, ');
     server.stored = { ...server.stored, expertise: ['Rust'], role: 'architetto' };
     await readAgain(client);
     await waitFor(() => {
       expect(field('Role').value).toBe('architetto');
     });
-    expect(field('Expertise').value).toBe('Go, Postgres, ');
+    expect(field('Expertise').value).toBe('Go, Postgres, SQL, ');
   });
 
   it('follows the server again in a field typed back to what it said', async () => {
@@ -283,26 +283,34 @@ describe('ProfilePanel', () => {
   });
 
   it.each([
-    ['Interests', 'x'.repeat(257), 'profile: list entry too long'],
+    ['Interests', 'x'.repeat(257), 'Interests: one entry is too long, the limit is 256'],
     // 129 two-byte letters: the server counts bytes.
-    ['People', 'è'.repeat(129), 'profile: list entry too long'],
-    ['Goals', Array.from({ length: 33 }, (_, i) => `g${String(i)}`).join(), 'profile: too many'],
+    ['People', 'è'.repeat(129), 'People: one entry is too long, the limit is 256'],
+    [
+      'Goals',
+      Array.from({ length: 33 }, (_, i) => `g${String(i)}`).join(),
+      'Goals: at most 32 entries',
+    ],
   ])('opens the closed card on the field the server refuses: %s', async (name, value, why) => {
     const server = serveProfile();
-    server.refusal = why;
+    server.refusal = 'profile: list entry too long';
     drawPanel();
     await loaded();
     type(name, value);
     save();
-    expect(await screen.findByText(new RegExp(why))).toBeTruthy();
     await waitFor(() => {
       expect(field(name)).toHaveFocus();
     });
     expect(more()?.open).toBe(true);
     expect(field(name)).toHaveAttribute('aria-invalid', 'true');
+    expect(field(name)).toHaveAccessibleDescription(new RegExp(why));
+    // The server's English stays out of the person's sentence, and nothing else is said.
+    expect(screen.queryByText(/profile:/)).toBeNull();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(field(name).value).toBe(value);
     type(name, 'short');
     expect(field(name)).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('goes to a refused field of an open card, and leaves the third one closed', async () => {
@@ -315,8 +323,109 @@ describe('ProfilePanel', () => {
     await waitFor(() => {
       expect(field('Custom instructions')).toHaveFocus();
     });
+    expect(field('Custom instructions')).toHaveAccessibleDescription(
+      /Custom instructions is too long, the limit is 2000/,
+    );
     expect(more()?.open).toBe(false);
   });
+
+  it('says a refusal it does not know in a plain sentence', async () => {
+    const server = serveProfile();
+    server.refusal = 'invalid request body';
+    drawPanel();
+    await loaded();
+    type('Name', 'Bea');
+    save();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't save. Your changes are still here: try again.",
+    );
+    expect(screen.queryByText(/invalid request body/)).toBeNull();
+  });
+
+  it('writes back only what was edited, so a change made elsewhere since stays', async () => {
+    const server = serveProfile();
+    drawPanel();
+    await loaded();
+    type('Interests', 'vela');
+    server.stored = {
+      ...server.stored,
+      timezone: 'Asia/Tokyo',
+      vetoes: [],
+      defaultNotify: 'whatsapp',
+    };
+    save();
+    expect(await sent(server)).toMatchObject({
+      interests: ['vela'],
+      timezone: 'Asia/Tokyo',
+      vetoes: [],
+      defaultNotify: 'whatsapp',
+    });
+  });
+
+  it.each([
+    ['nothing was typed', 'Name', 'Ada'],
+    ['only blanks were added', 'Name', 'Ada '],
+    ['a list reads the same', 'Expertise', 'Go, Postgres, '],
+  ])('has nothing to send when %s', async (_case, name, value) => {
+    const server = serveProfile();
+    drawPanel();
+    await loaded();
+    type(name, value);
+    expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled();
+    save();
+    expect(server.sent).toEqual([]);
+    expect(holdsTheTab()).toBe(false);
+  });
+
+  it('follows a list changed elsewhere under a comma that changed nothing', async () => {
+    const server = serveProfile();
+    const client = drawPanel();
+    await loaded();
+    type('Expertise', 'Go, Postgres, ');
+    server.stored = { ...server.stored, expertise: ['Rust'] };
+    await readAgain(client);
+    await waitFor(() => {
+      expect(field('Expertise').value).toBe('Rust');
+    });
+    expect(holdsTheTab()).toBe(false);
+  });
+
+  it.each([
+    ['a field that was sent', 'Name', 'Bea', 'Ada', true],
+    ['a list that was sent', 'Expertise', 'Rust', 'Go, Postgres', true],
+    ['a field that was not', 'Company', 'Nuova', 'Aura', false],
+  ])(
+    'never replaces what is typed during a save: %s',
+    async (_case, name, first, again, wasSent) => {
+      const server = serveProfile();
+      drawPanel();
+      await loaded();
+      let release: () => void = () => undefined;
+      server.hold = new Promise((resolve) => {
+        release = resolve;
+      });
+      type('Role', 'capo');
+      if (wasSent) type(name, first);
+      save();
+      await sent(server);
+      if (!wasSent) type(name, first);
+      // Back to what it said before the save.
+      type(name, again);
+      await act(async () => {
+        release();
+        await server.hold;
+      });
+      await waitFor(() => {
+        expect(server.stored.role).toBe('capo');
+        expect(
+          screen.getByRole('button', { name: 'Save profile' }).querySelector('svg'),
+        ).toHaveClass('lucide-save');
+      });
+      expect(field(name).value).toBe(again);
+      // Still unsaved where the save wrote something else.
+      expect(holdsTheTab()).toBe(wasSent);
+    },
+  );
 
   it('gives the saved name to who shows it', async () => {
     serveProfile();

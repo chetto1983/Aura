@@ -1,3 +1,4 @@
+import { isEdited, shownText, type Draft } from './draft';
 import { formatList, parseList, type ProfileDoc } from './profileApi';
 
 // The sixteen answers of the profile's form, card by card. The rest of the document, the channel
@@ -11,37 +12,39 @@ export const PROFILE_CARDS = {
 export type FieldName = (typeof PROFILE_CARDS)[keyof typeof PROFILE_CARDS][number];
 type FormFields = Pick<ProfileDoc, FieldName>;
 
-/** What the person typed, verbatim, in the fields that differ from what the server said: a list
- * is one line here, so that a comma stays while the next entry is not typed yet. */
-export type Edits = Partial<Record<FieldName, string>>;
+/** The drafts of the fields the person typed in: a list is one line here, so that a comma stays
+ * while the next entry is not typed yet. */
+export type Edits = Partial<Record<FieldName, Draft | undefined>>;
 
 const FIELDS: readonly FieldName[] = Object.values(PROFILE_CARDS).flat();
+
+const isList = (doc: ProfileDoc, field: FieldName) => typeof doc[field] !== 'string';
 
 export function textOf(doc: ProfileDoc, field: FieldName): string {
   const value = doc[field];
   return typeof value === 'string' ? value : formatList(value);
 }
 
-/** The sixteen fields to save: one nobody typed in goes as the server holds it, so that an entry
- * with a comma of its own is not split. */
-export function formFields(stored: ProfileDoc, edits: Edits): FormFields {
-  return Object.fromEntries(
-    FIELDS.map((field) => {
-      const typed = edits[field];
-      if (typed === undefined) return [field, stored[field]];
-      return [field, typeof stored[field] === 'string' ? typed : parseList(typed)];
-    }),
-  ) as FormFields;
+/** A field's text as the save would write it. */
+export function cleanOf(doc: ProfileDoc, field: FieldName): (text: string) => string {
+  return isList(doc, field) ? (text) => formatList(parseList(text)) : (text) => text.trim();
 }
 
-/** Whether saving would change something: blanks and empty entries are not a change. */
-export function hasUnsaved(stored: ProfileDoc, edits: Edits): boolean {
-  return FIELDS.some((field) => {
-    const typed = edits[field];
-    if (typed === undefined) return false;
-    const kept = typeof stored[field] === 'string' ? typed.trim() : formatList(parseList(typed));
-    return kept !== textOf(stored, field);
-  });
+export function fieldText(stored: ProfileDoc, edits: Edits, field: FieldName): string {
+  return shownText(edits[field], textOf(stored, field), cleanOf(stored, field));
+}
+
+/** The fields a save changes, and no other: what was not edited may have changed elsewhere since
+ * the page was read. */
+export function editedFields(stored: ProfileDoc, edits: Edits): Partial<FormFields> {
+  return Object.fromEntries(
+    FIELDS.flatMap((field) => {
+      const draft = edits[field];
+      if (!isEdited(draft, textOf(stored, field), cleanOf(stored, field))) return [];
+      const typed = draft?.typed ?? '';
+      return [[field, isList(stored, field) ? parseList(typed) : typed]];
+    }),
+  ) as Partial<FormFields>;
 }
 
 // The bounds of validateProfileDoc (internal/agui/profile_api.go), in bytes as Go counts them. Its
@@ -53,12 +56,25 @@ const ENTRY_MAX = 256;
 
 const bytes = (text: string) => new TextEncoder().encode(text).length;
 
-export function refusedField(fields: FormFields): FieldName | undefined {
-  return FIELDS.find((field) => {
+/** The field the server refuses, and which of its bounds it breaks. */
+export interface Refusal {
+  readonly field: FieldName;
+  readonly bound: 'tooLong' | 'tooMany' | 'entryTooLong';
+  readonly max: number;
+}
+
+export function refusal(fields: Partial<FormFields>): Refusal | undefined {
+  for (const field of FIELDS) {
     const value = fields[field];
+    if (value === undefined) continue;
     if (typeof value === 'string') {
-      return bytes(value) > (field === 'customInstructions' ? INSTRUCTIONS_MAX : FIELD_MAX);
+      const max = field === 'customInstructions' ? INSTRUCTIONS_MAX : FIELD_MAX;
+      if (bytes(value) > max) return { field, bound: 'tooLong', max };
+    } else if (value.length > LIST_MAX) {
+      return { field, bound: 'tooMany', max: LIST_MAX };
+    } else if (value.some((entry) => bytes(entry) > ENTRY_MAX)) {
+      return { field, bound: 'entryTooLong', max: ENTRY_MAX };
     }
-    return value.length > LIST_MAX || value.some((entry) => bytes(entry) > ENTRY_MAX);
-  });
+  }
+  return undefined;
 }

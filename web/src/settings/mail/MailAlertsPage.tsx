@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { NoticeButton, SettingsNotice } from '../SettingsNotice';
 import { ActionRow, LinkRow, SettingsCard, SwitchRow } from '../SettingsRows';
 import { settingsRowId } from '../settingsSections';
+import { afterSave, isEdited, shownText, typedInto, type Draft } from '../draft';
 import { useUnsavedGuard } from '../useUnsavedGuard';
 import { SENTENCE_MAX } from './mailAlertApi';
 import { useMailAlert } from './useMailAlert';
@@ -80,8 +81,20 @@ export function MailAlertsPage({
         <SentenceField
           stored={stored.sentence}
           pending={save.isPending}
+          // The two switches below write through the same mutation.
+          save={{
+            isPending: save.isPending && save.variables.sentence !== undefined,
+            isError: save.isError && save.variables.sentence !== undefined,
+          }}
           onSave={(sentence, kept) => {
-            save.mutate({ sentence }, { onSuccess: kept });
+            save.mutate(
+              { sentence },
+              {
+                onSuccess: (next) => {
+                  kept(next.sentence);
+                },
+              },
+            );
           }}
         />
       </SettingsCard>
@@ -147,20 +160,22 @@ function oneLine(text: string): string {
 function SentenceField({
   stored,
   pending,
+  save,
   onSave,
 }: {
   readonly stored: string;
   readonly pending: boolean;
-  readonly onSave: (sentence: string, kept: () => void) => void;
+  readonly save: { readonly isPending: boolean; readonly isError: boolean };
+  readonly onSave: (sentence: string, kept: (sentence: string) => void) => void;
 }) {
   const { t } = useTranslation();
   const fieldId = useId();
   const hintId = useId();
   // Only what was typed is kept here: an untouched field follows the server.
-  const [typed, setTyped] = useState<string>();
-  const draft = typed ?? stored;
-  const dirty = typed !== undefined && oneLine(typed) !== stored;
-  const guard = useUnsavedGuard(dirty);
+  const [typed, setTyped] = useState<Draft>();
+  const draft = shownText(typed, stored, oneLine);
+  const dirty = isEdited(typed, stored, oneLine);
+  const guard = useUnsavedGuard(dirty, save);
   const count = Array.from(draft).length;
 
   return (
@@ -168,9 +183,9 @@ function SentenceField({
       className="flex flex-col gap-2 px-4 py-3"
       onSubmit={(event) => {
         event.preventDefault();
-        onSave(draft, () => {
-          // What was typed while the save was on its way is still unsaved.
-          setTyped((current) => (current === draft ? undefined : current));
+        onSave(draft, (kept) => {
+          // What was typed while the save was on its way is still the person's, and unsaved.
+          setTyped((current) => afterSave(current, draft, kept, oneLine));
         });
       }}
     >
@@ -185,7 +200,7 @@ function SentenceField({
         className="min-h-28 text-[1.0325rem]"
         onChange={(event) => {
           const next = Array.from(event.target.value).slice(0, SENTENCE_MAX).join('');
-          setTyped(next === stored ? undefined : next);
+          setTyped((current) => typedInto(current, next, stored, oneLine));
         }}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">

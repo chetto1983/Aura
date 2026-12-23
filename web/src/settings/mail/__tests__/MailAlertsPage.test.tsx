@@ -387,3 +387,23 @@ describe('the words being typed', () => {
     expect(words).toHaveValue('fornitori');
   });
 });
+
+describe('words typed while their save is on its way', () => {
+  it('stay, also when they read like the old ones', async () => {
+    const release = holdTheSave();
+    drawPage();
+    const words = await screen.findByRole('textbox', { name: 'Alert me for…' });
+    fireEvent.change(words, { target: { value: 'fornitori' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-busy', 'true');
+    });
+    fireEvent.change(words, { target: { value: '' } });
+    await act(async () => {
+      release({ ...OFF, sentence: 'fornitori' });
+      await new Promise((told) => setTimeout(told, 10));
+    });
+    expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('aria-busy');
+    expect(words).toHaveValue('');
+  });
+});

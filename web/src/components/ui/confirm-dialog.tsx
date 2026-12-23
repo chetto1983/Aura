@@ -3,6 +3,7 @@ import { Button, type ButtonProps } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
+  type DialogContentProps,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -25,6 +26,8 @@ export interface ConfirmDialogProps {
   readonly confirmPending?: boolean;
   readonly confirmIcon?: ReactNode;
   readonly role?: 'dialog' | 'alertdialog';
+  /** For a dialog with no trigger, which otherwise leaves the focus on the body as it closes. */
+  readonly onCloseAutoFocus?: DialogContentProps['onCloseAutoFocus'];
 }
 
 export function ConfirmDialog({
@@ -42,6 +45,7 @@ export function ConfirmDialog({
   confirmPending = false,
   confirmIcon,
   role = 'dialog',
+  onCloseAutoFocus,
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
 
@@ -53,6 +57,7 @@ export function ConfirmDialog({
         aria-modal="true"
         showCloseButton={false}
         className="max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-sm overflow-y-auto sm:max-w-md"
+        {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           cancelRef.current?.focus();
