@@ -147,10 +147,17 @@ export function useThreadHistory({
     const dropped = () => {
       if (!left) setHistoryReadiness({ threadId, status: 'ready' });
     };
-    const deadline = AbortSignal.any([controller.signal, AbortSignal.timeout(HISTORY_READ_MS)]);
-    const load = fetchThreadHistoryTree(threadId, deadline)
+    // Not AbortSignal.any: Safari has it from 17.4, and before that no thread would load.
+    let late = false;
+    const deadline = setTimeout(() => {
+      late = true;
+      controller.abort(new DOMException('The history took too long.', 'TimeoutError'));
+    }, HISTORY_READ_MS);
+    const abandoned = () =>
+      request !== historyRequestRef.current || (isAbortSignalAborted(controller.signal) && !late);
+    const load = fetchThreadHistoryTree(threadId, controller.signal)
       .then((tree) => {
-        if (isAbortSignalAborted(controller.signal) || request !== historyRequestRef.current) {
+        if (abandoned()) {
           dropped();
           return;
         }
@@ -159,11 +166,7 @@ export function useThreadHistory({
         setHistoryReadiness({ threadId, status: 'ready' });
       })
       .catch((err: unknown) => {
-        if (
-          isAbortSignalAborted(controller.signal) ||
-          request !== historyRequestRef.current ||
-          (err instanceof DOMException && err.name === 'AbortError')
-        ) {
+        if (abandoned() || (!late && err instanceof DOMException && err.name === 'AbortError')) {
           dropped();
           return;
         }
@@ -171,6 +174,7 @@ export function useThreadHistory({
         setHistoryReadiness({ threadId, status: 'error' });
       })
       .finally(() => {
+        clearTimeout(deadline);
         if (request === historyRequestRef.current) historyAbortRef.current = null;
         if (loading.current === load) loading.current = null;
       });

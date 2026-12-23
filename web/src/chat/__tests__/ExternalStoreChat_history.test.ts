@@ -20,6 +20,7 @@ function args(): ThreadHistoryArgs {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -116,8 +117,7 @@ describe('useThreadHistory', () => {
 
   // The composer is locked while a card waits, and the cards wait for the history.
   it('gives up on a history read that never ends, and says so', async () => {
-    const deadline = new AbortController();
-    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);
+    vi.useFakeTimers();
     vi.stubGlobal(
       'fetch',
       vi.fn(
@@ -134,15 +134,29 @@ describe('useThreadHistory', () => {
     await act(() => Promise.resolve());
     expect(result.current.historyReadiness.status).toBe('loading');
 
-    await act(async () => {
-      deadline.abort(new DOMException('timed out', 'TimeoutError'));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
+    await act(() => vi.advanceTimersByTimeAsync(29_999));
+    expect(result.current.historyReadiness.status).toBe('loading');
+    await act(() => vi.advanceTimersByTimeAsync(1));
     expect(result.current.historyReadiness).toEqual({ threadId: 'conv-a', status: 'error' });
     expect(initial.setMessages).toHaveBeenLastCalledWith([
       expect.objectContaining({ content: [{ type: 'text', text: 'failed' }] }),
     ]);
-    timeout.mockRestore();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // Safari before 17.4 and Chrome before 116.
+  it('loads a thread in a browser without AbortSignal.any, and leaves no timer behind', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('AbortSignal', { timeout: AbortSignal.timeout.bind(AbortSignal) });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('{"messages":[]}'))),
+    );
+    const initial = { ...args(), threadId: 'conv-a' };
+    const { result } = renderHook(() => useThreadHistory(initial));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.historyReadiness).toEqual({ threadId: 'conv-a', status: 'ready' });
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   // A draft answered in A, with B opened and A opened again before the reply: A's own load is the
