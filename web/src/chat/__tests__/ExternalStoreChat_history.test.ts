@@ -99,7 +99,7 @@ describe('useThreadHistory', () => {
 
   // A worker's approval can be answered while the conversation's own run still streams: a history
   // laid over that reply would take it off the screen.
-  it('an answer reads no history while a run streams, nor once a later answer came', async () => {
+  it('an answer reads no history while a run streams, nor once a later answer came, nor for another thread', async () => {
     const fetchMock = vi.fn(() => Promise.resolve(new Response('{"messages":[]}')));
     vi.stubGlobal('fetch', fetchMock);
     const initial = { ...args(), threadId: 'conv-a' };
@@ -109,19 +109,24 @@ describe('useThreadHistory', () => {
     fetchMock.mockClear();
 
     initial.isRunningRef.current = true;
-    await act(() => result.current.afterAnswer(() => Promise.resolve()));
+    await act(() => result.current.afterAnswer('conv-a', () => Promise.resolve()));
     expect(fetchMock).not.toHaveBeenCalled();
 
     initial.isRunningRef.current = false;
     await act(() =>
-      result.current.afterAnswer(async () => {
+      result.current.afterAnswer('conv-a', async () => {
         initial.historyRequestRef.current += 1;
         await Promise.resolve();
       }),
     );
     expect(fetchMock).not.toHaveBeenCalled();
 
-    await act(() => result.current.afterAnswer(() => Promise.resolve()));
+    const follow = vi.fn(() => Promise.resolve());
+    await act(() => result.current.afterAnswer('conv-b', follow));
+    expect(follow).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await act(() => result.current.afterAnswer('conv-a', follow));
     expect(fetchMock).toHaveBeenCalled();
   });
 });

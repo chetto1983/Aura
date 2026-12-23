@@ -18,9 +18,8 @@ export interface ApprovalGroup {
   readonly lines: readonly ApprovalLine[];
   /** The open line's token. */
   readonly open: string | undefined;
-  /** The token of the last line that opened by itself. */
-  readonly lead: string | undefined;
-  /** Counts those openings, across groups: a new one comes into view and takes the focus. */
+  /** Counts the lines that opened by themselves, across groups: a new one comes into view and
+   *  takes the focus. */
   readonly opened: number;
   /** Counts every opening, by hand too: a new one pauses the answers. */
   readonly shown: number;
@@ -41,7 +40,6 @@ export type GroupEvent =
 export const NO_GROUP: ApprovalGroup = {
   lines: [],
   open: undefined,
-  lead: undefined,
   opened: 0,
   shown: 0,
   id: 0,
@@ -96,9 +94,7 @@ function listed(
   // A line closed here that the list has not let go of yet keeps the group: without it that row
   // would read as waiting again.
   if (!waiting && !lines.some(isListed)) {
-    return group.lines.length === 0
-      ? group
-      : { ...group, lines: [], open: undefined, lead: undefined };
+    return group.lines.length === 0 ? group : { ...group, lines: [], open: undefined };
   }
   if (kept.length === 0) return openNext({ ...group, lines, id: group.id + 1 });
   if (wasOver && waiting) return openNext({ ...group, lines });
@@ -152,7 +148,6 @@ function openNext(group: ApprovalGroup): ApprovalGroup {
   return {
     ...group,
     open: next,
-    lead: next,
     opened: group.opened + 1,
     shown: group.shown + 1,
   };

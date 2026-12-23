@@ -14,6 +14,12 @@ export function showTop(element: Element) {
   if (above < 0) viewport.scrollTop += above;
 }
 
+/** Scrolls the thread, and nothing above it, the least that shows an element. */
+export function showNearest(element: Element) {
+  const viewport = element.closest<HTMLElement>(`[${THREAD_ATTRIBUTE}]`);
+  if (viewport !== null) scrollNearest(viewport, element);
+}
+
 // Scrolls the thread, and nothing above it, the least that shows the card; a card taller than
 // the thread shows its top, where reading starts.
 function scrollNearest(viewport: HTMLElement, card: Element) {

@@ -69,7 +69,7 @@ type Lifecycle = Partial<ComponentProps<typeof ThreadCards>>;
 
 function show(rows: readonly Approval[], lifecycle: Lifecycle = {}) {
   const ui = (next: readonly Approval[]) => (
-    <ThreadCards threadId="conv" approvals={next} callIds={CALLS} {...lifecycle} />
+    <ThreadCards approvals={next} callIds={CALLS} {...lifecycle} />
   );
   // One client for every render, as in the app.
   const shell = withClient(ui(rows));
@@ -147,7 +147,7 @@ describe('ApprovalGroupCard', () => {
   });
 
   it.each([false, true])('the pause lasts 600 ms, StrictMode %s', async (strict) => {
-    const ui = withClient(<ThreadCards threadId="conv" approvals={[anna]} callIds={CALLS} />);
+    const ui = withClient(<ThreadCards approvals={[anna]} callIds={CALLS} />);
     render(strict ? <StrictMode>{ui}</StrictMode> : ui);
     for (const name of ['Approve once', 'Decline', 'Other durations', 'Cancel run']) {
       expect(button(name).disabled, name).toBe(true);

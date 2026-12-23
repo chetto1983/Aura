@@ -34,14 +34,14 @@ describe('leadCardId', () => {
   it('takes the first waiting card in the order the thread draws them', () => {
     const rows = [approval('a'), approval('b')];
     expect(leadCardId([draft('d')], rows, listed(...rows), [form('f')])).toBe('d');
-    expect(leadCardId([], rows, listed(...rows), [form('f')])).toBe('a:1');
+    expect(leadCardId([], rows, listed(...rows), [form('f')])).toBe('group:1');
     expect(leadCardId([], [], NO_GROUP, [form('f'), form('g')])).toBe('f');
   });
 
   it('skips the ones already closed', () => {
     const rows = [approval('a', true), approval('b')];
     expect(leadCardId([draft('d', 'sent')], rows, listed(...rows), [form('f', 'accepted')])).toBe(
-      'b:1',
+      'group:1',
     );
   });
 
@@ -55,7 +55,7 @@ describe('leadCardId', () => {
     });
     expect(leadCardId([], rows.slice(1), elsewhere, [])).toBe(groupLeadId(group));
     const next = approvalGroup(group, { type: 'decided', token: 'a', state: 'approved' });
-    expect(leadCardId([], rows, next, [])).toBe('b:2');
+    expect(leadCardId([], rows, next, [])).toBe('group:2');
   });
 
   it('leaves an approval decided here, though the server still lists it', () => {

@@ -177,7 +177,7 @@ describe('PendingSection', () => {
     await screen.findByRole('link', { name: 'Messaggio a marco@rossi.example' });
     serve(snapshot());
     const thread = renderHook(
-      () => useThreadMessageDrafts('conv-b', false, vi.fn(), (follow) => follow()),
+      () => useThreadMessageDrafts('conv-b', false, vi.fn(), (_, follow) => follow()),
       {
         wrapper,
       },

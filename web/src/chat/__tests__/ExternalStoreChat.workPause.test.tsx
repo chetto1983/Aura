@@ -19,6 +19,7 @@ import {
   say,
   start,
   type Made,
+  withheld,
 } from './workHarness';
 
 // A turn's line through a pause, in the whole chat: what the person answers in this tab, after a
@@ -70,6 +71,15 @@ const WATCH: WorkerWatchController = {
   viewReport: () => undefined,
 };
 
+const DRAFT = {
+  id: 'd1',
+  conversation_id: 'c-1',
+  status: 'pending',
+  arguments: { recipient: '1', message: 'hi' },
+  expires_at: '2030-01-01T00:00:00Z',
+};
+const draftAnswer = (body: Raw) => new Response(JSON.stringify(body), { status: 200 });
+
 /** The chat of c-1 over a server with this history, these approvals and these runs in turn. */
 function chat(options: {
   readonly history?: readonly Raw[];
@@ -79,8 +89,9 @@ function chat(options: {
   readonly afterRun?: boolean;
   /** What each read of the history gets, in place of `history`; the last one repeats. */
   readonly reads?: readonly (() => Promise<Response>)[];
-  /** One WhatsApp draft, answered while other calls still wait. */
+  /** One WhatsApp draft, and what its answer gets: by default another call still waits. */
   readonly draft?: Raw;
+  readonly draftReply?: () => Promise<Response>;
 }) {
   const { history = [], pending = [], runs = [], afterRun = false, reads = [], draft } = options;
   const server = approvalsFetch(
@@ -108,12 +119,14 @@ function chat(options: {
       if (input === '/threads/c-1/messages' && posted.some((url) => url.endsWith('/resolve')))
         return Promise.reject(new TypeError('offline'));
       if (draft !== undefined && input.startsWith('/api/message-drafts')) {
-        const body = input.endsWith('/resolve')
-          ? { status: 'declined', outcome: 'pending', remaining: 1 }
-          : posted.some((url) => url.endsWith('/resolve'))
-            ? []
-            : [draft];
-        return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+        if (input.endsWith('/resolve'))
+          return (
+            options.draftReply?.() ??
+            Promise.resolve(draftAnswer({ status: 'declined', outcome: 'pending', remaining: 1 }))
+          );
+        const answered = posted.some((url) => url.endsWith('/resolve'));
+        const listedHere = !answered && !input.endsWith('=c-2');
+        return Promise.resolve(new Response(JSON.stringify(listedHere ? [draft] : [])));
       }
       if (input === '/api/approvals' && !listed)
         return Promise.resolve(new Response('[]', { status: 200 }));
@@ -164,6 +177,10 @@ async function press(role: string, name: string) {
     expect(screen.getByRole<HTMLButtonElement>(role, { name }).disabled).toBe(false);
   });
   fireEvent.click(screen.getByRole(role, { name }));
+}
+function answerDraft(key: string) {
+  const card = screen.getByText(i18n.t('messageDraft.whatsappTitle')).closest('section');
+  fireEvent.click(within(must(card)).getByRole('button', { name: i18n.t(key) }));
 }
 async function accept() {
   await press('option', 'Yes');
@@ -442,13 +459,7 @@ describe('the history read before the answer lands after it', () => {
     const send = (over: Partial<Made>): Made => ({ id: 'w', name: 'whatsapp__send', ...over });
     chat({
       pending: [approval('b')],
-      draft: {
-        id: 'd1',
-        conversation_id: 'c-1',
-        status: 'pending',
-        arguments: { recipient: '1', message: 'hi' },
-        expires_at: '2030-01-01T00:00:00Z',
-      },
+      draft: DRAFT,
       reads: [
         () =>
           Promise.resolve(
@@ -456,20 +467,18 @@ describe('the history read before the answer lands after it', () => {
           ),
         () =>
           Promise.resolve(
-            snapshot([send({ result: { isError: true, refused: true } }), asked('b')]),
+            // The server marks a declined message as a call that never ran.
+            snapshot([send({ result: { held: true } }), asked('b')]),
           ),
       ],
     });
     await waiting();
     fireEvent.click(screen.getByRole('button', { name: /waiting for you/ }));
-    const card = screen.getByText(i18n.t('messageDraft.whatsappTitle')).closest('section');
-    fireEvent.click(
-      within(must(card)).getByRole('button', { name: i18n.t('messageDraft.decline') }),
-    );
+    answerDraft('messageDraft.decline');
     await waitFor(() => {
-      expect(rows()[2]?.textContent).toContain('Refused');
+      expect(rows()[2]?.textContent).toContain('Not run');
     });
-    expect(lineOf()).toBe('Paused · waiting for you · 1 refused');
+    expect(lineOf()).toBe('Paused · waiting for you · 1 not run');
   });
 
   it('refused, with a run that goes on: that run refreshes, not the answer', async () => {
@@ -486,32 +495,32 @@ describe('the history read before the answer lands after it', () => {
   });
 });
 
-it('an answer given while the thread loads: it loads again, after the answer', async () => {
-  const old = deferred();
-  const user = { id: 'msg-0', role: 'user', content: 'go' };
-  const after = [
-    user,
-    ...round(1, [{ id: 'a' }, { id: 'q', name: 'ask_user', result: { held: true } }]),
-  ];
+it('shows a question only once the history it belongs to has loaded', async () => {
+  const load = deferred();
+  const { list } = chat({ pending: [question], reads: [() => load.promise] });
+  await list();
+  expect(screen.queryByText('Which one?')).toBeNull();
+  load.resolve(historyResponse(round(1, [{ id: 'a' }])));
+  expect(await screen.findByText('Which one?')).toBeTruthy();
+});
+
+// The reply can take as long as sending the message does.
+it('a WhatsApp draft answered before a thread switch starts no run in the next thread', async () => {
+  const reply = deferred();
   const view = chat({
-    pending: [question],
-    reads: [() => old.promise, () => Promise.resolve(historyResponse(after))],
+    history: round(1, [{ id: 'a' }, withheld('w')]),
+    draft: DRAFT,
+    draftReply: () => reply.promise,
   });
-  await press('button', 'Cancel run');
+  await screen.findByText(i18n.t('messageDraft.whatsappTitle'));
+  answerDraft('messageDraft.send');
   await waitFor(() => {
-    expect(view.reads()).toBe(2);
+    expect(view.posted).toContain('/api/message-drafts/d1/resolve');
   });
+  view.show('c-2');
   await act(async () => {
-    old.resolve(
-      historyResponse([
-        user,
-        ...round(1, [
-          { id: 'a' },
-          { id: 'q', name: 'ask_user', marks: { awaitingInput: true }, result: null },
-        ]),
-      ]),
-    );
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    reply.resolve(draftAnswer({ status: 'sent', outcome: 'continue', remaining: 0 }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
   });
-  expect(lineOf()).toBe('2 steps · 1 not run');
+  expect(view.posted).not.toContain('/agent/run');
 });

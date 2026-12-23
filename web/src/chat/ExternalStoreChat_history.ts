@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type Dispatch,
@@ -43,10 +44,11 @@ export interface ThreadHistoryArgs {
 
 export interface ThreadHistory {
   readonly historyReadiness: HistoryReadiness;
-  /** Call it when the server has taken an answer to a pause: the history read before the answer
-   *  no longer owns the list, and one read after it follows. `follow` is what the answer sets
-   *  going: a run it starts takes the list, and refreshes at its own end. */
-  readonly afterAnswer: (follow: () => Promise<void>) => Promise<void>;
+  /** Call it when the server has taken an answer to a pause of `answeredThread`: the history read
+   *  before the answer no longer owns the list, and one read after it follows. `follow` is what
+   *  the answer sets going: a run it starts takes the list, and refreshes at its own end. Nothing
+   *  happens when another thread is on screen by then: the answer has no place in it. */
+  readonly afterAnswer: (answeredThread: string, follow: () => Promise<void>) => Promise<void>;
 }
 
 export function useThreadHistory({
@@ -72,8 +74,11 @@ export function useThreadHistory({
     historyReadinessRef.current = historyReadiness;
   }, [historyReadiness]);
 
-  // Counts the loads an answer overtook, each to be made again.
-  const [overtaken, setOvertaken] = useState(0);
+  const onScreen = useRef(threadId);
+  useLayoutEffect(() => {
+    onScreen.current = threadId;
+  }, [threadId]);
+
   useEffect(() => {
     const isFirstThreadAdoption = usageThreadRef.current === threadId;
     if (isFirstThreadAdoption) {
@@ -161,7 +166,6 @@ export function useThreadHistory({
     };
   }, [
     threadId,
-    overtaken,
     usageLifecycle,
     loadErrorText,
     runtimeRef,
@@ -176,26 +180,22 @@ export function useThreadHistory({
   ]);
 
   const afterAnswer = useCallback(
-    async (follow: () => Promise<void>) => {
-      if (historyReadinessRef.current.status === 'loading') {
-        setOvertaken((loads) => loads + 1);
-        await follow();
-        return;
-      }
+    async (answeredThread: string, follow: () => Promise<void>) => {
+      if (answeredThread !== onScreen.current) return;
       historyRequestRef.current += 1;
       const request = historyRequestRef.current;
       await follow();
       // A run, a send, a later answer or another thread owns the list from here on.
       if (request !== historyRequestRef.current || isRunningRef.current) return;
       // Not awaited: the card is done with. When it fails, what the answer said stays on screen.
-      void fetchThreadHistory(threadId)
+      void fetchThreadHistory(answeredThread)
         .then((history) => {
           if (request !== historyRequestRef.current) return;
           setMessages((previous) => withHistory(previous, history));
         })
         .catch(() => undefined);
     },
-    [threadId, historyRequestRef, isRunningRef, setMessages],
+    [historyRequestRef, isRunningRef, setMessages],
   );
 
   return { historyReadiness, afterAnswer };

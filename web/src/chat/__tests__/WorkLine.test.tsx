@@ -2,6 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
 import type { ElicitationItem } from '../../questions/useThreadElicitations';
+import { THREAD_ATTRIBUTE } from '../useHeldCard';
 import {
   answer,
   call,
@@ -198,6 +199,34 @@ describe("a turn's work", () => {
     expect(steps().hidden).toBe(false);
     expect(document.activeElement).toBe(rowButton(row));
     expect(lineButton().getAttribute('aria-expanded')).toBe('true');
+  });
+
+  // The last line of a thread opens below the fold, under the composer.
+  it('opening it by hand brings its rows into view, and a step that arrives does not', async () => {
+    const run = liveRun();
+    const viewport = document.createElement('div');
+    viewport.setAttribute(THREAD_ATTRIBUTE, '');
+    document.body.append(viewport);
+    const view = setup(
+      run(...call('a', 'web_search', 1000, 2000), ...start('b', 'web_fetch', 2000)),
+      [],
+      viewport,
+    );
+    const box = (top: number, bottom: number) => () => ({ top, bottom }) as DOMRect;
+    viewport.getBoundingClientRect = box(0, 500);
+    screen.getByTestId('work-run').getBoundingClientRect = box(450, 600);
+    const frame = () => act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+
+    fireEvent.click(lineButton());
+    await frame();
+    expect(viewport.scrollTop).toBe(100);
+    view.show(run(...end('b', 3000), ...start('c', 'board', 4000)));
+    await frame();
+    expect(viewport.scrollTop).toBe(100);
+    fireEvent.click(lineButton());
+    await frame();
+    expect(viewport.scrollTop).toBe(100);
+    viewport.remove();
   });
 
   it('a row opened and closed again on its own leaves the line closed', () => {

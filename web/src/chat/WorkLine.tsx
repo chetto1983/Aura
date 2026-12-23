@@ -11,6 +11,7 @@ import { ToolActivityCard } from './ToolActivityCard';
 import { sameRun, workStep, type WorkMessage, type WorkPart, type WorkRun } from './toolGrouping';
 import { useToolLabel } from './toolLabel';
 import { summarizeArgs } from './toolSummary';
+import { showNearest } from './useHeldCard';
 import { collapseKeepingFocus, useLineOpen } from './workOpen';
 import { isRow, stepStatus, workSummary, type WorkSummary } from './workSummary';
 
@@ -154,8 +155,9 @@ const WorkRunView = memo(function WorkRunView({ run }: { readonly run: WorkRun }
   );
   const listId = useId();
   const trigger = useRef<HTMLButtonElement | null>(null);
+  const drawn = useRef<HTMLDivElement | null>(null);
   return (
-    <div data-testid="work-run">
+    <div ref={drawn} data-testid="work-run">
       {lined ? (
         <div data-testid="work-line">
           <button
@@ -163,6 +165,12 @@ const WorkRunView = memo(function WorkRunView({ run }: { readonly run: WorkRun }
             type="button"
             onClick={() => {
               collapseKeepingFocus(open, listId, trigger.current, toggle);
+              // The last line of a thread opens below the fold. Once drawn, by hand only: rows that
+              // arrive in an open line must not move the thread.
+              if (open) return;
+              requestAnimationFrame(() => {
+                if (drawn.current !== null) showNearest(drawn.current);
+              });
             }}
             aria-expanded={open}
             aria-controls={listId}

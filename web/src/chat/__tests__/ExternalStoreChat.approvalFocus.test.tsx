@@ -6,6 +6,7 @@ import '../../i18n/i18n';
 import type { Approval } from '../../approvals/useApprovals';
 import { ExternalStoreChat } from '../ExternalStoreChat';
 import { CARD_FOCUS_ATTRIBUTE } from '../useApprovalFocus';
+import { historyResponse } from './approvalChatHarness';
 
 const h = vi.hoisted(() => ({
   approvals: [] as Approval[],
@@ -272,12 +273,18 @@ describe('ExternalStoreChat approval focus ownership', () => {
     line.remove();
   });
 
-  it('keeps only the newest card-focus request and runs one frame', () => {
+  it('keeps only the newest card-focus request and runs one frame', async () => {
     const first = row('first');
     const second = row('second');
     h.approvals = [first, second];
-    const frames = installFrameQueue();
+    // The cards come with the history.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(historyResponse([]))),
+    );
     renderFocusChat('a');
+    await screen.findByText('first');
+    const frames = installFrameQueue();
 
     requestFocus(first);
     requestFocus(second);

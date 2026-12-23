@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import i18n from '../../i18n/i18n';
 import type { Approval } from '../../approvals/useApprovals';
 import { ExternalStoreChat } from '../ExternalStoreChat';
+import type { ThreadOpenAt } from '../ExternalStoreChat_props';
 import { approvalsFetch, first, historyResponse, renderChat, row } from './approvalChatHarness';
 
 beforeEach(async () => {
@@ -122,11 +123,12 @@ describe('ExternalStoreChat shared approval card', () => {
     };
   }
 
-  function renderThread() {
+  /** openAt: the first thread was opened from a search hit, which gives it a viewport of its own. */
+  function renderThread(openAt?: ThreadOpenAt) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const thread = (id: string) => (
       <QueryClientProvider client={client}>
-        <ExternalStoreChat threadId={id} />
+        <ExternalStoreChat threadId={id} openAt={openAt} />
       </QueryClientProvider>
     );
     const { rerender } = render(thread('c-1'));
@@ -165,6 +167,43 @@ describe('ExternalStoreChat shared approval card', () => {
       expect(runRequests).toHaveLength(1);
     });
   });
+
+  // The answer asks for its own thread's history, which must not land in the one now open.
+  it.each([
+    ['the list', undefined],
+    ['a search hit', { threadId: 'c-1', seq: 1, nonce: 1 }],
+  ])(
+    'a late reply to one of two, in a thread opened from %s, leaves the next thread alone',
+    async (_, openAt) => {
+      const says = (id: string, content: string) => ({ id, role: 'assistant', content });
+      const base = approvalsFetch(
+        [parked('gate', 'a'), parked('gb', 'b')],
+        [],
+        [says('msg-1', 'From the first'), ...history],
+      ) as unknown as typeof fetch;
+      const answers = vi.fn((input: string, init?: RequestInit) =>
+        input === '/threads/c-2/messages'
+          ? Promise.resolve(
+              historyResponse([
+                says('msg-1', 'From the second'),
+                { id: 'm', role: 'assistant', toolCalls: [call('a')] },
+              ]),
+            )
+          : base(input, init),
+      );
+      const letGo = heldReplies(answers);
+      const { open } = renderThread(openAt);
+      await declineOnly(answers);
+      open('c-2');
+      expect(await screen.findByText('From the second')).toBeTruthy();
+      letGo();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(screen.getByText('From the second')).toBeTruthy();
+      expect(screen.queryByText('From the first')).toBeNull();
+      expect(screen.queryByText('Refused')).toBeNull();
+      expect(answers.mock.calls.filter(([url]) => url === '/threads/c-1/messages')).toHaveLength(1);
+    },
+  );
 
   // Call ids repeat across threads: a late reply must not mark another thread's call.
   it('a reply that comes back after a thread switch marks, says and resumes nothing there', async () => {

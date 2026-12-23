@@ -144,8 +144,9 @@ export function stopRunning(messages: ThreadMessageLike[]): ThreadMessageLike[] 
 /**
  * What the thread shows of an answered pause before the server's history does. A tool approval
  * declined is a refusal (spec 2026-10-12) and marks the call it parked. A cancel ends the thread
- * there: no run follows to say so, and nothing that waited ran. An accept leaves the list as it
- * is, for the resumed run, and so does an answer to a worker, whose calls are not in the thread.
+ * there, a worker's card included: no run follows to say so, and nothing that waited ran. An
+ * accept leaves the list as it is, for the resumed run, and so does a worker's declined call,
+ * which is not in the thread.
  *
  * Only the last reply can be paused, so an older call with the same id is never the one meant.
  */
@@ -155,8 +156,8 @@ export function settleApproval(
 ): ThreadMessageLike[] {
   const at = lastReply(messages);
   const last = messages[at];
-  const toWorker = (approval.source ?? '') !== '';
-  if (action === 'accept' || toWorker || last === undefined || typeof last.content === 'string') {
+  const workers = action === 'decline' && (approval.source ?? '') !== '';
+  if (action === 'accept' || workers || last === undefined || typeof last.content === 'string') {
     return messages;
   }
   const settle = (part: MessagePart) => {

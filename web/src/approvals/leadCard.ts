@@ -6,7 +6,7 @@ import type { MessageDraft } from './useThreadMessageDrafts';
 /** The group's open line as a lead card: each one that opens by itself is a new card to bring into
  *  view. */
 export function groupLeadId(group: ApprovalGroup): string {
-  return `${group.lead ?? ''}:${String(group.opened)}`;
+  return `group:${String(group.opened)}`;
 }
 
 function approvalLead(approvals: readonly Approval[], group: ApprovalGroup): string | undefined {

@@ -42,7 +42,7 @@ describe('approvalGroup', () => {
   it('lists in the order of the calls', () => {
     const group = after(listed([b, a, c]));
     expect(lines(group)).toEqual(['a waiting', 'b waiting', 'c waiting']);
-    expect(group).toMatchObject({ open: 'a', lead: 'a' });
+    expect(group).toMatchObject({ open: 'a' });
 
     const unknown = [row('x'), row('y', 'elsewhere')];
     expect(lines(after(listed([...unknown, b, a])))).toEqual([
@@ -71,7 +71,7 @@ describe('approvalGroup', () => {
     const before = after(listed([b, a, c]));
     const group = approvalGroup(before, decided('a'));
     expect(lines(group)).toEqual(['a declined', 'b waiting', 'c waiting']);
-    expect(group).toMatchObject({ open: 'b', lead: 'b', opened: before.opened + 1 });
+    expect(group).toMatchObject({ open: 'b', opened: before.opened + 1 });
     expect(lines(approvalGroup(group, decided('b', 'approved')))[1]).toBe('b approved');
   });
 
@@ -79,7 +79,7 @@ describe('approvalGroup', () => {
     const before = after(listed([a, b, c]), toggled('c'));
     const group = approvalGroup(before, decided('a'));
     expect(lines(group)[0]).toBe('a declined');
-    expect(group).toMatchObject({ open: 'c', lead: 'a', opened: before.opened });
+    expect(group).toMatchObject({ open: 'c', opened: before.opened });
   });
 
   it('a decision on a line it does not hold, or already decided, changes nothing', () => {
@@ -101,7 +101,7 @@ describe('approvalGroup', () => {
     const before = after(listed([a, b, c]));
     const group = approvalGroup(before, listed(rows));
     expect(lines(group)).toEqual(['a gone', 'b waiting', 'c waiting']);
-    expect(group).toMatchObject({ open: 'a', lead: 'a', opened: before.opened });
+    expect(group).toMatchObject({ open: 'a', opened: before.opened });
   });
 
   it('an answer that lands after a poll dropped its row wins, and opens the next line', () => {
@@ -121,7 +121,7 @@ describe('approvalGroup', () => {
     const before = after(listed([b]));
     const group = approvalGroup(before, listed([b, a]));
     expect(lines(group)).toEqual(['a waiting', 'b waiting']);
-    expect(group).toMatchObject({ open: 'b', lead: 'b', opened: before.opened, id: before.id });
+    expect(group).toMatchObject({ open: 'b', opened: before.opened, id: before.id });
   });
 
   it('calls known later reorder the lines and open nothing', () => {
@@ -145,7 +145,7 @@ describe('approvalGroup', () => {
       after(listed([a, b, c]), listed([])),
       after(listed([a, b]), decided('a'), listed([])),
     ]) {
-      expect(group).toMatchObject({ lines: [], open: undefined, lead: undefined });
+      expect(group).toMatchObject({ lines: [], open: undefined });
     }
   });
 
@@ -156,7 +156,7 @@ describe('approvalGroup', () => {
     // With the stale row still there, the one that arrives opens like any other.
     const group = approvalGroup(last, listed([a, b]));
     expect(lines(group)).toEqual(['a approved', 'b waiting']);
-    expect(group).toMatchObject({ open: 'b', lead: 'b', opened: last.opened + 1 });
+    expect(group).toMatchObject({ open: 'b', opened: last.opened + 1 });
   });
 
   it('the next approval starts a new one', () => {
@@ -164,7 +164,7 @@ describe('approvalGroup', () => {
     for (const last of [first, approvalGroup(first, listed([]))]) {
       const group = approvalGroup(last, listed([b]));
       expect(lines(group)).toEqual(['b waiting']);
-      expect(group).toMatchObject({ open: 'b', lead: 'b', opened: first.opened + 1 });
+      expect(group).toMatchObject({ open: 'b', opened: first.opened + 1 });
       expect(group.id).toBe(first.id + 1);
     }
   });
@@ -173,16 +173,16 @@ describe('approvalGroup', () => {
     const first = after(listed([a, b]), decided('a'));
     const group = approvalGroup(first, listed([row('z', 'c1', { conversation_id: 'other' })]));
     expect(lines(group)).toEqual(['z waiting']);
-    expect(group).toMatchObject({ open: 'z', lead: 'z', opened: first.opened + 1 });
+    expect(group).toMatchObject({ open: 'z', opened: first.opened + 1 });
     expect(group.id).toBe(first.id + 1);
   });
 
   it('toggling opens another line, or closes the open one, without a new lead', () => {
     const before = after(listed([a, b]));
     const other = approvalGroup(before, toggled('b'));
-    expect(other).toMatchObject({ open: 'b', lead: 'a', opened: before.opened });
+    expect(other).toMatchObject({ open: 'b', opened: before.opened });
     const closed = approvalGroup(other, toggled('b'));
-    expect(closed).toMatchObject({ open: undefined, lead: 'a', opened: before.opened });
+    expect(closed).toMatchObject({ open: undefined, opened: before.opened });
   });
 
   // `shown` pauses the answers; `opened` also scrolls and moves the focus.

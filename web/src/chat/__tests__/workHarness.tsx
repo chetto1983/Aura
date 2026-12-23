@@ -15,7 +15,11 @@ import { WorkThread, type Thread } from './WorkThread';
 // (internal/agui/translator.go): a call asked about sends none, its siblings all have their result
 // before the run stops, a held call ends without a start, and reasoning opens with its first text.
 
-export function setup(first: Thread, receipts: readonly ElicitationItem[] = []) {
+export function setup(
+  first: Thread,
+  receipts: readonly ElicitationItem[] = [],
+  container: HTMLElement = document.body.appendChild(document.createElement('div')),
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const store: WorkOpenStore = createWorkOpenStore();
   vi.stubGlobal(
@@ -31,7 +35,7 @@ export function setup(first: Thread, receipts: readonly ElicitationItem[] = []) 
       </ToolCallReceiptsProvider>
     </QueryClientProvider>
   );
-  const view = render(tree(first));
+  const view = render(tree(first), { container });
   return {
     store,
     show: (thread: Thread) => {

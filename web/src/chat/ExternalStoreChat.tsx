@@ -373,9 +373,10 @@ export function ExternalStoreChat({
 
   const threadApprovals = useThreadApprovals(threadId, resumeRun, dispatchApprovalFocus);
   const messageDrafts = useThreadMessageDrafts(threadId, isRunning, resumeRun, afterAnswer);
-  // The history says the order of the calls, so the shared card waits for it.
-  const historySettled =
-    historyReadiness.threadId === threadId && historyReadiness.status !== 'loading';
+  const isLoadOfThread = historyReadiness.threadId === threadId;
+  const historyReady = isLoadOfThread && historyReadiness.status === 'ready';
+  // The cards wait for it: it orders the calls, and an answer needs a thread to change.
+  const historySettled = isLoadOfThread && historyReadiness.status !== 'loading';
   const approvalGroup = useApprovalGroup(
     historySettled ? threadApprovals.approvals : NO_APPROVALS,
     toolCallIdsInOrder(messages),
@@ -469,9 +470,7 @@ export function ExternalStoreChat({
                 className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4 [&>*+*]:mt-4"
                 openAt={openAt?.threadId === threadId ? openAt : undefined}
                 messages={messages}
-                historyReady={
-                  historyReadiness.threadId === threadId && historyReadiness.status === 'ready'
-                }
+                historyReady={historyReady}
                 leadCard={leadCard}
               >
                 <AuiIf condition={(s) => s.thread.isEmpty}>
@@ -483,8 +482,7 @@ export function ExternalStoreChat({
                       <p className="max-w-sm text-sm text-text-muted">
                         {t('chat.empty.thread.body')}
                       </p>
-                      {historyReadiness.threadId === threadId &&
-                      historyReadiness.status === 'ready' ? (
+                      {historyReady ? (
                         <EmptyThreadStarters onRequestDraftPrompt={onRequestDraftPrompt} />
                       ) : null}
                     </div>
@@ -517,21 +515,24 @@ export function ExternalStoreChat({
                   )}
                 </ThreadPrimitive.Messages>
 
-                <ThreadApprovalCards
-                  threadId={threadId}
-                  approvals={threadApprovals.approvals}
-                  approvalGroup={approvalGroup}
-                  messageDrafts={messageDrafts}
-                  elicitations={elicitations.items}
-                  leadCard={leadCard}
-                  isStreaming={isRunning}
-                  onResolutionStarted={threadApprovals.onResolutionStarted}
-                  onResolutionFailed={threadApprovals.onResolutionFailed}
-                  onResolved={(resolution) => {
-                    setMessages((prev) => settleApproval(prev, resolution));
-                    return afterAnswer(() => threadApprovals.onResolved(resolution));
-                  }}
-                />
+                {historySettled ? (
+                  <ThreadApprovalCards
+                    approvals={threadApprovals.approvals}
+                    approvalGroup={approvalGroup}
+                    messageDrafts={messageDrafts}
+                    elicitations={elicitations.items}
+                    leadCard={leadCard}
+                    isStreaming={isRunning}
+                    onResolutionStarted={threadApprovals.onResolutionStarted}
+                    onResolutionFailed={threadApprovals.onResolutionFailed}
+                    onResolved={(resolution) =>
+                      afterAnswer(resolution.approval.conversation_id, () => {
+                        setMessages((prev) => settleApproval(prev, resolution));
+                        return threadApprovals.onResolved(resolution);
+                      })
+                    }
+                  />
+                ) : null}
               </ThreadViewport>
 
               <CompactionStatus

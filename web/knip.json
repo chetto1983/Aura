@@ -3,7 +3,6 @@
   "ignoreExportsUsedInFile": true,
   "ignore": [
     "e2e/https-proxy.mjs",
-    "vitest.stryker.config.ts",
     "src/components/model-selector.tsx",
     "src/components/ui/command.tsx",
     "src/components/ui/popover.tsx",

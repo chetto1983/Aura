@@ -73,14 +73,16 @@ describe('settleApproval', () => {
     expect(settled?.status).toEqual({ type: 'incomplete', reason: 'tool-calls' });
   });
 
-  // Its calls have ids of their own, and the person ended its work, not this reply.
-  it("an answer to a worker's card touches none of the thread's own calls", () => {
+  // A worker's calls have ids of their own. Its card's cancel ends the whole conversation, though
+  // (cancelPauses, internal/runner/runner_resume.go), and with it the calls that waited here.
+  it("a worker's card: a decline is the worker's, a cancel ends the thread's waits too", () => {
     const messages = history(...round(1, [asked('b')]));
-    for (const action of ['cancel', 'decline'] as const) {
+    const onWorker = (action: ResolveAction): ApprovalResolution => {
       const { approval, ...rest } = resolution(action);
-      const worker = { ...rest, approval: { ...approval, source: 'worker-1' } };
-      expect(settleApproval(messages, worker)).toBe(messages);
-    }
+      return { ...rest, approval: { ...approval, source: 'worker-1' } };
+    };
+    expect(settleApproval(messages, onWorker('decline'))).toBe(messages);
+    expect(marks(settleApproval(messages, onWorker('cancel')).at(-1))).toEqual([['b', 'held']]);
   });
 
   it('changes nothing in a thread that is not paused', () => {

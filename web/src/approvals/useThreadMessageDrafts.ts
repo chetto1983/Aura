@@ -27,6 +27,9 @@ export interface ResolveMessageDraft {
   readonly overrides?: Readonly<Record<string, string | readonly string[]>>;
 }
 
+/** An answer with the thread it was given in: the reply can find another one on screen. */
+type Answered = ResolveMessageDraft & { readonly threadId: string };
+
 export const MESSAGE_DRAFTS_KEY = 'message-drafts';
 export const PENDING_DRAFTS_KEY = [MESSAGE_DRAFTS_KEY, 'pending'] as const;
 
@@ -61,7 +64,7 @@ export function useThreadMessageDrafts(
   threadId: string,
   isRunning: boolean,
   resumeRun: () => Promise<void>,
-  afterAnswer: (follow: () => Promise<void>) => Promise<void>,
+  afterAnswer: (answeredThread: string, follow: () => Promise<void>) => Promise<void>,
 ) {
   const queryClient = useQueryClient();
   const query = useQuery({
@@ -78,20 +81,22 @@ export function useThreadMessageDrafts(
     }
   }, [isRunning, queryClient, threadId]);
   const mutation = useMutation({
-    mutationFn: postMessageDraftResolution,
-    onSuccess: (resolution) =>
-      afterAnswer(async () => {
-        await Promise.all(
-          [[MESSAGE_DRAFTS_KEY, threadId], PENDING_DRAFTS_KEY].map((queryKey) =>
-            queryClient.invalidateQueries({ queryKey }),
-          ),
-        );
+    mutationFn: (answered: Answered) => postMessageDraftResolution(answered),
+    // A pending mutation takes the newest options, so this can be the next thread's.
+    onSuccess: async (resolution, answered) => {
+      await Promise.all(
+        [[MESSAGE_DRAFTS_KEY, answered.threadId], PENDING_DRAFTS_KEY].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      );
+      await afterAnswer(answered.threadId, async () => {
         if (resolution.outcome === 'continue') await resumeRun();
-      }),
+      });
+    },
   });
   const resolve = useCallback(
-    (input: ResolveMessageDraft) => mutation.mutateAsync(input),
-    [mutation],
+    (input: ResolveMessageDraft) => mutation.mutateAsync({ ...input, threadId }),
+    [mutation, threadId],
   );
   const drafts = query.data ?? [];
   return {
