@@ -46,13 +46,12 @@ WHERE identity_id = @identity_id AND id = @id AND state = @from_state;
 
 -- name: ExpireMailFollow :execrows
 -- Expires an open follow-up only on the deadline the sweep judged: one moved meanwhile waits for it.
-UPDATE aura.mail_follows SET
-    state = 'expired', changed_at = now(), line_at = GREATEST(line_at, sqlc.narg(line_at))
+UPDATE aura.mail_follows SET state = 'expired', changed_at = now()
 WHERE identity_id = @identity_id AND id = @id AND state = 'open' AND deadline = @deadline;
 
 -- name: PostponeMailFollow :execrows
 -- Gives an open follow-up a new deadline, only in place of the one the sweep judged.
-UPDATE aura.mail_follows SET deadline = @next_deadline, line_at = GREATEST(line_at, sqlc.narg(line_at))
+UPDATE aura.mail_follows SET deadline = @next_deadline
 WHERE identity_id = @identity_id AND id = @id AND state = 'open' AND deadline = @deadline;
 
 -- name: PruneMailFollows :exec

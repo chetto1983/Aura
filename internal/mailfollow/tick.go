@@ -32,8 +32,8 @@ var accountReadTimeout = gofermail.AccountReadTimeout
 // follows is what the sweep needs of *Store.
 type follows interface {
 	rowStore
-	Expire(ctx context.Context, identityID string, id int64, deadline, lineAt time.Time) (bool, error)
-	Postpone(ctx context.Context, identityID string, id int64, judged, next, lineAt time.Time) (bool, error)
+	Expire(ctx context.Context, identityID string, id int64, deadline time.Time) (bool, error)
+	Postpone(ctx context.Context, identityID string, id int64, judged, next time.Time) (bool, error)
 	MoveLine(ctx context.Context, identityID string, id int64, behind, line time.Time) error
 	MarkFailing(ctx context.Context, identityID, account string, now time.Time) error
 	ClearFailing(ctx context.Context, identityID, account string) error

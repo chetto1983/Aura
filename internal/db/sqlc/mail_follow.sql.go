@@ -76,13 +76,11 @@ func (q *Queries) CountOtherOpenMailFollows(ctx context.Context, arg CountOtherO
 }
 
 const expireMailFollow = `-- name: ExpireMailFollow :execrows
-UPDATE aura.mail_follows SET
-    state = 'expired', changed_at = now(), line_at = GREATEST(line_at, $1)
-WHERE identity_id = $2 AND id = $3 AND state = 'open' AND deadline = $4
+UPDATE aura.mail_follows SET state = 'expired', changed_at = now()
+WHERE identity_id = $1 AND id = $2 AND state = 'open' AND deadline = $3
 `
 
 type ExpireMailFollowParams struct {
-	LineAt     pgtype.Timestamptz `json:"line_at"`
 	IdentityID pgtype.UUID        `json:"identity_id"`
 	ID         int64              `json:"id"`
 	Deadline   pgtype.Timestamptz `json:"deadline"`
@@ -90,12 +88,7 @@ type ExpireMailFollowParams struct {
 
 // Expires an open follow-up only on the deadline the sweep judged: one moved meanwhile waits for it.
 func (q *Queries) ExpireMailFollow(ctx context.Context, arg ExpireMailFollowParams) (int64, error) {
-	result, err := q.db.Exec(ctx, expireMailFollow,
-		arg.LineAt,
-		arg.IdentityID,
-		arg.ID,
-		arg.Deadline,
-	)
+	result, err := q.db.Exec(ctx, expireMailFollow, arg.IdentityID, arg.ID, arg.Deadline)
 	if err != nil {
 		return 0, err
 	}
@@ -204,13 +197,12 @@ func (q *Queries) MoveMailFollowLine(ctx context.Context, arg MoveMailFollowLine
 }
 
 const postponeMailFollow = `-- name: PostponeMailFollow :execrows
-UPDATE aura.mail_follows SET deadline = $1, line_at = GREATEST(line_at, $2)
-WHERE identity_id = $3 AND id = $4 AND state = 'open' AND deadline = $5
+UPDATE aura.mail_follows SET deadline = $1
+WHERE identity_id = $2 AND id = $3 AND state = 'open' AND deadline = $4
 `
 
 type PostponeMailFollowParams struct {
 	NextDeadline pgtype.Timestamptz `json:"next_deadline"`
-	LineAt       pgtype.Timestamptz `json:"line_at"`
 	IdentityID   pgtype.UUID        `json:"identity_id"`
 	ID           int64              `json:"id"`
 	Deadline     pgtype.Timestamptz `json:"deadline"`
@@ -220,7 +212,6 @@ type PostponeMailFollowParams struct {
 func (q *Queries) PostponeMailFollow(ctx context.Context, arg PostponeMailFollowParams) (int64, error) {
 	result, err := q.db.Exec(ctx, postponeMailFollow,
 		arg.NextDeadline,
-		arg.LineAt,
 		arg.IdentityID,
 		arg.ID,
 		arg.Deadline,

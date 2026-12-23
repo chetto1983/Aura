@@ -170,19 +170,20 @@ func TestTickTellsAReplyAfterTheDeadline(t *testing.T) {
 		out.Summary != "open=0 answered=1 removed=0 unread=none" {
 		t.Fatalf("%+v, row %+v", out, store.rows[0])
 	}
-	if !store.rows[0].LineAt.Equal(tickNow.Add(-30 * time.Second)) {
+	if !store.rows[0].LineAt.Equal(tickNow.Add(-time.Minute)) {
 		t.Fatalf("line %s", store.rows[0].LineAt)
 	}
 }
 
 func TestTickReopensAfterOwnReminder(t *testing.T) {
-	w, store, mail := world(expired(1, "a1", "t-1", "s"))
+	row := expired(1, "a1", "t-1", "s")
+	w, store, mail := world(row)
 	loc := inRome(t, w)
 	at := tickNow.Add(-time.Minute)
 	sentByMe(mail, "t-1", at)
 	out := tick(t, w)
 	got := store.rows[0]
-	if out.Notice != "" || out.Buttons != nil || got.State != StateOpen || !got.LineAt.Equal(at) ||
+	if out.Notice != "" || out.Buttons != nil || got.State != StateOpen || !got.LineAt.Equal(row.LineAt) ||
 		!got.Deadline.Equal(AddWorkdays(at, 3, loc)) {
 		t.Fatalf("%+v, row %+v", out, got)
 	}
@@ -205,10 +206,10 @@ func TestTickIgnoresADraftOfTheReminder(t *testing.T) {
 
 // A reminder written by hand before the deadline must not reopen the row after its notice.
 func TestTickExpiresPastAReminderSentBeforeTheDeadline(t *testing.T) {
-	w, store, mail := world(due(1, "a1", "t-1", "s"))
-	at := tickNow.Add(-90 * time.Minute)
-	sentByMe(mail, "t-1", at)
-	if out := tick(t, w); out.Notice == "" || !store.rows[0].LineAt.Equal(at) {
+	row := due(1, "a1", "t-1", "s")
+	w, store, mail := world(row)
+	sentByMe(mail, "t-1", tickNow.Add(-90*time.Minute))
+	if out := tick(t, w); out.Notice == "" || !store.rows[0].LineAt.Equal(row.LineAt) {
 		t.Fatalf("%+v, row %+v", out, store.rows[0])
 	}
 	if tick(t, w); store.rows[0].State != StateExpired {
@@ -372,7 +373,7 @@ func TestTickTakesAReminderSentBeforeTheNoticeAsANewDeadline(t *testing.T) {
 		out := tick(t, w)
 		got := store.rows[0]
 		if (out.Notice != "") != (c.state == StateExpired) || got.State != c.state || !got.Deadline.Equal(c.deadline) ||
-			!got.LineAt.Equal(c.own) {
+			!got.LineAt.Equal(row.LineAt) {
 			t.Errorf("%s: %+v, row %+v", name, out, got)
 		}
 		if c.state == StateOpen && !got.ChangedAt.Equal(row.ChangedAt) {

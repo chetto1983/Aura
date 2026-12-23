@@ -35,26 +35,21 @@ func judge(f Follow, messages []Message, now time.Time, loc *time.Location) verd
 			line: fmt.Sprintf("«%s»: non risulta consegnata.", subjectOf(f)),
 		}
 	}
+	// Written again after the deadline, or after the report about what was sent before. The new
+	// deadline is later than the message, so one message does this once.
 	own, sent := newest(messages, f, func(m Message) bool { return m.Own && m.Sent })
-	reopened := func() verdict {
+	since := f.Deadline
+	if f.State == StateUndelivered {
+		since = report.At
+	}
+	if sent && own.At.After(since) {
 		return verdict{to: StateOpen, deadline: AddWorkdays(own.At, DefaultWorkdays, loc)}
 	}
-	if f.State != StateOpen {
-		switch {
-		// A report newer than what the person sent is about it.
-		case sent && own.At.After(report.At):
-			return reopened()
-		case reported:
-			return verdict{seen: report.At}
-		}
-		return verdict{}
-	}
-	// Written again after the deadline, and before its notice could go.
-	if sent && own.At.After(f.Deadline) {
-		return reopened()
+	if reported {
+		return verdict{seen: report.At}
 	}
 	// A notice comes due in working hours, however long ago the deadline passed.
-	if now.Before(f.Deadline) || !NoticeAt(now, loc).Equal(now) {
+	if f.State != StateOpen || now.Before(f.Deadline) || !NoticeAt(now, loc).Equal(now) {
 		return verdict{}
 	}
 	return verdict{
@@ -104,16 +99,17 @@ func (w *Watch) settle(ctx context.Context, identityID string, now time.Time, ro
 	return errors.Join(failed...)
 }
 
-// apply swaps the row to the verdict's state, its line moved past every message considered.
+// apply swaps the row to the verdict's state, its line moved past what others wrote. The person's own
+// message does not move it: a reply that crossed theirs is dated before it and can arrive after.
 func (w *Watch) apply(ctx context.Context, identityID string, f Follow, v verdict, messages []Message) (bool, error) {
-	last, _ := newest(messages, f, func(Message) bool { return true })
 	switch v.to {
 	case StateExpired:
-		return w.Store.Expire(ctx, identityID, f.ID, f.Deadline, last.At)
+		return w.Store.Expire(ctx, identityID, f.ID, f.Deadline)
 	// The state stays open: the swap is on the deadline that was judged.
 	case f.State:
-		return w.Store.Postpone(ctx, identityID, f.ID, f.Deadline, v.deadline, last.At)
+		return w.Store.Postpone(ctx, identityID, f.ID, f.Deadline, v.deadline)
 	}
+	last, _ := newest(messages, f, func(m Message) bool { return !m.Own })
 	return w.Store.Transition(ctx, identityID, f.ID, f.State, v.to, v.deadline, last.At)
 }
 

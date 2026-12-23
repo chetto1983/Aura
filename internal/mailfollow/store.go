@@ -93,12 +93,12 @@ func (s *Store) Transition(ctx context.Context, identityID string, id int64, fro
 }
 
 // Expire expires an open follow-up whose deadline is still deadline, and reports false otherwise.
-func (s *Store) Expire(ctx context.Context, identityID string, id int64, deadline, lineAt time.Time) (bool, error) {
+func (s *Store) Expire(ctx context.Context, identityID string, id int64, deadline time.Time) (bool, error) {
 	var moved int64
 	err := s.tx(ctx, identityID, func(q *sqlc.Queries, identity pgtype.UUID) error {
 		var err error
 		moved, err = q.ExpireMailFollow(ctx, sqlc.ExpireMailFollowParams{
-			IdentityID: identity, ID: id, Deadline: optionalTime(deadline), LineAt: optionalTime(lineAt),
+			IdentityID: identity, ID: id, Deadline: optionalTime(deadline),
 		})
 		return err
 	})
@@ -107,13 +107,12 @@ func (s *Store) Expire(ctx context.Context, identityID string, id int64, deadlin
 
 // Postpone gives an open follow-up whose deadline is still judged the deadline next, and reports
 // false otherwise.
-func (s *Store) Postpone(ctx context.Context, identityID string, id int64, judged, next, lineAt time.Time) (bool, error) {
+func (s *Store) Postpone(ctx context.Context, identityID string, id int64, judged, next time.Time) (bool, error) {
 	var moved int64
 	err := s.tx(ctx, identityID, func(q *sqlc.Queries, identity pgtype.UUID) error {
 		var err error
 		moved, err = q.PostponeMailFollow(ctx, sqlc.PostponeMailFollowParams{
 			IdentityID: identity, ID: id, Deadline: optionalTime(judged), NextDeadline: optionalTime(next),
-			LineAt: optionalTime(lineAt),
 		})
 		return err
 	})

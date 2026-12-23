@@ -227,7 +227,7 @@ func (s *memoryFollows) Transition(_ context.Context, identityID string, id int6
 	}) == 1, nil
 }
 
-func (s *memoryFollows) Expire(_ context.Context, identityID string, id int64, deadline, lineAt time.Time) (bool, error) {
+func (s *memoryFollows) Expire(_ context.Context, identityID string, id int64, deadline time.Time) (bool, error) {
 	if s.beforeSwap != nil {
 		s.beforeSwap()
 	}
@@ -237,12 +237,7 @@ func (s *memoryFollows) Expire(_ context.Context, identityID string, id int64, d
 		return false, err
 	}
 	judged := func(f Follow) bool { return f.ID == id && f.State == StateOpen && f.Deadline.Equal(deadline) }
-	return s.each(judged, func(f *Follow) {
-		f.State, f.ChangedAt = StateExpired, tickNow
-		if lineAt.After(f.LineAt) {
-			f.LineAt = lineAt
-		}
-	}) == 1, nil
+	return s.each(judged, func(f *Follow) { f.State, f.ChangedAt = StateExpired, tickNow }) == 1, nil
 }
 
 func (s *memoryFollows) MoveLine(_ context.Context, identityID string, id int64, behind, line time.Time) error {
@@ -306,7 +301,7 @@ func (s *memoryFollows) Prune(_ context.Context, identityID string, closedBefore
 	return nil
 }
 
-func (s *memoryFollows) Postpone(_ context.Context, identityID string, id int64, judged, next, lineAt time.Time) (bool, error) {
+func (s *memoryFollows) Postpone(_ context.Context, identityID string, id int64, judged, next time.Time) (bool, error) {
 	if s.beforeSwap != nil {
 		s.beforeSwap()
 	}
@@ -316,10 +311,5 @@ func (s *memoryFollows) Postpone(_ context.Context, identityID string, id int64,
 		return false, err
 	}
 	match := func(f Follow) bool { return f.ID == id && f.State == StateOpen && f.Deadline.Equal(judged) }
-	return s.each(match, func(f *Follow) {
-		f.Deadline = next
-		if lineAt.After(f.LineAt) {
-			f.LineAt = lineAt
-		}
-	}) == 1, nil
+	return s.each(match, func(f *Follow) { f.Deadline = next }) == 1, nil
 }
