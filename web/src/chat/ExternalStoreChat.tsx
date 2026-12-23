@@ -373,7 +373,7 @@ export function ExternalStoreChat({
   });
 
   const threadApprovals = useThreadApprovals(threadId, resumeRun, dispatchApprovalFocus);
-  const messageDrafts = useThreadMessageDrafts(threadId, isRunning, resumeRun, afterAnswer);
+  const messageDrafts = useThreadMessageDrafts(threadId, isRunning, foldResumeRun, afterAnswer);
   const isLoadOfThread = historyReadiness.threadId === threadId;
   const historyReady = isLoadOfThread && historyReadiness.status === 'ready';
   // The cards wait for it: it orders the calls, and an answer needs a thread to change.

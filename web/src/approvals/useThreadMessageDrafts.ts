@@ -11,7 +11,7 @@ export interface MessageDraft {
   readonly arguments: Record<string, unknown>;
   readonly effective_arguments?: Record<string, unknown>;
   readonly expires_at: string;
-  // When a scheduled message goes out; absent for one sent on review.
+  // When the message goes out; absent on one an older version held to send at once.
   readonly send_at?: string;
 }
 
@@ -63,7 +63,7 @@ async function postMessageDraftResolution(
 export function useThreadMessageDrafts(
   threadId: string,
   isRunning: boolean,
-  resumeRun: () => Promise<void>,
+  resumeRun: (answeredThread: string) => Promise<void>,
   afterAnswer: (answeredThread: string, follow: () => Promise<void>) => Promise<void>,
 ) {
   const queryClient = useQueryClient();
@@ -82,7 +82,8 @@ export function useThreadMessageDrafts(
   }, [isRunning, queryClient, threadId]);
   const mutation = useMutation({
     mutationFn: (answered: Answered) => postMessageDraftResolution(answered),
-    // A pending mutation takes the newest options, so this can be the next thread's.
+    // A pending mutation takes the newest options, so this can be the next thread's: whatever it
+    // calls is told the thread that was answered.
     onSuccess: async (resolution, answered) => {
       await Promise.all(
         [[MESSAGE_DRAFTS_KEY, answered.threadId], PENDING_DRAFTS_KEY].map((queryKey) =>
@@ -90,7 +91,7 @@ export function useThreadMessageDrafts(
         ),
       );
       await afterAnswer(answered.threadId, async () => {
-        if (resolution.outcome === 'continue') await resumeRun();
+        if (resolution.outcome === 'continue') await resumeRun(answered.threadId);
       });
     },
   });

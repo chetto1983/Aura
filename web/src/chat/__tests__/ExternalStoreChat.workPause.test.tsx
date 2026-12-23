@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n/i18n';
 import type { Approval } from '../../approvals/useApprovals';
+import { usePendingMessageDrafts } from '../../approvals/usePendingMessageDrafts';
 import { ExternalStoreChat } from '../ExternalStoreChat';
 import { WorkerWatchContext, type WorkerWatchController } from '../workers/workerWatchControls';
 import { approvalsFetch, historyResponse, row } from './approvalChatHarness';
@@ -76,9 +77,12 @@ const DRAFT = {
   conversation_id: 'c-1',
   status: 'pending',
   arguments: { recipient: '1', message: 'hi' },
-  expires_at: '2030-01-01T00:00:00Z',
+  expires_at: '2030-01-01T00:15:00Z',
+  send_at: '2030-01-01T00:00:00Z',
 };
 const draftAnswer = (body: Raw) => new Response(JSON.stringify(body), { status: 200 });
+
+const PendingDrafts = () => <>{usePendingMessageDrafts().data?.length}</>;
 
 /** The chat of c-1 over a server with this history, these approvals and these runs in turn. */
 function chat(options: {
@@ -92,6 +96,9 @@ function chat(options: {
   /** One WhatsApp draft, and what its answer gets: by default another call still waits. */
   readonly draft?: Raw;
   readonly draftReply?: () => Promise<Response>;
+  /** Shows the drafts of every thread too, as the Aura panel does, and holds back their read after
+   *  the answer. */
+  readonly draftReread?: Promise<unknown>;
 }) {
   const { history = [], pending = [], runs = [], afterRun = false, reads = [], draft } = options;
   const server = approvalsFetch(
@@ -103,10 +110,12 @@ function chat(options: {
   let ran = 0;
   let read = 0;
   const posted: string[] = [];
+  const runBodies: string[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn((input: string, init?: RequestInit) => {
       if (init?.method === 'POST') posted.push(input);
+      if (input === '/agent/run') runBodies.push(init?.body as string);
       const run = input === '/agent/run' ? runs[ran] : undefined;
       if (run !== undefined) {
         ran += 1;
@@ -126,7 +135,10 @@ function chat(options: {
           );
         const answered = posted.some((url) => url.endsWith('/resolve'));
         const listedHere = !answered && !input.endsWith('=c-2');
-        return Promise.resolve(new Response(JSON.stringify(listedHere ? [draft] : [])));
+        const listing = () => new Response(JSON.stringify(listedHere ? [draft] : []));
+        return answered && options.draftReread !== undefined
+          ? options.draftReread.then(listing)
+          : Promise.resolve(listing());
       }
       if (input === '/api/approvals' && !listed)
         return Promise.resolve(new Response('[]', { status: 200 }));
@@ -136,6 +148,7 @@ function chat(options: {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = (threadId: string, watch: WorkerWatchController | null = null) => (
     <QueryClientProvider client={client}>
+      {options.draftReread !== undefined ? <PendingDrafts /> : null}
       <WorkerWatchContext value={watch}>
         <ExternalStoreChat threadId={threadId} />
       </WorkerWatchContext>
@@ -144,6 +157,7 @@ function chat(options: {
   const view = render(tree('c-1'));
   return {
     posted,
+    runBodies,
     reads: () => read,
     /** What the worker stream says at a run's end, which refreshes the history. */
     finished: (run_id: string) => {
@@ -513,7 +527,7 @@ it('a WhatsApp draft answered before a thread switch starts no run in the next t
     draftReply: () => reply.promise,
   });
   await screen.findByText(i18n.t('messageDraft.whatsappTitle'));
-  answerDraft('messageDraft.send');
+  answerDraft('messageDraft.approveScheduled');
   await waitFor(() => {
     expect(view.posted).toContain('/api/message-drafts/d1/resolve');
   });
@@ -523,4 +537,36 @@ it('a WhatsApp draft answered before a thread switch starts no run in the next t
     await new Promise((resolve) => setTimeout(resolve, 50));
   });
   expect(view.posted).not.toContain('/agent/run');
+});
+
+// The reply lands on the next thread, and the answered one is back on screen before the drafts are
+// read again: the run that follows is the answered thread's, not the one the reply landed on.
+it('a WhatsApp draft whose thread is opened again before it settles resumes its own thread', async () => {
+  const reply = deferred();
+  const reread = deferred();
+  const view = chat({
+    history: round(1, [{ id: 'a' }, withheld('w')]),
+    draft: DRAFT,
+    draftReply: () => reply.promise,
+    draftReread: reread.promise,
+    runs: [() => stream([FINISHED])],
+  });
+  await screen.findByText(i18n.t('messageDraft.whatsappTitle'));
+  answerDraft('messageDraft.approveScheduled');
+  await waitFor(() => {
+    expect(view.posted).toContain('/api/message-drafts/d1/resolve');
+  });
+  view.show('c-2');
+  await act(async () => {
+    reply.resolve(draftAnswer({ status: 'approved', outcome: 'continue', remaining: 0 }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  view.show('c-1');
+  await act(async () => {
+    reread.resolve(new Response());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  await waitFor(() => {
+    expect(view.runBodies.map((body) => (JSON.parse(body) as Raw).threadId)).toEqual(['c-1']);
+  });
 });
