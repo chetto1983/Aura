@@ -5,7 +5,7 @@ import { workSummary } from '../workSummary';
 function tool(over: Partial<WorkPart> = {}): WorkPart {
   return { type: 'tool-call', toolCallId: 'c', toolName: 't', result: 'ok', ...over };
 }
-const settled = { messageRunning: false, isLast: true, parked: false };
+const settled = { messageRunning: false, isLast: true };
 const NONE = { failed: 0, unknown: 0, refused: 0, notRun: 0 };
 const complete = { status: { type: 'complete' } };
 
@@ -44,15 +44,20 @@ describe('workSummary', () => {
     const replayed = tool({ result: undefined, awaitingInput: true, ...complete });
     expect(workSummary([replayed], settled).state).toBe('waiting');
     const live = tool({ result: undefined, status: { type: 'requires-action' } });
-    expect(workSummary([live], { ...settled, parked: true }).state).toBe('waiting');
-    expect(workSummary([live], { ...settled, parked: true }).unknown).toBe(0);
+    expect(workSummary([live], settled).state).toBe('waiting');
+    expect(workSummary([live], settled).unknown).toBe(0);
+    // Still waiting while the replay of a call beside it runs.
+    expect(workSummary([live, tool()], { ...settled, messageRunning: true }).state).toBe('waiting');
+    expect(workSummary([tool({ ...live, refused: true, isError: true })], settled).state).toBe(
+      'done',
+    );
   });
 
   it('a running message whose end is in the run is running, even between two steps', () => {
     expect(workSummary([tool(), tool()], { ...settled, messageRunning: true }).state).toBe(
       'running',
     );
-    const past = { messageRunning: true, isLast: false, parked: false };
+    const past = { messageRunning: true, isLast: false };
     expect(workSummary([tool()], past).state).toBe('done');
   });
 

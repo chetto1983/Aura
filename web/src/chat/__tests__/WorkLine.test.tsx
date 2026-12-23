@@ -295,23 +295,35 @@ describe("a turn's work", () => {
     expect(lineText()).toBe('Paused · waiting for you');
     fireEvent.click(lineButton());
 
-    // Approved: the continuation replays the call in a message of its own.
+    // Approved: the continuation replays the call in a message of its own, and the tab keeps
+    // the parked one as it was.
     const asked = must(parked.messages[0]);
     const turn = must(parked.messages[1]);
-    const content = (turn.content as unknown as { toolCallId?: string }[]).filter(
-      (p) => p.toolCallId !== 'b',
-    );
-    const left = { ...turn, content: content as never };
     const resumed = liveRun('resumed');
     const next = resumed(...start('b', 'mail__send_message', 3000));
-    view.show({ messages: [asked, left, must(next.messages[1])], running: true });
+    view.show({ messages: [asked, turn, must(next.messages[1])], running: true });
+    expect(rows()).toHaveLength(2);
     expect(lineText()).toContain('Working');
     expect(lineButton().getAttribute('aria-expanded')).toBe('true');
 
     const done = resumed(...end('b', 4000), FINISHED);
-    view.show({ messages: [asked, left, must(done.messages[1])] });
+    view.show({ messages: [asked, turn, must(done.messages[1])] });
+    expect(rows()).toHaveLength(2);
     expect(lineText()).toBe('Worked for 3 s · 2 steps');
     expect(lineButton().getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('keeps the name of a parked call whose replay brings a result alone', () => {
+    const run = liveRun();
+    const parked = run(
+      ...call('a', 'web_search', 1000, 2000),
+      ...start('b', 'mail__send_message', 2000),
+      { type: 'RUN_FINISHED', outcome: { type: 'interrupt' } },
+    );
+    const resumed = liveRun('resumed')(...end('b', 3000), FINISHED);
+    setup({ messages: [...parked.messages, must(resumed.messages[1])] });
+    expect(lineText()).toBe('Worked for 2 s · 2 steps');
+    expect(rows()[1]?.textContent).toContain('mail__send_message');
   });
 
   it('says waiting from the history too', () => {

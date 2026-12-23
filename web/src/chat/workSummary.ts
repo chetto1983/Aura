@@ -35,21 +35,19 @@ export function stepStatus(part: WorkPart): ToolStatus {
 
 export function workSummary(
   parts: readonly WorkPart[],
-  run: {
-    readonly messageRunning: boolean;
-    readonly isLast: boolean;
-    readonly parked: boolean;
-  },
+  run: { readonly messageRunning: boolean; readonly isLast: boolean },
 ): WorkSummary {
   const steps = parts.filter(isStep);
   const calls = steps.filter((part) => part.type === 'tool-call');
   const statuses = calls.map(stepStatus);
   const count = (...wanted: ToolStatus[]) =>
     statuses.filter((status) => wanted.includes(status)).length;
+  // A replayed or snapshot call says awaitingInput; a live pause leaves its message's status.
   const waiting = calls.some(
     (part, i) =>
       part.result === undefined &&
-      (part.awaitingInput === true || (run.parked && statuses[i] === 'running')),
+      statuses[i] === 'running' &&
+      (part.awaitingInput === true || part.status?.type === 'requires-action'),
   );
   const running = (run.messageRunning && run.isLast) || statuses.includes('running');
   return {

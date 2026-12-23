@@ -113,16 +113,16 @@ describe('workRun', () => {
     expect(workRun(twice, 3, 0)?.key).not.toBe(workRun(twice, 1, 0)?.key);
   });
 
-  it('knows whether it is still the end of the thread, running or parked', () => {
+  it('knows whether it is still the end of the thread, running or left behind', () => {
     const parked = assistant(
       [tool('a', { result: undefined, status: { type: 'requires-action' } })],
       {
         status: { type: 'requires-action', reason: 'interrupt' },
       },
     );
-    expect(workRun([user, parked], 1, 0)).toMatchObject({ isLast: true, parked: true });
+    expect(workRun([user, parked], 1, 0)).toMatchObject({ isLast: true });
     const left = workRun([user, parked, user, assistant([say('ok')])], 1, 0);
-    expect(left).toMatchObject({ isLast: false, parked: false });
+    expect(left).toMatchObject({ isLast: false });
     // A call left without a result in a turn the thread has moved past is not still waiting.
     expect(left?.parts[0]?.status).toEqual({ type: 'complete' });
   });
@@ -131,5 +131,68 @@ describe('workRun', () => {
     expect(workRun([user], 0, 0)).toBeNull();
     expect(workRun([user, assistant([say('x')])], 1, 0)).toBeNull();
     expect(workRun([], 3, 1)).toBeNull();
+  });
+});
+
+// A resumed run replays its parked call in a message of its own, and the tab keeps the parked one.
+describe('a replayed parked call', () => {
+  const paused = { status: { type: 'requires-action', reason: 'interrupt' } };
+  const waiting = (id: string, over: Partial<WorkPart> = {}) =>
+    tool(id, { result: undefined, status: { type: 'requires-action' }, ...over });
+  const parts = (messages: WorkMessage[]) => workRun(messages, messages.length - 1, 0)?.parts;
+  const calls = (messages: WorkMessage[]) =>
+    parts(messages)?.map((part) => [part.toolCallId, part.result ?? 'waiting']);
+
+  it('is one step, the replay, and the hidden part keeps the others in place', () => {
+    const messages = [user, assistant([waiting('b'), tool('c')], paused), assistant([tool('b')])];
+    expect(calls(messages)).toEqual([
+      ['c', 'ok'],
+      ['b', 'ok'],
+    ]);
+    expect(workRun(messages, 1, 0)).toBeNull();
+    expect(workRun(messages, 1, 1)?.lead).toEqual({ message: 1, part: 1 });
+  });
+
+  it('parked twice leaves only the last replay', () => {
+    const messages = [
+      user,
+      assistant([waiting('b', { toolName: 'send', argsText: '{"to":"a"}' })], paused),
+      assistant([waiting('b', { toolName: '', argsText: '' })], paused),
+      assistant([tool('b', { toolName: '', argsText: '' })]),
+    ];
+    expect(calls(messages)).toEqual([['b', 'ok']]);
+    expect(parts(messages)?.[0]).toMatchObject({ toolName: 'send', argsText: '{"to":"a"}' });
+    expect(isSilentMessage(messages, 1)).toBe(true);
+    expect(isSilentMessage(messages, 2)).toBe(true);
+  });
+
+  it('that nothing repeats stays and waits', () => {
+    const messages = [user, assistant([tool('a'), waiting('b')], paused)];
+    expect(parts(messages)?.map((part) => part.status?.type)).toEqual([
+      undefined,
+      'requires-action',
+    ]);
+  });
+
+  it('never leaves out a call with a result, nor one of an earlier turn', () => {
+    const settled = [user, assistant([tool('b')]), assistant([tool('b', { result: 'again' })])];
+    expect(calls(settled)).toEqual([
+      ['b', 'ok'],
+      ['b', 'again'],
+    ]);
+    const turns = [user, assistant([waiting('b')], paused), user, assistant([tool('b')])];
+    expect(workRun(turns, 1, 0)?.parts).toHaveLength(1);
+  });
+
+  it('beside a parallel call still waiting keeps both, one of them waiting', () => {
+    const messages = [
+      user,
+      assistant([waiting('a'), waiting('b')], paused),
+      assistant([tool('a')]),
+    ];
+    expect(calls(messages)).toEqual([
+      ['b', 'waiting'],
+      ['a', 'ok'],
+    ]);
   });
 });
