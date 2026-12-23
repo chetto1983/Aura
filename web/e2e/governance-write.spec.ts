@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
+import { openPage } from './support/openPage';
 
 // governance-write.spec.ts — the Phase-29 cockpit WRITE flow E2E (MCPW-01/02/03 + SKW-01/02/03).
 // It drives the full operator flow on the served SPA (auth from `aura serve`) with the
@@ -273,7 +274,7 @@ function secondLastPathSeg(url: string): string {
 async function openGovernance(page: Page, state: ServerState) {
   await installGovernanceWriteRoutes(page, state);
   await gotoAuthenticated(page, `/c/${CONV_ID}`);
-  await page.getByRole('button', { name: 'Governance', exact: true }).first().click();
+  await openPage(page, 'Governance');
 }
 
 async function runAxe(page: Page): Promise<AxeResult> {

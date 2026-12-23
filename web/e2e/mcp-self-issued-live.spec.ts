@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
+import { openPage } from './support/openPage';
 
 // ci.yml's web-e2e job starts both sidecars (aura-memory-web-ci, aura-whatsapp-web-ci) before
 // the default pass runs this spec against the live cockpit.
 const servers = ['memory', 'whatsapp'] as const;
 
 async function openGovernance(page: Page) {
-  // Desktop and mobile expose the same mode button under different nav landmarks.
-  await page.getByRole('button', { name: 'Governance', exact: true }).first().click();
+  await openPage(page, 'Governance');
   await expect(page.getByRole('list', { name: 'MCP servers' })).toBeVisible();
 }
 

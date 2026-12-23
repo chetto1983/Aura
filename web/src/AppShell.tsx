@@ -375,9 +375,9 @@ export function AppShell() {
           ) : surface === 'documents' ? (
             <DocumentsSurface mobileMenu={mobileNavButton} />
           ) : surface === 'board' ? (
-            <BoardWorkspace mobileMenu={mobileNavButton} onDiscuss={discussCard} />
+            <BoardWorkspace onDiscuss={discussCard} />
           ) : surface === 'crm' ? (
-            <CRMWorkspace mobileMenu={mobileNavButton} />
+            <CRMWorkspace />
           ) : surface === 'settings' ? (
             <SettingsWorkspace onCreateIdentity={openCreateIdentity} />
           ) : (
@@ -458,7 +458,7 @@ export function AppShell() {
                   </main>
                 )}
 
-                <BottomDock activeMode={surface} onModeSelect={setSurface} modes={liveModes}>
+                <BottomDock>
                   {surface === 'chat' && (
                     <RuntimeFooter
                       usageState={usageState}

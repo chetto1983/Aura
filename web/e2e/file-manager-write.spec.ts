@@ -49,18 +49,18 @@ function panelEntry(page: Page, name: string) {
   return page.locator('[data-id=":body"]').first().getByText(name, { exact: true });
 }
 
-async function openFiles(page: Page, projectName: string): Promise<void> {
+async function openFiles(page: Page): Promise<void> {
   await gotoAuthenticated(page, '/');
-  await openFilesFolders(page, projectName);
+  await openFilesFolders(page);
   // The root listing has to have landed before the toolbar will act on it.
   await expect(page.getByRole('button', { name: 'Add New' })).toBeVisible();
 }
 
 test('a folder created through the widget reaches the bucket, labelled as JSON', async ({
   page,
-}, testInfo) => {
+}) => {
   const writes = recordWrites(page);
-  await openFiles(page, testInfo.project.name);
+  await openFiles(page);
 
   // Unique per run: the bucket is real and a leftover from an earlier run must not decide
   // whether this one passes.
@@ -114,10 +114,8 @@ test('a folder created through the widget reaches the bucket, labelled as JSON',
 // before the provider was fixed -- text/plain, the label a cross-origin form can send -- and
 // requires the DEPLOYED container to refuse it. Together they pin both sides: the client
 // sends the label, and the server would not accept the write without it.
-test('the deployed server refuses a write that is not labelled JSON', async ({
-  page,
-}, testInfo) => {
-  await openFiles(page, testInfo.project.name);
+test('the deployed server refuses a write that is not labelled JSON', async ({ page }) => {
+  await openFiles(page);
 
   await page.route(
     (url) => url.pathname.startsWith('/api/filemanager/files'),

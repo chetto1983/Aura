@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
 import { installGraphShellRoutes } from './support/graphRoutes';
+import { openPage, pageControls } from './support/openPage';
 
 // stale-chunk.spec.ts — a deploy removes the hashed chunks a cockpit opened before it still
 // names. The next page it opens must recover: one reload by itself, then Aura's own page with a
@@ -55,8 +56,7 @@ for (const { name, answer } of goneChunk) {
   test(`a page whose chunk answers ${name} recovers after a deploy`, async ({ page }) => {
     test.setTimeout(90_000);
     await openCockpit(page);
-    const graphButton = page.getByRole('button', { name: 'Grafo', exact: true }).first();
-    await expect(graphButton).toBeVisible(BOOT);
+    await expect(pageControls(page)).toBeVisible(BOOT);
 
     let reloads = 0;
     page.on('load', () => {
@@ -67,7 +67,7 @@ for (const { name, answer } of goneChunk) {
       refused += 1;
       return route.fulfill(answer);
     });
-    await graphButton.click();
+    await openPage(page, 'Grafo');
 
     await expect.poll(() => reloads, BOOT).toBe(1);
     await expect(page.getByText(UPDATED)).toBeVisible(BOOT);

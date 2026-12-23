@@ -78,10 +78,6 @@
   .shell-header__wide-only {
     display: none !important;
   }
-
-  .shell-mode-tabbar {
-    display: flex !important;
-  }
 }
 
 @media (max-width: 44rem) {

@@ -32,17 +32,6 @@ export const shellEn = {
       documents: 'Documents',
       settings: 'Settings',
     },
-    modesCompact: {
-      chat: 'Chat',
-      posta: 'Mail',
-      board: 'Board',
-      crm: 'CRM',
-      studio: 'Studio',
-      graph: 'Graph',
-      governance: 'Gov',
-      documents: 'Docs',
-      settings: 'Config',
-    },
   },
 };
 
@@ -79,17 +68,6 @@ export const shellIt = {
       governance: 'Governance',
       documents: 'Documenti',
       settings: 'Impostazioni',
-    },
-    modesCompact: {
-      chat: 'Chat',
-      posta: 'Posta',
-      board: 'Bach.',
-      crm: 'CRM',
-      studio: 'Studio',
-      graph: 'Grafo',
-      governance: 'Gov',
-      documents: 'Doc',
-      settings: 'Imp.',
     },
   },
 };

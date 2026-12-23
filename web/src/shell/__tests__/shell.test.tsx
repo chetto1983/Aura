@@ -5,11 +5,10 @@ import { MemoryRouter } from 'react-router';
 import '../../i18n/i18n';
 import { Drawer } from '../Drawer';
 import { ModeSwitcher } from '../ModeSwitcher';
-import { ModeTabBar } from '../ModeTabBar';
+import { MobileAppSidebar } from '../MobileAppSidebar';
 import { useEdgeSwipe } from '../useEdgeSwipe';
 import { useRoutedSurface } from '../useRoutedSurface';
 import { MODES, type SurfaceIntent } from '../modes';
-import { resources } from '../../i18n/resources';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
 
@@ -52,23 +51,6 @@ function SurfaceProbe() {
     </>
   );
 }
-
-// Seven tabs share a 360-390px phone: about 52px each at 11px type. A longer word does not
-// wrap or truncate (the bar rules both out), it runs into its neighbour, as "Bacheca" did into
-// "Studio" when the board mode arrived (operator screenshot, 2026-10-09).
-describe('mobile mode labels', () => {
-  it('keeps every compact label to six characters in both languages', () => {
-    for (const lang of ['en', 'it'] as const) {
-      const compact = resources[lang].translation.shell.modesCompact as Record<string, string>;
-      for (const mode of MODES) {
-        expect(
-          compact[mode]?.length ?? 99,
-          `${lang} ${mode}: ${String(compact[mode])}`,
-        ).toBeLessThanOrEqual(6);
-      }
-    }
-  });
-});
 
 describe('shell utilities', () => {
   afterEach(() => {
@@ -257,96 +239,44 @@ describe('shell utilities', () => {
     expect(localStorage.getItem('aura.shell.surface')).toBe('graph');
   });
 
-  it('desktop and mobile navs list the same real surfaces, none of them disabled', () => {
+  it('the header and the drawer list the same real surfaces, none of them disabled', () => {
     const selected: SurfaceIntent[] = [];
+    const select = (mode: SurfaceIntent) => {
+      selected.push(mode);
+    };
     render(
       <>
-        <ModeSwitcher
-          active="chat"
-          onSelect={(mode) => {
-            selected.push(mode);
-          }}
-        />
-        <ModeTabBar
-          active="chat"
-          onSelect={(mode) => {
-            selected.push(mode);
-          }}
-        />
+        <ModeSwitcher active="chat" onSelect={select} />
+        <MobileAppSidebar activeMode="chat" onModeSelect={select}>
+          {null}
+        </MobileAppSidebar>
       </>,
     );
 
-    const primary = within(screen.getByRole('navigation', { name: 'Primary' }));
+    const header = screen.getByRole('navigation', { name: 'Primary' });
+    const primary = within(header);
     const mobile = within(screen.getByRole('navigation', { name: 'Modes' }));
-    const graphButton = primary.getByRole('button', { name: 'Graph' });
-    const settingsButton = primary.getByRole('button', { name: 'Settings' });
-    expect(primary.getByRole('button', { name: 'Chat' }).getAttribute('data-slot')).toBe('button');
-    expect(mobile.getByRole('button', { name: 'Chat' }).getAttribute('data-slot')).toBe('button');
-    expect(primary.getByRole('button', { name: 'Chat' }).getAttribute('aria-current')).toBe('page');
-    expect(mobile.getByRole('button', { name: 'Chat' }).getAttribute('aria-current')).toBe('page');
-    expect(screen.getByRole('navigation', { name: 'Primary' }).className).toContain(
-      'overflow-x-auto',
-    );
-    expect(screen.getByRole('navigation', { name: 'Primary' }).className).toContain(
-      'shell-mode-switcher',
-    );
-    const mobileNav = screen.getByRole('navigation', { name: 'Modes' });
-    expect(mobileNav.className).toContain('shell-mode-tabbar');
-    expect(mobileNav.className).toContain('flex');
-    // Scrolls rather than clips: an admin's nine tabs at the 44 px touch floor outgrow a phone.
-    expect(mobileNav.className).toContain('overflow-x-auto');
-    expect(mobileNav.className).not.toContain('overflow-hidden');
+    expect(header.className).toContain('overflow-x-auto');
+    expect(header.className).toContain('shell-mode-switcher');
     expect(primary.getByRole('button', { name: 'Governance' }).className).toContain('shrink-0');
-    // Studio is a real surface in both navs, with the icon the mobile bar needs.
-    expect(primary.getByRole('button', { name: 'Studio' }).getAttribute('data-slot')).toBe(
-      'button',
-    );
-    expect(
-      mobile.getByRole('button', { name: 'Studio' }).querySelector('[data-mode-icon]'),
-    ).toBeTruthy();
-    // The retired placeholders are gone from BOTH navs — a disabled tab is a promise the
-    // product never kept.
-    for (const gone of ['Tree', 'Displays']) {
-      expect(primary.queryByRole('button', { name: gone })).toBeNull();
-      expect(mobile.queryByRole('button', { name: gone })).toBeNull();
+
+    const names = (nav: typeof primary) => nav.getAllByRole('button').map((b) => b.textContent);
+    expect(names(mobile)).toEqual(names(primary));
+    expect(names(primary)).toHaveLength(MODES.length);
+    for (const nav of [primary, mobile]) {
+      const chat = nav.getByRole('button', { name: 'Chat' });
+      expect(chat.getAttribute('data-slot')).toBe('button');
+      expect(chat.getAttribute('aria-current')).toBe('page');
+      for (const button of nav.getAllByRole('button')) {
+        expect(button.getAttribute('aria-disabled')).toBeNull();
+      }
+      // The retired placeholders: a disabled tab is a promise the product never kept.
+      for (const gone of ['Tree', 'Displays']) {
+        expect(nav.queryByRole('button', { name: gone })).toBeNull();
+      }
     }
-    expect(
-      mobile.getAllByRole('button').every((button) => button.className.includes('min-w-[44px]')),
-    ).toBe(true);
-    expect(
-      mobile.getAllByRole('button').every((button) => button.className.includes('min-h-[48px]')),
-    ).toBe(true);
-    expect(
-      mobile.getAllByRole('button').every((button) => button.className.includes('flex-1')),
-    ).toBe(true);
-    expect(
-      mobile
-        .getAllByRole('button')
-        .every((button) =>
-          button.querySelector('[data-mode-label]')?.className.includes('text-center'),
-        ),
-    ).toBe(true);
-    expect(
-      mobile
-        .getAllByRole('button')
-        .every(
-          (button) =>
-            button.querySelector('[data-mode-label]')?.className.includes('truncate') === false,
-        ),
-    ).toBe(true);
-    expect(
-      mobile.getAllByRole('button').every((button) => button.querySelector('[data-mode-icon]')),
-    ).toBe(true);
-    expect(mobile.getByRole('button', { name: 'Governance' }).textContent).toContain('Gov');
-    expect(mobile.getByRole('button', { name: 'Documents' }).textContent).toContain('Docs');
-    expect(graphButton.getAttribute('aria-disabled')).toBeNull();
-    expect(settingsButton.getAttribute('aria-disabled')).toBeNull();
-    expect(mobile.getByRole('button', { name: 'Graph' }).getAttribute('aria-disabled')).toBeNull();
-    expect(
-      mobile.getByRole('button', { name: 'Settings' }).getAttribute('aria-disabled'),
-    ).toBeNull();
-    fireEvent.click(graphButton);
-    fireEvent.click(settingsButton);
+    fireEvent.click(primary.getByRole('button', { name: 'Graph' }));
+    fireEvent.click(mobile.getByRole('button', { name: 'Settings' }));
     expect(selected).toEqual(['graph', 'settings']);
   });
 });

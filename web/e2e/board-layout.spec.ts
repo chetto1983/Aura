@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
+import { openPage } from './support/openPage';
 
 test('the desktop board fills its width and keeps its controls compact', async ({ page }, info) => {
   test.skip(info.project.name !== 'chrome', 'Desktop geometry; mobile uses the scrolling board.');
@@ -24,7 +25,7 @@ test('the desktop board fills its width and keeps its controls compact', async (
 test('the mobile card editor and its save action fit the viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoAuthenticated(page, '/');
-  await page.getByRole('button', { name: /^(Board|Bacheca)$/ }).click();
+  await openPage(page, /^(Board|Bacheca)$/);
   const board = page.getByRole('region', { name: /^(Kanban board|Bacheca Kanban)$/ });
   await expect(board).toBeVisible();
   const added = page.waitForResponse(

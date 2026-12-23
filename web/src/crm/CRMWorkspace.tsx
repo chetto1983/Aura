@@ -60,7 +60,7 @@ type Board = 'overview' | 'mine';
  * /api/crm as the signed-in person. A list per entity (SVAR Grid), the deals by stage (SVAR
  * Kanban), and the record beside either.
  */
-export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: ReactNode }) {
+export default function CRMWorkspace() {
   const { t } = useTranslation();
   const [entity, setEntity] = useState<CRMEntity>('people');
   // A view in place of the entity's list: the overview, where the CRM opens, or "Le mie
@@ -164,7 +164,6 @@ export default function CRMWorkspace({ mobileMenu }: { readonly mobileMenu?: Rea
   return (
     <section aria-label={t('crm.title')} className="flex h-full min-h-0 min-w-0 flex-col bg-bg">
       <header className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-2">
-        {mobileMenu}
         <h1 className="text-base font-semibold text-text">{t('crm.title')}</h1>
         <nav
           aria-label={t('crm.title')}

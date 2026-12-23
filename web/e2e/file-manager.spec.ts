@@ -59,14 +59,14 @@ function panelEntry(page: Page, name: string) {
   return page.locator('[data-id=":body"]').first().getByText(name, { exact: true });
 }
 
-async function openFiles(page: Page, projectName: string): Promise<void> {
+async function openFiles(page: Page): Promise<void> {
   await mockListing(page);
   await gotoAuthenticated(page, '/');
-  await openFilesFolders(page, projectName);
+  await openFilesFolders(page);
 }
 
-test('the file manager lists the bucket root', async ({ page }, testInfo) => {
-  await openFiles(page, testInfo.project.name);
+test('the file manager lists the bucket root', async ({ page }) => {
+  await openFiles(page);
 
   // toBeInViewport, not just toBeVisible: the assertion this replaces passed against the
   // off-canvas tree node, so it proved the row existed in the DOM and not that anyone could
@@ -85,7 +85,7 @@ test('the file manager lists the bucket root', async ({ page }, testInfo) => {
 test('a file opens in the cockpit preview in the iOS home-screen app', async ({
   page,
   context,
-}, testInfo) => {
+}) => {
   await emulateIOSHomeScreen(page);
   const pdf = readFileSync(resolve(process.cwd(), 'e2e/fixtures/documents/Appunti.pdf'));
   const read: string[] = [];
@@ -98,7 +98,7 @@ test('a file opens in the cockpit preview in the iOS home-screen app', async ({
   );
   const tabs: string[] = [];
   context.on('page', (opened) => tabs.push(opened.url()));
-  await openFiles(page, testInfo.project.name);
+  await openFiles(page);
   const before = page.url();
 
   await panelEntry(page, 'listino-2026.pdf').dblclick();
@@ -114,8 +114,8 @@ test('a file opens in the cockpit preview in the iOS home-screen app', async ({
   await expect(panelEntry(page, 'listino-2026.pdf')).toBeVisible();
 });
 
-test('descending into a folder loads it on demand', async ({ page }, testInfo) => {
-  await openFiles(page, testInfo.project.name);
+test('descending into a folder loads it on demand', async ({ page }) => {
+  await openFiles(page);
 
   // The root payload carries no child of /contabilita, so this row can only appear if the
   // widget asked for the folder and the workspace answered with provide-data.

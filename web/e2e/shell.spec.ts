@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
+import { openPage, pageControls } from './support/openPage';
 
 // RED until 23-03 wires `aura serve` to mount internal/webui at "/" over the real
 // Vite build. Today the served bytes are the placeholder (or serve has no web mount
@@ -184,7 +185,7 @@ async function validateConversationRailResize(
 
   await page.reload();
   await expect(page.getByRole('img', { name: /aura/i })).toBeVisible({ timeout: 15000 });
-  await page.getByRole('button', { name: 'Chat', exact: true }).first().click();
+  await openPage(page, 'Chat');
   await expect(resizeHandle).toBeVisible();
   await expect
     .poll(async () => (await navigationRail.boundingBox())?.width ?? 0)
@@ -312,7 +313,7 @@ test.describe('embedded operator shell', () => {
     await expect(signOut).toBeFocused();
     await expect(page).not.toHaveURL(/\/login/);
 
-    await page.getByRole('button', { name: 'Chat', exact: true }).first().click();
+    await openPage(page, 'Chat');
     const openNavigation = page.getByRole('button', { name: 'Open navigation' }).first();
     const drawer = page.getByRole('dialog', { name: 'Aura' });
     if (isMobile) {
@@ -353,7 +354,7 @@ test.describe('embedded operator shell', () => {
     await installShellUiRoutes(page);
     await gotoAuthenticated(page, '/');
     const shell = page.locator('.aura-shell');
-    const open = (name: string) => page.getByRole('button', { name, exact: true }).first().click();
+    const open = (name: string) => openPage(page, name);
     const shows = (surface: string) => expect(shell).toHaveAttribute('data-surface', surface);
 
     await open('Chat');
@@ -394,12 +395,7 @@ test.describe('embedded operator shell', () => {
 
     // A previous entry to go back to: the chat, then the graph.
     await expect(shell).toHaveAttribute('data-surface', 'chat', { timeout: 15000 });
-    if (isMobile) {
-      await openNavigation.click();
-      await drawer.getByRole('button', { name: 'Graph', exact: true }).click();
-    } else {
-      await page.getByRole('button', { name: 'Graph', exact: true }).first().click();
-    }
+    await openPage(page, 'Graph');
     await expect(shell).toHaveAttribute('data-surface', 'graph');
     const address = page.url();
 
@@ -430,6 +426,46 @@ test.describe('embedded operator shell', () => {
     await expect(shell).toHaveAttribute('data-surface', 'chat');
   });
 
+  // The header's switcher leaves below 44rem and its drawer button below 64rem: between them no
+  // width may be left without a way to another page.
+  test('keeps a way to every page at every width', async ({ page }) => {
+    await installShellUiRoutes(page);
+    await gotoAuthenticated(page, '/');
+    for (const width of [390, 700, 720, 767, 768, 900, 1023, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(pageControls(page), `at ${String(width)}px`).toBeVisible();
+      await openPage(page, 'Graph');
+      await expect(page.locator('.aura-shell')).toHaveAttribute('data-surface', 'graph');
+      await openPage(page, 'Chat');
+      await expect(page.locator('.aura-shell')).toHaveAttribute('data-surface', 'chat');
+    }
+  });
+
+  // With no page bar under it, a page ends at the bottom of the screen: the cost line's row is the
+  // chat's alone, and Documenti's own button is the way out of it.
+  test('a page without a cost line reaches the bottom of the screen', async ({ page }) => {
+    await installShellUiRoutes(page);
+    await page.route('**/MailClient/', (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: '<title>mail</title>' }),
+    );
+    await gotoAuthenticated(page, '/');
+    await page.setViewportSize({ width: 390, height: 800 });
+    const bottom = async (locator: import('@playwright/test').Locator) => {
+      const box = await locator.boundingBox();
+      return box === null ? 0 : box.y + box.height;
+    };
+
+    await openPage(page, 'Mail');
+    await expect.poll(() => bottom(page.locator('iframe[title="Mail"]'))).toBe(800);
+    await openPage(page, 'Graph');
+    await expect.poll(() => bottom(page.locator('main'))).toBe(800);
+
+    await openPage(page, 'Documents');
+    await expect(page.locator('.aura-shell')).toHaveAttribute('data-surface', 'documents');
+    await openPage(page, 'Chat');
+    await expect(page.locator('.aura-shell')).toHaveAttribute('data-surface', 'chat');
+  });
+
   test('conversation menu floats above panes and navigation is chat-only', async ({
     page,
   }, testInfo) => {
@@ -438,7 +474,7 @@ test.describe('embedded operator shell', () => {
     await expect(page.getByRole('banner').getByText('Aura', { exact: true }).first()).toBeVisible({
       timeout: 15000,
     });
-    await page.getByRole('button', { name: 'Chat', exact: true }).first().click();
+    await openPage(page, 'Chat');
     await expectChatComposerDocked(page);
     await validateConversationRailResize(page, testInfo);
 
@@ -486,7 +522,7 @@ test.describe('embedded operator shell', () => {
       await expect(navigationDialog).toHaveCount(0);
     }
 
-    await page.getByRole('button', { name: 'Graph', exact: true }).first().click();
+    await openPage(page, 'Graph');
     await expect(page.getByTestId('graph-workspace')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Conversations', exact: true })).toHaveCount(0);
     await expect(page.getByPlaceholder('Search conversations')).toHaveCount(0);

@@ -47,12 +47,21 @@ vi.mock('../settings/SettingsWorkspace', () => ({
 }));
 
 vi.mock('../documents/DocumentsSurface', () => ({
-  default: () => <div>Document overview</div>,
+  default: ({ mobileMenu }: { readonly mobileMenu?: ReactNode }) => (
+    <section aria-label="Documents workspace">Document overview{mobileMenu}</section>
+  ),
 }));
 
+// A page handed a menu button would show it, so these two show that they are handed none.
 vi.mock('../crm/CRMWorkspace', () => ({
   default: ({ mobileMenu }: { readonly mobileMenu?: ReactNode }) => (
     <section aria-label="CRM workspace">{mobileMenu}</section>
+  ),
+}));
+
+vi.mock('../board/BoardWorkspace', () => ({
+  default: ({ mobileMenu }: { readonly mobileMenu?: ReactNode }) => (
+    <section aria-label="Board workspace">{mobileMenu}</section>
   ),
 }));
 
@@ -463,21 +472,38 @@ describe('AppShell', () => {
   });
 
   // The Drawer is lg:hidden; a button shown above it opened nothing (the CRM, 2026-12-07).
-  it('shows the CRM navigation button only where its drawer shows', async () => {
+  it('shows the Documents navigation button only where its drawer shows', async () => {
     renderShell();
 
     fireEvent.click(
       within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', {
-        name: 'CRM',
+        name: 'Documents',
       }),
     );
 
-    const crm = await screen.findByRole('region', { name: 'CRM workspace' });
-    const button = within(crm).getByRole('button', { name: 'Open navigation' });
+    const documents = await screen.findByRole('region', { name: 'Documents workspace' });
+    const button = within(documents).getByRole('button', { name: 'Open navigation' });
     expect(button.className.split(' ')).toContain('lg:hidden');
     fireEvent.click(button);
     const overlay = screen.getByRole('dialog', { name: 'Aura' }).parentElement;
     expect(overlay?.className.split(' ')).toContain('lg:hidden');
+  });
+
+  it.each(['Board', 'CRM'])('gives %s no menu button of its own', async (name) => {
+    renderShell();
+
+    fireEvent.click(
+      within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', { name }),
+    );
+
+    const page = await screen.findByRole('region', { name: `${name} workspace` });
+    expect(within(page).queryByRole('button')).toBeNull();
+  });
+
+  it('has no page bar: the pages are in the header and in the drawer', () => {
+    renderShell();
+
+    expect(screen.queryByRole('navigation', { name: 'Modes' })).toBeNull();
   });
 
   it('does not fall back to the legacy passphrase logout route', async () => {

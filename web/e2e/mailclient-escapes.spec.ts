@@ -1,5 +1,6 @@
 import { expect, test, type Frame, type Locator, type Page, type Request } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
+import { openPage } from './support/openPage';
 
 // Gofer's web client runs in the cockpit's Posta mode, on the cockpit's own origin under
 // /MailClient/ (plan 2026-12-09, Task 3). Its basepath.js must keep every request it makes under
@@ -49,11 +50,7 @@ async function openCockpit(page: Page): Promise<string> {
 }
 
 async function openPosta(page: Page): Promise<Frame> {
-  // Desktop and mobile expose the same mode button under different nav landmarks.
-  await page
-    .getByRole('button', { name: /^(Mail|Posta)$/ })
-    .first()
-    .click();
+  await openPage(page, /^(Mail|Posta)$/);
   const element = page.locator(`iframe[src="${base}/"]`);
   await expect(element).toHaveCount(1);
   const frame = await (await element.elementHandle())?.contentFrame();

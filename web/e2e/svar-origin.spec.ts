@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
 import { expectNothingLeftTheAppliance, watchNetwork } from './support/network';
+import { openPage } from './support/openPage';
 
 // The SVAR widgets' CSS declares Open Sans and Roboto against cdn.svar.dev; src/styles/svar.css
 // redeclares them against this origin, and only wins when it comes after every package sheet.
@@ -9,18 +10,12 @@ import { expectNothingLeftTheAppliance, watchNetwork } from './support/network';
 // surfaces that load SVAR CSS, the board and the documents (the file manager and the grid), with
 // no store behind them, and holds every request to the appliance's own origin (measured: the
 // out-of-order build fails it with cdn.svar.dev/fonts/roboto/regular.woff2, 2026-10-09).
-test('the surfaces that load SVAR widgets fetch nothing from another origin', async ({
-  page,
-}, info) => {
+test('the surfaces that load SVAR widgets fetch nothing from another origin', async ({ page }) => {
   const network = watchNetwork(page);
   await gotoAuthenticated(page, '/');
-  const nav =
-    info.project.name === 'chrome'
-      ? page.getByRole('navigation', { name: /Primary|Principale/ })
-      : page.getByRole('navigation', { name: /Modes|Modalit/ });
-  await nav.getByRole('button', { name: /^(Board|Bacheca)$/ }).click();
+  await openPage(page, /^(Board|Bacheca)$/);
   await expect(page.getByRole('region', { name: 'Kanban board' })).toBeVisible();
-  await nav.getByRole('button', { name: /^(Documents|Documenti|Docs|Doc)$/ }).click();
+  await openPage(page, /^(Documents|Documenti)$/);
   await expect(page.getByRole('region', { name: /Documents|Documenti/ })).toBeVisible();
   // Fonts load when text first needs them, after layout; give the browser that turn.
   await page.waitForTimeout(1500);

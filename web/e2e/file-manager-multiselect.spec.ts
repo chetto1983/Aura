@@ -116,8 +116,8 @@ async function choose(page: Page, label: string): Promise<void> {
   await page.locator('[data-wx-menu="true"] .wx-value').getByText(label, { exact: true }).click();
 }
 
-async function openScratch(page: Page, folder: string, projectName: string): Promise<void> {
-  await openFilesFolders(page, projectName);
+async function openScratch(page: Page, folder: string): Promise<void> {
+  await openFilesFolders(page);
   await card(page, folder.slice(1)).dblclick();
   // `sub` is the one entry no test moves or deletes.
   await expect(card(page, 'sub')).toBeVisible();
@@ -169,7 +169,7 @@ test('two selected files are deleted together, in one request', async ({
 }, testInfo) => {
   const { folder } = scratch;
   const writes = recordWrites(page);
-  await openScratch(page, folder, testInfo.project.name);
+  await openScratch(page, folder);
   await selectTwoAndOpenMenu(page, folder, testInfo.project.name, ['alpha.txt', 'bravo.txt']);
 
   await choose(page, 'Delete');
@@ -197,7 +197,7 @@ test('two selected files are deleted together, in one request', async ({
 
   // A reload asks the bucket, not the rows the widget removed before the answer came back.
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await openScratch(page, folder, testInfo.project.name);
+  await openScratch(page, folder);
   await expect(card(page, 'alpha.txt')).toHaveCount(0);
   await expect(card(page, 'bravo.txt')).toHaveCount(0);
 });
@@ -205,7 +205,7 @@ test('two selected files are deleted together, in one request', async ({
 test('two selected files are moved together into a folder', async ({ page, scratch }, testInfo) => {
   const { folder } = scratch;
   const writes = recordWrites(page);
-  await openScratch(page, folder, testInfo.project.name);
+  await openScratch(page, folder);
   await selectTwoAndOpenMenu(page, folder, testInfo.project.name, ['alpha.txt', 'charlie.txt']);
   await choose(page, 'Cut');
 
@@ -229,7 +229,7 @@ test('two selected files are moved together into a folder', async ({ page, scrat
   });
 
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await openScratch(page, folder, testInfo.project.name);
+  await openScratch(page, folder);
   await expect(card(page, 'alpha.txt')).toHaveCount(0);
   await card(page, 'sub').dblclick();
   await expect(card(page, 'alpha.txt')).toBeVisible();
@@ -247,7 +247,7 @@ test('two selected files are both downloaded from the menu for several', async (
   const { folder } = scratch;
   const downloads: Download[] = [];
   page.on('download', (download) => downloads.push(download));
-  await openScratch(page, folder, testInfo.project.name);
+  await openScratch(page, folder);
   await selectTwoAndOpenMenu(page, folder, testInfo.project.name, ['alpha.txt', 'charlie.txt']);
 
   await choose(page, 'Download');
@@ -272,7 +272,7 @@ test('two selected files go to one share sheet in the iOS home-screen app', asyn
   await page.reload();
   const downloads: Download[] = [];
   page.on('download', (download) => downloads.push(download));
-  await openScratch(page, folder, testInfo.project.name);
+  await openScratch(page, folder);
   await selectTwoAndOpenMenu(page, folder, testInfo.project.name, ['alpha.txt', 'charlie.txt']);
 
   await choose(page, 'Download');

@@ -4,6 +4,7 @@ import { expect, test, type Request } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
 import { auraCommand } from './support/auraCli';
 import { collectBrowserHealth } from './support/browserHealth';
+import { openPage } from './support/openPage';
 
 const live = process.env.AURA_E2E_LIVE_GRAPH === '1';
 const execFileAsync = promisify(execFile);
@@ -64,7 +65,7 @@ test.describe('live ArcadeDB memory graph', () => {
       expect(write).toContain('"refused":false');
 
       await gotoAuthenticated(page, '/');
-      await page.getByRole('button', { name: 'Graph', exact: true }).first().click();
+      await openPage(page, 'Graph');
 
       await expect(page.getByRole('img', { name: /Memory graph:/ })).toBeVisible({
         timeout: 15_000,

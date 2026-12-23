@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
 import { installGraphShellRoutes } from './support/graphRoutes';
+import { openPage } from './support/openPage';
 
 // Expanding a node grows the graph the reader is looking at. Measured on the local stack on
 // 2026-10-04 before the fix (prd.md §9): selecting a node moved all 75 nodes, and expanding
@@ -97,7 +98,7 @@ async function openGraph(page: Page) {
     });
   });
   await gotoAuthenticated(page, `/c/${CONV_ID}`);
-  await page.getByRole('button', { name: 'Graph', exact: true }).first().click();
+  await openPage(page, 'Graph');
   await expect(page.getByRole('img', { name: /Memory graph:/ })).toBeVisible({ timeout: 15_000 });
 }
 

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
+import { openPage } from './support/openPage';
 
 // E2E of the work board against the real mount and the real database: nothing is routed. The
 // widget is SVAR React Kanban driven by its own RestDataProvider, so what this proves is the
@@ -18,13 +19,9 @@ interface StoredCard {
   readonly tags: readonly string[];
 }
 
-async function openBoard(page: Page, projectName: string): Promise<void> {
+async function openBoard(page: Page): Promise<void> {
   await gotoAuthenticated(page, '/');
-  const nav =
-    projectName === 'chrome'
-      ? page.getByRole('navigation', { name: /Primary|Principale/ })
-      : page.getByRole('navigation', { name: /Modes|Modalit/ });
-  await nav.getByRole('button', { name: /^(Board|Bacheca)$/ }).click();
+  await openPage(page, /^(Board|Bacheca)$/);
   await expect(page.getByRole('region', { name: 'Kanban board' })).toBeVisible();
 }
 
@@ -64,7 +61,7 @@ test('a card added, renamed and moved to Doing is where the server left it after
   // A phone stacks the columns, where a swipe scrolls: the card is added from the header and
   // moved from its menu instead of by a drag.
   const stacked = testInfo.project.name !== 'chrome';
-  await openBoard(page, testInfo.project.name);
+  await openBoard(page);
   try {
     const added = page.waitForResponse(
       (r) => r.url().endsWith('/api/board/cards') && r.request().method() === 'POST',
@@ -133,7 +130,7 @@ test('a swipe that starts on a card scrolls the phone board and moves no card', 
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile-chrome', 'touch events go through Chromium CDP');
   const prefix = `e2e swipe ${String(Date.now())}`;
-  await openBoard(page, testInfo.project.name);
+  await openBoard(page);
   try {
     for (let n = 0; n < 8; n += 1) {
       await api(page, 'POST', '/api/board/cards', {
@@ -175,7 +172,7 @@ test('a column over its limit is marked, and the cards stay', async ({ page }, t
     'column limits are board-wide; one project owns them',
   );
   const prefix = `e2e limit ${String(Date.now())}`;
-  await openBoard(page, testInfo.project.name);
+  await openBoard(page);
   const before = await api<{ columns: { id: string; label: string; cardLimit?: number }[] }>(
     page,
     'GET',

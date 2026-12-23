@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
+import { openPage } from './support/openPage';
 
 // governance.spec.ts — the Phase 28 Governance boards E2E. It proves the operator can open the
 // 'governance' workspace (the live mode), the MCP/Skills/Scheduler section rail is a real nav
@@ -137,7 +138,7 @@ async function openGovernance(page: Page) {
   await installGovernanceRoutes(page);
   await gotoAuthenticated(page, `/c/${CONV_ID}`);
   // Switch to the live 'governance' surface via the mode control (text "Governance").
-  await page.getByRole('button', { name: 'Governance', exact: true }).first().click();
+  await openPage(page, 'Governance');
 }
 
 // The board switcher is the shared SectionRail — a nav landmark, not a tablist. Scope every

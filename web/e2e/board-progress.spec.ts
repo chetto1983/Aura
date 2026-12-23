@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { browserCookieHeader, gotoAuthenticated } from './auth';
+import { openPage } from './support/openPage';
 
 const ownCards = new WeakMap<Page, { api: APIRequestContext; id?: string }>();
 
@@ -22,7 +23,7 @@ test.afterEach(async ({ page }) => {
 });
 
 async function openBoard(page: Page) {
-  await page.getByRole('button', { name: /^(Board|Bacheca)$/ }).click();
+  await openPage(page, /^(Board|Bacheca)$/);
   await expect(page.getByRole('region', { name: /^(Kanban board|Bacheca Kanban)$/ })).toBeVisible();
 }
 

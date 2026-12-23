@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
 import { installGraphShellRoutes } from './support/graphRoutes';
+import { openPage } from './support/openPage';
 
 // graph-a11y.spec.ts — the Phase 27 accessibility + auth-resilience E2E. It runs axe against the
 // live Graph Explorer surface (0 serious/critical WCAG-AA violations), asserts the non-hover
@@ -57,7 +58,7 @@ declare global {
 
 async function openGraphSurface(page: Page) {
   await gotoAuthenticated(page, `/c/${CONV_ID}`);
-  await page.getByRole('button', { name: 'Graph', exact: true }).first().click();
+  await openPage(page, 'Graph');
   await expect(page.getByRole('img', { name: /Memory graph:/ })).toBeVisible({ timeout: 15000 });
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Columns3, Plus, SlidersHorizontal } from 'lucide-react';
 import {
@@ -62,7 +62,6 @@ interface CardMenuClick {
 }
 
 interface BoardWorkspaceProps {
-  readonly mobileMenu?: ReactNode;
   /** Opens the card's conversation, or starts one with draft in the composer when it has none. */
   readonly onDiscuss: (conversationId: string, draft: string) => void;
 }
@@ -87,7 +86,7 @@ const NO_FILTERS = new Map<string, FilterPredicate>();
  * template, the status check the provider lacks, the confirmation before a delete, the column
  * editor the free edition lacks, and the saved views.
  */
-export default function BoardWorkspace({ mobileMenu, onDiscuss }: BoardWorkspaceProps) {
+export default function BoardWorkspace({ onDiscuss }: BoardWorkspaceProps) {
   const { t, i18n } = useTranslation();
   const editorItems = useMemo(
     () => [
@@ -286,7 +285,6 @@ export default function BoardWorkspace({ mobileMenu, onDiscuss }: BoardWorkspace
       <header
         className={`flex items-center gap-2 px-3 py-2 ${controlsOpen ? '' : 'border-b border-border'}`}
       >
-        {mobileMenu}
         <h1 className="text-[15px] font-semibold text-text">{t('board.title')}</h1>
         <div className="ml-auto flex min-w-0 items-center gap-1">
           {activeFilterCount > 0 && (

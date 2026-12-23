@@ -17,6 +17,10 @@ describe('responsive shell containers', () => {
     );
   });
 
+  it('styles no page bar', () => {
+    expect(css).not.toContain('shell-mode-tabbar');
+  });
+
   it('keeps the mobile Graph canvas and evidence strip inside the shell row', () => {
     expect(css).toContain('@container aura-graph (max-width: 44rem)');
     expect(css).toContain('overflow: hidden !important;');

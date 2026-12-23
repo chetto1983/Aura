@@ -40,7 +40,6 @@ describe('PostaWorkspace', () => {
     const { container } = render(<PostaWorkspace active />);
 
     expect(i18n.t('shell.modes.posta')).toBe(label);
-    expect(i18n.t('shell.modesCompact.posta')).toBe(label);
     expect(screen.getByTitle(label)).toBe(frames(container)[0]);
     expect(screen.getByRole('status').textContent).toBe(loading);
     fireEvent.load(firstFrame(container));

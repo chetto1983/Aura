@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
 import { installGraphShellRoutes } from './support/graphRoutes';
+import { openPage } from './support/openPage';
 
 // graph.spec.ts — the Phase 27 Graph Explorer E2E. It proves the operator can open the Frame-06
 // workspace (the live 'graph' surface), the Sigma WebGL canvas renders in a REAL browser (the
@@ -60,7 +61,7 @@ async function openGraphSurface(page: Page) {
   await installGraphRoutes(page);
   await gotoAuthenticated(page, `/c/${CONV_ID}`);
   // Switch to the live 'graph' surface via the mode control (text "Graph").
-  await page.getByRole('button', { name: 'Graph', exact: true }).first().click();
+  await openPage(page, 'Graph');
 }
 
 async function dragHandleBy(page: Page, handle: Locator, deltaX: number, deltaY = 0) {
