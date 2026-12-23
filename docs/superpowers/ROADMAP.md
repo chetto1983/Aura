@@ -22,7 +22,7 @@ Finish these first.
 
 | Plan | What is left |
 |---|---|
-| [edit-before-sending](plans/2026-12-23-edit-before-sending.md) | Task 1 done, checked on the lab VM and pushed in `a01b2e77c`. Task 2 in progress, then Tasks 3 and 4. Task 3 also moves WhatsApp's immediate send from a draft to an approval |
+| [edit-before-sending](plans/2026-12-23-edit-before-sending.md) | Tasks 1 and 2 done and checked on the lab VM. Tasks 3 and 4 to do. Task 3 also moves WhatsApp's immediate send from a draft to an approval |
 | [push-notifications-1](plans/2026-12-23-push-notifications-1.md) | Tasks 1-4: devices, "Aura waits", the offer |
 | [compact-cards](plans/2026-12-22-compact-cards.md) | Built, checked on the lab VM and pushed in `66f8e03dc`. CI green on that SHA closes it |
 | [mail-follow-ups](plans/2026-12-21-mail-follow-ups.md) (item 15) | Built, checked live and pushed in `66f8e03dc`. CI green on that SHA closes it |

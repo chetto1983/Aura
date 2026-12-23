@@ -41,3 +41,29 @@ Spec: `docs/superpowers/specs/2026-12-22-edit-before-sending-design.md`.
 - Approved: two `mail__send_message` (one refused by Gofer, one sent) and one `mail__reply_to_message`, all to the operator's own address, and one `mail__delete_messages` for the two mails sent.
 
 **What this does not prove.** "Inviata" on a line of a shared card was not seen live: the mails that were sent had a card each. Telegram's words were checked by tests only. WhatsApp declares its messages from Task 3 on.
+
+## Task 2: correct a mail in its card and send it (2026-12-23)
+
+**Build.** `aura:lab-417e7c36f`, with Gofer `0.28.0-aura.7`. Desktop, Italian, dark theme, the operator's signed-in cockpit with Claude in Chrome. Every message went only to the operator's own address.
+
+**A mail corrected in subject and body.**
+1. The card offers "Modifica" beside "Non inviare" and "Invia". It opens the subject and the body where they were, with the cursor in the subject. The recipient stays plain text. The body grows with its text, and "Annulla" and "Salva" stay in view.
+2. A word added to the subject, and the body written again with accents, an emoji and line breaks. "Salva": the card shows the new text, with "Modificato" beside each of the two. It still did 13 s later, after two or three reads of the list.
+3. "Invia". Aura answers that the mail left "nella versione che hai modificato prima di approvarla", and quotes the corrected text, not its own.
+4. Read back from the Gmail inbox: subject and body are the corrected ones, to the letter.
+
+**Two pages on one reply.** With the fields open and a sentence typed but not saved in the first page, the second page sent the reply as it was. The first page closed the card and says "Reply · … · Non più in attesa". The unsaved sentence went nowhere.
+
+**A second message corrected in the body alone.** Only the body reads "Modificato". Sent, and Aura quotes the corrected text again.
+
+**After a reload** both sends read "Completato · Modificato" among the steps, with the corrected fields and their text. `GET /api/activity` gives the same edits.
+
+**Seen on the way, not part of the task.**
+- The first mail left from another account of the operator than the one they had in mind, and its card did not say from which: the model had named no account. The card shows what the call says, and the call did not say it.
+- The plain reply of the two pages was refused by the mail server: it left through one account with the other's address as its sender. Aura said so, cancelled it and asked again from the right account, as a new message.
+- A step whose call begins with an account number shows that number on its line, where the recipient would help.
+- In the first seconds after a deploy a text typed in the cockpit was lost, because the page was still loading.
+
+**Cards the agent decided:** approved, three sends to the operator's own address (one refused by the mail server) and one `mail__delete_messages` for the three copies, after reading in the search result what each number was.
+
+**What this does not prove.** A phone and its keyboard. A body longer than the card shows. An answer from Telegram during a correction. An HTML body. These are covered by tests only.
