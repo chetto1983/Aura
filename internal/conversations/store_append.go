@@ -64,8 +64,8 @@ type AppendTurnParams struct {
 	// CostUnknown marks an assistant turn with no honest price: CostUSD stays 0 and the turn
 	// is counted in unpriced_turns, which total_cost_usd leaves out (migration 0162).
 	CostUnknown bool
-	// Held marks the tool turn of a call that never ran (held behind a parked one, or stopped)
-	// (migration 0163). Nothing else sets it.
+	// Held marks the tool turn of a call that never ran: held behind a parked one, stopped, its
+	// run cancelled while it waited for the person, or its message declined (migration 0163).
 	Held bool
 	// Interrupted is the reason code of the assistant turn a round writes when it ends with no
 	// answer (migration 0164). Content keeps the English sentence the model reads; the cockpit

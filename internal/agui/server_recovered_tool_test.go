@@ -34,6 +34,7 @@ func TestRecoveredToolResultIsNotProjectedAsSuccess(t *testing.T) {
 			Messages []struct {
 				Content string `json:"content"`
 				IsError bool   `json:"isError"`
+				Unknown bool   `json:"outcomeUnknown"`
 			} `json:"messages"`
 		}
 		if err := json.Unmarshal(encoded, &decoded); err != nil {
@@ -41,6 +42,9 @@ func TestRecoveredToolResultIsNotProjectedAsSuccess(t *testing.T) {
 		}
 		if decoded.Messages[0].IsError || decoded.Messages[2].IsError != (content == unknown) {
 			t.Fatalf("incorrect recovery outcome: %s", encoded)
+		}
+		if decoded.Messages[2].Unknown != (content == unknown) {
+			t.Fatalf("a result nobody recorded is an outcome nobody knows, and no other is: %s", encoded)
 		}
 		if decoded.Messages[2].Content != content {
 			t.Fatalf("result changed: %s", encoded)
@@ -132,7 +136,8 @@ func endRow(convID, requestID, id, status string, meta map[string]any) toolinvoc
 // A reload reads each call's outcome from its end row in aura.tool_invocations: status
 // 'error' is a failure, and the gateway's deny verdict is a refusal, whether recordDenyFact
 // wrote the row or the runner stamped its own. Before this only the crash-recovery
-// placeholder replayed as failed (spec 2026-10-12, finding 4).
+// placeholder replayed as failed (spec 2026-10-12, finding 4). A 'canceled' call was stopped
+// while it ran and may have acted, so its outcome is unknown and never a success.
 func TestSnapshotReplaysTheLedgerOutcome(t *testing.T) {
 	const convID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 	end := func(id, status string, meta map[string]any) toolinvocations.Event {
@@ -142,15 +147,17 @@ func TestSnapshotReplaysTheLedgerOutcome(t *testing.T) {
 		end("failed", "error", nil),
 		end("refused", "error", map[string]any{"gateway_verdict": "deny", "gateway_tier": "normal", "reason": "policy"}),
 		end("stamped", "error", map[string]any{"gateway_verdict": "deny"}),
+		end("stopped", "canceled", nil),
 		end("ok", "ok", nil),
 		endRow("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", "r1", "ok", "error", nil),
 		{ConversationID: convID, ToolCallID: "ok", Event: toolinvocations.EventStart, Status: "error"},
 	}
-	messages := replayed(t, projectDisplaySnapshotWithFacts(linearTurns(outcomeTurn("failed", "refused", "stamped", "ok")), convID, facts, nil))
-	want := map[string][2]bool{"failed": {true, false}, "refused": {true, true}, "stamped": {true, true}, "ok": {false, false}}
+	messages := replayed(t, projectDisplaySnapshotWithFacts(linearTurns(outcomeTurn("failed", "refused", "stamped", "stopped", "ok")), convID, facts, nil))
+	want := map[string][3]bool{"failed": {true, false, false}, "refused": {true, true, false},
+		"stamped": {true, true, false}, "stopped": {true, false, true}, "ok": {false, false, false}}
 	for _, m := range messages[2:] {
-		if got := [2]bool{m.IsError, m.Refused}; got != want[m.ToolCallID] {
-			t.Errorf("%s: isError, refused = %v, want %v", m.ToolCallID, got, want[m.ToolCallID])
+		if got := [3]bool{m.IsError, m.Refused, m.Unknown}; got != want[m.ToolCallID] {
+			t.Errorf("%s: isError, refused, outcomeUnknown = %v, want %v", m.ToolCallID, got, want[m.ToolCallID])
 		}
 	}
 	if messages[1].IsError || messages[1].Refused {

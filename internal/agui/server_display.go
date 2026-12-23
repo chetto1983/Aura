@@ -127,6 +127,10 @@ func projectDisplaySnapshotWithFacts(turns []conversations.DisplayTurn, conversa
 		isTool := m.Role == llm.RoleTool
 		placeholder := isTool && knownCall && m.Content == recovery
 		outcome := outcomes[m.ToolCallID]
+		if placeholder && outcome == (callOutcome{}) {
+			// Nobody recorded how it ended: a crash, or a Stop whose end row is still to come.
+			outcome = callOutcome{failed: true, unknown: true}
+		}
 		content := snapshotContent(m)
 		callSeq, neverRan := 0, false
 		if isTool {
@@ -196,7 +200,8 @@ func closedOutcome(status toolapprovals.Status, recorded callOutcome) (callOutco
 // row says status 'error', refused when that row carries the gateway's deny verdict
 // (recordDenyFact's row, or the runner's own stamped one), or when the operator declined
 // its card. A refused call is failed too, as it is live. unknown is a parked call that may
-// have run with no result recorded.
+// have run with no result recorded, a call stopped while it ran (status 'canceled'), or one with
+// no end row at all.
 type callOutcome struct{ failed, refused, unknown bool }
 
 // callOutcomes reads each call's outcome from its end row (spec 2026-10-12, finding 4). Like
@@ -217,8 +222,11 @@ func callOutcomes(hist []llm.Message, conversationID string, facts []toolinvocat
 			continue
 		}
 		ends[fact.ToolCallID]++
-		if fact.Status == "error" {
+		switch fact.Status {
+		case "error":
 			out[fact.ToolCallID] = callOutcome{failed: true, refused: fact.Meta["gateway_verdict"] == string(gateway.Deny)}
+		case "canceled":
+			out[fact.ToolCallID] = callOutcome{failed: true, unknown: true}
 		}
 	}
 	for id := range out {

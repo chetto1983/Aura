@@ -81,13 +81,17 @@ func TestMessageDraftReviewDeclineCommitsOneAnswer(t *testing.T) {
 		t.Fatal("decline must persist exactly one tool answer")
 	}
 	var answer string
+	var held bool
 	asOwner(t, pool, localIdentityID, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx,
-			`SELECT content FROM aura.conversation_turns WHERE conversation_id=$1 AND role='tool'`,
-			conversationID).Scan(&answer)
+			`SELECT content, held FROM aura.conversation_turns WHERE conversation_id=$1 AND role='tool'`,
+			conversationID).Scan(&answer, &held)
 	})
 	if answer != "user declined to send the message" {
 		t.Fatalf("decline answer = %q, want no-send instruction", answer)
+	}
+	if !held {
+		t.Fatal("a declined message is not marked as never run: a reload shows it as completed")
 	}
 	listed, err = r.ListMessageDrafts(ctx, conversationID)
 	if err != nil || len(listed) != 0 {

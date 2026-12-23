@@ -169,6 +169,8 @@ func (r *Runner) ResolveMessageDraft(ctx context.Context, draftID, action string
 	// The ordinary decline marker refers to answering a question. This pause was
 	// a send request, so the tool result must state that no message was sent.
 	claim.Turn.Content = content
+	// A reload reads the mark, not the text: without it a declined message shows as completed.
+	claim.Turn.Held = action == "decline"
 	claim.Answer.Content = content
 	if err := r.resumeCommitter.CommitResume(ctx, claim); err != nil {
 		return MessageDraftResolution{}, fmt.Errorf("commit message review answer: %w", err)
