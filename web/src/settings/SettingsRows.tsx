@@ -81,6 +81,12 @@ interface LinkRowProps {
 
 export function LinkRow({ id, icon: Icon, label, hint, value, current, onOpen }: LinkRowProps) {
   const textId = useId();
+  const describedBy = [
+    hint === undefined ? '' : `${textId}-hint`,
+    value === undefined ? '' : `${textId}-value`,
+  ]
+    .join(' ')
+    .trim();
   return (
     <Item
       asChild
@@ -95,7 +101,7 @@ export function LinkRow({ id, icon: Icon, label, hint, value, current, onOpen }:
         type="button"
         aria-current={current === true ? 'page' : undefined}
         aria-labelledby={`${textId}-label`}
-        aria-describedby={`${textId}-hint ${textId}-value`}
+        aria-describedby={describedBy === '' ? undefined : describedBy}
         onClick={onOpen}
       >
         {Icon === undefined ? null : (

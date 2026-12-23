@@ -29,6 +29,7 @@ describe('the rows of the settings', () => {
   it('marks the open one of a list of links', () => {
     render(<LinkRow label="Notifications" current onOpen={vi.fn()} />);
     expect(screen.getByRole('button')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button')).not.toHaveAttribute('aria-describedby');
   });
 
   it('turns a switch once, from its sentence as from the switch', () => {
