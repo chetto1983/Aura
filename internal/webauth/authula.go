@@ -132,6 +132,7 @@ func New(cfg Config) (_ *Provider, err error) {
 	authCfg := authulaconfig.NewConfig(
 		authulaconfig.WithAppName("Aura"),
 		authulaconfig.WithBasePath(basePath),
+		authulaconfig.WithLogger(authulamodels.LoggerConfig{Logger: processLogger{}}),
 		authulaconfig.WithSecret(authulaKey(cfg.Secret)),
 		authulaconfig.WithDatabase(authulamodels.DatabaseConfig{
 			Provider:     "postgres",
