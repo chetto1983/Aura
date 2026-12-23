@@ -10,6 +10,7 @@ import {
   servePush,
   setNavigator,
 } from '../../test/pushBrowser';
+import { DeviceNotificationsSection } from '../../settings/notifications/DeviceNotificationsSection';
 import { NotifyOffer } from '../NotifyOffer';
 
 const QUESTION = 'Should I tell you even when Aura is closed?';
@@ -92,7 +93,7 @@ describe('NotifyOffer', () => {
     expect(button('Non ora')).toBeInTheDocument();
   });
 
-  it('turns notifications on inside the press, and is done', async () => {
+  it('turns notifications on inside the press, and leaves', async () => {
     const writes = servePush();
     const browser = openPushBrowser();
     answered();
@@ -103,7 +104,6 @@ describe('NotifyOffer', () => {
       expect(offer()).toBeNull();
     });
     expect(writes).toEqual([savedPush(1)]);
-    expect(localStorage.getItem('aura.push.offer.done')).not.toBeNull();
   });
 
   it('is busy, and still only asking, while the worker is on its way', async () => {
@@ -179,14 +179,17 @@ describe('NotifyOffer', () => {
     expect(offer()).toBeNull();
   });
 
-  it('is done when notifications were turned on elsewhere', async () => {
-    servePush();
+  it('saves a device that is on once, whatever the window and the next card do', async () => {
+    const writes = servePush();
     openPushBrowser({ permission: 'granted', subscribed: PUSH_KEY_BYTES });
-    answered();
-    await waitFor(() => {
-      expect(localStorage.getItem('aura.push.offer.done')).not.toBeNull();
-    });
+    const view = answered();
+    await settle();
+    window.dispatchEvent(new Event('visibilitychange'));
+    view.card(true);
+    view.card(false);
+    await settle();
     expect(offer()).toBeNull();
+    expect(writes).toEqual([savedPush(1)]);
   });
 
   it.each([
@@ -239,5 +242,32 @@ describe('NotifyOffer', () => {
     await screen.findByText(QUESTION);
     fireEvent.click(button('Not now'));
     expect(offer()).toBeNull();
+  });
+});
+
+describe('NotifyOffer beside the switch in Settings', () => {
+  it('follows the switch, and remembers only that it was said no', async () => {
+    servePush();
+    openPushBrowser({ permission: 'granted', subscribed: PUSH_KEY_BYTES });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = (waiting: boolean) => (
+      <QueryClientProvider client={client}>
+        <DeviceNotificationsSection onOpenRemoteAccess={null} />
+        <NotifyOffer waiting={waiting} />
+      </QueryClientProvider>
+    );
+    const view = render(tree(false));
+    await waitFor(() => {
+      expect(screen.getByRole('switch')).toBeChecked();
+    });
+    expect(localStorage.getItem('aura.push.offer.later')).toBeNull();
+    fireEvent.click(screen.getByRole('switch'));
+    await waitFor(() => {
+      expect(screen.getByRole('switch')).not.toBeChecked();
+    });
+    expect(offer()).toBeNull();
+    view.rerender(tree(true));
+    view.rerender(tree(false));
+    expect(await screen.findByText(QUESTION)).toBeInTheDocument();
   });
 });

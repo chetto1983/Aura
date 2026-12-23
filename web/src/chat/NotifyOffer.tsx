@@ -10,8 +10,7 @@ import { Button } from '@/components/ui/button';
 // once a card or a question was raised in this browser, and never while one waits.
 
 const RAISED_KEY = 'aura.push.offer.raised';
-/** The person said no, or notifications are on: either way there is nothing left to offer. */
-const DONE_KEY = 'aura.push.offer.done';
+const LATER_KEY = 'aura.push.offer.later';
 
 // A storage that refuses costs only the memory across starts.
 function kept(key: string): boolean {
@@ -39,18 +38,17 @@ export function NotifyOffer({ waiting }: { readonly waiting: boolean }) {
   const [turning, setTurning] = useState(false);
   const [failed, setFailed] = useState(false);
   if (waiting && !raised) setRaised(true);
-  const done = dismissed || kept(DONE_KEY);
+  const later = dismissed || kept(LATER_KEY);
+  // Reading a device that is on saves it again, and there is nothing to offer it.
+  const isOn = queryClient.getQueryData(PUSH_SUPPORT_KEY) === 'on';
   const support = usePushSupport({
-    enabled: raised && !done && !waiting,
+    enabled: raised && !later && !waiting && !isOn,
     refetchOnWindowFocus: !turning,
   }).data;
 
   useEffect(() => {
     if (waiting) keep(RAISED_KEY);
   }, [waiting]);
-  useEffect(() => {
-    if (support === 'on') keep(DONE_KEY);
-  }, [support]);
 
   // Called from the press with nothing awaited before turnOnPush: a browser asks the permission
   // only inside one.
@@ -68,7 +66,7 @@ export function NotifyOffer({ waiting }: { readonly waiting: boolean }) {
     setTurning(false);
   }
 
-  if (waiting || done || support !== 'ready') return null;
+  if (waiting || later || support !== 'ready') return null;
   return (
     <section
       aria-labelledby={questionId}
@@ -84,7 +82,7 @@ export function NotifyOffer({ waiting }: { readonly waiting: boolean }) {
           size="sm"
           disabled={turning}
           onClick={() => {
-            keep(DONE_KEY);
+            keep(LATER_KEY);
             setDismissed(true);
           }}
         >
