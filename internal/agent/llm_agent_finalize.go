@@ -171,7 +171,9 @@ func (a *LlmAgent) synthesizeWithFallback(ic InvocationContext) (answer string, 
 // stubDigest builds the D-09 deterministic Italian fallback: the lead-in followed by
 // one `- {tool}: {preview}` bullet per RoleTool result in a.history. The tool name is
 // correlated from the preceding assistant tool-call messages (RoleTool carries only
-// the ToolCallID + preview). Each preview is truncated to stubBulletCap and the whole
+// the ToolCallID + preview). A person reads it, so each preview is the tool's own text,
+// without the model's frame and notes; it is a turn of the history too, so the host's tags
+// stay escaped. Each preview is truncated to stubBulletCap and the whole
 // digest to stubDigestCap. No LLM call (D-05); always non-empty (the lead-in alone
 // guarantees it even with zero tool results).
 func (a *LlmAgent) stubDigest() string {
@@ -193,7 +195,7 @@ func (a *LlmAgent) stubDigest() string {
 		b.WriteString("\n- ")
 		b.WriteString(name)
 		b.WriteString(": ")
-		b.WriteString(utf8cut.Prefix(m.Content, stubBulletCap))
+		b.WriteString(utf8cut.Prefix(scrubHostTags(PlainToolOutput(m.Content)), stubBulletCap))
 	}
 	return utf8cut.Prefix(b.String(), stubDigestCap)
 }

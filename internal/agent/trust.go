@@ -92,7 +92,8 @@ var toolOutputFrame = regexp.MustCompile(`(?s)\A<tool_output source="[^"]*` + fr
 // A trusted result, or one persisted before the frame was (2026-11-28), has no frame and comes
 // back as it is. The notes Aura writes for the model, on the operator's edits ahead of the result
 // and on a fourth search after it, are left out.
-// Like ShowRecord, its output never goes back to a model.
+// Like ShowRecord, its output is not for a model: the one text that carries it into the history,
+// stubDigest's, escapes the host's tags again.
 func PlainToolOutput(content string) string {
 	content = withoutAuraNotes(content)
 	quoted := toolOutputFrame.FindStringSubmatch(content)
