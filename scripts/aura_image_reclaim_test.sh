@@ -88,11 +88,12 @@ docker() {
         return 1
       }
       ;;
+    "image prune") echo "Error response from daemon: a prune operation is already running" >&2; return 1 ;;
     *) fail "unexpected docker $*" ;;
   esac
 }
 : >"$calls"
-remove_superseded_images >"$fixture/images.out" || fail "a refused removal failed the tick"
+remove_superseded_images >"$fixture/images.out" || fail "a refused removal or prune failed the tick"
 removed="$(sed -n 's/^docker rmi //p' "$calls" | LC_ALL=C sort | tr '\n' ' ')"
 [[ "$removed" == "ghcr.io/ggml-org/llama.cpp:server-cuda-b10884 ghcr.io/ggml-org/llama.cpp:server-vulkan searxng/searxng:2026.7.26-b060c780d searxng/searxng:2026.9.13-d4ce87c23 sha256:grafana-old " ]] ||
   fail "removal attempts were: $removed"
@@ -103,6 +104,13 @@ grep -q 'grafana/grafana sha256:grafana-old superseded' "$fixture/images.out" ||
 grep -q 'server-cuda-b10884 kept: .*being used by running container' "$fixture/images.out" ||
   fail "an image docker refused was not reported with docker's reason: $(cat "$fixture/images.out")"
 echo "ok: images no pin names any more are removed, untagged ones by ID, and a refusal is reported"
+
+# A moving tag leaves the build it named with neither repository nor tag, so no pin matches it. It
+# goes with the superseded ones on every tick, not only after an apply: measured on the lab VM
+# (2026-12-23), an update that waited for consent left 45 of them, and the full disk stopped Postgres.
+[[ "$(tail -1 "$calls")" == "docker image prune --force" ]] ||
+  fail "the builds a moving tag left behind were not pruned: $(tail -1 "$calls")"
+echo "ok: the builds a moving tag left behind go with them"
 
 # After the bridge moved a host, the ghcr copy of every image is superseded by its GitLab pin:
 # the two homes are one repository to the cleanup. The box images live in .env, not compose,

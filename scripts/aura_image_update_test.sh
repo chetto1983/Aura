@@ -108,7 +108,7 @@ LIB
     case "$*" in
       # A running stack: its memory MCP is up, so aura is replaced alone.
       'compose ps -q arcadedb-mcp') echo memory-id ;;
-      'compose pull aura aura-migrate garage-bootstrap'|'compose up -d --pull missing aura'|'compose exec -T aura aura version'|'image prune --force') ;;
+      'compose pull aura aura-migrate garage-bootstrap'|'compose up -d --pull missing aura'|'compose exec -T aura aura version') ;;
       'volume prune --force --filter label=com.docker.volume.anonymous') echo pruned >"$fixture/volume-prune" ;;
       *) fail "unexpected Docker mutation: $*" ;;
     esac
@@ -196,7 +196,7 @@ apply_case() { # <memory: running|stopped> <readyz: ready|never>
     image_id() { echo image-id; }
     update_sidecar() { :; }
     refresh_boxes_and_mounts() { :; }
-    remove_superseded_images() { :; }
+    remove_superseded_images() { echo reclaim >>steps; }
     remove_orphan_volumes() { :; }
     wait_healthy() { echo "wait_healthy $1" >>steps; }
     docker() {
@@ -207,7 +207,7 @@ apply_case() { # <memory: running|stopped> <readyz: ready|never>
           echo "docker $*" >>steps
           [[ "$readyz" == ready ]] || { echo 'curl: (22) The requested URL returned error: 503' >&2 && return 22; }
           ;;
-        'compose exec -T aura aura version' | 'image prune --force') echo "docker $*" >>steps ;;
+        'compose exec -T aura aura version') echo "docker $*" >>steps ;;
         # The retired PIM's leftovers, its volume still in use: the apply says so and goes on.
         'container inspect aura-pim-mcp' | 'volume inspect aura_aura-pim-data') ;;
         'container inspect aura-searxng') return 1 ;;
@@ -224,7 +224,7 @@ apply_case() { # <memory: running|stopped> <readyz: ready|never>
     if [[ "$readyz" == ready ]]; then
       apply_update >out
       [[ "$(head -4 steps)" == "$want" ]] || fail "with the memory MCP $memory, the apply ran: $(tr '\n' ';' <steps)"
-      grep -qx 'docker image prune --force' steps || fail "an apply whose aura turned ready did not finish: $(tr '\n' ';' <steps)"
+      grep -qx reclaim steps || fail "an apply whose aura turned ready did not finish: $(tr '\n' ';' <steps)"
       grep -qx 'docker rm -f aura-pim-mcp' steps && grep -qx \
         'pim: volume aura_aura-pim-data kept: Error response from daemon: remove aura_aura-pim-data: volume is in use' out ||
         fail "the apply did not retire the PIM, or hid the volume docker kept: $(cat out)"
@@ -233,7 +233,7 @@ apply_case() { # <memory: running|stopped> <readyz: ready|never>
       grep -q 'did not answer /readyz within 30s' err || fail "the failed apply did not name /readyz: $(cat err)"
       [[ "$(head -4 steps)" == "$want" && "$(grep -cx "docker $readyz_probe" steps)" == 7 ]] ||
         fail "an aura that never turned ready was polled as: $(tr '\n' ';' <steps)"
-      ! grep -q 'aura version\|image prune' steps || fail "the apply went on past /readyz: $(tr '\n' ';' <steps)"
+      ! grep -q 'aura version\|reclaim' steps || fail "the apply went on past /readyz: $(tr '\n' ';' <steps)"
     fi
   )
 }

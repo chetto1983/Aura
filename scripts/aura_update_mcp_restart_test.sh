@@ -108,7 +108,7 @@ docker() {
     'compose up -d --pull missing aura') [[ "${AURA_RECREATE}" != 1 ]] || recreate aura ;;
     'compose up -d --pull missing') for svc in ${UP_RECREATES}; do recreate "$svc"; done ;;
     'compose restart aura') tick >started-aura ;;
-    'compose exec -T aura aura version' | 'image prune --force' | 'rm -f aura-box-'* | 'rm -f aura-egress-'* | "$readyz_probe") ;;
+    'compose exec -T aura aura version' | 'rm -f aura-box-'* | 'rm -f aura-egress-'* | "$readyz_probe") ;;
     *) fail "unexpected docker $*" ;;
   esac
 }

@@ -268,8 +268,8 @@ image_repository() {
 # removal refused in silence. The box images are not compose services: their pins come from .env.
 # Docker refuses to remove an image a container still uses, and logs why, so this also runs when
 # a tick starts: a failed apply never reaches the end-of-apply reclaim, and on 2026-12-01 the next
-# pulls filled the lab VM's disk and every later tick failed the same way. Only this runs then:
-# it spares every image a pin names, whether or not the stack is up.
+# pulls filled the lab VM's disk. The prune takes the builds a moving tag left behind: an update
+# waiting for consent gathered 45 and the full disk stopped Postgres (lab VM, 2026-12-23).
 remove_superseded_images() {
   local ref repo tag id target label err
   local -A pinned_repos=() pinned_ids=()
@@ -288,6 +288,7 @@ remove_superseded_images() {
       echo "images: ${label} kept: ${err##*$'\n'}"
     fi
   done < <(docker images --no-trunc --format '{{.Repository}} {{.Tag}} {{.ID}}')
+  docker image prune --force >/dev/null || echo "images: the untagged builds stay until the next check."
 }
 
 # aura.service stops with `compose down`, which removes the containers and orphans every volume
@@ -530,10 +531,8 @@ apply_update() {
   retire_pim
   retire_searxng
 
-  # The images this apply superseded, the untagged ones a moving tag left behind, and orphaned
-  # volumes, once the stack runs on the new pins.
+  # The images this apply superseded and orphaned volumes, once the stack runs on the new pins.
   remove_superseded_images
-  docker image prune --force >/dev/null
   remove_orphan_volumes
   image_id "$(env_value AURA_IMAGE)" >"$(update_dir)/applied-image" || true
   RUNNING_REV="$(image_revision "$(container_image_id aura)")"
