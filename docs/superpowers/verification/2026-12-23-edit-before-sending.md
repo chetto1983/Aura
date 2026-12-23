@@ -67,3 +67,33 @@ Spec: `docs/superpowers/specs/2026-12-22-edit-before-sending-design.md`.
 **Cards the agent decided:** approved, three sends to the operator's own address (one refused by the mail server) and one `mail__delete_messages` for the three copies, after reading in the search result what each number was.
 
 **What this does not prove.** A phone and its keyboard. A body longer than the card shows. An answer from Telegram during a correction. An HTML body. These are covered by tests only.
+
+## Task 3: WhatsApp on the same card (2026-12-23)
+
+**Build.** `aura:lab-90936cb62`, with the WhatsApp server `0.4.0` and Gofer `0.28.0-aura.9`. Desktop, Italian, dark theme, the operator's signed-in cockpit with Claude in Chrome. WhatsApp messages went only to the operator's own number, mails only to their own address, all marked `[aura-misura]`. The new WhatsApp server kept the paired session: no new pairing.
+
+1. **Reading asks nothing.** The list of the last chats came with no card.
+2. **A message corrected and sent.** The card has "Modifica", "Non inviare" and "Invia". The text was changed in the card, with accents and an emoji. The bridge's store holds the corrected text, to the letter.
+3. **One card for two WhatsApp messages and a mail.** One message sent ("Inviata" on its line), the other message and the mail declined ("Non inviata"). Aura reported the three as they went.
+4. **A reaction** has no text, and its card has no "Modifica".
+5. **The network cut during a send.** After a minute the send went to the background and ended "Senza esito". Aura said that it did not know, did not send again and asked to look at the phone. The ledger says `unknown`. After the person's next message a new send to the same number was possible.
+6. **A send cancelled while it ran** (the server was frozen). Aura said that it had cancelled the call but could not promise that the message had not gone. The ledger says `unknown`.
+7. **A scheduled message** asked with `kind=message` still has its own review: recipient, text and time. The text was changed there, "Approva per quell'ora" was pressed at 21:39 for 21:44, and the message left once, at 21:45:06, with the changed text.
+8. **A reminder to oneself on WhatsApp** has no card, by design: it reaches only the operator.
+9. **A mail that the server refuses** (an account that does not exist) does not hold its recipient. In the same turn Aura asked to send it again from the right account, and the card came.
+10. **The bridge's log** holds neither the number nor the text.
+
+**Found: an approval that never ran.** Two cards were waiting when a reminder of the same conversation fired and wrote its outcome in the chat. Both were approved. Nothing ran and nobody was told: `prepareParkedTurn` runs the approved calls only when their turn is the last one, and the reminder's record had come after it. The two calls ended "Non eseguito" at the next message. The defect is older than this plan.
+
+**Fixed and checked** (`b3ffe2ba6`, on `aura:lab-b3ffe2ba6`). The same scene again: two reactions waiting, a reminder of the conversation written after them at 22:30, both approved at 22:54. Both ran, once each, the turn went on, and Aura reported the reminder and the two reactions.
+
+**Seen on the way, not part of the task.**
+- A model that did not answer for two minutes leaves "rimandala per riprovare" under a send that had already gone.
+- A message typed while a run is failing is kept, but it is not shown until the next turn.
+- The panel says "Message sent to … at 21:45." in English.
+
+**Cards the agent decided.**
+- Approved: five `whatsapp__send_message` or scheduled messages to the operator's own number (one corrected, one sent, one cut, one cancelled, one scheduled), one `whatsapp__send_reaction` and one `mail__send_message` that never ran, two `whatsapp__send_reaction` after the fix, and one `mail__send_message` that Gofer refused.
+- Declined: one `whatsapp__send_message` and two `mail__send_message`.
+
+**What this does not prove.** Whether the message cut from the network and the cancelled one reached the phone: the bridge does not store a send that ended unknown, so only the phone says. A group, a file or a voice message. An answer from Telegram. A consent stored for a phone number that meets the same person's `@lid` address.
