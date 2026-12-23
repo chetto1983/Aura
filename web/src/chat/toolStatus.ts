@@ -21,12 +21,15 @@ export interface ToolStatusInput {
   readonly partStatus?: ToolCallMessagePartStatus | undefined;
   /** The turn is paused on the person's answer to this call (snapshot `awaitingInput`). */
   readonly awaitingInput?: boolean | undefined;
+  /** A question the person answered, whose answer only the next history brings. */
+  readonly answered?: boolean | undefined;
 }
 
 /** A terminal native part without a result cannot still be executing, unless its turn
  *  is paused waiting on the person: that call is still open, not lost. */
 export function toolStatus(input: ToolStatusInput): ToolStatus {
   if (input.awaitingInput === true && input.result === undefined) return 'running';
+  if (input.answered === true) return 'done';
   if (input.held === true) return 'notRun';
   if (input.outcomeUnknown === true) return 'interrupted';
   if (input.refused === true) return 'refused';

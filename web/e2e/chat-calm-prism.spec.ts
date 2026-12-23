@@ -209,10 +209,10 @@ test.describe('Calm Prism Chrome contracts', () => {
     }
     // Compact-chat spec §2.2: the reasoning pill is COLLAPSED BY DEFAULT — expand
     // it to reveal the CoT body (the sticky localStorage preference is retired).
-    const reasoningToggle = page.getByRole('button', { name: 'Show reasoning' });
+    const reasoningToggle = page.getByTestId('reasoning-pill').getByRole('button');
     await expect(reasoningToggle).toBeVisible();
     await reasoningToggle.click();
-    await expect(page.getByRole('button', { name: 'Hide reasoning' })).toBeVisible();
+    await expect(reasoningToggle).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByText('Checking release evidence', { exact: false })).toBeVisible();
     // Compact rows: the status WORD is sr-only (dot + duration carry it visually);
     // it must still be in the accessibility tree. The fixture's error tool carries a
@@ -222,7 +222,7 @@ test.describe('Calm Prism Chrome contracts', () => {
     // live isError path, AC-8).
     // The fixture ends the run without returning one tool's result. Its terminal
     // native part must show an interrupted outcome (the real104X crash regression).
-    await expect(page.getByText('Interrupted', { exact: true }).last()).toBeVisible();
+    await expect(page.getByText('No known result', { exact: true }).last()).toBeVisible();
     await expect(page.getByText('Running', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Done', { exact: true }).first()).toBeAttached();
     await expect(page.getByText('This URL was blocked by the safety policy.')).toBeVisible();

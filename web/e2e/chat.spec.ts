@@ -396,13 +396,13 @@ test.describe('cockpit chat — core-value loop (E2E)', () => {
     await expect(page.getByText('Final timeline answer.')).toBeVisible({ timeout: 15000 });
     // Two reasoning spans and the call between them are one line of work, closed by default.
     await page.getByTestId('work-line').getByRole('button').click();
-    const showReasoningButtons = page.getByRole('button', { name: 'Show reasoning' });
+    const showReasoningButtons = page.getByTestId('reasoning-pill').getByRole('button');
     await expect(showReasoningButtons).toHaveCount(2);
     const reasoningToggle = showReasoningButtons.first();
     await expect(reasoningToggle).toHaveAttribute('aria-expanded', 'false');
     await reasoningToggle.click();
     await expect(page.getByText('First timeline reasoning')).toBeVisible();
-    const secondReasoningToggle = showReasoningButtons.first();
+    const secondReasoningToggle = showReasoningButtons.nth(1);
     await expect(secondReasoningToggle).toHaveAttribute('aria-expanded', 'false');
     await secondReasoningToggle.click();
     await expect(page.getByText('Second timeline reasoning')).toBeVisible();

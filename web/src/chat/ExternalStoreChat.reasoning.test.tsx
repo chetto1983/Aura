@@ -124,7 +124,7 @@ describe('rehydrated reasoning rendering (fix-plan 1.12)', () => {
 
     await screen.findByText('Final answer after tools.');
     // Three calls and the reasoning are one line; the reasoning is a row of it.
-    fireEvent.click(screen.getByRole('button', { name: /4 steps/ }));
+    fireEvent.click(screen.getByRole('button', { name: /3 steps/ }));
     expect(await screen.findByRole('button', { name: reasoningAffordance })).toBeTruthy();
   });
 

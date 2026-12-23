@@ -15,7 +15,7 @@ import { ToolFallback } from '../ExternalStoreChat_messages';
 import { isTerminalSwarmStatus, statusLabelKey } from '../displays/swarmRow';
 import { MarkdownText } from '../MarkdownText';
 import { useThreadWorkOpen, WorkOpenContext } from '../workOpen';
-import { WorkSlot } from '../WorkLine';
+import { WorkParts } from '../WorkParts';
 import { openWorkerStream } from './workerStream';
 import { WorkerPicker } from './WorkerPicker';
 import { useWatchWorker } from './workerWatchControls';
@@ -36,28 +36,21 @@ function toReadonlyMessage(message: ThreadMessageLike, childId: string): ThreadM
   );
 }
 
+function WorkerText() {
+  return (
+    <div className="w-full min-w-0 text-sm leading-relaxed text-text">
+      <MarkdownText constrainProse />
+    </div>
+  );
+}
+
+const WORKER_PARTS = { Text: WorkerText, tools: { Fallback: ToolFallback } };
+
 function WorkerMessage() {
   return (
     <MessagePrimitive.Root className="w-full min-w-0">
       <div className="w-full min-w-0 space-y-2 overflow-x-auto">
-        <MessagePrimitive.Parts>
-          {({ part }) => {
-            switch (part.type) {
-              case 'reasoning':
-                return <WorkSlot />;
-              case 'text':
-                return (
-                  <div className="w-full min-w-0 text-sm leading-relaxed text-text">
-                    <MarkdownText constrainProse />
-                  </div>
-                );
-              case 'tool-call':
-                return <ToolFallback {...part} />;
-              default:
-                return null;
-            }
-          }}
-        </MessagePrimitive.Parts>
+        <WorkParts components={WORKER_PARTS} />
       </div>
     </MessagePrimitive.Root>
   );

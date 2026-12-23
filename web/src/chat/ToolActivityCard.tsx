@@ -36,6 +36,8 @@ export interface ToolActivityCardProps {
   readonly outcomeUnknown?: boolean;
   /** The turn is paused on the person's answer to this call. */
   readonly awaitingInput?: boolean;
+  /** The person answered this question, and the history has not brought the answer yet. */
+  readonly answered?: boolean;
   readonly partStatus?: ToolCallMessagePartStatus;
   /** Epoch-ms when the tool call started (AG-UI TOOL_CALL_START). Optional. */
   readonly startedAt?: number;
@@ -57,6 +59,7 @@ export function ToolActivityCard({
   held,
   outcomeUnknown,
   awaitingInput,
+  answered,
   partStatus,
   startedAt,
   finishedAt,
@@ -74,6 +77,7 @@ export function ToolActivityCard({
     held,
     outcomeUnknown,
     awaitingInput,
+    answered,
     display,
     partStatus,
   });

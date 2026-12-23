@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { memo, useId, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useAuiState } from '@assistant-ui/react';
 import { useTranslation } from 'react-i18next';
@@ -8,47 +8,49 @@ import { formatElapsed, useElapsed } from './durationFormat';
 import { isMcpViewDescriptor } from './mcpapps/hostProtocol';
 import { ReasoningPill } from './ReasoningPill';
 import { ToolActivityCard } from './ToolActivityCard';
-import { workRun, type WorkMessage, type WorkPart, type WorkRun } from './toolGrouping';
+import { sameRun, workStep, type WorkMessage, type WorkPart, type WorkRun } from './toolGrouping';
 import { useToolLabel } from './toolLabel';
 import { summarizeArgs } from './toolSummary';
-import { collapseKeepingFocus, useWorkOpen } from './workOpen';
-import { isStep, stepStatus, workSummary, type WorkSummary } from './workSummary';
+import { collapseKeepingFocus, useLineOpen } from './workOpen';
+import { isRow, stepStatus, workSummary, type WorkSummary } from './workSummary';
 
 // WorkLine — a turn's work as one line that opens (spec 2026-12-22 §A turn's work in one line).
-// The run's first part draws all of it, its other parts draw nothing. A run of one step is that
-// step's row with no line above it; the row stays in place when a second step brings the line.
+// The message a run begins in draws all of it. A single call is its row with no line above it, and
+// so is reasoning with no call; the rows stay in place when a line comes.
 
-/** A reasoning or tool part of the thread: its run when it leads one, else nothing. */
-export function WorkSlot() {
-  const run = useAuiState((s) => {
-    const part = s.message.parts.indexOf(s.part);
-    const messages = s.thread.messages as unknown as readonly WorkMessage[];
-    const found = workRun(messages, s.message.index, part);
-    return found?.lead.message === s.message.index && found.lead.part === part ? found : null;
+/** The run this message begins at a part. A frame that left it as it was draws nothing again. */
+export function WorkGroup({ index }: { readonly index: number }) {
+  const [keepSame] = useState(() => {
+    let last: WorkRun | null = null;
+    return (next: WorkRun | null) => {
+      if (last === null || next === null || !sameRun(last, next)) last = next;
+      return last;
+    };
   });
+  const run = useAuiState((s) =>
+    keepSame(
+      workStep(s.thread.messages as unknown as readonly WorkMessage[], s.message.index, index)
+        ?.run ?? null,
+    ),
+  );
   return run === null ? null : <WorkRunView run={run} />;
 }
 
-/** The run's steps with the keys their open state is kept under. */
-function keyedSteps(run: WorkRun): { readonly key: string; readonly part: WorkPart }[] {
-  const seen = new Map<string, number>();
-  return run.parts.filter(isStep).map((part) => {
-    // A call id can come back in a later round, and a reasoning part has none.
-    const name = part.type === 'tool-call' ? (part.toolCallId ?? '') : 'reasoning';
-    const nth = seen.get(name) ?? 0;
-    seen.set(name, nth + 1);
-    return { key: `${run.key}:${name}#${String(nth)}`, part };
-  });
+interface WorkStepRowProps {
+  readonly part: WorkPart;
+  readonly openKey: string;
+  /** Beside calls reasoning says no time: the history's is that of the whole turn, them included. */
+  readonly besideCalls: boolean;
 }
 
-function WorkStep({ part, openKey }: { readonly part: WorkPart; readonly openKey: string }) {
+function WorkStepRow({ part, openKey, besideCalls }: WorkStepRowProps) {
   if (part.type === 'reasoning') {
     return (
       <ReasoningPill
         openKey={openKey}
         text={part.text ?? ''}
-        durationMs={part.durationMs}
-        startedAt={part.startedAt}
+        durationMs={besideCalls ? undefined : part.durationMs}
+        startedAt={besideCalls ? undefined : part.startedAt}
         finishedAt={part.finishedAt}
         isRunning={part.status?.type === 'running'}
       />
@@ -68,6 +70,7 @@ function WorkStep({ part, openKey }: { readonly part: WorkPart; readonly openKey
       {...(part.held === true ? { held: true } : {})}
       {...(part.outcomeUnknown === true ? { outcomeUnknown: true } : {})}
       {...(part.awaitingInput === true ? { awaitingInput: true } : {})}
+      {...(part.answered === true ? { answered: true } : {})}
       {...(part.startedAt !== undefined ? { startedAt: part.startedAt } : {})}
       {...(part.finishedAt !== undefined ? { finishedAt: part.finishedAt } : {})}
       {...(display !== undefined ? { display } : {})}
@@ -76,18 +79,16 @@ function WorkStep({ part, openKey }: { readonly part: WorkPart; readonly openKey
   );
 }
 
-/** The step the line shows under itself: the one still running, else the latest. */
+/** What goes on under the closed line: the call that runs, else the model thinks. */
 function CurrentStep({ parts }: { readonly parts: readonly WorkPart[] }) {
   const { t } = useTranslation();
   const toolLabel = useToolLabel();
-  const steps = parts.filter(isStep);
-  const current =
-    steps.findLast((part) => part.type === 'tool-call' && stepStatus(part) === 'running') ??
-    steps.at(-1);
-  if (current === undefined) return null;
-  const name = current.toolName ?? '';
-  const label = current.type === 'reasoning' ? t('chat.reasoning.label') : toolLabel(name);
-  const detail = summarizeArgs(name, current.argsText ?? '');
+  const call = parts.findLast(
+    (part) => part.type === 'tool-call' && stepStatus(part) === 'running',
+  );
+  const name = call?.toolName ?? '';
+  const label = call === undefined ? t('chat.reasoning.label') : toolLabel(name);
+  const detail = summarizeArgs(name, call?.argsText ?? '');
   return (
     <p data-testid="work-current" className="truncate ps-6 text-[0.75rem] text-text-faint">
       {detail === '' ? label : `${label}: ${detail}`}
@@ -116,7 +117,7 @@ function LineText({ summary }: { readonly summary: WorkSummary }) {
     segments.push({ text: t('chat.work.waiting') });
     segments.push({ text: t('chat.work.waitingYou'), tone: 'text-warning' });
   } else {
-    // History keeps no tool times: it says the steps without a duration.
+    // After a page reload no call has a time: the line says the steps without a duration.
     if (startedAt !== undefined && finishedAt !== undefined && finishedAt > startedAt) {
       const language = i18n.resolvedLanguage ?? i18n.language;
       const duration = formatElapsed(finishedAt - startedAt, language, t);
@@ -140,14 +141,19 @@ function LineText({ summary }: { readonly summary: WorkSummary }) {
   );
 }
 
-function WorkRunView({ run }: { readonly run: WorkRun }) {
-  const [open, toggle] = useWorkOpen(`line:${run.key}`);
+const WorkRunView = memo(function WorkRunView({ run }: { readonly run: WorkRun }) {
+  const summary = workSummary(run);
+  const rows = run.parts.flatMap((part, i) =>
+    isRow(part) ? [{ part, key: run.keys[i] ?? '' }] : [],
+  );
+  const besideCalls = summary.steps > 0;
+  const lined = besideCalls && (rows.length > 1 || run.stoppedAfterWork);
+  const [open, toggle] = useLineOpen(
+    rows.map(({ key }) => key),
+    lined,
+  );
   const listId = useId();
   const trigger = useRef<HTMLButtonElement | null>(null);
-  const steps = keyedSteps(run);
-  const summary = workSummary(run.parts, run);
-  const single = steps.length === 1;
-  const lined = steps.length > 1;
   return (
     <div data-testid="work-run">
       {lined ? (
@@ -174,12 +180,12 @@ function WorkRunView({ run }: { readonly run: WorkRun }) {
       ) : null}
       <div
         id={listId}
-        hidden={!single && !open}
+        hidden={lined && !open}
         data-testid="work-steps"
         className={lined ? 'ms-2 border-s border-border ps-3' : undefined}
       >
-        {steps.map(({ key, part }) => (
-          <WorkStep key={key} openKey={key} part={part} />
+        {rows.map(({ key, part }) => (
+          <WorkStepRow key={key} openKey={key} part={part} besideCalls={besideCalls} />
         ))}
       </div>
       <ToolCallReceipts
@@ -187,4 +193,4 @@ function WorkRunView({ run }: { readonly run: WorkRun }) {
       />
     </div>
   );
-}
+});

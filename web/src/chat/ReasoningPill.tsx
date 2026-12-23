@@ -96,7 +96,6 @@ export function ReasoningPill({
       }
       open={expanded}
       onToggle={toggle}
-      ariaLabel={expanded ? t('chat.reasoning.collapseAria') : t('chat.reasoning.expandAria')}
       note={
         ticker.length > 0 && !expanded ? (
           <p

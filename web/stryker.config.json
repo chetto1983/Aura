@@ -66,6 +66,8 @@
     "src/chat/toolLabel.ts",
     "src/chat/workSummary.ts",
     "src/chat/workOpen.ts",
+    "src/chat/WorkParts.tsx",
+    "src/chat/liveTimes.ts",
     "src/chat/WorkLine.tsx",
     "src/chat/WorkRow.tsx",
     "src/chat/sseAdapter_snapshot.ts",

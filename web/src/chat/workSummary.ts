@@ -1,22 +1,26 @@
-import type { WorkPart } from './toolGrouping';
+import type { WorkPart, WorkRun } from './toolGrouping';
 import { toolStatus, type ToolStatus } from './toolStatus';
 
 // workSummary — what a run's closed line says: every outcome that is not a success, so a sent
 // mail with no recorded result never reads as work simply done (spec 2026-12-22).
 
-export interface WorkSummary {
-  readonly state: 'running' | 'waiting' | 'done';
+interface WorkTimes {
+  readonly startedAt: number | undefined;
+  readonly finishedAt: number | undefined;
+}
+
+export interface WorkSummary extends WorkTimes {
+  readonly state: WorkRun['progress'];
+  /** The tool calls. Reasoning comes in several parts live and in one from the history. */
   readonly steps: number;
   readonly failed: number;
   readonly unknown: number;
   readonly refused: number;
   readonly notRun: number;
-  readonly startedAt: number | undefined;
-  readonly finishedAt: number | undefined;
 }
 
-/** A step the person sees as a row: a tool call, or reasoning with something to read. */
-export function isStep(part: WorkPart): boolean {
+/** What the person sees as a row: a tool call, or reasoning with something to read. */
+export function isRow(part: WorkPart): boolean {
   return part.type === 'tool-call' || (part.text ?? '') !== '';
 }
 
@@ -28,40 +32,43 @@ export function stepStatus(part: WorkPart): ToolStatus {
     held: part.held,
     outcomeUnknown: part.outcomeUnknown,
     awaitingInput: part.awaitingInput,
+    answered: part.answered,
     display: part.display as never,
     partStatus: part.status as never,
   });
 }
 
-export function workSummary(
-  parts: readonly WorkPart[],
-  run: { readonly messageRunning: boolean; readonly isLast: boolean },
-): WorkSummary {
-  const steps = parts.filter(isStep);
-  const calls = steps.filter((part) => part.type === 'tool-call');
-  const statuses = calls.map(stepStatus);
+/** When a run began and ended, as far as this tab saw it. */
+export function workTimes({ parts, waited }: WorkRun): WorkTimes {
+  if (waited || parts.some((part) => part.worked === null)) {
+    return { startedAt: undefined, finishedAt: undefined };
+  }
+  const rows = parts.filter(isRow);
+  const last = rows.at(-1);
+  // Calls made together end in any order; a last one with no end leaves the run without one. The
+  // history's reasoning has none, and comes after calls that carry the end of the whole run.
+  const ended = last?.finishedAt !== undefined || rows.some((part) => part.worked !== undefined);
+  return {
+    startedAt: rows[0]?.worked?.startedAt ?? rows[0]?.startedAt,
+    finishedAt: ended
+      ? Math.max(...rows.map((part) => part.worked?.finishedAt ?? part.finishedAt ?? 0))
+      : undefined,
+  };
+}
+
+export function workSummary(run: WorkRun): WorkSummary {
+  const statuses = run.parts.filter((part) => part.type === 'tool-call').map(stepStatus);
   const count = (...wanted: ToolStatus[]) =>
     statuses.filter((status) => wanted.includes(status)).length;
-  // A replayed or snapshot call says awaitingInput; a live pause leaves its message's status.
-  const waiting = calls.some(
-    (part, i) =>
-      part.result === undefined &&
-      statuses[i] === 'running' &&
-      (part.awaitingInput === true || part.status?.type === 'requires-action'),
-  );
-  const running = (run.messageRunning && run.isLast) || statuses.includes('running');
   return {
-    state: waiting ? 'waiting' : running ? 'running' : 'done',
-    steps: steps.length,
+    // A call made beside one drawn in the thread can outlast the run's own end.
+    state: run.progress === 'done' && statuses.includes('running') ? 'running' : run.progress,
+    steps: statuses.length,
     failed: count('error'),
-    unknown: count('interrupted'),
+    // A cancelled command was stopped after it started, so it may have acted.
+    unknown: count('interrupted', 'canceled'),
     refused: count('refused'),
-    notRun: count('notRun', 'canceled'),
-    startedAt: steps[0]?.startedAt,
-    // Calls made together end in any order; a last step with no end leaves the run without one.
-    finishedAt:
-      steps.at(-1)?.finishedAt === undefined
-        ? undefined
-        : Math.max(...steps.map((part) => part.finishedAt ?? 0)),
+    notRun: count('notRun'),
+    ...workTimes(run),
   };
 }

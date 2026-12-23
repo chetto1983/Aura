@@ -68,6 +68,8 @@ export function useElapsed(
   }, [finishedAt, startedAt, running]);
 
   if (startedAt === undefined) return null;
-  const end = finishedAt ?? now;
-  return formatElapsed(end - startedAt, i18n.resolvedLanguage ?? i18n.language, t);
+  const elapsed = (finishedAt ?? now) - startedAt;
+  // A running clock moves once a second: the fractions of a tick would only flicker.
+  const shown = isRunning ? Math.floor(elapsed / 1000) * 1000 : elapsed;
+  return formatElapsed(shown, i18n.resolvedLanguage ?? i18n.language, t);
 }

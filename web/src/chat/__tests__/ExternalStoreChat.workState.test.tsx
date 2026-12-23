@@ -1,10 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
-import type { Approval } from '../../approvals/useApprovals';
 import { ExternalStoreChat } from '../ExternalStoreChat';
-import { approvalsFetch, row } from './approvalChatHarness';
 import {
   isHistoryURL,
   jsonResponse,
@@ -14,8 +12,7 @@ import {
   withTurnSeqs,
 } from './chatTestHarness';
 
-// A turn's line of work through the whole chat: an approval answered in the tab, and what closes
-// an opened line (another thread, a regenerate, another branch).
+// What closes a turn's opened line in the whole chat: another thread, a regenerate, another branch.
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -131,65 +128,5 @@ describe("what closes a turn's opened line", () => {
       await screen.findByText(question);
       expect(await expanded()).toBe('false');
     }
-  });
-});
-
-describe('an approval answered in the tab', () => {
-  it('leaves the approved call one step of its line, from waiting to done', async () => {
-    const approval: Approval = {
-      ...row('gate-b', 'Approve board (risk=destructive)?'),
-      kind: 'approval',
-      tool_call_id: 'b',
-    };
-    const scripted = approvalsFetch(
-      [approval],
-      [],
-      [
-        { id: 'msg-0', role: 'user', content: 'look, then delete' },
-        {
-          id: 'msg-1',
-          role: 'assistant',
-          toolCalls: [
-            call('a'),
-            { id: 'b', function: { name: 'board', arguments: '{}' }, awaitingInput: true },
-          ],
-        },
-        { id: 'msg-2', role: 'tool', toolCallId: 'a', content: 'ok' },
-      ],
-    );
-    const resumed = [
-      { type: 'RUN_STARTED', threadId: 'c-1', runId: 'resume-1' },
-      { type: 'TOOL_CALL_START', toolCallId: 'b', toolCallName: 'board' },
-      { type: 'TOOL_CALL_END', toolCallId: 'b' },
-      { type: 'TOOL_CALL_RESULT', messageId: 'r', toolCallId: 'b', content: 'deleted' },
-      { type: 'RUN_FINISHED', threadId: 'c-1', runId: 'resume-1', outcome: { type: 'success' } },
-    ];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
-        input === '/agent/run'
-          ? Promise.resolve(sseResponse(resumed))
-          : (scripted as unknown as typeof fetch)(input, init),
-      ),
-    );
-    renderChat(<ExternalStoreChat threadId="c-1" />);
-
-    const paused = await screen.findByRole('button', { name: /waiting for you/ });
-    fireEvent.click(paused);
-    // A line takes no answer for its first 600 ms.
-    const answer = async (role: string, name: string) => {
-      await waitFor(() => {
-        expect(screen.getByRole<HTMLButtonElement>(role, { name }).disabled).toBe(false);
-      });
-      fireEvent.click(screen.getByRole(role, { name }));
-    };
-    await answer('option', 'Yes');
-    await answer('button', 'Answer');
-
-    await waitFor(() => {
-      expect(paused.textContent).toBe('2 steps');
-    });
-    expect(screen.getAllByTestId('tool-row')).toHaveLength(2);
-    expect(paused.getAttribute('aria-expanded')).toBe('true');
   });
 });

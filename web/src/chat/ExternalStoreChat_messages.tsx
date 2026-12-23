@@ -27,11 +27,10 @@ import { hasAnswerText } from './ExternalStoreChat_folds';
 import { messageInterruptedReason } from './interruptedRound';
 import { InterruptedRoundNotice } from './InterruptedRoundNotice';
 import { GenerationToolDisplay } from './generation/GenerationToolDisplay';
-import { generationState } from './generation/generationState';
 import { AnswerText } from './AnswerText';
 import { MarkdownText } from './MarkdownText';
 import { INLINE_DISPLAY_TYPES, isSilentMessage, type WorkMessage } from './toolGrouping';
-import { WorkSlot } from './WorkLine';
+import { WorkParts } from './WorkParts';
 import { backendSeqOf } from './messageSeq';
 
 // ExternalStoreChat_messages — the presentational message-render components split
@@ -175,18 +174,7 @@ export function AssistantMessage({ conversationId }: { readonly conversationId: 
     >
       {/* §4 spacing rhythm: machinery parts within one turn stack with 8px. */}
       <div data-message-content className="w-full min-w-0 space-y-2 overflow-x-auto">
-        <MessagePrimitive.Parts
-          components={{
-            // Assistant prose → sanitized markdown, its [n] linked to the turn's sources.
-            Text: AnswerText,
-            // Reasoning and tool calls → a turn's work in one line (WorkLine). What the
-            // thread draws on its own is branched off first, in ToolFallback.
-            Reasoning: WorkSlot,
-            tools: {
-              Fallback: ToolFallback,
-            },
-          }}
-        />
+        <WorkParts components={ANSWER_PARTS} />
       </div>
       {browser !== null ? (
         <BrowserTurnCard browser={browser} conversationId={conversationId} />
@@ -317,7 +305,7 @@ export function AssistantSpeakerControl() {
  * What is drawn in the thread comes first: a trusted inline display (a delivered image or clip is
  * local_artifact, and worker activity stays visible because a completed spawn call does not mean
  * its children finished), then the generation frame of a running or detached media call. Every
- * other call is a step of the turn's work.
+ * other call is a step of the turn's work, which WorkParts draws without coming here.
  */
 export const ToolFallback: ToolCallMessagePartComponent = ({
   toolCallId,
@@ -365,16 +353,15 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     );
   }
 
-  if (generationState(toolName, status.type, resultText) !== 'fallback') {
-    return (
-      <GenerationToolDisplay
-        toolName={toolName}
-        argsText={argsText}
-        statusType={status.type}
-        result={resultText}
-      />
-    );
-  }
-
-  return <WorkSlot />;
+  return (
+    <GenerationToolDisplay
+      toolName={toolName}
+      argsText={argsText}
+      statusType={status.type}
+      result={resultText}
+    />
+  );
 };
+
+// Assistant prose → sanitized markdown, its [n] linked to the turn's sources.
+const ANSWER_PARTS = { Text: AnswerText, tools: { Fallback: ToolFallback } };

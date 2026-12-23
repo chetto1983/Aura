@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { isSilentMessage, workRun, type WorkMessage, type WorkPart } from '../toolGrouping';
+import {
+  isSilentMessage,
+  workSlots,
+  workStep,
+  type WorkMessage,
+  type WorkPart,
+} from '../toolGrouping';
 
 // Which parts of a thread are one stretch of work: consecutive reasoning and tool calls, running
-// ones included, across the messages history draws one per model call.
+// ones included, across the messages history draws one per model call. What a pause, an answer and
+// the refresh do to them is tested on real frames in WorkLine.history.test.tsx.
 
 function tool(id: string, over: Partial<WorkPart> = {}): WorkPart {
   return { type: 'tool-call', toolCallId: id, toolName: 't', argsText: '', result: 'ok', ...over };
@@ -18,16 +25,22 @@ const assistant = (parts: WorkPart[], over: Partial<WorkMessage> = {}): WorkMess
 const user: WorkMessage = { role: 'user', parts: [say('go')] };
 
 const ids = (messages: WorkMessage[], message: number, part: number) =>
-  workRun(messages, message, part)?.parts.map((p) => p.toolCallId ?? p.type);
+  workStep(messages, message, part)?.run.parts.map((p) => p.toolCallId ?? p.type);
+const keyOf = (messages: WorkMessage[], message: number, part: number) =>
+  workStep(messages, message, part)?.key;
+/** What each message draws: where a run begins, and the parts on their own. */
+const drawn = (messages: WorkMessage[]) =>
+  messages.map((_, m) =>
+    workSlots(messages, m).map(({ index, run }) => `${run ? 'run' : 'part'} ${String(index)}`),
+  );
 
-describe('workRun', () => {
+describe('workStep', () => {
   it('reasoning and tools together are one run, told the same from any member', () => {
-    const content = [think(), tool('a'), think(), tool('b')];
-    const messages = [user, assistant(content)];
+    const messages = [user, assistant([think(), tool('a'), think(), tool('b')])];
     for (const part of [0, 1, 2, 3]) {
       expect(ids(messages, 1, part)).toEqual(['reasoning', 'a', 'reasoning', 'b']);
-      expect(workRun(messages, 1, part)?.lead).toEqual({ message: 1, part: 0 });
     }
+    expect(drawn(messages)).toEqual([[], ['run 0']]);
   });
 
   it('a single part and the still running tool are members too', () => {
@@ -51,20 +64,30 @@ describe('workRun', () => {
     const messages = [user, assistant([tool('a'), breaker, tool('b')])];
     expect(ids(messages, 1, 0)).toEqual(['a']);
     expect(ids(messages, 1, 2)).toEqual(['b']);
-    expect(workRun(messages, 1, 1)).toBeNull();
-    expect(workRun(messages, 1, 0)?.key).not.toBe(workRun(messages, 1, 2)?.key);
+    expect(workStep(messages, 1, 1)).toBeNull();
+    expect(drawn(messages)).toEqual([[], ['run 0', 'part 1', 'run 2']]);
   });
 
   it('an image being made ends the run; a finished or failed media call is a member', () => {
     const making = assistant(
       [tool('a'), tool('i', { toolName: 'image_generate', result: undefined })],
-      {
-        status: { type: 'running' },
-      },
+      { status: { type: 'running' } },
     );
-    expect(workRun([user, making], 1, 1)).toBeNull();
+    expect(workStep([user, making], 1, 1)).toBeNull();
     const failed = assistant([tool('a'), tool('i', { toolName: 'image_generate', result: '{}' })]);
     expect(ids([user, failed], 1, 0)).toEqual(['a', 'i']);
+  });
+
+  it('a call that outlasts what is drawn beside it keeps its own run going', () => {
+    const making = assistant(
+      [
+        tool('a', { result: undefined, status: { type: 'running' } }),
+        tool('i', { toolName: 'image_generate', result: undefined }),
+      ],
+      { status: { type: 'running' } },
+    );
+    expect(workStep([user, making], 1, 0)?.run.progress).toBe('done');
+    expect(workStep([user, making], 1, 0)?.part.status).toEqual({ type: 'running' });
   });
 
   it('a blank text part does not end a run', () => {
@@ -80,10 +103,8 @@ describe('workRun', () => {
       assistant([think(), say('Done.')]),
     ];
     expect(ids(messages, 2, 0)).toEqual(['a', 'b', 'reasoning']);
-    expect(workRun(messages, 3, 0)?.lead).toEqual({ message: 1, part: 0 });
-    expect(isSilentMessage(messages, 1)).toBe(false);
-    expect(isSilentMessage(messages, 2)).toBe(true);
-    expect(isSilentMessage(messages, 3)).toBe(false);
+    expect(drawn(messages)).toEqual([[], ['run 0'], [], ['part 1']]);
+    expect([1, 2, 3].map((m) => isSilentMessage(messages, m))).toEqual([false, true, false]);
   });
 
   it.each([
@@ -98,101 +119,26 @@ describe('workRun', () => {
     expect(ids(messages, 1, 0)).toEqual(['a']);
   });
 
-  it('the key of a run is its turn and place, the same before and after history redraws it', () => {
-    const live = [user, assistant([tool('a'), tool('b'), say('x'), tool('c')])];
+  it('a step has the same key before and after history redraws it, and no other has it', () => {
+    const live = [user, assistant([think(), say('x'), tool('a'), think(), tool('b'), think()])];
     const replay = [
       user,
-      assistant([tool('a')]),
+      assistant([tool('a'), say('x')]),
       assistant([tool('b')]),
-      assistant([say('x')]),
-      assistant([tool('c')]),
+      assistant([think()]),
     ];
-    expect(workRun(replay, 1, 0)?.key).toBe(workRun(live, 1, 0)?.key);
-    expect(workRun(replay, 4, 0)?.key).toBe(workRun(live, 1, 3)?.key);
-    const twice = [...live, user, assistant([tool('a')])];
-    expect(workRun(twice, 3, 0)?.key).not.toBe(workRun(twice, 1, 0)?.key);
-  });
-
-  it('knows whether it is still the end of the thread, running or left behind', () => {
-    const parked = assistant(
-      [tool('a', { result: undefined, status: { type: 'requires-action' } })],
-      {
-        status: { type: 'requires-action', reason: 'interrupt' },
-      },
-    );
-    expect(workRun([user, parked], 1, 0)).toMatchObject({ isLast: true });
-    const left = workRun([user, parked, user, assistant([say('ok')])], 1, 0);
-    expect(left).toMatchObject({ isLast: false });
-    // A call left without a result in a turn the thread has moved past is not still waiting.
-    expect(left?.parts[0]?.status).toEqual({ type: 'complete' });
+    expect(keyOf(replay, 1, 0)).toBe(keyOf(live, 1, 2));
+    expect(keyOf(replay, 2, 0)).toBe(keyOf(live, 1, 4));
+    expect(keyOf(replay, 3, 0)).toBe(keyOf(live, 1, 5));
+    const twice = [user, assistant([tool('a'), tool('a'), think()]), user, assistant([tool('a')])];
+    const keys = [keyOf(twice, 1, 0), keyOf(twice, 1, 1), keyOf(twice, 1, 2), keyOf(twice, 3, 0)];
+    expect(new Set(keys).size).toBe(4);
   });
 
   it('is null for no part, a text part and a user message', () => {
-    expect(workRun([user], 0, 0)).toBeNull();
-    expect(workRun([user, assistant([say('x')])], 1, 0)).toBeNull();
-    expect(workRun([], 3, 1)).toBeNull();
-  });
-});
-
-// A resumed run replays its parked call in a message of its own, and the tab keeps the parked one.
-describe('a replayed parked call', () => {
-  const paused = { status: { type: 'requires-action', reason: 'interrupt' } };
-  const waiting = (id: string, over: Partial<WorkPart> = {}) =>
-    tool(id, { result: undefined, status: { type: 'requires-action' }, ...over });
-  const parts = (messages: WorkMessage[]) => workRun(messages, messages.length - 1, 0)?.parts;
-  const calls = (messages: WorkMessage[]) =>
-    parts(messages)?.map((part) => [part.toolCallId, part.result ?? 'waiting']);
-
-  it('is one step, the replay, and the hidden part keeps the others in place', () => {
-    const messages = [user, assistant([waiting('b'), tool('c')], paused), assistant([tool('b')])];
-    expect(calls(messages)).toEqual([
-      ['c', 'ok'],
-      ['b', 'ok'],
-    ]);
-    expect(workRun(messages, 1, 0)).toBeNull();
-    expect(workRun(messages, 1, 1)?.lead).toEqual({ message: 1, part: 1 });
-  });
-
-  it('parked twice leaves only the last replay', () => {
-    const messages = [
-      user,
-      assistant([waiting('b', { toolName: 'send', argsText: '{"to":"a"}' })], paused),
-      assistant([waiting('b', { toolName: '', argsText: '' })], paused),
-      assistant([tool('b', { toolName: '', argsText: '' })]),
-    ];
-    expect(calls(messages)).toEqual([['b', 'ok']]);
-    expect(parts(messages)?.[0]).toMatchObject({ toolName: 'send', argsText: '{"to":"a"}' });
-    expect(isSilentMessage(messages, 1)).toBe(true);
-    expect(isSilentMessage(messages, 2)).toBe(true);
-  });
-
-  it('that nothing repeats stays and waits', () => {
-    const messages = [user, assistant([tool('a'), waiting('b')], paused)];
-    expect(parts(messages)?.map((part) => part.status?.type)).toEqual([
-      undefined,
-      'requires-action',
-    ]);
-  });
-
-  it('never leaves out a call with a result, nor one of an earlier turn', () => {
-    const settled = [user, assistant([tool('b')]), assistant([tool('b', { result: 'again' })])];
-    expect(calls(settled)).toEqual([
-      ['b', 'ok'],
-      ['b', 'again'],
-    ]);
-    const turns = [user, assistant([waiting('b')], paused), user, assistant([tool('b')])];
-    expect(workRun(turns, 1, 0)?.parts).toHaveLength(1);
-  });
-
-  it('beside a parallel call still waiting keeps both, one of them waiting', () => {
-    const messages = [
-      user,
-      assistant([waiting('a'), waiting('b')], paused),
-      assistant([tool('a')]),
-    ];
-    expect(calls(messages)).toEqual([
-      ['b', 'waiting'],
-      ['a', 'ok'],
-    ]);
+    expect(workStep([user], 0, 0)).toBeNull();
+    expect(workStep([user, assistant([say('x')])], 1, 0)).toBeNull();
+    expect(workStep([], 3, 1)).toBeNull();
+    expect(workSlots([], 3)).toEqual([]);
   });
 });

@@ -53,7 +53,7 @@ describe('ToolActivityCard — compact row (AC-6/AC-7/AC-11)', () => {
       );
       expect(
         within(row())
-          .getAllByText('Interrupted')
+          .getAllByText('No known result')
           .some((node) => !node.classList.contains('sr-only')),
       ).toBe(true);
       expect(row().querySelector('.aura-dot-pulse')).toBeNull();
@@ -185,7 +185,7 @@ describe('ToolActivityCard — compact row (AC-6/AC-7/AC-11)', () => {
     expect(i18n.t('chat.tool.status.notRun', { lng: 'it' })).toBe('Non eseguito');
   });
 
-  it('an unknown-outcome row says Interrupted in a neutral tone, in Italian Interrotto, never Error', () => {
+  it('an unknown-outcome row says it has no known result, as the line says it, in a neutral tone and never Error', () => {
     render(
       <ToolActivityCard
         toolName="skill_manage"
@@ -196,9 +196,9 @@ describe('ToolActivityCard — compact row (AC-6/AC-7/AC-11)', () => {
     );
     expect(mark('x')).toBeNull();
     expect(mark('minus')).not.toBeNull();
-    expect(within(row()).getByText('Interrupted').className).toContain('text-text-muted');
+    expect(within(row()).getByText('No known result').className).toContain('text-text-muted');
     expect(within(row()).queryByText('Failed')).toBeNull();
-    expect(i18n.t('chat.tool.status.interrupted', { lng: 'it' })).toBe('Interrotto');
+    expect(i18n.t('chat.tool.status.interrupted', { lng: 'it' })).toBe('Senza esito');
   });
 
   it('toolStatus puts a refusal ahead of the error it also is', () => {

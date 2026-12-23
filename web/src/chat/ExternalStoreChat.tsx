@@ -46,7 +46,8 @@ import {
   endsParked,
   isAbortError,
   placeAssistant,
-  refuseDeclinedCall,
+  settleApproval,
+  stopRunning,
   toolCallIdsInOrder,
   userMessage,
 } from './ExternalStoreChat_folds';
@@ -288,6 +289,7 @@ export function ExternalStoreChat({
 
   const onCancel = useCallback(() => {
     abortRef.current?.abort();
+    setMessages(stopRunning);
     const runId = activeRunIdRef.current;
     activeRunIdRef.current = null;
     if (runId !== null) {
@@ -526,7 +528,7 @@ export function ExternalStoreChat({
                   onResolutionStarted={threadApprovals.onResolutionStarted}
                   onResolutionFailed={threadApprovals.onResolutionFailed}
                   onResolved={(resolution) => {
-                    setMessages((prev) => refuseDeclinedCall(prev, resolution));
+                    setMessages((prev) => settleApproval(prev, resolution));
                     return threadApprovals.onResolved(resolution);
                   }}
                 />

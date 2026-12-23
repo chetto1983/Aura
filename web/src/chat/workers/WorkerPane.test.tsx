@@ -149,7 +149,7 @@ describe('WorkerPane', () => {
         },
       ]);
     });
-    expect(screen.getByRole('button', { name: 'Show reasoning' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Thinking…' })).toBeTruthy();
     expect(screen.queryByText('Connecting to agent…')).toBeNull();
   });
 

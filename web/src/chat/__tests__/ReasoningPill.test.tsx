@@ -29,7 +29,10 @@ describe('ReasoningPill (compact-chat §2.2)', () => {
   it('AC-2: a "Reasoning" row with its duration from snapshot durationMs and live timestamps alike', () => {
     // <10s keeps decimals (the shared formatter's precision rule), ≥10s rounds.
     const { unmount } = render(<ReasoningPill text="trace" durationMs={9500} />);
-    expect(screen.getByRole('button').textContent).toBe('Reasoning9.5 s');
+    // The name is what the row shows, its time included.
+    expect(screen.getByRole('button', { name: /^Reasoning ?9.5 s$/ }).textContent).toBe(
+      'Reasoning9.5 s',
+    );
     unmount();
 
     render(<ReasoningPill text="trace" startedAt={1000} finishedAt={47804} />);
@@ -38,7 +41,7 @@ describe('ReasoningPill (compact-chat §2.2)', () => {
 
   it('AC-2: falls back to the "Reasoning" label when no duration is known — expand identical', () => {
     render(<ReasoningPill text="pre-migration trace" />);
-    const trigger = screen.getByRole('button', { name: 'Show reasoning' });
+    const trigger = screen.getByRole('button', { name: 'Reasoning' });
     expect(screen.getByText('Reasoning')).toBeTruthy();
     fireEvent.click(trigger);
     expect(screen.getByTestId('reasoning-body').hidden).toBe(false);

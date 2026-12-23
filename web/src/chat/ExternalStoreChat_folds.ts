@@ -118,41 +118,61 @@ export function placeAssistant(
   return next;
 }
 
+type MessagePart = Exclude<ThreadMessageLike['content'], string>[number];
+
+/** Ended by the person: what it streamed stays. */
+const ENDED = { type: 'incomplete', reason: 'cancelled' } as const;
+
+/** Where the thread stands: a message sent while a run streams comes after its reply. */
+const lastReply = (messages: readonly ThreadMessageLike[]) =>
+  messages.findLastIndex((message) => message.role === 'assistant');
+
+const replaceAt = (messages: ThreadMessageLike[], at: number, message: ThreadMessageLike) =>
+  messages.map((other, i) => (i === at ? message : other));
+
+/** Stop only detaches the stream, which leaves its message running with no one to end it. */
+export function stopRunning(messages: ThreadMessageLike[]): ThreadMessageLike[] {
+  const at = lastReply(messages);
+  const last = messages[at];
+  return last?.status?.type === 'running'
+    ? replaceAt(messages, at, { ...last, status: ENDED })
+    : messages;
+}
+
 /**
- * The operator's rejection is a refusal too (spec 2026-10-12): once a tool approval is declined,
- * the call it parked shows Refused, before any reload, and stops waiting. Any other resolution,
- * or an approval that names no call, leaves the list as it is. So does an id that more than one
- * call in the thread carries: the live list has no turn seq to tell them apart, and the wrong
- * call painted is worse than none. The reload paints the right one from the server's keyed set.
+ * What the thread shows of an answered pause before the server's history does. A tool approval
+ * declined is a refusal (spec 2026-10-12) and marks the call it parked. A cancel ends the thread
+ * there: no run follows to say so, and its approvals never ran, while a question was answered with
+ * the cancel. An accept leaves the list as it is, for the resumed run.
+ *
+ * Only the last reply can be paused, so an older call with the same id is never the one meant.
  */
-export function refuseDeclinedCall(
+export function settleApproval(
   messages: ThreadMessageLike[],
-  resolution: ApprovalResolution,
+  { action, approval }: ApprovalResolution,
 ): ThreadMessageLike[] {
-  const parked = resolution.approval.tool_call_id;
-  if (resolution.action !== 'decline' || parked === undefined || parked === '') {
+  const at = lastReply(messages);
+  const last = messages[at];
+  if (action === 'accept' || last === undefined || typeof last.content === 'string') {
     return messages;
   }
-  const isParked = (part: { readonly type: string; readonly toolCallId?: string }) =>
-    part.type === 'tool-call' && part.toolCallId === parked;
-  const carriers = messages.reduce(
-    (count, message) =>
-      typeof message.content === 'string' ? count : count + message.content.filter(isParked).length,
-    0,
-  );
-  if (carriers !== 1) {
-    return messages;
-  }
-  return messages.map((message) =>
-    typeof message.content === 'string' || !message.content.some(isParked)
-      ? message
-      : {
-          ...message,
-          content: message.content.map((part) =>
-            isParked(part) ? { ...part, isError: true, refused: true, awaitingInput: false } : part,
-          ),
-        },
-  );
+  const settle = (part: MessagePart) => {
+    if (part.type !== 'tool-call' || !('awaitingInput' in part) || part.awaitingInput !== true) {
+      return part;
+    }
+    const answered = { ...part, awaitingInput: false };
+    if (action === 'decline') {
+      const declined = part.toolCallId === approval.tool_call_id;
+      return declined ? { ...answered, isError: true, refused: true } : part;
+    }
+    return { ...answered, ...('parked' in part ? { held: true } : { answered: true }) };
+  };
+  const content = last.content.map(settle);
+  const waited =
+    last.status?.type === 'requires-action' || content.some((part, i) => part !== last.content[i]);
+  if (!waited) return messages;
+  const status = action === 'cancel' ? ENDED : last.status;
+  return replaceAt(messages, at, { ...last, content, status });
 }
 
 /** The thread's tool calls, in the order Aura made them. */

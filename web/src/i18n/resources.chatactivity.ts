@@ -8,8 +8,6 @@ import { toolNamesEn, toolNamesIt } from './resources.toolnames';
 const chatReasoningEn = {
   thinking: 'Thinking…',
   label: 'Reasoning',
-  expandAria: 'Show reasoning',
-  collapseAria: 'Hide reasoning',
   regionAria: 'Model reasoning',
   pending: 'Thinking...',
 };
@@ -17,8 +15,6 @@ const chatReasoningEn = {
 const chatReasoningIt = {
   thinking: 'Sto ragionando…',
   label: 'Ragionamento',
-  expandAria: 'Mostra il ragionamento',
-  collapseAria: 'Nascondi il ragionamento',
   regionAria: 'Ragionamento del modello',
   pending: 'Ragionamento in corso...',
 };
@@ -52,7 +48,7 @@ const chatToolEn = {
     refused: 'Refused',
     notRun: 'Not run',
     canceled: 'Canceled',
-    interrupted: 'Interrupted',
+    interrupted: 'No known result',
   },
 };
 
@@ -85,7 +81,7 @@ const chatToolIt = {
     refused: 'Rifiutato',
     notRun: 'Non eseguito',
     canceled: 'Annullato',
-    interrupted: 'Interrotto',
+    interrupted: 'Senza esito',
   },
 };
 

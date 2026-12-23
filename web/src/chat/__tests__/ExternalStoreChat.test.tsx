@@ -168,10 +168,10 @@ describe('ExternalStoreChat (CHAT-01)', () => {
     expect(fetchMock.mock.calls.some((call) => call[0] === '/agent/run')).toBe(true);
 
     // The turn's reasoning and its call are one line of work, closed until opened.
-    fireEvent.click(screen.getByRole('button', { name: /2 steps/ }));
+    fireEvent.click(screen.getByRole('button', { name: /1 step/ }));
 
     // Fresh storage keeps reasoning collapsed until the disclosure is opened.
-    const reasoningToggle = screen.getByRole('button', { name: 'Show reasoning' });
+    const reasoningToggle = screen.getByRole('button', { name: 'Reasoning' });
     const reasoningText = screen.getByText('let me think');
     expect(reasoningToggle.getAttribute('aria-expanded')).toBe('false');
     expect(reasoningText.hidden).toBe(true);

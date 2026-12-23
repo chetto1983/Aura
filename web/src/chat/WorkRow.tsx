@@ -24,7 +24,6 @@ export interface WorkRowProps {
   readonly open: boolean;
   readonly onToggle: () => void;
   readonly testId: string;
-  readonly ariaLabel?: string;
   /** Under the closed row: what arrives while it runs. */
   readonly note?: ReactNode;
   readonly bodyTestId: string;
@@ -43,7 +42,6 @@ export function WorkRow({
   open,
   onToggle,
   testId,
-  ariaLabel,
   note,
   bodyTestId,
   bodyLabel,
@@ -64,7 +62,6 @@ export function WorkRow({
         }}
         aria-expanded={open}
         aria-controls={bodyId}
-        aria-label={ariaLabel}
         data-required-touch-target
         className="flex min-h-[32px] w-full items-center rounded-md text-start text-text-muted outline-none hover:text-text focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-[44px]"
       >

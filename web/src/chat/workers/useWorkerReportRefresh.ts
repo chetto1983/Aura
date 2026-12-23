@@ -1,5 +1,6 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import type { ThreadMessageLike } from '@assistant-ui/react';
+import { keepLiveTimes } from '../liveTimes';
 import { fetchThreadHistory } from '../threadHistory';
 import { useWatchWorker } from './workerWatchControls';
 
@@ -46,6 +47,16 @@ export function preserveMessageIDs(
   });
 }
 
+/** The history in place of what the thread shows, with what only this tab saw. */
+export function withHistory(
+  previous: readonly ThreadMessageLike[],
+  history: ThreadMessageLike[],
+): ThreadMessageLike[] {
+  const matched = preserveMessageIDs(previous, history);
+  // The history itself when the turns do not match: nothing in them can be told the same.
+  return matched === history ? history : keepLiveTimes(previous, matched);
+}
+
 export function useWorkerReportRefresh({
   threadId,
   isRunning,
@@ -88,7 +99,7 @@ export function useWorkerReportRefresh({
         // existing generation. A late report refresh must never replace that work.
         if (controller.signal.aborted || historyRequestRef.current !== generation) return;
         applied.current = key;
-        setMessages((previous) => preserveMessageIDs(previous, messages));
+        setMessages((previous) => withHistory(previous, messages));
       })
       .catch(() => undefined);
     return () => {
