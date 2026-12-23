@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"strings"
 	"unicode"
 )
@@ -59,11 +60,46 @@ func (d AuthDeps) refuseSession(w http.ResponseWriter, r *http.Request, reason s
 	slog.Log(r.Context(), level, "web session refused",
 		"reason", reason, "method", r.Method, "path", r.URL.Path,
 		"navigation", navigation, "user_agent", userAgent)
-	if page, ok := mailConsentReturn(r, reason); ok {
+	if page, ok := d.withheldFrom(r, reason); ok {
 		askAgainFromOurOrigin(w, page)
 		return
 	}
 	d.redirectToLogin(w, r)
+}
+
+// withheldFrom is the page to ask again when the browser may be holding the session cookie back:
+// the cookie is SameSite=Strict, so a navigation that starts outside our origin comes without it
+// and a signed-in person looks signed out.
+//
+// It cannot loop: the page that asks again is ours and is the source of the second navigation, so
+// that one is same-origin (https://www.w3.org/TR/fetch-metadata/#sec-fetch-site-header), and a
+// person with no session then gets the ordinary login.
+func (d AuthDeps) withheldFrom(r *http.Request, reason string) (string, bool) {
+	if reason != refusedNoCookie || !wantsHTML(r) ||
+		!headerIs(r, "Sec-Fetch-Site", "cross-site") || !headerIs(r, "Sec-Fetch-Mode", "navigate") {
+		return "", false
+	}
+	if r.URL.Path == MailEdgeIdentityPath {
+		return mailConsentReturn(r)
+	}
+	return d.cockpitPage(r)
+}
+
+// cockpitRoute matches the routes main.tsx draws the cockpit on.
+var cockpitRoute = regexp.MustCompile(`^/(|c/[^/]+|documents(/.*)?)$`)
+
+// cockpitPage is the cockpit page r asks for. A tap on a notification and the installed app's
+// icon both open one from outside (measured 2026-12-23, Chrome 159 on Android). Asking for it
+// again gives nothing away: ShellRoute says it is the static shell, which holds no data and
+// changes nothing, and what the shell then calls still needs the Strict cookie.
+func (d AuthDeps) cockpitPage(r *http.Request) (string, bool) {
+	// r.URL has already lost the host of a request line that names one.
+	requested, ok := plainPath(r.RequestURI)
+	if !ok || strings.IndexFunc(requested, unicode.IsControl) >= 0 || !cockpitRoute.MatchString(requested) ||
+		d.ShellRoute == nil || !d.ShellRoute(r) {
+		return "", false
+	}
+	return r.RequestURI, true
 }
 
 // redirectToLogin sends a browser navigation (Accept: text/html GET) to the login page
@@ -101,14 +137,22 @@ func (d AuthDeps) loginTarget(r *http.Request) string {
 const mailClientPrefix = "/MailClient/"
 
 // mailClientPage is the page Caddy's forward_auth asked about, from the X-Forwarded-Uri it
-// sets: kept only as one plain root-relative path inside the mail client, already clean, with
-// no backslash or control character, so `next` can never leave it. Its query is kept: it is
-// part of the page, and the whole value rides query-escaped.
+// sets: kept only as one plain path inside the mail client, so `next` can never leave it. Its
+// query is kept: it is part of the page, and the whole value rides query-escaped.
 func mailClientPage(forwarded []string) (string, bool) {
 	if len(forwarded) != 1 {
 		return "", false
 	}
-	raw := forwarded[0]
+	requested, ok := plainPath(forwarded[0])
+	if !ok || !strings.HasPrefix(requested, mailClientPrefix) {
+		return "", false
+	}
+	return forwarded[0], true
+}
+
+// plainPath is the decoded path of raw when raw is one root-relative path, already clean, with
+// no backslash or control character: nothing a browser could take for another site's address.
+func plainPath(raw string) (string, bool) {
 	if strings.ContainsRune(raw, '\\') || strings.IndexFunc(raw, unicode.IsControl) >= 0 {
 		return "", false
 	}
@@ -118,30 +162,24 @@ func mailClientPage(forwarded []string) (string, bool) {
 	}
 	p := page.Path
 	clean := path.Clean(p)
-	if strings.HasSuffix(p, "/") {
+	if strings.HasSuffix(p, "/") && clean != "/" {
 		clean += "/"
 	}
-	if !strings.HasPrefix(p, mailClientPrefix) || strings.ContainsRune(p, '\\') || clean != p {
+	if !strings.HasPrefix(p, "/") || strings.ContainsRune(p, '\\') || clean != p {
 		return "", false
 	}
-	return raw, true
+	return p, true
 }
 
 // mailConsentCallbackPath is where Google's consent for a mailbox returns, through the
 // aura-connect relay: Gofer's callback under mailClientPrefix.
 const mailConsentCallbackPath = mailClientPrefix + "auth/google/mailbox/callback"
 
-// mailConsentReturn is the page to ask again when a refusal is Google's consent coming back to
-// the mailbox callback. That navigation starts on the relay's site, so the browser withholds the
-// SameSite=Strict session cookie and a signed-in person looks signed out. The callback cannot be
-// a public route as the retired PIM's was, because Gofer needs to know who the person is.
-//
-// It cannot loop: the page asks again from our own origin, so the second request is same-origin,
-// and a person with no session then gets the ordinary login.
-func mailConsentReturn(r *http.Request, reason string) (string, bool) {
-	if reason != refusedNoCookie || r.URL.Path != MailEdgeIdentityPath || !wantsHTML(r) ||
-		!headerIs(r, "X-Forwarded-Method", http.MethodGet) ||
-		!headerIs(r, "Sec-Fetch-Site", "cross-site") || !headerIs(r, "Sec-Fetch-Mode", "navigate") {
+// mailConsentReturn is the page to ask again when forward_auth asks about Google's consent coming
+// back to the mailbox callback, a navigation that starts on the relay's site. The callback cannot
+// be a public route as the retired PIM's was, because Gofer needs to know who the person is.
+func mailConsentReturn(r *http.Request) (string, bool) {
+	if !headerIs(r, "X-Forwarded-Method", http.MethodGet) {
 		return "", false
 	}
 	page, ok := mailClientPage(r.Header.Values("X-Forwarded-Uri"))
@@ -161,7 +199,7 @@ func headerIs(r *http.Request, name, want string) bool {
 // 2xx: Caddy's forward_auth reads one as a yes, and would pass the request on with no identity
 // (https://caddyserver.com/docs/caddyfile/directives/forward_auth). Browsers follow the refresh on
 // a 401, and the second request carries the cookie (measured 2026-12-12, Chromium 153 and WebKit
-// 26.5). page carries Google's code and state, so nothing may keep or refer it.
+// 26.5). page may carry Google's code and state, so nothing may keep or refer it.
 func askAgainFromOurOrigin(w http.ResponseWriter, page string) {
 	target := html.EscapeString(page)
 	h := w.Header()
