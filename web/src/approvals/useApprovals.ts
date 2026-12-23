@@ -82,12 +82,11 @@ export interface ResolveVars {
 export const APPROVALS_KEY = 'approvals';
 export const APPROVALS_REFETCH_INTERVAL_MS = 5000;
 
-/** The signal ends a read the query gave up: its list is old, and keepEdits would drop by it. */
+/** A read the query gave up has an old list, and keepEdits would drop by it: it ends unread. */
 async function fetchApprovals(signal: AbortSignal): Promise<Approval[]> {
   const res = await fetch('/api/approvals', {
     headers: { Accept: 'application/json' },
     credentials: 'same-origin',
-    signal,
   });
   if (!res.ok) {
     throw new Error(`HTTP ${String(res.status)}`);
@@ -95,6 +94,7 @@ async function fetchApprovals(signal: AbortSignal): Promise<Approval[]> {
   // The endpoint returns a JSON array; coerce defensively so a non-array body
   // (e.g. an unexpected envelope) can never crash a downstream .filter/.length.
   const body: unknown = await res.json();
+  signal.throwIfAborted();
   const rows = Array.isArray(body) ? (body as Approval[]) : [];
   keepEdits(new Set(rows.map((row) => row.token)));
   return rows;

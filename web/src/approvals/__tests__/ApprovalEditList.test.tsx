@@ -16,12 +16,8 @@ let client: QueryClient;
 let lists: ((rows: readonly Approval[]) => void)[] = [];
 let posts: unknown[] = [];
 
-/** As the browser's: a request its caller gave up rejects, whatever the server still answers. */
-function listRead(signal: AbortSignal | null | undefined) {
-  return new Promise<Response>((resolve, reject) => {
-    signal?.addEventListener('abort', () => {
-      reject(new DOMException('aborted', 'AbortError'));
-    });
+function listRead() {
+  return new Promise<Response>((resolve) => {
     lists.push((rows) => {
       resolve(new Response(JSON.stringify(rows), { status: 200 }));
     });
@@ -37,7 +33,7 @@ beforeEach(async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
-      if (url === '/api/approvals') return listRead(init?.signal);
+      if (url === '/api/approvals') return listRead();
       if (url.endsWith('/message')) {
         const fields = [
           { name: 'subject', value: 'Offerta' },
