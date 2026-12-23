@@ -1,16 +1,17 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { focusFirstDescendant, focusFirstWhenLost, trapTabKey } from '../a11y/focusTrap';
+import { useCloseRequest } from './useCloseRequest';
+import { useEdgeSwipe } from './useEdgeSwipe';
 import { useScrollLock } from './useScrollLock';
 import { Button } from '@/components/ui/button';
 
 /**
- * §3.1c distinguishes an explicit dismiss (close button / Esc / backdrop tap → restore the
- * remembered nav) from a swipe-dismiss (do NOT restore). The Drawer only ever originates
- * explicit closes; the swipe path lives in the edge-swipe handler. The arg is optional so
- * existing call sites stay backward-compatible.
+ * §3.1c distinguishes an explicit dismiss (close button / Esc / Back / backdrop tap → restore
+ * the remembered nav) from a swipe-dismiss (do NOT restore). The arg is optional so existing
+ * call sites stay backward-compatible.
  */
 export type DrawerCloseIntent = 'explicit' | 'swipe';
 
@@ -42,6 +43,24 @@ export function Drawer({
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   useScrollLock(open);
+  useCloseRequest(open, () => {
+    onClose('explicit');
+  });
+  const closeBySwipe = () => {
+    onClose('swipe');
+  };
+  const { ref: swipeRef } = useEdgeSwipe(
+    side === 'left'
+      ? { isLeftOpen: open, onLeftClose: closeBySwipe }
+      : { isRightOpen: open, onRightClose: closeBySwipe },
+  );
+  const setPanel = useCallback(
+    (node: HTMLDivElement | null) => {
+      panelRef.current = node;
+      swipeRef(node);
+    },
+    [swipeRef],
+  );
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -95,7 +114,7 @@ export function Drawer({
         }}
       />
       <div
-        ref={panelRef}
+        ref={setPanel}
         role="dialog"
         aria-modal="true"
         aria-label={title}

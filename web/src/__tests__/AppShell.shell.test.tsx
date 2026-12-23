@@ -138,6 +138,13 @@ function stubAuthulaSignOut(answer: () => Response): RequestInit[] {
   return signOuts;
 }
 
+// The header button asks first; the question's own "Sign out" is the one that signs out.
+function confirmSignOut(button: HTMLElement) {
+  fireEvent.click(button);
+  const question = screen.getByRole('dialog', { name: 'Sign out of Aura?' });
+  fireEvent.click(within(question).getByRole('button', { name: 'Sign out' }));
+}
+
 describe('AppShell', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -494,7 +501,7 @@ describe('AppShell', () => {
 
     const signOut = screen.getByRole('button', { name: 'Sign out' });
     expect(signOut.getAttribute('data-slot')).toBe('button');
-    fireEvent.click(signOut);
+    confirmSignOut(signOut);
 
     await waitFor(() => {
       expect(calls).toContain('GET /api/auth/config');
@@ -509,7 +516,7 @@ describe('AppShell', () => {
     );
     renderShellWithLogin();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    confirmSignOut(screen.getByRole('button', { name: 'Sign out' }));
 
     await waitFor(() => {
       expect(signOuts[0]?.method).toBe('POST');
@@ -526,7 +533,7 @@ describe('AppShell', () => {
     renderShellWithLogin();
     const signOut = screen.getByRole('button', { name: 'Sign out' });
 
-    fireEvent.click(signOut);
+    confirmSignOut(signOut);
 
     await waitFor(() => {
       expect(signOuts).toHaveLength(1);
@@ -539,7 +546,7 @@ describe('AppShell', () => {
     stubAuthulaSignOut(() => new Response('{"message":"unauthorized"}', { status: 401 }));
     renderShellWithLogin();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    confirmSignOut(screen.getByRole('button', { name: 'Sign out' }));
 
     await waitFor(() => {
       expect(screen.getByText('login page')).toBeTruthy();

@@ -225,6 +225,24 @@ describe('useEdgeSwipe — §3.1b gesture contract', () => {
     unmount();
   });
 
+  it('an excluded element that is, or holds, the listening one does not block the gesture', () => {
+    const onLeftClose = vi.fn();
+    host.setAttribute('role', 'dialog');
+    const outer = document.createElement('div');
+    outer.setAttribute('data-no-swipe', '');
+    document.body.appendChild(outer);
+    outer.appendChild(host);
+    const { unmount } = mountOn(host, { onLeftClose, isLeftOpen: true });
+
+    host.dispatchEvent(touchEvent('touchstart', [{ x: 300, y: 100 }], host));
+    host.dispatchEvent(touchEvent('touchmove', [{ x: 200, y: 102 }], host));
+    host.dispatchEvent(touchEvent('touchend', [{ x: 10, y: 104 }], host));
+    expect(onLeftClose).toHaveBeenCalledTimes(1);
+
+    unmount();
+    outer.remove();
+  });
+
   it('removes its listeners on unmount (no leak, no callback after teardown)', () => {
     const onLeftEdge = vi.fn();
     const removeSpy = vi.spyOn(host, 'removeEventListener');

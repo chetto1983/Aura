@@ -112,6 +112,8 @@ export function HighlightedSource({
         (html !== null ? (
           <div
             className={cn(layout, '[&_pre]:m-0 [&_pre]:!bg-transparent')}
+            // Unwrapped code scrolls sideways, padding included: not the drawer's swipe.
+            data-no-swipe={wrap ? undefined : true}
             dangerouslySetInnerHTML={{ __html: html }}
           />
         ) : (

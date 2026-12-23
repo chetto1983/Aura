@@ -69,6 +69,7 @@ export function WorkerPicker({ workers, statuses, watchedChildId, onSelect }: Wo
     <div
       role="tablist"
       aria-label={t('swarm.picker.label')}
+      data-no-swipe
       className="mb-3 flex shrink-0 gap-1 overflow-x-auto border-b border-border pb-2"
     >
       {workers.map((worker, index) => {

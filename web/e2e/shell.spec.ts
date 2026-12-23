@@ -91,6 +91,45 @@ async function installShellUiRoutes(page: import('@playwright/test').Page) {
   );
 }
 
+// Real touch input: the gesture layer listens natively, and only the browser can say whether a
+// swipe that starts on a button also presses it.
+async function swipeLeftFrom(
+  page: import('@playwright/test').Page,
+  target: import('@playwright/test').Locator,
+) {
+  const box = await target.boundingBox();
+  expect(box).not.toBeNull();
+  if (box === null) return;
+  const y = box.y + box.height / 2;
+  const startX = box.x + box.width - 8;
+  const session = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: x === undefined ? [] : [{ x, y }],
+    });
+  await touch('touchStart', startX);
+  for (let step = 1; step <= 6; step += 1) await touch('touchMove', startX - step * 40);
+  await touch('touchEnd');
+  await session.detach();
+}
+
+// Escape is a key and, to CloseWatcher, a close request: a layer that answered both would close
+// twice. Counting what reaches the watchers is the only way to see it on a lone layer.
+async function countCloseRequests(page: import('@playwright/test').Page) {
+  await page.addInitScript(() => {
+    const Native = window.CloseWatcher;
+    window.CloseWatcher = class extends Native {
+      constructor(options?: CloseWatcherOptions) {
+        super(options);
+        this.addEventListener('close', () => {
+          document.documentElement.dataset.closeRequests = 'seen';
+        });
+      }
+    };
+  });
+}
+
 async function validateConversationRailResize(
   page: import('@playwright/test').Page,
   testInfo: import('@playwright/test').TestInfo,
@@ -248,8 +287,66 @@ test.describe('embedded operator shell', () => {
     const signOut = page.getByRole('button', { name: 'Sign out' });
     await expect(signOut).toBeVisible({ timeout: 15000 });
     await signOut.click();
+    await page
+      .getByRole('dialog', { name: 'Sign out of Aura?' })
+      .getByRole('button', { name: 'Sign out' })
+      .click();
 
     await expect(page).toHaveURL(/\/login(?:[?#]|$)/);
+  });
+
+  test('Escape closes one layer at a time, and a swipe closes the drawer', async ({
+    page,
+    isMobile,
+  }) => {
+    await installShellUiRoutes(page);
+    await countCloseRequests(page);
+    await gotoAuthenticated(page, '/');
+
+    const signOut = page.getByRole('button', { name: 'Sign out' });
+    const signOutQuestion = page.getByRole('dialog', { name: 'Sign out of Aura?' });
+    await signOut.click({ timeout: 15000 });
+    await expect(signOutQuestion).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(signOutQuestion).toHaveCount(0);
+    await expect(signOut).toBeFocused();
+    await expect(page).not.toHaveURL(/\/login/);
+
+    await page.getByRole('button', { name: 'Chat', exact: true }).first().click();
+    const openNavigation = page.getByRole('button', { name: 'Open navigation' }).first();
+    const drawer = page.getByRole('dialog', { name: 'Aura' });
+    if (isMobile) {
+      await openNavigation.click();
+      await expect(drawer).toBeVisible();
+    }
+    await page
+      .getByRole('button', { name: 'E2E Shell Chat' })
+      .locator('xpath=ancestor::li[1]')
+      .getByRole('button', { name: 'Conversation actions' })
+      .click();
+    await page.getByRole('menuitem', { name: 'Delete permanently' }).click();
+    const deleteQuestion = page.getByRole('dialog', { name: 'Delete conversation?' });
+    await expect(deleteQuestion).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(deleteQuestion).toHaveCount(0);
+    await expect(page.locator('html')).not.toHaveAttribute('data-close-requests');
+    if (!isMobile) return;
+
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+    await expect(page.locator('html')).not.toHaveAttribute('data-close-requests');
+
+    const created: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().includes('/api/conversations')) {
+        created.push(request.url());
+      }
+    });
+    await openNavigation.click();
+    await swipeLeftFrom(page, drawer.getByRole('button', { name: 'New chat' }));
+    await expect(drawer).toHaveCount(0);
+    expect(created).toEqual([]);
   });
 
   test('conversation menu floats above panes and navigation is chat-only', async ({

@@ -7,6 +7,8 @@ import { useCallback, useEffect, useRef } from 'react';
  * CAPTURE-PHASE touch listeners directly to that element so `preventDefault()` can claim
  * a horizontal gesture from the browser's native back-swipe / overscroll. React synthetic
  * handlers are passive + bubble-phase and cannot do this, hence raw listeners on a ref.
+ * The Drawer's panel takes the same hook for its own close: it is portalled to `body`, where
+ * the shell root's listeners do not hear it.
  */
 interface EdgeSwipeOptions {
   readonly onLeftEdge?: () => void;
@@ -48,8 +50,12 @@ function point(event: TouchEvent): { x: number; y: number } | null {
   return t ? { x: t.clientX, y: t.clientY } : null;
 }
 
-function isExcluded(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest(EXCLUDE_SELECTOR) !== null;
+// Only what lies inside the listening element excludes a gesture: the drawer's panel is itself
+// a dialog, and the gesture is its own.
+function isExcluded(target: EventTarget | null, listener: EventTarget | null): boolean {
+  if (!(target instanceof Element) || !(listener instanceof Element)) return false;
+  const match = target.closest(EXCLUDE_SELECTOR);
+  return match !== null && match !== listener && listener.contains(match);
 }
 
 export function useEdgeSwipe(options: EdgeSwipeOptions): EdgeSwipeHandlers {
@@ -69,7 +75,7 @@ export function useEdgeSwipe(options: EdgeSwipeOptions): EdgeSwipeHandlers {
 
   const begin = useCallback((event: TouchEvent) => {
     const p = point(event);
-    if (!p || isExcluded(event.target)) return;
+    if (!p || isExcluded(event.target, event.currentTarget)) return;
     const o = opts.current;
     const edge = o.edgeSize ?? 24;
     const width = window.innerWidth;

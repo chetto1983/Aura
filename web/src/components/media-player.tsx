@@ -240,7 +240,9 @@ export function VideoPlayer({
       className={cn('flex w-full max-w-xl flex-col gap-2', className)}
       {...props}
     >
+      {/* The native seek bar is dragged sideways: a swipe here must not close a drawer. */}
       <div
+        data-no-swipe
         className={cn('overflow-hidden rounded-[var(--radius-md)] bg-surface-2', ratioClassName)}
       >
         {/* Generated and delivered video has no caption track to attach. */}

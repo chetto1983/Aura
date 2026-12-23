@@ -47,7 +47,7 @@ export function CodeDiff({
           <span className="text-red-600 dark:text-red-400">−{deletions}</span>
         </span>
       </div>
-      <div className="max-w-full overflow-x-auto border-t border-border">
+      <div data-no-swipe className="max-w-full overflow-x-auto border-t border-border">
         <div className="w-max min-w-full py-1">
           {lines.map((line, index) => (
             <div

@@ -1,8 +1,9 @@
-import { LogOut, MessagesSquare, PanelLeft } from 'lucide-react';
+import { MessagesSquare, PanelLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitcher } from '../i18n/LanguageSwitcher';
 import { ThemeSwitcher } from '../theme/ThemeSwitcher';
 import { UpdateIndicator } from '../update/UpdateIndicator';
+import { LogoutButton } from './LogoutButton';
 import { ModeSwitcher } from './ModeSwitcher';
 import { RuntimeStatusChip } from './RuntimeStatusChip';
 import type { SurfaceIntent } from './modes';
@@ -30,7 +31,6 @@ export function ShellHeader({
   readonly modes?: readonly SurfaceIntent[];
 }) {
   const { t } = useTranslation();
-  const logoutLabel = t('shell.logout');
   const communityLabel = t('shell.community');
 
   return (
@@ -78,19 +78,7 @@ export function ShellHeader({
             <MessagesSquare data-icon="icon" aria-hidden="true" focusable="false" />
           </a>
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          aria-label={logoutLabel}
-          aria-busy={logoutPending}
-          title={logoutLabel}
-          disabled={logoutPending}
-          onClick={onLogout}
-          className="text-text-muted hover:border-border-strong hover:text-text disabled:cursor-wait"
-        >
-          <LogOut data-icon="icon" aria-hidden="true" focusable="false" />
-        </Button>
+        <LogoutButton pending={logoutPending} onLogout={onLogout} />
       </div>
     </header>
   );

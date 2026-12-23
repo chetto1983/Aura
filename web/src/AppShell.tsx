@@ -279,8 +279,6 @@ export function AppShell() {
 
   const edgeSwipe = useEdgeSwipe({
     onLeftEdge: surfaces.openNav,
-    onLeftClose: surfaces.closeNav,
-    isLeftOpen: surfaces.navOpen,
   });
 
   const navigation = (
@@ -488,7 +486,7 @@ export function AppShell() {
                   open={!side.isDesktop && side.active}
                   tenant={side.tenant}
                   conversationId={activeThreadId}
-                  onClose={closeSide}
+                  onClose={closeSidePanel}
                   onOpenBoard={openGovernance}
                   onShowList={showList}
                 />
