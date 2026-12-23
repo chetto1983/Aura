@@ -12,6 +12,9 @@ import { fetchOnboardingStatus } from '../onboarding/onboardingApi';
 // what makes an administrator in the cockpit.
 
 vi.mock('../activity/ActivityPanel', () => import('@/test/activityPanelStub'));
+// The cockpit starts on the chat, whose chunk held the thread for longer than this suite waits
+// (measured 2026-12-23: over 30 s on a busy pool). Nothing here reads it.
+vi.mock('../chat/ExternalStoreChat', () => ({ ExternalStoreChat: () => null }));
 
 vi.mock('../onboarding/onboardingApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../onboarding/onboardingApi')>();

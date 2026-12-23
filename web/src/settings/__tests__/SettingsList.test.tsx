@@ -59,7 +59,10 @@ const ADMINISTRATION = [
   'Services',
 ];
 
-describe('SettingsList', () => {
+// The first render of the file, on a busy worker pool, outlasts waitFor's default 1 s.
+const BUSY = { timeout: 8_000 };
+
+describe('SettingsList', { timeout: 15_000 }, () => {
   beforeEach(() => {
     device.read.mockReset();
     device.read.mockResolvedValue('on');
@@ -74,7 +77,7 @@ describe('SettingsList', () => {
     draw(ADMIN, ANSWERS);
     await waitFor(() => {
       expect(labels()).toEqual([...PERSONAL, 'Security', ...ADMINISTRATION]);
-    });
+    }, BUSY);
     expect(screen.getByRole('list', { name: 'For you' })).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Administration' })).toBeInTheDocument();
     await waitFor(() => {
@@ -82,7 +85,7 @@ describe('SettingsList', () => {
       expect(row('Your profile')).toHaveAccessibleDescription('Ada');
       expect(row('Models')).toHaveAccessibleDescription('Claude');
       expect(row('People')).toHaveAccessibleDescription('2');
-    });
+    }, BUSY);
     for (const name of ['Spending and limits', 'Remote access', 'Shared links', 'Services']) {
       expect(row(name)).toHaveAccessibleDescription('');
     }
