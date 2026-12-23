@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime-EGe-iR-J.js";import{n as t,t as n}from"./createLucideIcon-C5n-Jpka.js";var r,i;function a(){return(a=e((()=>{t(),(r={name:`pause`,size:24,node:[[`rect`,{x:`14`,y:`3`,width:`5`,height:`18`,rx:`1`,key:`kaeet6`}],[`rect`,{x:`5`,y:`3`,width:`5`,height:`18`,rx:`1`,key:`1wsw3u`}]]}).node,i=n(r)})))()}export{a as n,i as t};
