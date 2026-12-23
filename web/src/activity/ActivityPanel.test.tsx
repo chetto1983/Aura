@@ -97,6 +97,13 @@ describe('ActivityPanel on a phone', () => {
     expect(screen.getAllByRole('button', { name: /Offerta, Marco Rossi/ })).toHaveLength(3);
   });
 
+  it('ends with no ruled box when there is no cost line', async () => {
+    serve(snapshot());
+    renderPanel(vi.fn(), undefined, { footer: null });
+    const board = await screen.findByRole('button', { name: 'Vedi tutte le attività' });
+    expect(board.closest('footer')?.nextElementSibling).toBeNull();
+  });
+
   it('offers a member no board link', async () => {
     mocks.isAdmin = false;
     serve(snapshot());

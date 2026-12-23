@@ -44,6 +44,10 @@ const follow = (over: { id: number; subject: string; counterpart: string }) => (
 test.describe('Aura’s panel on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
 
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/approvals/grants', (route) => route.fulfill(json([])));
+  });
+
   test('counts what waits on the chat, on Mail and on CRM', async ({ page }) => {
     await openThread(page, [question]);
     const avatar = page.getByRole('button', { name: 'Activity, 1 decision is waiting' });
@@ -141,16 +145,62 @@ test.describe('Aura’s panel on a phone', () => {
     });
   }
 
-  test('keeps its cost line with the keyboard’s height and on its side', async ({ page }) => {
+  test('keeps its cost line with the keyboard’s height and on its side', async ({
+    page,
+  }, testInfo) => {
     await openThread(page);
-    for (const size of [KEYBOARD_OPEN, TURNED]) {
+    const sizes: Record<string, unknown> = {};
+    for (const size of [PHONE, KEYBOARD_OPEN, TURNED]) {
       await page.setViewportSize(size);
       await page.getByRole('button', { name: 'Activity', exact: true }).click();
-      const line = sheet(page, 'Activity').getByRole('contentinfo', { name: 'Runtime telemetry' });
+      const panel = sheet(page, 'Activity');
+      const top = (await boxOf(panel)).y;
+      const head = await boxOf(panel.locator('header'));
+      sizes[`${String(size.width)}x${String(size.height)}`] = {
+        panelTop: top,
+        head: head.height,
+        list: size.height - (head.y + head.height),
+      };
+      const line = panel.getByRole('contentinfo', { name: 'Runtime telemetry' });
       await line.scrollIntoViewIfNeeded();
       await expect(line).toBeVisible();
       await page.keyboard.press('Escape');
     }
+    await testInfo.attach('panel-sizes.json', {
+      body: JSON.stringify(sizes),
+      contentType: 'application/json',
+    });
+    console.log(testInfo.project.name, 'panel', JSON.stringify(sizes));
+  });
+
+  test('gives a row of one line a thumb’s height', async ({ page }) => {
+    await openThread(page);
+    const run = {
+      at: '2026-12-23T08:00:00Z',
+      kind: 'run',
+      id: 'run-1',
+      taskKind: 'agent_job',
+      taskPayload: { title: 'Digest' },
+      status: 'completed',
+      summary: '',
+      conversationId: CONV_ID,
+    };
+    await page.route('**/api/activity', (route) =>
+      route.fulfill(
+        json({
+          timeZone: 'UTC',
+          upcoming: [],
+          days: [
+            { date: '2026-12-23', rows: [run], omitted: 0, approvals: [], approvalsOmitted: 0 },
+          ],
+        }),
+      ),
+    );
+    await page.reload();
+    await page.getByRole('button', { name: 'Activity', exact: true }).click();
+    const row = sheet(page, 'Activity').getByRole('listitem').filter({ hasText: 'Digest' });
+    await expect(row.getByRole('link')).toBeVisible();
+    expect((await boxOf(row)).height).toBeGreaterThanOrEqual(44);
   });
 
   test('holds still while twelve decisions are scrolled, dragged and answered', async ({

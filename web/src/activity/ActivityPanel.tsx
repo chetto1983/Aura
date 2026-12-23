@@ -27,7 +27,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 // A phone's row is one target: its link covers it, under the buttons the row has.
 const TOUCH_ROWS =
-  '[&_li]:relative [&_li]:min-h-11 [&_li_a]:after:absolute [&_li_a]:after:inset-0 [&_li_button]:relative [&_li_button]:z-10';
+  '[&_li]:relative [&_li]:min-h-[2.875rem] [&_li_a]:after:absolute [&_li_a]:after:inset-0 [&_li_button]:relative [&_li_button]:z-10';
 
 type PanelTab = 'activity' | 'approvals';
 
@@ -163,7 +163,9 @@ export function ActivityPanel({
           )}
         </div>
         <BoardLink onOpenBoard={onOpenBoard} />
-        <div className="mt-auto border-t border-border">{phone.footer}</div>
+        {phone.footer === null ? null : (
+          <div className="mt-auto border-t border-border">{phone.footer}</div>
+        )}
       </div>
     );
   }

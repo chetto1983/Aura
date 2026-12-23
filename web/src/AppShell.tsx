@@ -157,9 +157,9 @@ export function AppShell() {
       setSurface(isDocumentsAddress(path) ? 'documents' : 'chat', path);
       closeNav();
       // A phone's panel covers what was just asked for.
-      if (phone && !sideIsDesktop) closeSidePanel('swipe');
+      if (phone) closeSidePanel('swipe');
     },
-    [closeNav, closeSidePanel, phone, setSurface, sideIsDesktop],
+    [closeNav, closeSidePanel, phone, setSurface],
   );
   usePushNotices(followNotice);
   const [sheet, setSheet] = useShellSheet(
