@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { CONV_ID, installCalmPrismFixture, openCalmPrism } from './support/calmPrismFixture';
+import {
+  CONV_ID,
+  enterShell,
+  installCalmPrismFixture,
+  openCalmPrism,
+} from './support/calmPrismFixture';
 
 // A card known before the thread is opened (the panel polls every conversation's) is there
 // before the history is drawn above it. The thread must end up at the card's top on its own:
@@ -107,7 +112,7 @@ test('a card raised by the first run of a new chat opens at its top', async ({ p
         .join(''),
     });
   });
-  await page.goto('/');
+  await enterShell(page, '/');
   const composer = page.getByPlaceholder('Ask Aura');
   await composer.fill('Send the mail');
   await composer.press('Enter');

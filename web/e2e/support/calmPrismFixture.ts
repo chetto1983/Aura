@@ -285,15 +285,17 @@ export async function installCalmPrismFixture(
   });
 }
 
-export async function openCalmPrism(page: Page, empty = false, verifyContract = true) {
+// The real daemon sends a page without a session to /login, so the route is entered from inside.
+export async function enterShell(page: Page, path: string) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.evaluate(
-    (path) => {
-      history.pushState({}, '', path);
-      dispatchEvent(new PopStateEvent('popstate'));
-    },
-    `/c/${empty ? EMPTY_CONV_ID : CONV_ID}`,
-  );
+  await page.evaluate((target) => {
+    history.pushState({}, '', target);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, path);
+}
+
+export async function openCalmPrism(page: Page, empty = false, verifyContract = true) {
+  await enterShell(page, `/c/${empty ? EMPTY_CONV_ID : CONV_ID}`);
   await page.evaluate(() => document.fonts.ready);
   if (verifyContract) await expect(page.locator('[data-chat-workspace-controls]')).toBeVisible();
 }
