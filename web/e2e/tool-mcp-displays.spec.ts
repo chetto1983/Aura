@@ -184,9 +184,9 @@ test('MCP read cards, Apps views and source references survive thread reload', a
     await expect(page.locator(`iframe[title="wa ui://whatsapp/chats.html"]`)).toBeVisible();
 
     await expandToolRow(page, 3);
-    await page.getByRole('button', { name: /Source 1: Research page/ }).click();
-    await expect(page.getByRole('dialog', { name: 'Sources' })).toBeVisible();
-    await page.keyboard.press('Escape');
+    const source = page.getByRole('link', { name: /Research page/ });
+    await expect(source).toHaveAttribute('href', 'https://example.com/research');
+    await expect(source).toHaveAttribute('target', '_blank');
 
     await expandToolRow(page, 4);
     const raw = page.getByText('<img src=x onerror=alert(1)>');
