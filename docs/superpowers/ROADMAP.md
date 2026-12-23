@@ -22,7 +22,7 @@ Finish these first.
 
 | Plan | What is left |
 |---|---|
-| [edit-before-sending](plans/2026-12-23-edit-before-sending.md) | Task 1 in progress, then Tasks 2-4. Task 3 also moves WhatsApp's immediate send from a draft to an approval |
+| [edit-before-sending](plans/2026-12-23-edit-before-sending.md) | Task 1 done, checked on the lab VM and pushed in `a01b2e77c`. Task 2 in progress, then Tasks 3 and 4. Task 3 also moves WhatsApp's immediate send from a draft to an approval |
 | [push-notifications-1](plans/2026-12-23-push-notifications-1.md) | Tasks 1-4: devices, "Aura waits", the offer |
 | [compact-cards](plans/2026-12-22-compact-cards.md) | Built, checked on the lab VM and pushed in `66f8e03dc`. CI green on that SHA closes it |
 | [mail-follow-ups](plans/2026-12-21-mail-follow-ups.md) (item 15) | Built, checked live and pushed in `66f8e03dc`. CI green on that SHA closes it |
@@ -74,26 +74,30 @@ Finish these first.
 
 Designs that are approved or asked for, with no plan yet. The operator sets the order.
 
-1. **Phone notifications, part 2**: mail notices and their choice, alert buttons in the panel,
+1. **The deletion card names the mails.** Moving mail to the Trash asks with the messages' numbers
+   only, so nobody can tell what goes. The operator put it right after edit-before-sending
+   (2026-12-23). What a number stands for comes from the server's own declaration or answer, with no
+   per-server code in Aura. To spec.
+2. **Phone notifications, part 2**: mail notices and their choice, alert buttons in the panel,
    reminders and task results, the list of devices
    ([spec](specs/2026-12-23-push-notifications-design.md)). After part 1 is live.
-2. **The scheduled task's card in the panel**, for members too: on/off, what it may do, run history,
+3. **The scheduled task's card in the panel**, for members too: on/off, what it may do, run history,
    edit in chat, run now. Today the panel's upcoming rows open nothing, and only an admin gets the link
    to the full board. To spec.
-3. **Correct or forget a memory from the cockpit**, with each fact's date and source. The graph view is
+4. **Correct or forget a memory from the cockpit**, with each fact's date and source. The graph view is
    read-only today. No approval: memory is not destructive. To spec.
-4. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
-   into. Small. Done together with 3.
-5. **The cockpit shell on Muse's layout**, plans 2 to 4: the rail and the quiet list, mobile, the
+5. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
+   into. Small. Done together with 4.
+6. **The cockpit shell on Muse's layout**, plans 2 to 4: the rail and the quiet list, mobile, the
    composer and a visual pass ([spec](specs/2026-12-21-cockpit-shell-muse-layout-design.md)). Two
    questions in the spec are the operator's before plan 2. For mobile, the 2026-12-23 study adds: one
    behaviour for every drawer and sheet, theme and language within reach, and an acceptance run on a
    real Android phone. The chat's height with the keyboard open is in the phone-fixes plan.
-6. **A proactive Feed** (item 13), in this order: the silent run, the check before the model, the Feed
+7. **A proactive Feed** (item 13), in this order: the silent run, the check before the model, the Feed
    surface, the follow-up review. To spec. Two requirements from the Muse study of 2026-12-23: every
    item says why it was sent, and one free-text instruction box steers the Feed instead of settings.
-7. **Goals, offers and one library** (item 14). To spec with item 13.
-8. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are. To spec. It retires the
+8. **Goals, offers and one library** (item 14). To spec with item 13.
+9. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are. To spec. It retires the
    Relaticle image, its patch and the per-recipe CRM risk code. Its run on the lab VM covers what the
    closed CRM plans never ran there: the requirements' §14 scenarios with a real model, and a deal
    dragged on a real phone.
