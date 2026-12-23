@@ -111,7 +111,8 @@ type AuthDeps struct {
 	AccountState func(*http.Request) (AccountState, error)
 	// ShellRoute reports whether the request is served by the SPA shell's static catch-all
 	// (index.html and its assets, the same files the login page loads). A session that must
-	// change its password still needs the shell to render the change screen.
+	// change its password still needs the shell to render the change screen, and only a page of
+	// the shell is asked again when the browser held the cookie back (auth_refusal.go).
 	ShellRoute func(*http.Request) bool
 }
 

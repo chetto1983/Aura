@@ -71,9 +71,11 @@ func (d AuthDeps) refuseSession(w http.ResponseWriter, r *http.Request, reason s
 // the cookie is SameSite=Strict, so a navigation that starts outside our origin comes without it
 // and a signed-in person looks signed out.
 //
-// It cannot loop: the page that asks again is ours and is the source of the second navigation, so
+// It does not loop: the page that asks again is ours and is the source of the second navigation, so
 // that one is same-origin (https://www.w3.org/TR/fetch-metadata/#sec-fetch-site-header), and a
-// person with no session then gets the ordinary login.
+// person with no session then gets the ordinary login. The exception is a window opened from a
+// sandboxed frame without allow-popups-to-escape-sandbox: its origin is opaque, every navigation
+// is cross-site, and it asks for ever. No frame of Aura or of its mail client opens such a window.
 func (d AuthDeps) withheldFrom(r *http.Request, reason string) (string, bool) {
 	if reason != refusedNoCookie || !wantsHTML(r) ||
 		!headerIs(r, "Sec-Fetch-Site", "cross-site") || !headerIs(r, "Sec-Fetch-Mode", "navigate") {

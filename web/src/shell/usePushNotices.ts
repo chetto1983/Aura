@@ -2,8 +2,6 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { keepPushSaved } from '../settings/notifications/pushDevice';
 
-// Kept out of AppShell.tsx, which sits near the 600-line cap.
-
 /** The path a tapped notification asks the open cockpit to show (web/pwa/push-worker.js). */
 function pathOf(message: unknown): string | null {
   if (message === null || typeof message !== 'object') return null;

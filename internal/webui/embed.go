@@ -80,7 +80,8 @@ func spaFallback(sub fs.FS, apiPrefixes []string, fileSrv http.Handler) http.Han
 			http.ServeFileFS(w, r, sub, indexHTML)
 			return
 		}
-		// Measured 2026-12-23: without it Cloudflare kept an old worker for four hours.
+		// Without it Cloudflare may keep an old worker for four hours (its max-age; a copy 32 minutes
+		// old was served after a deploy on 2026-12-23).
 		if p == "sw.js" {
 			w.Header().Set("Cache-Control", "no-cache")
 		}

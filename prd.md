@@ -383,6 +383,19 @@ with the old code (202, then `absent`). Evidence:
 removal with an imported mail account (fork tests only), a removal while Gofer is down (tests
 only), or the PIM's hourly push for a removed subject on the VM.
 
+**Aura opened from outside keeps a signed-in person in, measured (prd.md §3, 2026-12-23).** The session
+cookie is `SameSite=Strict`. On Android (Chrome 159, the installed cockpit, behind the tunnel) a tap on a
+notice and an opening by an intent both arrive as `Sec-Fetch-Mode: navigate`, `Sec-Fetch-Site: cross-site`,
+without the cookie, so a signed-in person got the login page each time. The gate now answers those
+navigations as it answers Google's consent return: a 401 page that asks for the same address once more from
+our own origin. Only the routes the cockpit is drawn on are asked again. The shell they serve holds no data
+and changes nothing, and every API call still needs the Strict cookie. On the phone the same opening then
+showed the cockpit with no sign-in (`docs/superpowers/verification/2026-12-23-push-notifications.md`). This
+does not establish: an iPhone, because WebKit 27.2 with the worker installed names the request same-origin
+and still withholds the cookie, so it keeps asking; `/shared/<id>` opened from a mail or a chat, which is
+unchanged; a window opened from a sandboxed frame without `allow-popups-to-escape-sandbox`, which would ask
+for ever (measured on a throwaway server; no frame on the stack opens one).
+
 ## 4. Agent lifecycle, tools and completion
 
 The open `Agent` interface returns `iter.Seq2[*Event, error]`. Termination, budget
@@ -6939,6 +6952,27 @@ What this does not establish:
   qst_0121 not at all;
 - the cost or the answers across runs: one sample of one question;
 - a coordinator's synthesis of the report, which the provider timeout prevented.
+
+**2026-12-23, Aura's waits reach a phone without Telegram, measured.** A person turns a browser on in
+Settings, or from the offer in the chat, and Aura tells it, over Web Push, that something waits for them.
+The notice carries the kind of wait and a tool's declared title, never a mail's words, a question or an
+argument. A pause is told 20 seconds after it was written, only if it is still open, for as long as its card
+can be answered and 24 hours at most. "Non disturbare" holds it. The queue `aura.push_notices` holds ids, no
+words. Signing out removes the device
+(`docs/superpowers/specs/2026-12-23-push-notifications-design.md`). On the operator's Android phone, locked,
+a mail's approval showed 20 seconds after its card; the tap led to the card, which was approved there. A
+question answered on the computer within a second told nobody, a notice held by the quiet hours came at its
+next look after they ended, and three cards of one round showed one notice. A worker from before an update
+shows nothing: Cloudflare served a 32-minute-old `/sw.js`, and a new worker takes about 40 s to take over, so
+`/sw.js` is now `no-cache` and turning on waits for the new worker
+(`docs/superpowers/verification/2026-12-23-push-notifications.md`).
+
+What this does not establish:
+- an iPhone, a desktop browser or Firefox: one Android phone with Chrome was tried;
+- the sound: the phone was on vibrate for the locked run, and nobody listened to the later ones;
+- delivery over days, or to a phone that was off;
+- the notice of a message draft, of a scheduled run or of a Telegram-born conversation: tests only;
+- mail notices, reminders, task results and the list of devices, which are part 2.
 
 ## 16. Observability and operator experience
 

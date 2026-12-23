@@ -116,7 +116,7 @@ async function saveSubscription(
 /**
  * What the switch shows. A subscription counts as `on` only once the server took it again: the one
  * this browser holds may be saved for whoever signed in here before. Without one it is off, and
- * reading never makes one.
+ * reading makes none, except in place of one whose key the install has changed.
  */
 export async function readPushSupport(): Promise<PushSupport> {
   if (!window.isSecureContext) return 'address';
