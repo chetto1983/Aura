@@ -123,7 +123,7 @@
     "github.com/chetto1983/aura/internal/tracesink": {"mode": "target"},
     "github.com/chetto1983/aura/internal/utf8cut": {"mode": "target"},
     "github.com/chetto1983/aura/internal/web": {"mode": "target"},
-    "github.com/chetto1983/aura/internal/webauth": {"mode": "baseline", "covered_statements": 337, "total_statements": 490},
+    "github.com/chetto1983/aura/internal/webauth": {"mode": "baseline", "covered_statements": 342, "total_statements": 494},
     "github.com/chetto1983/aura/internal/webui": {"mode": "target"},
     "github.com/chetto1983/aura/internal/whatsappbridge": {"mode": "target"}
   }
