@@ -274,8 +274,37 @@ func (s *memoryFollows) ClearFailing(_ context.Context, identityID, account stri
 	if err := s.failed("clear", identityID); err != nil {
 		return err
 	}
-	s.each(func(f Follow) bool { return f.Account == account }, func(f *Follow) { f.FailingSince = time.Time{} })
+	s.each(func(f Follow) bool { return f.Account == account }, func(f *Follow) {
+		f.FailingSince, f.ListsFailed = time.Time{}, false
+	})
 	return nil
+}
+
+func (s *memoryFollows) FailLists(_ context.Context, identityID string, now, failingBefore, dueBefore time.Time) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.failed("lists", identityID); err != nil {
+		return false, err
+	}
+	open := func(f Follow) bool { return f.State == StateOpen }
+	s.each(open, func(f *Follow) {
+		f.ListsFailed = true
+		if f.FailingSince.IsZero() {
+			f.FailingSince = now
+		}
+	})
+	due := map[string]bool{}
+	for _, f := range s.rows {
+		if open(f) && !f.FailingSince.After(failingBefore) {
+			due[f.Account] = true
+		}
+	}
+	for _, f := range s.rows {
+		if f.FailureNotice.After(dueBefore) {
+			delete(due, f.Account)
+		}
+	}
+	return len(due) > 0 && s.each(open, func(f *Follow) { f.FailureNotice = now }) > 0, nil
 }
 
 func (s *memoryFollows) ClaimOutageNotice(_ context.Context, identityID, account string, now, dueBefore time.Time) (bool, error) {

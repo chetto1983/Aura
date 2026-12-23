@@ -11,6 +11,38 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const claimMailFollowListsNotice = `-- name: ClaimMailFollowListsNotice :execrows
+UPDATE aura.mail_follows f SET last_failure_notice = $1::timestamptz
+WHERE f.identity_id = $2 AND f.state = 'open' AND EXISTS (
+    SELECT 1 FROM aura.mail_follows a
+    WHERE a.identity_id = $2
+    GROUP BY a.account
+    HAVING min(a.failing_since) FILTER (WHERE a.state = 'open') <= $3::timestamptz
+       AND COALESCE(max(a.last_failure_notice), '-infinity') <= $4::timestamptz)
+`
+
+type ClaimMailFollowListsNoticeParams struct {
+	Now           pgtype.Timestamptz `json:"now"`
+	IdentityID    pgtype.UUID        `json:"identity_id"`
+	FailingBefore pgtype.Timestamptz `json:"failing_before"`
+	DueBefore     pgtype.Timestamptz `json:"due_before"`
+}
+
+// Claims the one sentence about the whole mail once an account has failed since failing_before and
+// was not told of since due_before. It takes the day of every account, so none is told again today.
+func (q *Queries) ClaimMailFollowListsNotice(ctx context.Context, arg ClaimMailFollowListsNoticeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimMailFollowListsNotice,
+		arg.Now,
+		arg.IdentityID,
+		arg.FailingBefore,
+		arg.DueBefore,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const claimMailFollowOutageNotice = `-- name: ClaimMailFollowOutageNotice :execrows
 UPDATE aura.mail_follows SET last_failure_notice = $1::timestamptz
 WHERE identity_id = $2 AND account = $3 AND state = 'open'
@@ -40,7 +72,7 @@ func (q *Queries) ClaimMailFollowOutageNotice(ctx context.Context, arg ClaimMail
 }
 
 const clearMailFollowsFailing = `-- name: ClearMailFollowsFailing :exec
-UPDATE aura.mail_follows SET failing_since = NULL
+UPDATE aura.mail_follows SET failing_since = NULL, lists_failed = false
 WHERE identity_id = $1 AND account = $2 AND failing_since IS NOT NULL
 `
 
@@ -96,7 +128,7 @@ func (q *Queries) ExpireMailFollow(ctx context.Context, arg ExpireMailFollowPara
 }
 
 const listMailFollows = `-- name: ListMailFollows :many
-SELECT id, identity_id, account, thread_id, anchor_id, counterpart, subject, anchor_at, line_at, deadline, changed_at, created_at, origin_conversation_id, state, last_failure_notice, failing_since FROM aura.mail_follows
+SELECT id, identity_id, account, thread_id, anchor_id, counterpart, subject, anchor_at, line_at, deadline, changed_at, created_at, origin_conversation_id, state, last_failure_notice, failing_since, lists_failed FROM aura.mail_follows
 WHERE identity_id = $1 AND (state = 'open' OR changed_at > $2)
 ORDER BY (state <> 'open'), CASE WHEN state = 'open' THEN deadline END, changed_at DESC, id
 `
@@ -133,6 +165,7 @@ func (q *Queries) ListMailFollows(ctx context.Context, arg ListMailFollowsParams
 			&i.State,
 			&i.LastFailureNotice,
 			&i.FailingSince,
+			&i.ListsFailed,
 		); err != nil {
 			return nil, err
 		}
@@ -152,6 +185,23 @@ SELECT pg_advisory_xact_lock(hashtextextended('aura.mail_follows:' || $1::text, 
 // filled by one writer at a time.
 func (q *Queries) LockMailFollows(ctx context.Context, identityID string) error {
 	_, err := q.db.Exec(ctx, lockMailFollows, identityID)
+	return err
+}
+
+const markMailFollowListsFailing = `-- name: MarkMailFollowListsFailing :exec
+UPDATE aura.mail_follows SET failing_since = COALESCE(failing_since, $1::timestamptz), lists_failed = true
+WHERE identity_id = $2 AND state = 'open'
+`
+
+type MarkMailFollowListsFailingParams struct {
+	Now        pgtype.Timestamptz `json:"now"`
+	IdentityID pgtype.UUID        `json:"identity_id"`
+}
+
+// The accounts could not be listed: every open follow-up's account fails, an outage already on keeps
+// its start.
+func (q *Queries) MarkMailFollowListsFailing(ctx context.Context, arg MarkMailFollowListsFailingParams) error {
+	_, err := q.db.Exec(ctx, markMailFollowListsFailing, arg.Now, arg.IdentityID)
 	return err
 }
 
@@ -286,8 +336,8 @@ ON CONFLICT (identity_id, account, thread_id) DO UPDATE SET
     anchor_at = EXCLUDED.anchor_at, line_at = GREATEST(aura.mail_follows.line_at, EXCLUDED.line_at),
     deadline = EXCLUDED.deadline, state = 'open', changed_at = now(),
     origin_conversation_id = COALESCE(EXCLUDED.origin_conversation_id, aura.mail_follows.origin_conversation_id),
-    failing_since = NULL, last_failure_notice = EXCLUDED.last_failure_notice
-RETURNING id, identity_id, account, thread_id, anchor_id, counterpart, subject, anchor_at, line_at, deadline, changed_at, created_at, origin_conversation_id, state, last_failure_notice, failing_since
+    failing_since = NULL, lists_failed = false, last_failure_notice = EXCLUDED.last_failure_notice
+RETURNING id, identity_id, account, thread_id, anchor_id, counterpart, subject, anchor_at, line_at, deadline, changed_at, created_at, origin_conversation_id, state, last_failure_notice, failing_since, lists_failed
 `
 
 type UpsertMailFollowParams struct {
@@ -337,6 +387,7 @@ func (q *Queries) UpsertMailFollow(ctx context.Context, arg UpsertMailFollowPara
 		&i.State,
 		&i.LastFailureNotice,
 		&i.FailingSince,
+		&i.ListsFailed,
 	)
 	return i, err
 }

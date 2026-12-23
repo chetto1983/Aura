@@ -38,6 +38,7 @@ type follows interface {
 	MarkFailing(ctx context.Context, identityID, account string, now time.Time) error
 	ClearFailing(ctx context.Context, identityID, account string) error
 	ClaimOutageNotice(ctx context.Context, identityID, account string, now, dueBefore time.Time) (bool, error)
+	FailLists(ctx context.Context, identityID string, now, failingBefore, dueBefore time.Time) (bool, error)
 	Prune(ctx context.Context, identityID string, closedBefore time.Time) error
 }
 
@@ -94,16 +95,16 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 	return out, err
 }
 
-// sweep reads each account of the watched rows once. It changes nothing unless the accounts and the
-// person's addresses could be listed.
+// sweep reads each account of the watched rows once. Unless the accounts and the person's addresses
+// could be listed, it changes nothing but the outage's clock.
 func (w *Watch) sweep(ctx context.Context, identityID string, now time.Time, swept []Follow, t *told) error {
-	accounts, err := gofermail.Accounts(ctx, w.Mail)
-	if err != nil {
-		return err
-	}
-	own, err := ownAddresses(ctx, w.Mail, accounts)
-	if err != nil {
-		return err
+	accounts, own, err := w.lists(ctx)
+	switch {
+	// The run ending is not the mail's failure.
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case err != nil:
+		return w.unlisted(ctx, identityID, now, err, t)
 	}
 	if len(accounts) > 0 && len(own) == 0 {
 		return errNoOwnAddress
@@ -140,9 +141,35 @@ func (w *Watch) sweep(ctx context.Context, identityID string, now time.Time, swe
 	return errors.Join(failed...)
 }
 
+// lists is the person's accounts and addresses. A server that hangs is cut as an account's read is.
+func (w *Watch) lists(ctx context.Context) ([]gofermail.Account, map[string]bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, accountReadTimeout)
+	defer cancel()
+	accounts, err := gofermail.Accounts(ctx, w.Mail)
+	if err != nil {
+		return nil, nil, err
+	}
+	own, err := ownAddresses(ctx, w.Mail, accounts)
+	return accounts, own, err
+}
+
+// unlisted starts, or runs on in, the outage of every account, for the lists failed with cause. It is
+// one sentence, told when the first account is due for it and then at most every outageEvery. The run
+// fails with cause for as long as there is nothing to tell.
+func (w *Watch) unlisted(ctx context.Context, identityID string, now time.Time, cause error, t *told) error {
+	slog.Warn("mail follow-ups: the accounts could not be listed", "class", errorClass(cause))
+	t.unread = append(t.unread, "all")
+	tell, err := w.Store.FailLists(ctx, identityID, now, now.Add(-outageAfter), now.Add(-outageEvery))
+	if !tell {
+		return errors.Join(cause, err)
+	}
+	t.outages = append(t.outages, "Non riesco a leggere la posta: le mail seguite restano in attesa.")
+	return nil
+}
+
 var errAccountNotSyncing = errors.New("the account is not syncing")
 
-// errorClass is why an account was not read, in words that carry nothing of the mail's.
+// errorClass is why the mail was not read, in words that carry nothing of the mail's.
 func errorClass(err error) string {
 	switch {
 	case errors.Is(err, errAccountNotSyncing):
@@ -176,8 +203,15 @@ func (w *Watch) read(ctx context.Context, a gofermail.Account, now time.Time, ro
 
 // missing is an account the list of accounts lacks. Its open follow-ups run the outage's clock, and
 // are dropped once it has run for outageAfter: an answer short of an account for a moment drops
-// nothing. An expired one has nothing left to lose.
+// nothing. A clock that ran while no account could be listed starts again. An expired one has nothing
+// left to lose.
 func (w *Watch) missing(ctx context.Context, identityID string, now time.Time, rows []Follow, t *told) error {
+	if slices.ContainsFunc(rows, func(f Follow) bool { return f.ListsFailed }) {
+		if err := w.Store.ClearFailing(ctx, identityID, rows[0].Account); err != nil {
+			return err
+		}
+		return w.Store.MarkFailing(ctx, identityID, rows[0].Account, now)
+	}
 	if now.Sub(outageStart(rows, now)) < outageAfter {
 		return w.Store.MarkFailing(ctx, identityID, rows[0].Account, now)
 	}
@@ -192,11 +226,17 @@ func (w *Watch) missing(ctx context.Context, identityID string, now time.Time, r
 		moved, err := w.Store.Transition(ctx, identityID, f.ID, StateOpen, StateDropped, time.Time{}, time.Time{})
 		failed = append(failed, err)
 		if moved {
+			logDropped(f, "account gone")
 			t.removed++
 			t.items = append(t.items, item{line: fmt.Sprintf("«%s»: non la seguo più, il suo account di posta è stato rimosso.", subjectOf(f))})
 		}
 	}
 	return errors.Join(failed...)
+}
+
+// logDropped says why a follow-up was dropped, in words that carry nothing of the mail's.
+func logDropped(f Follow, reason string) {
+	slog.Info("mail follow-ups: dropped", "follow_id", f.ID, "account_id", f.Account, "reason", reason)
 }
 
 // outageStart is when the outage of rows' account began, now when it has none yet.

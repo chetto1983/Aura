@@ -12,7 +12,7 @@ import (
 	"github.com/chetto1983/aura/internal/db/sqlc"
 )
 
-// Store is the follow-ups in Postgres (migrations 0190 to 0192). Every call runs as the identity, so RLS
+// Store is the follow-ups in Postgres (migrations 0190 to 0193). Every call runs as the identity, so RLS
 // keeps one person's mail out of another's reach.
 type Store struct {
 	pool *pgxpool.Pool
@@ -156,6 +156,29 @@ func (s *Store) ClaimOutageNotice(ctx context.Context, identityID, account strin
 	return claimed > 0 && err == nil, err
 }
 
+// FailLists notes that no account could be listed at now, and reports whether the caller is the one to
+// tell it: an account has failed since failingBefore, and was not told of since dueBefore.
+func (s *Store) FailLists(ctx context.Context, identityID string, now, failingBefore, dueBefore time.Time) (bool, error) {
+	var claimed int64
+	err := s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
+		// Two sweeps, each waiting for the other's rows, would each see the notice still due.
+		if err := q.LockMailFollows(ctx, identityID); err != nil {
+			return err
+		}
+		if err := q.MarkMailFollowListsFailing(ctx, sqlc.MarkMailFollowListsFailingParams{
+			IdentityID: id, Now: optionalTime(now),
+		}); err != nil {
+			return err
+		}
+		var err error
+		claimed, err = q.ClaimMailFollowListsNotice(ctx, sqlc.ClaimMailFollowListsNoticeParams{
+			IdentityID: id, Now: optionalTime(now), FailingBefore: optionalTime(failingBefore), DueBefore: optionalTime(dueBefore),
+		})
+		return err
+	})
+	return claimed > 0 && err == nil, err
+}
+
 // MoveLine sets the line of a watched follow-up when it is older than behind.
 func (s *Store) MoveLine(ctx context.Context, identityID string, id int64, behind, line time.Time) error {
 	return s.tx(ctx, identityID, func(q *sqlc.Queries, identity pgtype.UUID) error {
@@ -183,7 +206,7 @@ func fromRow(r sqlc.AuraMailFollows) Follow {
 		ID: r.ID, Account: r.Account, ThreadID: r.ThreadID, AnchorID: r.AnchorID,
 		Counterpart: r.Counterpart, Subject: r.Subject, AnchorAt: r.AnchorAt.Time, LineAt: r.LineAt.Time,
 		Deadline: r.Deadline.Time, ChangedAt: r.ChangedAt.Time, State: State(r.State),
-		FailingSince: r.FailingSince.Time, FailureNotice: r.LastFailureNotice.Time,
+		FailingSince: r.FailingSince.Time, FailureNotice: r.LastFailureNotice.Time, ListsFailed: r.ListsFailed,
 	}
 	if r.OriginConversationID.Valid {
 		f.Origin = uuid.UUID(r.OriginConversationID.Bytes).String()

@@ -440,8 +440,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0190 adds the followed mail conversations and the mail_follow task kind.
 	// 0191 keeps when a followed account first failed to read.
 	// 0192 adds the undelivered state of a followed conversation.
-	if head != 192 {
-		t.Fatalf("MigrationHead=%d, want embedded head 192", head)
+	// 0193 keeps whether a followed account failed with the whole mail.
+	if head != 193 {
+		t.Fatalf("MigrationHead=%d, want embedded head 193", head)
 	}
 }
 

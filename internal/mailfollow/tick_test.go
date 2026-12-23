@@ -3,6 +3,7 @@ package mailfollow
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -331,14 +332,19 @@ func TestTickFailsWhenTheStoreDoesAndNothingIsToTell(t *testing.T) {
 	}
 }
 
+// Nothing but the outage's clock, that is: without it the person is never told.
 func TestTickChangesNothingWhenAccountsCannotBeListed(t *testing.T) {
 	for _, tool := range []string{"list_accounts", "list_identities"} {
 		behind := watched(1, "a1", "t-1", "s")
 		behind.LineAt = tickNow.Add(-20 * day)
-		w, store, mail := world(behind, watched(2, "gone", "t-2", "s"), longClosed())
+		rows := []Follow{behind, watched(2, "gone", "t-2", "s"), longClosed()}
+		w, store, mail := world(slices.Clone(rows)...)
 		mail.fail[tool] = errors.New("down")
 		out, err := w.Tick(context.Background(), tickOwner)
-		if err == nil || out.Notice != "" || store.writes != 0 || len(store.rows) != 3 {
+		for i := range rows[:2] {
+			rows[i].FailingSince, rows[i].ListsFailed = tickNow, true
+		}
+		if err == nil || out.Notice != "" || !slices.Equal(store.rows, rows) {
 			t.Errorf("%s: %+v, %v, rows %+v", tool, out, err, store.rows)
 		}
 	}

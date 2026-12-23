@@ -27,7 +27,7 @@ ON CONFLICT (identity_id, account, thread_id) DO UPDATE SET
     anchor_at = EXCLUDED.anchor_at, line_at = GREATEST(aura.mail_follows.line_at, EXCLUDED.line_at),
     deadline = EXCLUDED.deadline, state = 'open', changed_at = now(),
     origin_conversation_id = COALESCE(EXCLUDED.origin_conversation_id, aura.mail_follows.origin_conversation_id),
-    failing_since = NULL, last_failure_notice = EXCLUDED.last_failure_notice
+    failing_since = NULL, lists_failed = false, last_failure_notice = EXCLUDED.last_failure_notice
 RETURNING *;
 
 -- name: ListMailFollows :many
@@ -66,7 +66,7 @@ WHERE identity_id = @identity_id AND account = @account AND state = 'open';
 
 -- name: ClearMailFollowsFailing :exec
 -- A good read ends the outage. last_failure_notice stays: it is told once a day.
-UPDATE aura.mail_follows SET failing_since = NULL
+UPDATE aura.mail_follows SET failing_since = NULL, lists_failed = false
 WHERE identity_id = @identity_id AND account = @account AND failing_since IS NOT NULL;
 
 -- name: ClaimMailFollowOutageNotice :execrows
@@ -75,6 +75,23 @@ WHERE identity_id = @identity_id AND account = @account AND failing_since IS NOT
 UPDATE aura.mail_follows SET last_failure_notice = @now::timestamptz
 WHERE identity_id = @identity_id AND account = @account AND state = 'open'
   AND (last_failure_notice IS NULL OR last_failure_notice <= @due_before::timestamptz);
+
+-- name: MarkMailFollowListsFailing :exec
+-- The accounts could not be listed: every open follow-up's account fails, an outage already on keeps
+-- its start.
+UPDATE aura.mail_follows SET failing_since = COALESCE(failing_since, @now::timestamptz), lists_failed = true
+WHERE identity_id = @identity_id AND state = 'open';
+
+-- name: ClaimMailFollowListsNotice :execrows
+-- Claims the one sentence about the whole mail once an account has failed since failing_before and
+-- was not told of since due_before. It takes the day of every account, so none is told again today.
+UPDATE aura.mail_follows f SET last_failure_notice = @now::timestamptz
+WHERE f.identity_id = @identity_id AND f.state = 'open' AND EXISTS (
+    SELECT 1 FROM aura.mail_follows a
+    WHERE a.identity_id = @identity_id
+    GROUP BY a.account
+    HAVING min(a.failing_since) FILTER (WHERE a.state = 'open') <= @failing_before::timestamptz
+       AND COALESCE(max(a.last_failure_notice), '-infinity') <= @due_before::timestamptz);
 
 -- name: MoveMailFollowLine :exec
 -- Brings the line of a swept row forward when it fell behind, so a read stays a few days long.

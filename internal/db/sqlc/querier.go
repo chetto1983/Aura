@@ -86,6 +86,9 @@ type Querier interface {
 	// on the row's latest version, so two ticks racing claim it once between them: no row means it was
 	// already told, or the stretch is younger than the hour.
 	ClaimMailAlertFailingAlarm(ctx context.Context, arg ClaimMailAlertFailingAlarmParams) (ClaimMailAlertFailingAlarmRow, error)
+	// Claims the one sentence about the whole mail once an account has failed since failing_before and
+	// was not told of since due_before. It takes the day of every account, so none is told again today.
+	ClaimMailFollowListsNotice(ctx context.Context, arg ClaimMailFollowListsNoticeParams) (int64, error)
 	// Claims the account's outage sentence. A second tick re-checks the row it waited for and claims
 	// nothing.
 	ClaimMailFollowOutageNotice(ctx context.Context, arg ClaimMailFollowOutageNoticeParams) (int64, error)
@@ -731,6 +734,9 @@ type Querier interface {
 	// @cause, unless one is already running, which keeps its start and its cause. It creates the
 	// person's settings row with its defaults if they never chose.
 	MarkMailAlertFailing(ctx context.Context, arg MarkMailAlertFailingParams) error
+	// The accounts could not be listed: every open follow-up's account fails, an outage already on keeps
+	// its start.
+	MarkMailFollowListsFailing(ctx context.Context, arg MarkMailFollowListsFailingParams) error
 	// An account that could not be read: an outage already on keeps its start.
 	MarkMailFollowsFailing(ctx context.Context, arg MarkMailFollowsFailingParams) error
 	MarkMessageDraftOutcome(ctx context.Context, arg MarkMessageDraftOutcomeParams) (AuraMessageDrafts, error)

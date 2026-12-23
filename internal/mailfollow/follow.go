@@ -59,8 +59,10 @@ type Follow struct {
 	// last followed or State last changed.
 	AnchorAt, LineAt, Deadline, ChangedAt time.Time
 	// FailingSince is when the account first failed to read, zero while it reads; FailureNotice is
-	// when that was last told.
+	// when that was last told. ListsFailed is an outage in which not even the accounts could be
+	// listed, so it does not say how long an account has been missing.
 	FailingSince, FailureNotice time.Time
+	ListsFailed                 bool
 	// Origin is the conversation the person asked in, "" when there was none.
 	Origin string
 	State  State
