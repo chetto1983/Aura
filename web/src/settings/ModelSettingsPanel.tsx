@@ -86,7 +86,7 @@ function ttsVoiceCatalog(
 interface ModelSettingsPanelProps {
   readonly className?: string;
   /**
-   * Which runtime groups this panel renders and may write. The Settings rail mounts one group
+   * Which runtime groups this panel renders and may write. The settings mount one group
    * per pane, so each pane is one form with one save button; the first-run route step mounts
    * the routing group.
    */

@@ -5,14 +5,12 @@ import {
   useQueryClient,
   type UseMutationResult,
 } from '@tanstack/react-query';
-import { BellOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { SettingsCard, SwitchRow } from '../SettingsRows';
 import { fetchQuietHours, setQuietHours, type QuietHoursWindow } from './quietHoursApi';
-import { Spinner } from '@/components/Spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 
 // QuietHoursSection is the person's «Non disturbare»: the hours when Aura keeps a notice aside and
 // sends it when they end (internal/cron/quiet_hours.go). The switch is the state, so turning it on
@@ -26,7 +24,6 @@ type SaveQuietHours = UseMutationResult<QuietHoursWindow, Error, QuietHoursWindo
 
 export function QuietHoursSection() {
   const { t } = useTranslation();
-  const headingId = useId();
   const queryClient = useQueryClient();
   const status = useQuery({ queryKey: QUIET_HOURS_KEY, queryFn: fetchQuietHours, retry: false });
   const save = useMutation({
@@ -38,85 +35,60 @@ export function QuietHoursSection() {
 
   if (status.isError) {
     return (
-      <section aria-labelledby={headingId} className="flex max-w-3xl flex-col gap-3">
-        <Heading id={headingId} />
-        <p role="alert" className="text-[13px] text-danger">
+      <SettingsCard title={t('settings.notifications.when')}>
+        <p role="alert" className="px-4 py-3 text-[0.9rem] text-danger">
           {t('settings.quietHours.unread')}
         </p>
-      </section>
+      </SettingsCard>
     );
   }
   const stored = status.data;
   if (stored === undefined || stored === null) return null;
 
   return (
-    <section aria-labelledby={headingId} className="flex max-w-3xl flex-col gap-3">
+    <SettingsCard title={t('settings.notifications.when')}>
       {/* Keyed by the stored window, so the times start again from what was saved. */}
-      <QuietHoursForm
+      <QuietHoursRows
         key={`${stored.start ?? ''}-${stored.end ?? ''}`}
-        headingId={headingId}
         stored={stored}
         save={save}
       />
-    </section>
+    </SettingsCard>
   );
 }
 
-function Heading({ id }: { readonly id: string }) {
-  const { t } = useTranslation();
-  return (
-    <h2 id={id} className="flex items-center gap-2 text-[20px] font-semibold text-text">
-      <BellOff aria-hidden="true" className="size-5 text-accent-text" />
-      {t('settings.quietHours.heading')}
-    </h2>
-  );
-}
-
-function QuietHoursForm({
-  headingId,
+function QuietHoursRows({
   stored,
   save,
 }: {
-  readonly headingId: string;
   readonly stored: QuietHoursWindow;
   readonly save: SaveQuietHours;
 }) {
   const { t } = useTranslation();
-  const pitchId = useId();
   const fromId = useId();
   const toId = useId();
   const sameId = useId();
   const [start, setStart] = useState(stored.start ?? NIGHT.start);
   const [end, setEnd] = useState(stored.end ?? NIGHT.end);
   const on = stored.start !== undefined;
-  const checked = save.isPending ? save.variables.start !== undefined : on;
   const same = start === end;
   const changed = start !== stored.start || end !== stored.end;
 
   return (
     <>
-      <div className="flex min-h-11 items-center justify-between gap-3">
-        <Heading id={headingId} />
-        <span className="flex shrink-0 items-center gap-2">
-          {save.isPending ? <Spinner /> : null}
-          <Switch
-            aria-labelledby={headingId}
-            aria-describedby={pitchId}
-            checked={checked}
-            disabled={save.isPending}
-            onCheckedChange={(next) => {
-              save.mutate(next ? { start, end } : {});
-            }}
-            className="data-[state=checked]:bg-info"
-          />
-        </span>
-      </div>
-      <p id={pitchId} className="text-[15px] leading-relaxed text-text-muted">
-        {t('settings.quietHours.pitch')}
-      </p>
+      <SwitchRow
+        label={t('settings.quietHours.heading')}
+        hint={t('settings.quietHours.pitch')}
+        checked={save.isPending ? save.variables.start !== undefined : on}
+        busy={save.isPending}
+        error={save.isError ? t('settings.quietHours.error') : undefined}
+        onChange={(next) => {
+          save.mutate(next ? { start, end } : {});
+        }}
+      />
       {on ? (
         <form
-          className="flex flex-wrap items-end gap-3"
+          className="grid grid-cols-2 items-end gap-3 px-4 py-3"
           onSubmit={(event) => {
             event.preventDefault();
             save.mutate({ start, end });
@@ -138,24 +110,20 @@ function QuietHoursForm({
             sameId={sameId}
             onChange={setEnd}
           />
+          {same ? (
+            <p id={sameId} className="col-span-2 text-[0.9rem] text-danger">
+              {t('settings.quietHours.same')}
+            </p>
+          ) : null}
           <Button
             type="submit"
             disabled={save.isPending || same || !changed}
             aria-busy={save.isPending || undefined}
+            className="col-span-2 justify-self-end"
           >
             {t('settings.quietHours.save')}
           </Button>
         </form>
-      ) : null}
-      {on && same ? (
-        <p id={sameId} className="text-[13px] text-danger">
-          {t('settings.quietHours.same')}
-        </p>
-      ) : null}
-      {save.isError ? (
-        <p role="alert" className="text-[13px] text-danger">
-          {t('settings.quietHours.error')}
-        </p>
       ) : null}
     </>
   );
@@ -177,14 +145,16 @@ function TimeField({
   readonly onChange: (next: string) => void;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <Label htmlFor={id} className="text-[0.9rem] font-medium">
+        {label}
+      </Label>
       <Input
         id={id}
         type="time"
         required
         value={value}
-        className="w-36 text-[15px] tabular-nums"
+        className="min-h-[44px] w-full min-w-0 text-[1.0325rem] tabular-nums"
         aria-invalid={same || undefined}
         aria-describedby={same ? sameId : undefined}
         onChange={(event) => {

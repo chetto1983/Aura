@@ -1,26 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../../i18n/i18n';
+import { MailSettingsSection } from '../MailSettingsSection';
 
 // MailSettingsSection: the identity's «Posta e calendario» pane in Settings. Accounts live in
-// Posta, so the pane links there; it carries the important-mail alerts, and, for an admin only,
-// the provider OAuth apps every Google or Microsoft sign-in in Posta rides on.
-
-// The alerts' own pane has its own tests; here it is a marker, so its fetch is not this pane's.
-vi.mock('../MailAlertSection', () => ({
-  MailAlertSection: () => <div data-testid="mail-alert-section" />,
-}));
-
-const { MailSettingsSection } = await import('../MailSettingsSection');
+// Posta, so the pane links there; it leads to the important-mail alerts, and holds, for an admin
+// only, the provider OAuth apps every Google or Microsoft sign-in in Posta rides on.
 
 let requested: string[] = [];
+const openAlerts = vi.fn();
 
 function renderSection(isAdmin: boolean) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <MailSettingsSection isAdmin={isAdmin} />
+      <MailSettingsSection isAdmin={isAdmin} onOpenAlerts={openAlerts} />
     </QueryClientProvider>,
   );
 }
@@ -42,10 +37,11 @@ describe('MailSettingsSection', () => {
     await i18n.changeLanguage('en');
   });
 
-  it('heads the pane, carries the alerts and links to the accounts in Posta', () => {
+  it('heads the pane, leads to the alerts and links to the accounts in Posta', () => {
     renderSection(false);
     expect(screen.getByRole('heading', { name: 'Posta e calendario' })).toBeTruthy();
-    expect(screen.getByTestId('mail-alert-section')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Quali mail contano' }));
+    expect(openAlerts).toHaveBeenCalledOnce();
     const link = screen.getByRole('link', { name: 'Gestisci gli account in Posta' });
     expect(link.getAttribute('href')).toBe('/MailClient/settings/accounts');
   });

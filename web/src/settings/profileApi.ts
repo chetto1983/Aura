@@ -12,6 +12,10 @@
 // the agent then asks, as it always did.
 export type DefaultNotify = '' | 'none' | 'stdout' | 'telegram' | 'whatsapp';
 
+export function routeLabelKey(route: DefaultNotify): string {
+  return `profile.defaultNotify.${route === '' ? 'unset' : route}`;
+}
+
 export interface ProfileDoc {
   readonly name: string;
   readonly role: string;

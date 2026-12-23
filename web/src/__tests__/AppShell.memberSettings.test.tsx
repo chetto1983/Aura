@@ -131,9 +131,10 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
     await waitFor(() => {
       expect(router.state.location.search).toBe('');
     });
-    expect(await screen.findByRole('textbox', { name: 'Alert me for…' })).toBeTruthy();
     expect(screen.queryByText(/Provider OAuth apps/)).toBeNull();
     expect(paths).not.toContain('/api/mail/provider-apps');
+    fireEvent.click(screen.getByRole('button', { name: 'Which mail matters' }));
+    expect(await screen.findByRole('textbox', { name: 'Alert me for…' })).toBeTruthy();
   });
 
   it('lands a member who follows a link to an admin page on their notifications', async () => {

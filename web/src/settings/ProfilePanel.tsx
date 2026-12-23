@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Save, Sparkles, UserRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '../components/Spinner';
@@ -8,14 +9,13 @@ import {
   formatList,
   parseList,
   saveProfile,
-  type DefaultNotify,
   type ProfileDoc,
 } from './profileApi';
+import { PROFILE_KEY } from './useProfile';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { setAnimate, useAnimateAura } from '@/theme/animate';
@@ -31,8 +31,7 @@ import { setAnimate, useAnimateAura } from '@/theme/animate';
 // The lists are one comma-separated line each. Seven list editors would bury the four fields
 // that carry most of the meaning, and every entry here is a short phrase.
 //
-// It is the first pane of every identity's Settings rail: every operator has a profile, only an
-// admin has runtime settings.
+// The channel for reminders is a field of the same document, chosen in Notifications.
 
 // The IANA zone list is ~400 entries and never changes — built once, and backing a <datalist>
 // so the field autocompletes while still accepting anything the server will take.
@@ -69,16 +68,6 @@ const LIST_FIELDS: readonly ListField[] = [
   'people',
 ];
 
-// The order the operator reads them in: "ask" first, then the channels that reach them, then
-// the two that reach no one.
-const DEFAULT_NOTIFY_ROUTES: readonly DefaultNotify[] = [
-  '',
-  'telegram',
-  'whatsapp',
-  'stdout',
-  'none',
-];
-
 type ListDrafts = Record<ListField, string>;
 
 // What the operator is typing in each list, verbatim. Rendering the parsed list back on every
@@ -98,6 +87,7 @@ function listDrafts(profile: ProfileDoc): ListDrafts {
 
 export function ProfilePanel() {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const headingId = useId();
   const timezoneListId = useId();
   const [profile, setProfile] = useState<ProfileDoc>(emptyProfile);
@@ -159,7 +149,9 @@ export function ProfilePanel() {
     try {
       // The server's normalized answer wins: it trims and drops blanks, so echoing it back
       // into the form shows what was actually stored rather than what was typed.
-      adopt(await saveProfile(profile));
+      const kept = await saveProfile(profile);
+      adopt(kept);
+      queryClient.setQueryData<ProfileDoc>(PROFILE_KEY, kept);
       setSaved(true);
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : String(err));
@@ -241,13 +233,6 @@ export function ProfilePanel() {
         value={profile.customInstructions}
         onChange={(next) => {
           update({ customInstructions: next });
-        }}
-      />
-
-      <ProfileDefaultNotify
-        value={profile.defaultNotify}
-        onChange={(next) => {
-          update({ defaultNotify: next });
         }}
       />
 
@@ -389,38 +374,6 @@ function ProfileTextArea({
       />
       <p id={hintId} className="text-[13px] leading-relaxed text-text-muted">
         {hint}
-      </p>
-    </div>
-  );
-}
-
-function ProfileDefaultNotify({
-  value,
-  onChange,
-}: {
-  readonly value: DefaultNotify;
-  readonly onChange: (next: DefaultNotify) => void;
-}) {
-  const { t } = useTranslation();
-  const id = useId();
-  const hintId = `${id}-hint`;
-  return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{t('profile.fields.defaultNotify')}</Label>
-      <Select
-        id={id}
-        value={value}
-        aria-describedby={hintId}
-        options={DEFAULT_NOTIFY_ROUTES.map((route) => ({
-          value: route,
-          label: t(`profile.defaultNotify.${route === '' ? 'unset' : route}`),
-        }))}
-        onValueChange={(next) => {
-          onChange(next as DefaultNotify);
-        }}
-      />
-      <p id={hintId} className="text-[13px] leading-relaxed text-text-muted">
-        {t('profile.hints.defaultNotify')}
       </p>
     </div>
   );

@@ -1,0 +1,66 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { patchProfile, routeLabelKey, type DefaultNotify, type ProfileDoc } from '../profileApi';
+import { ActionRow, ChoiceRows, SettingsCard } from '../SettingsRows';
+import { PROFILE_KEY, useProfile } from '../useProfile';
+import { Button } from '@/components/ui/button';
+
+// Where reminders and scheduled results go when a request names no channel. A choice is kept at
+// once, in the person's profile.
+
+// The order a person reads them in: "ask" first, then the channels that reach them, then the two
+// that reach no one.
+const ROUTES: readonly DefaultNotify[] = ['', 'telegram', 'whatsapp', 'stdout', 'none'];
+
+export function RemindersPage() {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const profile = useProfile();
+  const save = useMutation({
+    mutationFn: (defaultNotify: DefaultNotify) => patchProfile({ defaultNotify }),
+    // One at a time, in the order they were chosen: each write is a read and a save.
+    scope: { id: 'profile' },
+    onSuccess: (kept) => {
+      queryClient.setQueryData<ProfileDoc>(PROFILE_KEY, kept);
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey: PROFILE_KEY }),
+  });
+
+  if (profile.data === undefined) {
+    if (!profile.isError) return null;
+    return (
+      <SettingsCard>
+        <div role="alert">
+          <ActionRow label={t('profile.error')}>
+            <Button variant="outline" onClick={() => void profile.refetch()}>
+              {t('settings.actions.retry')}
+            </Button>
+          </ActionRow>
+        </div>
+      </SettingsCard>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <SettingsCard>
+        <ChoiceRows
+          label={t('settings.pages.reminders')}
+          value={save.isPending ? save.variables : profile.data.defaultNotify}
+          options={ROUTES.map((route) => ({ value: route, label: t(routeLabelKey(route)) }))}
+          onChange={(route) => {
+            // What a read that is still running finds is older than the choice.
+            void queryClient.cancelQueries({ queryKey: PROFILE_KEY });
+            save.mutate(route);
+          }}
+        />
+      </SettingsCard>
+      {save.isError ? (
+        <p role="alert" className="px-3 text-[0.9rem] text-danger">
+          {t('settings.notifications.error')}
+        </p>
+      ) : null}
+      <p className="px-3 text-[0.9rem] text-text-faint">{t('profile.hints.defaultNotify')}</p>
+    </div>
+  );
+}

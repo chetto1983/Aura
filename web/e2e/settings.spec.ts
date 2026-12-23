@@ -1,0 +1,161 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { gotoAuthenticated } from './auth';
+import { openPage } from './support/openPage';
+
+// The settings over the real shell, router and history: one list, one page per topic. The person's
+// own settings are fixtures, so nothing here is written to the stack.
+
+const PHONE = { width: 360, height: 726 };
+
+async function installSettings(page: Page) {
+  const answers: [string, unknown][] = [
+    ['push/key', { publicKey: 'BKey' }],
+    ['mail-alert', { enabled: true, sentence: 'clienti', memory: false, documents: true }],
+    ['quiet-hours', { start: '22:00', end: '07:00' }],
+  ];
+  for (const [path, json] of answers) {
+    await page.route(`**/api/${path}`, (route) => route.fulfill({ json }));
+  }
+  // Allowed but not subscribed: the switch is there, and off.
+  await page.context().grantPermissions(['notifications']);
+}
+
+const list = (page: Page) => page.getByRole('navigation', { name: 'Settings', exact: true });
+const row = (page: Page, name: string) => list(page).getByRole('button', { name, exact: true });
+const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
+const deviceSwitch = (page: Page) =>
+  page.getByRole('switch', { name: 'Notifications on this device' });
+const historyLength = (page: Page) => page.evaluate(() => window.history.length);
+
+async function expectNoSidewaysScroll(page: Page, where: string) {
+  const overflow = await page.evaluate(() => {
+    const wide = [...document.querySelectorAll('.aura-shell, .aura-shell *')].filter(
+      (element) =>
+        element.scrollWidth > element.clientWidth + 1 &&
+        ['auto', 'scroll'].includes(getComputedStyle(element).overflowX),
+    );
+    const past = [...document.querySelectorAll('.shell-main button, .shell-main label')].filter(
+      (element) => element.getBoundingClientRect().right > window.innerWidth + 1,
+    );
+    return {
+      page: document.documentElement.scrollWidth - window.innerWidth,
+      inside: [...wide, ...past].map((element) => element.outerHTML.slice(0, 120)),
+    };
+  });
+  expect(overflow.page, where).toBeLessThanOrEqual(0);
+  expect(overflow.inside, where).toEqual([]);
+}
+
+test.describe('on a phone', () => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile-chrome', 'the phone’s layout');
+    await page.setViewportSize(PHONE);
+    await installSettings(page);
+  });
+
+  test('reaches the notifications’ switch in four taps, without a scroll', async ({ page }) => {
+    await gotoAuthenticated(page, '/');
+    let taps = 0;
+    const tap = async (target: Locator) => {
+      await target.tap();
+      taps += 1;
+    };
+
+    await tap(page.getByRole('button', { name: /^(Open navigation|Menu)/ }).first());
+    const drawer = page.getByRole('dialog', { name: 'Aura' });
+    await expect(drawer).toBeVisible();
+    // The phone frame keeps Settings one step further, in the drawer's More.
+    const more = drawer.getByRole('button', { name: 'More', exact: true });
+    if (await more.isVisible()) await tap(more);
+    await tap(
+      page.getByRole('dialog').getByRole('button', { name: 'Settings', exact: true }).last(),
+    );
+    await tap(row(page, 'Notifications'));
+
+    await expect(deviceSwitch(page)).toBeInViewport({ ratio: 1 });
+    expect(taps).toBeLessThanOrEqual(4);
+  });
+
+  test('Back returns to the list where it was, then to the chat', async ({ page }) => {
+    await gotoAuthenticated(page, '/');
+    const shell = page.locator('.aura-shell');
+    await expect(shell).toHaveAttribute('data-surface', 'chat', { timeout: 15_000 });
+    await openPage(page, 'Settings');
+    await row(page, 'Shared links').tap();
+    await expect(title(page, 'Shared links')).toBeFocused();
+    await expect(list(page)).toHaveCount(0);
+
+    await page.goBack();
+    await expect(row(page, 'Shared links')).toBeFocused();
+    await page.goBack();
+    await expect(shell).toHaveAttribute('data-surface', 'chat');
+  });
+
+  test('a link opens its page over the list, and a reload keeps the place', async ({ page }) => {
+    await gotoAuthenticated(page, '/?settings=reminders');
+    await expect(title(page, 'Reminders and results')).toBeAttached({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/$/);
+    await page.reload();
+    await expect(title(page, 'Reminders and results')).toBeAttached({ timeout: 15_000 });
+    await page.goBack();
+    await expect(title(page, 'Notifications')).toBeAttached();
+    await page.goBack();
+    await expect(list(page)).toBeVisible();
+  });
+
+  test('nothing is cut at 320 px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await gotoAuthenticated(page, '/');
+    await openPage(page, 'Settings');
+    await expect(row(page, 'Notifications')).toBeVisible({ timeout: 15_000 });
+    await expectNoSidewaysScroll(page, 'the list');
+
+    await row(page, 'Notifications').tap();
+    await expect(deviceSwitch(page)).toBeVisible();
+    await expect(page.getByLabel('From')).toBeVisible();
+    await expectNoSidewaysScroll(page, 'Notifications');
+
+    for (const [name, control] of [
+      ['Which mail matters', page.getByRole('textbox', { name: 'Alert me for…' })],
+      ['Reminders and results', page.getByRole('radio', { name: 'Telegram' })],
+    ] as const) {
+      await page.getByRole('button', { name }).tap();
+      await expect(control).toBeAttached();
+      await expectNoSidewaysScroll(page, name);
+      await page.goBack();
+      await expect(deviceSwitch(page)).toBeVisible();
+    }
+  });
+});
+
+test('a desktop keeps the list beside the page, one entry per topic', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'chrome', 'the desktop’s layout');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await installSettings(page);
+  await gotoAuthenticated(page, '/');
+  await openPage(page, 'Settings');
+  await expect(title(page, 'Notifications')).toBeVisible({ timeout: 15_000 });
+  await expect(row(page, 'Notifications')).toHaveAttribute('aria-current', 'page');
+
+  const before = await historyLength(page);
+  await row(page, 'Your profile').click();
+  await expect(row(page, 'Your profile')).toHaveAttribute('aria-current', 'page');
+  await row(page, "Aura's permissions").click();
+  await expect(title(page, "Aura's permissions")).toBeVisible();
+  // Chosen again in the header, the settings stay where they are.
+  await openPage(page, 'Settings');
+  await expect(title(page, "Aura's permissions")).toBeVisible();
+  expect(await historyLength(page)).toBe(before + 2);
+
+  const [column, shown] = [
+    await list(page).boundingBox(),
+    await title(page, "Aura's permissions").boundingBox(),
+  ];
+  expect((column?.x ?? 0) + (column?.width ?? 0)).toBeLessThanOrEqual(shown?.x ?? 0);
+  await page.goBack();
+  await expect(row(page, 'Your profile')).toHaveAttribute('aria-current', 'page');
+  await page.goBack();
+  await expect(title(page, 'Notifications')).toBeVisible();
+});

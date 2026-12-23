@@ -1,4 +1,4 @@
-// The Profile panel's default-channel options, keyed by route; `unset` is the empty value.
+// The channels of the reminders and the results (RemindersPage), keyed by route; `unset` is the empty value.
 export const profileDefaultNotifyEn = {
   unset: 'Ask me every time',
   telegram: 'Telegram',

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
-import { chooseOption, optionNames, shownOption } from '../../test/chooseOption';
 import { ProfilePanel } from '../ProfilePanel';
 import type { ProfileDoc } from '../profileApi';
+import { PROFILE_KEY } from '../useProfile';
 
 // What matters here is the one thing onboarding could never do: change an answer, and remove
 // one. Everything the panel writes rides the agent's always-block on every turn, so a veto
@@ -51,11 +52,21 @@ function stubProfileFetch(initial: ProfileDoc | { readonly status: number }) {
   return put;
 }
 
-// sentProfile reads the body of a PUT, the first by default. The index access is guarded here
-// once rather than asserted at every call site.
-function sentProfile(put: ReturnType<typeof vi.fn>, index = 0): ProfileDoc {
-  const call = put.mock.calls[index];
-  if (call === undefined) throw new Error(`PUT ${String(index)} was not sent`);
+function drawPanel() {
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <ProfilePanel />
+    </QueryClientProvider>,
+  );
+  return client;
+}
+
+// sentProfile reads the body of the first PUT. The index access is guarded here once rather than
+// asserted at every call site.
+function sentProfile(put: ReturnType<typeof vi.fn>): ProfileDoc {
+  const call = put.mock.calls[0];
+  if (call === undefined) throw new Error('no PUT was sent');
   return call[0] as ProfileDoc;
 }
 
@@ -66,7 +77,7 @@ describe('ProfilePanel', () => {
 
   it('renders the stored profile so it can be revised', async () => {
     stubProfileFetch(storedProfile());
-    render(<ProfilePanel />);
+    drawPanel();
 
     expect(await screen.findByDisplayValue('Ada')).toBeTruthy();
     expect(screen.getByDisplayValue('Europe/Rome')).toBeTruthy();
@@ -77,7 +88,7 @@ describe('ProfilePanel', () => {
 
   it('lets the operator stop the Aura animations at once, without saving the profile', async () => {
     stubProfileFetch(storedProfile());
-    render(<ProfilePanel />);
+    drawPanel();
 
     const animate = await screen.findByRole('switch', { name: 'Animate Aura' });
     expect(animate.getAttribute('aria-checked')).toBe('true');
@@ -89,7 +100,7 @@ describe('ProfilePanel', () => {
 
   it('sends a cleared field as empty, so an answer can actually be removed', async () => {
     const put = stubProfileFetch(storedProfile());
-    render(<ProfilePanel />);
+    drawPanel();
 
     const company = await screen.findByDisplayValue('Aura');
     fireEvent.change(company, { target: { value: '' } });
@@ -110,7 +121,7 @@ describe('ProfilePanel', () => {
 
   it('splits a comma-separated list and drops the blanks', async () => {
     const put = stubProfileFetch(storedProfile());
-    render(<ProfilePanel />);
+    drawPanel();
 
     const expertise = await screen.findByDisplayValue('Go, Postgres');
     fireEvent.change(expertise, { target: { value: 'Go, , ArcadeDB ,' } });
@@ -139,7 +150,7 @@ describe('ProfilePanel', () => {
     'keeps a typed comma in $field so a second entry can follow',
     async ({ field, stored, typed, want }) => {
       const put = stubProfileFetch(storedProfile());
-      render(<ProfilePanel />);
+      drawPanel();
 
       const input = await screen.findByDisplayValue(stored);
       // One change event per keystroke: the moment the comma lands the list has an empty
@@ -157,47 +168,30 @@ describe('ProfilePanel', () => {
     },
   );
 
-  it('saves the default channel, and "Ask me every time" as empty', async () => {
+  // The channel is chosen in Notifications (RemindersPage), which has the cases it had here.
+  it('leaves the channel of the reminders as it is', async () => {
     const put = stubProfileFetch(storedProfile());
-    render(<ProfilePanel />);
-    const label = 'Channel for reminders and scheduled results';
-
+    drawPanel();
     await screen.findByDisplayValue('Ada');
-    expect(shownOption(label)).toBe('Telegram');
-
-    await chooseOption(label, 'Ask me every time');
+    expect(screen.queryByRole('combobox', { name: /reminders/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
     await waitFor(() => {
-      expect(put).toHaveBeenCalledTimes(1);
+      expect(sentProfile(put).defaultNotify).toBe('telegram');
     });
-    expect(sentProfile(put).defaultNotify).toBe('');
-
-    await chooseOption(label, 'WhatsApp');
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
-    await waitFor(() => {
-      expect(put).toHaveBeenCalledTimes(2);
-    });
-    expect(sentProfile(put, 1).defaultNotify).toBe('whatsapp');
   });
 
-  // No Email: a mail later is the mail tool's send_at (plan 2026-12-14, decision 15).
-  it('offers no email default channel', async () => {
+  it('gives the saved name to who shows it', async () => {
     stubProfileFetch(storedProfile());
-    render(<ProfilePanel />);
-
-    await screen.findByDisplayValue('Ada');
-    expect(await optionNames('Channel for reminders and scheduled results')).toEqual([
-      'Ask me every time',
-      'Telegram',
-      'WhatsApp',
-      'The conversation it was scheduled from',
-      'No notification',
-    ]);
+    const client = drawPanel();
+    fireEvent.change(await screen.findByDisplayValue('Ada'), { target: { value: 'Bea' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    await screen.findByText('Profile saved.');
+    expect(client.getQueryData(PROFILE_KEY)).toMatchObject({ name: 'Bea' });
   });
 
   it('offers a retry when the profile cannot be loaded', async () => {
     stubProfileFetch({ status: 502 });
-    render(<ProfilePanel />);
+    drawPanel();
 
     expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy();
   });
@@ -214,7 +208,7 @@ describe('ProfilePanel', () => {
         return Promise.resolve(new Response(JSON.stringify(storedProfile()), { status: 200 }));
       }),
     );
-    render(<ProfilePanel />);
+    drawPanel();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Save profile' }));
 

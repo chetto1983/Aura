@@ -26,7 +26,6 @@ export const profileEn = {
       people: 'People',
       customInstructions: 'Custom instructions',
       vetoes: 'Never do',
-      defaultNotify: 'Channel for reminders and scheduled results',
     },
     hints: {
       list: 'Comma-separated.',
@@ -72,7 +71,6 @@ export const profileIt = {
       people: 'Persone',
       customInstructions: 'Istruzioni personali',
       vetoes: 'Non fare mai',
-      defaultNotify: 'Canale per promemoria e risultati pianificati',
     },
     hints: {
       list: 'Separati da virgola.',

@@ -1,4 +1,4 @@
-// The notifications on this device, on the Profile pane (DeviceNotificationsSection) and in the
+// The notifications on this device, in the settings (DeviceNotificationsSection) and in the
 // chat's offer (NotifyOffer). Each state that has no switch has the one sentence that says what
 // to do.
 

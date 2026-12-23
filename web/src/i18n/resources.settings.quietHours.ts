@@ -1,4 +1,4 @@
-// The person's «Non disturbare» on the Profile pane (QuietHoursSection): the hours when a notice
+// The person's «Non disturbare» in the settings (QuietHoursSection): the hours when a notice
 // waits for the window's end. An urgent or destructive one still goes out at once.
 
 export const quietHoursEn = {

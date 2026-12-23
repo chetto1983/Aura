@@ -72,6 +72,42 @@ describe('DeviceNotificationsSection', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('says that it is off in a box, whose button turns it on inside the press', async () => {
+    let answer: (support: PushSupport) => void = () => undefined;
+    vi.mocked(readPushSupport).mockResolvedValue('ready');
+    vi.mocked(turnOnPush).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    draw();
+    expect(await screen.findByText('Aura non può avvisarti quando è chiusa.')).toBeInTheDocument();
+    const accept = screen.getByRole('button', { name: 'Attiva' });
+    const asked = vi.mocked(fetch).mock.calls.length;
+    fireEvent.click(accept);
+    // Only promises already settled stand between the press and the question: no request, no timer.
+    await act(async () => {
+      for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+    });
+    expect(turnOnPush).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledTimes(asked);
+    await waitFor(() => {
+      expect(accept).toBeDisabled();
+    });
+    expect(await toggle()).toBeDisabled();
+
+    act(() => {
+      answer('on');
+    });
+    await waitFor(async () => {
+      expect(await toggle()).toBeChecked();
+    });
+    expect(screen.queryByRole('button', { name: 'Attiva' })).toBeNull();
+    expect(screen.queryByText('Aura non può avvisarti quando è chiusa.')).toBeNull();
+    // The button is gone: the focus goes to what it turned on.
+    expect(await toggle()).toHaveFocus();
+  });
+
   it('is off, and not to be pressed, until the browser and the server said yes', async () => {
     let answer: (support: PushSupport) => void = () => undefined;
     vi.mocked(readPushSupport).mockResolvedValue('ready');

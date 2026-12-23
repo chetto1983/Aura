@@ -1,10 +1,12 @@
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../../i18n/i18n';
-import { MailAlertSection } from '../MailAlertSection';
+import { ImportantMailRows, MailAlertsPage } from '../MailAlertsPage';
 
-// The server is fetch itself: what the section reads and what it sends are the wire's own words.
+// The switch on Notifications and the page it opens. The server is fetch itself: what they read
+// and what they send are the wire's own words.
 
 interface Answer {
   readonly status: number;
@@ -14,6 +16,9 @@ interface Answer {
 const OFF = { enabled: false, sentence: '', memory: false, documents: false };
 const MEASURED =
   'Avvisami per le mail di clienti, colleghi e persone con cui sto trattando qualcosa, e per scadenze o problemi che richiedono una mia azione.';
+const MAIL = { name: 'Important mail' };
+const MEMORY = { name: 'Add what Aura remembers about the sender' };
+const DOCUMENTS = { name: 'Add your documents' };
 
 // A PUT answers as the server does: the status after the change, from what it kept.
 function serve(read: Answer, write?: Answer) {
@@ -40,60 +45,110 @@ function serve(read: Answer, write?: Answer) {
   return { sent };
 }
 
-function draw() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <MailAlertSection />
-    </QueryClientProvider>,
+/** Reads `OFF`, and keeps the save until it is released. */
+function holdTheSave() {
+  let release: (answer: Response) => void = () => undefined;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((_url: string, init?: RequestInit) =>
+      init?.method === 'PUT'
+        ? new Promise<Response>((resolve) => {
+            release = resolve;
+          })
+        : Promise.resolve(new Response(JSON.stringify(OFF), { status: 200 })),
+    ),
   );
+  return (body: unknown) => {
+    release(new Response(JSON.stringify(body), { status: 200 }));
+  };
 }
+
+function draw(shown: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{shown}</QueryClientProvider>);
+}
+const drawRows = (open = vi.fn()) => draw(<ImportantMailRows onOpen={open} />);
+const drawPage = () => draw(<MailAlertsPage />);
 
 function reachable(element: HTMLElement) {
   element.focus();
   expect(document.activeElement).toBe(element);
 }
 
-describe('MailAlertSection', () => {
-  afterEach(async () => {
-    vi.unstubAllGlobals();
-    await i18n.changeLanguage('en');
-  });
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  await i18n.changeLanguage('en');
+});
 
+describe('ImportantMailRows', () => {
   it('is off until the person turns it on, and the switch reads and writes enabled', async () => {
     const { sent } = serve({ status: 200, body: OFF });
-    draw();
-    const toggle = await screen.findByRole('switch', { name: 'Alert me about important mail' });
+    drawRows();
+    const toggle = await screen.findByRole('switch', MAIL);
     expect(toggle).not.toBeChecked();
     fireEvent.click(toggle);
     await waitFor(() => {
-      expect(screen.getByRole('switch', { name: 'Alert me about important mail' })).toBeChecked();
+      expect(screen.getByRole('switch', MAIL)).toBeChecked();
     });
     expect(sent).toEqual([{ enabled: true }]);
-    fireEvent.click(screen.getByRole('switch', { name: 'Alert me about important mail' }));
+    fireEvent.click(screen.getByRole('switch', MAIL));
     await waitFor(() => {
       expect(sent).toEqual([{ enabled: true }, { enabled: false }]);
     });
     await waitFor(() => {
-      expect(
-        screen.getByRole('switch', { name: 'Alert me about important mail' }),
-      ).not.toBeChecked();
+      expect(screen.getByRole('switch', MAIL)).not.toBeChecked();
     });
   });
 
   it('says under the switch what is sent, and to which route', async () => {
     serve({ status: 200, body: OFF });
-    draw();
-    const toggle = await screen.findByRole('switch', { name: 'Alert me about important mail' });
+    drawRows();
+    const toggle = await screen.findByRole('switch', MAIL);
     const consent = screen.getByText(/sender, the subject and the first 600 characters/);
     expect(consent).toHaveTextContent("decision model's route");
     expect(toggle).toHaveAccessibleDescription(consent.textContent ?? '');
   });
 
+  it('leads to which mail matters only while it is on', async () => {
+    const open = vi.fn();
+    serve({ status: 200, body: OFF });
+    drawRows(open);
+    const toggle = await screen.findByRole('switch', MAIL);
+    expect(screen.queryByRole('button')).toBeNull();
+    fireEvent.click(toggle);
+    fireEvent.click(await screen.findByRole('button', { name: 'Which mail matters' }));
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the switch where it was and says so when a save fails', async () => {
+    serve({ status: 200, body: OFF }, { status: 500, body: { error: 'mail_alert_failed' } });
+    drawRows();
+    fireEvent.click(await screen.findByRole('switch', MAIL));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
+    expect(screen.getByRole('switch', MAIL)).not.toBeChecked();
+  });
+
+  it('holds the switch while its save is in flight', async () => {
+    const release = holdTheSave();
+    drawRows();
+    const toggle = await screen.findByRole('switch', MAIL);
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      expect(toggle).toBeDisabled();
+    });
+    release({ ...OFF, enabled: true });
+    await waitFor(() => {
+      expect(screen.getByRole('switch', MAIL)).toBeChecked();
+    });
+    expect(screen.getByRole('switch', MAIL)).toBeEnabled();
+  });
+});
+
+describe('MailAlertsPage', () => {
   it('counts "Avvisami per…" to 300 and refuses more, with the measured sentence as its hint', async () => {
     await i18n.changeLanguage('it');
     const { sent } = serve({ status: 200, body: OFF });
-    draw();
+    drawPage();
     const field = await screen.findByLabelText('Avvisami per…');
     expect(field).toHaveAttribute('placeholder', MEASURED);
     expect(screen.getByText('0 su 300')).toBeInTheDocument();
@@ -111,7 +166,7 @@ describe('MailAlertSection', () => {
 
   it('keeps the saved sentence in the box and cannot save what did not change', async () => {
     serve({ status: 200, body: { ...OFF, sentence: 'mail di Monica' } });
-    draw();
+    drawPage();
     const field = await screen.findByLabelText('Alert me for…');
     expect(field).toHaveValue('mail di Monica');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
@@ -126,31 +181,36 @@ describe('MailAlertSection', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
+  it('keeps the words typed when their save fails, and says so', async () => {
+    serve({ status: 200, body: OFF }, { status: 500, body: { error: 'mail_alert_failed' } });
+    drawPage();
+    const field = await screen.findByLabelText('Alert me for…');
+    fireEvent.change(field, { target: { value: 'clienti' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
+    expect(field).toHaveValue('clienti');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
   it('has the two arms off, each saying what it sends, and writes each alone', async () => {
     const { sent } = serve({ status: 200, body: OFF });
-    draw();
-    const memory = await screen.findByRole('switch', {
-      name: 'Add what Aura remembers about the sender',
-    });
-    const documents = screen.getByRole('switch', { name: 'Add your documents' });
+    drawPage();
+    const memory = await screen.findByRole('switch', MEMORY);
+    const documents = screen.getByRole('switch', DOCUMENTS);
     expect(memory).not.toBeChecked();
     expect(documents).not.toBeChecked();
     expect(memory).toHaveAccessibleDescription(/up to 600 characters of what it finds/);
     expect(documents).toHaveAccessibleDescription(/the mail’s subject/);
     fireEvent.click(documents);
     await waitFor(() => {
-      expect(screen.getByRole('switch', { name: 'Add your documents' })).toBeChecked();
+      expect(screen.getByRole('switch', DOCUMENTS)).toBeChecked();
     });
-    fireEvent.click(
-      screen.getByRole('switch', { name: 'Add what Aura remembers about the sender' }),
-    );
+    fireEvent.click(screen.getByRole('switch', MEMORY));
     await waitFor(() => {
       expect(sent).toEqual([{ documents: true }, { memory: true }]);
     });
-    expect(
-      screen.getByRole('switch', { name: 'Add what Aura remembers about the sender' }),
-    ).toBeChecked();
-    fireEvent.click(screen.getByRole('switch', { name: 'Add your documents' }));
+    expect(screen.getByRole('switch', MEMORY)).toBeChecked();
+    fireEvent.click(screen.getByRole('switch', DOCUMENTS));
     await waitFor(() => {
       expect(sent).toEqual([{ documents: true }, { memory: true }, { documents: false }]);
     });
@@ -158,94 +218,72 @@ describe('MailAlertSection', () => {
 
   it('reads an arm that is false as off and one that is on as on', async () => {
     serve({ status: 200, body: { ...OFF, enabled: true, memory: true } });
-    draw();
-    expect(
-      await screen.findByRole('switch', { name: 'Add what Aura remembers about the sender' }),
-    ).toBeChecked();
-    expect(screen.getByRole('switch', { name: 'Add your documents' })).not.toBeChecked();
-    expect(screen.getByRole('switch', { name: 'Alert me about important mail' })).toBeChecked();
-  });
-
-  it('keeps the switch where it was and says so when a save fails', async () => {
-    serve({ status: 200, body: OFF }, { status: 500, body: { error: 'mail_alert_failed' } });
-    draw();
-    fireEvent.click(await screen.findByRole('switch', { name: 'Alert me about important mail' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
-    expect(screen.getByRole('switch', { name: 'Alert me about important mail' })).not.toBeChecked();
+    drawPage();
+    expect(await screen.findByRole('switch', MEMORY)).toBeChecked();
+    expect(screen.getByRole('switch', DOCUMENTS)).not.toBeChecked();
   });
 
   it('holds every control while a save is in flight, so a stale answer cannot overwrite a later one', async () => {
-    let release: (answer: Response) => void = () => undefined;
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((_url: string, init?: RequestInit) => {
-        if (init?.method === 'PUT') {
-          return new Promise<Response>((resolve) => {
-            release = resolve;
-          });
-        }
-        return Promise.resolve(new Response(JSON.stringify(OFF), { status: 200 }));
-      }),
-    );
-    draw();
-    const toggle = await screen.findByRole('switch', { name: 'Alert me about important mail' });
-    fireEvent.click(toggle);
+    const release = holdTheSave();
+    drawPage();
+    fireEvent.click(await screen.findByRole('switch', MEMORY));
     await waitFor(() => {
-      expect(toggle).toBeDisabled();
+      expect(screen.getByRole('switch', MEMORY)).toBeDisabled();
     });
-    expect(screen.getByRole('switch', { name: 'Add your documents' })).toBeDisabled();
-    expect(
-      screen.getByRole('switch', { name: 'Add what Aura remembers about the sender' }),
-    ).toBeDisabled();
-    release(new Response(JSON.stringify({ ...OFF, enabled: true }), { status: 200 }));
+    expect(screen.getByRole('switch', DOCUMENTS)).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Alert me for…'), { target: { value: 'clienti' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    release({ ...OFF, memory: true });
     await waitFor(() => {
-      expect(screen.getByRole('switch', { name: 'Alert me about important mail' })).toBeChecked();
+      expect(screen.getByRole('switch', MEMORY)).toBeChecked();
     });
-    expect(screen.getByRole('switch', { name: 'Alert me about important mail' })).toBeEnabled();
-  });
-
-  it('draws nothing where there is no database, and offers a retry when it cannot read', async () => {
-    serve({ status: 503, body: { error: 'mail_alert_unavailable' } });
-    const { container, unmount } = draw();
-    await waitFor(() => {
-      expect(container).toBeEmptyDOMElement();
-    });
-    unmount();
-    vi.unstubAllGlobals();
-    serve({ status: 500, body: { error: 'mail_alert_failed' } });
-    draw();
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't read your mail alerts.");
-    vi.unstubAllGlobals();
-    serve({ status: 200, body: OFF });
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(
-      await screen.findByRole('switch', { name: 'Alert me about important mail' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('switch', DOCUMENTS)).toBeEnabled();
   });
 
   it('labels every control and lets the keyboard reach it', async () => {
     serve({ status: 200, body: { ...OFF, sentence: 'clienti' } });
-    draw();
+    drawPage();
     const field = await screen.findByLabelText('Alert me for…');
     fireEvent.change(field, { target: { value: 'clienti urgenti' } });
-    reachable(screen.getByRole('switch', { name: 'Alert me about important mail' }));
     reachable(field);
     reachable(screen.getByRole('button', { name: 'Save' }));
-    reachable(screen.getByRole('switch', { name: 'Add what Aura remembers about the sender' }));
-    reachable(screen.getByRole('switch', { name: 'Add your documents' }));
+    reachable(screen.getByRole('switch', MEMORY));
+    reachable(screen.getByRole('switch', DOCUMENTS));
+  });
+});
+
+describe.each([
+  ['the switch', drawRows, 'Mail importanti', /il mittente, l’oggetto e i primi 600 caratteri/],
+  [
+    'the page',
+    drawPage,
+    'Aggiungi ciò che Aura ricorda del mittente',
+    /Aura legge la posta nuova e ti avvisa/,
+  ],
+] as const)('%s', (_case, show, name, sentence) => {
+  it('draws nothing where there is no database, and offers a retry when it cannot read', async () => {
+    serve({ status: 503, body: { error: 'mail_alert_unavailable' } });
+    const { container, unmount } = show();
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalled();
+    });
+    await waitFor(() => {
+      expect(container).toBeEmptyDOMElement();
+    });
+    unmount();
+    serve({ status: 500, body: { error: 'mail_alert_failed' } });
+    show();
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't read your mail alerts.");
+    serve({ status: 200, body: OFF });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect((await screen.findAllByRole('switch')).length).toBeGreaterThan(0);
   });
 
   it('speaks Italian', async () => {
     await i18n.changeLanguage('it');
     serve({ status: 200, body: OFF });
-    draw();
-    expect(
-      await screen.findByRole('switch', { name: 'Avvisami delle mail importanti' }),
-    ).not.toBeChecked();
-    expect(screen.getByText(/il mittente, l’oggetto e i primi 600 caratteri/)).toBeInTheDocument();
-    expect(
-      screen.getByRole('switch', { name: 'Aggiungi ciò che Aura ricorda del mittente' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Aggiungi i tuoi documenti' })).toBeInTheDocument();
+    show();
+    expect(await screen.findByRole('switch', { name })).not.toBeChecked();
+    expect(screen.getByText(sentence)).toBeInTheDocument();
   });
 });

@@ -15,9 +15,10 @@ import { StandingApprovalsPanel } from './StandingApprovalsPanel';
 import { TelegramLinkedAccounts } from './TelegramLinkedAccounts';
 import { TelegramSettingsPanel } from './TelegramSettingsPanel';
 import { TELEGRAM_ACCOUNTS_KEY } from './settingsApi';
+import { MailAlertsPage } from './mail/MailAlertsPage';
 import { MailSettingsSection } from './mail/MailSettingsSection';
-import { DeviceNotificationsSection } from './notifications/DeviceNotificationsSection';
-import { QuietHoursSection } from './notifications/QuietHoursSection';
+import { NotificationsPage } from './notifications/NotificationsPage';
+import { RemindersPage } from './notifications/RemindersPage';
 import { RemoteAccessPanel } from './remoteAccess/RemoteAccessPanel';
 import { parentOf, settingsPage, settingsRowId, type SettingsPageId } from './settingsSections';
 import { useSettingsPage } from './useSettingsPage';
@@ -129,27 +130,22 @@ function SettingsPageBody({
   const { isAdmin } = useCapabilities();
   switch (page) {
     case 'notifications':
-      return (
-        <>
-          <DeviceNotificationsSection
-            onOpenRemoteAccess={
-              isAdmin
-                ? () => {
-                    onOpen('remote-access');
-                  }
-                : null
-            }
-          />
-          <QuietHoursSection />
-        </>
-      );
+      return <NotificationsPage isAdmin={isAdmin} onOpen={onOpen} />;
     case 'mail-alerts':
+      return <MailAlertsPage />;
     case 'reminders':
-      return null;
+      return <RemindersPage />;
     case 'profile':
       return isAdmin ? <ProfilePanel /> : <MemberProfile />;
     case 'mail':
-      return <MailSettingsSection isAdmin={isAdmin} />;
+      return (
+        <MailSettingsSection
+          isAdmin={isAdmin}
+          onOpenAlerts={() => {
+            onOpen('mail-alerts');
+          }}
+        />
+      );
     case 'permissions':
       return <StandingApprovalsPanel />;
     case 'sharing':

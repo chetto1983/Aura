@@ -1,4 +1,4 @@
-// The «Posta e calendario» Settings pane: the way to the accounts in Posta, the mail alerts, and
+// The «Posta e calendario» page of the settings: the way to the accounts in Posta, the mail alerts, and
 // for an admin the OAuth client each provider signs members in with.
 
 export const mailEn = {
@@ -34,7 +34,6 @@ export const mailEn = {
     },
   },
   alert: {
-    heading: 'Alert me about important mail',
     pitch:
       'Aura reads your new mail and tells you when one matters. It never alerts you twice about the same mail.',
     consent:
@@ -90,7 +89,6 @@ export const mailIt = {
     },
   },
   alert: {
-    heading: 'Avvisami delle mail importanti',
     pitch:
       'Aura legge la posta nuova e ti avvisa quando ne arriva una che conta. Non ti avvisa due volte per la stessa mail.',
     consent:

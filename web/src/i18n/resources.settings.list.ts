@@ -27,6 +27,15 @@ export const listEn = {
     blocked: 'Blocked',
     unavailable: 'Not available here',
   },
+  notifications: {
+    off: "Aura can't tell you anything while it is closed.",
+    what: 'What tells you',
+    waits: 'Aura is waiting for your answer',
+    always: 'Always',
+    mail: 'Important mail',
+    when: 'When',
+    error: "Couldn't save. Try again.",
+  },
   technical: 'Technical details',
 } as const;
 
@@ -56,6 +65,15 @@ export const listIt = {
     off: 'Spente',
     blocked: 'Bloccate',
     unavailable: 'Non disponibili qui',
+  },
+  notifications: {
+    off: 'Aura non può avvisarti quando è chiusa.',
+    what: 'Che cosa ti avvisa',
+    waits: 'Aura aspetta una tua risposta',
+    always: 'Sempre',
+    mail: 'Mail importanti',
+    when: 'Quando',
+    error: 'Non sono riuscita a salvare. Riprova.',
   },
   technical: 'Dettagli tecnici',
 } as const;
