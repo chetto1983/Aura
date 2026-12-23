@@ -38,11 +38,12 @@ func TestAnEditRoundTrips(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		args, changed, err := ApplyEdits(rec, edits)
+		edit, err := ApplyEdits(rec, edits)
 		if err != nil {
 			return err
 		}
-		edited, err = f.store.EditTx(f.ctx, q, rec.ID, Edit{Args: args, Changed: changed, Fingerprint: parked.Fingerprint, Brief: "nuovo"})
+		edit.Fingerprint, edit.Brief = parked.Fingerprint, "nuovo"
+		edited, err = f.store.EditTx(f.ctx, q, rec.ID, edit)
 		return err
 	}); err != nil {
 		t.Fatal(err)

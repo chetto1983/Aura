@@ -28,24 +28,19 @@ func (p *PoolResumeCommitter) applyEditsTx(ctx context.Context, q *sqlc.Queries,
 	if len(d.edits) == 0 {
 		return rec, nil
 	}
-	args, changed, err := toolapprovals.ApplyEdits(rec, d.edits)
-	if err != nil || len(changed) == 0 {
-		return rec, err
-	}
-	was, err := rec.Texts()
-	if err != nil {
+	edit, err := toolapprovals.ApplyEdits(rec, d.edits)
+	if err != nil || len(edit.Changed) == 0 {
 		return rec, err
 	}
 	card, shown := approvaltext.FromContext(d.card)
 	if shown {
-		card, shown = approvaltext.WithGatewayArgs(card, was, changed)
+		card, shown = approvaltext.WithGatewayArgs(card, edit.Was, edit.Changed)
 	}
 	if !shown {
-		return rec, notEditable(changed)
+		return rec, notEditable(edit.Changed)
 	}
-	edited, err := p.approvals.EditTx(ctx, q, rec.ID, toolapprovals.Edit{
-		Args: args, Changed: changed, Fingerprint: tools.CallFingerprint(args), Brief: approvaltext.Brief(card),
-	})
+	edit.Fingerprint, edit.Brief = tools.CallFingerprint(edit.Args), approvaltext.Brief(card)
+	edited, err := p.approvals.EditTx(ctx, q, rec.ID, edit)
 	if err != nil {
 		return rec, err
 	}

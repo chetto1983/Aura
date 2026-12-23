@@ -89,36 +89,41 @@ func ParseEdits(raw json.RawMessage) (map[string]string, error) {
 	return edits, nil
 }
 
-// ApplyEdits is rec's arguments with the operator's texts in place, and the ones that changed, nil
-// when every text is the one the call already has. The record alone says what may change
+// Edit is what the operator's edits make of a record. ApplyEdits fills all but the fingerprint of the
+// new arguments and the brief of the rewritten card, which its caller adds.
+type Edit struct {
+	Args json.RawMessage
+	// Was is each text the operator may change as the call had it, Changed the ones that differ now,
+	// nil when none does.
+	Was, Changed       map[string]string
+	Fingerprint, Brief string
+}
+
+// ApplyEdits puts the operator's texts in rec's arguments. The record alone says what may change
 // (Input.MessageFields). One field refused refuses them all; an argument nobody edited keeps its
 // value as it is stored.
-func ApplyEdits(rec Record, edits map[string]string) (json.RawMessage, map[string]string, error) {
-	var args map[string]json.RawMessage
-	if err := json.Unmarshal(rec.ExecuteArgs, &args); err != nil {
-		return nil, nil, fmt.Errorf("read the parked arguments: %w", err)
-	}
-	texts, err := rec.Texts()
+func ApplyEdits(rec Record, edits map[string]string) (Edit, error) {
+	args, was, err := messageTexts(rec.ExecuteArgs, rec.MessageFields)
 	if err != nil {
-		return nil, nil, err
+		return Edit{}, err
 	}
 	changed, longest := map[string]string{}, ""
 	for _, name := range slices.Sorted(maps.Keys(edits)) {
 		text := edits[name]
-		original, editable := texts[name]
+		original, editable := was[name]
 		switch {
 		case !editable:
-			return nil, nil, &EditError{Field: name, Reason: EditNotEditable}
+			return Edit{}, &EditError{Field: name, Reason: EditNotEditable}
 		case !utf8.ValidString(text) || strings.ContainsRune(text, 0):
-			return nil, nil, &EditError{Field: name, Reason: EditNotText}
+			return Edit{}, &EditError{Field: name, Reason: EditNotText}
 		case strings.TrimSpace(approvaltext.VisibleText(text)) == "":
-			return nil, nil, &EditError{Field: name, Reason: EditEmpty}
+			return Edit{}, &EditError{Field: name, Reason: EditEmpty}
 		case text == original:
 			continue
 		}
 		encoded, err := encodeJSON(text)
 		if err != nil {
-			return nil, nil, err
+			return Edit{}, err
 		}
 		args[name], changed[name] = encoded, text
 		if len(text) > len(changed[longest]) {
@@ -126,33 +131,34 @@ func ApplyEdits(rec Record, edits map[string]string) (json.RawMessage, map[strin
 		}
 	}
 	if len(changed) == 0 {
-		return rec.ExecuteArgs, nil, nil
+		return Edit{Args: rec.ExecuteArgs, Was: was}, nil
 	}
 	edited, err := encodeJSON(args)
 	if err != nil {
-		return nil, nil, err
+		return Edit{}, err
 	}
 	if len(edited) > maxEditedArgsBytes {
-		return nil, nil, &EditError{Field: longest, Reason: EditTooLong}
+		return Edit{}, &EditError{Field: longest, Reason: EditTooLong}
 	}
-	return edited, changed, nil
+	return Edit{Args: edited, Was: was, Changed: changed}, nil
 }
 
-// Texts is the whole text of each argument the operator may change (Input.MessageFields), by name.
-func (r Record) Texts() (map[string]string, error) {
+// messageTexts reads a parked call's arguments, and the whole text of each one the operator may
+// change (Input.MessageFields), by name.
+func messageTexts(raw json.RawMessage, fields []string) (map[string]json.RawMessage, map[string]string, error) {
 	var args map[string]json.RawMessage
-	if err := json.Unmarshal(r.ExecuteArgs, &args); err != nil {
-		return nil, fmt.Errorf("read the parked arguments: %w", err)
+	if err := json.Unmarshal(raw, &args); err != nil {
+		return nil, nil, fmt.Errorf("read the parked arguments: %w", err)
 	}
-	texts := make(map[string]string, len(r.MessageFields))
-	for _, name := range r.MessageFields {
+	texts := make(map[string]string, len(fields))
+	for _, name := range fields {
 		var text string
 		if err := json.Unmarshal(args[name], &text); err != nil {
-			return nil, fmt.Errorf("read the parked argument %q: %w", name, err)
+			return nil, nil, fmt.Errorf("read the parked argument %q: %w", name, err)
 		}
 		texts[name] = text
 	}
-	return texts, nil
+	return args, texts, nil
 }
 
 // encodeJSON is json.Marshal without its escaping of <, > and &, which would count an HTML text
@@ -165,14 +171,6 @@ func encodeJSON(v any) (json.RawMessage, error) {
 		return nil, fmt.Errorf("encode the edited arguments: %w", err)
 	}
 	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), nil
-}
-
-// Edit is what the operator's edits make of a record: ApplyEdits' result, with the fingerprint of
-// the new arguments and the brief of the rewritten card.
-type Edit struct {
-	Args               json.RawMessage
-	Changed            map[string]string
-	Fingerprint, Brief string
 }
 
 // EditTx writes the edit on a record DecideTx has just accepted in the same transaction, and
@@ -221,7 +219,7 @@ func (s *Store) PendingMessage(ctx context.Context, ownerID, pauseToken string) 
 	if err != nil {
 		return nil, fmt.Errorf("read the message of pause %s: %w", pauseToken, err)
 	}
-	texts, err := Record{ExecuteArgs: row.ExecuteArgs, MessageFields: row.MessageFields}.Texts()
+	_, texts, err := messageTexts(row.ExecuteArgs, row.MessageFields)
 	if err != nil {
 		return nil, fmt.Errorf("read the message of pause %s: %w", pauseToken, err)
 	}

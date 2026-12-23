@@ -32,13 +32,16 @@ func TestApplyEditsChangesOnlyWhatWasEdited(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			got, changed, err := ApplyEdits(mailRecord(mailArgs), c.edits)
-			if err != nil || !reflect.DeepEqual(changed, c.changed) {
-				t.Fatalf("changed = %v, %v; want %v", changed, err, c.changed)
+			got, err := ApplyEdits(mailRecord(mailArgs), c.edits)
+			if err != nil || !reflect.DeepEqual(got.Changed, c.changed) {
+				t.Fatalf("changed = %v, %v; want %v", got.Changed, err, c.changed)
+			}
+			if was := map[string]string{"subject": "Offerta", "body": "Buon\u200bgiorno <Anna> & \"C.\"\n"}; !reflect.DeepEqual(got.Was, was) {
+				t.Errorf("was = %v, want the call's own texts, %v", got.Was, was)
 			}
 			var before, after map[string]json.RawMessage
-			if json.Unmarshal([]byte(mailArgs), &before) != nil || json.Unmarshal(got, &after) != nil || len(after) != len(before) {
-				t.Fatalf("arguments = %s", got)
+			if json.Unmarshal([]byte(mailArgs), &before) != nil || json.Unmarshal(got.Args, &after) != nil || len(after) != len(before) {
+				t.Fatalf("arguments = %s", got.Args)
 			}
 			for field, raw := range after {
 				want, edited := c.changed[field]
@@ -78,10 +81,10 @@ func TestApplyEditsRefuses(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			args, changed, err := ApplyEdits(mailRecord(mailArgs), c.edits)
+			edit, err := ApplyEdits(mailRecord(mailArgs), c.edits)
 			refused, ok := errors.AsType[*EditError](err)
-			if !ok || *refused != c.want || !errors.Is(err, ErrInvalidEdit) || args != nil || changed != nil {
-				t.Fatalf("ApplyEdits = %s, %v, %v; want only %+v", args, changed, err, c.want)
+			if !ok || *refused != c.want || !errors.Is(err, ErrInvalidEdit) || !reflect.DeepEqual(edit, Edit{}) {
+				t.Fatalf("ApplyEdits = %+v, %v; want only %+v", edit, err, c.want)
 			}
 			if strings.Contains(err.Error(), secret) {
 				t.Errorf("the error holds the text: %v", err)
@@ -91,7 +94,7 @@ func TestApplyEditsRefuses(t *testing.T) {
 	for name, fields := range map[string][]string{"a call that is no message": nil, "a message with nothing to edit": {}} {
 		rec := mailRecord(mailArgs)
 		rec.MessageFields = fields
-		if _, _, err := ApplyEdits(rec, map[string]string{"body": secret}); !errors.Is(err, ErrInvalidEdit) {
+		if _, err := ApplyEdits(rec, map[string]string{"body": secret}); !errors.Is(err, ErrInvalidEdit) {
 			t.Errorf("%s: err = %v, want it refused", name, err)
 		}
 	}
@@ -106,11 +109,11 @@ func TestApplyEditsBoundsTheWholeArguments(t *testing.T) {
 	rec.MessageFields = []string{"body"}
 	for name, unit := range map[string]string{"plain": "a", "HTML": "<"} {
 		body := strings.Repeat(unit, maxEditedArgsBytes-len(shell))
-		args, _, err := ApplyEdits(rec, map[string]string{"body": body})
-		if err != nil || len(args) != maxEditedArgsBytes {
-			t.Errorf("%s: %d bytes, %v; want exactly %d let through", name, len(args), err, maxEditedArgsBytes)
+		edit, err := ApplyEdits(rec, map[string]string{"body": body})
+		if err != nil || len(edit.Args) != maxEditedArgsBytes {
+			t.Errorf("%s: %d bytes, %v; want exactly %d let through", name, len(edit.Args), err, maxEditedArgsBytes)
 		}
-		if _, _, err = ApplyEdits(rec, map[string]string{"body": body + unit}); !errors.Is(err, ErrInvalidEdit) {
+		if _, err = ApplyEdits(rec, map[string]string{"body": body + unit}); !errors.Is(err, ErrInvalidEdit) {
 			t.Errorf("%s: one byte more: %v, want it refused", name, err)
 		}
 	}
