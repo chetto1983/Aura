@@ -12,6 +12,7 @@ async function installSettings(page: Page) {
     ['push/key', { publicKey: 'BKey' }],
     ['mail-alert', { enabled: true, sentence: 'clienti', memory: false, documents: true }],
     ['quiet-hours', { start: '22:00', end: '07:00' }],
+    ['profile', { name: 'Ada', interests: ['vela'] }],
   ];
   for (const [path, json] of answers) {
     await page.route(`**/api/${path}`, (route) => route.fulfill({ json }));
@@ -99,7 +100,10 @@ test.describe('on a phone', () => {
     await openPage(page, 'Settings');
     await row(page, 'Shared links').tap();
     await expect(title(page, 'Shared links')).toHaveCount(1);
-    await expect(page.getByRole('region', { name: 'Shared links', exact: true })).toBeFocused();
+    // The panel inside the page is a region of the same name.
+    await expect(
+      page.getByRole('region', { name: 'Shared links', exact: true }).first(),
+    ).toBeFocused();
     await expect(list(page)).toHaveCount(0);
 
     // The arrow goes back in the history: it adds nothing, and the next Back leaves the settings.
@@ -126,6 +130,46 @@ test.describe('on a phone', () => {
     await expect(title(page, 'Notifications')).toBeVisible();
     await arrow(page).tap();
     await expect(list(page)).toBeVisible();
+  });
+
+  test('asks before Back loses the profile, also on two Backs in a row', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await gotoAuthenticated(page, '/');
+    await openPage(page, 'Settings');
+    await row(page, 'Your profile').tap();
+    await page.getByText('More about you', { exact: true }).tap();
+    const interests = page.getByLabel('Interests');
+    await interests.fill('vela, ');
+    await interests.fill('vela, orto');
+    await expectNoSidewaysScroll(page, 'Your profile');
+    await expect(interests).toHaveCSS('font-size', '16px');
+    const question = page.getByRole('dialog', { name: 'You have unsaved changes' });
+    const stay = async () => {
+      await expect(question).toBeVisible();
+      await question.getByRole('button', { name: 'Stay' }).tap();
+      await expect(question).toHaveCount(0);
+      await expect(title(page, 'Your profile')).toBeVisible();
+      await expect(interests).toHaveValue('vela, orto');
+    };
+
+    await page.goBack();
+    await stay();
+    // Two presses one behind the other, the second before the question has come. In the same
+    // task (0 ms, which no hand can do) the router loses its place: measured 2026-12-24.
+    await page.evaluate(() => {
+      window.history.back();
+      window.setTimeout(() => {
+        window.history.back();
+      }, 50);
+    });
+    await stay();
+    await arrow(page).tap();
+    await stay();
+
+    await page.goBack();
+    await question.getByRole('button', { name: 'Leave without saving' }).tap();
+    await expect(row(page, 'Your profile')).toBeVisible();
+    await expect(question).toHaveCount(0);
   });
 
   test('nothing is cut at 320 px', async ({ page }) => {

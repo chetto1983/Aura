@@ -1,342 +1,230 @@
-import { useEffect, useId, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { RefreshCw, Save, UserRound } from 'lucide-react';
+import { useId, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { RefreshCw, Save } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '../components/Spinner';
+import { patchProfile, type ProfileDoc } from './profileApi';
 import {
-  emptyProfile,
-  fetchProfile,
-  formatList,
-  parseList,
-  saveProfile,
-  type ProfileDoc,
-} from './profileApi';
-import { PROFILE_KEY } from './useProfile';
+  formFields,
+  hasUnsaved,
+  PROFILE_CARDS,
+  refusedField,
+  textOf,
+  type Edits,
+  type FieldName,
+} from './profileForm';
+import { DetailsRow, SettingsCard } from './SettingsRows';
+import { PROFILE_KEY, useProfile } from './useProfile';
+import { useUnsavedGuard } from './useUnsavedGuard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
-// ProfilePanel is where the operator profile becomes editable.
-//
-// Until now it was written exactly once, by the onboarding seed form, and the only fields it
-// asked for were six. Everything else the agent reads about the operator — expertise, current
-// projects, preferred tone, and the vetoes that ride the always-block as hard rules — had no
-// way in and, worse, no way to change: a timezone typed once was wrong the first time you
-// travelled, and a veto you no longer want could not be withdrawn.
-//
-// The lists are one comma-separated line each. Seven list editors would bury the four fields
-// that carry most of the meaning, and every entry here is a short phrase.
-//
-// The channel for reminders is a field of the same document, chosen in Notifications.
+// ProfilePanel is where the operator profile is changed after onboarding's seed form: everything
+// the agent reads about the person, vetoes included, rides every turn, so what stops being true
+// must be removable. The lists are one comma-separated line each: a list editor apiece would bury
+// the fields that carry most of the meaning.
 
 // The IANA zone list is ~400 entries and never changes — built once, and backing a <datalist>
 // so the field autocompletes while still accepting anything the server will take.
 const TIME_ZONES: readonly string[] = Intl.supportedValuesOf('timeZone');
 
-type ListField = 'expertise' | 'stack' | 'projects' | 'goals' | 'interests' | 'people' | 'vetoes';
-type TextField =
-  | 'name'
-  | 'role'
-  | 'company'
-  | 'location'
-  | 'timezone'
-  | 'lang'
-  | 'tonePreference'
-  | 'responseLength';
-
-const TEXT_FIELDS: readonly TextField[] = [
-  'name',
-  'role',
-  'company',
-  'location',
-  'timezone',
-  'lang',
-  'tonePreference',
-  'responseLength',
-];
-
-const LIST_FIELDS: readonly ListField[] = [
-  'expertise',
-  'stack',
-  'projects',
-  'goals',
-  'interests',
-  'people',
-];
-
-type ListDrafts = Record<ListField, string>;
-
-// What the operator is typing in each list, verbatim. Rendering the parsed list back on every
-// keystroke deleted a comma the moment it was typed -- the empty entry after it is exactly
-// what parseList drops -- so a second entry could never follow (measured 2026-09-10).
-function listDrafts(profile: ProfileDoc): ListDrafts {
-  return {
-    expertise: formatList(profile.expertise),
-    stack: formatList(profile.stack),
-    projects: formatList(profile.projects),
-    goals: formatList(profile.goals),
-    interests: formatList(profile.interests),
-    people: formatList(profile.people),
-    vetoes: formatList(profile.vetoes),
-  };
-}
+const HINTS: Partial<Record<FieldName, string>> = {
+  customInstructions: 'profile.hints.customInstructions',
+  vetoes: 'profile.hints.vetoes',
+  ...Object.fromEntries(PROFILE_CARDS.more.map((field) => [field, 'profile.hints.list'])),
+};
 
 export function ProfilePanel() {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const headingId = useId();
-  const timezoneListId = useId();
-  const [profile, setProfile] = useState<ProfileDoc>(emptyProfile);
-  const [drafts, setDrafts] = useState<ListDrafts>(() => listDrafts(emptyProfile()));
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [saveError, setSaveError] = useState<string | undefined>();
+  const profile = useProfile();
 
-  // A profile that arrives from the server replaces both what is stored and what the list
-  // fields show: after a load or a save the typed text has no more authority than the server.
-  function adopt(loaded: ProfileDoc) {
-    setProfile(loaded);
-    setDrafts(listDrafts(loaded));
-  }
-
-  async function reload() {
-    setStatus('loading');
-    try {
-      adopt(await fetchProfile());
-      setStatus('ready');
-    } catch {
-      setStatus('error');
-    }
-  }
-
-  useEffect(() => {
-    let cancelled = false;
-    void fetchProfile()
-      .then((loaded) => {
-        if (cancelled) return;
-        setProfile(loaded);
-        setDrafts(listDrafts(loaded));
-        setStatus('ready');
-      })
-      .catch(() => {
-        if (!cancelled) setStatus('error');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // One mutator: every edit clears the "saved" note, so the note can never outlive the state
-  // it describes.
-  function update(patch: Partial<ProfileDoc>) {
-    setSaved(false);
-    setProfile((current) => ({ ...current, ...patch }));
-  }
-
-  function setList(field: ListField, raw: string) {
-    setDrafts((current) => ({ ...current, [field]: raw }));
-    update({ [field]: parseList(raw) });
-  }
-
-  async function submit() {
-    setSaving(true);
-    setSaveError(undefined);
-    try {
-      // The server's normalized answer wins: it trims and drops blanks, so echoing it back
-      // into the form shows what was actually stored rather than what was typed.
-      const kept = await saveProfile(profile);
-      adopt(kept);
-      queryClient.setQueryData<ProfileDoc>(PROFILE_KEY, kept);
-      setSaved(true);
-    } catch (err) {
-      setSaveError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  if (status === 'loading') {
+  // What was read once stays in the form: a later read that fails changes nothing on the page.
+  if (profile.data !== undefined) return <ProfileForm stored={profile.data} />;
+  if (!profile.isError) {
     return (
-      <div role="status" className="flex items-center gap-3 py-6 text-sm text-text-muted">
+      <div role="status" className="flex items-center gap-3 px-3 py-6 text-sm text-text-muted">
         <Spinner />
         {t('profile.loading')}
       </div>
     );
   }
+  return (
+    <Alert variant="destructive">
+      <AlertDescription>
+        <span>{t('profile.error')}</span>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => void profile.refetch()}
+          className="mt-3"
+        >
+          <RefreshCw aria-hidden="true" />
+          {t('settings.actions.retry')}
+        </Button>
+      </AlertDescription>
+    </Alert>
+  );
+}
 
-  if (status === 'error') {
-    return (
-      <Alert variant="destructive">
-        <AlertDescription>
-          <span>{t('profile.error')}</span>
-          <Button type="button" variant="outline" onClick={() => void reload()} className="mt-3">
-            <RefreshCw aria-hidden="true" />
-            {t('settings.actions.retry')}
-          </Button>
-        </AlertDescription>
-      </Alert>
-    );
+function ProfileForm({ stored }: { readonly stored: ProfileDoc }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const formId = useId();
+  const [edits, setEdits] = useState<Edits>({});
+  const [refused, setRefused] = useState<FieldName>();
+  const guard = useUnsavedGuard(hasUnsaved(stored, edits));
+  const save = useMutation({
+    mutationFn: patchProfile,
+    // Offline it fails at once, and the text stays: a paused save would be sent later by itself.
+    networkMode: 'always',
+    // In turn with the choice of the channel: each write is a read and a save.
+    scope: { id: 'profile' },
+    onSuccess: async (kept) => {
+      // A read that is still running is older than what was just saved.
+      await queryClient.cancelQueries({ queryKey: PROFILE_KEY });
+      queryClient.setQueryData<ProfileDoc>(PROFILE_KEY, kept);
+    },
+  });
+
+  function type(field: FieldName, typed: string) {
+    if (save.isSuccess) save.reset();
+    if (field === refused) setRefused(undefined);
+    setEdits((current) => {
+      const { [field]: _before, ...others } = current;
+      // Typed back to what the server says, the field follows the server again.
+      return typed === textOf(stored, field) ? others : { ...others, [field]: typed };
+    });
   }
 
-  return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <h2 id={headingId} className="flex items-center gap-2 text-[20px] font-semibold text-text">
-          <UserRound aria-hidden="true" className="size-5 text-accent-text" />
-          {t('profile.heading')}
-        </h2>
-        <p className="max-w-3xl text-[15.5px] leading-relaxed text-text-muted">
-          {t('profile.body')}
-        </p>
-      </div>
+  function submit() {
+    const sent = edits;
+    const fields = formFields(stored, sent);
+    setRefused(undefined);
+    save.mutate(fields, {
+      onSuccess: () => {
+        // What was typed while the save was on its way is still unsaved.
+        setEdits((current) =>
+          Object.fromEntries(
+            Object.entries(current).filter(([field, typed]) => sent[field as FieldName] !== typed),
+          ),
+        );
+      },
+      onError: () => {
+        const field = refusedField(fields);
+        if (field === undefined) return;
+        setRefused(field);
+        const input = document.getElementById(`${formId}-${field}`);
+        // A closed card's field takes no focus.
+        input?.closest('details')?.setAttribute('open', '');
+        input?.focus();
+      },
+    });
+  }
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        {TEXT_FIELDS.map((field) => (
-          <ProfileTextField
-            key={field}
-            field={field}
-            value={profile[field]}
-            listId={field === 'timezone' ? timezoneListId : undefined}
-            onChange={(next) => {
-              update({ [field]: next });
-            }}
-          />
-        ))}
-      </div>
-      <datalist id={timezoneListId}>
+  const field = (name: FieldName) => (
+    <ProfileField
+      key={name}
+      id={`${formId}-${name}`}
+      name={name}
+      value={edits[name] ?? textOf(stored, name)}
+      invalid={name === refused}
+      listId={name === 'timezone' ? `${formId}-zones` : undefined}
+      onType={(typed) => {
+        type(name, typed);
+      }}
+    />
+  );
+
+  return (
+    <>
+      <p className="px-3 text-[0.9rem] text-text-faint">{t('profile.body')}</p>
+      <SettingsCard title={t('settings.profile.who')}>{PROFILE_CARDS.who.map(field)}</SettingsCard>
+      <SettingsCard title={t('settings.profile.how')}>{PROFILE_CARDS.how.map(field)}</SettingsCard>
+      <SettingsCard>
+        <DetailsRow label={t('settings.profile.more')} hint={t('settings.profile.moreHint')}>
+          {PROFILE_CARDS.more.map(field)}
+        </DetailsRow>
+      </SettingsCard>
+      <datalist id={`${formId}-zones`}>
         {TIME_ZONES.map((zone) => (
           <option key={zone} value={zone} />
         ))}
       </datalist>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        {LIST_FIELDS.map((field) => (
-          <ProfileListField
-            key={field}
-            field={field}
-            value={drafts[field]}
-            onChange={(next) => {
-              setList(field, next);
-            }}
-          />
-        ))}
-      </div>
-
-      <ProfileTextArea
-        label={t('profile.fields.customInstructions')}
-        hint={t('profile.hints.customInstructions')}
-        value={profile.customInstructions}
-        onChange={(next) => {
-          update({ customInstructions: next });
-        }}
-      />
-
-      <ProfileTextArea
-        label={t('profile.fields.vetoes')}
-        hint={t('profile.hints.vetoes')}
-        value={drafts.vetoes}
-        onChange={(next) => {
-          setList('vetoes', next);
-        }}
-      />
-
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" onClick={() => void submit()} disabled={saving}>
-          {saving ? <Spinner /> : <Save aria-hidden="true" />}
+        <Button type="button" onClick={submit} disabled={save.isPending}>
+          {save.isPending ? <Spinner /> : <Save aria-hidden="true" />}
           {t('profile.actions.save')}
         </Button>
-        {saved ? (
-          <span role="status" className="text-[13px] text-text-muted">
+        {save.isSuccess && Object.keys(edits).length === 0 ? (
+          <span role="status" className="text-[0.9rem] text-text-muted">
             {t('profile.saved')}
           </span>
         ) : null}
       </div>
-
-      {saveError !== undefined ? (
+      {save.isError ? (
         <Alert variant="destructive">
-          <AlertDescription>{t('profile.saveError', { message: saveError })}</AlertDescription>
+          <AlertDescription>
+            {t('profile.saveError', { message: save.error.message })}
+          </AlertDescription>
         </Alert>
       ) : null}
-    </section>
+      {guard}
+    </>
   );
 }
 
-interface FieldProps {
+interface ProfileFieldProps {
+  readonly id: string;
+  readonly name: FieldName;
   readonly value: string;
-  readonly onChange: (next: string) => void;
+  readonly invalid: boolean;
+  readonly listId: string | undefined;
+  readonly onType: (typed: string) => void;
 }
 
-function ProfileTextField({
-  field,
-  value,
-  listId,
-  onChange,
-}: FieldProps & { readonly field: TextField; readonly listId: string | undefined }) {
+function ProfileField({ id, name, value, invalid, listId, onType }: ProfileFieldProps) {
   const { t } = useTranslation();
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{t(`profile.fields.${field}`)}</Label>
-      <Input
-        id={id}
-        value={value}
-        list={listId}
-        onChange={(e) => {
-          onChange(e.target.value);
-        }}
-      />
-    </div>
-  );
-}
-
-function ProfileListField({ field, value, onChange }: FieldProps & { readonly field: ListField }) {
-  const { t } = useTranslation();
-  const id = useId();
+  const hint = HINTS[name];
   const hintId = `${id}-hint`;
+  const shared = {
+    id,
+    value,
+    'aria-invalid': invalid || undefined,
+    'aria-describedby': hint === undefined ? undefined : hintId,
+  };
   return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{t(`profile.fields.${field}`)}</Label>
-      <Input
-        id={id}
-        value={value}
-        aria-describedby={hintId}
-        onChange={(e) => {
-          onChange(e.target.value);
-        }}
-      />
-      <p id={hintId} className="text-[13px] leading-relaxed text-text-muted">
-        {t('profile.hints.list')}
-      </p>
-    </div>
-  );
-}
-
-function ProfileTextArea({
-  label,
-  hint,
-  value,
-  onChange,
-}: FieldProps & { readonly label: string; readonly hint: string }) {
-  const id = useId();
-  const hintId = `${id}-hint`;
-  return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <Textarea
-        id={id}
-        rows={3}
-        value={value}
-        aria-describedby={hintId}
-        onChange={(e) => {
-          onChange(e.target.value);
-        }}
-      />
-      <p id={hintId} className="text-[13px] leading-relaxed text-text-muted">
-        {hint}
-      </p>
+    <div className="flex flex-col gap-2 px-4 py-3">
+      <Label htmlFor={id} className="text-[0.9rem] font-medium">
+        {t(`profile.fields.${name}`)}
+      </Label>
+      {name === 'customInstructions' || name === 'vetoes' ? (
+        <Textarea
+          {...shared}
+          rows={3}
+          className="text-base md:text-base"
+          onChange={(event) => {
+            onType(event.target.value);
+          }}
+        />
+      ) : (
+        <Input
+          {...shared}
+          list={listId}
+          className="text-base"
+          onChange={(event) => {
+            onType(event.target.value);
+          }}
+        />
+      )}
+      {hint === undefined ? null : (
+        <p id={hintId} className="text-[0.9rem] text-text-faint">
+          {t(hint)}
+        </p>
+      )}
     </div>
   );
 }

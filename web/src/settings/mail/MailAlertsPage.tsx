@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { NoticeButton, SettingsNotice } from '../SettingsNotice';
 import { ActionRow, LinkRow, SettingsCard, SwitchRow } from '../SettingsRows';
 import { settingsRowId } from '../settingsSections';
-import { SENTENCE_MAX, type MailAlertChange } from './mailAlertApi';
+import { useUnsavedGuard } from '../useUnsavedGuard';
+import { SENTENCE_MAX } from './mailAlertApi';
 import { useMailAlert } from './useMailAlert';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -54,14 +55,15 @@ export function MailAlertsPage({
 }) {
   const { t } = useTranslation();
   const { status, save } = useMailAlert();
-  if (status.isError) {
+  const stored = status.data;
+  // Once read, the page stays: a later read that fails must not take the words being typed.
+  if (stored === undefined && status.isError) {
     return (
       <SettingsCard>
         <Unread onRetry={() => void status.refetch()} />
       </SettingsCard>
     );
   }
-  const stored = status.data;
   if (stored === undefined || stored === null) return null;
   return (
     <>
@@ -75,12 +77,12 @@ export function MailAlertsPage({
         </SettingsNotice>
       )}
       <SettingsCard>
-        {/* Keyed by the kept sentence, so the draft starts again from what was saved. */}
         <SentenceField
-          key={stored.sentence}
           stored={stored.sentence}
           pending={save.isPending}
-          onSave={save.mutate}
+          onSave={(sentence, kept) => {
+            save.mutate({ sentence }, { onSuccess: kept });
+          }}
         />
       </SettingsCard>
       <SettingsCard>
@@ -149,12 +151,16 @@ function SentenceField({
 }: {
   readonly stored: string;
   readonly pending: boolean;
-  readonly onSave: (change: MailAlertChange) => void;
+  readonly onSave: (sentence: string, kept: () => void) => void;
 }) {
   const { t } = useTranslation();
   const fieldId = useId();
   const hintId = useId();
-  const [draft, setDraft] = useState(stored);
+  // Only what was typed is kept here: an untouched field follows the server.
+  const [typed, setTyped] = useState<string>();
+  const draft = typed ?? stored;
+  const dirty = typed !== undefined && oneLine(typed) !== stored;
+  const guard = useUnsavedGuard(dirty);
   const count = Array.from(draft).length;
 
   return (
@@ -162,7 +168,10 @@ function SentenceField({
       className="flex flex-col gap-2 px-4 py-3"
       onSubmit={(event) => {
         event.preventDefault();
-        onSave({ sentence: draft });
+        onSave(draft, () => {
+          // What was typed while the save was on its way is still unsaved.
+          setTyped((current) => (current === draft ? undefined : current));
+        });
       }}
     >
       <Label htmlFor={fieldId} className="text-[0.9rem] font-medium">
@@ -175,7 +184,8 @@ function SentenceField({
         placeholder={t('settings.mail.alert.sentencePlaceholder')}
         className="min-h-28 text-[1.0325rem]"
         onChange={(event) => {
-          setDraft(Array.from(event.target.value).slice(0, SENTENCE_MAX).join(''));
+          const next = Array.from(event.target.value).slice(0, SENTENCE_MAX).join('');
+          setTyped(next === stored ? undefined : next);
         }}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -185,14 +195,11 @@ function SentenceField({
             {t('settings.mail.alert.sentenceCount', { count, max: SENTENCE_MAX })}
           </span>
         </p>
-        <Button
-          type="submit"
-          disabled={pending || oneLine(draft) === stored}
-          aria-busy={pending || undefined}
-        >
+        <Button type="submit" disabled={pending || !dirty} aria-busy={pending || undefined}>
           {t('settings.mail.alert.save')}
         </Button>
       </div>
+      {guard}
     </form>
   );
 }

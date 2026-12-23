@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
+import { InDataRouter } from '../../test/dataRouter';
 import { ProfilePanel } from '../ProfilePanel';
 import type { ProfileDoc } from '../profileApi';
 import { PROFILE_KEY } from '../useProfile';
@@ -22,6 +23,7 @@ function storedProfile(): ProfileDoc {
     responseLength: 'breve',
     customInstructions: 'cita le fonti',
     defaultNotify: 'telegram',
+    voiceMode: true,
     expertise: ['Go', 'Postgres'],
     stack: [],
     projects: [],
@@ -32,174 +34,309 @@ function storedProfile(): ProfileDoc {
   };
 }
 
-function stubProfileFetch(initial: ProfileDoc | { readonly status: number }) {
-  const put = vi.fn();
+/** The server: `stored` is what it holds now, and a test changes it as another device would.
+ * A refusal is Go's http.Error: the reason as plain text, naming no field. */
+function serveProfile(initial: ProfileDoc = storedProfile()) {
+  const server = {
+    stored: initial,
+    sent: [] as ProfileDoc[],
+    readStatus: 200,
+    refusal: '',
+    /** While set, a save is answered only once it settles. */
+    hold: undefined as Promise<void> | undefined,
+  };
   vi.stubGlobal(
     'fetch',
-    vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
-      const method = (init?.method ?? 'GET').toUpperCase();
-      if (method === 'PUT') {
-        const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as ProfileDoc;
-        put(body);
-        return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+    vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') !== 'PUT') {
+        return new Response(JSON.stringify(server.stored), { status: server.readStatus });
       }
-      if ('status' in initial) {
-        return Promise.resolve(new Response('{}', { status: initial.status }));
+      const body = JSON.parse(init?.body as string) as ProfileDoc;
+      server.sent.push(body);
+      await server.hold;
+      if (server.refusal !== '') {
+        return new Response(`${server.refusal}\n`, {
+          status: 400,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
       }
-      return Promise.resolve(new Response(JSON.stringify(initial), { status: 200 }));
+      server.stored = body;
+      return new Response(JSON.stringify(body), { status: 200 });
     }),
   );
-  return put;
+  return server;
 }
 
 function drawPanel() {
-  const client = new QueryClient();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <ProfilePanel />
+      <InDataRouter>
+        <ProfilePanel />
+      </InDataRouter>
     </QueryClientProvider>,
   );
   return client;
 }
 
-// sentProfile reads the body of the first PUT. The index access is guarded here once rather than
-// asserted at every call site.
-function sentProfile(put: ReturnType<typeof vi.fn>): ProfileDoc {
-  const call = put.mock.calls[0];
-  if (call === undefined) throw new Error('no PUT was sent');
-  return call[0] as ProfileDoc;
+const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+const type = (name: string, value: string) => {
+  fireEvent.change(field(name), { target: { value } });
+};
+const save = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+};
+const loaded = () => screen.findByDisplayValue('Ada');
+const more = () => screen.getByText('More about you').closest('details');
+
+async function sent(server: ReturnType<typeof serveProfile>): Promise<ProfileDoc> {
+  await waitFor(() => {
+    expect(server.sent).toHaveLength(1);
+  });
+  const [body] = server.sent;
+  if (body === undefined) throw new Error('no PUT was sent');
+  return body;
 }
+
+/** As another read of the same document would arrive: the list's row, or coming back. */
+async function readAgain(client: QueryClient) {
+  await act(async () => {
+    await client.refetchQueries({ queryKey: PROFILE_KEY });
+    // The query tells the form on a timer.
+    await new Promise((told) => setTimeout(told, 10));
+  });
+}
+
+/** Whether closing the tab now would be asked about. */
+function holdsTheTab() {
+  const close = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(close);
+  return close.defaultPrevented;
+}
+
+const CARDS = {
+  'Who you are': ['Name', 'Role', 'Company', 'Location', 'Time zone', 'Language'],
+  'How Aura answers you': ['Tone', 'Response length', 'Custom instructions', 'Never do'],
+};
+const MORE = ['Expertise', 'Stack', 'Projects', 'Goals', 'Interests', 'People'];
 
 describe('ProfilePanel', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('renders the stored profile so it can be revised', async () => {
-    stubProfileFetch(storedProfile());
+  it('holds the stored profile in three cards, the third one closed', async () => {
+    serveProfile();
     drawPanel();
+    await loaded();
 
-    expect(await screen.findByDisplayValue('Ada')).toBeTruthy();
-    expect(screen.getByDisplayValue('Europe/Rome')).toBeTruthy();
+    for (const [card, names] of Object.entries(CARDS)) {
+      const region = screen.getByRole('region', { name: card });
+      for (const name of names) expect(within(region).getByLabelText(name)).toBe(field(name));
+    }
+    expect(more()?.open).toBe(false);
+    for (const name of MORE) expect(more()).toContainElement(field(name));
+    expect(field('Time zone').value).toBe('Europe/Rome');
     // The lists arrive as one comma-separated line each.
-    expect(screen.getByDisplayValue('Go, Postgres')).toBeTruthy();
-    expect(screen.getByDisplayValue('non scrivere email al mio posto')).toBeTruthy();
+    expect(field('Expertise').value).toBe('Go, Postgres');
   });
 
-  it('sends a cleared field as empty, so an answer can actually be removed', async () => {
-    const put = stubProfileFetch(storedProfile());
+  it('sends the sixteen fields as they are shown', async () => {
+    const server = serveProfile();
     drawPanel();
+    await loaded();
+    const names = [...Object.values(CARDS).flat(), ...MORE];
+    expect(names).toHaveLength(16);
+    for (const name of names) type(name, `new ${name}`);
+    save();
 
-    const company = await screen.findByDisplayValue('Aura');
-    fireEvent.change(company, { target: { value: '' } });
-    const vetoes = screen.getByDisplayValue('non scrivere email al mio posto');
-    fireEvent.change(vetoes, { target: { value: '' } });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
-
-    await waitFor(() => {
-      expect(put).toHaveBeenCalledTimes(1);
+    expect(await sent(server)).toEqual({
+      name: 'new Name',
+      role: 'new Role',
+      company: 'new Company',
+      location: 'new Location',
+      timezone: 'new Time zone',
+      lang: 'new Language',
+      tonePreference: 'new Tone',
+      responseLength: 'new Response length',
+      customInstructions: 'new Custom instructions',
+      vetoes: ['new Never do'],
+      expertise: ['new Expertise'],
+      stack: ['new Stack'],
+      projects: ['new Projects'],
+      goals: ['new Goals'],
+      interests: ['new Interests'],
+      people: ['new People'],
+      defaultNotify: 'telegram',
+      voiceMode: true,
     });
-    const sent = sentProfile(put);
-    expect(sent.company).toBe('');
-    expect(sent.vetoes).toEqual([]);
-    expect(sent.name).toBe('Ada');
     expect(await screen.findByText('Profile saved.')).toBeTruthy();
   });
 
-  it('splits a comma-separated list and drops the blanks', async () => {
-    const put = stubProfileFetch(storedProfile());
+  it('keeps the channel chosen elsewhere after the form was opened', async () => {
+    const server = serveProfile();
     drawPanel();
+    await loaded();
+    type('Name', 'Bea');
+    server.stored = { ...server.stored, defaultNotify: 'whatsapp', voiceMode: false };
+    save();
+    const body = await sent(server);
+    expect(body.defaultNotify).toBe('whatsapp');
+    expect(body.voiceMode).toBe(false);
+    expect(body.name).toBe('Bea');
+  });
 
-    const expertise = await screen.findByDisplayValue('Go, Postgres');
-    fireEvent.change(expertise, { target: { value: 'Go, , ArcadeDB ,' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+  it('sends a cleared field as empty, so an answer can actually be removed', async () => {
+    const server = serveProfile();
+    drawPanel();
+    await loaded();
+    type('Company', '');
+    type('Never do', '');
+    save();
+    const body = await sent(server);
+    expect(body.company).toBe('');
+    expect(body.vetoes).toEqual([]);
+  });
 
+  it('keeps a comma as it is typed, and splits on save', async () => {
+    const server = serveProfile();
+    drawPanel();
+    await loaded();
+    type('Expertise', 'Go, ');
+    expect(field('Expertise').value).toBe('Go, ');
+    type('Expertise', 'Go, , ArcadeDB ,');
+    save();
+    expect((await sent(server)).expertise).toEqual(['Go', 'ArcadeDB']);
+  });
+
+  it('leaves a list nobody touched as the server holds it, commas and all', async () => {
+    const server = serveProfile({ ...storedProfile(), people: ['Rossi, Mario'] });
+    drawPanel();
+    await loaded();
+    type('Name', 'Bea');
+    save();
+    expect((await sent(server)).people).toEqual(['Rossi, Mario']);
+  });
+
+  it('keeps what is being typed when the document is read again, and takes in the rest', async () => {
+    const server = serveProfile();
+    const client = drawPanel();
+    await loaded();
+    type('Expertise', 'Go, Postgres, ');
+    server.stored = { ...server.stored, expertise: ['Rust'], role: 'architetto' };
+    await readAgain(client);
     await waitFor(() => {
-      expect(put).toHaveBeenCalledTimes(1);
+      expect(field('Role').value).toBe('architetto');
     });
-    expect(sentProfile(put).expertise).toEqual(['Go', 'ArcadeDB']);
+    expect(field('Expertise').value).toBe('Go, Postgres, ');
+  });
+
+  it('follows the server again in a field typed back to what it said', async () => {
+    const server = serveProfile();
+    const client = drawPanel();
+    await loaded();
+    type('Name', 'Ad');
+    expect(holdsTheTab()).toBe(true);
+    type('Name', 'Ada');
+    server.stored = { ...server.stored, name: 'Bea' };
+    await readAgain(client);
+    await waitFor(() => {
+      expect(field('Name').value).toBe('Bea');
+    });
+    expect(holdsTheTab()).toBe(false);
+  });
+
+  it('keeps the form when a later read fails', async () => {
+    const server = serveProfile();
+    const client = drawPanel();
+    await loaded();
+    type('Name', 'Bea');
+    server.readStatus = 502;
+    await readAgain(client);
+    expect(field('Name').value).toBe('Bea');
+  });
+
+  it('keeps what is typed while a save is on its way', async () => {
+    const server = serveProfile();
+    drawPanel();
+    await loaded();
+    let release: () => void = () => undefined;
+    server.hold = new Promise((resolve) => {
+      release = resolve;
+    });
+    type('Name', 'Bea');
+    type('Role', 'capo');
+    save();
+    await sent(server);
+    expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled();
+    type('Role', 'capo reparto');
+    await act(async () => {
+      release();
+      await server.hold;
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save profile' })).toBeEnabled();
+    });
+    expect(field('Role').value).toBe('capo reparto');
+    expect(field('Name').value).toBe('Bea');
+    expect(screen.queryByText('Profile saved.')).toBeNull();
   });
 
   it.each([
-    {
-      field: 'expertise',
-      stored: 'Go, Postgres',
-      typed: 'Go, Postgres, ArcadeDB',
-      want: ['Go', 'Postgres', 'ArcadeDB'],
-    },
-    {
-      field: 'vetoes',
-      stored: 'non scrivere email al mio posto',
-      typed: 'non scrivere email al mio posto, niente spam',
-      want: ['non scrivere email al mio posto', 'niente spam'],
-    },
-  ] as const)(
-    'keeps a typed comma in $field so a second entry can follow',
-    async ({ field, stored, typed, want }) => {
-      const put = stubProfileFetch(storedProfile());
-      drawPanel();
-
-      const input = await screen.findByDisplayValue(stored);
-      // One change event per keystroke: the moment the comma lands the list has an empty
-      // tail, and re-rendering the parsed list on that keystroke deleted the comma before
-      // the next entry could follow (measured 2026-09-10 on the appliance's settings page).
-      fireEvent.change(input, { target: { value: `${stored},` } });
-      expect((input as HTMLInputElement).value).toBe(`${stored},`);
-      fireEvent.change(input, { target: { value: typed } });
-      fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
-
-      await waitFor(() => {
-        expect(put).toHaveBeenCalledTimes(1);
-      });
-      expect(sentProfile(put)[field]).toEqual(want);
-    },
-  );
-
-  // The channel is chosen in Notifications (RemindersPage), which has the cases it had here.
-  it('leaves the channel of the reminders as it is', async () => {
-    const put = stubProfileFetch(storedProfile());
+    ['Interests', 'x'.repeat(257), 'profile: list entry too long'],
+    // 129 two-byte letters: the server counts bytes.
+    ['People', 'è'.repeat(129), 'profile: list entry too long'],
+    ['Goals', Array.from({ length: 33 }, (_, i) => `g${String(i)}`).join(), 'profile: too many'],
+  ])('opens the closed card on the field the server refuses: %s', async (name, value, why) => {
+    const server = serveProfile();
+    server.refusal = why;
     drawPanel();
-    await screen.findByDisplayValue('Ada');
-    expect(screen.queryByRole('combobox', { name: /reminders/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    await loaded();
+    type(name, value);
+    save();
+    expect(await screen.findByText(new RegExp(why))).toBeTruthy();
     await waitFor(() => {
-      expect(sentProfile(put).defaultNotify).toBe('telegram');
+      expect(field(name)).toHaveFocus();
     });
+    expect(more()?.open).toBe(true);
+    expect(field(name)).toHaveAttribute('aria-invalid', 'true');
+    expect(field(name).value).toBe(value);
+    type(name, 'short');
+    expect(field(name)).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('goes to a refused field of an open card, and leaves the third one closed', async () => {
+    const server = serveProfile();
+    server.refusal = 'profile: custom instructions too long';
+    drawPanel();
+    await loaded();
+    type('Custom instructions', 'x'.repeat(2001));
+    save();
+    await waitFor(() => {
+      expect(field('Custom instructions')).toHaveFocus();
+    });
+    expect(more()?.open).toBe(false);
   });
 
   it('gives the saved name to who shows it', async () => {
-    stubProfileFetch(storedProfile());
+    serveProfile();
     const client = drawPanel();
-    fireEvent.change(await screen.findByDisplayValue('Ada'), { target: { value: 'Bea' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    await loaded();
+    type('Name', 'Bea');
+    save();
     await screen.findByText('Profile saved.');
     expect(client.getQueryData(PROFILE_KEY)).toMatchObject({ name: 'Bea' });
+    type('Name', 'Bea B');
+    expect(screen.queryByText('Profile saved.')).toBeNull();
   });
 
   it('offers a retry when the profile cannot be loaded', async () => {
-    stubProfileFetch({ status: 502 });
+    const server = serveProfile();
+    server.readStatus = 502;
     drawPanel();
-
-    expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy();
-  });
-
-  it('surfaces the server message when a save is refused', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
-        if ((init?.method ?? 'GET').toUpperCase() === 'PUT') {
-          return Promise.resolve(
-            new Response(JSON.stringify({ error: 'profile: field too long' }), { status: 400 }),
-          );
-        }
-        return Promise.resolve(new Response(JSON.stringify(storedProfile()), { status: 200 }));
-      }),
-    );
-    drawPanel();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Save profile' }));
-
-    expect(await screen.findByText(/profile: field too long/)).toBeTruthy();
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    server.readStatus = 200;
+    fireEvent.click(retry);
+    expect(await loaded()).toBeTruthy();
   });
 });

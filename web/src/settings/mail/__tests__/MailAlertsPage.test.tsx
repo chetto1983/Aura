@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../../i18n/i18n';
+import { InDataRouter } from '../../../test/dataRouter';
 import { goOffline, goOnline } from '../../../test/settingsServer';
 import { ImportantMailRows, MailAlertsPage } from '../MailAlertsPage';
 
@@ -64,9 +65,15 @@ function holdTheSave() {
   };
 }
 
-function draw(shown: ReactNode) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{shown}</QueryClientProvider>);
+function draw(
+  shown: ReactNode,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
+  return render(
+    <QueryClientProvider client={client}>
+      <InDataRouter>{shown}</InDataRouter>
+    </QueryClientProvider>,
+  );
 }
 const drawRows = (open = vi.fn()) => draw(<ImportantMailRows onOpen={open} />);
 const drawPage = (open = vi.fn()) => draw(<MailAlertsPage onOpenNotifications={open} />);
@@ -357,5 +364,26 @@ describe.each([
     show();
     expect(await screen.findByRole('switch', { name })).not.toBeChecked();
     expect(screen.getByText(sentence)).toBeInTheDocument();
+  });
+});
+
+describe('the words being typed', () => {
+  it.each([
+    ['another device saved other words', { status: 200, body: { ...OFF, sentence: 'altro' } }],
+    ['the read fails', { status: 500, body: {} }],
+  ])('stay when %s', async (_case, later) => {
+    serve({ status: 200, body: OFF });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    draw(<MailAlertsPage onOpenNotifications={vi.fn()} />, client);
+    const words = await screen.findByRole('textbox', { name: 'Alert me for…' });
+    fireEvent.change(words, { target: { value: 'fornitori' } });
+    serve(later);
+    await act(async () => {
+      await client.refetchQueries();
+      // The query tells the page on a timer.
+      await new Promise((told) => setTimeout(told, 10));
+    });
+    expect(screen.getByRole('textbox', { name: 'Alert me for…' })).toBe(words);
+    expect(words).toHaveValue('fornitori');
   });
 });

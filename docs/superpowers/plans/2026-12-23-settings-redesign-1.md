@@ -73,6 +73,9 @@
 - **Section ids stay** (`model`, `budget`, `identities`, `channels`, `backends`), so every existing `?settings=` link works; only the labels change.
 - **The profile is written through one function,** `patchProfile(fields)`: read, change those fields, PUT. The server has no partial write and none is added.
 - **The desktop's list is 18rem wide and no longer resizable.** Its labels are short and the same for everyone.
+- **`DocumentDetail` keeps its own question** (Task 3). Its blocker also holds while a request is running, lets
+  its own navigations through by a flag it sets around them, and shares the dialog with actions of the page that
+  navigate nowhere, under Documents' own words: none of it fits `useUnsavedGuard(dirty)` without a flag.
 - **Quiet hours keep their save button** and the alert's words theirs: a time field changes digit by digit.
 
 ## File structure

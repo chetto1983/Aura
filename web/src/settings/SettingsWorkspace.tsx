@@ -10,6 +10,7 @@ import { ChatGPTPlanConnection } from './ChatGPTPlanConnection';
 import { ProfilePanel } from './ProfilePanel';
 import { SecurityPanel } from './SecurityPanel';
 import { SettingsList } from './SettingsList';
+import { SettingsCard } from './SettingsRows';
 import { SharedLinksSection } from './SharedLinksSection';
 import { SpendOverview } from './SpendOverview';
 import { StandingApprovalsPanel } from './StandingApprovalsPanel';
@@ -32,7 +33,6 @@ interface SettingsWorkspaceProps {
 /** Pages that still mount a panel headed with the page's own name: their title is for a screen
  * reader and the focus, until the panel is redrawn without its heading. */
 const HEADED_BY_THEIR_PANEL: ReadonlySet<SettingsPageId> = new Set([
-  'profile',
   'mail',
   'sharing',
   'security',
@@ -155,7 +155,14 @@ function SettingsPageBody({
     case 'reminders':
       return <RemindersPage />;
     case 'profile':
-      return isAdmin ? <ProfilePanel /> : <MemberProfile />;
+      // One place in the tree for both, so that nothing typed is lost if the answer on who
+      // they are changes.
+      return (
+        <>
+          <ProfilePanel />
+          {isAdmin ? null : <MemberChatGPT />}
+        </>
+      );
     case 'mail':
       return (
         <MailSettingsSection
@@ -200,18 +207,14 @@ function SettingsPageBody({
 
 // A member's ChatGPT account sits on their profile: an administrator connects it with the models,
 // a page a member does not have.
-function MemberProfile() {
+function MemberChatGPT() {
   const { t } = useTranslation();
   return (
-    <>
-      <ProfilePanel />
-      <section aria-labelledby="own-chatgpt-account" className="flex w-full flex-col gap-3">
-        <h2 id="own-chatgpt-account" className="text-[20px] font-semibold text-text">
-          {t('settings.chatgpt.accountHeading')}
-        </h2>
-        <p className="text-[13px] text-text-muted">{t('settings.chatgpt.accountBody')}</p>
+    <SettingsCard title={t('settings.chatgpt.accountHeading')}>
+      <div className="flex flex-col gap-3 px-4 py-3">
+        <p className="text-[0.9rem] text-text-faint">{t('settings.chatgpt.accountBody')}</p>
         <ChatGPTPlanConnection />
-      </section>
-    </>
+      </div>
+    </SettingsCard>
   );
 }

@@ -47,6 +47,18 @@ export const listEn = {
     animate: 'Aura moves',
     animateHint: 'Turn it off if the animations distract you.',
   },
+  profile: {
+    who: 'Who you are',
+    how: 'How Aura answers you',
+    more: 'More about you',
+    moreHint: 'Expertise, stack, projects, goals, interests, people',
+  },
+  unsaved: {
+    title: 'You have unsaved changes',
+    body: 'If you leave now you lose them.',
+    stay: 'Stay',
+    leave: 'Leave without saving',
+  },
   back: 'Back',
   technical: 'Technical details',
 } as const;
@@ -97,6 +109,18 @@ export const listIt = {
     aura: 'Aura',
     animate: 'Aura si muove',
     animateHint: 'Spegnila se le animazioni ti distraggono.',
+  },
+  profile: {
+    who: 'Chi sei',
+    how: 'Come ti risponde',
+    more: 'Altro su di te',
+    moreHint: 'Competenze, stack, progetti, obiettivi, interessi, persone',
+  },
+  unsaved: {
+    title: 'Hai modifiche non salvate',
+    body: 'Se esci adesso le perdi.',
+    stay: 'Resta',
+    leave: 'Esci senza salvare',
   },
   back: 'Indietro',
   technical: 'Dettagli tecnici',

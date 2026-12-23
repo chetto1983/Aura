@@ -1,0 +1,315 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
+import '../../i18n/i18n';
+import { useRoutedSurface } from '../../shell/useRoutedSurface';
+import { servePhone, serveSettings } from '../../test/settingsServer';
+import SettingsWorkspace from '../SettingsWorkspace';
+import { useSettingsBar, useSettingsChoice } from '../settingsShell';
+
+// The question before unsaved text is lost, over the real history and the real workspace; the
+// shell is its bar's arrow and one of its choices of page.
+
+function Cockpit() {
+  const { surface, setSurface: goTo } = useRoutedSurface();
+  const setSurface = useSettingsChoice(surface, goTo);
+  const { onBack } = useSettingsBar(surface);
+  return (
+    <>
+      {onBack === undefined ? null : <button onClick={onBack}>Arrow</button>}
+      <button
+        onClick={() => {
+          setSurface('graph');
+        }}
+      >
+        Graph
+      </button>
+      {surface === 'settings' ? (
+        <SettingsWorkspace onCreateIdentity={vi.fn()} />
+      ) : (
+        <p>Surface {surface}</p>
+      )}
+    </>
+  );
+}
+
+function draw() {
+  const { written } = serveSettings({
+    '/api/profile': { name: 'Ada', expertise: ['Go'] },
+    '/api/mail-alert': { enabled: true, sentence: 'clienti', memory: false, documents: false },
+    '/api/push/key': { publicKey: 'BKey' },
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(['me'], { identity_id: 'member', capabilities: ['agent.run'] });
+  const router = createMemoryRouter([{ path: '*', element: <Cockpit /> }], {
+    initialEntries: [
+      { pathname: '/', state: { surface: 'chat' } },
+      { pathname: '/', state: { surface: 'settings' } },
+    ],
+    initialIndex: 1,
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return { router, written };
+}
+type Router = ReturnType<typeof draw>['router'];
+
+const press = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name }));
+};
+const question = () => screen.queryByRole('dialog', { name: 'You have unsaved changes' });
+const asked = () => screen.findByRole('dialog', { name: 'You have unsaved changes' });
+const unquestioned = () =>
+  waitFor(() => {
+    expect(question()).toBeNull();
+  });
+const name = () => screen.getByLabelText<HTMLInputElement>('Name');
+const back = (router: Router) => act(() => router.navigate(-1));
+
+async function openProfile(text = 'Bea') {
+  press('Your profile');
+  await screen.findByDisplayValue('Ada');
+  fireEvent.change(name(), { target: { value: text } });
+}
+
+/** Whether closing the tab now would be asked about. */
+function holdsTheTab() {
+  const close = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(close);
+  return close.defaultPrevented;
+}
+
+const profileShown = () => screen.queryByRole('region', { name: 'Your profile' });
+
+type Way = [string, boolean, (router: Router) => unknown, () => Promise<unknown>];
+const list = () => screen.findByRole('navigation', { name: 'Settings' });
+const graph = () => screen.findByText('Surface graph');
+
+const WAYS: Way[] = [
+  [
+    'the arrow',
+    true,
+    () => {
+      press('Arrow');
+    },
+    list,
+  ],
+  ['Back', true, back, list],
+  [
+    'another page of the cockpit, on a phone',
+    true,
+    () => {
+      press('Graph');
+    },
+    graph,
+  ],
+  [
+    'a row',
+    false,
+    () => {
+      press('Shared links');
+    },
+    () => screen.findByRole('heading', { level: 1, name: 'Shared links' }),
+  ],
+  ['Back on a desktop', false, back, () => screen.findByRole('heading', { name: 'Notifications' })],
+  [
+    'another page of the cockpit',
+    false,
+    () => {
+      press('Graph');
+    },
+    graph,
+  ],
+];
+
+describe('the question before unsaved text is lost', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    // Two presses of the arrow within half a second are one (useSettingsPage).
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 1000));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it.each(WAYS)('asks on %s, stays, asks again and leaves', async (_way, phone, leave, there) => {
+    servePhone(phone);
+    const { router } = draw();
+    await openProfile();
+    const before = router.state.location;
+
+    await leave(router);
+    await asked();
+    expect(screen.getByText('If you leave now you lose them.')).toBeInTheDocument();
+    press('Stay');
+    await unquestioned();
+    expect(name().value).toBe('Bea');
+    expect(profileShown()).not.toBeNull();
+    expect(router.state.location.key).toBe(before.key);
+    expect(router.state.location.state).toEqual(before.state);
+
+    await leave(router);
+    await asked();
+    press('Leave without saving');
+    expect(await there()).toBeInTheDocument();
+    await unquestioned();
+    expect(profileShown()).toBeNull();
+  });
+
+  it('asks once on two Backs in a row, and keeps the text', async () => {
+    servePhone(true);
+    const { router } = draw();
+    await openProfile();
+    await back(router);
+    await back(router);
+    await asked();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    press('Stay');
+    await unquestioned();
+    expect(name().value).toBe('Bea');
+    await back(router);
+    expect(await asked()).toBeInTheDocument();
+  });
+
+  // Android's Back goes to the last watcher, which is the open question's.
+  it('stays on the page when the system closes the question', async () => {
+    servePhone(true);
+    const watchers: { onclose: (() => void) | null }[] = [];
+    vi.stubGlobal(
+      'CloseWatcher',
+      class {
+        onclose: (() => void) | null = null;
+        constructor() {
+          watchers.push(this);
+        }
+        destroy() {
+          this.onclose = null;
+        }
+      },
+    );
+    const { router } = draw();
+    await openProfile();
+    const { key } = router.state.location;
+    press('Arrow');
+    await asked();
+    act(() => {
+      watchers.at(-1)?.onclose?.();
+    });
+    await unquestioned();
+    expect(name().value).toBe('Bea');
+    expect(router.state.location.key).toBe(key);
+  });
+
+  it('does not ask about a form typed back to what it said', async () => {
+    servePhone(true);
+    draw();
+    await openProfile('Ada');
+    expect(holdsTheTab()).toBe(false);
+    press('Graph');
+    expect(await graph()).toBeInTheDocument();
+    expect(question()).toBeNull();
+  });
+
+  it('holds the tab while the text is unsaved, and lets go once it is saved', async () => {
+    servePhone(true);
+    const { written } = draw();
+    await openProfile();
+    expect(holdsTheTab()).toBe(true);
+    press('Save profile');
+    await screen.findByText('Profile saved.');
+    expect(written).toHaveLength(1);
+    expect(holdsTheTab()).toBe(false);
+    press('Arrow');
+    expect(await list()).toBeInTheDocument();
+    expect(question()).toBeNull();
+  });
+
+  it('goes on by itself once the save it was asking about succeeds', async () => {
+    servePhone(true);
+    draw();
+    await openProfile();
+    press('Save profile');
+    press('Graph');
+    expect(await graph()).toBeInTheDocument();
+    expect(question()).toBeNull();
+  });
+
+  it('still asks after a save that failed', async () => {
+    servePhone(true);
+    draw();
+    await openProfile();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+    );
+    press('Save profile');
+    await screen.findByText(/Failed to fetch/);
+    expect(holdsTheTab()).toBe(true);
+    press('Graph');
+    expect(await asked()).toBeInTheDocument();
+  });
+
+  it('lets an address change under the page go by', async () => {
+    servePhone(true);
+    const { router } = draw();
+    await openProfile();
+    await act(() =>
+      router.navigate('/c/abc', { replace: true, state: router.state.location.state as unknown }),
+    );
+    expect(router.state.location.pathname).toBe('/c/abc');
+    expect(question()).toBeNull();
+    expect(name().value).toBe('Bea');
+  });
+
+  describe('for the words of the mail alerts', () => {
+    const words = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Alert me for…' });
+
+    async function openWords() {
+      press('Notifications');
+      const row = screen.getByRole('button', { name: 'Which mail matters' });
+      await waitFor(() => {
+        expect(row).toBeEnabled();
+      });
+      fireEvent.click(row);
+      await screen.findByDisplayValue('clienti');
+      fireEvent.change(words(), { target: { value: 'fornitori' } });
+    }
+
+    it('asks before Back loses them', async () => {
+      servePhone(true);
+      const { router } = draw();
+      await openWords();
+      expect(holdsTheTab()).toBe(true);
+      await back(router);
+      await asked();
+      press('Stay');
+      await unquestioned();
+      expect(words().value).toBe('fornitori');
+      await back(router);
+      await asked();
+      press('Leave without saving');
+      expect(await screen.findByRole('region', { name: 'Notifications' })).toBeInTheDocument();
+    });
+
+    it('does not ask once they are saved', async () => {
+      servePhone(true);
+      const { router } = draw();
+      await openWords();
+      press('Save');
+      await waitFor(() => {
+        expect(holdsTheTab()).toBe(false);
+      });
+      await back(router);
+      expect(await screen.findByRole('region', { name: 'Notifications' })).toBeInTheDocument();
+      expect(question()).toBeNull();
+    });
+  });
+});

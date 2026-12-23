@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import '../../i18n/i18n';
 import SettingsWorkspace from '../SettingsWorkspace';
 
@@ -21,15 +21,15 @@ it('lets a member connect their own ChatGPT account without exposing provider or
     return Promise.resolve(new Response(JSON.stringify(json), { status: 200 }));
   });
   vi.stubGlobal('fetch', fetchMock);
+  const router = createMemoryRouter(
+    [{ path: '*', element: <SettingsWorkspace onCreateIdentity={vi.fn()} /> }],
+    { initialEntries: [{ pathname: '/', state: { surface: 'settings', settings: 'profile' } }] },
+  );
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <MemoryRouter
-        initialEntries={[{ pathname: '/', state: { surface: 'settings', settings: 'profile' } }]}
-      >
-        <SettingsWorkspace onCreateIdentity={vi.fn()} />
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
   await screen.findByRole('heading', { name: 'Your ChatGPT account' });

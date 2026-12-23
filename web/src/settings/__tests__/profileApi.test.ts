@@ -43,6 +43,24 @@ describe('patchProfile', () => {
     expect(sent).toEqual([]);
   });
 
+  it.each([
+    ['text/plain; charset=utf-8', 'profile: list entry too long\n', 'profile: list entry too long'],
+    ['text/html', '<h1>Bad gateway</h1>', 'HTTP 400'],
+    ['application/json', '{"error":"profile: field too long"}', 'profile: field too long'],
+  ])('says why a write was refused, from %s', async (type, body, why) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) =>
+        Promise.resolve(
+          init?.method === 'PUT'
+            ? new Response(body, { status: 400, headers: { 'Content-Type': type } })
+            : new Response(JSON.stringify(emptyProfile())),
+        ),
+      ),
+    );
+    await expect(patchProfile({ name: 'Ada' })).rejects.toThrow(why);
+  });
+
   it('rejects when the write is refused', async () => {
     serve(() => new Response(JSON.stringify(emptyProfile())), 400);
     await expect(patchProfile({ defaultNotify: 'telegram' })).rejects.toThrow('HTTP 400');

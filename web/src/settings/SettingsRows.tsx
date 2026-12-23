@@ -269,14 +269,22 @@ export function ActionRow({ label, hint, children }: ActionRowProps) {
   );
 }
 
-/** What only a technician looks for, closed until it is asked for. */
-export function TechnicalDetails({ children }: { readonly children: ReactNode }) {
-  const { t } = useTranslation();
+/** A row that opens onto the rows under it, closed until it is asked for. */
+export function DetailsRow({
+  label,
+  hint,
+  children,
+}: {
+  readonly label: string;
+  readonly hint?: string;
+  readonly children: ReactNode;
+}) {
+  const id = useId();
   return (
     <details className="group/details">
       <Item asChild className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
         <summary>
-          <ItemContent>{t('settings.technical')}</ItemContent>
+          <RowText id={id} label={label} hint={hint} />
           <ChevronDown
             aria-hidden="true"
             className="size-[1.125rem] shrink-0 text-text-faint transition-transform group-open/details:rotate-180 motion-reduce:transition-none"
@@ -286,4 +294,10 @@ export function TechnicalDetails({ children }: { readonly children: ReactNode })
       <div className={cn('border-t border-border', LINES)}>{children}</div>
     </details>
   );
+}
+
+/** What only a technician looks for. */
+export function TechnicalDetails({ children }: { readonly children: ReactNode }) {
+  const { t } = useTranslation();
+  return <DetailsRow label={t('settings.technical')}>{children}</DetailsRow>;
 }

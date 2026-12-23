@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { AppShell } from '../AppShell';
 import '../i18n/i18n';
 import { fetchOnboardingStatus } from '../onboarding/onboardingApi';
+import { PHONE_QUERY } from '../shell/breakpoints';
+import { switchableMatchMedia } from '../test/mediaQuery';
 import { servePhone } from '../test/settingsServer';
 
 // A member in the real shell and the real Settings workspace (spec A1, 2026-11-20): Settings is
@@ -153,6 +155,23 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
       within(list).getByRole('button', { name: 'Notifications' }).getAttribute('aria-current'),
     ).toBe('page');
     expect(screen.queryByRole('heading', { name: 'Sidecar and cloud backends' })).toBeNull();
+  });
+
+  it('keeps the text typed in the profile when the window crosses the phone’s width', async () => {
+    const width = switchableMatchMedia(false, PHONE_QUERY);
+    vi.stubGlobal('matchMedia', width.matchMedia);
+    stubServer();
+    renderShellAt('/?settings=profile');
+    const name = () => screen.getByLabelText<HTMLInputElement>('Name');
+    await screen.findByLabelText('Name', {}, LAZY);
+    fireEvent.change(name(), { target: { value: 'Bea' } });
+    for (const phone of [true, false]) {
+      act(() => {
+        width.set(phone);
+      });
+      expect(name().value).toBe('Bea');
+      expect(screen.getByRole('region', { name: 'Your profile' })).toContainElement(name());
+    }
   });
 
   describe('on a phone', () => {

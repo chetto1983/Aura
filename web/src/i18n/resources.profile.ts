@@ -2,8 +2,7 @@ import { profileDefaultNotifyEn, profileDefaultNotifyIt } from './resources.prof
 
 export const profileEn = {
   profile: {
-    heading: 'Your profile',
-    body: 'What Aura knows about you by declaration rather than by inference. It rides every turn, so keep it current — and clear anything that stops being true.',
+    body: 'What Aura knows about you because you told it.',
     loading: 'Loading your profile...',
     error: "Couldn't load your profile. Check the server and try again.",
     saved: 'Profile saved.',
@@ -43,8 +42,7 @@ export const profileEn = {
 
 export const profileIt = {
   profile: {
-    heading: 'Il tuo profilo',
-    body: "Quello che Aura sa di te perche gliel'hai detto, non perche l'ha dedotto. Viaggia in ogni turno: tienilo aggiornato e cancella cio che non e piu vero.",
+    body: 'Quello che Aura sa di te perché gliel’hai detto tu.',
     loading: 'Caricamento del profilo...',
     error: 'Impossibile caricare il profilo. Controlla il server e riprova.',
     saved: 'Profilo salvato.',

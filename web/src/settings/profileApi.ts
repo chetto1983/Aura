@@ -4,8 +4,7 @@
 // the profile and the only way to CHANGE any of it: the fields ride the agent's always-block
 // on every turn, so a stale one is wrong on every turn.
 //
-// PUT is a full replace, deliberately: the panel renders every field, so a field submitted
-// empty means the operator cleared it. (The Idempotency-Key mutations need is attached by
+// PUT is a full replace, deliberately: a field submitted empty means the operator cleared it. (The Idempotency-Key mutations need is attached by
 // the installMutationIdempotency fetch wrapper.)
 
 // Where reminders and scheduled results go when a request names no channel. '' is "not set":
@@ -70,19 +69,24 @@ async function readProfile(res: Response): Promise<ProfileDoc> {
   return { ...emptyProfile(), ...((await res.json()) as Partial<ProfileDoc>) };
 }
 
-// A rejected write answers {"error": "<why>"} and that string is the only thing naming WHICH
-// field was refused. Collapsing it to "HTTP 400" turns an actionable message into a shrug.
+// Why a request was refused is the only thing that says what to change: collapsing it to
+// "HTTP 400" turns an actionable message into a shrug.
 async function readErrorMessage(res: Response): Promise<string> {
+  const status = `HTTP ${String(res.status)}`;
+  const text = (await res.text()).trim();
+  let body: unknown;
   try {
-    const body: unknown = await res.json();
-    if (body !== null && typeof body === 'object' && 'error' in body) {
-      const message = (body as { readonly error?: unknown }).error;
-      if (typeof message === 'string' && message.trim() !== '') return message;
-    }
+    body = JSON.parse(text);
   } catch {
-    // Not JSON: a proxy page or an empty body. The status is all there is.
+    // The refusals of a PUT are plain text (http.Error); a proxy's page says nothing of use.
+    const plain = res.headers.get('Content-Type')?.startsWith('text/plain') === true;
+    return plain && text !== '' ? text : status;
   }
-  return `HTTP ${String(res.status)}`;
+  if (body !== null && typeof body === 'object' && 'error' in body) {
+    const message = (body as { readonly error?: unknown }).error;
+    if (typeof message === 'string' && message.trim() !== '') return message;
+  }
+  return status;
 }
 
 export async function fetchProfile(): Promise<ProfileDoc> {
