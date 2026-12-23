@@ -179,6 +179,7 @@ func (a *LlmAgent) dispatchCalls(ic InvocationContext, spanID [8]byte, requestID
 			// makes them callable WITH their schema. Race-free: this is the serial result
 			// loop (executeBatch already joined); the concurrent batch only reads a.activated.
 			a.promoteFromMeta(run.Result.Meta)
+			run.Preview = a.withOperatorNote(run)
 			run.Preview = a.noteResearch(calls[i].Function.Name, run.Executed && !run.Refused, run.Preview)
 			historyMessage := llm.Message{Role: llm.RoleTool, ToolCallID: calls[i].ID, Content: run.Preview}
 			if err := a.hooks.AfterToolHistory(ic.Ctx, calls[i], historyMessage); err != nil {

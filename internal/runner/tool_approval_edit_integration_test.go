@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/agent/agenttest"
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/approvaltext"
@@ -42,7 +43,9 @@ func parkMail(t *testing.T, pool *pgxpool.Pool, calls []llm.ToolCall, rounds ...
 	return m
 }
 
-func mailCall(id, args string) llm.ToolCall { return agenttest.MakeToolCall(id, "mail__send_message", args) }
+func mailCall(id, args string) llm.ToolCall {
+	return agenttest.MakeToolCall(id, "mail__send_message", args)
+}
 
 // restarted is another process over the same database: its own locks, grants and agents.
 func (m *parkedMail) restarted(rounds ...agenttest.FakeTurn) *Runner {
@@ -141,6 +144,12 @@ func TestAnEditedAcceptRunsWhatItsCardShows(t *testing.T) {
 	if s := m.status(m.tokens["M"]); s != string(toolapprovals.StatusDone) {
 		t.Fatalf("record = %s, want done: the reservation takes the edited arguments", s)
 	}
+	// The stored turn is what every later round reads: the note first, and for a person the result alone.
+	answers := toolAnswers(t, pool, m.convID, "M")
+	if len(answers) != 1 || !strings.HasPrefix(answers[0], "The operator edited your message before approving it. These fields differ from your call:\nbody = \"Ciao Anna,") ||
+		strings.Contains(answers[0], "subject = ") || agent.PlainToolOutput(answers[0]) != "sent" {
+		t.Fatalf("the model reads %q, want the edited body alone before the result", answers)
+	}
 	if n := countRows(t, pool, `SELECT count(*) FROM aura.tool_invocations WHERE conversation_id = $1 AND event_kind = 'start' AND tool_name = 'mail__send_message'`, m.convID); n != 1 {
 		t.Fatalf("reservations = %d, want 1", n)
 	}
@@ -168,7 +177,9 @@ func TestARefusedEditLeavesTheCardWaiting(t *testing.T) {
 	pool := migratedRunnerPool(t)
 	m := parkMail(t, pool, []llm.ToolCall{mailCall("M", mailCallArgs), callG}, agenttest.TextChunks("stop", "done"))
 	before := m.stored("M")
-	accept := func(id string, edits map[string]string) ResponseInput { return m.acceptOf(id, gateway.ScopeAlways, edits) }
+	accept := func(id string, edits map[string]string) ResponseInput {
+		return m.acceptOf(id, gateway.ScopeAlways, edits)
+	}
 	for name, c := range map[string]struct {
 		id     string
 		resp   ResponseInput

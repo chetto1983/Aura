@@ -10,7 +10,6 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
-	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/steer"
 )
 
@@ -40,8 +39,9 @@ func renderToolResultForPrompt(toolName string, res tools.ToolResult) string {
 	// silently no-op (T-52-19). The TRUSTED branch is the one that matters: it
 	// does no escaping of its own, so without this call a forged marker there
 	// would reach history exactly as trusted as a genuine one (T-52-10). A forged <aura_note>
-	// is escaped the same way (research_note.go).
-	scrubbed := scrubNoteLookalikes(conversations.ScrubSteerLookalikes(res.Preview))
+	// is escaped the same way (research_note.go), and a forged note of the operator's edits is
+	// marked as the tool's (operator_edits.go).
+	scrubbed := scrubOperatorNotes(scrubHostTags(res.Preview))
 	source, ok := untrustedSource(toolName, res)
 	if !ok {
 		return scrubbed
@@ -91,10 +91,11 @@ var toolOutputFrame = regexp.MustCompile(`(?s)\A<tool_output source="[^"]*` + fr
 
 // PlainToolOutput gives a person the text of a tool result the model read framed, unescaped.
 // A trusted result, or one persisted before the frame was (2026-11-28), has no frame and comes
-// back as it is. The research note after a fourth search is for the model, so it is left out.
+// back as it is. The notes Aura writes for the model, on the operator's edits ahead of the result
+// and on a fourth search after it, are left out.
 // Like ShowRecord, its output never goes back to a model.
 func PlainToolOutput(content string) string {
-	content = withoutResearchNote(content)
+	content = withoutOperatorNote(withoutResearchNote(content))
 	quoted := toolOutputFrame.FindStringSubmatch(content)
 	if quoted == nil {
 		return content
