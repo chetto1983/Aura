@@ -13,7 +13,7 @@ func TestAnswerDataRoundTrips(t *testing.T) {
 	if got := AnswerData(42, ActionLater); got != "mf|42|r" {
 		t.Fatalf("data %q", got)
 	}
-	for _, a := range []Action{ActionDrop, ActionLater, ActionContinue} {
+	for _, a := range []Action{ActionPrepare, ActionDrop, ActionLater, ActionContinue} {
 		for _, id := range []int64{1, math.MaxInt64} {
 			got, action, ok := ParseAnswer(AnswerData(id, a))
 			if !ok || got != id || action != a {
@@ -64,6 +64,31 @@ func TestAnswerChangesOnlyTheStateTheButtonBelongsTo(t *testing.T) {
 				store.rows[0].State != c.to || !store.rows[0].Deadline.Equal(c.want) {
 				t.Errorf("%c on %s: %v, got %+v, row %+v", action, state, err, got, store.rows[0])
 			}
+		}
+	}
+}
+
+// The reminder itself reopens the row, when the sweep finds it sent: the button only reads it.
+func TestAnswerPrepareChangesNothing(t *testing.T) {
+	loc := rome(t)
+	for _, state := range []State{StateOpen, StateAnswered, StateExpired, StateDropped, StateUndelivered} {
+		row := watched(1, "a1", "t-1", "s")
+		row.State, row.Deadline = state, tickNow.Add(-time.Hour)
+		store := &memoryFollows{rows: []Follow{row}, fail: map[string]error{}}
+		got, err := answer(context.Background(), store, tickOwner, 1, ActionPrepare, tickNow, loc)
+		if store.writes != 0 || store.rows[0] != row {
+			t.Errorf("%s: %d writes, row %+v", state, store.writes, store.rows[0])
+		}
+		if state != StateExpired {
+			if !errors.Is(err, ErrUnknown) {
+				t.Errorf("%s: %v", state, err)
+			}
+			continue
+		}
+		want := row
+		want.Deadline = row.Deadline.In(loc)
+		if err != nil || got != want {
+			t.Errorf("%s: %v, got %+v", state, err, got)
 		}
 	}
 }

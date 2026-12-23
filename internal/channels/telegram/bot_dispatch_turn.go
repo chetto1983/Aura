@@ -37,18 +37,24 @@ func (t *Telegram) runTurn(daemonCtx context.Context, c tele.Context, chatID int
 // reaches the model for this round only and the conversation keeps what was sent:
 // a stored message carrying the catalog would embed near every other one that does.
 func (t *Telegram) runTurnWithAssets(daemonCtx context.Context, c tele.Context, chatID int64, text string, attachments []assets.Asset, inboundWasVoice bool) {
-	msg := &TurnMessage{
-		Visible: sentText(text, attachments),
-		Model:   t.composeTurnContext(daemonCtx, c, chatID, attachments, text),
-	}
-	attachmentIDs := assetIDs(attachments)
-	daemonCtx = assets.WithTurnAttachments(t.withTurnMediaProjection(daemonCtx, chatID, attachments), attachmentIDs)
-	sender := t.sender(c)
 	messageID := 0
 	if inbound := c.Message(); inbound != nil {
 		messageID = inbound.ID
 	}
-	t.startTurn(daemonCtx, sender, chatID, messageID, msg, inboundWasVoice,
+	t.runTurnRooted(daemonCtx, c, chatID, messageID, text, attachments, inboundWasVoice)
+}
+
+// runTurnRooted is runTurnWithAssets with the message the turn's operation is rooted at
+// (telegramTurnOperation). A pressed button passes 0, so that each press has its own root: the
+// callback's message is the one the button hangs under, which every press on it shares.
+func (t *Telegram) runTurnRooted(daemonCtx context.Context, c tele.Context, chatID int64, messageID int, text string, attachments []assets.Asset, inboundWasVoice bool) {
+	msg := &TurnMessage{
+		Visible: sentText(text, attachments),
+		Model:   t.composeTurnContext(daemonCtx, chatID, attachments, text),
+	}
+	attachmentIDs := assetIDs(attachments)
+	daemonCtx = assets.WithTurnAttachments(t.withTurnMediaProjection(daemonCtx, chatID, attachments), attachmentIDs)
+	t.startTurn(daemonCtx, t.sender(c), chatID, messageID, msg, inboundWasVoice,
 		t.onBusyRedirect(c, chatID, *msg, attachmentIDs, inboundWasVoice))
 }
 
@@ -98,20 +104,18 @@ func (t *Telegram) onBusyRedirect(c tele.Context, chatID int64, msg TurnMessage,
 }
 
 // composeTurnContext augments the inbound text with the channel-agnostic per-turn
-// context via the shared assets seam, keyed by the resolved identity and the chat's
+// context via the shared assets seam, keyed by the chat's linked identity and its
 // conversation thread (convID). It is best-effort: with no asset service it returns the
 // text unchanged; an unresolved account drops only the catalog (the attachment block,
-// which needs no identity, still renders). It MUST run on the handler goroutine while
-// the tele.Context is still live (startTurn captures the text and recycles c).
-func (t *Telegram) composeTurnContext(ctx context.Context, c tele.Context, chatID int64, attachments []assets.Asset, text string) string {
+// which needs no identity, still renders). The identity is the chat's, as for the turn
+// itself (scopeTurnToIdentity): on a button press the message's sender is the bot.
+func (t *Telegram) composeTurnContext(ctx context.Context, chatID int64, attachments []assets.Asset, text string) string {
 	if t.deps.Assets == nil {
 		return text
 	}
 	var identityID string
-	if msg := c.Message(); msg != nil {
-		if account, err := t.linkedAccountForMessage(ctx, msg); err == nil {
-			identityID = account.IdentityID
-		}
+	if scoped, ok := t.scopeTurnToIdentity(ctx, chatID); ok {
+		identityID = identityctx.IdentityID(scoped)
 	}
 	return t.deps.Assets.BuildTurnContext(ctx, identityID, convID(chatID), attachments, nil, text)
 }

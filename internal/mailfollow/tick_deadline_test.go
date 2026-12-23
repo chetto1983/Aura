@@ -45,6 +45,7 @@ func TestTickTellsAPassedDeadline(t *testing.T) {
 		t.Fatalf("notice %q, typed %q", out.Notice, out.Typed)
 	}
 	want := []Button{
+		{Text: "Prepara il sollecito", Data: AnswerData(7, ActionPrepare)},
 		{Text: "Non serve più", Data: AnswerData(7, ActionDrop)},
 		{Text: "Rimandami tra 3 giorni", Data: AnswerData(7, ActionLater)},
 	}
@@ -150,6 +151,7 @@ func TestTickNumbersTheButtonsOfSeveralFollowUps(t *testing.T) {
 	}
 	want := []Button{
 		{Text: "1 · Continua a seguirla", Data: AnswerData(3, ActionContinue)},
+		{Text: "2 · Prepara il sollecito", Data: AnswerData(9, ActionPrepare)},
 		{Text: "2 · Non serve più", Data: AnswerData(9, ActionDrop)},
 		{Text: "2 · Rimandami tra 3 giorni", Data: AnswerData(9, ActionLater)},
 	}

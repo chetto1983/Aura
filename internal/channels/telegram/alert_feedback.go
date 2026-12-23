@@ -88,17 +88,26 @@ func answersOn(data string) string {
 // onAlertFeedback keeps an answer pressed on an alert, as the chat's linked identity. The keyboard
 // stays: the person may change their mind, and the last press wins.
 func (t *Telegram) onAlertFeedback(daemonCtx context.Context) tele.HandlerFunc {
-	return t.onAnswer(daemonCtx, t.answerAlert)
+	return t.onAnswer(daemonCtx, func(ctx context.Context, cb *tele.Callback) (string, func(tele.Context)) {
+		return t.answerAlert(ctx, cb), nil
+	})
 }
 
-// onAnswer toasts how answer went for a linked chat's press.
-func (t *Telegram) onAnswer(daemonCtx context.Context, answer func(context.Context, *tele.Callback) string) tele.HandlerFunc {
+// onAnswer toasts how answer went for a linked chat's press, then runs what the answer starts, if
+// anything.
+func (t *Telegram) onAnswer(
+	daemonCtx context.Context, answer func(context.Context, *tele.Callback) (toast string, start func(tele.Context)),
+) tele.HandlerFunc {
 	return func(c tele.Context) error {
 		cb := c.Callback()
 		if !t.requireLinkedCallback(daemonCtx, c, cb) {
 			return nil
 		}
-		_ = c.Respond(&tele.CallbackResponse{Text: answer(daemonCtx, cb)})
+		toast, start := answer(daemonCtx, cb)
+		_ = c.Respond(&tele.CallbackResponse{Text: toast})
+		if start != nil {
+			start(c)
+		}
 		return nil
 	}
 }

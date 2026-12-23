@@ -22,6 +22,7 @@ type Button struct{ Text, Data string }
 const typedChoices = "Rispondi «prepara il sollecito», «non serve più» o «rimandami tra 3 giorni»."
 
 var actionLabels = map[Action]string{
+	ActionPrepare:  "Prepara il sollecito",
 	ActionDrop:     "Non serve più",
 	ActionLater:    "Rimandami tra 3 giorni",
 	ActionContinue: "Continua a seguirla",

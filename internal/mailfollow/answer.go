@@ -11,8 +11,10 @@ import (
 // Action is an answer to a notice.
 type Action byte
 
-// The answers: stop following, move the deadline, and follow again after someone wrote.
+// The answers: draft a reminder, stop following, move the deadline, and follow again after someone
+// wrote.
 const (
+	ActionPrepare  Action = 's'
 	ActionDrop     Action = 'n'
 	ActionLater    Action = 'r'
 	ActionContinue Action = 'k'
@@ -27,6 +29,7 @@ const (
 
 // answerable is the states each answer may find the row in: those of the notice that offers it.
 var answerable = map[Action][]State{
+	ActionPrepare:  {StateExpired},
 	ActionDrop:     {StateExpired},
 	ActionLater:    {StateExpired},
 	ActionContinue: {StateAnswered, StateUndelivered},
@@ -58,7 +61,8 @@ type rowStore interface {
 
 // Answer applies the person's answer to follow-up id and returns it as it now is, its deadline in
 // loc. A number that is not theirs, or a row no longer in the state the answer needs, is ErrUnknown
-// and nothing changes.
+// and nothing changes. ActionPrepare changes nothing either: the sweep reopens the row when it finds
+// the reminder sent.
 func (s *Store) Answer(ctx context.Context, identityID string, id int64, a Action, now time.Time, loc *time.Location) (Follow, error) {
 	return answer(ctx, s, identityID, id, a, now, loc)
 }
@@ -74,6 +78,10 @@ func answer(ctx context.Context, rows rowStore, identityID string, id int64, a A
 		return Follow{}, ErrUnknown
 	}
 	f := all[i]
+	if a == ActionPrepare {
+		f.Deadline = f.Deadline.In(loc)
+		return f, nil
+	}
 	to, deadline := StateOpen, time.Time{}
 	switch {
 	case a == ActionDrop:

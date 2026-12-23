@@ -352,6 +352,40 @@ func TestListShowsOpenThenClosed(t *testing.T) {
 	}
 }
 
+func TestListOneGivesTheReplyTarget(t *testing.T) {
+	tool, store, _ := followTool(t)
+	now := tool.Now()
+	late := row(42, mailfollow.StateExpired, "Ricambi pressa 3", now)
+	late.Account, late.AnchorID, late.Counterpart = "a2", "77", "Ada Rossi"
+	store.rows = []mailfollow.Follow{row(1, mailfollow.StateOpen, "aperta", now), late, row(4, mailfollow.StateAnswered, "chiusa", now)}
+	out, err := runFollow(t, tool, `{"action":"list","id":42}`)
+	want := "follow-up #42 [expired], deadline Thu 2026-12-24T10:00:00+01:00, account_id a2, message_id 77, awaiting Ada Rossi, subject «Ricambi pressa 3»\n"
+	if err != nil || out != want {
+		t.Fatalf("one row %q, %v", out, err)
+	}
+	// The row may have moved since the button was shown: its state says so, without closed.
+	if out, err = runFollow(t, tool, `{"action":"list","id":4}`); err != nil || !strings.HasPrefix(out, "follow-up #4 [answered]") {
+		t.Fatalf("a closed row %q, %v", out, err)
+	}
+	for _, id := range []int{99, -1} {
+		out, err = runFollow(t, tool, fmt.Sprintf(`{"action":"list","id":%d,"closed":true}`, id))
+		if err != nil || out != fmt.Sprintf("No mail follow-up has the number %d.", id) {
+			t.Errorf("no such row %q, %v", out, err)
+		}
+	}
+}
+
+func TestFollowSpecSaysHowToPrepareAReminder(t *testing.T) {
+	description := (&MailFollowTool{}).Spec().Description
+	for _, want := range []string{
+		"«prepara il sollecito per la conversazione seguita n. N»", "list {id}", "reply_to_message", "recipients", "asks the person", "answered or dropped by now",
+	} {
+		if !strings.Contains(description, want) {
+			t.Errorf("description lacks %q", want)
+		}
+	}
+}
+
 func TestFollowSpecIsDeferredAndCarriesItsTriggerWords(t *testing.T) {
 	spec := (&MailFollowTool{}).Spec()
 	if spec.Name != "mail_follow" || !spec.Deferred || !spec.Mutating || !spec.Multiplexed || spec.Destructive {

@@ -47,7 +47,7 @@ const mailFollowParamsSchema = `{
     "message_id": {"type": "string", "description": "Required when action=follow: the id of the message the person pointed at, as the mail tools return it."},
     "deadline": {"type": "string", "description": "Optional for follow: an RFC 3339 date-time with offset, e.g. 2026-12-25T23:59:00+01:00. Omitted means 3 working days from now."},
     "closed": {"type": "boolean", "description": "Optional for list: also show those answered or stopped in the last 30 days."},
-    "id": {"type": "integer", "description": "Required when action=stop: the follow-up's number."}
+    "id": {"type": "integer", "description": "Required when action=stop: the follow-up's number. Optional for list: only that one, whatever its state."}
   },
   "required": ["action"]
 }`
@@ -64,7 +64,10 @@ func (t *MailFollowTool) Spec() Spec {
 			"and tell them which mail it is (recipient, subject, date) and the deadline; ask which one only when several match. " +
 			"deadline: turn words such as 'entro venerdì' into the end of that day in the person's time zone, as RFC 3339; leave it out for the default, 3 working days from now. " +
 			"Following an already followed conversation moves its deadline. action=list shows the follow-ups still watched (open, expired, not delivered) with their numbers and state, and with closed:true also the answered and stopped ones; action=stop stops a watched one by number. " +
-			"It sends no mail and changes nothing in the mailbox.",
+			"For «prepara il sollecito per la conversazione seguita n. N»: read it with list {id}; if it is answered or dropped by now, say so and draft nothing. " +
+			"Otherwise read its message with the mail server's read tool to name the recipients, draft a short, polite reminder in the person's language as `reply_to_message` on that message, " +
+			"and send it only through that tool, which asks the person. " +
+			"mail_follow itself sends no mail and changes nothing in the mailbox.",
 		Parameters:     json.RawMessage(mailFollowParamsSchema),
 		Deferred:       true,
 		Mutating:       true,
@@ -196,6 +199,13 @@ func (t *MailFollowTool) list(ctx context.Context, raw json.RawMessage) (ToolRes
 	if err != nil {
 		return ToolResult{}, err
 	}
+	if a.ID != 0 {
+		i := indexOfFollow(rows, a.ID)
+		if i < 0 {
+			return NewResult(ctx, fmt.Sprintf("No mail follow-up has the number %d.", a.ID))
+		}
+		return NewResult(ctx, followLine(rows[i], loc)+"\n")
+	}
 	var out strings.Builder
 	for _, f := range rows {
 		if a.Closed || f.State.Watched() {
@@ -208,6 +218,10 @@ func (t *MailFollowTool) list(ctx context.Context, raw json.RawMessage) (ToolRes
 	return NewResult(ctx, out.String())
 }
 
+func indexOfFollow(rows []mailfollow.Follow, id int64) int {
+	return slices.IndexFunc(rows, func(f mailfollow.Follow) bool { return f.ID == id })
+}
+
 // stop drops a watched follow-up: one that still waits for something.
 func (t *MailFollowTool) stop(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
 	a, identityID, loc, err := t.args(ctx, raw)
@@ -218,7 +232,7 @@ func (t *MailFollowTool) stop(ctx context.Context, raw json.RawMessage) (ToolRes
 	if err != nil {
 		return ToolResult{}, err
 	}
-	i := slices.IndexFunc(rows, func(f mailfollow.Follow) bool { return f.ID == a.ID })
+	i := indexOfFollow(rows, a.ID)
 	if i < 0 {
 		return ToolResult{}, fmt.Errorf("mail_follow stop: %w: %d (action=list shows the numbers)", mailfollow.ErrUnknown, a.ID)
 	}

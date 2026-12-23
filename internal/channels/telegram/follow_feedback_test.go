@@ -15,12 +15,13 @@ import (
 	"github.com/chetto1983/aura/internal/mailfollow"
 )
 
-// fakeFollowAnswers stands in for the store: row 7 belongs to owner.
+// fakeFollowAnswers stands in for the store: rows 7 and 42 belong to owner.
 type fakeFollowAnswers struct {
-	owner    string
-	deadline time.Time // zero is Friday 26 December 2025 at nine
-	err      error
-	scoped   []string
+	owner                string
+	subject, counterpart string
+	deadline             time.Time // zero is Friday 26 December 2025 at nine
+	err                  error
+	scoped               []string
 }
 
 func (f *fakeFollowAnswers) Answer(ctx context.Context, identityID string, id int64, _ mailfollow.Action) (mailfollow.Follow, error) {
@@ -28,24 +29,32 @@ func (f *fakeFollowAnswers) Answer(ctx context.Context, identityID string, id in
 	if f.err != nil {
 		return mailfollow.Follow{}, f.err
 	}
-	if id != 7 || identityID != f.owner {
+	if id != 7 && id != 42 || identityID != f.owner {
 		return mailfollow.Follow{}, mailfollow.ErrUnknown
 	}
 	deadline := f.deadline
 	if deadline.IsZero() {
 		deadline = time.Date(2025, 12, 26, 9, 0, 0, 0, time.UTC)
 	}
-	return mailfollow.Follow{ID: id, Deadline: deadline}, nil
+	return mailfollow.Follow{ID: id, Deadline: deadline, Subject: f.subject, Counterpart: f.counterpart}, nil
 }
 
 func pressFollow(t *testing.T, tg *Telegram, chatID int64, data string) string {
 	t.Helper()
-	bot := &dispatchBot{}
-	cb := &tele.Callback{Message: chatMsg(chatID), Sender: &tele.User{ID: chatID}, Data: data}
-	if err := tg.onFollowFeedback(context.Background())(tele.NewContext(bot, tele.Update{Callback: cb})); err != nil {
+	return pressFollowOn(context.Background(), t, tg, &dispatchBot{}, chatID, data)
+}
+
+// pressFollowOn presses a button under a notice, a message the bot sent, and returns the toast.
+func pressFollowOn(ctx context.Context, t *testing.T, tg *Telegram, bot *dispatchBot, chatID int64, data string) string {
+	t.Helper()
+	notice := chatMsg(chatID)
+	notice.ID, notice.Sender = 900, &tele.User{ID: 1, IsBot: true}
+	before := len(bot.responseTexts())
+	cb := &tele.Callback{Message: notice, Sender: &tele.User{ID: chatID}, Data: data}
+	if err := tg.onFollowFeedback(ctx)(tele.NewContext(bot, tele.Update{Callback: cb})); err != nil {
 		t.Fatalf("press %q: %v", data, err)
 	}
-	got := bot.responseTexts()
+	got := bot.responseTexts()[before:]
 	if len(got) != 1 {
 		t.Fatalf("press %q answered %v, want one toast", data, got)
 	}
@@ -105,6 +114,7 @@ func TestFollowButtonsPressTheirOwnEndpoint(t *testing.T) {
 	t.Parallel()
 	markup := alertKeyboard([]channels.Button{
 		{Text: "1 · Continua a seguirla", Data: mailfollow.AnswerData(3, mailfollow.ActionContinue)},
+		{Text: "2 · Prepara il sollecito", Data: mailfollow.AnswerData(9, mailfollow.ActionPrepare)},
 		{Text: "2 · Non serve più", Data: mailfollow.AnswerData(9, mailfollow.ActionDrop)},
 		{Text: "2 · Rimandami tra 3 giorni", Data: mailfollow.AnswerData(9, mailfollow.ActionLater)},
 		{Text: "Utile", Data: "ma|9|y"}, {Text: "Non utile", Data: "ma|9|n"},
@@ -117,8 +127,8 @@ func TestFollowButtonsPressTheirOwnEndpoint(t *testing.T) {
 			uniques = append(uniques, b.Unique)
 		}
 	}
-	want := []string{"aura_follow", "aura_follow", "aura_follow", "aura_alert", "aura_alert"}
-	if !slices.Equal(rows, []int{1, 2, 2}) || !slices.Equal(uniques, want) {
+	want := []string{"aura_follow", "aura_follow", "aura_follow", "aura_follow", "aura_alert", "aura_alert"}
+	if !slices.Equal(rows, []int{1, 2, 1, 2}) || !slices.Equal(uniques, want) {
 		t.Fatalf("rows %v, uniques %v", rows, uniques)
 	}
 }

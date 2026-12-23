@@ -58,7 +58,7 @@ func judge(f Follow, messages []Message, now time.Time, loc *time.Location) verd
 		return verdict{}
 	}
 	return verdict{
-		to: StateExpired, actions: []Action{ActionDrop, ActionLater},
+		to: StateExpired, actions: []Action{ActionPrepare, ActionDrop, ActionLater},
 		line: fmt.Sprintf("«%s»: nessuna risposta da %s entro %s.", subjectOf(f), f.Counterpart, shortDate(f.Deadline.In(loc))),
 	}
 }
