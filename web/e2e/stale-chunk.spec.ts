@@ -10,6 +10,8 @@ import { installGraphShellRoutes } from './support/graphRoutes';
 const CONV_ID = '99999999-9999-4999-8999-999999999999';
 const GRAPH_CHUNK = /\/assets\/GraphExplorer-[\w-]+\.js$/;
 const UPDATED = 'Aura è stata aggiornata. Ricarica per continuare.';
+// Every wait below follows a boot of the app, and each test boots it three times.
+const BOOT = { timeout: 15_000 };
 
 async function openCockpit(page: Page) {
   await page.addInitScript(() => {
@@ -51,9 +53,10 @@ const goneChunk = [
 
 for (const { name, answer } of goneChunk) {
   test(`a page whose chunk answers ${name} recovers after a deploy`, async ({ page }) => {
+    test.setTimeout(90_000);
     await openCockpit(page);
     const graphButton = page.getByRole('button', { name: 'Grafo', exact: true }).first();
-    await expect(graphButton).toBeVisible();
+    await expect(graphButton).toBeVisible(BOOT);
 
     let reloads = 0;
     page.on('load', () => {
@@ -66,8 +69,8 @@ for (const { name, answer } of goneChunk) {
     });
     await graphButton.click();
 
-    await expect.poll(() => reloads).toBe(1);
-    await expect(page.getByText(UPDATED)).toBeVisible();
+    await expect.poll(() => reloads, BOOT).toBe(1);
+    await expect(page.getByText(UPDATED)).toBeVisible(BOOT);
     // Long enough for a second reload to show, had the guard let one through.
     await page.waitForTimeout(1500);
     expect(reloads).toBe(1);
@@ -76,7 +79,7 @@ for (const { name, answer } of goneChunk) {
 
     await page.unroute(GRAPH_CHUNK);
     await page.getByRole('button', { name: 'Ricarica' }).click();
-    await expect(page.getByTestId('graph-workspace')).toBeVisible();
-    expect(reloads).toBe(2);
+    await expect(page.getByTestId('graph-workspace')).toBeVisible(BOOT);
+    await expect.poll(() => reloads).toBe(2);
   });
 }
