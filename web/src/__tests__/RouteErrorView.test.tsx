@@ -68,6 +68,17 @@ describe('RouteErrorView', () => {
     expect(screen.getByRole('button', { name: 'Ricarica' })).toBeTruthy();
   });
 
+  it('calls a chunk lost offline an error, not an update', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    renderThrowing(new TypeError(STALE));
+    expect(reload).not.toHaveBeenCalled();
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Aura could not render this view.');
+    expect(alert.textContent).toContain('Reload to try again.');
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it.each([new Error('secret internals'), 'secret internals', { detail: 'secret internals' }])(
     'keeps %o off the page and reloads only on request',
     (error) => {

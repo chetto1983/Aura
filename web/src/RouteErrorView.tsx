@@ -27,7 +27,8 @@ export function ErrorPage({ title, hint }: { readonly title: string; readonly hi
 
 export function RouteErrorView(): ReactNode {
   const error = useRouteError();
-  const stale = isStaleChunkError(error);
+  // A chunk that fails offline was lost with the connection: nothing says Aura changed.
+  const stale = isStaleChunkError(error) && navigator.onLine;
   useEffect(() => {
     if (stale) reloadOnce();
   }, [stale]);

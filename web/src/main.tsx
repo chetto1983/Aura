@@ -71,7 +71,7 @@ if (!container) {
   throw new Error('Aura: #root mount point missing from index.html');
 }
 
-// The router provides client navigation + a client-side 404 (NotFoundView) only.
+// The router provides client navigation, a client-side 404 and the route error page.
 // It is NOT an auth boundary — the server's RequireAuth (Plan 24-03) is the real
 // gate; we never hide a route purely client-side (T-24-21).
 createRoot(container).render(
