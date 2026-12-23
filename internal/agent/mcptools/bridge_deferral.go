@@ -96,12 +96,11 @@ func grantLoadedSlot(namespace string, modelFacing int) bool {
 // frozen-at-mount design exists to keep stable. Eligibility is compared purely
 // against the ceiling (nowQualifies), which is exactly the same fact that
 // governs whether the FROZEN decision could ever differ from a hypothetical
-// fresh mount today. An unchanged count reports nothing: a small mount refused its
-// slot by the spent budget would otherwise warn at every listing.
+// fresh mount today.
 func warnIfDeferralWouldFlip(namespace string, policy bridgePolicy, advertised []*sdkmcp.Tool) {
 	newCount := policy.manifestCount(len(advertised))
 	nowQualifies := newCount > 0 && newCount <= maxAlwaysLoadedMCPTools
-	if newCount == policy.modelFacingCount || nowQualifies == policy.alwaysLoaded {
+	if nowQualifies == policy.alwaysLoaded {
 		return
 	}
 	slog.Warn("mcp server deferral would change on reconnect",

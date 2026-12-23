@@ -7,11 +7,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"reflect"
 	"slices"
 	"sort"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -36,7 +34,7 @@ const mcpArgDescTruncated = " [truncated]"
 const mcpErrorTruncated = " [error truncated]"
 
 // bridgedTool adapts one MCP tool to tools.Tool. The spec is atomically swapped
-// when a later listing of the server's tools changes it (refreshSpecsLocked).
+// when MountedServer's onToolListChanged refreshes an in-place spec change.
 type bridgedTool struct {
 	srv         *MountedServer
 	name        string
@@ -49,11 +47,6 @@ type bridgedTool struct {
 	// the operator's rendering surface underneath them.
 	view mcp.ViewRef
 	spec atomic.Value
-
-	// The sessions of one mount share its tools, so two of them can refresh one at once.
-	refreshMu sync.Mutex
-	// def is the listing entry the spec was last read from.
-	def *sdkmcp.Tool
 }
 
 func (b *bridgedTool) Spec() tools.Spec { return b.spec.Load().(tools.Spec) }
@@ -77,15 +70,7 @@ func schemaJSON(t *sdkmcp.Tool) json.RawMessage {
 	return raw
 }
 
-// refreshSpec reads the spec again from t and reports whether it changed. An entry equal to the
-// last one is not read at all, or a malformed declaration would be logged at every new session.
-func (b *bridgedTool) refreshSpec(t *sdkmcp.Tool) bool {
-	b.refreshMu.Lock()
-	defer b.refreshMu.Unlock()
-	if reflect.DeepEqual(b.def, t) {
-		return false
-	}
-	b.def = t
+func (b *bridgedTool) refreshSpec(t *sdkmcp.Tool) {
 	params, summary, description := specFieldsFromToolDef(t, b.policy)
 	spec := b.Spec()
 	old := spec
@@ -93,7 +78,6 @@ func (b *bridgedTool) refreshSpec(t *sdkmcp.Tool) bool {
 	spec.Summary = summary
 	spec.Description = description + browserOpenRule(b.policy, b.name, spec.Name)
 	spec.Parameters = params
-	spec.Title = declaredTitle(t)
 	// Frozen at mount, never recomputed here: b.policy carries the decision
 	// bridgeToolsWithPolicy took once from this mount's model-facing tool count
 	// (D-27 / amendment #123). Recomputing it against THIS listing would let a
@@ -127,8 +111,7 @@ func (b *bridgedTool) refreshSpec(t *sdkmcp.Tool) bool {
 			"new_required", strings.Join(newRequired, ","),
 		)
 	}
-	b.storeSpec(spec)
-	return !reflect.DeepEqual(old, spec)
+	b.spec.Store(spec)
 }
 
 // bridgeFromAdvertisedWithPolicy adapts each PRE-LISTED advertised tool to a
@@ -168,7 +151,7 @@ func bridgeToolsWithPolicy(namespace string, srv *MountedServer, advertised []*s
 	policy.alwaysLoaded = grantLoadedSlot(namespace, policy.modelFacingCount)
 	out := make([]tools.Tool, 0, len(advertised))
 	for _, t := range advertised {
-		bt := &bridgedTool{srv: srv, name: t.Name, callTimeout: callTimeout, policy: policy, view: viewRefFor(policy, t), def: t}
+		bt := &bridgedTool{srv: srv, name: t.Name, callTimeout: callTimeout, policy: policy, view: viewRefFor(policy, t)}
 		bt.storeSpec(specFromToolDefWithPolicy(namespace, t, policy))
 		out = append(out, bt)
 	}

@@ -12,7 +12,6 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
-	"github.com/chetto1983/aura/internal/mcp"
 )
 
 // This file's budget-touching subtests are deliberately NOT t.Parallel(): the
@@ -397,28 +396,6 @@ func TestRefreshSpecsLockedWarnsWhenReconnectWouldFlipDeferral(t *testing.T) {
 
 		if logs.Len() != 0 {
 			t.Fatalf("unchanged decision must not warn, got: %s", logs.String())
-		}
-	})
-
-	t.Run("does not count a hidden tool the mount left out", func(t *testing.T) {
-		resetLoadedSlotBudgetForTest()
-		logs := captureLogs(t, slog.LevelWarn)
-		policy := bridgePolicy{recipeSource: mcp.CraftRecipeSource("gridcraft")}
-		listing := []*sdkmcp.Tool{
-			mustTool("a", "a", nil, nil), mustTool("b", "b", nil, nil), mustTool("c", "c", nil, nil),
-			mustTool("d", "d", nil, nil), mustTool("screenshot", "s", nil, nil),
-		}
-		srv := NewMountedServer("grid", nil)
-		if _, err := bridgeFromAdvertisedWithPolicy("grid", srv, listing, policy); err != nil {
-			t.Fatal(err)
-		}
-
-		srv.mu.Lock()
-		srv.refreshSpecsLocked(listing)
-		srv.mu.Unlock()
-
-		if logs.Len() != 0 {
-			t.Fatalf("an unchanged listing must not warn, got: %s", logs.String())
 		}
 	})
 }
