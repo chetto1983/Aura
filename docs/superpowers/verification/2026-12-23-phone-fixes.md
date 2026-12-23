@@ -111,3 +111,24 @@ and a notification tapped with the app closed.
 
 **Seen, not caused by this:** a page reloaded in the seconds in which the server restarts shows Cloudflare's 502
 page. It came back by itself.
+
+## Task 5: the chat keeps its room
+
+2026-12-23, the same phone, `aura:lab-f40415dd9`, a real conversation. Heights in CSS px.
+
+| State | Page | Header | Thread before | Thread after |
+|---|---|---|---|---|
+| Nothing focused | 726 | 62 | 345 | 466 |
+| Keyboard open | 471 | 0 | 90 | 273 (58%) |
+| Keyboard open, a three-line draft | 471 | 0 | - | 229 (49%) |
+
+- The last answer stays in view when the keyboard opens and while the draft grows. The keyboard's row of
+  suggestions was showing.
+- The composer's text is 16 px.
+- Scrolled up, the arrow button is there (44×44), above the composer, with the keyboard open and closed. One tap
+  goes to the end, and there it is gone.
+- When the keyboard closes the header comes back.
+
+**Found here, older than this work:** with the keyboard open, a tap on "Auto" opens its list, then the keyboard
+closes, the window changes height, and the list closes by itself within 0.3 s. The old build does the same. Every
+drop-down list of the cockpit is that component. And Back over an open list leaves the page.
