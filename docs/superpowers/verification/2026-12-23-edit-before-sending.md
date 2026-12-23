@@ -1,0 +1,35 @@
+# Edit a message before it goes — VM verification
+
+Plan: `docs/superpowers/plans/2026-12-23-edit-before-sending.md`.
+Spec: `docs/superpowers/specs/2026-12-22-edit-before-sending-design.md`.
+
+## Task 1: a message has its own words (2026-12-23)
+
+**Build.**
+- Aura: `aura:lab-6e2c6a011`, whose HEAD holds Task 1 (`253e633c8`, `07fbde90f`, `60465152e`, `b7a8b7d5e`) and the peers' commits up to `6e2c6a011`.
+- Gofer: an image built by hand from the fork's `c822d00f` and loaded on the VM, before its tag. Its data was copied first. The store stayed at schema 172, and the container was healthy.
+- Driven through the operator's signed-in cockpit with Claude in Chrome, in Italian and in the dark theme.
+
+**A first try failed, and found a defect.** Gofer was replaced at 14:04 UTC while Aura kept running. The three cards still said "Approva una volta", in red. Aura had read the tools before the replacement, and nothing told it to read them again: with protocol 2026-07-28 the session has nothing to lose, so no redial runs, and the library drops the end of the notification stream in silence. A scheduled run then opened a new session and got the new list, but only the names were used. The three cards were declined. Aura was restarted at 14:08 UTC and read the new list. The fix is a commit of its own, checked below when it is on the VM.
+
+**Three mails in one step**, four lines each, to the operator's own address, subjects `[aura-misura] invio uno`, `due`, `tre`.
+1. The header is neutral: a message icon and no red frame. The answers are "Non inviare" and "Invia", which is blue.
+2. The closed lines show the recipient and, under it, the subject, so the three are told apart without opening them.
+3. After a decline the line says "Non inviata", and the next one opens.
+4. All three declined. Aura answers that no mail was sent.
+
+**Two events in one step**, one with a guest (the operator's second address) and one with none.
+1. With the guest: "Non inviare" and "Invia". The closed line shows the guest and the event's title.
+2. With no guest: "Rifiuta" and "Approva una volta", in red, because nothing leaves.
+3. The header stays red while the second waits.
+4. Both declined. No event was created.
+
+**A deletion.** One old test mail to the Trash: "Rifiuta" and "Approva una volta", with the red frame. Declined, and the mail stayed where it was.
+
+**Seen on the way, not part of the task.**
+- The first request for the events got no answer from the model's provider, and the cockpit said so. The line of steps said "Ho lavorato 1,5 s" after about three minutes.
+- The deletion card shows only the number of the message (`message_ids 100`), not its subject.
+
+**Cards the agent decided,** all on `[aura-misura]` content and all declined: six `mail__send_message` to the operator's own address, two `mail__create_event`, one `mail__delete_messages`.
+
+**What this does not prove.** Nothing was sent, so "Inviata" was not seen live. Telegram's words were checked by tests only. WhatsApp declares its messages from Task 3 on.
