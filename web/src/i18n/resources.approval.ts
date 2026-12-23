@@ -94,6 +94,7 @@ export const approvalEn = {
       cancel: 'Cancel',
       edited: 'Edited',
       empty: 'This field cannot be empty.',
+      tooLong: 'The text is too long. Shorten it and try again.',
       loadError: 'The full text could not be read. Try again.',
       refused:
         'Your changes were not accepted and nothing was sent. Correct the text and try again.',
@@ -212,6 +213,7 @@ export const approvalIt = {
       cancel: 'Annulla',
       edited: 'Modificato',
       empty: 'Questo campo non può restare vuoto.',
+      tooLong: 'Il testo è troppo lungo. Accorcialo e riprova.',
       loadError: 'Non riesco a leggere il testo intero. Riprova.',
       refused:
         'Le modifiche non sono state accettate e non è partito niente. Correggi il testo e riprova.',

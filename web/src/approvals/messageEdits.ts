@@ -85,6 +85,12 @@ export async function openEdit(token: string): Promise<void> {
   if (edits.get(token) === asked) put(token, read);
 }
 
+/** Gives up a read still on its way: once an answer left, fields that open would only hold the next
+ *  one back. */
+export function dropRead(token: string) {
+  if (editOf(token).reading) put(token, NO_EDIT);
+}
+
 export function writeField(token: string, name: string, text: string) {
   const edit = editOf(token);
   if (edit.draft !== undefined) put(token, { ...edit, draft: { ...edit.draft, [name]: text } });

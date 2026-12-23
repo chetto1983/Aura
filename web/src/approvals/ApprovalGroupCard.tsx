@@ -10,7 +10,7 @@ import { approvalHeading } from './approvalQuestion';
 import { decidedWords, isDestructiveApproval } from './approvalState';
 import { ApprovalValues } from './ApprovalValues';
 import { EditButton, MessageFieldsEditor } from './MessageFieldsEditor';
-import { openEdit, useMessageEdit, withTexts } from './messageEdits';
+import { dropRead, openEdit, useMessageEdit, withTexts } from './messageEdits';
 import { useOpeningPause } from './openingPause';
 import { outcomeOf, useApprovalAnswer, type ApprovalAnswerProps } from './useApprovalAnswer';
 import type { Approval } from './useApprovals';
@@ -65,7 +65,10 @@ function GroupCard({
   const [answering, setAnswering] = useState(0);
   const cancel = useApprovalAnswer({
     approval: first.approval,
-    onResolutionStarted,
+    onResolutionStarted: (attempt) => {
+      for (const line of lines) dropRead(line.approval.token);
+      onResolutionStarted?.(attempt);
+    },
     onResolutionFailed,
     onResolved: (resolution) => {
       onCancelled(resolution.approval.token);
@@ -90,6 +93,7 @@ function GroupCard({
   const answers: Lifecycle = {
     onResolutionStarted: (attempt) => {
       setAnswering((count) => count + 1);
+      dropRead(attempt.approval.token);
       cancel.dismissError();
       onResolutionStarted?.(attempt);
     },

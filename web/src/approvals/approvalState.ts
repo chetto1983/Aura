@@ -36,23 +36,35 @@ export function decidedWords(
   return state === 'approved' ? 'approval.message.sent' : 'approval.message.notSent';
 }
 
-/** Why the server refused the corrected texts, by its code; undefined for any other failure. */
-function editRefusal({ status, body }: HttpError): string | undefined {
-  // A body this long is one with a text no message carries: the route never read it.
-  if (status === 413) return 'too_long';
-  if (status !== 400 || body === null || typeof body !== 'object' || !('reason' in body)) {
-    return undefined;
-  }
-  return typeof body.reason === 'string' ? body.reason : undefined;
-}
+/** The server's refusals of a corrected text that have words of their own, by its code. */
+const REFUSALS: ReadonlyMap<string, string> = new Map([
+  ['empty', 'approval.edit.empty'],
+  ['too_long', 'approval.edit.tooLong'],
+]);
 
 /** What the card says of an answer that did not go through. It stays open in every case. */
-export function failureWords(error: Error): string {
-  if (!(error instanceof HttpError)) return 'approval.card.error';
-  if (error.status === 409) return 'approval.card.busy';
-  const refusal = editRefusal(error);
-  if (refusal === undefined) return 'approval.card.error';
-  return refusal === 'empty' ? 'approval.edit.empty' : 'approval.edit.refused';
+export interface Failure {
+  readonly words: string;
+  /** The corrected field it is about, by the name the card shows; empty when it is about none. */
+  readonly field: string;
+}
+
+export function failureOf(error: Error): Failure {
+  const failed = (words: string, field = ''): Failure => ({ words, field });
+  if (!(error instanceof HttpError)) return failed('approval.card.error');
+  const { status, body } = error;
+  if (status === 409) return failed('approval.card.busy');
+  // A body this long is one with a text no message carries: the route never read it.
+  if (status === 413) return failed('approval.edit.tooLong');
+  if (status !== 400 || body === null || typeof body !== 'object') {
+    return failed('approval.card.error');
+  }
+  const { reason, field } = body as { readonly reason?: unknown; readonly field?: unknown };
+  if (typeof reason !== 'string') return failed('approval.card.error');
+  return failed(
+    REFUSALS.get(reason) ?? 'approval.edit.refused',
+    typeof field === 'string' ? field : '',
+  );
 }
 
 /** One rendered choice: the label the operator reads, the value the server records. */

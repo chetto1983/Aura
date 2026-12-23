@@ -5,7 +5,7 @@ import { ariaInvalid } from '../a11y/aria';
 import { QuestionFooter } from '../questions/QuestionCard';
 import { QuestionOptions } from '../questions/QuestionOptions';
 import {
-  failureWords,
+  failureOf,
   isDestructiveApproval,
   offersOnlyScopes,
   parseOptions,
@@ -258,7 +258,9 @@ function DeclineButton({ approval, answer, disabled }: DeclineButtonProps) {
 
 export function FailedAnswer({ error }: { readonly error: Error | null }) {
   const { t } = useTranslation();
-  return error === null ? null : <CardAlert>{t(failureWords(error))}</CardAlert>;
+  if (error === null) return null;
+  const { words, field } = failureOf(error);
+  return <CardAlert>{field === '' ? t(words) : `${field}: ${t(words)}`}</CardAlert>;
 }
 
 /** What went wrong at a card that still waits. */

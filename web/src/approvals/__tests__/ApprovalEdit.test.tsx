@@ -313,6 +313,20 @@ describe('a message corrected in its card', () => {
     view.unmount();
   });
 
+  it.each(['Send', 'Cancel run'])(
+    'a read still on its way opens nothing after %s',
+    async (name) => {
+      Object.assign(server, { readDelay: 1000, resolve: BUSY });
+      await show([mail('m1')]);
+      await press('Edit');
+      await press(name, 2000);
+      expect(screen.getByText('Conversation busy: try again in a moment.')).toBeTruthy();
+      expect(screen.queryByLabelText('subject')).toBeNull();
+      expect(button('Send').disabled).toBe(false);
+      expect(button('Edit').getAttribute('aria-busy')).toBe('false');
+    },
+  );
+
   it.each([
     ['fails', { status: 500, body: 'down' }],
     ['finds it answered', GONE],
@@ -362,16 +376,26 @@ describe('a message corrected in its card', () => {
 
   it.each([
     ['busy', BUSY, 'Conversation busy: try again in a moment.'],
-    ['a refused empty text', refused('empty', 'body'), 'This field cannot be empty.'],
+    ['a refused empty text', refused('empty', 'body'), 'body: This field cannot be empty.'],
+    [
+      'a refused long text',
+      refused('too_long', 'body'),
+      'body: The text is too long. Shorten it and try again.',
+    ],
     [
       'any other refusal',
-      refused('too_long', 'body'),
+      refused('not_editable', 'subject'),
+      'subject: Your changes were not accepted and nothing was sent. Correct the text and try again.',
+    ],
+    [
+      'a refusal of no field',
+      { status: 400, body: '{"error":"the edit was refused","reason":"not_text"}' },
       'Your changes were not accepted and nothing was sent. Correct the text and try again.',
     ],
     [
       'a text too long to read',
       { status: 413, body: '{"error":"invalid mutation request body"}' },
-      'Your changes were not accepted and nothing was sent. Correct the text and try again.',
+      'The text is too long. Shorten it and try again.',
     ],
     [
       'answered elsewhere',
