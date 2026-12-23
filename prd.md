@@ -396,6 +396,22 @@ and still withholds the cookie, so it keeps asking; `/shared/<id>` opened from a
 unchanged; a window opened from a sandboxed frame without `allow-popups-to-escape-sandbox`, which would ask
 for ever (measured on a throwaway server; no frame on the stack opens one).
 
+**2026-12-23: a sign-in that Aura cannot check says so.** Authula answers a refused sign-in with 401 whatever
+the reason, and puts the raw error in the body. Measured on a disposable stack with Postgres stopped
+(`docs/superpowers/verification/2026-12-23-phone-fixes.md`): the right password got 401 with
+`dial tcp …: connect: connection refused`, and the page blamed the password.
+- A hook of Aura's (`internal/webauth/signin_unavailable.go`, on Authula's `HookOnComplete`) turns every 401 of
+  that route whose message is not `invalid credentials` into 503 `sign-in unavailable`, and logs the original.
+  A wrong password and an unknown address still get the same answer, byte for byte.
+- The page has one message each for wrong credentials, too many attempts, a sign-in that cannot be checked, and a
+  server that cannot be reached.
+- Sign-in and sign-out replace their history entry: on the operator's phone Back no longer shows `/login`.
+
+*What it does not prove.* With Postgres frozen instead of stopped nothing answers, for at least 60 s. An unknown
+address answers in about 1 ms and a wrong password in about 118 ms, inside Authula. A session check that fails
+because the database is down still leads to `/login`. A lockout and a two-factor sign-in were not run live.
+
+
 ## 4. Agent lifecycle, tools and completion
 
 The open `Agent` interface returns `iter.Seq2[*Event, error]`. Termination, budget
@@ -4481,6 +4497,23 @@ This does not establish:
 - anything on a real phone, on touch or with a screen reader: 390 px was an iframe;
 - what a person sees when the last answer's reply is lost: the approved call is not run and the
   line says it waits, with no card, until the next message or the 30-minute sweep.
+
+**2026-12-23: Aura used as an app on a phone.** Measured on the operator's Android phone (Chrome 159, installed app,
+360×726 px, 471 with the keyboard open; `docs/superpowers/verification/2026-12-23-phone-fixes.md`):
+- **A deploy.** A page opened before it reloads by itself, once, when a piece of the old build is gone.
+- **Back** closes what is open, the top layer first: drawers, panel, questions, previews. It uses the browser's
+  `CloseWatcher`; with the focus inside a frame, where that hears nothing, the `navigate` event. Without them Back
+  is as before: Aura writes no fake history entry.
+- **Back between pages.** The page is named in the history entry (`useRoutedSurface.ts`), and the address stays.
+- **Sign-out asks first.**
+- **Room.** While a field has the focus on a short touch page the header leaves. The conversation went from 345 to
+  466 px at rest, and from 90 to 273 with the keyboard open.
+- **No page bar at the bottom** (operator): the drawer holds every page. Posta keeps Gofer's own menu button.
+
+*What it does not prove.* No iPhone was looked at. On its side the phone leaves 68 px to the conversation. With
+Gofer's own menu open, Back leaves Posta instead of closing it. A page reloaded while the server restarts shows
+Cloudflare's 502 for some seconds.
+
 
 ## 13. MCP integrations
 
