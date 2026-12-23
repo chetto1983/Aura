@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/chetto1983/aura/internal/db"
+	"github.com/chetto1983/aura/internal/dbtest/pgtest"
 )
 
 // scheduledTask inserts the message task a scheduled draft belongs to.
@@ -85,24 +86,6 @@ func TestADraftForAnotherTaskIsADuplicate(t *testing.T) {
 	}
 }
 
-// A scheduled draft is sent by its task at its time, never by the immediate-send claim.
-func TestClaimSendRefusesAScheduledDraft(t *testing.T) {
-	pool := draftTestPool(t)
-	owner := draftTestIdentity(t, pool)
-	store := NewStore(pool)
-	draft, err := store.Create(context.Background(), scheduledInput(owner, "call-claim", scheduledTask(t, pool, owner), time.Now().Add(time.Hour)))
-	if err != nil {
-		t.Fatalf("create: %v", err)
-	}
-	if _, err := store.ClaimSend(context.Background(), owner, draft.ID, nil); !errors.Is(err, ErrUnavailable) {
-		t.Fatalf("ClaimSend = %v, want ErrUnavailable", err)
-	}
-	got, err := store.Get(context.Background(), owner, draft.ID)
-	if err != nil || got.Status != StatusPending {
-		t.Fatalf("after the refused claim: %v, %v; want pending", got.Status, err)
-	}
-}
-
 func TestApproveFixesTheEditedArgumentsOnce(t *testing.T) {
 	pool := draftTestPool(t)
 	owner := draftTestIdentity(t, pool)
@@ -146,18 +129,22 @@ func TestApproveRefusesAfterTheSendTime(t *testing.T) {
 	}
 }
 
-func TestApproveRefusesAnImmediateDraft(t *testing.T) {
+// A draft an older version held to send at once has no way out but a decline or its expiry: no review
+// approves it and no task claims it.
+func TestAnOldImmediateDraftIsNeverApproved(t *testing.T) {
 	pool := draftTestPool(t)
 	owner := draftTestIdentity(t, pool)
 	store := NewStore(pool)
-	input := scheduledInput(owner, "call-now", "", time.Time{})
-	input.ExpiresAt = time.Now().Add(time.Hour)
-	draft, err := store.Create(context.Background(), input)
-	if err != nil {
-		t.Fatalf("create: %v", err)
+	ctx := context.Background()
+	id := pgtest.OldImmediateDraft(t, pool, owner, "old-conversation", "call-now")
+	if _, err := store.Approve(ctx, owner, id, nil); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("approve = %v, want ErrUnavailable", err)
 	}
-	if _, err := store.Approve(context.Background(), owner, draft.ID, nil); !errors.Is(err, ErrUnavailable) {
-		t.Fatalf("approve an immediate draft = %v, want ErrUnavailable", err)
+	if _, err := store.ClaimScheduled(ctx, owner, id); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("claim = %v, want ErrUnavailable", err)
+	}
+	if got, err := store.Get(ctx, owner, id); err != nil || got.Status != StatusPending || got.Scheduled() {
+		t.Fatalf("draft = %+v, %v; want it still pending", got, err)
 	}
 }
 

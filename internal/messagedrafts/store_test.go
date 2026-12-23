@@ -69,17 +69,21 @@ func TestStoreRejectsInvalidDraftBeforeDatabase(t *testing.T) {
 		Target:             Target{Recipe: "recipe:whatsapp", Tool: "send_message"},
 		RegisteredToolName: "whatsapp__send_message",
 		OriginalArgs:       json.RawMessage(`{"recipient":"12345","message":"hello"}`), ExpiresAt: time.Now().Add(time.Hour),
+		ScheduledTaskID: "22222222-2222-4222-8222-222222222222", SendAt: time.Now().Add(30 * time.Minute),
 	}
-	cases := []DraftInput{
-		{IdentityID: valid.IdentityID, Target: valid.Target, OriginalArgs: valid.OriginalArgs, ExpiresAt: valid.ExpiresAt},
-		{IdentityID: "invalid", ConversationID: valid.ConversationID, ToolCallID: valid.ToolCallID, Target: valid.Target, OriginalArgs: valid.OriginalArgs, ExpiresAt: valid.ExpiresAt},
-		{IdentityID: valid.IdentityID, ConversationID: valid.ConversationID, ToolCallID: valid.ToolCallID, Target: valid.Target, OriginalArgs: valid.OriginalArgs, ExpiresAt: time.Now().Add(-time.Minute)},
-		{IdentityID: valid.IdentityID, ConversationID: valid.ConversationID, ToolCallID: valid.ToolCallID, Target: valid.Target, RegisteredToolName: "malformed:name", OriginalArgs: valid.OriginalArgs, ExpiresAt: valid.ExpiresAt},
-		{IdentityID: valid.IdentityID, ConversationID: valid.ConversationID, ToolCallID: valid.ToolCallID, Target: Target{Recipe: "custom", Tool: "send_message"}, OriginalArgs: valid.OriginalArgs, ExpiresAt: valid.ExpiresAt},
+	cases := []func(*DraftInput){
+		func(in *DraftInput) { in.ConversationID = "" },
+		func(in *DraftInput) { in.ToolCallID = "" },
+		func(in *DraftInput) { in.IdentityID = "invalid" },
+		func(in *DraftInput) { in.ExpiresAt = time.Now().Add(-time.Minute) },
+		func(in *DraftInput) { in.RegisteredToolName = "malformed:name" },
+		func(in *DraftInput) { in.Target.Recipe = "custom" },
 	}
-	for _, input := range cases {
+	for i, mutate := range cases {
+		input := valid
+		mutate(&input)
 		if _, err := store.Create(context.Background(), input); err == nil {
-			t.Fatal("invalid draft reached the database")
+			t.Fatalf("invalid draft %d reached the database", i)
 		}
 	}
 	if _, err := store.MarkOutcome(context.Background(), valid.IdentityID, valid.ToolCallID, StatusPending, ""); err == nil {
@@ -93,9 +97,6 @@ func TestStoreRejectsInvalidDraftBeforeDatabase(t *testing.T) {
 	}
 	if _, err := store.ListPending(context.Background(), "invalid-owner", valid.ConversationID); !errors.Is(err, ErrUnavailable) {
 		t.Fatal("invalid owner listed drafts")
-	}
-	if _, err := store.ClaimSend(context.Background(), valid.IdentityID, "not-a-uuid", nil); !errors.Is(err, ErrUnavailable) {
-		t.Fatal("invalid draft ID reached the send claim")
 	}
 	if _, err := store.Decline(context.Background(), valid.IdentityID, "not-a-uuid"); !errors.Is(err, ErrUnavailable) {
 		t.Fatal("invalid draft ID reached decline")
@@ -138,9 +139,9 @@ func TestClaimMatchesOnlyExactOwnerMountedToolAndArguments(t *testing.T) {
 	}
 }
 
-// A scheduled draft carries both its task and its time, the time is ahead, and the review
+// A draft carries both its task and its time (a message sent now is an ordinary approval), the time is ahead, and the review
 // outlives the send (migration 0155's CHECKs, refused before any query).
-func TestCreateRefusesAHalfScheduledDraft(t *testing.T) {
+func TestCreateRefusesADraftThatIsNotScheduled(t *testing.T) {
 	store := NewStore(nil)
 	sendAt := time.Now().Add(time.Hour)
 	base := DraftInput{
@@ -152,8 +153,9 @@ func TestCreateRefusesAHalfScheduledDraft(t *testing.T) {
 	}
 	task := "22222222-2222-4222-8222-222222222222"
 	cases := map[string]func(*DraftInput){
-		"a time without a task": func(in *DraftInput) { in.SendAt = sendAt },
-		"a task without a time": func(in *DraftInput) { in.ScheduledTaskID = task },
+		"neither a task nor a time": func(*DraftInput) {},
+		"a time without a task":     func(in *DraftInput) { in.SendAt = sendAt },
+		"a task without a time":     func(in *DraftInput) { in.ScheduledTaskID = task },
 		"a time in the past": func(in *DraftInput) {
 			in.ScheduledTaskID, in.SendAt = task, time.Now().Add(-time.Minute)
 		},

@@ -3,7 +3,6 @@
 package runner
 
 import (
-	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -188,21 +187,11 @@ func TestStrictLedgerOfASiblingHasOneStartOneEnd(t *testing.T) {
 // consumer that stops on the sibling still leaves the draft with its card.
 func TestDraftParkRoundKeepsItsPauseWhenASiblingFails(t *testing.T) {
 	pool := migratedRunnerPool(t)
-	send := &parkFixtureTool{spec: tools.Spec{
-		Name: "whatsapp__send_message", Summary: "send", Description: "send", Parameters: json.RawMessage(`{"type":"object"}`),
-		TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message", Mutating: true, Destructive: true,
-	}}
-	r, _, convID := newParkIntegrationRunner(t, pool, []tools.Tool{send},
+	r, _, convID := newParkIntegrationRunner(t, pool, []tools.Tool{newOldDraftTool(t, pool)},
 		agenttest.MakeToolCall("S", "whatsapp__send_message", `{"recipient":"12345","message":"ciao"}`),
 		agenttest.MakeToolCall("A", "read_notes", `{}`),
 	)
 	r.messageDrafts = messagedrafts.NewStore(pool)
-	t.Cleanup(func() {
-		asOwner(t, pool, localIdentityID, func(tx pgx.Tx) error {
-			_, err := tx.Exec(context.Background(), `DELETE FROM aura.message_drafts WHERE conversation_id=$1`, convID)
-			return err
-		})
-	})
 	for ev, err := range r.Turn(ownerCtx(), convID, new("send it and read")) {
 		if err != nil {
 			t.Fatalf("turn: %v", err)

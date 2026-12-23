@@ -14,6 +14,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/dbtest"
+	"github.com/chetto1983/aura/internal/dbtest/pgtest"
 	"github.com/chetto1983/aura/internal/testenv"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -68,13 +69,7 @@ func TestMessageDraftStoreOwnerAndOneClaim(t *testing.T) {
 	owner, foreign := draftTestIdentity(t, pool), draftTestIdentity(t, pool)
 	store := NewStore(pool)
 	ctx := context.Background()
-	input := DraftInput{
-		IdentityID: owner, ConversationID: "draft-conversation", ToolCallID: "call-one",
-		Target:             whatsAppTarget,
-		RegisteredToolName: "whatsapp__send_message",
-		OriginalArgs:       json.RawMessage(`{"recipient":"12345","message":"Original"}`),
-		ExpiresAt:          time.Now().Add(time.Hour),
-	}
+	input := scheduledInput(owner, "call-one", scheduledTask(t, pool, owner), time.Now().Add(time.Hour).Truncate(time.Second))
 	draft, err := store.Create(ctx, input)
 	if err != nil || draft.ID == "" || draft.Status != StatusPending {
 		t.Fatal("create pending draft failed")
@@ -87,7 +82,7 @@ func TestMessageDraftStoreOwnerAndOneClaim(t *testing.T) {
 		t.Fatal("same call did not resolve to one draft")
 	}
 	changed := input
-	changed.OriginalArgs = json.RawMessage(`{"recipient":"12345","message":"Different"}`)
+	changed.OriginalArgs = json.RawMessage(`{"recipient":"10000000000","message":"Different"}`)
 	if _, err := store.Create(ctx, changed); !errors.Is(err, ErrDuplicate) {
 		t.Fatal("conflicting duplicate call accepted")
 	}
@@ -99,6 +94,7 @@ func TestMessageDraftStoreOwnerAndOneClaim(t *testing.T) {
 	hashed := input
 	hashed.ConversationID = "draft-hashed-conversation"
 	hashed.ToolCallID = "call-hashed"
+	hashed.ScheduledTaskID = scheduledTask(t, pool, owner)
 	hashed.RegisteredToolName = "namespace_that_is_very_long_and_needs_truncate__c_0123456789ab"
 	if _, err := store.Create(ctx, hashed); err != nil {
 		t.Fatal("hash-suffixed bridge name was rejected by the migration")
@@ -124,14 +120,17 @@ func TestMessageDraftStoreOwnerAndOneClaim(t *testing.T) {
 		t.Fatal("RLS owner isolation failed")
 	}
 
-	overrides := json.RawMessage(`{"recipient":"67890","message":"Edited"}`)
+	if _, err := store.Approve(ctx, owner, draft.ID, json.RawMessage(`{"recipient":"67890","message":"Edited"}`)); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	dueDraft(t, pool, owner, draft.ID)
 	start := make(chan struct{})
 	results := make(chan error, 2)
 	var wg sync.WaitGroup
 	for range 2 {
 		wg.Go(func() {
 			<-start
-			claimed, claimErr := store.ClaimSend(ctx, owner, draft.ID, overrides)
+			claimed, claimErr := store.ClaimScheduled(ctx, owner, draft.ID)
 			if claimErr == nil && (claimed.Status != StatusDispatching || claimed.EffectiveFingerprint == "") {
 				claimErr = errors.New("claim lacks effective arguments")
 			}
@@ -169,7 +168,7 @@ func TestMessageDraftStoreOwnerAndOneClaim(t *testing.T) {
 	if sent, err := store.Reconcile(ctx, owner, draft.ID); err != nil || sent.Status != StatusSent {
 		t.Fatal("terminal send was changed during recovery")
 	}
-	if _, err := store.ClaimSend(ctx, owner, draft.ID, nil); !errors.Is(err, ErrUnavailable) {
+	if _, err := store.ClaimScheduled(ctx, owner, draft.ID); !errors.Is(err, ErrUnavailable) {
 		t.Fatal("resolved draft was claimed again")
 	}
 	if _, err := store.MarkOutcome(ctx, owner, draft.ID, StatusSent, "sent"); !errors.Is(err, ErrUnavailable) {
@@ -185,99 +184,59 @@ func TestMessageDraftStoreDeclineAndExpiry(t *testing.T) {
 	owner := draftTestIdentity(t, pool)
 	store := NewStore(pool)
 	ctx := context.Background()
-	input := DraftInput{
-		IdentityID: owner, ConversationID: "draft-conversation", ToolCallID: "call-decline",
-		Target:             Target{Recipe: "recipe:whatsapp", Tool: "send_message"},
-		RegisteredToolName: "whatsapp__send_message",
-		OriginalArgs:       json.RawMessage(`{"recipient":"12345","message":"Hello"}`), ExpiresAt: time.Now().Add(time.Hour),
+	old := func(call string) string { return pgtest.OldImmediateDraft(t, pool, owner, "draft-conversation", call) }
+
+	declined := old("call-decline")
+	if got, err := store.Decline(ctx, owner, declined); err != nil || got.Status != StatusDeclined {
+		t.Fatalf("decline = %s, %v", got.Status, err)
 	}
-	draft, err := store.Create(ctx, input)
-	if err != nil {
-		t.Fatal("create decline draft failed")
-	}
-	if _, err := store.Decline(ctx, owner, draft.ID); err != nil {
-		t.Fatal("decline failed")
-	}
-	if _, err := store.ClaimSend(ctx, owner, draft.ID, nil); !errors.Is(err, ErrUnavailable) {
-		t.Fatal("declined draft was claimed")
-	}
-	input.ToolCallID = "call-expire"
-	expiring, err := store.Create(ctx, input)
-	if err != nil {
-		t.Fatal("create expiring draft failed")
-	}
-	err = db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE aura.message_drafts SET expires_at=now()-interval '1 second' WHERE id=$1`, expiring.ID)
-		return err
-	})
-	if err != nil {
-		t.Fatal("expire draft fixture failed")
-	}
-	if _, err := store.ClaimSend(ctx, owner, expiring.ID, nil); !errors.Is(err, ErrUnavailable) {
-		t.Fatal("expired draft was claimed")
-	}
-	expired, err := store.Reconcile(ctx, owner, expiring.ID)
-	if err != nil || expired.Status != StatusExpired {
-		t.Fatal("expired draft did not close without sending")
+	if _, err := store.Decline(ctx, owner, declined); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("a second decline = %v, want ErrUnavailable", err)
 	}
 
-	input.ToolCallID = "call-interrupted"
-	interrupted, err := store.Create(ctx, input)
-	if err != nil {
-		t.Fatal("create interrupted draft failed")
+	expiring := old("call-expire")
+	age(t, pool, owner, expiring, shift{expires: "1 second"})
+	if _, err := store.Decline(ctx, owner, expiring); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("decline past the expiry = %v, want ErrUnavailable", err)
 	}
-	if _, err := store.ClaimSend(ctx, owner, interrupted.ID, nil); err != nil {
-		t.Fatal("claim interrupted draft failed")
+	if got, err := store.Reconcile(ctx, owner, expiring); err != nil || got.Status != StatusExpired {
+		t.Fatalf("expired draft = %s, %v", got.Status, err)
 	}
-	err = db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE aura.message_drafts SET dispatch_started_at=now()-interval '31 minutes' WHERE id=$1`, interrupted.ID)
-		return err
-	})
-	if err != nil {
-		t.Fatal("age interrupted dispatch failed")
-	}
-	uncertain, err := store.Reconcile(ctx, owner, interrupted.ID)
-	if err != nil || uncertain.Status != StatusUncertain || uncertain.OutcomeCode != "interrupted" {
-		t.Fatal("interrupted dispatch was not made uncertain")
-	}
-	if _, err := store.ClaimSend(ctx, owner, interrupted.ID, nil); !errors.Is(err, ErrUnavailable) {
-		t.Fatal("interrupted dispatch gained another send authorization")
+
+	interrupted := old("call-interrupted")
+	pgtest.StartOldDispatch(t, pool, owner, interrupted)
+	age(t, pool, owner, interrupted, shift{dispatched: "31 minutes"})
+	if got, err := store.Reconcile(ctx, owner, interrupted); err != nil || got.Status != StatusUncertain || got.OutcomeCode != "interrupted" {
+		t.Fatalf("interrupted dispatch = %s/%q, %v; want uncertain", got.Status, got.OutcomeCode, err)
 	}
 }
 
 // aura.message_drafts keeps the retired PIM's email drafts as history. Such a row still reads and
-// lists, and no claim sends it.
-func TestARetiredEmailDraftReadsButNeverSends(t *testing.T) {
+// lists, and no review approves it.
+func TestARetiredEmailDraftReadsButIsNeverApproved(t *testing.T) {
 	pool := draftTestPool(t)
 	owner := draftTestIdentity(t, pool)
 	store := NewStore(pool)
 	ctx := context.Background()
-	draft, err := store.Create(ctx, DraftInput{
-		IdentityID: owner, ConversationID: "draft-history", ToolCallID: "call-history",
-		Target: whatsAppTarget, RegisteredToolName: "whatsapp__send_message",
-		OriginalArgs: json.RawMessage(`{"recipient":"12345","message":"Hello"}`), ExpiresAt: time.Now().Add(time.Hour),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
+	id := pgtest.OldImmediateDraft(t, pool, owner, "draft-history", "call-history")
+	err := db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE aura.message_drafts SET recipe='recipe:calendar', tool_name='send_email',
 registered_tool_name='calendar__send_email', original_args='{"to":["a@example.test"],"subject":"Hi","body":"Text"}'
-WHERE id=$1`, draft.ID)
+WHERE id=$1`, id)
 		return err
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	history, err := store.Get(ctx, owner, draft.ID)
+	history, err := store.Get(ctx, owner, id)
 	if err != nil || history.Target != (Target{Recipe: "recipe:calendar", Tool: "send_email"}) || history.InlineReview().Complete {
 		t.Fatalf("history row = %+v, %v", history, err)
 	}
 	if pending, err := store.ListPending(ctx, owner, "draft-history"); err != nil || len(pending) != 1 {
 		t.Fatalf("history row listed as %d rows, %v", len(pending), err)
 	}
-	if _, err := store.ClaimSend(ctx, owner, draft.ID, nil); !errors.Is(err, ErrInvalidArgs) {
-		t.Fatalf("claim of a retired email draft = %v, want ErrInvalidArgs", err)
+	if _, err := store.Approve(ctx, owner, id, nil); !errors.Is(err, ErrInvalidArgs) {
+		t.Fatalf("approval of a retired email draft = %v, want ErrInvalidArgs", err)
 	}
 }
 
@@ -287,12 +246,10 @@ func TestListPendingForIdentity_OwnDraftsAcrossConversations(t *testing.T) {
 	ctx := context.Background()
 	create := func(owner, conversation, call string) Draft {
 		t.Helper()
-		draft, err := store.Create(ctx, DraftInput{
-			IdentityID: owner, ConversationID: conversation, ToolCallID: call,
-			Target: whatsAppTarget, RegisteredToolName: "whatsapp__send_message",
-			OriginalArgs: json.RawMessage(`{"recipient":"12345","message":"Ciao è ` + call + `"}`),
-			ExpiresAt:    time.Now().Add(time.Hour),
-		})
+		input := scheduledInput(owner, call, scheduledTask(t, pool, owner), time.Now().Add(time.Hour))
+		input.ConversationID = conversation
+		input.OriginalArgs = json.RawMessage(`{"recipient":"12345","message":"Ciao è ` + call + `"}`)
+		draft, err := store.Create(ctx, input)
 		if err != nil {
 			t.Fatalf("create %s: %v", call, err)
 		}
@@ -306,7 +263,7 @@ func TestListPendingForIdentity_OwnDraftsAcrossConversations(t *testing.T) {
 		want[owner] = []string{first.ID, second.ID}
 		expired := create(owner, "conversation-a-"+owner, "call-expired")
 		err := db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `UPDATE aura.message_drafts SET expires_at=now()-interval '1 second' WHERE id=$1`, expired.ID)
+			_, err := tx.Exec(ctx, `UPDATE aura.message_drafts SET send_at=now()-interval '2 seconds', expires_at=now()-interval '1 second' WHERE id=$1`, expired.ID)
 			return err
 		})
 		if err != nil {

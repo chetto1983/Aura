@@ -25,18 +25,16 @@ const (
 // the model's order. One call has one card (spec decision 2), so the sources are asked in a
 // fixed order and the first that parks a call owns it.
 //
-// Drafts and host review read the whole batch first. Their park drops the terminal
+// Host review reads the whole batch first. Its park drops the terminal
 // text_response (D19), and only then does the gateway source read what is left, so whether a
-// gated call parks never depends on where the draft sits in the batch (ruling P9). A batch
+// gated call parks never depends on where the reviewed one sits in the batch (ruling P9). A batch
 // that still carries the terminal is not the gateway's to park: it keeps today's
 // terminal-exclusivity rejection (D14).
 func (a *LlmAgent) withheldCalls(ctx context.Context, calls []llm.ToolCall) []pauseCall {
 	withheld := make([]*pauseCall, len(calls))
 	terminalDropped := false
 	for i, call := range calls {
-		if p, ok := a.withholdOutboundMessage(ctx, call); ok {
-			withheld[i] = &p
-		} else if p, ok := a.withholdHostReviewedCall(ctx, call); ok {
+		if p, ok := a.withholdHostReviewedCall(ctx, call); ok {
 			withheld[i] = &p
 		}
 		terminalDropped = terminalDropped || withheld[i] != nil

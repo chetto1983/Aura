@@ -486,8 +486,7 @@ func (r *Runner) buildAgent(ctx context.Context, convID string, requestID uuid.U
 		// (identity, session); the pool-owning store behind them is per process.
 		HookManager:       r.verificationHooks(ctx, convID),
 		Ledger:            r.verificationLedger(ctx),
-		Gateway:           r.gateway, // Phase-35 PEP; LedgerConversationID defaults to convID (UUID)
-		MessageDrafts:     r.messageDrafts,
+		Gateway:           r.gateway,       // Phase-35 PEP; LedgerConversationID defaults to convID (UUID)
 		ReasoningOverride: reasoningEffort, // 37E fixed effort; "" => auto (adaptive path)
 		Steer:             r.steer,
 		BackgroundCalls:   r.backgroundCalls,

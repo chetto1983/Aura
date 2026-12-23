@@ -27,15 +27,6 @@ SELECT * FROM aura.message_drafts
 WHERE identity_id = $1 AND status = 'pending' AND expires_at > now()
 ORDER BY created_at, id;
 
--- name: ClaimMessageDraftSend :one
-UPDATE aura.message_drafts
-SET status = 'dispatching', effective_args = sqlc.arg(effective_args),
-    effective_fingerprint = sqlc.arg(effective_fingerprint),
-    dispatch_started_at = now(), updated_at = now()
-WHERE id = sqlc.arg(id) AND identity_id = sqlc.arg(identity_id)
-  AND status = 'pending' AND expires_at > now() AND send_at IS NULL
-RETURNING *;
-
 -- name: DeclineMessageDraft :one
 UPDATE aura.message_drafts
 SET status = 'declined', resolved_at = now(), updated_at = now()
@@ -88,7 +79,7 @@ WHERE identity_id = sqlc.arg(identity_id)
 RETURNING id;
 
 -- A scheduled draft's review fixes what will be sent, before its time; the task sends it then
--- (migration 0155). An immediate draft is never approved, only claimed.
+-- (migration 0155). One an older version held to send at once is never approved.
 -- name: ApproveScheduledMessageDraft :one
 UPDATE aura.message_drafts
 SET status = 'approved', effective_args = sqlc.arg(effective_args),

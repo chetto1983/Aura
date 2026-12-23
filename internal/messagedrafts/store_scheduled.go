@@ -16,8 +16,8 @@ import (
 func (d Draft) Scheduled() bool { return !d.SendAt.IsZero() }
 
 // Approve fixes the effective arguments of a pending scheduled draft before its send time:
-// pending -> approved. The task sends exactly these at its time; an immediate draft is never
-// approved, only claimed. The approving UPDATE alone decides whether the draft is still
+// pending -> approved. The task sends exactly these at its time; a draft an older
+// version held to send at once is never approved. The approving UPDATE alone decides whether the draft is still
 // approvable, so a decline racing the review cannot be overwritten.
 func (s *Store) Approve(ctx context.Context, ownerID, draftID string, overrides json.RawMessage) (Draft, error) {
 	owner, id, err := draftKey(ownerID, draftID)

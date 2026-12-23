@@ -39,24 +39,17 @@ func TestWaitingPausesReadsTheParkedCall(t *testing.T) {
 	if _, err := conv.Create(ctx, conversations.CreateParams{ID: convID, IdentityID: anna, Model: "test", Metadata: []byte(`{}`)}); err != nil {
 		t.Fatal(err)
 	}
-	draft, err := drafts.Create(ctx, messagedrafts.DraftInput{
-		IdentityID: anna, ConversationID: convID, ToolCallID: "c", RegisteredToolName: "whatsapp__send_message",
-		Target:       messagedrafts.Target{Recipe: "recipe:whatsapp", Tool: "send_message"},
-		OriginalArgs: json.RawMessage(`{"recipient":"+390000000000","message":"Titolo segreto"}`),
-		ExpiresAt:    time.Now().Add(30 * time.Minute),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	// The push reads any draft that waits; one an older version left waits without a task.
+	draftID := pgtest.OldImmediateDraft(t, pool, anna, convID, "c")
 	card, question, review := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	written := time.Now()
-	err = committer.CommitPause(ctx,
+	err := committer.CommitPause(ctx,
 		conversations.AppendTurnParams{ConversationID: convID, Role: llm.RoleAssistant, ToolCalls: json.RawMessage(
 			`[{"id":"a","type":"function","function":{"name":"mail__send","arguments":"{}"}},{"id":"b","type":"function","function":{"name":"ask_user","arguments":"{}"}},{"id":"c","type":"function","function":{"name":"whatsapp__send_message","arguments":"{}"}}]`)},
 		[]askuser.InsertParams{
 			{Token: card, ConversationID: convID, Kind: "approval", Question: "Send?", ToolCallID: "a", ResumeContext: json.RawMessage(`{"type":"tool_approval"}`)},
 			{Token: question, ConversationID: convID, Kind: "clarification", Question: "Which?", ToolCallID: "b"},
-			{Token: review, ConversationID: convID, Kind: "approval", Question: "Review", ToolCallID: "c", ResumeContext: json.RawMessage(`{"type":"message_draft","draft_id":"` + draft.ID + `"}`)},
+			{Token: review, ConversationID: convID, Kind: "approval", Question: "Review", ToolCallID: "c", ResumeContext: json.RawMessage(`{"type":"message_draft","draft_id":"` + draftID + `"}`)},
 		},
 		[]toolapprovals.Input{{
 			IdentityID: anna, ConversationID: convID, PauseToken: card, ToolCallID: "a", ToolName: "mail__send",
@@ -80,10 +73,10 @@ func TestWaitingPausesReadsTheParkedCall(t *testing.T) {
 	}
 	reads(anna, card, push.Waiting{Open: true, ConversationID: convID, Kind: push.WaitingApproval, Title: "Send a message"}, time.Hour)
 	reads(anna, question, push.Waiting{Open: true, ConversationID: convID}, time.Hour)
-	reads(anna, review, push.Waiting{Open: true, ConversationID: convID, Kind: push.WaitingDraft}, 30*time.Minute)
+	reads(anna, review, push.Waiting{Open: true, ConversationID: convID, Kind: push.WaitingDraft}, time.Hour)
 	reads(bruno, card, push.Waiting{}, 0)
 
-	if _, err := drafts.Decline(ctx, anna, draft.ID); err != nil {
+	if _, err := drafts.Decline(ctx, anna, draftID); err != nil {
 		t.Fatal(err)
 	}
 	reads(anna, review, push.Waiting{}, 0)

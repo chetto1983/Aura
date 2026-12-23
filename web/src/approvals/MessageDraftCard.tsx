@@ -7,8 +7,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
-// Layout adapted from Tool UI's MIT-licensed message-draft card. Aura keeps the
-// editable state local and delegates the one-send claim to its owner-scoped API.
+// The review of a scheduled message; one that goes at once is an ordinary approval. Layout adapted
+// from Tool UI's MIT-licensed message-draft card. Aura keeps the editable state local and delegates
+// the decision to its owner-scoped API.
 function value(raw: unknown): string {
   return typeof raw === 'string' ? raw : '';
 }
@@ -29,7 +30,7 @@ export function MessageDraftCard({ draft, busy, onResolve }: MessageDraftCardPro
   const destination = recipient.trim();
   const sendAt =
     draft.send_at === undefined
-      ? undefined
+      ? ''
       : new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(
           new Date(draft.send_at),
         );
@@ -49,6 +50,16 @@ export function MessageDraftCard({ draft, busy, onResolve }: MessageDraftCardPro
   }
 
   const title = t('messageDraft.whatsappTitle');
+  const decline = (
+    <Button
+      type="button"
+      variant="outline"
+      disabled={busy}
+      onClick={() => void resolve({ id: draft.id, action: 'decline' })}
+    >
+      {t('messageDraft.decline')}
+    </Button>
+  );
 
   return (
     <section
@@ -81,6 +92,16 @@ export function MessageDraftCard({ draft, busy, onResolve }: MessageDraftCardPro
               {t('messageDraft.continue')}
             </Button>
           )}
+        </div>
+      ) : draft.send_at === undefined ? (
+        <div className="space-y-3 text-sm">
+          <p className="wrap-anywhere">
+            <span className="text-text-muted">{t('messageDraft.recipient')}:</span>{' '}
+            {value(args.recipient)}
+          </p>
+          <p className="whitespace-pre-wrap wrap-anywhere">{value(args.message)}</p>
+          <p className="text-xs text-text-muted">{t('messageDraft.retired')}</p>
+          <div className="flex justify-end">{decline}</div>
         </div>
       ) : (
         <form
@@ -127,27 +148,14 @@ export function MessageDraftCard({ draft, busy, onResolve }: MessageDraftCardPro
               {t('messageDraft.quoted')}: {value(args.quoted_content)}
             </p>
           )}
-          {sendAt !== undefined && (
-            <p className="text-xs font-medium text-text">
-              {t('messageDraft.sendAt', { time: sendAt })}
-            </p>
-          )}
+          <p className="text-xs font-medium text-text">
+            {t('messageDraft.sendAt', { time: sendAt })}
+          </p>
           <p className="text-xs text-text-muted">{t('messageDraft.sendTo', { destination })}</p>
           <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => void resolve({ id: draft.id, action: 'decline' })}
-            >
-              {t('messageDraft.decline')}
-            </Button>
+            {decline}
             <Button type="submit" disabled={busy || destination.length === 0}>
-              {busy
-                ? t('messageDraft.sending')
-                : sendAt !== undefined
-                  ? t('messageDraft.approveScheduled')
-                  : t('messageDraft.send')}
+              {busy ? t('messageDraft.sending') : t('messageDraft.approveScheduled')}
             </Button>
           </div>
         </form>

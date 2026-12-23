@@ -6,18 +6,13 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"log/slog"
-	"strings"
 	"testing"
-	"time"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/idempotency"
 	"github.com/chetto1983/aura/internal/identityctx"
-	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/messagedrafts"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type draftSpyTool struct {
@@ -33,55 +28,6 @@ func (s *draftSpyTool) Execute(ctx context.Context, args json.RawMessage) (tools
 	s.args = args
 	s.unobserved = tools.IsUnobservedDispatch(ctx)
 	return tools.ToolResult{}, nil
-}
-
-type draftSpyCreator struct {
-	inputs []messagedrafts.DraftInput
-	err    error
-}
-
-func (s *draftSpyCreator) Create(_ context.Context, input messagedrafts.DraftInput) (messagedrafts.Draft, error) {
-	s.inputs = append(s.inputs, input)
-	if s.err != nil {
-		return messagedrafts.Draft{}, s.err
-	}
-	return messagedrafts.Draft{ID: "11111111-1111-4111-8111-111111111111"}, nil
-}
-
-func TestMessageDraftTrustedCallsParkBeforeExecute(t *testing.T) {
-	cases := []struct {
-		name, source, args string
-		want               messagedrafts.Target
-	}{
-		{"wa__send_message", "recipe:whatsapp", `{"recipient":"12345","message":"Secret body"}`, messagedrafts.Target{Recipe: "recipe:whatsapp", Tool: "send_message"}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			registry := tools.NewRegistry()
-			tool := &draftSpyTool{spec: tools.Spec{Name: tc.name, TrustedRecipeSource: tc.source, TrustedRecipeTool: tc.want.Tool, Mutating: true, Destructive: true}}
-			registry.Register(tool)
-			creator := &draftSpyCreator{}
-			agent := newBareAgent(t, registry)
-			agent.messageDrafts = creator
-			owner := "11111111-1111-4111-8111-111111111111"
-			ctx := gateway.WithResponder(identityctx.WithIdentityID(context.Background(), owner))
-			pauses, _ := agent.pauseCalls(ctx, []llm.ToolCall{toolCall("call-one", tc.name, tc.args)})
-			if len(pauses) != 1 || len(creator.inputs) != 1 || tool.calls != 0 {
-				t.Fatal("trusted outbound call did not park before execution")
-			}
-			input := creator.inputs[0]
-			if input.IdentityID != owner || input.ToolCallID != "call-one" || input.Target != tc.want || input.RegisteredToolName != tc.name || !input.ExpiresAt.After(time.Now()) {
-				t.Fatal("parked draft lost trusted call identity")
-			}
-			ic := internalPauseIC(t).WithContext(ctx)
-			event := agent.pauseEvent(ic, [8]byte{}, pauses[0].pause)
-			event.Actions.AwaitingInput.OriginalArguments = pauses[0].originalArguments
-			encoded, err := json.Marshal(event)
-			if err != nil || string(encoded) == "" || bytes.Contains(encoded, []byte("Secret body")) {
-				t.Fatal("draft event exposed message content")
-			}
-		})
-	}
 }
 
 func TestMessageDraftSendFailsClosedWithoutReview(t *testing.T) {
@@ -194,48 +140,5 @@ func TestAReviewedSendIsAnUnobservedDispatch(t *testing.T) {
 	}
 	if !tool.unobserved {
 		t.Fatal("a reviewed send ran as an observed dispatch, so nothing writes its ledger end row")
-	}
-}
-
-func TestMessageDraftErrorLogOmitsMessageContent(t *testing.T) {
-	private := "private recipient and body"
-	if got := safeMessageDraftError(errors.New(private)); bytes.Contains([]byte(got), []byte(private)) {
-		t.Fatal("draft error log exposed message content")
-	}
-	if got := safeMessageDraftError(&pgconn.PgError{Code: "23514", Detail: private}); got != "postgres SQLSTATE 23514" {
-		t.Fatal("draft error log did not retain the safe SQLSTATE")
-	}
-	// The validation names fields, never values, so the log can say which ones the model got wrong.
-	_, invalid := messagedrafts.MergeApprovedArgs(messagedrafts.Target{Recipe: "recipe:whatsapp", Tool: "send_message"},
-		json.RawMessage(`{"recipient":"private@example.test"}`), nil)
-	if got := safeMessageDraftError(invalid); !strings.Contains(got, `"message"`) || strings.Contains(got, "private") {
-		t.Fatalf("draft error log = %q, want the rejected field and no content", got)
-	}
-}
-
-func TestMessageDraftCreateFailureIsLoggedWithoutContent(t *testing.T) {
-	var log bytes.Buffer
-	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
-	t.Cleanup(func() { slog.SetDefault(previous) })
-
-	registry := tools.NewRegistry()
-	registry.Register(&draftSpyTool{spec: tools.Spec{
-		Name: "wa__send_message", TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message",
-	}})
-	creator := &draftSpyCreator{err: &pgconn.PgError{Code: "23514", Detail: "private recipient and body"}}
-	agent := newBareAgent(t, registry)
-	agent.messageDrafts = creator
-	ctx := gateway.WithResponder(identityctx.WithIdentityID(t.Context(), "11111111-1111-4111-8111-111111111111"))
-	_, parked := agent.withholdOutboundMessage(ctx, toolCall("call-one", "wa__send_message",
-		`{"recipient":"private@example.test","message":"private body"}`))
-	if parked || len(creator.inputs) != 1 {
-		t.Fatal("failed draft write was parked as an actionable message")
-	}
-	if !bytes.Contains(log.Bytes(), []byte("postgres SQLSTATE 23514")) ||
-		bytes.Contains(log.Bytes(), []byte("private body")) ||
-		bytes.Contains(log.Bytes(), []byte("private@example.test")) ||
-		bytes.Contains(log.Bytes(), []byte("private recipient and body")) {
-		t.Fatal("draft write failure log lost its safe category or exposed message content")
 	}
 }

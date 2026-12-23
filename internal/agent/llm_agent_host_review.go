@@ -11,8 +11,8 @@ import (
 )
 
 // withholdHostReviewedCall parks a call whose tool asks the host to review it before it runs
-// (tools.HostReviewer), as withholdOutboundMessage parks a trusted send: the pause is keyed to
-// the model's own call id, and the tool never runs in this turn.
+// (tools.HostReviewer): the pause is keyed to the model's own call id, and the tool never runs in
+// this turn.
 //
 // It needs a person in this conversation (decision 21 of
 // docs/superpowers/plans/2026-11-05-scheduled-delivery-defaults-and-messages.md), an owner, and

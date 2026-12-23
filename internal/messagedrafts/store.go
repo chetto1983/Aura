@@ -53,7 +53,7 @@ type DraftInput struct {
 	OriginalArgs       json.RawMessage
 	ExpiresAt          time.Time
 	// ScheduledTaskID and SendAt are set together, for a message a task sends at its time
-	// (migration 0155); both zero for an immediate review.
+	// (migration 0155).
 	ScheduledTaskID string
 	SendAt          time.Time
 }
@@ -162,12 +162,10 @@ func (s *Store) Create(ctx context.Context, input DraftInput) (Draft, error) {
 	return result, err
 }
 
-// scheduledFields checks a scheduled draft's pair before any query: both or neither, a send
-// time ahead, and a review that outlives it (migration 0155's CHECKs).
+// scheduledFields checks a draft's task and send time before any query: both set, a send time
+// ahead, and a review that outlives it (migration 0155's CHECKs). Only a row an older version of
+// Aura wrote has neither: a message sent now is an ordinary approval.
 func scheduledFields(input DraftInput) (pgtype.UUID, pgtype.Timestamptz, error) {
-	if input.ScheduledTaskID == "" && input.SendAt.IsZero() {
-		return pgtype.UUID{}, pgtype.Timestamptz{}, nil
-	}
 	if input.ScheduledTaskID == "" || input.SendAt.IsZero() || !input.SendAt.After(time.Now()) ||
 		!input.ExpiresAt.After(input.SendAt) {
 		return pgtype.UUID{}, pgtype.Timestamptz{}, errInvalidDraftArgs
@@ -321,50 +319,6 @@ func draftsFromRows(rows []sqlc.AuraMessageDrafts) ([]Draft, error) {
 		drafts = append(drafts, draft)
 	}
 	return drafts, nil
-}
-
-// ClaimSend validates edits against the saved original, then atomically takes
-// the only pending -> dispatching transition. A competing caller gets no claim.
-func (s *Store) ClaimSend(ctx context.Context, ownerID, draftID string, overrides json.RawMessage) (Draft, error) {
-	owner, id, err := draftKey(ownerID, draftID)
-	if err != nil {
-		return Draft{}, ErrUnavailable
-	}
-	var claimed Draft
-	err = db.WithIdentityTx(ctx, s.pool, ownerID, func(q *sqlc.Queries) error {
-		row, readErr := q.GetMessageDraftForIdentity(ctx, sqlc.GetMessageDraftForIdentityParams{IdentityID: owner, ID: id})
-		if errors.Is(readErr, pgx.ErrNoRows) {
-			return ErrUnavailable
-		}
-		if readErr != nil {
-			return readErr
-		}
-		if row.Status != string(StatusPending) || !row.ExpiresAt.Valid || !row.ExpiresAt.Time.After(time.Now()) {
-			return ErrUnavailable
-		}
-		target := Target{Recipe: row.Recipe, Tool: row.ToolName, Action: row.Action}
-		effective, mergeErr := MergeApprovedArgs(target, row.OriginalArgs, overrides)
-		if mergeErr != nil {
-			return mergeErr
-		}
-		fp, fpErr := Fingerprint(target, effective)
-		if fpErr != nil {
-			return fpErr
-		}
-		row, readErr = q.ClaimMessageDraftSend(ctx, sqlc.ClaimMessageDraftSendParams{
-			ID: id, IdentityID: owner, EffectiveArgs: effective,
-			EffectiveFingerprint: pgtype.Text{String: fp, Valid: true},
-		})
-		if errors.Is(readErr, pgx.ErrNoRows) {
-			return ErrUnavailable
-		}
-		if readErr != nil {
-			return readErr
-		}
-		claimed, readErr = draftFromRow(row)
-		return readErr
-	})
-	return claimed, err
 }
 
 // Decline consumes one pending draft without entering the transport path.

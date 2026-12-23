@@ -78,7 +78,6 @@ type LlmAgent struct {
 	// gateway is the optional Phase-35 policy PEP (GATE-01): execTool calls its Decide
 	// before tool.Execute. nil is an Allow no-op (dev-parity for tests/standalone).
 	gateway       *gateway.Gateway
-	messageDrafts MessageDraftCreator
 	parkApprovals bool
 	// approvedCalls run before the first model call (llm_agent_approved.go); approvedRun holds
 	// them by call id only while that dispatch runs.

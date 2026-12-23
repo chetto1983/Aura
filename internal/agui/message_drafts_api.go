@@ -30,7 +30,7 @@ type messageDraftItem struct {
 	Arguments      json.RawMessage      `json:"arguments"`
 	EffectiveArgs  json.RawMessage      `json:"effective_arguments,omitempty"`
 	ExpiresAt      time.Time            `json:"expires_at"`
-	// SendAt is when a scheduled message goes out; absent for one sent on review.
+	// SendAt is when a scheduled message goes out; absent on one an older version held to send at once.
 	SendAt *time.Time `json:"send_at,omitempty"`
 }
 

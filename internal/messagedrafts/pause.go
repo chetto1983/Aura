@@ -25,7 +25,7 @@ func IsReviewPause(raw json.RawMessage) bool {
 }
 
 // PauseTaskID is the task a scheduled message's review pause answers for, from the resume
-// context the host review wrote. An immediate review, or any other pause, has none.
+// context the host review wrote. Any other pause has none.
 func PauseTaskID(raw json.RawMessage) (string, bool) {
 	var fields struct {
 		Type   string `json:"type"`

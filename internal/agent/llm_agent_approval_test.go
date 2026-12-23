@@ -117,8 +117,7 @@ func fixtureSpec(name string, mutating bool) tools.Spec {
 }
 
 // parkFixture is a strict-profile agent with a person on the turn: a gated skill_manage, a
-// read and a write that need nobody, a trusted outbound send, a host-reviewed task and the
-// terminal.
+// read and a write that need nobody, a host-reviewed task and the terminal.
 type parkFixture struct {
 	agent  *LlmAgent
 	client *parkClient
@@ -126,8 +125,6 @@ type parkFixture struct {
 	log    *execLog
 	gated  *parkTool
 	review *reviewerTool
-	send   *draftSpyTool
-	drafts *draftSpyCreator
 }
 
 func newParkFixture(t *testing.T, parkApprovals bool, rounds ...[]llm.Chunk) *parkFixture {
@@ -139,11 +136,6 @@ func newParkFixture(t *testing.T, parkApprovals bool, rounds ...[]llm.Chunk) *pa
 		log:    log,
 		gated:  &parkTool{spec: fixtureSpec("skill_manage", true), log: log},
 		review: &reviewerTool{},
-		send: &draftSpyTool{spec: tools.Spec{
-			Name: "wa__send_message", TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message",
-			Mutating: true, Destructive: true,
-		}},
-		drafts: &draftSpyCreator{},
 	}
 	registry := tools.NewRegistry()
 	registry.Register(tools.TextResponse{})
@@ -151,7 +143,6 @@ func newParkFixture(t *testing.T, parkApprovals bool, rounds ...[]llm.Chunk) *pa
 	registry.Register(f.gated)
 	registry.Register(&parkTool{spec: fixtureSpec("read_notes", false), log: log})
 	registry.Register(&parkTool{spec: fixtureSpec("notes_write", true), log: log})
-	registry.Register(f.send)
 	registry.Register(f.review)
 	f.agent = NewLlmAgent(LlmAgentConfig{
 		Client:        f.client,
@@ -162,7 +153,6 @@ func newParkFixture(t *testing.T, parkApprovals bool, rounds ...[]llm.Chunk) *pa
 		SessionID:     uuid.Must(uuid.NewV7()).String(),
 		UserTurns:     []llm.Message{{Role: llm.RoleUser, Content: "tidy up the skills"}},
 		Gateway:       f.gw,
-		MessageDrafts: f.drafts,
 		ParkApprovals: parkApprovals,
 	})
 	return f
@@ -328,30 +318,21 @@ func TestSeveralParksInOneTurn(t *testing.T) {
 	}
 }
 
-// One call, one card (spec decision 2): a send the draft owns and a task the host reviews
-// are never also the gateway's, even when a policy would ask about them.
-func TestDraftsAndHostReviewParkFirst(t *testing.T) {
+// One call, one card (spec decision 2): a task the host reviews is never also the gateway's, even
+// when a policy would ask about it.
+func TestHostReviewParksFirst(t *testing.T) {
 	f := newParkFixture(t, true, callsRound(
-		toolCall("S", "wa__send_message", `{"recipient":"12345","message":"In allegato."}`),
 		toolCall("T", "task", reviewedArgs),
 	))
 	f.gw.SetPolicyStore(askPolicies{})
 	evs := f.run(t, personCtx())
 
 	pauses := pausesIn(evs)
-	if len(pauses) != 2 || pauses[0].ToolCallID != "S" || pauses[1].ToolCallID != "T" {
-		t.Fatalf("pauses = %+v, want the draft then the host review", pauses)
+	if len(pauses) != 1 || pauses[0].ToolCallID != "T" || pauses[0].Approval != nil || pauses[0].Question != "Review" {
+		t.Fatalf("pauses = %+v, want the host review alone", pauses)
 	}
-	for _, p := range pauses {
-		if p.Approval != nil {
-			t.Fatalf("%s carries a gateway approval as well: %+v", p.ToolCallID, p.Approval)
-		}
-	}
-	if !strings.Contains(string(pauses[0].ResumeContext), "message_draft") || pauses[1].Question != "Review" {
-		t.Fatalf("pauses = %+v, want the draft's card and the host review's", pauses)
-	}
-	if f.send.calls != 0 || f.review.executions != 0 {
-		t.Fatalf("a parked call ran: send %d, task %d", f.send.calls, f.review.executions)
+	if f.review.executions != 0 {
+		t.Fatalf("the parked call ran %d times", f.review.executions)
 	}
 }
 

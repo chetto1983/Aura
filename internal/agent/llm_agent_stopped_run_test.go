@@ -195,13 +195,13 @@ func TestAStopDuringTheReviewParksNothing(t *testing.T) {
 
 // A Stop in a batch that carries the terminal answers every call, the terminal included, as not
 // run, once each: the person ended the turn, so the model is not told to replan (FW2-A m4). The
-// terminal never runs and, as on any batch, shows no tool result of its own. The draft drops the
+// terminal never runs and, as on any batch, shows no tool result of its own. The host's review drops the
 // terminal from the park step, so the gateway reviews G and the Stop lands there (the FW2-A probe).
 func TestAStopInABatchWithTheTerminalAnswersEveryCallAsNotRun(t *testing.T) {
 	ctx, cancel := context.WithCancel(personCtx())
 	defer cancel()
 	f := newParkFixture(t, true, callsRound(
-		toolCall("S", "wa__send_message", `{"recipient":"12345","message":"In allegato."}`),
+		toolCall("S", "task", reviewedArgs),
 		toolCall("G", "skill_manage", gatedDeleteArgs),
 		toolCall("T", "text_response", `{"text":"the terminal ran"}`),
 	))
@@ -240,7 +240,7 @@ func TestAStopInABatchWithTheTerminalAnswersEveryCallAsNotRun(t *testing.T) {
 			t.Fatalf("the terminal ran: %+v", ev.LLMResponse)
 		}
 	}
-	if got := f.log.entries(); len(got) != 0 || f.send.calls != 0 {
-		t.Fatalf("a call ran: %v, send %d", got, f.send.calls)
+	if got := f.log.entries(); len(got) != 0 || f.review.executions != 0 {
+		t.Fatalf("a call ran: %v, task %d", got, f.review.executions)
 	}
 }

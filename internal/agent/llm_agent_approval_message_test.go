@@ -78,3 +78,49 @@ func TestAMessageBesideTheFinalAnswerDoesNotLeave(t *testing.T) {
 		}
 	}
 }
+
+// A WhatsApp send is held on the same card as a mail, on every profile: its text can be corrected,
+// a file and a reaction show none, and nothing leaves.
+func TestAWhatsAppSendParksOnTheApprovalCard(t *testing.T) {
+	whatsApp := func(f *parkFixture, tool string, fields ...string) {
+		spec := fixtureSpec("wa__"+tool, true)
+		spec.TrustedRecipeSource, spec.TrustedRecipeTool = "recipe:whatsapp", tool
+		spec.Destructive, spec.RecipientFields = true, []string{"recipient"}
+		spec.DeclaresMessage, spec.MessageFields = true, append([]string{}, fields...)
+		f.agent.registry.Register(&parkTool{spec: spec, log: f.log})
+	}
+	for _, profile := range []config.RuntimeProfile{config.ProfileDev, config.ProfileLocalTrusted, config.ProfileSingleUserHardened} {
+		t.Run(string(profile), func(t *testing.T) {
+			f := newParkFixture(t, true, callsRound(
+				toolCall("text", "wa__send_message", `{"recipient":"393330000000","message":"Ci vediamo alle 9"}`),
+				toolCall("file", "wa__send_file", `{"recipient":"120363000000000000@g.us","media_path":"/workspace/a.pdf"}`),
+				toolCall("reaction", "wa__send_reaction", `{"recipient":"393330000000@s.whatsapp.net","message_id":"1","emoji":"👍"}`),
+			))
+			whatsApp(f, "send_message", "message")
+			whatsApp(f, "send_file")
+			whatsApp(f, "send_reaction")
+			f.agent.gateway = gateway.New(profile, &fakeReserveStore{})
+			pauses := pausesIn(f.run(t, personCtx()))
+			want := []struct {
+				recipients string
+				fields     []string
+			}{
+				{"393330000000", []string{"message"}},
+				{"120363000000000000@g.us", []string{}},
+				{"393330000000", []string{}},
+			}
+			if len(pauses) != len(want) {
+				t.Fatalf("pauses = %+v, want three cards", pauses)
+			}
+			for i, w := range want {
+				a := pauses[i].Approval
+				if a == nil || a.Recipients != w.recipients || !reflect.DeepEqual(a.MessageFields, w.fields) || !a.Presentation.Message {
+					t.Errorf("card %d = %+v, want %+v", i, a, w)
+				}
+			}
+			if ran := f.log.entries(); len(ran) != 0 {
+				t.Fatalf("ran %v with nobody asked", ran)
+			}
+		})
+	}
+}

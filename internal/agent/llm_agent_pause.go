@@ -41,10 +41,9 @@ var pauseBoundary = obs.NewGlobalBoundary(agentMeterName, obs.BoundaryConfig{
 // (llm_agent_park.go), as far as the batch's order allows.
 //
 // ARCHITECTURAL CONSTRAINT (amendment #51 / D-40): ask_user alone can pause by
-// returning its sentinel. A host-owned trusted outbound message may also pause
-// through withholdOutboundMessage, a tools.HostReviewer call (a scheduled message) through
-// withholdHostReviewedCall, and a call the gateway would ask about through
-// withholdForApproval; none calls Execute. A non-ask_user tool whose Execute returns
+// returning its sentinel. A tools.HostReviewer call (a scheduled message) may also pause
+// through withholdHostReviewedCall, and a call the gateway would ask about through
+// withholdForApproval; neither calls Execute. A non-ask_user tool whose Execute returns
 // tools.ErrAwaitingUserInput does NOT pause; runTool renders it as a RoleTool error
 // (`error: awaiting user input`, the sentinel's Error() string) and the loop
 // continues. Spike 012b proved this: the old skill install-gate returned the

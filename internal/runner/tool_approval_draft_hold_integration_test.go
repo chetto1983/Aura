@@ -12,6 +12,7 @@ import (
 	"github.com/chetto1983/aura/internal/agent/agenttest"
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/askuser"
+	"github.com/chetto1983/aura/internal/dbtest/pgtest"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/messagedrafts"
 	"github.com/chetto1983/aura/internal/steer"
@@ -19,19 +20,36 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// sendCall is a WhatsApp send, which parks as a message draft for review.
+// sendCall is a WhatsApp send an older version parked as a draft for review.
 var sendCall = agenttest.MakeToolCall("S", "whatsapp__send_message", `{"recipient":"12345","message":"ciao"}`)
 
-// newDraftContinuation is newContinuation with the WhatsApp send mounted and the draft store wired.
+// oldDraftTool parks its call as an older version of Aura parked a WhatsApp send: a pending draft that
+// waits for no time, behind a review pause. Such a card outlives the upgrade.
+type oldDraftTool struct {
+	parkFixtureTool
+	t    *testing.T
+	pool *pgxpool.Pool
+}
+
+func (o *oldDraftTool) HostReview(_ context.Context, conversationID, toolCallID string, _ json.RawMessage) (*tools.ErrAwaitingUserInput, bool) {
+	id := pgtest.OldImmediateDraft(o.t, o.pool, localIdentityID, conversationID, toolCallID)
+	return &tools.ErrAwaitingUserInput{
+		Question: "Review this message before sending", Kind: tools.KindApproval, Priority: 90, ToolCallID: toolCallID,
+		ResumeContext: json.RawMessage(`{"type":"message_draft","draft_id":"` + id + `"}`),
+	}, true
+}
+
+func newOldDraftTool(t *testing.T, pool *pgxpool.Pool) tools.Tool {
+	return &oldDraftTool{t: t, pool: pool, spec: tools.Spec{
+		Name: "whatsapp__send_message", Summary: "send", Description: "send", Parameters: json.RawMessage(`{"type":"object"}`), Mutating: true,
+	}}
+}
+
+// newDraftContinuation is newContinuation with a send that parks an old draft and the draft store wired.
 func newDraftContinuation(t *testing.T, pool *pgxpool.Pool, calls []llm.ToolCall, rounds ...agenttest.FakeTurn) *continuation {
 	t.Helper()
-	send := &parkFixtureTool{spec: tools.Spec{
-		Name: "whatsapp__send_message", Summary: "send", Description: "send", Parameters: json.RawMessage(`{"type":"object"}`),
-		TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message", Mutating: true, Destructive: true,
-	}}
-	c := newContinuation(t, pool, []tools.Tool{send}, calls, rounds...)
+	c := newContinuation(t, pool, []tools.Tool{newOldDraftTool(t, pool)}, calls, rounds...)
 	c.r.messageDrafts = messagedrafts.NewStore(pool)
-	t.Cleanup(func() { c.exec(`DELETE FROM aura.message_drafts WHERE conversation_id=$1`, c.convID) })
 	return c
 }
 

@@ -124,11 +124,38 @@ func TestAScheduledReviewRendersTheMessageAndTheTime(t *testing.T) {
 	}
 }
 
-func TestAnImmediateReviewHasNoTimeLine(t *testing.T) {
-	h, _, bot := reviewHitl(whatsappDraft("Ciao", time.Time{}))
-	h.prompt(context.Background(), bot, 42, "conv")
-	if sends := bot.recorded(); len(sends) != 1 || strings.Contains(sends[0].text, "Quando:") {
-		t.Fatalf("sends = %+v", sends)
+// A draft an older version held to send at once can only be declined: the card says why, and an
+// Approva pressed on the card that version sent shows this one instead of sending.
+func TestADraftOfAnOlderVersionCanOnlyBeDeclined(t *testing.T) {
+	quoted := whatsappDraft("Ciao", time.Time{})
+	quoted.OriginalArgs = json.RawMessage(`{"recipient":"10000000000","message":"Ciao","quoted_content":"Previous message"}`)
+	for name, draft := range map[string]messagedrafts.Draft{
+		"a WhatsApp send":       whatsappDraft("Ciao", time.Time{}),
+		"an oversize one":       whatsappDraft(strings.Repeat("ò", 5000), time.Time{}),
+		"one with a quote":      quoted,
+		"a retired email draft": retiredEmailDraft(`{"to":["to@example.com"],"subject":"Subject","body":"Body","attachments":[{"name":"memo","base64Content":"c2VjcmV0"}]}`),
+		"a retired email draft shaped like a WhatsApp send": retiredEmailDraft(`{"recipient":"10000000000","message":"Ciao"}`),
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, resume, bot := reviewHitl(draft)
+			h.prompt(ownerReviewCtx(), bot, 42, "conv")
+			card := bot.recorded()[0]
+			if utf8.RuneCountInString(card.text) > 4096 || !strings.HasSuffix(card.text, "Rifiutalo e chiedi di nuovo il messaggio.") ||
+				strings.Contains(card.text, "Quando:") || strings.Contains(card.text, "c2VjcmV0") {
+				t.Fatalf("card = %q", card.text)
+			}
+			row := card.markup.InlineKeyboard[0]
+			if len(row) != 1 || row[0].Text != "Rifiuta" {
+				t.Fatalf("keyboard = %+v, want Rifiuta alone", row)
+			}
+			out := h.handleCallbackResult(ownerReviewCtx(), callbackData(reviewToken, askuser.ActionAccept, fullReviewValue), "conv", nil)
+			if out.submitted || len(resume.resolved) != 0 || out.rerender != card.text {
+				t.Fatalf("an old Approva = %+v, resolves %+v; want the card shown again", out, resume.resolved)
+			}
+			if out = h.handleCallbackResult(ownerReviewCtx(), row[0].Data, "conv", nil); !out.submitted || len(resume.resolved) != 1 || resume.resolved[0].action != "decline" {
+				t.Fatalf("decline = %+v, resolves %+v", out, resume.resolved)
+			}
+		})
 	}
 }
 
@@ -198,7 +225,7 @@ func retiredEmailDraft(args string) messagedrafts.Draft {
 }
 
 func TestAnOldKeyboardShowsTheFullCardBeforeSending(t *testing.T) {
-	h, resume, bot := reviewHitl(whatsappDraft("Ciao", time.Time{}))
+	h, resume, bot := reviewHitl(whatsappDraft("Ciao", time.Now().Add(time.Hour)))
 	h.prompt(ownerReviewCtx(), bot, 42, "conv")
 	card := bot.recorded()[0]
 	// Old keyboards used the generic approval value.
@@ -217,8 +244,8 @@ func TestAnOldKeyboardShowsTheFullCardBeforeSending(t *testing.T) {
 }
 
 func TestCompleteReviewFitsWithoutTheOptionalInstructions(t *testing.T) {
-	body := strings.Repeat("è", 4020)
-	h, _, bot := reviewHitl(whatsappDraft(body, time.Time{}))
+	body := strings.Repeat("è", 3990)
+	h, _, bot := reviewHitl(whatsappDraft(body, time.Now().Add(time.Hour)))
 	h.prompt(ownerReviewCtx(), bot, 42, "conv")
 	card := bot.recorded()[0]
 	row := card.markup.InlineKeyboard[0]
@@ -228,24 +255,22 @@ func TestCompleteReviewFitsWithoutTheOptionalInstructions(t *testing.T) {
 }
 
 func TestIncompleteReviewKeepsOnlyDeclineAndRefusesStaleAccept(t *testing.T) {
-	quoted := whatsappDraft("Ciao", time.Time{})
+	quoted := whatsappDraft("Ciao", time.Now().Add(time.Hour))
 	quoted.OriginalArgs = json.RawMessage(`{"recipient":"10000000000","message":"Ciao","quoted_content":"Previous message"}`)
 	for name, draft := range map[string]messagedrafts.Draft{
-		"a retired email draft":                             retiredEmailDraft(`{"to":["to@example.com"],"subject":"Subject","body":"Body","attachments":[{"name":"memo","base64Content":"c2VjcmV0"}]}`),
-		"a retired email draft shaped like a WhatsApp send": retiredEmailDraft(`{"recipient":"10000000000","message":"Ciao"}`),
-		"oversize body":                                     whatsappDraft(strings.Repeat("ò", 5000), time.Time{}),
-		"quoted message":                                    quoted,
+		"oversize body":  whatsappDraft(strings.Repeat("ò", 5000), time.Now().Add(time.Hour)),
+		"quoted message": quoted,
 	} {
 		t.Run(name, func(t *testing.T) {
 			// Keep an accept button issued when the draft was fully visible.
-			h, resume, bot := reviewHitl(whatsappDraft("Ciao", time.Time{}))
+			h, resume, bot := reviewHitl(whatsappDraft("Ciao", time.Now().Add(time.Hour)))
 			h.prompt(ownerReviewCtx(), bot, 42, "conv")
 			oldAccept := bot.recorded()[0].markup.InlineKeyboard[0][0].Data
 			resume.drafts[0] = draft
 			h.prompt(ownerReviewCtx(), bot, 42, "conv")
 			card := bot.recorded()[1]
-			if utf8.RuneCountInString(card.text) > 4096 || !strings.Contains(card.text, "cockpit") || strings.Contains(card.text, "c2VjcmV0") {
-				t.Fatalf("incomplete review is oversized, missing the cockpit link or contains attachment data: %d runes", utf8.RuneCountInString(card.text))
+			if utf8.RuneCountInString(card.text) > 4096 || !strings.Contains(card.text, "cockpit") {
+				t.Fatalf("incomplete review is oversized, missing the cockpit link: %d runes", utf8.RuneCountInString(card.text))
 			}
 			row := card.markup.InlineKeyboard[0]
 			if len(row) != 1 || row[0].Text != "Rifiuta" {

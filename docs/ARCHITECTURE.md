@@ -64,9 +64,10 @@ conversation. An explicit delivery action is required to send them elsewhere.
 
 The gateway classifies tool calls, applies the active policy, and records execution
 reservations. An indeterminate interrupted operation is not a successful retry and
-must not be silently replayed as a fresh side effect. An outbound e-mail or WhatsApp
-send through the bundled MCPs dispatches only against a one-shot draft the owner has
-reviewed (`internal/messagedrafts`, `aura.message_drafts`).
+must not be silently replayed as a fresh side effect. A call whose server declares it as a
+message leaves in one of four ways: the owner approved that call, gave a permission that
+covers it, reviewed the scheduled message (`internal/messagedrafts`), or consented to the
+task that sends it. Anything else is refused (`internal/gateway/message_draft.go`).
 
 Identity is resolved by the host. Web requests are authenticated by Authula
 (`internal/webauth`) behind Caddy: sessions live in `authula.sessions`, with a 12-hour

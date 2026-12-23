@@ -5,11 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
-	"time"
 
-	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/messagedrafts"
@@ -119,9 +116,9 @@ func pausedDrafts(ctx context.Context, ownerID string, pendings []askuser.Pendin
 	return drafts, nil
 }
 
-// ResolveMessageDraft consumes one owner-scoped review. A terminal draft whose
-// answer commit failed may be finalized again, but no terminal draft is dispatched
-// again. The message draft CAS is the one-send boundary.
+// ResolveMessageDraft consumes one owner-scoped review. Nothing is sent here: a scheduled
+// message's task sends it at its time. A settled draft whose answer commit failed may be
+// answered again.
 func (r *Runner) ResolveMessageDraft(ctx context.Context, draftID, action string, overrides json.RawMessage) (MessageDraftResolution, error) {
 	if r.messageDrafts == nil || r.pause == nil || r.resumeCommitter == nil {
 		return MessageDraftResolution{}, messagedrafts.ErrUnavailable
@@ -155,7 +152,7 @@ func (r *Runner) ResolveMessageDraft(ctx context.Context, draftID, action string
 			return MessageDraftResolution{}, err
 		}
 	} else {
-		draft, content, err = r.resolveImmediateMessage(ctx, ownerID, draft, action, overrides)
+		draft, content, err = r.resolveImmediateMessage(ctx, ownerID, draft, action)
 		if err != nil {
 			return MessageDraftResolution{}, err
 		}
@@ -183,74 +180,31 @@ func (r *Runner) ResolveMessageDraft(ctx context.Context, draftID, action string
 	return MessageDraftResolution{Status: draft.Status, Directive: classifyResolve(pending, resumeAction, remaining)}, nil
 }
 
-// resolveImmediateMessage answers the review of a draft sent now: send claims it and runs the
-// trusted tool once, decline declines it. It returns the draft and the tool answer.
-func (r *Runner) resolveImmediateMessage(ctx context.Context, ownerID string, draft messagedrafts.Draft, action string, overrides json.RawMessage) (messagedrafts.Draft, string, error) {
-	var err error
-	content := ""
-	switch action {
-	case "decline":
-		if draft.Status == messagedrafts.StatusPending {
-			draft, err = r.messageDrafts.Decline(ctx, ownerID, draft.ID)
-			if err != nil {
-				return draft, "", err
-			}
-		}
-		if draft.Status != messagedrafts.StatusDeclined && draft.Status != messagedrafts.StatusExpired {
-			return draft, "", messagedrafts.ErrUnavailable
-		}
-		if draft.Status == messagedrafts.StatusExpired {
-			content = "message review expired without sending"
-		} else {
-			content = "user declined to send the message"
-		}
-	case "send":
-		if draft.Status == messagedrafts.StatusPending {
-			if r.registry == nil {
-				return draft, "", messagedrafts.ErrUnavailable
-			}
-			tool, ok := r.registry.Get(draft.RegisteredToolName)
-			if !ok {
-				return draft, "", messagedrafts.ErrUnavailable
-			}
-			spec := tool.Spec()
-			target, trusted := messagedrafts.TrustedOutboundTarget(spec)
-			if !trusted || target != draft.Target || spec.Name != draft.RegisteredToolName {
-				return draft, "", messagedrafts.ErrUnavailable
-			}
-			draft, err = r.messageDrafts.ClaimSend(ctx, ownerID, draft.ID, overrides)
-			if err != nil {
-				return draft, "", err
-			}
-			result, executeErr := agent.ExecuteReviewedMessage(ctx, tool, r.gateway, draft, r.runDir, r.previewCap)
-			status, code := agent.ReviewedMessageOutcome(executeErr)
-			if executeErr != nil {
-				slog.Warn("message review: send did not complete",
-					"draft_id", draft.ID, "status", status, "outcome", code, "detail", reviewedSendFailureDetail(executeErr))
-			}
-			// The HTTP request can disappear after the sidecar has sent. Preserve the
-			// disposition on a bounded detached context so retry never dispatches.
-			outcomeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-			draft, err = r.messageDrafts.MarkOutcome(outcomeCtx, ownerID, draft.ID, status, code)
-			cancel()
-			if err != nil {
-				return draft, "", fmt.Errorf("record message dispatch outcome: %w", err)
-			}
-			if executeErr == nil {
-				content = result.Preview
-			}
-		}
-		if draft.Status != messagedrafts.StatusSent && draft.Status != messagedrafts.StatusFailed && draft.Status != messagedrafts.StatusUncertain {
-			return draft, "", messagedrafts.ErrUnavailable
-		}
-		if content == "" {
-			content = reviewedMessageAnswer(draft.Status)
-		}
-		if draft.Status != messagedrafts.StatusFailed {
-			content = withOperatorEdits(draft, content)
+// resolveImmediateMessage answers the review of a draft an older version of Aura held to send at
+// once. Nothing sends it any more, so a pending one can only be declined, or expire; one whose send
+// had ended is answered with its outcome. It returns the draft and the tool answer.
+func (r *Runner) resolveImmediateMessage(ctx context.Context, ownerID string, draft messagedrafts.Draft, action string) (messagedrafts.Draft, string, error) {
+	if action == "decline" && draft.Status == messagedrafts.StatusPending {
+		var err error
+		if draft, err = r.messageDrafts.Decline(ctx, ownerID, draft.ID); err != nil {
+			return draft, "", err
 		}
 	}
-	return draft, content, nil
+	if verb, settled := settledDraftVerb(draft); !settled || verb != action {
+		return draft, "", messagedrafts.ErrUnavailable
+	}
+	switch draft.Status {
+	case messagedrafts.StatusDeclined:
+		return draft, "user declined to send the message", nil
+	case messagedrafts.StatusExpired:
+		return draft, "message review expired without sending", nil
+	case messagedrafts.StatusFailed:
+		return draft, "message was not sent", nil
+	case messagedrafts.StatusSent:
+		return draft, withOperatorEdits(draft, "message sent"), nil
+	default:
+		return draft, withOperatorEdits(draft, "message delivery is uncertain; do not retry this call automatically"), nil
+	}
 }
 
 // withOperatorEdits puts the fields the review changed ahead of the answer, so the model knows
@@ -274,26 +228,4 @@ func (r *Runner) pendingForMessageDraft(ctx context.Context, draft messagedrafts
 		}
 	}
 	return askuser.Pending{}, messagedrafts.ErrUnavailable
-}
-
-// reviewedSendFailureDetail says why a reviewed send did not complete without logging the
-// message. A failure before dispatch comes from Aura's own operation and policy checks and
-// carries no message content; one from the transport or the server may echo the recipient
-// or the text, so only its type is logged.
-func reviewedSendFailureDetail(err error) string {
-	if errors.Is(err, agent.ErrToolNotExecuted) {
-		return err.Error()
-	}
-	return fmt.Sprintf("error type %T", err)
-}
-
-func reviewedMessageAnswer(status messagedrafts.Status) string {
-	switch status {
-	case messagedrafts.StatusSent:
-		return "message sent"
-	case messagedrafts.StatusFailed:
-		return "message was not sent"
-	default:
-		return "message delivery is uncertain; do not retry this call automatically"
-	}
 }

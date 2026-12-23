@@ -190,10 +190,8 @@ func TestReviewOfADeclaredToolKeepsTheStrictGates(t *testing.T) {
 // Off the strict profiles nothing but a message, with a person on the turn, gains a card.
 func TestReviewOffTheStrictProfilesAsksNothingElse(t *testing.T) {
 	t.Parallel()
-	undeclared, whatsapp := sendSpec(), reviewedSendSpec()
+	undeclared := sendSpec()
 	undeclared.DeclaresMessage, undeclared.MessageFields = false, nil
-	// WhatsApp's next image declares its message; its sends still go through the drafts.
-	whatsapp.Destructive, whatsapp.DeclaresMessage, whatsapp.MessageFields = true, true, []string{"message"}
 	key := testKey()
 	for name, c := range map[string]struct {
 		spec tools.Spec
@@ -203,7 +201,6 @@ func TestReviewOffTheStrictProfilesAsksNothingElse(t *testing.T) {
 		"a tool that declares no message": {undeclared, sendArgs, nil},
 		"a draft":                         {sendSpec(), `{"to":["anna@example.com"],"body":"b","draft_only":true}`, nil},
 		"nobody named":                    {sendSpec(), `{"subject":"s","body":"b"}`, nil},
-		"a WhatsApp send":                 {whatsapp, `{"recipient":"12345","message":"ciao"}`, nil},
 		"nobody on the turn": {sendSpec(), sendArgs, func(context.Context) context.Context {
 			return identityctx.WithIdentityID(context.Background(), testIdentity)
 		}},

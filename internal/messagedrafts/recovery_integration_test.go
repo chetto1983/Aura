@@ -4,30 +4,15 @@ package messagedrafts
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 	"time"
 
 	"github.com/chetto1983/aura/internal/db"
+	"github.com/chetto1983/aura/internal/dbtest/pgtest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-func recoveryDraft(t *testing.T, store *Store, owner, call string) Draft {
-	t.Helper()
-	draft, err := store.Create(context.Background(), DraftInput{
-		IdentityID: owner, ConversationID: "recovery-conversation", ToolCallID: call,
-		Target:             Target{Recipe: "recipe:whatsapp", Tool: "send_message"},
-		RegisteredToolName: "whatsapp__send_message",
-		OriginalArgs:       json.RawMessage(`{"recipient":"12345","message":"private text"}`),
-		ExpiresAt:          time.Now().Add(time.Hour),
-	})
-	if err != nil {
-		t.Fatalf("create %s: %v", call, err)
-	}
-	return draft
-}
 
 // shift says how long ago each of a draft's timestamps is, as a Postgres interval ("46 days");
 // an empty field leaves its timestamp alone.
@@ -75,30 +60,29 @@ func TestRecoverClosesTheDraftsNobodyReopens(t *testing.T) {
 	store := NewStore(pool)
 	ctx := context.Background()
 
-	stale := recoveryDraft(t, store, owner, "call-stale")
-	age(t, pool, owner, stale.ID, shift{expires: "46 days"})
-	fresh := recoveryDraft(t, store, owner, "call-fresh")
-	abandoned := recoveryDraft(t, store, owner, "call-abandoned")
-	if _, err := store.ClaimSend(ctx, owner, abandoned.ID, nil); err != nil {
-		t.Fatalf("claim abandoned: %v", err)
+	old := func(owner, call string) string {
+		return pgtest.OldImmediateDraft(t, pool, owner, "recovery-conversation", call)
 	}
-	age(t, pool, owner, abandoned.ID, shift{dispatched: "31 minutes"})
-	recent := recoveryDraft(t, store, owner, "call-recent")
-	if _, err := store.ClaimSend(ctx, owner, recent.ID, nil); err != nil {
-		t.Fatalf("claim recent: %v", err)
-	}
-	declined := recoveryDraft(t, store, owner, "call-declined")
-	if _, err := store.Decline(ctx, owner, declined.ID); err != nil {
+	stale := old(owner, "call-stale")
+	age(t, pool, owner, stale, shift{expires: "46 days"})
+	fresh := old(owner, "call-fresh")
+	abandoned := old(owner, "call-abandoned")
+	pgtest.StartOldDispatch(t, pool, owner, abandoned)
+	age(t, pool, owner, abandoned, shift{dispatched: "31 minutes"})
+	recent := old(owner, "call-recent")
+	pgtest.StartOldDispatch(t, pool, owner, recent)
+	declined := old(owner, "call-declined")
+	if _, err := store.Decline(ctx, owner, declined); err != nil {
 		t.Fatalf("decline: %v", err)
 	}
-	age(t, pool, owner, declined.ID, shift{expires: "1 day"})
+	age(t, pool, owner, declined, shift{expires: "1 day"})
 	scheduled, err := store.Create(ctx, scheduledInput(owner, "call-scheduled", scheduledTask(t, pool, owner), time.Now().Add(time.Hour)))
 	if err != nil {
 		t.Fatalf("create scheduled: %v", err)
 	}
 	age(t, pool, owner, scheduled.ID, shift{sendAt: "2 days", expires: "1 day"})
-	foreign := recoveryDraft(t, store, other, "call-foreign")
-	age(t, pool, other, foreign.ID, shift{expires: "1 day"})
+	foreign := old(other, "call-foreign")
+	age(t, pool, other, foreign, shift{expires: "1 day"})
 
 	got, err := store.Recover(ctx, owner)
 	if err != nil || got != (Recovered{Expired: 1, Interrupted: 1}) {
@@ -109,13 +93,13 @@ func TestRecoverClosesTheDraftsNobodyReopens(t *testing.T) {
 		status          Status
 		code            string
 	}{
-		{"a pending draft past its expiry", owner, stale.ID, StatusExpired, ""},
-		{"a dispatch older than the cutoff", owner, abandoned.ID, StatusUncertain, "interrupted"},
-		{"a pending draft still in time", owner, fresh.ID, StatusPending, ""},
-		{"a dispatch still in flight", owner, recent.ID, StatusDispatching, ""},
-		{"a terminal draft", owner, declined.ID, StatusDeclined, ""},
+		{"a pending draft past its expiry", owner, stale, StatusExpired, ""},
+		{"a dispatch older than the cutoff", owner, abandoned, StatusUncertain, "interrupted"},
+		{"a pending draft still in time", owner, fresh, StatusPending, ""},
+		{"a dispatch still in flight", owner, recent, StatusDispatching, ""},
+		{"a terminal draft", owner, declined, StatusDeclined, ""},
 		{"a scheduled draft, which its task expires", owner, scheduled.ID, StatusPending, ""},
-		{"another identity's draft", other, foreign.ID, StatusPending, ""},
+		{"another identity's draft", other, foreign, StatusPending, ""},
 	} {
 		if status, code := statusOf(t, store, want.owner, want.id); status != want.status || code != want.code {
 			t.Errorf("%s: %s/%q, want %s/%q", want.name, status, code, want.status, want.code)
@@ -123,11 +107,6 @@ func TestRecoverClosesTheDraftsNobodyReopens(t *testing.T) {
 	}
 	if again, err := store.Recover(ctx, owner); err != nil || again != (Recovered{}) {
 		t.Fatalf("a second Recover = %+v, %v; want nothing left to change", again, err)
-	}
-	for _, id := range []string{stale.ID, abandoned.ID} {
-		if _, err := store.ClaimSend(ctx, owner, id, nil); !errors.Is(err, ErrUnavailable) {
-			t.Errorf("recovered draft %s can still be claimed: %v", id, err)
-		}
 	}
 	if _, err := store.Recover(ctx, "not-a-uuid"); !errors.Is(err, ErrUnavailable) {
 		t.Errorf("Recover for an invalid owner = %v, want ErrUnavailable", err)

@@ -152,12 +152,12 @@ func TestReadOnlySiblingsAfterAParkRun(t *testing.T) {
 	assertHistoryTail(t, f.agent.HistoryForTest(), []string{"G", "A", "B"}, []string{"A", "B"})
 }
 
-// The rule is every pass-2 source's: in a batch that writes, a write before the draft runs,
+// The rule is every pass-2 source's: in a batch that writes, a write before the review runs,
 // and a call after it, even a read, waits.
-func TestDraftInAWriteBatchHoldsTheCallsAfterIt(t *testing.T) {
+func TestAReviewInAWriteBatchHoldsTheCallsAfterIt(t *testing.T) {
 	f := newParkFixture(t, false, callsRound(
 		toolCall("W", "notes_write", `{"text":"invoice ready"}`),
-		toolCall("S", "wa__send_message", `{"recipient":"12345","message":"In allegato."}`),
+		toolCall("S", "task", reviewedArgs),
 		toolCall("A", "read_notes", readA),
 	))
 	evs := f.run(t, personCtx())
@@ -166,32 +166,16 @@ func TestDraftInAWriteBatchHoldsTheCallsAfterIt(t *testing.T) {
 	if ran := f.log.entries(); !slices.Equal(ran, []string{`notes_write {"text":"invoice ready"}`}) {
 		t.Fatalf("ran = %v, want W alone", ran)
 	}
-	if got := endOf(t, evs, "A").ResultPreview; got != heldBehindAParkedCall("wa__send_message") {
-		t.Fatalf("A's result = %q, want the held text naming the send", got)
+	if got := endOf(t, evs, "A").ResultPreview; got != heldBehindAParkedCall("task") {
+		t.Fatalf("A's result = %q, want the held text naming the task", got)
 	}
 	if !endOf(t, evs, "A").Held || endOf(t, evs, "W").Held {
 		t.Fatalf("held: A=%v W=%v, want A alone: only the call that never ran is held", endOf(t, evs, "A").Held, endOf(t, evs, "W").Held)
 	}
-	if f.send.calls != 0 || len(f.drafts.inputs) != 1 {
-		t.Fatalf("sends %d, drafts %d; want the draft and no send", f.send.calls, len(f.drafts.inputs))
+	if f.review.executions != 0 || f.review.reviews != 1 {
+		t.Fatalf("executions %d, reviews %d; want the review alone", f.review.executions, f.review.reviews)
 	}
 	assertHistoryTail(t, f.agent.HistoryForTest(), []string{"W", "S", "A"}, []string{"W", "A"})
-}
-
-// The sibling rule covers every pass-2 source: a draft's siblings run, with the switch off.
-func TestDraftSiblingsRun(t *testing.T) {
-	f := newParkFixture(t, false, callsRound(
-		toolCall("A", "read_notes", readA),
-		toolCall("S", "wa__send_message", `{"recipient":"12345","message":"In allegato."}`),
-		toolCall("B", "read_notes", readB),
-	))
-	evs := f.run(t, personCtx())
-
-	assertKinds(t, evs, "parked", "start:A", "start:B", "end:A", "end:B", "pause:S")
-	if len(f.drafts.inputs) != 1 || f.send.calls != 0 {
-		t.Fatalf("drafts %d, sends %d; want one draft and no send", len(f.drafts.inputs), f.send.calls)
-	}
-	assertHistoryTail(t, f.agent.HistoryForTest(), []string{"A", "S", "B"}, []string{"A", "B"})
 }
 
 func TestHostReviewSiblingsRun(t *testing.T) {
@@ -316,17 +300,6 @@ func assertTerminalDropped(t *testing.T, f *parkFixture, evs []*Event, wantCalls
 
 var terminalCallF = toolCall("F", terminalTool, `{"text":"Fatto."}`)
 
-func TestDraftParkWithATextResponseSiblingDropsTheTerminal(t *testing.T) {
-	f := newParkFixture(t, false, callsRound(
-		toolCall("S", "wa__send_message", `{"recipient":"12345","message":"In allegato."}`),
-		terminalCallF,
-	))
-	evs := f.run(t, personCtx())
-
-	assertKinds(t, evs, "parked", "pause:S")
-	assertTerminalDropped(t, f, evs, []string{"S"})
-}
-
 func TestHostReviewParkWithATextResponseSiblingDropsTheTerminal(t *testing.T) {
 	f := newParkFixture(t, false, callsRound(toolCall("T", "task", reviewedArgs), terminalCallF))
 	evs := f.run(t, personCtx())
@@ -335,13 +308,13 @@ func TestHostReviewParkWithATextResponseSiblingDropsTheTerminal(t *testing.T) {
 	assertTerminalDropped(t, f, evs, []string{"T"})
 }
 
-// P9: whether the gated call parks does not depend on where the draft sits in the batch.
-func TestDraftAndGatedWithATextResponseParkBothAndDropTheTerminal(t *testing.T) {
-	send := toolCall("S", "wa__send_message", `{"recipient":"12345","message":"In allegato."}`)
+// P9: whether the gated call parks does not depend on where the review sits in the batch.
+func TestReviewAndGatedWithATextResponseParkBothAndDropTheTerminal(t *testing.T) {
+	review := toolCall("T", "task", reviewedArgs)
 	gated := toolCall("G", "skill_manage", gatedDeleteArgs)
 	for name, batch := range map[string][]llm.ToolCall{
-		"draft first": {send, gated, terminalCallF},
-		"gated first": {gated, send, terminalCallF},
+		"review first": {review, gated, terminalCallF},
+		"gated first":  {gated, review, terminalCallF},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newParkFixture(t, true, callsRound(batch...))
@@ -366,7 +339,7 @@ func TestDraftAndGatedWithATextResponseParkBothAndDropTheTerminal(t *testing.T) 
 	}
 }
 
-// D14: with no draft or host review parking it, the terminal stays in the batch the gateway
+// D14: with no host review parking it, the terminal stays in the batch the gateway
 // source reads, and today's terminal-exclusivity rejection answers the round.
 func TestGatedCallWithATextResponseKeepsTheRejection(t *testing.T) {
 	f := newParkFixture(t, true, callsRound(toolCall("G", "skill_manage", gatedDeleteArgs), terminalCallF))

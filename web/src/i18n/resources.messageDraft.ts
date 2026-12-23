@@ -6,12 +6,13 @@ export const messageDraftEn = {
   quotedSender: 'Quoted sender',
   quotedMessageId: 'Quoted message ID',
   sendTo: 'Send to {{destination}}',
-  send: 'Send message',
   sending: 'Sending…',
   decline: 'Decline',
   continue: 'Continue conversation',
   sendAt: 'Sends at {{time}}',
   approveScheduled: 'Approve for that time',
+  retired:
+    'An earlier version of Aura prepared this message and it can no longer be sent. Decline it and ask for the message again.',
   error: 'The review could not be completed. Refresh to check its status.',
   status: {
     pending: 'Awaiting review',
@@ -33,12 +34,13 @@ export const messageDraftIt = {
   quotedSender: 'Mittente del messaggio citato',
   quotedMessageId: 'ID del messaggio citato',
   sendTo: 'Invia a {{destination}}',
-  send: 'Invia messaggio',
   sending: 'Invio in corso…',
   decline: 'Rifiuta',
   continue: 'Continua la conversazione',
   sendAt: 'Parte alle {{time}}',
   approveScheduled: "Approva per quell'ora",
+  retired:
+    'Arriva da una versione precedente di Aura e non può più partire. Rifiutalo e chiedi di nuovo il messaggio.',
   error: 'Impossibile completare la revisione. Aggiorna per controllarne lo stato.',
   status: {
     pending: 'In attesa di revisione',

@@ -17,8 +17,6 @@ import (
 	tele "gopkg.in/telebot.v4"
 
 	"github.com/chetto1983/aura/internal/askuser"
-	"github.com/chetto1983/aura/internal/idempotency"
-	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/messagedrafts"
 )
 
@@ -51,12 +49,16 @@ func renderMessageReview(d messagedrafts.Draft, loc *time.Location) messageRevie
 	var b strings.Builder
 	b.WriteString(title + "\n")
 	fmt.Fprintf(&b, "A: %s\n", content.Recipient)
-	if d.Scheduled() {
-		if loc == nil {
-			loc = time.UTC
-		}
-		fmt.Fprintf(&b, "Quando: %s (%s)\n", d.SendAt.In(loc).Format("02/01 15:04"), loc.String())
+	if !d.Scheduled() {
+		// A draft an older version held to send at once: nothing sends it any more.
+		const retired = "\n\nArriva da una versione precedente di Aura e non può più partire. Rifiutalo e chiedi di nuovo il messaggio."
+		b.WriteString("Testo:\n" + capRunes(content.Text, telegramTextCap-runeLen(b.String())-runeLen(retired)-len("Testo:\n")))
+		return messageReviewCard{status: d.Status, text: b.String() + retired}
 	}
+	if loc == nil {
+		loc = time.UTC
+	}
+	fmt.Fprintf(&b, "Quando: %s (%s)\n", d.SendAt.In(loc).Format("02/01 15:04"), loc.String())
 	b.WriteString("Testo:\n" + content.Text)
 	const prompt = "\n\nServe il tuo ok perché il messaggio va a un'altra persona. Senza risposta non parte nulla.\nPer cambiare il testo apri questa conversazione nel cockpit."
 	preview := b.String()
@@ -127,10 +129,8 @@ func (h *hitl) reviewPause(ctx context.Context, convID, token string) (askuser.P
 	return askuser.Pending{}, false
 }
 
-// resolveReview answers a review from its card. Accept sends (or approves a scheduled draft),
-// decline and cancel decline; there are no edits on Telegram. It runs under its own approval
-// operation, keyed by the draft (decision 34): a callback carries none, and the send it may
-// start needs one before the gateway.
+// resolveReview answers a review from its card. Accept approves it, decline and
+// cancel decline; there are no edits on Telegram.
 func (h *hitl) resolveReview(ctx context.Context, convID string, p askuser.Pending, action, value string) callbackOutcome {
 	out := callbackOutcome{action: action}
 	draft, ok := h.reviewDraft(ctx, convID, p)
@@ -148,12 +148,7 @@ func (h *hitl) resolveReview(ctx context.Context, convID string, p askuser.Pendi
 		}
 		resolve = "send"
 	}
-	opCtx, err := reviewOperation(ctx, draft.ID)
-	if err != nil {
-		slog.Warn("telegram review: operation not rooted", "draft_id", draft.ID, "err", err)
-		return out
-	}
-	res, err := h.runner.ResolveMessageDraft(opCtx, draft.ID, resolve, nil)
+	res, err := h.runner.ResolveMessageDraft(ctx, draft.ID, resolve, nil)
 	if errors.Is(err, messagedrafts.ErrUnavailable) {
 		// A card whose state moved (a send still in flight) is shown as it is now, rather than
 		// left with a button that can no longer act.
@@ -177,22 +172,4 @@ func (h *hitl) resolveReview(ctx context.Context, convID string, p askuser.Pendi
 		out.rerender, out.rerenderMarkup = renderMessageReview(draft, h.runner.Location(ctx)).text, &tele.ReplyMarkup{}
 	}
 	return out
-}
-
-// reviewOperation roots the approval operation a Telegram review runs under, as the cockpit's
-// resolve runs under its HTTP operation.
-func reviewOperation(ctx context.Context, draftID string) (context.Context, error) {
-	identityID := identityctx.IdentityID(ctx)
-	seed := struct {
-		Version string `json:"version"`
-		DraftID string `json:"draft_id"`
-	}{Version: "telegram-review-v1", DraftID: draftID}
-	fingerprint, err := idempotency.FingerprintTyped(seed)
-	if err != nil {
-		return nil, err
-	}
-	return idempotency.WithOperation(ctx, idempotency.Operation{
-		Key:         idempotency.OperationKey{IdentityID: identityID, Scope: idempotency.ScopeApproval, Key: "telegram-review:" + draftID},
-		Fingerprint: fingerprint,
-	})
 }

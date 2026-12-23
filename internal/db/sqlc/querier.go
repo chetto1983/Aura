@@ -45,7 +45,7 @@ type Querier interface {
 	// forever. A job run counts only while its heartbeat is fresh.
 	ApplianceWorkInFlight(ctx context.Context) (ApplianceWorkInFlightRow, error)
 	// A scheduled draft's review fixes what will be sent, before its time; the task sends it then
-	// (migration 0155). An immediate draft is never approved, only claimed.
+	// (migration 0155). One an older version held to send at once is never approved.
 	ApproveScheduledMessageDraft(ctx context.Context, arg ApproveScheduledMessageDraftParams) (AuraMessageDrafts, error)
 	// The keys among object_keys some row of the identity holds, in any status. A file-manager
 	// write landing on one would replace an asset's bytes under its row, hand them to the sweep
@@ -93,7 +93,6 @@ type Querier interface {
 	// nothing.
 	ClaimMailFollowOutageNotice(ctx context.Context, arg ClaimMailFollowOutageNoticeParams) (int64, error)
 	ClaimMediaJobDelivery(ctx context.Context, arg ClaimMediaJobDeliveryParams) (AuraMediaJob, error)
-	ClaimMessageDraftSend(ctx context.Context, arg ClaimMessageDraftSendParams) (AuraMessageDrafts, error)
 	ClaimPushEndpoint(ctx context.Context, endpointHash []byte) error
 	// ClaimPushNotice takes the notice due the longest, for one minute. No transaction stays open while
 	// it is sent: another sweep skips the row, and a sweep that died leaves it due again.
