@@ -215,6 +215,7 @@ func New(cfg Config) (_ *Provider, err error) {
 		Config:  authCfg,
 		Plugins: plugins,
 	})
+	auth.RegisterHook(signInUnavailableHook())
 	// Force handler construction now (registers routes/hooks once via sync.Once) so a
 	// late registration error surfaces at boot, not on the first request.
 	_ = auth.Handler()

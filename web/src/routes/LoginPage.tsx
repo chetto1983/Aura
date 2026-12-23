@@ -29,7 +29,11 @@ type SubmitState = 'idle' | 'submitting';
 type AuthulaStep = 'credentials' | 'totp';
 type SubmitOutcome = 'done' | 'continue' | 'failed';
 type LoginErrorKey =
-  'login.errors.wrongCredentials' | 'login.errors.wrongCode' | 'login.errors.network';
+  | 'login.errors.wrongCredentials'
+  | 'login.errors.wrongCode'
+  | 'login.errors.network'
+  | 'login.errors.unavailable'
+  | 'login.errors.tooMany';
 
 interface ParticlePoint {
   id: string;
@@ -98,6 +102,14 @@ function authulaPath(config: AuthConfig, path: string): string {
   return `${(config.authula ?? defaultAuthulaConfig).basePath}${path}`;
 }
 
+// 422 is a request Authula could not read as an address and a password. Every other refusal
+// (CSRF, a lockout, a failure of Aura's own) says nothing about them.
+function signInErrorOf(status: number): LoginErrorKey {
+  if (status === 401 || status === 422) return 'login.errors.wrongCredentials';
+  if (status === 429) return 'login.errors.tooMany';
+  return 'login.errors.unavailable';
+}
+
 type SignInNotice = 'login.passwordChanged' | 'login.sessionExpired';
 
 // A password change ended the session on purpose, so its notice wins over "expired".
@@ -125,10 +137,12 @@ export function LoginPage() {
   const [bootstrapCreated, setBootstrapCreated] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
+  const configRead = useRef<Promise<AuthConfig>>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void readAuthConfig().then((config) => {
+    configRead.current = readAuthConfig();
+    void configRead.current.then((config) => {
       if (!cancelled) {
         setAuthConfig(config);
         if (config.bootstrapAvailable) {
@@ -163,14 +177,16 @@ export function LoginPage() {
     password: string,
     donePath: string,
   ): Promise<SubmitOutcome> {
-    const res = await fetch(authulaPath(authConfig, '/email-password/sign-in'), {
+    // The config carries the CSRF token: a submit that beats its answer waits for it.
+    const config = (await configRead.current) ?? authConfig;
+    const res = await fetch(authulaPath(config, '/email-password/sign-in'), {
       method: 'POST',
-      headers: authulaHeaders(authConfig),
+      headers: authulaHeaders(config),
       body: JSON.stringify({ email, password }),
       credentials: 'same-origin',
     });
     if (!res.ok) {
-      setError('login.errors.wrongCredentials');
+      setError(signInErrorOf(res.status));
       return 'failed';
     }
     const payload = await readJSON(res);
@@ -193,7 +209,7 @@ export function LoginPage() {
       window.location.assign(path);
       return;
     }
-    void navigate(path, { replace: path !== '/' });
+    void navigate(path, { replace: true });
   }
 
   async function submitAuthulaCode(form: HTMLFormElement): Promise<SubmitOutcome> {
@@ -262,7 +278,7 @@ export function LoginPage() {
   }
 
   const submitting = state === 'submitting';
-  const credentialError = error !== null && authulaStep === 'credentials';
+  const credentialError = error === 'login.errors.wrongCredentials';
   const codeError = error !== null && authulaStep === 'totp';
   const showBootstrapPanel = bootstrapOpen && (authConfig.bootstrapAvailable || bootstrapCreated);
   const submitLabel =

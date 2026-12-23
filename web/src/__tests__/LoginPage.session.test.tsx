@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router';
 import { expectSessionEnd, installSessionExpiryRedirect } from '../api/sessionExpiry';
 import i18n from '../i18n/i18n';
 import { LoginPage } from '../routes/LoginPage';
@@ -245,5 +245,65 @@ describe('LoginPage return to the mail client', () => {
     await vi.waitFor(() => {
       expect(assign.mock.calls).toEqual([['/MailClient/email/42']]);
     });
+  });
+});
+
+describe('LoginPage submit before the auth config has answered', () => {
+  it('waits for the CSRF token the config carries, then signs in', async () => {
+    let answerConfig = (_res: Response): void => undefined;
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            answerConfig = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(new Response('{"session":{"id":"s1"}}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderWithCachedAdmin();
+
+    await submitCredentials();
+    await screen.findByRole('button', { name: 'Signing in...' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    answerConfig(authulaConfig());
+
+    await screen.findByText('cockpit home');
+    const [url, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    expect(url).toBe('/auth/email-password/sign-in');
+    expect(init.headers).toMatchObject({ 'X-AUTHULA-CSRF-TOKEN': 'csrf-token' });
+    expect(init.body).toBe('{"email":"member@example.com","password":"correct-horse"}');
+  });
+});
+
+describe('LoginPage in the history', () => {
+  it('is not where Back leads after a sign-in', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(authulaConfig())
+        .mockResolvedValueOnce(new Response('{"session":{"id":"s1"}}', { status: 200 })),
+    );
+    const router = createMemoryRouter(
+      [
+        { path: '/before', element: <div>page before</div> },
+        { path: '/login', element: <LoginPage /> },
+        { path: '/', element: <div>cockpit home</div> },
+      ],
+      { initialEntries: ['/before', '/login'], initialIndex: 1 },
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+
+    await submitCredentials();
+    await screen.findByText('cockpit home');
+    await act(() => router.navigate(-1));
+
+    expect(router.state.location.pathname).toBe('/before');
+    expect(screen.queryByRole('form', { name: 'Sign in' })).toBeNull();
   });
 });

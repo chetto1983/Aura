@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import i18n from '../i18n/i18n';
@@ -41,26 +41,6 @@ function authulaConfigResponse() {
   );
 }
 
-/** The config answer, and when the page has read it: a submit before that posts without the token
- * the config carries, and fails as a network error. */
-function authulaConfig() {
-  let done = (): void => undefined;
-  const read = new Promise<void>((resolve) => {
-    done = resolve;
-  });
-  const answer = async () => {
-    const res = await authulaConfigResponse();
-    const text = res.text.bind(res);
-    res.text = async () => {
-      const body = await text();
-      done();
-      return body;
-    };
-    return res;
-  };
-  return { answer, read };
-}
-
 const LOGIN_ARIA_TOKEN_VALUES: Readonly<Record<string, readonly string[]>> = {
   'aria-busy': ['true', 'false'],
   'aria-hidden': ['true', 'false'],
@@ -99,14 +79,12 @@ describe('LoginPage Authula error accessibility', () => {
   });
 
   it('marks Authula credential errors with axe-valid aria-invalid tokens', async () => {
-    const config = authulaConfig();
     const fetchMock = vi
       .fn()
-      .mockImplementationOnce(config.answer)
+      .mockImplementationOnce(authulaConfigResponse)
       .mockResolvedValueOnce(new Response('unauthorized', { status: 401 }));
     vi.stubGlobal('fetch', fetchMock);
     const { container } = renderLogin();
-    await act(() => config.read);
 
     const email = await screen.findByLabelText('Operator email');
     const password = screen.getByLabelText('Password');
@@ -121,10 +99,9 @@ describe('LoginPage Authula error accessibility', () => {
   });
 
   it('marks Authula code errors with axe-valid aria-invalid tokens', async () => {
-    const config = authulaConfig();
     const fetchMock = vi
       .fn()
-      .mockImplementationOnce(config.answer)
+      .mockImplementationOnce(authulaConfigResponse)
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ totp_redirect: true }), {
           status: 200,
@@ -134,7 +111,6 @@ describe('LoginPage Authula error accessibility', () => {
       .mockResolvedValueOnce(new Response('unauthorized', { status: 401 }));
     vi.stubGlobal('fetch', fetchMock);
     const { container } = renderLogin();
-    await act(() => config.read);
 
     fireEvent.change(await screen.findByLabelText('Operator email'), {
       target: { value: 'operator@example.com' },
@@ -151,5 +127,75 @@ describe('LoginPage Authula error accessibility', () => {
     await screen.findByRole('alert');
     expect(code.getAttribute('aria-invalid')).toBe('true');
     expectLoginAriaValuesToBeAxeValid(container);
+  });
+});
+
+// Only 401 and 422 say something about the credentials; every other refusal is Aura's own.
+describe('LoginPage sign-in failure', () => {
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    await i18n.changeLanguage('en');
+  });
+
+  async function failSignIn(answer: () => Promise<Response>) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementationOnce(authulaConfigResponse).mockImplementationOnce(answer),
+    );
+    const { container } = renderLogin();
+    const email = await screen.findByLabelText<HTMLInputElement>('Operator email');
+    const password = screen.getByLabelText<HTMLInputElement>('Password');
+    fireEvent.change(email, { target: { value: 'operator@example.com' } });
+    fireEvent.change(password, { target: { value: 'correct-horse' } });
+    submitForm(container);
+    const alert = await screen.findByRole('alert');
+    return { alert, email, password };
+  }
+
+  it.each([401, 422])('blames the credentials on a %i', async (status) => {
+    const { alert, email, password } = await failSignIn(() =>
+      Promise.resolve(new Response('{"message":"refused"}', { status })),
+    );
+
+    expect(alert.textContent).toBe("That email or password didn't match. Check it and try again.");
+    expect(email.getAttribute('aria-invalid')).toBe('true');
+    expect(password.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it.each([
+    [429, 'Too many attempts. Wait a minute and try again.'],
+    [403, "Aura can't check your sign-in right now. Try again shortly."],
+    [500, "Aura can't check your sign-in right now. Try again shortly."],
+    [502, "Aura can't check your sign-in right now. Try again shortly."],
+    [503, "Aura can't check your sign-in right now. Try again shortly."],
+  ])('does not blame the credentials on a %i', async (status, message) => {
+    const { alert, email, password } = await failSignIn(() =>
+      Promise.resolve(new Response('<html>not JSON</html>', { status })),
+    );
+
+    expect(alert.textContent).toBe(message);
+    expect(email.getAttribute('aria-invalid')).toBeNull();
+    expect(password.getAttribute('aria-invalid')).toBeNull();
+    expect(password.value).toBe('correct-horse');
+  });
+
+  it('says the server is unreachable when the request never lands', async () => {
+    const { alert, password } = await failSignIn(() =>
+      Promise.reject(new TypeError('Failed to fetch')),
+    );
+
+    expect(alert.textContent).toBe(
+      "Couldn't reach Aura. Check the server is running and try again.",
+    );
+    expect(password.value).toBe('correct-horse');
+  });
+
+  it('says both in Italian', () => {
+    const italian = i18n.getFixedT('it');
+
+    expect(italian('login.errors.unavailable')).toBe(
+      "Aura non riesce a verificare l'accesso in questo momento. Riprova tra poco.",
+    );
+    expect(italian('login.errors.tooMany')).toBe('Troppi tentativi. Aspetta un minuto e riprova.');
   });
 });
