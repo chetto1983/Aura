@@ -12,7 +12,6 @@ import (
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
-	"github.com/chetto1983/aura/internal/mcp"
 	"github.com/chetto1983/aura/internal/messagedrafts"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -71,8 +70,7 @@ func ReviewedMessageOutcome(err error) (messagedrafts.Status, string) {
 	if err == nil {
 		return messagedrafts.StatusSent, "ok"
 	}
-	var callErr *mcp.ToolCallError
-	if errors.Is(err, ErrToolNotExecuted) || (errors.As(err, &callErr) && callErr.DeterministicNoEffect()) {
+	if hadNoEffect(err) {
 		return messagedrafts.StatusFailed, "no_effect"
 	}
 	return messagedrafts.StatusUncertain, "unknown_effect"

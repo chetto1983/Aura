@@ -51,6 +51,7 @@ func TestMalformedInputIsUnavailableBeforeAnyQuery(t *testing.T) {
 		"transition, malformed record":     func() error { return store.TransitionTx(ctx, nil, "x", StatusAccepted, StatusRunning) },
 		// Only a call that ran to done can have failed.
 		"finish, running -> not_run, failed": func() error { return store.FinishTx(ctx, nil, token, StatusRunning, StatusNotRun, CallFailed) },
+		"finish, running -> done, unknown":   func() error { return store.FinishTx(ctx, nil, token, StatusRunning, StatusDone, CallUnknown) },
 		"finish, running -> unknown, failed": func() error { return store.FinishTx(ctx, nil, token, StatusRunning, StatusUnknown, CallFailed) },
 		"finish, accepted -> not_run, failed": func() error {
 			return store.FinishTx(ctx, nil, token, StatusAccepted, StatusNotRun, CallFailed)

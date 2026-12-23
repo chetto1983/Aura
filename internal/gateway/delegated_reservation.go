@@ -95,15 +95,14 @@ func (g *Gateway) FinishCall(ctx context.Context, result tools.ToolResult, callE
 			callErr = errors.New(inline)
 		}
 	}
+	status, errText := toolinvocations.StatusOK, ""
 	if callErr != nil {
-		g.closeUnobservedReservation(ctx, toolinvocations.StatusError, callErr.Error(), result)
-		return
+		status, errText = toolinvocations.StatusError, callErr.Error()
 	}
-	status := toolinvocations.StatusOK
-	if result.Cancelled() {
+	if result.Cancelled() || tools.IsUnconfirmed(callErr) {
 		status = toolinvocations.StatusCanceled
 	}
-	g.closeUnobservedReservation(ctx, status, "", result)
+	g.closeUnobservedReservation(ctx, status, errText, result)
 }
 
 // closeUnobservedReservation appends the terminal `end` row for a dispatch the gateway

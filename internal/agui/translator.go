@@ -9,6 +9,7 @@ import (
 	"github.com/ag-ui-protocol/ag-ui/sdks/community/go/pkg/core/types"
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/reasoningtrace"
+	"github.com/chetto1983/aura/internal/toolinvocations"
 )
 
 // ArtifactEventName is the stable AG-UI CUSTOM-event name the artifact branch
@@ -40,9 +41,9 @@ const SwarmWorkerEventName = "aura.swarm.worker"
 const ViewEventName = "aura.mcp_view"
 
 // ToolOutcomeEventName names a call that did not succeed, right behind its TOOL_CALL_RESULT,
-// which has no error field: {"tool_call_id", "outcome": "error" | "refused" | "held"}. A held
-// call never ran: it came after a parked one in a batch that runs in order, or the run had
-// stopped.
+// which has no error field: {"tool_call_id", "outcome": "error" | "refused" | "held" |
+// "unknown"}. A held call never ran: it came after a parked one in a batch that runs in order, or
+// the run had stopped. An unknown one failed and may have acted all the same.
 const ToolOutcomeEventName = "aura.tool_outcome"
 
 // ToolEditsEventName names an approved message whose text the operator changed, right behind its
@@ -399,7 +400,9 @@ func toolOutcome(ti *agent.ToolInvocation) string {
 	switch {
 	case ti.Held:
 		return "held"
-	case ti.Status != "error":
+	case ti.Status == toolinvocations.StatusCanceled && ti.Error != "":
+		return "unknown"
+	case ti.Status != toolinvocations.StatusError:
 		return ""
 	case ti.Refused:
 		return "refused"

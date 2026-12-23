@@ -16,16 +16,24 @@ import (
 
 const editedNote = "The operator edited your message before approving it. These fields differ from your call:\n"
 
-// mailTool is an MCP server's send: res and err are what it answers.
+// mailTool is an MCP server's send: res and err are what it answers, once hold is closed.
 type mailTool struct {
 	parkTool
-	res tools.ToolResult
-	err error
-	ran []string
+	res    tools.ToolResult
+	err    error
+	panics bool
+	hold   chan struct{}
+	ran    []string
 }
 
 func (m *mailTool) Execute(_ context.Context, raw json.RawMessage) (tools.ToolResult, error) {
 	m.ran = append(m.ran, string(raw))
+	if m.hold != nil {
+		<-m.hold
+	}
+	if m.panics {
+		panic("nil map")
+	}
 	return m.res, m.err
 }
 

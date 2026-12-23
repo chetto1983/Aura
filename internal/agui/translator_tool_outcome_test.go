@@ -60,6 +60,17 @@ func TestTranslatorNamesTheOutcomeOfAFailedCall(t *testing.T) {
 	}
 }
 
+// A call that failed and may have acted all the same, such as a send nothing confirmed, is no plain error.
+func TestTranslatorNamesAnUnknownOutcome(t *testing.T) {
+	ended := endedTool("canceled", false)
+	ended.Actions.ToolInvocation.Error = "unexpected EOF"
+	evs := collect(t, "thread-1", "run-1", &fixedIDGen{}, []*agent.Event{ended})
+	custom, ok := evs[3].(*events.CustomEvent)
+	if value, _ := custom.Value.(map[string]any); !ok || custom.Name != ToolOutcomeEventName || value["outcome"] != "unknown" {
+		t.Fatalf("event = %#v, want the outcome unknown", evs[3])
+	}
+}
+
 // A call that succeeded or was cancelled carries no outcome event: the wire for it is
 // what it was before.
 func TestTranslatorNamesNoOutcomeForOtherCalls(t *testing.T) {

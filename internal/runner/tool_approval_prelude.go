@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/redact"
 	"github.com/chetto1983/aura/internal/toolapprovals"
+	"github.com/chetto1983/aura/internal/toolinvocations"
 )
 
 // persistedCall is a call an assistant turn already persisted carries (D5): a park round's
@@ -36,13 +38,26 @@ func (r *Runner) startApprovedCall(ctx context.Context, call persistedCall, tool
 	return nil
 }
 
+// callResult is what the call's record says of its end.
+func callResult(ti *agent.ToolInvocation) toolapprovals.CallResult {
+	switch {
+	case ti.Status == toolinvocations.StatusCanceled:
+		return toolapprovals.CallUnknown
+	case ti.Error != "":
+		return toolapprovals.CallFailed
+	default:
+		return toolapprovals.CallSucceeded
+	}
+}
+
 // settleApprovedCall stores an approved call's tool turn and ends its record in one commit: done
-// when it ran, and failed too when its tool returned an error; not_run when it was refused (a
+// when it ran, failed too when its tool returned an error, unknown when it may have acted without
+// its answer; not_run when it was refused (a
 // hook, D22, or the gateway), held because the run stopped, or never started. Another process that
 // shares the database can settle the record while the call runs here; its answer then stands and
 // this one is not stored.
 func (r *Runner) settleApprovedCall(ctx context.Context, call persistedCall, turn conversations.AppendTurnParams, notRun bool, result toolapprovals.CallResult) error {
-	from, to := toolapprovals.StatusRunning, toolapprovals.StatusDone
+	from, to := toolapprovals.StatusRunning, result.Status()
 	if !call.started {
 		from = toolapprovals.StatusAccepted
 	}

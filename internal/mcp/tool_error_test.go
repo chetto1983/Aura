@@ -22,6 +22,37 @@ func TestDecodeToolCallErrorPreservesTypedOutcome(t *testing.T) {
 	}
 }
 
+// The WhatsApp server's own answers to a send, letter for letter: Python's JSON, with its spaces.
+func TestDecodeToolCallErrorReadsAWhatsAppSend(t *testing.T) {
+	t.Parallel()
+
+	for name, c := range map[string]struct {
+		text, code, message string
+		noEffect            bool
+	}{
+		"nobody can tell": {
+			`{"outcome": "error", "code": "unconfirmed", "message": "WhatsApp did not confirm this send, so it may have gone out. Do not send it again before checking the chat.", "effect": "unknown"}`,
+			"unconfirmed", "WhatsApp did not confirm this send, so it may have gone out. Do not send it again before checking the chat.", false,
+		},
+		"nothing went out": {
+			`{"outcome": "rejected", "code": "not_connected", "message": "Nothing was sent: WhatsApp is not connected.", "effect": "none"}`,
+			"not_connected", "Nothing was sent: WhatsApp is not connected.", true,
+		},
+		"the arguments were refused": {
+			`{"outcome": "rejected", "code": "invalid_arguments", "message": "Recipient must be provided", "effect": "none"}`,
+			"invalid_arguments", "Recipient must be provided", true,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			err := DecodeToolCallError("whatsapp", "send_message", c.text)
+			if err.Code != c.code || err.Message != c.message || err.DeterministicNoEffect() != c.noEffect {
+				t.Fatalf("decoded error = %+v", err)
+			}
+		})
+	}
+}
+
 func TestDecodeToolCallErrorFailsClosedForLegacyText(t *testing.T) {
 	t.Parallel()
 

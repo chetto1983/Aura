@@ -106,7 +106,7 @@ func TestExecToolPreservesDelegatedInvocationEvidence(t *testing.T) {
 		{name: "write without registry", status: "ok", mutating: true},
 		{name: "write success", status: "ok", mutating: true, registry: true},
 		{name: "write failure", status: "error", mutating: true, registry: true, callErr: errors.New("provider unavailable")},
-		{name: "write canceled", status: "error", mutating: true, registry: true, canceled: true, callErr: context.Canceled},
+		{name: "write canceled", status: "canceled", mutating: true, registry: true, canceled: true, callErr: context.Canceled},
 		{name: "write rejected", status: "error", mutating: true, registry: true, callErr: &mcp.ToolCallError{Server: "broker", Tool: "analysis", Outcome: mcp.ToolOutcomeRejected, Code: "invalid_argument", Message: "period invalid", Effect: mcp.ToolEffectNone}},
 		{name: "completion failed after effect", status: "ok", mutating: true, registry: true, bookkeepingFailure: true},
 	} {
@@ -154,6 +154,9 @@ func TestExecToolPreservesDelegatedInvocationEvidence(t *testing.T) {
 			errText := ""
 			if tc.callErr != nil {
 				errText = tc.callErr.Error()
+			}
+			if tc.status == "canceled" {
+				errText = (&tools.UnconfirmedError{Err: tc.callErr}).Error()
 			}
 			assertDispatchEvidence(t, ledger.rows, args, tc.status, errText, ran)
 			if len(ledger.rows) == 2 && ledger.rows[1].ResultPreview != "partial or complete output" {

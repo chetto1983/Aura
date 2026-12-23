@@ -20,7 +20,7 @@ func (s *outcomeSpy) CommitParkedOutcome(_ context.Context, _ string, _, to tool
 	return nil
 }
 
-// Only a call that ran to done can have failed: a refused or held call that carries an error
+// Only a call that ran to done can have failed, and one that may have acted ends unknown: a refused or held call that carries an error
 // text, or one that never started, ends not_run and never failed, which the record's CHECK would
 // refuse and the store would read as another writer's move.
 func TestOnlyACallThatRanCanFail(t *testing.T) {
@@ -36,6 +36,7 @@ func TestOnlyACallThatRanCanFail(t *testing.T) {
 	}{
 		"ran, the tool failed":    {true, false, toolapprovals.CallFailed, toolapprovals.StatusDone, toolapprovals.CallFailed},
 		"ran clean":               {true, false, toolapprovals.CallSucceeded, toolapprovals.StatusDone, toolapprovals.CallSucceeded},
+		"ran, nothing confirmed":  {true, false, toolapprovals.CallUnknown, toolapprovals.StatusUnknown, toolapprovals.CallUnknown},
 		"refused with an error":   {true, true, toolapprovals.CallFailed, toolapprovals.StatusNotRun, toolapprovals.CallSucceeded},
 		"never started, an error": {false, false, toolapprovals.CallFailed, toolapprovals.StatusNotRun, toolapprovals.CallSucceeded},
 		"held, never started":     {false, true, toolapprovals.CallFailed, toolapprovals.StatusNotRun, toolapprovals.CallSucceeded},

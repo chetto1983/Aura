@@ -24,7 +24,8 @@ const (
 const (
 	StatusOK    = "ok"
 	StatusError = "error"
-	// StatusCanceled is a call stopped while it ran: it may have acted, so it is neither of the others.
+	// StatusCanceled is a call that may have acted without its answer, so it is neither of the
+	// others: one stopped while it ran, or a message whose send nothing confirmed.
 	StatusCanceled = "canceled"
 )
 

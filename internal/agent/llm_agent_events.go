@@ -128,14 +128,14 @@ func (a *LlmAgent) toolResultEvent(ic InvocationContext, spanID [8]byte, run too
 	endedAt := run.EndedAt.UTC()
 	resultMeta := toolResultMetaMap(run.Result.Meta)
 	status, errText := toolinvocations.StatusOK, run.Err
-	if run.Result.Cancelled() {
-		status = toolinvocations.StatusCanceled
-	}
 	// A failure handed to the model inline is still a failure to the ledger.
 	if inline, ok := resultMeta[tools.MetaToolError].(string); ok && errText == "" {
 		errText = inline
 	}
-	if errText != "" {
+	switch {
+	case run.Result.Cancelled():
+		status = toolinvocations.StatusCanceled
+	case errText != "":
 		status = toolinvocations.StatusError
 	}
 	if _, trusted := resultMeta["aura_display_source"]; trusted {

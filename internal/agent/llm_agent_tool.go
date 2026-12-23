@@ -248,6 +248,9 @@ func (a *LlmAgent) runTool(ctx context.Context, budget *Budget, call llm.ToolCal
 		text := "error: " + run.Err
 		run.Preview = scrubHostTags(text)
 		run.Result = tools.ToolResult{Preview: text, Bytes: len(text)}
+		if tools.IsUnconfirmed(err) {
+			run.Result.Meta = &tools.ToolResultMeta{tools.MetaCancelled: true}
+		}
 		endToolSpan(span, run.Err)
 		return run
 	}

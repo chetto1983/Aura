@@ -340,14 +340,23 @@ func (s *Store) Titles(ctx context.Context, ownerID string, pauseTokens []string
 	return headings, nil
 }
 
-// CallResult is what a call's tool answered: an error, or anything else.
-type CallResult bool
+// CallResult is how a call that ran ended.
+type CallResult int
 
-// The two results a finished call records.
+// The results a finished call records. CallUnknown is a call that may have acted without its answer.
 const (
-	CallSucceeded CallResult = false
-	CallFailed    CallResult = true
+	CallSucceeded CallResult = iota
+	CallFailed
+	CallUnknown
 )
+
+// Status is the state a call that ran with this result ends in.
+func (r CallResult) Status() Status {
+	if r == CallUnknown {
+		return StatusUnknown
+	}
+	return StatusDone
+}
 
 // TransitionTx moves one record from one state to the next, if the state table has that move
 // and the record is still in from.
@@ -359,7 +368,7 @@ func (s *Store) TransitionTx(ctx context.Context, q *sqlc.Queries, id string, fr
 // returned an error. Only a call that ran to done can have failed.
 func (s *Store) FinishTx(ctx context.Context, q *sqlc.Queries, id string, from, to Status, result CallResult) error {
 	failed := result == CallFailed
-	if !allowed(from, to) || (failed && to != StatusDone) {
+	if !allowed(from, to) || (result != CallSucceeded && to != result.Status()) {
 		return ErrUnavailable
 	}
 	key, err := parseKey(id)

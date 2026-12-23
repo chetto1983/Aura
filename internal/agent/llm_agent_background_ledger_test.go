@@ -115,6 +115,9 @@ func TestExecToolRecordsActualDelegatedBackgroundCompletion(t *testing.T) {
 			if tc.canceled {
 				status, errText = "error", "context canceled"
 			}
+			if tc.canceled && tc.mutating {
+				status, errText = "canceled", (&tools.UnconfirmedError{Err: context.Canceled}).Error()
+			}
 			rows := ledgerSnapshot(ledger)
 			if tc.observed {
 				if len(rows) != 1 {
@@ -130,7 +133,7 @@ func TestExecToolRecordsActualDelegatedBackgroundCompletion(t *testing.T) {
 				if status == "ok" && (registry.completed == nil || registry.completedCalls != 1 || registry.marked != 0) {
 					t.Error("successful background effect was not completed")
 				}
-				if status == "error" && (registry.completed != nil || registry.marked != 1) {
+				if status != "ok" && (registry.completed != nil || registry.marked != 1) {
 					t.Error("failed background effect did not become indeterminate")
 				}
 			}

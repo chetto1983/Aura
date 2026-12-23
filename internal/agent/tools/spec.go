@@ -195,7 +195,7 @@ type ToolResult struct {
 	NotRun bool
 }
 
-// Cancelled reports a call stopped while it ran (MetaCancelled).
+// Cancelled reports a call that may have acted without its answer (MetaCancelled).
 func (r ToolResult) Cancelled() bool {
 	return r.Meta != nil && (*r.Meta)[MetaCancelled] == true
 }

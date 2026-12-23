@@ -18,7 +18,6 @@ import (
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
-	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/chetto1983/aura/internal/toolinvocations"
 )
 
@@ -245,7 +244,7 @@ func (r *Runner) persistToolTurnEvent(ctx context.Context, tr *turnTracker, ti *
 		}
 		var err error
 		if call.recordID != "" {
-			err = r.settleApprovedCall(ctx, call, turn, ti.Refused || ti.Held, toolapprovals.CallResult(ti.Error != ""))
+			err = r.settleApprovedCall(ctx, call, turn, ti.Refused || ti.Held, callResult(ti))
 		} else {
 			err = r.Conv.AppendTurn(ctx, turn)
 		}
