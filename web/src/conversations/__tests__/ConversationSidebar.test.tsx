@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import '../../i18n/i18n';
+import { Drawer } from '../../shell/Drawer';
 import {
   closeRequest,
   liveWatchers,
@@ -92,6 +93,8 @@ function renderSidebar(props?: {
   activeId?: string;
   onSelect?: (id: string) => void;
   onOpenHit?: (id: string, seq: number) => void;
+  /** What holds the sidebar, as the drawer does on a phone. */
+  inside?: (sidebar: ReactNode) => ReactNode;
 }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const Wrapper = ({ children }: { children: ReactNode }) => (
@@ -99,14 +102,14 @@ function renderSidebar(props?: {
       <MemoryRouter>{children}</MemoryRouter>
     </QueryClientProvider>
   );
-  return render(
+  const sidebar = (
     <ConversationSidebar
       activeId={props?.activeId ?? ''}
       onSelect={props?.onSelect ?? (() => undefined)}
       onOpenHit={props?.onOpenHit ?? (() => undefined)}
-    />,
-    { wrapper: Wrapper },
+    />
   );
+  return render(props?.inside?.(sidebar) ?? sidebar, { wrapper: Wrapper });
 }
 
 // The listitem for a given conversation title (scoped action queries).
@@ -148,6 +151,30 @@ describe('ConversationSidebar (CHAT-02 / D-07)', () => {
     expect(fireEvent.keyDown(window, { key: 'Escape' })).toBe(false);
     expect(screen.queryByRole('menu')).toBeNull();
     expect(liveWatchers()).toHaveLength(0);
+  });
+
+  it('closes the actions menu before the drawer that holds it', async () => {
+    stubCloseWatcher();
+    const onClose = vi.fn();
+    renderSidebar({
+      inside: (sidebar) => (
+        <Drawer open title="Navigation" side="left" onClose={onClose}>
+          {sidebar}
+        </Drawer>
+      ),
+    });
+    await screen.findByText('Latest run');
+    openActions('Latest run');
+
+    act(() => {
+      closeRequest();
+    });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => {
+      closeRequest();
+    });
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('announces a pending list via a role=status skeleton (loading state)', async () => {
