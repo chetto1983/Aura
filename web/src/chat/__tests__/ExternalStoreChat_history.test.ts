@@ -97,6 +97,110 @@ describe('useThreadHistory', () => {
     expect(result.current.historyReadiness).toEqual({ threadId: 'conv-b', status: 'loading' });
   });
 
+  it('reads the history once whatever language the cockpit turns to', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response('{"messages":[]}')));
+    vi.stubGlobal('fetch', fetchMock);
+    const initial = { ...args(), threadId: 'conv-a' };
+    const { result, rerender } = renderHook((props: ThreadHistoryArgs) => useThreadHistory(props), {
+      initialProps: initial,
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(result.current.historyReadiness.status).toBe('ready');
+    fetchMock.mockClear();
+
+    rerender({ ...initial, loadErrorText: 'non riuscito' });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result.current.historyReadiness.status).toBe('ready');
+  });
+
+  // The composer is locked while a card waits, and the cards wait for the history.
+  it('gives up on a history read that never ends, and says so', async () => {
+    const deadline = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              reject(init.signal?.reason as Error);
+            });
+          }),
+      ),
+    );
+    const initial = { ...args(), threadId: 'conv-a' };
+    const { result } = renderHook(() => useThreadHistory(initial));
+    await act(() => Promise.resolve());
+    expect(result.current.historyReadiness.status).toBe('loading');
+
+    await act(async () => {
+      deadline.abort(new DOMException('timed out', 'TimeoutError'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(result.current.historyReadiness).toEqual({ threadId: 'conv-a', status: 'error' });
+    expect(initial.setMessages).toHaveBeenLastCalledWith([
+      expect.objectContaining({ content: [{ type: 'text', text: 'failed' }] }),
+    ]);
+    timeout.mockRestore();
+  });
+
+  // A draft answered in A, with B opened and A opened again before the reply: A's own load is the
+  // only read that brings its other branches.
+  it('an answer that comes while its thread loads again waits for every branch of it', async () => {
+    const reads: ((response: Response) => void)[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url.startsWith('/threads/')
+          ? new Promise<Response>((resolve) => reads.push(resolve))
+          : Promise.resolve(new Response('[]')),
+      ),
+    );
+    const turn = (id: string, parentId: string | null, role: string) => ({
+      id,
+      parentId,
+      role,
+      content: id,
+    });
+    const branched = JSON.stringify({
+      type: 'MESSAGES_SNAPSHOT',
+      messages: [
+        turn('msg-1', null, 'user'),
+        turn('msg-2', 'msg-1', 'assistant'),
+        turn('msg-3', 'msg-1', 'assistant'),
+      ],
+    });
+    const imported = vi.fn();
+    const initial: ThreadHistoryArgs = {
+      ...args(),
+      threadId: 'conv-a',
+      runtimeRef: { current: { thread: { import: imported } } },
+    };
+    const { result } = renderHook(() => useThreadHistory(initial));
+    await act(() => Promise.resolve());
+
+    const follow = vi.fn(() => Promise.resolve());
+    let answered: Promise<void> | undefined;
+    act(() => {
+      answered = result.current.afterAnswer('conv-a', follow);
+    });
+    await act(async () => {
+      reads[0]?.(new Response(branched));
+      await answered;
+    });
+    expect(imported).toHaveBeenCalledTimes(1);
+    const [{ messages }] = imported.mock.calls[0] as [{ messages: unknown[] }];
+    expect(messages).toHaveLength(3);
+    expect(follow).toHaveBeenCalledTimes(1);
+    expect(imported.mock.invocationCallOrder[0]).toBeLessThan(
+      follow.mock.invocationCallOrder[0] ?? 0,
+    );
+    // The load may be older than the answer, so one more read follows it.
+    await act(() => Promise.resolve());
+    expect(reads).toHaveLength(2);
+  });
+
   // A worker's approval can be answered while the conversation's own run still streams: a history
   // laid over that reply would take it off the screen.
   it('an answer reads no history while a run streams, nor once a later answer came, nor for another thread', async () => {

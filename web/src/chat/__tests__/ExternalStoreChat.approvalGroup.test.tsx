@@ -103,6 +103,20 @@ describe('ExternalStoreChat shared approval card', () => {
     expect(document.activeElement).toBe(inCard.getByRole('button', { expanded: true }));
   });
 
+  it('another language keeps the cards, and what was typed in one', async () => {
+    const { options: _, ...question } = row('q', 'Which board?');
+    const answers = approvalsFetch([question], [], history);
+    vi.stubGlobal('fetch', answers);
+    renderChat(<ExternalStoreChat threadId="c-1" />);
+    const field = await screen.findByLabelText<HTMLTextAreaElement>('Your answer');
+    fireEvent.change(field, { target: { value: 'The blue one' } });
+    await act(() => i18n.changeLanguage('it'));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.getByLabelText('La tua risposta')).toBe(field);
+    expect(field.value).toBe('The blue one');
+    expect(answers.mock.calls.filter(([url]) => url === '/threads/c-1/messages')).toHaveLength(1);
+  });
+
   /** Holds every resolve's reply until it is let go. */
   function heldReplies(answers: ReturnType<typeof vi.fn>) {
     let letGo: () => void = () => undefined;

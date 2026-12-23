@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -19,6 +20,10 @@ import { withHistory } from './workers/useWorkerReportRefresh';
 // conversation tree (spec 2026-10-27). A thread change detaches the run this tab was viewing,
 // clears the list, and loads the new thread: every branch goes into the runtime, which hands
 // the one on screen back through onImport.
+
+/** How long a thread's history may take. The cards that wait for the person wait for it, with the
+ *  composer locked, so a read that hangs has to end. */
+const HISTORY_READ_MS = 30_000;
 
 export interface HistoryReadiness {
   readonly threadId: string;
@@ -45,7 +50,8 @@ export interface ThreadHistoryArgs {
 export interface ThreadHistory {
   readonly historyReadiness: HistoryReadiness;
   /** Call it when the server has taken an answer to a pause of `answeredThread`: the history read
-   *  before the answer no longer owns the list, and one read after it follows. `follow` is what
+   *  before the answer no longer owns the list, and one read after it follows. A thread still
+   *  loading is waited for first, since only its load brings every branch. `follow` is what
    *  the answer sets going: a run it starts takes the list, and refreshes at its own end. Nothing
    *  happens when another thread is on screen by then: the answer has no place in it. */
   readonly afterAnswer: (answeredThread: string, follow: () => Promise<void>) => Promise<void>;
@@ -78,6 +84,13 @@ export function useThreadHistory({
   useLayoutEffect(() => {
     onScreen.current = threadId;
   }, [threadId]);
+
+  /** The load in flight. */
+  const loading = useRef<Promise<void> | null>(null);
+  // An event, so that another language does not load the thread again.
+  const sayLoadFailed = useEffectEvent(() => {
+    setMessages([assistantErrorMessage(loadErrorText)]);
+  });
 
   useEffect(() => {
     const isFirstThreadAdoption = usageThreadRef.current === threadId;
@@ -134,7 +147,8 @@ export function useThreadHistory({
     const dropped = () => {
       if (!left) setHistoryReadiness({ threadId, status: 'ready' });
     };
-    void fetchThreadHistoryTree(threadId, controller.signal)
+    const deadline = AbortSignal.any([controller.signal, AbortSignal.timeout(HISTORY_READ_MS)]);
+    const load = fetchThreadHistoryTree(threadId, deadline)
       .then((tree) => {
         if (isAbortSignalAborted(controller.signal) || request !== historyRequestRef.current) {
           dropped();
@@ -153,12 +167,14 @@ export function useThreadHistory({
           dropped();
           return;
         }
-        setMessages([assistantErrorMessage(loadErrorText)]);
+        sayLoadFailed();
         setHistoryReadiness({ threadId, status: 'error' });
       })
       .finally(() => {
         if (request === historyRequestRef.current) historyAbortRef.current = null;
+        if (loading.current === load) loading.current = null;
       });
+    loading.current = load;
 
     return () => {
       left = true;
@@ -167,7 +183,6 @@ export function useThreadHistory({
   }, [
     threadId,
     usageLifecycle,
-    loadErrorText,
     runtimeRef,
     usageThreadRef,
     isRunningRef,
@@ -182,6 +197,11 @@ export function useThreadHistory({
   const afterAnswer = useCallback(
     async (answeredThread: string, follow: () => Promise<void>) => {
       if (answeredThread !== onScreen.current) return;
+      if (loading.current !== null) {
+        await loading.current;
+        // A message sent meanwhile has closed the pause, and its run owns the thread.
+        if (answeredThread !== onScreen.current || isRunningRef.current) return;
+      }
       historyRequestRef.current += 1;
       const request = historyRequestRef.current;
       await follow();
