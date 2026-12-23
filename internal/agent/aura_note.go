@@ -31,6 +31,16 @@ func withoutAuraNotes(content string) string {
 	return trailingNote.ReplaceAllString(leadingNote.ReplaceAllString(content, ""), "")
 }
 
+// ToolOutputWithEdits is PlainToolOutput for a file its owner keeps once the approval records are
+// gone: what they edited in a message stays ahead of its result, as the model was told it.
+func ToolOutputWithEdits(content string) string {
+	plain := PlainToolOutput(content)
+	if edits := leadingNote.FindStringSubmatch(content); edits != nil {
+		return unescapePromptText(edits[1]) + "\n\n" + plain
+	}
+	return plain
+}
+
 // noteTag matches the start of each note tag in a tool's own output, one without its pair too: a
 // genuine note later in the same turn would complete it.
 var noteTag = regexp.MustCompile(`(?i)<(/?aura_note)`)

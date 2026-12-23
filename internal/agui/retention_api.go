@@ -93,14 +93,16 @@ func (s serverOwnerExportSource) Snapshot(ctx context.Context, ownerID, conversa
 
 // plainTurns is the history as its owner reads it: an untrusted tool result and a recorded
 // mail, worker or scheduled report lose the frame the model read them in, as on the cockpit
-// and on a share. The export is a file for a person, never fed back to a model, and the
+// and on a share. What the owner edited in a message before it was sent stays ahead of its result:
+// the call holds the model's own arguments, and the record of the edit is deleted with the
+// conversation. The export is a file for a person, never fed back to a model, and the
 // stored history keeps its frames.
 func plainTurns(history []llm.Message) []llm.Message {
 	turns := slices.Clone(history)
 	for i := range turns {
 		switch turns[i].Role {
 		case llm.RoleTool:
-			turns[i].Content = agent.PlainToolOutput(turns[i].Content)
+			turns[i].Content = agent.ToolOutputWithEdits(turns[i].Content)
 		case llm.RoleAssistant:
 			turns[i].Content = agent.PlainRecord(turns[i].Content)
 		}

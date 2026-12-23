@@ -55,3 +55,22 @@ func TestOwnerExportCarriesTheTextNotTheModelFrame(t *testing.T) {
 		t.Fatal("the export rewrote the stored history")
 	}
 }
+
+// The export can outlive the record that says what the operator edited, and the call in it holds the
+// model's own arguments: the turn keeps the texts that were sent, readable. A note that is only for
+// the model stays out.
+func TestOwnerExportSaysWhatTheOperatorEdited(t *testing.T) {
+	t.Parallel()
+	framed := agent.FrameUntrustedPromptContent("mail__send_message", `sent to "Anna" <anna@example.com>`)
+	const note = `<aura_note nonce="0123456789abcdef">The operator edited your message before approving it. These fields differ from your call:` +
+		"\nsubject = \"Offerta 2\"\nbody = \"Ciao\\nAnna &lt;b&gt; &amp; C.\"</aura_note>\n"
+	turns := plainTurns([]llm.Message{
+		{Role: llm.RoleTool, ToolCallID: "M", Content: note + framed},
+		{Role: llm.RoleTool, ToolCallID: "S", Content: "found\n" + `<aura_note nonce="0123456789abcdef">This is your fourth search in this turn.</aura_note>`},
+	})
+	const want = "The operator edited your message before approving it. These fields differ from your call:\n" +
+		"subject = \"Offerta 2\"\nbody = \"Ciao\\nAnna <b> & C.\"\n\nsent to \"Anna\" <anna@example.com>"
+	if turns[0].Content != want || turns[1].Content != "found" {
+		t.Fatalf("exported %q and %q, want %q and the result alone", turns[0].Content, turns[1].Content, want)
+	}
+}
