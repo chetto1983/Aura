@@ -45,14 +45,14 @@ func consentedSend() consent.Subject {
 	return consent.Subject{Tool: "whatsapp__send_message", Recipients: []string{"393331234567"}}
 }
 
-func TestAConsentedSendSkipsTheDraftClaim(t *testing.T) {
+func TestAConsentedSendNeedsNoCard(t *testing.T) {
 	t.Parallel()
 	ctx := consentRun(consentedSend())
 	send := whatsAppTo("393331234567@s.whatsapp.net")
 	for _, profile := range allProfiles {
 		v, err := New(profile, &fakeStore{}).Decide(ctx, whatsAppSendSpec(), send, testKey())
 		if err != nil || v.Decision != Allow {
-			t.Errorf("%s: consented send = %+v, %v; want allowed with no reviewed draft", profile, v, err)
+			t.Errorf("%s: consented send = %+v, %v; want allowed with no card", profile, v, err)
 		}
 	}
 	v, store := unattended(t, ctx, nil, whatsAppSendSpec(), send)
@@ -61,41 +61,10 @@ func TestAConsentedSendSkipsTheDraftClaim(t *testing.T) {
 	}
 	reserves := store.reserves()
 	if len(reserves) != 1 || reserves[0].Meta["approval_scope"] != "consent" || reserves[0].Meta["gateway_tier"] != "destructive" {
-		t.Fatalf("reservations = %+v, want one reviewed-send reservation: destructive, approval_scope consent", reserves)
+		t.Fatalf("reservations = %+v, want one reservation: destructive, approval_scope consent", reserves)
 	}
 	if facts := store.calls(); len(facts) != 0 {
 		t.Fatalf("deny facts = %+v, want none", facts)
-	}
-}
-
-// The draft's own validation still holds a consented send: a field no draft accepts could reach
-// someone, or send something, the consent never named.
-// Nobody can review a run's send, so its refusal names the field and tells the run to stop.
-func TestAConsentedSendWithAFieldNoDraftAcceptsIsRefused(t *testing.T) {
-	t.Parallel()
-	whatsApp := whatsAppSendSpec()
-	for name, tc := range map[string]struct {
-		args  string
-		field string
-	}{
-		"a field the draft does not accept": {`{"recipient":"393331234567","message":"hi","media_path":"/workspace/a.pdf"}`, `"media_path"`},
-		"a spaced number":                   {`{"recipient":"+39 333 1234567","message":"hi"}`, `"recipient"`},
-	} {
-		ctx := consentRun(consentedSend())
-		for _, profile := range allProfiles {
-			v, err := New(profile, &fakeStore{}).Decide(ctx, whatsApp, json.RawMessage(tc.args), testKey())
-			if err != nil || v.Decision != Deny || v.RefusalCode != RefusalMessageReview {
-				t.Fatalf("%s, %s: verdict = %+v, %v; want the message review's refusal", name, profile, v, err)
-			}
-			if !strings.Contains(v.Reason, tc.field) || !strings.Contains(v.Reason, "do not retry") ||
-				strings.Contains(v.Reason, "review required") {
-				t.Errorf("%s, %s: reason %q must name %s, say not to retry and ask for no review", name, profile, v.Reason, tc.field)
-			}
-		}
-	}
-	v, _ := unattended(t, headlessContext(), nil, whatsApp, json.RawMessage(`{"recipient":"+39 333 1234567","message":"hi"}`))
-	if v.RefusalCode != RefusalMessageReview || !strings.Contains(v.Reason, "message review required") || !strings.Contains(v.Reason, `"recipient"`) {
-		t.Errorf("outside a run: reason %q, want the review's wording naming the field", v.Reason)
 	}
 }
 

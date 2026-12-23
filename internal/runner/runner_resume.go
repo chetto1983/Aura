@@ -129,6 +129,7 @@ func (r *Runner) SubmitAnswer(ctx context.Context, token string, resp ResponseIn
 		return ResolveDirective{}, fmt.Errorf("submit answer: %w", err)
 	}
 	r.recordToolApprovalGrants(ctx, claim)
+	r.hearAnswer(pending, resp)
 	r.releaseAfterClaims(ctx, pending.ConversationID, claim)
 	remaining, err := r.remainingPending(ctx, pending.ConversationID)
 	if err != nil {
@@ -185,8 +186,19 @@ func (r *Runner) SubmitAnswers(ctx context.Context, answers map[string]ResponseI
 		return 0, fmt.Errorf("submit answers: %w", err)
 	}
 	r.recordToolApprovalGrants(ctx, claims...)
+	for token, resp := range answers {
+		r.hearAnswer(pendings[token], resp)
+	}
 	r.releaseAfterClaims(ctx, convID, claims...)
 	return r.remainingPending(ctx, convID)
+}
+
+// hearAnswer takes the answer to a question of the model's for a word from the person, as a message
+// is. A card's button is not one.
+func (r *Runner) hearAnswer(pending askuser.Pending, resp ResponseInput) {
+	if resp.Action == askuser.ActionAccept && !isParkRoundPause(pending) {
+		r.gateway.PersonWrote(pending.ConversationID)
+	}
 }
 
 // ValidateResumeAnswers is the AG-UI preflight used to map a policy refusal to HTTP

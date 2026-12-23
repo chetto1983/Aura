@@ -107,6 +107,7 @@ func (r *Runner) persistSteerTurn(ctx context.Context, tr *turnTracker, ev *agen
 			return fmt.Errorf("persist steer turn: %w", err)
 		}
 		tr.operatorSteered.Store(true)
+		r.gateway.PersonWrote(tr.convID)
 	}
 	return nil
 }

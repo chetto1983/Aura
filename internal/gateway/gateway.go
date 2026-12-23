@@ -107,12 +107,13 @@ type ErrDenied struct {
 
 // The refusal codes: the reason a deny fact records, and Verdict.RefusalCode.
 const (
-	RefusalPolicy         = "policy"
-	RefusalNoApprover     = "no_approver"
-	RefusalNotParked      = "approval_not_parked"
-	RefusalMessageReview  = "message_review"
-	RefusalOutsideConsent = "outside_consent"
-	RefusalRecipient      = "recipient"
+	RefusalPolicy          = "policy"
+	RefusalNoApprover      = "no_approver"
+	RefusalNotParked       = "approval_not_parked"
+	RefusalMessageReview   = "message_review"
+	RefusalUnconfirmedSend = "unconfirmed_send"
+	RefusalOutsideConsent  = "outside_consent"
+	RefusalRecipient       = "recipient"
 )
 
 // ErrOperationRejected is the replay of a terminal domain rejection.
@@ -146,6 +147,8 @@ type Gateway struct {
 	approvals  *GatewayApprovals // the in-memory ScopeSession grants (amendment #127)
 	grants     grantStore        // durable ScopeAlways grants (amendment #127); nil = the two in-memory scopes only
 	policies   policyStore       // durable ask/deny narrowing (prd.md §5, 2026-10-09); nil = no policy
+
+	unconfirmed unconfirmedSends // the messages that may have gone out, until the person writes
 
 	policyDecisions metric.Int64Counter
 	consentRefusals metric.Int64Counter
@@ -181,7 +184,7 @@ func (g *Gateway) SetOperationRegistry(registry idempotency.Registry) {
 	}
 }
 
-// EvictSession drops a conversation's session grants (R-41) so a long-running serve daemon
+// EvictSession drops a conversation's session grants and unconfirmed sends (R-41) so a long-running serve daemon
 // does not retain them across conversations. The gateway ledger lives OUTSIDE the tool
 // registry, so the runner's registry-ranging SessionEvictor loop cannot reach it — this
 // explicit call is required. A nil Gateway is a no-op.
@@ -190,4 +193,5 @@ func (g *Gateway) EvictSession(convID string) {
 		return
 	}
 	g.approvals.Evict(convID)
+	g.unconfirmed.evict(convID)
 }

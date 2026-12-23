@@ -75,10 +75,6 @@ type need struct {
 // tool-sourced approval is for a call the tier does not gate. The accept never turns a refusal
 // into an allow.
 func (g *Gateway) needFor(ctx context.Context, spec tools.Spec, rawArgs json.RawMessage, key ReservationKey, consented bool) need {
-	if _, reviewed := messagedrafts.TrustedOutboundTarget(spec); consented && reviewed {
-		// A consented send stands in for a reviewed one and is reserved like it (message_draft.go).
-		spec.Destructive = true
-	}
 	n := need{tier: classify(spec, rawArgs), subject: subjectFor(spec, rawArgs)}
 	if spec.Destructive {
 		spec.Mutating = true
@@ -157,7 +153,7 @@ var errInvalidCard = errors.New("gateway: the approval card for this call is not
 
 // Review reports whether the call needs the operator and, if so, the card to park it with.
 // It reserves nothing and records nothing; the call's dispatch decides again after the
-// accept. On a profile that is not Strict only a message needs one (messageNeed). A send the
+// accept. A send no approval lets through (neverSends) is denied with no card. On a profile that is not Strict only a message needs one (messageNeed). A send the
 // message review owns is never the gateway's card. The card shows every
 // argument's value, a writeOnly one masked (renderCardArgs); what runs is pinned by the stored
 // fingerprint. The describer is asked only for a call that needs the operator. Its error, like
@@ -169,6 +165,9 @@ func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessa
 	}
 	if _, outbound := messagedrafts.TrustedOutboundTarget(spec); outbound {
 		return Review{Tier: classify(spec, raw)}, nil
+	}
+	if code, _ := g.neverSends(ctx, key.ConversationID, spec, raw); code != "" {
+		return Review{Tier: classify(spec, raw), Denied: true}, nil
 	}
 	consented := readConsent(ctx, spec, raw).covers()
 	var n need

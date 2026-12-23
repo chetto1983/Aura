@@ -45,8 +45,9 @@ const approvalNotParkedReason = "approval_not_parked: this call needs the operat
 
 // Decide is the policy-enforcement point. It returns a Verdict: Allow, or Deny with the
 // reason the model reads. A scheduled run's consent is checked first, on every profile and on a
-// nil *Gateway (consent.go). Past it, a nil *Gateway and any non-Strict profile short-circuit to
-// Allow with NO store write — the dev/local_trusted no-op (SC-4).
+// nil *Gateway (consent.go), and so is what a message that leaves needs (message_draft.go). Past
+// them, a nil *Gateway and any non-Strict profile short-circuit to Allow with NO store write — the
+// dev/local_trusted no-op (SC-4).
 //
 // What the call needs is read by needFor, the half Review shares; Decide adds the writes.
 // The identity's policy outranks everything below it (prd.md §5, 2026-10-09): a deny refuses
@@ -61,7 +62,7 @@ func (g *Gateway) Decide(ctx context.Context, spec tools.Spec, rawArgs json.RawM
 	if verdict, handled := g.decideConsent(ctx, spec, rawArgs, key, check); handled {
 		return verdict, nil
 	}
-	if verdict, handled := g.decideReviewedMessage(ctx, spec, rawArgs, key, check); handled {
+	if verdict, handled := g.decideMessage(ctx, spec, rawArgs, key, check); handled {
 		return verdict, nil
 	}
 	if g == nil || !g.profile.Strict() {

@@ -162,12 +162,16 @@ func TestHeadlessRevokedGrantIsNotRead(t *testing.T) {
 	}
 }
 
-func TestHeadlessGrantDoesNotSendAnUnreviewedMessage(t *testing.T) {
+// "Always" is the person's answer for every run, a message's included (a run held to a task's
+// consent is refused before the grant is read).
+func TestHeadlessGrantSendsADeclaredMessage(t *testing.T) {
 	t.Parallel()
-	spec, args := reviewedSendSpec(), reviewedSendArgs()
-	v, store := unattended(t, headlessContext(), func(g *Gateway) { g.SetGrantStore(grantedFor(spec, args)) }, spec, args)
-	if v.Decision != Deny || !v.Refusal || len(store.reserves()) != 0 {
-		t.Fatalf("verdict = %+v, reservations %d; want the message-review refusal", v, len(store.reserves()))
+	spec, args := whatsAppSendSpec(), whatsAppTo("393331234567")
+	grant := func(g *Gateway) { g.SetGrantStore(grantedFor(spec, args)) }
+	if v, store := unattended(t, headlessContext(), grant, spec, args); v.Decision != Allow || v.Scope != ScopeAlways || len(store.reserves()) != 1 {
+		t.Fatalf("verdict = %+v, reservations %d; want the grant to let it through", v, len(store.reserves()))
 	}
-	assertDenyFactReason(t, store, "message_review")
+	if v, _ := unattended(t, consentRun(), grant, spec, args); v.Decision != Deny || v.RefusalCode != RefusalOutsideConsent {
+		t.Fatalf("in a run whose consent does not list it: %+v, want refused", v)
+	}
 }

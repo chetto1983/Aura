@@ -114,8 +114,7 @@ func (k consentCheck) covers() bool {
 
 // decideConsent refuses a run's destructive call its consent does not cover: a subject it does not
 // list, and a send to a recipient its subject does not bind. A covered call is not handled here:
-// needFor lets it through with no card, and a covered send skips the draft claim
-// (decideReviewedMessage).
+// needFor lets it through with no card, and so does decideMessage a send.
 func (g *Gateway) decideConsent(ctx context.Context, spec tools.Spec, raw json.RawMessage, key ReservationKey, check consentCheck) (Verdict, bool) {
 	if !check.bound {
 		return Verdict{}, false

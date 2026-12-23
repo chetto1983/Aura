@@ -270,6 +270,7 @@ func (r *Runner) turnLocked(ctx context.Context, convID string, input turnInput)
 				yield(nil, err)
 				return
 			}
+			r.gateway.PersonWrote(convID)
 			userTurnSeq = seq
 			head = seq
 		}

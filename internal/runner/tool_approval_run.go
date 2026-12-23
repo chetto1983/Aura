@@ -244,7 +244,11 @@ func (r *Runner) CloseParkedTurnForEdit(ctx context.Context, convID string, dive
 	if _, _, _, err := r.paths.PathAfter(ctx, convID, divergeSeq, divergeSeq); err != nil {
 		return fmt.Errorf("edit of turn %d: %w", divergeSeq, err)
 	}
-	return r.closeParkedTurnForMessage(ctx, convID)
+	if err := r.closeParkedTurnForMessage(ctx, convID); err != nil {
+		return err
+	}
+	r.gateway.PersonWrote(convID)
+	return nil
 }
 
 // closeParkedTurnForMessage is steps 1 to 3 for a message, or an edit, on the path written last.
@@ -338,6 +342,9 @@ func (r *Runner) recoverRunning(ctx context.Context, convID string, head int, st
 		}
 		if err != nil {
 			return moved, fmt.Errorf("recover parked call %s: %w", rec.ToolCallID, err)
+		}
+		if tool, known := r.registry.Get(rec.ToolName); known && rec.MessageFields != nil {
+			r.gateway.SendUnconfirmed(ctx, convID, tool.Spec(), rec.ExecuteArgs)
 		}
 		moved++
 	}

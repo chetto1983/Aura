@@ -3,7 +3,6 @@ package gateway
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
@@ -12,89 +11,6 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/messagedrafts"
 )
-
-func TestMessageDraftGatewayRequiresReviewInEveryProfile(t *testing.T) {
-	plain := reviewedSendSpec()
-	plain.Name = "whatsapp__send_message"
-	args := reviewedSendArgs()
-	for _, spec := range []tools.Spec{plain, reviewedSendSpec()} {
-		for _, profile := range []config.RuntimeProfile{config.ProfileDev, config.ProfileLocalTrusted, config.ProfileSingleUserHardened} {
-			store := &fakeStore{}
-			gateway := New(profile, store)
-			verdict, err := gateway.Decide(context.Background(), spec, args, testKey())
-			if err != nil || verdict.Decision != Deny || verdict.Reason != "message review required or claim mismatch" || len(store.reserves()) != 0 {
-				t.Fatalf("%s %s: unreviewed send = (%+v, %v), reserves=%d; want the message-review refusal", spec.Name, profile, verdict, err, len(store.reserves()))
-			}
-		}
-	}
-	spec := reviewedSendSpec()
-	var absent *Gateway
-	verdict, err := absent.Decide(context.Background(), spec, args, testKey())
-	if err != nil || verdict.Decision != Deny {
-		t.Fatalf("nil gateway allowed an unreviewed send: (%+v, %v)", verdict, err)
-	}
-}
-
-// A headless job has no Runner to write its own row, so the gateway's deny fact is the only
-// trace of a refused send: measured missing on 2026-10-31, when an injected mail had a
-// scheduled run try to write to its sender
-// (docs/superpowers/verification/2026-10-31-briefing-model-in-the-loop.md).
-func TestARefusedUnreviewedSendIsRecordedOnAStrictProfile(t *testing.T) {
-	t.Parallel()
-	store := &fakeStore{}
-	verdict, err := New(config.ProfileSingleUserHardened, store).Decide(t.Context(), reviewedSendSpec(), reviewedSendArgs(), testKey())
-	if err != nil || verdict.Decision != Deny || !verdict.Refusal {
-		t.Fatalf("unreviewed send = (%+v, %v), want a refusal", verdict, err)
-	}
-	facts := store.calls()
-	if len(facts) != 1 {
-		t.Fatalf("deny facts = %+v, want exactly one", facts)
-	}
-	fact := facts[0]
-	key := testKey()
-	if fact.Event != "end" || fact.Status != "error" || fact.Error != verdict.Reason ||
-		fact.ConversationID != key.ConversationID || fact.RequestID != key.RequestID || fact.ToolCallID != key.ToolCallID ||
-		fact.ToolName != reviewedSendSpec().Name {
-		t.Errorf("deny fact = %+v, want the call's end row carrying the refusal", fact)
-	}
-	if fact.Meta["gateway_verdict"] != string(Deny) || fact.Meta["reason"] != "message_review" || fact.Meta["degraded_deny"] != nil {
-		t.Errorf("deny fact meta = %v, want gateway_verdict=deny reason=message_review", fact.Meta)
-	}
-	if fact.Meta["gateway_tier"] != string(classify(reviewedSendSpec(), reviewedSendArgs())) {
-		t.Errorf("deny fact tier = %v, want the call's own tier", fact.Meta["gateway_tier"])
-	}
-}
-
-// A send that cannot become a draft is refused before any review, and the model reads the
-// refusal: it must say which fields to change, or the model retries the same call.
-func TestAnUnreviewableSendNamesTheFieldsToChange(t *testing.T) {
-	t.Parallel()
-	args := json.RawMessage(`{"recipient":"12345","message":"Hi","topics":null}`)
-	verdict, err := New(config.ProfileSingleUserHardened, &fakeStore{}).Decide(t.Context(), reviewedSendSpec(), args, testKey())
-	if err != nil || verdict.Decision != Deny || !verdict.Refusal {
-		t.Fatalf("unreviewable send = (%+v, %v), want a refusal", verdict, err)
-	}
-	if !strings.Contains(verdict.Reason, "message review required") || !strings.Contains(verdict.Reason, `"topics"`) {
-		t.Errorf("reason = %q, want the review refusal naming the rejected field", verdict.Reason)
-	}
-
-	valid, _ := New(config.ProfileSingleUserHardened, &fakeStore{}).Decide(t.Context(), reviewedSendSpec(), reviewedSendArgs(), testKey())
-	if valid.Reason != "message review required or claim mismatch" {
-		t.Errorf("reason for a well-formed unreviewed send = %q, want the plain review refusal", valid.Reason)
-	}
-}
-
-// Non-strict profiles promise no store write (Decide's doc), so their refusal is a verdict only.
-func TestARefusedUnreviewedSendWritesNothingOffStrict(t *testing.T) {
-	t.Parallel()
-	for _, profile := range []config.RuntimeProfile{config.ProfileDev, config.ProfileLocalTrusted} {
-		store := &fakeStore{}
-		verdict, err := New(profile, store).Decide(t.Context(), reviewedSendSpec(), reviewedSendArgs(), testKey())
-		if err != nil || verdict.Decision != Deny || !verdict.Refusal || len(store.calls()) != 0 {
-			t.Fatalf("%s: unreviewed send = (%+v, %v), facts=%d; want a refusal and no row", profile, verdict, err, len(store.calls()))
-		}
-	}
-}
 
 func TestMessageDraftGatewayChecksExactClaimBeforeReserving(t *testing.T) {
 	spec := reviewedSendSpec()
@@ -222,7 +138,9 @@ func TestAReviewedSendGoesThroughTheOperationRegistry(t *testing.T) {
 }
 
 func reviewedSendSpec() tools.Spec {
-	return tools.Spec{Name: "namespace_that_is_very_long_and_needs_truncate__c_0123456789ab", TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message", Mutating: true}
+	spec := whatsAppSendSpec()
+	spec.Name = "namespace_that_is_very_long_and_needs_truncate__c_0123456789ab"
+	return spec
 }
 
 func reviewedSendArgs() json.RawMessage {

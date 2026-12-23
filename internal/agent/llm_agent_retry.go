@@ -225,7 +225,7 @@ func (a *LlmAgent) executeToolWithRetries(ctx context.Context, tool tools.Tool, 
 			}
 			if !promoted {
 				// A send whose bookkeeping failed went out all the same.
-				err = unconfirmed(ctx, tool.Spec(), args, a.finishToolCall(ctx, res, err, operationAcquired))
+				err = a.unconfirmed(ctx, tool.Spec(), args, a.finishToolCall(ctx, res, err, operationAcquired))
 			}
 		}()
 	}

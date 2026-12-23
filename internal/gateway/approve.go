@@ -98,8 +98,9 @@ func stampScheduledRun(ctx context.Context, meta map[string]any) {
 // recordDenyFact durably records a refusal as a TERMINAL `end` row (event_kind='end',
 // status='error') keyed on the ORIGINATING conversation UUID (D-03 point 1 / GATE-01). These
 // refusals write it: the headless/production degraded deny (reason=no_approver), an
-// identity's deny policy (reason=policy), an outbound send no review covers
-// (reason=message_review), a call that needs the operator but was not parked for one
+// identity's deny policy (reason=policy), a send whose review claim does not match or
+// whose server does not declare it (reason=message_review), a send that repeats one that may have
+// gone out (reason=unconfirmed_send), a call that needs the operator but was not parked for one
 // (reason=approval_not_parked) and a scheduled run's call its consent does not cover
 // (reason=outside_consent or recipient); marker carries which, and a scheduled run's fact
 // names its run. This is the only legal terminal shape (migration 0011 event_kind ∈
