@@ -1,6 +1,7 @@
 # Compact approval and tool cards — VM verification
 
-Plan: `docs/superpowers/plans/2026-12-22-compact-cards.md`.
+Plan: `docs/superpowers/plans/2026-12-22-compact-cards.md`, closed on 2026-12-23 and read from git. CI is
+green on `3a0c23c41` (run 51396510059).
 Spec: `docs/superpowers/specs/2026-12-22-compact-cards-design.md`.
 
 ## Task 1: the short approval card (2026-12-22)

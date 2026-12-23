@@ -1,11 +1,11 @@
 # Compact approval and tool cards — design
 
 - **Date:** 2026-12-22
-- **Status:** built and checked on the lab VM, 2026-12-23
+- **Status:** done, 2026-12-23: checked on the lab VM, CI green on `3a0c23c41`
   (`docs/superpowers/verification/2026-12-22-compact-cards.md`); approved by the operator on
   2026-12-22 ("ok"). Two things changed while building: steps count tool calls only, and a call
   stopped half way counts as "senza esito".
-- **Plan:** `docs/superpowers/plans/2026-12-22-compact-cards.md`.
+- **Plan:** `docs/superpowers/plans/2026-12-22-compact-cards.md`, closed and read from git.
 - **Comes from:** `2026-12-21-cockpit-shell-muse-layout-design.md`, "Next: compact cards".
 - **Builder check:** done on 2026-12-22 against the code. It added the pause against a double click,
   the rule for calls decided elsewhere, the code name under the title, the target line and the

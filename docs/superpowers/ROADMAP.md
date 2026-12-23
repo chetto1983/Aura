@@ -23,7 +23,6 @@ Finish these first.
 | Plan | What is left |
 |---|---|
 | [edit-before-sending](plans/2026-12-23-edit-before-sending.md) | Tasks 1 and 2 done and checked on the lab VM. Tasks 3 and 4 to do. Task 3 also moves WhatsApp's immediate send from a draft to an approval |
-| [compact-cards](plans/2026-12-22-compact-cards.md) | Built, checked on the lab VM and pushed in `66f8e03dc`. CI green on that SHA closes it |
 
 ### Security and continuity
 
@@ -122,6 +121,10 @@ Items 4 to 6 come from the Muse study of 2026-12-23. The operator set the order 
 - **Phone notifications, part 1.** Not run: an iPhone, where a tap probably still asks to sign in (the
   sign-in page asking for a live session first would fix it, and `/shared/` opened from a mail too), and
   days of use. The sound was not listened to.
+- **Compact cards.** edit-before-sending carries what its last reviews found in the cockpit. Two findings
+  are the gateway's. The `AuraIdempotencyIndeterminate` alert counts ordinary cockpit runs, so it fires
+  with nothing wrong. And a reservation the reconciler closed with an unknown result is replayed as an
+  allowed call with an empty answer.
 - **Security scan, issue #398.** The findings left after the sandbox image was cleaned.
 - **A scheduled result appears in an open chat only after a reload.** The conversation polls only while
   a run is live.
