@@ -72,3 +72,17 @@ Spec: `docs/superpowers/specs/2026-12-22-compact-cards-design.md`.
 - That a second click 80 to 200 ms after the first is harmless on Approva: the double click here was on Rifiuta. The browser tests on mocks cover it at the same pixel.
 - Several approvals at once on a phone, on touch or with a screen reader.
 - An `ask_user` question waiting between two approvals.
+
+### After the review's fix (2026-12-23)
+
+Task 2's review measured, on mocks, that a double click on a closed line opened it and approved the call unread. The fix is `aa4b7127c`. Checked on `aura:lab-9c61511ea`, in the light theme, with three mails of six lines to the operator's own address (`[aura-misura] clic uno`, `due`, `tre`).
+
+1. **A real double click on the second, closed line**, 27 ms apart. The first click opened the line. The second landed on "Approva una volta" of that same mail. No request left the page, and the line stayed open.
+2. **A real double click on "Approva una volta"**, 12 ms apart. One request left. The card says "1 di 3", the first line "Approvata", and the second mail is open with its Approva at the same place, untouched.
+3. The other two were declined.
+
+4. **The approved mail did not go out.** Gofer answered "failed to queue message", and again on a second try. Aura showed the failure and said so. The card and the approval did their part. The cause is in the mail server and is open at the time of writing: the VM had lost power that night, and yesterday's sends worked.
+
+**Cards the agent decided:** `mail__send_message` to the operator's own address, approved twice (both failed in Gofer) and declined three times.
+
+**A reload, explained.** During the check the page reloaded by itself, as it had on 2026-12-22. It is the cockpit following the server's version (`web/src/update/useSystemUpdate.ts`): the updater wrote the new version after the page had opened, so the next poll saw a change. It happens in the first minutes after a deploy. The three calls were still waiting after it.
