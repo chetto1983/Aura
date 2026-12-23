@@ -100,6 +100,7 @@ function GroupCard({
   };
 
   const grouped = lines.length > 1;
+  const asked = lines.some(waits) ? lines.filter(waits) : lines;
   const panelId = (index: number) => `${baseId}-${String(index)}-question`;
   const marks = (token: string) => ({
     'data-approval-token': token,
@@ -123,7 +124,7 @@ function GroupCard({
       {...heading}
       titleId={`${baseId}-title`}
       destructive={lines.some((line) => waits(line) && isDestructiveApproval(line.approval))}
-      messages={lines.every((line) => line.approval.message !== undefined)}
+      messages={asked.every((line) => line.approval.message !== undefined)}
       action={
         !lines.some(waits) ? undefined : (
           <CancelRun

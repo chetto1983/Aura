@@ -145,6 +145,7 @@ describe('an approval that is a message', () => {
   // Red says an answer destroys something: a message sent is not that.
   const danger = () => screen.queryByRole('img', { name: 'Destructive action' });
   const variant = () => screen.getByRole('form').getAttribute('data-variant');
+  const icon = (name: string) => screen.getByRole('form').querySelector(`.lucide-${name}`);
 
   it.each([
     ['alone', [mail('m1', 'Offerta')]],
@@ -180,6 +181,30 @@ describe('an approval that is a message', () => {
     expect(danger()).toBeNull();
     expect(variant()).toBe('default');
     expect(button('Send').className).toContain('bg-primary');
+  });
+
+  it('a shared card carries the message icon once the deletion in it is answered', async () => {
+    await show(deletion, mail('m1', 'Offerta'), mail('m2', 'Ordine 42'));
+    expect(danger()).toBeTruthy();
+    await press('Decline');
+    expect(icon('message-square-text')).toBeTruthy();
+    expect(icon('shield-check')).toBeNull();
+  });
+
+  it('a shared card with no message in it keeps its shield, answered or not', async () => {
+    const plain = (token: string) =>
+      gated(token, 'crm__update_note', {
+        title: 'Update a note',
+        presentation: {
+          key: 'approval.gateway.mutation',
+          params: { tool: 'crm__update_note', risk: 'mutating', args: 'note: x' },
+        },
+      });
+    await show(plain('p1'), plain('p2'));
+    expect(icon('shield-check')).toBeTruthy();
+    await press('Approve once');
+    await press('Approve once');
+    expect(icon('shield-check')).toBeTruthy();
   });
 
   it('what is said aloud follows the approval answered', async () => {
