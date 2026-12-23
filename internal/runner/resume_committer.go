@@ -169,6 +169,9 @@ func (p *PoolResumeCommitter) refuseUnwiredClaims(claims ...ResumeClaim) error {
 // already decided it, and then it also resumed the pause, so the claim that follows reports
 // ErrPauseNotFound; or the pause has no record at all, a context no park wrote (D10), and the
 // claim succeeds only to show the pause is open before errNoOpenRecord rolls it back.
+//
+// An accept with edits also rewrites the record and the card here. Edits that are refused are an
+// error, which rolls the decision back with them.
 func (p *PoolResumeCommitter) decideToolApprovalTx(ctx context.Context, q *sqlc.Queries, claim ResumeClaim) (open bool, err error) {
 	d := claim.toolApproval
 	if d == nil {
@@ -185,8 +188,8 @@ func (p *PoolResumeCommitter) decideToolApprovalTx(ctx context.Context, q *sqlc.
 	if err != nil {
 		return false, err
 	}
-	d.decided = rec
-	return true, nil
+	d.decided, err = p.applyEditsTx(ctx, q, rec, d)
+	return err == nil, err
 }
 
 // CommitPause writes the assistant tool_call turn + all N paused_states rows + the park

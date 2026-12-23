@@ -98,11 +98,16 @@ func ApplyEdits(rec Record, edits map[string]string) (json.RawMessage, map[strin
 	if err := json.Unmarshal(rec.ExecuteArgs, &args); err != nil {
 		return nil, nil, fmt.Errorf("read the parked arguments: %w", err)
 	}
+	texts, err := rec.Texts()
+	if err != nil {
+		return nil, nil, err
+	}
 	changed, longest := map[string]string{}, ""
 	for _, name := range slices.Sorted(maps.Keys(edits)) {
-		text, original := edits[name], ""
+		text := edits[name]
+		original, editable := texts[name]
 		switch {
-		case !slices.Contains(rec.MessageFields, name) || json.Unmarshal(args[name], &original) != nil:
+		case !editable:
 			return nil, nil, &EditError{Field: name, Reason: EditNotEditable}
 		case !utf8.ValidString(text) || strings.ContainsRune(text, 0):
 			return nil, nil, &EditError{Field: name, Reason: EditNotText}
@@ -131,6 +136,23 @@ func ApplyEdits(rec Record, edits map[string]string) (json.RawMessage, map[strin
 		return nil, nil, &EditError{Field: longest, Reason: EditTooLong}
 	}
 	return edited, changed, nil
+}
+
+// Texts is the whole text of each argument the operator may change (Input.MessageFields), by name.
+func (r Record) Texts() (map[string]string, error) {
+	var args map[string]json.RawMessage
+	if err := json.Unmarshal(r.ExecuteArgs, &args); err != nil {
+		return nil, fmt.Errorf("read the parked arguments: %w", err)
+	}
+	texts := make(map[string]string, len(r.MessageFields))
+	for _, name := range r.MessageFields {
+		var text string
+		if err := json.Unmarshal(args[name], &text); err != nil {
+			return nil, fmt.Errorf("read the parked argument %q: %w", name, err)
+		}
+		texts[name] = text
+	}
+	return texts, nil
 }
 
 // encodeJSON is json.Marshal without its escaping of <, > and &, which would count an HTML text
@@ -199,30 +221,29 @@ func (s *Store) PendingMessage(ctx context.Context, ownerID, pauseToken string) 
 	if err != nil {
 		return nil, fmt.Errorf("read the message of pause %s: %w", pauseToken, err)
 	}
-	var args map[string]json.RawMessage
-	if err := json.Unmarshal(row.ExecuteArgs, &args); err != nil {
+	texts, err := Record{ExecuteArgs: row.ExecuteArgs, MessageFields: row.MessageFields}.Texts()
+	if err != nil {
 		return nil, fmt.Errorf("read the message of pause %s: %w", pauseToken, err)
 	}
-	fields := make([]approvaltext.FieldValue, len(row.MessageFields))
-	for i, name := range row.MessageFields {
-		fields[i].Name = name
-		if err := json.Unmarshal(args[name], &fields[i].Value); err != nil {
-			return nil, fmt.Errorf("read field %q of pause %s: %w", name, pauseToken, err)
-		}
-	}
-	return fields, nil
+	return inOrder(row.MessageFields, texts), nil
 }
 
 // operatorEdits reads the operator_edits column, which only EditTx writes, in the record's field
 // order, which jsonb does not keep.
 func operatorEdits(fields []string, raw []byte) []approvaltext.FieldValue {
 	var changed map[string]string
-	_ = json.Unmarshal(raw, &changed)
-	var edits []approvaltext.FieldValue
+	if json.Unmarshal(raw, &changed) != nil || len(changed) == 0 {
+		return nil
+	}
+	return inOrder(fields, changed)
+}
+
+func inOrder(fields []string, texts map[string]string) []approvaltext.FieldValue {
+	values := make([]approvaltext.FieldValue, 0, len(texts))
 	for _, name := range fields {
-		if text, ok := changed[name]; ok {
-			edits = append(edits, approvaltext.FieldValue{Name: name, Value: text})
+		if text, ok := texts[name]; ok {
+			values = append(values, approvaltext.FieldValue{Name: name, Value: text})
 		}
 	}
-	return edits
+	return values
 }

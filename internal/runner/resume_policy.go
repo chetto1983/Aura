@@ -69,7 +69,8 @@ func normalizeAllowedDecisions(allowed []string) ([]string, error) {
 // validatePendingResumeDecision checks one answer against the pause it resumes, on every resume
 // path (the resolve route, /agent/run resume[], Telegram, the REPL): the action against the
 // persisted policy, and the accept of a parked tool call against its card's stored options
-// (T12-C4), so a sentence, a "no" or an empty reply never runs the call.
+// (T12-C4), so a sentence, a "no" or an empty reply never runs the call. Edits come only with the
+// accept of a parked call; its record then says whether it takes them (applyEditsTx).
 func validatePendingResumeDecision(pending askuser.Pending, resp ResponseInput) error {
 	action := resp.Action
 	if messagedrafts.IsReviewPause(pending.ResumeContext) {
@@ -84,6 +85,9 @@ func validatePendingResumeDecision(pending askuser.Pending, resp ResponseInput) 
 	}
 	if !slices.Contains(allowed, action) {
 		return fmt.Errorf("%w: action %q", ErrResumeDecisionNotAllowed, action)
+	}
+	if len(resp.Edits) > 0 && (action != askuser.ActionAccept || !approvaltext.IsToolApproval(pending.ResumeContext)) {
+		return notEditable(resp.Edits)
 	}
 	if action == askuser.ActionAccept && approvaltext.IsToolApproval(pending.ResumeContext) &&
 		!namesStoredOption(pending.Options, resp.Content) {

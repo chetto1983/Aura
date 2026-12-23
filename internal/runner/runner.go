@@ -169,6 +169,9 @@ type Runner struct {
 type ResponseInput struct {
 	Action  string // public: accept|decline|cancel; server-authored expiry also uses this carrier
 	Content string
+	// Edits are the texts the operator changed in the message they accept, by argument. Only the
+	// accept of a parked message takes any, and what may change is on its record.
+	Edits map[string]string
 }
 
 // Turn drives ONE LLM round over the conversation and is the sole loop-driver

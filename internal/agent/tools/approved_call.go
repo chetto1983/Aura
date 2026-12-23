@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"slices"
 
+	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/canonicaljson"
 )
 
@@ -26,6 +27,9 @@ type ApprovedCall struct {
 	// Binding and RanNote are the tool review's (CallReview): the state the tool re-checks before
 	// it runs the call, and what the model is told ran.
 	Binding, RanNote string
+	// OperatorEdits is what the operator changed in the message before accepting it, in the card's
+	// order. Arguments already holds it; the model, which wrote the call, is told.
+	OperatorEdits []approvaltext.FieldValue
 	// PauseToken is the card's pause, which a scheduled task's consent names as its source.
 	PauseToken string
 }

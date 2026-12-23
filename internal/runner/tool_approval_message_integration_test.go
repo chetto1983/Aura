@@ -6,7 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
-	"sync/atomic"
+	"slices"
+	"sync"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/agent/agenttest"
@@ -20,19 +21,31 @@ import (
 	"github.com/chetto1983/aura/internal/toolinvocations"
 )
 
-// mailSend is a mail server's send as the bridge leaves its spec, counting what it sends.
-type mailSend struct{ sent atomic.Int32 }
+// mailSend is a mail server's send as the bridge leaves its spec, keeping what it sends.
+type mailSend struct {
+	mu   sync.Mutex
+	sent []string
+}
 
 func (*mailSend) Spec() tools.Spec {
 	spec := parkFixtureSpec("mail__send_message", true)
 	spec.Destructive, spec.RecipientFields = true, []string{"to"}
-	spec.DeclaresMessage, spec.MessageFields = true, []string{"subject", "body"}
+	spec.DeclaresMessage, spec.MessageFields = true, []string{"subject", "body", "html_body"}
+	spec.Parameters = json.RawMessage(`{"type":"object","properties":{"pin":{"type":"string","writeOnly":true}}}`)
 	return spec
 }
 
-func (m *mailSend) Execute(context.Context, json.RawMessage) (tools.ToolResult, error) {
-	m.sent.Add(1)
+func (m *mailSend) Execute(_ context.Context, raw json.RawMessage) (tools.ToolResult, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.sent = append(m.sent, string(raw))
 	return tools.ToolResult{Preview: "sent"}, nil
+}
+
+func (m *mailSend) calls() []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.sent)
 }
 
 // A message is held on every profile that lets it run, with its fields on the record, and a fresh
@@ -40,7 +53,7 @@ func (m *mailSend) Execute(context.Context, json.RawMessage) (tools.ToolResult, 
 func TestAMessageIsHeldAcrossARestart(t *testing.T) {
 	pool := migratedRunnerPool(t)
 	for _, profile := range []config.RuntimeProfile{config.ProfileSingleUserHardened, config.ProfileLocalTrusted, config.ProfileDev} {
-		for action, sent := range map[string]int32{askuser.ActionAccept: 1, askuser.ActionDecline: 0} {
+		for action, sent := range map[string]int{askuser.ActionAccept: 1, askuser.ActionDecline: 0} {
 			t.Run(string(profile)+" "+action, func(t *testing.T) {
 				mail := &mailSend{}
 				call := agenttest.MakeToolCall("M", "mail__send_message", `{"to":"anna@example.com","body":"Buongiorno","subject":"Offerta"}`)
@@ -51,7 +64,7 @@ func TestAMessageIsHeldAcrossARestart(t *testing.T) {
 				}
 				on(c.r)
 				token := c.park()["M"]
-				if mail.sent.Load() != 0 {
+				if len(mail.calls()) != 0 {
 					t.Fatal("the message left before it was approved")
 				}
 
@@ -74,8 +87,8 @@ func TestAMessageIsHeldAcrossARestart(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				if mail.sent.Load() != sent {
-					t.Fatalf("sent %d times, want %d", mail.sent.Load(), sent)
+				if got := mail.calls(); len(got) != sent {
+					t.Fatalf("sent %q, want %d", got, sent)
 				}
 			})
 		}

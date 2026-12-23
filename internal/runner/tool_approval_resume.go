@@ -22,7 +22,11 @@ type toolApprovalDecision struct {
 	scope gateway.ApprovalScope
 	// operator marks an operator's answer, which names its identity on the record.
 	operator bool
-	decided  toolapprovals.Record
+	// edits are the texts an accept changes (applyEditsTx), and card the context of the pause that
+	// shows them, as it was read under the thread lock: nothing rewrites it before the decision.
+	edits   map[string]string
+	card    json.RawMessage
+	decided toolapprovals.Record
 }
 
 // toolApprovalStatus is the record state each answer of a resume claim gives a parked call. A
@@ -45,6 +49,7 @@ func toolApprovalDecisionFor(pending askuser.Pending, resp ResponseInput) *toolA
 	d := &toolApprovalDecision{to: toolApprovalStatus[resp.Action], operator: resp.Action != askuser.ActionExpired}
 	if d.to == toolapprovals.StatusAccepted {
 		d.scope = gateway.ScopeForAnswer(pending.Options, resp.Content)
+		d.edits, d.card = resp.Edits, pending.ResumeContext
 	}
 	return d
 }

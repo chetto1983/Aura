@@ -42,7 +42,7 @@ func resumeAnswers(entries []types.ResumeEntry) (map[string]runner.ResponseInput
 			return nil, fmt.Errorf("resume %q: %w: status %q must be resolved or cancelled", e.InterruptID, askuser.ErrInvalidAnswer, e.Status)
 		}
 		answer := runner.ResponseInput{Action: action, Content: payloadString(e.Payload)}
-		if err := askuser.ValidateResumeAnswer(askuser.ResumeAnswer(answer)); err != nil {
+		if err := askuser.ValidateResumeAnswer(askuser.ResumeAnswer{Action: answer.Action, Content: answer.Content}); err != nil {
 			return nil, fmt.Errorf("resume %q: %w", e.InterruptID, err)
 		}
 		out[e.InterruptID] = answer
