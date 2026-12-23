@@ -45,7 +45,7 @@ const HEADED_BY_THEIR_PANEL: ReadonlySet<SettingsPageId> = new Set([
 export default function SettingsWorkspace({ onCreateIdentity }: SettingsWorkspaceProps) {
   const { t } = useTranslation();
   const phone = usePhoneShell();
-  const { page, open } = useSettingsPage();
+  const { page, open, back } = useSettingsPage();
   const shown = settingsPage(page ?? (phone ? undefined : 'notifications'));
   const listRef = useRef<HTMLDivElement>(null);
   const listTop = useRef(0);
@@ -65,9 +65,12 @@ export default function SettingsWorkspace({ onCreateIdentity }: SettingsWorkspac
     }
     const row =
       left !== undefined && parentOf(left) === page
-        ? document.getElementById(settingsRowId(left))
+        ? document.querySelector<HTMLElement>(`#${settingsRowId(left)}:enabled`)
         : null;
-    (row ?? titleRef.current ?? pageRef.current)?.focus({ preventScroll: true });
+    // The list is where it was left, while a page starts from its top: there the row may be below.
+    (row ?? titleRef.current ?? pageRef.current)?.focus({
+      preventScroll: row === null || page === undefined,
+    });
   }, [page, phone]);
 
   function openPage(next: SettingsPageId) {
@@ -119,6 +122,7 @@ export default function SettingsWorkspace({ onCreateIdentity }: SettingsWorkspac
               page={shown.id}
               onCreateIdentity={onCreateIdentity}
               onOpen={openPage}
+              onBack={back}
             />
           </div>
         </section>
@@ -131,10 +135,12 @@ function SettingsPageBody({
   page,
   onCreateIdentity,
   onOpen,
+  onBack,
 }: {
   readonly page: SettingsPageId;
   readonly onCreateIdentity: () => void;
   readonly onOpen: (page: SettingsPageId) => void;
+  readonly onBack: () => void;
 }) {
   const client = useQueryClient();
   const { isAdmin } = useCapabilities();
@@ -142,7 +148,7 @@ function SettingsPageBody({
     case 'notifications':
       return <NotificationsPage isAdmin={isAdmin} onOpen={onOpen} />;
     case 'mail-alerts':
-      return <MailAlertsPage />;
+      return <MailAlertsPage onOpenNotifications={onBack} />;
     case 'reminders':
       return <RemindersPage />;
     case 'profile':

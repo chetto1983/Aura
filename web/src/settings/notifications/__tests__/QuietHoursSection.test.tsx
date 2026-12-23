@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../../i18n/i18n';
+import { goOffline, goOnline } from '../../../test/settingsServer';
 import { QuietHoursSection } from '../QuietHoursSection';
 
 // The server is fetch itself: what the section reads and what it sends are the wire's own words.
@@ -49,6 +50,7 @@ function reachable(element: HTMLElement) {
 describe('QuietHoursSection', () => {
   afterEach(async () => {
     vi.unstubAllGlobals();
+    goOnline();
     await i18n.changeLanguage('en');
   });
 
@@ -115,6 +117,17 @@ describe('QuietHoursSection', () => {
     fireEvent.change(await screen.findByLabelText('From'), { target: { value: '21:00' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
+  });
+
+  it('stays off and says so offline', async () => {
+    serve({ status: 200, body: {} });
+    draw();
+    const toggle = await screen.findByRole('switch', { name: 'Do not disturb' });
+    goOffline();
+    fireEvent.click(toggle);
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toBeEnabled();
   });
 
   it('draws nothing where there is no database, and says so when it cannot read', async () => {

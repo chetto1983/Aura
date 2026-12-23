@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../../i18n/i18n';
+import { goOffline, goOnline } from '../../../test/settingsServer';
 import { DeviceNotificationsSection } from '../DeviceNotificationsSection';
 import { readPushSupport, turnOffPush, turnOnPush, type PushSupport } from '../pushDevice';
 
@@ -46,6 +47,7 @@ describe('DeviceNotificationsSection', () => {
 
   afterEach(async () => {
     vi.unstubAllGlobals();
+    goOnline();
     await i18n.changeLanguage('en');
   });
 
@@ -139,6 +141,18 @@ describe('DeviceNotificationsSection', () => {
       'Non sono riuscita a salvare. Riprova.',
     );
     expect(await toggle()).not.toBeChecked();
+  });
+
+  it('says a press made offline at once, in place of waiting for the network', async () => {
+    vi.mocked(readPushSupport).mockResolvedValue('ready');
+    vi.mocked(turnOnPush).mockRejectedValue(new TypeError('Failed to fetch'));
+    draw();
+    await toggle();
+    goOffline();
+    fireEvent.click(await toggle());
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(await toggle()).not.toBeChecked();
+    expect(await toggle()).toBeEnabled();
   });
 
   it('stays on when the server could not forget the device', async () => {

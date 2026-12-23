@@ -28,6 +28,8 @@ export function QuietHoursSection() {
   const status = useQuery({ queryKey: QUIET_HOURS_KEY, queryFn: fetchQuietHours, retry: false });
   const save = useMutation({
     mutationFn: setQuietHours,
+    // Offline it fails at once: a paused one would hold the switch, and save unasked later.
+    networkMode: 'always',
     onSuccess: (next) => {
       queryClient.setQueryData<QuietHoursWindow | null>(QUIET_HOURS_KEY, next);
     },

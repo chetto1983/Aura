@@ -18,6 +18,8 @@ export function RemindersPage() {
   const profile = useProfile();
   const save = useMutation({
     mutationFn: (defaultNotify: DefaultNotify) => patchProfile({ defaultNotify }),
+    // Offline it fails at once: a paused one would show a choice nobody kept, and save it later.
+    networkMode: 'always',
     // One at a time, in the order they were chosen: each write is a read and a save.
     scope: { id: 'profile' },
     onSuccess: (kept) => {

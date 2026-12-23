@@ -73,7 +73,7 @@ describe('ExternalStoreChat — the error slot', () => {
                 {
                   type: 'RUN_ERROR',
                   message:
-                    '{"error":"credit_exhausted","hint":"Ask an administrator to add credit under Settings → Identities"}',
+                    '{"error":"credit_exhausted","hint":"Ask an administrator to add credit under Settings → People"}',
                 },
               ]),
         );
@@ -84,7 +84,7 @@ describe('ExternalStoreChat — the error slot', () => {
 
     const alert = await screen.findByText(/has no remaining credit for this turn/);
     expect(alert.textContent).toBe(
-      'alice@example.com has no remaining credit for this turn. Ask an administrator to add credit under Settings → Identities.',
+      'alice@example.com has no remaining credit for this turn. Ask an administrator to add credit under Settings → People.',
     );
     expect(alert.getAttribute('role')).toBe('alert');
     expect(alert.className).toContain('text-danger');

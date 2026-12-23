@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { vi } from 'vitest';
 import { PHONE_QUERY } from '../shell/breakpoints';
 import { mediaQueryList } from './mediaQuery';
@@ -7,6 +8,19 @@ export function servePhone(phone: boolean) {
   vi.stubGlobal('matchMedia', (query: string) =>
     mediaQueryList(query, phone && query === PHONE_QUERY),
   );
+}
+
+/** A browser that said it is offline: every request fails at once. Undo with goOnline. */
+export function goOffline() {
+  onlineManager.setOnline(false);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+  );
+}
+
+export function goOnline() {
+  onlineManager.setOnline(true);
 }
 
 type Answer = Record<string, unknown> | readonly unknown[] | number;

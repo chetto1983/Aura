@@ -2,12 +2,11 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useRemoteAccess } from '../remoteAccess/useRemoteAccess';
+import { NoticeButton, SettingsNotice } from '../SettingsNotice';
 import { SettingsCard, SwitchRow } from '../SettingsRows';
 import { keepOfferRefused } from './offerMemory';
 import { turnOffPush, turnOnPush, type PushSupport } from './pushDevice';
 import { PUSH_SUPPORT_KEY, usePushSupport } from './usePushSupport';
-import { Spinner } from '@/components/Spinner';
-import { Button } from '@/components/ui/button';
 
 // DeviceNotificationsSection turns this browser's notifications on and off. While they are off a
 // box over the switch says so and offers to turn them on; where they cannot work the box alone says
@@ -52,6 +51,8 @@ export function DeviceNotificationsSection({
   const queryClient = useQueryClient();
   const turn = useMutation({
     mutationFn: turnTo,
+    // Offline it fails at once: a paused one would hold the switch, and act unasked later.
+    networkMode: 'always',
     onSuccess: (next, on) => {
       // Turned off by hand: the chat does not offer it again.
       if (!on) keepOfferRefused();
@@ -95,12 +96,9 @@ export function DeviceNotificationsSection({
   return (
     <Frame>
       {support === 'on' ? null : (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg bg-accent px-4 py-3.5 text-accent-text">
-          <p className="min-w-0 flex-[1_1_12rem] text-[1.0325rem] leading-snug">
-            {t(SENTENCES[support], { browser: browserName() })}
-          </p>
+        <SettingsNotice sentence={t(SENTENCES[support], { browser: browserName() })}>
           {support === 'ready' ? (
-            <BoxButton
+            <NoticeButton
               busy={turn.isPending}
               onPress={() => {
                 pressedInBox.current = true;
@@ -108,7 +106,7 @@ export function DeviceNotificationsSection({
               }}
             >
               {t('settings.push.offer.accept')}
-            </BoxButton>
+            </NoticeButton>
           ) : null}
           {support === 'address' && onOpenRemoteAccess !== null ? (
             <RemoteAccessLink onOpen={onOpenRemoteAccess} />
@@ -118,7 +116,7 @@ export function DeviceNotificationsSection({
               {t('settings.push.unanswered')}
             </p>
           ) : null}
-        </div>
+        </SettingsNotice>
       )}
       {support === 'on' || support === 'ready' ? (
         <SettingsCard>
@@ -146,33 +144,10 @@ function Frame({ children }: { readonly children: ReactNode }) {
   );
 }
 
-function BoxButton({
-  busy = false,
-  onPress,
-  children,
-}: {
-  readonly busy?: boolean;
-  readonly onPress: () => void;
-  readonly children: ReactNode;
-}) {
-  return (
-    <Button
-      type="button"
-      disabled={busy}
-      aria-busy={busy || undefined}
-      onClick={onPress}
-      className="rounded-full bg-accent-text px-5 text-bg hover:bg-accent-text hover:opacity-90"
-    >
-      {busy ? <Spinner /> : null}
-      {children}
-    </Button>
-  );
-}
-
 /** Drawn only while remote access is off: once it is on, what is missing is its address, not the page. */
 function RemoteAccessLink({ onOpen }: { readonly onOpen: () => void }) {
   const { t } = useTranslation();
   const { query } = useRemoteAccess();
   if (query.data?.enabled !== false) return null;
-  return <BoxButton onPress={onOpen}>{t('settings.pages.remote-access')}</BoxButton>;
+  return <NoticeButton onPress={onOpen}>{t('settings.pages.remote-access')}</NoticeButton>;
 }

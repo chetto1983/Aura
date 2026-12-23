@@ -62,7 +62,7 @@ export const adminEn = {
       latencyUp: 'Takes about 25 seconds to apply.',
       latencyDown: 'Takes about 5 seconds to apply.',
       exhaustedRefusal:
-        '{{name}} has no remaining credit for this turn. Ask an administrator to add credit under Settings → Identities.',
+        '{{name}} has no remaining credit for this turn. Ask an administrator to add credit under Settings → People.',
       turnErrorGeneric: 'Something went wrong with this turn. Try again.',
     },
     identity: {
@@ -181,7 +181,7 @@ export const adminIt = {
       latencyUp: 'Richiede circa 25 secondi per applicarsi.',
       latencyDown: 'Richiede circa 5 secondi per applicarsi.',
       exhaustedRefusal:
-        '{{name}} non ha credito residuo per questo turno. Chiedi a un amministratore di aggiungere credito in Impostazioni → Identità.',
+        '{{name}} non ha credito residuo per questo turno. Chiedi a un amministratore di aggiungere credito in Impostazioni → Persone.',
       turnErrorGeneric: 'Qualcosa è andato storto con questo turno. Riprova.',
     },
     identity: {

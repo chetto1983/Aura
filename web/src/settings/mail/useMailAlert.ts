@@ -11,6 +11,9 @@ export function useMailAlert() {
   const status = useQuery({ queryKey: MAIL_ALERT_KEY, queryFn: fetchMailAlert, retry: false });
   const save = useMutation({
     mutationFn: setMailAlert,
+    // Offline it fails at once: the switch is a consent, and a paused one would be sent later by
+    // itself, when the person may have changed their mind.
+    networkMode: 'always',
     onSuccess: (next) => {
       queryClient.setQueryData<MailAlertStatus | null>(MAIL_ALERT_KEY, next);
     },

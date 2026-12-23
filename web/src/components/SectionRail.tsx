@@ -7,9 +7,10 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 // SectionRail — the section navigator of a workspace that splits into panes (Governance). It
-// wears the CHAT sidebar's language so the two surfaces read as one app: an `aside`-width column on `bg-surface` behind a `border-r` from `lg` up, rows that
-// are ghost Buttons with the `aria-[current=page]:bg-surface-2` selected state
-// (AppShell.tsx:451-455 + shell/MobileAppSidebar.tsx:40-52 are the originals it copies).
+// wears the CHAT sidebar's language so the two surfaces read as one app: an `aside`-width column
+// on `bg-surface` behind a `border-r` from `lg` up, rows that are ghost Buttons with the
+// `aria-[current=page]:bg-surface-2` selected state (AppShell.tsx:451-455 +
+// shell/MobileAppSidebar.tsx:40-52 are the originals it copies).
 //
 // Below `lg` the same rows become a horizontally scrollable strip above the pane: a column
 // there would eat the pane, and a fixed-column grid — what Governance used to do — squeezes

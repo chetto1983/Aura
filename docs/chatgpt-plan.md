@@ -1,6 +1,6 @@
 # Usare il piano ChatGPT in Aura
 
-In **Impostazioni → Instradamento modello**, scegli **ChatGPT**, premi **Continua
+In **Impostazioni → Modelli**, scegli **ChatGPT**, premi **Continua
 con ChatGPT**. Aura apre una finestra con la pagina ufficiale OpenAI nel browser
 del tuo ambiente Aura, anche quando Aura gira su una VM. Completa lì l'accesso e
 il consenso all'uso del piano. La finestra si chiude al completamento e Aura

@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { NoticeButton, SettingsNotice } from '../SettingsNotice';
 import { ActionRow, LinkRow, SettingsCard, SwitchRow } from '../SettingsRows';
 import { settingsRowId } from '../settingsSections';
 import { SENTENCE_MAX, type MailAlertChange } from './mailAlertApi';
@@ -8,11 +9,11 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
-// The alerts on important mail: their switch on Notifications, which is also the consent to send
-// each new mail's sender, subject and first 600 characters to the decision route, and the page it
-// opens, "Avvisami per…" in the person's own words with the two arms, memory and documents, each
-// off until chosen. One save at a time: every control waits while one is in flight. They draw
-// nothing where there is no database, and offer a retry when they cannot read.
+// The alerts on important mail: their switch on Notifications, which is also the consent to have a
+// model read each new mail's sender, subject and first 600 characters, and the page it opens,
+// "Avvisami per…" in the person's own words with the two arms, memory and documents, each off until
+// chosen. One save at a time: every control waits while one is in flight. They draw nothing where
+// there is no database, and offer a retry when they cannot read.
 
 /** The rows of Notifications. Both are there before the read answers and whatever it says, so that
  * nothing under them moves while a finger is on its way. */
@@ -45,8 +46,12 @@ export function ImportantMailRows({ onOpen }: { readonly onOpen: () => void }) {
   );
 }
 
-/** Which mail matters. */
-export function MailAlertsPage() {
+/** Which mail matters. It can be written while the alerts are off, and says that they are. */
+export function MailAlertsPage({
+  onOpenNotifications,
+}: {
+  readonly onOpenNotifications: () => void;
+}) {
   const { t } = useTranslation();
   const { status, save } = useMailAlert();
   if (status.isError) {
@@ -60,7 +65,15 @@ export function MailAlertsPage() {
   if (stored === undefined || stored === null) return null;
   return (
     <>
-      <p className="px-3 text-[0.9rem] text-text-faint">{t('settings.mail.alert.pitch')}</p>
+      {stored.enabled ? (
+        <p className="px-3 text-[0.9rem] text-text-faint">{t('settings.mail.alert.pitch')}</p>
+      ) : (
+        <SettingsNotice sentence={t('settings.mail.alert.off')}>
+          <NoticeButton onPress={onOpenNotifications}>
+            {t('settings.pages.notifications')}
+          </NoticeButton>
+        </SettingsNotice>
+      )}
       <SettingsCard>
         {/* Keyed by the kept sentence, so the draft starts again from what was saved. */}
         <SentenceField

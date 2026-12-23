@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../../i18n/i18n';
+import { goOffline, goOnline } from '../../../test/settingsServer';
 import { ImportantMailRows, MailAlertsPage } from '../MailAlertsPage';
 
 // The switch on Notifications and the page it opens. The server is fetch itself: what they read
@@ -68,7 +69,7 @@ function draw(shown: ReactNode) {
   return render(<QueryClientProvider client={client}>{shown}</QueryClientProvider>);
 }
 const drawRows = (open = vi.fn()) => draw(<ImportantMailRows onOpen={open} />);
-const drawPage = () => draw(<MailAlertsPage />);
+const drawPage = (open = vi.fn()) => draw(<MailAlertsPage onOpenNotifications={open} />);
 
 function reachable(element: HTMLElement) {
   element.focus();
@@ -77,6 +78,7 @@ function reachable(element: HTMLElement) {
 
 afterEach(async () => {
   vi.unstubAllGlobals();
+  goOnline();
   await i18n.changeLanguage('en');
 });
 
@@ -113,7 +115,7 @@ describe('ImportantMailRows', () => {
     drawRows();
     const toggle = await known();
     const consent = screen.getByText(/sender, the subject and the first 600 characters/);
-    expect(consent).toHaveTextContent("decision model's route");
+    expect(consent).toHaveTextContent('have a model read');
     expect(toggle).toHaveAccessibleDescription(consent.textContent ?? '');
   });
 
@@ -139,6 +141,7 @@ describe('ImportantMailRows', () => {
       const { container } = drawRows();
       const toggle = screen.getByRole('switch', MAIL);
       expect(toggle).toBeDisabled();
+      expect(toggle).toHaveAccessibleDescription(/first 600 characters of each new mail/);
       fireEvent.click(toggle);
       const rows = [...container.children];
       expect(rows).toHaveLength(2);
@@ -155,6 +158,27 @@ describe('ImportantMailRows', () => {
     fireEvent.click(await known());
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
     expect(screen.getByRole('switch', MAIL)).not.toBeChecked();
+  });
+
+  it('never sends later by itself a consent pressed offline', async () => {
+    serve({ status: 200, body: OFF });
+    drawRows();
+    const toggle = await known();
+    goOffline();
+    fireEvent.click(toggle);
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toBeEnabled();
+
+    const { sent } = serve({ status: 200, body: OFF });
+    await act(async () => {
+      goOnline();
+      await new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      });
+    });
+    expect(sent).toEqual([]);
+    expect(toggle).not.toBeChecked();
   });
 
   it('holds the switch while its save is in flight', async () => {
@@ -174,6 +198,23 @@ describe('ImportantMailRows', () => {
 });
 
 describe('MailAlertsPage', () => {
+  it('says while the alerts are off that they are, with the way to their switch', async () => {
+    const open = vi.fn();
+    serve({ status: 200, body: OFF });
+    const { unmount } = drawPage(open);
+    expect(await screen.findByText('The important mail alerts are off.')).toBeInTheDocument();
+    expect(screen.queryByText(/tells you when one matters/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+    expect(open).toHaveBeenCalledOnce();
+    unmount();
+
+    serve({ status: 200, body: { ...OFF, enabled: true } });
+    drawPage();
+    expect(await screen.findByText(/tells you when one matters/)).toBeInTheDocument();
+    expect(screen.queryByText('The important mail alerts are off.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull();
+  });
+
   it('counts "Avvisami per…" to 300 and refuses more, with the measured sentence as its hint', async () => {
     await i18n.changeLanguage('it');
     const { sent } = serve({ status: 200, body: OFF });
@@ -287,7 +328,7 @@ describe.each([
     'the page',
     drawPage,
     'Aggiungi ciò che Aura ricorda del mittente',
-    /Aura legge la posta nuova e ti avvisa/,
+    'Gli avvisi delle mail importanti sono spenti.',
   ],
 ] as const)('%s', (_case, show, name, sentence) => {
   it('draws nothing where there is no database, and offers a retry when it cannot read', async () => {

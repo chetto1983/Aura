@@ -44,20 +44,29 @@ const MEMBER = ['agent.run', 'governance.write'];
 const SETTINGS = { pathname: '/', state: { surface: 'settings' } };
 const at = (settings: string) => ({ pathname: '/', state: { surface: 'settings', settings } });
 
+/** What /api/auth/config answers; a number is a failure's status. */
+const AUTHULA: Record<string, unknown> | number = { provider: 'authula' };
+
 function draw(
   capabilities: readonly string[],
-  { entry = SETTINGS, authula = true, strict = false, onCreateIdentity = vi.fn() } = {},
+  {
+    entry = SETTINGS,
+    config = AUTHULA,
+    strict = false,
+    onCreateIdentity = vi.fn(),
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  } = {},
 ) {
   const { asked } = serveSettings({
-    '/api/auth/config': authula ? { provider: 'authula' } : {},
+    '/api/auth/config': config,
     '/api/push/key': { publicKey: 'BKey' },
     '/api/profile': { name: 'Ada' },
+    '/api/mail-alert': { enabled: false, sentence: '', memory: false, documents: false },
     '/api/settings': { restart_required: false, settings: [] },
     '/api/settings/remote-access': { enabled: false, phase: 'disabled' },
     '/api/settings/chatgpt/status': { connected: false, status: 'disconnected' },
     '/api/admin/identities': { identities: [] },
   });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   // As in the cockpit, where PasswordChangeGate has read /api/me before any page mounts.
   client.setQueryData(['me'], { identity_id: 'local', capabilities });
   const router = createMemoryRouter(
@@ -132,6 +141,34 @@ describe('SettingsWorkspace', () => {
       expect(row('Shared links')).toHaveFocus();
       expect(scroller()).not.toBe(before);
       expect(scroller()?.scrollTop).toBe(300);
+    });
+
+    it('brings into view the row of Notifications it goes back to', async () => {
+      const { router } = draw(MEMBER);
+      await press('Notifications');
+      await press('Reminders and results');
+      const focused = vi.spyOn(HTMLElement.prototype, 'focus');
+      await back(router);
+      expect(row('Reminders and results')).toHaveFocus();
+      expect(focused.mock.lastCall).toEqual([{ preventScroll: false }]);
+      // The list is put back where it was, and the focus moves nothing there.
+      await back(router);
+      expect(row('Notifications')).toHaveFocus();
+      expect(focused.mock.lastCall).toEqual([{ preventScroll: true }]);
+    });
+
+    it('goes from the words to the switch, and focuses the page when their row is held', async () => {
+      const { router } = draw(MEMBER, { entry: at('mail') });
+      act(() => {
+        void router.navigate('/', { state: { surface: 'settings', settings: 'mail-alerts' } });
+      });
+      await screen.findByText('The important mail alerts are off.');
+      fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+      await waitFor(() => {
+        expect(page('Notifications')).toHaveFocus();
+      });
+      await back(router);
+      expect(page('Mail and calendar')).toBeInTheDocument();
     });
 
     it('leaves the focus alone at the start', () => {
@@ -221,13 +258,17 @@ describe('SettingsWorkspace', () => {
   });
 
   it('brings Security back once a failed config read succeeds', async () => {
-    const { client, unmount } = draw(MEMBER, { authula: false });
+    const { client, unmount } = draw(MEMBER, { config: 502 });
     await waitFor(() => {
       expect(client.getQueryState(['auth', 'config'])?.status).toBe('success');
     });
     expect(screen.queryByRole('button', { name: 'Security' })).toBeNull();
     unmount();
-    draw(MEMBER);
+
+    // A minute later the null answer is stale, so the next visit reads the config again.
+    const later = Date.now() + 61_000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    draw(MEMBER, { client });
     expect(await screen.findByRole('button', { name: 'Security' })).toBeInTheDocument();
   });
 

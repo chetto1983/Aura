@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../../i18n/i18n';
+import { goOffline, goOnline } from '../../../test/settingsServer';
 import { emptyProfile, type ProfileDoc } from '../../profileApi';
 import { RemindersPage } from '../RemindersPage';
 
@@ -41,6 +42,7 @@ const choice = (name: string) => screen.getByRole('radio', { name });
 describe('RemindersPage', () => {
   afterEach(async () => {
     vi.unstubAllGlobals();
+    goOnline();
     await i18n.changeLanguage('en');
   });
 
@@ -102,6 +104,25 @@ describe('RemindersPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
     expect(choice('Telegram')).toBeChecked();
     expect(choice('WhatsApp')).not.toBeChecked();
+  });
+
+  it('goes back and says so offline, where the browser would hold the request', async () => {
+    serve(STORED);
+    draw();
+    const whatsapp = await screen.findByRole('radio', { name: 'WhatsApp' });
+    goOffline();
+    fireEvent.click(whatsapp);
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
+    expect(choice('Telegram')).toBeChecked();
+
+    const sent = serve(STORED);
+    await act(async () => {
+      goOnline();
+      await new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      });
+    });
+    expect(sent).toEqual([]);
   });
 
   it('keeps the last of two quick choices', async () => {
