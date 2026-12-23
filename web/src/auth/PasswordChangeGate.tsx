@@ -22,7 +22,7 @@ const RETRY_EVERY_MS = 5_000;
  * (password_change_required) until the change goes through.
  */
 export function PasswordChangeGate({ children }: { readonly children: ReactNode }) {
-  const { passwordChangeRequired, answered, unanswered, retry } = useCapabilities({
+  const { passwordChangeRequired, answered, unanswered, retry, fetching } = useCapabilities({
     retryEvery: RETRY_EVERY_MS,
   });
   const { t } = useTranslation();
@@ -36,7 +36,7 @@ export function PasswordChangeGate({ children }: { readonly children: ReactNode 
       title={t('errorBoundary.unanswered')}
       action={{
         label: t('errorBoundary.retry'),
-        busy: asking,
+        busy: asking && fetching,
         run: () => {
           setAsking(true);
           void retry().finally(() => {

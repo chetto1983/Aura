@@ -146,7 +146,16 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
           <h2 className="text-base font-semibold wrap-anywhere text-text">{title}</h2>
           {/* While editing, the header leads nowhere: a click would drop the edit. */}
           {!creating && !editing && data !== undefined && (
-            <Subtitle entity={entity} record={data} onOpen={onOpen} />
+            <Subtitle
+              entity={entity}
+              record={data}
+              // Another record replaces the panel, and a linked form under it.
+              onOpen={(to, toId) => {
+                exit.leave(() => {
+                  onOpen(to, toId);
+                });
+              }}
+            />
           )}
         </div>
         {entity === 'people' && !creating && data !== undefined && (

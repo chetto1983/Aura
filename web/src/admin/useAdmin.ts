@@ -71,6 +71,8 @@ export function useCapabilities({ retryEvery }: { readonly retryEvery?: number }
       !isSignedOut(query.error) &&
       (query.errorUpdateCount > 0 || query.fetchStatus === 'paused'),
     retry: () => query.refetch({ cancelRefetch: false }),
+    // A request is on the wire: false for one paused while the browser is offline.
+    fetching: query.fetchStatus === 'fetching',
     // contextWindow is undefined while loading/erroring/unwired (context_window <= 0) so
     // RuntimeFooter's own DEFAULT_CONTEXT_WINDOW fallback applies instead of a false 0-token gauge.
     contextWindow:

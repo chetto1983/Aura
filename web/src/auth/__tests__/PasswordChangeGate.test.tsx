@@ -249,6 +249,17 @@ describe('PasswordChangeGate', () => {
       expect(button().disabled).toBe(false);
     });
 
+    it('leaves its button usable while the browser is offline and no request is out', async () => {
+      const me = stubAura(bad);
+      mountGate();
+      await elapse(0);
+      onlineManager.setOnline(false);
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      await elapse(0);
+      expect(me.requests).toBe(1);
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Retry' }).disabled).toBe(false);
+    });
+
     it('says Aura does not answer when the browser is offline from the start', async () => {
       const me = stubAura(good);
       onlineManager.setOnline(false);

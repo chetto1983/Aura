@@ -453,6 +453,26 @@ describe('CRMRecordPanel and the system Back', () => {
     expect(panel()).not.toBeNull();
   });
 
+  it('asks before the company link drops a task being typed', async () => {
+    onAPhone();
+    stubCRM();
+    const record = await openRecord();
+    fireEvent.click(await within(record).findByRole('button', { name: "Aggiungi un'attività" }));
+    const title = await within(record).findByLabelText<HTMLInputElement>('Titolo');
+    fireEvent.change(title, { target: { value: 'Richiamare' } });
+    const link = () => {
+      fireEvent.click(within(record).getByRole('button', { name: 'Officine Meccaniche Ferraris' }));
+    };
+    link();
+    fireEvent.click(screen.getByRole('button', { name: 'Continua a scrivere' }));
+    expect(title.value).toBe('Richiamare');
+    link();
+    fireEvent.click(screen.getByRole('button', { name: 'Scarta' }));
+    expect(
+      await screen.findByRole('complementary', { name: 'Officine Meccaniche Ferraris' }),
+    ).toBeTruthy();
+  });
+
   it('asks before a changed edit of a record is dropped, by Back, X or Annulla', async () => {
     onAPhone();
     stubCRM();
