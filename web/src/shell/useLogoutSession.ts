@@ -35,7 +35,10 @@ export function useLogoutSession(): LogoutSession {
       if (await endSession()) {
         // The signed-in page goes first: still on screen, it would ask again for what was cleared.
         await navigate('/login', { replace: true, flushSync: true });
-        queryClient.clear();
+        // A page guarding unsaved work holds the navigation back, and `navigate` resolves anyway:
+        // what is on screen stays read. The sign-in page empties the cache when it is reached.
+        if (window.location.pathname === '/login') queryClient.clear();
+        else setLogoutPending(false);
         return;
       }
     } catch {

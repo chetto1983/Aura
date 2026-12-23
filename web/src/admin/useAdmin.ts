@@ -70,7 +70,7 @@ export function useCapabilities({ retryEvery }: { readonly retryEvery?: number }
       query.data === undefined &&
       !isSignedOut(query.error) &&
       (query.errorUpdateCount > 0 || query.fetchStatus === 'paused'),
-    retry: () => void query.refetch({ cancelRefetch: false }),
+    retry: () => query.refetch({ cancelRefetch: false }),
     // contextWindow is undefined while loading/erroring/unwired (context_window <= 0) so
     // RuntimeFooter's own DEFAULT_CONTEXT_WINDOW fallback applies instead of a false 0-token gauge.
     contextWindow:

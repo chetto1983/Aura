@@ -16,7 +16,7 @@ export function ErrorPage({
   readonly title: string;
   readonly hint?: string;
   readonly quiet?: boolean;
-  readonly action?: { readonly label: string; readonly run: () => void };
+  readonly action?: { readonly label: string; readonly run: () => void; readonly busy?: boolean };
 }) {
   return (
     <div
@@ -31,6 +31,7 @@ export function ErrorPage({
         <Button
           type="button"
           className="mt-4"
+          disabled={action?.busy === true}
           onClick={() => {
             if (action === undefined) window.location.reload();
             else action.run();

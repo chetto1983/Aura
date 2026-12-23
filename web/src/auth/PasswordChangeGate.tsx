@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { KeyRound } from 'lucide-react';
 import { useCapabilities } from '../admin/useAdmin';
@@ -26,13 +26,24 @@ export function PasswordChangeGate({ children }: { readonly children: ReactNode 
     retryEvery: RETRY_EVERY_MS,
   });
   const { t } = useTranslation();
+  // The button's own request only: the automatic ones leave the page as it is.
+  const [asking, setAsking] = useState(false);
   if (answered) return passwordChangeRequired ? <RequiredPasswordChange /> : children;
   if (!unanswered) return <RouteSkeletonFallback />;
   return (
     <ErrorPage
       quiet
       title={t('errorBoundary.unanswered')}
-      action={{ label: t('errorBoundary.retry'), run: retry }}
+      action={{
+        label: t('errorBoundary.retry'),
+        busy: asking,
+        run: () => {
+          setAsking(true);
+          void retry().finally(() => {
+            setAsking(false);
+          });
+        },
+      }}
     />
   );
 }

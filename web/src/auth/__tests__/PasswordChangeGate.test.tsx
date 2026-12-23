@@ -213,6 +213,42 @@ describe('PasswordChangeGate', () => {
       expect(me.requests).toBe(2);
     });
 
+    it('shows its button busy while its own request is out, and not on the automatic ones', async () => {
+      let hold = false;
+      let release: () => void = () => undefined;
+      let requests = 0;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => {
+          requests += 1;
+          if (!hold) return Promise.resolve(bad());
+          return new Promise<Response>((resolve) => {
+            release = () => {
+              resolve(bad());
+            };
+          });
+        }),
+      );
+      mountGate();
+      await elapse(0);
+      const button = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Retry' });
+
+      hold = true;
+      await elapse(5_000);
+      expect(requests).toBe(2);
+      expect(button().disabled).toBe(false);
+      release();
+      await elapse(0);
+
+      fireEvent.click(button());
+      await elapse(0);
+      expect(requests).toBe(3);
+      expect(button().disabled).toBe(true);
+      release();
+      await elapse(0);
+      expect(button().disabled).toBe(false);
+    });
+
     it('says Aura does not answer when the browser is offline from the start', async () => {
       const me = stubAura(good);
       onlineManager.setOnline(false);

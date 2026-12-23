@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { createMemoryRouter, MemoryRouter } from 'react-router';
+import { createBrowserRouter, MemoryRouter, useBlocker } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
@@ -42,6 +42,7 @@ async function signOut() {
 }
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/');
   client = new QueryClient();
   localStorage.clear();
   localStorage.setItem('aura.push.device', 'd-1');
@@ -80,7 +81,7 @@ describe('useLogoutSession', () => {
       const { logout } = useLogoutSession();
       return <button onClick={() => void logout()}>{data}</button>;
     }
-    const router = createMemoryRouter([
+    const router = createBrowserRouter([
       { path: '/', element: <SignedIn /> },
       { path: '/login', element: <p>the sign-in page</p> },
     ]);
@@ -104,6 +105,38 @@ describe('useLogoutSession', () => {
     });
     expect(client.getQueryCache().getAll()).toEqual([]);
     expect(read).toHaveBeenCalledOnce();
+  });
+
+  it('keeps what is on screen when unsaved work holds the page back', async () => {
+    serve(() => Promise.resolve(new Response(null, { status: 204 })));
+    function Editing() {
+      const { data } = useQuery({ queryKey: ['me'], queryFn: () => Promise.resolve('ada') });
+      const blocker = useBlocker(true);
+      const { logout, logoutPending } = useLogoutSession();
+      return (
+        <button disabled={logoutPending} onClick={() => void logout()}>
+          {data} {blocker.state}
+        </button>
+      );
+    }
+    const router = createBrowserRouter([
+      { path: '/', element: <Editing /> },
+      { path: '/login', element: <p>the sign-in page</p> },
+    ]);
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'ada unblocked' }));
+
+    // Held back, and able to ask again for the sign-in page once the work is saved.
+    const held = await screen.findByRole<HTMLButtonElement>('button', { name: 'ada blocked' });
+    await vi.waitFor(() => {
+      expect(held.disabled).toBe(false);
+    });
+    expect(client.getQueryData(['me'])).toBe('ada');
   });
 
   it('keeps what it has read when the sign-out is refused', async () => {
