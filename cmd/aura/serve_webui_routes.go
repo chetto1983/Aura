@@ -135,6 +135,9 @@ const messageDraftsPendingRoute = "GET /api/message-drafts/pending"
 // beyond the RequireAuth of the whole-mux wrap.
 const activityRoute = agui.ActivityRoute
 
+// mailFollowsRoute is the caller's own mail follow-ups, a read like activityRoute.
+const mailFollowsRoute = "GET /api/mail-follows"
+
 // The standing-approval grant routes (amendment #127). approvalsListRoute is an EXACT path,
 // so /api/approvals/grants does not inherit it — these are their own specific parent-mux
 // entries, siblings under the same "/api/" carve-out, never a bare "/api/approvals/" prefix

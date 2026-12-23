@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { ApprovalGrant } from '../approvals/useApprovalGrants';
 import i18n from '../i18n/i18n';
 import type { ActivityRow } from './activityApi';
-import { grantLine, grantName, grantTitle, rowLine, rowTitle, rowTone } from './activityWords';
+import {
+  dayOf,
+  grantLine,
+  grantName,
+  grantTitle,
+  rowLine,
+  rowTitle,
+  rowTone,
+} from './activityWords';
 
 const t = i18n.getFixedT('it');
 
@@ -353,5 +361,21 @@ describe('activityWords for the mail alerts', () => {
     expect(rowLine(down({ at: '2026-12-19T23:40:00Z' }), t, clock)).toBe(
       'Non riesco a leggere la posta dalle 00:40',
     );
+  });
+});
+
+describe('dayOf', () => {
+  it('says a day the way the notices do', () => {
+    expect(dayOf('2026-12-26T09:00:00Z', 'Europe/Rome', 'it')).toBe('sab 26 dic');
+    expect(dayOf('2025-12-26T09:00:00Z', 'Europe/Rome', 'it')).toBe('ven 26 dic');
+    expect(dayOf('2025-12-26T09:00:00Z', 'Europe/Rome', 'en')).toBe('Fri 26 Dec');
+  });
+
+  it("takes the day in the person's zone, around midnight and the clock changes", () => {
+    expect(dayOf('2026-12-25T23:30:00Z', 'Europe/Rome', 'it')).toBe('sab 26 dic');
+    expect(dayOf('2026-12-25T23:30:00Z', 'UTC', 'it')).toBe('ven 25 dic');
+    // Rome is two hours ahead after the spring change, one after the autumn one.
+    expect(dayOf('2027-03-28T22:30:00Z', 'Europe/Rome', 'it')).toBe('lun 29 mar');
+    expect(dayOf('2026-10-25T22:30:00Z', 'Europe/Rome', 'it')).toBe('dom 25 ott');
   });
 });

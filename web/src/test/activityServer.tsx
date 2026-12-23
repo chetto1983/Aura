@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { ActivityPanel } from '../activity/ActivityPanel';
 import type { ActivityRow, ActivitySnapshot } from '../activity/activityApi';
+import type { MailFollow } from '../activity/followsApi';
 import type { ApprovalGrant } from '../approvals/useApprovalGrants';
 import type { Approval } from '../approvals/useApprovals';
 import type { MessageDraft } from '../approvals/useThreadMessageDrafts';
@@ -84,6 +85,16 @@ export function snapshot(
   };
 }
 
+export const FOLLOW: MailFollow = {
+  id: 42,
+  state: 'open',
+  counterpart: 'Marco Rossi',
+  subject: 'Offerta',
+  deadline: '2026-12-25T23:30:00Z',
+  changed_at: '2026-12-22T10:00:00Z',
+  conversation_id: 'conv-a',
+};
+
 export const GRANT: ApprovalGrant = {
   tool: 'mail_send',
   action: 'send',
@@ -105,7 +116,9 @@ export function urlOf(input: RequestInfo | URL): string {
 
 /**
  * Answers the panel's endpoints: the activity snapshot, the grants list (with grantsStatus) and its
- * revoke (with revokeStatus once `revoked` settles), and the pending approvals and drafts.
+ * revoke (with revokeStatus once `revoked` settles), the pending approvals and drafts, and the mail
+ * follow-ups. An answer (with answerStatus once `answered` settles) takes its row off the list, as
+ * one that applied or one another surface had moved leaves it.
  */
 export function serve(
   body: ActivitySnapshot,
@@ -118,6 +131,10 @@ export function serve(
     approvalsStatus = 200,
     drafts = [],
     draftsStatus = 200,
+    follows = [],
+    followsStatus = 200,
+    answerStatus = 200,
+    answered = Promise.resolve(),
   }: {
     grants?: ApprovalGrant[];
     grantsStatus?: number;
@@ -127,8 +144,13 @@ export function serve(
     approvalsStatus?: number;
     drafts?: MessageDraft[];
     draftsStatus?: number;
+    follows?: MailFollow[];
+    followsStatus?: number;
+    answerStatus?: number;
+    answered?: Promise<void>;
   } = {},
 ) {
+  let followRows = follows;
   const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
     const url = urlOf(input);
     if (url.endsWith('/api/approvals/grants/revoke')) {
@@ -138,6 +160,18 @@ export function serve(
     if (url.endsWith('/api/approvals')) return Promise.resolve(json(approvals, approvalsStatus));
     if (url.endsWith('/api/message-drafts/pending')) {
       return Promise.resolve(json(drafts, draftsStatus));
+    }
+    if (url.endsWith('/api/mail-follows')) {
+      return Promise.resolve(json(followRows, followsStatus));
+    }
+    const answer = /\/api\/mail-follows\/(\d+)\/answer$/.exec(url);
+    if (answer !== null) {
+      return answered.then(() => {
+        if (answerStatus === 200 || answerStatus === 409) {
+          followRows = followRows.filter((row) => String(row.id) !== answer[1]);
+        }
+        return json(answerStatus === 200 ? {} : { error: 'Non più disponibile' }, answerStatus);
+      });
     }
     return Promise.resolve(json(body));
   });

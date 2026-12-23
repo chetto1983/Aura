@@ -55,7 +55,12 @@ func (f followAnswers) Answer(ctx context.Context, identityID string, id int64, 
 	return f.store.Answer(ctx, identityID, id, a, time.Now().UTC(), f.zone(ctx, identityID))
 }
 
-// mailFollowAnswers is what Telegram's buttons answer to, nil without a database.
+// List is the person's follow-ups, for the cockpit's panel.
+func (f followAnswers) List(ctx context.Context, identityID string, closedSince time.Time) ([]mailfollow.Follow, error) {
+	return f.store.List(ctx, identityID, closedSince)
+}
+
+// mailFollowAnswers is what Telegram's buttons and the panel answer to, nil without a database.
 func mailFollowAnswers(chat *chatEnv) *followAnswers {
 	if chat.pool == nil {
 		return nil

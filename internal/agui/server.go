@@ -148,7 +148,9 @@ type Server struct {
 	// board serves the work board (board_api.go); nil ⇒ its routes answer 503.
 	board boardStore
 	// activity serves the Activity panel (activity_api.go); nil ⇒ its route answers 503.
-	activity          activityReader
+	activity activityReader
+	// mailFollows serves the panel's mail follow-ups (mail_follows_api.go); nil ⇒ 503.
+	mailFollows       mailFollows
 	memoryTidy        memoryTidyService
 	mailAlert         mailAlertService
 	quietHours        quietHoursService

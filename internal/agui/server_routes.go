@@ -48,6 +48,7 @@ func (s *Server) Mux() http.Handler {
 	s.registerApprovalRoutes(mux)
 	s.registerActivityRoute(mux)
 	s.registerMessageDraftRoutes(mux)
+	s.registerMailFollowRoutes(mux)
 	s.registerAssetRoutes(mux)
 	s.registerStudioRoutes(mux)
 	// WEBSHARE-02/03 (Phase 37F plan 37F-10): the eight share-lifecycle routes across three

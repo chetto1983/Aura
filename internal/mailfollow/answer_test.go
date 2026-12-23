@@ -39,12 +39,18 @@ func TestAnswerChangesOnlyTheStateTheButtonBelongsTo(t *testing.T) {
 	later := AddWorkdays(tickNow, 3, loc)
 	ahead, passed := tickNow.Add(time.Hour), tickNow.Add(-time.Hour)
 	states := []State{StateOpen, StateAnswered, StateExpired, StateDropped, StateUndelivered}
+	var watchedStates []State
+	for _, state := range states {
+		if state.Watched() {
+			watchedStates = append(watchedStates, state)
+		}
+	}
 	for action, c := range map[Action]struct {
 		from           []State
 		to             State
 		deadline, want time.Time
 	}{
-		ActionDrop:     {[]State{StateExpired}, StateDropped, passed, passed},
+		ActionDrop:     {watchedStates, StateDropped, passed, passed},
 		ActionLater:    {[]State{StateExpired}, StateOpen, passed, later},
 		ActionContinue: {[]State{StateAnswered, StateUndelivered}, StateOpen, ahead, ahead},
 		Action('z'):    {nil, "", ahead, ahead},

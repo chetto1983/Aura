@@ -1,13 +1,23 @@
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import i18n from '../i18n/i18n';
 import type { Approval } from '../approvals/useApprovals';
 import { useThreadMessageDrafts, type MessageDraft } from '../approvals/useThreadMessageDrafts';
 import { CONVERSATIONS_KEY } from '../conversations/useConversations';
-import { serve, snapshot, urlOf } from '../test/activityServer';
+import { FOLLOW, serve, snapshot, urlOf } from '../test/activityServer';
+import type { MailFollow } from './followsApi';
+import { PrepareReminderContext } from './prepareReminderContext';
 import { PendingSection } from './PendingSection';
 
 const APPROVAL: Approval = {
@@ -182,5 +192,187 @@ describe('PendingSection', () => {
     expect(
       await screen.findByRole('link', { name: 'Messaggio a marco@rossi.example' }),
     ).toBeInTheDocument();
+  });
+});
+
+const EXPIRED: MailFollow = { ...FOLLOW, state: 'expired' };
+
+function posts(fetchMock: ReturnType<typeof serve>) {
+  return fetchMock.mock.calls
+    .filter(([, init]) => init?.method === 'POST')
+    .map(([input, init]) => [urlOf(input), init?.body]);
+}
+
+const press = (name: RegExp) => {
+  fireEvent.click(screen.getByRole('button', { name }));
+};
+
+describe('PendingSection, the expired follow-ups', () => {
+  it('asks about one with the three choices, linked to where it was asked', async () => {
+    serve(snapshot(), { follows: [EXPIRED, { ...FOLLOW, id: 43, subject: 'Ancora aperta' }] });
+    renderSection();
+    const link = await screen.findByRole('link', {
+      name: '«Offerta»: nessuna risposta da Marco Rossi',
+    });
+    expect(link).toHaveAttribute('href', '/c/conv-a');
+    expect(link).toHaveClass('line-clamp-2');
+    expect(screen.getByText('Viaggio a Roma')).toBeInTheDocument();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Prepara il sollecito',
+      'Non serve più',
+      'Rimandami tra 3 giorni',
+    ]);
+    expect(
+      screen.getByRole('button', { name: 'Non serve più: Offerta, Marco Rossi' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Ancora aperta/)).toBeNull();
+  });
+
+  it.each([
+    [/^Non serve più/, 'drop'],
+    [/^Rimandami tra 3 giorni/, 'later'],
+  ])('posts %s as %s, and the row leaves', async (name, action) => {
+    const fetchMock = serve(snapshot(), { follows: [EXPIRED] });
+    renderSection();
+    await screen.findByRole('link', { name: /Offerta/ });
+    press(name);
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: /Offerta/ })).toBeNull();
+    });
+    expect(posts(fetchMock)).toEqual([['/api/mail-follows/42/answer', JSON.stringify({ action })]]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Da decidere' })).toBeNull();
+  });
+
+  it('locks the row while its answer runs, so a second press posts nothing', async () => {
+    let release: (() => void) | undefined;
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fetchMock = serve(snapshot(), { follows: [EXPIRED], answered });
+    renderSection();
+    await screen.findByRole('link', { name: /Offerta/ });
+    press(/^Non serve più/);
+    press(/^Non serve più/);
+    await waitFor(() => {
+      expect(screen.getAllByRole('button').every((button) => button.matches(':disabled'))).toBe(
+        true,
+      );
+    });
+    expect(posts(fetchMock)).toHaveLength(1);
+    release?.();
+  });
+
+  it('says the row is gone when another surface moved it first', async () => {
+    serve(snapshot(), { follows: [EXPIRED], answerStatus: 409 });
+    renderSection();
+    await screen.findByRole('link', { name: /Offerta/ });
+    press(/^Non serve più/);
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: /Offerta/ })).toBeNull();
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Non più disponibile');
+  });
+
+  it('says a choice it could not save, and keeps the row', async () => {
+    serve(snapshot(), { follows: [EXPIRED], answerStatus: 500 });
+    renderSection();
+    await screen.findByRole('link', { name: /Offerta/ });
+    press(/^Non serve più/);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Impossibile salvare la scelta.');
+    expect(screen.getByRole('link', { name: /Offerta/ })).toBeInTheDocument();
+  });
+
+  it('keeps the approvals when the follow-ups cannot be read', async () => {
+    serve(snapshot(), { approvals: [APPROVAL], followsStatus: 500 });
+    renderSection();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Impossibile caricare le decisioni in attesa.',
+    );
+    expect(screen.getByRole('link', { name: 'Quale città?' })).toBeInTheDocument();
+  });
+
+  it('says nothing when the follow-ups are off', async () => {
+    const fetchMock = serve(snapshot(), { followsStatus: 503 });
+    renderSection();
+    await settle(fetchMock);
+    expect(screen.queryByRole('heading', { name: 'Da decidere' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the mail as plain text, and words a mail without sender or subject', async () => {
+    const subject = '<b>Ciao</b> {{counterpart}} $t(activity.title) ' + 'x'.repeat(200);
+    serve(snapshot(), {
+      follows: [
+        { ...EXPIRED, subject },
+        { ...EXPIRED, id: 43, subject: '', counterpart: '', conversation_id: null },
+      ],
+    });
+    renderSection();
+    expect(
+      await screen.findByRole('link', { name: `«${subject}»: nessuna risposta da Marco Rossi` }),
+    ).toHaveClass('line-clamp-2');
+    const bare = screen.getByText('«(senza oggetto)»: nessuna risposta');
+    expect(bare.tagName).toBe('SPAN');
+    expect(document.querySelector('b')).toBeNull();
+  });
+
+  it('tells two identical rows apart by their number', async () => {
+    serve(snapshot(), { follows: [EXPIRED, { ...EXPIRED, id: 43 }] });
+    renderSection();
+    expect(
+      await screen.findByRole('button', { name: 'Non serve più: Offerta, Marco Rossi (n. 42)' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Non serve più: Offerta, Marco Rossi (n. 43)' }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['the conversation it was asked in', 'conv-a'],
+    ['a new one when it has none left', null],
+  ])('prepares the reminder in %s', async (_where, conversationId) => {
+    serve(snapshot(), { follows: [{ ...EXPIRED, conversation_id: conversationId }] });
+    const prepare = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <PrepareReminderContext.Provider value={prepare}>
+            <PendingSection />
+          </PrepareReminderContext.Provider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByText(/Offerta/);
+    press(/^Prepara il sollecito/);
+    await waitFor(() => {
+      expect(prepare).toHaveBeenCalledWith(
+        conversationId,
+        'Prepara il sollecito per la conversazione seguita n. 42.',
+      );
+    });
+    expect(prepare).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the server again before preparing: a conversation deleted since gets a new one', async () => {
+    serve(snapshot(), { follows: [EXPIRED] });
+    const prepare = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <PrepareReminderContext.Provider value={prepare}>
+            <PendingSection />
+          </PrepareReminderContext.Provider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByText(/Offerta/);
+    serve(snapshot(), { follows: [{ ...EXPIRED, conversation_id: null }] });
+    press(/^Prepara il sollecito/);
+    await waitFor(() => {
+      expect(prepare).toHaveBeenCalledWith(null, expect.any(String));
+    });
   });
 });

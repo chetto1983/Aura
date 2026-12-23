@@ -12,6 +12,7 @@ export function Entry({
   line,
   href,
   clampTitle = false,
+  clampLine = false,
   children,
 }: {
   readonly led: string;
@@ -21,6 +22,8 @@ export function Entry({
   readonly href?: string;
   /** Cuts the title at two lines, for a title whose length nothing bounds to the column. */
   readonly clampTitle?: boolean;
+  /** Cuts the second line at two lines, for one that carries a sender's own words. */
+  readonly clampLine?: boolean;
   readonly children?: ReactNode;
 }) {
   const titleClass = `min-w-0 break-words text-[14px] font-medium text-text${clampTitle ? ' line-clamp-2' : ''}`;
@@ -42,7 +45,13 @@ export function Entry({
             </span>
           )}
         </div>
-        {line === '' ? null : <p className="break-words text-[13px] text-text-muted">{line}</p>}
+        {line === '' ? null : (
+          <p
+            className={`break-words text-[13px] text-text-muted${clampLine ? ' line-clamp-2' : ''}`}
+          >
+            {line}
+          </p>
+        )}
         {children}
       </div>
     </li>

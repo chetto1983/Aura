@@ -13,13 +13,14 @@ import { ApprovalsTab } from './ApprovalsTab';
 import { PanelHead } from './PanelHead';
 import { useActivity } from './useActivity';
 import { usePendingDecisions } from './usePendingDecisions';
+import { WaitingSection } from './WaitingSection';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
-// The side panel's `activity` tenant, read from GET /api/activity, in two tabs: Attività, what
-// Aura will run next and what it ran on its own today and yesterday; Approvazioni, what waits for
-// the person, the standing grants and the cards the person decided. A dot on Approvazioni says
-// something waits.
+// The side panel's `activity` tenant, read from GET /api/activity, in two tabs: Attività, the mail
+// conversations Aura waits on, what it will run next and what it ran on its own today and
+// yesterday; Approvazioni, what waits for the person, the standing grants and the cards the person
+// decided. A dot on Approvazioni says something waits.
 
 type PanelTab = 'activity' | 'approvals';
 
@@ -60,7 +61,7 @@ function RowEntry({ row, clock }: { readonly row: ActivityRow; readonly clock: R
   );
 }
 
-/** The Attività tab: the next tasks, then the runs of today and yesterday. */
+/** The Attività tab: what Aura waits on, the next tasks, then the runs of today and yesterday. */
 function RunsTab({
   data,
   language,
@@ -74,6 +75,7 @@ function RunsTab({
   );
   return (
     <>
+      <WaitingSection timeZone={data.timeZone} />
       <Section heading={t('activity.upcoming')}>
         {data.upcoming.length === 0 ? (
           <p className="text-[13px] text-text-muted">{t('activity.empty')}</p>

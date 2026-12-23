@@ -27,10 +27,11 @@ const (
 	answerSep  = "|"
 )
 
-// answerable is the states each answer may find the row in: those of the notice that offers it.
+// answerable is the states each answer may find the row in: those of the notice that offers it,
+// except that a follow-up can be stopped for as long as it is watched.
 var answerable = map[Action][]State{
 	ActionPrepare:  {StateExpired},
-	ActionDrop:     {StateExpired},
+	ActionDrop:     {StateOpen, StateExpired, StateUndelivered},
 	ActionLater:    {StateExpired},
 	ActionContinue: {StateAnswered, StateUndelivered},
 }

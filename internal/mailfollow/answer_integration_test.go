@@ -27,15 +27,22 @@ func press(s *Store, owner string, id int64, a Action) error {
 
 func TestAnswerTwiceChangesOnce(t *testing.T) {
 	s, owner := storeFor(t)
-	for thread, a := range map[string]Action{"t-1": ActionLater, "t-2": ActionDrop} {
+	// A dropped row takes no answer at all; a postponed one is open again, so it can still be dropped.
+	for thread, c := range map[string]struct {
+		first   Action
+		refused []Action
+	}{
+		"t-1": {ActionLater, []Action{ActionLater, ActionContinue}},
+		"t-2": {ActionDrop, []Action{ActionDrop, ActionLater, ActionContinue}},
+	} {
 		row := expiredRow(t, s, owner, thread)
-		if err := press(s, owner, row.ID, a); err != nil {
-			t.Fatalf("%c: %v", a, err)
+		if err := press(s, owner, row.ID, c.first); err != nil {
+			t.Fatalf("%c: %v", c.first, err)
 		}
 		changed := list(t, s, owner)
-		for _, again := range []Action{a, ActionDrop} {
+		for _, again := range c.refused {
 			if err := press(s, owner, row.ID, again); !errors.Is(err, ErrUnknown) {
-				t.Fatalf("%c after %c: %v", again, a, err)
+				t.Fatalf("%c after %c: %v", again, c.first, err)
 			}
 		}
 		for i, got := range list(t, s, owner) {
@@ -48,19 +55,39 @@ func TestAnswerTwiceChangesOnce(t *testing.T) {
 
 func TestAnswerUnderARaceWinsOnce(t *testing.T) {
 	s, owner := storeFor(t)
-	row := expiredRow(t, s, owner, "t-1")
-	actions := []Action{ActionDrop, ActionLater}
-	won := 0
-	for _, err := range race(8, func(i int) error { return press(s, owner, row.ID, actions[i%2]) }) {
-		switch {
-		case err == nil:
-			won++
-		case !errors.Is(err, ErrUnknown):
+	for thread, a := range map[string]Action{"t-1": ActionDrop, "t-2": ActionLater} {
+		row := expiredRow(t, s, owner, thread)
+		won := 0
+		for _, err := range race(8, func(int) error { return press(s, owner, row.ID, a) }) {
+			switch {
+			case err == nil:
+				won++
+			case !errors.Is(err, ErrUnknown):
+				t.Fatal(err)
+			}
+		}
+		if won != 1 {
+			t.Fatalf("%c: %d presses won", a, won)
+		}
+	}
+}
+
+func TestAnswerDropsEveryWatchedRow(t *testing.T) {
+	s, owner := storeFor(t)
+	open := upsert(t, s, owner, conversation("t-1"))
+	undelivered := upsert(t, s, owner, conversation("t-2"))
+	if !move(t, s, owner, undelivered.ID, StateOpen, StateUndelivered, time.Time{}, time.Time{}) {
+		t.Fatal("open to undelivered")
+	}
+	for _, id := range []int64{open.ID, undelivered.ID} {
+		if err := press(s, owner, id, ActionDrop); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if won != 1 {
-		t.Fatalf("%d presses won", won)
+	for _, got := range list(t, s, owner) {
+		if got.State != StateDropped {
+			t.Fatalf("row %+v", got)
+		}
 	}
 }
 

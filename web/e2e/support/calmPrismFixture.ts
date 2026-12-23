@@ -220,6 +220,7 @@ async function installShellRoutes(page: Page) {
   await page.route('**/api/message-drafts/pending', (route) => json(route, []));
   // A tool row reads the tools' titles.
   await page.route('**/api/approvals/policies/tools', (route) => json(route, []));
+  await page.route('**/api/mail-follows', (route) => json(route, []));
   await page.route('**/api/composer/skills', (route) => json(route, { skills: [] }));
   await page.route('**/api/composer/reasoning-capabilities', (route) =>
     json(route, { levels: ['auto', 'off'], default: 'auto', detected: false }),

@@ -151,6 +151,10 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	if alerts := newMailAlert(chat); alerts != nil {
 		aguiServer.SetMailAlert(alerts)
 	}
+	// The followed mail conversations, with the choices Telegram's buttons offer.
+	if follows := mailFollowAnswers(chat); follows != nil {
+		aguiServer.SetMailFollows(follows)
+	}
 	// What Aura will run next and did on its own, for the Activity panel.
 	if reader, ok := newActivityReader(chat); ok {
 		aguiServer.SetActivityReader(reader)

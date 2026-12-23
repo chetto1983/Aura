@@ -2,13 +2,17 @@ import { useMemo } from 'react';
 import { useApprovals, type Approval } from '../approvals/useApprovals';
 import { usePendingMessageDrafts } from '../approvals/usePendingMessageDrafts';
 import type { MessageDraft } from '../approvals/useThreadMessageDrafts';
+import type { MailFollow } from './followsApi';
+import { useMailFollows } from './useFollows';
 
 // What waits for the person across conversations: the pending approvals and questions, then the
-// message drafts. Neither read carries a time the other shares, so each keeps the server's order.
+// message drafts, then the expired mail follow-ups. No two reads carry a time they share, so the
+// first two keep the server's order and the follow-ups come newest first.
 
 export type PendingDecision =
   | { readonly kind: 'approval'; readonly approval: Approval }
-  | { readonly kind: 'draft'; readonly draft: MessageDraft };
+  | { readonly kind: 'draft'; readonly draft: MessageDraft }
+  | { readonly kind: 'follow'; readonly follow: MailFollow };
 
 export function usePendingDecisions(): {
   readonly items: readonly PendingDecision[];
@@ -17,6 +21,7 @@ export function usePendingDecisions(): {
 } {
   const approvals = useApprovals();
   const drafts = usePendingMessageDrafts();
+  const follows = useMailFollows();
   const items = useMemo<readonly PendingDecision[]>(
     () => [
       ...(approvals.data ?? []).map((approval) => ({ kind: 'approval' as const, approval })),
@@ -24,8 +29,16 @@ export function usePendingDecisions(): {
       ...(drafts.data ?? [])
         .filter((draft) => draft.status === 'pending')
         .map((draft) => ({ kind: 'draft' as const, draft })),
+      ...(follows.data ?? [])
+        .filter((follow) => follow.state === 'expired')
+        .sort((a, b) => b.changed_at.localeCompare(a.changed_at))
+        .map((follow) => ({ kind: 'follow' as const, follow })),
     ],
-    [approvals.data, drafts.data],
+    [approvals.data, drafts.data, follows.data],
   );
-  return { items, count: items.length, isError: approvals.isError || drafts.isError };
+  return {
+    items,
+    count: items.length,
+    isError: approvals.isError || drafts.isError || follows.isError,
+  };
 }

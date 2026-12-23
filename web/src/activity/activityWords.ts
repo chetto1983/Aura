@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import type { ApprovalGrant } from '../approvals/useApprovalGrants';
 import { taskName } from '../governance/taskName';
 import type { ActivityRow } from './activityApi';
+import type { MailFollow } from './followsApi';
 
 export type RowTone = 'ok' | 'failed' | 'attention' | 'neutral';
 
@@ -37,6 +38,19 @@ export function timeOf(
     minute: '2-digit',
     timeZone,
   }).format(instant);
+}
+
+/** An instant's day in the person's zone, "ven 26 dic" or "Fri 26 Dec". */
+export function dayOf(at: string, timeZone: string, language: string): string {
+  const parts = new Intl.DateTimeFormat(language, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone,
+  }).formatToParts(new Date(at));
+  return (['weekday', 'day', 'month'] as const)
+    .map((type) => parts.find((part) => part.type === type)?.value ?? '')
+    .join(' ');
 }
 
 /** The zone and language a row's own time is said in, and the day (YYYY-MM-DD) it is shown under. */
@@ -179,6 +193,10 @@ export function rowLine(row: ActivityRow, t: TFunction, clock?: RowClock): strin
   return [row.lastError ?? '', attempts > 1 ? t('activity.retries', { count: attempts }) : '']
     .filter((part) => part !== '')
     .join(' · ');
+}
+
+export function followSubject(follow: MailFollow, t: TFunction): string {
+  return follow.subject === '' ? t('activity.follow.noSubject') : follow.subject;
 }
 
 /** A standing grant is named by the title of the card that created it, else by its tool. */
