@@ -430,6 +430,9 @@ the operation, including multiplexed verbs. Read retries are bounded; indetermin
 mutations are not blindly repeated. A crash after an external side effect but before
 durable recording remains a disclosed recovery window.
 
+*Since 2026-12-23 an immediate send is an ordinary approval, corrected in its card (§12, 2026-12-24).
+The draft described here remains for scheduled messages.*
+
 An outbound message the operator approved is sent (2026-10-05). A WhatsApp `send_message` or
 a PIM `send_email` on the managed recipe parks as a draft the operator reviews in the chat
 before anything leaves (`58f1b6383`, 2026-09-28). Measured on the lab VM at `93b9ac537`:
@@ -755,7 +758,8 @@ trusted outbound tool the agent drafts the message before the gateway
 confirms the draft, `Decide` allows the send through `decideReviewedMessage`, ahead of the policy
 check (`internal/gateway/decide.go`). The send carried `gateway_verdict: allow` while the deny
 was set. The operator decided that this stands: a drafted message leaves only on their own
-confirmation, which is the stronger statement, so a confirmed draft passes a `deny`. Ledger:
+confirmation, which is the stronger statement, so a confirmed draft passes a `deny` (superseded
+2026-12-23: an immediate send is no longer a draft, so a `deny` stops it). Ledger:
 `docs/superpowers/verification/2026-10-10-lab-vm-wave1-acceptance.md`. Not shown: a second
 model; an outbound tool that is not drafted; whether the cockpit should tell the operator, as
 they confirm, that a deny is set on the tool.
@@ -4514,6 +4518,30 @@ This does not establish:
 Gofer's own menu open, Back leaves Posta instead of closing it. A page reloaded while the server restarts shows
 Cloudflare's 502 for some seconds.
 
+
+**2026-12-24: a message is corrected in its approval card, and an approval is answered in the panel.**
+Measured on the lab VM on 2026-12-23 and 2026-12-24, in the operator's cockpit
+(`docs/superpowers/verification/2026-12-23-edit-before-sending.md`):
+- **What a message is comes from its server.** The tool names its texts in `_meta.message_fields`.
+  Aura keeps no tool or server name for it. The card says "Invia" and "Non inviare", in blue; a call
+  that sends nothing keeps "Approva una volta" and "Rifiuta".
+- **The correction is applied whole or the decision is not taken.** Subject and body changed in the
+  card went out to the letter, and Aura quoted the corrected text. Recipients cannot be edited.
+- **WhatsApp takes the same card.** Its immediate send is an approval like a mail's. The draft with
+  its own review stays for scheduled messages only.
+- **A send whose end is not known is not sent again.** With the network cut, and with a send
+  cancelled half way, Aura said that it did not know, the ledger said `unknown`, and another send to
+  that recipient waited for the person's next message. A send that the server refuses holds nobody.
+- **The panel answers.** A row of "Da decidere" opens on the thread's own card. After the last answer
+  the server starts that conversation's run, also with another conversation open or the page closed.
+- **An outcome written in the chat does not strand an approval.** A reminder's record had landed after
+  two waiting cards: both were approved, nothing ran and nobody was told. Such a record no longer
+  counts as the conversation moving on.
+
+This does not establish:
+- a phone and its keyboard, a group, a file or a voice message on WhatsApp, an HTML body;
+- whether a send that ended unknown reached the recipient: the bridge does not store it;
+- a restart between the last answer and the run: the approved call closes as not run after 30 minutes.
 
 ## 13. MCP integrations
 

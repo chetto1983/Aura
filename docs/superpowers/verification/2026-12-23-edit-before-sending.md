@@ -97,3 +97,20 @@ Spec: `docs/superpowers/specs/2026-12-22-edit-before-sending-design.md`.
 - Declined: one `whatsapp__send_message` and two `mail__send_message`.
 
 **What this does not prove.** Whether the message cut from the network and the cancelled one reached the phone: the bridge does not store a send that ended unknown, so only the phone says. A group, a file or a voice message. An answer from Telegram. A consent stored for a phone number that meets the same person's `@lid` address.
+
+## Task 4: decide from the panel (2026-12-24)
+
+**Build.** `aura:lab-1f74629cf`, with Gofer `0.28.0-aura.9`. Desktop, Italian, dark theme, the operator's signed-in cockpit with Claude in Chrome. Mails went only to the operator's own address.
+
+1. **Two mails waiting in conversation A, conversation B open.** "Da decidere" shows two rows, told apart by their subjects, none open. A row opens in place on the thread's card: values, "Modifica", "Non inviare" and "Invia".
+2. **Corrected in the panel.** Subject and body changed there and saved: both read "Modificato". Opening conversation A shows the same correction in its card.
+3. **Both answered with B open.** The first sent, the second declined. After the first answer nothing ran; after the second, one run started. B did not move. A held Aura's answer: the first mail left with the corrected text, quoted, and the second did not. The mailbox has the corrected text.
+4. **The page closed at once after "Invia".** The run started and ended without a reader, the mail left once, and A held the answer when it was opened again.
+5. **The conversation of the row is the open one.** A deletion approved from the panel: the open thread went on by itself, once.
+6. The panel's history says "Approvata · solo questa volta · Modificato" and "Rifiutata".
+
+**The updater's clean-up, on the same VM.** The disk had filled at 23:14 the evening before and Postgres stopped for four minutes: every tick pulls the moving tags, also while an update waits for consent, and the builds they replace were removed only after an apply (`3067ee937`). The new clean-up, run once by hand from the committed script: untagged images from 15 to 6, free space from 2.4 to 6.8 GB. The images in use were refused by Docker and kept.
+
+**Cards the agent decided.** Approved: two `mail__send_message` to the operator's own address, one `mail__delete_messages` for the two test mails, after reading in the search result what each number was. Declined: one `mail__send_message`.
+
+**What this does not prove.** A phone. A conversation that is busy, or a full registry, when the last answer comes: tests only. A restart between the answer and the run: the accepted call closes as not run after 30 minutes, by design. The clean-up inside a real tick of the timer.
