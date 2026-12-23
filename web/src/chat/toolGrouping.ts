@@ -144,9 +144,10 @@ function replaysInPlace(messages: readonly WorkMessage[]): ReadonlyMap<WorkPart,
         drawnAs.set(asked, BLANK);
         continue;
       }
-      // What the dedup guard answers is a result with no start, so with no name.
+      // Named as it was asked: what the dedup guard answers has no name, and the accepted
+      // arguments come back in another key order.
       const { toolName = '', argsText = '' } = asked;
-      drawnAs.set(asked, (part.toolName ?? '') === '' ? { ...part, toolName, argsText } : part);
+      drawnAs.set(asked, { ...part, toolName, argsText });
       drawnAs.set(part, BLANK);
     }
   }
@@ -156,9 +157,10 @@ function replaysInPlace(messages: readonly WorkMessage[]): ReadonlyMap<WorkPart,
 /** A part whose pause is over, though nothing has said yet how its call ended. */
 function pastPause(part: WorkPart, resumed: boolean): WorkPart {
   if (!awaits(part)) return part;
-  return part.parked === true
-    ? { ...part, awaitingInput: false, status: { type: resumed ? 'running' : 'complete' } }
-    : { ...part, awaitingInput: false, answered: true };
+  if (part.toolName === 'ask_user') return { ...part, awaitingInput: false, answered: true };
+  // An approved call runs next. A withheld message has no record of its answer in the thread.
+  const runs = resumed && part.parked === true;
+  return { ...part, awaitingInput: false, status: { type: runs ? 'running' : 'complete' } };
 }
 
 /** What a message draws under its parts, which also ends a run. */

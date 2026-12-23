@@ -46,7 +46,7 @@ export interface ToolActivityCardProps {
   /** Typed display payload — the expanded body renders the DisplayRouter card. */
   readonly display?: DisplayPayload;
   readonly mcpView?: McpViewDescriptor;
-  /** Where the thread keeps this row open; without it the row keeps it itself. */
+  /** Where the thread keeps this row open. */
   readonly openKey?: string;
 }
 
@@ -99,10 +99,12 @@ export function ToolActivityCard({
 
   // An outcome that is not a success is a visible word; the others are said to AT only.
   const quiet = status === 'running' || status === 'done';
+  const word =
+    running && awaitingInput === true ? t('chat.work.waitingYou') : t(`chat.tool.status.${status}`);
   const tone = status === 'error' ? 'font-medium text-danger' : 'text-text-muted';
   const trailing = (
     <>
-      <span className={quiet ? 'sr-only' : tone}>{t(`chat.tool.status.${status}`)}</span>
+      <span className={quiet ? 'sr-only' : tone}>{word}</span>
       {metaText !== null ? <span data-testid="tool-meta">{metaText}</span> : null}
       {metaText !== null && elapsed !== null ? <span aria-hidden="true">·</span> : null}
       {elapsed !== null ? (

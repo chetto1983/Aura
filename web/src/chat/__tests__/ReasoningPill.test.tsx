@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
+import { fireEvent, render as renderBare, screen } from '@testing-library/react';
 import i18n from '../../i18n/i18n'; // side-effect: initialise i18next so t() resolves keys
 import { ReasoningPill } from '../ReasoningPill';
+import { createWorkOpenStore, WorkOpenContext } from '../workOpen';
 
 // ReasoningPill (compact-chat spec §2.2) — AC-1..AC-5:
 //   AC-1 collapsed by default, CoT hidden;
@@ -9,6 +11,15 @@ import { ReasoningPill } from '../ReasoningPill';
 //   AC-3 streaming shimmer + aria-hidden last-line ticker;
 //   AC-4 expand → aria-expanded, region body, max-h-80 scroll cap, focus stays;
 //   AC-5 zero localStorage traffic (the aura.chat.reasoning.shown pref is retired).
+
+function render(ui: ReactElement) {
+  const store = createWorkOpenStore();
+  return renderBare(ui, {
+    wrapper: ({ children }: { readonly children: ReactNode }) => (
+      <WorkOpenContext value={store}>{children}</WorkOpenContext>
+    ),
+  });
+}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -144,8 +155,8 @@ describe('ReasoningPill (compact-chat §2.2)', () => {
   it('keeps expansion per-part (ephemeral): two pills expand independently', () => {
     render(
       <>
-        <ReasoningPill text="one" durationMs={100} />
-        <ReasoningPill text="two" durationMs={100} />
+        <ReasoningPill openKey="one" text="one" durationMs={100} />
+        <ReasoningPill openKey="two" text="two" durationMs={100} />
       </>,
     );
     const [first, second] = screen.getAllByRole('button');

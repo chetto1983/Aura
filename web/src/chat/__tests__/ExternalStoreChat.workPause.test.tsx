@@ -225,9 +225,9 @@ describe('after a reload while the thread waits', () => {
   });
 
   it.each([
-    ['answered', accept, [() => stream([...say('t', 'Noted.'), FINISHED])]],
-    ['cancelled', () => press('button', 'Cancel run'), []],
-  ])('a question %s leaves nothing waiting', async (_, act_, runs) => {
+    ['answered', accept, [() => stream([...say('t', 'Noted.'), FINISHED])], '2 steps'],
+    ['cancelled', () => press('button', 'Cancel run'), [], '2 steps · 1 not run'],
+  ])('a question %s leaves nothing waiting', async (_, act_, runs, ends) => {
     chat({
       history: round(1, [
         { id: 'a' },
@@ -238,7 +238,7 @@ describe('after a reload while the thread waits', () => {
     });
     await waiting();
     await act_();
-    await becomes('2 steps');
+    await becomes(ends);
   });
 
   it('still waits after a look at another thread', async () => {
@@ -489,7 +489,10 @@ describe('the history read before the answer lands after it', () => {
 it('an answer given while the thread loads: it loads again, after the answer', async () => {
   const old = deferred();
   const user = { id: 'msg-0', role: 'user', content: 'go' };
-  const after = [user, ...round(1, [{ id: 'a' }, { id: 'q', name: 'ask_user' }])];
+  const after = [
+    user,
+    ...round(1, [{ id: 'a' }, { id: 'q', name: 'ask_user', result: { held: true } }]),
+  ];
   const view = chat({
     pending: [question],
     reads: [() => old.promise, () => Promise.resolve(historyResponse(after))],
@@ -510,5 +513,5 @@ it('an answer given while the thread loads: it loads again, after the answer', a
     );
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
-  expect(lineOf()).toBe('2 steps');
+  expect(lineOf()).toBe('2 steps · 1 not run');
 });

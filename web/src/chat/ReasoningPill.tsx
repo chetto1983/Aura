@@ -23,7 +23,7 @@ export interface ReasoningPillProps {
   readonly durationMs?: number | undefined;
   /** True while the parent assistant message is still running. */
   readonly isRunning?: boolean | undefined;
-  /** Where the thread keeps this row open; without it the row keeps it itself. */
+  /** Where the thread keeps this row open. */
   readonly openKey?: string;
 }
 

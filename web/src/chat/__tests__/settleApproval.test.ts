@@ -3,7 +3,7 @@ import type { ThreadMessageLike } from '@assistant-ui/react';
 import type { ResolveAction } from '../../approvals/useApprovals';
 import type { ApprovalResolution } from '../../approvals/useThreadApprovals';
 import { settleApproval, stopRunning } from '../ExternalStoreChat_folds';
-import { asked, call, history, liveRun, round, type Made } from './workHarness';
+import { asked, call, history, liveRun, round, withheld, type Made } from './workHarness';
 
 const resolution = (action: ResolveAction, id = 'b'): ApprovalResolution => ({
   approval: {
@@ -23,7 +23,6 @@ interface Marks {
   readonly awaitingInput?: boolean;
   readonly refused?: boolean;
   readonly held?: boolean;
-  readonly answered?: boolean;
 }
 const marks = (message: ThreadMessageLike | undefined) =>
   ((message?.content ?? []) as readonly Marks[]).map((part) => [
@@ -34,9 +33,7 @@ const marks = (message: ThreadMessageLike | undefined) =>
         ? 'refused'
         : part.held === true
           ? 'held'
-          : part.answered === true
-            ? 'answered'
-            : 'as it was',
+          : 'as it was',
   ]);
 
 const ask: Made = { id: 'q', name: 'ask_user', marks: { awaitingInput: true }, result: null };
@@ -64,16 +61,26 @@ describe('settleApproval', () => {
     expect(marks(settled.at(-1))).toEqual([['b', 'refused']]);
   });
 
-  it('a cancel ends every wait: the approvals never ran, the question had its answer', () => {
-    const messages = history(...round(1, [{ id: 'a' }, asked('b'), asked('c'), ask]));
+  it('a cancel ends every wait, and nothing that waited ran', () => {
+    const messages = history(...round(1, [{ id: 'a' }, asked('b'), withheld('w'), ask]));
     const settled = settleApproval(messages, resolution('cancel')).at(-1);
     expect(marks(settled)).toEqual([
       ['a', 'as it was'],
       ['b', 'held'],
-      ['c', 'held'],
-      ['q', 'answered'],
+      ['w', 'held'],
+      ['q', 'held'],
     ]);
     expect(settled?.status).toEqual({ type: 'incomplete', reason: 'tool-calls' });
+  });
+
+  // Its calls have ids of their own, and the person ended its work, not this reply.
+  it("an answer to a worker's card touches none of the thread's own calls", () => {
+    const messages = history(...round(1, [asked('b')]));
+    for (const action of ['cancel', 'decline'] as const) {
+      const { approval, ...rest } = resolution(action);
+      const worker = { ...rest, approval: { ...approval, source: 'worker-1' } };
+      expect(settleApproval(messages, worker)).toBe(messages);
+    }
   });
 
   it('changes nothing in a thread that is not paused', () => {

@@ -26,7 +26,7 @@ export function BranchPicker() {
         hideWhenSingleBranch
       >
         <BranchPickerPrimitive.Previous
-          onClick={workOpen?.clear}
+          onClick={workOpen.clear}
           aria-label={t('chat.branch.previous')}
           data-required-touch-target
           className="inline-flex h-[44px] min-h-[44px] w-[44px] min-w-[44px] items-center justify-center rounded-[var(--radius-sm)] outline-none hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
@@ -41,7 +41,7 @@ export function BranchPicker() {
         </span>
 
         <BranchPickerPrimitive.Next
-          onClick={workOpen?.clear}
+          onClick={workOpen.clear}
           aria-label={t('chat.branch.next')}
           data-required-touch-target
           className="inline-flex h-[44px] min-h-[44px] w-[44px] min-w-[44px] items-center justify-center rounded-[var(--radius-sm)] outline-none hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"

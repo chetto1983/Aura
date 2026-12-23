@@ -133,6 +133,14 @@ export const asked = (id: string, name = 'mail__send_message'): Made => ({
   marks: { awaitingInput: true, parked: true },
   result: null,
 });
+/** A message whose draft or schedule the person reviews in a card of its own: it waits with no
+ *  record of a parked call (internal/agent/llm_agent_message_draft.go). */
+export const withheld = (id: string): Made => ({
+  id,
+  name: 'whatsapp__send_message',
+  marks: { awaitingInput: true },
+  result: null,
+});
 export const history = (...rounds: readonly Raw[]) =>
   snapshotToThreadMessages({
     type: 'MESSAGES_SNAPSHOT',

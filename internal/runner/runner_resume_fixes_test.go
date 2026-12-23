@@ -140,6 +140,12 @@ func TestCancelBatch_RehydratedHistoryWireValid_CR01(t *testing.T) {
 	if !answered["call-1"] || !answered["call-2"] {
 		t.Fatalf("CR-01 batch: both ask_user calls must be answered on cancel, got %v", answered)
 	}
+	// Nothing the person cancelled ran, so a reload must not show it as completed.
+	for _, turn := range conv.turns[convID] {
+		if turn.Content == cancelledContent && !turn.Held {
+			t.Fatalf("the cancel's answer to %s is not marked as never run", turn.ToolCallID)
+		}
+	}
 }
 
 // TestStop_RehydratedHistoryWireValid_CR01 locks the Stop path: force-stop with an

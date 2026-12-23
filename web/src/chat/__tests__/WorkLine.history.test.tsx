@@ -23,6 +23,7 @@ import {
   start,
   steps,
   think,
+  withheld,
 } from './workHarness';
 import type { Thread } from './WorkThread';
 
@@ -279,6 +280,47 @@ describe('a pause', () => {
     view.show(liveRun(waiting, 'resumed')(...say('t', 'Thanks.'), FINISHED));
     expect(lineText()).toBe('2 steps');
     expect(rows()[1]?.textContent).toContain('Done');
+  });
+
+  it('answered as a withheld message says no outcome until the history does', () => {
+    const waiting = history(...round(1, [{ id: 'a' }, withheld('w')]));
+    const view = setup({ messages: waiting });
+    expect(lineText()).toBe('Paused · waiting for you');
+    const resumed = liveRun(waiting, 'resumed');
+    view.show(resumed({ type: 'TEXT_MESSAGE_START', messageId: 't' }));
+    expect(rows()[1]?.textContent).toContain('No known result');
+    view.show(resumed(...say('t', 'All right.'), FINISHED));
+    expect(lineText()).toBe('2 steps · 1 with no known result');
+  });
+
+  it('says in its row that the call waits', () => {
+    setup({ messages: history(...round(1, [{ id: 'a' }, asked('b')])) });
+    expect(rows()[1]?.textContent).toContain('waiting for you');
+    expect(rows()[1]?.textContent).not.toContain('Running');
+  });
+
+  // The accepted arguments come back in another key order, and the row names the first.
+  it('shows the same words for an approved call before and while it runs', () => {
+    const args = '{"subject":"After reload","body":"proof"}';
+    const waiting = history(
+      ...round(1, [
+        { id: 'a' },
+        {
+          ...asked('b'),
+          marks: { ...asked('b').marks, function: { name: 'mail__send_message', arguments: args } },
+        },
+      ]),
+    );
+    const view = setup({ messages: waiting });
+    expect(rows()[1]?.textContent).toContain('After reload');
+    view.show(
+      liveRun(
+        waiting,
+        'resumed',
+      )(...start('b', 'mail__send_message', 3000, '{"body":"proof","subject":"After reload"}')),
+    );
+    expect(screen.getByTestId('work-current').textContent).toContain('After reload');
+    expect(rows()[1]?.textContent).toContain('After reload');
   });
 
   it('a second pause, for a call with the same id, waits again', () => {

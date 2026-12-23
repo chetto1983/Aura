@@ -6,6 +6,7 @@ import i18n from '../../i18n/i18n';
 import type { DisplayPayload } from '../displays/types';
 import { ToolActivityCard } from '../ToolActivityCard';
 import { toolStatus } from '../toolStatus';
+import { createWorkOpenStore, WorkOpenContext } from '../workOpen';
 
 // ToolActivityCard — compact disclosure row (compact-chat spec §3): AC-6 running
 // rows NEVER auto-expand; AC-7 settled raw rows expand to the Request/Result
@@ -13,15 +14,18 @@ import { toolStatus } from '../toolStatus';
 // AC-11 errors stay collapsed with a visible danger "Error" word. The XSS guard
 // and the elapsed-duration suites are ported from the pre-compact card.
 
-// The row reads the tools' titles, so it needs the query client the cockpit gives it.
+// The row reads the tools' titles and what is open, so it needs what the cockpit gives it.
 function render(ui: ReactElement) {
   // No gc timer: the timer assertions below count the row's own.
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
+  const store = createWorkOpenStore();
   return renderBare(ui, {
     wrapper: ({ children }: { readonly children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      <QueryClientProvider client={client}>
+        <WorkOpenContext value={store}>{children}</WorkOpenContext>
+      </QueryClientProvider>
     ),
   });
 }

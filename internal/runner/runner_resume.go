@@ -246,9 +246,12 @@ func withVisibleReply(pending askuser.Pending, resp ResponseInput, content strin
 
 // injectAnswer appends the RoleTool answer turn directly (NOT through the committer). It
 // serves only the cancel path (cancelPauses): each ask_user tool_call the cancel resolved
-// is answered so the rehydrated history stays wire-valid.
+// is answered so the rehydrated history stays wire-valid. The turn is marked held: nothing that was
+// cancelled ran, and without the mark a reload shows the question, or a withheld message, as done.
 func (r *Runner) injectAnswer(ctx context.Context, pending askuser.Pending, resp ResponseInput) error {
-	if err := r.Conv.AppendTurn(ctx, r.answerTurn(pending, resp)); err != nil {
+	turn := r.answerTurn(pending, resp)
+	turn.Held = true
+	if err := r.Conv.AppendTurn(ctx, turn); err != nil {
 		return fmt.Errorf("inject resume answer: %w", err)
 	}
 	return nil

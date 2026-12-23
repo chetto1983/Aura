@@ -50,7 +50,7 @@ export function createWorkOpenStore(): WorkOpenStore {
   };
 }
 
-export const WorkOpenContext = createContext<WorkOpenStore | null>(null);
+export const WorkOpenContext = createContext(createWorkOpenStore());
 
 /** The store of one thread, emptied when another one is shown. A new chat taking its id keeps it. */
 export function useThreadWorkOpen(threadId: string): WorkOpenStore {
@@ -63,15 +63,9 @@ export function useThreadWorkOpen(threadId: string): WorkOpenStore {
   return store;
 }
 
-/** The thread's store; a row on its own, as in a test, has one to itself. */
-function useStore(): WorkOpenStore {
-  const [own] = useState(createWorkOpenStore);
-  return useContext(WorkOpenContext) ?? own;
-}
-
 /** Whether a row is open, and what a press on it does. */
 export function useWorkOpen(key = ''): [boolean, () => void] {
-  const store = useStore();
+  const store = useContext(WorkOpenContext);
   const open = useSyncExternalStore(store.subscribe, () => store.isOpen(key));
   return [
     open,
@@ -87,7 +81,7 @@ export function useWorkOpen(key = ''): [boolean, () => void] {
  * opens the line to come, or the next step would hide what the person is reading.
  */
 export function useLineOpen(rowKeys: readonly string[], lined: boolean): [boolean, () => void] {
-  const store = useStore();
+  const store = useContext(WorkOpenContext);
   const keys = rowKeys.map((key) => `line:${key}`);
   const open = useSyncExternalStore(store.subscribe, () => keys.some(store.isOpen));
   const rowOpen = useSyncExternalStore(store.subscribe, () => rowKeys.some(store.isOpen));
