@@ -3,7 +3,12 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import i18n from '../../i18n/i18n';
 import { switchableMatchMedia } from '../../test/mediaQuery';
 import { ANIMATE_STORAGE_KEY, setAnimate } from '../../theme/animate';
-import { applyTheme, setThemeChoice, THEME_STORAGE_KEY } from '../../theme/applyTheme';
+import {
+  applyTheme,
+  setThemeChoice,
+  THEME_FOLLOW_KEY,
+  THEME_STORAGE_KEY,
+} from '../../theme/applyTheme';
 import { ThemeSwitcher } from '../../theme/ThemeSwitcher';
 import { AppearancePage } from '../AppearancePage';
 
@@ -52,7 +57,8 @@ describe('AppearancePage', () => {
     const device = draw(false);
     fireEvent.click(radio('Same as the device'));
     expect(radio('Same as the device')).toBeChecked();
-    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('system');
+    expect(localStorage.getItem(THEME_FOLLOW_KEY)).toBe('device');
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
     expect(inForce()).toBe('light');
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Light theme' })).toHaveAttribute(

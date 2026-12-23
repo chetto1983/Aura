@@ -179,7 +179,7 @@ describe('SettingsList', { timeout: 15_000 }, () => {
   it.each([
     ['light', 'Chiaro'],
     ['dark', 'Scuro'],
-    ['system', 'Come il dispositivo'],
+    ['system', 'Automatico'],
   ] as const)('says the colours chosen, %s, as %s, as soon as they are', async (choice, state) => {
     await i18n.changeLanguage('it');
     draw(MEMBER, ANSWERS);

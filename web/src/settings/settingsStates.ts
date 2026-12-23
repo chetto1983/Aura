@@ -35,7 +35,9 @@ function NotificationsState(): ReactNode {
 
 function AppearanceState(): ReactNode {
   const { t } = useTranslation();
-  return t(THEME_CHOICE_LABELS[useThemeChoice()]);
+  const choice = useThemeChoice();
+  // Shorter than the page's "Same as the device": the row's label has the room first.
+  return t(choice === 'system' ? 'settings.appearance.automatic' : THEME_CHOICE_LABELS[choice]);
 }
 
 function ProfileState(): ReactNode {

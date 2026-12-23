@@ -1,6 +1,11 @@
+import tokens from '../../tokens/tokens.json';
 import { DEFAULT_DENSITY, isDensity, type Density } from './density';
 
+// The theme in force, light or dark, always: Posta's page, on the same origin, reads it as that
+// and follows its `storage` event.
 export const THEME_STORAGE_KEY = 'aura.theme';
+/** Holds 'device' while the device's colours are followed, and is absent otherwise. */
+export const THEME_FOLLOW_KEY = 'aura.theme.follow';
 export const DENSITY_STORAGE_KEY = 'aura.density';
 export const THEMES = ['light', 'dark'] as const;
 
@@ -22,10 +27,6 @@ const listeners = new Set<() => void>();
 // A choice storage refused to keep: it lasts until the tab reloads.
 let unkept: ThemeChoice | undefined;
 
-function isThemeChoice(value: string | null): value is ThemeChoice {
-  return value !== null && (THEME_CHOICES as readonly string[]).includes(value);
-}
-
 function read(key: string): string | null {
   try {
     return localStorage.getItem(key);
@@ -41,19 +42,27 @@ export function getDensity(): Density {
 
 export function getThemeChoice(): ThemeChoice {
   if (unkept !== undefined) return unkept;
-  const stored = read(THEME_STORAGE_KEY);
-  return isThemeChoice(stored) ? stored : DEFAULT_THEME;
+  if (read(THEME_FOLLOW_KEY) === 'device') return 'system';
+  return read(THEME_STORAGE_KEY) === 'light' ? 'light' : DEFAULT_THEME;
 }
 
-/** The theme in force. index.html reads the same rule before React is there. */
-export function getTheme(): Theme {
-  const choice = getThemeChoice();
+function themeOf(choice: ThemeChoice): Theme {
   if (choice !== 'system') return choice;
   return window.matchMedia(DEVICE_DARK).matches ? 'dark' : 'light';
 }
 
+/** The theme in force. index.html reads the same rule before React is there. */
+export function getTheme(): Theme {
+  return themeOf(getThemeChoice());
+}
+
 function paint(): void {
-  document.documentElement.setAttribute('data-theme', getTheme());
+  const theme = getTheme();
+  document.documentElement.setAttribute('data-theme', theme);
+  // The browser's own bar.
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', tokens.color[theme].bg);
 }
 
 function announce(): void {
@@ -61,12 +70,20 @@ function announce(): void {
   for (const listener of listeners) listener();
 }
 
+// Run by the tab that sees the device change; the other tabs hear of it, and only paint.
 function followDevice(): void {
-  if (getThemeChoice() === 'system') paint();
+  if (getThemeChoice() !== 'system') return;
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, getTheme());
+  } catch {
+    /* storage unavailable: there is nobody to tell */
+  }
+  paint();
 }
 
 function followOtherTab(event: StorageEvent): void {
-  if (event.key !== THEME_STORAGE_KEY && event.key !== null) return;
+  const ours = [THEME_STORAGE_KEY, THEME_FOLLOW_KEY, null].includes(event.key);
+  if (!ours) return;
   unkept = undefined;
   announce();
 }
@@ -80,6 +97,8 @@ export function subscribeThemeChoice(listener: () => void): () => void {
 
 export function applyTheme(): void {
   paint();
+  // The device may have changed while Aura was closed.
+  followDevice();
   document.documentElement.setAttribute('data-density', getDensity());
   // Both listen for the life of the page: main.tsx calls this once.
   window.matchMedia(DEVICE_DARK).addEventListener('change', followDevice);
@@ -97,7 +116,10 @@ export function setDensity(density: Density): void {
 
 export function setThemeChoice(choice: ThemeChoice): void {
   try {
-    localStorage.setItem(THEME_STORAGE_KEY, choice);
+    // The follow key first: a tab that hears of one write reads both.
+    if (choice === 'system') localStorage.setItem(THEME_FOLLOW_KEY, 'device');
+    else localStorage.removeItem(THEME_FOLLOW_KEY);
+    localStorage.setItem(THEME_STORAGE_KEY, themeOf(choice));
     unkept = undefined;
   } catch {
     unkept = choice;

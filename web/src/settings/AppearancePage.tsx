@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { changeAppLanguage, normalizeLanguage } from '../i18n/i18n';
+import { changeAppLanguage, LANGUAGE_LABEL_KEYS, normalizeLanguage } from '../i18n/i18n';
 import type { AppLanguage } from '../i18n/resources';
 import { setAnimate, useAnimateAura } from '../theme/animate';
 import { setThemeChoice, THEME_CHOICE_LABELS, THEME_CHOICES } from '../theme/applyTheme';
@@ -9,11 +9,7 @@ import { ChoiceRows, SettingsCard, SwitchRow } from './SettingsRows';
 // What Aura looks like in this browser: nothing here is in the person's profile, so every choice
 // applies at once and is kept here.
 
-// Each language under its own name, which both bundles spell the same.
-const LANGUAGES: readonly { readonly value: AppLanguage; readonly labelKey: string }[] = [
-  { value: 'it', labelKey: 'language.italian' },
-  { value: 'en', labelKey: 'language.english' },
-];
+const LANGUAGES: readonly AppLanguage[] = ['it', 'en'];
 
 export function AppearancePage() {
   const { t, i18n } = useTranslation();
@@ -36,7 +32,7 @@ export function AppearancePage() {
         <ChoiceRows
           label={t('settings.appearance.language')}
           value={normalizeLanguage(i18n.resolvedLanguage ?? i18n.language) ?? 'en'}
-          options={LANGUAGES.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))}
+          options={LANGUAGES.map((value) => ({ value, label: t(LANGUAGE_LABEL_KEYS[value]) }))}
           onChange={(language) => void changeAppLanguage(language)}
         />
       </SettingsCard>

@@ -77,7 +77,7 @@ describe('AgentPresence', () => {
     expect(screen.queryByText('Aura', { selector: 'span' })).toBeNull();
   });
 
-  it('stills the disc when Anima Aura is off', () => {
+  it('stills the disc when the animations of Aura are off', () => {
     const { rerender } = render(view({}));
     expect(document.querySelector('.aura-loop video[src]')).not.toBeNull();
     act(() => {

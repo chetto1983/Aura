@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '../../i18n/i18n';
 import { switchableMatchMedia } from '../../test/mediaQuery';
-import { applyTheme, setThemeChoice, THEME_STORAGE_KEY } from '../applyTheme';
+import { applyTheme, setThemeChoice, THEME_FOLLOW_KEY, THEME_STORAGE_KEY } from '../applyTheme';
 import { ThemeSwitcher } from '../ThemeSwitcher';
 
 const button = (name: 'Light theme' | 'Dark theme') => screen.getByRole('button', { name });
@@ -54,7 +54,7 @@ describe('ThemeSwitcher', () => {
   it('shows the theme of the device while it is followed, and leaves it when pressed', async () => {
     const device = switchableMatchMedia(true, '(prefers-color-scheme: dark)');
     vi.stubGlobal('matchMedia', device.matchMedia);
-    localStorage.setItem(THEME_STORAGE_KEY, 'system');
+    localStorage.setItem(THEME_FOLLOW_KEY, 'device');
     applyTheme();
     render(<ThemeSwitcher />);
     await pressed('Dark theme');
@@ -66,6 +66,7 @@ describe('ThemeSwitcher', () => {
     // The button of the theme already shown is a choice too.
     fireEvent.click(button('Light theme'));
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+    expect(localStorage.getItem(THEME_FOLLOW_KEY)).toBeNull();
     act(() => {
       device.set(true);
     });

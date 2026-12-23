@@ -6,6 +6,12 @@ const STORAGE_KEY = 'aura.language';
 
 export const supportedLanguages = ['en', 'it'] as const satisfies readonly AppLanguage[];
 
+/** Each language under its own name, which both bundles spell the same. */
+export const LANGUAGE_LABEL_KEYS: Record<AppLanguage, string> = {
+  en: 'language.english',
+  it: 'language.italian',
+};
+
 export function normalizeLanguage(value: string | null | undefined): AppLanguage | undefined {
   const base = value?.trim().toLowerCase().split('-')[0];
   if (base === 'en' || base === 'it') {

@@ -52,9 +52,14 @@ function RowText({
   readonly hint: string | undefined;
 }) {
   return (
-    <ItemContent>
+    // As wide as the label's longest word at least: the value gives way first.
+    <ItemContent className="min-w-min">
       <ItemTitle id={`${id}-label`}>{label}</ItemTitle>
-      {hint === undefined ? null : <ItemDescription id={`${id}-hint`}>{hint}</ItemDescription>}
+      {hint === undefined ? null : (
+        <ItemDescription id={`${id}-hint`} className="wrap-anywhere">
+          {hint}
+        </ItemDescription>
+      )}
     </ItemContent>
   );
 }

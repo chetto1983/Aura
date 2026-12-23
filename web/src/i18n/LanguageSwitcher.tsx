@@ -1,12 +1,11 @@
 import { useTranslation } from 'react-i18next';
-import { changeAppLanguage, normalizeLanguage, supportedLanguages } from './i18n';
-import type { AppLanguage } from './resources';
+import {
+  changeAppLanguage,
+  LANGUAGE_LABEL_KEYS,
+  normalizeLanguage,
+  supportedLanguages,
+} from './i18n';
 import { Button } from '@/components/ui/button';
-
-const LANGUAGE_LABEL_KEYS: Record<AppLanguage, string> = {
-  en: 'language.english',
-  it: 'language.italian',
-};
 
 export function LanguageSwitcher({ className = '' }: { className?: string }) {
   const { t, i18n } = useTranslation();

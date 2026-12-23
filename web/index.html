@@ -6,8 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F8FAFB" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101214" />
+    <meta name="theme-color" content="#101214" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -17,9 +16,13 @@
         try {
           var r = document.documentElement;
           var theme = localStorage.getItem('aura.theme') || 'dark';
-          if (theme === 'system')
+          if (localStorage.getItem('aura.theme.follow') === 'device')
             theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-          r.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+          theme = theme === 'light' ? 'light' : 'dark';
+          r.setAttribute('data-theme', theme);
+          document
+            .querySelector('meta[name="theme-color"]')
+            .setAttribute('content', theme === 'light' ? '#F8FAFB' : '#101214');
           r.setAttribute('data-density', localStorage.getItem('aura.density') || 'operator');
         } catch (e) {
           document.documentElement.setAttribute('data-theme', 'dark');

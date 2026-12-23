@@ -48,6 +48,23 @@ async function expectNoSidewaysScroll(page: Page, where: string) {
   expect(overflow.inside, where).toEqual([]);
 }
 
+/** No label of the list is broken inside a word: each word is drawn on one line. */
+async function expectWholeWords(listed: Locator) {
+  const broken = await listed.locator('[data-slot=item-title]').evaluateAll((titles) =>
+    titles.flatMap((title) => {
+      const text = title.firstChild;
+      if (text === null) return [];
+      return [...(text.textContent ?? '').matchAll(/\S+/g)].flatMap((word) => {
+        const range = document.createRange();
+        range.setStart(text, word.index);
+        range.setEnd(text, word.index + word[0].length);
+        return range.getClientRects().length > 1 ? [word[0]] : [];
+      });
+    }),
+  );
+  expect(broken).toEqual([]);
+}
+
 test.describe('on a phone', () => {
   test.beforeEach(async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile-chrome', 'the phone’s layout');
@@ -168,7 +185,8 @@ for (const width of [320, 360, 1280]) {
     // The list beside its longest state: a phone goes back to it, a desktop has it there.
     if (width < 768) await page.getByRole('button', { name: 'Indietro', exact: true }).click();
     const listed = page.getByRole('navigation', { name: 'Impostazioni', exact: true });
-    await expect(listed.getByText('Come il dispositivo', { exact: true })).toBeVisible();
+    await expect(listed.getByText('Automatico', { exact: true })).toBeVisible();
+    await expectWholeWords(listed);
     await expectNoSidewaysScroll(page, 'the list');
     if (width < 768) await listed.getByRole('button', { name: 'Aspetto e lingua' }).click();
     await page.getByText('English', { exact: true }).click();
