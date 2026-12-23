@@ -4,7 +4,7 @@ import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import '../i18n/i18n';
+import i18n from '../i18n/i18n';
 import { AppShell } from '../AppShell';
 import { PrepareReminderContext } from '../activity/prepareReminderContext';
 import type { ComposerDraftPrompt } from '../chat/Composer';
@@ -17,20 +17,35 @@ import { mediaQueryList } from '../test/mediaQuery';
 
 const me = vi.hoisted(() => ({
   isAdmin: true,
+  loading: false,
+  answered: new Set<() => void>(),
   governance: vi.fn(),
+  chat: vi.fn(),
+  create: () => Promise.resolve({ ID: 'conv-new' }),
   packPins: undefined as ((text: string) => void) | undefined,
+  confirmDelete: undefined as (() => void) | undefined,
 }));
 
-vi.mock('../admin/useAdmin', () => ({
-  useCapabilities: () => ({ isAdmin: me.isAdmin, isLoading: false }),
-}));
+vi.mock('../admin/useAdmin', async () => {
+  const { useSyncExternalStore } = await import('react');
+  const subscribe = (answer: () => void) => {
+    me.answered.add(answer);
+    return () => me.answered.delete(answer);
+  };
+  return {
+    useCapabilities: () => {
+      const isLoading = useSyncExternalStore(subscribe, () => me.loading);
+      return { isAdmin: me.isAdmin && !isLoading, isLoading };
+    },
+  };
+});
 vi.mock('../onboarding/onboardingApi', () => ({
   fetchOnboardingStatus: () => Promise.resolve({ required: false }),
 }));
 vi.mock('../conversations/useConversations', () => ({
   CONVERSATIONS_KEY: 'conversations',
   useCreateConversation: () => ({
-    mutateAsync: () => Promise.resolve({ ID: 'conv-new' }),
+    mutateAsync: () => me.create(),
     isPending: false,
   }),
 }));
@@ -136,6 +151,16 @@ vi.mock('../conversations/ConversationSidebar', () => ({
       >
         delete open conversation
       </button>
+      <button
+        onClick={() => {
+          // The callback of the click, as the list's mutation holds it until the server answers.
+          me.confirmDelete = () => {
+            onDeleted(activeId);
+          };
+        }}
+      >
+        confirm the deletion
+      </button>
     </>
   ),
 }));
@@ -150,6 +175,7 @@ vi.mock('../chat/ExternalStoreChat', () => ({
     readonly onEnsureThread: () => Promise<string>;
   }) {
     const prepare = useContext(PrepareReminderContext);
+    me.chat();
     return (
       <>
         <output data-testid="chat">{JSON.stringify([threadId, draftPrompt?.text])}</output>
@@ -217,6 +243,9 @@ beforeEach(() => {
   localStorage.clear();
   me.isAdmin = true;
   me.governance.mockClear();
+  me.chat.mockClear();
+  me.loading = false;
+  me.create = () => Promise.resolve({ ID: 'conv-new' });
   window.matchMedia = (query: string) => mediaQueryList(query, false);
   worker = new EventTarget();
   Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: worker });
@@ -334,10 +363,96 @@ describe('AppShell — Back returns to the page before', () => {
     const { router, moves } = cockpit('/c/before');
     await tap('go posta');
     await tap('delete open conversation');
-    expect(moves.at(-1)).toBe('REPLACE /');
+    expect(moves.at(-2)).toBe('REPLACE /');
     expect(router.state.location.state).toEqual({ surface: 'posta' });
     expect(page()).toBe('posta');
   });
+
+  function holdCreation() {
+    let answer: (conv: { ID: string }) => void = () => undefined;
+    me.create = () =>
+      new Promise<{ ID: string }>((resolve) => {
+        answer = resolve;
+      });
+    return () =>
+      act(async () => {
+        answer({ ID: 'conv-new' });
+        await Promise.resolve();
+      });
+  }
+
+  it.each(['posta', 'documents'])(
+    'leaves the person on %s when their new conversation is made after they left the chat',
+    async (other) => {
+      const create = holdCreation();
+      const { router } = cockpit();
+      await tap('send first message');
+      await tap(`go ${other}`);
+      await create();
+      expect(page()).toBe(other);
+      expect(router.state.location.pathname).toBe(
+        other === 'documents' ? '/documents' : '/c/conv-new',
+      );
+    },
+  );
+
+  it('keeps the page chosen while a deletion was on its way to the server', async () => {
+    const { router, moves } = cockpit('/c/before');
+    await tap('confirm the deletion');
+    await tap('go posta');
+    await act(async () => {
+      me.confirmDelete?.();
+      await Promise.resolve();
+    });
+    expect(moves.at(-2)).toBe('REPLACE /');
+    expect(router.state.location.state).toEqual({ surface: 'posta' });
+    expect(page()).toBe('posta');
+  });
+
+  it('leaves Documents alone when the conversation made behind it is deleted', async () => {
+    const create = holdCreation();
+    const { router, moves } = cockpit();
+    await tap('send first message');
+    await tap('go documents');
+    await create();
+    const before = moves.length;
+    await tap('delete open conversation');
+    expect(moves).toHaveLength(before);
+    expect(router.state.location.pathname).toBe('/documents');
+  });
+
+  async function answerCapabilities() {
+    await act(async () => {
+      me.loading = false;
+      me.answered.forEach((answer) => {
+        answer();
+      });
+      await Promise.resolve();
+    });
+  }
+
+  it.each([
+    ['an admin', true, 'governance'],
+    ['a member', false, 'chat'],
+  ])(
+    'shows %s the page’s loading line until it is known who they are',
+    async (_who, isAdmin, ends) => {
+      me.isAdmin = isAdmin;
+      me.loading = true;
+      localStorage.setItem('aura.shell.surface', 'governance');
+      cockpit({ pathname: '/', state: { surface: 'governance' } });
+      expect(await screen.findByText(i18n.t('governance.loading'))).toBeTruthy();
+      expect(me.chat).not.toHaveBeenCalled();
+      expect(me.governance).not.toHaveBeenCalled();
+      expect(localStorage.getItem('aura.shell.surface')).toBe('governance');
+
+      await answerCapabilities();
+      await act(() => Promise.resolve());
+      expect(page()).toBe(ends);
+      expect(me.governance.mock.calls.length > 0).toBe(isAdmin);
+      expect(me.chat.mock.calls.length > 0).toBe(!isAdmin);
+    },
+  );
 
   it.each(['/?settings=mail', '/?onboarding=1'])(
     'cleans %s without adding an entry, under StrictMode too',

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Menu, SquarePen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { RuntimeFooter } from './chat/RuntimeFooter';
 import { ConversationSidebar } from './conversations/ConversationSidebar';
 import { PostaWorkspace } from './mail/PostaWorkspace';
@@ -12,7 +12,7 @@ import { ShellHeader } from './shell/ShellHeader';
 import type { SurfaceIntent } from './shell/modes';
 import { MODES, SURFACE_LOADING, visibleModes } from './shell/modes';
 import { useEdgeSwipe } from './shell/useEdgeSwipe';
-import { isDocumentsAddress, useRoutedSurface, withSurface } from './shell/useRoutedSurface';
+import { isDocumentsAddress, useRoutedSurface } from './shell/useRoutedSurface';
 import { isSettingsSectionId } from './settings/settingsSections';
 import { storeSettingsSection } from './settings/useSettingsSection';
 import { useSurfaceRestore } from './shell/useSurfaceRestore';
@@ -60,17 +60,18 @@ const CHAT_SHELL_PANEL_IDS = ['chat-navigation', 'chat-workspace'];
 export function AppShell() {
   const { t } = useTranslation();
   const { id: routeId } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const historyState: unknown = useLocation().state;
   const [searchParams] = useSearchParams();
   // MUSR-01 (D-03): hide the admin-only surfaces (Governance) from the nav when the signed-in
   // identity lacks identity.create. The filtering is cosmetic — the routes are gated
   // server-side by RequireCapability — but keeps a non-admin session from ever landing on a
   // control it cannot use. A non-admin asking for an admin-only page, from storage or from the
-  // history, is shown the chat (fail-closed while loading).
+  // history, is shown the chat; until the capabilities are read, the page's own loading line.
   const { isAdmin, isLoading: capabilitiesLoading, contextWindow } = useCapabilities();
   const liveModes = visibleModes(MODES, isAdmin);
-  const { surface, setSurface } = useRoutedSurface(liveModes, capabilitiesLoading);
+  const { surface, unjudged, setSurface, showAddress } = useRoutedSurface(
+    liveModes,
+    capabilitiesLoading,
+  );
   const showConversationNavigation = surface === 'chat';
   const createConversation = useCreateConversation();
   const [selectedId, setSelectedId] = useState(routeId ?? '');
@@ -205,11 +206,9 @@ export function AppShell() {
     if (activeThreadId.length > 0) return activeThreadId;
     const conv = await createConversation.mutateAsync();
     setSelectedId(conv.ID);
-    void navigate(`/c/${encodeURIComponent(conv.ID)}`, {
-      state: withSurface(historyState, 'chat'),
-    });
+    showAddress(`/c/${encodeURIComponent(conv.ID)}`);
     return conv.ID;
-  }, [activeThreadId, createConversation, historyState, navigate]);
+  }, [activeThreadId, createConversation, showAddress]);
 
   // Operator report: deleting the ACTIVE conversation left the main pane bound
   // to the dead threadId (messages + composer still live; the next send hit
@@ -224,9 +223,9 @@ export function AppShell() {
       if (id !== selectedIdRef.current) return;
       setSelectedId('');
       resetUsage();
-      setSurface(surface, '/', { replace: true });
+      showAddress('/', { replace: true });
     },
-    [resetUsage, setSurface, surface],
+    [resetUsage, showAddress],
   );
 
   const openCreateIdentity = useCallback(() => {
@@ -353,20 +352,22 @@ export function AppShell() {
   // open draft) when Chat swaps the rest of the main around it.
   const posta = <PostaWorkspace active={surface === 'posta'} />;
 
+  const loadingLine = (
+    <div role="status" className="grid h-full place-items-center text-sm text-text-muted">
+      {t(SURFACE_LOADING[surface])}
+    </div>
+  );
+
   const workspace = (
     <section
       aria-label={t(surface === 'documents' ? 'documents.title' : 'shell.chatRegion')}
       className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-bg"
     >
       <div className="min-h-0 flex-1 overflow-hidden">
-        <Suspense
-          fallback={
-            <div role="status" className="grid h-full place-items-center text-sm text-text-muted">
-              {t(SURFACE_LOADING[surface])}
-            </div>
-          }
-        >
-          {surface === 'studio' ? (
+        <Suspense fallback={loadingLine}>
+          {unjudged ? (
+            loadingLine
+          ) : surface === 'studio' ? (
             <StudioWorkspace />
           ) : surface === 'graph' ? (
             <GraphExplorer />

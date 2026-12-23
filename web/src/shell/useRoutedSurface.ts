@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { MODES, type SurfaceIntent } from './modes';
 
@@ -34,14 +34,15 @@ function stateKeys(state: unknown): { readonly surface?: unknown } {
 }
 
 /** The history state of an entry that shows `surface`, with whatever else the entry held. */
-export function withSurface(state: unknown, surface: SurfaceIntent) {
+function withSurface(state: unknown, surface: SurfaceIntent) {
   return { ...stateKeys(state), surface };
 }
 
 /**
  * The cockpit's page. Documents has addresses; every other page is named in the history entry, so
  * Back and Forward move between pages while the address stays. `modes` is what this identity may
- * see, and `loading` says that it is not known yet.
+ * see; while `loading` says that is not known yet, a page outside them is `unjudged`: named, for
+ * the shell to show as loading, and not to be mounted.
  */
 export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES, loading = false) {
   const location = useLocation();
@@ -50,14 +51,19 @@ export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES, loadin
   const inDocuments = isDocumentsAddress(location.pathname);
   const stated = inDocuments ? undefined : knownSurface(stateKeys(location.state).surface);
 
-  // For an entry that names no page: the last one an entry named or a person asked for.
-  const [memory, setMemory] = useState(() => ({ stated, page: storedSurface() }));
+  // For an entry that names no page: the last one an entry named or a person asked for. A cockpit
+  // opened on a conversation's address (a tapped notification, a link) starts on the chat.
+  const [memory, setMemory] = useState(() => ({
+    stated,
+    page: location.pathname.startsWith('/c/') ? 'chat' : storedSurface(),
+  }));
   if (stated !== memory.stated) setMemory({ stated, page: stated ?? memory.page });
 
   const asked = stated ?? memory.page;
   // A blocked router transition must leave the document (and its dirty editor) mounted.
   const wanted = inDocuments ? 'documents' : asked === 'documents' ? 'chat' : asked;
-  const surface: SurfaceIntent = modes.includes(wanted) ? wanted : 'chat';
+  const unjudged = loading && !modes.includes(wanted);
+  const surface: SurfaceIntent = unjudged || modes.includes(wanted) ? wanted : 'chat';
 
   const restoring = useRef(
     location.pathname === '/' && stated === undefined && memory.page === 'documents',
@@ -93,7 +99,8 @@ export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES, loadin
       if (page === surface && to === address) return;
       const replace = options?.replace ?? false;
       // The router renders in a transition by default, which holds the old page until the new
-      // one's code arrives: a second tap would then be judged against the page before.
+      // one's code arrives: a second tap would then be judged against the page before. Callers
+      // inside effects always pass `replace`, because React cannot flush inside an effect.
       void navigate(to, {
         replace,
         flushSync: !replace,
@@ -103,5 +110,18 @@ export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES, loadin
     [address, inDocuments, location.state, modes, navigate, surface],
   );
 
-  return { surface, setSurface };
+  const onDocuments = useRef(inDocuments);
+  useLayoutEffect(() => {
+    onDocuments.current = inDocuments;
+  }, [inDocuments]);
+  // For an address that changes once a request answers, when the person may be elsewhere: the
+  // entry names no page, so the one shown by then is stamped on it. Documents keeps its address.
+  const showAddress = useCallback(
+    (path: string, options?: { readonly replace?: boolean }) => {
+      if (!onDocuments.current) void navigate(path, options);
+    },
+    [navigate],
+  );
+
+  return { surface, unjudged, setSurface, showAddress };
 }

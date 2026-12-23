@@ -311,3 +311,22 @@ it('keeps the document as the stored page while a dirty document refuses to be l
   expect(screen.getByLabelText('Document draft')).toBeTruthy();
   expect(localStorage.getItem('aura.shell.surface')).toBe('documents');
 });
+
+it.each([
+  ['a cold open of a conversation', '/c/abc', 'chat'],
+  ['a reload of a conversation', { pathname: '/c/abc', state: { surface: 'posta' } }, 'posta'],
+  ['a cold open of the home address', '/', 'posta'],
+])('takes %s for the right page', async (_case, entry, page) => {
+  localStorage.setItem('aura.shell.surface', 'posta');
+  cockpit([entry]);
+  await act(() => Promise.resolve());
+  expect(shown()).toBe(page);
+});
+
+it('keeps the live page on a later conversation entry that names none', async () => {
+  const { router } = cockpit(['/c/abc']);
+  await tap('posta');
+  await act(() => router.navigate('/c/def'));
+  expect(shown()).toBe('posta');
+  expect(screen.getByTestId('state').textContent).toBe('{"surface":"posta"}');
+});
