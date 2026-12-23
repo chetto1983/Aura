@@ -23,7 +23,7 @@ const (
 	// ledger (a second copy that can drift) or the provider's own lagged counter
 	// (M-07: 30-40s stale, actively misleading at exactly this moment).
 	creditExhaustedCode = "credit_exhausted"
-	creditExhaustedHint = "Ask an administrator to add credit under Settings → Identities" // #nosec G101 -- UI copy, not credential material.
+	creditExhaustedHint = "Ask an administrator to add credit under Settings → People" // #nosec G101 -- UI copy, not credential material.
 )
 
 type llmNotConfiguredClient struct{}
@@ -80,7 +80,7 @@ func (creditExhaustedClient) Stream(context.Context, llm.Request) (<-chan llm.Ch
 
 func (creditExhaustedError) Error() string {
 	return marshalRefusalPayload(creditExhaustedCode, creditExhaustedHint,
-		`{"error":"credit_exhausted","hint":"Ask an administrator to add credit under Settings -> Identities"}`)
+		`{"error":"credit_exhausted","hint":"Ask an administrator to add credit under Settings -> People"}`)
 }
 
 // marshalRefusalPayload is the one place both refusal sentinels build their

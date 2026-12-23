@@ -253,7 +253,7 @@ func TestARunningAlertWhoseRouteCannotBeReadStaysOn(t *testing.T) {
 // m4: the agent is told where the alerts' control is, so it can tell the person.
 func TestTheTaskToolNamesTheSwitchOfTheMailAlerts(t *testing.T) {
 	err := unstoppable("t1", cron.KindMailAlert, "paused")
-	if !strings.Contains(err.Error(), "cannot be paused") || !strings.Contains(err.Error(), "Impostazioni → Posta e calendario") {
+	if !strings.Contains(err.Error(), "cannot be paused") || !strings.Contains(err.Error(), "Impostazioni → Notifiche") {
 		t.Fatalf("err = %v", err)
 	}
 	if got := unstoppable("t2", cron.KindBackupPostgres, "cancelled").Error(); got != "task t2 is a backup_postgres task, which cannot be cancelled" {
