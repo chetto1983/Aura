@@ -265,6 +265,10 @@ export async function installCalmPrismFixture(
     json(route, empty ? { type: 'MESSAGES_SNAPSHOT', messages: [] } : fixtureSnapshot()),
   );
   await page.route('**/api/conversations/*/rot-events', (route) => json(route, []));
+  // Asked for after a new chat's first run; unmocked, the real daemon's 401 leads to /login.
+  await page.route('**/api/conversations/*/title', (route) =>
+    json(route, { title: 'Calm Prism review' }),
+  );
   await stubNoCompaction(page);
   await page.route(/\/api\/assets\?thread_id=/, (route) =>
     json(route, empty ? [] : fixtureAssets()),
