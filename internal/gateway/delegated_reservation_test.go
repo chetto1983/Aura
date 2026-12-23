@@ -243,14 +243,14 @@ func TestFinishCallRecordsAFailedDelegatedCall(t *testing.T) {
 	}
 }
 
-func TestFinishCallRecordsCancellationMetadataAsALedgerError(t *testing.T) {
+func TestFinishCallRecordsAStoppedCallAsCanceled(t *testing.T) {
 	t.Parallel()
 	ledger := &fakeStore{}
 	meta := tools.ToolResultMeta{"cancelled": true}
 	New(config.ProfileSingleUserHardened, ledger).FinishCall(readOnlyCallContext(true), tools.ToolResult{Meta: &meta}, nil)
 	ends := endRows(ledger.calls())
-	if len(ends) != 1 || ends[0].Status != "error" || ends[0].Error != "context canceled" {
-		t.Fatalf("ends = %+v, want a canceled tool result represented by the ledger's accepted error status", ends)
+	if len(ends) != 1 || ends[0].Status != toolinvocations.StatusCanceled || ends[0].Error != "" {
+		t.Fatalf("ends = %+v, want the stopped call as the Runner records it", ends)
 	}
 }
 

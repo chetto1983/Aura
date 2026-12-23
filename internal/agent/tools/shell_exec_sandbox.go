@@ -141,7 +141,7 @@ func (s *ShellExec) executeInBox(ctx context.Context, h usersandbox.BoxHandle, c
 	}
 	meta := ToolResultMeta{"cwd": finalCwd, "timed_out": timedOut}
 	if cancelled {
-		meta["cancelled"] = true
+		meta[MetaCancelled] = true
 	}
 	if ecPtr != nil {
 		meta["exit_code"] = *ecPtr

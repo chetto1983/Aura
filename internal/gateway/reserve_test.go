@@ -152,6 +152,20 @@ func TestReserveDeniesAnUnaccountedPriorDispatch(t *testing.T) {
 	}
 }
 
+// A prior dispatch stopped while it ran may have acted: like one with no end at all, it is neither
+// replayed as a success nor run again.
+func TestReserveDeniesACanceledPriorDispatch(t *testing.T) {
+	g := New(config.ProfileSingleUserHardened, &fakeStore{notAcquired: true, replayEnd: &toolinvocations.Event{
+		Status: toolinvocations.StatusCanceled, ResultPreview: "[command cancelled]"}})
+	v := g.reserve(context.Background(), gatedSpec(), nil, testKey(), scoring.Normal, "", "", "")
+	if v.Decision != Deny || v.Replay != nil {
+		t.Fatalf("verdict = %+v, want a denial with no replay", v)
+	}
+	if !strings.Contains(v.Reason, "stopped") || !strings.Contains(v.Reason, "not re-run") {
+		t.Errorf("reason = %q, want it to say the call was stopped and not re-run", v.Reason)
+	}
+}
+
 // The defensive branch of replayResult is unreachable through reserve, but if a future caller
 // reintroduces it the wording must not imply the effect happened. It must also NOT gain the
 // replayed marker (D-10 probe edge, empty case): this is not a replay of a result, and

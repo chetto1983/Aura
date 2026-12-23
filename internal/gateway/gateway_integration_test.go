@@ -168,7 +168,7 @@ func startRowCount(t *testing.T, pool *pgxpool.Pool, key ReservationKey) int {
 
 // insertEnd records a terminal end fact for the triple (simulating the async observer that
 // writes the real outcome after Execute), so a subsequent Reserve can replay it.
-func insertEnd(t *testing.T, store *toolinvocations.Store, key ReservationKey, preview, sidecar string) {
+func insertEnd(t *testing.T, store *toolinvocations.Store, key ReservationKey, status, preview, sidecar string) {
 	t.Helper()
 	if err := store.Insert(ownerCtx(), toolinvocations.Event{
 		ConversationID:    key.ConversationID,
@@ -180,7 +180,7 @@ func insertEnd(t *testing.T, store *toolinvocations.Store, key ReservationKey, p
 		StartedAt:         time.Now().UTC(),
 		EndedAt:           time.Now().UTC(),
 		DurationMS:        3,
-		Status:            "ok",
+		Status:            status,
 		ResultPreview:     preview,
 		PreviewBytes:      len(preview),
 		ResultBytes:       len(preview),
@@ -289,7 +289,7 @@ func TestIdempotentReplay(t *testing.T) {
 		t.Fatalf("Execute count after first dispatch = %d, want 1", spy.count)
 	}
 	// The async observer records the real end fact.
-	insertEnd(t, store, key, "first-output", "")
+	insertEnd(t, store, key, toolinvocations.StatusOK, "first-output", "")
 
 	// Second dispatch, SAME key: rows==0 → replay, Execute NOT called again.
 	res, v, err := gatedExec(ownerCtx(), g, spy, skillRestoreArgs, key)
@@ -308,6 +308,25 @@ func TestIdempotentReplay(t *testing.T) {
 	}
 }
 
+// A stopped call's end row reaches the real ledger, and the same key dispatched again is refused:
+// the command may have acted, so its cut output is no success to replay.
+func TestCanceledCallIsNeitherReplayedNorRunAgain(t *testing.T) {
+	pool := migratedPool(t)
+	store := toolinvocations.New(pool)
+	g := New(config.ProfileSingleUserHardened, store)
+	key := newKey(seedConversation(t, pool), "call-canceled-1")
+	spy := &spyTool{spec: tools.Spec{Name: "skill_manage", Mutating: true}, result: tools.ToolResult{Preview: "[command cancelled]"}}
+	if _, v, err := gatedExec(ownerCtx(), g, spy, skillRestoreArgs, key); err != nil || v.Decision != Allow {
+		t.Fatalf("first dispatch = (%+v, %v), want allow", v, err)
+	}
+	insertEnd(t, store, key, toolinvocations.StatusCanceled, "[command cancelled]", "")
+
+	_, v, _ := gatedExec(ownerCtx(), g, spy, skillRestoreArgs, key)
+	if v.Decision != Deny || v.Replay != nil || spy.count != 1 {
+		t.Fatalf("second dispatch = %+v after %d executions, want a denial after 1", v, spy.count)
+	}
+}
+
 // TestReplayMissingSidecar proves Pitfall 6: a recorded end whose sidecar is gone replays
 // the preview plus a `result expired` marker, with no error and no dangling FullPath.
 func TestReplayMissingSidecar(t *testing.T) {
@@ -323,7 +342,7 @@ func TestReplayMissingSidecar(t *testing.T) {
 	if _, _, err := gatedExec(ownerCtx(), g, spy, skillRestoreArgs, key); err != nil {
 		t.Fatalf("first dispatch: %v", err)
 	}
-	insertEnd(t, store, key, "partial preview", "/nonexistent/definitely-gc-ed.result")
+	insertEnd(t, store, key, toolinvocations.StatusOK, "partial preview", "/nonexistent/definitely-gc-ed.result")
 
 	res, v, err := gatedExec(ownerCtx(), g, spy, skillRestoreArgs, key)
 	if err != nil {
@@ -379,7 +398,7 @@ func TestAcceptedParkedCallReservesOnce(t *testing.T) {
 	}
 
 	// The async observer records the real end fact for the executed call.
-	insertEnd(t, store, key, "swarm-launched", "")
+	insertEnd(t, store, key, toolinvocations.StatusOK, "swarm-launched", "")
 
 	// (2) A retry of the SAME triple replays: rows==0 → Verdict.Replay, Execute NOT called again.
 	res, rv, rerr := gatedExec(ctx, g, spy, skillDeleteArgs, key)

@@ -187,6 +187,11 @@ type ToolResult struct {
 	NotRun bool
 }
 
+// Cancelled reports a call stopped while it ran (MetaCancelled).
+func (r ToolResult) Cancelled() bool {
+	return r.Meta != nil && (*r.Meta)[MetaCancelled] == true
+}
+
 // ToolResultMeta carries tool-specific structured fields for audit. It is behind
 // a pointer so the zero ToolResult remains comparable in existing tests.
 type ToolResultMeta map[string]any

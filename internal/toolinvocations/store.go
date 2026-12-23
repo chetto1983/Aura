@@ -20,6 +20,14 @@ const (
 	EventEnd   = "end"
 )
 
+// The end fact's status: every word the code writes, and the only ones migration 0194's CHECK takes.
+const (
+	StatusOK    = "ok"
+	StatusError = "error"
+	// StatusCanceled is a call stopped while it ran: it may have acted, so it is neither of the others.
+	StatusCanceled = "canceled"
+)
+
 // Event is one append-only fact in aura.tool_invocations. Start and end events
 // are correlated by ConversationID + RequestID + ToolCallID.
 type Event struct {

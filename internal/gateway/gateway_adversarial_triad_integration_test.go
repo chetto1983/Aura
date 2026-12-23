@@ -71,7 +71,7 @@ func TestSameToolCallIDRetryReplaysViaLayerA(t *testing.T) {
 	if spy.count != 1 {
 		t.Fatalf("Execute count after first dispatch = %d, want 1", spy.count)
 	}
-	insertEnd(t, store, key, "first-attempt-output", "")
+	insertEnd(t, store, key, toolinvocations.StatusOK, "first-attempt-output", "")
 
 	res2, v2, err2 := gatedExec(ownerCtx(), g, spy, skillRestoreArgs, key)
 	if err2 != nil {
@@ -143,7 +143,7 @@ func TestSchedulerReclaimExecutesExactlyOnceAcrossTurns(t *testing.T) {
 	if spy.count != 1 || res1.Preview != "reminder-delivered" {
 		t.Fatalf("turn 1: Execute count = %d preview = %q, want 1/reminder-delivered", spy.count, res1.Preview)
 	}
-	insertEnd(t, store, turn1Reservation, "reminder-delivered", "")
+	insertEnd(t, store, turn1Reservation, toolinvocations.StatusOK, "reminder-delivered", "")
 
 	// Turn 2: the reclaim. A FRESH RequestID and tool_call_id — a genuinely new turn —
 	// but the SAME derived child key.
@@ -206,14 +206,14 @@ func TestLaterRoundReissueWithIdenticalArgumentsExecutesTwice(t *testing.T) {
 	if err1 != nil || v1.Decision != Allow || v1.Replay != nil {
 		t.Fatalf("round 1 = (%+v, %v), want allow with no replay", v1, err1)
 	}
-	insertEnd(t, store, firstReservation, "later-round-output", "")
+	insertEnd(t, store, firstReservation, toolinvocations.StatusOK, "later-round-output", "")
 
 	secondReservation := ReservationKey{ConversationID: convID, RequestID: requestID, ToolCallID: "call-later-round-2"}
 	_, v2, err2 := gatedExecWithOperationLifecycle(operationCtx(t, round2Key, spec, args), g, spy, args, secondReservation)
 	if err2 != nil || v2.Decision != Allow || v2.Replay != nil {
 		t.Fatalf("round 2 = (%+v, %v), want allow with no replay (a FRESH execution)", v2, err2)
 	}
-	insertEnd(t, store, secondReservation, "later-round-output", "")
+	insertEnd(t, store, secondReservation, toolinvocations.StatusOK, "later-round-output", "")
 
 	if spy.count != 2 {
 		t.Fatalf("Execute count across both rounds = %d, want 2", spy.count)

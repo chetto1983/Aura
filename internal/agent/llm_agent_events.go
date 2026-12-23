@@ -11,6 +11,7 @@ import (
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/reasoningtrace"
+	"github.com/chetto1983/aura/internal/toolinvocations"
 )
 
 const redactedReasoningDelta = "[reasoning redacted]"
@@ -124,16 +125,16 @@ func (a *LlmAgent) toolResultEvent(ic InvocationContext, spanID [8]byte, run too
 	startedAt := run.StartedAt.UTC()
 	endedAt := run.EndedAt.UTC()
 	resultMeta := toolResultMetaMap(run.Result.Meta)
-	status, errText := "ok", run.Err
-	if resultMeta["cancelled"] == true {
-		status = "canceled"
+	status, errText := toolinvocations.StatusOK, run.Err
+	if run.Result.Cancelled() {
+		status = toolinvocations.StatusCanceled
 	}
 	// A failure handed to the model inline is still a failure to the ledger.
 	if inline, ok := resultMeta[tools.MetaToolError].(string); ok && errText == "" {
 		errText = inline
 	}
 	if errText != "" {
-		status = "error"
+		status = toolinvocations.StatusError
 	}
 	if _, trusted := resultMeta["aura_display_source"]; trusted {
 		stampDisplayPreviewDigest(resultMeta, run.Preview)

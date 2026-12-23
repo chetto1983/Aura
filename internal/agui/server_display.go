@@ -223,9 +223,9 @@ func callOutcomes(hist []llm.Message, conversationID string, facts []toolinvocat
 		}
 		ends[fact.ToolCallID]++
 		switch fact.Status {
-		case "error":
+		case toolinvocations.StatusError:
 			out[fact.ToolCallID] = callOutcome{failed: true, refused: fact.Meta["gateway_verdict"] == string(gateway.Deny)}
-		case "canceled":
+		case toolinvocations.StatusCanceled:
 			out[fact.ToolCallID] = callOutcome{failed: true, unknown: true}
 		}
 	}

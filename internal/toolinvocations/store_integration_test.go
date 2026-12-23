@@ -180,6 +180,34 @@ func TestLedgerRoundTrip(t *testing.T) {
 	}
 }
 
+// A Stop ends its call as "canceled". Until migration 0194 the CHECK refused that word and the
+// runner logged the failed insert, so every stopped call was left a start with no end (lab VM,
+// 2026-12-23).
+func TestLedgerTakesEveryStatusTheCodeWrites(t *testing.T) {
+	pool := migratedPool(t)
+	store := New(pool)
+	ctx := context.Background()
+	convID := seedConversation(t, pool)
+	requestID := uuid.Must(uuid.NewV7()).String()
+	end := func(status string) Event {
+		return Event{ConversationID: convID, RequestID: requestID, ToolCallID: "call-" + status,
+			ToolName: "shell_exec", Event: EventEnd, EndedAt: time.Now().UTC(), Status: status}
+	}
+	for _, status := range []string{StatusOK, StatusError, StatusCanceled} {
+		if err := store.Insert(ctx, end(status)); err != nil {
+			t.Errorf("end row with status %q: %v", status, err)
+			continue
+		}
+		got, err := store.GetEnd(ctx, convID, requestID, "call-"+status)
+		if err != nil || got == nil || got.Status != status {
+			t.Errorf("read back status %q: %+v, %v", status, got, err)
+		}
+	}
+	if err := store.Insert(ctx, end("stopped")); err == nil {
+		t.Error("a status the code does not name was accepted")
+	}
+}
+
 // TestLedgerAppendOnly proves the migration 0011 tamper-evidence: aura_app may
 // INSERT and SELECT but UPDATE/DELETE/TRUNCATE are rejected (trigger raises
 // insufficient_privilege OR the role lacks the grant), so the forensic ground truth

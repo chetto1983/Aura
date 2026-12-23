@@ -40,6 +40,8 @@ const (
 	// to (web_search/web_fetch's {error,…} object). The model reads the preview; the
 	// audit ledger reads this, so the failure is not recorded as status=ok.
 	MetaToolError = "tool_error"
+	// MetaCancelled marks a call stopped while it ran: its output is cut and it may have acted.
+	MetaCancelled = "cancelled"
 )
 
 // AcceptedFactEvidence is the closed structured projection of one successful

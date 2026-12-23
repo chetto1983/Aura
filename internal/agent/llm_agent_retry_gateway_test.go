@@ -382,31 +382,61 @@ func TestExecToolDerivesStableChildFromHTTPMutation(t *testing.T) {
 	}
 }
 
-func TestExecToolCompletionFailureMarksOperationIndeterminate(t *testing.T) {
-	t.Parallel()
+// canceledTool returns what shell_exec does when the turn is stopped under it.
+type canceledTool struct{ spyMutatingTool }
 
-	registry := &replayingOperationRegistry{completeErr: errors.New("completion write failed")}
+func (c *canceledTool) Execute(context.Context, json.RawMessage) (tools.ToolResult, error) {
+	c.count++
+	return tools.ToolResult{Preview: "[command cancelled]", Meta: &tools.ToolResultMeta{tools.MetaCancelled: true}}, nil
+}
+
+// A stopped call may have acted: a retry of the same operation must not read its cut output as the
+// recorded success.
+func TestExecToolCanceledCallMarksOperationIndeterminate(t *testing.T) {
+	t.Parallel()
+	registry := &replayingOperationRegistry{}
+	a, ctx := operationAgent(t, registry, "canceled-operation")
+	spy := &canceledTool{spyMutatingTool{name: "skill_manage"}}
+	res, err := a.execTool(ctx, spy, true, restoreCalc)
+	if err != nil || res.Preview != "[command cancelled]" {
+		t.Fatalf("result = %+v, %v; want the cut output, for the model to read", res, err)
+	}
+	if registry.completed != nil || registry.marked != 1 {
+		t.Fatalf("completed = %+v, marked = %d; want an indeterminate operation", registry.completed, registry.marked)
+	}
+}
+
+var restoreCalc = json.RawMessage(`{"action":"restore","name":"calc"}`)
+
+// operationAgent is an agent over registry, with the context of one skill_manage restore.
+func operationAgent(t *testing.T, registry *replayingOperationRegistry, key string) (*LlmAgent, context.Context) {
+	t.Helper()
 	gw := gateway.New(config.ProfileSingleUserHardened, &fakeReserveStore{})
 	gw.SetOperationRegistry(registry)
-	a := &LlmAgent{gateway: gw, ledgerConvID: "11111111-1111-1111-1111-111111111111"}
-	spy := &spyMutatingTool{name: "skill_manage"}
-	args := json.RawMessage(`{"action":"restore","name":"calc"}`)
-	fingerprint, err := tools.OperationFingerprint(spy.Spec(), args)
+	fingerprint, err := tools.OperationFingerprint((&spyMutatingTool{name: "skill_manage"}).Spec(), restoreCalc)
 	if err != nil {
 		t.Fatal(err)
 	}
-	op := idempotency.Operation{
-		Key:         idempotency.OperationKey{IdentityID: identityctx.LocalOperatorIdentity, Scope: idempotency.ScopeAgentTool, Key: "ambiguous-operation"},
+	ctx, err := idempotency.WithOperation(identityctx.WithIdentityID(context.Background(), identityctx.LocalOperatorIdentity), idempotency.Operation{
+		Key:         idempotency.OperationKey{IdentityID: identityctx.LocalOperatorIdentity, Scope: idempotency.ScopeAgentTool, Key: key},
 		Fingerprint: fingerprint,
-	}
-	ctx, err := idempotency.WithOperation(identityctx.WithIdentityID(context.Background(), identityctx.LocalOperatorIdentity), op)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx = tools.WithRequestID(ctx, "22222222-2222-2222-2222-222222222222")
-	ctx = tools.WithToolCallContext(ctx, "session-1", "call-1", t.TempDir(), 4096)
+	return &LlmAgent{gateway: gw, ledgerConvID: "11111111-1111-1111-1111-111111111111"},
+		tools.WithToolCallContext(ctx, "session-1", "call-1", t.TempDir(), 4096)
+}
 
-	_, err = a.execTool(ctx, spy, true, args)
+func TestExecToolCompletionFailureMarksOperationIndeterminate(t *testing.T) {
+	t.Parallel()
+
+	registry := &replayingOperationRegistry{completeErr: errors.New("completion write failed")}
+	a, ctx := operationAgent(t, registry, "ambiguous-operation")
+	spy := &spyMutatingTool{name: "skill_manage"}
+
+	_, err := a.execTool(ctx, spy, true, restoreCalc)
 	if err == nil || !strings.Contains(err.Error(), "completion write failed") {
 		t.Fatalf("error = %v, want completion failure", err)
 	}

@@ -123,7 +123,7 @@ func TestReconcileAppendsIndeterminateEnd(t *testing.T) {
 		t.Errorf("event = %q, want %q", e.Event, toolinvocations.EventEnd)
 	}
 	if e.Status != "error" {
-		t.Errorf("status = %q, want \"error\" (the CHECK is status IN ('ok','error'); indeterminate rides meta)", e.Status)
+		t.Errorf("status = %q, want \"error\" (indeterminate rides meta)", e.Status)
 	}
 	if e.Status == "indeterminate" {
 		t.Errorf("status must never be 'indeterminate' (CHECK violation, Pitfall 4)")

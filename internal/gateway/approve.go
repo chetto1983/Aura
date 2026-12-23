@@ -125,7 +125,7 @@ func (g *Gateway) recordDenyFact(ctx context.Context, spec tools.Spec, key Reser
 		ToolName:       spec.Name,
 		Event:          toolinvocations.EventEnd,
 		EndedAt:        time.Now().UTC(),
-		Status:         "error",
+		Status:         toolinvocations.StatusError,
 		Error:          message,
 		Meta:           meta,
 	}

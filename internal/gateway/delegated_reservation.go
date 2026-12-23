@@ -93,16 +93,17 @@ func (g *Gateway) FinishCall(ctx context.Context, result tools.ToolResult, callE
 	if callErr == nil && result.Meta != nil {
 		if inline, ok := (*result.Meta)[tools.MetaToolError].(string); ok && inline != "" {
 			callErr = errors.New(inline)
-		} else if (*result.Meta)["cancelled"] == true {
-			// The durable ledger accepts only ok/error, including cancellation.
-			callErr = context.Canceled
 		}
 	}
 	if callErr != nil {
-		g.closeUnobservedReservation(ctx, "error", callErr.Error(), result)
+		g.closeUnobservedReservation(ctx, toolinvocations.StatusError, callErr.Error(), result)
 		return
 	}
-	g.closeUnobservedReservation(ctx, "ok", "", result)
+	status := toolinvocations.StatusOK
+	if result.Cancelled() {
+		status = toolinvocations.StatusCanceled
+	}
+	g.closeUnobservedReservation(ctx, status, "", result)
 }
 
 // closeUnobservedReservation appends the terminal `end` row for a dispatch the gateway

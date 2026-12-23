@@ -230,7 +230,7 @@ func boundedString(value string, limit int) string {
 //   - rows==1 (acquired) → Verdict{Allow}: the reservation is ours, Execute proceeds.
 //   - rows==0 (already held) → Verdict{Allow, Replay:<recorded end>}: execTool returns the
 //     recorded outcome, Execute is NOT called (GATE-04 idempotency, for a retried approved
-//     call too).
+//     call too). A prior dispatch with no end, or stopped while it ran, is denied instead.
 //   - INSERT error → Verdict{Deny, "reservation failed"}: Execute is NOT called (GATE-03
 //     fail-closed — even post-approval; a reservation that cannot be durably taken blocks).
 //
@@ -266,6 +266,13 @@ func (g *Gateway) reserve(
 		return Verdict{
 			Decision: Deny, Tier: tier,
 			Reason: "a prior dispatch of this tool call is still unaccounted for; it was not re-run",
+		}
+	}
+	if replay.Status == toolinvocations.StatusCanceled {
+		// It was stopped while it ran and may have acted: the same rule as an end nobody recorded.
+		return Verdict{
+			Decision: Deny, Tier: tier,
+			Reason: "a prior dispatch of this tool call was stopped while it ran and may have acted; it was not re-run",
 		}
 	}
 	res := replayResult(replay)

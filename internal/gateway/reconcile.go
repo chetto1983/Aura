@@ -206,8 +206,8 @@ func (r *Reconciler) reconcileOrphans(ctx context.Context) {
 // syntheticEnd builds the terminal `end` fact for a crash-orphaned start. It carries the
 // orphan's {conv, request, tool_call} key so the append lands on the SAME unique slot the
 // real end would have (first-writer-wins via ON CONFLICT DO NOTHING). status stays
-// 'error' — the migration 0011 CHECK is status IN ('ok','error'), so "indeterminate"
-// rides meta, NOT a new status value (Pitfall 4). The tool is NEVER re-invoked (Pitfall 5):
+// 'error': nobody stopped this call, as StatusCanceled would say, so "indeterminate" rides
+// meta, NOT a status value (Pitfall 4). The tool is NEVER re-invoked (Pitfall 5):
 // a mutating orphan's side effect may already have fired, so the conservative mark is the
 // only safe close — this is why the trustworthy Mutating flag (D-02, plan 35-01) is a hard
 // prerequisite of D-01d.
@@ -223,7 +223,7 @@ func syntheticEnd(orphan toolinvocations.Event) toolinvocations.Event {
 		StartedAt:      orphan.StartedAt,
 		EndedAt:        now,
 		DurationMS:     now.Sub(orphan.StartedAt).Milliseconds(),
-		Status:         "error",
+		Status:         toolinvocations.StatusError,
 		Error:          "reservation reconciled: crash-orphaned in-flight tool call (indeterminate outcome, never re-invoked)",
 		Meta:           map[string]any{"indeterminate": true, "reconciled": true},
 	}

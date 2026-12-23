@@ -206,17 +206,18 @@ func TestHeldCallBehindAParkedOneReplaysAsHeld(t *testing.T) {
 
 // snapshotMessageWire is a snapshot message as the cockpit reads it, with its id and calls.
 type snapshotMessageWire struct {
-	ID            string   `json:"id"`
-	Content       string   `json:"content"`
-	ToolCallID    string   `json:"toolCallId"`
-	IsError       bool     `json:"isError"`
-	Refused       bool     `json:"refused"`
-	Held          bool     `json:"held"`
-	Interrupted   string   `json:"interrupted"`
-	WorkerReport  bool     `json:"workerReport"`
-	Reasoning     string   `json:"reasoning"`
-	AttachmentIDs []string `json:"attachmentIds"`
-	ToolCalls     []struct {
+	ID             string   `json:"id"`
+	Content        string   `json:"content"`
+	ToolCallID     string   `json:"toolCallId"`
+	IsError        bool     `json:"isError"`
+	Refused        bool     `json:"refused"`
+	Held           bool     `json:"held"`
+	OutcomeUnknown bool     `json:"outcomeUnknown"`
+	Interrupted    string   `json:"interrupted"`
+	WorkerReport   bool     `json:"workerReport"`
+	Reasoning      string   `json:"reasoning"`
+	AttachmentIDs  []string `json:"attachmentIds"`
+	ToolCalls      []struct {
 		ID            string `json:"id"`
 		AwaitingInput bool   `json:"awaitingInput"`
 		Parked        bool   `json:"parked"`

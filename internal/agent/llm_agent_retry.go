@@ -194,6 +194,10 @@ func (a *LlmAgent) finishToolCall(ctx context.Context, res tools.ToolResult, err
 		}
 		return errors.Join(err, a.gateway.MarkOperationIndeterminate(bctx))
 	}
+	if res.Cancelled() {
+		// It may have acted: its cut output is no result to replay to a retry, nor may one run it again.
+		return a.gateway.MarkOperationIndeterminate(bctx)
+	}
 	if completeErr := a.gateway.CompleteOperation(bctx, res); completeErr != nil {
 		return errors.Join(completeErr, a.gateway.MarkOperationIndeterminate(bctx))
 	}

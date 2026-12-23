@@ -165,7 +165,7 @@ func TestRoundOrdinalCrossRoundReissueExecutesTwice(t *testing.T) {
 	if spy1.count != 1 || res1.Preview != "round-1-output" {
 		t.Fatalf("round 1: Execute count = %d preview = %q, want 1/round-1-output", spy1.count, res1.Preview)
 	}
-	insertEnd(t, store, firstReservation, "round-1-output", "")
+	insertEnd(t, store, firstReservation, toolinvocations.StatusOK, "round-1-output", "")
 
 	spy2 := &spyTool{spec: spec, result: tools.ToolResult{Preview: "round-2-output"}}
 	secondReservation := ReservationKey{ConversationID: convID, RequestID: requestID, ToolCallID: "call-round-2"}
@@ -176,7 +176,7 @@ func TestRoundOrdinalCrossRoundReissueExecutesTwice(t *testing.T) {
 	if spy2.count != 1 || res2.Preview != "round-2-output" {
 		t.Fatalf("round 2: Execute count = %d preview = %q, want 1/round-2-output (a FRESH execution, not a replay of round 1)", spy2.count, res2.Preview)
 	}
-	insertEnd(t, store, secondReservation, "round-2-output", "")
+	insertEnd(t, store, secondReservation, toolinvocations.StatusOK, "round-2-output", "")
 
 	if got := endRowCount(t, pool, convID, requestID); got != 2 {
 		t.Fatalf("aura.tool_invocations end rows = %d, want 2 (two real executions across two rounds)", got)
@@ -223,7 +223,7 @@ func TestRoundOrdinalSameRoundRetryExecutesOnce(t *testing.T) {
 	if spy1.count != 1 {
 		t.Fatalf("first attempt Execute count = %d, want 1", spy1.count)
 	}
-	insertEnd(t, store, firstReservation, "same-round-output", "")
+	insertEnd(t, store, firstReservation, toolinvocations.StatusOK, "same-round-output", "")
 
 	// A second dispatch of the SAME round: a distinct tool_call_id (audit-only, D-01
 	// deliberately excludes it from the key) but the IDENTICAL derived operation.
