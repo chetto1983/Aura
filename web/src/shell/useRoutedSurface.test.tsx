@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import {
   createBrowserRouter,
   createMemoryRouter,
+  Link,
   NavigationType,
   useBlocker,
   useLocation,
@@ -10,7 +11,7 @@ import {
 import { RouterProvider } from 'react-router/dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MODES, type SurfaceIntent } from './modes';
-import { useRoutedSurface } from './useRoutedSurface';
+import { conversationLink, useRoutedSurface } from './useRoutedSurface';
 
 afterEach(() => {
   localStorage.clear();
@@ -329,4 +330,27 @@ it('keeps the live page on a later conversation entry that names none', async ()
   await act(() => router.navigate('/c/def'));
   expect(shown()).toBe('posta');
   expect(screen.getByTestId('state').textContent).toBe('{"surface":"posta"}');
+});
+
+function LinkTo({ id }: { readonly id: string }) {
+  const location = useLocation();
+  return <Link {...conversationLink(id, location)}>to {id}</Link>;
+}
+
+it.each([
+  ['the chat already shows it', 'chat', 'a', 'REPLACE'],
+  ['the chat shows another', 'chat', 'b', 'PUSH'],
+  ['another page keeps its address', 'crm', 'a', 'PUSH'],
+])('links to a conversation when %s', async (_, surface, id, action) => {
+  const router = createMemoryRouter([{ path: '*', element: <LinkTo id={id} /> }], {
+    initialEntries: [{ pathname: '/c/a', state: { surface } }],
+  });
+  render(<RouterProvider router={router} />);
+  await act(async () => {
+    fireEvent.click(screen.getByRole('link'));
+    await Promise.resolve();
+  });
+  expect(router.state.historyAction).toBe(action);
+  expect(router.state.location.pathname).toBe(`/c/${id}`);
+  expect(router.state.location.state).toEqual({ surface: 'chat' });
 });

@@ -39,15 +39,20 @@ function withSurface(state: unknown, surface: SurfaceIntent) {
 }
 
 /**
- * The props of a `<Link>` to a conversation from any page. An entry that names no page keeps the
- * one shown, so it names the chat; and it is an entry of its own even at the address a page
- * without one still carries, so Back returns there.
+ * The props of a `<Link>` to a conversation from the entry at `from`. An entry that names no page
+ * keeps the one shown, so it names the chat; and it is an entry of its own even at the address a
+ * page without one still carries, so Back returns there. Only the chat already on that
+ * conversation is replaced: a second entry would make one Back do nothing.
  */
-export function conversationLink(conversationId: string) {
+export function conversationLink(
+  conversationId: string,
+  from: { readonly pathname: string; readonly state: unknown },
+) {
+  const to = `/c/${encodeURIComponent(conversationId)}`;
   return {
-    to: `/c/${encodeURIComponent(conversationId)}`,
+    to,
     state: withSurface(null, 'chat'),
-    replace: false,
+    replace: from.pathname === to && stateKeys(from.state).surface === 'chat',
   };
 }
 

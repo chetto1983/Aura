@@ -8,18 +8,27 @@ import { Button } from '@/components/ui/button';
 // disc up meanwhile), the title, a line when decisions wait for the person, then Aura's state, one
 // grid: the disc on the left, the words in the middle column, the close button on the right.
 
-export function PanelHead({ onClose }: { readonly onClose: () => void }) {
+export function PanelHead({
+  onClose,
+  phone = false,
+}: {
+  readonly onClose: () => void;
+  /** The phone's sheet is Aura's, and its head stays while the sheet scrolls. */
+  readonly phone?: boolean;
+}) {
   const { t } = useTranslation();
   const { count } = usePendingDecisions();
   return (
-    <header className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-border px-4 py-3">
+    <header
+      className={`grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-border px-4 py-3${phone ? ' sticky -top-px z-20 bg-surface' : ''}`}
+    >
       <AgentPresence variant="panel" />
       <h2 className="col-start-2 row-start-1 font-display text-[1.125rem] font-semibold text-text">
-        {t('activity.title')}
+        {phone ? 'Aura' : t('activity.title')}
       </h2>
       {/* Always mounted: a screen reader misses a live region inserted already filled. */}
       <p aria-live="polite" className="col-start-2 row-start-2 text-[0.8125rem] text-text-muted">
-        {count > 0 ? t('activity.pendingCount', { count }) : null}
+        {count > 0 ? t(phone ? 'phone.waiting' : 'activity.pendingCount', { count }) : null}
       </p>
       <Button
         type="button"

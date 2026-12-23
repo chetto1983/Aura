@@ -23,6 +23,8 @@ export interface DrawerProps {
   readonly side: 'left' | 'right' | 'bottom';
   /** Full width on a phone, for a tenant that is a page rather than a menu. */
   readonly wide?: boolean;
+  /** A sheet that stays 85% high, so that it does not move when what it lists shrinks. */
+  readonly tall?: boolean;
   /** For a tenant whose own header already holds the title and a close control. */
   readonly hideHeader?: boolean;
   /** Names what the drawer shows: a new one while open gets focus, as opening does. */
@@ -36,6 +38,7 @@ export function Drawer({
   title,
   side,
   wide = false,
+  tall = false,
   hideHeader = false,
   contentKey,
   onClose,
@@ -125,7 +128,7 @@ export function Drawer({
         aria-label={title}
         className={`absolute flex flex-col overflow-hidden border-border bg-surface shadow-[var(--shadow-drawer)] ${
           sheet
-            ? 'inset-x-0 bottom-0 max-h-[85dvh] rounded-t-xl border-t pb-[env(safe-area-inset-bottom)]'
+            ? `inset-x-0 bottom-0 ${tall ? 'h-[85dvh]' : 'max-h-[85dvh]'} rounded-t-xl border-t pb-[env(safe-area-inset-bottom)]`
             : `top-0 h-[100dvh] ${wide ? 'w-full' : 'w-[min(22rem,88vw)]'} ${
                 side === 'left' ? 'left-0 border-r' : 'right-0 border-l'
               }`

@@ -1,10 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import i18n from '../i18n/i18n';
-import { PHONE_QUERY } from '../shell/breakpoints';
-import { switchableMatchMedia } from '../test/mediaQuery';
-import { APPROVAL, renderPanel, serve, snapshot, TASK, urlOf } from '../test/activityServer';
+import {
+  APPROVAL,
+  FOLLOW,
+  GRANT,
+  renderPanel,
+  serve,
+  snapshot,
+  TASK,
+  urlOf,
+} from '../test/activityServer';
 
 const mocks = vi.hoisted(() => ({
   isAdmin: true,
@@ -28,47 +35,84 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('ActivityPanel', () => {
-  const selected = () => screen.getByRole('tab', { selected: true }).textContent;
+const WAITING = {
+  token: 'tok-1',
+  conversation_id: 'conv-1',
+  kind: 'input',
+  question: 'Quale indirizzo?',
+  priority: 0,
+};
 
-  // The queries are read before the panel opens, as the phone's bar has already counted them.
-  const WAITING = {
-    token: 'tok-1',
-    conversation_id: 'conv-1',
-    kind: 'input',
-    question: 'Quale indirizzo?',
-    priority: 0,
-  };
+describe('ActivityPanel on a phone', () => {
+  const FOOTER = { footer: <div data-testid="runtime-line">costo</div> };
+  const EXPIRED = { ...FOLLOW, id: 7, state: 'expired' as const, conversation_id: null };
+  const headings = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
 
-  async function reopen(phone: boolean, approvals: (typeof WAITING)[]) {
-    vi.stubGlobal('matchMedia', switchableMatchMedia(phone, PHONE_QUERY).matchMedia);
-    serve(snapshot(), { approvals });
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    renderPanel(vi.fn(), client);
-    await screen.findByRole('heading', { name: 'Oggi' });
-    await waitFor(() => {
-      expect(client.isFetching()).toBe(0);
-    });
-    cleanup();
-    renderPanel(vi.fn(), client);
+  function open(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+    renderPanel(vi.fn(), client, FOOTER);
     return client;
   }
 
-  it('opens on Approvazioni on a phone when something waits, and stays there', async () => {
-    const client = await reopen(true, [WAITING]);
-    expect(selected()).toContain('Approvazioni');
+  it('is one list under Aura’s name, with what waits first and the cost last', async () => {
+    serve(snapshot({}, { approvals: [APPROVAL] }), { approvals: [WAITING], grants: [GRANT] });
+    open();
+    await screen.findByRole('heading', { name: 'Autorizzazioni attive' });
+    await screen.findByRole('link', { name: 'Quale indirizzo?' });
+    await screen.findByRole('heading', { name: 'Prossime' });
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Aura');
+    expect(screen.getByText('1 decisione ti aspetta')).toBeInTheDocument();
+    expect(headings()).toEqual([
+      'Da decidere',
+      'Prossime',
+      'Oggi',
+      'Ieri',
+      'Autorizzazioni attive',
+      'Approvazioni · Oggi',
+      'Approvazioni · Ieri',
+    ]);
+    const line = screen.getByTestId('runtime-line');
+    const board = screen.getByRole('button', { name: 'Vedi tutte le attività' });
+    expect(board.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('says how many wait, and nothing at all when none does', async () => {
+    serve(snapshot(), { approvals: [WAITING, { ...WAITING, token: 'tok-2' }] });
+    const client = open();
+    expect(await screen.findByText('2 decisioni ti aspettano')).toBeInTheDocument();
     act(() => {
       client.setQueryData(['approvals'], []);
     });
-    expect(selected()).toContain('Approvazioni');
+    await waitFor(() => {
+      expect(screen.queryByText(/ti aspetta/)).toBeNull();
+    });
+    expect(screen.queryByRole('heading', { name: 'Da decidere' })).toBeNull();
   });
 
-  it.each([
-    ['a phone with nothing waiting', true, []],
-    ['a desktop with something waiting', false, [WAITING]],
-  ])('opens on Attività on %s', async (_, phone, approvals) => {
-    await reopen(phone, approvals);
-    expect(selected()).toContain('Attività');
+  it('decides nothing from a row, and keeps an expired follow-up’s three buttons', async () => {
+    serve(snapshot(), { approvals: [WAITING], follows: [EXPIRED] });
+    open();
+    await screen.findByText('2 decisioni ti aspettano');
+    expect(screen.queryByRole('button', { name: /Invia/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /Offerta, Marco Rossi/ })).toHaveLength(3);
+  });
+
+  it('offers a member no board link', async () => {
+    mocks.isAdmin = false;
+    serve(snapshot());
+    open();
+    await screen.findByRole('heading', { name: 'Prossime' });
+    expect(screen.queryByRole('button', { name: 'Vedi tutte le attività' })).toBeNull();
+  });
+});
+
+describe('ActivityPanel', () => {
+  it('keeps its two tabs, opening on Attività, without the phone’s layout', async () => {
+    serve(snapshot(), { approvals: [WAITING] });
+    renderPanel();
+    await screen.findByRole('heading', { name: 'Prossime' });
+    expect(screen.getByRole('tab', { selected: true }).textContent).toContain('Attività');
+    expect(screen.getByRole('heading', { name: 'Attività' })).toBeInTheDocument();
   });
 
   it('shows the next tasks and the two days', async () => {

@@ -1,18 +1,18 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities } from '../admin/useAdmin';
 import { APPROVALS_PANEL_ATTRIBUTE } from '../chat/useApprovalFocus';
 import type { SchedulerTask } from '../governance/governanceApi';
 import { runWords } from '../governance/scheduleWords';
 import { requestGovernanceSection } from '../governance/sectionRequest';
-import { usePhoneShell } from '../shell/breakpoints';
 import { ledClass } from '../governance/statusStyle';
 import { taskName } from '../governance/taskName';
 import type { ActivityRow, ActivitySnapshot } from './activityApi';
 import { DaySection, Entry, Section, SnapshotStatus } from './ActivityParts';
 import { rowLine, rowTitle, rowTone, timeOf, TONE_LED, type RowClock } from './activityWords';
-import { ApprovalsTab } from './ApprovalsTab';
+import { ApprovalsTab, DecidedDays, GrantsSection } from './ApprovalsTab';
 import { PanelHead } from './PanelHead';
+import { PendingSection } from './PendingSection';
 import { useActivity } from './useActivity';
 import { usePendingDecisions } from './usePendingDecisions';
 import { WaitingSection } from './WaitingSection';
@@ -22,7 +22,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 // The side panel's `activity` tenant, read from GET /api/activity, in two tabs: Attività, the mail
 // conversations Aura waits on, what it will run next and what it ran on its own today and
 // yesterday; Approvazioni, what waits for the person, the standing grants and the cards the person
-// decided. A dot on Approvazioni says something waits.
+// decided. A dot on Approvazioni says something waits. A phone's sheet has no tabs: what waits comes
+// first, and the sheet scrolls through the rest.
+
+// A phone's row is one target: its link covers it, under the buttons the row has.
+const TOUCH_ROWS =
+  '[&_li]:relative [&_li]:min-h-11 [&_li_a]:after:absolute [&_li_a]:after:inset-0 [&_li_button]:relative [&_li_button]:z-10';
 
 type PanelTab = 'activity' | 'approvals';
 
@@ -103,25 +108,65 @@ function RunsTab({
   );
 }
 
+function BoardLink({ onOpenBoard }: { readonly onOpenBoard: () => void }) {
+  const { t } = useTranslation();
+  // Governance is an admin surface: a member who followed the link would be sent back to the chat.
+  const { isAdmin } = useCapabilities();
+  return isAdmin ? (
+    <footer className="shrink-0 border-t border-border px-4 py-2">
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={() => {
+          requestGovernanceSection('scheduler');
+          onOpenBoard();
+        }}
+        className="px-0 text-[13px]"
+      >
+        {t('activity.openBoard')}
+      </Button>
+    </footer>
+  ) : null;
+}
+
 export function ActivityPanel({
   onClose,
   onOpenBoard,
+  phone,
 }: {
   readonly onClose: () => void;
   /** Opens the governance surface, where the scheduler board holds every task and its history. */
   readonly onOpenBoard: () => void;
+  /** Below the phone breakpoint: one list, with the cost line at its end. */
+  readonly phone?: { readonly footer: ReactNode };
 }) {
   const { t, i18n } = useTranslation();
   const { data, isError } = useActivity();
   const pending = usePendingDecisions();
-  // A phone's bar counts what waits on the avatar that opens this: it opens on that list. Chosen
-  // once, so answering the last card does not move the person to another tab.
-  const phone = usePhoneShell();
-  const [tab, setTab] = useState<PanelTab>(() =>
-    phone && pending.count > 0 ? 'approvals' : 'activity',
-  );
-  // Governance is an admin surface: a member who followed the link would be sent back to the chat.
-  const { isAdmin } = useCapabilities();
+  const [tab, setTab] = useState<PanelTab>('activity');
+  const runs =
+    data === undefined ? (
+      <SnapshotStatus isError={isError} />
+    ) : (
+      <RunsTab data={data} language={i18n.language} />
+    );
+  if (phone !== undefined) {
+    return (
+      <div className={`flex min-h-full flex-col ${TOUCH_ROWS}`}>
+        <PanelHead onClose={onClose} phone />
+        <div className="divide-y divide-border">
+          <PendingSection />
+          {runs}
+          <GrantsSection timeZone={data?.timeZone} />
+          {data === undefined ? null : (
+            <DecidedDays data={data} label={t('activity.tabs.approvals')} />
+          )}
+        </div>
+        <BoardLink onOpenBoard={onOpenBoard} />
+        <div className="mt-auto border-t border-border">{phone.footer}</div>
+      </div>
+    );
+  }
   return (
     <div {...{ [APPROVALS_PANEL_ATTRIBUTE]: '' }} className="flex h-full min-h-0 flex-col">
       <PanelHead onClose={onClose} />
@@ -150,11 +195,7 @@ export function ActivityPanel({
           value="activity"
           className="min-h-0 divide-y divide-border overflow-y-auto border-t border-border"
         >
-          {data === undefined ? (
-            <SnapshotStatus isError={isError} />
-          ) : (
-            <RunsTab data={data} language={i18n.language} />
-          )}
+          {runs}
         </TabsContent>
         <TabsContent
           value="approvals"
@@ -163,21 +204,7 @@ export function ActivityPanel({
           <ApprovalsTab data={data} isError={isError} />
         </TabsContent>
       </Tabs>
-      {isAdmin ? (
-        <footer className="shrink-0 border-t border-border px-4 py-2">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              requestGovernanceSection('scheduler');
-              onOpenBoard();
-            }}
-            className="px-0 text-[13px]"
-          >
-            {t('activity.openBoard')}
-          </Button>
-        </footer>
-      ) : null}
+      <BoardLink onOpenBoard={onOpenBoard} />
     </div>
   );
 }

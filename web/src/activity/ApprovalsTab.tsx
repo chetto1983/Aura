@@ -24,9 +24,9 @@ import {
 import { conversationOf, usePendingDecisions } from './usePendingDecisions';
 import { Button } from '@/components/ui/button';
 
-// The Activity panel's Approvazioni tab: what waits for the person first, then the standing grants,
-// each revocable here, then the cards the person decided today and yesterday, titled in the tool's
-// own words.
+// What waits for the person, the standing grants, each revocable here, and the cards the person
+// decided today and yesterday, titled in the tool's own words. A desktop's Approvazioni tab shows
+// the three together; a phone's panel has the activity between the first two.
 
 function sinceOf(at: string, language: string, timeZone: string | undefined): string {
   return new Intl.DateTimeFormat(language, {
@@ -150,7 +150,7 @@ function GrantEntry({
  * The standing grants, with the profile's notice when the gateway does not apply them; absent
  * when there are none and the read did not fail.
  */
-function GrantsSection({ timeZone }: { readonly timeZone: string | undefined }) {
+export function GrantsSection({ timeZone }: { readonly timeZone: string | undefined }) {
   const { t, i18n } = useTranslation();
   const grantsQuery = useApprovalGrants();
   const revoke = useRevokeApprovalGrant();
@@ -192,6 +192,48 @@ function GrantsSection({ timeZone }: { readonly timeZone: string | undefined }) 
   );
 }
 
+/** The cards decided today and yesterday; `label` heads them where runs have the same days. */
+export function DecidedDays({
+  data,
+  label,
+}: {
+  readonly data: ActivitySnapshot;
+  readonly label?: string;
+}) {
+  const { t, i18n } = useTranslation();
+  const waiting = new Set(
+    usePendingDecisions().items.flatMap((item) =>
+      item.kind === 'follow' ? [] : [conversationOf(item)],
+    ),
+  );
+  const renderRow = (row: ActivityRow) => (
+    <ApprovalEntry
+      key={row.id}
+      row={row}
+      held={row.conversationId !== undefined && waiting.has(row.conversationId)}
+      timeZone={data.timeZone}
+      language={i18n.language}
+    />
+  );
+  const heading = (day: string) => (label === undefined ? day : `${label} · ${day}`);
+  return (
+    <>
+      <DaySection
+        heading={heading(t('activity.today'))}
+        rows={data.days[0]?.approvals ?? []}
+        omitted={data.days[0]?.approvalsOmitted ?? 0}
+        renderRow={renderRow}
+      />
+      <DaySection
+        heading={heading(t('activity.yesterday'))}
+        rows={data.days[1]?.approvals ?? []}
+        omitted={data.days[1]?.approvalsOmitted ?? 0}
+        renderRow={renderRow}
+      />
+    </>
+  );
+}
+
 export function ApprovalsTab({
   data,
   isError,
@@ -199,44 +241,11 @@ export function ApprovalsTab({
   readonly data: ActivitySnapshot | undefined;
   readonly isError: boolean;
 }) {
-  const { t, i18n } = useTranslation();
-  const language = i18n.language;
-  const waiting = new Set(
-    usePendingDecisions().items.flatMap((item) =>
-      item.kind === 'follow' ? [] : [conversationOf(item)],
-    ),
-  );
-  const renderRow = (timeZone: string) => (row: ActivityRow) => (
-    <ApprovalEntry
-      key={row.id}
-      row={row}
-      held={row.conversationId !== undefined && waiting.has(row.conversationId)}
-      timeZone={timeZone}
-      language={language}
-    />
-  );
   return (
     <>
       <PendingSection />
       <GrantsSection timeZone={data?.timeZone} />
-      {data === undefined ? (
-        <SnapshotStatus isError={isError} />
-      ) : (
-        <>
-          <DaySection
-            heading={t('activity.today')}
-            rows={data.days[0]?.approvals ?? []}
-            omitted={data.days[0]?.approvalsOmitted ?? 0}
-            renderRow={renderRow(data.timeZone)}
-          />
-          <DaySection
-            heading={t('activity.yesterday')}
-            rows={data.days[1]?.approvals ?? []}
-            omitted={data.days[1]?.approvalsOmitted ?? 0}
-            renderRow={renderRow(data.timeZone)}
-          />
-        </>
-      )}
+      {data === undefined ? <SnapshotStatus isError={isError} /> : <DecidedDays data={data} />}
     </>
   );
 }

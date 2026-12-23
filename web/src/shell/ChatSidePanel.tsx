@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +17,7 @@ import { ResizableHandle, ResizablePanel } from '@/components/ui/resizable';
 
 // The slot after the chat, rendered for whichever tenant useSidePanel holds: a ResizablePanel
 // mounted AFTER chat-workspace on desktop (react-resizable-panels v4 infers the order from
-// registration order), the shared right Drawer below `lg`. The heavy tenants are lazy chunks that
+// registration order), the shared Drawer below `lg`. The heavy tenants are lazy chunks that
 // land only when first shown.
 const ArtifactsPanel = lazy(() =>
   import('../chat/artifacts/ArtifactsPanel').then((mod) => ({ default: mod.ArtifactsPanel })),
@@ -69,6 +69,11 @@ interface PanelCallbacks {
   readonly onShowList: () => void;
 }
 
+/** What the phone's panel adds: the cost line, at the end of the activity. */
+interface PhonePanel {
+  readonly footer: ReactNode;
+}
+
 // Only this component mounts the live view, and only while the browser is the tenant: replacing
 // or closing the tenant unmounts it, which closes its stream and gives back take-control.
 function TenantContent({
@@ -76,14 +81,20 @@ function TenantContent({
   conversationId,
   onClose,
   onOpenBoard,
-}: SidePanelProps & Pick<PanelCallbacks, 'onClose' | 'onOpenBoard'>) {
+  phone,
+}: SidePanelProps &
+  Pick<PanelCallbacks, 'onClose' | 'onOpenBoard'> & { readonly phone?: PhonePanel }) {
   const { t } = useTranslation();
   return (
     <Suspense fallback={null}>
       {tenant.kind === 'list' ? (
         <ArtifactsPanel threadId={conversationId} onClose={onClose} />
       ) : tenant.kind === 'activity' ? (
-        <ActivityPanel onClose={onClose} onOpenBoard={onOpenBoard} />
+        <ActivityPanel
+          onClose={onClose}
+          onOpenBoard={onOpenBoard}
+          {...(phone === undefined ? {} : { phone })}
+        />
       ) : tenant.kind === 'worker' ? (
         <WorkerPane conversationId={conversationId} childId={tenant.childId} onClose={onClose} />
       ) : tenant.kind === 'artifact' ? (
@@ -218,8 +229,11 @@ export function SidePanelDrawer({
   onClose,
   onOpenBoard,
   onShowList,
+  phone,
 }: {
   readonly open: boolean;
+  /** Below the phone breakpoint the activity and the list are sheets, the rest full pages. */
+  readonly phone?: PhonePanel | undefined;
   readonly tenant: SidePanelTenant | null;
   readonly conversationId: string;
   readonly onClose: (intent: CloseIntent) => void;
@@ -243,13 +257,15 @@ export function SidePanelDrawer({
     else closeNow();
   };
   if (tenant === null) return null;
-  const wide = tenant.kind === 'browser' || tenant.kind === 'artifact';
-  const ownHeader = wide || tenant.kind === 'activity';
+  const page = tenant.kind === 'browser' || tenant.kind === 'artifact';
+  const sheet = phone !== undefined && (tenant.kind === 'activity' || tenant.kind === 'list');
+  const ownHeader = page || tenant.kind === 'activity';
   return (
     <Drawer
       open={open}
-      side="right"
-      wide={wide}
+      side={sheet ? 'bottom' : 'right'}
+      wide={page || (phone !== undefined && tenant.kind === 'worker')}
+      tall={sheet && tenant.kind === 'activity'}
       hideHeader={ownHeader}
       contentKey={tenant.kind}
       title={panelTitle(tenant, t)}
@@ -271,6 +287,7 @@ export function SidePanelDrawer({
               ask('explicit');
             }}
             onOpenBoard={onOpenBoard}
+            {...(phone === undefined ? {} : { phone })}
           />
         </FollowedLinkContext.Provider>
       </PreviewCloseGuardContext.Provider>

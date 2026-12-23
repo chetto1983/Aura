@@ -2,11 +2,11 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Menu } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router';
-import { RuntimeFooter } from './chat/RuntimeFooter';
 import { PostaWorkspace } from './mail/PostaWorkspace';
 import { DocumentsPending } from './documents/DocumentsPhoneBar';
 import { BottomDock } from './shell/BottomDock';
 import { usePhoneShell } from './shell/breakpoints';
+import { useRuntimeLine } from './shell/useRuntimeLine';
 import { ChatNavigation } from './shell/ChatNavigation';
 import { PhoneShellBar } from './shell/PhoneShellBar';
 import { useShellSheet } from './shell/useShellSheet';
@@ -94,14 +94,6 @@ export function AppShell() {
   // are permanent columns, so these only gate the portaled drawers.
   const surfaces = useSurfaceRestore();
   const closeNav = surfaces.closeNav;
-  const followNotice = useCallback(
-    (path: string) => {
-      setSurface(isDocumentsAddress(path) ? 'documents' : 'chat', path);
-      closeNav();
-    },
-    [closeNav, setSurface],
-  );
-  usePushNotices(followNotice);
   const {
     draftPrompt: composerDraftPrompt,
     requestComposerDraft,
@@ -160,6 +152,16 @@ export function AppShell() {
     [openSide],
   );
   const phone = usePhoneShell();
+  const followNotice = useCallback(
+    (path: string) => {
+      setSurface(isDocumentsAddress(path) ? 'documents' : 'chat', path);
+      closeNav();
+      // A phone's panel covers what was just asked for.
+      if (phone && !sideIsDesktop) closeSidePanel('swipe');
+    },
+    [closeNav, closeSidePanel, phone, setSurface, sideIsDesktop],
+  );
+  usePushNotices(followNotice);
   const [sheet, setSheet] = useShellSheet(
     surface,
     !phone || surfaces.navOpen || surfaces.overlayOpen,
@@ -401,6 +403,12 @@ export function AppShell() {
     </section>
   );
 
+  const runtime = useRuntimeLine(surface, phone, {
+    usageState,
+    sessionBaseline,
+    conversationId: activeThreadId,
+    windowTokens: contextWindow,
+  });
   return (
     <SystemUpdateProvider>
       <SidePanelContext.Provider value={side.slot}>
@@ -490,16 +498,8 @@ export function AppShell() {
                   </main>
                 )}
 
-                <BottomDock>
-                  {surface === 'chat' && !phone && (
-                    <RuntimeFooter
-                      usageState={usageState}
-                      conversationId={activeThreadId}
-                      {...(contextWindow !== undefined ? { windowTokens: contextWindow } : {})}
-                      {...(sessionBaseline !== undefined ? { sessionBaseline } : {})}
-                    />
-                  )}
-                </BottomDock>
+                <BottomDock>{runtime.dock}</BottomDock>
+                {runtime.mounted}
 
                 <Drawer
                   open={surfaces.navOpen}
@@ -510,9 +510,8 @@ export function AppShell() {
                   {mobileNavigation}
                 </Drawer>
 
-                {/* D-04: below `lg` the slot collapses into the shared right Drawer, routed through
-          useSurfaceRestore's overlay slot so it obeys "one heavy overlay at a time" against the
-          nav drawer. Opened by the same toggle; identical portal/trap/Esc UX. */}
+                {/* D-04: below `lg` the slot is a Drawer, routed through useSurfaceRestore's overlay
+          slot so it obeys "one heavy overlay at a time" against the nav drawer. */}
                 <SidePanelDrawer
                   open={!side.isDesktop && side.active}
                   tenant={side.tenant}
@@ -520,6 +519,7 @@ export function AppShell() {
                   onClose={closeSidePanel}
                   onOpenBoard={openGovernance}
                   onShowList={showList}
+                  phone={runtime.phone}
                 />
 
                 <ShellOnboarding

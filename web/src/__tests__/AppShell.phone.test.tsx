@@ -66,6 +66,8 @@ beforeEach(() => {
           priority: 0,
         })),
         '/api/conversations/c2': { ...conversation(), ID: 'c2', Title: 'Altra' },
+        '/api/conversations/c1/rot-events': [],
+        '/api/conversations/c2/rot-events': [],
         '/api/activity': { timeZone: 'UTC', upcoming: [], days: [] },
         '/api/approvals/grants': [],
         '/api/message-drafts/pending': [],
@@ -271,6 +273,43 @@ describe('AppShell on a phone', () => {
       expect(router.state.location.key).toBe(before);
     },
   );
+
+  it('shows the cost line in the panel on the chat, and on no other page', async () => {
+    open();
+    await titleButton();
+    const panel = () => screen.getByRole('dialog', { name: 'Activity' });
+    const openPanel = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
+    };
+    openPanel();
+    expect(within(panel()).getByRole('contentinfo', { name: 'Runtime telemetry' })).toBeTruthy();
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Close the activity panel' }));
+    expect(screen.queryByRole('contentinfo', { name: 'Runtime telemetry' })).toBeNull();
+    await goTo('CRM');
+    openPanel();
+    expect(within(panel()).queryByRole('contentinfo', { name: 'Runtime telemetry' })).toBeNull();
+  });
+
+  it('closes the panel when a tapped notification changes the page', async () => {
+    const worker = new EventTarget();
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: worker });
+    try {
+      const { router } = open();
+      await titleButton();
+      fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
+      expect(screen.getByRole('dialog', { name: 'Activity' })).toBeTruthy();
+      await act(async () => {
+        worker.dispatchEvent(
+          new MessageEvent('message', { data: { type: 'aura:open', path: '/c/c2' } }),
+        );
+        await Promise.resolve();
+      });
+      expect(router.state.location.pathname).toBe('/c/c2');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+  });
 
   it('lets one presence announce while the panel is open', async () => {
     open();

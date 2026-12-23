@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router';
 import '../i18n/i18n';
 import { artifactFrom, seededClient } from '../test/htmlArtifactVersions';
 import { SidePanelDrawer, SidePanelResizable } from './ChatSidePanel';
@@ -135,6 +136,64 @@ describe('SidePanelDrawer browser tenant', () => {
     rerender(drawer(BROWSER, false));
     expect(FakeEventSource.opened.every((s) => s.closed)).toBe(true);
     expect(FakeEventSource.opened).toHaveLength(2);
+  });
+});
+
+describe('SidePanelDrawer on a phone', () => {
+  const PHONE = { footer: null };
+  const panel = (tenant: SidePanelTenant, phone?: { readonly footer: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <SidePanelDrawer
+          open
+          tenant={tenant}
+          conversationId="conv-1"
+          onClose={vi.fn()}
+          onOpenBoard={vi.fn()}
+          onShowList={vi.fn()}
+          {...(phone === undefined ? {} : { phone })}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  const handle = () => screen.queryByTestId('sheet-handle');
+  const classes = () => screen.getByRole('dialog').className.split(' ');
+
+  it.each([
+    ['the activity', { kind: 'activity' }, 'h-[85dvh]'],
+    ['the artifact list', { kind: 'list' }, 'max-h-[85dvh]'],
+  ] as const)('shows %s as a sheet from the bottom', (_, tenant, height) => {
+    render(panel(tenant, PHONE));
+    expect(handle()).not.toBeNull();
+    expect(classes()).toContain(height);
+  });
+
+  it.each([
+    ['one artifact', artifactFrom('list')],
+    ['a worker', { kind: 'worker', childId: 'w1' } as const],
+  ])('shows %s as a full page from the right', (_, tenant) => {
+    render(panel(tenant, PHONE));
+    expect(handle()).toBeNull();
+    expect(classes()).toEqual(expect.arrayContaining(['right-0', 'w-full']));
+  });
+
+  it('turns the same drawer from the list into the artifact, never two', () => {
+    const { rerender } = render(panel({ kind: 'list' }, PHONE));
+    rerender(panel(artifactFrom('list'), PHONE));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(handle()).toBeNull();
+    rerender(panel({ kind: 'list' }, PHONE));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(handle()).not.toBeNull();
+  });
+
+  it.each([
+    ['the list', { kind: 'list' } as const],
+    ['a worker', { kind: 'worker', childId: 'w1' } as const],
+  ])('keeps %s the narrow right drawer off a phone', (_, tenant) => {
+    render(panel(tenant));
+    expect(handle()).toBeNull();
+    expect(classes()).toEqual(expect.arrayContaining(['right-0', 'w-[min(22rem,88vw)]']));
   });
 });
 

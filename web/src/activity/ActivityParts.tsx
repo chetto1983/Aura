@@ -1,6 +1,6 @@
 import { useContext, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { conversationLink } from '../shell/useRoutedSurface';
 import { FollowedLinkContext } from './followedLinkContext';
 
@@ -30,6 +30,7 @@ export function Entry({
   readonly children?: ReactNode;
 }) {
   const followed = useContext(FollowedLinkContext);
+  const from = useLocation();
   const titleClass = `min-w-0 break-words text-[14px] font-medium text-text${clampTitle ? ' line-clamp-2' : ''}`;
   return (
     <li className="flex items-start gap-2 py-1.5">
@@ -40,7 +41,7 @@ export function Entry({
             <span className={titleClass}>{title}</span>
           ) : (
             <Link
-              {...conversationLink(conversationId)}
+              {...conversationLink(conversationId, from)}
               onClick={followed}
               className={`${titleClass} underline-offset-2 hover:underline`}
             >

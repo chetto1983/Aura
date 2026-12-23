@@ -71,8 +71,9 @@
    moment, because a tap elsewhere takes the focus away before its click, and a page that moved in
    between would lose it. */
 @media (max-height: 34rem) and (pointer: coarse) {
-  /* A wide phone on its side gets the desktop's frame, with no room for the cost line. */
-  .shell-runtime-footer {
+  /* A wide phone on its side gets the desktop's frame, with no room for the cost line. A phone's
+     panel scrolls, and keeps its own. */
+  .shell-bottom-dock > .shell-runtime-footer {
     display: none;
   }
 

@@ -1,0 +1,263 @@
+import { expect, test } from '@playwright/test';
+import { CONV_ID } from './support/calmPrismFixture';
+import { openPage } from './support/openPage';
+import {
+  bar,
+  boxOf,
+  drag,
+  json,
+  KEYBOARD_OPEN,
+  NARROW,
+  openThread,
+  PHONE,
+  question,
+  QUESTION_TOKEN,
+  sheet,
+  title,
+  TURNED,
+} from './support/phoneFrame';
+
+// Aura's panel on a phone: what waits first, then her day, then what the conversation is spending.
+
+const HTML_ASSET = {
+  id: 'html-1',
+  status: 'accepted',
+  modality: 'document',
+  file_name: 'kpi.html',
+  mime_type: 'text/html',
+  declared_size_bytes: 1,
+  size_bytes: 1,
+  source_kind: 'agent',
+  content_hash: 'h',
+  created_at: '2026-12-23T08:00:00Z',
+};
+
+// An expired mail follow-up asked outside any conversation.
+const follow = (over: { id: number; subject: string; counterpart: string }) => ({
+  state: 'expired',
+  deadline: '2026-12-22T08:00:00Z',
+  changed_at: '2026-12-22T08:00:00Z',
+  conversation_id: null,
+  ...over,
+});
+
+test.describe('Aura’s panel on a phone', () => {
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
+
+  test('counts what waits on the chat, on Mail and on CRM', async ({ page }) => {
+    await openThread(page, [question]);
+    const avatar = page.getByRole('button', { name: 'Activity, 1 decision is waiting' });
+    for (const name of ['Chat', 'Mail', 'CRM']) {
+      await openPage(page, name);
+      await expect(avatar).toBeVisible();
+      await expect(bar(page).getByTestId('pending-count')).toHaveText('1');
+    }
+  });
+
+  test('takes a panel row from CRM to its conversation, and Back returns', async ({ page }) => {
+    await openThread(page, [question]);
+    await openPage(page, 'CRM');
+    const shell = page.locator('.aura-shell');
+    await page.getByRole('button', { name: 'Activity, 1 decision is waiting' }).click();
+    const panel = sheet(page, 'Activity');
+    await expect(panel.getByTestId('sheet-handle')).toBeVisible();
+    expect((await boxOf(panel)).y, 'of the page above the panel').toBeGreaterThanOrEqual(
+      PHONE.height * 0.15 - 1,
+    );
+    // Only the chat knows what the open conversation is spending.
+    await expect(panel.getByRole('contentinfo', { name: 'Runtime telemetry' })).toHaveCount(0);
+    // The whole row is the link: a tap on its second line follows it too.
+    const row = panel.getByRole('listitem').first();
+    const at = await boxOf(row);
+    expect(at.height).toBeGreaterThanOrEqual(44);
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height - 8);
+
+    await expect(shell).toHaveAttribute('data-surface', 'chat');
+    await expect(page).toHaveURL(new RegExp(`/c/${CONV_ID}$`));
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator(`[data-approval-token="${QUESTION_TOKEN}"]`)).toBeAttached();
+
+    await page.goBack();
+    await expect(shell).toHaveAttribute('data-surface', 'crm');
+  });
+
+  for (const [posture, size] of [
+    ['at 360', PHONE],
+    ['at 320', NARROW],
+  ] as const) {
+    test(`puts what waits first and the cost line last (${posture})`, async ({
+      page,
+    }, testInfo) => {
+      const subject =
+        'Offerta per la sostituzione dei quadri elettrici del capannone nord, seconda versione';
+      await openThread(page, [question]);
+      await page.route('**/api/mail-follows', (route) =>
+        route.fulfill(json([follow({ id: 7, subject, counterpart: 'ada@example.com' })])),
+      );
+      await page.setViewportSize(size);
+      // The follow-ups were read at load, and are read again only a minute later.
+      await page.reload();
+      await page.getByRole('button', { name: /^Activity, 2 decisions/ }).click();
+      const panel = sheet(page, 'Activity');
+
+      await expect(panel.getByRole('tab')).toHaveCount(0);
+      await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Aura');
+      await expect(panel.getByText('2 decisions are waiting')).toBeVisible();
+      await expect(panel.getByRole('heading', { level: 3 }).first()).toHaveText('To decide');
+      await expect(panel.getByRole('button', { name: /^Send/ })).toHaveCount(0);
+      for (const name of [/^Prepare/, /^No longer needed/, /^Remind me in 3 days/]) {
+        await expect(panel.getByRole('button', { name })).toBeVisible();
+      }
+      for (const control of await panel.getByRole('button').all()) {
+        expect((await boxOf(control)).height).toBeGreaterThanOrEqual(44);
+      }
+      await testInfo.attach('panel-top.png', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      const line = panel.getByRole('contentinfo', { name: 'Runtime telemetry' });
+      await line.scrollIntoViewIfNeeded();
+      await expect(line).toBeVisible();
+      // The head stays while the sheet scrolls.
+      await expect(
+        panel.getByRole('button', { name: 'Close the activity panel' }),
+      ).toBeInViewport();
+      const box = await boxOf(line);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(size.height + 0.5);
+      const spill = await panel.evaluate((root) =>
+        [...root.querySelectorAll('*')].reduce(
+          (most, node) => Math.max(most, node.getBoundingClientRect().right),
+          0,
+        ),
+      );
+      expect(spill, 'something of the panel is cut').toBeLessThanOrEqual(size.width + 0.5);
+      await testInfo.attach('panel-end.png', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
+  test('keeps its cost line with the keyboard’s height and on its side', async ({ page }) => {
+    await openThread(page);
+    for (const size of [KEYBOARD_OPEN, TURNED]) {
+      await page.setViewportSize(size);
+      await page.getByRole('button', { name: 'Activity', exact: true }).click();
+      const line = sheet(page, 'Activity').getByRole('contentinfo', { name: 'Runtime telemetry' });
+      await line.scrollIntoViewIfNeeded();
+      await expect(line).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
+  });
+
+  test('holds still while twelve decisions are scrolled, dragged and answered', async ({
+    page,
+  }) => {
+    await openThread(page);
+    let waiting = Array.from({ length: 12 }, (_, i) => ({
+      ...question,
+      token: `q-${String(i)}`,
+      question: `Which address for order ${String(i)}?`,
+    }));
+    await page.route('**/api/approvals', (route) => route.fulfill(json(waiting)));
+    const avatar = page.getByRole('button', { name: /^Activity, 12 decisions/ });
+    await avatar.click();
+    const panel = sheet(page, 'Activity');
+    const scroller = panel.getByTestId('sheet-content');
+    const top = (await boxOf(panel)).y;
+
+    await scroller.evaluate((el) => {
+      el.scrollTop = 300;
+    });
+    await drag(page, { x: 180, y: 400 }, 700);
+    await expect(panel).toBeVisible();
+    await scroller.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await drag(page, { x: 180, y: 300 }, 650);
+    await expect(panel).toHaveCount(0);
+
+    await avatar.click();
+    waiting = [question];
+    await expect(panel.getByText('1 decision is waiting')).toBeVisible({ timeout: 8000 });
+    expect((await boxOf(panel)).y).toBeCloseTo(top, 0);
+    waiting = [];
+    await expect(panel.getByRole('heading', { name: 'To decide' })).toHaveCount(0, {
+      timeout: 8000,
+    });
+    await expect(panel.getByText('decision is waiting')).toHaveCount(0);
+    expect((await boxOf(panel)).y).toBeCloseTo(top, 0);
+  });
+
+  test('goes from the artifact list to one artifact and back, never two sheets', async ({
+    page,
+  }) => {
+    await openThread(page);
+    await page.route(/\/api\/assets\?thread_id=/, (route) => route.fulfill(json([HTML_ASSET])));
+    await page.route(/\/api\/assets\/[^/]+\/download/, (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: '<p>kpi</p>' }),
+    );
+    await title(page).click();
+    await sheet(page, 'Conversation actions').getByRole('button', { name: 'Artifacts' }).click();
+    const list = sheet(page, 'Artifacts');
+    await list
+      .getByRole('button', { name: /kpi\.html/ })
+      .first()
+      .click();
+    const one = sheet(page, 'kpi.html');
+    await expect(one).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await expect.poll(async () => (await boxOf(one)).width).toBe(PHONE.width);
+    expect((await boxOf(one)).height).toBe(PHONE.height);
+
+    await page.keyboard.press('Escape');
+    await expect(list.getByTestId('sheet-handle')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('closes a revoke question and keeps the sheet under it', async ({ page }) => {
+    await openThread(page);
+    await page.route('**/api/shares**', (route) =>
+      route.fulfill(
+        json([
+          {
+            id: 's-1',
+            tier: 'internal',
+            url: '/share/s-1',
+            created_at: '2026-12-23T08:00:00Z',
+            updated_at: '2026-12-23T08:00:00Z',
+          },
+        ]),
+      ),
+    );
+    await title(page).click();
+    await sheet(page, 'Conversation actions').getByRole('button', { name: 'Artifacts' }).click();
+    const list = sheet(page, 'Artifacts');
+    await list.getByRole('button', { name: 'Revoke', exact: true }).click();
+    const asked = page.getByRole('dialog').filter({ hasText: 'Cancel' });
+    await expect(asked).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(asked).toHaveCount(0);
+    await expect(list).toBeVisible();
+  });
+
+  test('keeps Aura’s panel across 48rem, as a drawer there and a sheet here', async ({ page }) => {
+    await openThread(page, [question]);
+    await page.getByRole('button', { name: /^Activity, 1 decision/ }).click();
+    const panel = sheet(page, 'Activity');
+    await expect(panel.getByTestId('sheet-handle')).toBeVisible();
+    await page.setViewportSize({ width: 900, height: 700 });
+    await expect(panel.getByTestId('sheet-handle')).toHaveCount(0);
+    await expect(panel.getByRole('tab')).toHaveCount(2);
+    await expect(page.getByRole('contentinfo', { name: 'Runtime telemetry' })).toBeVisible();
+    await page.setViewportSize(PHONE);
+    await expect(panel.getByTestId('sheet-handle')).toBeVisible();
+    await expect(panel.getByRole('tab')).toHaveCount(0);
+    await expect(page.getByRole('contentinfo', { name: 'Runtime telemetry' })).toHaveCount(1);
+  });
+});
