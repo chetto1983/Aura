@@ -63,3 +63,28 @@ of 72 hourly rounds, with 39 of 39 calls answered:
 
 **Not proven:** a whole update on an appliance, from the pull to `retire_searxng`: only its script tests and the
 function itself ran. DuckDuckGo over days: three hours were measured.
+
+## A real update removes a running SearXNG (2026-12-23)
+
+The operator asked for this proof. On the lab VM, the four shipped files that changed since `0a8c56629`, the
+release before the removal, were put back (`compose.yaml`, the updater, its library, `scripts/install_env.sh`).
+`aura-searxng` was started from that `compose.yaml` and turned healthy; `aura-4get` and its image were removed.
+Then `aura-image-update.service` ran, with nothing else done by hand, against the published edge image
+`9d915b676`.
+
+| From the start of the update | What happened |
+|---|---|
+| before | web search answers `search_unreachable` |
+| 102 s | `aura-4get` pulled and running |
+| 105 s | web search answers |
+| 197 s | `aura-searxng` removed, then its image |
+| 205 s | the update ends with success |
+
+- The old updater installed the new files and re-executed the new one, as on an appliance.
+- Afterwards every shipped file matches the new manifest, `.env` is byte-identical with `SEARXNG_SECRET` still
+  in it, and the only other running container replaced is `aura-4get`.
+- An hour earlier the VM had updated itself to the same image, aura included, in 5 min 31 s.
+- `aura.service`, failed since the morning because an older edge image refused the newer database, starts again.
+
+**Not proven:** the two in one run, a new aura image and a running SearXNG. aura already ran `9d915b676`, so its
+restart is not in the 105 s. The download time is this network's.

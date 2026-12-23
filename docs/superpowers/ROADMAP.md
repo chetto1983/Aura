@@ -111,7 +111,9 @@ Items 4 to 6 come from the Muse study of 2026-12-23. The operator set the order 
 - **Mail alerts (item 4).** The live week ends around 2026-12-26. Then the prd.md §15 amendment with
   its numbers, which also says that `AURA_SCHEDULER_QUIET_HOURS` is gone.
 - **4get and the answer's sources.** CI on `053f70456` was red on Web E2E alone. The fix, `d4c96eb35`,
-  was pushed in `66f8e03dc`, and the 23 live specs must run green there.
+  was pushed in `66f8e03dc`, and its specs pass on `a01b2e77c`. The live specs CI skipped after it must
+  still run green once. A real update removing a running SearXNG is
+  [proven](verification/2026-12-22-4get-web-search.md) (2026-12-23).
 - **Security scan, issue #398.** The findings left after the sandbox image was cleaned.
 - **A scheduled result appears in an open chat only after a reload.** The conversation polls only while
   a run is live.
