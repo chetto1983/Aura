@@ -11,6 +11,8 @@ interface RunSessionSnapshot {
   readonly phase: RunUsageEvent['phase'];
   readonly usage: TurnUsage | undefined;
   readonly eventBaseline: SessionTotals | null | undefined;
+  /** The run's turn is already in `baseline`: its usage is not added. */
+  readonly counted: boolean;
   readonly committed: SessionTotals;
   readonly baseline: SessionTotals;
   readonly visible: SessionTotals;
@@ -65,15 +67,22 @@ function advanceRunSession(
   const committedSeed = seedReady ? maximumTotals(priorCommitted, seed) : priorCommitted;
   const sameRun = sameConversation && previous.runId === event.runId;
   const eventBaselineChanged = !sameRun || !sameBaseline(previous.eventBaseline, eventBaseline);
+  // An instance that has followed this conversation keeps the turns it committed, which a late
+  // baseline may miss. One that has not has only the server's totals, which may already hold the
+  // run's turn: its usage adds to the figure read before the run, never to them.
   const baseline = eventBaselineChanged
-    ? eventBaseline === undefined
+    ? eventBaseline === undefined || eventBaseline === null
       ? committedSeed
-      : eventBaseline === null
-        ? committedSeed
-        : maximumTotals(priorCommitted, eventBaseline)
+      : sameConversation
+        ? maximumTotals(priorCommitted, eventBaseline)
+        : eventBaseline
     : eventBaseline === undefined && !previous.seedReady && seedReady
       ? seed
       : previous.baseline;
+  // With no such figure, a finished run's turn is left to the server's totals.
+  const counted = sameRun
+    ? previous.counted
+    : !sameConversation && seedReady && eventBaseline === null && event.phase === 'settled';
 
   if (event.phase === 'running') {
     const inProgress = event.usage === undefined ? baseline : addTurn(baseline, event.usage);
@@ -85,6 +94,7 @@ function advanceRunSession(
       phase: event.phase,
       usage: event.usage,
       eventBaseline,
+      counted,
       committed: committedSeed,
       baseline,
       visible: maximumTotals(committedSeed, inProgress),
@@ -92,7 +102,8 @@ function advanceRunSession(
   }
 
   if (event.phase === 'settled') {
-    const finalized = event.usage === undefined ? baseline : addTurn(baseline, event.usage);
+    const finalized =
+      counted || event.usage === undefined ? baseline : addTurn(baseline, event.usage);
     const committed = maximumTotals(committedSeed, finalized);
     return {
       conversationId,
@@ -102,6 +113,7 @@ function advanceRunSession(
       phase: event.phase,
       usage: event.usage,
       eventBaseline,
+      counted,
       committed,
       baseline,
       visible: committed,
@@ -116,6 +128,7 @@ function advanceRunSession(
     phase: event.phase,
     usage: undefined,
     eventBaseline,
+    counted,
     committed: committedSeed,
     baseline: committedSeed,
     visible: committedSeed,
