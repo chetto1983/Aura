@@ -169,14 +169,15 @@ On a realme with Android 15 and Chrome 159, Aura installed, 360×726 CSS px, bui
 
 ### Task 4: Back returns to the page before
 
-**Files:** Modify `web/src/shell/useRoutedSurface.ts`. Test `web/src/shell/useRoutedSurface.test.tsx`, `web/e2e/shell.spec.ts`.
+**Files:** Modify `web/src/shell/useRoutedSurface.ts`, `web/src/AppShell.tsx` (the calls that open a conversation). Test `web/src/shell/useRoutedSurface.test.tsx`, `web/e2e/shell.spec.ts`.
 
-**Interfaces:** `useRoutedSurface()` keeps its shape. The history state gains `{ surface: SurfaceIntent }`.
+**Interfaces — Produces:** `setSurface(next: SurfaceIntent, path?: string): void`; with a path, page and address change in one entry. The history state gains `{ surface: SurfaceIntent }`. Today `selectThread` and `startNewConversation` call `setSurface('chat')` and then `navigate('/c/…')`, which would become two entries.
 
 - [ ] **Step 1: Failing tests.**
   - chat → Posta → Bacheca, Back → Posta, Back → chat, Forward → Posta.
   - Impostazioni reached from Documenti: Back → Documenti; from Bacheca: Back → Bacheca.
   - On `/c/abc`, Posta then Back: still `/c/abc`, on the chat.
+  - From Posta, opening a conversation, a new one or a search hit adds one entry: one Back → Posta. The same from Documenti.
   - Choosing the page already shown adds no entry.
   - A first load on `/` with `crm` stored opens CRM, and `history.length` does not grow.
   - A state with an unknown page falls back to the stored one.
