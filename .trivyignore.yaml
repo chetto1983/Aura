@@ -22,6 +22,16 @@ vulnerabilities:
     statement: "Go 1.24.6 in the postgres image's gosu binary, fixed upstream by a rebuild only"
     expired_at: 2027-01-22
 
+  # luuul/4get:1.0.69, the newest image on 2026-12-23: Apache 2.4.71's mod_http2 (fixed in 2.4.72).
+  # The module is not loaded: httpd.conf keeps its LoadModule line commented out and `httpd -M` does
+  # not list it. The operator approved this on 2026-12-23 (issue #398).
+  - id: CVE-2026-137827
+    purls:
+      - "pkg:apk/alpine/apache2@2.4.71-r0?arch=x86_64&distro=3.25.0_alpha20261128"
+      - "pkg:apk/alpine/apache2-ssl@2.4.71-r0?arch=x86_64&distro=3.25.0_alpha20261128"
+    statement: "mod_http2 in 4get 1.0.69's Apache, the newest image; the module is not loaded"
+    expired_at: 2027-01-31
+
   # Aura's own images, where the vulnerable code sits inside a binary or package only upstream
   # ships. Each entry also carries the path, so the same version elsewhere in an image is still
   # reported (measured with Trivy 0.70.0 on 2026-10-24: a copy of the same undici at another path
