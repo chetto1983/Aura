@@ -1,41 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  CONV_ID,
   installCalmPrismFixture,
   openCalmPrism,
   type CalmPrismTheme,
 } from './support/calmPrismFixture';
+import { gated, mail } from './support/approvalMail';
 
 // Messages waiting in one card (spec 2026-12-22 "edit before sending"): their answers say Send, and
 // two to the same person are told apart while closed. What needs a browser: that it is so at the
 // width of a phone, beside a deletion that keeps its own words.
 
 const LONG = 'Offerta aggiornata per il quadro elettrico della linea 3, con i tempi di consegna';
-
-function gated(token: string, tool: string, args: string, over: Record<string, unknown>) {
-  return {
-    token,
-    conversation_id: CONV_ID,
-    kind: 'approval',
-    question: `Approve ${tool}?`,
-    recipients: 'anna.bianchi@example.test',
-    options: ['once', 'session', 'always'].map((scope) => ({
-      label: scope,
-      value: `gateway_scope:${scope}:${tool}`,
-    })),
-    priority: 80,
-    presentation: { key: 'approval.gateway.mutation', params: { tool, risk: 'destructive', args } },
-    ...over,
-  };
-}
-
-const mail = (token: string, subject: string) =>
-  gated(
-    token,
-    'mail__send_message',
-    `to: anna.bianchi@example.test\nsubject: ${subject}\nbody: Buongiorno Anna,\n  in allegato quanto richiesto.\n  \n  Un saluto`,
-    { title: 'Send a message', message: { fields: ['subject', 'body'], subject } },
-  );
 
 const lineAt = (page: Page, index: number) =>
   page.getByTestId('thread-approvals').getByRole('listitem').nth(index);
