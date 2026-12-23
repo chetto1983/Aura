@@ -1,5 +1,7 @@
 import type { TFunction } from 'i18next';
+import { approvalQuestion } from '../approvals/approvalQuestion';
 import type { ApprovalGrant } from '../approvals/useApprovalGrants';
+import type { Approval } from '../approvals/useApprovals';
 import { taskName } from '../governance/taskName';
 import type { ActivityRow } from './activityApi';
 import type { MailFollow } from './followsApi';
@@ -160,6 +162,11 @@ export function approvalTitle(
   return present(approval.recipients)
     ? [what, t('activity.approval.to', { who: approval.recipients })].join(' · ')
     : what;
+}
+
+/** An approval that waits, by its title or, without one, by what it asks. */
+export function waitingTitle(approval: Approval, t: TFunction): string {
+  return present(approval.title) ? approvalTitle(approval, t) : approvalQuestion(approval, t);
 }
 
 /** A run is named for its task, an approval in its tool's own words (approvalTitle). */

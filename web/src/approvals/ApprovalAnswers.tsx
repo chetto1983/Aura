@@ -87,55 +87,57 @@ export function ApprovalAnswers({ approval, answer, armed = true, edit }: Approv
       <FailedAnswer error={answer.error} />
       <div className="flex flex-wrap items-center justify-end gap-2">
         {edit}
-        <DeclineButton approval={approval} answer={answer} disabled={locked} />
-        <span className="flex">
-          <Button
-            type="button"
-            variant={variant}
-            disabled={locked}
-            onClick={() => {
-              approve(once, onceLabel);
-            }}
-            className={cn(
-              'rounded-full text-[0.8125rem] focus-visible:z-10',
-              longer.length > 0 && 'rounded-e-none',
-            )}
-          >
-            {onceLabel}
-          </Button>
-          {longer.length > 0 ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant={variant}
-                  size="icon"
-                  disabled={locked}
-                  aria-label={t('approval.scope.more')}
-                  className="rounded-s-none rounded-e-full border-s border-bg/30"
-                >
-                  <ChevronDown aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                className="max-w-(--radix-dropdown-menu-content-available-width)"
-              >
-                {longer.map((option) => (
-                  <DropdownMenuItem
-                    key={option.value}
+        <span className="flex flex-wrap items-center justify-end gap-2">
+          <DeclineButton approval={approval} answer={answer} disabled={locked} />
+          <span className="flex">
+            <Button
+              type="button"
+              variant={variant}
+              disabled={locked}
+              onClick={() => {
+                approve(once, onceLabel);
+              }}
+              className={cn(
+                'rounded-full text-[0.8125rem] focus-visible:z-10',
+                longer.length > 0 && 'rounded-e-none',
+              )}
+            >
+              {onceLabel}
+            </Button>
+            {longer.length > 0 ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant={variant}
+                    size="icon"
                     disabled={locked}
-                    onSelect={() => {
-                      approve(option, scopeLabel(option));
-                    }}
-                    className="min-h-11 wrap-anywhere"
+                    aria-label={t('approval.scope.more')}
+                    className="rounded-s-none rounded-e-full border-s border-bg/30"
                   >
-                    {scopeLabel(option)}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
+                    <ChevronDown aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="max-w-(--radix-dropdown-menu-content-available-width)"
+                >
+                  {longer.map((option) => (
+                    <DropdownMenuItem
+                      key={option.value}
+                      disabled={locked}
+                      onSelect={() => {
+                        approve(option, scopeLabel(option));
+                      }}
+                      className="min-h-11 wrap-anywhere"
+                    >
+                      {scopeLabel(option)}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </span>
         </span>
       </div>
     </>

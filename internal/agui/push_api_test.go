@@ -97,7 +97,7 @@ func TestPushRoutes(t *testing.T) {
 			t.Fatalf("PUT = %d %s, want an empty 204", rec.Code, rec.Body)
 		}
 	}
-	s.WaitPushWelcomes()
+	s.WaitBackground()
 	if service.identity != "person-1" || service.origin != cockpit || len(service.devices) != 1 {
 		t.Errorf("saved %d devices for %q from %q", len(service.devices), service.identity, service.origin)
 	}
@@ -142,7 +142,7 @@ func TestPushRoutesRefuse(t *testing.T) {
 		service.err = c.err
 		s := pushServer(service)
 		rec := callPush(s, c.method, c.target, c.origin, c.body)
-		s.WaitPushWelcomes()
+		s.WaitBackground()
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "push_device_invalid") {
 			t.Errorf("%s = %d %s, want 400 push_device_invalid", name, rec.Code, rec.Body)
 		}
@@ -174,7 +174,7 @@ func TestPushWelcomeIsOffTheRequest(t *testing.T) {
 	if rec := callPush(s, http.MethodPut, device, cockpit, testDevice); rec.Code != http.StatusNoContent {
 		t.Errorf("PUT with a failing push service = %d %s", rec.Code, rec.Body)
 	}
-	s.WaitPushWelcomes()
+	s.WaitBackground()
 	if len(failing.devices) != 1 || len(failing.sent) != 1 {
 		t.Errorf("a failed welcome left %d devices after %d sends", len(failing.devices), len(failing.sent))
 	}
@@ -192,7 +192,7 @@ func TestPushWelcomeIsOffTheRequest(t *testing.T) {
 			if stop {
 				s.BeginShutdown()
 			}
-			s.WaitPushWelcomes()
+			s.WaitBackground()
 			took = time.Since(start)
 			if len(silent.sent) != 0 {
 				t.Error("the silent service was reached")

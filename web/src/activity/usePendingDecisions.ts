@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { isWaitingCall } from '../approvals/approvalState';
 import { useApprovals, type Approval } from '../approvals/useApprovals';
 import { usePendingMessageDrafts } from '../approvals/usePendingMessageDrafts';
 import type { MessageDraft } from '../approvals/useThreadMessageDrafts';
@@ -16,6 +17,8 @@ export type PendingDecision =
 
 export function usePendingDecisions(): {
   readonly items: readonly PendingDecision[];
+  /** The tokens of the tool calls among them, which are answered in their row. */
+  readonly waitingCalls: readonly string[];
   readonly count: number;
   readonly isError: boolean;
   /** When the follow-ups were last read. */
@@ -38,8 +41,13 @@ export function usePendingDecisions(): {
     ],
     [approvals.data, drafts.data, follows.data],
   );
+  const waitingCalls = useMemo(
+    () => (approvals.data ?? []).filter(isWaitingCall).map(({ token }) => token),
+    [approvals.data],
+  );
   return {
     items,
+    waitingCalls,
     count: items.length,
     isError: approvals.isError || drafts.isError || follows.isError,
     followsReadAt: follows.dataUpdatedAt,

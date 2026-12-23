@@ -4,6 +4,13 @@ import type { Approval } from '../approvals/useApprovals';
 /** Marks what takes the focus in a card, when it is not the card itself. */
 export const CARD_FOCUS_ATTRIBUTE = 'data-card-focus';
 
+/** Marks the panel beside the chat where an approval can be answered too: a person who is there
+ *  keeps their place. */
+export const APPROVALS_PANEL_ATTRIBUTE = 'data-approvals-panel';
+
+const inApprovalsPanel = () =>
+  document.activeElement?.closest(`[${APPROVALS_PANEL_ATTRIBUTE}]`) != null;
+
 interface FocusIntent {
   readonly session: number;
   readonly request: number;
@@ -65,7 +72,7 @@ export function useApprovalFocus(
       const target = currentInput.current;
       if (target === null || target.disabled) return;
       pendingComposer.current = undefined;
-      target.focus();
+      if (!inApprovalsPanel()) target.focus();
     });
   }, []);
 
@@ -121,7 +128,7 @@ export function useApprovalFocus(
                 (element) => element.dataset.approvalToken === token,
               );
         // Someone already working in the card keeps their place.
-        if (target == null || target.contains(document.activeElement)) return;
+        if (target == null || target.contains(document.activeElement) || inApprovalsPanel()) return;
         (target.querySelector<HTMLElement>(`[${CARD_FOCUS_ATTRIBUTE}]`) ?? target).focus();
       });
     },

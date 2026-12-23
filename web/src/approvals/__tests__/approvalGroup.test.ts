@@ -88,6 +88,18 @@ describe('approvalGroup', () => {
     expect(approvalGroup(group, decided('a', 'approved'))).toBe(group);
   });
 
+  it('a line decided outside the card closes, and opens no other', () => {
+    const before = after(listed([a, b]));
+    const group = approvalGroup(before, {
+      type: 'decided',
+      approval: a,
+      state: 'approved',
+      outside: true,
+    });
+    expect(lines(group)).toEqual(['a approved', 'b waiting']);
+    expect(group).toMatchObject({ open: 'a', opened: before.opened, shown: before.shown });
+  });
+
   it('keeps a decided line when the server drops it', () => {
     const group = after(listed([a, b, c]), decided('a'), listed([c, b]));
     expect(lines(group)).toEqual(['a declined', 'b waiting', 'c waiting']);

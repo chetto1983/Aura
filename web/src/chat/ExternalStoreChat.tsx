@@ -21,6 +21,7 @@ import { leadCardId } from '../approvals/leadCard';
 import { ThreadApprovalCards } from '../approvals/ThreadApprovalCards';
 import { useThreadMessageDrafts } from '../approvals/useThreadMessageDrafts';
 import { useThreadApprovals } from '../approvals/useThreadApprovals';
+import { usePublishOpenThread, type ThreadLifecycle } from '../approvals/openThread';
 import { ToolCallReceiptsProvider } from '../questions/ToolCallReceipts';
 import { isPendingQuestion, useThreadElicitations } from '../questions/useThreadElicitations';
 import type { Approval } from '../approvals/useApprovals';
@@ -382,6 +383,16 @@ export function ExternalStoreChat({
     historySettled ? threadApprovals.approvals : NO_APPROVALS,
     toolCallIdsInOrder(messages),
   );
+  const answers: ThreadLifecycle = {
+    onResolutionStarted: threadApprovals.onResolutionStarted,
+    onResolutionFailed: threadApprovals.onResolutionFailed,
+    onResolved: (resolution) =>
+      afterAnswer(resolution.approval.conversation_id, () => {
+        setMessages((prev) => settleApproval(prev, resolution));
+        return threadApprovals.onResolved(resolution);
+      }),
+  };
+  usePublishOpenThread(threadId, answers, approvalGroup.decidedOutside);
   const leadCard = leadCardId(
     messageDrafts.drafts,
     threadApprovals.approvals,
@@ -526,14 +537,7 @@ export function ExternalStoreChat({
                     elicitations={elicitations.items}
                     leadCard={leadCard}
                     isStreaming={isRunning}
-                    onResolutionStarted={threadApprovals.onResolutionStarted}
-                    onResolutionFailed={threadApprovals.onResolutionFailed}
-                    onResolved={(resolution) =>
-                      afterAnswer(resolution.approval.conversation_id, () => {
-                        setMessages((prev) => settleApproval(prev, resolution));
-                        return threadApprovals.onResolved(resolution);
-                      })
-                    }
+                    {...answers}
                   />
                 ) : null}
               </ThreadViewport>

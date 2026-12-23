@@ -15,6 +15,14 @@ export function isTerminal(approval: Pick<Approval, 'terminal'>): boolean {
   return approval.terminal === true;
 }
 
+/** True for a tool's call that waits to be approved: the one request that names its call. A question
+ *  names none, and neither does a scheduled review. */
+export function isWaitingCall(approval: Approval): boolean {
+  return (
+    approval.kind === 'approval' && approval.tool_call_id !== undefined && !isTerminal(approval)
+  );
+}
+
 /**
  * True when the gateway graded the approval's action Destructive (scoring.Destructive, carried
  * as the presentation's `risk` param): the card then draws its destructive variant. A message is

@@ -33,7 +33,7 @@ func (s *Server) handleApprovalMessage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "approvals read not available", http.StatusServiceUnavailable)
 		return
 	}
-	if !s.ownsPendingApproval(w, r, token) {
+	if _, ok := s.ownedPendingApproval(w, r, token); !ok {
 		return
 	}
 	fields, err := s.toolApprovalCalls.PendingMessage(r.Context(), scopedIdentityID(r.Context()), token)
@@ -49,16 +49,16 @@ func (s *Server) handleApprovalMessage(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string][]approvaltext.FieldValue{"fields": fields})
 }
 
-// ownsPendingApproval is whether the caller has this approval waiting for them, writing the
+// ownedPendingApproval is the approval, when the caller has it waiting for them. It writes the
 // refusal itself when not: 410 for one that expired, 404 for any other.
 //
 // Migration 0089 made aura.paused_states fail closed, so a foreign token cannot be told from an
 // unknown one, and is not: a caller learns nothing about tokens they do not own.
-func (s *Server) ownsPendingApproval(w http.ResponseWriter, r *http.Request, token string) bool {
-	_, err := s.approvals.GetByTokenForIdentity(r.Context(), token, scopedIdentityID(r.Context()))
+func (s *Server) ownedPendingApproval(w http.ResponseWriter, r *http.Request, token string) (askuser.Pending, bool) {
+	pending, err := s.approvals.GetByTokenForIdentity(r.Context(), token, scopedIdentityID(r.Context()))
 	switch {
 	case err == nil:
-		return true
+		return pending, true
 	case errors.Is(err, askuser.ErrPauseExpired):
 		http.Error(w, "approval expired", http.StatusGone)
 	case errors.Is(err, askuser.ErrPauseNotFound):
@@ -66,7 +66,7 @@ func (s *Server) ownsPendingApproval(w http.ResponseWriter, r *http.Request, tok
 	default:
 		http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
 	}
-	return false
+	return askuser.Pending{}, false
 }
 
 // maxRefusedFieldRunes bounds the field name an edit's refusal repeats, which the caller wrote.

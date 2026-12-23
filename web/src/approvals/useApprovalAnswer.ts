@@ -16,8 +16,10 @@ export interface ApprovalAnswerProps {
   readonly correction?: { readonly approval: Approval; readonly edits: Texts } | undefined;
   /** Notify the shared thread gate after a successful local resolution. */
   readonly onResolved?: ((resolution: ApprovalResolution) => void | Promise<void>) | undefined;
-  /** Notify the gate before the resolve request starts so Cancel owns the generation. */
-  readonly onResolutionStarted?: ((attempt: ApprovalResolutionAttempt) => void) | undefined;
+  /** Notify the gate before the resolve request starts so Cancel owns the generation. False when
+   *  nobody here makes the conversation go on from this answer: the server is then asked to. */
+  readonly onResolutionStarted?:
+    ((attempt: ApprovalResolutionAttempt) => boolean | undefined) | undefined;
   /** Release a matching lifecycle attempt if its resolve request fails. */
   readonly onResolutionFailed?:
     ((attempt: ApprovalResolutionAttempt) => void | Promise<void>) | undefined;
@@ -87,12 +89,12 @@ export function useApprovalAnswer({
       action,
       attemptId: `${baseId}:${String(attemptSequence.current)}`,
     };
-    onResolutionStarted?.(attempt);
+    const continues = onResolutionStarted?.(attempt) === false;
     setSent(corrected?.approval);
     const answer =
       action === 'accept'
-        ? { token: approval.token, action, content, edits: corrected?.edits }
-        : { token: approval.token, action };
+        ? { token: approval.token, action, content, edits: corrected?.edits, continues }
+        : { token: approval.token, action, continues };
     // The promise, not mutate's callbacks: those are dropped once the card is off the screen, and
     // a poll can take it away before the answer comes back. The run would then never resume.
     resolve.mutateAsync(answer).then(

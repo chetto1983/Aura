@@ -90,39 +90,51 @@ func (s *Server) handleRunDetached(w http.ResponseWriter, r *http.Request, ctx c
 		}
 	}
 
-	runID := "run-" + uuid.NewString()
-	dctx, dcancel := detachedRunContext(ctx, s.runs.cfg.maxWallclock)
-	sess, err := s.runs.Start(runParams{
-		runID:      runID,
-		threadID:   in.ThreadID,
-		identityID: scopedIdentityID(ctx),
-		cancel:     dcancel,
-		unlock:     unlock,
-	})
+	dctx, sess, err := s.registerDetached(ctx, in.ThreadID, unlock)
 	if err != nil {
 		// Raced past the atCapacity pre-check (or the registry closed mid-shutdown):
 		// same 503 surface, lock released here because Start never took ownership.
-		dcancel()
 		unlock()
 		w.Header().Set("Retry-After", detachRetryAfterSec)
 		http.Error(w, "too many live runs", http.StatusServiceUnavailable)
 		return
 	}
 
-	dctx = elicit.WithAsker(dctx, sess.questions.bind(dctx))
-
 	// Subscriber #0 registers before the producer starts; fromSeq 0 on a fresh
 	// session can never gap, so ok is structural.
 	ch, cancelSub, _ := sess.subscribeFrom(0)
 
-	turn := s.startTurn(dctx, in.ThreadID, userMsg, modelUserMsg)
-	// showReasoning=true is the same cockpit-scoped D-01 override the flag-off tail
-	// documents (server_run.go) — the registry is fed ONLY by handleRun.
-	go s.runProducer(dctx, dcancel, sess, Translate(in.ThreadID, runID, s.idgen, turn, true))
+	s.produceTurn(dctx, sess, userMsg, modelUserMsg)
 
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	s.drainSession(r.Context(), w, ch, cancelSub)
+}
+
+// registerDetached registers a run of the conversation whose lock the caller holds, on a context
+// that outlives ctx (detachedRunContext). The lock goes with the run; a refusal leaves it with the
+// caller.
+func (s *Server) registerDetached(ctx context.Context, conv string, unlock func()) (context.Context, *RunSession, error) {
+	dctx, cancel := detachedRunContext(ctx, s.runs.cfg.maxWallclock)
+	sess, err := s.runs.Start(runParams{
+		runID: "run-" + uuid.NewString(), threadID: conv, identityID: scopedIdentityID(ctx),
+		cancel: cancel, unlock: unlock,
+	})
+	if err != nil {
+		cancel()
+		return nil, nil, err
+	}
+	return dctx, sess, nil
+}
+
+// produceTurn drives a turn of the person's conversation into its registered run, where the MCP
+// servers' forms are asked too.
+func (s *Server) produceTurn(dctx context.Context, sess *RunSession, userMsg, modelUserMsg *string) {
+	dctx = elicit.WithAsker(dctx, sess.questions.bind(dctx))
+	turn := s.startTurn(dctx, sess.ThreadID, userMsg, modelUserMsg)
+	// showReasoning=true is the same cockpit-scoped D-01 override the flag-off tail documents
+	// (server_run.go): only the cockpit reads these runs.
+	go s.runProducer(dctx, sess.cancel, sess, Translate(sess.ThreadID, sess.RunID, s.idgen, turn, true))
 }
 
 // runProducer drives the translated stream into the session ring. Redaction moves to

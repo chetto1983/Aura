@@ -5,7 +5,7 @@ import { ElicitationCard } from '../questions/ElicitationCard';
 import type { ElicitationItem } from '../questions/useThreadElicitations';
 import { ApprovalGroupCard } from './ApprovalGroupCard';
 import { waits, type ThreadApprovalGroup } from './approvalGroup';
-import { approvalHeading } from './approvalQuestion';
+import { goneWords } from './approvalQuestion';
 import { InlineApprovalCard } from './InlineApprovalCard';
 import { groupLeadId } from './leadCard';
 import { MessageDraftCard } from './MessageDraftCard';
@@ -35,7 +35,7 @@ export interface ThreadApprovalCardsProps {
   /** The card the thread holds in view (leadCardId). */
   readonly leadCard?: string | undefined;
   readonly isStreaming?: boolean;
-  readonly onResolutionStarted?: (attempt: ApprovalResolutionAttempt) => void;
+  readonly onResolutionStarted?: (attempt: ApprovalResolutionAttempt) => boolean | undefined;
   readonly onResolutionFailed?: (attempt: ApprovalResolutionAttempt) => void | Promise<void>;
   readonly onResolved?: (resolution: ApprovalResolution) => void | Promise<void>;
 }
@@ -64,8 +64,7 @@ export function ThreadApprovalCards({
     const gone = seen.group.lines.find(({ approval }) => approval.token === lost)?.approval;
     if (gone !== undefined && group.lines.length === 0) {
       // Nothing else would tell the person that the text they were changing may have left as it was.
-      const said = [approvalHeading(gone, t).title, gone.recipients, t('approval.group.gone')];
-      const text = said.filter(Boolean).join(' · ');
+      const text = goneWords(gone, t);
       setAnnouncement((last) => ({ id: last.id + 1, text, onScreen: true }));
     } else if (group.lines.length > 0 || isStreaming === true) {
       setAnnouncement(({ id, text }) => ({ id, text }));

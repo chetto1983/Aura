@@ -146,6 +146,13 @@ export function approvalHeading(
   return tool === '' ? { title } : { title, caption: tool };
 }
 
+/** Says that an approval went while the person was still on it. */
+export function goneWords(approval: Approval, t: TFunction): string {
+  return [approvalHeading(approval, t).title, approval.recipients, t('approval.group.gone')]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 /** Render recognized semantic metadata in the active locale; legacy/invalid rows stay verbatim. */
 export function approvalQuestion(approval: Approval, t: TFunction): string {
   const presentation = approval.presentation;

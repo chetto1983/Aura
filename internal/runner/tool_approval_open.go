@@ -17,9 +17,9 @@ import (
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
-// acceptedRunWindow is how long an accepted call waits for its continuation, counted from the
+// AcceptedRunWindow is how long an accepted call waits for its continuation, counted from the
 // last decision of its parked turn (D21): the drafts' review window.
-const acceptedRunWindow = 30 * time.Minute
+const AcceptedRunWindow = 30 * time.Minute
 
 // SteerHolder stops and restarts the expiry of a conversation's queued steers (D24). A steer
 // queued behind an open parked turn waits for it without lapsing; its clock starts at the close.

@@ -14,9 +14,14 @@ export interface ApprovalResolution {
   readonly outcome?: ResolveOutcome;
 }
 
-/** isTerminalOutcome reports whether a verdict leaves no model work to re-drive. */
+/** isTerminalOutcome reports whether a verdict leaves this page no model work to re-drive. */
 function isTerminalOutcome(outcome: ResolveOutcome | undefined): boolean {
-  return outcome === 'approved' || outcome === 'rejected' || outcome === 'terminated';
+  return (
+    outcome === 'approved' ||
+    outcome === 'rejected' ||
+    outcome === 'terminated' ||
+    outcome === 'continued'
+  );
 }
 
 export type ApprovalResolutionAttempt = ApprovalResolution;
@@ -302,8 +307,9 @@ export function useThreadApprovals(
     void settleAndResume(generation, []);
   }, [settleWithoutResume, settleAndResume, pendingApprovals.length, session, threadId]);
 
+  /** Whether the thread took the attempt, and goes on from it. */
   const onResolutionStarted = useCallback(
-    (attempt: ApprovalResolutionAttempt) => {
+    (attempt: ApprovalResolutionAttempt): boolean => {
       const current = gate.current;
       if (
         attempt.approval.conversation_id !== threadId ||
@@ -313,10 +319,10 @@ export function useThreadApprovals(
         !current.pendingTokens.has(attempt.approval.token) ||
         current.cancelled === current.generation
       ) {
-        return;
+        return false;
       }
       const existing = current.attempts.get(attempt.attemptId);
-      if (existing !== undefined) return;
+      if (existing !== undefined) return true;
       const owner: AttemptOwner = {
         attemptId: attempt.attemptId,
         action: attempt.action,
@@ -327,6 +333,7 @@ export function useThreadApprovals(
       };
       current.attempts.set(attempt.attemptId, owner);
       if (attempt.action === 'cancel') current.cancelIntents.add(attempt.attemptId);
+      return true;
     },
     [session, threadId],
   );
@@ -454,6 +461,9 @@ export function useThreadApprovals(
         installRecovery();
         return;
       }
+      // Another card waited when the server took this answer, and is answered since: the page that
+      // did it, or the server, goes on. When it was this page, its own reply settles the generation.
+      if (attempt.outcome === 'pending' && remaining.length === 0) return;
       const remainingTokens = tokensFor(remaining);
       if (remaining.length > 0 && !overlaps(gate.current.pendingTokens, remainingTokens)) {
         rotateGeneration(gate.current, remainingTokens);

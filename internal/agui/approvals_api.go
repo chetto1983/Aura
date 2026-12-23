@@ -313,11 +313,13 @@ func approvalPresentation(p askuser.Pending) *approvaltext.Presentation {
 // content is the operator's answer text, used ONLY for accept (the Runner overrides it
 // with declinedContent for decline and the auto-terminated marker for cancel). edits are the texts
 // the operator changed in the message they accept, by field; it stays raw because its reading must
-// refuse what a Go map would hide (toolapprovals.ParseEdits).
+// refuse what a Go map would hide (toolapprovals.ParseEdits). continue asks the server to start the
+// conversation's run after the last answer, for a page that does not have it open.
 type resolveBody struct {
-	Action  string          `json:"action"`
-	Content string          `json:"content"`
-	Edits   json.RawMessage `json:"edits"`
+	Action   string          `json:"action"`
+	Content  string          `json:"content"`
+	Edits    json.RawMessage `json:"edits"`
+	Continue bool            `json:"continue"`
 }
 
 // handleResolveApproval bridges the HTTP verb to the Runner's three-action resume
@@ -331,7 +333,9 @@ type resolveBody struct {
 // (writeEditRefusal). Returns 200 with the ResolveDirective projection: the React layer
 // re-drives the turn with a no-Resume POST /agent/run only for outcome "continue"
 // (continue-after-resume, plan 25-06) — a scheduled approval is already complete when its
-// resume transaction commits, so re-driving it would resume a turn that no longer exists.
+// resume transaction commits, so re-driving it would resume a turn that no longer exists. With
+// `continue` the server does that re-drive itself and says "continued" (continueAnswered); the
+// decision is committed by then, and nothing about the run can make the resolve fail.
 func (s *Server) handleResolveApproval(w http.ResponseWriter, r *http.Request) {
 	token := r.PathValue("token")
 	if _, err := uuid.Parse(token); err != nil {
@@ -352,8 +356,11 @@ func (s *Server) handleResolveApproval(w http.ResponseWriter, r *http.Request) {
 	// resume itself stays the Runner's job (SubmitAnswer → MarkResumedFencedTx, never forked);
 	// this gate authorizes it. Skipped only when the approval store is unwired (tests); the
 	// daemon always wires it via SetApprovalStore.
-	if s.approvals != nil && !s.ownsPendingApproval(w, r, token) {
-		return
+	var pending askuser.Pending
+	if s.approvals != nil {
+		if pending, ok = s.ownedPendingApproval(w, r, token); !ok {
+			return
+		}
 	}
 	edits, err := toolapprovals.ParseEdits(body.Edits)
 	if err != nil {
@@ -396,7 +403,12 @@ func (s *Server) handleResolveApproval(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, resolveResponse{Outcome: outcomeString(directive.Outcome), Remaining: directive.Remaining})
+	outcome := outcomeString(directive.Outcome)
+	if body.Continue && directive.Outcome == runner.OutcomeContinue && pending.ConversationID != "" &&
+		s.continueAnswered(r.Context(), pending.ConversationID) {
+		outcome = outcomeContinued
+	}
+	writeJSON(w, resolveResponse{Outcome: outcome, Remaining: directive.Remaining})
 }
 
 // resolveResponse is the projection of runner.ResolveDirective the cockpit renders: a semantic

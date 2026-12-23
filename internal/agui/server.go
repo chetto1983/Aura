@@ -155,8 +155,12 @@ type Server struct {
 	mailAlert   mailAlertService
 	quietHours  quietHoursService
 	// push turns the person's devices on and off (push_api.go); nil ⇒ its routes answer 503.
-	push              pushService
-	pushWelcomes      sync.WaitGroup
+	push pushService
+	// background holds what a request leaves running: a device's welcome (push_api.go) and the wait
+	// to continue an answered conversation (approval_continue.go). continuing is each such wait's
+	// *context.CancelFunc by threadKey.
+	background        sync.WaitGroup
+	continuing        sync.Map
 	documents         documentsStore
 	documentsTrash    documentsTrash
 	documentPreviews  documentPreviewer

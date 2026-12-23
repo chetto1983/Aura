@@ -273,9 +273,9 @@
   animation-timeline: scroll(self inline);
 }
 
-/* A message being corrected in its card. Its Save bar stays at the bottom of the thread, so the
-   line being written has to stop above it. */
-[data-thread-viewport]:has([data-message-editor]) {
+/* A message being corrected in its card. Its Save bar stays at the bottom of the thread, or of the
+   side panel, so the line being written has to stop above it. */
+:is([data-thread-viewport], [role='tabpanel']):has([data-message-editor]) {
   scroll-padding-block-end: 4rem;
 }
 

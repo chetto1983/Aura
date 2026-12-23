@@ -33,7 +33,13 @@ export type GroupEvent =
       readonly approvals: readonly Approval[];
       readonly callIds: readonly string[];
     }
-  | { readonly type: 'decided'; readonly approval: Approval; readonly state: Decision }
+  | {
+      readonly type: 'decided';
+      readonly approval: Approval;
+      readonly state: Decision;
+      /** Decided outside the card: no other line opens and takes the focus from there. */
+      readonly outside?: boolean;
+    }
   | { readonly type: 'cancelled'; readonly token: string }
   | { readonly type: 'toggled'; readonly token: string };
 
@@ -54,7 +60,7 @@ export function approvalGroup(group: ApprovalGroup, event: GroupEvent): Approval
     case 'listed':
       return listed(group, event.approvals, event.callIds);
     case 'decided':
-      return decided(group, event.approval, event.state);
+      return decided(group, event.approval, event.state, event.outside === true);
     case 'cancelled':
       return cancelled(group, event.token);
     case 'toggled':
@@ -123,7 +129,12 @@ function inCallOrder(lines: ApprovalLine[], callIds: readonly string[]): Approva
 }
 
 /** The line keeps the approval as it was answered, with the texts corrected in it. */
-function decided(group: ApprovalGroup, approval: Approval, state: Decision): ApprovalGroup {
+function decided(
+  group: ApprovalGroup,
+  approval: Approval,
+  state: Decision,
+  outside: boolean,
+): ApprovalGroup {
   const line = group.lines.find((other) => other.approval.token === approval.token);
   if (line === undefined || (!waits(line) && line.state !== 'gone')) return group;
   const next = {
@@ -132,7 +143,7 @@ function decided(group: ApprovalGroup, approval: Approval, state: Decision): App
   };
   // A line the person opened by hand meanwhile is under their pointer: it stays.
   const reading = next.lines.some((other) => waits(other) && other.approval.token === group.open);
-  return reading ? next : openNext(next);
+  return reading || outside ? next : openNext(next);
 }
 
 // Every line that waited, whichever carried the cancel: the run they waited for is over.
@@ -158,6 +169,7 @@ function openNext(group: ApprovalGroup): ApprovalGroup {
 export interface ThreadApprovalGroup {
   readonly group: ApprovalGroup;
   readonly decided: (approval: Approval, state: Decision) => void;
+  readonly decidedOutside: (approval: Approval, state: Decision) => void;
   /** The run was cancelled through this line. */
   readonly cancelled: (token: string) => void;
   readonly toggle: (token: string) => void;
@@ -190,6 +202,9 @@ export function useApprovalGroup(
     group,
     decided: (approval, state) => {
       send({ type: 'decided', approval, state });
+    },
+    decidedOutside: (approval, state) => {
+      send({ type: 'decided', approval, state, outside: true });
     },
     cancelled: (token) => {
       send({ type: 'cancelled', token });

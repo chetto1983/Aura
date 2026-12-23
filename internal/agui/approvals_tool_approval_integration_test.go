@@ -26,12 +26,14 @@ import (
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/gateway"
+	"github.com/chetto1983/aura/internal/idempotency"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/runner"
 	"github.com/chetto1983/aura/internal/steer"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/chetto1983/aura/internal/toolinvocations"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -100,6 +102,7 @@ type parkedHTTP struct {
 	queue   *steer.PostgresStore
 	client  *agenttest.FakeClient
 	skill   *parkedSkill
+	server  *Server
 	srv     *httptest.Server
 	convID  string
 }
@@ -119,10 +122,14 @@ func newParkedHTTP(t *testing.T, detach bool, skill *parkedSkill, rounds ...agen
 	reg.Register(tools.AskUser{})
 	reg.Register(skill)
 	client := agenttest.NewFakeClient(rounds...)
+	// As serve wires them: without the registry the gateway asks for no operation.
+	operations := idempotency.New(pool, idempotency.Config{})
+	gate := gateway.New(config.ProfileSingleUserHardened, ledger)
+	gate.SetOperationRegistry(operations)
 	run := runner.New(runner.Deps{
 		Conv: conv, Pause: pauses, ApprovalExpiry: pauses,
 		Identity: steerE2EIdentityStore{}, CacheMetrics: steerE2ECacheMetricStore{}, ToolInvocations: ledger,
-		Gateway:         gateway.New(config.ProfileSingleUserHardened, ledger),
+		Gateway:         gate,
 		ResumeCommitter: committer, ToolApprovals: records, Paths: conv,
 		Steer: queue, SteerHold: runner.SteerHolderOrNil(queue),
 		Client:       agenttest.TitleClient{Main: client, Title: agenttest.NewFakeClient(agenttest.TextChunks("stop", "Parked"))},
@@ -131,6 +138,7 @@ func newParkedHTTP(t *testing.T, detach bool, skill *parkedSkill, rounds ...agen
 		TitleTimeout: 2 * time.Second, StopTimeout: 2 * time.Second,
 	})
 	s := NewServer(run, conv, ServerConfig{})
+	s.SetOperationRegistry(operations)
 	s.SetApprovalStore(pauses)
 	s.SetToolApprovalCalls(records)
 	if detach {
@@ -149,15 +157,28 @@ func newParkedHTTP(t *testing.T, detach bool, skill *parkedSkill, rounds ...agen
 			t.Errorf("clean up steers: %v", err)
 		}
 	})
-	return &parkedHTTP{t: t, pool: pool, records: records, queue: queue, client: client, skill: skill, srv: srv, convID: convID}
+	return &parkedHTTP{t: t, pool: pool, records: records, queue: queue, client: client, skill: skill, server: s, srv: srv, convID: convID}
+}
+
+// send posts as the cockpit does, with a key of its own for each mutation.
+func (h *parkedHTTP) send(path, body string) *http.Response {
+	h.t.Helper()
+	req, err := http.NewRequest(http.MethodPost, h.srv.URL+path, strings.NewReader(body))
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Idempotency-Key", uuid.NewString())
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		h.t.Fatalf("POST %s: %v", path, err)
+	}
+	return resp
 }
 
 func (h *parkedHTTP) post(path, body string) (int, string) {
 	h.t.Helper()
-	resp, err := http.Post(h.srv.URL+path, "application/json", strings.NewReader(body))
-	if err != nil {
-		h.t.Fatalf("POST %s: %v", path, err)
-	}
+	resp := h.send(path, body)
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -403,10 +424,7 @@ func TestRunCancelDuringAnApprovedCallLeavesNothingAccepted(t *testing.T) {
 		}
 	}
 
-	resp, err := http.Post(h.srv.URL+"/agent/run", "application/json", strings.NewReader(h.continueRun()))
-	if err != nil {
-		t.Fatalf("POST /agent/run: %v", err)
-	}
+	resp := h.send("/agent/run", h.continueRun())
 	defer resp.Body.Close()
 	runID := make(chan string, 1)
 	drained := make(chan struct{})

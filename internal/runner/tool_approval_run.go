@@ -356,11 +356,11 @@ func (r *Runner) recoverRunning(ctx context.Context, convID string, head int, st
 }
 
 // closeLapsedAccepted is step 2 (D21): once every card of the turn is decided, its accepted calls
-// wait at most acceptedRunWindow from the last decision, then close as not_run. A turn with a card
+// wait at most AcceptedRunWindow from the last decision, then close as not_run. A turn with a card
 // still pending has no window running.
 func (r *Runner) closeLapsedAccepted(ctx context.Context, convID string, state parkedTurnState, now time.Time) (int, error) {
 	accepted := state.accepted()
-	if !state.Ready() || len(accepted) == 0 || now.Sub(state.LastDecidedAt) <= acceptedRunWindow {
+	if !state.Ready() || len(accepted) == 0 || now.Sub(state.LastDecidedAt) <= AcceptedRunWindow {
 		return 0, nil
 	}
 	if err := r.closeParkedTurn(ctx, convID, accepted, toolapprovals.StatusNotRun); err != nil {
@@ -395,7 +395,7 @@ func (r *Runner) settleStaleRecords(ctx context.Context, now time.Time) (int, er
 	if r.toolApprovals == nil || owner == "" {
 		return 0, nil
 	}
-	stale, err := r.toolApprovals.StaleAccepted(ctx, owner, now.Add(-acceptedRunWindow))
+	stale, err := r.toolApprovals.StaleAccepted(ctx, owner, now.Add(-AcceptedRunWindow))
 	if err != nil {
 		return 0, fmt.Errorf("settle stale tool approval records: %w", err)
 	}

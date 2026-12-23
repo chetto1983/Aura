@@ -133,16 +133,16 @@ func TestDrainShutdownCancelsWebTurnsBeforeJoiningChannels(t *testing.T) {
 		t.Fatalf("start channels: %v", err)
 	}
 	env := &serveEnv{
-		chatEnv:          &chatEnv{},
-		httpSrv:          &http.Server{},
-		channels:         reg,
-		beginWebShutdown: func() { order = append(order, "web") },
-		waitPushWelcomes: func() { order = append(order, "push welcomes") },
+		chatEnv:           &chatEnv{},
+		httpSrv:           &http.Server{},
+		channels:          reg,
+		beginWebShutdown:  func() { order = append(order, "web") },
+		waitWebBackground: func() { order = append(order, "web background") },
 	}
 
 	drainShutdown(context.Background(), env)
 
-	if !slices.Equal(order, []string{"web", "channels", "push welcomes"}) {
+	if !slices.Equal(order, []string{"web", "channels", "web background"}) {
 		t.Fatalf("drain order = %v, want the web turns cancelled before the channels are joined", order)
 	}
 }

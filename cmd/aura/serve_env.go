@@ -32,10 +32,10 @@ type serveEnv struct {
 	// are cancelled. drainShutdown calls it before it joins the channel turns, which may run
 	// past the grace; httpSrv's Shutdown calls it again, a no-op by then.
 	beginWebShutdown func()
-	// waitPushWelcomes joins the notices the AG-UI server still sends to a device just turned on,
-	// which beginWebShutdown canceled. drainShutdown calls it once httpSrv takes no more requests.
-	waitPushWelcomes func()
-	readiness        *readiness.Snapshot
+	// waitWebBackground joins what the AG-UI server's requests left running, which beginWebShutdown
+	// canceled. drainShutdown calls it once httpSrv takes no more requests.
+	waitWebBackground func()
+	readiness         *readiness.Snapshot
 	// backgroundCompletions owns the wake goroutines of finished background shells and
 	// detached video jobs. It exists only when the shared steer rail is live and stops
 	// before shell shutdown, so daemon termination never manufactures a fresh agent turn.

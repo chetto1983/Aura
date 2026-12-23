@@ -77,6 +77,8 @@ export interface ResolveVars {
   readonly content?: string;
   /** The texts the operator corrected in the message an accept sends, by field. */
   readonly edits?: Texts | undefined;
+  /** Asks the server to make the conversation go on after its last answer: no page here will. */
+  readonly continues?: boolean;
 }
 
 export const APPROVALS_KEY = 'approvals';
@@ -105,9 +107,10 @@ async function fetchApprovals(signal: AbortSignal): Promise<Approval[]> {
  * never display text — the runner is not locale-aware, so each surface renders its own copy.
  * Only 'continue' means the model has more work this turn; 'approved'/'rejected' are worker-owned
  * approvals: the worker continues on its own, so re-driving them would resume a turn that does
- * not exist.
+ * not exist. 'continued' answers `continues`: the server has that work in charge.
  */
-export type ResolveOutcome = 'continue' | 'approved' | 'rejected' | 'pending' | 'terminated';
+export type ResolveOutcome =
+  'continue' | 'continued' | 'approved' | 'rejected' | 'pending' | 'terminated';
 
 export interface ResolveDirective {
   readonly outcome: ResolveOutcome;
@@ -116,14 +119,23 @@ export interface ResolveDirective {
 
 // The resolve POST returns 200 with the ResolveDirective; a non-2xx (incl. the 403 capability
 // gate and the 404 already-resolved) is a thrown error the mutation surfaces.
-function postResolve({ token, action, content, edits }: ResolveVars): Promise<ResolveDirective> {
+function postResolve({
+  token,
+  action,
+  content,
+  edits,
+  continues,
+}: ResolveVars): Promise<ResolveDirective> {
   // accept carries the operator content; decline/cancel send NO content — the
   // server owns the declined/auto-resolve text (T-25-17 footgun guard at the wire).
   const body =
     action === 'accept'
       ? { action, content: content ?? '', ...(edits === undefined ? {} : { edits }) }
       : { action };
-  return postJSON(`/api/approvals/${encodeURIComponent(token)}/resolve`, body);
+  return postJSON(`/api/approvals/${encodeURIComponent(token)}/resolve`, {
+    ...body,
+    ...(continues === true ? { continue: true } : {}),
+  });
 }
 
 /**

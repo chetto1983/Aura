@@ -16,6 +16,7 @@ export function gated(token: string, tool: string, args: string, over: Record<st
       value: `gateway_scope:${scope}:${tool}`,
     })),
     priority: 80,
+    tool_call_id: token,
     presentation: { key: 'approval.gateway.mutation', params: { tool, risk: 'destructive', args } },
     ...over,
   };

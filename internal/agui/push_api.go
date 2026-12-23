@@ -117,10 +117,10 @@ func pushOrigin(r *http.Request) (string, bool) {
 }
 
 // welcomePushDevice sends the notice that shows a device it is on. It leaves the request, so the
-// switch never waits for the push service. BeginShutdown ends it; WaitPushWelcomes joins it.
+// switch never waits for the push service. BeginShutdown ends it; WaitBackground joins it.
 func (s *Server) welcomePushDevice(ctx context.Context, device push.Device) {
 	service := s.push
-	s.pushWelcomes.Go(func() {
+	s.background.Go(func() {
 		ctx, stop := s.untilShutdown(context.WithoutCancel(ctx))
 		defer stop()
 		ctx, cancel := context.WithTimeout(ctx, pushWelcomeBudget)
@@ -135,6 +135,6 @@ func (s *Server) welcomePushDevice(ctx context.Context, device push.Device) {
 	})
 }
 
-// WaitPushWelcomes joins the welcomes still being sent. The daemon calls it once its HTTP server is
-// down, when no request can start another.
-func (s *Server) WaitPushWelcomes() { s.pushWelcomes.Wait() }
+// WaitBackground joins what requests left running, which BeginShutdown ends. The daemon calls it
+// once its HTTP server is down, when no request can start another.
+func (s *Server) WaitBackground() { s.background.Wait() }

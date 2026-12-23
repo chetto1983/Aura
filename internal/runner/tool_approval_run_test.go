@@ -201,11 +201,11 @@ func TestAnAcceptedCallPastItsWindowClosesAsNotRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, err := h.r.closeLapsedAccepted(ownedCtx(), h.convID, state, decided.Add(acceptedRunWindow)); err != nil || n != 0 {
+	if n, err := h.r.closeLapsedAccepted(ownedCtx(), h.convID, state, decided.Add(AcceptedRunWindow)); err != nil || n != 0 {
 		t.Fatalf("at the window's end: closed %d, %v; want none", n, err)
 	}
 	before := h.turnCount()
-	if n, err := h.r.closeLapsedAccepted(ownedCtx(), h.convID, state, decided.Add(acceptedRunWindow+time.Nanosecond)); err != nil || n != 1 {
+	if n, err := h.r.closeLapsedAccepted(ownedCtx(), h.convID, state, decided.Add(AcceptedRunWindow+time.Nanosecond)); err != nil || n != 1 {
 		t.Fatalf("past the window: closed %d, %v; want one", n, err)
 	}
 	if h.records.status("rec-1") != toolapprovals.StatusNotRun || h.turnCount() != before+1 || h.lastTurn().Content != notRunText(t) {

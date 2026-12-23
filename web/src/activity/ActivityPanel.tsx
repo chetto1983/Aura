@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities } from '../admin/useAdmin';
+import { APPROVALS_PANEL_ATTRIBUTE } from '../chat/useApprovalFocus';
 import type { SchedulerTask } from '../governance/governanceApi';
 import { runWords } from '../governance/scheduleWords';
 import { requestGovernanceSection } from '../governance/sectionRequest';
@@ -118,7 +119,7 @@ export function ActivityPanel({
   // Governance is an admin surface: a member who followed the link would be sent back to the chat.
   const { isAdmin } = useCapabilities();
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div {...{ [APPROVALS_PANEL_ATTRIBUTE]: '' }} className="flex h-full min-h-0 flex-col">
       <PanelHead onClose={onClose} />
       <Tabs
         value={tab}

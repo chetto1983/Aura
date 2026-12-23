@@ -125,11 +125,11 @@ describe('PendingSection', () => {
   it("names a tool approval in its tool's own words, as its history row will", async () => {
     serve(snapshot(), { approvals: [MAIL] });
     renderSection();
-    const link = await screen.findByRole('link', {
-      name: 'Send a message · a dvdmarchetto@gmail.com',
-    });
-    expect(link).toHaveClass('line-clamp-2');
-    expect(link).toHaveAttribute('href', '/c/conv-a');
+    await screen.findByRole('button', { name: 'Send a message · a dvdmarchetto@gmail.com' });
+    expect(screen.getByText('Send a message · a dvdmarchetto@gmail.com')).toHaveClass(
+      'line-clamp-2',
+    );
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/c/conv-a');
   });
 
   it('keeps the question of an approval with no title, clamped to two lines', async () => {
@@ -142,27 +142,25 @@ describe('PendingSection', () => {
     const title = 'Invia il resoconto settimanale '.repeat(4).slice(0, 120);
     serve(snapshot(), { approvals: [{ ...MAIL, title, recipients: 'anna@example.com, ••••' }] });
     renderSection();
-    const link = await screen.findByRole('link', {
-      name: `${title} · a anna@example.com, ••••`,
-    });
-    expect(link).toHaveClass('line-clamp-2');
+    expect(await screen.findByText(`${title} · a anna@example.com, ••••`)).toHaveClass(
+      'line-clamp-2',
+    );
   });
 
   it("puts the conversation's title on the row's second line", async () => {
     serve(snapshot(), { approvals: [MAIL] });
     renderSection();
-    const link = await screen.findByRole('link', { name: /^Send a message/ });
-    const row = link.closest('li');
+    const toggle = await screen.findByRole('button', { name: /^Send a message/ });
+    const row = toggle.closest('li');
     expect(row).not.toBeNull();
-    const second = within(row as HTMLElement).getByText('Viaggio a Roma');
-    expect(second.tagName).toBe('P');
-    expect(link.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const second = within(row as HTMLElement).getByRole('link', { name: 'Viaggio a Roma' });
+    expect(toggle.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('shows the conversation titles once the conversations list fills', async () => {
     const fetchMock = serve(snapshot(), { approvals: [MAIL] });
     const { client } = renderSection({ withConversations: false });
-    await screen.findByRole('link', { name: /^Send a message/ });
+    await screen.findByRole('button', { name: /^Send a message/ });
     await settle(fetchMock);
     expect(screen.getByText('Senza titolo')).toBeInTheDocument();
     act(() => {

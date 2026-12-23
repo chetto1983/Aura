@@ -127,7 +127,7 @@ export function MessageFieldsEditor({ approval, edit, onClosed }: MessageFieldsE
     // Its styles in the thread are in responsive-containers.css.
     <div data-message-editor="" className="flex flex-col gap-1">
       <ApprovalValues approval={withTexts(approval, whole, draft)} field={field} />
-      <div className="sticky -bottom-4 flex justify-end gap-2 bg-surface-2 py-1">
+      <div className="sticky bottom-(--message-bar-bottom,-1rem) flex justify-end gap-2 bg-surface-2 py-1">
         <Button
           type="button"
           variant="ghost"
