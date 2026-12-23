@@ -342,7 +342,7 @@ test('over a phone’s keyboard, or in a low window, the line written and Save s
   expect(server.posts.map(({ edits }) => edits)).toEqual([{ body: `${short} bis\n🙂\u200b` }]);
 });
 
-test('a mail sent from another page while it is corrected here', async ({ page }) => {
+test('a mail sent from another page while it is corrected here', async ({ page }, testInfo) => {
   const server = new MailServer();
   await open(page, server);
   const other = await page.context().newPage();
@@ -352,8 +352,11 @@ test('a mail sent from another page while it is corrected here', async ({ page }
   await button(other, 'Invia').click();
   await expect(other.getByText('Inviata ad Anna.')).toBeVisible();
 
-  await button(page, 'Salva').click();
-  await expect(button(page, 'Invia')).toHaveCount(0, { timeout: 15_000 });
+  const gone = page.getByText('Send a message · anna.bianchi@example.test · Non più in attesa');
+  await expect(gone).toBeVisible({ timeout: 15_000 });
+  await expectReachable(gone);
+  await expect(button(page, 'Salva')).toHaveCount(0);
   await expect(page.getByText('Mai inviata')).toHaveCount(0);
+  await attach(page, testInfo, 'gone');
   expect(server.posts).toEqual([{ action: 'accept', content: `gateway_scope:once:${TOOL}` }]);
 });

@@ -21,6 +21,8 @@ export interface MessageEdit {
   readonly saved: Texts;
   /** Every text as it is being written; absent while the fields are closed. */
   readonly draft?: Texts;
+  /** Its approval went while the fields were open, and what they held with it. */
+  readonly lost?: boolean;
 }
 
 const NO_EDIT: MessageEdit = { reading: false, failed: false, saved: {} };
@@ -112,12 +114,21 @@ export function saveEdit(token: string) {
   put(token, { ...NO_EDIT, whole, saved });
 }
 
-/** Drops the corrections of every approval that no longer waits. */
+/** Drops the corrections of every approval that no longer waits. One that was being written is told
+ *  as lost until the list after. */
 export function keepEdits(waiting: ReadonlySet<string>) {
-  const gone = [...edits.keys()].filter((token) => !waiting.has(token));
+  const gone = [...edits].filter(([token]) => !waiting.has(token));
   if (gone.length === 0) return;
-  for (const token of gone) edits.delete(token);
+  for (const [token, { draft }] of gone) {
+    if (draft === undefined) edits.delete(token);
+    else edits.set(token, { ...NO_EDIT, lost: true });
+  }
   changed();
+}
+
+/** The first of these approvals that went while its text was being written. */
+export function useLostEdit(tokens: readonly string[]): string | undefined {
+  return useSyncExternalStore(subscribe, () => tokens.find((token) => editOf(token).lost === true));
 }
 
 /** What a card can show of a text, as the server's own does (approvaltext.VisibleText). */

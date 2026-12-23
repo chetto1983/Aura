@@ -4,11 +4,13 @@ import { LEAD_CARD_ATTRIBUTE } from '../chat/useHeldCard';
 import { ElicitationCard } from '../questions/ElicitationCard';
 import type { ElicitationItem } from '../questions/useThreadElicitations';
 import { ApprovalGroupCard } from './ApprovalGroupCard';
-import type { ThreadApprovalGroup } from './approvalGroup';
+import { waits, type ThreadApprovalGroup } from './approvalGroup';
+import { approvalHeading } from './approvalQuestion';
 import { InlineApprovalCard } from './InlineApprovalCard';
 import { groupLeadId } from './leadCard';
 import { MessageDraftCard } from './MessageDraftCard';
 import { decidedWords, isTerminal } from './approvalState';
+import { useLostEdit } from './messageEdits';
 import type { Approval } from './useApprovals';
 import type { ApprovalResolution, ApprovalResolutionAttempt } from './useThreadApprovals';
 import type { ThreadMessageDrafts } from './useThreadMessageDrafts';
@@ -16,6 +18,8 @@ import type { ThreadMessageDrafts } from './useThreadMessageDrafts';
 interface Announcement {
   readonly id: number;
   readonly text: string;
+  /** Shown too, where the card it is about was. */
+  readonly onScreen?: boolean;
 }
 
 export interface ThreadApprovalCardsProps {
@@ -52,6 +56,22 @@ export function ThreadApprovalCards({
   const marked = (id: string) => (id === leadCard ? { [LEAD_CARD_ATTRIBUTE]: '' } : {});
   const streaming = isStreaming !== undefined ? { isStreaming } : {};
 
+  const { group, decided, cancelled, toggle } = approvalGroup;
+  const [seen, setSeen] = useState({ group, isStreaming });
+  const lost = useLostEdit(seen.group.lines.filter(waits).map(({ approval }) => approval.token));
+  if (seen.group !== group || seen.isStreaming !== isStreaming) {
+    setSeen({ group, isStreaming });
+    const gone = seen.group.lines.find(({ approval }) => approval.token === lost)?.approval;
+    if (gone !== undefined && group.lines.length === 0) {
+      // Nothing else would tell the person that the text they were changing may have left as it was.
+      const said = [approvalHeading(gone, t).title, gone.recipients, t('approval.group.gone')];
+      const text = said.filter(Boolean).join(' · ');
+      setAnnouncement((last) => ({ id: last.id + 1, text, onScreen: true }));
+    } else if (group.lines.length > 0 || isStreaming === true) {
+      setAnnouncement(({ id, text }) => ({ id, text }));
+    }
+  }
+
   function handleResolved(resolution: ApprovalResolution) {
     const { approval, action } = resolution;
     const key =
@@ -70,7 +90,6 @@ export function ThreadApprovalCards({
     ...(onResolutionFailed !== undefined ? { onResolutionFailed } : {}),
     onResolved: handleResolved,
   };
-  const { group, decided, cancelled, toggle } = approvalGroup;
   const requests: ReactElement[] = [];
   const groupCard = (
     <ApprovalGroupCard
@@ -104,6 +123,7 @@ export function ThreadApprovalCards({
     <div
       data-testid="thread-approvals"
       className={
+        announcement.onScreen === true ||
         requests.length + elicitations.length + (messageDrafts?.drafts.length ?? 0) > 0
           ? 'flex flex-col gap-2'
           : 'contents'
@@ -129,7 +149,9 @@ export function ThreadApprovalCards({
         role="status"
         aria-live="polite"
         aria-atomic="true"
-        className="sr-only"
+        className={
+          announcement.onScreen === true ? 'text-xs wrap-anywhere text-text-muted' : 'sr-only'
+        }
       >
         {announcement.text}
       </p>
