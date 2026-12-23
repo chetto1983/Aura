@@ -285,7 +285,7 @@ func TestRepairMovesTwoRecordsAndKeepsTheirOrder(t *testing.T) {
 	}
 }
 
-func TestRepairWithMissingResultKeepsRecovery(t *testing.T) {
+func TestRepairWithMissingResultRecoversThatCallAlone(t *testing.T) {
 	t.Parallel()
 	in := []llm.Message{
 		{Role: llm.RoleAssistant, ToolCalls: []llm.ToolCall{{ID: "a"}, {ID: "b"}}},
@@ -293,9 +293,9 @@ func TestRepairWithMissingResultKeepsRecovery(t *testing.T) {
 		{Role: llm.RoleTool, ToolCallID: "a", Content: "result a"},
 	}
 	got := repairManagedToolMessagePairs(in)
-	if len(got) != 4 || got[1].ToolCallID != "a" || !strings.Contains(got[1].Content, "crash recovery") ||
-		got[2].ToolCallID != "b" || got[3].Content != "record A" {
-		t.Fatalf("a partial result set must keep today's recovery, got %+v", got)
+	if len(got) != 4 || got[1].Content != "result a" || got[2].ToolCallID != "b" ||
+		!strings.Contains(got[2].Content, "crash recovery") || got[3].Content != "record A" {
+		t.Fatalf("repair = %+v, want a's real result, a stand-in for b alone, then the record", got)
 	}
 }
 

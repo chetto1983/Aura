@@ -89,8 +89,8 @@ type parkedTurnOutcome int
 const (
 	// parkedTurnReady: the turn runs the accepted calls first, then the model.
 	parkedTurnReady parkedTurnOutcome = iota + 1
-	// parkedTurnNotReady: a card of the parked turn is still to decide, or the turn is no longer
-	// the path's tail. The turn ends with no model call and no event.
+	// parkedTurnNotReady: a card of the parked turn is still to decide, or the conversation moved on
+	// past the turn. The turn ends with no model call and no event.
 	parkedTurnNotReady
 )
 
@@ -148,7 +148,7 @@ func (p parkedTurnPlan) persistedCalls() map[string]persistedCall {
 //     branch leaf that named the head before steps 1-3 then names the head after them, so the user
 //     turn continues every answer they appended;
 //  4. a turn without one runs the accepted calls only when every card of the parked turn is decided
-//     and the turn is its path's tail, followed by its own results only; anything else runs nothing.
+//     and the conversation has not moved on past it (movedOn); anything else runs nothing.
 //     An edit closes the parked turn before it forks (CloseParkedTurnForEdit), so a branch re-run
 //     never meets an open record off its path. The predicate still reads the path the turn loads,
 //     the one ending at the fork's leaf for a branch re-run, and a path that does not reach the
@@ -175,7 +175,7 @@ func (r *Runner) prepareParkedTurn(ctx context.Context, convID string, input tur
 	if !onPath {
 		return ctx, parkedTurnPlan{}, nil
 	}
-	if !state.Ready() || !onlyItsOwnResults(anchor, after) {
+	if !state.Ready() || movedOn(anchor, after) {
 		if err := r.holdSteers(ctx, convID); err != nil {
 			return ctx, parkedTurnPlan{}, err
 		}
@@ -257,10 +257,15 @@ func (r *Runner) closeParkedTurnForMessage(ctx context.Context, convID string) e
 	return r.closeForMessage(ctx, convID)
 }
 
-// onlyItsOwnResults reports whether everything after the parked turn answers one of its calls.
-func onlyItsOwnResults(anchor conversations.PathTurn, after []conversations.PathTurn) bool {
-	return !slices.ContainsFunc(after, func(t conversations.PathTurn) bool {
-		return t.Role != llm.RoleTool || !slices.Contains(anchor.Calls, t.ToolCallID)
+// movedOn reports whether the conversation went on past the parked turn: a turn after it is
+// neither an answer to one of its calls nor an assistant turn with no calls. The latter is a record
+// written outside the turn loop (a scheduled run's outcome, a worker's, a notice), which can land
+// while the cards wait and answers nothing.
+func movedOn(anchor conversations.PathTurn, after []conversations.PathTurn) bool {
+	return slices.ContainsFunc(after, func(t conversations.PathTurn) bool {
+		answer := t.Role == llm.RoleTool && slices.Contains(anchor.Calls, t.ToolCallID)
+		record := t.Role == llm.RoleAssistant && len(t.Calls) == 0
+		return !answer && !record
 	})
 }
 

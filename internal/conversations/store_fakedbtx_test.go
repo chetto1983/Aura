@@ -491,7 +491,7 @@ func TestLoadHistory_FakeQueryError(t *testing.T) {
 // TestLoadHistory_FakePartiallyRecoversToolGroup proves the crash-recovery path: an
 // assistant turn with TWO tool calls but only ONE persisted tool result keeps the
 // matching result and synthesizes a recovery marker for the missing one. This drives
-// appendRecoveredToolResultGroup (the partial group) AND toolCallHasID (matching the
+// appendToolResultGroup (the partial group) AND toolCallHasID (matching the
 // present result against the assistant's call ids).
 func TestLoadHistory_FakePartiallyRecoversToolGroup(t *testing.T) {
 	t.Parallel()

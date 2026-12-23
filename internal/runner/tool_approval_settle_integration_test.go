@@ -326,14 +326,15 @@ func TestSecondCardAfterTheWindowStillRunsTheFirst(t *testing.T) {
 	}
 }
 
-// Something landed after the parked turn: it is no longer the path's tail, so its call does not
-// run and no model runs either.
+// A later round landed after the parked turn: the conversation moved on, so its call does not run
+// and no model runs either.
 func TestParkedTurnNoLongerTheTailDoesNotRun(t *testing.T) {
 	c := newContinuation(t, migratedRunnerPool(t), nil, []llm.ToolCall{callG}, agenttest.TextChunks("stop", "ok"))
 	tokens := c.park()
 	c.answer(c.r, tokens["G"], askuser.ActionAccept)
 	if err := c.conv.AppendTurn(ownerCtx(), conversations.AppendTurnParams{
-		ConversationID: c.convID, Role: llm.RoleAssistant, Content: "A scheduled run finished.",
+		ConversationID: c.convID, Role: llm.RoleAssistant,
+		ToolCalls: []byte(`[{"id":"later","type":"function","function":{"name":"read_notes","arguments":"{}"}}]`),
 	}); err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/chetto1983/aura/internal/db/sqlc"
@@ -283,15 +284,6 @@ func repairToolPairs[T any](in []T, p toolPairs[T]) []T {
 			continue
 		}
 
-		if order, end, ok := outOfBandReorder(msgs, i); ok {
-			out = append(out, in[i])
-			for k, from := range order {
-				out = append(out, p.inSlot(in[i+1+k], in[from]))
-			}
-			i = end
-			continue
-		}
-
 		if !validToolCallIDs(m.ToolCalls) {
 			for i++; i < len(in) && msgs[i].Role == llm.RoleTool; i++ {
 				out = p.keepPointer(out, in[i], msgs[i])
@@ -299,7 +291,7 @@ func repairToolPairs[T any](in []T, p toolPairs[T]) []T {
 			continue
 		}
 
-		out, i = appendRecoveredToolResultGroup(out, in, msgs, i, p)
+		out, i = appendToolResultGroup(out, in, msgs, i, p)
 	}
 	return out
 }
@@ -311,28 +303,40 @@ func (p toolPairs[T]) keepPointer(out []T, item T, m llm.Message) []T {
 	return append(out, p.pointer(item))
 }
 
-func appendRecoveredToolResultGroup[T any](out, in []T, msgs []llm.Message, assistantIdx int, p toolPairs[T]) ([]T, int) {
-	calls := msgs[assistantIdx].ToolCalls
-	out = append(out, in[assistantIdx])
-	seen := make(map[string]int, len(calls))
-	i := assistantIdx + 1
-	for ; i < len(in) && msgs[i].Role == llm.RoleTool; i++ {
-		id := msgs[i].ToolCallID
-		if _, ok := seen[id]; !ok && toolCallHasID(calls, id) {
-			seen[id] = i
-		}
+// appendToolResultGroup emits an assistant's calls, each with its result or the stand-in of one it
+// never got, then the turns that landed among them. An open call's result is appended after the
+// loaded history, so a group that has one ends it: what landed goes ahead of the assistant instead.
+func appendToolResultGroup[T any](out, in []T, msgs []llm.Message, assistantIdx int, p toolPairs[T]) ([]T, int) {
+	assistant, calls := in[assistantIdx], msgs[assistantIdx].ToolCalls
+	results, landed, end := outOfBandReorder(msgs, assistantIdx)
+	isOpen := func(call llm.ToolCall) bool {
+		_, answered := results[call.ID]
+		return !answered && p.open != nil && p.open(assistant, call)
 	}
+	if slices.ContainsFunc(calls, isOpen) {
+		for ; end < len(in) && outOfBandTurn(msgs[end]); end++ {
+			landed = append(landed, end)
+		}
+		for _, from := range landed {
+			out = append(out, in[from])
+		}
+		landed = nil
+	}
+	out = append(out, assistant)
+	slot := assistantIdx + 1
 	for _, call := range calls {
-		if result, ok := seen[call.ID]; ok {
-			out = append(out, in[result])
-			continue
+		if from, answered := results[call.ID]; answered {
+			out = append(out, p.inSlot(in[slot], in[from]))
+			slot++
+		} else if !isOpen(call) {
+			out = append(out, p.recovered(assistant, call))
 		}
-		if p.open != nil && p.open(in[assistantIdx], call) {
-			continue
-		}
-		out = append(out, p.recovered(in[assistantIdx], call))
 	}
-	return out, i
+	for _, from := range landed {
+		out = append(out, p.inSlot(in[slot], in[from]))
+		slot++
+	}
+	return out, end
 }
 
 // RecoveryToolResultContent is shared with display projection so an unknown
@@ -387,39 +391,33 @@ func managedToolPointerTurn(t Turn) Turn {
 }
 
 // outOfBandReorder finds an assistant's results when turns written outside the turn loop landed
-// among them, and returns the positions in the order to emit them (the results, then those
-// turns) and where the group ends. A scheduled run's or a delegated worker's record is appended
-// with the next seq, so it can land while the turn still waits on a tool, even between two
-// results of one parallel batch: measured on the lab VM on 2026-11-28 (turns #129–#131), where
-// reload then dropped the real result as an orphan. ok is false when a call stays unanswered or
-// something else interrupts the group, which leaves the recovery path to it.
-func outOfBandReorder(in []llm.Message, assistantIdx int) (order []int, end int, ok bool) {
+// among them. It returns each answered call's result, the turns that landed before the last of
+// them, and where the group ends. A scheduled run's or a delegated worker's record is appended
+// with the next seq, so it can land while the turn still waits on a tool or on a person's answer,
+// even between two results of one parallel batch: measured on the lab VM on 2026-11-28 (turns
+// #129–#131), where reload then dropped the real result as an orphan. The search stops at a turn
+// with calls, because call ids repeat across rounds.
+func outOfBandReorder(in []llm.Message, assistantIdx int) (results map[string]int, landed []int, end int) {
 	calls := in[assistantIdx].ToolCalls
-	if !validToolCallIDs(calls) {
-		return nil, 0, false
-	}
-	pending := make(map[string]bool, len(calls))
-	for _, call := range calls {
-		pending[call.ID] = true
-	}
-	var results, landed []int
+	results = make(map[string]int, len(calls))
 	end = assistantIdx + 1
-	for ; end < len(in) && len(pending) > 0; end++ {
-		m := in[end]
+	var passed []int
+	for i := end; i < len(in) && len(results) < len(calls); i++ {
+		m := in[i]
+		_, answered := results[m.ToolCallID]
 		switch {
-		case m.Role == llm.RoleTool && pending[m.ToolCallID]:
-			delete(pending, m.ToolCallID)
-			results = append(results, end)
+		case m.Role == llm.RoleTool && !answered && toolCallHasID(calls, m.ToolCallID):
+			results[m.ToolCallID] = i
+			landed, passed, end = append(landed, passed...), nil, i+1
+		case m.Role == llm.RoleTool && len(passed) == 0:
+			end = i + 1 // answers no call of this turn: dropped with the group
 		case outOfBandTurn(m):
-			landed = append(landed, end)
+			passed = append(passed, i)
 		default:
-			return nil, 0, false
+			return results, landed, end
 		}
 	}
-	if len(pending) > 0 || len(landed) == 0 {
-		return nil, 0, false
-	}
-	return append(results, landed...), end, true
+	return results, landed, end
 }
 
 func outOfBandTurn(m llm.Message) bool {

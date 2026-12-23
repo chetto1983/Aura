@@ -126,16 +126,25 @@ func TestAReadyPlanCarriesEachAcceptedRecordInOrder(t *testing.T) {
 }
 
 func TestPrepareParkedTurnRunsOnlyAReadyTail(t *testing.T) {
+	record := conversations.AppendTurnParams{Role: llm.RoleAssistant, Content: "A scheduled run finished."}
+	ownResult := conversations.AppendTurnParams{Role: llm.RoleTool, ToolCallID: "A", Content: "an answer"}
+	laterRound := conversations.AppendTurnParams{Role: llm.RoleAssistant, ToolCalls: []byte(`[{"id":"later","type":"function","function":{"name":"read_notes","arguments":"{}"}}]`)}
 	cases := map[string]struct {
 		status  toolapprovals.Status
-		after   *conversations.AppendTurnParams
+		after   []conversations.AppendTurnParams
 		leaf    int
 		outcome parkedTurnOutcome
 		holds   int
 	}{
 		"a card to decide":            {status: toolapprovals.StatusPending, outcome: parkedTurnNotReady, holds: 1},
 		"ready, the path's tail":      {status: toolapprovals.StatusAccepted, outcome: parkedTurnReady},
-		"ready, a turn after":         {status: toolapprovals.StatusAccepted, after: &conversations.AppendTurnParams{Role: llm.RoleAssistant, Content: "later"}, outcome: parkedTurnNotReady, holds: 1},
+		"ready, a record after":       {status: toolapprovals.StatusAccepted, after: []conversations.AppendTurnParams{record}, outcome: parkedTurnReady},
+		"ready, records and a result": {status: toolapprovals.StatusAccepted, after: []conversations.AppendTurnParams{record, ownResult, record}, outcome: parkedTurnReady},
+		"ready, a round after":        {status: toolapprovals.StatusAccepted, after: []conversations.AppendTurnParams{record, laterRound}, outcome: parkedTurnNotReady, holds: 1},
+		"ready, a message after":      {status: toolapprovals.StatusAccepted, after: []conversations.AppendTurnParams{record, {Role: llm.RoleUser, Content: "later"}}, outcome: parkedTurnNotReady, holds: 1},
+		"ready, a system turn after":  {status: toolapprovals.StatusAccepted, after: []conversations.AppendTurnParams{{Role: llm.RoleSystem, Content: "later"}}, outcome: parkedTurnNotReady, holds: 1},
+		"ready, a stray result after": {status: toolapprovals.StatusAccepted, after: []conversations.AppendTurnParams{{Role: llm.RoleTool, ToolCallID: "other", Content: "later"}}, outcome: parkedTurnNotReady, holds: 1},
+		"a card to decide, a record":  {status: toolapprovals.StatusPending, after: []conversations.AppendTurnParams{record}, outcome: parkedTurnNotReady, holds: 1},
 		"a path short of the turn":    {status: toolapprovals.StatusAccepted, leaf: 1},
 		"a path reaching the turn":    {status: toolapprovals.StatusAccepted, leaf: 3, outcome: parkedTurnReady},
 		"a pending card, short path":  {status: toolapprovals.StatusPending, leaf: 1},
@@ -147,8 +156,8 @@ func TestPrepareParkedTurnRunsOnlyAReadyTail(t *testing.T) {
 			steers := &countingSteers{}
 			h.r.steerHold = steers
 			h.record("rec-1", "G", tc.status, time.Now())
-			if tc.after != nil {
-				h.appendTurn(t, *tc.after)
+			for _, turn := range tc.after {
+				h.appendTurn(t, turn)
 			}
 			_, plan, err := h.r.prepareParkedTurn(ownedCtx(), h.convID, turnInput{branchLeaf: tc.leaf})
 			if err != nil || plan.outcome != tc.outcome || steers.holds != tc.holds {
