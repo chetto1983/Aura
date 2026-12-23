@@ -312,6 +312,8 @@ export const resources = {
       errorBoundary: {
         title: 'Aura could not render this view.',
         action: 'Reload to try again.',
+        updated: 'Aura was updated. Reload to continue.',
+        reload: 'Reload',
       },
     },
   },
@@ -585,6 +587,8 @@ export const resources = {
       errorBoundary: {
         title: 'Aura non può mostrare questa vista.',
         action: 'Ricarica per riprovare.',
+        updated: 'Aura è stata aggiornata. Ricarica per continuare.',
+        reload: 'Ricarica',
       },
     },
   },

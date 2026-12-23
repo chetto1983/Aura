@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { RouteSkeletonFallback } from './components/skeleton';
 import { ErrorBoundary } from './ErrorBoundary';
+import { RouteErrorView } from './RouteErrorView';
 import { queryClient } from './queryClient';
 import { installMutationIdempotency } from './api/idempotency';
 import { installSessionExpiryRedirect } from './api/sessionExpiry';
@@ -49,15 +50,20 @@ const cockpit = (
 
 // Server authentication remains the boundary; the data router enables document leave guards.
 const router = createBrowserRouter([
-  { path: '/login', element: <LoginPage /> },
-  { path: '/', element: cockpit },
-  { path: '/c/:id', element: cockpit },
-  { path: '/documents/*', element: cockpit },
-  { path: '/s/:token', element: <SharePage tier="public" /> },
-  { path: '/shared/:id', element: <SharePage tier="internal" /> },
-  { path: '/browser/:session', element: <BrowserLivePage /> },
-  { path: '/signing-in/:session', element: <SignInPage /> },
-  { path: '*', element: <NotFoundView /> },
+  {
+    errorElement: <RouteErrorView />,
+    children: [
+      { path: '/login', element: <LoginPage /> },
+      { path: '/', element: cockpit },
+      { path: '/c/:id', element: cockpit },
+      { path: '/documents/*', element: cockpit },
+      { path: '/s/:token', element: <SharePage tier="public" /> },
+      { path: '/shared/:id', element: <SharePage tier="internal" /> },
+      { path: '/browser/:session', element: <BrowserLivePage /> },
+      { path: '/signing-in/:session', element: <SignInPage /> },
+      { path: '*', element: <NotFoundView /> },
+    ],
+  },
 ]);
 
 const container = document.getElementById('root');

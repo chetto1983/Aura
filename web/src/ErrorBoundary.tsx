@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import i18n from './i18n/i18n';
+import { ErrorPage } from './RouteErrorView';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -23,15 +24,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <div
-          role="alert"
-          className="grid h-dvh place-items-center bg-bg px-6 text-center text-text"
-        >
-          <div className="max-w-md">
-            <p className="text-sm font-medium text-text">{i18n.t('errorBoundary.title')}</p>
-            <p className="mt-2 text-xs text-text-muted">{i18n.t('errorBoundary.action')}</p>
-          </div>
-        </div>
+        <ErrorPage title={i18n.t('errorBoundary.title')} hint={i18n.t('errorBoundary.action')} />
       );
     }
     return this.props.children;
