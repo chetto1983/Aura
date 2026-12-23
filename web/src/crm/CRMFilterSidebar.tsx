@@ -11,6 +11,8 @@ import {
   type CRMListFilters,
 } from './crmFilters';
 import { Button } from '@/components/ui/button';
+import { useWideView } from '@/documents/useWideView';
+import { useCloseRequest } from '@/shell/useCloseRequest';
 
 interface Props {
   readonly filters: CRMListFilters;
@@ -39,6 +41,9 @@ export function CRMFilterSidebar({
   yields,
 }: Props) {
   const { t } = useTranslation();
+  // On a phone the open sidebar covers the list.
+  const covers = !useWideView();
+  useCloseRequest(covers && open, onClose);
   const setActivity = (range: ActivityRange) => {
     onChange({ ...filters, activity: filters.activity === range ? null : range });
   };

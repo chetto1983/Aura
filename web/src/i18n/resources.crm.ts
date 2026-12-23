@@ -1,3 +1,4 @@
+import { addressBookEn, addressBookIt } from './resources.crm.addressBook';
 import { bulkEn, bulkIt } from './resources.crm.bulk';
 import { filesEn, filesIt } from './resources.crm.files';
 import {
@@ -197,29 +198,7 @@ export const crmEn = {
       },
       done: 'Close',
     },
-    addressBook: {
-      label: 'From the address book',
-      title: 'Import people from your address book',
-      hint: 'Your own contacts, from the mail account linked to Aura. A contact whose email is already in the CRM updates that person; their company is linked by its name, or created.',
-      search: 'Search the address book',
-      placeholder: 'A name or an email address',
-      find: 'Search',
-      searching: 'Searching…',
-      none: 'No contact has "{{query}}" in their name or email. The company is not searched.',
-      unavailable:
-        'The address book is not available: the mail service is not installed or has no account linked.',
-      failed: 'The address book did not answer. Try again.',
-      all: 'Choose all',
-      email: 'Email',
-      company: 'Company',
-      inCRM: 'In the CRM',
-      noEmail: 'No email',
-      noEmailHint:
-        'Without an email the contact is added only when no one in the CRM has its name.',
-      unnamed: 'A contact without a name',
-      start_one: 'Import {{count}} contact',
-      start_other: 'Import {{count}} contacts',
-    },
+    addressBook: addressBookEn,
     export: {
       label: 'Export',
       created: 'Added',
@@ -250,6 +229,12 @@ export const crmEn = {
       confirm: 'Delete',
     },
     optionHelp: optionHelpEn,
+    discard: {
+      title: 'Discard what you typed?',
+      body: 'It has not been saved.',
+      keep: 'Keep writing',
+      confirm: 'Discard',
+    },
     record: {
       close: 'Close',
       fields: 'Details',
@@ -490,28 +475,7 @@ export const crmIt = {
       },
       done: 'Chiudi',
     },
-    addressBook: {
-      label: 'Dalla rubrica',
-      title: 'Importa contatti dalla tua rubrica',
-      hint: "I tuoi contatti, dall'account di posta collegato ad Aura. Un contatto con un'email già nel CRM aggiorna quella persona; la sua azienda viene collegata per nome, o creata.",
-      search: 'Cerca nella rubrica',
-      placeholder: 'Un nome o un indirizzo email',
-      find: 'Cerca',
-      searching: 'Ricerca in corso…',
-      none: 'Nessun contatto ha "{{query}}" nel nome o nell\'email. L\'azienda non si cerca.',
-      unavailable:
-        'La rubrica non è disponibile: il servizio di posta non è installato o non ha un account collegato.',
-      failed: 'La rubrica non ha risposto. Riprova.',
-      all: 'Scegli tutti',
-      email: 'Email',
-      company: 'Azienda',
-      inCRM: 'Nel CRM',
-      noEmail: 'Senza email',
-      noEmailHint: 'Senza email il contatto viene aggiunto solo se nel CRM nessuno ha il suo nome.',
-      unnamed: 'Un contatto senza nome',
-      start_one: 'Importa {{count}} contatto',
-      start_other: 'Importa {{count}} contatti',
-    },
+    addressBook: addressBookIt,
     export: {
       label: 'Esporta',
       created: 'Aggiunto',
@@ -542,6 +506,12 @@ export const crmIt = {
       confirm: 'Elimina',
     },
     optionHelp: optionHelpIt,
+    discard: {
+      title: 'Scartare quello che hai scritto?',
+      body: 'Non è stato salvato.',
+      keep: 'Continua a scrivere',
+      confirm: 'Scarta',
+    },
     record: {
       close: 'Chiudi',
       fields: 'Dettagli',

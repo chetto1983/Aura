@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import BoardWorkspace from './BoardWorkspace';
 import i18n from '@/i18n/i18n';
 import { mediaQueryList } from '@/test/mediaQuery';
+import { closeRequest, liveWatchers, stubCloseWatcher } from '@/shell/__tests__/closeWatcherStub';
 
 // BoardWorkspace mounts the real SVAR Kanban against a stubbed server. What it pins is what the
 // widget alone would get wrong: a delete with no confirmation, a refused write that looks
@@ -474,5 +475,34 @@ describe('BoardWorkspace', () => {
       'textContent',
       'A column that still holds cards cannot be removed: move them first.',
     );
+  });
+});
+
+describe('BoardWorkspace and the system Back', () => {
+  async function openEditor(phone: boolean) {
+    await act(() => i18n.changeLanguage('en'));
+    vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, phone));
+    stubCloseWatcher();
+    stubServer();
+    renderBoard();
+    fireEvent.click(await screen.findByText('Call the supplier'));
+    await screen.findByText('Progress · 55%');
+  }
+
+  it('closes the card editor that covers the board on a phone', async () => {
+    await openEditor(true);
+    expect(liveWatchers()).toHaveLength(1);
+    act(() => {
+      closeRequest();
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('Progress · 55%')).toBeNull();
+    });
+    expect(liveWatchers()).toHaveLength(0);
+  });
+
+  it('takes no close request where the editor sits beside the board', async () => {
+    await openEditor(false);
+    expect(liveWatchers()).toHaveLength(0);
   });
 });

@@ -31,6 +31,8 @@ import { useColumnResize } from '@/components/useColumnResize';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useWideView } from '@/documents/useWideView';
+import { useCloseRequest } from '@/shell/useCloseRequest';
 
 // GraphExplorer is the lazy default export the AppShell mounts when surface==='graph'. Its
 // separate Vite chunk keeps Cytoscape out of the main cockpit bundle. It is the three-column
@@ -256,6 +258,13 @@ export default function GraphExplorer() {
   const closeInspector = useCallback(() => {
     setSelected(undefined);
   }, []);
+  // Below `lg` the filters and the inspector are sheets over the canvas: Back closes them, as a
+  // tap on the backdrop does.
+  const sheetView = !useWideView('(max-width: 1023px)');
+  useCloseRequest(sheetView && filtersOpen, () => {
+    setFiltersOpen(false);
+  });
+  useCloseRequest(sheetView && selected !== undefined, closeInspector);
 
   // Pin path = the node + its directly-connected neighbors (client-side highlight, D-10). The
   // The canvas accents this set and dims the rest; the path strip mirrors it.

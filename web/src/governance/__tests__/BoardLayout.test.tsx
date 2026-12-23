@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRef, useState } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '../../i18n/i18n';
 import { BoardLayout } from '../BoardLayout';
 import { mediaQueryList } from '../../test/mediaQuery';
+import {
+  closeRequest,
+  liveWatchers,
+  stubCloseWatcher,
+} from '../../shell/__tests__/closeWatcherStub';
 
 // BoardLayout test — the master/detail shell. The desktop path (matchMedia → no match) renders the
 // detail as a static column and shows the detail-empty copy when nothing is selected. The MOBILE
@@ -193,5 +198,29 @@ describe('BoardLayout', () => {
     expect(Number(handle.getAttribute('aria-valuenow'))).toBe(
       Number(handle.getAttribute('aria-valuemax')),
     );
+  });
+});
+
+describe('BoardLayout and the system Back', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('closes the sheet that covers the list, and takes no close request for a column', () => {
+    stubCloseWatcher();
+    setViewport(false);
+    const column = render(<Harness />);
+    fireEvent.click(screen.getByText('open-row'));
+    expect(liveWatchers()).toHaveLength(0);
+    column.unmount();
+
+    setViewport(true);
+    render(<Harness />);
+    fireEvent.click(screen.getByText('open-row'));
+    act(() => {
+      closeRequest();
+    });
+    expect(screen.queryByText('detail-first')).toBeNull();
+    expect(liveWatchers()).toHaveLength(0);
   });
 });

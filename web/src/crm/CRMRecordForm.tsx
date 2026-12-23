@@ -52,6 +52,8 @@ interface Props {
   readonly onSaved: (saved: CRMShow['data']) => void;
   /** Called once the record is deleted; an existing record's form offers the delete. */
   readonly onDeleted: () => void;
+  /** Told whether a new record holds something typed, which leaving the form would lose. */
+  readonly onTyped?: (typed: boolean) => void;
 }
 
 const PICKED: Readonly<Record<Relation, PickedEntity>> = {
@@ -71,6 +73,7 @@ export function CRMRecordForm({
   onCancel,
   onSaved,
   onDeleted,
+  onTyped,
 }: Props) {
   const { t } = useTranslation();
   const base = useId();
@@ -89,6 +92,13 @@ export function CRMRecordForm({
   }, []);
   const relations = FORM_RELATIONS[entity];
   const write = formWrite(origin, withoutLocked(form, origin, locked), schema, id === null, entity);
+  const typed = id === null && !isNoop(formWrite(origin, form, schema, false, entity));
+  useEffect(() => {
+    onTyped?.(typed);
+    return () => {
+      onTyped?.(false);
+    };
+  }, [typed, onTyped]);
   const save = useMutation({
     mutationFn: () =>
       id === null

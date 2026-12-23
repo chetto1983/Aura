@@ -45,6 +45,7 @@ import {
   useSaveView,
 } from './useBoard';
 import { useShownCards } from './useShownCards';
+import { useEditorCloseRequest } from './useEditorCloseRequest';
 import { fetchSchedulerTasks } from '@/governance/governanceApi';
 import { SCHEDULER_QUERY_KEY } from '@/governance/useSchedulerMutations';
 import { Button } from '@/components/ui/button';
@@ -128,6 +129,7 @@ export default function BoardWorkspace({ onDiscuss }: BoardWorkspaceProps) {
   const controlsId = useId();
   const wide = useWideView();
   const shown = useShownCards(api);
+  useEditorCloseRequest(api);
   const now = useNow(MINUTE_MS);
 
   const errorText = useCallback(

@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { focusFirstDescendant, trapTabKey } from '../a11y/focusTrap';
 import { ColumnResizeHandle } from '@/components/ColumnResizeHandle';
 import { useColumnResize } from '@/components/useColumnResize';
+import { useWideView } from '@/documents/useWideView';
+import { useCloseRequest } from '@/shell/useCloseRequest';
 
 // BoardLayout — the master-list + detail shell shared by all three governance boards. Desktop
 // (lg) is a two-column grid: the master list on the left, the detail pane on the right (showing
@@ -42,6 +44,10 @@ export function BoardLayout({
     min: 240,
     max: 640,
   });
+
+  // Back closes the sheet that covers the list, as a tap on the backdrop does.
+  const sheetView = !useWideView('(max-width: 1023px)');
+  useCloseRequest(sheetView && detailOpen, onCloseDetail);
 
   // Focus trap + restore for the MOBILE bottom sheet only (lg renders the detail as a static
   // column where trapping would be wrong). When the sheet opens on a narrow viewport, move focus

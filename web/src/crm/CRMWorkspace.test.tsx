@@ -4,6 +4,8 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n/i18n';
 import { renderCRM, stubCRM } from '@/test/crmServer';
+import { mediaQueryList } from '@/test/mediaQuery';
+import { closeRequest, stubCloseWatcher } from '@/shell/__tests__/closeWatcherStub';
 
 vi.mock('@/components/RichTextEditor', () => import('@/test/richTextStub'));
 
@@ -357,4 +359,20 @@ describe('CRMWorkspace', () => {
       await screen.findByText('Il CRM del team non è installato o non è avviato.'),
     ).toBeTruthy();
   });
+});
+
+// On a phone the filters cover the list: the system's Back is their toggle.
+it('closes the filters that cover the list on a phone, on the system Back', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, true));
+  stubCloseWatcher();
+  stubCRM();
+  renderCRM();
+  await screen.findByText('Marco Ferraris');
+  const toggle = screen.getByRole('button', { name: 'Filtri' });
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  act(() => {
+    closeRequest();
+  });
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
 });

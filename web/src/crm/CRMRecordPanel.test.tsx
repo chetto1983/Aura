@@ -2,6 +2,8 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n/i18n';
 import { renderCRM, stubCRM } from '@/test/crmServer';
+import { mediaQueryList } from '@/test/mediaQuery';
+import { closeRequest, liveWatchers, stubCloseWatcher } from '@/shell/__tests__/closeWatcherStub';
 
 vi.mock('@/components/RichTextEditor', () => import('@/test/richTextStub'));
 
@@ -352,5 +354,112 @@ describe('CRMRecordPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Nuovo contatto' }));
     const form = await screen.findByRole('form', { name: 'Nuovo contatto' });
     expect(within(form).queryByRole('button', { name: 'Elimina' })).toBeNull();
+  });
+});
+
+// On a phone the panel covers the list, so the system's Back is its X; beside the list it is not.
+describe('CRMRecordPanel and the system Back', () => {
+  const onAPhone = () => {
+    vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, true));
+    stubCloseWatcher();
+  };
+  const back = () => {
+    act(() => {
+      closeRequest();
+    });
+  };
+  const panel = () => document.querySelector('.aura-crm-panel');
+  const question = () =>
+    screen.queryByRole('alertdialog', { name: 'Scartare quello che hai scritto?' });
+
+  async function newContact(typed = '') {
+    renderCRM();
+    await screen.findByText('Marco Ferraris');
+    fireEvent.click(screen.getByRole('button', { name: 'Nuovo contatto' }));
+    const form = await screen.findByRole('form', { name: 'Nuovo contatto' });
+    if (typed !== '')
+      fireEvent.change(within(form).getByLabelText('Nome'), { target: { value: typed } });
+  }
+
+  async function openRecord() {
+    renderCRM();
+    fireEvent.click(await screen.findByText('Marco Ferraris'));
+    return screen.findByRole('complementary', { name: 'Marco Ferraris' });
+  }
+
+  it('leaves an edit first, then the record', async () => {
+    onAPhone();
+    stubCRM();
+    const record = await openRecord();
+    fireEvent.click(await within(record).findByRole('button', { name: 'Modifica' }));
+    await within(record).findByRole('form');
+    back();
+    expect(within(record).queryByRole('form')).toBeNull();
+    expect(panel()).not.toBeNull();
+    back();
+    expect(panel()).toBeNull();
+  });
+
+  it('closes a new form nothing was typed in', async () => {
+    onAPhone();
+    stubCRM();
+    await newContact();
+    back();
+    expect(panel()).toBeNull();
+    expect(question()).toBeNull();
+  });
+
+  it('asks before a new form with something typed is dropped, by Back, X or Annulla', async () => {
+    onAPhone();
+    stubCRM();
+    await newContact('Anna');
+    const keep = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Continua a scrivere' }));
+    };
+    const name = () => screen.getByLabelText<HTMLInputElement>('Nome').value;
+
+    back();
+    expect(question()).not.toBeNull();
+    // Back over the question keeps what was typed.
+    back();
+    expect(question()).toBeNull();
+    expect(name()).toBe('Anna');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
+    keep();
+    expect(name()).toBe('Anna');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+    expect(question()).not.toBeNull();
+    keep();
+    expect(name()).toBe('Anna');
+
+    back();
+    fireEvent.click(screen.getByRole('button', { name: 'Scarta' }));
+    expect(panel()).toBeNull();
+    expect(liveWatchers()).toHaveLength(0);
+  });
+
+  it('asks before a new task with a title is dropped, and stays on the record', async () => {
+    onAPhone();
+    stubCRM();
+    const record = await openRecord();
+    fireEvent.click(await within(record).findByRole('button', { name: "Aggiungi un'attività" }));
+    const title = await within(record).findByLabelText('Titolo');
+    fireEvent.change(title, { target: { value: 'Richiamare' } });
+    back();
+    fireEvent.click(screen.getByRole('button', { name: 'Scarta' }));
+    expect(within(record).queryByRole('form')).toBeNull();
+    expect(panel()).not.toBeNull();
+  });
+
+  it('leaves Back and X alone beside the list', async () => {
+    stubCloseWatcher();
+    stubCRM();
+    await newContact('Anna');
+    expect(liveWatchers()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
+    expect(panel()).toBeNull();
+    expect(question()).toBeNull();
   });
 });

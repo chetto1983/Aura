@@ -1,7 +1,13 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '../../i18n/i18n'; // side-effect: initialise i18next so t() resolves keys
 import type { GraphResult, GraphSchema } from '../types';
+import { mediaQueryList } from '../../test/mediaQuery';
+import {
+  closeRequest,
+  liveWatchers,
+  stubCloseWatcher,
+} from '../../shell/__tests__/closeWatcherStub';
 
 // GraphExplorer is the lazy three-pane shell. The canvas is mocked in jsdom and graphApi is
 // mocked so we drive the overview→schema fallback and the
@@ -336,5 +342,35 @@ describe('GraphExplorer (renderer + graphApi mocked)', () => {
       op: 'expand',
       node_id: '#1:0',
     });
+  });
+});
+
+describe('GraphExplorer and the system Back', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function openFilters(narrow: boolean) {
+    vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, narrow));
+    stubCloseWatcher();
+    postGraphQuery.mockResolvedValue(EMPTY_RESULT);
+    fetchGraphSchema.mockResolvedValue(SCHEMA);
+    render(<GraphExplorer />);
+    fireEvent.click(screen.getByRole('button', { name: /^Node types/ }));
+    return screen.getByRole('complementary', { name: /^Node types/ });
+  }
+
+  it('closes the filter sheet on a narrow view', () => {
+    const sheet = openFilters(true);
+    expect(sheet.dataset.open).toBe('true');
+    act(() => {
+      closeRequest();
+    });
+    expect(sheet.dataset.open).toBe('false');
+  });
+
+  it('takes no close request where the filters are a column', () => {
+    openFilters(false);
+    expect(liveWatchers()).toHaveLength(0);
   });
 });

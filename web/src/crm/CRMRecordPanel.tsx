@@ -21,7 +21,9 @@ import { crmErrorText } from './crmModel';
 import { CRMRecordForm } from './CRMRecordForm';
 import { CRMRecordView } from './CRMRecordView';
 import { downloadVCard } from './crmVCard';
+import { usePanelExit } from './usePanelExit';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 /** The relations and counts a record shows beside its fields. */
 const RECORD_INCLUDE: Readonly<Record<CRMEntity, readonly string[]>> = {
@@ -78,6 +80,13 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
   });
   const data = record.data?.data;
   const title = creating ? t(`crm.form.new.${entity}`) : (data?.attributes.name ?? '');
+  // The innermost step, as its own Annulla leaves it.
+  function back() {
+    if (linked !== null) setLinked(null);
+    else if (editing) setEditing(false);
+    else onClose();
+  }
+  const exit = usePanelExit(back);
 
   function saved(next: CRMShow['data']) {
     setEditing(false);
@@ -172,7 +181,9 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
           size="icon"
           variant="ghost"
           aria-label={t('crm.record.close')}
-          onClick={onClose}
+          onClick={() => {
+            exit.leave(onClose);
+          }}
         >
           <X aria-hidden="true" />
         </Button>
@@ -203,8 +214,9 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
               {...(linked.record === null && linked.kind !== 'people'
                 ? { links: linkTo(entity, id) }
                 : {})}
+              onTyped={exit.onTyped}
               onCancel={() => {
-                setLinked(null);
+                exit.leave(back);
               }}
               onSaved={linkedSaved}
               onDeleted={linkedSaved}
@@ -231,9 +243,9 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
             id={id}
             schema={schema}
             start={ownStart}
+            onTyped={exit.onTyped}
             onCancel={() => {
-              if (creating) onClose();
-              else setEditing(false);
+              exit.leave(back);
             }}
             onSaved={saved}
             onDeleted={() => {
@@ -268,6 +280,18 @@ export function CRMRecordPanel({ entity, id, schema, schemaError, onClose, onOpe
           </CRMRecordView>
         )
       )}
+      <ConfirmDialog
+        role="alertdialog"
+        open={exit.asking}
+        onOpenChange={(open) => {
+          if (!open) exit.keep();
+        }}
+        title={t('crm.discard.title')}
+        description={t('crm.discard.body')}
+        cancelLabel={t('crm.discard.keep')}
+        confirmLabel={t('crm.discard.confirm')}
+        onConfirm={exit.discard}
+      />
     </aside>
   );
 }
