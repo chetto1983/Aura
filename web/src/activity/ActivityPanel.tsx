@@ -56,9 +56,7 @@ function RowEntry({ row, clock }: { readonly row: ActivityRow; readonly clock: R
       title={rowTitle(row, t)}
       meta={timeOf(row.at, clock.timeZone, clock.language, clock.date)}
       line={rowLine(row, t, clock)}
-      {...(row.conversationId === undefined
-        ? {}
-        : { href: `/c/${encodeURIComponent(row.conversationId)}` })}
+      {...(row.conversationId === undefined ? {} : { conversationId: row.conversationId })}
     />
   );
 }

@@ -434,6 +434,7 @@ export function AppShell() {
                     onAura={() => {
                       openSide({ kind: 'activity' });
                     }}
+                    panelOpen={side.activityShown}
                     logoutPending={logoutPending}
                     onLogout={() => {
                       void logout();

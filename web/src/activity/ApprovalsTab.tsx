@@ -80,9 +80,7 @@ function ApprovalEntry({
       title={rowTitle(row, t)}
       meta={timeOf(row.at, timeZone, language)}
       line={approvalLine(row, t, held)}
-      {...(row.conversationId === undefined
-        ? {}
-        : { href: `/c/${encodeURIComponent(row.conversationId)}` })}
+      {...(row.conversationId === undefined ? {} : { conversationId: row.conversationId })}
     >
       {details === '' ? null : (
         <>

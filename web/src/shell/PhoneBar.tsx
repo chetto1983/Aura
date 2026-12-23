@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { ChevronDown, Menu } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AgentPresence } from '../chat/presence/AgentPresence';
@@ -13,8 +12,8 @@ interface PhoneBarProps {
   /** Present where the title opens something: it becomes a button with a small arrow. */
   readonly onTitle?: (() => void) | undefined;
   readonly titleBusy?: boolean;
-  /** The page's own actions, before Aura. */
-  readonly children?: ReactNode;
+  /** Aura's panel is open and says her state itself. */
+  readonly panelOpen?: boolean;
 }
 
 export function PhoneBar({
@@ -25,7 +24,7 @@ export function PhoneBar({
   onAura,
   onTitle,
   titleBusy = false,
-  children,
+  panelOpen = false,
 }: PhoneBarProps) {
   const { t } = useTranslation();
   const auraName = [
@@ -82,9 +81,8 @@ export function PhoneBar({
           </button>
         )}
       </h1>
-      {children}
       <div className="relative shrink-0">
-        <AgentPresence variant="bar" label={auraName} onOpen={onAura} />
+        <AgentPresence variant="bar" label={auraName} onOpen={onAura} quiet={panelOpen} />
         {pendingCount > 0 ? (
           <span
             aria-hidden="true"

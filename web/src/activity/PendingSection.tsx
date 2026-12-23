@@ -168,7 +168,7 @@ export function PendingSection() {
                     title={titleFor(item)}
                     clampTitle
                     line={conversationTitle}
-                    href={`/c/${encodeURIComponent(conversationId)}`}
+                    conversationId={conversationId}
                   />
                 );
               })}

@@ -101,6 +101,29 @@ describe('Drawer — a sheet from the bottom', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('follows the first finger only', () => {
+    const onClose = mount();
+    const finger = (identifier: number, clientY: number) => ({
+      identifier,
+      clientX: 100,
+      clientY,
+    });
+    fireEvent.touchStart(handle(), { touches: [finger(1, 100)] });
+    fireEvent.touchMove(handle(), { touches: [finger(1, 115)] });
+    fireEvent.touchStart(handle(), { touches: [finger(1, 115), finger(2, 0)] });
+    fireEvent.touchMove(handle(), { touches: [finger(1, 120), finger(2, 300)] });
+    vi.advanceTimersByTime(2000);
+    fireEvent.touchMove(handle(), { touches: [finger(1, 125), finger(2, 390)] });
+    fireEvent.touchEnd(handle(), {
+      touches: [finger(1, 125)],
+      changedTouches: [finger(2, 390)],
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.touchMove(handle(), { touches: [finger(1, 300)] });
+    fireEvent.touchEnd(handle(), { touches: [], changedTouches: [finger(1, 300)] });
+    expect(onClose.mock.calls).toEqual([['swipe']]);
+  });
+
   it('closes on Back, Escape and the backdrop as an explicit dismiss', () => {
     const onClose = mount();
     act(() => {

@@ -13,7 +13,6 @@ import { closeRequest, liveWatchers, stubCloseWatcher } from '../shell/__tests__
 vi.mock('../chat/ExternalStoreChat', () => ({
   ExternalStoreChat: () => <textarea aria-label="composer" />,
 }));
-vi.mock('../activity/ActivityPanel', () => import('@/test/activityPanelStub'));
 vi.mock('../onboarding/onboardingApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../onboarding/onboardingApi')>()),
   fetchOnboardingStatus: vi.fn(() =>
@@ -28,7 +27,7 @@ vi.mock('../graph/GraphExplorer', () => ({ default: () => <div>graph page</div> 
 vi.mock('../governance/GovernanceWorkspace', () => ({ default: () => <div>governance page</div> }));
 vi.mock('../settings/SettingsWorkspace', () => ({ default: () => <div>settings page</div> }));
 
-const server = { liveRunId: '', approvals: 0 };
+const server = { liveRunId: '', approvals: 0, asking: 'c1' };
 let media: ReturnType<typeof switchableMatchMedia>;
 
 const conversation = () => ({
@@ -48,6 +47,7 @@ beforeEach(() => {
   localStorage.clear();
   server.liveRunId = '';
   server.approvals = 0;
+  server.asking = 'c1';
   media = switchableMatchMedia(true, PHONE_QUERY);
   vi.stubGlobal('matchMedia', media.matchMedia);
   vi.stubGlobal(
@@ -60,11 +60,14 @@ beforeEach(() => {
         '/api/conversations/c1': conversation(),
         '/api/approvals': Array.from({ length: server.approvals }, (_, i) => ({
           token: `t${String(i)}`,
-          conversation_id: 'c1',
+          conversation_id: server.asking,
           kind: 'input',
           question: 'q',
           priority: 0,
         })),
+        '/api/conversations/c2': { ...conversation(), ID: 'c2', Title: 'Altra' },
+        '/api/activity': { timeZone: 'UTC', upcoming: [], days: [] },
+        '/api/approvals/grants': [],
         '/api/message-drafts/pending': [],
         '/api/mail-follows': [],
         '/api/voice/capabilities': { tts: true, stt: true },
@@ -237,6 +240,59 @@ describe('AppShell on a phone', () => {
     expect(
       await screen.findByRole('button', { name: 'Activity, 2 decisions are waiting' }),
     ).toBeTruthy();
+  });
+
+  // c1 is the address CRM keeps: a link to it must still be an entry of its own.
+  it.each(['c1', 'c2'])(
+    'takes a panel row from CRM to the chat of %s, one entry, and Back returns',
+    async (asking) => {
+      server.approvals = 1;
+      server.asking = asking;
+      const { router, container } = open();
+      await titleButton();
+      await goTo('CRM');
+      const page = () => container.querySelector('.aura-shell')?.getAttribute('data-surface');
+      const before = router.state.location.key;
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Activity, 1 decision is waiting' }),
+      );
+      const panel = screen.getByRole('dialog', { name: 'Activity' });
+      fireEvent.click(await within(panel).findByRole('link', { name: 'q' }));
+
+      await waitFor(() => {
+        expect(page()).toBe('chat');
+      });
+      expect(router.state.location.pathname).toBe(`/c/${asking}`);
+      expect(router.state.historyAction).toBe('PUSH');
+      expect(screen.queryByRole('dialog')).toBeNull();
+
+      await act(() => router.navigate(-1));
+      expect(page()).toBe('crm');
+      expect(router.state.location.key).toBe(before);
+    },
+  );
+
+  it('lets one presence announce while the panel is open', async () => {
+    open();
+    await titleButton();
+    const spoken = () =>
+      screen
+        .getAllByTestId('agent-presence')
+        .filter((presence) => presence.querySelector('[role="status"]') !== null);
+    expect(spoken()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
+    expect(screen.getAllByTestId('agent-presence')).toHaveLength(2);
+    expect(spoken().map((presence) => presence.dataset.variant)).toEqual(['panel']);
+  });
+
+  it('still says working on Documents, which drops the open conversation', async () => {
+    server.liveRunId = 'r1';
+    open();
+    await titleButton();
+    await goTo('Documents');
+    await waitFor(() => {
+      expect(presence()).toBe('working');
+    });
   });
 
   it('says Aura is working from another page while the conversation’s run goes on', async () => {

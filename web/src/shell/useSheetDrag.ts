@@ -9,6 +9,8 @@ const FLICK_VELOCITY = 0.3; // px/ms over the last move
 const FIELDS = 'input, textarea, [contenteditable]';
 
 interface Drag {
+  /** The finger that started it; any other is ignored. */
+  readonly finger: number | undefined;
   readonly startX: number;
   readonly startY: number;
   locked: boolean;
@@ -27,6 +29,10 @@ function canDrag(target: Element, panel: Element): boolean {
     node = node.parentElement;
   }
   return true;
+}
+
+function ownTouch(touches: TouchList, drag: Drag): Touch | undefined {
+  return Array.from(touches).find((touch) => touch.identifier === drag.finger);
 }
 
 export function useSheetDrag(
@@ -50,9 +56,11 @@ export function useSheetDrag(
       const start = (event: TouchEvent) => {
         const point = event.touches[0];
         const target = event.target;
-        if (point === undefined || !(target instanceof Element) || !canDrag(target, node)) return;
+        if (event.touches.length > 1 || point === undefined) return;
+        if (!(target instanceof Element) || !canDrag(target, node)) return;
         const now = Date.now();
         drag.current = {
+          finger: point.identifier,
           startX: point.clientX,
           startY: point.clientY,
           locked: false,
@@ -64,7 +72,7 @@ export function useSheetDrag(
       };
       const move = (event: TouchEvent) => {
         const current = drag.current;
-        const point = event.touches[0];
+        const point = current === null ? undefined : ownTouch(event.touches, current);
         if (current === null || point === undefined) return;
         const dx = point.clientX - current.startX;
         const dy = point.clientY - current.startY;
@@ -82,17 +90,21 @@ export function useSheetDrag(
         }
         if (event.cancelable) event.preventDefault();
       };
-      const end = () => {
+      const end = (event: TouchEvent) => {
         const current = drag.current;
+        if (current === null || ownTouch(event.changedTouches, current) === undefined) return;
         drag.current = null;
-        if (!current?.locked) return;
+        if (!current.locked) return;
         const travel = current.lastY - current.startY;
         const time = current.lastT - current.prevT;
         const velocity = time > 0 ? (current.lastY - current.prevY) / time : 0;
         if (travel > node.offsetHeight * CLOSE_PART || velocity > FLICK_VELOCITY) dismiss.current();
       };
-      const cancel = () => {
-        drag.current = null;
+      const cancel = (event: TouchEvent) => {
+        const current = drag.current;
+        if (current !== null && ownTouch(event.changedTouches, current) !== undefined) {
+          drag.current = null;
+        }
       };
 
       const options: AddEventListenerOptions = { passive: false };

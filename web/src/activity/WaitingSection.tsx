@@ -58,9 +58,7 @@ export function WaitingSection({ timeZone }: { readonly timeZone: string }) {
             line={[statusOf(follow, t, timeZone, i18n.language), follow.counterpart]
               .filter((part) => part !== '')
               .join(' · ')}
-            {...(follow.conversation_id === null
-              ? {}
-              : { href: `/c/${encodeURIComponent(follow.conversation_id)}` })}
+            {...(follow.conversation_id === null ? {} : { conversationId: follow.conversation_id })}
           >
             <FollowChoices
               follow={follow}

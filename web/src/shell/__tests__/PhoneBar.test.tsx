@@ -26,12 +26,12 @@ afterEach(async () => {
 
 describe('PhoneBar', () => {
   it('has the menu, the title as the page heading, and Aura last', () => {
-    const { onMenu, onAura } = mount({ children: <button type="button">action</button> });
+    const { onMenu, onAura } = mount();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Offerta');
     const names = screen
       .getAllByRole('button')
       .map((b) => b.getAttribute('aria-label') ?? b.textContent);
-    expect(names).toEqual(['Menu', 'action', 'Activity']);
+    expect(names).toEqual(['Menu', 'Activity']);
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
     expect(onMenu).toHaveBeenCalledOnce();

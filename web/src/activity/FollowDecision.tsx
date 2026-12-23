@@ -58,9 +58,7 @@ export function FollowDecision({
       }
       clampTitle
       line={conversationTitle}
-      {...(follow.conversation_id === null
-        ? {}
-        : { href: `/c/${encodeURIComponent(follow.conversation_id)}` })}
+      {...(follow.conversation_id === null ? {} : { conversationId: follow.conversation_id })}
     >
       <FollowChoices
         follow={follow}

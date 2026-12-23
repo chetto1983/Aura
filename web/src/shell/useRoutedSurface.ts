@@ -39,6 +39,19 @@ function withSurface(state: unknown, surface: SurfaceIntent) {
 }
 
 /**
+ * The props of a `<Link>` to a conversation from any page. An entry that names no page keeps the
+ * one shown, so it names the chat; and it is an entry of its own even at the address a page
+ * without one still carries, so Back returns there.
+ */
+export function conversationLink(conversationId: string) {
+  return {
+    to: `/c/${encodeURIComponent(conversationId)}`,
+    state: withSurface(null, 'chat'),
+    replace: false,
+  };
+}
+
+/**
  * The cockpit's page. Documents has addresses; every other page is named in the history entry, so
  * Back and Forward move between pages while the address stays. `modes` is what this identity may
  * see: a page outside them is shown as the chat.

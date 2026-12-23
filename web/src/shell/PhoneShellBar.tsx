@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePendingDecisions } from '../activity/usePendingDecisions';
 import { AwayChatActivity } from '../chat/presence/AwayChatActivity';
@@ -18,6 +19,8 @@ interface PhoneShellBarProps {
   readonly onSelect: (mode: SurfaceIntent) => void;
   readonly onMenu: () => void;
   readonly onAura: () => void;
+  /** Aura's panel is open: its presence speaks, the bar's stays quiet. */
+  readonly panelOpen: boolean;
   readonly logoutPending: boolean;
   readonly onLogout: () => void;
 }
@@ -32,11 +35,15 @@ export function PhoneShellBar({
   onSelect,
   onMenu,
   onAura,
+  panelOpen,
   logoutPending,
   onLogout,
 }: PhoneShellBarProps) {
   const { t } = useTranslation();
   const chat = surface === 'chat';
+  // A page with addresses of its own drops the open conversation; its run goes on.
+  const [lastId, setLastId] = useState(conversationId);
+  if (conversationId !== '' && conversationId !== lastId) setLastId(conversationId);
   const { data: conversation } = useConversation(chat ? conversationId : '');
   const { workers, statuses } = useWatchWorker();
   const update = useUpdateCenter();
@@ -57,6 +64,7 @@ export function PhoneShellBar({
         updateWaiting={update?.indicatorVisible === true}
         pendingCount={count}
         onAura={onAura}
+        panelOpen={panelOpen}
         onTitle={
           chat
             ? () => {
@@ -77,7 +85,7 @@ export function PhoneShellBar({
         logoutPending={logoutPending}
         onLogout={onLogout}
       />
-      {chat ? null : <AwayChatActivity conversationId={conversationId} />}
+      {chat ? null : <AwayChatActivity conversationId={conversationId || lastId} />}
     </>
   );
 }

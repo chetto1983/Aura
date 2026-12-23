@@ -326,6 +326,23 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('tab', { selected: true })).toContainText('Approvals');
   });
 
+  test('takes a panel row from CRM to its conversation, and Back returns', async ({ page }) => {
+    await openThread(page, [question]);
+    await openPage(page, 'CRM');
+    const shell = page.locator('.aura-shell');
+    await page.getByRole('button', { name: 'Activity, 1 decision is waiting' }).click();
+    const panel = sheet(page, 'Activity');
+    await panel.getByRole('link').first().click();
+
+    await expect(shell).toHaveAttribute('data-surface', 'chat');
+    await expect(page).toHaveURL(new RegExp(`/c/${CONV_ID}$`));
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator(`[data-approval-token="${QUESTION_TOKEN}"]`)).toBeAttached();
+
+    await page.goBack();
+    await expect(shell).toHaveAttribute('data-surface', 'crm');
+  });
+
   test('opens the conversation’s sheet from the title, and Share in its place', async ({
     page,
   }) => {

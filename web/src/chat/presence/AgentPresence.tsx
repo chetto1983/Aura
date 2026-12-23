@@ -63,6 +63,8 @@ export interface AgentPresenceProps {
   /** 'bar' only: the button's name, which carries the count, and what it opens. */
   readonly label?: string;
   readonly onOpen?: () => void;
+  /** 'bar' only: another presence is announcing. */
+  readonly quiet?: boolean;
 }
 
 export function AgentPresence({
@@ -71,6 +73,7 @@ export function AgentPresence({
   variant = 'controls',
   label,
   onOpen,
+  quiet = false,
 }: AgentPresenceProps) {
   const { t } = useTranslation();
   const activity = useChatActivity();
@@ -108,7 +111,7 @@ export function AgentPresence({
         >
           <AuraLoop state={state} still={still} />
         </button>
-        <span role="status" className="sr-only">
+        <span role={quiet ? undefined : 'status'} className="sr-only">
           {t(lineKey(state))}
         </span>
         {idle ? null : <span aria-hidden="true" className="aura-presence__dot" />}

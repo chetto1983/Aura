@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { conversationLink } from '../shell/useRoutedSurface';
+import { FollowedLinkContext } from './followedLinkContext';
 
 // The pieces both tabs of the Activity panel are built from: an entry, a headed section, a day's
 // list with its empty and capped lines, and the snapshot's loading and error lines.
@@ -10,7 +12,7 @@ export function Entry({
   title,
   meta,
   line,
-  href,
+  conversationId,
   clampTitle = false,
   clampLine = false,
   children,
@@ -19,23 +21,29 @@ export function Entry({
   readonly title: string;
   readonly meta?: string;
   readonly line: string;
-  readonly href?: string;
+  /** Makes the title a link to this conversation. */
+  readonly conversationId?: string;
   /** Cuts the title at two lines, for a title whose length nothing bounds to the column. */
   readonly clampTitle?: boolean;
   /** Cuts the second line at two lines, for one that carries a sender's own words. */
   readonly clampLine?: boolean;
   readonly children?: ReactNode;
 }) {
+  const followed = useContext(FollowedLinkContext);
   const titleClass = `min-w-0 break-words text-[14px] font-medium text-text${clampTitle ? ' line-clamp-2' : ''}`;
   return (
     <li className="flex items-start gap-2 py-1.5">
       <span aria-hidden="true" className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${led}`} />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
-          {href === undefined ? (
+          {conversationId === undefined ? (
             <span className={titleClass}>{title}</span>
           ) : (
-            <Link to={href} className={`${titleClass} underline-offset-2 hover:underline`}>
+            <Link
+              {...conversationLink(conversationId)}
+              onClick={followed}
+              className={`${titleClass} underline-offset-2 hover:underline`}
+            >
               {title}
             </Link>
           )}

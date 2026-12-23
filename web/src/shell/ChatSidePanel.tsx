@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ActivityPanel } from '../activity/ActivityPanel';
+import { FollowedLinkContext } from '../activity/followedLinkContext';
 import { focusIsLost } from '../a11y/focusTrap';
 import { ArtifactPanelView } from '../chat/artifacts/ArtifactPanelView';
 import { PreviewCloseGuardContext } from '../chat/artifacts/renderers/previewCloseGuardContext';
@@ -257,14 +258,21 @@ export function SidePanelDrawer({
       }}
     >
       <PreviewCloseGuardContext.Provider value={guard}>
-        <TenantContent
-          tenant={tenant}
-          conversationId={conversationId}
-          onClose={() => {
-            ask('explicit');
+        {/* The drawer covers where a link leads: it goes, without bringing the nav back. */}
+        <FollowedLinkContext.Provider
+          value={() => {
+            onClose('swipe');
           }}
-          onOpenBoard={onOpenBoard}
-        />
+        >
+          <TenantContent
+            tenant={tenant}
+            conversationId={conversationId}
+            onClose={() => {
+              ask('explicit');
+            }}
+            onOpenBoard={onOpenBoard}
+          />
+        </FollowedLinkContext.Provider>
       </PreviewCloseGuardContext.Provider>
     </Drawer>
   );
