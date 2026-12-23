@@ -52,6 +52,14 @@ memory tools came back at the next renewal of their access, at 13:50:23.
 | The question answered there | "Vuoi che ti avvisi anche ad Aura chiusa?", with "Non ora" and "Attiva", above the composer. It fits a screen 720 px wide with the keyboard open |
 | "Attiva" (14:45:35) | The offer went, "Notifiche attive" showed, one device row |
 | Another question, with the cockpit in the background (14:46:19) | The notice, about 20 seconds after the question. The tap led to its card, with no sign-in |
+| A question with the cockpit closed on the phone, its window removed (15:00:54) | The notice came. The tap asked for the conversation once without the cookie (15:01:02) and not a second time, so the page that asks again carried the session. The screen itself was not seen: the operator had opened another app |
+
+**Found here and fixed: the sign-out left the mail client's notices on.** Gofer, served under the same address,
+has its own worker and its own push subscription, and the browser's permission is the address's. The operator had
+turned Gofer's notifications on in its settings on 2026-12-21 (they are off by default). Once Aura's notices gave
+the address the permission, opening Posta on the phone subscribed it too (14:04:32), and new mail showed with
+sender and subject. Aura's sign-out did not stop that. It now drops every subscription of the address (tests
+only: not yet run on the phone).
 
 ## Gates
 
@@ -65,8 +73,6 @@ memory tools came back at the next renewal of their access, at 13:50:23.
 - The sound. The phone was on vibrate for the locked run, and nobody listened to the later notices.
 - Notices over days, or to a phone that was off or without a network.
 - A notice for a message draft, a scheduled run, a swarm worker or a Telegram-born conversation: tests only.
-- A tap on a notice with the cockpit fully closed, after the sign-in fix: the last tap found it open in the
-  background. The openings by an intent take the same road and passed.
 - "Non ora" on a phone: tests only.
 - That a phone which first had an older cockpit always waits long enough when it is turned on: the fixed
   switch ran on a phone whose worker was already new.
