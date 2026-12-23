@@ -174,7 +174,8 @@ func scheduledFields(input DraftInput) (pgtype.UUID, pgtype.Timestamptz, error) 
 	if err != nil {
 		return pgtype.UUID{}, pgtype.Timestamptz{}, errInvalidDraftArgs
 	}
-	return task, pgtype.Timestamptz{Time: input.SendAt, Valid: true}, nil
+	// As the column holds it, so that the same call made again finds its own row (sameDraftCall).
+	return task, pgtype.Timestamptz{Time: input.SendAt.Truncate(time.Microsecond), Valid: true}, nil
 }
 
 // sameDraftCall is whether a row found for the same call is the same draft: the same target,

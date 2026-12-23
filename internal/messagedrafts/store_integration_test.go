@@ -69,7 +69,7 @@ func TestMessageDraftStoreOwnerAndOneClaim(t *testing.T) {
 	owner, foreign := draftTestIdentity(t, pool), draftTestIdentity(t, pool)
 	store := NewStore(pool)
 	ctx := context.Background()
-	input := scheduledInput(owner, "call-one", scheduledTask(t, pool, owner), time.Now().Add(time.Hour).Truncate(time.Second))
+	input := scheduledInput(owner, "call-one", scheduledTask(t, pool, owner), time.Now().Add(time.Hour))
 	draft, err := store.Create(ctx, input)
 	if err != nil || draft.ID == "" || draft.Status != StatusPending {
 		t.Fatal("create pending draft failed")
