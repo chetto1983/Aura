@@ -32,21 +32,12 @@ interface SettingsWorkspaceProps {
 // rail here and gated server-side by RequireCapability on every route. The security pane drives
 // Authula's own routes, so it is on the rail only when the deployment signs in through Authula.
 export default function SettingsWorkspace({ onCreateIdentity }: SettingsWorkspaceProps) {
-  const { t } = useTranslation();
-  const { isAdmin, isLoading } = useCapabilities();
+  const { isAdmin } = useCapabilities();
   const authula = useAuthulaProvider();
   const sections = visibleSections(isAdmin).filter(
     (candidate) => candidate.id !== 'security' || authula,
   );
   const { section, setSection } = useSettingsSection(sections);
-
-  if (isLoading) {
-    return (
-      <div role="status" className="grid min-h-40 place-items-center bg-bg text-sm text-text-muted">
-        {t('settings.loading')}
-      </div>
-    );
-  }
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg lg:flex-row">

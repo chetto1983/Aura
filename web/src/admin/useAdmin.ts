@@ -6,6 +6,7 @@
 // change reflects at once.
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { HttpError } from '../api/json';
 import {
   IDENTITY_CREATE,
   fetchAdminIdentities,
@@ -21,6 +22,12 @@ import {
 } from './adminApi';
 
 const IDENTITIES_KEY = ['admin', 'identities'] as const;
+
+// A 401 from /api/me is the server ending the session, and sessionExpiry is already leaving for
+// /login: nothing is wrong with Aura, and there is nothing to ask again.
+function isSignedOut(error: unknown): boolean {
+  return error instanceof HttpError && error.status === 401;
+}
 
 /**
  * useCapabilities reads the caller's own capabilities (GET /api/me) and derives isAdmin from
@@ -43,7 +50,9 @@ export function useCapabilities({ retryEvery }: { readonly retryEvery?: number }
     retryOnMount: false,
     // Only the gate passes `retryEvery`, so there is one timer however many read the answer.
     refetchInterval: (current) =>
-      current.state.data === undefined && current.state.errorUpdateCount > 0
+      current.state.data === undefined &&
+      current.state.errorUpdateCount > 0 &&
+      !isSignedOut(current.state.error)
         ? (retryEvery ?? false)
         : false,
   });
@@ -54,12 +63,13 @@ export function useCapabilities({ retryEvery }: { readonly retryEvery?: number }
     identityId: query.data?.identity_id ?? '',
     identityName: query.data?.name ?? '',
     isAdmin: hasCapability(capabilities, IDENTITY_CREATE),
-    isLoading: query.isLoading,
     answered: query.data !== undefined,
     // True from the first failure until an answer, through the requests in between. A read that
     // is paused because the browser is offline counts: nothing is in flight to wait for.
     unanswered:
-      query.data === undefined && (query.errorUpdateCount > 0 || query.fetchStatus === 'paused'),
+      query.data === undefined &&
+      !isSignedOut(query.error) &&
+      (query.errorUpdateCount > 0 || query.fetchStatus === 'paused'),
     retry: () => void query.refetch({ cancelRefetch: false }),
     // contextWindow is undefined while loading/erroring/unwired (context_window <= 0) so
     // RuntimeFooter's own DEFAULT_CONTEXT_WINDOW fallback applies instead of a false 0-token gauge.

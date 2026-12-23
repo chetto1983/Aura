@@ -57,7 +57,7 @@ type Action = 'enable' | 'regenerate' | 'disable';
 function TwoStepSignIn() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { totpEnabled, isLoading } = useCapabilities();
+  const { totpEnabled } = useCapabilities();
   // What this page last turned it to: ahead of /api/me's refetch, and kept if that refetch fails.
   const [turned, setTurned] = useState<boolean | null>(null);
   const [enrollment, setEnrollment] = useState<TotpEnrollment | null>(null);
@@ -142,7 +142,7 @@ function TwoStepSignIn() {
         )}
       </div>
 
-      {status === undefined && !isLoading ? (
+      {status === undefined ? (
         <p role="note" className="text-[13px] text-warning">
           {t('settings.security.totp.statusUnknown')}
         </p>

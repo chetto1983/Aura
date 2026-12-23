@@ -68,7 +68,7 @@ describe('useCapabilities', () => {
     );
     const { result } = renderHook(() => useCapabilities(), { wrapper: wrapper() });
     await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
+      expect(result.current.answered).toBe(true);
     });
     // This is the regression Phase 2's own narrowing (D-01) would introduce if isAdmin still
     // read governance.write: every identity holds it now, so the old derivation would report
@@ -137,7 +137,7 @@ describe('useCapabilities', () => {
     );
     const { result } = renderHook(() => useCapabilities(), { wrapper: wrapper() });
     await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
+      expect(result.current.answered).toBe(true);
     });
     expect(result.current.policiesInert).toBe(inert);
   });
@@ -158,7 +158,7 @@ describe('useCapabilities', () => {
     );
     const { result } = renderHook(() => useCapabilities(), { wrapper: wrapper() });
     await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
+      expect(result.current.answered).toBe(true);
     });
     expect(result.current.contextWindow).toBeUndefined();
   });

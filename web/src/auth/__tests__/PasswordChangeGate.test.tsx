@@ -227,6 +227,23 @@ describe('PasswordChangeGate', () => {
       expect(screen.getByRole('textbox', { name: 'draft' })).toBeTruthy();
     });
 
+    it('keeps the skeleton while an ended session leaves for sign-in, and asks no more', async () => {
+      const me = stubAura(
+        () =>
+          new Response('unauthorized', {
+            status: 401,
+            headers: { 'WWW-Authenticate': 'Session' },
+          }),
+      );
+      mountGate();
+      await elapse(0);
+      await elapse(20_000);
+      expect(screen.getByRole('status').textContent).not.toBe(UNANSWERED);
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+      expect(screen.queryByRole('textbox', { name: 'draft' })).toBeNull();
+      expect(me.requests).toBe(1);
+    });
+
     it('does not ask while the page is hidden', async () => {
       const me = stubAura(bad);
       mountGate();

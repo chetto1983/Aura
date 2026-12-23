@@ -16,7 +16,8 @@ const RETRY_EVERY_MS = 5_000;
 /**
  * Mounts the cockpit only once /api/me has answered and says its password is the person's own.
  * While it has not answered the gate keeps the place and asks again by itself; an answer it
- * already has survives a later read that fails. An identity an admin created with a password
+ * already has survives a later read that fails. An ended session is not such a failure: the
+ * skeleton stays while the page leaves for /login. An identity an admin created with a password
  * meets the change screen first: the server refuses every other route to it
  * (password_change_required) until the change goes through.
  */

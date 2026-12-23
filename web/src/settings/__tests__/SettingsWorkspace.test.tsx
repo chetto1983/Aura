@@ -47,7 +47,17 @@ const ADMIN = [
 // Every identity holds governance.write; what a member lacks is identity.create.
 const MEMBER = ['agent.run', 'governance.read', 'governance.write', 'share.public'];
 
+let caller: readonly string[] = [];
+
+/** As in the cockpit, where PasswordChangeGate has read /api/me before any page mounts. */
+function cockpitClient() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(['me'], { identity_id: 'local', capabilities: caller });
+  return client;
+}
+
 function stubFetch(capabilities: readonly string[], { authula = false, configFailures = 0 } = {}) {
+  caller = capabilities;
   let failuresLeft = configFailures;
   vi.stubGlobal(
     'fetch',
@@ -85,10 +95,7 @@ function stubFetch(capabilities: readonly string[], { authula = false, configFai
   );
 }
 
-function renderWorkspace(
-  onCreateIdentity = vi.fn(),
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
-) {
+function renderWorkspace(onCreateIdentity = vi.fn(), client = cockpitClient()) {
   return render(
     <QueryClientProvider client={client}>
       <SettingsWorkspace onCreateIdentity={onCreateIdentity} />
@@ -209,7 +216,7 @@ describe('SettingsWorkspace', () => {
 
   it('brings the security pane back once a failed config read succeeds', async () => {
     stubFetch(MEMBER, { authula: true, configFailures: 1 });
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const client = cockpitClient();
     const first = renderWorkspace(vi.fn(), client);
     await waitFor(() => {
       expect(client.getQueryState(['auth', 'config'])?.status).toBe('success');
