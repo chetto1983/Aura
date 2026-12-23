@@ -12,11 +12,18 @@ type CardProps = ComponentProps<typeof InlineApprovalCard>;
 /** One request as the thread draws it: an approval that waits is the group's card. */
 export function RequestCard(props: CardProps) {
   const [rows] = useState([props.approval]);
-  const { group, decided, toggle } = useApprovalGroup(rows, NO_CALLS);
+  const { group, decided, cancelled, toggle } = useApprovalGroup(rows, NO_CALLS);
   if (group.lines.length === 0) return <InlineApprovalCard {...props} />;
   const { approval: _, ...lifecycle } = props;
   return (
-    <ApprovalGroupCard {...lifecycle} group={group} onDecided={decided} onToggle={toggle} lead />
+    <ApprovalGroupCard
+      {...lifecycle}
+      group={group}
+      onDecided={decided}
+      onCancelled={cancelled}
+      onToggle={toggle}
+      lead
+    />
   );
 }
 

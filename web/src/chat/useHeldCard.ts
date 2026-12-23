@@ -3,6 +3,17 @@ import { useLayoutEffect, type RefObject } from 'react';
 /** Marks the card the thread holds in view (ThreadApprovalCards). */
 export const LEAD_CARD_ATTRIBUTE = 'data-lead-card';
 
+/** Marks the thread's own scroller (ThreadViewport). */
+export const THREAD_ATTRIBUTE = 'data-thread-viewport';
+
+/** Scrolls the thread, and nothing above it, to an element whose top is out of sight above. */
+export function showTop(element: Element) {
+  const viewport = element.closest(`[${THREAD_ATTRIBUTE}]`);
+  if (viewport === null) return;
+  const above = element.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+  if (above < 0) viewport.scrollTop += above;
+}
+
 // Scrolls the thread, and nothing above it, the least that shows the card; a card taller than
 // the thread shows its top, where reading starts.
 function scrollNearest(viewport: HTMLElement, card: Element) {

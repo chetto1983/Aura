@@ -16,7 +16,7 @@ import {
   CONVERSATION_ROT_EVENTS_KEY,
   useConversation,
 } from '../conversations/useConversations';
-import { useApprovalGroup } from '../approvals/approvalGroup';
+import { useApprovalGroup, waits } from '../approvals/approvalGroup';
 import { leadCardId } from '../approvals/leadCard';
 import { ThreadApprovalCards } from '../approvals/ThreadApprovalCards';
 import { useThreadMessageDrafts } from '../approvals/useThreadMessageDrafts';
@@ -398,6 +398,7 @@ export function ExternalStoreChat({
     threadApprovals.isPending,
     isRunning,
     composerInput,
+    approvalGroup.group.lines.some(waits) ? approvalGroup.group.open : undefined,
   );
   useLayoutEffect(() => {
     approvalFocusRef.current = requestApprovalFocus;
@@ -507,6 +508,7 @@ export function ExternalStoreChat({
               </ThreadPrimitive.Messages>
 
               <ThreadApprovalCards
+                threadId={threadId}
                 approvals={threadApprovals.approvals}
                 approvalGroup={approvalGroup}
                 messageDrafts={messageDrafts}
@@ -516,9 +518,7 @@ export function ExternalStoreChat({
                 onResolutionStarted={threadApprovals.onResolutionStarted}
                 onResolutionFailed={threadApprovals.onResolutionFailed}
                 onResolved={(resolution) => {
-                  // An answer can come back after a thread switch, and call ids repeat.
-                  if (resolution.approval.conversation_id === elicitationRef.current.threadId)
-                    setMessages((prev) => refuseDeclinedCall(prev, resolution));
+                  setMessages((prev) => refuseDeclinedCall(prev, resolution));
                   return threadApprovals.onResolved(resolution);
                 }}
               />

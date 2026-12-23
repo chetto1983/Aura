@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LEAD_CARD_ATTRIBUTE, useHeldCard } from '../useHeldCard';
+import { LEAD_CARD_ATTRIBUTE, showTop, THREAD_ATTRIBUTE, useHeldCard } from '../useHeldCard';
 
 // jsdom has no layout, so the thread's is written here: a view 100 high over the content, with
 // the card at `cardTop`. A resize is what the browser's ResizeObserver would report.
@@ -26,7 +26,7 @@ function Thread({ leadCard, ready = true, viewportKey = 0, messages = [] }: Thre
   const viewportRef = useRef<HTMLDivElement>(null);
   useHeldCard({ viewportRef, viewportKey, leadCard, ready });
   return (
-    <div key={viewportKey} ref={viewportRef} data-testid="viewport">
+    <div key={viewportKey} ref={viewportRef} data-testid="viewport" {...{ [THREAD_ATTRIBUTE]: '' }}>
       {messages.map((id) => (
         <p key={id}>{id}</p>
       ))}
@@ -199,5 +199,18 @@ describe('useHeldCard', () => {
     rerender(<Thread leadCard="one" viewportKey={1} />);
     expect(viewport()).not.toBe(before);
     expect(viewport().scrollTop).toBe(360);
+  });
+});
+
+describe('showTop', () => {
+  it.each([
+    ['above the thread', 500, 380],
+    ['in sight, though its end is not', 330, 330],
+    ['below the thread', 100, 100],
+  ])('moves the thread only for a top out of sight above it: %s', (_, from, to) => {
+    render(<Thread leadCard="one" ready={false} />);
+    viewport().scrollTop = from;
+    showTop(screen.getByText('one'));
+    expect(viewport().scrollTop).toBe(to);
   });
 });

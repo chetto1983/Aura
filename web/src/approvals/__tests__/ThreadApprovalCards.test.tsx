@@ -59,7 +59,11 @@ function renderCards(
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
   );
   return render(
-    <ThreadCards approvals={approvals} {...(onResolved !== undefined ? { onResolved } : {})} />,
+    <ThreadCards
+      threadId="c-1"
+      approvals={approvals}
+      {...(onResolved !== undefined ? { onResolved } : {})}
+    />,
     { wrapper: Wrapper },
   );
 }
@@ -74,6 +78,7 @@ function StatefulCards({
   const [rows, setRows] = useState(initial);
   return (
     <ThreadCards
+      threadId="c-1"
       approvals={rows}
       onResolved={(resolution) => {
         const token = (resolution as { approval: Approval }).approval.token;
@@ -184,6 +189,7 @@ describe('ThreadApprovalCards active-thread presentation', () => {
     const cards = (leadCard?: string) => (
       <QueryClientProvider client={qc}>
         <ThreadCards
+          threadId="c-1"
           approvals={[approval({ token: 't-1', conversation_id: 'c-1' })]}
           messageDrafts={messageDrafts}
           elicitations={[form]}
@@ -218,6 +224,7 @@ describe('ThreadApprovalCards active-thread presentation', () => {
     render(
       <QueryClientProvider client={qc}>
         <ThreadCards
+          threadId="c-1"
           approvals={[approval({ token: 't-1', conversation_id: 'c-1' })]}
           onResolutionStarted={() => {
             order.push('start');
@@ -292,6 +299,7 @@ describe('ThreadApprovalCards active-thread presentation', () => {
     render(
       <QueryClientProvider client={client()}>
         <ThreadCards
+          threadId="c-1"
           approvals={[approval({ token: 't-1', conversation_id: 'c-1' })]}
           elicitations={[
             { question: form('open') },

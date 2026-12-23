@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LEAD_CARD_ATTRIBUTE } from '../chat/useHeldCard';
 import { ElicitationCard } from '../questions/ElicitationCard';
@@ -19,6 +19,8 @@ interface Announcement {
 }
 
 export interface ThreadApprovalCardsProps {
+  /** The thread on screen. */
+  readonly threadId: string;
   /** Already-filtered active-thread rows in deterministic backend order. */
   readonly approvals: readonly Approval[];
   /** Those among them that wait to be approved, which share a card. */
@@ -37,6 +39,7 @@ export interface ThreadApprovalCardsProps {
 }
 
 export function ThreadApprovalCards({
+  threadId,
   approvals,
   approvalGroup,
   messageDrafts,
@@ -52,14 +55,22 @@ export function ThreadApprovalCards({
   const marked = (id: string) => (id === leadCard ? { [LEAD_CARD_ATTRIBUTE]: '' } : {});
   const streaming = isStreaming !== undefined ? { isStreaming } : {};
 
+  const onScreen = useRef(threadId);
+  useLayoutEffect(() => {
+    onScreen.current = threadId;
+  }, [threadId]);
+
   function handleResolved(resolution: ApprovalResolution) {
+    // An answer can come back after a thread switch: nothing of it belongs in the other thread,
+    // where even its call id can repeat.
+    if (resolution.approval.conversation_id !== onScreen.current) return;
     const key =
       resolution.action === 'accept'
         ? 'approval.card.answered'
         : resolution.action === 'decline'
           ? 'approval.card.declined'
           : 'approval.card.cancelled';
-    setAnnouncement((current) => ({ id: current.id + 1, text: t(key) }));
+    setAnnouncement((last) => ({ id: last.id + 1, text: t(key) }));
     void onResolved?.(resolution);
   }
 
@@ -69,7 +80,7 @@ export function ThreadApprovalCards({
     ...(onResolutionFailed !== undefined ? { onResolutionFailed } : {}),
     onResolved: handleResolved,
   };
-  const { group, decided, toggle } = approvalGroup;
+  const { group, decided, cancelled, toggle } = approvalGroup;
   const requests: ReactElement[] = [];
   const groupCard = (
     <ApprovalGroupCard
@@ -77,6 +88,7 @@ export function ThreadApprovalCards({
       {...lifecycle}
       group={group}
       onDecided={decided}
+      onCancelled={cancelled}
       onToggle={toggle}
       lead={leadCard === groupLeadId(group)}
     />

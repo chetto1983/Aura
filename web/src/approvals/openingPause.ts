@@ -1,21 +1,21 @@
 import { useEffect, useState } from 'react';
 
-/** How long a card or a line that opened by itself takes no answer. A double click 80 to 200 ms
- *  apart otherwise approves two calls: the server answers in 5 ms, and the next Approve lands
- *  under the pointer. */
+/** How long a card or a line takes no answer once it opens. The answers of a line that opens land
+ *  where the last ones were, or where the closed line was clicked: a double click would otherwise
+ *  approve a call nobody has read. */
 export const OPENING_PAUSE_MS = 600;
 
-/** Whether the pause after the given opening is over. A new count is paused from its first
- *  render, with no frame in between. */
-export function useOpeningPause(opened: number): boolean {
+/** Whether the pause after the last of the openings counted is over. A new count is paused from its
+ *  first render, with no frame in between. */
+export function useOpeningPause(shown: number): boolean {
   const [over, setOver] = useState<number>();
   useEffect(() => {
     const timer = setTimeout(() => {
-      setOver(opened);
+      setOver(shown);
     }, OPENING_PAUSE_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [opened]);
-  return over === opened;
+  }, [shown]);
+  return over === shown;
 }

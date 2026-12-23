@@ -184,6 +184,35 @@ describe('approvalGroup', () => {
     const closed = approvalGroup(other, toggled('b'));
     expect(closed).toMatchObject({ open: undefined, lead: 'a', opened: before.opened });
   });
+
+  // `shown` pauses the answers; `opened` also scrolls and moves the focus.
+  it('counts every opening, by hand too, and no closing', () => {
+    const before = after(listed([a, b, c]));
+    expect(before.shown).toBe(1);
+    const byHand = approvalGroup(before, toggled('b'));
+    expect(byHand).toMatchObject({ shown: 2, opened: 1 });
+    const closed = approvalGroup(byHand, toggled('b'));
+    expect(closed).toMatchObject({ shown: 2, opened: 1 });
+    expect(approvalGroup(closed, toggled('b'))).toMatchObject({ shown: 3, opened: 1 });
+    expect(approvalGroup(before, decided('a'))).toMatchObject({ shown: 2, opened: 2 });
+  });
+
+  it('a cancel closes every line that waited, and the next approval starts a new group', () => {
+    const before = after(listed([a, b, c]), decided('a', 'approved'));
+    const group = approvalGroup(before, { type: 'cancelled', token: 'b' });
+    expect(lines(group)).toEqual(['a approved', 'b cancelled', 'c cancelled']);
+    expect(group).toMatchObject({ open: 'b', opened: before.opened });
+    // The calls can change while the old list is still there: nothing waits again.
+    expect(approvalGroup(group, listed([b, c], [...CALLS, 'c4']))).toMatchObject({
+      lines: [{ state: 'cancelled' }, { state: 'cancelled' }],
+      opened: before.opened,
+    });
+    const next = approvalGroup(group, listed([row('d')]));
+    expect(lines(next)).toEqual(['d waiting']);
+    // A reply that comes late, after a thread switch included, closes nothing of another group.
+    expect(approvalGroup(next, { type: 'cancelled', token: 'b' })).toBe(next);
+    expect(next).toMatchObject({ open: 'd', id: group.id + 1 });
+  });
 });
 
 describe('useApprovalGroup', () => {

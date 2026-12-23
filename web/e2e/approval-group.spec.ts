@@ -144,6 +144,64 @@ for (const gap of [80, 200]) {
   });
 }
 
+// Opening a line by hand closes the one above, so with calls as tall as each other its answers land
+// where the closed line was clicked.
+for (const gap of [120, 200]) {
+  test(`two clicks on one spot of a closed line ${String(gap)} ms apart answer nothing`, async ({
+    page,
+  }) => {
+    const { posts } = await openThread(page, 3);
+    const landed: string[] = [];
+    for (const fromEnd of [110, 70, 160, 230, 30]) {
+      await expect(approve(page)).toBeEnabled();
+      await line(page, 'bruno').scrollIntoViewIfNeeded();
+      const box = await line(page, 'bruno').boundingBox();
+      if (box === null) throw new Error('the closed line is not drawn');
+      const spot = { x: box.x + box.width - fromEnd, y: box.y + box.height / 2 };
+      await page.mouse.click(spot.x, spot.y);
+      await page.waitForTimeout(gap);
+      await page.mouse.click(spot.x, spot.y);
+      await page.waitForTimeout(100);
+      expect(posts, `${String(fromEnd)} px from the end`).toEqual([]);
+      await expect(line(page, 'bruno')).toHaveAttribute('aria-expanded', 'true');
+      for (const name of ['Decline', 'Approve once', 'Other durations']) {
+        const answer = await page.getByRole('button', { name }).boundingBox();
+        if (
+          answer !== null &&
+          Math.abs(spot.x - answer.x - answer.width / 2) <= answer.width / 2 &&
+          Math.abs(spot.y - answer.y - answer.height / 2) <= answer.height / 2
+        ) {
+          landed.push(name);
+        }
+      }
+      await expect(approve(page)).toBeEnabled();
+      await line(page, 'anna').click();
+      await expect(line(page, 'anna')).toHaveAttribute('aria-expanded', 'true');
+    }
+    // The second click did reach where the answers are.
+    expect(new Set(landed)).toEqual(new Set(['Decline', 'Approve once', 'Other durations']));
+  });
+}
+
+test('a line opened by hand under a tall one shows its top, and the focus stays', async ({
+  page,
+}) => {
+  await openThread(page, 40);
+  await expect(approve(page)).toBeEnabled();
+  await line(page, 'bruno').click();
+  await expect(line(page, 'bruno')).toHaveAttribute('aria-expanded', 'true');
+  await expect.poll(() => fromThreadTop(page, 'bruno')).toBeLessThanOrEqual(1);
+  await expect(line(page, 'bruno')).toBeFocused();
+
+  // Its top in sight already, the line above opens where it stands.
+  await line(page, 'anna').scrollIntoViewIfNeeded();
+  const before = await threadTop(page);
+  await line(page, 'anna').click();
+  await expect(line(page, 'anna')).toHaveAttribute('aria-expanded', 'true');
+  await expect(approve(page)).toBeEnabled();
+  expect(await threadTop(page)).toBe(before);
+});
+
 test('Enter held down from the first Approve works nothing in the next line', async ({ page }) => {
   const { posts } = await openThread(page, 3);
   await expect(approve(page)).toBeEnabled();

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ThreadPrimitive, useAuiEvent, type ThreadMessageLike } from '@assistant-ui/react';
 import type { ThreadOpenAt } from './ExternalStoreChat_props';
 import { messageIdAtSeq } from './messageSeq';
-import { useHeldCard } from './useHeldCard';
+import { THREAD_ATTRIBUTE, useHeldCard } from './useHeldCard';
 
 /** How long the message a search hit opened stays marked ([data-search-hit], motion.css). */
 const SEARCH_HIT_MARK_MS = 2400;
@@ -85,6 +85,7 @@ export function ThreadViewport({
       // jump on the next content resize whatever autoScroll says. A fresh one owes nothing.
       key={viewportKey}
       ref={viewportRef}
+      {...{ [THREAD_ATTRIBUTE]: '' }}
       className={className}
       // With a card pending nothing takes the reader to the bottom, so the thread opens, and
       // stays, at the card (useHeldCard): autoScroll off, because the follow runs on the resize

@@ -1,6 +1,5 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import type { Approval } from '../approvals/useApprovals';
-import { LEAD_CARD_ATTRIBUTE } from './useHeldCard';
 
 /** Marks what takes the focus in a card, when it is not the card itself. */
 export const CARD_FOCUS_ATTRIBUTE = 'data-card-focus';
@@ -15,6 +14,9 @@ export function useApprovalFocus(
   approvalLocked: boolean,
   isRunning: boolean,
   input: HTMLTextAreaElement | null,
+  /** The open line of the shared approval card, while anything in it waits: the focus goes there
+   *  whatever the server lists first. */
+  openLine: string | undefined,
 ): (next: Approval | undefined) => void {
   const sessionEpoch = useRef(0);
   const requestEpoch = useRef(0);
@@ -23,6 +25,7 @@ export function useApprovalFocus(
   const locked = useRef(approvalLocked);
   const running = useRef(isRunning);
   const currentInput = useRef(input);
+  const currentLine = useRef(openLine);
   const previouslyLocked = useRef(approvalLocked);
 
   const cancelFrame = useCallback(() => {
@@ -80,13 +83,14 @@ export function useApprovalFocus(
     locked.current = approvalLocked;
     running.current = isRunning;
     currentInput.current = input;
+    currentLine.current = openLine;
     previouslyLocked.current = approvalLocked;
     if (becameLocked) {
       invalidateRequest();
       return;
     }
     if (!approvalLocked) schedulePendingComposer();
-  }, [approvalLocked, input, invalidateRequest, isRunning, schedulePendingComposer]);
+  }, [approvalLocked, input, invalidateRequest, isRunning, openLine, schedulePendingComposer]);
 
   return useCallback(
     (next: Approval | undefined) => {
@@ -109,19 +113,16 @@ export function useApprovalFocus(
         if (sessionEpoch.current !== intent.session || requestEpoch.current !== intent.request) {
           return;
         }
+        const token = currentLine.current ?? next.token;
         const target =
           typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
-            ? document.querySelector<HTMLElement>(
-                `[data-approval-token="${CSS.escape(next.token)}"]`,
-              )
+            ? document.querySelector<HTMLElement>(`[data-approval-token="${CSS.escape(token)}"]`)
             : Array.from(document.querySelectorAll<HTMLElement>('[data-approval-token]')).find(
-                (element) => element.dataset.approvalToken === next.token,
+                (element) => element.dataset.approvalToken === token,
               );
-        // An approval whose line is closed has no card of its own: the lead is the line that
-        // opened. Someone already working in the card keeps their place.
-        const card = target ?? document.querySelector<HTMLElement>(`[${LEAD_CARD_ATTRIBUTE}]`);
-        if (card === null || card.contains(document.activeElement)) return;
-        (card.querySelector<HTMLElement>(`[${CARD_FOCUS_ATTRIBUTE}]`) ?? card).focus();
+        // Someone already working in the card keeps their place.
+        if (target == null || target.contains(document.activeElement)) return;
+        (target.querySelector<HTMLElement>(`[${CARD_FOCUS_ATTRIBUTE}]`) ?? target).focus();
       });
     },
     [cancelFrame, schedulePendingComposer],

@@ -69,7 +69,7 @@ type Lifecycle = Partial<ComponentProps<typeof ThreadCards>>;
 
 function show(rows: readonly Approval[], lifecycle: Lifecycle = {}) {
   const ui = (next: readonly Approval[]) => (
-    <ThreadCards approvals={next} callIds={CALLS} {...lifecycle} />
+    <ThreadCards threadId="conv" approvals={next} callIds={CALLS} {...lifecycle} />
   );
   // One client for every render, as in the app.
   const shell = withClient(ui(rows));
@@ -147,7 +147,7 @@ describe('ApprovalGroupCard', () => {
   });
 
   it.each([false, true])('the pause lasts 600 ms, StrictMode %s', async (strict) => {
-    const ui = withClient(<ThreadCards approvals={[anna]} callIds={CALLS} />);
+    const ui = withClient(<ThreadCards threadId="conv" approvals={[anna]} callIds={CALLS} />);
     render(strict ? <StrictMode>{ui}</StrictMode> : ui);
     for (const name of ['Approve once', 'Decline', 'Other durations', 'Cancel run']) {
       expect(button(name).disabled, name).toBe(true);
@@ -238,14 +238,33 @@ describe('ApprovalGroupCard', () => {
     expect(fireEvent.keyDown(next, { key: 'Tab', repeat: true })).toBe(true);
   });
 
-  it('a line opened by hand takes an answer at once', async () => {
+  // Opening it closes the one above, and its answers land where the closed line was clicked.
+  it('a line opened by hand takes an answer after its 600 ms', async () => {
     show([anna, bruno]);
-    expect(approve()?.disabled).toBe(true);
+    await pass(1000);
     fireEvent.click(lineOf('bruno@x.test'));
     expect(openToken()).toBe('bruno');
-    expect(approve()?.disabled).toBe(false);
+    await pass(120);
+    await clickApprove();
+    await pass(479);
+    expect(approve()?.disabled).toBe(true);
+    expect(posts).toEqual([]);
+    await pass(1);
     await clickApprove();
     expect(posts).toEqual(['accept bruno']);
+    // The person opened it: the focus is theirs.
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('a line closed and opened again quickly starts its pause again', async () => {
+    show([anna, bruno]);
+    await pass(500);
+    fireEvent.click(lineOf('anna@x.test'));
+    fireEvent.click(lineOf('anna@x.test'));
+    await pass(599);
+    expect(approve()?.disabled).toBe(true);
+    await pass(1);
+    expect(approve()?.disabled).toBe(false);
   });
 
   it('a decided line opens on its values with no answers', async () => {
@@ -332,6 +351,7 @@ describe('ApprovalGroupCard', () => {
     await clickApprove();
     await pass(700);
     fireEvent.click(lineOf('carla@x.test'));
+    await pass(600);
     server.outcome = 'terminated';
     fireEvent.click(button('Cancel run'));
     await pass(5);
@@ -341,6 +361,34 @@ describe('ApprovalGroupCard', () => {
     expect(screen.queryByRole('button', { name: 'Cancel run' })).toBeNull();
     list([]);
     expect(screen.queryByRole('form')).toBeNull();
+  });
+
+  // One raised by a background run can be in the first list after the cancel.
+  it('an approval that comes right after a cancel can be answered', async () => {
+    const list = show([anna, bruno]);
+    await pass(600);
+    server.outcome = 'terminated';
+    fireEvent.click(button('Cancel run'));
+    await pass(5);
+    list([carla]);
+    expect(screen.queryByText('Run cancelled.', { selector: '[data-tone]' })).toBeNull();
+    expect(screen.queryByRole('listitem')).toBeNull();
+    await pass(600);
+    expect(button('Cancel run').disabled).toBe(false);
+    await clickApprove();
+    expect(posts).toEqual(['cancel anna', 'accept carla']);
+  });
+
+  it('a cancel that gets through after a thread switch leaves the other thread’s card alone', async () => {
+    server.delay = 300;
+    const list = show([anna, bruno]);
+    await pass(600);
+    fireEvent.click(button('Cancel run'));
+    await pass(1);
+    list([{ ...carla, conversation_id: 'other' }]);
+    await pass(700);
+    expect(posts).toEqual(['cancel anna']);
+    expect(approve()?.disabled).toBe(false);
   });
 
   it('while the run is being cancelled nothing can be approved, and a refusal says why', async () => {
