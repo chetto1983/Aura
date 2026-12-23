@@ -181,6 +181,15 @@ async function dropSubscription(): Promise<void> {
   await (await worker?.pushManager.getSubscription())?.unsubscribe();
 }
 
+/** Every worker of this address, whatever its scope: the permission is the address's, so each may
+ * hold a subscription of its own. One that hangs or refuses does not keep the others. */
+async function dropEverySubscription(): Promise<void> {
+  const workers = await navigator.serviceWorker.getRegistrations();
+  await Promise.allSettled(
+    workers.map(async (worker) => (await worker.pushManager.getSubscription())?.unsubscribe()),
+  );
+}
+
 /** The server forgets the device first: if it cannot, the device is still on and the switch says so.
  * Past the signal nothing more is asked of anyone, and the lock is free again. */
 export async function turnOffPush(signal?: AbortSignal): Promise<void> {
@@ -211,20 +220,21 @@ function limit(ms: number): AbortSignal {
 
 /**
  * Turns this browser off for a sign-out, which it never holds up or fails. Unlike the switch, it
- * drops the subscription even when the server could not be told: nothing may reach a phone nobody
- * is signed in on, and the push service then answers for the device that it is gone.
+ * drops every subscription of the address, and even when the server could not be told: nothing may
+ * reach a phone nobody is signed in on, and the push service then answers each sender that the
+ * device is gone.
  */
 export async function leavePush(): Promise<void> {
   if (!('serviceWorker' in navigator)) return;
   try {
     await turnOffPush(limit(LEAVE_SERVER_MS));
   } catch {
-    // The subscription goes all the same.
+    // The subscriptions go all the same.
   }
   try {
-    await within(limit(LEAVE_BROWSER_MS), dropSubscription());
+    await within(limit(LEAVE_BROWSER_MS), dropEverySubscription());
   } catch {
-    // A browser that cannot drop it keeps it until whoever signs in next saves or removes it.
+    // What a browser cannot drop it keeps.
   }
 }
 

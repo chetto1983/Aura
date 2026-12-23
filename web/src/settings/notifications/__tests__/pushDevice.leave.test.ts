@@ -2,12 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   closePushBrowser,
   openPushBrowser,
+  otherWorker,
   PUSH_KEY_BYTES,
   removedPush,
   savedPush,
   servePush,
 } from '../../../test/pushBrowser';
-import { keepPushSaved, leavePush, readPushSupport, turnOnPush } from '../pushDevice';
+import { keepPushSaved, leavePush, readPushSupport, turnOffPush, turnOnPush } from '../pushDevice';
 
 // What a sign-out leaves on this browser, and how long it may take about it.
 
@@ -145,5 +146,76 @@ describe('leavePush', () => {
     });
     await expect(leavePush()).resolves.toBeUndefined();
     expect(browser.held()).toBeNull();
+  });
+});
+
+// The permission is the address's, not one worker's: another scope subscribed under it would go on
+// showing its notices on a phone nobody is signed in on.
+describe('leavePush, on every worker of this address', () => {
+  const withOthers = (...others: ReturnType<typeof otherWorker>[]) =>
+    openPushBrowser({ permission: 'granted', subscribed: PUSH_KEY_BYTES, others });
+
+  it('drops the subscription of each, after the server forgot this device', async () => {
+    const writes = servePush();
+    const other = otherWorker();
+    const browser = withOthers(other);
+    await keepPushSaved();
+    await leavePush();
+    expect(browser.held()).toBeNull();
+    expect(other.subscribed()).toBe(false);
+    expect(writes).toEqual([savedPush(1), removedPush()]);
+  });
+
+  it('drops them when the server cannot be told', async () => {
+    servePush({ delete: 500 });
+    const other = otherWorker();
+    withOthers(other);
+    await keepPushSaved();
+    await leavePush();
+    expect(other.subscribed()).toBe(false);
+  });
+
+  it('is not held up, nor are the others, by one that never ends', async () => {
+    vi.useFakeTimers();
+    servePush();
+    const other = otherWorker();
+    const browser = withOthers(
+      otherWorker(() => new Promise<boolean>(() => undefined)),
+      other,
+    );
+    const sign = leaving();
+    await vi.advanceTimersByTimeAsync(3500);
+    expect(sign.left).toBe(true);
+    expect(browser.held()).toBeNull();
+    expect(other.subscribed()).toBe(false);
+  });
+
+  it('drops the others when one refuses', async () => {
+    servePush();
+    const other = otherWorker();
+    withOthers(
+      otherWorker(() => Promise.reject(new DOMException('no', 'AbortError'))),
+      other,
+    );
+    await expect(leavePush()).resolves.toBeUndefined();
+    expect(other.subscribed()).toBe(false);
+  });
+
+  it('never fails where the browser will not list its workers', async () => {
+    servePush();
+    withOthers();
+    Object.defineProperty(navigator.serviceWorker, 'getRegistrations', {
+      value: () => Promise.reject(new DOMException('no', 'SecurityError')),
+    });
+    await expect(leavePush()).resolves.toBeUndefined();
+  });
+
+  it('leaves them alone at the switch, which is this cockpit only', async () => {
+    servePush();
+    const other = otherWorker();
+    withOthers(other);
+    await keepPushSaved();
+    await turnOffPush();
+    expect(other.subscribed()).toBe(true);
   });
 });

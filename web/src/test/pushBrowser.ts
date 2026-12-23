@@ -19,6 +19,25 @@ interface PushBrowser {
   readonly pending?: 'installing' | 'waiting';
   /** False at a first install, where no worker is active yet. */
   readonly active?: boolean;
+  /** The address's other workers, each at its own scope (otherWorker). */
+  readonly others?: readonly unknown[];
+}
+
+/** A worker of another scope of this address, subscribed on its own. */
+export function otherWorker(unsubscribe?: () => Promise<boolean>) {
+  let subscribed = true;
+  const drop =
+    unsubscribe ??
+    (() => {
+      subscribed = false;
+      return Promise.resolve(true);
+    });
+  return {
+    pushManager: {
+      getSubscription: () => Promise.resolve(subscribed ? { unsubscribe: drop } : null),
+    },
+    subscribed: () => subscribed,
+  };
 }
 
 function pendingWorker(state: ServiceWorkerState) {
@@ -50,6 +69,7 @@ export function openPushBrowser({
   register,
   pending,
   active = true,
+  others = [],
 }: PushBrowser = {}) {
   let held: ReturnType<typeof subscription> | null = null;
   let made = 0;
@@ -107,6 +127,7 @@ export function openPushBrowser({
     register: register ?? (() => Promise.resolve(worker)),
     ready: Promise.resolve(worker),
     getRegistration: () => Promise.resolve(worker),
+    getRegistrations: () => Promise.resolve([worker, ...others]),
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   });
