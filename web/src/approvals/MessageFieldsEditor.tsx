@@ -78,8 +78,10 @@ export function MessageFieldsEditor({ approval, edit, onClosed }: MessageFieldsE
   }
 
   function onKeyDown(event: KeyboardEvent) {
+    if (event.key !== 'Escape') return;
     // During composition Escape is the input method's.
-    if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+    // oxlint-disable-next-line typescript/no-deprecated -- Safari ends the composition before the key and only this code tells it.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     event.preventDefault();
     event.stopPropagation();
     close(cancelEdit);

@@ -220,6 +220,8 @@ describe('a message corrected in its card', () => {
     if (way === 'Cancel') await press('Cancel');
     else {
       fireEvent.keyDown(field('subject'), { key: 'Escape', isComposing: true });
+      // Safari ends the composition before this key, and says it only here.
+      fireEvent.keyDown(field('subject'), { key: 'Escape', keyCode: 229 });
       expect(field('subject').value).toBe('Offerta 3');
       outside.mockClear();
       fireEvent.keyDown(field('subject'), { key: 'Escape' });
