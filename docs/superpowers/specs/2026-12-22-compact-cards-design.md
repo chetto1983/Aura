@@ -173,10 +173,14 @@ takes one, and the longer scopes still take two.
 - They are listed in the order Aura made the calls, which the thread already knows. The server's own
   order is arbitrary for calls made together.
 - A single approval has no list.
-- One is open at a time. Clicking a line opens that one; the first waiting one is open at the start.
+- One is open at a time. Clicking a line opens that one and brings its top into view; the first
+  waiting one is open at the start.
 - **Deciding one** marks its line and opens the next one waiting.
-  - The next opens only after the server has answered, and a line that opened by itself takes no
-    answer for its first 600 ms. A double click then cannot approve a call nobody has seen.
+  - The next opens only after the server has answered, and a line takes no answer for its first
+    600 ms, whether it opened by itself or by hand. A double click then cannot approve a call nobody
+    has seen. *Widened to lines opened by hand on 2026-12-23:* opening one closes the line above, its
+    Approve lands under the pointer, and a double click on a closed line approved the call in 18 of
+    30 runs (Chrome, mocks).
   - The keyboard focus goes to the next line, never to its Approve button.
   - The next line is brought into view, as a new card is today.
 - A decided line stays, with its outcome, until the last one is decided. Opening it shows its values
@@ -241,7 +245,7 @@ Opened:
 
 ## Left to the builder
 
-- The exact length of the pause before a line that opened by itself takes an answer.
+- The exact length of the pause before a line that has just opened takes an answer.
 - Component names and how the present files are split, under 600 lines each.
 - Whether `ToolGroup` and `ToolActivityCard` become the new line and row or are replaced. Nothing
   unused stays.

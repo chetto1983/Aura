@@ -18,7 +18,7 @@
 
 - **Every value shows.** No value is cut, folded or put behind a scroll of its own. Masked ones stay `••••`. The lines after the values (`tail`: characters and arguments left out, target) stay.
 - **No approve all, no refuse all.** One decision, one call.
-- **600 ms.** A line that opened by itself takes no answer for its first 600 ms.
+- **600 ms.** A line takes no answer for its first 600 ms, whether it opened by itself or by hand (widened 2026-12-23, Task 2's review).
 - **Only `kind === 'approval'` rows share a card.** `ask_user` questions, drafts and MCP forms keep their own.
 - **No server names, no per-server table in the cockpit.** An MCP tool shows its declared `title`, else its name.
 - **Buttons** are `components/ui/button.tsx`, 44 px. Work rows are `min-h-8`, and `min-h-11` on a coarse pointer.
@@ -183,7 +183,7 @@ function useApprovalGroup(approvals: readonly Approval[], callIds: readonly stri
   - `one approval draws the single card, two draw one card with two lines`.
   - `a double click decides one call`: with fake timers and a resolve that answers at once, two clicks on `Approve once` give one POST; after 600 ms the next line's button is enabled.
   - `focus goes to the next line’s button, not to Approve`.
-  - `a line opened by hand takes an answer at once`.
+  - `a line opened by hand takes an answer after its 600 ms` (it was "at once" until Task 2's review: a double click on a closed line approved the call unread).
   - `a decided line opens on its values with no answers`.
   - `a failed decision says why on its line, stays open and keeps the others`: 409 gives the busy text.
   - `Cancel run appears once and cancels with the first waiting token`.
