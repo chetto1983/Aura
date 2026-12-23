@@ -528,7 +528,8 @@ test.describe('embedded operator shell', () => {
 
     const navigationDialog = page.getByRole('dialog', { name: 'Aura' });
     if (await navigationDialog.isVisible()) {
-      await navigationDialog.getByRole('button', { name: 'Close panel' }).click();
+      // A phone's drawer has no header, and so no close button.
+      await page.keyboard.press('Escape');
       await expect(navigationDialog).toHaveCount(0);
     }
 

@@ -1,0 +1,86 @@
+import { useState } from 'react';
+import { useConversationSelection } from './useConversationSelection';
+import {
+  useArchiveConversation,
+  useConversations,
+  useConversationSearch,
+  useDeleteConversation,
+  useRenameConversation,
+  useUnarchiveConversation,
+  type Conversation,
+  type SearchResult,
+} from './useConversations';
+
+/** What a conversation list holds, however it is laid out: the archive filter, the search, the
+ *  selection and the delete that waits for its question. */
+export function useConversationList(onDeleted?: (id: string) => void) {
+  const [includeArchived, setIncludeArchived] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Conversation | null>(null);
+  const [query, setQuery] = useState('');
+  const trimmed = query.trim();
+  const searching = trimmed.length > 0;
+
+  // A hit in an archived thread stays listed while searching.
+  const { data, isPending, isError } = useConversations(includeArchived || searching);
+  const search = useConversationSearch(query);
+  const rename = useRenameConversation();
+  const archive = useArchiveConversation();
+  const unarchive = useUnarchiveConversation();
+  const remove = useDeleteConversation();
+
+  const matches = searching ? firstHitPerConversation(search.data ?? [], data ?? []) : [];
+  const conversations = searching ? matches.map((match) => match.conv) : (data ?? []);
+  const selection = useConversationSelection(conversations, onDeleted);
+
+  return {
+    includeArchived,
+    showArchived: (next: boolean) => {
+      selection.reset();
+      setIncludeArchived(next);
+    },
+    query,
+    setQuery,
+    trimmed,
+    searching,
+    isPending,
+    isError,
+    search,
+    matches,
+    conversations,
+    selection,
+    rename,
+    archive,
+    unarchive,
+    pendingDelete,
+    setPendingDelete,
+    confirmDelete: () => {
+      const target = pendingDelete;
+      if (!target) return;
+      remove.mutate(target.ID, {
+        // Only a CONFIRMED backend delete resets the pane — a failed DELETE keeps
+        // the conversation (and the pane) intact.
+        onSuccess: () => onDeleted?.(target.ID),
+      });
+      setPendingDelete(null);
+    },
+  };
+}
+
+interface SearchMatch {
+  readonly conv: Conversation;
+  readonly hit: SearchResult;
+}
+
+// A hit whose conversation is not listed (deleted since the search ran) has no row.
+function firstHitPerConversation(
+  hits: readonly SearchResult[],
+  conversations: readonly Conversation[],
+): SearchMatch[] {
+  const byId = new Map(conversations.map((conv) => [conv.ID, conv]));
+  const matches = new Map<string, SearchMatch>();
+  for (const hit of hits) {
+    const conv = byId.get(hit.ConversationID);
+    if (conv && !matches.has(conv.ID)) matches.set(conv.ID, { conv, hit });
+  }
+  return [...matches.values()];
+}

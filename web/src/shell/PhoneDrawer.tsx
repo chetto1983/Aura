@@ -1,0 +1,84 @@
+import { useState, type ReactNode } from 'react';
+import { Ellipsis } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { useUpdateCenter } from '../update/updateCenterContext';
+import { DrawerPages } from './DrawerPages';
+import type { SurfaceIntent } from './modes';
+import { NewChatButton } from './NewChatButton';
+import { PhoneDrawerContext } from './phoneDrawerContext';
+import { Button } from '@/components/ui/button';
+
+// Governance and Settings are behind More; Documents comes before the pages a phone opens less.
+const PAGES: readonly SurfaceIntent[] = [
+  'chat',
+  'posta',
+  'board',
+  'documents',
+  'crm',
+  'studio',
+  'graph',
+];
+
+interface PhoneDrawerProps {
+  readonly active: SurfaceIntent;
+  readonly modes: readonly SurfaceIntent[];
+  readonly onSelect: (mode: SurfaceIntent) => void;
+  readonly onMore: () => void;
+  readonly onNew: () => void;
+  readonly creating: boolean;
+  readonly children: ReactNode;
+}
+
+export function PhoneDrawer({
+  active,
+  modes,
+  onSelect,
+  onMore,
+  onNew,
+  creating,
+  children,
+}: PhoneDrawerProps) {
+  const { t } = useTranslation();
+  const updateWaiting = useUpdateCenter()?.indicatorVisible === true;
+  const [searching, setSearching] = useState(false);
+  const more = (
+    <Button
+      type="button"
+      variant="ghost"
+      onClick={onMore}
+      className="min-h-[2.875rem] shrink-0 px-2 text-[14px] font-medium text-text-muted hover:bg-surface-2 hover:text-text"
+    >
+      <Ellipsis aria-hidden="true" />
+      {t('phone.more')}
+      {updateWaiting ? (
+        <>
+          <span aria-hidden="true" className="size-2 rounded-full bg-info" />
+          <span className="sr-only">, {t('update.indicator.pending')}</span>
+        </>
+      ) : null}
+    </Button>
+  );
+  const newChat = (
+    <NewChatButton
+      creating={creating}
+      onNew={onNew}
+      className="min-h-[2.875rem] min-w-0 flex-1 justify-center"
+    />
+  );
+  return (
+    <PhoneDrawerContext.Provider value={{ more, newChat, onSearching: setSearching }}>
+      <div className="flex h-full min-h-0 flex-col bg-bg pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-text [&_nav_button]:min-h-[2.875rem]">
+        {searching ? null : (
+          <div className="shrink-0 border-b border-border p-3">
+            <DrawerPages
+              pages={PAGES.filter((page) => modes.includes(page))}
+              active={active}
+              onSelect={onSelect}
+            />
+          </div>
+        )}
+        {children}
+      </div>
+    </PhoneDrawerContext.Provider>
+  );
+}

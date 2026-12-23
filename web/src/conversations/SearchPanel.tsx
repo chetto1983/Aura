@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type Ref } from 'react';
 import { Search, SearchX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { highlightSegments, searchSnippet } from '@/lib/searchHighlight';
@@ -23,11 +23,12 @@ import { Input } from '@/components/ui/input';
 export interface SearchPanelProps {
   readonly query: string;
   readonly onQueryChange: (query: string) => void;
+  readonly inputRef?: Ref<HTMLInputElement>;
 }
 
-// The input id comes from useId: the desktop sidebar and the mobile drawer can both mount a
+// The input id comes from useId: the desktop sidebar and a drawer can both mount a
 // SearchPanel, and a fixed id would appear twice.
-export function SearchPanel({ query, onQueryChange }: SearchPanelProps) {
+export function SearchPanel({ query, onQueryChange, inputRef }: SearchPanelProps) {
   const { t } = useTranslation();
   const inputId = useId();
   return (
@@ -43,6 +44,7 @@ export function SearchPanel({ query, onQueryChange }: SearchPanelProps) {
       <Input
         id={inputId}
         type="search"
+        ref={inputRef}
         value={query}
         onChange={(event) => {
           onQueryChange(event.target.value);

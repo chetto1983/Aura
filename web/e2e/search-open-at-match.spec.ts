@@ -87,7 +87,12 @@ test.describe('a search hit opens its thread on the match', () => {
       .filter({ visible: true });
     const openNavigation = drawerButton(page);
     await expect(search.or(openNavigation)).toBeVisible();
-    if (await openNavigation.isVisible()) await openNavigation.click();
+    if (await openNavigation.isVisible()) {
+      await openNavigation.click();
+      // A phone's field opens from the drawer's last row; a tablet's is already there.
+      const opener = page.getByRole('button', { name: 'Search conversations' });
+      if ((await opener.count()) > 0) await opener.click();
+    }
     await search.fill(MARKER);
     await page.locator('li button:visible').filter({ hasText: MARKER }).click();
     await page.waitForURL(`**/c/${conversationId}`);

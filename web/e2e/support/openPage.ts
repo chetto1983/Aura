@@ -26,7 +26,7 @@ export async function openMoreOnPhone(page: Page) {
 }
 
 /** Opens a page of the cockpit: from the header where its switcher shows, else from the drawer,
- *  where a phone keeps Governance and Settings behind its More button. */
+ *  where a phone keeps Governance and Settings behind the More button of its last row. */
 export async function openPage(page: Page, name: string | RegExp) {
   await expect(pageControls(page)).toBeVisible({ timeout: 15_000 });
   const switcher = page.getByRole('navigation', { name: SWITCHER });
@@ -42,7 +42,7 @@ export async function openPage(page: Page, name: string | RegExp) {
     await direct.click();
     return;
   }
-  await pages.getByRole('button', { name: MORE }).click();
+  await page.getByRole('dialog', { name: 'Aura' }).getByRole('button', { name: MORE }).click();
   await page
     .getByRole('dialog', { name: /^(More|Altro)$/ })
     .getByRole('button', { name, exact: true })

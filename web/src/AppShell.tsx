@@ -10,8 +10,7 @@ import { useRuntimeLine } from './shell/useRuntimeLine';
 import { ChatNavigation } from './shell/ChatNavigation';
 import { PhoneShellBar } from './shell/PhoneShellBar';
 import { useShellSheet } from './shell/useShellSheet';
-import { Drawer } from './shell/Drawer';
-import { MobileAppSidebar } from './shell/MobileAppSidebar';
+import { NavigationDrawer } from './shell/NavigationDrawer';
 import { ShellHeader } from './shell/ShellHeader';
 import type { SurfaceIntent } from './shell/modes';
 import { MODES, SURFACE_LOADING, visibleModes } from './shell/modes';
@@ -289,21 +288,19 @@ export function AppShell() {
   // No swipe opens the navigation from `lg` up: CSS hides it there.
   const edgeSwipe = useEdgeSwipe(sideIsDesktop ? {} : { onLeftEdge: surfaces.openNav });
 
-  const conversationList = (
-    <ChatNavigation
-      creating={createConversation.isPending}
-      onNew={() => {
-        void startNewConversation();
-      }}
-      activeId={activeThreadId}
-      onSelect={selectThread}
-      onOpenHit={openSearchHit}
-      onDeleted={handleConversationDeleted}
-    />
-  );
+  const creating = createConversation.isPending;
+  const startChat = () => {
+    void startNewConversation();
+  };
+  const list = {
+    activeId: activeThreadId,
+    onSelect: selectThread,
+    onOpenHit: openSearchHit,
+    onDeleted: handleConversationDeleted,
+  };
   const navigation = (
     <div className="flex h-full min-h-0 flex-col gap-2 bg-surface px-3 py-3">
-      {conversationList}
+      <ChatNavigation creating={creating} onNew={startChat} {...list} />
     </div>
   );
 
@@ -325,24 +322,6 @@ export function AppShell() {
     setSurface(next);
     surfaces.closeNav();
   }
-
-  const mobileNavigation = (
-    <MobileAppSidebar
-      activeMode={surface}
-      onModeSelect={selectMobileMode}
-      modes={liveModes}
-      onMore={
-        phone
-          ? () => {
-              surfaces.closeNav();
-              setSheet('more');
-            }
-          : undefined
-      }
-    >
-      <div className="flex h-full min-h-0 flex-col gap-2">{conversationList}</div>
-    </MobileAppSidebar>
-  );
 
   // First child of both <main> branches below, so React keeps the one mail frame (and its
   // open draft) when Chat swaps the rest of the main around it.
@@ -502,14 +481,21 @@ export function AppShell() {
                 <BottomDock>{runtime.dock}</BottomDock>
                 {runtime.mounted}
 
-                <Drawer
+                <NavigationDrawer
                   open={surfaces.navOpen}
-                  side="left"
-                  title="Aura"
                   onClose={surfaces.closeNav}
-                >
-                  {mobileNavigation}
-                </Drawer>
+                  phone={phone}
+                  surface={surface}
+                  modes={liveModes}
+                  onSelect={selectMobileMode}
+                  onMore={() => {
+                    surfaces.closeNav();
+                    setSheet('more');
+                  }}
+                  creating={creating}
+                  onNew={startChat}
+                  list={list}
+                />
 
                 {/* D-04: below `lg` the slot is a Drawer: one heavy overlay at a time with the nav's. */}
                 <SidePanelDrawer

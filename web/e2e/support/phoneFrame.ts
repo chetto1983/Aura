@@ -70,7 +70,11 @@ export const json = (body: unknown) => ({
 });
 
 // openThread opens the 30-message conversation and returns what was sent from it.
-export async function openThread(page: Page, approvals: readonly unknown[] = []) {
+export async function openThread(
+  page: Page,
+  approvals: readonly unknown[] = [],
+  routes?: () => Promise<void>,
+) {
   // Registered first, so it answers only what nothing below names.
   await page.route('**/api/**', (route) => route.fulfill({ status: 404 }));
   await installCalmPrismFixture(page, 'dark', false, false);
@@ -95,6 +99,8 @@ export async function openThread(page: Page, approvals: readonly unknown[] = [])
   page.on('request', (request) => {
     if (request.url().endsWith('/agent/run')) sent.runs += 1;
   });
+  // Last, so they win over the fixture's own.
+  await routes?.();
   await openCalmPrism(page, false, false);
   await expect(page.getByText(LAST)).toBeAttached();
   return sent;

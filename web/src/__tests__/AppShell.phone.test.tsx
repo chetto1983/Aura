@@ -127,7 +127,7 @@ async function goTo(name: string) {
     fireEvent.click(direct);
     return;
   }
-  fireEvent.click(within(pages).getByRole('button', { name: 'More' }));
+  fireEvent.click(within(drawer()).getByRole('button', { name: 'More' }));
   expect(screen.queryByRole('dialog', { name: 'Aura' })).toBeNull();
   fireEvent.click(
     await within(screen.getByRole('dialog', { name: 'More' })).findByRole('button', { name }),
@@ -178,7 +178,69 @@ describe('AppShell on a phone', () => {
       within(pages)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Chat', 'Mail', 'Board', 'CRM', 'Studio', 'Graph', 'Documents', 'More']);
+    ).toEqual(['Chat', 'Mail', 'Board', 'Documents', 'CRM', 'Studio', 'Graph']);
+    expect(within(drawer()).getByRole('button', { name: 'More' })).toBeTruthy();
+    expect(within(drawer()).queryByRole('button', { name: 'Close panel' })).toBeNull();
+  });
+
+  it('keeps the old drawer, with its header, from 48rem up', async () => {
+    media.set(false);
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open navigation' }));
+    const nav = within(drawer()).getByRole('navigation', { name: 'Modes' });
+    expect(within(nav).getAllByRole('button')).toHaveLength(9);
+    expect(within(drawer()).getByRole('button', { name: 'Close panel' })).toBeTruthy();
+    expect(within(drawer()).queryByRole('button', { name: 'List options' })).toBeNull();
+  });
+
+  it('chooses a conversation from the drawer: it closes and makes one entry', async () => {
+    const { router } = open('/c/c2');
+    fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+    fireEvent.click(await within(drawer()).findByRole('button', { name: 'Offerta quadri' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(router.state.location.pathname).toBe('/c/c1');
+    expect(router.state.historyAction).toBe('PUSH');
+  });
+
+  it('drops a selection and a search with the drawer across 48rem, and Back stays clean', async () => {
+    stubCloseWatcher();
+    open();
+    await titleButton();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    await within(drawer()).findByRole('button', { name: 'Offerta quadri' });
+    fireEvent.click(within(drawer()).getByRole('button', { name: 'Search conversations' }));
+    fireEvent.keyDown(screen.getByRole('button', { name: 'List options' }), { key: 'Enter' });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select conversations' }));
+    expect(liveWatchers()).toHaveLength(3);
+    act(() => {
+      media.set(false);
+    });
+    // The drawer stays open with the wider window's content, and is all that Back holds.
+    expect(liveWatchers()).toHaveLength(1);
+    expect(within(drawer()).getByRole('button', { name: 'Select conversations' })).toBeTruthy();
+    act(() => {
+      media.set(true);
+    });
+    expect(within(drawer()).getByRole('button', { name: 'New chat' })).toBeTruthy();
+    expect(within(drawer()).queryByRole('searchbox')).toBeNull();
+    act(() => {
+      closeRequest();
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('leaves a selection behind when a page is chosen', async () => {
+    open();
+    await titleButton();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    await within(drawer()).findByRole('button', { name: 'Offerta quadri' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'List options' }), { key: 'Enter' });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select conversations' }));
+    fireEvent.click(within(drawer()).getByRole('button', { name: 'CRM' }));
+    expect(await screen.findByText('crm page')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(within(drawer()).getByRole('button', { name: 'New chat' })).toBeTruthy();
   });
 
   it('opens Share once the conversation’s sheet has gone', async () => {

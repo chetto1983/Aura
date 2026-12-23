@@ -11,9 +11,12 @@ import { Label } from '@/components/ui/label';
 export function ConversationBulkActions({
   selection,
   total,
+  startButton = true,
 }: {
   readonly selection: ReturnType<typeof useConversationSelection>;
   readonly total: number;
+  /** False where the selection is started from somewhere else. */
+  readonly startButton?: boolean;
 }) {
   const { t } = useTranslation();
   const selectAllId = useId();
@@ -85,7 +88,7 @@ export function ConversationBulkActions({
             </Button>
           </div>
         </div>
-      ) : total > 0 ? (
+      ) : startButton && total > 0 ? (
         <Button
           variant="ghost"
           size="sm"
