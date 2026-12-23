@@ -961,6 +961,8 @@ type AuraToolApprovals struct {
 	Title              string             `json:"title"`
 	Recipients         string             `json:"recipients"`
 	Failed             bool               `json:"failed"`
+	MessageFields      []string           `json:"message_fields"`
+	OperatorEdits      []byte             `json:"operator_edits"`
 }
 
 // Append-only tool invocation ledger: start/end facts for dispatched tools with args, timestamps, status, bytes, sidecar path, exit code, and typed metadata.

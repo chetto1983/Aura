@@ -442,8 +442,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0192 adds the undelivered state of a followed conversation.
 	// 0193 keeps whether a followed account failed with the whole mail.
 	// 0194 lets the tool ledger record a stopped call, status canceled.
-	if head != 194 {
-		t.Fatalf("MigrationHead=%d, want embedded head 194", head)
+	// 0195 records which fields of a parked message the person may change, and what they changed.
+	if head != 195 {
+		t.Fatalf("MigrationHead=%d, want embedded head 195", head)
 	}
 }
 
