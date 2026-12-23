@@ -35,3 +35,29 @@ Before this task the last step showed React Router's "Unexpected Application Err
 **Not proven:** the page with the "Ricarica" button on a real phone (only in the browser test, `chrome` and
 `mobile-chrome`), a draft in the composer when the reload comes, WebKit. The browser's own moment for updating
 the service worker was forced, not waited for.
+
+## Task 2: sign-in tells the truth
+
+2026-12-23, a disposable stack: its own Postgres, `aura serve` built from the commit, Chrome with a phone's
+profile. "Before" is `02a8a5919`, "after" is `54b9c22a2`.
+
+| Case | Before | After |
+|---|---|---|
+| Wrong password | 401 `invalid credentials` | The same |
+| Unknown address | 401 `invalid credentials` | The same, byte for byte |
+| Postgres stopped, right password | 401 with `dial tcp …: connect: connection refused`; the page blames the password and marks both fields | 503 `sign-in unavailable`; "Aura non riesce a verificare l'accesso in questo momento. Riprova tra poco."; no field marked, the password stays |
+| Postgres back, same password | Enters | Enters |
+| Back after signing in | `/login` | The page from before Aura |
+| Signing in to return to the mail client, then Back (`2e28b313e`, a stand-in page at `/MailClient/`) | Not measured | The page from before Aura |
+| The first configuration read fails, then signing in (`2e28b313e`) | Not measured | Reads it again and enters |
+
+The original error is in the server's log, as a warning.
+
+**Not proven:** the live two-factor sign-in (the package's integration tests cover it) and a real lockout (429).
+
+**A limit, left as it is:** with Postgres frozen instead of stopped, nothing answers. Neither the page's
+configuration nor the sign-in had answered after 60 s, so the page stays on "Accesso in corso..." until the
+database is back.
+
+Seen and left alone: Authula answers an unknown address in about 1 ms and a wrong password in about 118 ms, so
+the time still tells them apart.
