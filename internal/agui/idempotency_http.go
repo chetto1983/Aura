@@ -93,6 +93,10 @@ var httpMutationRoutes = map[string]mutationRouteMeta{
 	"POST /api/mail-follows/{id}/answer": httpMutationMeta("mail_follow_answer"),
 	// The person's "Non disturbare" (quiet_hours_api.go).
 	"PUT /api/quiet-hours": httpMutationMeta("quiet_hours_put"),
+	// A browser's notifications (push_api.go). A replayed save answers its stored 204 instead of
+	// welcoming the device again.
+	"PUT /api/push/devices/{id}":    httpMutationMeta("push_device_put"),
+	"DELETE /api/push/devices/{id}": httpMutationMeta("push_device_delete"),
 	// A replayed restart answers its stored 202 instead of stopping the daemon again.
 	"POST /api/admin/restart": httpMutationMeta("daemon_restart"),
 	// A replayed decision answers its stored 202 instead of writing a second request with

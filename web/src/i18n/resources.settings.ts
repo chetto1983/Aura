@@ -1,4 +1,5 @@
 import { mailEn, mailIt } from './resources.settings.mail';
+import { pushEn, pushIt } from './resources.settings.push';
 import { quietHoursEn, quietHoursIt } from './resources.settings.quietHours';
 import { securityEn, securityIt } from './resources.settings.security';
 import { sidecarsEn, sidecarsIt } from './resources.settings.sidecars';
@@ -257,6 +258,7 @@ export const settingsEn = {
       retry: 'Retry',
     },
     mail: mailEn,
+    push: pushEn,
     quietHours: quietHoursEn,
     security: securityEn,
     sidecars: sidecarsEn,
@@ -517,6 +519,7 @@ export const settingsIt = {
       retry: 'Riprova',
     },
     mail: mailIt,
+    push: pushIt,
     quietHours: quietHoursIt,
     security: securityIt,
     sidecars: sidecarsIt,

@@ -118,7 +118,7 @@ self.addEventListener('fetch',(event)=>{
   if(!PRECACHE_PATHS.has(url.pathname)) return;
   event.respondWith(caches.match(request).then((cached)=>cached||fetch(request)));
 });
-`;
+${readFileSync(new URL('./pwa/push-worker.js', import.meta.url), 'utf8')}`;
 
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: swSource });
     },

@@ -64,6 +64,9 @@ func connectGatedRoutes() []writeRoute {
 		{http.MethodPut, "/api/mail-alert", `{"enabled":true}`},
 		{http.MethodGet, "/api/quiet-hours", ""},
 		{http.MethodPut, "/api/quiet-hours", `{}`},
+		{http.MethodGet, "/api/push/key", ""},
+		{http.MethodPut, "/api/push/devices/x", `{}`},
+		{http.MethodDelete, "/api/push/devices/x", ""},
 	}
 }
 

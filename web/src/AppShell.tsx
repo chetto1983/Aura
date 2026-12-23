@@ -28,6 +28,7 @@ import { useComposerDraft } from './shell/useComposerDraft';
 import { PrepareReminderContext } from './activity/prepareReminderContext';
 import { useSidePanel } from './shell/useSidePanel';
 import { useLogoutSession } from './shell/useLogoutSession';
+import { usePushNotices } from './shell/usePushNotices';
 import { useRunSignals } from './shell/useRunSignals';
 import { useSharePanel } from './shell/useSharePanel';
 import { ShareModal } from './chat/share/ShareModal';
@@ -102,6 +103,7 @@ export function AppShell() {
     setSurface('chat');
     closeNav();
   }, [closeNav, setSurface]);
+  usePushNotices(showChat);
   const {
     draftPrompt: composerDraftPrompt,
     requestComposerDraft,

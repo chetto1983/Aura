@@ -1,0 +1,165 @@
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { describe, expect, it, vi } from 'vitest';
+
+// web/pwa/push-worker.js run as the browser runs it: a script in a worker's global scope.
+
+const ORIGIN = 'https://aura.example.it';
+const SOURCE = readFileSync('pwa/push-worker.js', 'utf8');
+
+interface FakeWindow {
+  readonly frameType: string;
+  readonly focused: boolean;
+  readonly focus: ReturnType<typeof vi.fn>;
+  readonly postMessage: ReturnType<typeof vi.fn>;
+}
+
+function page(focused = false, frameType = 'top-level'): FakeWindow {
+  return { frameType, focused, focus: vi.fn(() => Promise.resolve()), postMessage: vi.fn() };
+}
+
+function startWorker(windows: readonly FakeWindow[] = []) {
+  const listeners = new Map<string, (event: unknown) => void>();
+  const self = {
+    location: { origin: ORIGIN },
+    addEventListener: (type: string, listener: (event: unknown) => void) => {
+      listeners.set(type, listener);
+    },
+    registration: {
+      showNotification: vi.fn(() => Promise.resolve()),
+      pushManager: { subscribe: vi.fn(() => Promise.resolve()) },
+    },
+    clients: {
+      matchAll: vi.fn(() => Promise.resolve(windows)),
+      openWindow: vi.fn(() => Promise.resolve()),
+    },
+  };
+  runInNewContext(SOURCE, { self, URL });
+  const fire = async (type: string, event: object) => {
+    const waits: unknown[] = [];
+    listeners.get(type)?.({ ...event, waitUntil: (wait: unknown) => waits.push(wait) });
+    await Promise.all(waits);
+    return waits.length;
+  };
+  return { self, fire, listeners };
+}
+
+function pushed(text: string) {
+  return { data: { json: () => JSON.parse(text) as unknown } };
+}
+
+function tapped(path: string) {
+  const close = vi.fn();
+  return { close, event: { notification: { close, data: { path } } } };
+}
+
+describe('the push part of the worker', () => {
+  it('shows what Aura sent, and keeps where it points', async () => {
+    const { self, fire } = startWorker();
+    await fire(
+      'push',
+      pushed(
+        JSON.stringify({
+          web_push: 8030,
+          notification: {
+            title: 'Aura aspetta la tua conferma',
+            body: 'Invia un messaggio',
+            navigate: `${ORIGIN}/c/42?a=1#b`,
+            lang: 'it',
+            tag: 'waiting-42',
+          },
+        }),
+      ),
+    );
+    expect(self.registration.showNotification).toHaveBeenCalledExactlyOnceWith(
+      'Aura aspetta la tua conferma',
+      {
+        body: 'Invia un messaggio',
+        tag: 'waiting-42',
+        lang: 'it',
+        icon: '/pwa-192.png',
+        data: { path: '/c/42?a=1#b' },
+      },
+    );
+  });
+
+  it.each([
+    ['no text', { data: null }],
+    ['text that is not JSON', pushed('x')],
+    ['another shape', pushed('{"title":"Vinci un premio"}')],
+    ['an empty title', pushed('{"notification":{"title":""}}')],
+    ['null', pushed('null')],
+  ])('shows "Aura" for a push that is not its own: %s', async (_, event) => {
+    const { self, fire } = startWorker();
+    await fire('push', event);
+    expect(self.registration.showNotification).toHaveBeenCalledExactlyOnceWith(
+      'Aura',
+      expect.objectContaining({ body: '', data: { path: '/' } }),
+    );
+  });
+
+  it('leaves a declarative message to the browser that shows it by itself', async () => {
+    const { self, fire } = startWorker();
+    await fire('push', { data: null, notification: { title: 'Notifiche attive' } });
+    expect(self.registration.showNotification).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'https://evil.example/c/42',
+    'https://aura.example.it.evil.example/',
+    'http://aura.example.it/c/42',
+    'javascript:alert(1)',
+    'https://',
+    7,
+  ])('opens home instead of %s', async (navigate) => {
+    const { self, fire } = startWorker();
+    await fire('push', pushed(JSON.stringify({ notification: { title: 'x', navigate } })));
+    expect(self.registration.showNotification).toHaveBeenCalledExactlyOnceWith(
+      'x',
+      expect.objectContaining({ data: { path: '/' } }),
+    );
+  });
+
+  it('brings the open cockpit forward and tells it where to go', async () => {
+    const mail = page(true, 'nested');
+    const behind = page();
+    const front = page(true);
+    const { self, fire } = startWorker([mail, behind, front]);
+    const { close, event } = tapped('/c/42');
+    await fire('notificationclick', event);
+    expect(close).toHaveBeenCalledOnce();
+    expect(front.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'aura:open', path: '/c/42' });
+    expect(front.focus).toHaveBeenCalledOnce();
+    expect(behind.postMessage).not.toHaveBeenCalled();
+    expect(mail.postMessage).not.toHaveBeenCalled();
+    expect(self.clients.openWindow).not.toHaveBeenCalled();
+  });
+
+  it('opens a cockpit when none is', async () => {
+    const { self, fire } = startWorker([page(false, 'nested')]);
+    await fire('notificationclick', tapped('/c/42').event);
+    expect(self.clients.openWindow).toHaveBeenCalledExactlyOnceWith('/c/42');
+  });
+
+  it('subscribes again with the same key when the browser ended the subscription', async () => {
+    const key = new ArrayBuffer(65);
+    const oldSubscription = { options: { applicationServerKey: key } };
+    const { self, fire } = startWorker();
+    await fire('pushsubscriptionchange', { oldSubscription, newSubscription: null });
+    expect(self.registration.pushManager.subscribe).toHaveBeenCalledExactlyOnceWith({
+      userVisibleOnly: true,
+      applicationServerKey: key,
+    });
+    // Already renewed by the browser, or with nothing to say what the key was.
+    expect(await fire('pushsubscriptionchange', { oldSubscription, newSubscription: {} })).toBe(0);
+    expect(await fire('pushsubscriptionchange', { oldSubscription: null })).toBe(0);
+  });
+
+  it('answers no request, so a stream never depends on it', () => {
+    expect([...startWorker().listeners.keys()].sort()).toEqual([
+      'notificationclick',
+      'push',
+      'pushsubscriptionchange',
+    ]);
+  });
+});

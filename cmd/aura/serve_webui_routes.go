@@ -391,6 +391,10 @@ const mailAlertSwitchRoute = "/api/mail-alert"
 // holds back, behind the same governance.write every identity holds.
 const quietHoursRoute = "/api/quiet-hours"
 
+// The notifications on a person's own devices (internal/agui/push_api.go), beside the hours that
+// hold them back and behind the same capability.
+const pushSubtreeRoute = "/api/push/"
+
 // The Documenti view (internal/agui/documents_api.go) too: the library is the principal's own.
 const documentsRoutePrefix = "/api/documents"
 const documentsSubtreeRoute = "/api/documents/"

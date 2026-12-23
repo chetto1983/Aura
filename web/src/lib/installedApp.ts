@@ -10,8 +10,15 @@
  * behaviour.
  */
 export function isIOSHomeScreenApp(): boolean {
-  return (
-    typeof navigator !== 'undefined' &&
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
+  return iosStandalone() === true;
+}
+
+/** The same browsers, with the cockpit in a tab instead. */
+export function isIOSBrowserTab(): boolean {
+  return iosStandalone() === false;
+}
+
+function iosStandalone(): boolean | undefined {
+  if (typeof navigator === 'undefined') return undefined;
+  return (navigator as Navigator & { standalone?: boolean }).standalone;
 }

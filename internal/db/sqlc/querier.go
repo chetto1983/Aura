@@ -94,6 +94,7 @@ type Querier interface {
 	ClaimMailFollowOutageNotice(ctx context.Context, arg ClaimMailFollowOutageNoticeParams) (int64, error)
 	ClaimMediaJobDelivery(ctx context.Context, arg ClaimMediaJobDeliveryParams) (AuraMediaJob, error)
 	ClaimMessageDraftSend(ctx context.Context, arg ClaimMessageDraftSendParams) (AuraMessageDrafts, error)
+	ClaimPushEndpoint(ctx context.Context, endpointHash []byte) error
 	ClaimRetentionItems(ctx context.Context, arg ClaimRetentionItemsParams) ([]AuraRetentionOperationItems, error)
 	// The fire-time claim: an approved draft whose time has come and whose review still stands.
 	// It is the one-send boundary of a scheduled message (approved -> dispatching).
@@ -209,6 +210,9 @@ type Querier interface {
 	DeleteIdentityTaskRows(ctx context.Context, arg DeleteIdentityTaskRowsParams) error
 	DeleteMCPProfilesExcept(ctx context.Context, keep []string) error
 	DeleteMCPServer(ctx context.Context, name string) (int64, error)
+	DeletePushDevice(ctx context.Context, arg DeletePushDeviceParams) error
+	// The same browser under a new id, as after its storage was cleared.
+	DeletePushDeviceTwin(ctx context.Context, arg DeletePushDeviceTwinParams) error
 	DeleteSetting(ctx context.Context, key string) error
 	// A one-shot task is finished once it fired (it keeps status 'active' with its next fire
 	// cleared) or was cancelled. Once nothing is left for it to do -- no run still running, no
@@ -340,6 +344,7 @@ type Querier interface {
 	// token owned by another identity) is the caller's 404/403 signal. Run through
 	// db.WithIdentityTx so the RLS owner policy backstops a forgotten filter.
 	GetPausedStateByTokenForIdentity(ctx context.Context, arg GetPausedStateByTokenForIdentityParams) (AuraPausedStates, error)
+	GetPushKeys(ctx context.Context) (GetPushKeysRow, error)
 	GetRetentionOperationByToken(ctx context.Context, token string) (AuraRetentionOperations, error)
 	GetRun(ctx context.Context, id pgtype.UUID) (AuraAgentJobRuns, error)
 	GetSetting(ctx context.Context, key string) (AuraSettings, error)
@@ -429,6 +434,7 @@ type Querier interface {
 	// identity are mandatory snapshots; cron.Store mirrors all three invariants before the
 	// round trip. buttons is NULL for a notice that offers none (migration 0179).
 	InsertPendingNotification(ctx context.Context, arg InsertPendingNotificationParams) (AuraPendingNotifications, error)
+	InsertPushKeysIfAbsent(ctx context.Context, arg InsertPushKeysIfAbsentParams) error
 	// A run copies its task's owner, kind, payload and conversation, so it outlives the task (0184).
 	// A task that is gone inserts nothing, and the caller reads no row as an error. FOR KEY SHARE is
 	// the lock the dropped foreign key took (0189): a delete committing meanwhile makes the task gone.
@@ -613,6 +619,7 @@ type Querier interface {
 	ListPendingMessageDrafts(ctx context.Context, arg ListPendingMessageDraftsParams) ([]AuraMessageDrafts, error)
 	ListPendingMessageDraftsForIdentity(ctx context.Context, identityID pgtype.UUID) ([]AuraMessageDrafts, error)
 	ListPendingPausedStates(ctx context.Context, conversationID pgtype.UUID) ([]AuraPausedStates, error)
+	ListPushDevices(ctx context.Context, identityID pgtype.UUID) ([]ListPushDevicesRow, error)
 	// The assets of the asked kinds an identity can pick in a Studio — a frame or a reference in the
 	// image Studio, a sound or a clip in the video Studio: usable (the statuses the cockpit's
 	// isReadyAsset accepts) and not deleted, newest first, from any thread or none.
@@ -886,6 +893,8 @@ type Querier interface {
 	// that impossible -- you could add a veto and never remove one. The onboarding seed keeps
 	// the merge; the editor owns the whole row.
 	ReplaceIdentityProfile(ctx context.Context, arg ReplaceIdentityProfileParams) (AuraIdentityProfiles, error)
+	// ReplacePushKeys names the pair it replaces, so of two that find it unreadable only one wins.
+	ReplacePushKeys(ctx context.Context, arg ReplacePushKeysParams) error
 	RequestQueuedWorkerCancellation(ctx context.Context, arg RequestQueuedWorkerCancellationParams) (pgtype.UUID, error)
 	RequestWorkerCancellation(ctx context.Context, arg RequestWorkerCancellationParams) (pgtype.UUID, error)
 	// Cross-process export-delete fence. This must commit before any runtime teardown.
@@ -1101,6 +1110,8 @@ type Querier interface {
 	// was last told, whichever row that was told on, but not the outage's start: a closed row's is stale.
 	UpsertMailFollow(ctx context.Context, arg UpsertMailFollowParams) (AuraMailFollows, error)
 	UpsertPIMProviderApp(ctx context.Context, arg UpsertPIMProviderAppParams) error
+	// xmax is 0 only on a row this statement inserted.
+	UpsertPushDevice(ctx context.Context, arg UpsertPushDeviceParams) (bool, error)
 	UpsertSetting(ctx context.Context, arg UpsertSettingParams) (AuraSettings, error)
 	// The per-identity skill catalog (migration 0118). Every statement carries owner_identity_id
 	// in its predicate AND runs under the two RLS policies: the predicate is what makes the

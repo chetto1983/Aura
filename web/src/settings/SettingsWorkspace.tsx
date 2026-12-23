@@ -12,6 +12,7 @@ import { TelegramLinkedAccounts } from './TelegramLinkedAccounts';
 import { TelegramSettingsPanel } from './TelegramSettingsPanel';
 import { TELEGRAM_ACCOUNTS_KEY } from './settingsApi';
 import { MailSettingsSection } from './mail/MailSettingsSection';
+import { DeviceNotificationsSection } from './notifications/DeviceNotificationsSection';
 import { QuietHoursSection } from './notifications/QuietHoursSection';
 import { RemoteAccessPanel } from './remoteAccess/RemoteAccessPanel';
 import { useAuthulaProvider } from './securityApi';
@@ -52,7 +53,12 @@ export default function SettingsWorkspace({ onCreateIdentity }: SettingsWorkspac
       <SettingsRail sections={sections} activeId={section} onSelect={setSection} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <SettingsPane section={section} isAdmin={isAdmin} onCreateIdentity={onCreateIdentity} />
+          <SettingsPane
+            section={section}
+            isAdmin={isAdmin}
+            onCreateIdentity={onCreateIdentity}
+            onSelect={setSection}
+          />
         </div>
       </div>
     </div>
@@ -63,19 +69,31 @@ function SettingsPane({
   section,
   isAdmin,
   onCreateIdentity,
+  onSelect,
 }: {
   readonly section: SettingsSectionId;
   readonly isAdmin: boolean;
   readonly onCreateIdentity: () => void;
+  readonly onSelect: (section: SettingsSectionId) => void;
 }) {
   const client = useQueryClient();
   switch (section) {
     case 'profile':
-      // «Non disturbare» is the person's own, so it sits on the pane every identity has, under the
-      // channel their notices default to; the channels pane is the administrator's.
+      // The notifications on this device and «Non disturbare» are the person's own, so they sit on
+      // the pane every identity has, under the channel their notices default to; the channels pane
+      // is the administrator's.
       return (
         <div className="flex flex-col gap-8">
           {isAdmin ? <ProfilePanel /> : <MemberProfile />}
+          <DeviceNotificationsSection
+            onOpenRemoteAccess={
+              isAdmin
+                ? () => {
+                    onSelect('remote-access');
+                  }
+                : null
+            }
+          />
           <QuietHoursSection />
         </div>
       );

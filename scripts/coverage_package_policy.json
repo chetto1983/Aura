@@ -91,6 +91,7 @@
     "github.com/chetto1983/aura/internal/plugins": {"mode": "target"},
     "github.com/chetto1983/aura/internal/procgroup": {"mode": "baseline", "covered_statements": 3, "total_statements": 4},
     "github.com/chetto1983/aura/internal/providerapp": {"mode": "target"},
+    "github.com/chetto1983/aura/internal/push": {"mode": "target"},
     "github.com/chetto1983/aura/internal/readiness": {"mode": "target"},
     "github.com/chetto1983/aura/internal/reasoningfifo": {"mode": "target"},
     "github.com/chetto1983/aura/internal/reasoningtrace": {"mode": "target"},

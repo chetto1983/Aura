@@ -129,6 +129,9 @@ func drainShutdown(workCtx context.Context, env *serveEnv) {
 	env.hostUpdates.Stop()
 
 	shutdownHTTPServer("agui", env.httpSrv, aguiShutdownTimeout)
+	if env.waitPushWelcomes != nil {
+		env.waitPushWelcomes()
+	}
 }
 
 // shutdownHTTPServer gives srv up to timeout to finish its requests, then closes whatever is

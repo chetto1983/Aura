@@ -443,8 +443,10 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0193 keeps whether a followed account failed with the whole mail.
 	// 0194 lets the tool ledger record a stopped call, status canceled.
 	// 0195 records which fields of a parked message the person may change, and what they changed.
-	if head != 195 {
-		t.Fatalf("MigrationHead=%d, want embedded head 195", head)
+	// 0196 adds the install's push keys, the devices that turned the notifications on, and the
+	// function that moves a browser between people.
+	if head != 196 {
+		t.Fatalf("MigrationHead=%d, want embedded head 196", head)
 	}
 }
 

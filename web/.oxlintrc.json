@@ -377,6 +377,7 @@
         "**/*.config.{ts,js,mjs}",
         "tokens/*.mjs",
         "scripts/*.mjs",
+        "pwa/*.js",
         "vite.config.ts",
         "vitest.config.ts",
         "playwright.config.ts"
@@ -447,6 +448,12 @@
       "files": ["**/*.config.{ts,js,mjs}", "tokens/*.mjs", "scripts/*.mjs"],
       "env": {
         "node": true
+      }
+    },
+    {
+      "files": ["pwa/*.js"],
+      "env": {
+        "serviceworker": true
       }
     },
     {

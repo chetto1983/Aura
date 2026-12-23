@@ -73,6 +73,11 @@ function stubFetch(capabilities: readonly string[], { authula = false, configFai
       if (url.includes('/api/quiet-hours')) {
         return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
       }
+      if (url.includes('/api/settings/remote-access')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ enabled: false, phase: 'disabled' }), { status: 200 }),
+        );
+      }
       return Promise.resolve(
         new Response(JSON.stringify({ restart_required: false, settings: [] }), { status: 200 }),
       );
@@ -243,6 +248,23 @@ describe('SettingsWorkspace', () => {
     expect(await screen.findByRole('switch', { name: 'Do not disturb' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Telegram' }));
     expect(screen.queryByRole('switch', { name: 'Do not disturb' })).toBeNull();
+  });
+
+  // jsdom is not a secure page, so the section says what the address lacks.
+  it('puts the notifications on the profile pane, with the way to remote access for an admin', async () => {
+    stubFetch(MEMBER);
+    const { unmount } = renderWorkspace();
+    const name = 'Notifications on this device';
+    const region = await screen.findByRole('region', { name });
+    expect(within(region).getByText(/remote access address/)).toBeInTheDocument();
+    expect(within(region).queryByRole('button')).toBeNull();
+    unmount();
+
+    stubFetch(ADMIN);
+    renderWorkspace();
+    const own = await screen.findByRole('region', { name });
+    fireEvent.click(await within(own).findByRole('button', { name: 'Remote access' }));
+    expect(screen.getByText('Remote access panel')).toBeInTheDocument();
   });
 
   it('falls back to a visible pane when the remembered one is admin-only', async () => {
