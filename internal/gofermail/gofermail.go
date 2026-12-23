@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/chetto1983/aura/internal/mcp"
 )
 
 // Caller makes one call on the identity's `mail` session and returns the tool's text (JSON).
@@ -24,6 +26,13 @@ var ErrNotConfigured = errors.New("the mount is not configured")
 
 // ErrTooManyPages is a read cut at its page bound.
 var ErrTooManyPages = errors.New("too many pages")
+
+// ErrNoMessage is a message id the server has no message under.
+var ErrNoMessage = errors.New("no such message")
+
+// noMessageAnswer is the whole error of the fork's read_message for such an id. The other errors of
+// that tool can quote a mail server, so a text that only contains these words proves nothing.
+const noMessageAnswer = "no message with that ID"
 
 const (
 	pageLimit = 100
@@ -96,13 +105,16 @@ type Account struct {
 
 // Call makes one read. A read that fails while the run lives is made once more: one dropped
 // connection or one 502 would otherwise cost a run that account, or the whole inbox. Every tool
-// called through it only reads.
+// called through it only reads. An answer that there is no such message is ErrNoMessage, at once.
 func Call(ctx context.Context, c Caller, tool string, args map[string]any, out any) error {
 	text, err := c.Call(ctx, tool, args)
-	if err != nil && ctx.Err() == nil && !errors.Is(err, ErrNotConfigured) {
+	if err != nil && ctx.Err() == nil && !errors.Is(err, ErrNotConfigured) && !noMessage(err) {
 		text, err = c.Call(ctx, tool, args)
 	}
 	if err != nil {
+		if noMessage(err) {
+			return fmt.Errorf("%s: %w", tool, ErrNoMessage)
+		}
 		if ctx.Err() != nil {
 			return fmt.Errorf("%s: %w", tool, ctx.Err())
 		}
@@ -115,6 +127,11 @@ func Call(ctx context.Context, c Caller, tool string, args map[string]any, out a
 		return fmt.Errorf("%s: unreadable answer", tool)
 	}
 	return nil
+}
+
+func noMessage(err error) bool {
+	answer, ok := errors.AsType[*mcp.ToolCallError](err)
+	return ok && answer.Message == noMessageAnswer
 }
 
 // Accounts is every account the person connected.

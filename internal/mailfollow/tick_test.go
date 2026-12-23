@@ -15,7 +15,8 @@ var tickNow = time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
 
 func watched(id int64, account, thread, subject string) Follow {
 	return Follow{
-		ID: id, Account: account, ThreadID: thread, Subject: subject, Counterpart: "Ada Rossi", State: StateOpen,
+		ID: id, Account: account, ThreadID: thread, AnchorID: account + "/" + thread,
+		Subject: subject, Counterpart: "Ada Rossi", State: StateOpen,
 		LineAt: tickNow.Add(-2 * time.Hour), ChangedAt: tickNow.Add(-2 * time.Hour),
 		Deadline: tickNow.Add(72 * time.Hour),
 	}

@@ -2,6 +2,7 @@ package mailfollow
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -92,13 +93,14 @@ func (s *Store) Transition(ctx context.Context, identityID string, id int64, fro
 	return moved == 1 && err == nil, err
 }
 
-// Expire expires an open follow-up whose deadline is still deadline, and reports false otherwise.
-func (s *Store) Expire(ctx context.Context, identityID string, id int64, deadline time.Time) (bool, error) {
+// Close moves an open follow-up whose deadline is still judged to the state to, and reports false
+// otherwise.
+func (s *Store) Close(ctx context.Context, identityID string, id int64, to State, judged time.Time) (bool, error) {
 	var moved int64
 	err := s.tx(ctx, identityID, func(q *sqlc.Queries, identity pgtype.UUID) error {
 		var err error
-		moved, err = q.ExpireMailFollow(ctx, sqlc.ExpireMailFollowParams{
-			IdentityID: identity, ID: id, Deadline: optionalTime(deadline),
+		moved, err = q.CloseMailFollow(ctx, sqlc.CloseMailFollowParams{
+			IdentityID: identity, ID: id, ToState: string(to), Deadline: optionalTime(judged),
 		})
 		return err
 	})
@@ -117,6 +119,35 @@ func (s *Store) Postpone(ctx context.Context, identityID string, id int64, judge
 		return err
 	})
 	return moved == 1 && err == nil, err
+}
+
+var errNotMoved = errors.New("the follow-up changed meanwhile")
+
+// MoveThread moves an open follow-up from one thread to another, and reports false when it is not in
+// from. A closed row of the new thread gives way to it; a watched one is ErrThreadFollowed.
+func (s *Store) MoveThread(ctx context.Context, identityID string, id int64, from, to string) (bool, error) {
+	err := s.tx(ctx, identityID, func(q *sqlc.Queries, identity pgtype.UUID) error {
+		if err := q.ReleaseMailFollowThread(ctx, sqlc.ReleaseMailFollowThreadParams{
+			IdentityID: identity, ID: id, ToThread: to,
+		}); err != nil {
+			return err
+		}
+		moved, err := q.MoveMailFollowThread(ctx, sqlc.MoveMailFollowThreadParams{
+			IdentityID: identity, ID: id, FromThread: from, ToThread: to,
+		})
+		if err == nil && moved == 0 {
+			// The closed row comes back with the rollback.
+			return errNotMoved
+		}
+		return err
+	})
+	switch {
+	case errors.Is(err, errNotMoved):
+		return false, nil
+	case db.IsUniqueViolation(err):
+		return false, ErrThreadFollowed
+	}
+	return err == nil, err
 }
 
 // Prune deletes the follow-ups closed before closedBefore.

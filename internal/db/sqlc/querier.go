@@ -107,6 +107,8 @@ type Querier interface {
 	ClearMailAlertFailing(ctx context.Context, arg ClearMailAlertFailingParams) error
 	// A good read ends the outage. last_failure_notice stays: it is told once a day.
 	ClearMailFollowsFailing(ctx context.Context, arg ClearMailFollowsFailingParams) error
+	// Closes an open follow-up only on the deadline the sweep judged: one moved meanwhile waits for it.
+	CloseMailFollow(ctx context.Context, arg CloseMailFollowParams) (int64, error)
 	// The asset must be deliverable by BindMediaJobAssetDelivery when the job completes: owned,
 	// in the job's conversation, an accepted agent video that is not deleted.
 	CompleteMediaJob(ctx context.Context, arg CompleteMediaJobParams) (AuraMediaJob, error)
@@ -245,8 +247,6 @@ type Querier interface {
 	// Only the winner creates the terminal run. Return the current delivery details from
 	// the cancelled row so the outbox cannot use a destination changed since the scan.
 	ExpireLapsedApproval(ctx context.Context, arg ExpireLapsedApprovalParams) (ExpireLapsedApprovalRow, error)
-	// Expires an open follow-up only on the deadline the sweep judged: one moved meanwhile waits for it.
-	ExpireMailFollow(ctx context.Context, arg ExpireMailFollowParams) (int64, error)
 	ExpireMessageDraft(ctx context.Context, arg ExpireMessageDraftParams) (AuraMessageDrafts, error)
 	// A scheduled draft whose time came unreviewed, or whose approval outlived its review.
 	ExpireScheduledMessageDraft(ctx context.Context, arg ExpireScheduledMessageDraftParams) (AuraMessageDrafts, error)
@@ -784,6 +784,8 @@ type Querier interface {
 	// Brings the line of a swept row forward when it fell behind, so a read stays a few days long.
 	// changed_at is about the state and stays.
 	MoveMailFollowLine(ctx context.Context, arg MoveMailFollowLineParams) error
+	// A compare-and-swap on the thread: the mail server gave the followed conversation another id.
+	MoveMailFollowThread(ctx context.Context, arg MoveMailFollowThreadParams) (int64, error)
 	NextConversationTurnSeq(ctx context.Context, conversationID pgtype.UUID) (int32, error)
 	// 51-06b (SWARM-06 SC#4, Task 1): a claim-loop worker's AwaitingInput report parks its
 	// row instead of succeeding, failing or dead-lettering. The conditional UPDATE (status
@@ -863,6 +865,9 @@ type Querier interface {
 	RefreshPlannedRetentionOperation(ctx context.Context, arg RefreshPlannedRetentionOperationParams) (int64, error)
 	RejectAnsweredDelegation(ctx context.Context, arg RejectAnsweredDelegationParams) (bool, error)
 	ReleaseConversationDeleteLease(ctx context.Context, arg ReleaseConversationDeleteLeaseParams) (int64, error)
+	// Deletes the closed row of the thread an open follow-up is about to move to: nobody watches it, and
+	// the unique key would leave the conversation to it.
+	ReleaseMailFollowThread(ctx context.Context, arg ReleaseMailFollowThreadParams) error
 	// Gives the conversation's held rows their kind's TTL back, counted from now. A kind with no
 	// expiry was NULL from its push and is passed NULL here, so it stays NULL.
 	ReleaseSteerRows(ctx context.Context, arg ReleaseSteerRowsParams) (int64, error)

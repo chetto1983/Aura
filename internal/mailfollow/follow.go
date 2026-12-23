@@ -46,6 +46,8 @@ var (
 	ErrTooMany = errors.New("too many open follow-ups")
 	// ErrUnknown is a number the identity has no follow-up under.
 	ErrUnknown = errors.New("no follow-up with that number")
+	// ErrThreadFollowed is a conversation another watched follow-up already covers.
+	ErrThreadFollowed = errors.New("that conversation is already followed")
 )
 
 // Follow is one followed conversation, keyed on Gofer's account and thread id.

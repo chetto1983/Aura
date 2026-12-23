@@ -12,13 +12,15 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/mcp"
 )
 
 // fakeGofer is two accounts' mail as the fork answers it: a message is one row per folder it is filed
 // in, and no listed row says it is a draft. An account in off is switched off in Gofer's view
 // settings, which empties the unified folders for it. fail is an error by "tool" or "tool/target",
 // where target is the account or the folders searched; hang is an account whose search ends only
-// with its context, endless one whose search never runs out of pages.
+// with its context, endless one whose search never runs out of pages. An anchor "account/thread" is a
+// message of that thread; threads puts one in another thread, or, with "", takes the message away.
 type fakeGofer struct {
 	mu            sync.Mutex
 	accounts      []map[string]any
@@ -27,6 +29,7 @@ type fakeGofer struct {
 	off, noFolder map[string]bool // noFolder is keyed by folder id, "a1/sent"
 	fail          map[string]error
 	hang, endless string
+	threads       map[string]string
 	calls         []string
 }
 
@@ -39,7 +42,7 @@ func newGofer() *fakeGofer {
 		accounts:   []map[string]any{goferAccount("a1", "me@example.com", "gmail"), goferAccount("a2", "me@example.org", "imap")},
 		identities: []string{"me@example.com", "me@example.org"},
 		mail:       map[string][]map[string]any{}, off: map[string]bool{}, noFolder: map[string]bool{},
-		fail: map[string]error{},
+		fail: map[string]error{}, threads: map[string]string{},
 	}
 }
 
@@ -98,6 +101,9 @@ func (f *fakeGofer) Call(ctx context.Context, tool string, args map[string]any) 
 		target = strings.Join(folders, ",")
 		account, _, _ = strings.Cut(target, "/")
 	}
+	if id, ok := args["message_id"].(string); ok {
+		target = id
+	}
 	f.calls = append(f.calls, strings.Join(strings.Fields(tool+" "+target+" "+folder), " "))
 	for _, key := range []string{tool, tool + "/" + target} {
 		if err := f.fail[key]; err != nil {
@@ -122,6 +128,20 @@ func (f *fakeGofer) Call(ctx context.Context, tool string, args map[string]any) 
 			}
 		}
 		out = map[string]any{"folders": list}
+	case "read_message":
+		if f.hang == target {
+			<-ctx.Done()
+			return "", ctx.Err()
+		}
+		of, thread, _ := strings.Cut(target, "/")
+		if moved, ok := f.threads[target]; ok {
+			thread = moved
+		}
+		if thread == "" {
+			// What the mount hands over when the fork's tool answers an error.
+			return "", mcp.DecodeToolCallError("mail", tool, "no message with that ID")
+		}
+		out = map[string]any{"id": target, "account_id": of, "thread_id": thread}
 	case "search_messages":
 		if f.hang == account {
 			<-ctx.Done()
@@ -227,7 +247,7 @@ func (s *memoryFollows) Transition(_ context.Context, identityID string, id int6
 	}) == 1, nil
 }
 
-func (s *memoryFollows) Expire(_ context.Context, identityID string, id int64, deadline time.Time) (bool, error) {
+func (s *memoryFollows) Close(_ context.Context, identityID string, id int64, to State, deadline time.Time) (bool, error) {
 	if s.beforeSwap != nil {
 		s.beforeSwap()
 	}
@@ -237,7 +257,30 @@ func (s *memoryFollows) Expire(_ context.Context, identityID string, id int64, d
 		return false, err
 	}
 	judged := func(f Follow) bool { return f.ID == id && f.State == StateOpen && f.Deadline.Equal(deadline) }
-	return s.each(judged, func(f *Follow) { f.State, f.ChangedAt = StateExpired, tickNow }) == 1, nil
+	return s.each(judged, func(f *Follow) { f.State, f.ChangedAt = to, tickNow }) == 1, nil
+}
+
+func (s *memoryFollows) MoveThread(_ context.Context, identityID string, id int64, from, to string) (bool, error) {
+	if s.beforeSwap != nil {
+		s.beforeSwap()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.failed("thread", identityID); err != nil {
+		return false, err
+	}
+	match := func(f Follow) bool { return f.ID == id && f.State == StateOpen && f.ThreadID == from }
+	i := slices.IndexFunc(s.rows, match)
+	if i < 0 {
+		return false, nil
+	}
+	if j := slices.IndexFunc(s.rows, func(f Follow) bool { return f.Account == s.rows[i].Account && f.ThreadID == to }); j >= 0 {
+		if s.rows[j].State.Watched() {
+			return false, ErrThreadFollowed
+		}
+		s.rows = slices.Delete(s.rows, j, j+1)
+	}
+	return s.each(match, func(f *Follow) { f.ThreadID = to }) == 1, nil
 }
 
 func (s *memoryFollows) MoveLine(_ context.Context, identityID string, id int64, behind, line time.Time) error {

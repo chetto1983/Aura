@@ -87,6 +87,32 @@ func (q *Queries) ClearMailFollowsFailing(ctx context.Context, arg ClearMailFoll
 	return err
 }
 
+const closeMailFollow = `-- name: CloseMailFollow :execrows
+UPDATE aura.mail_follows SET state = $1, changed_at = now()
+WHERE identity_id = $2 AND id = $3 AND state = 'open' AND deadline = $4
+`
+
+type CloseMailFollowParams struct {
+	ToState    string             `json:"to_state"`
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	ID         int64              `json:"id"`
+	Deadline   pgtype.Timestamptz `json:"deadline"`
+}
+
+// Closes an open follow-up only on the deadline the sweep judged: one moved meanwhile waits for it.
+func (q *Queries) CloseMailFollow(ctx context.Context, arg CloseMailFollowParams) (int64, error) {
+	result, err := q.db.Exec(ctx, closeMailFollow,
+		arg.ToState,
+		arg.IdentityID,
+		arg.ID,
+		arg.Deadline,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countOtherOpenMailFollows = `-- name: CountOtherOpenMailFollows :one
 SELECT count(*) FROM aura.mail_follows
 WHERE identity_id = $1 AND state = 'open'
@@ -105,26 +131,6 @@ func (q *Queries) CountOtherOpenMailFollows(ctx context.Context, arg CountOtherO
 	var count int64
 	err := row.Scan(&count)
 	return count, err
-}
-
-const expireMailFollow = `-- name: ExpireMailFollow :execrows
-UPDATE aura.mail_follows SET state = 'expired', changed_at = now()
-WHERE identity_id = $1 AND id = $2 AND state = 'open' AND deadline = $3
-`
-
-type ExpireMailFollowParams struct {
-	IdentityID pgtype.UUID        `json:"identity_id"`
-	ID         int64              `json:"id"`
-	Deadline   pgtype.Timestamptz `json:"deadline"`
-}
-
-// Expires an open follow-up only on the deadline the sweep judged: one moved meanwhile waits for it.
-func (q *Queries) ExpireMailFollow(ctx context.Context, arg ExpireMailFollowParams) (int64, error) {
-	result, err := q.db.Exec(ctx, expireMailFollow, arg.IdentityID, arg.ID, arg.Deadline)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const listMailFollows = `-- name: ListMailFollows :many
@@ -246,6 +252,32 @@ func (q *Queries) MoveMailFollowLine(ctx context.Context, arg MoveMailFollowLine
 	return err
 }
 
+const moveMailFollowThread = `-- name: MoveMailFollowThread :execrows
+UPDATE aura.mail_follows SET thread_id = $1
+WHERE identity_id = $2 AND id = $3 AND state = 'open' AND thread_id = $4
+`
+
+type MoveMailFollowThreadParams struct {
+	ToThread   string      `json:"to_thread"`
+	IdentityID pgtype.UUID `json:"identity_id"`
+	ID         int64       `json:"id"`
+	FromThread string      `json:"from_thread"`
+}
+
+// A compare-and-swap on the thread: the mail server gave the followed conversation another id.
+func (q *Queries) MoveMailFollowThread(ctx context.Context, arg MoveMailFollowThreadParams) (int64, error) {
+	result, err := q.db.Exec(ctx, moveMailFollowThread,
+		arg.ToThread,
+		arg.IdentityID,
+		arg.ID,
+		arg.FromThread,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const postponeMailFollow = `-- name: PostponeMailFollow :execrows
 UPDATE aura.mail_follows SET deadline = $1
 WHERE identity_id = $2 AND id = $3 AND state = 'open' AND deadline = $4
@@ -285,6 +317,26 @@ type PruneMailFollowsParams struct {
 // The follow-ups closed long ago.
 func (q *Queries) PruneMailFollows(ctx context.Context, arg PruneMailFollowsParams) error {
 	_, err := q.db.Exec(ctx, pruneMailFollows, arg.IdentityID, arg.ClosedBefore)
+	return err
+}
+
+const releaseMailFollowThread = `-- name: ReleaseMailFollowThread :exec
+DELETE FROM aura.mail_follows c USING aura.mail_follows f
+WHERE f.identity_id = $1 AND f.id = $2
+  AND c.identity_id = f.identity_id AND c.account = f.account AND c.thread_id = $3::text
+  AND c.state IN ('answered', 'dropped')
+`
+
+type ReleaseMailFollowThreadParams struct {
+	IdentityID pgtype.UUID `json:"identity_id"`
+	ID         int64       `json:"id"`
+	ToThread   string      `json:"to_thread"`
+}
+
+// Deletes the closed row of the thread an open follow-up is about to move to: nobody watches it, and
+// the unique key would leave the conversation to it.
+func (q *Queries) ReleaseMailFollowThread(ctx context.Context, arg ReleaseMailFollowThreadParams) error {
+	_, err := q.db.Exec(ctx, releaseMailFollowThread, arg.IdentityID, arg.ID, arg.ToThread)
 	return err
 }
 

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/chetto1983/aura/internal/mcp"
 )
 
 type callerFunc func(ctx context.Context, tool string, args map[string]any) (string, error)
@@ -61,5 +63,30 @@ func TestFoldersOfAnAccountAndARole(t *testing.T) {
 	}
 	if asked[0] != nil || asked[1] != "a1" {
 		t.Fatalf("asked %v", asked)
+	}
+}
+
+// Only the tool's own whole answer says that a message is gone, and it needs no second call.
+func TestOnlyTheToolsWholeAnswerIsNoMessage(t *testing.T) {
+	const answer = "no message with that ID"
+	for name, c := range map[string]struct {
+		err   error
+		gone  bool
+		calls int
+	}{
+		"the answer":         {mcp.DecodeToolCallError("mail", "read_message", answer), true, 1},
+		"inside another one": {mcp.DecodeToolCallError("mail", "read_message", "the message's body couldn't be downloaded: "+answer), false, 2},
+		"another answer":     {mcp.DecodeToolCallError("mail", "read_message", "not signed in"), false, 2},
+		"not an answer":      {errors.New(answer), false, 2},
+	} {
+		calls := 0
+		mail := callerFunc(func(context.Context, string, map[string]any) (string, error) {
+			calls++
+			return "", c.err
+		})
+		err := Call(context.Background(), mail, "read_message", nil, &Message{})
+		if err == nil || errors.Is(err, ErrNoMessage) != c.gone || calls != c.calls {
+			t.Errorf("%s: %v after %d calls", name, err, calls)
+		}
 	}
 }

@@ -131,17 +131,17 @@ func TestSweepExpiresOnlyTheDeadlineItRead(t *testing.T) {
 	moved.Deadline = t0.Add(240 * time.Hour)
 	upsert(t, s, owner, moved)
 	ctx := context.Background()
-	if ok, err := s.Expire(ctx, owner, read.ID, read.Deadline); err != nil || ok {
+	if ok, err := s.Close(ctx, owner, read.ID, StateExpired, read.Deadline); err != nil || ok {
 		t.Fatalf("an old deadline expired the row: %v, %v", ok, err)
 	}
 	read = only(t, s, owner)
-	if ok, err := s.Expire(ctx, owner, read.ID, read.Deadline); err != nil || !ok {
+	if ok, err := s.Close(ctx, owner, read.ID, StateExpired, read.Deadline); err != nil || !ok {
 		t.Fatalf("expire: %v, %v", ok, err)
 	}
 	if got := only(t, s, owner); got.State != StateExpired || !got.LineAt.Equal(read.LineAt) || !got.Deadline.Equal(read.Deadline) {
 		t.Fatalf("row %+v", got)
 	}
-	if ok, err := s.Expire(ctx, owner, read.ID, read.Deadline); err != nil || ok {
+	if ok, err := s.Close(ctx, owner, read.ID, StateExpired, read.Deadline); err != nil || ok {
 		t.Fatalf("expired twice: %v, %v", ok, err)
 	}
 	// An expired row is watched, so its line moves too.

@@ -13,8 +13,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/chetto1983/aura/internal/gofermail"
-
 	"github.com/jackc/pgx/v5"
 
 	"github.com/chetto1983/aura/internal/agent/mcptools"
@@ -24,6 +22,7 @@ import (
 	"github.com/chetto1983/aura/internal/cron/handlers"
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/decide"
+	"github.com/chetto1983/aura/internal/gofermail"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mailalert"
 	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"

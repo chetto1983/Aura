@@ -196,19 +196,12 @@ func nameOf(a gofermail.Address) string {
 // ReadAnchor is the follow-up the message messageID of account starts: its conversation, headers and
 // date. LineAt, Deadline, Origin and State are the caller's. No error carries the mail's text.
 func ReadAnchor(ctx context.Context, c gofermail.Caller, own map[string]bool, account, messageID string) (Follow, error) {
-	var m gofermail.Message
-	args := map[string]any{"message_id": messageID, "max_chars": 1}
-	if err := gofermail.Call(ctx, c, "read_message", args, &m); err != nil {
+	m, err := anchorMessage(ctx, c, account, messageID)
+	if err != nil {
 		return Follow{}, err
 	}
 	if m.Draft {
 		return Follow{}, errors.New("that message is a draft: nobody can answer a mail that was not sent")
-	}
-	if m.AccountID != account {
-		return Follow{}, errors.New("that message belongs to another account")
-	}
-	if m.ThreadID == "" {
-		return Follow{}, errors.New("that message has no conversation id")
 	}
 	at, err := time.Parse(time.RFC3339, m.Date)
 	if err != nil || at.IsZero() {
@@ -222,6 +215,22 @@ func ReadAnchor(ctx context.Context, c gofermail.Caller, own map[string]bool, ac
 		Account: account, ThreadID: m.ThreadID, AnchorID: messageID, AnchorAt: at,
 		Counterpart: counterpart, Subject: bounded(gofermail.OneLine(m.Subject)),
 	}, nil
+}
+
+// anchorMessage is the message messageID of account, with its conversation's id.
+func anchorMessage(ctx context.Context, c gofermail.Caller, account, messageID string) (gofermail.Message, error) {
+	var m gofermail.Message
+	args := map[string]any{"message_id": messageID, "max_chars": 1}
+	if err := gofermail.Call(ctx, c, "read_message", args, &m); err != nil {
+		return gofermail.Message{}, err
+	}
+	if m.AccountID != account {
+		return gofermail.Message{}, errors.New("that message belongs to another account")
+	}
+	if m.ThreadID == "" {
+		return gofermail.Message{}, errors.New("that message has no conversation id")
+	}
+	return m, nil
 }
 
 func bounded(s string) string { return utf8cut.EllipsizeRunes(s, maxTextRunes) }

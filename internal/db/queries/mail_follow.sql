@@ -44,10 +44,23 @@ UPDATE aura.mail_follows SET
     line_at = GREATEST(line_at, sqlc.narg(line_at))
 WHERE identity_id = @identity_id AND id = @id AND state = @from_state;
 
--- name: ExpireMailFollow :execrows
--- Expires an open follow-up only on the deadline the sweep judged: one moved meanwhile waits for it.
-UPDATE aura.mail_follows SET state = 'expired', changed_at = now()
+-- name: CloseMailFollow :execrows
+-- Closes an open follow-up only on the deadline the sweep judged: one moved meanwhile waits for it.
+UPDATE aura.mail_follows SET state = @to_state, changed_at = now()
 WHERE identity_id = @identity_id AND id = @id AND state = 'open' AND deadline = @deadline;
+
+-- name: ReleaseMailFollowThread :exec
+-- Deletes the closed row of the thread an open follow-up is about to move to: nobody watches it, and
+-- the unique key would leave the conversation to it.
+DELETE FROM aura.mail_follows c USING aura.mail_follows f
+WHERE f.identity_id = @identity_id AND f.id = @id
+  AND c.identity_id = f.identity_id AND c.account = f.account AND c.thread_id = @to_thread::text
+  AND c.state IN ('answered', 'dropped');
+
+-- name: MoveMailFollowThread :execrows
+-- A compare-and-swap on the thread: the mail server gave the followed conversation another id.
+UPDATE aura.mail_follows SET thread_id = @to_thread
+WHERE identity_id = @identity_id AND id = @id AND state = 'open' AND thread_id = @from_thread;
 
 -- name: PostponeMailFollow :execrows
 -- Gives an open follow-up a new deadline, only in place of the one the sweep judged.

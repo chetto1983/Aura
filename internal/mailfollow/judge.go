@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 )
 
@@ -69,44 +68,41 @@ func newest(messages []Message, f Follow, match func(Message) bool) (Message, bo
 	return found, !found.At.IsZero()
 }
 
-// settle changes the rows the read decides, and moves the line of the others that fell behind.
-func (w *Watch) settle(ctx context.Context, identityID string, now time.Time, rows []Follow, messages []Message, t *told) error {
+// settle changes the rows the read decides, and moves the line of the others that fell behind. The
+// rows whose deadline passed are left to expire, as many as the notice still has room for.
+func (w *Watch) settle(ctx context.Context, identityID string, now time.Time, rows []Follow, messages []Message, t *told,
+) ([]overdue, error) {
 	var failed []error
-	if slices.ContainsFunc(rows, func(f Follow) bool { return !f.FailingSince.IsZero() }) {
-		failed = append(failed, w.Store.ClearFailing(ctx, identityID, rows[0].Account))
-	}
+	var late []overdue
 	loc := w.zone(ctx, identityID)
 	for _, f := range rows {
 		v := judge(f, messages, now, loc)
-		if v.to == "" {
-			switch {
-			case !v.seen.IsZero():
-				failed = append(failed, w.Store.MoveLine(ctx, identityID, f.ID, v.seen, v.seen))
-			case f.LineAt.Before(now.Add(-lineBehind)):
+		switch {
+		case v.to == StateExpired:
+			late = append(late, overdue{Follow: f, verdict: v})
+		case !v.seen.IsZero():
+			failed = append(failed, w.Store.MoveLine(ctx, identityID, f.ID, v.seen, v.seen))
+		case v.to == "":
+			if f.LineAt.Before(now.Add(-lineBehind)) {
 				failed = append(failed, w.Store.MoveLine(ctx, identityID, f.ID, now.Add(-lineBehind), now.Add(-Lookback)))
 			}
-			continue
-		}
-		if v.line != "" && t.full() {
-			continue
-		}
-		moved, err := w.apply(ctx, identityID, f, v, messages)
-		failed = append(failed, err)
-		if moved {
-			t.count(f.ID, v)
+		case v.line != "" && t.full():
+		default:
+			moved, err := w.apply(ctx, identityID, f, v, messages)
+			failed = append(failed, err)
+			if moved {
+				t.count(f.ID, v)
+			}
 		}
 	}
-	return errors.Join(failed...)
+	return late[:min(len(late), noticeItems-len(t.items))], errors.Join(failed...)
 }
 
 // apply swaps the row to the verdict's state, its line moved past what others wrote. The person's own
 // message does not move it: a reply that crossed theirs is dated before it and can arrive after.
 func (w *Watch) apply(ctx context.Context, identityID string, f Follow, v verdict, messages []Message) (bool, error) {
-	switch v.to {
-	case StateExpired:
-		return w.Store.Expire(ctx, identityID, f.ID, f.Deadline)
 	// The state stays open: the swap is on the deadline that was judged.
-	case f.State:
+	if v.to == f.State {
 		return w.Store.Postpone(ctx, identityID, f.ID, f.Deadline, v.deadline)
 	}
 	last, _ := newest(messages, f, func(m Message) bool { return !m.Own })

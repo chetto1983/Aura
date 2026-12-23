@@ -3,7 +3,6 @@ package mailfollow
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"slices"
 	"time"
@@ -32,7 +31,8 @@ var accountReadTimeout = gofermail.AccountReadTimeout
 // follows is what the sweep needs of *Store.
 type follows interface {
 	rowStore
-	Expire(ctx context.Context, identityID string, id int64, deadline time.Time) (bool, error)
+	Close(ctx context.Context, identityID string, id int64, to State, judged time.Time) (bool, error)
+	MoveThread(ctx context.Context, identityID string, id int64, from, to string) (bool, error)
 	Postpone(ctx context.Context, identityID string, id int64, judged, next time.Time) (bool, error)
 	MoveLine(ctx context.Context, identityID string, id int64, behind, line time.Time) error
 	MarkFailing(ctx context.Context, identityID, account string, now time.Time) error
@@ -119,26 +119,47 @@ func (w *Watch) sweep(ctx context.Context, identityID string, now time.Time, swe
 	}
 	var failed []error
 	for _, id := range order {
+		if ctx.Err() != nil {
+			return errors.Join(append(failed, ctx.Err())...)
+		}
 		rows := byAccount[id]
 		i := slices.IndexFunc(accounts, func(a gofermail.Account) bool { return a.ID == id })
 		if i < 0 {
 			failed = append(failed, w.missing(ctx, identityID, now, rows, t))
 			continue
 		}
-		messages, err := w.read(ctx, accounts[i], now, rows, own)
-		switch {
-		// The run ending is not the account's failure.
-		case ctx.Err() != nil:
-			return errors.Join(append(failed, ctx.Err())...)
-		case err != nil:
-			// The class alone: an error's text may carry an address or a mail's words.
-			slog.Warn("mail follow-ups: an account could not be read", "class", errorClass(err), "provider", accounts[i].Provider)
-			failed = append(failed, w.unreadable(ctx, identityID, now, accounts[i], rows, t))
-		default:
-			failed = append(failed, w.settle(ctx, identityID, now, rows, messages, t))
-		}
+		failed = append(failed, w.sweepAccount(ctx, identityID, now, accounts[i], rows, own, t))
 	}
 	return errors.Join(failed...)
+}
+
+// sweepAccount reads what arrived in rows' conversations and changes the rows it decides. What someone
+// wrote is told first: a deadline needs another read, whose failure must not hide a reply.
+func (w *Watch) sweepAccount(ctx context.Context, identityID string, now time.Time, a gofermail.Account, rows []Follow,
+	own map[string]bool, t *told,
+) error {
+	reading, cancel := context.WithTimeout(ctx, accountReadTimeout)
+	defer cancel()
+	var late []overdue
+	var settled error
+	messages, err := w.read(reading, a, now, rows, own)
+	if err == nil {
+		late, settled = w.settle(ctx, identityID, now, rows, messages, t)
+		err = w.anchored(reading, late)
+	}
+	switch {
+	// The run ending is not the account's failure.
+	case ctx.Err() != nil:
+		return errors.Join(settled, ctx.Err())
+	case err != nil:
+		// The class alone: an error's text may carry an address or a mail's words.
+		slog.Warn("mail follow-ups: an account could not be read", "class", errorClass(err), "provider", a.Provider)
+		return errors.Join(settled, w.unreadable(ctx, identityID, now, a, rows, t))
+	}
+	if slices.ContainsFunc(rows, func(f Follow) bool { return !f.FailingSince.IsZero() }) {
+		settled = errors.Join(settled, w.Store.ClearFailing(ctx, identityID, a.ID))
+	}
+	return errors.Join(settled, w.expire(ctx, identityID, late, t))
 }
 
 // lists is the person's accounts and addresses. A server that hangs is cut as an account's read is.
@@ -196,8 +217,6 @@ func (w *Watch) read(ctx context.Context, a gofermail.Account, now time.Time, ro
 		// Only a message the Sent folders hold reopens a follow-up or moves its passed deadline.
 		wantSent[f.ThreadID] = f.State != StateOpen || f.Deadline.Before(now)
 	}
-	ctx, cancel := context.WithTimeout(ctx, accountReadTimeout)
-	defer cancel()
 	return Since(ctx, w.Mail, a.ID, lines, own, wantSent)
 }
 
@@ -226,17 +245,10 @@ func (w *Watch) missing(ctx context.Context, identityID string, now time.Time, r
 		moved, err := w.Store.Transition(ctx, identityID, f.ID, StateOpen, StateDropped, time.Time{}, time.Time{})
 		failed = append(failed, err)
 		if moved {
-			logDropped(f, "account gone")
-			t.removed++
-			t.items = append(t.items, item{line: fmt.Sprintf("«%s»: non la seguo più, il suo account di posta è stato rimosso.", subjectOf(f))})
+			t.lose(f, "account gone", "non la seguo più, il suo account di posta è stato rimosso.")
 		}
 	}
 	return errors.Join(failed...)
-}
-
-// logDropped says why a follow-up was dropped, in words that carry nothing of the mail's.
-func logDropped(f Follow, reason string) {
-	slog.Info("mail follow-ups: dropped", "follow_id", f.ID, "account_id", f.Account, "reason", reason)
 }
 
 // outageStart is when the outage of rows' account began, now when it has none yet.
