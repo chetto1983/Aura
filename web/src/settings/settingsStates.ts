@@ -2,6 +2,8 @@ import type { ComponentType, ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAdminIdentities } from '../admin/useAdmin';
+import { THEME_CHOICE_LABELS } from '../theme/applyTheme';
+import { useThemeChoice } from '../theme/useThemeMode';
 import { PROVIDER_OPTIONS, resolveProvider, type ProviderChoice } from './modelSettingsDefs';
 import type { PushSupport } from './notifications/pushDevice';
 import { usePushSupport } from './notifications/usePushSupport';
@@ -31,6 +33,11 @@ function NotificationsState(): ReactNode {
   return data === undefined || data === null ? null : t(PUSH_STATES[data]);
 }
 
+function AppearanceState(): ReactNode {
+  const { t } = useTranslation();
+  return t(THEME_CHOICE_LABELS[useThemeChoice()]);
+}
+
 function ProfileState(): ReactNode {
   return useProfile().data?.name;
 }
@@ -54,6 +61,7 @@ function PeopleState(): ReactNode {
 
 export const PAGE_STATES: Partial<Record<SettingsPageId, ComponentType>> = {
   notifications: NotificationsState,
+  appearance: AppearanceState,
   profile: ProfileState,
   model: ModelState,
   identities: PeopleState,

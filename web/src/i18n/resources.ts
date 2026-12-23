@@ -56,6 +56,7 @@ export const resources = {
         switcherLabel: 'Theme',
         light: 'Light theme',
         dark: 'Dark theme',
+        system: 'Same as the device',
       },
       secret: {
         show: 'Show {{label}}',
@@ -295,6 +296,7 @@ export const resources = {
         switcherLabel: 'Tema',
         light: 'Tema chiaro',
         dark: 'Tema scuro',
+        system: 'Come il dispositivo',
       },
       secret: {
         show: 'Mostra {{label}}',

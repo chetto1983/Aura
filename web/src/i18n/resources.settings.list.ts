@@ -7,6 +7,7 @@ export const listEn = {
   },
   pages: {
     notifications: 'Notifications',
+    appearance: 'Appearance and language',
     profile: 'Your profile',
     mail: 'Mail and calendar',
     permissions: "Aura's permissions",
@@ -36,6 +37,15 @@ export const listEn = {
     when: 'When',
     error: "Couldn't save. Try again.",
   },
+  appearance: {
+    colors: 'Colours',
+    light: 'Light',
+    dark: 'Dark',
+    language: 'Language',
+    aura: 'Aura',
+    animate: 'Aura moves',
+    animateHint: 'Turn it off if the animations distract you.',
+  },
   back: 'Back',
   technical: 'Technical details',
 } as const;
@@ -47,6 +57,7 @@ export const listIt = {
   },
   pages: {
     notifications: 'Notifiche',
+    appearance: 'Aspetto e lingua',
     profile: 'Il tuo profilo',
     mail: 'Posta e calendario',
     permissions: 'Permessi di Aura',
@@ -75,6 +86,15 @@ export const listIt = {
     mail: 'Mail importanti',
     when: 'Quando',
     error: 'Non sono riuscita a salvare. Riprova.',
+  },
+  appearance: {
+    colors: 'Colori',
+    light: 'Chiaro',
+    dark: 'Scuro',
+    language: 'Lingua',
+    aura: 'Aura',
+    animate: 'Aura si muove',
+    animateHint: 'Spegnila se le animazioni ti distraggono.',
   },
   back: 'Indietro',
   technical: 'Dettagli tecnici',

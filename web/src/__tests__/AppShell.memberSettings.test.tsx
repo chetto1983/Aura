@@ -71,6 +71,7 @@ const LAZY = { timeout: 8_000 };
 
 const ROWS = [
   'Notifications',
+  'Appearance and language',
   'Your profile',
   'Mail and calendar',
   "Aura's permissions",

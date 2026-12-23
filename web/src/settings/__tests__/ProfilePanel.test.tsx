@@ -86,18 +86,6 @@ describe('ProfilePanel', () => {
     expect(screen.getByDisplayValue('non scrivere email al mio posto')).toBeTruthy();
   });
 
-  it('lets the operator stop the Aura animations at once, without saving the profile', async () => {
-    stubProfileFetch(storedProfile());
-    drawPanel();
-
-    const animate = await screen.findByRole('switch', { name: 'Animate Aura' });
-    expect(animate.getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(animate);
-    expect(animate.getAttribute('aria-checked')).toBe('false');
-    expect(localStorage.getItem('aura.animate')).toBe('off');
-    localStorage.removeItem('aura.animate');
-  });
-
   it('sends a cleared field as empty, so an answer can actually be removed', async () => {
     const put = stubProfileFetch(storedProfile());
     drawPanel();

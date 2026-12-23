@@ -7,6 +7,7 @@ import {
   Hand,
   Link,
   Mail,
+  Palette,
   Send,
   Server,
   ShieldCheck,
@@ -21,6 +22,7 @@ import type { LucideIcon } from 'lucide-react';
 
 export type SettingsPageId =
   | 'notifications'
+  | 'appearance'
   | 'profile'
   | 'mail'
   | 'permissions'
@@ -72,6 +74,7 @@ const under = (parent: SettingsPageId, id: SettingsPageId, icon: LucideIcon): Se
 
 export const SETTINGS_PAGES: readonly SettingsPageDef[] = [
   personal('notifications', Bell),
+  personal('appearance', Palette),
   personal('profile', UserRound),
   personal('mail', Mail),
   personal('permissions', Hand),

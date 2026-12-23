@@ -19,7 +19,11 @@ function storedLanguage(): AppLanguage | undefined {
   if (typeof window === 'undefined') {
     return undefined;
   }
-  return normalizeLanguage(window.localStorage.getItem(STORAGE_KEY));
+  try {
+    return normalizeLanguage(window.localStorage.getItem(STORAGE_KEY));
+  } catch {
+    return undefined;
+  }
 }
 
 function queryLanguage(): AppLanguage | undefined {
@@ -56,7 +60,11 @@ function persistLanguage(language: string) {
     document.documentElement.lang = normalized;
   }
   if (typeof window !== 'undefined') {
-    window.localStorage.setItem(STORAGE_KEY, normalized);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, normalized);
+    } catch {
+      /* storage unavailable: the choice lasts until the tab reloads */
+    }
   }
 }
 

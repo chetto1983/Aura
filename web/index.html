@@ -16,9 +16,10 @@
       (function () {
         try {
           var r = document.documentElement;
-          var theme = localStorage.getItem('aura.theme') || 'dark';
-          if (theme !== 'light' && theme !== 'dark') theme = 'dark';
-          r.setAttribute('data-theme', theme);
+          var theme = localStorage.getItem('aura.theme');
+          if (theme === 'system')
+            theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          r.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
           r.setAttribute('data-density', localStorage.getItem('aura.density') || 'operator');
         } catch (e) {
           document.documentElement.setAttribute('data-theme', 'dark');

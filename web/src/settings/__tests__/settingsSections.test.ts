@@ -6,18 +6,19 @@ const rows = (isAdmin: boolean, authula: boolean) =>
   visiblePages(isAdmin, authula).filter((page) => page.group !== undefined);
 
 describe('the registry of the settings', () => {
-  it('has twelve rows for an admin and six for a member, one fewer without Authula', () => {
-    expect(rows(true, true)).toHaveLength(12);
+  it('has thirteen rows for an admin and seven for a member, one fewer without Authula', () => {
+    expect(rows(true, true)).toHaveLength(13);
     expect(rows(false, true).map((page) => page.id)).toEqual([
       'notifications',
+      'appearance',
       'profile',
       'mail',
       'permissions',
       'sharing',
       'security',
     ]);
-    expect(rows(true, false)).toHaveLength(11);
-    expect(rows(false, false)).toHaveLength(5);
+    expect(rows(true, false)).toHaveLength(12);
+    expect(rows(false, false)).toHaveLength(6);
   });
 
   it('opens a page without a row from a page that has one, seen by the same people', () => {

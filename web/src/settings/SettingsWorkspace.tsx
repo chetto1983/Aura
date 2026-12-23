@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities } from '../admin/useAdmin';
 import { usePhoneShell } from '../shell/breakpoints';
+import { AppearancePage } from './AppearancePage';
 import { IdentityAccessPanel } from './IdentityAccessPanel';
 import { ModelSettingsPanel } from './ModelSettingsPanel';
 import { ChatGPTPlanConnection } from './ChatGPTPlanConnection';
@@ -147,6 +148,8 @@ function SettingsPageBody({
   switch (page) {
     case 'notifications':
       return <NotificationsPage isAdmin={isAdmin} onOpen={onOpen} />;
+    case 'appearance':
+      return <AppearancePage />;
     case 'mail-alerts':
       return <MailAlertsPage onOpenNotifications={onBack} />;
     case 'reminders':

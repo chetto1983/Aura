@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../i18n/i18n';
 import { serveSettings } from '../../test/settingsServer';
+import { setThemeChoice } from '../../theme/applyTheme';
 import type { PushSupport } from '../notifications/pushDevice';
 import { SettingsList } from '../SettingsList';
 
@@ -45,6 +46,7 @@ const row = (name: string) => screen.getByRole('button', { name });
 
 const PERSONAL = [
   'Notifications',
+  'Appearance and language',
   'Your profile',
   'Mail and calendar',
   "Aura's permissions",
@@ -70,10 +72,12 @@ describe('SettingsList', { timeout: 15_000 }, () => {
 
   afterEach(async () => {
     vi.unstubAllGlobals();
+    setThemeChoice('dark');
+    localStorage.clear();
     await i18n.changeLanguage('en');
   });
 
-  it('gives an admin twelve rows in two groups, and says the state of the ones it knows', async () => {
+  it('gives an admin thirteen rows in two groups, and says the state of the ones it knows', async () => {
     draw(ADMIN, ANSWERS);
     await waitFor(() => {
       expect(labels()).toEqual([...PERSONAL, 'Security', ...ADMINISTRATION]);
@@ -82,6 +86,7 @@ describe('SettingsList', { timeout: 15_000 }, () => {
     expect(screen.getByRole('list', { name: 'Administration' })).toBeInTheDocument();
     await waitFor(() => {
       expect(row('Notifications')).toHaveAccessibleDescription('On');
+      expect(row('Appearance and language')).toHaveAccessibleDescription('Dark');
       expect(row('Your profile')).toHaveAccessibleDescription('Ada');
       expect(row('Models')).toHaveAccessibleDescription('Claude');
       expect(row('People')).toHaveAccessibleDescription('2');
@@ -91,7 +96,7 @@ describe('SettingsList', { timeout: 15_000 }, () => {
     }
   });
 
-  it('gives a member the six rows of their own, asking nothing of an admin', async () => {
+  it('gives a member the seven rows of their own, asking nothing of an admin', async () => {
     const { asked } = draw(MEMBER, ANSWERS);
     await waitFor(() => {
       expect(labels()).toEqual([...PERSONAL, 'Security']);
@@ -169,6 +174,19 @@ describe('SettingsList', { timeout: 15_000 }, () => {
     await waitFor(() => {
       expect(row('Notifiche')).toHaveAccessibleDescription(state);
     });
+  });
+
+  it.each([
+    ['light', 'Chiaro'],
+    ['dark', 'Scuro'],
+    ['system', 'Come il dispositivo'],
+  ] as const)('says the colours chosen, %s, as %s, as soon as they are', async (choice, state) => {
+    await i18n.changeLanguage('it');
+    draw(MEMBER, ANSWERS);
+    act(() => {
+      setThemeChoice(choice);
+    });
+    expect(row('Aspetto e lingua')).toHaveAccessibleDescription(state);
   });
 
   it('says nothing of notifications on a server that sends none', async () => {

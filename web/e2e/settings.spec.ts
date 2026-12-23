@@ -136,6 +136,46 @@ test.describe('on a phone', () => {
   });
 });
 
+// The phone's two widths and a desktop's, in one browser.
+for (const width of [320, 360, 1280]) {
+  test(`Appearance and language applies at once and nothing is cut at ${String(width)} px`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chrome', 'it sets its own width');
+    await page.setViewportSize({ width, height: width < 768 ? 726 : 800 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await installSettings(page);
+    await gotoAuthenticated(page, '/?settings=appearance');
+    const html = page.locator('html');
+    const device = page.getByRole('radio', { name: 'Same as the device' });
+    // Nothing stored: dark, on a light device too.
+    await expect(device).toBeVisible({ timeout: 15_000 });
+    await expect(html).toHaveAttribute('data-theme', 'dark');
+    await expectNoSidewaysScroll(page, 'Appearance and language');
+
+    await page.getByText('Same as the device', { exact: true }).click();
+    await expect(html).toHaveAttribute('data-theme', 'light');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(html).toHaveAttribute('data-theme', 'dark');
+    await page.reload();
+    await expect(device).toBeChecked({ timeout: 15_000 });
+    await expect(html).toHaveAttribute('data-theme', 'dark');
+
+    await page.getByText('Italiano', { exact: true }).click();
+    await expect(html).toHaveAttribute('lang', 'it');
+    await expect(page.getByRole('switch', { name: 'Aura si muove' })).toBeVisible();
+    await expectNoSidewaysScroll(page, 'Aspetto e lingua');
+    // The list beside its longest state: a phone goes back to it, a desktop has it there.
+    if (width < 768) await page.getByRole('button', { name: 'Indietro', exact: true }).click();
+    const listed = page.getByRole('navigation', { name: 'Impostazioni', exact: true });
+    await expect(listed.getByText('Come il dispositivo', { exact: true })).toBeVisible();
+    await expectNoSidewaysScroll(page, 'the list');
+    if (width < 768) await listed.getByRole('button', { name: 'Aspetto e lingua' }).click();
+    await page.getByText('English', { exact: true }).click();
+    await expect(html).toHaveAttribute('lang', 'en');
+  });
+}
+
 test('a desktop keeps the list beside the page, one entry per topic', async ({
   page,
 }, testInfo) => {

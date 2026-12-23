@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest';
 import FilesWorkspace from './FilesWorkspace';
 import i18n from '@/i18n/i18n';
-import { setTheme } from '@/theme/applyTheme';
+import { setThemeChoice } from '@/theme/applyTheme';
 
 // The provider is an HTTP client; the widget under test only needs it to answer the first
 // listing, so the stub is the provider methods FilesWorkspace actually calls.
@@ -30,7 +30,7 @@ function themeClass(container: HTMLElement): string {
 
 describe('FilesWorkspace', () => {
   it('renders the widget chrome in the cockpit language', async () => {
-    setTheme('dark');
+    setThemeChoice('dark');
     await act(() => i18n.changeLanguage('it'));
     const { container } = render(<FilesWorkspace />);
     // "Add New" is the widget's own word pack, not Aura's i18n resources: it proves the
@@ -42,7 +42,7 @@ describe('FilesWorkspace', () => {
   });
 
   it('themes the menus it renders outside its own wrapper', async () => {
-    setTheme('dark');
+    setThemeChoice('dark');
     await act(() => i18n.changeLanguage('it'));
     const { container } = render(<FilesWorkspace />);
     fireEvent.click(await screen.findByText('Aggiungi'));
@@ -63,19 +63,19 @@ describe('FilesWorkspace', () => {
   });
 
   it('follows a theme switch made while it is mounted', async () => {
-    setTheme('dark');
+    setThemeChoice('dark');
     const { container } = render(<FilesWorkspace />);
     await waitFor(() => {
       expect(themeClass(container)).toContain('wx-willow-dark-theme');
     });
     act(() => {
-      setTheme('light');
+      setThemeChoice('light');
     });
     await waitFor(() => {
       expect(themeClass(container)).toContain('wx-willow-theme');
     });
     act(() => {
-      setTheme('dark');
+      setThemeChoice('dark');
     });
     await waitFor(() => {
       expect(themeClass(container)).toContain('wx-willow-dark-theme');

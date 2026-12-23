@@ -4,7 +4,7 @@ import {
   DENSITY_STORAGE_KEY,
   getDensity,
   getTheme,
-  setTheme,
+  setThemeChoice,
   setDensity,
   THEME_STORAGE_KEY,
 } from '../theme/applyTheme';
@@ -64,8 +64,8 @@ describe('applyTheme', () => {
     expect(root.getAttribute('data-density')).toBe('compact');
   });
 
-  it('setTheme persists to storage and reflects on <html>', () => {
-    setTheme('light');
+  it('setThemeChoice persists to storage and reflects on <html>', () => {
+    setThemeChoice('light');
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
   });
@@ -89,7 +89,7 @@ describe('applyTheme', () => {
     // setDensity swallows the throw but still sets the in-DOM attribute.
     setDensity('compact');
     expect(document.documentElement.getAttribute('data-density')).toBe('compact');
-    setTheme('light');
+    setThemeChoice('light');
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
   });
 });

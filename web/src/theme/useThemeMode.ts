@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from 'react';
-import { getTheme, type Theme } from './applyTheme';
+import {
+  getTheme,
+  getThemeChoice,
+  subscribeThemeChoice,
+  type Theme,
+  type ThemeChoice,
+} from './applyTheme';
 
 /**
  * The live theme, for the components whose look is decided in JS rather than in CSS.
@@ -29,4 +35,9 @@ export function useThemeMode(): Theme {
   // getTheme() is the server-snapshot fallback: it reads localStorage rather than the DOM,
   // so a render before applyTheme() has stamped the attribute still picks the right one.
   return useSyncExternalStore(subscribeToTheme, readTheme, getTheme);
+}
+
+/** What was chosen, for who offers the choice; the theme in force is useThemeMode. */
+export function useThemeChoice(): ThemeChoice {
+  return useSyncExternalStore(subscribeThemeChoice, getThemeChoice);
 }

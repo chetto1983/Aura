@@ -316,7 +316,7 @@ describe('the page of the settings', () => {
       'remote-access',
     ];
 
-    it.each([...OLD_IDS, 'notifications', 'permissions'])(
+    it.each([...OLD_IDS, 'notifications', 'appearance', 'permissions'])(
       'opens %s on a phone with the list under it, under StrictMode too',
       async (id) => {
         const { router, pushes } = await cockpit([`/?settings=${id}`], { strict: true });

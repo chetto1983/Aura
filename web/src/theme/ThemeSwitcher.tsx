@@ -1,7 +1,7 @@
-import { useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { getTheme, setTheme, THEMES, type Theme } from './applyTheme';
+import { setThemeChoice, THEMES, type Theme } from './applyTheme';
+import { useThemeMode } from './useThemeMode';
 import { Button } from '@/components/ui/button';
 
 const LABEL_KEYS: Record<Theme, string> = {
@@ -11,12 +11,7 @@ const LABEL_KEYS: Record<Theme, string> = {
 
 export function ThemeSwitcher({ className = '' }: { readonly className?: string }) {
   const { t } = useTranslation();
-  const [active, setActive] = useState<Theme>(getTheme);
-
-  function choose(theme: Theme) {
-    setTheme(theme);
-    setActive(theme);
-  }
+  const active = useThemeMode();
 
   return (
     <div
@@ -34,7 +29,7 @@ export function ThemeSwitcher({ className = '' }: { readonly className?: string 
           aria-pressed={active === theme}
           title={t(LABEL_KEYS[theme])}
           onClick={() => {
-            choose(theme);
+            setThemeChoice(theme);
           }}
           className="h-[32px] min-h-[32px] w-[32px] rounded-[calc(var(--radius-md)-2px)] text-text-muted aria-pressed:bg-accent aria-pressed:text-on-accent hover:text-text"
         >
