@@ -48,6 +48,10 @@ memory tools came back at the next renewal of their access, at 13:50:23.
 | The installed cockpit opened from outside, signed in (14:28:22) | The cockpit, with no sign-in. The log has one `no_cookie` refusal, the page that asks again, and no second one |
 | Sign-out on the phone (14:29) | The device row went, and the phone showed the login page |
 | A question raised while the phone was off the list (14:31) | Nothing queued, nothing on the phone |
+| That conversation opened on the phone by an intent (14:45:01) | The question at once, with no sign-in, and no offer while the card waited |
+| The question answered there | "Vuoi che ti avvisi anche ad Aura chiusa?", with "Non ora" and "Attiva", above the composer. It fits a screen 720 px wide with the keyboard open |
+| "Attiva" (14:45:35) | The offer went, "Notifiche attive" showed, one device row |
+| Another question, with the cockpit in the background (14:46:19) | The notice, about 20 seconds after the question. The tap led to its card, with no sign-in |
 
 ## Gates
 
@@ -61,6 +65,9 @@ memory tools came back at the next renewal of their access, at 13:50:23.
 - The sound. The phone was on vibrate for the locked run, and nobody listened to the later notices.
 - Notices over days, or to a phone that was off or without a network.
 - A notice for a message draft, a scheduled run, a swarm worker or a Telegram-born conversation: tests only.
+- A tap on a notice with the cockpit fully closed, after the sign-in fix: the last tap found it open in the
+  background. The openings by an intent take the same road and passed.
+- "Non ora" on a phone: tests only.
 - That a phone which first had an older cockpit always waits long enough when it is turned on: the fixed
   switch ran on a phone whose worker was already new.
 - A notice already shown is not withdrawn when its card is answered elsewhere: that is part 2.
