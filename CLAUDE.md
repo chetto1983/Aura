@@ -7,6 +7,9 @@ Project guidance for Claude Code (claude.ai/code) on this codebase.
   sacchi_agent, Market_MCP, and the readings of OpenDots, SVAR and Rag_Full_Version hand Aura
   **behaviours, never code**: an ordered inventory, with the measurement that gates each
   landing, in `docs/superpowers/specs/2026-10-09-consolidation-best-of-design.md` (prd.md §1).
+- **What is open → `docs/superpowers/ROADMAP.md`** (operator, 2026-12-23): the plans in progress, what
+  is next, what each open plan still misses, what closed plans still owe, and the state of the
+  consolidation items. Read it before proposing or starting work.
 
 ## PRD-first principle — measure, then amend, then implement
 
@@ -60,6 +63,13 @@ commands, task-by-task execution with one atomic commit per task, and a dated fi
 (`Goal`, `Architecture`, `Tech Stack`, `Spec`, `Global Constraints`, `Review Focus`,
 `Decisions taken while writing this plan`, `File structure`, the tasks) is the model: copy it,
 do not invent another.
+
+**The roadmap is `docs/superpowers/ROADMAP.md`, and `plans/` holds open work only (operator, 2026-12-23).**
+- **A plan is added to the roadmap** in the commit that adds the plan.
+- **A plan that closes** loses its roadmap row, and its file is deleted in the same commit. What it still owes moves to "Owed by closed plans" first. A plan replaced by another decision goes the same way, with the reason in the commit body.
+- **Closed means** its verification file says so and nothing is owed that only the plan describes. Checkboxes are not the evidence.
+- **The one exception** is a closed plan whose numbered decisions the code cites: it stays, and the roadmap says why.
+- **A deleted plan is read from git**, with the command in the roadmap's last section.
 
 **Review cadence (operator's rule, 2026-11-30).**
 - **Right the first time.** Risky tasks (gateway, approvals, runner, concurrency, security) get `opus` for the implementer and the review, and so does the final whole-branch review. Every other subagent runs on `sonnet`: implementers and reviewers of the other tasks, re-reviews of a fix diff, builder checks and plan reviews. Every dispatch names its model, because an omitted one inherits the session's. Every implementer brief carries an adversarial self-test to run before committing: fail closed on any error, boundary inputs, Go JSON → jsonb → Go round trips, two answers or resumes racing, a restart in the middle.

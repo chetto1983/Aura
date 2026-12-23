@@ -1,0 +1,162 @@
+# Roadmap
+
+The one place that says what is open. Written 2026-12-23 from an audit of all 174 plans against
+git, the verification files, the execution ledgers and the
+[consolidation inventory](specs/2026-10-09-consolidation-best-of-design.md).
+
+- **This file holds the state and the order.** The reasons and the gates stay in the specs, the
+  evidence in [`verification/`](verification/), the measured decisions in `prd.md`.
+- **A plan in [`plans/`](plans/) is open work.** When it closes, its row leaves this file, whatever it
+  still owes moves to "Owed by closed plans", and the plan file is deleted in the same commit. One
+  closed plan stays because code cites its numbered decisions (last section).
+- **A plan's checkboxes are not its status.** Read its commits and its verification file.
+
+## In progress
+
+| Plan | What is left |
+|---|---|
+| [compact-cards](plans/2026-12-22-compact-cards.md) | Built, checked on the lab VM and pushed in `66f8e03dc`. CI green on that SHA closes it |
+| [mail-follow-ups](plans/2026-12-21-mail-follow-ups.md) (item 15) | Built, checked live and pushed in `66f8e03dc`. CI green on that SHA closes it |
+| [edit-before-sending](plans/2026-12-23-edit-before-sending.md) | Task 1 in progress, then Tasks 2-4. Task 3 also moves WhatsApp's immediate send from a draft to an approval |
+| [push-notifications-1](plans/2026-12-23-push-notifications-1.md) | Tasks 1-4: devices, "Aura waits", the offer |
+
+## Next
+
+Designs that are approved or asked for, with no plan yet. The operator sets the order.
+
+1. **Phone notifications, part 2**: mail notices and their choice, alert buttons in the panel,
+   reminders and task results, the list of devices
+   ([spec](specs/2026-12-23-push-notifications-design.md)). After part 1 is live.
+2. **The cockpit shell on Muse's layout**, plans 2 to 4: the rail and the quiet list, mobile, the
+   composer and a visual pass ([spec](specs/2026-12-21-cockpit-shell-muse-layout-design.md)). Two
+   questions in the spec are the operator's before plan 2.
+3. **A proactive Feed** (item 13), in this order: the silent run, the check before the model, the Feed
+   surface, the follow-up review. To spec.
+4. **Goals, offers and one library** (item 14). To spec with item 13.
+5. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are. To spec. It retires the
+   Relaticle image, its patch and the per-recipe CRM risk code.
+
+## Open plans
+
+### Waiting for a live run
+
+The code is on master. What is missing is a run on the lab VM, or one the operator does.
+
+| Plan | Missing |
+|---|---|
+| [image-video-generation](plans/2026-09-14-image-video-generation.md) | Criteria 1 (part), 6, 8, 9 and 10. Paid |
+| [mcp-elicitation-question-card](plans/2026-09-25-mcp-elicitation-question-card.md) | Steps 8 and 9, the classic path on the VM, the score |
+| [browser-takeover](plans/2026-10-09-browser-takeover.md) (item 2) | Acceptance 1-5, with the operator in the live view |
+| [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
+| [browser-sidecar](plans/2026-10-11-browser-sidecar.md) | Predicates 6 and 8 again, after the fix pass |
+| [card-description-vector](plans/2026-10-16-card-description-vector.md) | Task 10: `.go` and `.tsx` uploads |
+| [embedding-burst](plans/2026-10-17-embedding-burst.md) | Acceptance 4: one catch-up over Aura's own sources |
+| [workbook-row-passages](plans/2026-10-17-workbook-row-passages.md) | The code-set gate on the full index, and Task 10 on the VM |
+| [nightly-appliance-update](plans/2026-10-24-nightly-appliance-update.md) | Task 4: a build that waits for 03:00, and one that waits for a job. Then the PRD |
+| [telegram-account-links](plans/2026-10-27-telegram-account-links.md) | Acceptance 10 |
+| [telegram-push-recipients](plans/2026-10-28-telegram-push-recipients.md) | Acceptance 7 |
+| [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
+| [headless-memory-erase](plans/2026-10-30-headless-memory-erase.md) (item 12) | Step 0 and A4. Read it again first: since 2026-12-12 memory runs without asking |
+| [sign-in-browser](plans/2026-11-02-sign-in-browser.md) | S5 (needs an ElevenLabs account), the recorded read-back, the closing gates |
+| [unified-tool-approval](plans/2026-11-27-unified-tool-approval.md) | Case 3, `plugin_pack remove`, on a disposable plugin |
+| [sidecar-update-tracking](plans/2026-11-30-sidecar-update-tracking.md) | One scan in which an acknowledged row stays clear |
+| [deferred-roster-in-cached-prefix](plans/2026-12-16-deferred-roster-in-cached-prefix.md) | On master since `67f7d6d6d`, with no verification file: measure the cached prefix |
+| [aura-avatar](plans/2026-12-17-aura-avatar.md) | The voice overlay on the VM. The 3D presence replaced its chat half |
+| [crm-relaticle-serves-aura-identities](plans/2026-12-05-crm-relaticle-serves-aura-identities.md) | The §14 scenarios on the VM with a real model |
+| [crm-administration](plans/2026-12-05-crm-administration.md) | The same run on the VM, and the media rows left on the volume |
+| [crm-known-limits](plans/2026-12-06-crm-known-limits.md) | The "Ordered the … fields" lines at the start, once |
+| [crm-pipeline-paging](plans/2026-12-06-crm-pipeline-paging.md) | A deal dragged on a real phone |
+
+The four CRM rows are worth running only if the Go sidecar is not near.
+
+### Code still to write
+
+| Plan | State |
+|---|---|
+| [f1-tunnel-reach](plans/2026-11-26-f1-tunnel-reach.md) | Not started. Task V1 measures on the VM first |
+| [cloudflare-tunnel](plans/2026-09-20-cloudflare-tunnel.md) | Waits for f1-tunnel-reach, then the live public, token-refresh and restart journeys |
+| [remote-access-wizard](plans/2026-10-27-remote-access-wizard.md) | Tasks 1-10 done. The attended live suite and acceptance 2, 3 and 5 |
+| [codeql-go-triage](plans/2026-12-09-codeql-go-triage.md) | Tasks 1 and 2 ran, and 15 Go alerts are open on 2026-12-23: 717 and 718 from the plan, 13 opened since 2026-12-10 |
+| [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
+| [vision-large-photo-resize](plans/2026-11-28-vision-large-photo-resize.md) | Not built: a photo over the pixel cap is still refused |
+| [turn-recall-2-core](plans/2026-10-07-turn-recall-2-core.md) | Live. The frozen final split needs a new dated question set, then one paid run |
+| [context-breakdown](plans/2026-08-09-context-breakdown.md) | Not started |
+| [native-engine](plans/2026-09-13-native-engine.md) | Not started. Its Task 1 fell with gVisor |
+
+## Owed by closed plans
+
+- **Mail alerts (item 4).** The live week ends around 2026-12-26. Then the prd.md §15 amendment with
+  its numbers, which also says that `AURA_SCHEDULER_QUIET_HOURS` is gone.
+- **4get and the answer's sources.** CI on `053f70456` was red on Web E2E alone. The fix, `d4c96eb35`,
+  was pushed in `66f8e03dc`, and the 23 live specs must run green there.
+- **Security scan, issue #398.** The findings left after the sandbox image was cleaned.
+- **A scheduled result appears in an open chat only after a reload.** The conversation polls only while
+  a run is live.
+- **Expired MCP refresh tokens and keys are never purged.** Authula 1.52 moved the cleanup into a loop
+  Aura's own token plugin does not run. Rows pile up; access is not affected.
+- **Garage can lose the last acknowledged writes on a hard reset** (prd.md §17). The reconciler is
+  deferred.
+- **Memory tidy.** The baseline out of sample, and a Sunday run started by the clock.
+- **Side-panel pins, two questions for the operator.** Should only HTML artifacts be versioned? May
+  unsent pins be dropped without a warning when the panel or the chat changes?
+- **Local sidecars off.** The status reads `unknown` for about 14 s after a boot that stops Kokoro.
+- **OpenRouter provider sort.** Whether it moves a fresh session, and whether 90 s lets a fallback end.
+- **Pack install.** Four improvements from the agent's account
+  ([list](verification/2026-10-25-pack-install-lab-vm.md)).
+- **create-aura.** Findings I2-I8 of the final review were never traced.
+- **Remote MCP credentials.** Two deferred minors, for the next touch of the live mount.
+
+## Consolidation inventory
+
+Every numbered item of the [inventory](specs/2026-10-09-consolidation-best-of-design.md), as of
+2026-12-23. Its other rows (R, D, K, T, P and CR) keep their state there: none has a plan.
+
+| # | Behaviour | State |
+|---|---|---|
+| 1 | Per-identity tool policy | Done, 2026-10-10 |
+| 2 | Browser takeover | Built; live acceptance open |
+| 3, 3a | Work board | Built; phone and a week of use open |
+| 4 | Inbox triage, now the mail alerts | Live; the week's numbers owed |
+| 5 | Daily briefing | Built; five days owed |
+| 6 | Command palette | To spec |
+| 7 | PII tokenization before every cloud model | [Spec proposed](specs/2026-10-13-pii-model-egress-design.md), spike measured, no code |
+| 8 | Air-gapped install | Measure the demand first |
+| 9 | Writing style profile | Later, after 7. The edits of edit-before-sending are its signal |
+| 10 | Strategy lenses for tasks | Later, after 3 |
+| 11 | A member administers only what is theirs | On master and measured. Background shells, and the install running as root, are open |
+| 12 | A run with no operator cannot erase memory | Built; the VM run is owed |
+| 13 | A proactive Feed | To spec |
+| 14 | Goals, offers, one library | To spec with 13 |
+| 15 | Attese: mail still unanswered | Built and live; closes with CI green |
+
+## Drafts waiting for the operator
+
+- [MCP result trust](specs/2026-10-31-mcp-result-trust-design.md): proposed, decided after its step 0.
+- [Mobile client](specs/2026-11-02-mobile-client-design.md): the way in is still to be ruled on. Phone
+  notifications may cover part of the need.
+- [Ingest conversion with the Craft apps](specs/2026-10-24-ingest-craft-conversion-design.md): `.ppt`
+  and `.odp` undecided.
+- [Splitting `cmd/aura`](specs/2026-10-31-cmd-aura-composition-split-design.md): proposed.
+- [Documents and graph on ArcadeDB](specs/2026-12-04-documents-and-graph-on-arcadedb-design.md): not
+  approved.
+
+## Parked
+
+- [CMMS module](specs/2026-12-07-cmms-module-design.md).
+- [k3s](specs/2026-12-03-self-healing-stack-and-k3s-design.md): parked on 2026-12-03. The Compose half
+  is done.
+- **WhatsApp on GOWA.** Waits for the upstream answer on read-only tools (GOWA issue #1090).
+
+## Closed plans
+
+On 2026-12-23, 127 completed plans and 11 superseded ones were deleted. Dated files and a few code
+comments still name them; git keeps every one:
+
+```bash
+git log --diff-filter=D --format=%h -1 -- docs/superpowers/plans/<name>.md   # the deleting commit
+git show <that commit>^:docs/superpowers/plans/<name>.md                     # the plan
+```
+
+[scheduled-delivery-defaults-and-messages](plans/2026-11-05-scheduled-delivery-defaults-and-messages.md)
+is complete and stays: `internal/agent`, `internal/askuser`, `internal/channels/telegram`,
+`internal/gateway` and `internal/runner` cite its decisions by number.
