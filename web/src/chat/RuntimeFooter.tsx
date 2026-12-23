@@ -1,11 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useConversation } from '../conversations/useConversations';
 import { ContextBudgetGauge } from './ContextBudgetGauge';
 import {
   cacheHitPercent,
-  contextPercent,
   DEFAULT_CONTEXT_WINDOW,
   formatCost,
   formatTokens,
@@ -14,7 +12,6 @@ import {
 } from './footerMetrics';
 import type { RunUsageEvent } from './runUsage';
 import { useRunSessionUsage, type RunSessionBaselineEvent } from './runSessionUsage';
-import { Button } from '@/components/ui/button';
 
 export interface RuntimeFooterProps {
   readonly usageState: RunUsageEvent;
@@ -40,7 +37,6 @@ export function RuntimeFooter({
 }: RuntimeFooterProps) {
   const { t } = useTranslation();
   const { data: conv } = useConversation(conversationId);
-  const [expanded, setExpanded] = useState(false);
   const detailId = `footer-telemetry-detail-${useId()}`;
   const turn = usageState.usage ?? null;
   const seed = seedSession(conv);
@@ -105,7 +101,6 @@ export function RuntimeFooter({
   // under the currently configured window, whatever model the chat was started with.
   const usedTokens = turn?.contextTokens ?? conv?.LastInputTokens ?? 0;
   const window = windowTokens ?? DEFAULT_CONTEXT_WINDOW;
-  const ctxPct = contextPercent(usedTokens, window);
 
   return (
     <footer
@@ -113,61 +108,33 @@ export function RuntimeFooter({
       className="shell-runtime-footer bg-surface px-3 py-2 sm:px-4"
     >
       <div
+        id={detailId}
         data-testid="footer-visible-metrics"
         className="flex flex-wrap items-center gap-x-6 gap-y-2"
       >
-        <Button
-          type="button"
-          variant="ghost"
-          aria-label={t(expanded ? 'footer.hideDetails' : 'footer.showDetails')}
-          aria-expanded={expanded}
-          aria-controls={detailId}
-          onClick={() => {
-            setExpanded((value) => !value);
-          }}
-          className="h-auto min-h-[44px] gap-3 px-0 py-2 font-mono text-xs text-text-muted hover:bg-transparent sm:hidden"
-        >
-          <span className="text-text">
-            {t('footer.cost')} {liveCluster.sessionCost}
-          </span>
-          <span className="text-text-faint">
-            {t('footer.context')} {String(ctxPct)}%
-          </span>
-          <ChevronDown
-            aria-hidden="true"
-            data-testid="footer-disclosure-cue"
-            className={`size-4 transition-transform motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
-          />
-        </Button>
-
-        <div
-          id={detailId}
-          className={`${expanded ? 'flex' : 'hidden'} flex-wrap items-center gap-x-6 gap-y-2 sm:flex`}
-        >
-          <Metric
-            label={t('footer.tokens')}
-            value={liveCluster.tokens}
-            session={liveCluster.sessionTokens}
-            sessionLabel={sessionLabel}
-          />
-          <Metric
-            label={t('footer.cache')}
-            value={liveCluster.cache}
-            session={liveCluster.sessionCache}
-            sessionLabel={sessionLabel}
-          />
-          <Metric
-            label={t('footer.cost')}
-            value={liveCluster.cost}
-            session={liveCluster.sessionCost}
-            sessionLabel={sessionLabel}
-          />
-          <ContextBudgetGauge
-            usedTokens={usedTokens}
-            windowTokens={window}
-            conversationId={conversationId}
-          />
-        </div>
+        <Metric
+          label={t('footer.tokens')}
+          value={liveCluster.tokens}
+          session={liveCluster.sessionTokens}
+          sessionLabel={sessionLabel}
+        />
+        <Metric
+          label={t('footer.cache')}
+          value={liveCluster.cache}
+          session={liveCluster.sessionCache}
+          sessionLabel={sessionLabel}
+        />
+        <Metric
+          label={t('footer.cost')}
+          value={liveCluster.cost}
+          session={liveCluster.sessionCost}
+          sessionLabel={sessionLabel}
+        />
+        <ContextBudgetGauge
+          usedTokens={usedTokens}
+          windowTokens={window}
+          conversationId={conversationId}
+        />
       </div>
       <div
         data-testid="footer-settled-status"

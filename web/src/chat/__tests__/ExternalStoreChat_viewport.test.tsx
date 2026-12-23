@@ -151,7 +151,6 @@ describe('ThreadViewport', () => {
     expect(pinning()).toEqual(DEFAULT);
   });
 
-  // The card sits 280 below the view: placed, the thread is scrolled there.
   it('offers no way to the end over a waiting card', () => {
     const { rerender } = render(viewport(undefined, { leadCard: 'token' }));
     expect(screen.queryByRole('button', { name: 'jump to end' })).toBeNull();
@@ -160,6 +159,7 @@ describe('ThreadViewport', () => {
     expect(screen.getByRole('button', { name: 'jump to end' })).toBeDefined();
   });
 
+  // The card sits 280 below the view: placed, the thread is scrolled there.
   it('leaves a search hit alone, and shows the waiting card once the hit is gone', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,

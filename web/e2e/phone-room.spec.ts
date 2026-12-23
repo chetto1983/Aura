@@ -195,32 +195,30 @@ test.describe('on a phone', () => {
   }
 
   // The thread hangs from the header's lower edge, so a header that came back at once would push a
-  // card's buttons out from under the finger. Reduced motion is checked apart: it rewrites every
-  // transition's duration (motion.css).
-  for (const reducedMotion of ['reduce', 'no-preference'] as const) {
-    test(`answers a waiting card on the first tap (${reducedMotion})`, async ({ page }) => {
-      const sent = await openThread(page, [question]);
-      await page.emulateMedia({ reducedMotion });
-      await page.setViewportSize(KEYBOARD_OPEN);
-      const card = page.locator(`[data-approval-token="${QUESTION_TOKEN}"]`);
-      const answer = card.getByRole('button', { name: 'Answer' });
-      await expect(card.getByRole('button', { name: 'Decline' })).toBeEnabled();
-      const field = card.getByPlaceholder('Type your answer');
-      await field.click();
-      await field.fill('Go ahead.');
-      await expect(header(page)).toBeVisible({ visible: !coarse });
+  // card's buttons out from under the finger. Without reduced motion, which rewrites every
+  // transition's duration (motion.css) and so defers even a header with no delay of its own.
+  test('answers a waiting card on the first tap', async ({ page }) => {
+    const sent = await openThread(page, [question]);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize(KEYBOARD_OPEN);
+    const card = page.locator(`[data-approval-token="${QUESTION_TOKEN}"]`);
+    const answer = card.getByRole('button', { name: 'Answer' });
+    await expect(card.getByRole('button', { name: 'Decline' })).toBeEnabled();
+    const field = card.getByPlaceholder('Type your answer');
+    await field.click();
+    await field.fill('Go ahead.');
+    await expect(header(page)).toBeVisible({ visible: !coarse });
 
-      await answer.evaluate((button) => {
-        const view = button.closest('[data-thread-viewport]');
-        if (view === null) return;
-        const over = button.getBoundingClientRect().bottom - view.getBoundingClientRect().bottom;
-        if (over > 0) view.scrollTop += over;
-      });
-      expect(await inThread(answer)).toBe(true);
-      await tapInPlace(page, answer);
-      await expect.poll(() => sent.answers.length).toBe(1);
+    await answer.evaluate((button) => {
+      const view = button.closest('[data-thread-viewport]');
+      if (view === null) return;
+      const over = button.getBoundingClientRect().bottom - view.getBoundingClientRect().bottom;
+      if (over > 0) view.scrollTop += over;
     });
-  }
+    expect(await inThread(answer)).toBe(true);
+    await tapInPlace(page, answer);
+    await expect.poll(() => sent.answers.length).toBe(1);
+  });
 
   test('jumps to the last message from further up', async ({ page }) => {
     await openThread(page);
@@ -255,14 +253,21 @@ test.describe('on a phone', () => {
 test.describe('on a short desktop window with a mouse', () => {
   test.use({ viewport: { width: 1280, height: 471 }, hasTouch: false, isMobile: false });
 
+  let coarse = false;
+  test.beforeEach(async ({ page, browserName }) => {
+    coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+    // So the mouse's case cannot turn into a touch one unnoticed.
+    if (browserName === 'chromium') expect(coarse).toBe(false);
+  });
+
   test('hides nothing and keeps its own field size', async ({ page }) => {
     await openThread(page);
     await composer(page).click();
-    await expect(header(page)).toBeVisible();
-    await expect(page.getByRole('contentinfo')).toBeVisible();
+    await expect(header(page)).toBeVisible({ visible: !coarse });
+    await expect(page.getByRole('contentinfo')).toBeVisible({ visible: !coarse });
     await expect(page.locator('[data-chat-workspace-controls]')).toBeVisible();
     // The root's 15.5 px: atmosphere.css has every field inherit it.
-    expect(await fontSizeOf(composer(page))).toBe('15.5px');
+    expect(await fontSizeOf(composer(page))).toBe(coarse ? '16px' : '15.5px');
 
     await thread(page).evaluate((el) => {
       el.scrollTop = 0;

@@ -1,4 +1,6 @@
-.aura-shell {
+/* The boot skeleton measures like the shell, so what a phone never shows does not flash on it. */
+.aura-shell,
+.aura-shell-skeleton {
   container: aura-shell / inline-size;
 }
 

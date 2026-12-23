@@ -140,8 +140,8 @@ function RuntimeWorkspaceSkeleton() {
 
 function BottomDockSkeleton() {
   return (
-    <div className="grid border-t border-border bg-surface">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-3 py-2 sm:px-4">
+    <div className="shell-bottom-dock grid border-t border-border bg-surface">
+      <div className="shell-runtime-footer flex flex-wrap items-center gap-x-6 gap-y-2 px-3 py-2 sm:px-4">
         <SkeletonText size="xs" widths="3rem" />
         <SkeletonText size="xs" widths="4rem" />
         <SkeletonText size="xs" widths="3.25rem" />
@@ -154,7 +154,7 @@ function BottomDockSkeleton() {
 export function AppShellSkeleton({ label = 'Loading cockpit...' }: AnnouncedSkeletonProps) {
   return (
     <SkeletonPage
-      className="relative grid h-[100dvh] min-h-0 overflow-hidden bg-bg text-text [grid-template-rows:auto_minmax(0,1fr)_auto]"
+      className="aura-shell-skeleton relative grid h-[100dvh] min-h-0 overflow-hidden bg-bg text-text [grid-template-rows:auto_minmax(0,1fr)_auto]"
       label={label}
     >
       <ShellHeaderSkeleton />

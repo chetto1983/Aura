@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
 import { RuntimeFooter } from '../RuntimeFooter';
@@ -355,8 +355,6 @@ describe('RuntimeFooter (CHAT-04 / D-10/D-12)', () => {
       expect(announcer.textContent).toMatch(/\$0\.0012/);
     });
     const settledText = announcer.textContent;
-    fireEvent.click(screen.getByRole('button', { name: 'Show telemetry details' }));
-    expect(announcer.textContent).toBe(settledText);
     rerender(
       <RuntimeFooter
         conversationId="c-1"
@@ -429,49 +427,5 @@ describe('RuntimeFooter (CHAT-04 / D-10/D-12)', () => {
     await waitFor(() => {
       expect(announcer.textContent).not.toBe(secondAnnouncement);
     });
-  });
-
-  // AC-7: below sm the footer exposes a tap-to-expand disclosure with a compact
-  // summary; the full telemetry stays present for desktop.
-  it('renders a mobile disclosure control to expand the full telemetry', () => {
-    const usage: TurnUsage = {
-      promptTokens: 120,
-      contextTokens: 120,
-      completionTokens: 80,
-      cacheHitTokens: 60,
-      costUsd: 0.0012,
-    };
-    renderFooter({ usage });
-    const toggle = screen.getByRole('button', { name: 'Show telemetry details' });
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(toggle.className).toMatch(/sm:hidden/);
-    expect(toggle.className).toMatch(/min-h-\[44px\]/);
-    expect(toggle.textContent).toMatch(/Cost/);
-    expect(toggle.textContent).toMatch(/Context/);
-    expect(screen.getByTestId('footer-disclosure-cue')).toBeTruthy();
-    const detail = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
-    expect(detail?.className).toMatch(/hidden/);
-    expect(detail?.className).toMatch(/sm:flex/);
-    expect(screen.getByRole('progressbar').closest(`#${detail?.id ?? ''}`)).toBe(detail);
-  });
-
-  it('expands the mobile disclosure on click (aria-expanded toggles true)', () => {
-    const usage: TurnUsage = {
-      promptTokens: 120,
-      contextTokens: 120,
-      completionTokens: 80,
-      cacheHitTokens: 60,
-      costUsd: 0.0012,
-    };
-    renderFooter({ usage });
-    const toggle = screen.getByRole('button', { name: 'Show telemetry details' });
-    const announcement = screen.getByTestId('footer-settled-status').textContent;
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Hide telemetry details' })).toBe(toggle);
-    expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')?.className).toMatch(
-      /flex/,
-    );
-    expect(screen.getByTestId('footer-settled-status').textContent).toBe(announcement);
   });
 });

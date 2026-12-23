@@ -26,7 +26,11 @@ describe('responsive shell containers', () => {
 
   it('brings the header back a moment after a field is left, so a tap still lands', () => {
     expect(css).toContain('max-height 0s 0.3s');
-    expect(css).toContain("input:focus:not(\n          [type='checkbox']");
+    expect(css).toMatch(/input:focus:not\(\s*\[type='checkbox'\]/);
+  });
+
+  it('measures the boot skeleton as it measures the shell', () => {
+    expect(css).toMatch(/\.aura-shell,\s*\.aura-shell-skeleton\s*\{\s*container: aura-shell/);
   });
 
   it('keeps a field at 16px on a touch screen, against any class', () => {

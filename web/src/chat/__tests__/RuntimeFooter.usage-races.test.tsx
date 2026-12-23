@@ -270,12 +270,7 @@ describe('RuntimeFooter run/session ownership', () => {
       </QueryClientProvider>,
     );
 
-    const toggles = screen.getAllByRole('button', { name: 'Show telemetry details' });
-    const controls = toggles.map((toggle) => toggle.getAttribute('aria-controls'));
-    expect(new Set(controls).size).toBe(2);
-    for (const id of controls) {
-      expect(id).not.toBeNull();
-      expect(document.getElementById(id ?? '')).not.toBeNull();
-    }
+    const ids = screen.getAllByTestId('footer-visible-metrics').map((detail) => detail.id);
+    expect(new Set(ids).size).toBe(2);
   });
 });
