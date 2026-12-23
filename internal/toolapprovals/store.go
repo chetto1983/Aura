@@ -93,6 +93,9 @@ type Record struct {
 	Status            Status
 	Scope, OperatorID string
 	DecidedAt         time.Time
+	// OperatorEdits is what the operator changed before accepting (EditTx), in MessageFields' order.
+	// ExecuteArgs already holds it.
+	OperatorEdits []approvaltext.FieldValue
 }
 
 // Decision answers a pending record. To is accepted, declined, expired, not_run or cancelled.
@@ -184,10 +187,11 @@ func (s *Store) Decided(ctx context.Context, ownerID, conversationID string, ass
 	})
 }
 
-// Call is one parked call of a conversation and where it stands.
+// Call is one parked call of a conversation, where it stands and what the operator edited in it.
 type Call struct {
 	CallKey
 	Status Status
+	Edits  []approvaltext.FieldValue
 }
 
 // Open reports a call whose result is still to come: pending, accepted or running.
@@ -206,7 +210,10 @@ func (s *Store) Calls(ctx context.Context, ownerID, conversationID string) ([]Ca
 	err = db.WithIdentityTx(ctx, s.pool, ownerID, func(q *sqlc.Queries) error {
 		rows, err := q.ListToolApprovalCalls(ctx, sqlc.ListToolApprovalCallsParams{IdentityID: owner, ConversationID: conv})
 		for _, row := range rows {
-			calls = append(calls, Call{AssistantSeq: int(row.AssistantSeq), ToolCallID: row.ToolCallID, Status: Status(row.Status)})
+			calls = append(calls, Call{
+				AssistantSeq: int(row.AssistantSeq), ToolCallID: row.ToolCallID, Status: Status(row.Status),
+				Edits: operatorEdits(row.MessageFields, row.OperatorEdits),
+			})
 		}
 		return err
 	})
@@ -241,14 +248,15 @@ func (s *Store) Running(ctx context.Context, ownerID string) ([]Record, error) {
 // Decided is a decided card as the Activity panel shows it: no raw arguments, no fingerprint.
 // Scope is set only on a card that was accepted. Details is the arguments the card showed, masked
 // as it masked them, "" when its pause is gone or it was not a gateway card; OmittedChars and
-// OmittedArgs count what the card's limit cut from them. Failed is a done call whose tool returned
-// an error.
+// OmittedArgs count what the card's limit cut from them. Edits is what the operator changed before
+// accepting. Failed is a done call whose tool returned an error.
 type Decided struct {
 	ID, ConversationID, ToolName, Brief, Scope, Title, Recipients, Details string
 	OmittedChars, OmittedArgs                                              int
 	Status                                                                 Status
 	DecidedAt                                                              time.Time
 	Failed                                                                 bool
+	Edits                                                                  []approvaltext.FieldValue
 }
 
 // DecidedBetween returns the owner's cards decided in [from, to), oldest decision first.
@@ -274,6 +282,7 @@ func (s *Store) DecidedBetween(ctx context.Context, ownerID string, from, to tim
 				Brief: row.Brief, Scope: row.ApprovalScope.String, Title: row.Title, Recipients: row.Recipients,
 				Details: args.Text, OmittedChars: args.OmittedChars, OmittedArgs: args.OmittedArgs,
 				Status: Status(row.Status), DecidedAt: row.DecidedAt.Time, Failed: row.Failed,
+				Edits: operatorEdits(row.MessageFields, row.OperatorEdits),
 			})
 		}
 		return nil
@@ -474,5 +483,6 @@ func recordFromRow(row sqlc.AuraToolApprovals) Record {
 		Title: row.Title, Recipients: row.Recipients, MessageFields: row.MessageFields,
 		Status: Status(row.Status), Scope: row.ApprovalScope.String,
 		OperatorID: row.OperatorID.String(), DecidedAt: row.DecidedAt.Time,
+		OperatorEdits: operatorEdits(row.MessageFields, row.OperatorEdits),
 	}
 }

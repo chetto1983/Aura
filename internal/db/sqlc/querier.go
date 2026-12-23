@@ -252,6 +252,10 @@ type Querier interface {
 	// LOCKED would release the instant the SELECT returns (inert, L5). The advisory lock
 	// is what makes each due task a singleton across concurrent workers.
 	DueTasks(ctx context.Context, limit int32) ([]AuraSchedulerTasks, error)
+	// What the operator corrected in a message they accept, written in the transaction that has just
+	// accepted it: the record then holds what went out. The row comes back as jsonb stored it, for the
+	// caller to check against the fingerprint.
+	EditToolApproval(ctx context.Context, arg EditToolApprovalParams) (AuraToolApprovals, error)
 	// Creates the identity's board on first use and returns it either way. The no-op update makes
 	// RETURNING yield the existing row on conflict.
 	EnsureBoard(ctx context.Context, arg EnsureBoardParams) (AuraBoards, error)
@@ -351,6 +355,9 @@ type Querier interface {
 	// token owned by another identity) is the caller's 404/403 signal. Run through
 	// db.WithIdentityTx so the RLS owner policy backstops a forgotten filter.
 	GetPausedStateByTokenForIdentity(ctx context.Context, arg GetPausedStateByTokenForIdentityParams) (AuraPausedStates, error)
+	// The message behind a waiting card, for the editor of its text. RLS scopes the table too; the
+	// identity filter is the explicit predicate on top.
+	GetPendingMessage(ctx context.Context, arg GetPendingMessageParams) (GetPendingMessageRow, error)
 	GetPushKeys(ctx context.Context) (GetPushKeysRow, error)
 	GetRetentionOperationByToken(ctx context.Context, token string) (AuraRetentionOperations, error)
 	GetRun(ctx context.Context, id pgtype.UUID) (AuraAgentJobRuns, error)
@@ -670,7 +677,7 @@ type Querier interface {
 	ListTaskConsent(ctx context.Context, taskID pgtype.UUID) ([]ListTaskConsentRow, error)
 	ListTelegramAccountsByIdentity(ctx context.Context, identityID pgtype.UUID) ([]AuraTelegramAccounts, error)
 	// Every parked call of the conversation with its state, keyed by its turn (D20): the snapshot
-	// marks the open ones as waiting and every one as parked.
+	// marks the open ones as waiting and every one as parked, and shows what the operator edited.
 	ListToolApprovalCalls(ctx context.Context, arg ListToolApprovalCallsParams) ([]ListToolApprovalCallsRow, error)
 	// The words a pending card's history row will read, for Da decidere: by pause token, the token of
 	// its approvals item. RLS scopes the table too; the identity filter is the explicit predicate on top.
@@ -942,6 +949,9 @@ type Querier interface {
 	RevokeGatewayApprovalGrant(ctx context.Context, arg RevokeGatewayApprovalGrantParams) (int64, error)
 	RevokeResourceFromIdentity(ctx context.Context, arg RevokeResourceFromIdentityParams) (int64, error)
 	RevokeResourcePublic(ctx context.Context, arg RevokeResourcePublicParams) (int64, error)
+	// The card of a waiting pause once its operator edited the message, and the question that repeats
+	// it, in the transaction that then resumes the pause. The rest of the context stays.
+	RewritePausedStateCard(ctx context.Context, arg RewritePausedStateCardParams) (int64, error)
 	// Advance an active task's next fire to now so the next tick claims it. Returns rows
 	// affected so the caller distinguishes a hit from a non-active (pending/cancelled) task.
 	RunTaskNowRow(ctx context.Context, id pgtype.UUID) (int64, error)

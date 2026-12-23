@@ -554,3 +554,27 @@ func (q *Queries) MarkPausedStateResumedFenced(ctx context.Context, arg MarkPaus
 	}
 	return result.RowsAffected(), nil
 }
+
+const rewritePausedStateCard = `-- name: RewritePausedStateCard :execrows
+UPDATE aura.paused_states
+SET question = $1,
+    resume_context = jsonb_set(resume_context, '{approval_presentation}', $2::jsonb, false)
+WHERE token = $3
+  AND resumed_at IS NULL
+`
+
+type RewritePausedStateCardParams struct {
+	Question     string      `json:"question"`
+	Presentation []byte      `json:"presentation"`
+	Token        pgtype.UUID `json:"token"`
+}
+
+// The card of a waiting pause once its operator edited the message, and the question that repeats
+// it, in the transaction that then resumes the pause. The rest of the context stays.
+func (q *Queries) RewritePausedStateCard(ctx context.Context, arg RewritePausedStateCardParams) (int64, error) {
+	result, err := q.db.Exec(ctx, rewritePausedStateCard, arg.Question, arg.Presentation, arg.Token)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

@@ -19,6 +19,28 @@ WHERE pause_token = @pause_token
   AND status = 'pending'
 RETURNING *;
 
+-- name: EditToolApproval :one
+-- What the operator corrected in a message they accept, written in the transaction that has just
+-- accepted it: the record then holds what went out. The row comes back as jsonb stored it, for the
+-- caller to check against the fingerprint.
+UPDATE aura.tool_approvals
+SET execute_args = @execute_args,
+    execute_fingerprint = @execute_fingerprint,
+    operator_edits = @operator_edits,
+    brief = @brief
+WHERE id = @id
+  AND status = 'accepted'
+RETURNING *;
+
+-- name: GetPendingMessage :one
+-- The message behind a waiting card, for the editor of its text. RLS scopes the table too; the
+-- identity filter is the explicit predicate on top.
+SELECT message_fields, execute_args FROM aura.tool_approvals
+WHERE identity_id = @identity_id
+  AND pause_token = @pause_token
+  AND status = 'pending'
+  AND message_fields IS NOT NULL;
+
 -- name: TransitionToolApproval :execrows
 -- A compare-and-set move; the Go side admits only the pairs of the state table. failed is set by
 -- the same move that ends a call, so the outcome lands with the state or not at all.
@@ -40,8 +62,8 @@ ORDER BY assistant_seq, call_index;
 
 -- name: ListToolApprovalCalls :many
 -- Every parked call of the conversation with its state, keyed by its turn (D20): the snapshot
--- marks the open ones as waiting and every one as parked.
-SELECT assistant_seq, tool_call_id, status FROM aura.tool_approvals
+-- marks the open ones as waiting and every one as parked, and shows what the operator edited.
+SELECT assistant_seq, tool_call_id, status, message_fields, operator_edits FROM aura.tool_approvals
 WHERE identity_id = $1
   AND conversation_id = $2
 ORDER BY assistant_seq, call_index;
@@ -103,7 +125,7 @@ WHERE identity_id = @identity_id
 -- the operator (CleanupResumedOlderThan) leaves NULL and the panel falls back to the brief. RLS
 -- scopes both tables too; the identity filters are the explicit predicates on top.
 SELECT ta.id, ta.conversation_id, ta.tool_name, ta.brief, ta.status, ta.approval_scope, ta.decided_at,
-       ta.title, ta.recipients, ta.failed, ps.resume_context
+       ta.title, ta.recipients, ta.failed, ta.message_fields, ta.operator_edits, ps.resume_context
 FROM aura.tool_approvals ta
 LEFT JOIN aura.paused_states ps
   ON ps.token = ta.pause_token

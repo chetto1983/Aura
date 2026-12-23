@@ -74,6 +74,97 @@ func (q *Queries) DecideToolApproval(ctx context.Context, arg DecideToolApproval
 	return i, err
 }
 
+const editToolApproval = `-- name: EditToolApproval :one
+UPDATE aura.tool_approvals
+SET execute_args = $1,
+    execute_fingerprint = $2,
+    operator_edits = $3,
+    brief = $4
+WHERE id = $5
+  AND status = 'accepted'
+RETURNING id, identity_id, conversation_id, pause_token, assistant_seq, call_index, tool_call_id, tool_name, source, execute_args, execute_fingerprint, review_binding, ran_note, brief, grant_tool, grant_action, status, approval_scope, operator_id, created_at, decided_at, started_at, finished_at, title, recipients, failed, message_fields, operator_edits
+`
+
+type EditToolApprovalParams struct {
+	ExecuteArgs        []byte      `json:"execute_args"`
+	ExecuteFingerprint string      `json:"execute_fingerprint"`
+	OperatorEdits      []byte      `json:"operator_edits"`
+	Brief              string      `json:"brief"`
+	ID                 pgtype.UUID `json:"id"`
+}
+
+// What the operator corrected in a message they accept, written in the transaction that has just
+// accepted it: the record then holds what went out. The row comes back as jsonb stored it, for the
+// caller to check against the fingerprint.
+func (q *Queries) EditToolApproval(ctx context.Context, arg EditToolApprovalParams) (AuraToolApprovals, error) {
+	row := q.db.QueryRow(ctx, editToolApproval,
+		arg.ExecuteArgs,
+		arg.ExecuteFingerprint,
+		arg.OperatorEdits,
+		arg.Brief,
+		arg.ID,
+	)
+	var i AuraToolApprovals
+	err := row.Scan(
+		&i.ID,
+		&i.IdentityID,
+		&i.ConversationID,
+		&i.PauseToken,
+		&i.AssistantSeq,
+		&i.CallIndex,
+		&i.ToolCallID,
+		&i.ToolName,
+		&i.Source,
+		&i.ExecuteArgs,
+		&i.ExecuteFingerprint,
+		&i.ReviewBinding,
+		&i.RanNote,
+		&i.Brief,
+		&i.GrantTool,
+		&i.GrantAction,
+		&i.Status,
+		&i.ApprovalScope,
+		&i.OperatorID,
+		&i.CreatedAt,
+		&i.DecidedAt,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.Title,
+		&i.Recipients,
+		&i.Failed,
+		&i.MessageFields,
+		&i.OperatorEdits,
+	)
+	return i, err
+}
+
+const getPendingMessage = `-- name: GetPendingMessage :one
+SELECT message_fields, execute_args FROM aura.tool_approvals
+WHERE identity_id = $1
+  AND pause_token = $2
+  AND status = 'pending'
+  AND message_fields IS NOT NULL
+`
+
+type GetPendingMessageParams struct {
+	IdentityID pgtype.UUID `json:"identity_id"`
+	PauseToken pgtype.UUID `json:"pause_token"`
+}
+
+type GetPendingMessageRow struct {
+	MessageFields []string `json:"message_fields"`
+	ExecuteArgs   []byte   `json:"execute_args"`
+}
+
+// The message behind a waiting card, for the editor of its text. RLS scopes the table too; the
+// identity filter is the explicit predicate on top.
+func (q *Queries) GetPendingMessage(ctx context.Context, arg GetPendingMessageParams) (GetPendingMessageRow, error) {
+	row := q.db.QueryRow(ctx, getPendingMessage, arg.IdentityID, arg.PauseToken)
+	var i GetPendingMessageRow
+	err := row.Scan(&i.MessageFields, &i.ExecuteArgs)
+	return i, err
+}
+
 const hasToolResultAfterSeq = `-- name: HasToolResultAfterSeq :one
 SELECT EXISTS (
     SELECT 1 FROM aura.conversation_turns
@@ -152,7 +243,7 @@ func (q *Queries) InsertToolApproval(ctx context.Context, arg InsertToolApproval
 
 const listDecidedToolApprovals = `-- name: ListDecidedToolApprovals :many
 SELECT ta.id, ta.conversation_id, ta.tool_name, ta.brief, ta.status, ta.approval_scope, ta.decided_at,
-       ta.title, ta.recipients, ta.failed, ps.resume_context
+       ta.title, ta.recipients, ta.failed, ta.message_fields, ta.operator_edits, ps.resume_context
 FROM aura.tool_approvals ta
 LEFT JOIN aura.paused_states ps
   ON ps.token = ta.pause_token
@@ -180,6 +271,8 @@ type ListDecidedToolApprovalsRow struct {
 	Title          string             `json:"title"`
 	Recipients     string             `json:"recipients"`
 	Failed         bool               `json:"failed"`
+	MessageFields  []string           `json:"message_fields"`
+	OperatorEdits  []byte             `json:"operator_edits"`
 	ResumeContext  []byte             `json:"resume_context"`
 }
 
@@ -208,6 +301,8 @@ func (q *Queries) ListDecidedToolApprovals(ctx context.Context, arg ListDecidedT
 			&i.Title,
 			&i.Recipients,
 			&i.Failed,
+			&i.MessageFields,
+			&i.OperatorEdits,
 			&i.ResumeContext,
 		); err != nil {
 			return nil, err
@@ -401,7 +496,7 @@ func (q *Queries) ListStaleAcceptedToolApprovals(ctx context.Context, arg ListSt
 }
 
 const listToolApprovalCalls = `-- name: ListToolApprovalCalls :many
-SELECT assistant_seq, tool_call_id, status FROM aura.tool_approvals
+SELECT assistant_seq, tool_call_id, status, message_fields, operator_edits FROM aura.tool_approvals
 WHERE identity_id = $1
   AND conversation_id = $2
 ORDER BY assistant_seq, call_index
@@ -413,13 +508,15 @@ type ListToolApprovalCallsParams struct {
 }
 
 type ListToolApprovalCallsRow struct {
-	AssistantSeq int32  `json:"assistant_seq"`
-	ToolCallID   string `json:"tool_call_id"`
-	Status       string `json:"status"`
+	AssistantSeq  int32    `json:"assistant_seq"`
+	ToolCallID    string   `json:"tool_call_id"`
+	Status        string   `json:"status"`
+	MessageFields []string `json:"message_fields"`
+	OperatorEdits []byte   `json:"operator_edits"`
 }
 
 // Every parked call of the conversation with its state, keyed by its turn (D20): the snapshot
-// marks the open ones as waiting and every one as parked.
+// marks the open ones as waiting and every one as parked, and shows what the operator edited.
 func (q *Queries) ListToolApprovalCalls(ctx context.Context, arg ListToolApprovalCallsParams) ([]ListToolApprovalCallsRow, error) {
 	rows, err := q.db.Query(ctx, listToolApprovalCalls, arg.IdentityID, arg.ConversationID)
 	if err != nil {
@@ -429,7 +526,13 @@ func (q *Queries) ListToolApprovalCalls(ctx context.Context, arg ListToolApprova
 	items := []ListToolApprovalCallsRow{}
 	for rows.Next() {
 		var i ListToolApprovalCallsRow
-		if err := rows.Scan(&i.AssistantSeq, &i.ToolCallID, &i.Status); err != nil {
+		if err := rows.Scan(
+			&i.AssistantSeq,
+			&i.ToolCallID,
+			&i.Status,
+			&i.MessageFields,
+			&i.OperatorEdits,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

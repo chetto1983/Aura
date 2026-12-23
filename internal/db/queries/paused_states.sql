@@ -89,6 +89,15 @@ WHERE token = $1
   AND resumed_at IS NULL
   AND (pending_action_id IS NULL OR pending_action_id = sqlc.narg(expect_action_id));
 
+-- name: RewritePausedStateCard :execrows
+-- The card of a waiting pause once its operator edited the message, and the question that repeats
+-- it, in the transaction that then resumes the pause. The rest of the context stays.
+UPDATE aura.paused_states
+SET question = @question,
+    resume_context = jsonb_set(resume_context, '{approval_presentation}', @presentation::jsonb, false)
+WHERE token = @token
+  AND resumed_at IS NULL;
+
 -- name: AutoResolvePendingForConversation :exec
 UPDATE aura.paused_states
 SET resumed_at = now(),
