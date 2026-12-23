@@ -380,6 +380,56 @@ test.describe('embedded operator shell', () => {
     await shows('posta');
   });
 
+  // Chrome gives Back to a focused frame's document, which has no close watcher. The frame here is
+  // put into the open layer by the test; the address bar and history are the browser's own.
+  test('Back from inside a frame closes the layer and keeps the page', async ({
+    page,
+    isMobile,
+  }) => {
+    await installShellUiRoutes(page);
+    await gotoAuthenticated(page, '/');
+    const shell = page.locator('.aura-shell');
+    const openNavigation = page.getByRole('button', { name: 'Open navigation' }).first();
+    const drawer = page.getByRole('dialog', { name: 'Aura' });
+
+    // A previous entry to go back to: the chat, then the graph.
+    await expect(shell).toHaveAttribute('data-surface', 'chat', { timeout: 15000 });
+    if (isMobile) {
+      await openNavigation.click();
+      await drawer.getByRole('button', { name: 'Graph', exact: true }).click();
+    } else {
+      await page.getByRole('button', { name: 'Graph', exact: true }).first().click();
+    }
+    await expect(shell).toHaveAttribute('data-surface', 'graph');
+    const address = page.url();
+
+    if (isMobile) await openNavigation.click();
+    else await page.getByRole('button', { name: 'Sign out' }).click();
+    const layer = isMobile ? drawer : page.getByRole('dialog', { name: 'Sign out of Aura?' });
+    await expect(layer).toBeVisible();
+    await layer.evaluate((node) => {
+      const frame = document.createElement('iframe');
+      frame.title = 'inside';
+      frame.srcdoc = '<button style="width:100%;height:100%">inside</button>';
+      node.prepend(frame);
+    });
+    await page.frameLocator('iframe[title="inside"]').getByRole('button').click();
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('IFRAME');
+
+    await page.evaluate(() => {
+      history.back();
+    });
+    await expect(layer).toHaveCount(0);
+    await expect(shell).toHaveAttribute('data-surface', 'graph');
+    expect(page.url()).toBe(address);
+
+    // The router saw nothing of the refused traverse: the next Back is the page before.
+    await page.evaluate(() => {
+      history.back();
+    });
+    await expect(shell).toHaveAttribute('data-surface', 'chat');
+  });
+
   test('conversation menu floats above panes and navigation is chat-only', async ({
     page,
   }, testInfo) => {

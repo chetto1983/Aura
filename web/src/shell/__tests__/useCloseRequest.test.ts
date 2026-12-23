@@ -98,3 +98,110 @@ describe('useCloseRequest', () => {
     replace.mockRestore();
   });
 });
+
+// Chrome 159, measured: with the focus in a frame, Back reaches no watcher and the page changes.
+describe('useCloseRequest — Back with the focus in a frame', () => {
+  let navigation: EventTarget;
+  let frame: HTMLIFrameElement;
+
+  beforeEach(() => {
+    navigation = new EventTarget();
+    vi.stubGlobal('navigation', navigation);
+    frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    frame.focus();
+  });
+
+  afterEach(() => {
+    frame.remove();
+  });
+
+  function traverse(over: { navigationType?: string; cancelable?: boolean } = {}) {
+    const event = new Event('navigate', { cancelable: over.cancelable ?? true });
+    Object.assign(event, { navigationType: over.navigationType ?? 'traverse' });
+    act(() => {
+      navigation.dispatchEvent(event);
+    });
+    return event;
+  }
+
+  it('keeps the page and closes the top layer only, once', () => {
+    expect(document.activeElement).toBe(frame);
+    const below = vi.fn();
+    const above = vi.fn();
+    mount(true, below);
+    mount(true, above);
+    expect(traverse().defaultPrevented).toBe(true);
+    expect(above).toHaveBeenCalledTimes(1);
+    expect(below).not.toHaveBeenCalled();
+  });
+
+  it('asks again on the next Back when the layer stays open', () => {
+    const onClose = vi.fn();
+    mount(true, onClose);
+    traverse();
+    traverse();
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  // A watcher is armed again after a close request; that must not reorder the layers.
+  it('keeps the layers in the order they opened after a declined close request', () => {
+    const below = vi.fn();
+    const above = vi.fn();
+    mount(true, below);
+    mount(true, above);
+    back();
+    traverse();
+    expect(above).toHaveBeenCalledTimes(2);
+    expect(below).not.toHaveBeenCalled();
+  });
+
+  it('returns to the layer below once the top one has closed', () => {
+    const below = vi.fn();
+    const above = vi.fn();
+    mount(true, below);
+    mount(true, above).rerender({ open: false, onClose: above });
+    traverse();
+    expect(below).toHaveBeenCalledTimes(1);
+    expect(above).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the focus is not in a frame', {}, false],
+    ['the traverse cannot be cancelled', { cancelable: false }, true],
+    ['the navigation is a push', { navigationType: 'push' }, true],
+    ['the navigation is a replace', { navigationType: 'replace' }, true],
+  ])('leaves it alone when %s', (_why, over, framed) => {
+    const onClose = vi.fn();
+    mount(true, onClose);
+    const outside = document.body.appendChild(document.createElement('button'));
+    if (!framed) outside.focus();
+    expect(traverse(over).defaultPrevented).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+    outside.remove();
+  });
+
+  it('listens only while a layer is open', () => {
+    const add = vi.spyOn(navigation, 'addEventListener');
+    const remove = vi.spyOn(navigation, 'removeEventListener');
+    const onClose = vi.fn();
+    const first = mount(true, onClose);
+    const second = mount(true, onClose);
+    expect(add).toHaveBeenCalledTimes(1);
+    first.unmount();
+    expect(remove).not.toHaveBeenCalled();
+    second.rerender({ open: false, onClose });
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(traverse().defaultPrevented).toBe(false);
+  });
+
+  // Where Back cannot reach a watcher at all, it stays the browser's.
+  it('does nothing without CloseWatcher', () => {
+    vi.unstubAllGlobals();
+    vi.stubGlobal('navigation', navigation);
+    const onClose = vi.fn();
+    mount(true, onClose);
+    expect(traverse().defaultPrevented).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
