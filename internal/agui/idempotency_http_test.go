@@ -334,7 +334,7 @@ func TestApprovalResolveForwardsOriginalOperationContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	op := idempotency.Operation{
-		Key:         idempotency.OperationKey{IdentityID: identityctx.LocalOperatorIdentity, Scope: idempotency.ScopeApproval, Key: "approval-key"},
+		Key:         idempotency.OperationKey{IdentityID: identityctx.LocalOperatorIdentity, Scope: idempotency.ScopeHTTPMutation, Key: "approval-key"},
 		Fingerprint: fingerprint,
 	}
 	ctx, err := idempotency.WithOperation(identityctx.WithIdentityID(r.Context(), identityctx.LocalOperatorIdentity), op)

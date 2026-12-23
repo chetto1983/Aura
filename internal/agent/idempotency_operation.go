@@ -60,7 +60,7 @@ func deriveToolOperationContext(ctx context.Context, spec tools.Spec, args json.
 	}
 	switch parent.Key.Scope {
 	case idempotency.ScopeHTTPMutation, idempotency.ScopeCLICommand,
-		idempotency.ScopeSchedulerRun, idempotency.ScopeApproval,
+		idempotency.ScopeSchedulerRun,
 		// ScopeSwarmDelegation is the root a background delegation claim loop
 		// mints (internal/swarm/delegation_queue.go) before calling runChild --
 		// the same "trusted root with no upstream ingress operation" shape as

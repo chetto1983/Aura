@@ -4,6 +4,7 @@ import (
 	"context"
 	"iter"
 	"slices"
+	"time"
 
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/conversations"
@@ -14,6 +15,8 @@ type turnInput struct {
 	visibleUserMsg *string
 	modelUserMsg   *string
 	branchLeaf     int
+	// writtenAt is when the person wrote visibleUserMsg, which may have waited for the turn before.
+	writtenAt time.Time
 }
 
 // titleSource is what the conversation is named after: the text the person typed this
@@ -30,7 +33,7 @@ func (in turnInput) titleSource() string {
 // TurnWithModelUserMessage persists visibleUserMsg as the human-facing user turn while
 // sending modelUserMsg to the LLM for the active round.
 func (r *Runner) TurnWithModelUserMessage(ctx context.Context, convID, visibleUserMsg, modelUserMsg string) iter.Seq2[*agent.Event, error] {
-	return r.runTurn(ctx, convID, turnInput{visibleUserMsg: &visibleUserMsg, modelUserMsg: &modelUserMsg})
+	return r.runTurn(ctx, convID, turnInput{visibleUserMsg: &visibleUserMsg, modelUserMsg: &modelUserMsg, writtenAt: time.Now()})
 }
 
 func currentRoundModelHistory(history []llm.Message, visibleUserMsg, modelUserMsg *string) []llm.Message {

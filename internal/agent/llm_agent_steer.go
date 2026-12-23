@@ -125,6 +125,7 @@ func (a *LlmAgent) drainSteer(ic InvocationContext, spanID [8]byte, round modelR
 		delivered = append(delivered, map[string]any{
 			"id":       m.ID,
 			"source":   m.Source,
+			"arrived":  m.Arrived,
 			"text":     m.Text,
 			"delivery": delivery,
 			"envelope": envelope,

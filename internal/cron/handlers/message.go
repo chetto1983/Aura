@@ -21,8 +21,7 @@ import (
 // messageMaxDuration bounds one send: a tool call and two short writes.
 const messageMaxDuration = 2 * time.Minute
 
-// staleDispatch is how long a send may be in flight before its outcome is called uncertain,
-// as Reconcile does for an immediate draft.
+// staleDispatch is how long a send may be in flight before its outcome is called uncertain.
 const staleDispatch = 30 * time.Minute
 
 // MessageDrafts is the drafts seam the handler needs; *messagedrafts.Store satisfies it.
@@ -133,8 +132,8 @@ func (h MessageHandler) settle(ctx context.Context, owner string, draft messaged
 	return fmt.Sprintf("Scheduled message to %s was already handled (%s); nothing was sent again.", recipient, draft.Status), nil
 }
 
-// trustedTool is the tool the draft was reviewed against, checked as the cockpit's resolve
-// checks it: still mounted under that name, from the same recipe.
+// trustedTool is the tool the draft was reviewed against: still mounted under that name, from
+// the same recipe.
 func (h MessageHandler) trustedTool(draft messagedrafts.Draft) (tools.Tool, bool) {
 	if h.Tools == nil {
 		return nil, false

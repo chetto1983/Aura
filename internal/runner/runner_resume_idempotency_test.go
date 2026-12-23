@@ -43,7 +43,7 @@ func TestSubmitAnswerCarriesTheOperationIntoTheResumeTransaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	op := idempotency.Operation{
-		Key:         idempotency.OperationKey{IdentityID: identityctx.LocalOperatorIdentity, Scope: idempotency.ScopeApproval, Key: "resume-key"},
+		Key:         idempotency.OperationKey{IdentityID: identityctx.LocalOperatorIdentity, Scope: idempotency.ScopeHTTPMutation, Key: "resume-key"},
 		Fingerprint: fingerprint,
 	}
 	ctx, err := idempotency.WithOperation(identityctx.WithIdentityID(context.Background(), identityctx.LocalOperatorIdentity), op)

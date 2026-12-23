@@ -110,8 +110,11 @@ func (g *Gateway) Decide(ctx context.Context, spec tools.Spec, rawArgs json.RawM
 		verdict.OperationClaimToken = operationVerdict.OperationClaimToken
 	}
 	if verdict.Replay != nil && MessageFields(spec, rawArgs) != nil {
-		// The earlier send's result would read as a second message that went out.
-		return g.refuseMessage(ctx, spec, rawArgs, key, RefusalSentAlready, sentAlreadyReason), nil
+		// The earlier send's result would read as a second message that went out. The claim this
+		// dispatch may hold goes with the refusal, for the caller to close.
+		refused := g.refuseMessage(ctx, spec, rawArgs, key, RefusalSentAlready, sentAlreadyReason)
+		refused.OperationDecision, refused.OperationClaimToken = verdict.OperationDecision, verdict.OperationClaimToken
+		return refused, nil
 	}
 	return verdict, nil
 }

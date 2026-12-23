@@ -268,11 +268,13 @@ func (g *Gateway) reserve(
 			Reason: "a prior dispatch of this tool call is still unaccounted for; it was not re-run",
 		}
 	}
-	if replay.Status == toolinvocations.StatusCanceled {
-		// It was stopped while it ran and may have acted: the same rule as an end nobody recorded.
+	if replay.Status == toolinvocations.StatusCanceled ||
+		replay.Status == toolinvocations.StatusError && MessageFields(spec, rawArgs) != nil {
+		// It was stopped while it ran and may have acted: the same rule as an end nobody recorded. A
+		// message's error may be a crash the reconciler closed, so it promises nothing either.
 		return Verdict{
 			Decision: Deny, Tier: tier,
-			Reason: "a prior dispatch of this tool call was stopped while it ran and may have acted; it was not re-run",
+			Reason: "a prior dispatch of this tool call was stopped or ended in an error, and may have acted; it was not re-run",
 		}
 	}
 	res := replayResult(replay)

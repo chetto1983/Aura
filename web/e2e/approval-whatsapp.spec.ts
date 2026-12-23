@@ -15,7 +15,7 @@ import { expandToolRow } from './support/toolRow';
 const TOOL = 'whatsapp__send_message';
 const TEXT = 'Ci vediamo giovedì alle 9 in cantiere?';
 const UNKNOWN =
-  'tool "whatsapp__send_message" timed out\nAura cannot tell whether this message went out. Do not send it again: tell the person, who can check. Aura refuses another send to the same recipient until they write again.';
+  'tool "whatsapp__send_message" timed out\nAura cannot tell whether this message went out. Do not send it again: tell the person, who can check. Aura refuses another send to the same recipient until the person you work for writes again.';
 
 const text = gated('w1', TOOL, `recipient: 390000000001\nmessage: ${TEXT}`, {
   title: 'Send a WhatsApp message',

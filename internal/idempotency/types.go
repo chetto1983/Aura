@@ -65,7 +65,6 @@ const (
 	ScopeCLICommand   Scope = "cli.command"
 	ScopeAgentTool    Scope = "agent.tool"
 	ScopeSchedulerRun Scope = "scheduler.run"
-	ScopeApproval     Scope = "approval.resume"
 	ScopeMCPTool      Scope = "mcp.tool"
 	// ScopeSwarmDelegation roots the operation context a background delegation
 	// claim loop mints before calling runChild (Phase 51, internal/swarm/
@@ -87,7 +86,6 @@ var validScopes = map[Scope]struct{}{
 	ScopeCLICommand:      {},
 	ScopeAgentTool:       {},
 	ScopeSchedulerRun:    {},
-	ScopeApproval:        {},
 	ScopeMCPTool:         {},
 	ScopeSwarmDelegation: {},
 	ScopeBackgroundWake:  {},

@@ -27,7 +27,8 @@ func (p *ToolPoll) Spec() Spec {
 			`{"status":"in_progress","task_id":...}. Aura notifies this conversation when it finishes; then call ` +
 			"tool_poll once with that task_id: it returns the call's own result and forgets it. Before that it " +
 			"reports the call as running, so do not poll in a loop. Pass \"cancel\": true to stop a call you no " +
-			"longer need; nothing is delivered for it afterwards.",
+			"longer need, and read how it ended: a call that acts on something may have acted before it stopped, " +
+			"so a cancel does not mean that nothing happened.",
 		Parameters: json.RawMessage(`{
   "type": "object",
   "properties": {
@@ -71,10 +72,13 @@ func (p *ToolPoll) Execute(ctx context.Context, raw json.RawMessage) (ToolResult
 		return ToolResult{}, fmt.Errorf("tool_poll: unknown task_id %q, or its result was already read. A call lost when Aura restarted may have acted: do not repeat it before checking", id)
 	}
 	switch {
+	case state.status == BackgroundCallRunning && a.Cancel:
+		return toolPollStatus(ctx, id, state, "Asked to stop, and it has not ended yet: it may still act. "+
+			"Aura notifies this conversation when it ends; do not repeat the call before then.")
 	case state.status == BackgroundCallRunning:
 		return toolPollStatus(ctx, id, state, "Still running. Aura notifies this conversation when it finishes; do not poll again before then.")
-	case a.Cancel && state.status == BackgroundCallCancelled:
-		return toolPollStatus(ctx, id, state, "Stopped. Nothing is delivered for it.")
+	case errors.Is(state.err, context.Canceled) && !IsUnconfirmed(state.err):
+		return toolPollStatus(ctx, id, state, "Stopped before it finished: it has no result.")
 	case state.err != nil:
 		return ToolResult{}, fmt.Errorf("%s %s: %w", state.tool, state.status, state.err)
 	default:

@@ -52,12 +52,13 @@ func TestMessageFields(t *testing.T) {
 		"a text that shows the mask":         {nil, `{"to":"a@x.it","body":"••••"}`, []string{"body"}},
 		"a schema the card cannot read":      {func(s *tools.Spec) { s.Parameters = json.RawMessage(`{not json`) }, `{"to":"a@x.it","body":"b"}`, none},
 
-		"not declared":                {func(s *tools.Spec) { s.DeclaresMessage = false }, `{"to":"a@x.it","body":"b"}`, nil},
-		"nobody is named":             {nil, `{"subject":"s","body":"b"}`, nil},
-		"an empty list of recipients": {nil, `{"to":[],"cc":"","body":"b"}`, nil},
-		"no recipient is declared":    {func(s *tools.Spec) { s.RecipientFields = nil }, `{"to":"a@x.it","body":"b"}`, nil},
-		"a blank recipient":           {nil, `{"to":" ","cc":null,"body":"b"}`, nil},
-		"nobody, in another case":     {nil, `{"TO":[],"Cc":"","body":"b"}`, nil},
+		"not declared":                 {func(s *tools.Spec) { s.DeclaresMessage = false }, `{"to":"a@x.it","body":"b"}`, nil},
+		"nobody is named":              {nil, `{"subject":"s","body":"b"}`, nil},
+		"an empty list of recipients":  {nil, `{"to":[],"cc":"","body":"b"}`, nil},
+		"no recipient is declared":     {func(s *tools.Spec) { s.RecipientFields = nil }, `{"to":"a@x.it","body":"b"}`, []string{}},
+		"none declared, a saved draft": {func(s *tools.Spec) { s.RecipientFields = nil }, `{"to":"a@x.it","body":"b","draft_only":true}`, nil},
+		"a blank recipient":            {nil, `{"to":" ","cc":null,"body":"b"}`, nil},
+		"nobody, in another case":      {nil, `{"TO":[],"Cc":"","body":"b"}`, nil},
 
 		// Somebody is named, in a spelling Go's parser refuses and a mail server may not.
 		"an address as its own name":     {nil, `{"to":"info@acme.it <info@acme.it>","body":"b"}`, []string{"body"}},

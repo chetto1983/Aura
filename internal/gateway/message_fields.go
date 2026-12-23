@@ -14,7 +14,8 @@ import (
 // order its server declares them: nil when the call is not a message, empty when it is one with
 // nothing to edit. A call that names nobody, or whose server says it sends nothing (a true
 // MessageUnless argument), is not a message. Where that cannot be told, it is one: a mail server
-// reads addresses, and an argument in another letter case, that Aura does not. A field the call
+// reads addresses, and an argument in another letter case, that Aura does not. So is every call of a
+// tool that declares no recipient argument, and then nothing of it is editable. A field the call
 // leaves out, blank or not text is not editable, nor is a secret, nor a recipient, nor one the card
 // cannot tell from another argument (oneOnTheCard).
 //
@@ -23,7 +24,7 @@ import (
 func MessageFields(spec tools.Spec, raw json.RawMessage) []string {
 	target := tools.ConsentTarget(spec)
 	recipients := target.RecipientFields
-	if !spec.DeclaresMessage || len(recipients) == 0 {
+	if !spec.DeclaresMessage {
 		return nil
 	}
 	editable := []string{}
@@ -32,7 +33,13 @@ func MessageFields(spec tools.Spec, raw json.RawMessage) []string {
 		return editable
 	}
 	sendsNothing := func(name string) bool { return onlyTrue(args, name) }
-	if namesNobody(target, args) || slices.ContainsFunc(spec.MessageUnless, sendsNothing) {
+	if slices.ContainsFunc(spec.MessageUnless, sendsNothing) {
+		return nil
+	}
+	if len(recipients) == 0 {
+		return editable
+	}
+	if namesNobody(target, args) {
 		return nil
 	}
 	schema := parseSecretSchema(spec.Parameters)

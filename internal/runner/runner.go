@@ -187,7 +187,7 @@ type ResponseInput struct {
 // yield-after-false guard is honored (never yield again once the consumer returns
 // false).
 func (r *Runner) Turn(ctx context.Context, convID string, userMsg *string) iter.Seq2[*agent.Event, error] {
-	return r.runTurn(ctx, convID, turnInput{visibleUserMsg: userMsg, modelUserMsg: userMsg})
+	return r.runTurn(ctx, convID, turnInput{visibleUserMsg: userMsg, modelUserMsg: userMsg, writtenAt: time.Now()})
 }
 
 // TurnBranch is the D-09 / CHAT-05 re-run-from-a-point primitive: it drives a fresh
@@ -249,6 +249,10 @@ func (r *Runner) turnLocked(ctx context.Context, convID string, input turnInput)
 			return
 		}
 		ctx = tools.WithRequestID(ctx, requestID.String())
+		if input.visibleUserMsg != nil {
+			// Before the recovery below, whose lost sends this message was written without knowing of.
+			r.gateway.PersonWrote(convID, input.writtenAt)
+		}
 		var parked parkedTurnPlan
 		ctx, parked, err = r.prepareParkedTurn(ctx, convID, input)
 		if err != nil {
@@ -270,7 +274,6 @@ func (r *Runner) turnLocked(ctx context.Context, convID string, input turnInput)
 				yield(nil, err)
 				return
 			}
-			r.gateway.PersonWrote(convID)
 			userTurnSeq = seq
 			head = seq
 		}

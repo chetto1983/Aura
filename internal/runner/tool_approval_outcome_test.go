@@ -20,9 +20,9 @@ func (s *outcomeSpy) CommitParkedOutcome(_ context.Context, _ string, _, to tool
 	return nil
 }
 
-// Only a call that ran to done can have failed, and one that may have acted ends unknown: a refused or held call that carries an error
-// text, or one that never started, ends not_run and never failed, which the record's CHECK would
-// refuse and the store would read as another writer's move.
+// Only a call that ran to done can have failed, and one that may have acted ends unknown: a refused
+// or held call that carries an error text, or one that never started, ends not_run and never failed,
+// which the record's CHECK would refuse and the store would read as another writer's move.
 func TestOnlyACallThatRanCanFail(t *testing.T) {
 	h := newOpenHarness(t)
 	spy := &outcomeSpy{openCommitter: h.r.resumeCommitter.(*openCommitter)}

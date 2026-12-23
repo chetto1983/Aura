@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/consent"
+	"github.com/chetto1983/aura/internal/idempotency"
 	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/toolinvocations"
 )
 
 const (
@@ -72,28 +75,59 @@ func TestTheFourWaysAMessageLeaves(t *testing.T) {
 	}
 }
 
-// An older image declares nothing, so Aura cannot tell its sends from its reads and runs none of its
-// tools that may send, whoever approved: not with an accept, a grant or a task's consent.
-func TestAnUndeclaredSendNeverRuns(t *testing.T) {
+// A server that declares a message but not whom it is for cannot send unasked where another cannot:
+// it goes with the person's accept, and once unconfirmed it holds any other.
+func TestAMessageToNobodyDeclaredIsAskedToo(t *testing.T) {
 	t.Parallel()
-	send, file := whatsAppSendSpec(), whatsAppFileSpec()
-	for _, spec := range []*tools.Spec{&send, &file} {
-		spec.DeclaresMessage, spec.MessageFields, spec.RecipientFields = false, nil, nil
+	spec, args, key := whatsAppSendSpec(), json.RawMessage(hers), testKey()
+	spec.RecipientFields = nil
+	person := identityctx.WithIdentityID(WithResponder(t.Context()), testIdentity)
+	accepted := withApprovedCall(person, key, spec.Name, args, testIdentity, ScopeOnce)
+	for _, profile := range allProfiles {
+		g := New(profile, &fakeStore{})
+		if r, err := g.Review(person, spec, args, key, nil); err != nil || !r.Needed || !r.Presentation.Message || len(r.MessageFields) != 0 {
+			t.Errorf("%s: Review = %+v, %v; want a message's card with nothing to edit", profile, r, err)
+		}
+		if v, err := g.Decide(person, spec, args, key); err != nil || v.RefusalCode != RefusalNotParked {
+			t.Errorf("%s: unasked = %+v, %v; want refused", profile, v, err)
+		}
+		if v, err := g.Decide(accepted, spec, args, key); err != nil || v.Decision != Allow {
+			t.Errorf("%s: accepted = %+v, %v; want allowed", profile, v, err)
+		}
+		g.SendUnconfirmed(person, key.ConversationID, spec, args)
+		if v, err := g.Decide(accepted, spec, whatsAppTo("39000"), key); err != nil || v.RefusalCode != RefusalUnconfirmedSend {
+			t.Errorf("%s: after an unconfirmed one = %+v, %v; want refused", profile, v, err)
+		}
 	}
-	harmless := whatsAppSendSpec()
-	harmless.DeclaresMessage, harmless.Destructive = false, false // a wrong annotation
-	args, key := json.RawMessage(hers), testKey()
-	for _, spec := range []tools.Spec{send, file, harmless} {
-		person := withApprovedCall(identityctx.WithIdentityID(WithResponder(t.Context()), testIdentity), key, spec.Name, args, testIdentity, ScopeAlways)
-		for _, ctx := range []context.Context{person, headlessContext(), consentRun(consent.Subject{Tool: spec.Name})} {
-			for _, profile := range everyProfile {
-				g := New(profile, &fakeStore{})
-				g.SetGrantStore(grantedFor(spec, args))
-				if v, err := g.Decide(ctx, spec, args, key); err != nil || v.Decision != Deny ||
-					v.RefusalCode != RefusalMessageReview || !strings.Contains(v.Reason, "needs an update") {
-					t.Errorf("%s, %s: %+v, %v; want refused, saying the server needs an update", spec.TrustedRecipeTool, profile, v, err)
-				}
-			}
+}
+
+// The ledger already holds an end for this very call. It went out only if that end is ok: an error is
+// also how the reconciler closes a call a crash cut short. The operation this dispatch claimed is
+// handed back to be closed either way.
+func TestAMessageTheLedgerHasAlready(t *testing.T) {
+	t.Parallel()
+	spec, args, key := whatsAppSendSpec(), json.RawMessage(hers), testKey()
+	spec.OperationScope, spec.OperationNormalizer, spec.ReplayPolicy = tools.OperationScopeMCP, tools.OperationNormalizerCanonical, tools.ReplayToolResult
+	fingerprint, err := tools.OperationFingerprint(spec, args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	person := withApprovedCall(identityctx.WithIdentityID(WithResponder(t.Context()), testIdentity), key, spec.Name, args, testIdentity, ScopeOnce)
+	ctx, err := idempotency.WithOperation(person, idempotency.Operation{
+		Key: idempotency.OperationKey{IdentityID: testIdentity, Scope: spec.OperationScope, Key: "send"}, Fingerprint: fingerprint,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for status, says := range map[string]string{"ok": "had just gone out", toolinvocations.StatusError: "may have acted"} {
+		g := New(config.ProfileSingleUserHardened, &fakeStore{notAcquired: true, replayEnd: &toolinvocations.Event{Status: status, ResultPreview: "x"}})
+		g.SetOperationRegistry(&fakeOperationRegistry{decision: idempotency.BeginDecision{Decision: idempotency.DecisionAcquired, ClaimToken: 7}})
+		v, err := g.Decide(ctx, spec, args, key)
+		if err != nil || v.Decision != Deny || !strings.Contains(v.Reason, says) || strings.Contains(v.Reason, "gone out") != (status == "ok") {
+			t.Errorf("%s: %+v, %v; want it refused, saying %q", status, v, err, says)
+		}
+		if v.OperationDecision != idempotency.DecisionAcquired || v.OperationClaimToken != 7 {
+			t.Errorf("%s: the claim is lost: %+v", status, v)
 		}
 	}
 }
@@ -132,9 +166,9 @@ func TestAMessageThatRepeatsAnUnconfirmedOne(t *testing.T) {
 			}
 			g.SendUnconfirmed(person, conv, c.spec, json.RawMessage(c.first))
 			held("after it", c.refused)
-			g.PersonWrote("another conversation")
+			g.PersonWrote("another conversation", time.Now())
 			held("after a word elsewhere", c.refused)
-			g.PersonWrote(conv)
+			g.PersonWrote(conv, time.Now())
 			held("after the person wrote", false)
 		}
 	}

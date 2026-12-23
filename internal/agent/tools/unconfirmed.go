@@ -13,7 +13,7 @@ type UnconfirmedError struct {
 
 // UnconfirmedMessage is what the model reads of a message that may have gone out.
 const UnconfirmedMessage = "Aura cannot tell whether this message went out. Do not send it again: tell the person, who can check. " +
-	"Aura refuses another send to the same recipient until they write again."
+	"Aura refuses another send to the same recipient until the person you work for writes again."
 
 const unconfirmedCall = "It was stopped while it ran and may have acted. Check its effect before calling it again."
 

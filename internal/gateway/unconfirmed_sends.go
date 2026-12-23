@@ -6,21 +6,25 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/consent"
 )
 
 // unconfirmedSends are the messages that may have gone out with nothing to confirm it. A second
-// send of the same tool to one of the same recipients is refused until the person writes again:
-// they know of the first by then, and can ask for another. It is in memory, as a session grant is.
+// send of the same tool to one of the same recipients is refused until the person writes after the
+// first was known to be unconfirmed: words typed before cannot ask for another. It is in memory, as a
+// session grant is.
 type unconfirmedSends struct {
 	mu    sync.Mutex
 	sends map[string][]unconfirmedSend
 }
 
-// unconfirmedSend is one message; nil recipients could not be read, and stand for anybody.
+// unconfirmedSend is one message, known as such since at; nil recipients could not be read, and
+// stand for anybody.
 type unconfirmedSend struct {
+	at         time.Time
 	tool       string
 	recipients []string
 }
@@ -58,18 +62,25 @@ func (g *Gateway) SendUnconfirmed(ctx context.Context, conversationID string, sp
 	if g.unconfirmed.sends == nil {
 		g.unconfirmed.sends = map[string][]unconfirmedSend{}
 	}
-	scope := sendScope(ctx, conversationID)
-	g.unconfirmed.sends[scope] = append(g.unconfirmed.sends[scope], readSend(spec, raw))
+	scope, send := sendScope(ctx, conversationID), readSend(spec, raw)
+	send.at = time.Now()
+	g.unconfirmed.sends[scope] = append(g.unconfirmed.sends[scope], send)
 }
 
-// PersonWrote lets the conversation send again to whoever an unconfirmed message was for.
-func (g *Gateway) PersonWrote(conversationID string) {
+// PersonWrote lets the conversation send again to whoever a message was for that was known to be
+// unconfirmed when the person wrote.
+func (g *Gateway) PersonWrote(conversationID string, at time.Time) {
 	if g == nil {
 		return
 	}
 	g.unconfirmed.mu.Lock()
 	defer g.unconfirmed.mu.Unlock()
-	delete(g.unconfirmed.sends, conversationID)
+	later := slices.DeleteFunc(g.unconfirmed.sends[conversationID], func(send unconfirmedSend) bool { return !send.at.After(at) })
+	if len(later) == 0 {
+		delete(g.unconfirmed.sends, conversationID)
+		return
+	}
+	g.unconfirmed.sends[conversationID] = later
 }
 
 // repeatsUnconfirmed is whether the message repeats one that may have gone out already.

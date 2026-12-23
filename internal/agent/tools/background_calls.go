@@ -34,7 +34,7 @@ type BackgroundCallCompletion struct {
 }
 
 // BackgroundCallCompletionHook receives one completion per promoted call that settles
-// without being cancelled. It must return promptly.
+// while its conversation is there. It must return promptly.
 type BackgroundCallCompletionHook func(BackgroundCallCompletion)
 
 // BackgroundCallResultHook finalizes the real outcome of a promoted call once,
@@ -59,13 +59,18 @@ const maxBackgroundCallsPerOwner = 8
 // default TTL (shell_bg_ttl.go).
 const backgroundResultTTL = time.Hour
 
+// cancelledCallWait is how long tool_poll waits for a call it cancelled to end, so that the model
+// reads how it ended. One that takes longer reads as still ending.
+const cancelledCallWait = 5 * time.Second
+
 // backgroundCleanupTimeout bounds the removal of an unread result's files.
 const backgroundCleanupTimeout = 30 * time.Second
 
 // BackgroundCalls is the process-wide registry of promoted tool calls. The zero value is
 // not usable; build it with NewBackgroundCalls.
 type BackgroundCalls struct {
-	resultTTL time.Duration
+	resultTTL  time.Duration
+	cancelWait time.Duration
 
 	mu      sync.Mutex
 	calls   map[string]*backgroundCall
@@ -76,7 +81,7 @@ type BackgroundCalls struct {
 
 // NewBackgroundCalls returns an empty registry with no completion hook.
 func NewBackgroundCalls() *BackgroundCalls {
-	return &BackgroundCalls{resultTTL: backgroundResultTTL, calls: map[string]*backgroundCall{}}
+	return &BackgroundCalls{resultTTL: backgroundResultTTL, cancelWait: cancelledCallWait, calls: map[string]*backgroundCall{}}
 }
 
 // SetCompletionHook installs the hook calls settling from now on report to. Nil leaves
@@ -101,11 +106,11 @@ type backgroundCall struct {
 	call      detachedCall
 	complete  BackgroundCallResultHook
 
-	settled   bool
-	discarded bool
-	status    string
-	result    ToolResult
-	err       error
+	settled bool
+	ended   chan struct{} // closed once settled
+	status  string
+	result  ToolResult
+	err     error
 	// read is set by the poll that handed the result over. An expired or terminated call
 	// leaves the registry without it.
 	read bool
@@ -259,6 +264,7 @@ func (b *BackgroundCalls) promote(turn context.Context, tool string, call detach
 	task := &backgroundCall{
 		id: id, ownerID: owner, sessionID: SessionIDFromContext(turn), tool: tool,
 		startedAt: time.Now(), call: call, status: BackgroundCallRunning, complete: complete,
+		ended: make(chan struct{}),
 	}
 	b.calls[id] = task
 	b.running.Add(1)
@@ -292,9 +298,10 @@ func (b *BackgroundCalls) runningFor(owner string) int {
 	return n
 }
 
-// settle waits for a promoted call and records how it ended. A call nobody cancelled
-// waits backgroundResultTTL to be read and wakes its conversation; a cancelled one is
-// dropped with its files, and one that settles after shutdown is dropped as Stop says.
+// settle waits for a promoted call and records how it ended. The result waits
+// backgroundResultTTL to be read and wakes its conversation, a cancelled call's too: it may
+// have acted. One whose conversation was deleted is dropped with its files, and one that
+// settles after shutdown is dropped as Stop says.
 func (b *BackgroundCalls) settle(task *backgroundCall, done <-chan callOutcome) {
 	defer b.running.Done()
 	out := <-done
@@ -307,29 +314,24 @@ func (b *BackgroundCalls) settle(task *backgroundCall, done <-chan callOutcome) 
 
 	b.mu.Lock()
 	task.settled, task.status, task.result, task.err = true, status, out.result, out.err
-	drop := task.discarded || b.closed
-	clean := task.discarded && !b.closed
+	close(task.ended)
 	// A call TerminateSession already took out was logged there.
 	_, present := b.calls[task.id]
-	if drop {
+	hook, closed := b.hook, b.closed
+	if closed {
 		delete(b.calls, task.id)
-	} else {
+	} else if present {
 		time.AfterFunc(b.resultTTL, func() { b.expire(task.id) })
 	}
-	hook := b.hook
 	b.mu.Unlock()
 
-	if drop && present {
-		reason := removedShutdown
-		if task.discarded {
-			reason = removedCancelled
-		}
-		logRemoved(task, reason)
+	if closed && present {
+		logRemoved(task, removedShutdown)
 	}
-	if clean {
+	if !closed && !present {
 		task.call.runCleanup()
 	}
-	if drop {
+	if closed || !present {
 		return
 	}
 	notifyBackgroundCall(hook, BackgroundCallCompletion{
@@ -425,43 +427,58 @@ type backgroundCallState struct {
 	err     error
 }
 
-// poll reads the caller's call id. A running call is reported, or cancelled when cancel
-// is set; a settled one is handed over once, its files to the caller's turn, and
-// forgotten. A call of another identity or conversation reads as missing.
+// poll reads the caller's call id. A running call is reported; with cancel it is stopped
+// first, and waited for a moment, because only its own end says whether it acted. A settled
+// one is handed over once, its files to the caller's turn, and forgotten.
 func (b *BackgroundCalls) poll(ctx context.Context, id string, cancel bool) (backgroundCallState, bool) {
-	owner, session := ownerFromContext(ctx), SessionIDFromContext(ctx)
-	b.mu.Lock()
-	task, ok := b.calls[id]
+	task, ok := b.own(ctx, id)
 	if !ok {
-		b.mu.Unlock()
-		slog.Warn("tool_poll: no background call under this task id", "task_id", id, "session_id", session)
 		return backgroundCallState{}, false
 	}
-	if task.ownerID != owner || task.sessionID != session {
-		b.mu.Unlock()
-		slog.Warn("tool_poll: the background call belongs to another conversation", "task_id", id,
-			"call_owner", task.ownerID, "call_session", task.sessionID, "poll_owner", owner, "poll_session", session)
-		return backgroundCallState{}, false
+	reason := removedRead
+	if cancel {
+		reason = removedCancelled
+		task.call.cancel()
+		select {
+		case <-task.ended:
+		case <-time.After(b.cancelWait):
+		case <-ctx.Done():
+		}
 	}
-	state := backgroundCallState{tool: task.tool, status: task.status, elapsed: time.Since(task.startedAt)}
-	if !task.settled {
-		if cancel {
-			task.discarded = true
-			state.status = BackgroundCallCancelled
-		}
+	b.mu.Lock()
+	_, kept := b.calls[id]
+	state := backgroundCallState{
+		tool: task.tool, status: task.status, elapsed: time.Since(task.startedAt),
+		result: task.result, err: task.err,
+	}
+	if !kept || !task.settled {
 		b.mu.Unlock()
-		if cancel {
-			task.call.cancel()
-		}
-		return state, true
+		return state, kept
 	}
 	delete(b.calls, id)
 	task.read = true
 	b.mu.Unlock()
-	logRemoved(task, removedRead)
+	logRemoved(task, reason)
 	task.call.handOverCleanup(ctx)
-	state.result, state.err = task.result, task.err
 	return state, true
+}
+
+// own is the call under id. One of another identity or conversation reads as missing.
+func (b *BackgroundCalls) own(ctx context.Context, id string) (*backgroundCall, bool) {
+	owner, session := ownerFromContext(ctx), SessionIDFromContext(ctx)
+	b.mu.Lock()
+	task, ok := b.calls[id]
+	b.mu.Unlock()
+	if !ok {
+		slog.Warn("tool_poll: no background call under this task id", "task_id", id, "session_id", session)
+		return nil, false
+	}
+	if task.ownerID != owner || task.sessionID != session {
+		slog.Warn("tool_poll: the background call belongs to another conversation", "task_id", id,
+			"call_owner", task.ownerID, "call_session", task.sessionID, "poll_owner", owner, "poll_session", session)
+		return nil, false
+	}
+	return task, true
 }
 
 // TerminateSession cancels the calls (ownerID, sessionID) still has running and drops
@@ -475,7 +492,6 @@ func (b *BackgroundCalls) TerminateSession(ownerID, sessionID string) {
 	for id, task := range b.calls {
 		if task.ownerID == ownerID && task.sessionID == sessionID {
 			delete(b.calls, id)
-			task.discarded = true
 			if task.settled {
 				settled = append(settled, task)
 			} else {

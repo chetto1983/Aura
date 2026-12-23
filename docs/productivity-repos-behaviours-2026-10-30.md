@@ -88,7 +88,9 @@ Paths are relative to each clone; Inbox Zero's are under `apps/web/`.
   - A style profile needs at least 10 pieces of evidence (`reply-memory.ts:35-36`).
 - **Aura.** The signal is already stored and nobody reads it. `aura.message_drafts` keeps
   `original_args` and `effective_args` (`internal/db/migrations/0134_message_drafts.up.sql:13-16`),
-  written by `ClaimSend`.
+  written when a scheduled message is approved (`Store.Approve`). For a message sent at
+  once, `aura.tool_approvals` keeps what went out (`execute_args`) and the fields the person changed
+  (`operator_edits`).
 - **Gate.** Define item 9's "acceptance rate" as the share of drafts at similarity ≥ 0.95 plus the
   mean similarity, measured over equal weeks before and after.
 - **Constraint.** Extraction sends draft and sent text to a model, so it waits on item 7.

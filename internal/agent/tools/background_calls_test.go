@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -308,32 +309,58 @@ func TestBackgroundCallsStopsACallAtItsCeiling(t *testing.T) {
 	}
 }
 
-func TestBackgroundCallsCancelDropsTheCallItsFilesAndItsWake(t *testing.T) {
+func TestBackgroundCallsCancelReadsHowTheCallEnded(t *testing.T) {
 	calls := NewBackgroundCalls()
 	defer stopCalls(t, calls)
 	got := recordCompletions(calls)
-	turn, _ := backgroundTurn(t, "id-1", "sess-1")
+	turn, cleanup := backgroundTurn(t, "id-1", "sess-1")
 	tool := newGateTool("slow")
 	notice := promote(t, calls, turn, tool)
-	callCtx := <-tool.started
 
 	res, err := pollTask(turn, calls, notice.TaskID, true)
-	if err != nil || !strings.Contains(res.Preview, `"status":"cancelled"`) {
+	if err != nil || !strings.Contains(res.Preview, `"status":"cancelled"`) || !strings.Contains(res.Preview, "it has no result") {
 		t.Fatalf("cancel = %q, %v", res.Preview, err)
 	}
-	if callCtx.Err() == nil {
-		t.Fatal("the cancelled call is still running")
+	if err := cleanup.Run(turn); err != nil || !tool.cleaned.Load() {
+		t.Fatalf("the cancelled call's files outlive the turn that read it: %v", err)
 	}
-	eventually(t, "the cancelled call's files are removed", tool.cleaned.Load)
-	eventually(t, "the cancelled call is forgotten", func() bool {
-		_, err := pollTask(turn, calls, notice.TaskID, false)
-		return err != nil
-	})
-	select {
-	case c := <-got:
-		t.Fatalf("a cancelled call woke its conversation: %+v", c)
-	case <-time.After(30 * time.Millisecond):
+	if _, err := pollTask(turn, calls, notice.TaskID, true); err == nil {
+		t.Fatal("a cancelled call was read twice")
 	}
+	if awaitCompletion(t, got).Unread() {
+		t.Fatal("a cancelled call the model read still wakes its conversation")
+	}
+}
+
+// A call that does not end when it is asked is told as such, and its real end still arrives. Two
+// cancels at once read it once.
+func TestBackgroundCallsCancelOfACallThatGoesOn(t *testing.T) {
+	calls := NewBackgroundCalls()
+	defer stopCalls(t, calls)
+	calls.cancelWait = 10 * time.Millisecond
+	got := recordCompletions(calls)
+	turn, _ := backgroundTurn(t, "id-1", "sess-1")
+	tool := newGateTool("slow")
+	tool.ignoreCtx, tool.result = true, ToolResult{Preview: "done after all"}
+	notice := promote(t, calls, turn, tool)
+
+	res, err := pollTask(turn, calls, notice.TaskID, true)
+	if err != nil || !strings.Contains(res.Preview, `"status":"running"`) || !strings.Contains(res.Preview, "it may still act") {
+		t.Fatalf("cancel = %q, %v; want that it goes on", res.Preview, err)
+	}
+	calls.cancelWait = testCeiling
+	read := make(chan string, 2)
+	for range 2 {
+		go func() {
+			res, err := pollTask(turn, calls, notice.TaskID, true)
+			read <- fmt.Sprint(res.Preview, err)
+		}()
+	}
+	close(tool.release)
+	if both := <-read + <-read; strings.Count(both, "done after all") != 1 || strings.Count(both, "unknown task_id") != 1 {
+		t.Fatalf("two cancels at once read %q, want the result once", both)
+	}
+	awaitCompletion(t, got)
 }
 
 func TestBackgroundCallsAnswerOnlyTheirOwnConversation(t *testing.T) {

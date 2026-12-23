@@ -244,11 +244,9 @@ func (r *Runner) CloseParkedTurnForEdit(ctx context.Context, convID string, dive
 	if _, _, _, err := r.paths.PathAfter(ctx, convID, divergeSeq, divergeSeq); err != nil {
 		return fmt.Errorf("edit of turn %d: %w", divergeSeq, err)
 	}
-	if err := r.closeParkedTurnForMessage(ctx, convID); err != nil {
-		return err
-	}
-	r.gateway.PersonWrote(convID)
-	return nil
+	// Before the close, whose lost sends the edit was written without knowing of.
+	r.gateway.PersonWrote(convID, time.Now())
+	return r.closeParkedTurnForMessage(ctx, convID)
 }
 
 // closeParkedTurnForMessage is steps 1 to 3 for a message, or an edit, on the path written last.
@@ -383,10 +381,10 @@ func (r *Runner) closeForMessage(ctx context.Context, convID string) error {
 
 // settleStaleRecords is the sweep's half of D21 and D4.1 for the context's identity: an accepted
 // call whose turn is fully decided and whose window lapsed is closed as not_run, and a running
-// call left by a crash or a killed process is recovered as unknown. It settles a conversation only while no turn holds its lock: a live turn's prelude
-// runs under that lock and settles its own records, so a free lock means nothing of the
-// conversation is running in this process. StaleAccepted's candidates are read by decision time;
-// the turn's own state decides.
+// call left by a crash or a killed process is recovered as unknown. It settles a conversation only
+// while no turn holds its lock: a live turn's prelude runs under that lock and settles its own
+// records, so a free lock means nothing of the conversation is running in this process.
+// StaleAccepted's candidates are read by decision time; the turn's own state decides.
 func (r *Runner) settleStaleRecords(ctx context.Context, now time.Time) (int, error) {
 	owner := identityctx.IdentityID(ctx)
 	if r.toolApprovals == nil || owner == "" {

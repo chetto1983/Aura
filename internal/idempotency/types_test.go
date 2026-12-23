@@ -55,7 +55,6 @@ func TestOperationScopesAreFinite(t *testing.T) {
 		ScopeCLICommand,
 		ScopeAgentTool,
 		ScopeSchedulerRun,
-		ScopeApproval,
 		ScopeMCPTool,
 		ScopeSwarmDelegation,
 		ScopeBackgroundWake,

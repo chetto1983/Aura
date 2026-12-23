@@ -3,14 +3,12 @@ package agent
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/gateway"
-	"github.com/chetto1983/aura/internal/idempotency"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/messagedrafts"
 )
@@ -31,7 +29,7 @@ func (s *draftSpyTool) Execute(ctx context.Context, args json.RawMessage) (tools
 }
 
 func TestMessageDraftSendFailsClosedWithoutReview(t *testing.T) {
-	tool := &draftSpyTool{spec: tools.Spec{Name: "wa__send_message", TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message", Mutating: true}}
+	_, tool := reviewedWhatsAppClaim(t)
 	agent := &LlmAgent{}
 	_, err := agent.execTool(context.Background(), tool, true, json.RawMessage(`{"recipient":"12345","message":"Hi"}`))
 	if err == nil || tool.calls != 0 {
@@ -67,8 +65,8 @@ func TestExecToolMarksOnlyFailuresBeforeExecute(t *testing.T) {
 
 const reviewOwner = "11111111-1111-4111-8111-111111111111"
 
-// reviewedWhatsAppClaim builds the dispatching claim the review endpoint hands the agent
-// after the operator edited the recipient and the text, with the spy tool it targets.
+// reviewedWhatsAppClaim builds the claim a message task hands the agent at its time, after the
+// operator edited the recipient and the text, with the spy tool it targets.
 func reviewedWhatsAppClaim(t *testing.T) (messagedrafts.Draft, *draftSpyTool) {
 	t.Helper()
 	target := messagedrafts.Target{Recipe: "recipe:whatsapp", Tool: "send_message"}
@@ -87,9 +85,11 @@ func reviewedWhatsAppClaim(t *testing.T) (messagedrafts.Draft, *draftSpyTool) {
 		RegisteredToolName: "wa__send_message", Status: messagedrafts.StatusDispatching,
 		EffectiveArgs: effective, EffectiveFingerprint: fingerprint,
 	}
-	// The operation metadata mcptools.applyMCPOperationMetadata gives every mutating MCP tool.
+	// The mounted send: what its server declares, and the operation metadata
+	// mcptools.applyMCPOperationMetadata gives every mutating MCP tool.
 	tool := &draftSpyTool{spec: tools.Spec{
 		Name: claim.RegisteredToolName, TrustedRecipeSource: target.Recipe, TrustedRecipeTool: target.Tool,
+		Destructive: true, RecipientFields: []string{"recipient"}, DeclaresMessage: true, MessageFields: []string{"message"},
 		Mutating: true, OperationScope: tools.OperationScopeMCP,
 		OperationNormalizer: tools.OperationNormalizerCanonical, ReplayPolicy: tools.ReplayToolResult,
 	}}
@@ -106,30 +106,7 @@ func TestExecuteReviewedMessageDispatchesApprovedEdits(t *testing.T) {
 	}
 }
 
-// The cockpit resolves a review through POST /api/message-drafts/{id}/resolve, an HTTP
-// mutation whose operation rides the context into the send. Measured on the lab VM on
-// 2026-10-05: under that parent the approved send failed in 6 ms without reaching the
-// WhatsApp bridge, and the model was told delivery was uncertain.
-func TestExecuteReviewedMessageDispatchesUnderTheResolveOperation(t *testing.T) {
-	claim, tool := reviewedWhatsAppClaim(t)
-	ctx, err := idempotency.WithOperation(identityctx.WithIdentityID(t.Context(), reviewOwner), idempotency.Operation{
-		Key:         idempotency.OperationKey{IdentityID: reviewOwner, Scope: idempotency.ScopeHTTPMutation, Key: "resolve-key"},
-		Fingerprint: sha256.Sum256([]byte("resolve")),
-		ClaimToken:  1,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ExecuteReviewedMessage(ctx, tool, nil, claim, "", 0); err != nil {
-		t.Fatalf("reviewed send under the resolve operation: %v", err)
-	}
-	if tool.calls != 1 || !bytes.Equal(tool.args, claim.EffectiveArgs) {
-		t.Fatal("reviewed dispatch did not execute the exact edited arguments once")
-	}
-}
-
-// No Runner reads a reviewed send's events: the cockpit's resolve, a Telegram card and the
-// scheduled fire all dispatch outside a turn. Measured on the lab VM on 2026-11-12: all six of
+// No Runner reads a reviewed send's events: the scheduled fire dispatches outside a turn. Measured on the lab VM on 2026-11-12: all six of
 // the day's reviewed sends kept their `start` row with no `end`, and the reconciler stamped the
 // delivered ones "crash-orphaned" errors. The gateway closes the row only for an unobserved
 // dispatch.

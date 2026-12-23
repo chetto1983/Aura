@@ -44,12 +44,6 @@ func TrustedOutboundTarget(spec tools.Spec) (Target, bool) {
 	return Target{}, false
 }
 
-// MaySend is whether the tool is the outbound one, or another of its managed server that may act on
-// somebody else.
-func MaySend(spec tools.Spec) bool {
-	return spec.TrustedRecipeSource == whatsAppTarget.Recipe && (spec.Destructive || spec.TrustedRecipeTool == whatsAppTarget.Tool)
-}
-
 // MergeApprovedArgs applies only schema-supported editable fields, then checks
 // the whole effective call. The returned JSON is the sole argument body that may
 // be fingerprinted and dispatched after a durable one-shot claim.

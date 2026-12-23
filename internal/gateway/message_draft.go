@@ -32,10 +32,13 @@ func (g *Gateway) decideMessage(ctx context.Context, spec tools.Spec, args json.
 	if claim, present := reviewedMessageClaim(ctx); present {
 		return g.decideReviewedMessage(ctx, spec, args, key, claim), true
 	}
-	if code, reason := g.neverSends(ctx, key.ConversationID, spec, args); code != "" {
-		return g.refuseMessage(ctx, spec, args, key, code, reason), true
+	if MessageFields(spec, args) == nil {
+		return Verdict{}, false
 	}
-	if g != nil && g.profile.Strict() || check.covers() || MessageFields(spec, args) == nil {
+	if g.repeatsUnconfirmed(ctx, key.ConversationID, spec, args) {
+		return g.refuseMessage(ctx, spec, args, key, RefusalUnconfirmedSend, unconfirmedSendReason), true
+	}
+	if g != nil && g.profile.Strict() || check.covers() {
 		return Verdict{}, false
 	}
 	if _, accepted := approvedCall(ctx, spec, args, key); accepted {
@@ -44,23 +47,7 @@ func (g *Gateway) decideMessage(ctx context.Context, spec tools.Spec, args json.
 	return g.refuseMessage(ctx, spec, args, key, RefusalNotParked, approvalNotParkedReason), true
 }
 
-// neverSends is the refusal of a send no approval lets through, "" for any other call: one whose
-// server does not say which of its tools send a message, as an older image does not, and one that
-// repeats a message that may have gone out.
-func (g *Gateway) neverSends(ctx context.Context, conversationID string, spec tools.Spec, args json.RawMessage) (code, reason string) {
-	switch {
-	case messagedrafts.MaySend(spec) && !spec.DeclaresMessage:
-		return RefusalMessageReview, undeclaredSendReason
-	case MessageFields(spec, args) != nil && g.repeatsUnconfirmed(ctx, conversationID, spec, args):
-		return RefusalUnconfirmedSend, unconfirmedSendReason
-	default:
-		return "", ""
-	}
-}
-
 const (
-	undeclaredSendReason = "this server does not say which of its tools send a message, so Aura runs none of them that may. " +
-		"It needs an update: tell the person; do not retry"
 	unconfirmedSendReason = "an earlier message to this recipient may have gone out and nothing confirmed it, so this one was not sent. " +
 		"Tell the person; send again only if they ask for it"
 	sentAlreadyReason = "this very message had just gone out, so it was not sent twice"

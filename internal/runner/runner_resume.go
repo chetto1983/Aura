@@ -197,7 +197,7 @@ func (r *Runner) SubmitAnswers(ctx context.Context, answers map[string]ResponseI
 // is. A card's button is not one.
 func (r *Runner) hearAnswer(pending askuser.Pending, resp ResponseInput) {
 	if resp.Action == askuser.ActionAccept && !isParkRoundPause(pending) {
-		r.gateway.PersonWrote(pending.ConversationID)
+		r.gateway.PersonWrote(pending.ConversationID, time.Now())
 	}
 }
 

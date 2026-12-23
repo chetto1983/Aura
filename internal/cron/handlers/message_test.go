@@ -83,7 +83,8 @@ func (f *fakeMessageDrafts) MarkOutcome(_ context.Context, _, _ string, status m
 	return f.draft, f.markErr
 }
 
-// sendSpy is the mounted WhatsApp send, with the operation metadata of a mutating MCP tool.
+// sendSpy is the mounted WhatsApp send, with what its server declares and the operation metadata
+// of a mutating MCP tool.
 type sendSpy struct {
 	mu    sync.Mutex
 	calls int
@@ -94,6 +95,7 @@ type sendSpy struct {
 func (s *sendSpy) Spec() tools.Spec {
 	return tools.Spec{
 		Name: "wa__send_message", TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message",
+		Destructive: true, RecipientFields: []string{"recipient"}, DeclaresMessage: true, MessageFields: []string{"message"},
 		Mutating: true, OperationScope: tools.OperationScopeMCP,
 		OperationNormalizer: tools.OperationNormalizerCanonical, ReplayPolicy: tools.ReplayToolResult,
 	}

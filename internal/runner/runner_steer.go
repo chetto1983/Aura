@@ -107,7 +107,8 @@ func (r *Runner) persistSteerTurn(ctx context.Context, tr *turnTracker, ev *agen
 			return fmt.Errorf("persist steer turn: %w", err)
 		}
 		tr.operatorSteered.Store(true)
-		r.gateway.PersonWrote(tr.convID)
+		arrived, _ := s["arrived"].(time.Time)
+		r.gateway.PersonWrote(tr.convID, arrived)
 	}
 	return nil
 }
@@ -220,7 +221,7 @@ func leftoverTurnInput(msgs []steer.Message) turnInput {
 	input := turnInput{modelUserMsg: &modelText}
 	if len(visible) > 0 {
 		text := joinSteerLeftovers(visible)
-		input.visibleUserMsg = &text
+		input.visibleUserMsg, input.writtenAt = &text, visible[len(visible)-1].Arrived
 	}
 	return input
 }
