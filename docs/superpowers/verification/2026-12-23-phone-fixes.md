@@ -55,6 +55,10 @@ The original error is in the server's log, as a warning.
 
 **Not proven:** the live two-factor sign-in (the package's integration tests cover it) and a real lockout (429).
 
+On the phone (`aura:lab-f40415dd9`) the operator pressed "Esci", confirmed, and signed in again: no `/login` is left
+in the history, and Back leaves the app instead of showing the sign-in page. Signing out turned this phone's
+notifications off, as designed; signing in does not turn them on again.
+
 **A limit, left as it is:** with Postgres frozen instead of stopped, nothing answers. Neither the page's
 configuration nor the sign-in had answered after 60 s, so the page stays on "Accesso in corso..." until the
 database is back.
@@ -121,13 +125,18 @@ page. It came back by itself.
 | Nothing focused | 726 | 62 | 345 | 466 |
 | Keyboard open | 471 | 0 | 90 | 273 (58%) |
 | Keyboard open, a three-line draft | 471 | 0 | - | 229 (49%) |
+| On its side, nothing focused | 328 | 62 | - | 68 |
+| On its side, keyboard open (Android floats it over the page) | 328 | 0 | - | 130 |
 
 - The last answer stays in view when the keyboard opens and while the draft grows. The keyboard's row of
   suggestions was showing.
 - The composer's text is 16 px.
 - Scrolled up, the arrow button is there (44×44), above the composer, with the keyboard open and closed. One tap
   goes to the end, and there it is gone.
-- When the keyboard closes the header comes back.
+- When the keyboard closes the header comes back. On its side it comes back at the first tap outside the
+  field, because there Android's Back closes the keyboard and leaves the field focused.
+- **On its side the conversation has 68 px,** less than two lines of text: the two rows on top and the composer take the
+  rest. The phone frame's plan gives both back.
 
 **Found here, older than this work:** with the keyboard open, a tap on "Auto" opens its list, then the keyboard
 closes, the window changes height, and the list closes by itself within 0.3 s. The old build does the same. Every

@@ -145,7 +145,7 @@
 - [ ] **Step 2: Run** them. Expected: FAIL.
 - [ ] **Step 3: Implement.** One row of 48 px that grows with the text up to 40% of the page, then scrolls. DOM order is reading order.
 - [ ] **Step 4: Run** all the composer tests. Expected: PASS.
-- [ ] **Step 5: E2E spec, the spec's acceptance:** at 360×726 the thread is at least 570 px; at 360×471 with the composer focused at least 300; with a three-line draft the last answer's end is still visible.
+- [ ] **Step 5: E2E spec, the spec's acceptance:** at 360×726 the thread is at least 570 px; at 360×471 with the composer focused at least 300; on its side, at 726×328 with nothing focused, at least 190 (68 today); with a three-line draft the last answer's end is still visible.
 - [ ] **Step 6: Commit** "Write in one row on a phone".
 - [ ] **Step 7: Phone, the acceptance run.** The two heights measured. A real conversation: write, attach a photo, pick a skill, change the effort, dictate, send, steer, stop. One day's round through every page. The phone turned with a draft in the field.
 

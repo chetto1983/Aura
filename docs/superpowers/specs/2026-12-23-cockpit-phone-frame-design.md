@@ -57,7 +57,8 @@ The pages themselves hold up: none is wider than the screen.
    frame stays until the older spec's Plan 2.
 
 **Acceptance on the operator's phone:** at 360×726 the thread is at least 570 px high, and at least 300 with
-the keyboard open. The mock-up gives about 610 and 355 on paper. In the drawer the conversations get at least
+the keyboard open. The mock-up gives about 610 and 355 on paper. On its side (726×328) the
+thread is at least 190 px: today it is 68. In the drawer the conversations get at least
 350 px. Nothing is cut at 320 px of width.
 
 ## Non-goals
