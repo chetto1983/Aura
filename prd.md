@@ -4444,6 +4444,31 @@ This does not establish:
   2026-11-29, and these are one morning's queries from one public address;
 - the same results from an appliance's own network.
 
+**2026-12-23: approvals of one step share a card, and a turn's work is one line.**
+Measured on the lab VM on 2026-12-22 and 2026-12-23, in the operator's cockpit
+(`docs/superpowers/verification/2026-12-22-compact-cards.md`):
+- **The card shows the values and nothing else.** A 24-line mail fits in 628 px, buttons included.
+  "Approva una volta" answers in one click; longer permissions are in the menu beside it.
+- **Several approvals, one card.** One request is open at a time, each with its own answer: there
+  is no "approve all". A line takes no answer for its first 600 ms, however it opened. Before that
+  pause a double click on a closed line approved a mail unread in 18 of 30 tries on mocks; on the
+  VM the second click, 27 ms later, landed on the button and nothing was sent.
+- **One line for a turn's work,** closed by default: the time, the tool calls, and every outcome
+  that is not a success. Reasoning has its row and is not counted. Tools have names in words, and
+  an MCP tool the title its server declares.
+- **The history is read again at the end of every run and after an answer.** It carries no tool
+  times, so the tab lends back the ones it saw; after a page reload the line has none. Any answer
+  makes a read already in flight lose the thread: held for 12 s, a late one changed nothing.
+- **A call that was stopped half way has no known result.** On the VM a killed command showed a
+  green check. The tool ledger's `CHECK` allowed `ok` and `error` only, so the end of every stopped
+  call, `canceled`, was refused and lost. Migration 0194 admits it. The gateway neither replays such
+  a call as a success nor runs it again by itself; asked for in a new message, it runs.
+
+This does not establish:
+- anything on a real phone, on touch or with a screen reader: 390 px was an iframe;
+- what a person sees when the last answer's reply is lost: the approved call is not run and the
+  line says it waits, with no card, until the next message or the 30-minute sweep.
+
 ## 13. MCP integrations
 
 The bridge uses the official MCP SDK and namespaced registration. Curation of Aura-owned

@@ -65,6 +65,18 @@
 - **The server continues after a panel decision.** The resolve takes `"continue": true`. When the decision closed the conversation's last pause, the server starts the detached run itself. A run started by the page would be lost with the page, and a late retry with nothing accepted would make Aura answer twice. The open thread keeps starting its own run and does not send the flag.
 - **The recipe's identity stays when its table goes.** `Spec.TrustedRecipeSource` is set today only for recipes with a risk table. Scheduled WhatsApp messages and stored consents are found by it, so it is set from the mount's own recipe instead.
 
+## Carried over from the compact cards plan
+
+Found by its last reviews, in files these tasks touch. Each goes in the task that opens its file.
+
+- `web/src/approvals/useThreadMessageDrafts.ts`: a draft answered in chat A, with B opened and A opened again before the reply, resumes B's run. It must resume the answered thread's.
+- `web/src/chat/ExternalStoreChat_history.ts`: the same steps leave A without its sibling branches until a reload. A language switch reads the history again, which unmounts the cards and loses the text typed in one.
+- A history read that never ends leaves the composer locked with no card.
+- A tool other than the shell, stopped half way, is recorded as `error` and reads "Non riuscito". A send may have left: it belongs with the *unknown* result of Task 3.
+- Two identical sends approved together: the second is suppressed as a duplicate and reads "Fatto".
+- The last approval's reply lost, or its chat left first: the approved call does not run and nothing says so.
+- A card for `mail__delete_messages` shows message numbers only.
+
 ## File structure
 
 | File | Responsibility |

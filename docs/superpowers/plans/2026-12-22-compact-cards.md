@@ -224,8 +224,8 @@ function useApprovalGroup(approvals: readonly Approval[], callIds: readonly stri
   - `useToolLabel(): (toolName: string) => string`
   - JSON `title` (omitted when empty) on `GET /api/approvals/policies/tools`; `PolicyTool.title?: string`.
 
-- [ ] **Step 1: Go, test first.** `TestListPolicyToolsTitle`: a registry with a tool whose `Spec.Title` is `Send a message` and one without; the first item has `"title":"Send a message"`, the second has no `title` key. Run from WSL, see it fail, add `Title string \`json:"title,omitempty"\`` filled through `SanitizeString`, run: PASS.
-- [ ] **Step 2: Names, test first.** `toolLabel.test.ts`: a built-in gives its i18n name; an MCP tool its title; an unknown one its raw name; and `every built-in tool has a name in both languages`, over the list below. Names, Italian / English:
+- [x] **Step 1: Go, test first.** `TestListPolicyToolsTitle`: a registry with a tool whose `Spec.Title` is `Send a message` and one without; the first item has `"title":"Send a message"`, the second has no `title` key. Run from WSL, see it fail, add `Title string \`json:"title,omitempty"\`` filled through `SanitizeString`, run: PASS.
+- [x] **Step 2: Names, test first.** `toolLabel.test.ts`: a built-in gives its i18n name; an MCP tool its title; an unknown one its raw name; and `every built-in tool has a name in both languages`, over the list below. Names, Italian / English:
 
   | Tool | Name |
   |---|---|
@@ -241,25 +241,25 @@ function useApprovalGroup(approvals: readonly Approval[], callIds: readonly stri
   | `image_generate`, `video_generate`, `current_time`, `ask_user` | Creazione di un'immagine / Image creation; Creazione di un video / Video creation; Data e ora / Date and time; Domanda per te / Question for you |
 
   The memory tools are not in the table: they are an MCP server's and declare their titles (`cmd/arcadedb-mcp/tool_*.go`). A memory tool found without one gets it there.
-- [ ] **Step 3: Grouping, test first.** In `toolGrouping.test.ts`: reasoning and tools together are one run; the running tool is a member; answer text, `system_event`, `local_artifact`, `swarm_report` and a deferred generation end it; a blank text part does not; a settled reasoning part with no text is not counted as a step. Tests of the old three-member threshold are removed, named in the commit.
-- [ ] **Step 4: Summary, test first.** One test per outcome over `toolStatus` values: `error` counts as failed, `interrupted` as unknown, `refused`, `notRun` and `canceled` as themselves (`canceled` with `notRun`); `awaitingInput` gives `waiting`; a running message whose last part is in the run is `running` even between two steps; no times on history gives no `startedAt`.
-- [ ] **Step 5: `WorkLine`, test first:**
+- [x] **Step 3: Grouping, test first.** In `toolGrouping.test.ts`: reasoning and tools together are one run; the running tool is a member; answer text, `system_event`, `local_artifact`, `swarm_report` and a deferred generation end it; a blank text part does not; a settled reasoning part with no text is not counted as a step. Tests of the old three-member threshold are removed, named in the commit.
+- [x] **Step 4: Summary, test first.** One test per outcome over `toolStatus` values: `error` counts as failed, `interrupted` as unknown, `refused`, `notRun` and `canceled` as themselves (`canceled` with `notRun`); `awaitingInput` gives `waiting`; a running message whose last part is in the run is `running` even between two steps; no times on history gives no `startedAt`.
+- [x] **Step 5: `WorkLine`, test first:**
   - `closed by default, with steps, duration and every outcome that is not a success`: text `Worked for 20 s · 6 steps · 1 failed · 1 with no known result`.
   - `while running shows the current step under it`, by its label and argument.
   - `a single step draws its row and no line`.
   - `stays open, and so does an opened row, as steps arrive and when it finishes`.
   - `form receipts stay visible while closed`.
   - `history says the steps without a duration`.
-- [ ] **Step 6: Implement.** The line is drawn by the run's first part, whether a reasoning or a tool one; `ReasoningPillPart` and `ToolFallback` return nothing for the other members. The row loses its border, takes its label from `useToolLabel`, keeps `data-testid="tool-row"`, its body, its status word for assistive technology and the code name in the opened body. `summarizeArgs` treats a name with `__` as an MCP tool: its test for `.` names no tool any more.
-- [ ] **Step 7: Run** the touched vitest files, the Go test, typecheck, lint, knip. Then `e2e/support/toolRow.ts` opens the line before the row; run `displays`, `replay`, `native-tool-displays`, `tool-mcp-displays`, `tool-native-displays` specs that can run on mocks, and name in the report those that need the real server.
-- [ ] **Step 8: Build, commit** ("Show a turn's work in one line").
-- [ ] **Step 9: VM.** One turn with a web search, a page that answers 403 and a command: watch the line while it runs, open it midway, check it stays open, the failure on the closed line, then reload and compare. One MCP read (calendar) to see its server's title. At 390 px in an iframe, rows 44 px on touch. Record, then stop with the operator.
+- [x] **Step 6: Implement.** The line is drawn by the run's first part, whether a reasoning or a tool one; `ReasoningPillPart` and `ToolFallback` return nothing for the other members. The row loses its border, takes its label from `useToolLabel`, keeps `data-testid="tool-row"`, its body, its status word for assistive technology and the code name in the opened body. `summarizeArgs` treats a name with `__` as an MCP tool: its test for `.` names no tool any more.
+- [x] **Step 7: Run** the touched vitest files, the Go test, typecheck, lint, knip. Then `e2e/support/toolRow.ts` opens the line before the row; run `displays`, `replay`, `native-tool-displays`, `tool-mcp-displays`, `tool-native-displays` specs that can run on mocks, and name in the report those that need the real server.
+- [x] **Step 8: Build, commit** ("Show a turn's work in one line").
+- [x] **Step 9: VM.** One turn with a web search, a page that answers 403 and a command: watch the line while it runs, open it midway, check it stays open, the failure on the closed line, then reload and compare. One MCP read (calendar) to see its server's title. At 390 px in an iframe, rows 44 px on touch. Record, then stop with the operator.
 
 ---
 
 ## After Task 3
 
-- [ ] Final whole-branch review (`opus`), one fix wave, scoped re-review.
-- [ ] prd.md §12: a dated paragraph with what was measured and what it does not prove.
+- [x] Final whole-branch review (`opus`), one fix wave, scoped re-review.
+- [x] prd.md §12: a dated paragraph with what was measured and what it does not prove.
 - [ ] Push once, from WSL, after the peers have cleared their commits. CI green on the pushed SHA; the calm-prism pictures are redone from CI's own `-actual` files.
-- [ ] Spec status updated, workspace deleted.
+- [x] Spec status updated, workspace deleted.

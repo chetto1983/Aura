@@ -86,3 +86,66 @@ Task 2's review measured, on mocks, that a double click on a closed line opened 
 **Cards the agent decided:** `mail__send_message` to the operator's own address, approved twice (both failed in Gofer) and declined three times.
 
 **A reload, explained.** During the check the page reloaded by itself, as it had on 2026-12-22. It is the cockpit following the server's version (`web/src/update/useSystemUpdate.ts`): the updater wrote the new version after the page had opened, so the next poll saw a change. It happens in the first minutes after a deploy. The three calls were still waiting after it.
+
+## Task 3: a turn's work in one line (2026-12-23)
+
+### First run, before the review's fixes
+
+`aura:lab-dc77ed3b9`, which holds `bb010319d` and `aa6d01566`. Driven with Claude in Chrome in the operator's cockpit, in Italian, in the dark theme. The line was sampled every 200 ms.
+
+**A web search, a page that answers 403 and a command of 12 s.**
+1. While Aura works, the line says "Sto lavorando" with the time, and under it the current step in words: "Lettura di una pagina: https://httpbin.org/status/403".
+2. The failure is on the closed line as soon as it happens: "1 non riuscito".
+3. Opened halfway, it stays open as steps arrive and when the run ends.
+
+**A calendar read** shows the title its server declares, "List calendar events".
+
+**Two mails to approve after a command.** The line says "Mi sono fermata · aspetto te" above the card, then "1 rifiutato" after the first answer, then "2 rifiutati". Nothing was sent.
+
+**390 px,** in an iframe: the lines are whole and the page does not scroll sideways.
+
+**Found, and sent back:**
+- At the end of every run the cockpit reads the history again. "Ho lavorato 24 s · 7 passi" was on screen for 0.4 s, then became "5 passi".
+- A "Ragionamento" row said 22 s: the server's time runs from the first to the last thought of the turn, tools included.
+- While the model thought for a minute, the line still named a command that had ended in 0.45 s.
+- The running time showed hundredths of a second.
+
+**Cards the agent decided:** two `mail__send_message` approvals to the operator's own address (`[aura-misura] riga 1` and `riga 2`), both declined.
+
+### After the review's fixes
+
+`aura:lab-36617930c`, then `aura:lab-d42d73db5`.
+
+1. **The same search, 403 page and command.** The line ends as "Ho lavorato 18 s · 4 passi · 1 non riuscito" and stays so after the cockpit reads the history again. The number of steps does not change. Between two steps it says "Ragionamento", and the running time is in whole seconds.
+2. **The page reloaded while a mail waits.** The line and the card come back as they were. Approved after the reload: the line works again and ends as "5 passi". The mail arrived.
+3. **"Annulla esecuzione" while the history is being read.** The read that follows the pause was held for 12 s in the page. The line says "2 passi · 1 non eseguito" as soon as the run is cancelled, does not change when the late read lands 5 s later, and says the same after a page reload.
+4. **"Ferma" during a command failed the check.** `sleep 60 && echo due`, stopped after 5 s, read "1 senza esito", then "2 passi" with a green check. The server's history took a stopped command for one that had ended well.
+
+**Cards the agent decided,** all on `[aura-misura]` mails to the operator's own address: `dopo ricarica` approved, `da annullare` cancelled with its run, and `mail__delete_messages` approved to put both copies of `dopo ricarica` in the Trash.
+
+**Seen, to improve.** The card of `mail__delete_messages` shows two message numbers and nothing about the mails they name. Here the search result above it told them apart.
+
+### After the final review's fixes
+
+`aura:lab-f286b51da`.
+
+1. **A mail declined, then another chat opened, with the server's reply held for 6 s.** The second chat keeps its own messages and no run starts in it. Back in the first chat the mail reads "Rifiutato".
+2. **The last line of a chat, opened by hand,** comes whole into view above the composer.
+3. **"Ferma" during a command still failed the check.** The line went back to "2 passi" with a green check. The fix read a `canceled` outcome that the database never held: the ledger's `CHECK` allows `ok` and `error` only (migration 0011), so the end of every stopped call was refused and lost.
+
+**Card the agent decided:** `[aura-misura] cambio chat` to the operator's own address, declined.
+
+### The stopped command, fixed
+
+`aura:lab-fd3ecc7be`, with migration 0194.
+
+1. `sleep 45 && echo due` stopped after 6 s: "2 passi · 1 senza esito". It stays so after the history is read again and after a page reload.
+2. The same command asked for again in a new message ran and was reported as done.
+
+### What Task 3's checks do not prove
+
+- Anything on a real phone, on touch or with a screen reader. 390 px was an iframe with a mouse, where the lines are 32 px tall.
+- An approved call whose last reply is lost, or whose chat is left before the reply: by reading, the call does not run and the line says it waits, with no card, until the next message or the 30-minute sweep.
+- Calls stopped before migration 0194: they have no end row, so they keep their green check, as one did on this VM.
+- A tool other than the shell stopped half way: by reading, it says "Non riuscito", even if it may have acted.
+- A server restart while an approval waits.
