@@ -183,6 +183,55 @@ describe('CRMRecordForm', () => {
     });
   });
 
+  // What the CRM stores is not what the inputs show: a phone is formatted, a date-time cut to
+  // its day, a rich text's closing paragraph dropped. None of that is a change.
+  it('counts an opened record as unchanged until something is typed', () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('it-IT');
+    const schema: CRMSchema = {
+      custom_fields: {
+        phone_number: { name: 'Telefono', type: 'phone' },
+        due: { name: 'Scadenza', type: 'date-time' },
+        profile: { name: 'Profilo', type: 'rich-editor' },
+      },
+    };
+    const record = person('');
+    const stored: CRMRecord = {
+      ...record,
+      attributes: {
+        ...record.attributes,
+        name: 'Marco Ferraris ',
+        custom_fields: {
+          phone_number: [{ id: '+393331234567', label: '+393331234567' }],
+          due: '2026-12-11T00:00:00.000000Z',
+          profile: '<ul><li><p>visto</p></li></ul><p></p>',
+        },
+      },
+    };
+    const onTyped = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CRMRecordForm
+          entity="people"
+          id="p-1"
+          schema={schema}
+          start={startForm('people', stored, schema)}
+          onCancel={() => undefined}
+          onSaved={() => undefined}
+          onDeleted={() => undefined}
+          onTyped={onTyped}
+        />
+      </QueryClientProvider>,
+    );
+    const phone = screen.getByLabelText<HTMLInputElement>('Telefono');
+    fireEvent.focus(phone);
+    fireEvent.blur(phone);
+    expect(onTyped).not.toHaveBeenCalledWith(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Salva' }).disabled).toBe(true);
+
+    fireEvent.change(screen.getByLabelText('Scadenza'), { target: { value: '2026-12-12' } });
+    expect(onTyped).toHaveBeenLastCalledWith(true);
+  });
+
   it('writes a phone typed without its country code as the CRM takes it, and flags a wrong one', async () => {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('it-IT');
     const sent: unknown[] = [];

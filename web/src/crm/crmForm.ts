@@ -192,7 +192,7 @@ export function formWrite(
   const assigned = form.assignee !== (isNew ? '' : start.assignee);
   const member = form.assignee === '' ? null : form.assignee;
   return {
-    ...(isNew || name !== start.name ? { [NAME_FIELD[kind]]: name } : {}),
+    ...(isNew || name !== start.name.trim() ? { [NAME_FIELD[kind]]: name } : {}),
     ...links,
     ...(assigned && kind === 'tasks' ? { assignee_ids: member === null ? [] : [member] } : {}),
     ...(assigned && kind === 'companies' ? { account_owner_id: member } : {}),

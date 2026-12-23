@@ -52,7 +52,7 @@ interface Props {
   readonly onSaved: (saved: CRMShow['data']) => void;
   /** Called once the record is deleted; an existing record's form offers the delete. */
   readonly onDeleted: () => void;
-  /** Told whether a new record holds something typed, which leaving the form would lose. */
+  /** Told whether the form holds a change, new record or existing, which leaving it would lose. */
   readonly onTyped?: (typed: boolean) => void;
 }
 
@@ -92,7 +92,10 @@ export function CRMRecordForm({
   }, []);
   const relations = FORM_RELATIONS[entity];
   const write = formWrite(origin, withoutLocked(form, origin, locked), schema, id === null, entity);
-  const typed = id === null && !isNoop(formWrite(origin, form, schema, false, entity));
+  // Against where the form started, for a new record too: what it started with was not typed.
+  const typed = !isNoop(
+    formWrite(origin, withoutLocked(form, origin, locked), schema, false, entity),
+  );
   useEffect(() => {
     onTyped?.(typed);
     return () => {

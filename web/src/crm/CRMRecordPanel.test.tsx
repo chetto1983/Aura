@@ -453,6 +453,36 @@ describe('CRMRecordPanel and the system Back', () => {
     expect(panel()).not.toBeNull();
   });
 
+  it('asks before a changed edit of a record is dropped, by Back, X or Annulla', async () => {
+    onAPhone();
+    stubCRM();
+    const record = await openRecord();
+    fireEvent.click(await within(record).findByRole('button', { name: 'Modifica' }));
+    const role = await within(record).findByLabelText<HTMLInputElement>('Qualifica');
+    fireEvent.change(role, { target: { value: 'CFO' } });
+    const keep = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Continua a scrivere' }));
+    };
+
+    for (const way of [
+      back,
+      () => fireEvent.click(screen.getByRole('button', { name: 'Chiudi' })),
+      () => fireEvent.click(screen.getByRole('button', { name: 'Annulla' })),
+    ]) {
+      act(() => {
+        way();
+      });
+      expect(question()).not.toBeNull();
+      keep();
+      expect(role.value).toBe('CFO');
+    }
+
+    back();
+    fireEvent.click(screen.getByRole('button', { name: 'Scarta' }));
+    expect(within(record).queryByRole('form')).toBeNull();
+    expect(panel()).not.toBeNull();
+  });
+
   it('leaves Back and X alone beside the list', async () => {
     stubCloseWatcher();
     stubCRM();

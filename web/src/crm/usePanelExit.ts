@@ -4,8 +4,8 @@ import { useCloseRequest } from '@/shell/useCloseRequest';
 
 /**
  * The ways out of the record panel. On a phone it covers the list: the system's Back takes the
- * innermost step, `back`, and a new record with something typed in it is dropped only after a
- * question, whatever dropped it. Beside the list neither happens.
+ * innermost step, `back`, and a form with a change in it, on a new record or an existing one, is
+ * dropped only after a question, whatever dropped it. Beside the list neither happens.
  */
 export function usePanelExit(back: () => void) {
   const covers = !useWideView();
