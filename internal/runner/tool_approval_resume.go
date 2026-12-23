@@ -23,7 +23,8 @@ type toolApprovalDecision struct {
 	// operator marks an operator's answer, which names its identity on the record.
 	operator bool
 	// edits are the texts an accept changes (applyEditsTx), and card the context of the pause that
-	// shows them, as it was read under the thread lock: nothing rewrites it before the decision.
+	// shows them, read before the decision: only an edit rewrites it, in the transaction that also
+	// resumes the pause.
 	edits   map[string]string
 	card    json.RawMessage
 	decided toolapprovals.Record
