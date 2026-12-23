@@ -56,8 +56,8 @@ export function useMessageEdit(token: string): MessageEdit {
   return useSyncExternalStore(subscribe, () => editOf(token));
 }
 
-/** Line breaks as a text field gives them back: compared with anything else, a text nobody touched
- *  would read as changed. */
+/** The whole texts of a message that may be corrected, with the line breaks a text field gives
+ *  back: compared with any others, a text nobody touched would read as changed. */
 async function readTexts(token: string): Promise<Texts> {
   const { fields } = await getJSON<{
     readonly fields: readonly { readonly name: string; readonly value: string }[];
@@ -139,7 +139,8 @@ function cutFrom(text: string, shown: string): number {
 
 function subjectOf(text: string): string {
   const line = visibleText(text).trim().replace(/\s+/g, ' ');
-  return Array.from(line).slice(0, SUBJECT_CHARS).join('');
+  const chars = Array.from(line);
+  return chars.length <= SUBJECT_CHARS ? line : `${chars.slice(0, SUBJECT_CHARS - 1).join('')}…`;
 }
 
 /** The approval with these texts in place of the call's, as the server rewrites its card when it is

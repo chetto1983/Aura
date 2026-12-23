@@ -195,6 +195,14 @@ describe('the card with the corrected texts', () => {
     });
   });
 
+  it('ends a subject over 120 characters as the server does, with the mark of a cut', () => {
+    const waiting = card('subject: Offerta');
+    const subjectOf = (subject: string) =>
+      withTexts(waiting, { subject: 'Offerta' }, { subject }).message?.subject;
+    expect(subjectOf('🙂'.repeat(120))).toBe('🙂'.repeat(120));
+    expect(subjectOf('🙂'.repeat(121))).toBe(`${'🙂'.repeat(119)}…`);
+  });
+
   it('counts what it cut from the others, and no more from a text shown whole', () => {
     const body = `${'è'.repeat(100)}🙂`;
     const waiting = card(`subject: Offerta\nbody: ${'è'.repeat(40)}…`, '61');

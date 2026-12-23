@@ -167,9 +167,9 @@ export function rowTitle(row: ActivityRow, t: TFunction): string {
 }
 
 /**
- * What happened: an approval's outcome then its scope or status, and that its text was corrected; the summary of a finished run;
- * the error and the retries of a failed one; an alerted mail's sender and subject; an outage's
- * cause and the hour it began, said in the clock's zone.
+ * What happened: an approval's outcome then its scope or status, and that its text was corrected;
+ * the summary of a finished run; the error and the retries of a failed one; an alerted mail's
+ * sender and subject; an outage's cause and the hour it began, said in the clock's zone.
  */
 export function rowLine(row: ActivityRow, t: TFunction, clock?: RowClock): string {
   if (row.kind === 'approval') {
