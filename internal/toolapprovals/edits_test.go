@@ -102,13 +102,15 @@ func TestApplyEditsRefuses(t *testing.T) {
 func TestApplyEditsBoundsTheWholeArguments(t *testing.T) {
 	t.Parallel()
 	const shell = `{"body":"","to":"a@x.it"}`
+	rec := mailRecord(`{"to": "a@x.it", "body": "b"}`)
+	rec.MessageFields = []string{"body"}
 	for name, unit := range map[string]string{"plain": "a", "HTML": "<"} {
 		body := strings.Repeat(unit, maxEditedArgsBytes-len(shell))
-		args, _, err := ApplyEdits(mailRecord(`{"to": "a@x.it", "body": "b"}`), map[string]string{"body": body})
+		args, _, err := ApplyEdits(rec, map[string]string{"body": body})
 		if err != nil || len(args) != maxEditedArgsBytes {
 			t.Errorf("%s: %d bytes, %v; want exactly %d let through", name, len(args), err, maxEditedArgsBytes)
 		}
-		if _, _, err = ApplyEdits(mailRecord(`{"to": "a@x.it", "body": "b"}`), map[string]string{"body": body + unit}); !errors.Is(err, ErrInvalidEdit) {
+		if _, _, err = ApplyEdits(rec, map[string]string{"body": body + unit}); !errors.Is(err, ErrInvalidEdit) {
 			t.Errorf("%s: one byte more: %v, want it refused", name, err)
 		}
 	}
