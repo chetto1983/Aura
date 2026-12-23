@@ -98,6 +98,8 @@ func (a *LlmAgent) toolStartEvent(ic InvocationContext, spanID [8]byte,
 		BatchIndex: batchIndex,
 		BatchSize:  batchSize,
 		StartedAt:  &ts,
+
+		OperatorEdits: a.approvedRun[call.ID].OperatorEdits,
 	}
 	return ev
 }

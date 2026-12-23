@@ -55,6 +55,7 @@ const defaultApprovalsLimit = 100
 func (s *Server) registerApprovalRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/approvals", s.handleListApprovals)
 	mux.HandleFunc("POST /api/approvals/{token}/resolve", s.handleResolveApproval)
+	mux.HandleFunc(approvalMessageRoute, s.handleApprovalMessage)
 	mux.HandleFunc("GET /api/approvals/grants", s.handleListApprovalGrants)
 	mux.HandleFunc("POST /api/approvals/grants/revoke", s.handleRevokeApprovalGrant)
 	s.registerApprovalPolicyRoutes(mux)
@@ -310,10 +311,13 @@ func approvalPresentation(p askuser.Pending) *approvaltext.Presentation {
 
 // resolveBody is the POST /resolve request payload. action is accept|decline|cancel;
 // content is the operator's answer text, used ONLY for accept (the Runner overrides it
-// with declinedContent for decline and the auto-terminated marker for cancel).
+// with declinedContent for decline and the auto-terminated marker for cancel). edits are the texts
+// the operator changed in the message they accept, by field; it stays raw because its reading must
+// refuse what a Go map would hide (toolapprovals.ParseEdits).
 type resolveBody struct {
-	Action  string `json:"action"`
-	Content string `json:"content"`
+	Action  string          `json:"action"`
+	Content string          `json:"content"`
+	Edits   json.RawMessage `json:"edits"`
 }
 
 // handleResolveApproval bridges the HTTP verb to the Runner's three-action resume
@@ -323,7 +327,8 @@ type resolveBody struct {
 // informed) and cancel → AutoResolveForConversation internally. An unknown /
 // already-resolved token surfaces as ErrPauseNotFound → 404 (APRV-03: a terminated
 // pending is never silently lost — the operator gets a clear "gone" rather than a
-// false success). Returns 200 with the ResolveDirective projection: the React layer
+// false success). A refused edit is a 400 that names its field, with no decision taken
+// (writeEditRefusal). Returns 200 with the ResolveDirective projection: the React layer
 // re-drives the turn with a no-Resume POST /agent/run only for outcome "continue"
 // (continue-after-resume, plan 25-06) — a scheduled approval is already complete when its
 // resume transaction commits, so re-driving it would resume a turn that no longer exists.
@@ -344,33 +349,22 @@ func (s *Server) handleResolveApproval(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Owner gate (MUSR-01 / D-06): resolve only the caller's own approval. The atomic
-	// resume itself stays the Runner's job (SubmitAnswers → MarkResumedFencedTx, never forked);
-	// this gate authorizes it. A miss on the scoped read means the token is not the
-	// caller's, and that is 404 whether it is foreign, unknown, or already resolved.
-	//
-	// It used to be 403-when-foreign, split by an unscoped existence probe. Migration 0089
-	// made aura.paused_states fail closed, so no read in the system can see another
-	// identity's pause any more — the probe could only ever miss, and keeping it would have
-	// been a branch that never fires. The collapse is toward the safer side: a caller learns
-	// nothing about tokens they do not own. Skipped only when the approval store is unwired
-	// (tests); the daemon always wires it via SetApprovalStore.
-	if s.approvals != nil {
-		identity := scopedIdentityID(r.Context())
-		if _, err := s.approvals.GetByTokenForIdentity(r.Context(), token, identity); err != nil {
-			if errors.Is(err, askuser.ErrPauseExpired) {
-				http.Error(w, "approval expired", http.StatusGone)
-				return
-			}
-			if errors.Is(err, askuser.ErrPauseNotFound) {
-				http.Error(w, "approval not found or already resolved", http.StatusNotFound)
-				return
-			}
-			http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
+	// resume itself stays the Runner's job (SubmitAnswer → MarkResumedFencedTx, never forked);
+	// this gate authorizes it. Skipped only when the approval store is unwired (tests); the
+	// daemon always wires it via SetApprovalStore.
+	if s.approvals != nil && !s.ownsPendingApproval(w, r, token) {
+		return
+	}
+	edits, err := toolapprovals.ParseEdits(body.Edits)
+	if err != nil {
+		writeEditRefusal(w, err)
+		return
+	}
+	directive, err := s.run.SubmitAnswer(r.Context(), token, runner.ResponseInput{Action: action, Content: body.Content, Edits: edits})
+	if err != nil {
+		if writeEditRefusal(w, err) {
 			return
 		}
-	}
-	directive, err := s.run.SubmitAnswer(r.Context(), token, runner.ResponseInput{Action: action, Content: body.Content})
-	if err != nil {
 		if errors.Is(err, askuser.ErrPauseExpired) {
 			http.Error(w, "approval expired", http.StatusGone)
 			return

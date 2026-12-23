@@ -6,6 +6,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/cron"
 )
 
@@ -41,6 +42,8 @@ type Row struct {
 	ConversationID, Scope, Brief, ToolName, From, Subject, Cause string
 	Title, Recipients, Details                                   string
 	NotUseful, Failed                                            bool
+	// Edits is what the operator changed in the message of an approval before accepting it.
+	Edits []approvaltext.FieldValue
 }
 
 // CollapseRetries turns runs, oldest first, into rows. Consecutive failures of one task become

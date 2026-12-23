@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/redact"
 	"github.com/chetto1983/aura/internal/runner"
@@ -50,6 +51,9 @@ type fakeApprovalStore struct {
 	titles      map[string]toolapprovals.Heading
 	titlesErr   error
 	titlesAsked []string
+	// message is the texts of any waiting message, and messageErr fails their read.
+	message    []approvaltext.FieldValue
+	messageErr error
 }
 
 func (f *fakeApprovalStore) ListPendingAll(_ context.Context, _ int) ([]askuser.Pending, error) {

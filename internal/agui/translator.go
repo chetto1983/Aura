@@ -45,6 +45,11 @@ const ViewEventName = "aura.mcp_view"
 // stopped.
 const ToolOutcomeEventName = "aura.tool_outcome"
 
+// ToolEditsEventName names an approved message whose text the operator changed, right behind its
+// TOOL_CALL_ARGS, which carry the new text: {"tool_call_id", "edits": [{"name", "value",
+// "omittedChars"}]}. A reload reads the same edits on the snapshot's tool call.
+const ToolEditsEventName = "aura.tool_edits"
+
 // SteerEventName is the stable AG-UI CUSTOM-event name the mid-turn steer
 // echo emits (amendment #132, STEER-03): every operator redirect that drains
 // into a round is echoed on the wire under this name, carrying the same
@@ -356,7 +361,7 @@ func Translate(threadID, runID string, idgen IDGenerator, seq iter.Seq2[*agent.E
 }
 
 // emitToolInvocation maps a ToolInvocation lifecycle Event onto AG-UI tool events:
-// start → TOOL_CALL_START (+ TOOL_CALL_ARGS when Arguments != ""); end →
+// start → TOOL_CALL_START (+ TOOL_CALL_ARGS when Arguments != "", + the operator's edits); end →
 // TOOL_CALL_END + TOOL_CALL_RESULT, + the outcome of a call that did not succeed or did not run.
 func emitToolInvocation(yield func(events.Event, error) bool, idgen IDGenerator, ti *agent.ToolInvocation) bool {
 	switch ti.Event {
@@ -368,6 +373,11 @@ func emitToolInvocation(yield func(events.Event, error) bool, idgen IDGenerator,
 			if !yield(events.NewToolCallArgsEvent(ti.ToolCallID, ti.Arguments), nil) {
 				return false
 			}
+		}
+		if edits := messageEdits(ti.OperatorEdits); len(edits) > 0 {
+			return yield(events.NewCustomEvent(ToolEditsEventName, events.WithValue(map[string]any{
+				"tool_call_id": ti.ToolCallID, "edits": edits,
+			})), nil)
 		}
 	case agent.ToolInvocationEnd:
 		if !yield(events.NewToolCallEndEvent(ti.ToolCallID), nil) {

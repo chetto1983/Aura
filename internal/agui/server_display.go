@@ -90,6 +90,8 @@ type displaySnapshotToolCall struct {
 	// Parked marks a call parked for the operator's approval, whatever its state since
 	// (markParkedCalls).
 	Parked bool `json:"parked,omitempty"`
+	// Edits are the texts the operator changed before accepting the call (markParkedCalls).
+	Edits []messageEdit `json:"edits,omitempty"`
 }
 
 // projectDisplaySnapshotWithFacts builds the display-aware MESSAGES_SNAPSHOT (D-06): it re-runs

@@ -169,6 +169,9 @@ type ToolInvocation struct {
 	ResultSidecarPath string         `json:"result_sidecar_path,omitempty"`
 	ExitCode          *int           `json:"exit_code,omitempty"`
 	Meta              map[string]any `json:"meta,omitempty"`
+	// OperatorEdits is what the operator changed in an approved message, on its Start only: the row
+	// says so while the message is being sent. Arguments already holds it.
+	OperatorEdits []approvaltext.FieldValue `json:"-"`
 	// HistoryContent is the tool message the model read: ResultPreview behind the untrusted
 	// envelope (AG-052) and the steer scrub. The runner persists it, so every later turn
 	// replays the same bytes; only the runner reads it, and the wire keeps the raw preview.

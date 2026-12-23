@@ -37,15 +37,20 @@ import (
 )
 
 // parkedSkill is the Destructive skill_manage the gateway asks the operator about. Every Execute
-// is logged; with hold set, the first one signals started and waits for its context to end.
+// is logged; with hold set, the first one signals started and waits for its context to end. spec
+// makes it another tool.
 type parkedSkill struct {
+	spec    *tools.Spec
 	mu      sync.Mutex
 	ran     []string
 	hold    bool
 	started chan struct{}
 }
 
-func (*parkedSkill) Spec() tools.Spec {
+func (p *parkedSkill) Spec() tools.Spec {
+	if p.spec != nil {
+		return *p.spec
+	}
 	return tools.Spec{
 		Name: "skill_manage", Summary: "skill_manage", Description: "skill_manage",
 		Parameters: json.RawMessage(`{"type":"object"}`), Mutating: true,

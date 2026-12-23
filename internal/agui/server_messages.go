@@ -120,10 +120,12 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 }
 
 // ToolApprovalCalls reads the records of parked calls: a thread's, with their state, keyed by their
-// turn (D20), and the headings of pending cards by pause token. *toolapprovals.Store satisfies it.
+// turn (D20), the headings of pending cards by pause token, and the whole texts of a message that
+// waits. *toolapprovals.Store satisfies it.
 type ToolApprovalCalls interface {
 	Calls(ctx context.Context, ownerID, conversationID string) ([]toolapprovals.Call, error)
 	Titles(ctx context.Context, ownerID string, pauseTokens []string) (map[string]toolapprovals.Heading, error)
+	PendingMessage(ctx context.Context, ownerID, pauseToken string) ([]approvaltext.FieldValue, error)
 }
 
 // closedToolCalls returns the parked calls of this thread that ended without completing, each
@@ -149,7 +151,7 @@ func (s *Server) closedToolCalls(ctx context.Context, threadID string) map[toola
 // running: they wait for their card or their continuation) apart, and false when the read
 // failed. Fail-soft like the pending read: without it an accepted or running call keeps the
 // recovery placeholder, and no call is marked parked.
-func (s *Server) parkedToolCalls(ctx context.Context, threadID string) (open, parked map[toolapprovals.CallKey]struct{}, read bool) {
+func (s *Server) parkedToolCalls(ctx context.Context, threadID string) (open map[toolapprovals.CallKey]struct{}, parked map[toolapprovals.CallKey]toolapprovals.Call, read bool) {
 	if s.toolApprovalCalls == nil {
 		return nil, nil, true
 	}
@@ -159,9 +161,9 @@ func (s *Server) parkedToolCalls(ctx context.Context, threadID string) (open, pa
 		return nil, nil, false
 	}
 	open = make(map[toolapprovals.CallKey]struct{}, len(calls))
-	parked = make(map[toolapprovals.CallKey]struct{}, len(calls))
+	parked = make(map[toolapprovals.CallKey]toolapprovals.Call, len(calls))
 	for _, c := range calls {
-		parked[c.CallKey] = struct{}{}
+		parked[c.CallKey] = c
 		if c.Open() {
 			open[c.CallKey] = struct{}{}
 		}
@@ -179,18 +181,19 @@ func warnSnapshotRead(msg, threadID string, err error) {
 	slog.Warn(msg, "thread", threadID, "err", err)
 }
 
-// markParkedCalls flags every call parked for the operator's approval, keyed by its turn (D20).
+// markParkedCalls flags every call parked for the operator's approval, keyed by its turn (D20), and
+// puts on it what they edited: its own arguments stay the model's.
 // The mark outlives the wait: a tab that reattaches to the continuation after the accepted call
 // ran still tells the parked turn from the run's own rows, and keeps its text (FW1b P219).
-func markParkedCalls(snap *displaySnapshotEvent, parked map[toolapprovals.CallKey]struct{}) {
+func markParkedCalls(snap *displaySnapshotEvent, parked map[toolapprovals.CallKey]toolapprovals.Call) {
 	if len(parked) == 0 {
 		return
 	}
 	for i := range snap.Messages {
 		m := &snap.Messages[i]
 		for j := range m.ToolCalls {
-			if _, ok := parked[toolapprovals.CallKey{AssistantSeq: m.seq, ToolCallID: m.ToolCalls[j].ID}]; ok {
-				m.ToolCalls[j].Parked = true
+			if call, ok := parked[toolapprovals.CallKey{AssistantSeq: m.seq, ToolCallID: m.ToolCalls[j].ID}]; ok {
+				m.ToolCalls[j].Parked, m.ToolCalls[j].Edits = true, messageEdits(call.Edits)
 			}
 		}
 	}

@@ -130,6 +130,10 @@ func (failingCalls) Titles(context.Context, string, []string) (map[string]toolap
 	return nil, errors.New("tool approval records unreachable")
 }
 
+func (failingCalls) PendingMessage(context.Context, string, string) ([]approvaltext.FieldValue, error) {
+	return nil, errors.New("tool approval records unreachable")
+}
+
 // FW1b m-3: when the parked calls cannot be read, a pending card's call still waits. The pause
 // list marks it by its bare id, as before D20, rather than show the crash placeholder beside a
 // card that is still up.

@@ -51,6 +51,7 @@ type activityRowWire struct {
 	OmittedArgs    int             `json:"omittedArgs,omitempty"`
 	NotUseful      bool            `json:"notUseful,omitempty"`
 	Failed         bool            `json:"failed,omitempty"`
+	Edits          []messageEdit   `json:"edits,omitempty"`
 }
 
 type activityDayWire struct {
@@ -93,6 +94,10 @@ func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
 func activityRowsWire(rows []activity.Row) []activityRowWire {
 	out := make([]activityRowWire, 0, len(rows))
 	for _, row := range rows {
+		edits := messageEdits(row.Edits)
+		for i := range edits {
+			edits[i].Value = SanitizeString(edits[i].Value)
+		}
 		out = append(out, activityRowWire{
 			At: row.At, Kind: row.Kind, ID: row.ID, TaskKind: row.TaskKind,
 			TaskPayload: schedulerPayload(row.TaskPayload), Status: row.Status,
@@ -102,7 +107,7 @@ func activityRowsWire(rows []activity.Row) []activityRowWire {
 			Subject: SanitizeString(row.Subject), Cause: row.Cause, NotUseful: row.NotUseful,
 			Title: SanitizeString(row.Title), Recipients: SanitizeString(row.Recipients),
 			Details: SanitizeString(row.Details), OmittedChars: row.OmittedChars, OmittedArgs: row.OmittedArgs,
-			Failed: row.Failed,
+			Failed: row.Failed, Edits: edits,
 		})
 	}
 	return out

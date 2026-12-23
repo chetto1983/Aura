@@ -126,6 +126,10 @@ const branchEditRoute = "POST /api/conversations/{id}/edit"
 // a bare "/api/" (T-25-05). It inherits RequireAuth from the whole-mux wrap below.
 const approvalsListRoute = "/api/approvals"
 
+// approvalMessageRoute is the whole text of a message the caller may correct in its card: a read of
+// their own pending approval like approvalsListRoute, so it needs nothing beyond RequireAuth.
+const approvalMessageRoute = "GET /api/approvals/{token}/message"
+
 // messageDraftsPendingRoute is the caller's drafts waiting for review in every conversation: a
 // read scoped to the authenticated identity, so it needs nothing beyond RequireAuth.
 const messageDraftsPendingRoute = "GET /api/message-drafts/pending"
