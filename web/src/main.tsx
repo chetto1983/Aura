@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { StrictMode, Suspense, lazy } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createBrowserRouter, RouterProvider } from 'react-router';
@@ -79,7 +80,8 @@ createRoot(container).render(
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <Suspense fallback={<RouteSkeletonFallback />}>
-          <RouterProvider router={router} />
+          {/* Without flushSync, `navigate(…, { flushSync: true })` does nothing (useRoutedSurface). */}
+          <RouterProvider router={router} flushSync={flushSync} />
         </Suspense>
       </QueryClientProvider>
     </ErrorBoundary>

@@ -15,7 +15,7 @@ function merged(
  *  and ahead of a draft still waiting for the composer (locked by an approval), which it keeps the
  *  same way. A plain draft replaces what is typed, but never a waiting `keepTyped` one: it goes
  *  after it, and what is typed is kept. */
-export function useComposerDraft(showChat: () => void) {
+export function useComposerDraft(onRequest: () => void) {
   const [draftPrompt, setDraftPrompt] = useState<ComposerDraftPrompt | undefined>(undefined);
   const nonce = useRef(0);
 
@@ -24,9 +24,9 @@ export function useComposerDraft(showChat: () => void) {
       nonce.current += 1;
       const next = nonce.current;
       setDraftPrompt((pending) => ({ ...merged(pending, text, keepTyped), nonce: next }));
-      showChat();
+      onRequest();
     },
-    [showChat],
+    [onRequest],
   );
 
   const consumeComposerDraft = useCallback((consumed: number) => {

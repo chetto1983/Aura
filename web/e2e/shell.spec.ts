@@ -349,6 +349,37 @@ test.describe('embedded operator shell', () => {
     expect(created).toEqual([]);
   });
 
+  test('Back and Forward move between pages, and a reload keeps the place', async ({ page }) => {
+    await installShellUiRoutes(page);
+    await gotoAuthenticated(page, '/');
+    const shell = page.locator('.aura-shell');
+    const open = (name: string) => page.getByRole('button', { name, exact: true }).first().click();
+    const shows = (surface: string) => expect(shell).toHaveAttribute('data-surface', surface);
+
+    await open('Chat');
+    await shows('chat');
+    for (const [name, surface] of [
+      ['Mail', 'posta'],
+      ['Graph', 'graph'],
+      ['Settings', 'settings'],
+    ] as const) {
+      await open(name);
+      await shows(surface);
+    }
+
+    await page.goBack();
+    await shows('graph');
+    await page.goBack();
+    await shows('posta');
+    await page.reload();
+    await shows('posta');
+    await page.goBack();
+    await shows('chat');
+    await expect(page).toHaveURL(/\/$/);
+    await page.goForward();
+    await shows('posta');
+  });
+
   test('conversation menu floats above panes and navigation is chat-only', async ({
     page,
   }, testInfo) => {

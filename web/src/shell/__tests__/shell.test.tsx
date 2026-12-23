@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
+import { MemoryRouter } from 'react-router';
 import '../../i18n/i18n';
 import { Drawer } from '../Drawer';
 import { ModeSwitcher } from '../ModeSwitcher';
 import { ModeTabBar } from '../ModeTabBar';
 import { useEdgeSwipe } from '../useEdgeSwipe';
-import { useSurfaceIntent } from '../useSurfaceIntent';
+import { useRoutedSurface } from '../useRoutedSurface';
 import { MODES, type SurfaceIntent } from '../modes';
 import { resources } from '../../i18n/resources';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -28,7 +29,7 @@ function EdgeProbe({
 }
 
 function SurfaceProbe() {
-  const { surface, setSurface } = useSurfaceIntent();
+  const { surface, setSurface } = useRoutedSurface();
   return (
     <>
       <p>{surface}</p>
@@ -231,16 +232,24 @@ describe('shell utilities', () => {
     expect(onRight).toHaveBeenCalledTimes(1);
   });
 
-  it('useSurfaceIntent falls back to chat for a surface that no longer exists', () => {
+  it('useRoutedSurface falls back to chat for a surface that no longer exists', () => {
     // 'displays' was a nav entry once; a browser that stored it must land on chat rather
     // than on a surface with nothing behind it.
     localStorage.setItem('aura.shell.surface', 'displays');
-    render(<SurfaceProbe />);
+    render(
+      <MemoryRouter>
+        <SurfaceProbe />
+      </MemoryRouter>,
+    );
     expect(screen.getByText('chat')).toBeTruthy();
   });
 
-  it('useSurfaceIntent switches to + persists the live graph surface (Phase 27)', () => {
-    render(<SurfaceProbe />);
+  it('useRoutedSurface switches to + persists the live graph surface (Phase 27)', () => {
+    render(
+      <MemoryRouter>
+        <SurfaceProbe />
+      </MemoryRouter>,
+    );
     expect(screen.getByText('chat')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'graph' }));
     // The surface <p> now reads 'graph' (the button shares the text, so query the paragraph).

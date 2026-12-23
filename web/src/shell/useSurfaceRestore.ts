@@ -5,7 +5,7 @@ import { useCallback, useReducer } from 'react';
  *
  * Mobile/tablet only (at `lg` every region is a permanent column, so the shell never
  * routes through this). Distinct from the DOM focus-restore the Drawer already does and
- * from the mode-persistence hook (`useSurfaceIntent`): this tracks which *overlay surface*
+ * from the page hook (`useRoutedSurface`): this tracks which *overlay surface*
  * owns the screen and whether the nav drawer should reappear when the overlay leaves.
  *
  * Contract:

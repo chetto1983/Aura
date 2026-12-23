@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Menu, SquarePen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { RuntimeFooter } from './chat/RuntimeFooter';
 import { ConversationSidebar } from './conversations/ConversationSidebar';
 import { PostaWorkspace } from './mail/PostaWorkspace';
@@ -10,9 +10,9 @@ import { Drawer } from './shell/Drawer';
 import { MobileAppSidebar } from './shell/MobileAppSidebar';
 import { ShellHeader } from './shell/ShellHeader';
 import type { SurfaceIntent } from './shell/modes';
-import { MODES, SURFACE_LOADING, isAdminMode, visibleModes } from './shell/modes';
+import { MODES, SURFACE_LOADING, visibleModes } from './shell/modes';
 import { useEdgeSwipe } from './shell/useEdgeSwipe';
-import { useRoutedSurface } from './shell/useRoutedSurface';
+import { isDocumentsAddress, useRoutedSurface, withSurface } from './shell/useRoutedSurface';
 import { isSettingsSectionId } from './settings/settingsSections';
 import { storeSettingsSection } from './settings/useSettingsSection';
 import { useSurfaceRestore } from './shell/useSurfaceRestore';
@@ -61,21 +61,16 @@ export function AppShell() {
   const { t } = useTranslation();
   const { id: routeId } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const historyState: unknown = useLocation().state;
   const [searchParams] = useSearchParams();
-  const { surface, setSurface } = useRoutedSurface();
   // MUSR-01 (D-03): hide the admin-only surfaces (Governance) from the nav when the signed-in
   // identity lacks identity.create. The filtering is cosmetic — the routes are gated
   // server-side by RequireCapability — but keeps a non-admin session from ever landing on a
-  // control it cannot use. A non-admin whose restored surface is admin-only is bounced back to
-  // chat once capabilities resolve (fail-closed while loading).
+  // control it cannot use. A non-admin asking for an admin-only page, from storage or from the
+  // history, is shown the chat (fail-closed while loading).
   const { isAdmin, isLoading: capabilitiesLoading, contextWindow } = useCapabilities();
-  const desktopModes = visibleModes(MODES, isAdmin);
   const liveModes = visibleModes(MODES, isAdmin);
-  useEffect(() => {
-    if (!capabilitiesLoading && !isAdmin && isAdminMode(surface)) {
-      setSurface('chat');
-    }
-  }, [capabilitiesLoading, isAdmin, surface, setSurface]);
+  const { surface, setSurface } = useRoutedSurface(liveModes, capabilitiesLoading);
   const showConversationNavigation = surface === 'chat';
   const createConversation = useCreateConversation();
   const [selectedId, setSelectedId] = useState(routeId ?? '');
@@ -99,16 +94,19 @@ export function AppShell() {
   // are permanent columns, so these only gate the portaled drawers.
   const surfaces = useSurfaceRestore();
   const closeNav = surfaces.closeNav;
-  const showChat = useCallback(() => {
-    setSurface('chat');
-    closeNav();
-  }, [closeNav, setSurface]);
-  usePushNotices(showChat);
+  const followNotice = useCallback(
+    (path: string) => {
+      setSurface(isDocumentsAddress(path) ? 'documents' : 'chat', path);
+      closeNav();
+    },
+    [closeNav, setSurface],
+  );
+  usePushNotices(followNotice);
   const {
     draftPrompt: composerDraftPrompt,
     requestComposerDraft,
     consumeComposerDraft,
-  } = useComposerDraft(showChat);
+  } = useComposerDraft(closeNav);
   const packPinsIntoComposer = useCallback(
     (text: string) => {
       requestComposerDraft(text, true);
@@ -120,8 +118,8 @@ export function AppShell() {
   // trigger and covering the shell while active — NOT a surface/mode.
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const clearOnboardingLink = useCallback(() => {
-    void navigate('/', { replace: true });
-  }, [navigate]);
+    setSurface(surface, '/', { replace: true });
+  }, [setSurface, surface]);
   const firstRun = useFirstRunGate({
     linkRequested: searchParams.get('onboarding') === '1',
     onOpen: closeNav,
@@ -174,7 +172,7 @@ export function AppShell() {
   });
 
   // `?settings=<section>` opens the Settings surface on one pane, then cleans the URL — the
-  // same one-shot idiom as ?onboarding=1 (useFirstRunGate). Surfaces are not routed in this
+  // same one-shot idiom as ?onboarding=1 (useFirstRunGate). Only Documents has addresses in this
   // shell, so the parameter hands the choice to the pane's own persisted selection rather than
   // becoming a route. Settings is every identity's: a member who follows a link to an admin
   // pane lands on the first pane their rail shows (useSettingsSection).
@@ -183,18 +181,16 @@ export function AppShell() {
     if (!isSettingsSectionId(requested) || deepLinkedSettings.current) return;
     deepLinkedSettings.current = true;
     storeSettingsSection(requested);
-    setSurface('settings');
     closeNav();
-    void navigate('/', { replace: true });
-  }, [closeNav, navigate, searchParams, setSurface]);
+    setSurface('settings', '/', { replace: true });
+  }, [closeNav, searchParams, setSurface]);
 
   function selectThread(id: string) {
-    setSurface('chat');
     setSelectedId(id);
     setOpenAt(undefined);
     resetUsage();
     surfaces.closeNav();
-    void navigate(`/c/${encodeURIComponent(id)}`);
+    setSurface('chat', `/c/${encodeURIComponent(id)}`);
   }
 
   function openSearchHit(id: string, seq: number) {
@@ -207,9 +203,11 @@ export function AppShell() {
     if (activeThreadId.length > 0) return activeThreadId;
     const conv = await createConversation.mutateAsync();
     setSelectedId(conv.ID);
-    void navigate(`/c/${encodeURIComponent(conv.ID)}`);
+    void navigate(`/c/${encodeURIComponent(conv.ID)}`, {
+      state: withSurface(historyState, 'chat'),
+    });
     return conv.ID;
-  }, [activeThreadId, createConversation, navigate]);
+  }, [activeThreadId, createConversation, historyState, navigate]);
 
   // Operator report: deleting the ACTIVE conversation left the main pane bound
   // to the dead threadId (messages + composer still live; the next send hit
@@ -224,9 +222,9 @@ export function AppShell() {
       if (id !== selectedIdRef.current) return;
       setSelectedId('');
       resetUsage();
-      void navigate('/', { replace: true });
+      setSurface(surface, '/', { replace: true });
     },
-    [resetUsage, navigate],
+    [resetUsage, setSurface, surface],
   );
 
   const openCreateIdentity = useCallback(() => {
@@ -239,17 +237,16 @@ export function AppShell() {
     if (createConversation.isPending) return false;
     try {
       const conv = await createConversation.mutateAsync();
-      setSurface('chat');
       setSelectedId(conv.ID);
       resetUsage();
       closeNav();
-      void navigate(`/c/${encodeURIComponent(conv.ID)}`);
+      setSurface('chat', `/c/${encodeURIComponent(conv.ID)}`);
       return true;
     } catch {
       // The mutation keeps the failure state; the current thread remains selected.
       return false;
     }
-  }, [closeNav, createConversation, navigate, resetUsage, setSurface]);
+  }, [closeNav, createConversation, resetUsage, setSurface]);
 
   // A board card's "discuss": its own conversation, or a new one with the card in the composer.
   function discussCard(conversationId: string, draft: string) {
@@ -423,7 +420,7 @@ export function AppShell() {
               >
                 <ShellHeader
                   activeMode={surface}
-                  modes={desktopModes}
+                  modes={liveModes}
                   onModeSelect={(next) => {
                     setSurface(next);
                     if (next !== 'chat') surfaces.closeNav();
