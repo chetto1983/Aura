@@ -130,7 +130,7 @@ describe('ExternalStoreChat — RS-07 live-run attach + Stop→cancel', () => {
     renderChat(<ExternalStoreChat threadId="conv-1" />);
 
     expect(await screen.findByText('It is sunny.')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'web_search activity' })).toHaveLength(1);
+    expect(screen.getAllByTestId('tool-row')).toHaveLength(1);
     // Rows before the live run are untouched.
     expect(screen.getByText('earlier prompt')).toBeTruthy();
     expect(screen.getByText('Earlier answer.')).toBeTruthy();

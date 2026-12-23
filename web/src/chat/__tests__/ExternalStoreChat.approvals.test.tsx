@@ -324,11 +324,11 @@ describe('ExternalStoreChat approval gate', () => {
     await screen.findByText('1 of 2');
     fireEvent.click(await enabled('button', 'Decline'));
 
-    // Each row: how many times it says Refused (the visible word and the sr-only status).
+    // Each row: how many times it says Refused.
     await waitFor(() => {
       expect(
         screen.getAllByTestId('tool-row').map((r) => within(r).queryAllByText('Refused').length),
-      ).toEqual([0, 2]);
+      ).toEqual([0, 1]);
     });
   });
 });

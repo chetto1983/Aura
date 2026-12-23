@@ -1,5 +1,7 @@
+import type { ReactElement, ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render as renderBare, screen, within } from '@testing-library/react';
 import i18n from '../../i18n/i18n';
 import type { DisplayPayload } from '../displays/types';
 import { ToolActivityCard } from '../ToolActivityCard';
@@ -11,6 +13,20 @@ import { toolStatus } from '../toolStatus';
 // AC-11 errors stay collapsed with a visible danger "Error" word. The XSS guard
 // and the elapsed-duration suites are ported from the pre-compact card.
 
+// The row reads the tools' titles, so it needs the query client the cockpit gives it.
+function render(ui: ReactElement) {
+  // No gc timer: the timer assertions below count the row's own.
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+  });
+  return renderBare(ui, {
+    wrapper: ({ children }: { readonly children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+}
+const mark = (name: 'check' | 'x' | 'minus') => row().querySelector(`svg.lucide-${name}`);
+
 function row(): HTMLElement {
   return screen.getByTestId('tool-row');
 }
@@ -18,7 +34,9 @@ function body(): HTMLElement {
   return screen.getByTestId('tool-body');
 }
 function trigger(): HTMLElement {
-  return screen.getByRole('button', { name: /activity/ });
+  const button = row().querySelector('button');
+  if (button === null) throw new Error('the row has no button');
+  return button;
 }
 
 describe('ToolActivityCard — compact row (AC-6/AC-7/AC-11)', () => {
@@ -76,7 +94,7 @@ describe('ToolActivityCard — compact row (AC-6/AC-7/AC-11)', () => {
         .some((node) => !node.classList.contains('sr-only')),
     ).toBe(true);
     expect(within(row()).queryByText('Done')).toBeNull();
-    expect(row().querySelector('.bg-success')).toBeNull();
+    expect(mark('check')).toBeNull();
   });
   it('AC-6: a running tool renders a COLLAPSED row with pulsing dot and args summary', () => {
     render(<ToolActivityCard toolName="web_search" argsText='{"query":"meteo domani"}' />);
@@ -109,7 +127,7 @@ describe('ToolActivityCard — compact row (AC-6/AC-7/AC-11)', () => {
     expect(body().hidden).toBe(true);
     fireEvent.click(trigger());
     expect(trigger().getAttribute('aria-expanded')).toBe('true');
-    const region = screen.getByRole('region', { name: 'web_search result' });
+    const region = screen.getByRole('region', { name: 'Web search result' });
     expect(region.hidden).toBe(false);
     expect(trigger().getAttribute('aria-controls')).toBe(region.id);
     expect(within(region).getByText('Request')).toBeTruthy();
@@ -123,15 +141,19 @@ describe('ToolActivityCard — compact row (AC-6/AC-7/AC-11)', () => {
     expect(screen.getByTestId('tool-meta').textContent).toBe('10 chars');
   });
 
-  it('AC-11: an error row shows a visible danger Error word, stays collapsed + collapsible', () => {
+  it('names a built-in in words and keeps its code name in the opened body', () => {
+    render(<ToolActivityCard toolName="web_search" result="raw" />);
+    expect(within(trigger()).getByText('Web search')).toBeTruthy();
+    expect(within(trigger()).queryByText('web_search')).toBeNull();
+    expect(within(body()).getByText('web_search')).toBeTruthy();
+  });
+
+  it('AC-11: an error row shows a visible danger Failed word, stays collapsed + collapsible', () => {
     render(<ToolActivityCard toolName="web_search" result="boom" isError />);
     expect(body().hidden).toBe(true);
-    expect(row().className).toContain('border-danger/40'); // danger tint (OQ-2)
-    const words = within(row()).getAllByText('Error');
-    const visible = words.find((w) => !w.className.includes('sr-only'));
-    expect(visible?.className).toContain('text-danger');
-    // sr-only status is present too.
-    expect(words.some((w) => w.className.includes('sr-only'))).toBe(true);
+    expect(mark('x')).not.toBeNull();
+    // The word is read once, by the eye and by assistive technology alike.
+    expect(within(row()).getByText('Failed').className).toContain('text-danger');
     fireEvent.click(trigger());
     expect(body().hidden).toBe(false);
   });
@@ -145,30 +167,22 @@ describe('ToolActivityCard — compact row (AC-6/AC-7/AC-11)', () => {
         refused
       />,
     );
-    expect(row().className).not.toContain('border-danger/40');
-    expect(row().querySelector('.bg-danger')).toBeNull();
-    expect(row().querySelector('.bg-text-faint')).not.toBeNull();
-    const visible = within(row())
-      .getAllByText('Refused')
-      .find((w) => !w.className.includes('sr-only'));
-    expect(visible?.className).toContain('text-text-muted');
-    expect(within(row()).queryByText('Error')).toBeNull();
-    expect(i18n.t('chat.tool.status.refused', { lng: 'it' })).toBe('Negata');
+    expect(mark('x')).toBeNull();
+    expect(mark('minus')).not.toBeNull();
+    expect(within(row()).getByText('Refused').className).toContain('text-text-muted');
+    expect(within(row()).queryByText('Failed')).toBeNull();
+    expect(i18n.t('chat.tool.status.refused', { lng: 'it' })).toBe('Rifiutato');
   });
 
-  it('a held row says Not run in a neutral tone, in Italian Non eseguita, never Done', () => {
+  it('a held row says Not run in a neutral tone, in Italian Non eseguito, never Done', () => {
     render(
       <ToolActivityCard toolName="board" result="Not run: this call comes after board." held />,
     );
-    expect(row().className).not.toContain('border-danger/40');
-    expect(row().querySelector('.bg-success')).toBeNull();
-    expect(row().querySelector('.bg-text-faint')).not.toBeNull();
-    const visible = within(row())
-      .getAllByText('Not run')
-      .find((w) => !w.className.includes('sr-only'));
-    expect(visible?.className).toContain('text-text-muted');
+    expect(mark('check')).toBeNull();
+    expect(mark('minus')).not.toBeNull();
+    expect(within(row()).getByText('Not run').className).toContain('text-text-muted');
     expect(within(row()).queryByText('Done')).toBeNull();
-    expect(i18n.t('chat.tool.status.notRun', { lng: 'it' })).toBe('Non eseguita');
+    expect(i18n.t('chat.tool.status.notRun', { lng: 'it' })).toBe('Non eseguito');
   });
 
   it('an unknown-outcome row says Interrupted in a neutral tone, in Italian Interrotto, never Error', () => {
@@ -180,14 +194,10 @@ describe('ToolActivityCard — compact row (AC-6/AC-7/AC-11)', () => {
         outcomeUnknown
       />,
     );
-    expect(row().className).not.toContain('border-danger/40');
-    expect(row().querySelector('.bg-danger')).toBeNull();
-    expect(row().querySelector('.bg-text-faint')).not.toBeNull();
-    const visible = within(row())
-      .getAllByText('Interrupted')
-      .find((w) => !w.className.includes('sr-only'));
-    expect(visible?.className).toContain('text-text-muted');
-    expect(within(row()).queryByText('Error')).toBeNull();
+    expect(mark('x')).toBeNull();
+    expect(mark('minus')).not.toBeNull();
+    expect(within(row()).getByText('Interrupted').className).toContain('text-text-muted');
+    expect(within(row()).queryByText('Failed')).toBeNull();
     expect(i18n.t('chat.tool.status.interrupted', { lng: 'it' })).toBe('Interrotto');
   });
 
@@ -291,9 +301,8 @@ describe('ToolActivityCard — elapsed time', () => {
     const elapsed = screen.getByTestId('tool-elapsed');
     expect(elapsed.textContent).toBe('2.5 s');
     expect(elapsed.hasAttribute('aria-hidden')).toBe(false);
-    expect(elapsed.className).toContain('font-mono');
     expect(elapsed.className).toContain('tabular-nums');
-    expect(elapsed.className).toContain('text-text-faint');
+    expect(elapsed.parentElement?.className).toContain('text-text-faint');
   });
 
   it('formats a settled decimal duration for the active Italian locale', async () => {

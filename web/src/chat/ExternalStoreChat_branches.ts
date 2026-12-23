@@ -19,9 +19,11 @@ export interface BranchEditsArgs {
     base: ThreadMessageLike[],
     sentUser: boolean,
   ) => Promise<void>;
+  /** A new sibling branch is about to replace what is on screen. */
+  readonly onFork: () => void;
 }
 
-export function useBranchEdits({ threadId, messages, foldReRun }: BranchEditsArgs) {
+export function useBranchEdits({ threadId, messages, foldReRun, onFork }: BranchEditsArgs) {
   // onEdit (D-09): edit a USER turn → slice to the parent, append the edited user turn (a
   // fresh id), then POST /edit (fork a sibling branch off the diverging turn's parent +
   // re-run). The runtime tracks the prior user turn + its answer as a sibling branch. A turn
@@ -33,6 +35,7 @@ export function useBranchEdits({ threadId, messages, foldReRun }: BranchEditsArg
       const sourceIndex = messages.findIndex((m) => m.id === sourceId);
       const seq = backendSeqAt(messages, sourceIndex);
       if (seq === undefined) return;
+      onFork();
       // The edited user turn replaces the old one (a fresh id); everything after the
       // edited source is dropped from THIS branch (the runtime keeps it as the sibling).
       const base: ThreadMessageLike[] = [...messages.slice(0, sourceIndex), userMessage(text)];
@@ -43,7 +46,7 @@ export function useBranchEdits({ threadId, messages, foldReRun }: BranchEditsArg
         true,
       );
     },
-    [threadId, messages, foldReRun],
+    [threadId, messages, foldReRun, onFork],
   );
 
   // onReload (D-09): regenerate an ASSISTANT turn → slice to the parent user turn, then
@@ -62,6 +65,7 @@ export function useBranchEdits({ threadId, messages, foldReRun }: BranchEditsArg
       if (parentIndex < 0) return;
       const seq = backendSeqAt(messages, parentIndex + 1);
       if (seq === undefined) return;
+      onFork();
       const base: ThreadMessageLike[] = messages.slice(0, parentIndex + 1);
       await foldReRun(
         `/api/conversations/${threadId}/edit`,
@@ -70,7 +74,7 @@ export function useBranchEdits({ threadId, messages, foldReRun }: BranchEditsArg
         false,
       );
     },
-    [threadId, messages, foldReRun],
+    [threadId, messages, foldReRun, onFork],
   );
 
   return { onEdit, onReload };

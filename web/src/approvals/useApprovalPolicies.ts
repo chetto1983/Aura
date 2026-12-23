@@ -28,6 +28,8 @@ export interface ApprovalPolicy {
 export interface PolicyTool {
   readonly name: string;
   readonly summary: string;
+  /** The title an MCP server declares for its tool, in the server's language. */
+  readonly title?: string;
   readonly actions?: readonly string[];
 }
 
@@ -96,8 +98,9 @@ async function fetchPolicyTools(): Promise<PolicyTool[]> {
 }
 
 /** GET /api/approvals/policies/tools — the agent's tools, built-in and MCP, by name. */
-export function usePolicyTools() {
+export function usePolicyTools(options: { readonly staleTime?: number } = {}) {
   return useQuery({
+    ...options,
     queryKey: [POLICY_TOOLS_KEY],
     queryFn: fetchPolicyTools,
     retry: false,

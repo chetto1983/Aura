@@ -60,6 +60,25 @@ func TestPolicyToolsListEveryToolWithTheActionsTheGatewayReads(t *testing.T) {
 	}
 }
 
+func TestListPolicyToolsTitle(t *testing.T) {
+	s := NewServer(nil, nil, ServerConfig{})
+	s.SetPolicyTools(registeredTools{
+		specTool{Name: "mail__send_message", Summary: "Send.", Title: "Send a message"},
+		specTool{Name: "web_search", Summary: "Search."},
+	})
+	rec := policyRequest(t, s, http.MethodGet, "/api/approvals/policies/tools", "", policyOwner)
+	var got []map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || len(got) != 2 {
+		t.Fatalf("body %s: %v", rec.Body, err)
+	}
+	if got[0]["title"] != "Send a message" {
+		t.Errorf("title = %v, want the declared one", got[0]["title"])
+	}
+	if _, present := got[1]["title"]; present {
+		t.Errorf("a tool without a title carries the key: %v", got[1])
+	}
+}
+
 func TestPolicyToolsAnswer503Unwired(t *testing.T) {
 	s := NewServer(nil, nil, ServerConfig{})
 	if rec := policyRequest(t, s, http.MethodGet, "/api/approvals/policies/tools", "", policyOwner); rec.Code != http.StatusServiceUnavailable {

@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n'; // side-effect: initialise i18next so t() resolves keys
 import { ExternalStoreChat } from './ExternalStoreChat';
@@ -123,6 +123,8 @@ describe('rehydrated reasoning rendering (fix-plan 1.12)', () => {
     renderChat(<ExternalStoreChat threadId="conv-1" />);
 
     await screen.findByText('Final answer after tools.');
+    // Three calls and the reasoning are one line; the reasoning is a row of it.
+    fireEvent.click(screen.getByRole('button', { name: /4 steps/ }));
     expect(await screen.findByRole('button', { name: reasoningAffordance })).toBeTruthy();
   });
 

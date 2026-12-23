@@ -299,7 +299,8 @@ export async function openCalmPrism(page: Page, empty = false, verifyContract = 
 }
 
 export async function revealCalmPrismMatrix(page: Page, includeApprovals = true) {
-  await expect(page.getByText('release_evidence_check')).toBeVisible({ timeout: 15_000 });
+  // The history's calls sit inside a closed line of work, so they are present, not visible.
+  await expect(page.getByText('release_evidence_check')).toBeAttached({ timeout: 15_000 });
   const composer = page.getByPlaceholder('Ask Aura');
   await composer.fill('Render the deterministic Calm Prism review state.');
   await composer.press('Enter');

@@ -71,8 +71,8 @@ export function summarizeArgs(toolName: string, argsText: string): string {
     out = subject.length > 0 ? `${verb} "${subject}"` : verb;
   } else if (toolName === 'send_file') {
     out = str(args.filename) ?? str(args.path);
-  } else if (toolName.includes('.')) {
-    // MCP tools (server.tool): the first string-valued property is the subject.
+  } else if (toolName.includes('__')) {
+    // MCP tools (server__tool): the first string-valued property is the subject.
     out = firstString(args);
   } else {
     const first = firstString(args);

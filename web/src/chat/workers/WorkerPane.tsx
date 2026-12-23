@@ -11,9 +11,11 @@ import {
   type ThreadMessage,
   type ThreadMessageLike,
 } from '@assistant-ui/react';
-import { ReasoningPillPart, ToolFallback } from '../ExternalStoreChat_messages';
+import { ToolFallback } from '../ExternalStoreChat_messages';
 import { isTerminalSwarmStatus, statusLabelKey } from '../displays/swarmRow';
 import { MarkdownText } from '../MarkdownText';
+import { useThreadWorkOpen, WorkOpenContext } from '../workOpen';
+import { WorkSlot } from '../WorkLine';
 import { openWorkerStream } from './workerStream';
 import { WorkerPicker } from './WorkerPicker';
 import { useWatchWorker } from './workerWatchControls';
@@ -42,7 +44,7 @@ function WorkerMessage() {
           {({ part }) => {
             switch (part.type) {
               case 'reasoning':
-                return <ReasoningPillPart text={part.text} />;
+                return <WorkSlot />;
               case 'text':
                 return (
                   <div className="w-full min-w-0 text-sm leading-relaxed text-text">
@@ -74,6 +76,7 @@ export function WorkerPane({ conversationId, childId, onClose }: WorkerPaneProps
     workerStatus?.status ?? workers.find((worker) => worker.child_id === childId)?.status;
   const executionId = workerStatus?.run_id;
   const streamKey = `${conversationId}\u0000${childId}`;
+  const workOpen = useThreadWorkOpen(streamKey);
   const subscription = useRef<{
     key: string;
     runId: string | undefined;
@@ -237,41 +240,43 @@ export function WorkerPane({ conversationId, childId, onClose }: WorkerPaneProps
       </div>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <AssistantRuntimeProvider runtime={scopeRuntime}>
-          <ReadonlyThreadProvider
-            key={`${streamKey}:${String(current.revision)}`}
-            messages={readonlyMessages}
-          >
-            <ThreadPrimitive.Root className="relative flex min-h-0 flex-1 flex-col">
-              {/* relative: the rows' sr-only labels are absolute, and without it they were placed
+        <WorkOpenContext value={workOpen}>
+          <AssistantRuntimeProvider runtime={scopeRuntime}>
+            <ReadonlyThreadProvider
+              key={`${streamKey}:${String(current.revision)}`}
+              messages={readonlyMessages}
+            >
+              <ThreadPrimitive.Root className="relative flex min-h-0 flex-1 flex-col">
+                {/* relative: the rows' sr-only labels are absolute, and without it they were placed
                   against the Root, past the list's clip, and stretched the pane (2026-12-19). */}
-              <ThreadPrimitive.Viewport className="relative min-h-0 flex-1 space-y-3 overflow-y-auto py-1">
-                {current.failed ? (
-                  <p role="alert" className="px-1 py-4 text-sm text-danger">
-                    {t('swarm.pane.error')}
-                  </p>
-                ) : !hasContent ? (
-                  <p role="status" className="px-1 py-4 text-sm text-text-muted">
-                    {t(
-                      lifecycleStatus === 'queued'
-                        ? 'swarm.pane.queued'
-                        : isTerminalSwarmStatus(selectedStatus)
-                          ? 'swarm.pane.noActivity'
-                          : 'swarm.pane.connecting',
-                    )}
-                  </p>
-                ) : null}
-                <ThreadPrimitive.Messages>{() => <WorkerMessage />}</ThreadPrimitive.Messages>
-              </ThreadPrimitive.Viewport>
-              <ThreadPrimitive.ScrollToBottom
-                aria-label={t('swarm.latestActivity')}
-                className="absolute bottom-3 right-3 grid size-11 place-items-center rounded-full border border-border bg-surface shadow-md disabled:hidden"
-              >
-                <ArrowDown className="size-4" aria-hidden="true" />
-              </ThreadPrimitive.ScrollToBottom>
-            </ThreadPrimitive.Root>
-          </ReadonlyThreadProvider>
-        </AssistantRuntimeProvider>
+                <ThreadPrimitive.Viewport className="relative min-h-0 flex-1 space-y-3 overflow-y-auto py-1">
+                  {current.failed ? (
+                    <p role="alert" className="px-1 py-4 text-sm text-danger">
+                      {t('swarm.pane.error')}
+                    </p>
+                  ) : !hasContent ? (
+                    <p role="status" className="px-1 py-4 text-sm text-text-muted">
+                      {t(
+                        lifecycleStatus === 'queued'
+                          ? 'swarm.pane.queued'
+                          : isTerminalSwarmStatus(selectedStatus)
+                            ? 'swarm.pane.noActivity'
+                            : 'swarm.pane.connecting',
+                      )}
+                    </p>
+                  ) : null}
+                  <ThreadPrimitive.Messages>{() => <WorkerMessage />}</ThreadPrimitive.Messages>
+                </ThreadPrimitive.Viewport>
+                <ThreadPrimitive.ScrollToBottom
+                  aria-label={t('swarm.latestActivity')}
+                  className="absolute bottom-3 right-3 grid size-11 place-items-center rounded-full border border-border bg-surface shadow-md disabled:hidden"
+                >
+                  <ArrowDown className="size-4" aria-hidden="true" />
+                </ThreadPrimitive.ScrollToBottom>
+              </ThreadPrimitive.Root>
+            </ReadonlyThreadProvider>
+          </AssistantRuntimeProvider>
+        </WorkOpenContext>
       </div>
       {workerStatus !== undefined || selectedStatus === 'queued' ? (
         <WorkerControls

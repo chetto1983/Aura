@@ -167,6 +167,9 @@ describe('ExternalStoreChat (CHAT-01)', () => {
     // POST went to /agent/run with the AG-UI body.
     expect(fetchMock.mock.calls.some((call) => call[0] === '/agent/run')).toBe(true);
 
+    // The turn's reasoning and its call are one line of work, closed until opened.
+    fireEvent.click(screen.getByRole('button', { name: /2 steps/ }));
+
     // Fresh storage keeps reasoning collapsed until the disclosure is opened.
     const reasoningToggle = screen.getByRole('button', { name: 'Show reasoning' });
     const reasoningText = screen.getByText('let me think');
@@ -176,15 +179,15 @@ describe('ExternalStoreChat (CHAT-01)', () => {
     expect(reasoningToggle.getAttribute('aria-expanded')).toBe('true');
     expect(reasoningText.hidden).toBe(false);
 
-    // Compact tool row: mono name visible, collapsed by default; expanding the
+    // Compact tool row: the tool in words, collapsed by default; expanding the
     // row reveals the Request/Result panel with the raw blob (spec §3.5).
-    expect(screen.getByText('web_search')).toBeTruthy();
+    const toolButton = screen.getByRole('button', { name: /Web search/ });
     expect(
-      screen.getByText('web_search').compareDocumentPosition(screen.getByText('It is sunny.')) &
+      toolButton.compareDocumentPosition(screen.getByText('It is sunny.')) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.getByTestId('tool-body').hidden).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'web_search activity' }));
+    fireEvent.click(toolButton);
     expect(screen.getByTestId('tool-body').hidden).toBe(false);
     expect(screen.getByText('sunny 25C')).toBeTruthy();
 

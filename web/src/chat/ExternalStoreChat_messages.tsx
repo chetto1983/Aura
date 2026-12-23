@@ -11,7 +11,6 @@ import {
   type ToolCallMessagePartComponent,
 } from '@assistant-ui/react';
 import { useCapabilities } from '../admin/useAdmin';
-import { ToolCallReceipts } from '../questions/ToolCallReceipts';
 import { useVoiceMode } from './voice/voiceModeContext';
 import { AttachmentCard } from './attachments/AttachmentCard';
 import type { Asset } from './attachments/types';
@@ -24,7 +23,6 @@ import { messageBudgetLimit } from './budgetLimit';
 import { BudgetLimitNotice } from './BudgetLimitNotice';
 import { DisplayRouter } from './displays/DisplayRouter';
 import { isDisplayPayload, type DisplayPayload } from './displays/types';
-import { isMcpViewDescriptor } from './mcpapps/hostProtocol';
 import { hasAnswerText } from './ExternalStoreChat_folds';
 import { messageInterruptedReason } from './interruptedRound';
 import { InterruptedRoundNotice } from './InterruptedRoundNotice';
@@ -32,10 +30,8 @@ import { GenerationToolDisplay } from './generation/GenerationToolDisplay';
 import { generationState } from './generation/generationState';
 import { AnswerText } from './AnswerText';
 import { MarkdownText } from './MarkdownText';
-import { ReasoningPill } from './ReasoningPill';
-import { ToolActivityCard } from './ToolActivityCard';
-import { ToolGroup, type ToolGroupMember } from './ToolGroup';
-import { INLINE_DISPLAY_TYPES, toolRun } from './toolGrouping';
+import { INLINE_DISPLAY_TYPES, isSilentMessage, type WorkMessage } from './toolGrouping';
+import { WorkSlot } from './WorkLine';
 import { backendSeqOf } from './messageSeq';
 
 // ExternalStoreChat_messages — the presentational message-render components split
@@ -166,22 +162,26 @@ export function AssistantMessage({ conversationId }: { readonly conversationId: 
     [turnMessages],
   );
   const { identityName } = useCapabilities();
+  // A message whose work an earlier one draws, as history splits a turn, takes no room.
+  const silent = useAuiState((s) =>
+    isSilentMessage(s.thread.messages as unknown as readonly WorkMessage[], s.message.index),
+  );
   const answered = hasAnswerText(message);
   const interrupted = messageInterruptedReason(message);
   return (
-    <MessagePrimitive.Root data-message-role="assistant" className="w-full min-w-0 space-y-2">
+    <MessagePrimitive.Root
+      data-message-role="assistant"
+      className={silent && browser === null ? 'hidden' : 'w-full min-w-0 space-y-2'}
+    >
       {/* §4 spacing rhythm: machinery parts within one turn stack with 8px. */}
       <div data-message-content className="w-full min-w-0 space-y-2 overflow-x-auto">
         <MessagePrimitive.Parts
           components={{
             // Assistant prose → sanitized markdown, its [n] linked to the turn's sources.
             Text: AnswerText,
-            // CoT → the compact ReasoningPill (compact-chat spec §2.2). The part
-            // wiring reads span timestamps + snapshot duration off the stored part.
-            Reasoning: ReasoningPillPart,
-            // Tool activity → typed display when a trusted backend normalizer
-            // produced an aura.display payload (Phase 26, DISP-02); otherwise the
-            // raw escaped card (D-02 / D-FALLBACK). The branch lives in ToolFallback.
+            // Reasoning and tool calls → a turn's work in one line (WorkLine). What the
+            // thread draws on its own is branched off first, in ToolFallback.
+            Reasoning: WorkSlot,
             tools: {
               Fallback: ToolFallback,
             },
@@ -309,44 +309,15 @@ export function AssistantSpeakerControl() {
 }
 
 /**
- * ReasoningPillPart adapts the stored reasoning part to the ReasoningPill (spec
- * §5.1). It mirrors ToolFallback's seam: the external-store runtime passes our
- * ThreadMessageLike part through unchanged (convertMessage: identity), so the
- * span timestamps (live) and the snapshot's durationMs decoration survive on
- * `s.part`; the message-level running status drives the streaming state.
- */
-export function ReasoningPillPart({ text }: { readonly text: string }) {
-  const part = useAuiState((s) => s.part) as {
-    durationMs?: unknown;
-    startedAt?: unknown;
-    finishedAt?: unknown;
-  };
-  const isRunning = useAuiState((s) => s.message.status?.type === 'running');
-  const asMs = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
-  return (
-    <ReasoningPill
-      text={text}
-      durationMs={asMs(part.durationMs)}
-      startedAt={asMs(part.startedAt)}
-      finishedAt={asMs(part.finishedAt)}
-      isRunning={isRunning}
-    />
-  );
-}
-
-/**
- * The tools.Fallback render: the single seam where a tool turn becomes UI. It
- * reads the custom `display` payload off the stored message part (the sseAdapter
- * attaches it by toolCallId, live or on replay) via useAuiState — the
- * external-store runtime passes our ThreadMessageLike part through unchanged
- * (convertMessage: identity), so the field survives.
+ * The tools.Fallback render: the single seam where a tool turn becomes UI. It reads the custom
+ * `display` payload off the stored message part (the sseAdapter attaches it by toolCallId, live or
+ * on replay) via useAuiState — the external-store runtime passes our ThreadMessageLike part through
+ * unchanged (convertMessage: identity), so the field survives.
  *
- * Compact-chat (spec §3): every tool turn renders as the collapsed
- * ToolActivityCard row; the typed display (when attached) becomes the row's
- * EXPANDED body via the card's DisplayRouter dispatch. Inline displays include
- * worker activity: a completed spawn call does not mean its children finished.
- * Order: a trusted inline display (a delivered image or clip is local_artifact),
- * then the generation frame of a running or detached media call, then grouping.
+ * What is drawn in the thread comes first: a trusted inline display (a delivered image or clip is
+ * local_artifact, and worker activity stays visible because a completed spawn call does not mean
+ * its children finished), then the generation frame of a running or detached media call. Every
+ * other call is a step of the turn's work.
  */
 export const ToolFallback: ToolCallMessagePartComponent = ({
   toolCallId,
@@ -356,25 +327,13 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
   isError,
   status,
 }) => {
-  const part = useAuiState((s) => s.part) as {
-    display?: unknown;
-    mcpView?: unknown;
-    awaitingInput?: unknown;
-    refused?: unknown;
-    held?: unknown;
-    outcomeUnknown?: unknown;
-    startedAt?: unknown;
-    finishedAt?: unknown;
-  };
+  const part = useAuiState((s) => s.part) as { display?: unknown };
   const content = useAuiState((s) => s.message.content) as readonly unknown[];
   const messageId = useAuiState((s) => s.message.id);
   const display: DisplayPayload | undefined = isDisplayPayload(part.display)
     ? part.display
     : undefined;
-  const mcpView = isMcpViewDescriptor(part.mcpView) ? part.mcpView : undefined;
   const resultText = typeof result === 'string' ? result : undefined;
-  const startedAt = typeof part.startedAt === 'number' ? part.startedAt : undefined;
-  const finishedAt = typeof part.finishedAt === 'number' ? part.finishedAt : undefined;
 
   if (display?.type === 'local_artifact') {
     const imageDisplays = trustedImageDisplays(content);
@@ -417,74 +376,5 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     );
   }
 
-  // §3.3 grouping: a run of ≥3 consecutive settled tool parts renders ONE
-  // ToolGroup — drawn entirely by the run's FIRST member; later members render
-  // nothing. The still-running tool is never a member (falls through below).
-  const run = toolRun(content, toolCallId);
-  if (run !== null) {
-    if (run.ids[0] !== toolCallId) return null;
-    const members = run.ids.flatMap((id, offset): ToolGroupMember[] => {
-      const raw = content[run.startIndex + offset];
-      if (typeof raw !== 'object' || raw === null) return [];
-      const p = raw as {
-        toolName?: unknown;
-        argsText?: unknown;
-        result?: unknown;
-        isError?: unknown;
-        refused?: unknown;
-        held?: unknown;
-        outcomeUnknown?: unknown;
-        startedAt?: unknown;
-        finishedAt?: unknown;
-        display?: unknown;
-        mcpView?: unknown;
-        awaitingInput?: unknown;
-      };
-      return [
-        {
-          toolCallId: id,
-          toolName: typeof p.toolName === 'string' ? p.toolName : '',
-          argsText: typeof p.argsText === 'string' ? p.argsText : undefined,
-          result: typeof p.result === 'string' ? p.result : undefined,
-          isError: p.isError === true ? true : undefined,
-          refused: p.refused === true ? true : undefined,
-          held: p.held === true ? true : undefined,
-          outcomeUnknown: p.outcomeUnknown === true ? true : undefined,
-          startedAt: typeof p.startedAt === 'number' ? p.startedAt : undefined,
-          finishedAt: typeof p.finishedAt === 'number' ? p.finishedAt : undefined,
-          display: isDisplayPayload(p.display) ? p.display : undefined,
-          mcpView: isMcpViewDescriptor(p.mcpView) ? p.mcpView : undefined,
-          awaitingInput: p.awaitingInput === true ? true : undefined,
-        },
-      ];
-    });
-    // A collapsed group hides its rows, so its calls' form receipts go under the group.
-    return (
-      <>
-        <ToolGroup members={members} />
-        <ToolCallReceipts toolCallIds={run.ids} />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <ToolActivityCard
-        toolName={toolName}
-        argsText={argsText}
-        partStatus={status}
-        {...(resultText !== undefined ? { result: resultText } : {})}
-        {...(isError !== undefined ? { isError } : {})}
-        {...(part.refused === true ? { refused: true } : {})}
-        {...(part.held === true ? { held: true } : {})}
-        {...(part.outcomeUnknown === true ? { outcomeUnknown: true } : {})}
-        {...(part.awaitingInput === true ? { awaitingInput: true } : {})}
-        {...(startedAt !== undefined ? { startedAt } : {})}
-        {...(finishedAt !== undefined ? { finishedAt } : {})}
-        {...(display !== undefined ? { display } : {})}
-        {...(mcpView !== undefined ? { mcpView } : {})}
-      />
-      <ToolCallReceipts toolCallIds={[toolCallId]} />
-    </>
-  );
+  return <WorkSlot />;
 };

@@ -54,6 +54,7 @@ import { useAssetActions } from './ExternalStoreChat_assets';
 import { useStreamFolds } from './ExternalStoreChat_streams';
 import { useBranchEdits } from './ExternalStoreChat_branches';
 import { useThreadHistory } from './ExternalStoreChat_history';
+import { useThreadWorkOpen, WorkOpenContext } from './workOpen';
 import { hostMessages, placeTurn } from './ExternalStoreChat_tree';
 import { leafSeqOf } from './messageSeq';
 import { useLiveRunAttach } from './ExternalStoreChat_liveRun';
@@ -411,7 +412,13 @@ export function ExternalStoreChat({
 
   // The D-09 branch-edit callbacks (onEdit/onReload) live in ./ExternalStoreChat_branches
   // (600-LOC split); the stream fold stays here.
-  const { onEdit, onReload } = useBranchEdits({ threadId, messages, foldReRun });
+  const workOpen = useThreadWorkOpen(threadId);
+  const { onEdit, onReload } = useBranchEdits({
+    threadId,
+    messages,
+    foldReRun,
+    onFork: workOpen.clear,
+  });
 
   // 25-07: edit/regenerate + branch nav ride this runtime; onEdit/onReload fork sibling
   // branches the runtime models from setMessages so BranchPicker navigates them.
@@ -444,124 +451,126 @@ export function ExternalStoreChat({
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <AutoSpeak />
-      {/* The hands-free overlay lives INSIDE the runtime provider because it sends its
+      <WorkOpenContext value={workOpen}>
+        <AutoSpeak />
+        {/* The hands-free overlay lives INSIDE the runtime provider because it sends its
           transcripts through this thread's composer — a spoken turn is a text turn. */}
-      <VoiceOverlay />
-      <CollectedJobsContext.Provider value={collectedJobs}>
-        <ToolCallReceiptsProvider receipts={elicitations.receipts}>
-          <ThreadPrimitive.Root className="flex h-full min-h-0 flex-col overflow-hidden">
-            {/* relative: the tool rows' sr-only status words are position:absolute, and with no
+        <VoiceOverlay />
+        <CollectedJobsContext.Provider value={collectedJobs}>
+          <ToolCallReceiptsProvider receipts={elicitations.receipts}>
+            <ThreadPrimitive.Root className="flex h-full min-h-0 flex-col overflow-hidden">
+              {/* relative: the tool rows' sr-only status words are position:absolute, and with no
                 positioned ancestor here they escaped this scroller into the workspace's
                 overflow-hidden wrapper, which the browser then scrolled when a card closed,
                 lifting the composer off the bottom (lab VM, 2026-11-27). */}
-            <ThreadViewport
-              className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4 [&>*+*]:mt-4"
-              openAt={openAt?.threadId === threadId ? openAt : undefined}
-              messages={messages}
-              historyReady={
-                historyReadiness.threadId === threadId && historyReadiness.status === 'ready'
-              }
-              leadCard={leadCard}
-            >
-              <AuiIf condition={(s) => s.thread.isEmpty}>
-                <div className="grid h-full place-items-center py-8 text-center">
-                  <div className="flex flex-col items-center gap-3 px-6">
-                    <h2 className="font-display text-4xl font-medium text-text sm:text-5xl">
-                      {t('chat.empty.thread.heading')}
-                    </h2>
-                    <p className="max-w-sm text-sm text-text-muted">
-                      {t('chat.empty.thread.body')}
-                    </p>
-                    {historyReadiness.threadId === threadId &&
-                    historyReadiness.status === 'ready' ? (
-                      <EmptyThreadStarters onRequestDraftPrompt={onRequestDraftPrompt} />
-                    ) : null}
+              <ThreadViewport
+                className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4 [&>*+*]:mt-4"
+                openAt={openAt?.threadId === threadId ? openAt : undefined}
+                messages={messages}
+                historyReady={
+                  historyReadiness.threadId === threadId && historyReadiness.status === 'ready'
+                }
+                leadCard={leadCard}
+              >
+                <AuiIf condition={(s) => s.thread.isEmpty}>
+                  <div className="grid h-full place-items-center py-8 text-center">
+                    <div className="flex flex-col items-center gap-3 px-6">
+                      <h2 className="font-display text-4xl font-medium text-text sm:text-5xl">
+                        {t('chat.empty.thread.heading')}
+                      </h2>
+                      <p className="max-w-sm text-sm text-text-muted">
+                        {t('chat.empty.thread.body')}
+                      </p>
+                      {historyReadiness.threadId === threadId &&
+                      historyReadiness.status === 'ready' ? (
+                        <EmptyThreadStarters onRequestDraftPrompt={onRequestDraftPrompt} />
+                      ) : null}
+                    </div>
                   </div>
-                </div>
-              </AuiIf>
+                </AuiIf>
 
-              <ThreadPrimitive.Messages>
-                {({ message }) => (
-                  <>
-                    {message.role === 'user' ? (
-                      <UserMessage
-                        onAssetRetry={handleAssetRetry}
-                        onAssetPromote={handleAssetPromote}
-                      />
-                    ) : (
-                      <AssistantMessage conversationId={threadId} />
-                    )}
-                    {/* The marker belongs BETWEEN two turns, so it is drawn after the last
+                <ThreadPrimitive.Messages>
+                  {({ message }) => (
+                    <>
+                      {message.role === 'user' ? (
+                        <UserMessage
+                          onAssetRetry={handleAssetRetry}
+                          onAssetPromote={handleAssetPromote}
+                        />
+                      ) : (
+                        <AssistantMessage conversationId={threadId} />
+                      )}
+                      {/* The marker belongs BETWEEN two turns, so it is drawn after the last
                       message the summary speaks for rather than as a message of its own —
                       a synthetic entry in the list would be one the runtime could branch
                       from, edit, or hand to a re-run. */}
-                    {message.id === compaction.anchorId ? (
-                      <CompactionMarker
-                        state={compaction.state}
-                        reveal={compaction.reveal}
-                        onRevealed={compaction.revealed}
-                      />
-                    ) : null}
-                  </>
-                )}
-              </ThreadPrimitive.Messages>
+                      {message.id === compaction.anchorId ? (
+                        <CompactionMarker
+                          state={compaction.state}
+                          reveal={compaction.reveal}
+                          onRevealed={compaction.revealed}
+                        />
+                      ) : null}
+                    </>
+                  )}
+                </ThreadPrimitive.Messages>
 
-              <ThreadApprovalCards
-                threadId={threadId}
-                approvals={threadApprovals.approvals}
-                approvalGroup={approvalGroup}
-                messageDrafts={messageDrafts}
-                elicitations={elicitations.items}
-                leadCard={leadCard}
-                isStreaming={isRunning}
-                onResolutionStarted={threadApprovals.onResolutionStarted}
-                onResolutionFailed={threadApprovals.onResolutionFailed}
-                onResolved={(resolution) => {
-                  setMessages((prev) => refuseDeclinedCall(prev, resolution));
-                  return threadApprovals.onResolved(resolution);
-                }}
+                <ThreadApprovalCards
+                  threadId={threadId}
+                  approvals={threadApprovals.approvals}
+                  approvalGroup={approvalGroup}
+                  messageDrafts={messageDrafts}
+                  elicitations={elicitations.items}
+                  leadCard={leadCard}
+                  isStreaming={isRunning}
+                  onResolutionStarted={threadApprovals.onResolutionStarted}
+                  onResolutionFailed={threadApprovals.onResolutionFailed}
+                  onResolved={(resolution) => {
+                    setMessages((prev) => refuseDeclinedCall(prev, resolution));
+                    return threadApprovals.onResolved(resolution);
+                  }}
+                />
+              </ThreadViewport>
+
+              <CompactionStatus
+                running={compaction.running}
+                failure={compaction.failure}
+                onDismiss={compaction.dismissFailure}
               />
-            </ThreadViewport>
 
-            <CompactionStatus
-              running={compaction.running}
-              failure={compaction.failure}
-              onDismiss={compaction.dismissFailure}
-            />
-
-            {/* D-10: a live detached run no longer blocks Send — this hint just orients the
+              {/* D-10: a live detached run no longer blocks Send — this hint just orients the
               operator toward the redirect control Composer now renders. */}
-            {liveRunId !== undefined && liveRunId.length > 0 ? (
-              <p role="status" className="px-3 py-1 text-[0.75rem] text-text-muted sm:px-4">
-                {t('chat.liveRun.hint')}
-              </p>
-            ) : null}
-            <SteerNotice notice={steer.notice} refusal={steer.refusal} />
+              {liveRunId !== undefined && liveRunId.length > 0 ? (
+                <p role="status" className="px-3 py-1 text-[0.75rem] text-text-muted sm:px-4">
+                  {t('chat.liveRun.hint')}
+                </p>
+              ) : null}
+              <SteerNotice notice={steer.notice} refusal={steer.refusal} />
 
-            <Composer
-              inputRef={composerInputRef}
-              onInputAvailable={setComposerInput}
-              approvalLocked={threadApprovals.isPending || messageDrafts.isPending}
-              sendBlocked={false} // D-10: a live run redirects (steerAvailable) instead of blocking.
-              steerAvailable
-              onSteerSubmit={(steerText) =>
-                void steer.trySend(steerText).then((steered) => {
-                  if (!steered) runtime.thread.append(steerText);
-                })
-              }
-              returnedDraft={steer.refusal}
-              draftPrompt={draftPrompt}
-              onDraftPromptConsumed={onDraftPromptConsumed}
-              skills={skills}
-              onCommand={compaction.runCommand}
-              effort={effort}
-              effortLevels={reasoningCaps.levels}
-              onEffortChange={setEffort}
-            />
-          </ThreadPrimitive.Root>
-        </ToolCallReceiptsProvider>
-      </CollectedJobsContext.Provider>
+              <Composer
+                inputRef={composerInputRef}
+                onInputAvailable={setComposerInput}
+                approvalLocked={threadApprovals.isPending || messageDrafts.isPending}
+                sendBlocked={false} // D-10: a live run redirects (steerAvailable) instead of blocking.
+                steerAvailable
+                onSteerSubmit={(steerText) =>
+                  void steer.trySend(steerText).then((steered) => {
+                    if (!steered) runtime.thread.append(steerText);
+                  })
+                }
+                returnedDraft={steer.refusal}
+                draftPrompt={draftPrompt}
+                onDraftPromptConsumed={onDraftPromptConsumed}
+                skills={skills}
+                onCommand={compaction.runCommand}
+                effort={effort}
+                effortLevels={reasoningCaps.levels}
+                onEffortChange={setEffort}
+              />
+            </ThreadPrimitive.Root>
+          </ToolCallReceiptsProvider>
+        </CollectedJobsContext.Provider>
+      </WorkOpenContext>
     </AssistantRuntimeProvider>
   );
 }

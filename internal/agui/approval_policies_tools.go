@@ -25,6 +25,7 @@ func (s *Server) SetPolicyTools(registry policyToolLister) { s.policyTools = reg
 type policyToolItem struct {
 	Name    string   `json:"name"`
 	Summary string   `json:"summary"`
+	Title   string   `json:"title,omitempty"`
 	Actions []string `json:"actions,omitempty"`
 }
 
@@ -37,7 +38,7 @@ func (s *Server) handleListPolicyTools(w http.ResponseWriter, _ *http.Request) {
 	items := make([]policyToolItem, 0, len(registered))
 	for _, tool := range registered {
 		spec := tool.Spec()
-		item := policyToolItem{Name: spec.Name, Summary: spec.Summary}
+		item := policyToolItem{Name: spec.Name, Summary: spec.Summary, Title: SanitizeString(spec.Title)}
 		if spec.Multiplexed {
 			item.Actions = actionEnum(spec.Parameters)
 		}

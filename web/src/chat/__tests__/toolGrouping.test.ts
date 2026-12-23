@@ -1,124 +1,135 @@
 import { describe, expect, it } from 'vitest';
-import { isGroupableToolPart, toolRun, TOOL_GROUP_MIN } from '../toolGrouping';
+import { isSilentMessage, workRun, type WorkMessage, type WorkPart } from '../toolGrouping';
 
-// toolGrouping (compact-chat spec §3.3) — run detection: threshold, broken runs
-// (text/reasoning between), running-tail exclusion, inline-exception and detached
-// media-job exclusion.
+// Which parts of a thread are one stretch of work: consecutive reasoning and tool calls, running
+// ones included, across the messages history draws one per model call.
 
-function tool(id: string, over: Record<string, unknown> = {}): Record<string, unknown> {
+function tool(id: string, over: Partial<WorkPart> = {}): WorkPart {
   return { type: 'tool-call', toolCallId: id, toolName: 't', argsText: '', result: 'ok', ...over };
 }
+const think = (text = 'hm'): WorkPart => ({ type: 'reasoning', text });
+const say = (text: string): WorkPart => ({ type: 'text', text });
+const assistant = (parts: WorkPart[], over: Partial<WorkMessage> = {}): WorkMessage => ({
+  role: 'assistant',
+  parts,
+  status: { type: 'complete' },
+  ...over,
+});
+const user: WorkMessage = { role: 'user', parts: [say('go')] };
 
-describe('toolRun (§3.3)', () => {
-  it('detects a contiguous settled run of ≥3 and reports it from any member', () => {
-    const content = [tool('a'), tool('b'), tool('c')];
-    for (const id of ['a', 'b', 'c']) {
-      expect(toolRun(content, id)).toEqual({ startIndex: 0, ids: ['a', 'b', 'c'] });
+const ids = (messages: WorkMessage[], message: number, part: number) =>
+  workRun(messages, message, part)?.parts.map((p) => p.toolCallId ?? p.type);
+
+describe('workRun', () => {
+  it('reasoning and tools together are one run, told the same from any member', () => {
+    const content = [think(), tool('a'), think(), tool('b')];
+    const messages = [user, assistant(content)];
+    for (const part of [0, 1, 2, 3]) {
+      expect(ids(messages, 1, part)).toEqual(['reasoning', 'a', 'reasoning', 'b']);
+      expect(workRun(messages, 1, part)?.lead).toEqual({ message: 1, part: 0 });
     }
   });
 
-  it(`returns null under the ${String(TOOL_GROUP_MIN)}-member threshold`, () => {
-    expect(toolRun([tool('a'), tool('b')], 'a')).toBeNull();
-    expect(toolRun([tool('a')], 'a')).toBeNull();
-  });
-
-  it('a non-tool part (text/reasoning) breaks the run', () => {
-    const content = [
-      tool('a'),
-      tool('b'),
-      { type: 'text', text: 'interlude' },
-      tool('c'),
-      tool('d'),
-    ];
-    expect(toolRun(content, 'a')).toBeNull(); // run of 2
-    expect(toolRun(content, 'c')).toBeNull(); // run of 2
-    const reasoningBreak = [tool('a'), { type: 'reasoning', text: 'hm' }, tool('b'), tool('c')];
-    expect(toolRun(reasoningBreak, 'b')).toBeNull();
-  });
-
-  it('the still-running tool is never a member and never anchors a run', () => {
-    const running = tool('d', { result: undefined });
-    const content = [tool('a'), tool('b'), tool('c'), running];
-    expect(toolRun(content, 'd')).toBeNull();
-    // The settled prefix still groups without the running tail.
-    expect(toolRun(content, 'a')).toEqual({ startIndex: 0, ids: ['a', 'b', 'c'] });
-  });
-
-  it('an errored member still counts as settled', () => {
-    const content = [tool('a'), tool('b', { result: undefined, isError: true }), tool('c')];
-    expect(toolRun(content, 'b')).toEqual({ startIndex: 0, ids: ['a', 'b', 'c'] });
-  });
-
-  it('inline display exceptions (system_event/local_artifact) break a run', () => {
-    const content = [
-      tool('a'),
-      tool('b', { display: { type: 'system_event', tool_call_id: 'b' } }),
-      tool('c'),
-      tool('d'),
-    ];
-    expect(toolRun(content, 'a')).toBeNull();
-    expect(toolRun(content, 'b')).toBeNull();
-    expect(toolRun(content, 'c')).toBeNull();
-    // Evidence displays (web_result) remain groupable members.
-    const evidence = [
-      tool('a', { display: { type: 'web_result', tool_call_id: 'a' } }),
-      tool('b'),
-      tool('c'),
-    ];
-    expect(toolRun(evidence, 'b')).toEqual({ startIndex: 0, ids: ['a', 'b', 'c'] });
-  });
-
-  it('locates a run offset from the start of the content', () => {
-    const content = [{ type: 'reasoning', text: 'r' }, tool('a'), tool('b'), tool('c')];
-    expect(toolRun(content, 'b')).toEqual({ startIndex: 1, ids: ['a', 'b', 'c'] });
-  });
-
-  it('returns null for an unknown id and malformed parts', () => {
-    expect(toolRun([tool('a'), tool('b'), tool('c')], 'zz')).toBeNull();
-    expect(toolRun([null, undefined, 42], 'a')).toBeNull();
-  });
-});
-
-describe('isGroupableToolPart', () => {
-  it('keeps child activity outside a group of completed parent tools', () => {
-    const spawn = tool('spawn', { display: { type: 'swarm_report' } });
-    const content = [tool('a'), tool('b'), spawn, tool('c'), tool('d')];
-    expect(isGroupableToolPart(spawn)).toBe(false);
-    for (const id of ['a', 'b', 'spawn', 'c', 'd']) expect(toolRun(content, id)).toBeNull();
-  });
-  it('keeps a detached video job out of the groups on either side', () => {
-    const deferred = tool('v', {
-      toolName: 'video_generate',
-      result: '{"status":"in_progress","job_id":"job-1"}',
+  it('a single part and the still running tool are members too', () => {
+    expect(ids([user, assistant([tool('a')])], 1, 0)).toEqual(['a']);
+    const running = assistant([tool('a'), tool('b', { result: undefined })], {
+      status: { type: 'running' },
     });
-    expect(isGroupableToolPart(deferred)).toBe(false);
-    const content = [tool('a'), tool('b'), tool('c'), deferred, tool('d'), tool('e'), tool('f')];
-    expect(toolRun(content, 'a')).toEqual({ startIndex: 0, ids: ['a', 'b', 'c'] });
-    expect(toolRun(content, 'v')).toBeNull();
-    expect(toolRun(content, 'd')).toEqual({ startIndex: 4, ids: ['d', 'e', 'f'] });
-    const split = [tool('a'), tool('b'), deferred, tool('c'), tool('d')];
-    for (const id of ['a', 'b', 'v', 'c', 'd']) expect(toolRun(split, id)).toBeNull();
+    expect(ids([user, running], 1, 1)).toEqual(['a', 'b']);
   });
 
-  it('still groups a finished or failed media call like any settled tool', () => {
-    expect(
-      isGroupableToolPart(tool('i', { toolName: 'image_generate', result: '{"error":"no_key"}' })),
-    ).toBe(true);
-    expect(
-      isGroupableToolPart(
-        tool('v', { toolName: 'video_generate', result: '{"error":"job_failed"}' }),
-      ),
-    ).toBe(true);
+  it.each([
+    ['answer text', say('here')],
+    ['a system notice', tool('x', { display: { type: 'system_event' } })],
+    ['a delivered file', tool('x', { display: { type: 'local_artifact' } })],
+    ["the workers' report", tool('x', { display: { type: 'swarm_report' } })],
+    [
+      'a deferred generation',
+      tool('x', { toolName: 'video_generate', result: '{"status":"in_progress","job_id":"j"}' }),
+    ],
+  ])('%s ends the run and is drawn on its own', (_, breaker) => {
+    const messages = [user, assistant([tool('a'), breaker, tool('b')])];
+    expect(ids(messages, 1, 0)).toEqual(['a']);
+    expect(ids(messages, 1, 2)).toEqual(['b']);
+    expect(workRun(messages, 1, 1)).toBeNull();
+    expect(workRun(messages, 1, 0)?.key).not.toBe(workRun(messages, 1, 2)?.key);
   });
 
-  it('accepts settled tool parts, rejects running/inline/foreign parts', () => {
-    expect(isGroupableToolPart(tool('a'))).toBe(true);
-    expect(isGroupableToolPart(tool('a', { result: undefined }))).toBe(false);
-    expect(isGroupableToolPart(tool('a', { result: undefined, isError: true }))).toBe(true);
-    expect(
-      isGroupableToolPart(tool('a', { display: { type: 'local_artifact', tool_call_id: 'a' } })),
-    ).toBe(false);
-    expect(isGroupableToolPart({ type: 'text', text: 'x' })).toBe(false);
-    expect(isGroupableToolPart(null)).toBe(false);
+  it('an image being made ends the run; a finished or failed media call is a member', () => {
+    const making = assistant(
+      [tool('a'), tool('i', { toolName: 'image_generate', result: undefined })],
+      {
+        status: { type: 'running' },
+      },
+    );
+    expect(workRun([user, making], 1, 1)).toBeNull();
+    const failed = assistant([tool('a'), tool('i', { toolName: 'image_generate', result: '{}' })]);
+    expect(ids([user, failed], 1, 0)).toEqual(['a', 'i']);
+  });
+
+  it('a blank text part does not end a run', () => {
+    const messages = [user, assistant([tool('a'), say('  \n'), tool('b')])];
+    expect(ids(messages, 1, 0)).toEqual(['a', 'b']);
+  });
+
+  it('runs join across the messages of a turn, as history draws one per model call', () => {
+    const messages = [
+      user,
+      assistant([tool('a')]),
+      assistant([tool('b')]),
+      assistant([think(), say('Done.')]),
+    ];
+    expect(ids(messages, 2, 0)).toEqual(['a', 'b', 'reasoning']);
+    expect(workRun(messages, 3, 0)?.lead).toEqual({ message: 1, part: 0 });
+    expect(isSilentMessage(messages, 1)).toBe(false);
+    expect(isSilentMessage(messages, 2)).toBe(true);
+    expect(isSilentMessage(messages, 3)).toBe(false);
+  });
+
+  it.each([
+    ['a user message', [user]],
+    ['a budget notice', []],
+  ])('%s ends the run between two messages', (name, between) => {
+    const cut =
+      name === 'a budget notice'
+        ? { metadata: { custom: { budgetLimit: { reason: 'max_steps' } } } }
+        : {};
+    const messages = [user, assistant([tool('a')], cut), ...between, assistant([tool('b')])];
+    expect(ids(messages, 1, 0)).toEqual(['a']);
+  });
+
+  it('the key of a run is its turn and place, the same before and after history redraws it', () => {
+    const live = [user, assistant([tool('a'), tool('b'), say('x'), tool('c')])];
+    const replay = [
+      user,
+      assistant([tool('a')]),
+      assistant([tool('b')]),
+      assistant([say('x')]),
+      assistant([tool('c')]),
+    ];
+    expect(workRun(replay, 1, 0)?.key).toBe(workRun(live, 1, 0)?.key);
+    expect(workRun(replay, 4, 0)?.key).toBe(workRun(live, 1, 3)?.key);
+    const twice = [...live, user, assistant([tool('a')])];
+    expect(workRun(twice, 3, 0)?.key).not.toBe(workRun(twice, 1, 0)?.key);
+  });
+
+  it('knows whether it is still the end of the thread, running or parked', () => {
+    const parked = assistant(
+      [tool('a', { result: undefined, status: { type: 'requires-action' } })],
+      {
+        status: { type: 'requires-action', reason: 'interrupt' },
+      },
+    );
+    expect(workRun([user, parked], 1, 0)).toMatchObject({ isLast: true, parked: true });
+    const left = workRun([user, parked, user, assistant([say('ok')])], 1, 0);
+    expect(left).toMatchObject({ isLast: false, parked: false });
+    // A call left without a result in a turn the thread has moved past is not still waiting.
+    expect(left?.parts[0]?.status).toEqual({ type: 'complete' });
+  });
+
+  it('is null for no part, a text part and a user message', () => {
+    expect(workRun([user], 0, 0)).toBeNull();
+    expect(workRun([user, assistant([say('x')])], 1, 0)).toBeNull();
+    expect(workRun([], 3, 1)).toBeNull();
   });
 });

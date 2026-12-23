@@ -1,5 +1,7 @@
+import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuiIf, BranchPickerPrimitive } from '@assistant-ui/react';
+import { WorkOpenContext } from './workOpen';
 
 // BranchPicker (D-09 / CHAT-05): the sibling-branch navigator the operator uses after an
 // edit (a user turn) or a regenerate (an assistant turn) forks the conversation tree. It
@@ -15,6 +17,8 @@ import { AuiIf, BranchPickerPrimitive } from '@assistant-ui/react';
 
 export function BranchPicker() {
   const { t } = useTranslation();
+  // Another branch reuses the keys of the lines and rows left open on this one.
+  const workOpen = useContext(WorkOpenContext);
   return (
     <AuiIf condition={({ message }) => message.branchCount > 1}>
       <BranchPickerPrimitive.Root
@@ -22,6 +26,7 @@ export function BranchPicker() {
         hideWhenSingleBranch
       >
         <BranchPickerPrimitive.Previous
+          onClick={workOpen?.clear}
           aria-label={t('chat.branch.previous')}
           data-required-touch-target
           className="inline-flex h-[44px] min-h-[44px] w-[44px] min-w-[44px] items-center justify-center rounded-[var(--radius-sm)] outline-none hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
@@ -36,6 +41,7 @@ export function BranchPicker() {
         </span>
 
         <BranchPickerPrimitive.Next
+          onClick={workOpen?.clear}
           aria-label={t('chat.branch.next')}
           data-required-touch-target
           className="inline-flex h-[44px] min-h-[44px] w-[44px] min-w-[44px] items-center justify-center rounded-[var(--radius-sm)] outline-none hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"

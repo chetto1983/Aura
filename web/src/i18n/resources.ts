@@ -1,6 +1,6 @@
 import { conversationsEn, conversationsIt } from './resources.conversations';
 import { adminEn, adminIt } from './resources.admin';
-import { chatReasoningEn, chatReasoningIt, chatToolEn, chatToolIt } from './resources.chatactivity';
+import { chatActivityEn, chatActivityIt } from './resources.chatactivity';
 import { chatPresenceEn, chatPresenceIt } from './resources.presence';
 import { messageDraftEn, messageDraftIt } from './resources.messageDraft';
 import { richTextEn, richTextIt } from './resources.richText';
@@ -154,8 +154,7 @@ export const resources = {
           copyCode: 'Copy code',
           codeCopied: 'Code copied',
         },
-        reasoning: chatReasoningEn,
-        tool: chatToolEn,
+        ...chatActivityEn,
         branch: {
           label: 'Branch {{current}} of {{count}}',
           previous: 'Previous branch',
@@ -427,8 +426,7 @@ export const resources = {
           copyCode: 'Copia codice',
           codeCopied: 'Codice copiato',
         },
-        reasoning: chatReasoningIt,
-        tool: chatToolIt,
+        ...chatActivityIt,
         branch: {
           label: 'Ramo {{current}} di {{count}}',
           previous: 'Ramo precedente',

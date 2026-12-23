@@ -1,41 +1,27 @@
-import { useCallback, useId, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
-import type { ToolCallMessagePartStatus } from '@assistant-ui/react';
 import { useTranslation } from 'react-i18next';
+import type { ToolCallMessagePartStatus } from '@assistant-ui/react';
 import { DisplayRouter } from './displays/DisplayRouter';
 import { McpViewFrame } from './mcpapps/McpViewFrame';
 import type { McpViewDescriptor } from './mcpapps/hostProtocol';
 import type { DisplayPayload } from './displays/types';
 import { useElapsed } from './durationFormat';
-import { toolStatus, type ToolStatus } from './toolStatus';
+import { useToolLabel } from './toolLabel';
+import { toolStatus } from './toolStatus';
 import { ToolResultPanel } from './ToolResultPanel';
 import { resultMeta, summarizeArgs } from './toolSummary';
-import { Button } from '@/components/ui/button';
+import { useWorkOpen } from './workOpen';
+import { WorkRow } from './WorkRow';
 
-// ToolActivityCard — the compact disclosure tool row (compact-chat spec
-// docs/superpowers/specs/2026-07-23-cockpit-compact-chat-ui-spec.md §3):
-// a single 44px one-liner [dot · mono name · args summary · meta · duration ·
-// chevron], COLLAPSED BY DEFAULT in every state — the auto-expand/auto-collapse
-// machinery is deleted (C2). Expanding reveals the typed DisplayRouter card
-// (evidence types) or the structured ToolResultPanel (raw), inside the row.
-// Errors stay collapsed with a danger tint + a visible "Error" word (OQ-2). A refused
-// call is a decision, not a fault: it shows "Refused" in the neutral tone a cancel uses
-// (spec 2026-10-12). A call held behind a parked one shows "Not run" in the same tone: it was
-// not refused, it was not reached.
+// ToolActivityCard — one tool call as a row of a turn's work (spec 2026-12-22 §A turn's work in
+// one line): [mark · the tool in words · args summary · outcome, or meta · duration], COLLAPSED
+// BY DEFAULT in every state. Opened, it shows the tool's code name and the typed DisplayRouter
+// card (evidence types) or the structured ToolResultPanel (raw). A failure says so in the danger
+// tone; a refusal, a call held behind a parked one and an unrecorded outcome are not faults and
+// stay neutral.
 //
 // SECURITY (T-25-11 / HARDEN-08): summaries and raw bodies are untrusted
 // tool/swarm output — they render as escaped React text (the panel's highlight
 // path is Shiki's tokenize-as-text HTML), NEVER through a markdown renderer.
-
-const DOT_CLASS: Record<ToolStatus, string> = {
-  running: 'bg-warning aura-dot-pulse',
-  done: 'bg-success',
-  error: 'bg-danger',
-  refused: 'bg-text-faint',
-  notRun: 'bg-text-faint',
-  canceled: 'bg-text-faint',
-  interrupted: 'bg-text-faint',
-};
 
 export interface ToolActivityCardProps {
   readonly toolName: string;
@@ -58,6 +44,8 @@ export interface ToolActivityCardProps {
   /** Typed display payload — the expanded body renders the DisplayRouter card. */
   readonly display?: DisplayPayload;
   readonly mcpView?: McpViewDescriptor;
+  /** Where the thread keeps this row open; without it the row keeps it itself. */
+  readonly openKey?: string;
 }
 
 export function ToolActivityCard({
@@ -74,11 +62,11 @@ export function ToolActivityCard({
   finishedAt,
   display,
   mcpView,
+  openKey,
 }: ToolActivityCardProps) {
   const { t } = useTranslation();
-  const bodyId = useId();
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const [expanded, setExpanded] = useState(false);
+  const [open, toggle] = useWorkOpen(openKey);
+  const label = useToolLabel()(toolName);
   const status = toolStatus({
     result,
     isError,
@@ -95,25 +83,8 @@ export function ToolActivityCard({
     finishedAt,
     running,
   );
-  const summary = summarizeArgs(toolName, argsText ?? '');
-  // Result meta appears only once settled (§3.1 — absent while running).
-  const meta = running ? null : resultMeta(display, result);
-
-  const toggle = useCallback(() => {
-    setExpanded((prev) => {
-      const next = !prev;
-      // Collapse while focus is inside the body (e.g. after Copy) → return
-      // focus to the row trigger so it never falls to <body> (§8.3).
-      if (!next) {
-        const active = document.activeElement;
-        const body = document.getElementById(bodyId);
-        if (active !== null && body?.contains(active) === true) {
-          rootRef.current?.querySelector('button')?.focus();
-        }
-      }
-      return next;
-    });
-  }, [bodyId]);
+  // Result meta appears only on a success (§3.1 — absent while running).
+  const meta = status === 'done' ? resultMeta(display, result) : null;
 
   let metaText: string | null = null;
   if (meta !== null) {
@@ -122,99 +93,64 @@ export function ToolActivityCard({
       `${meta.prefix !== undefined ? `${meta.prefix} · ` : ''}${t(meta.key ?? '', { count: meta.count ?? 0 })}`;
   }
 
+  // An outcome that is not a success is a visible word; the others are said to AT only.
+  const quiet = status === 'running' || status === 'done';
+  const tone = status === 'error' ? 'font-medium text-danger' : 'text-text-muted';
+  const trailing = (
+    <>
+      <span className={quiet ? 'sr-only' : tone}>{t(`chat.tool.status.${status}`)}</span>
+      {metaText !== null ? <span data-testid="tool-meta">{metaText}</span> : null}
+      {metaText !== null && elapsed !== null ? <span aria-hidden="true">·</span> : null}
+      {elapsed !== null ? (
+        <span
+          aria-hidden={running ? true : undefined}
+          data-testid="tool-elapsed"
+          className="tabular-nums"
+        >
+          {elapsed}
+        </span>
+      ) : null}
+    </>
+  );
+
   return (
-    <div
-      ref={rootRef}
-      data-testid="tool-row"
-      className={`rounded-[var(--radius-md)] border ${
-        status === 'error' ? 'border-danger/40' : 'border-border'
-      }`}
+    <WorkRow
+      testId="tool-row"
+      status={status}
+      label={label}
+      detail={summarizeArgs(toolName, argsText ?? '')}
+      trailing={trailing}
+      open={open}
+      onToggle={toggle}
+      bodyTestId="tool-body"
+      bodyLabel={t('chat.tool.regionAria', { tool: label })}
+      bodyClassName="aura-part-reveal my-1 ms-6 overflow-hidden rounded-lg border border-border"
     >
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={toggle}
-        aria-expanded={expanded}
-        aria-controls={bodyId}
-        aria-label={t('chat.tool.rowAria', { tool: toolName })}
-        title={t(expanded ? 'chat.tool.collapseAria' : 'chat.tool.expandAria', {
-          tool: toolName,
-        })}
-        className="min-h-11 w-full justify-between gap-2 px-3 text-xs"
-      >
-        <span className="flex min-w-0 items-center gap-2">
-          <span
-            aria-hidden="true"
-            className={`inline-block h-2 w-2 shrink-0 rounded-sm ${DOT_CLASS[status]}`}
+      {/* A tool with no name in words already shows its code name on the row. */}
+      {label !== toolName ? (
+        <p className="px-3 pt-2 font-mono text-[0.75rem] text-text-faint">{toolName}</p>
+      ) : null}
+      {status === 'interrupted' ? (
+        <p className="px-3 pt-2 text-xs text-text-muted">{t('chat.tool.interruptedDetail')}</p>
+      ) : null}
+      {display !== undefined ? (
+        <div className="p-2">
+          <DisplayRouter
+            payload={display}
+            toolName={toolName}
+            {...(argsText !== undefined ? { argsText } : {})}
+            {...(result !== undefined ? { result } : {})}
+            {...(isError !== undefined ? { isError } : {})}
           />
-          <span className="min-w-0 shrink-0 break-words font-mono text-xs text-text">
-            {toolName}
-          </span>
-          {summary.length > 0 ? (
-            <span className="min-w-0 truncate text-xs text-text-muted">{summary}</span>
-          ) : null}
-          {/* Non-success outcomes remain explicit, including for assistive technology. */}
-          <span className="sr-only">{t(`chat.tool.status.${status}`)}</span>
-          {status !== 'running' && status !== 'done' ? (
-            <span
-              className={`shrink-0 text-xs font-medium ${status === 'error' ? 'text-danger' : 'text-text-muted'}`}
-            >
-              {t(`chat.tool.status.${status}`)}
-            </span>
-          ) : null}
-        </span>
-        <span className="flex shrink-0 items-center gap-2">
-          {metaText !== null ? (
-            <span data-testid="tool-meta" className="text-[0.75rem] text-text-faint">
-              {metaText}
-            </span>
-          ) : null}
-          {elapsed !== null ? (
-            <span
-              aria-hidden={running ? true : undefined}
-              data-testid="tool-elapsed"
-              className="font-mono text-[0.75rem] tabular-nums text-text-faint"
-            >
-              {elapsed}
-            </span>
-          ) : null}
-          <ChevronDown
-            data-icon
-            aria-hidden="true"
-            className={`transition-transform motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
-          />
-        </span>
-      </Button>
-      <div
-        id={bodyId}
-        hidden={!expanded}
-        role="region"
-        aria-label={t('chat.tool.regionAria', { tool: toolName })}
-        data-testid="tool-body"
-        className="aura-part-reveal border-t border-border"
-      >
-        {status === 'interrupted' ? (
-          <p className="px-3 pt-2 text-xs text-text-muted">{t('chat.tool.interruptedDetail')}</p>
-        ) : null}
-        {display !== undefined ? (
-          <div className="p-2">
-            <DisplayRouter
-              payload={display}
-              toolName={toolName}
-              {...(argsText !== undefined ? { argsText } : {})}
-              {...(result !== undefined ? { result } : {})}
-              {...(isError !== undefined ? { isError } : {})}
-            />
-          </div>
-        ) : mcpView === undefined ? (
-          <ToolResultPanel argsText={argsText} result={result} />
-        ) : null}
-        {mcpView !== undefined && display?.type !== 'mcp_view' ? (
-          <div className="p-2">
-            <McpViewFrame descriptor={mcpView} />
-          </div>
-        ) : null}
-      </div>
-    </div>
+        </div>
+      ) : mcpView === undefined ? (
+        <ToolResultPanel argsText={argsText} result={result} />
+      ) : null}
+      {mcpView !== undefined && display?.type !== 'mcp_view' ? (
+        <div className="p-2">
+          <McpViewFrame descriptor={mcpView} />
+        </div>
+      ) : null}
+    </WorkRow>
   );
 }

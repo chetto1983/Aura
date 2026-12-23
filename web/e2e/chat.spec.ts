@@ -394,6 +394,8 @@ test.describe('cockpit chat — core-value loop (E2E)', () => {
     await composer.press('Enter');
 
     await expect(page.getByText('Final timeline answer.')).toBeVisible({ timeout: 15000 });
+    // Two reasoning spans and the call between them are one line of work, closed by default.
+    await page.getByTestId('work-line').getByRole('button').click();
     const showReasoningButtons = page.getByRole('button', { name: 'Show reasoning' });
     await expect(showReasoningButtons).toHaveCount(2);
     const reasoningToggle = showReasoningButtons.first();

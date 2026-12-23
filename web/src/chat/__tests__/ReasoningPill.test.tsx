@@ -26,14 +26,14 @@ describe('ReasoningPill (compact-chat §2.2)', () => {
     expect(body.hidden).toBe(true);
   });
 
-  it('AC-2: labels "Thought for …" from snapshot durationMs and live timestamps alike', () => {
+  it('AC-2: a "Reasoning" row with its duration from snapshot durationMs and live timestamps alike', () => {
     // <10s keeps decimals (the shared formatter's precision rule), ≥10s rounds.
     const { unmount } = render(<ReasoningPill text="trace" durationMs={9500} />);
-    expect(screen.getByText('Thought for 9.5 s')).toBeTruthy();
+    expect(screen.getByRole('button').textContent).toBe('Reasoning9.5 s');
     unmount();
 
     render(<ReasoningPill text="trace" startedAt={1000} finishedAt={47804} />);
-    expect(screen.getByText('Thought for 47 s')).toBeTruthy();
+    expect(screen.getByRole('button').textContent).toBe('Reasoning47 s');
   });
 
   it('AC-2: falls back to the "Reasoning" label when no duration is known — expand identical', () => {
@@ -45,10 +45,10 @@ describe('ReasoningPill (compact-chat §2.2)', () => {
     expect(screen.getByText('pre-migration trace')).toBeTruthy();
   });
 
-  it('AC-2 (it): renders the Italian duration label with the locale decimal comma', async () => {
+  it('AC-2 (it): renders the Italian duration with the locale decimal comma', async () => {
     await i18n.changeLanguage('it');
     render(<ReasoningPill text="trace" durationMs={9500} />);
-    expect(screen.getByText('Ha ragionato per 9,5 s')).toBeTruthy();
+    expect(screen.getByRole('button').textContent).toBe('Ragionamento9,5 s');
   });
 
   it('AC-3: streaming state shows the shimmer label and an aria-hidden last-line ticker', () => {
@@ -65,7 +65,7 @@ describe('ReasoningPill (compact-chat §2.2)', () => {
     expect(screen.getByTestId('reasoning-ticker')).toBeTruthy();
     rerender(<ReasoningPill text="line" isRunning finishedAt={2000} startedAt={1000} />);
     expect(screen.queryByTestId('reasoning-ticker')).toBeNull();
-    expect(screen.getByText('Thought for 1 s')).toBeTruthy();
+    expect(screen.getByRole('button').textContent).toBe('Reasoning1 s');
   });
 
   it('AC-4: expanding reveals a region body capped at max-h-80 with its own scrollbar; focus stays on the trigger', () => {

@@ -203,6 +203,10 @@ test.describe('Calm Prism Chrome contracts', () => {
       },
     ]);
     await openMatrix(page, 'dark');
+    // The turns' work is closed by default: open each line to reach its rows.
+    for (const line of await page.getByTestId('work-line').getByRole('button').all()) {
+      await line.click();
+    }
     // Compact-chat spec §2.2: the reasoning pill is COLLAPSED BY DEFAULT — expand
     // it to reveal the CoT body (the sticky localStorage preference is retired).
     const reasoningToggle = page.getByRole('button', { name: 'Show reasoning' });

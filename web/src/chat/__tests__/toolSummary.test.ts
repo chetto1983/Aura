@@ -19,7 +19,7 @@ describe('summarizeArgs — per-family table', () => {
     ['memory_forget', '{}', 'forget'],
     ['send_file', '{"filename":"results.xlsx"}', 'results.xlsx'],
     ['send_file', '{"path":"/workspace/out.docx"}', '/workspace/out.docx'],
-    ['calendar.list_events', '{"date":"2026-07-24"}', '2026-07-24'],
+    ['calendar__list_events', '{"date":"2026-07-24"}', '2026-07-24'],
     ['generic_tool', '{"first":"value one","second":"two"}', 'value one'],
   ])('%s %s → %s', (tool, args, expected) => {
     expect(summarizeArgs(tool, args)).toBe(expected);

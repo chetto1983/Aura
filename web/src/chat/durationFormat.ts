@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 // durationFormat — the shared elapsed-time formatter + live ticker hook, extracted
-// from ToolActivityCard so tool rows, the tool-group header, and the reasoning
+// from ToolActivityCard so tool rows, the work line, and the reasoning
 // pill all render durations identically (REUSABLE CODE; compact-chat spec §5.3,
 // docs/superpowers/specs/2026-07-23-cockpit-compact-chat-ui-spec.md).
 

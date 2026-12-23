@@ -6,8 +6,8 @@ import { messagesSnapshotResponse, renderChat } from '../__tests__/chatTestHarne
 import { REPLAYED_RESULT_MARKER } from './generationState';
 
 // A detached video replayed through the REAL runtime + snapshot rehydration path: the
-// frame renders inline exactly once, never as a tool row, and never joins or splits the
-// ToolGroup of the completed tools around it the wrong way.
+// frame renders inline exactly once, never as a tool row, and ends the line of work of the
+// completed tools before it.
 
 interface Call {
   readonly id: string;
@@ -60,12 +60,6 @@ function stubThread(calls: readonly Call[]): void {
   );
 }
 
-function looseRows(): HTMLElement[] {
-  return screen
-    .queryAllByTestId('tool-row')
-    .filter((row) => row.closest('[data-testid="tool-group-body"]') === null);
-}
-
 describe('generation frames in a replayed thread', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -82,7 +76,7 @@ describe('generation frames in a replayed thread', () => {
     expect(screen.queryAllByTestId('tool-row')).toHaveLength(0);
   });
 
-  it('breaks the run: completed tools on each side group without the video', async () => {
+  it('breaks the run: completed tools on each side make a line without the video', async () => {
     stubThread([
       settled('c1'),
       settled('c2'),
@@ -94,23 +88,14 @@ describe('generation frames in a replayed thread', () => {
     ]);
     renderChat(<ExternalStoreChat threadId="conv-1" />);
     await screen.findByText('On its way.');
-    expect(screen.getAllByTestId('tool-group')).toHaveLength(2);
     expect(screen.getAllByTestId('generation-frame')).toHaveLength(1);
-    for (const body of screen.getAllByTestId('tool-group-body')) {
-      expect(body.querySelectorAll('[data-testid="tool-row"]')).toHaveLength(3);
-      expect(body.querySelector('[data-testid="generation-frame"]')).toBeNull();
-      expect(body.textContent).not.toContain('video_generate');
+    const lines = screen.getAllByTestId('work-steps');
+    expect(lines).toHaveLength(2);
+    for (const steps of lines) {
+      expect(steps.querySelectorAll('[data-testid="tool-row"]')).toHaveLength(3);
+      expect(steps.querySelector('[data-testid="generation-frame"]')).toBeNull();
+      expect(steps.textContent).not.toContain('video_generate');
     }
-    expect(looseRows()).toHaveLength(0);
-  });
-
-  it('does not let two completed tools on each side form a group through the video', async () => {
-    stubThread([settled('c1'), settled('c2'), DEFERRED, settled('c3'), settled('c4')]);
-    renderChat(<ExternalStoreChat threadId="conv-1" />);
-    await screen.findByText('On its way.');
-    expect(screen.queryAllByTestId('tool-group')).toHaveLength(0);
-    expect(looseRows()).toHaveLength(4);
-    expect(screen.getAllByTestId('generation-frame')).toHaveLength(1);
   });
 
   it('leaves a failed video job on the ordinary tool card', async () => {

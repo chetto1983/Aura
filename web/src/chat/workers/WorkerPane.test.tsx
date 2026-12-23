@@ -1,5 +1,6 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { useEffect, useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render as renderBare, screen, waitFor } from '@testing-library/react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
 import type { DisplayChildReport } from '../displays/types';
@@ -7,6 +8,16 @@ import type { WorkerStreamHandlers } from './workerStream';
 import { WorkerPane } from './WorkerPane';
 import { useWatchWorker } from './workerWatchControls';
 import { WorkerWatchProvider } from './WorkerWatchProvider';
+
+// A tool row reads the tools' titles, so the pane needs the query client the cockpit gives it.
+function render(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return renderBare(ui, {
+    wrapper: ({ children }: { readonly children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+}
 
 let handlers: WorkerStreamHandlers | undefined;
 const close = vi.fn();
