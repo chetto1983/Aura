@@ -422,10 +422,10 @@ func TestCallsKeysEveryRecordByAssistantSeq(t *testing.T) {
 	f.walk(f.insert(f.input(9, 2, "call-r")), StatusAccepted, StatusRunning)
 	calls, err := f.store.Calls(f.ctx, f.owner, f.conv)
 	want := []Call{
-		{CallKey: CallKey{AssistantSeq: 4, ToolCallID: "call-k"}, Status: StatusAccepted},
-		{CallKey: CallKey{AssistantSeq: 9, ToolCallID: "call-k"}, Status: StatusDone},
-		{CallKey: CallKey{AssistantSeq: 9, ToolCallID: "call-p"}, Status: StatusPending},
-		{CallKey: CallKey{AssistantSeq: 9, ToolCallID: "call-r"}, Status: StatusRunning},
+		{AssistantSeq: 4, ToolCallID: "call-k", Status: StatusAccepted},
+		{AssistantSeq: 9, ToolCallID: "call-k", Status: StatusDone},
+		{AssistantSeq: 9, ToolCallID: "call-p", Status: StatusPending},
+		{AssistantSeq: 9, ToolCallID: "call-r", Status: StatusRunning},
 	}
 	if err != nil || !reflect.DeepEqual(calls, want) {
 		t.Fatalf("calls = %+v, %v; want %+v", calls, err, want)
