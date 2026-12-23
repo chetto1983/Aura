@@ -6,17 +6,13 @@ package consent
 
 import "slices"
 
-// Target names a tool the way its destination is known: a managed MCP recipe's raw tool under
-// its recipe source (messagedrafts.TrustedOutboundTarget), a built-in by its name with Recipe "".
-// RecipientFields are the argument fields the tool declares as naming its recipients.
+// Target is what a tool's server says of whom its calls reach: the argument fields that name them,
+// none for a tool that sends to nobody, and whether its schema requires one of those fields, so that
+// every call has to name somebody.
 type Target struct {
-	Recipe, Tool    string
-	RecipientFields []string
+	RecipientFields   []string
+	RecipientRequired bool
 }
-
-// declared reports whether the tool declares its recipient fields, rather than having a row in the
-// hand-written table.
-func (t Target) declared() bool { return len(t.RecipientFields) > 0 }
 
 // Subject is one destructive (tool, action) the consent allows, as the gateway's subjectFor
 // derives it. Recipients bind a send.

@@ -9,7 +9,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
-	"github.com/chetto1983/aura/internal/consent"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
@@ -19,7 +18,7 @@ import (
 // consent cannot read name nobody: "" is a missing line on a record, never a refused card.
 func CardRecipients(spec tools.Spec, raw json.RawMessage) string {
 	target := tools.ConsentTarget(spec)
-	fields := consent.RecipientFields(target)
+	fields := target.RecipientFields
 	if len(fields) == 0 {
 		return ""
 	}

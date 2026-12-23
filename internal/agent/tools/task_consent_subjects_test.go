@@ -30,13 +30,12 @@ func TestTaskScheduleTakesRecipientsForDeclaredSend(t *testing.T) {
 	if store.creates != 1 || !slices.EqualFunc(store.inputs[0].Consent, want, subjectsEqual) {
 		t.Fatalf("created consent = %+v, want %+v", store.inputs, want)
 	}
-	// The card names one recipient per entry, read by the call's own parser; WhatsApp's row keeps
-	// the bare reading it had, so a display name there is still not a recipient.
+	// The card names one recipient per entry, read by the call's own parser.
 	for _, tc := range []struct{ name, entry string }{
 		{"mail__send_message", "a@x.it, b@y.it"},
 		{"mail__send_message", "a@@x.it"},
 		{"mail__send_message", "a@x.it>"},
-		{"whatsapp__send_message", "Ann <ann@x.it>"},
+		{"whatsapp__send_message", "+39 333 1234567, 393337654321"},
 	} {
 		review, err := tool.ReviewCall(trialCtx(t), agentJobArgs(`[{"tool":"`+tc.name+`","recipients":["`+tc.entry+`"]}]`))
 		if err == nil || !strings.Contains(err.Error(), "is not a recipient") || review.Needed {
@@ -73,6 +72,30 @@ func TestTaskScheduleAcceptsDeclaredToolWithNoRecipients(t *testing.T) {
 	outside, err := consent.RecipientsOutside(target, subject, json.RawMessage(`{"event_id":"e1","recipients":["guest@x.it"]}`))
 	if err != nil || !slices.Equal(outside, []string{"guest@x.it"}) {
 		t.Fatalf("a call that emails a guest = %v, %v; want the guest outside", outside, err)
+	}
+}
+
+// Whether a call must name somebody is the schema's word, not Aura's: a WhatsApp send requires its
+// recipient, a delete_event does not require its guests.
+func TestConsentTargetReadsWhetherARecipientIsRequired(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		fields   []string
+		schema   string
+		required bool
+	}{
+		"the recipient is required":    {[]string{"recipient"}, `{"required":["recipient","message"]}`, true},
+		"one of several is":            {[]string{"to", "cc"}, `{"required":["message_id","to"]}`, true},
+		"another argument is":          {[]string{"recipients"}, `{"required":["event_id"]}`, false},
+		"nothing is":                   {[]string{"to"}, `{}`, false},
+		"no recipient is declared":     {nil, `{"required":["recipient"]}`, false},
+		"a schema that cannot be read": {[]string{"to"}, `not json`, false},
+		"required is not a list":       {[]string{"to"}, `{"required":"to"}`, false},
+	} {
+		target := ConsentTarget(Spec{Name: "x", RecipientFields: tc.fields, Parameters: json.RawMessage(tc.schema)})
+		if target.RecipientRequired != tc.required || !slices.Equal(target.RecipientFields, tc.fields) {
+			t.Errorf("%s: %+v, want required %v", name, target, tc.required)
+		}
 	}
 }
 

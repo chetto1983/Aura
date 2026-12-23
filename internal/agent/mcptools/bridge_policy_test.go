@@ -6,6 +6,7 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/chetto1983/aura/internal/mcp"
+	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
 )
 
 // The policy a mounted server derives from its trust class decides two things no
@@ -135,8 +136,8 @@ func TestRecipeActionTableIsGatedOnTrustNotOnTheSourceString(t *testing.T) {
 	t.Parallel()
 
 	server := mcp.ManagedServer{
-		Source:  "recipe:whatsapp",
-		Command: "whatsapp-bridge",
+		Source:  mcpmanager.BrowserRecipeSource,
+		Command: "agent-browser",
 		Trust:   mcp.ManagedTrust{Class: mcp.TrustTrustedLocal},
 	}
 	policy := managedBridgePolicy(server)
@@ -146,9 +147,9 @@ func TestRecipeActionTableIsGatedOnTrustNotOnTheSourceString(t *testing.T) {
 
 	// The consequence, stated in the terms the gateway sees: without the curated
 	// table an unannotated tool fails closed, which is the whole point of gating.
-	spec := specFromToolDefWithPolicy("whatsapp", &sdkmcp.Tool{Name: "list_chats"}, policy)
+	spec := specFromToolDefWithPolicy("browser", &sdkmcp.Tool{Name: "agent_browser_snapshot"}, policy)
 	if !spec.Mutating || !spec.Destructive {
-		t.Fatalf("list_chats = mutating:%v destructive:%v on a non-recipe server; it must fail closed",
+		t.Fatalf("agent_browser_snapshot = mutating:%v destructive:%v on a non-recipe server; it must fail closed",
 			spec.Mutating, spec.Destructive)
 	}
 }

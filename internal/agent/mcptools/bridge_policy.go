@@ -6,11 +6,9 @@ type bridgePolicy struct {
 	// be selected from the per-identity session pool.
 	identityScoped bool
 	memorySurface  bool
-	// recipeSource is a trusted recipe whose tools have a curated risk table.
+	// recipeSource is the shipped recipe a trusted mount is, "" for any other server. Its tools are
+	// tiered by a table where the recipe has one, and by the server's annotations where it has none.
 	recipeSource string
-	// recipe is the shipped recipe this mount is, curated table or not: Gofer's `mail` has none
-	// (its tools are tiered by their annotations), yet the address book must know it is Gofer.
-	recipe string
 	// views is the MCP Apps gate: may this mount put its own HTML in front of the
 	// operator (bridge_views.go)? It is set from the mount's TRUST CLASS, so a
 	// policy built without one — defaultBridgePolicy, every test double — renders

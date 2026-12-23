@@ -67,15 +67,30 @@ func TestTheWhatsAppServerDeclaresWhatAurasTablesSaid(t *testing.T) {
 	if len(listed) != len(whatsAppTools) {
 		t.Errorf("the image lists %d tools, want the %d below", len(listed), len(whatsAppTools))
 	}
-	for name, policy := range map[string]bridgePolicy{"as mounted": whatsAppPolicy(), "with no table of Aura's": {}} {
-		for _, tool := range listed {
-			want, known := whatsAppTools[tool.Name]
-			spec := specFromToolDefWithPolicy("whatsapp", tool, policy)
-			got := declaredTool{spec.Mutating, spec.Destructive, spec.DeclaresMessage, spec.RecipientFields, spec.MessageFields}
-			if !known || got.mutating != want.mutating || got.destructive != want.destructive || got.message != want.message ||
-				!slices.Equal(got.recipients, want.recipients) || !slices.Equal(got.text, want.text) {
-				t.Errorf("%s, %s: Aura reads %+v, want %+v", tool.Name, name, got, want)
-			}
+	for _, tool := range listed {
+		want, known := whatsAppTools[tool.Name]
+		spec := specFromToolDefWithPolicy("whatsapp", tool, whatsAppPolicy())
+		got := declaredTool{spec.Mutating, spec.Destructive, spec.DeclaresMessage, spec.RecipientFields, spec.MessageFields}
+		if !known || got.mutating != want.mutating || got.destructive != want.destructive || got.message != want.message ||
+			!slices.Equal(got.recipients, want.recipients) || !slices.Equal(got.text, want.text) {
+			t.Errorf("%s: Aura reads %+v, want %+v", tool.Name, got, want)
+		}
+		// A scheduled message and a call's display find their tool by these two.
+		if spec.TrustedRecipeSource != "recipe:whatsapp" || spec.TrustedRecipeTool != tool.Name {
+			t.Errorf("%s: mounted as %q %q", tool.Name, spec.TrustedRecipeSource, spec.TrustedRecipeTool)
+		}
+	}
+}
+
+// An image from before the declarations says nothing about its tools: every one of them, a read too,
+// is Destructive, and none is a message.
+func TestAnOlderWhatsAppServerFailsClosed(t *testing.T) {
+	t.Parallel()
+	for _, tool := range deployedWhatsAppTools(t) {
+		tool.Annotations, tool.Meta = nil, nil
+		spec := specFromToolDefWithPolicy("whatsapp", tool, whatsAppPolicy())
+		if !spec.Mutating || !spec.Destructive || spec.DeclaresMessage || spec.RecipientFields != nil {
+			t.Errorf("%s: %+v; want Destructive with nothing declared", tool.Name, spec)
 		}
 	}
 }
@@ -108,4 +123,3 @@ func TestTheToolCorpusHoldsTheDeployedWhatsAppTools(t *testing.T) {
 		}
 	}
 }
-

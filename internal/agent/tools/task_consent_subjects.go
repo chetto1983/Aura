@@ -20,13 +20,18 @@ type declaredTool struct {
 
 var errNoToolRegistry = errors.New("task schedule: an agent_job cannot be scheduled here, because no tool list can be checked. Nothing was scheduled; tell the operator")
 
-// ConsentTarget names a tool as the consent's tables know it: a managed recipe's raw tool under
-// its recipe, any other tool by its registered name, with the recipient fields it declares.
+// ConsentTarget is whom a tool's calls reach, as its server declares it.
 func ConsentTarget(spec Spec) consent.Target {
-	if spec.TrustedRecipeSource != "" {
-		return consent.Target{Recipe: spec.TrustedRecipeSource, Tool: spec.TrustedRecipeTool, RecipientFields: spec.RecipientFields}
+	var schema struct {
+		Required []string `json:"required"`
 	}
-	return consent.Target{Tool: spec.Name, RecipientFields: spec.RecipientFields}
+	_ = json.Unmarshal(spec.Parameters, &schema)
+	return consent.Target{
+		RecipientFields: spec.RecipientFields,
+		RecipientRequired: slices.ContainsFunc(spec.RecipientFields, func(field string) bool {
+			return slices.Contains(schema.Required, field)
+		}),
+	}
 }
 
 // declaredSubjects checks an agent_job's `tools` against the registry and returns its destructive
@@ -124,7 +129,7 @@ func declaredRecipients(tool string, target consent.Target, values []string) ([]
 	}
 	out := make([]string, 0, len(values))
 	for _, v := range values {
-		c, err := consent.CardRecipient(target, v)
+		c, err := consent.CardRecipient(v)
 		if err == nil && c == "*" {
 			return nil, fmt.Errorf("task schedule: a recipient is never \"*\": %s must name every address or number it sends to. Nothing was scheduled", tool)
 		}
@@ -136,18 +141,17 @@ func declaredRecipients(tool string, target consent.Target, values []string) ([]
 	return out, nil
 }
 
-// requireBindings refuses a consent whose send declares no recipient: a run could reach nobody
-// with it. A tool that declares its fields is exempt: a run with no recipient bound may still
-// call it for what emails nobody (a delete_event of an event with no guests), and any recipient
-// such a call names is outside the consent.
+// requireBindings refuses a consent that names no recipient for a tool whose schema requires one: a
+// run could make no call with it. Any other send may be bound to nobody: a run may still call it for
+// what emails nobody (a delete_event of an event with no guests), and any recipient such a call names
+// is outside the consent.
 func (t *TaskTool) requireBindings(subjects []consent.Subject) error {
 	for _, s := range subjects {
 		tool, ok := t.Tools.Get(s.Tool)
 		if !ok {
 			return fmt.Errorf("task schedule: %s is no longer one of your tools. Nothing was scheduled", s.Tool)
 		}
-		target := ConsentTarget(tool.Spec())
-		if consent.IsOutbound(target) && len(target.RecipientFields) == 0 && len(s.Recipients) == 0 {
+		if ConsentTarget(tool.Spec()).RecipientRequired && len(s.Recipients) == 0 {
 			return fmt.Errorf("task schedule: %s sends to people, so tools must name its recipients. Nothing was scheduled", s.Tool)
 		}
 	}

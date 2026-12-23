@@ -15,11 +15,12 @@ import (
 // A consented outbound call reaches only the recipients its task's card showed (spec 2026-12-01,
 // §A run, step 2).
 
-// whatsAppSendSpec is WhatsApp's send_message as the bridge mounts it: destructive (mcptools
-// bridge_risk.go), and the one send a message draft reviews.
+// whatsAppSendSpec is WhatsApp's send_message as the bridge mounts it, with what its server declares.
 func whatsAppSendSpec() tools.Spec {
 	return tools.Spec{Name: "whatsapp__send_message", MCPServer: "whatsapp", Mutating: true, Destructive: true,
-		TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message"}
+		TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message",
+		RecipientFields: []string{"recipient"}, DeclaresMessage: true, MessageFields: []string{"message"},
+		Parameters: json.RawMessage(`{"type":"object","required":["recipient","message"]}`)}
 }
 
 func whatsAppTo(recipient string) json.RawMessage {
@@ -29,7 +30,9 @@ func whatsAppTo(recipient string) json.RawMessage {
 
 func whatsAppFileSpec() tools.Spec {
 	return tools.Spec{Name: "whatsapp__send_file", MCPServer: "whatsapp", Mutating: true, Destructive: true,
-		TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_file"}
+		TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_file",
+		RecipientFields: []string{"recipient"}, DeclaresMessage: true, MessageFields: []string{},
+		Parameters: json.RawMessage(`{"type":"object","required":["recipient","media_path"]}`)}
 }
 
 func mailTo(to ...string) json.RawMessage {

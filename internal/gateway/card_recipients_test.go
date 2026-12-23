@@ -19,7 +19,7 @@ func TestCardRecipients(t *testing.T) {
 			"cc":{"type":"string"},
 			"bcc":{"type":"string","writeOnly":true}}}`),
 	}
-	whatsapp := tools.Spec{Name: "wa__send_message", TrustedRecipeSource: "recipe:whatsapp", TrustedRecipeTool: "send_message"}
+	whatsapp := whatsAppSendSpec()
 	for _, c := range []struct {
 		name string
 		spec tools.Spec
@@ -36,7 +36,7 @@ func TestCardRecipients(t *testing.T) {
 		{"a field in another case", declared, `{"TO":["me@example.com"],"Cc":"al@example.com"}`, "al@example.com, me@example.com"},
 		{"a field in two cases names both", declared, `{"to":"me@example.com","To":"al@example.com"}`, "al@example.com, me@example.com"},
 		{"a writeOnly field in another case shows the mask", declared, `{"to":["me@example.com"],"BCC":"hidden@example.com"}`, "me@example.com, ••••"},
-		{"a table row's field", whatsapp, `{"recipient":"+39 333 1234567","message":"ciao"}`, "393331234567"},
+		{"a phone number", whatsapp, `{"recipient":"+39 333 1234567","message":"ciao"}`, "393331234567"},
 		{"a tool that sends to nobody", tools.Spec{Name: "skill_manage"}, `{"action":"delete"}`, ""},
 		{"unicode recipients", declared, `{"to":["José <jose@example.com>"]}`, "jose@example.com"},
 	} {

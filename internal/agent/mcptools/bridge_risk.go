@@ -26,37 +26,10 @@ const (
 	mcpActionDestructive
 )
 
-const whatsAppRecipeSource = "recipe:whatsapp"
-
 // trustedRecipeActions tiers each trusted recipe's tools by their raw MCP tool
 // name, the one lookup classifyToolRisk does.
 var trustedRecipeActions = map[string]map[string]mcpActionClass{
 	mcpmanager.BrowserRecipeSource: browserRecipeActions,
-	whatsAppRecipeSource: {
-		"list_chats":                 mcpActionRead,
-		"list_messages":              mcpActionRead,
-		"search_contacts":            mcpActionRead,
-		"get_contact":                mcpActionRead,
-		"get_chat":                   mcpActionRead,
-		"get_contact_chats":          mcpActionRead,
-		"get_direct_chat_by_contact": mcpActionRead,
-		"get_last_interaction":       mcpActionRead,
-		"get_message_context":        mcpActionRead,
-		// Read, and deliberately so, even though it warms the bridge's media cache on
-		// the way: it sends nothing, alters no remote state, and returns bytes the
-		// caller can already read the message for. That classification is what lets a
-		// rendered view fetch a photo at all (CallForView admits read-only tools only),
-		// which is the whole reason the tool exists — download_media next to it hands
-		// back a container path no browser can open, so a view could only ever show a
-		// placeholder where the picture belongs. The incidental write is a cache, not
-		// an effect the user would want approval over.
-		"get_media_data":     mcpActionRead,
-		"download_media":     mcpActionMutate,
-		"send_audio_message": mcpActionDestructive,
-		"send_file":          mcpActionDestructive,
-		"send_message":       mcpActionDestructive,
-		"send_reaction":      mcpActionDestructive,
-	},
 	// The tools cmd/arcadedb-mcp actually serves. The names here were the
 	// PREVIOUS memory server's — memory_add_fact, memory_add_entity, memory_update,
 	// memory_add_preference, memory_create_relationship, memory_get_entity — and
@@ -113,13 +86,7 @@ func managedBridgePolicy(server mcp.ManagedServer) bridgePolicy {
 	if trust != mcp.TrustTrustedRecipe {
 		return policy
 	}
-	source := strings.TrimSpace(server.Source)
-	policy.recipe = source
-	_, trusted := trustedRecipeActions[source]
-	_, authoritative := authoritativeRecipeActions[source]
-	if trusted || authoritative {
-		policy.recipeSource = source
-	}
+	policy.recipeSource = strings.TrimSpace(server.Source)
 	return policy
 }
 

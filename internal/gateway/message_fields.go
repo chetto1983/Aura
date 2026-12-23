@@ -22,7 +22,7 @@ import (
 // never decides whether a strict profile asks.
 func MessageFields(spec tools.Spec, raw json.RawMessage) []string {
 	target := tools.ConsentTarget(spec)
-	recipients := consent.RecipientFields(target)
+	recipients := target.RecipientFields
 	if !spec.DeclaresMessage || len(recipients) == 0 {
 		return nil
 	}
@@ -75,7 +75,7 @@ func namesNobody(target consent.Target, args map[string]json.RawMessage) bool {
 // spelling counted: which one the server reads is not known.
 func namedRecipients(target consent.Target, args map[string]json.RawMessage) ([]string, error) {
 	var named []string
-	for _, field := range consent.RecipientFields(target) {
+	for _, field := range target.RecipientFields {
 		for name, value := range args {
 			if !strings.EqualFold(name, field) {
 				continue

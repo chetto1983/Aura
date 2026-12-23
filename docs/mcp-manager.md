@@ -217,7 +217,8 @@ aura mcp tools calendar
 There is no per-tool allow or deny list. Instead every tool is classified when it is
 bridged (`internal/agent/mcptools/bridge_risk.go`):
 
-- a built-in recipe's tools come from the recipe's own table: read, mutate or destructive;
+- the browser, memory, CRM and Craft recipes' tools come from the recipe's own table: read, mutate
+  or destructive;
 - any other tool from its MCP annotations: `readOnlyHint` makes it a read, and
   `destructiveHint` decides whether a write is destructive;
 - a tool with no annotations, or a write without `destructiveHint`, is treated as

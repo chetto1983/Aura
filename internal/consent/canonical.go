@@ -20,8 +20,7 @@ var whatsAppServers = map[string]bool{
 // CanonicalRecipient is the one spelling of a recipient a consent stores and a call is matched
 // by: an email trimmed and its ASCII letters lowercased (lowerASCII), a phone number reduced to its
 // digits, a WhatsApp user JID whose user part is all digits reduced to it, any other JID trimmed.
-// messagedrafts keeps what the model wrote, so the consent owns it. A display name is not read
-// past here: only a declared target's recipients are parsed as addresses (canonicalRecipients).
+// A display name is not read past here: canonicalRecipients parses addresses first.
 //
 // Only spellings the WhatsApp bridge sends to that same number are reduced. whatsmeow's
 // types.ParseJID reads a dot in a JID's user part as its agent and a colon as its device, so
@@ -53,7 +52,7 @@ func isEmail(s string) bool {
 	return isAddress && !whatsAppServers[strings.ToLower(server)]
 }
 
-// canonicalRecipients reads one recipient element of a declared target's call. An email element
+// canonicalRecipients reads one recipient element of a call. An email element
 // is an RFC 5322 address list, as a mail server reads it ("Ann <ann@x.it>, b@y.it"), each address
 // canonical; any other is one recipient (CanonicalRecipient). A blank element names nobody. An
 // email element that does not parse, or that names no address (an empty group), is an error.

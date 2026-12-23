@@ -169,7 +169,7 @@ func (s *MountedServer) servesRecipe(source string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, bt := range s.bridged {
-		return bt.policy.recipe == source
+		return bt.policy.recipeSource == source
 	}
 	return false
 }

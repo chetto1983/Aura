@@ -55,13 +55,10 @@ func TestIsOutbound(t *testing.T) {
 		target Target
 		want   bool
 	}{
-		{Target{Recipe: "recipe:whatsapp", Tool: "send_message"}, true},
-		{Target{Recipe: "recipe:whatsapp", Tool: "send_file"}, true},
-		{Target{Recipe: "recipe:whatsapp", Tool: "list_chats"}, false},
-		// The retired PIM's send has no row: the recipe is gone with it.
-		{Target{Recipe: "recipe:calendar", Tool: "send_email"}, false},
-		{Target{Tool: "send_email"}, false},
-		{Target{Tool: "web_fetch"}, false},
+		{whatsAppSend, true},
+		{gofer, true},
+		{deleteEvent, true},
+		{Target{}, false},
 	} {
 		if got := IsOutbound(tc.target); got != tc.want {
 			t.Errorf("IsOutbound(%v) = %v, want %v", tc.target, got, tc.want)
@@ -75,11 +72,11 @@ func TestRecipientsReadsEveryRecipientField(t *testing.T) {
 	if err != nil || !slices.Equal(got, []string{"a@x.it", "b@x.it"}) {
 		t.Fatalf("mail recipients = %v, %v; want [a@x.it b@x.it]", got, err)
 	}
-	got, err = Recipients(Target{Recipe: "recipe:whatsapp", Tool: "send_message"}, json.RawMessage(`{"recipient":"+39 333 1234567","message":"hi"}`))
+	got, err = Recipients(whatsAppSend, json.RawMessage(`{"recipient":"+39 333 1234567","message":"hi"}`))
 	if err != nil || !slices.Equal(got, []string{"393331234567"}) {
 		t.Fatalf("whatsapp recipients = %v, %v", got, err)
 	}
-	got, err = Recipients(Target{Tool: "web_fetch"}, json.RawMessage(`{"url":"https://go.dev"}`))
+	got, err = Recipients(Target{}, json.RawMessage(`{"url":"https://go.dev"}`))
 	if err != nil || got != nil {
 		t.Fatalf("a non-outbound tool's recipients = %v, %v; want nil", got, err)
 	}
@@ -146,7 +143,6 @@ func TestFindMatchesToolAndActionExactly(t *testing.T) {
 func TestRecipientsMatchAcrossSpellings(t *testing.T) {
 	t.Parallel()
 	email := gofer
-	whatsApp := Target{Recipe: "recipe:whatsapp", Tool: "send_message"}
 	for _, tc := range []struct {
 		name    string
 		target  Target
@@ -156,11 +152,14 @@ func TestRecipientsMatchAcrossSpellings(t *testing.T) {
 	}{
 		{"mixed-case email", email, []string{"davide@example.com"}, `{"to":["Davide@Example.COM"]}`, nil},
 		{"email bound in another case", email, []string{"Davide@Example.COM"}, `{"to":["davide@example.com"]}`, nil},
-		{"number against its JID", whatsApp, []string{"393331234567@s.whatsapp.net"}, `{"recipient":"+39 333 1234567"}`, nil},
-		{"JID against its number", whatsApp, []string{"+39 333 1234567"}, `{"recipient":"393331234567@s.whatsapp.net"}`, nil},
-		{"a different number", whatsApp, []string{"393331234567@s.whatsapp.net"}, `{"recipient":"+39 333 7654321"}`, []string{"393337654321"}},
-		{"a JID whose dot whatsmeow reads as an agent", whatsApp, []string{"393331234567"}, `{"recipient":"3933312345.67@s.whatsapp.net"}`, []string{"3933312345.67@s.whatsapp.net"}},
-		{"a bare number with dots", whatsApp, []string{"393331234567"}, `{"recipient":"393.331.234567"}`, []string{"393.331.234567"}},
+		{"number against its JID", whatsAppSend, []string{"393331234567@s.whatsapp.net"}, `{"recipient":"+39 333 1234567"}`, nil},
+		{"JID against its number", whatsAppSend, []string{"+39 333 1234567"}, `{"recipient":"393331234567@s.whatsapp.net"}`, nil},
+		{"number against its JID, a group beside it", whatsAppSend, []string{"1203630@g.us", "393331234567"}, `{"recipient":"393331234567@s.whatsapp.net"}`, nil},
+		{"a group", whatsAppSend, []string{"1203630@g.us"}, `{"recipient":" 1203630@g.us "}`, nil},
+		{"another group", whatsAppSend, []string{"1203630@g.us"}, `{"recipient":"1203631@g.us"}`, []string{"1203631@g.us"}},
+		{"a different number", whatsAppSend, []string{"393331234567@s.whatsapp.net"}, `{"recipient":"+39 333 7654321"}`, []string{"393337654321"}},
+		{"a JID whose dot whatsmeow reads as an agent", whatsAppSend, []string{"393331234567"}, `{"recipient":"3933312345.67@s.whatsapp.net"}`, []string{"3933312345.67@s.whatsapp.net"}},
+		{"a bare number with dots", whatsAppSend, []string{"393331234567"}, `{"recipient":"393.331.234567"}`, []string{"393.331.234567"}},
 		{"one of several outside", email, []string{"a@x.it"}, `{"to":["A@x.it","b@x.it"],"cc":["c@x.it"]}`, []string{"b@x.it", "c@x.it"}},
 		{"duplicates in two spellings", email, []string{"a@x.it"}, `{"to":["a@x.it"," A@X.IT "],"cc":["a@X.it"]}`, nil},
 		{"a subject bound to nobody", email, nil, `{"to":["a@x.it"]}`, []string{"a@x.it"}},
@@ -172,18 +171,17 @@ func TestRecipientsMatchAcrossSpellings(t *testing.T) {
 	}
 }
 
-// A send whose recipients cannot be read, or that names nobody, is an error, never an empty set
-// inside the consent.
+// A send whose recipients cannot be read, or that names nobody although its schema requires a
+// recipient, is an error, never an empty set inside the consent.
 func TestASendThatNamesNobodyIsNotInsideTheConsent(t *testing.T) {
 	t.Parallel()
 	bound := Subject{Recipients: []string{"a@x.it"}}
-	whatsApp := Target{Recipe: "recipe:whatsapp", Tool: "send_message"}
 	for _, raw := range []string{`{}`, `{"recipient":[]}`, `{"recipient":" "}`, `{"recipient":42}`, `not json`, `null`} {
-		if outside, err := RecipientsOutside(whatsApp, bound, json.RawMessage(raw)); err == nil {
+		if outside, err := RecipientsOutside(whatsAppSend, bound, json.RawMessage(raw)); err == nil {
 			t.Errorf("RecipientsOutside(%s) = %v, want an error", raw, outside)
 		}
 	}
-	if outside, err := RecipientsOutside(Target{Recipe: "recipe:whatsapp", Tool: "list_chats"}, Subject{}, json.RawMessage(`{"id":"m1"}`)); err != nil || outside != nil {
+	if outside, err := RecipientsOutside(Target{}, Subject{}, json.RawMessage(`{"id":"m1"}`)); err != nil || outside != nil {
 		t.Errorf("a tool that is not outbound = %v, %v; want nil", outside, err)
 	}
 }

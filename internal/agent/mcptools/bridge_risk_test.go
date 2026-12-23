@@ -7,6 +7,7 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/chetto1983/aura/internal/mcp"
+	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
 )
 
 func TestMCPRiskDefaultsAreConservativeWithoutOverridingReads(t *testing.T) {
@@ -85,15 +86,9 @@ func TestTrustedRecipeRiskPolicyIsGraduated(t *testing.T) {
 		{name: "memory ordinary write", source: mcp.SourceRecipeMemory, tool: "memory_upsert_fact", wantMutating: true},
 		{name: "memory hygiene", source: mcp.SourceRecipeMemory, tool: "memory_merge_entities", wantMutating: true},
 		{name: "memory erase", source: mcp.SourceRecipeMemory, tool: "memory_forget", wantMutating: true},
-		{name: "whatsapp read", source: "recipe:whatsapp", tool: "list_messages"},
-		{name: "whatsapp local download", source: "recipe:whatsapp", tool: "download_media", wantMutating: true},
-		// Read despite the cache write it performs, because a view may only call
-		// read-only tools and this one exists so a rendered panel can show a photo
-		// instead of a placeholder. Sibling download_media stays mutating: it hands
-		// back a container path, which is an effect without a reader.
-		{name: "whatsapp inline media for a view", source: "recipe:whatsapp", tool: "get_media_data"},
-		{name: "whatsapp external send", source: "recipe:whatsapp", tool: "send_message", wantMutating: true, wantDestructive: true},
-		{name: "unknown recipe tool fails closed", source: "recipe:whatsapp", tool: "new_side_effect", wantMutating: true, wantDestructive: true},
+		{name: "browser read", source: mcpmanager.BrowserRecipeSource, tool: "agent_browser_snapshot"},
+		{name: "browser write", source: mcpmanager.BrowserRecipeSource, tool: "agent_browser_open", wantMutating: true},
+		{name: "unknown recipe tool fails closed", source: mcpmanager.BrowserRecipeSource, tool: "new_side_effect", wantMutating: true, wantDestructive: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -139,12 +134,12 @@ func TestRecipeOverridesRequireTrustedRecipeIdentity(t *testing.T) {
 	t.Parallel()
 
 	server := mcp.ManagedServer{
-		Source: "recipe:whatsapp",
+		Source: mcpmanager.BrowserRecipeSource,
 		Trust:  mcp.ManagedTrust{Class: mcp.TrustRemoteHTTP},
 	}
 	spec := specFromToolDefWithPolicy(
-		"whatsapp",
-		&sdkmcp.Tool{Name: "list_chats"},
+		"browser",
+		&sdkmcp.Tool{Name: "agent_browser_snapshot"},
 		managedBridgePolicy(server),
 	)
 	if !spec.Mutating || !spec.Destructive {
@@ -156,11 +151,11 @@ func TestExplicitDestructiveHintCanOnlyRaiseTrustedRecipeRisk(t *testing.T) {
 	t.Parallel()
 
 	policy := managedBridgePolicy(mcp.ManagedServer{
-		Source: "recipe:whatsapp",
+		Source: mcpmanager.BrowserRecipeSource,
 		Trust:  mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
 	})
-	spec := specFromToolDefWithPolicy("whatsapp", &sdkmcp.Tool{
-		Name:        "download_media",
+	spec := specFromToolDefWithPolicy("browser", &sdkmcp.Tool{
+		Name:        "agent_browser_open",
 		Annotations: &sdkmcp.ToolAnnotations{DestructiveHint: new(true)},
 	}, policy)
 	if !spec.Mutating || !spec.Destructive {
@@ -355,7 +350,7 @@ func TestMCPToolRiskEscalatesOnly(t *testing.T) {
 
 	fallbackPolicy := bridgePolicy{}
 	tablePolicy := managedBridgePolicy(mcp.ManagedServer{
-		Source: whatsAppRecipeSource,
+		Source: mcpmanager.BrowserRecipeSource,
 		Trust:  mcp.ManagedTrust{Class: mcp.TrustTrustedRecipe},
 	})
 
@@ -371,12 +366,12 @@ func TestMCPToolRiskEscalatesOnly(t *testing.T) {
 		}
 		fallbackCases++
 
-		// Table path: "download_media" is a recipe-listed Mutate-tier tool. The
+		// Table path: "agent_browser_open" is a recipe-listed Mutate-tier tool. The
 		// trusted-recipe branch is untouched by this plan — it consults ONLY
 		// explicitDestructive, never Idempotent/OpenWorld — so that same rule
 		// IS the table path's frozen baseline. Any future accidental wiring of
 		// the two new hints into the table branch fails this exact assertion.
-		tblMutating, tblDestructive := classifyToolRisk(tablePolicy, &sdkmcp.Tool{Name: "download_media", Annotations: a})
+		tblMutating, tblDestructive := classifyToolRisk(tablePolicy, &sdkmcp.Tool{Name: "agent_browser_open", Annotations: a})
 		tblBaseMutating, tblBaseDestructive := true, explicitDestructive(a)
 		if riskTier(tblMutating, tblDestructive) < riskTier(tblBaseMutating, tblBaseDestructive) {
 			t.Errorf("table case %d/36 %+v lowered the tier: new=(%v,%v) baseline=(%v,%v)",
