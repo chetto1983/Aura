@@ -83,3 +83,53 @@ Cards answered by the agent, all raised by this run: the three sends, once each.
 **Not proven:** the toast of the first "Rimandami" was not seen, only its effect; a reply after a
 passed deadline or after a non-delivery; a delay report followed by an answer; the notice without
 Telegram, whose typed choices no person has tried.
+
+## Task 4: the reminder (2026-12-23)
+
+Image `aura:lab-2f870a05f` with Gofer 0.28.0-aura.5, then `aura:lab-6a1ef92d3` (0193 applied,
+`aura-migrate` exit 0) with Gofer built from the tag `v0.28.0-aura.6`.
+
+| Step | What happened |
+|---|---|
+| Send `[aura-misura] attesa 5` to the operator's Microsoft address, follow it, then bring its deadline forward to 9:25 | The notice came on Telegram at 9:28 with "Prepara il sollecito" first |
+| "Prepara il sollecito" | Toast "Preparo il sollecito". Aura drafted a short, polite reply to the right mail, and one card showed recipient, sender and text |
+| "Prepara" of another follow-up while that card waited | Toast "Prima rispondi alla richiesta in sospeso"; the card stayed as it was |
+| Approve once | Sent at 9:29 |
+| The follow-up reopens | **Failed.** The reminder had left without `In-Reply-To`, so Gofer put it in another conversation. Gmail gives a sent message a new Message-ID, and Gofer answered with the one it had submitted |
+| Fix in the fork (4a4820d6, offered upstream as cristianadrielbraun/gofer#286), new Gofer on the VM | The mail store went from schema 171 to 172 in under a second, 3632 messages, `quick_check` ok |
+| "Prepara il sollecito" again, from the panel | Aura read the conversation, said that a reminder had already gone at 9:29 and drafted none |
+| "Sì, prepara un secondo sollecito" | One card, approved once, sent at 10:29 in the same conversation, on the sender's side and the recipient's |
+| The follow-up reopens | The first sweep after it, at 10:32, reopened it in silence, deadline Monday 28 December at 10:29 (three working days) |
+
+The new store format is one way: Gofer 0.28.0-aura.5 refuses it. A copy of the old store was made on
+the VM before the change.
+
+Cards answered by the agent, all raised by this run: the send of `attesa 5` and the two reminders, once
+each.
+
+**Not proven:** the answer of a real person to a reminder; a reminder from a Microsoft or IMAP account.
+
+## Task 5: the Aura panel (2026-12-23)
+
+Image `aura:lab-2f870a05f`, and once more `aura:lab-55da6c910`, whose cockpit also holds the one-line
+turns of the compact cards.
+
+| Step | What happened |
+|---|---|
+| Open the panel with expired, open and answered follow-ups | "Da decidere" lists the expired ones with three buttons and the head counts them; "Aura aspetta" lists the open ones with "Non serve più" and the answered one with "Continua a seguirla" |
+| "Prepara il sollecito", with half-typed text in another chat | It opened the conversation where the person had asked, with the sentence in the box and not sent; the other chat kept its text |
+| "Rimandami tra 3 giorni" | The row moved to "Aura aspetta", deadline 28 December |
+| The same button, and "Prepara il sollecito", on the Telegram notice | Both "Non più disponibile" |
+| "Non serve più" on the three open rows | Each row left the list at once |
+
+At the end the twelve test mails still in the mailboxes were moved to the Trash, none deleted for good.
+
+## After the final review (2026-12-23)
+
+The review of the whole plan found three gaps, fixed before landing: a reply that crosses the person's
+own reminder, a mail server that cannot list its accounts, and a conversation whose id Gofer changes.
+The second reading passed them and asked that one unreadable message no longer hold the other
+deadlines of its account, which is fixed too.
+
+**Not proven live, only by tests** (unit, and Postgres for the store): the sentence after an hour without
+any account, the conversation that moved to another id or is gone, the crossing reply.
