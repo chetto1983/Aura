@@ -23,9 +23,7 @@ Finish these first.
 | Plan | What is left |
 |---|---|
 | [edit-before-sending](plans/2026-12-23-edit-before-sending.md) | Tasks 1 and 2 done and checked on the lab VM. Tasks 3 and 4 to do. Task 3 also moves WhatsApp's immediate send from a draft to an approval |
-| [push-notifications-1](plans/2026-12-23-push-notifications-1.md) | Tasks 1-4: devices, "Aura waits", the offer |
 | [compact-cards](plans/2026-12-22-compact-cards.md) | Built, checked on the lab VM and pushed in `66f8e03dc`. CI green on that SHA closes it |
-| [mail-follow-ups](plans/2026-12-21-mail-follow-ups.md) (item 15) | Built, checked live and pushed in `66f8e03dc`. CI green on that SHA closes it |
 
 ### Security and continuity
 
@@ -85,7 +83,11 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    per-server code in Aura. To spec.
 3. **Phone notifications, part 2**: mail notices and their choice, alert buttons in the panel,
    reminders and task results, the list of devices
-   ([spec](specs/2026-12-23-push-notifications-design.md)). After part 1 is live.
+   ([spec](specs/2026-12-23-push-notifications-design.md)). Part 1 is live since 2026-12-23. From its
+   reviews and its phone run, part 2 also takes: the device list first, because a lost phone cannot be
+   turned off from another device; withdrawing a notice whose card was answered elsewhere; dropping a
+   device that never opens or always refuses; and a push service that hangs, which delays everyone by
+   ten seconds a notice.
 4. **The scheduled task's card in the panel**, for members too: on/off, what it may do, run history,
    edit in chat, run now. Today the panel's upcoming rows open nothing, and only an admin gets the link
    to the full board. To spec.
@@ -117,6 +119,9 @@ Items 4 to 6 come from the Muse study of 2026-12-23. The operator set the order 
   was pushed in `66f8e03dc`, and its specs pass on `a01b2e77c`. The live specs CI skipped after it must
   still run green once. A real update removing a running SearXNG is
   [proven](verification/2026-12-22-4get-web-search.md) (2026-12-23).
+- **Phone notifications, part 1.** Not run: an iPhone, where a tap probably still asks to sign in (the
+  sign-in page asking for a live session first would fix it, and `/shared/` opened from a mail too), and
+  days of use. The sound was not listened to.
 - **Security scan, issue #398.** The findings left after the sandbox image was cleaned.
 - **A scheduled result appears in an open chat only after a reload.** The conversation polls only while
   a run is live.
@@ -163,7 +168,7 @@ Every numbered item of the [inventory](specs/2026-10-09-consolidation-best-of-de
 | 12 | A run with no operator cannot erase memory | Superseded on 2026-12-12: forgetting is an ordinary write (prd.md §5) |
 | 13 | A proactive Feed | To spec |
 | 14 | Goals, offers, one library | To spec with 13 |
-| 15 | Attese: mail still unanswered | Built and live; closes with CI green |
+| 15 | Attese: mail still unanswered | Done, 2026-12-23 |
 
 ## Drafts waiting for the operator
 

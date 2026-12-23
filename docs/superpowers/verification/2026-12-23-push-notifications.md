@@ -8,6 +8,8 @@ All times are UTC, on 2026-12-23.
 address behind Cloudflare. From 13:52 the phone's state (screen, lock, Aura's own notifications) was read over
 ADB, with the operator's word; before that, what arrived is what the operator said.
 
+**Closed on 2026-12-23:** every CI job green on `3a0c23c41`, run 51396510059.
+
 ## Task 1: turn a device on
 
 1. **From an address whose certificate the browser does not trust**, Settings shows "Da questo indirizzo il

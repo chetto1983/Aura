@@ -1,7 +1,9 @@
 # Mail follow-ups: live checks
 
-Plan: [2026-12-21-mail-follow-ups.md](../plans/2026-12-21-mail-follow-ups.md). One section per task, run on
+Plan: `docs/superpowers/plans/2026-12-21-mail-follow-ups.md`. One section per task, run on
 the lab VM through the cockpit in the operator's Chrome.
+
+**Closed on 2026-12-23:** every CI job green on `3a0c23c41`, run 51396510059.
 
 ## Task 1: follow, list and stop from chat (2026-12-22)
 
