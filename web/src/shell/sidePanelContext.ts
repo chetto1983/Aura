@@ -11,6 +11,8 @@ export interface SidePanelSlot {
   /** Puts text in the composer ahead of what is typed there; on a phone it also closes the drawer
    *  that covers the composer. */
   readonly draftToComposer: (text: string) => void;
+  /** The artifact list says a preview is open over it, which may hold unsaved work. */
+  readonly holdPreview?: (open: boolean) => void;
   /** The artifact's unsent pins, kept while the slot holds it. */
   readonly pinKeeper: PinKeeper;
 }

@@ -447,12 +447,26 @@ describe('RuntimeFooter, compact', () => {
     );
     const metrics = screen.getByTestId('footer-visible-metrics');
     await waitFor(() => {
-      expect(metrics).toHaveTextContent('Session $0.0500');
+      expect(metrics).toHaveTextContent('Sess. $0.0500');
     });
     expect(metrics).toHaveTextContent('Tokens');
-    expect(metrics).toHaveTextContent('Session 1.5k');
+    expect(metrics).toHaveTextContent('Sess. 1.5k');
     expect(metrics).not.toHaveTextContent('Cache');
     expect(metrics).toHaveTextContent(`0 / ${formatTokens(DEFAULT_CONTEXT_WINDOW)}`);
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+  });
+
+  it('marks a compaction inside the second row, with the sentence for a screen reader', async () => {
+    vi.stubGlobal('fetch', stubFetch({ rotEvents: [{ PairsDropped: 12 }] }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <RuntimeFooter compact conversationId="c-1" usageState={usageState(0, 'idle')} />
+      </QueryClientProvider>,
+    );
+    const sentence = await screen.findByText('Compacted 12 older turns');
+    expect(sentence.className).toContain('sr-only');
+    expect(screen.getByText('↺12').getAttribute('aria-hidden')).toBe('true');
+    expect(sentence.closest('p')).toBeNull();
   });
 });

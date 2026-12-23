@@ -250,3 +250,45 @@ describe('useSidePanel base tenant', () => {
     expect(result.current.side.tenant).toEqual({ kind: 'list' });
   });
 });
+
+describe('useSidePanel closing for a notification', () => {
+  beforeEach(() => {
+    desktop = false;
+  });
+  const opened = (request: Parameters<ReturnType<typeof useSlot>['side']['open']>[0]) => {
+    const view = renderHook(() => useSlot());
+    act(() => {
+      view.result.current.side.open(request);
+    });
+    return view;
+  };
+  const dismiss = (view: ReturnType<typeof opened>) => {
+    act(() => {
+      view.result.current.side.closeIfEmpty();
+    });
+    return view.result.current.side.active;
+  };
+
+  it.each([{ kind: 'activity' }, { kind: 'list' }] as const)('closes %o', (request) => {
+    expect(dismiss(opened(request))).toBe(false);
+  });
+
+  it.each([artifact('chat'), BROWSER, { kind: 'worker', childId: 'w1' }] as const)(
+    'keeps %o, which may hold unsaved work',
+    (request) => {
+      expect(dismiss(opened(request))).toBe(true);
+    },
+  );
+
+  it('keeps the list while a preview is open over it, and closes it once that is gone', () => {
+    const view = opened({ kind: 'list' });
+    act(() => {
+      view.result.current.side.slot.holdPreview?.(true);
+    });
+    expect(dismiss(view)).toBe(true);
+    act(() => {
+      view.result.current.side.slot.holdPreview?.(false);
+    });
+    expect(dismiss(view)).toBe(false);
+  });
+});

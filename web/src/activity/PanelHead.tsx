@@ -20,11 +20,13 @@ export function PanelHead({
   const { count } = usePendingDecisions();
   return (
     <header
-      className={`grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-border px-4 py-3${phone ? ' sticky -top-px z-20 bg-surface' : ''}`}
+      // A drag from the phone's head closes the sheet, wherever its list is scrolled to.
+      data-sheet-handle={phone ? true : undefined}
+      className={`grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-border px-4 py-3${phone ? ' sticky -top-px z-20 touch-none bg-surface' : ''}`}
     >
       <AgentPresence variant="panel" titled={phone} />
       <h2 className="col-start-2 row-start-1 font-display text-[1.125rem] font-semibold text-text">
-        {phone ? 'Aura' : t('activity.title')}
+        {t(phone ? 'chat.presence.name' : 'activity.title')}
       </h2>
       {/* Always mounted: a screen reader misses a live region inserted already filled. */}
       <p aria-live="polite" className="col-start-2 row-start-2 text-[0.8125rem] text-text-muted">

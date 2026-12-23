@@ -114,6 +114,14 @@ describe('ActivityPanel on a phone', () => {
     );
   });
 
+  it('lets the head drag the sheet, and names her from the strings', async () => {
+    serve(snapshot());
+    open();
+    const head = (await screen.findByRole('heading', { level: 2 })).closest('header');
+    expect(head).toHaveAttribute('data-sheet-handle');
+    expect(head?.className.split(' ')).toContain('touch-none');
+  });
+
   it('ends with no ruled box when there is no cost line', async () => {
     serve(snapshot());
     renderPanel(vi.fn(), undefined, { footer: null });

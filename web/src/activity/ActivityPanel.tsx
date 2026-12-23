@@ -25,9 +25,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 // decided. A dot on Approvazioni says something waits. A phone's sheet has no tabs: what waits comes
 // first, and the sheet scrolls through the rest.
 
-// A phone's row is one target: its link covers it, under the buttons the row has.
-const TOUCH_ROWS =
-  '[&_li]:relative [&_li]:min-h-[2.875rem] [&_li_a]:after:absolute [&_li_a]:after:inset-0 [&_li_button]:relative [&_li_button]:z-10';
+// A phone's row is one target: its link covers it, under what the row has of its own: its
+// buttons, the line of actions (a disabled button lets a tap through) and the text a button opened.
+const TOUCH_ROWS = [
+  '[&_li]:relative [&_li]:min-h-[2.875rem] [&_li_a]:after:absolute [&_li_a]:after:inset-0',
+  '[&_li_button]:relative [&_li_button]:z-10 [&_li_button~p]:relative [&_li_button~p]:z-10',
+  '[&_li_[data-row-actions]]:relative [&_li_[data-row-actions]]:z-10',
+].join(' ');
 
 type PanelTab = 'activity' | 'approvals';
 

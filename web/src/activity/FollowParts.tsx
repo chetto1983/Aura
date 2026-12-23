@@ -41,7 +41,7 @@ export function FollowChoices({
   const { t } = useTranslation();
   const mail = mailName(follow, all, t);
   return (
-    <div className="flex flex-wrap gap-1 pt-1">
+    <div data-row-actions className="flex flex-wrap gap-1 pt-1">
       {choices.map((choice) => (
         <Button
           key={choice.label}

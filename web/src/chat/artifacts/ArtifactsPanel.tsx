@@ -63,6 +63,14 @@ export function ArtifactsPanel({ threadId, onClose }: ArtifactsPanelProps) {
   const acceptedCount = rows.reduce((n, a) => (a.status === 'accepted' ? n + 1 : n), 0);
 
   const [active, setActive] = useState<Asset | undefined>(undefined);
+  const holdPreview = slot?.holdPreview;
+  const previewing = active !== undefined;
+  useEffect(() => {
+    holdPreview?.(previewing);
+    return () => {
+      holdPreview?.(false);
+    };
+  }, [holdPreview, previewing]);
   const [progress, setProgress] = useState<Progress | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const running = progress !== null;

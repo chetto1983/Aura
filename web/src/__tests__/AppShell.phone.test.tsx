@@ -5,13 +5,25 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { AppShell } from '../AppShell';
 import '../i18n/i18n';
 import { PHONE_QUERY } from '../shell/breakpoints';
+import { useSidePanelSlot, type SidePanelSlot } from '../shell/sidePanelContext';
+import { htmlVersions } from '../test/htmlArtifactVersions';
 import { switchableMatchMedia } from '../test/mediaQuery';
 import { closeRequest, liveWatchers, stubCloseWatcher } from '../shell/__tests__/closeWatcherStub';
 
 // The shell below 48rem: one bar, its two sheets, and what the chat publishes once it is gone.
 
+// The slot the chat sees is how a chat card opens an artifact in the side panel.
+let chatSlot: SidePanelSlot | null = null;
 vi.mock('../chat/ExternalStoreChat', () => ({
-  ExternalStoreChat: () => <textarea aria-label="composer" />,
+  ExternalStoreChat: () => {
+    chatSlot = useSidePanelSlot();
+    return <textarea aria-label="composer" />;
+  },
+}));
+vi.mock('../chat/artifacts/HtmlArtifactViewer', () => import('../test/htmlArtifactViewerStub'));
+vi.mock('../chat/attachments/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../chat/attachments/api')>()),
+  listThreadAssets: vi.fn(() => Promise.resolve(htmlVersions(2))),
 }));
 vi.mock('../onboarding/onboardingApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../onboarding/onboardingApi')>()),
@@ -306,6 +318,49 @@ describe('AppShell on a phone', () => {
       });
       expect(router.state.location.pathname).toBe('/c/c2');
       expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+  });
+
+  it('keeps an artifact with unsent pins when a notification is tapped', async () => {
+    const worker = new EventTarget();
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: worker });
+    try {
+      const { router } = open();
+      await titleButton();
+      act(() => {
+        chatSlot?.openArtifact(
+          { assetId: 'html-1', fileName: 'kpi.html', mimeType: 'text/html' },
+          'chat',
+        );
+      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Comment' }));
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            data: {
+              source: 'aura-annotate',
+              type: 'pick',
+              kind: 'element',
+              selector: '#kpi',
+              tag: 'h2',
+              text: 'Orders',
+              rect: { x: 0, y: 0, width: 100, height: 20 },
+            },
+            source: screen.getByTitle<HTMLIFrameElement>('artifact frame').contentWindow,
+          }),
+        );
+      });
+      await screen.findByRole('textbox', { name: 'Note for pin 1' });
+      await act(async () => {
+        worker.dispatchEvent(
+          new MessageEvent('message', { data: { type: 'aura:open', path: '/c/c1?from=push' } }),
+        );
+        await Promise.resolve();
+      });
+      expect(router.state.location.search).toBe('?from=push');
+      expect(screen.getByRole('textbox', { name: 'Note for pin 1' })).toBeTruthy();
     } finally {
       Reflect.deleteProperty(navigator, 'serviceWorker');
     }

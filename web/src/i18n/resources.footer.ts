@@ -7,6 +7,7 @@ export const footerEn = {
     context: 'Context',
     perTurn: 'This turn',
     session: 'Session',
+    sessionShort: 'Sess.',
     none: '—',
     noSpend: 'Local reply - no model spend',
     settledAnnouncement:
@@ -27,6 +28,7 @@ export const footerIt = {
     context: 'Contesto',
     perTurn: 'Questo turno',
     session: 'Sessione',
+    sessionShort: 'Sess.',
     none: '—',
     noSpend: 'Risposta locale - nessun costo modello',
     settledAnnouncement:

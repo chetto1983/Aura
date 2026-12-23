@@ -118,7 +118,7 @@ export function RuntimeFooter({
         }
       >
         <Metric
-          compact={compact}
+          shortSessionLabel={compact ? t('footer.sessionShort') : undefined}
           label={t('footer.tokens')}
           value={liveCluster.tokens}
           session={liveCluster.sessionTokens}
@@ -133,7 +133,7 @@ export function RuntimeFooter({
           />
         )}
         <Metric
-          compact={compact}
+          shortSessionLabel={compact ? t('footer.sessionShort') : undefined}
           label={t('footer.cost')}
           value={liveCluster.cost}
           session={liveCluster.sessionCost}
@@ -201,19 +201,20 @@ interface MetricProps {
   readonly value: string;
   readonly session: string;
   readonly sessionLabel: string;
-  readonly compact?: boolean;
+  /** The compact form, whose column has no room for the whole word. */
+  readonly shortSessionLabel?: string | undefined;
 }
 
-function Metric({ label, value, session, sessionLabel, compact = false }: MetricProps) {
-  if (compact) {
+function Metric({ label, value, session, sessionLabel, shortSessionLabel }: MetricProps) {
+  if (shortSessionLabel !== undefined) {
     return (
-      <div className="flex flex-col text-[0.75rem]">
+      <div className="flex flex-col whitespace-nowrap text-[0.75rem]">
         <span className="flex items-baseline gap-1 text-text-faint">
           {label}
           <span className="font-mono text-text">{value}</span>
         </span>
-        <span className="text-text-muted">
-          {sessionLabel} <span className="font-mono">{session}</span>
+        <span className="text-text-muted" title={sessionLabel}>
+          {shortSessionLabel} <span className="font-mono">{session}</span>
         </span>
       </div>
     );

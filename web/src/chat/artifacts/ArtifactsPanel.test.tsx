@@ -134,6 +134,18 @@ describe('ArtifactsPanel', () => {
     );
   });
 
+  it('says a preview is open over it, and that it is gone once closed', async () => {
+    mockList.mockResolvedValue([asset({ id: 'd1', file_name: 'doc.docx' })]);
+    const holdPreview = vi.fn();
+    renderPanel('t-1', { ...slotSpies(), holdPreview });
+    fireEvent.click(await screen.findByRole('button', { name: /doc\.docx/ }));
+    expect(holdPreview).toHaveBeenLastCalledWith(true);
+    fireEvent.click(await screen.findByRole('button', { name: 'close-modal' }));
+    await waitFor(() => {
+      expect(holdPreview).toHaveBeenLastCalledWith(false);
+    });
+  });
+
   it('a non-HTML row still opens the preview modal', async () => {
     mockList.mockResolvedValue([asset({ id: 'd1', file_name: 'doc.docx' })]);
     const slot = slotSpies();

@@ -67,33 +67,35 @@ export function ContextBudgetGauge({
       />
     </div>
   );
-  const compaction =
-    dropped > 0 ? (
-      <p
-        className={`${compact ? 'col-span-full ' : ''}font-mono text-[0.75rem] ${failedDrop > 0 ? 'text-danger' : 'text-text-muted'}`}
-      >
-        {t(failedDrop > 0 ? 'footer.compactionFailed' : 'footer.compacted', {
-          count: failedDrop > 0 ? failedDrop : dropped,
-        })}
-      </p>
-    ) : null;
+  const lost = failedDrop > 0 ? failedDrop : dropped;
+  const compactionWords = t(failedDrop > 0 ? 'footer.compactionFailed' : 'footer.compacted', {
+    count: lost,
+  });
+  const compactionTone = failedDrop > 0 ? 'text-danger' : 'text-text-muted';
   const figures = { used: formatTokens(usedTokens), window: formatTokens(windowTokens) };
 
   if (compact) {
     return (
-      <>
-        <div className="flex flex-col text-[0.75rem]">
-          <span className="flex items-baseline gap-1 text-text-faint">
-            {t('footer.context')}
-            <span className="font-mono text-text">{percent}%</span>
-          </span>
-          <span className="font-mono text-text-muted">
-            {figures.used} / {figures.window}
-          </span>
-          {bar}
-        </div>
-        {compaction}
-      </>
+      <div className="flex flex-col text-[0.75rem] whitespace-nowrap">
+        <span className="flex items-baseline gap-1 text-text-faint">
+          {t('footer.context')}
+          <span className="font-mono text-text">{percent}%</span>
+        </span>
+        <span className="font-mono text-text-muted">
+          {figures.used} / {figures.window}
+          {/* No third row: the count here, the sentence for a screen reader. */}
+          {dropped > 0 ? (
+            <>
+              <span aria-hidden="true" title={compactionWords} className={compactionTone}>
+                {' '}
+                ↺{lost}
+              </span>
+              <span className="sr-only">{compactionWords}</span>
+            </>
+          ) : null}
+        </span>
+        {bar}
+      </div>
     );
   }
   return (
@@ -107,7 +109,9 @@ export function ContextBudgetGauge({
         </span>
       </div>
       {bar}
-      {compaction}
+      {dropped > 0 ? (
+        <p className={`font-mono text-[0.75rem] ${compactionTone}`}>{compactionWords}</p>
+      ) : null}
     </div>
   );
 }

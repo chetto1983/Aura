@@ -46,8 +46,8 @@ export const SIDE_PANEL_IDS = {
 } as const;
 
 // DESKTOP_QUERY is the `lg` breakpoint, where the CSS collapses the chat rail: at/above it the
-// slot is a ResizablePanel, below it a right Drawer. Its DOM membership is decided in JS: a
-// CSS-hidden panel would still claim group width.
+// slot is a ResizablePanel, below it a Drawer. Its DOM membership is decided in JS: a CSS-hidden
+// panel would still claim group width.
 const STORAGE_KEY = 'aura.shell.side-panel';
 const RETIRED_KEYS = ['aura.shell.artifacts-open', 'aura.shell.worker-pane'];
 
@@ -71,6 +71,11 @@ export interface SidePanelState {
   readonly activityShown: boolean;
   readonly toggleActivity: () => void;
   readonly close: (intent?: CloseIntent) => void;
+  /**
+   * Closes a tenant that holds nothing of the person's: the activity, or the list with no preview
+   * over it. An artifact, a worker or the browser stays.
+   */
+  readonly closeIfEmpty: () => void;
   /** What the chat's cards and the artifact views need of the slot. */
   readonly slot: SidePanelSlot;
 }
@@ -330,6 +335,15 @@ export function useSidePanel(
     else open({ kind: 'activity' });
   }, [activityShown, close, open]);
 
+  const previewHeld = useRef(false);
+  const holdPreview = useCallback((open: boolean) => {
+    previewHeld.current = open;
+  }, []);
+  const closeIfEmpty = useCallback(() => {
+    const kind = heldRef.current.tenant?.kind;
+    if (kind === 'activity' || (kind === 'list' && !previewHeld.current)) close('swipe');
+  }, [close]);
+
   const browserSession = tenant?.kind === 'browser' && active ? tenant.session : null;
   const slotApi = useMemo<SidePanelSlot>(
     () => ({
@@ -349,9 +363,10 @@ export function useSidePanel(
         // the nav drawer the panel replaced: the swipe's intent.
         if (!isDesktop) close('swipe');
       },
+      holdPreview,
       pinKeeper,
     }),
-    [autoOpen, browserSession, close, isDesktop, onDraft, open, pinKeeper],
+    [autoOpen, browserSession, close, holdPreview, isDesktop, onDraft, open, pinKeeper],
   );
 
   const panelMounted = isDesktop && tenant !== null;
@@ -368,6 +383,7 @@ export function useSidePanel(
     activityShown,
     toggleActivity,
     close,
+    closeIfEmpty,
     slot: slotApi,
   };
 }

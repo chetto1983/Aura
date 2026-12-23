@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { CONV_ID } from './support/calmPrismFixture';
 import { openPage } from './support/openPage';
 import {
@@ -40,6 +40,8 @@ const follow = (over: { id: number; subject: string; counterpart: string }) => (
   conversation_id: null,
   ...over,
 });
+
+const TWO_ROWS = 52;
 
 test.describe('Aura’s panel on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
@@ -145,7 +147,7 @@ test.describe('Aura’s panel on a phone', () => {
       await expect(line).toBeInViewport({ ratio: 1 });
       const scroller = panel.getByTestId('sheet-content');
       expect(await scroller.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
-      expect((await boxOf(line)).height, 'two short rows').toBeLessThanOrEqual(96);
+      expect((await boxOf(line)).height, 'two short rows').toBeLessThanOrEqual(TWO_ROWS);
       await testInfo.attach('panel-unscrolled.png', {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -341,5 +343,143 @@ test.describe('Aura’s panel on a phone', () => {
     await expect(panel.getByTestId('sheet-handle')).toBeVisible();
     await expect(panel.getByRole('tab')).toHaveCount(0);
     await expect(page.getByRole('contentinfo', { name: 'Runtime telemetry' })).toHaveCount(1);
+  });
+
+  for (const [posture, size] of [
+    ['at 360', PHONE],
+    ['at 320', NARROW],
+  ] as const) {
+    for (const language of ['it', 'en'] as const) {
+      test(`keeps two rows with a compaction and an unpriced turn (${posture}, ${language})`, async ({
+        page,
+      }) => {
+        await openThread(page);
+        await page.route(`**/api/conversations/${CONV_ID}`, (route) =>
+          route.fulfill(
+            json({
+              ID: CONV_ID,
+              Title: 'Calm Prism review',
+              TitleSet: true,
+              Status: 'active',
+              TotalInputTokens: 123_400_000,
+              TotalOutputTokens: 1_100_000,
+              TotalCachedTokens: 9_000_000,
+              TotalCostUSD: 0.0184,
+              UnpricedTurns: 1,
+              LastInputTokens: 888_800,
+            }),
+          ),
+        );
+        await page.route('**/api/conversations/*/rot-events', (route) =>
+          route.fulfill(
+            json([
+              {
+                TS: '2026-12-23T08:00:00Z',
+                Action: 'hard_drop_pairs',
+                PairsDropped: 128,
+                TokensBefore: 100,
+                TokensAfter: 60,
+              },
+            ]),
+          ),
+        );
+        await page.addInitScript((chosen) => {
+          localStorage.setItem('aura.language', chosen);
+        }, language);
+        await page.setViewportSize(size);
+        await page.reload();
+        await page.getByRole('button', { name: /^(Activity|Attività)$/ }).click();
+        const line = page
+          .getByRole('dialog')
+          .getByRole('contentinfo', { name: /Runtime telemetry|Telemetria runtime/ });
+        await expect(line).toContainText('↺128');
+        await expect(line).toContainText('≥ $0.0184');
+        await expect(line).toBeInViewport({ ratio: 1 });
+        expect((await boxOf(line)).height).toBeLessThanOrEqual(TWO_ROWS);
+        const spill = await line.evaluate((root) =>
+          [...root.querySelectorAll('*:not(.sr-only)')].reduce(
+            (most, node) => Math.max(most, node.getBoundingClientRect().right),
+            0,
+          ),
+        );
+        expect(spill, 'something of the line is cut').toBeLessThanOrEqual(size.width - 4);
+      });
+    }
+  }
+
+  test('leaves a row’s opened text and its waiting buttons their own taps', async ({ page }) => {
+    await openThread(page);
+    const decided = {
+      at: '2026-12-23T08:00:00Z',
+      kind: 'approval',
+      id: 'ap-1',
+      status: 'done',
+      scope: 'once',
+      brief: 'to: ada@example.com',
+      title: 'Send a message',
+      conversationId: CONV_ID,
+    };
+    await page.route('**/api/activity', (route) =>
+      route.fulfill(
+        json({
+          timeZone: 'UTC',
+          upcoming: [],
+          days: [
+            {
+              date: '2026-12-23',
+              rows: [],
+              omitted: 0,
+              approvals: [decided],
+              approvalsOmitted: 0,
+            },
+          ],
+        }),
+      ),
+    );
+    await page.route('**/api/mail-follows', (route) =>
+      route.fulfill(
+        json([
+          { ...follow({ id: 7, subject: 'Offerta', counterpart: '' }), conversation_id: CONV_ID },
+        ]),
+      ),
+    );
+    // The answer never comes: the buttons stay disabled.
+    await page.route('**/api/mail-follows/7/answer', () => undefined);
+    await page.reload();
+    await openPage(page, 'CRM');
+    await page.getByRole('button', { name: /^Activity, 1 decision/ }).click();
+    const panel = sheet(page, 'Activity');
+
+    const covered = async (target: Locator) =>
+      target.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return hit?.closest('a') !== null;
+      });
+    await panel.getByRole('button', { name: 'Details' }).click();
+    const details = panel.getByText('to: ada@example.com');
+    await details.scrollIntoViewIfNeeded();
+    expect(await covered(details), 'the link lies over the opened text').toBe(false);
+
+    const drop = panel.getByRole('button', { name: /^No longer needed/ });
+    await drop.click();
+    await expect(drop).toBeDisabled();
+    const at = await boxOf(drop);
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await expect(panel).toBeVisible();
+    await expect(page.locator('.aura-shell')).toHaveAttribute('data-surface', 'crm');
+  });
+
+  test('closes from its head with the list scrolled too', async ({ page }) => {
+    await openThread(page);
+    await page.setViewportSize(KEYBOARD_OPEN);
+    await page.getByRole('button', { name: 'Activity', exact: true }).click();
+    const panel = sheet(page, 'Activity');
+    await panel.getByTestId('sheet-content').evaluate((el) => {
+      el.scrollTop = 200;
+    });
+    const head = await boxOf(panel.locator('header'));
+    await drag(page, { x: 180, y: head.y + 20 }, head.y + 280);
+    await expect(panel).toHaveCount(0);
   });
 });

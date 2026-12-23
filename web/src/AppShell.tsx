@@ -137,6 +137,7 @@ export function AppShell() {
   // and the dynamic panel IDs.
   const side = useSidePanel(surfaces, CHAT_SHELL_PANEL_IDS, activeThreadId, packPinsIntoComposer);
   const { autoOpen, close: closeSidePanel, open: openSide, isDesktop: sideIsDesktop } = side;
+  const { closeIfEmpty } = side;
   // CSS hides the navigation drawer from `lg` up, but left open it would still take Back.
   useEffect(() => {
     if (sideIsDesktop) closeNav();
@@ -157,9 +158,9 @@ export function AppShell() {
       setSurface(isDocumentsAddress(path) ? 'documents' : 'chat', path);
       closeNav();
       // A phone's panel covers what was just asked for.
-      if (phone) closeSidePanel('swipe');
+      if (phone) closeIfEmpty();
     },
-    [closeNav, closeSidePanel, phone, setSurface],
+    [closeIfEmpty, closeNav, phone, setSurface],
   );
   usePushNotices(followNotice);
   const [sheet, setSheet] = useShellSheet(
