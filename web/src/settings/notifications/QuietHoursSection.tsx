@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import {
   useMutation,
   useQuery,
@@ -8,14 +8,16 @@ import {
 import { useTranslation } from 'react-i18next';
 import { SettingsCard, SwitchRow } from '../SettingsRows';
 import { fetchQuietHours, setQuietHours, type QuietHoursWindow } from './quietHoursApi';
+import { keepWindow, lastWindow } from './quietHoursMemory';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 // QuietHoursSection is the person's «Non disturbare»: the hours when Aura keeps a notice aside and
 // sends it when they end (internal/cron/quiet_hours.go). The switch is the state, so turning it on
-// keeps a night window at once; the two times change it with Save. It draws nothing where there is
-// no database to keep it in, and says so when it cannot read it.
+// keeps a window at once, the last one seen on here or else the night; the two times change it with
+// Save. It draws nothing where there is no database to keep it in, and says so when it cannot read
+// it.
 
 const QUIET_HOURS_KEY = ['settings', 'quiet-hours'] as const;
 const NIGHT: Required<QuietHoursWindow> = { start: '22:00', end: '07:00' };
@@ -34,6 +36,11 @@ export function QuietHoursSection() {
       queryClient.setQueryData<QuietHoursWindow | null>(QUIET_HOURS_KEY, next);
     },
   });
+
+  const { start, end } = status.data ?? {};
+  useEffect(() => {
+    if (start !== undefined && end !== undefined) keepWindow(start, end);
+  }, [start, end]);
 
   if (status.isError) {
     return (
@@ -70,8 +77,9 @@ function QuietHoursRows({
   const fromId = useId();
   const toId = useId();
   const sameId = useId();
-  const [start, setStart] = useState(stored.start ?? NIGHT.start);
-  const [end, setEnd] = useState(stored.end ?? NIGHT.end);
+  const [first] = useState(() => ({ ...(lastWindow() ?? NIGHT), ...stored }));
+  const [start, setStart] = useState(first.start);
+  const [end, setEnd] = useState(first.end);
   const on = stored.start !== undefined;
   const same = start === end;
   const changed = start !== stored.start || end !== stored.end;

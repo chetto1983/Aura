@@ -131,9 +131,10 @@ read shows no state and no error in the list; the page says it.
   dropped when the person leaves Impostazioni. A phone's list keeps its scroll position on the way back; focus goes
   to the page's title, then back to the row. On a desktop Impostazioni opens on Notifiche, and moving between topics
   adds one entry each.
-- **`?settings=<id>` keeps working,** and gains the new pages. On a phone it puts the list under the page, so Back has
-  somewhere to go (builder check). The remembered last section goes: the phone starts at the list, the desktop at
-  Notifiche.
+- **`?settings=<id>` keeps working,** and gains the new pages. On a phone it puts the list under the page for Back,
+  which in Chrome finds it only once the person has tapped the page: Chrome skips the entries a page adds without a
+  user activation, while the bar's arrow always works (measured on the phone, 2026-12-23). The remembered
+  last section goes: the phone starts at the list, the desktop at Notifiche.
 - **Unsaved text is asked about** before the page is left, by a row, by Back or by another page of the cockpit: the
   profile and the words of the mail alerts in plan 1, the admin forms in plan 2. The shell has no such question
   today; Documenti has the pattern (`useBlocker` in `documents/DocumentDetail.tsx`), and it is lifted from there

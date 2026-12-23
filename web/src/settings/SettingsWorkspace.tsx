@@ -86,7 +86,7 @@ export default function SettingsWorkspace({ onCreateIdentity }: SettingsWorkspac
         <div
           ref={listRef}
           data-settings-list
-          className="min-h-0 w-full overflow-y-auto md:w-72 md:shrink-0 md:border-r md:border-border"
+          className="min-h-0 w-full overflow-y-auto scrollbar-gutter-stable md:w-72 md:shrink-0 md:border-r md:border-border"
         >
           <SettingsList current={shown?.parent ?? shown?.id} onOpen={openPage} />
         </div>
@@ -98,7 +98,7 @@ export default function SettingsWorkspace({ onCreateIdentity }: SettingsWorkspac
           ref={pageRef}
           tabIndex={-1}
           aria-label={t(shown.labelKey)}
-          className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none"
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-gutter-stable outline-none"
         >
           <div
             className={cn(

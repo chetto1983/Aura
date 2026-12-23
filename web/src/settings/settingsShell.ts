@@ -22,8 +22,10 @@ function wayTo(page: SettingsPageId): SettingsPageId[] {
 
 /**
  * `?settings=<id>` opens a page of the settings and leaves the address. On a phone the list, and
- * the page's parent if it has one, are put under it, so Back has somewhere to go. An id nobody has
- * opens nothing, and a page this person has not opens the list. `onOpen` runs when a page opens.
+ * the page's parent if it has one, are put under it for Back, which in Chrome finds them only once
+ * the person has tapped the page: it skips the entries a page adds without a user activation. An id
+ * nobody has opens nothing, and a page this person has not opens the list. `onOpen` runs when a
+ * page opens.
  */
 export function useSettingsLink(onOpen: () => void) {
   const location = useLocation();

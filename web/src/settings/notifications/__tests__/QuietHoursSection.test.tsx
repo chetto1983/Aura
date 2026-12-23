@@ -42,6 +42,20 @@ function draw() {
   );
 }
 
+const LAST = 'aura.quiet-hours.last';
+const EARLY = { start: '22:00', end: '07:30' };
+
+async function press(on: boolean) {
+  const name = 'Do not disturb';
+  fireEvent.click(await screen.findByRole('switch', { name }));
+  await waitFor(() => {
+    const toggle = screen.getByRole('switch', { name });
+    if (on) expect(toggle).toBeChecked();
+    else expect(toggle).not.toBeChecked();
+    expect(toggle).toBeEnabled();
+  });
+}
+
 function reachable(element: HTMLElement) {
   element.focus();
   expect(document.activeElement).toBe(element);
@@ -50,6 +64,8 @@ function reachable(element: HTMLElement) {
 describe('QuietHoursSection', () => {
   afterEach(async () => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    localStorage.clear();
     goOnline();
     await i18n.changeLanguage('en');
   });
@@ -86,6 +102,73 @@ describe('QuietHoursSection', () => {
     await waitFor(() => {
       expect(screen.queryByLabelText('From')).toBeNull();
     });
+  });
+
+  it('turns on again with the window it had', async () => {
+    const { sent } = serve({ status: 200, body: EARLY });
+    draw();
+    await press(false);
+    await press(true);
+    expect(sent).toEqual([{}, EARLY]);
+    expect(screen.getByLabelText('To')).toHaveValue('07:30');
+  });
+
+  it('turns on again with the last window saved, after a reload too', async () => {
+    serve({ status: 200, body: EARLY });
+    const { unmount } = draw();
+    fireEvent.change(await screen.findByLabelText('From'), { target: { value: '23:15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    });
+    await press(false);
+    unmount();
+
+    const { sent } = serve({ status: 200, body: {} });
+    draw();
+    await press(true);
+    expect(sent).toEqual([{ start: '23:15', end: '07:30' }]);
+  });
+
+  it('shows the window the server says is on, and remembers that one', async () => {
+    localStorage.setItem(LAST, '20:00-06:00');
+    const { sent } = serve({ status: 200, body: EARLY });
+    draw();
+    expect(await screen.findByLabelText('From')).toHaveValue('22:00');
+    expect(screen.getByLabelText('To')).toHaveValue('07:30');
+    await press(false);
+    await press(true);
+    expect(sent).toEqual([{}, EARLY]);
+  });
+
+  it.each([
+    '',
+    'null',
+    '22:00',
+    '24:00-07:00',
+    '22:60-07:00',
+    '7:00-8:00',
+    '22:00-22:00',
+    'x22:00-07:30',
+  ])('takes the night for a remembered window that is none: %j', async (kept) => {
+    localStorage.setItem(LAST, kept);
+    const { sent } = serve({ status: 200, body: {} });
+    draw();
+    await press(true);
+    expect(sent).toEqual([{ start: '22:00', end: '07:00' }]);
+  });
+
+  it('works where the browser keeps nothing, with the night', async () => {
+    for (const method of ['getItem', 'setItem'] as const) {
+      vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+        throw new DOMException('denied', 'SecurityError');
+      });
+    }
+    const { sent } = serve({ status: 200, body: EARLY });
+    draw();
+    await press(false);
+    await press(true);
+    expect(sent).toEqual([{}, { start: '22:00', end: '07:00' }]);
   });
 
   it('labels every control and lets the keyboard reach it', async () => {
