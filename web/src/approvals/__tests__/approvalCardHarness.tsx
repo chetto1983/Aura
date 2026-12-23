@@ -17,6 +17,37 @@ export function approval(
   };
 }
 
+export const MAIL_TOOL = 'mail__send_message';
+
+/** A tool call the gateway parked, as GET /api/approvals lists it. */
+export function gated(token: string, args: string, over: Partial<Approval> = {}): Approval {
+  return approval({
+    token,
+    conversation_id: 'conv',
+    kind: 'approval',
+    question: 'Approve?',
+    title: 'Send a message',
+    recipients: 'anna@x.test',
+    tool_call_id: token,
+    options: ['once', 'session', 'always'].map((scope) => ({
+      label: scope,
+      value: `gateway_scope:${scope}:${MAIL_TOOL}`,
+    })),
+    presentation: {
+      key: 'approval.gateway.mutation',
+      params: { tool: MAIL_TOOL, risk: 'destructive', args },
+    },
+    ...over,
+  });
+}
+
+/** A mail whose subject and body may be corrected. */
+export function mail(token: string, subject = 'Offerta', body = 'Ciao,\n  saluti'): Approval {
+  return gated(token, `to: anna@x.test\nsubject: ${subject}\nbody: ${body}`, {
+    message: { fields: ['subject', 'body'], subject },
+  });
+}
+
 export interface ResolveCall {
   readonly url: string;
   readonly body: { action: string; content?: string };

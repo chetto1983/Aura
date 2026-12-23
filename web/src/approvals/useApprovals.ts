@@ -82,10 +82,12 @@ export interface ResolveVars {
 export const APPROVALS_KEY = 'approvals';
 export const APPROVALS_REFETCH_INTERVAL_MS = 5000;
 
-async function fetchApprovals(): Promise<Approval[]> {
+/** The signal ends a read the query gave up: its list is old, and keepEdits would drop by it. */
+async function fetchApprovals(signal: AbortSignal): Promise<Approval[]> {
   const res = await fetch('/api/approvals', {
     headers: { Accept: 'application/json' },
     credentials: 'same-origin',
+    signal,
   });
   if (!res.ok) {
     throw new Error(`HTTP ${String(res.status)}`);
@@ -132,7 +134,7 @@ function postResolve({ token, action, content, edits }: ResolveVars): Promise<Re
 export function useApprovals() {
   return useQuery({
     queryKey: [APPROVALS_KEY],
-    queryFn: fetchApprovals,
+    queryFn: ({ signal }) => fetchApprovals(signal),
     refetchInterval: APPROVALS_REFETCH_INTERVAL_MS,
     retry: false,
   });

@@ -5,39 +5,14 @@ import i18n from '../../i18n/i18n';
 import { installMutationIdempotency } from '../../api/idempotency';
 import { keepEdits } from '../messageEdits';
 import type { Approval } from '../useApprovals';
-import { approval, withClient } from './approvalCardHarness';
+import { gated, mail, MAIL_TOOL, withClient } from './approvalCardHarness';
 import { ThreadCards } from './ThreadCards';
 
 // A message corrected in its card (spec 2026-12-22 "edit before sending"). The server answers as
 // internal/agui's approval routes do, after a delay, and the clock is the test's.
 
-const TOOL = 'mail__send_message';
-const ONCE = `gateway_scope:once:${TOOL}`;
+const ONCE = `gateway_scope:once:${MAIL_TOOL}`;
 const LONG = `${'riga lunga\n'.repeat(1800)}fine`;
-
-const gated = (token: string, args: string, over: Partial<Approval> = {}): Approval =>
-  approval({
-    token,
-    conversation_id: 'conv',
-    kind: 'approval',
-    question: 'Approve?',
-    title: 'Send a message',
-    recipients: 'anna@x.test',
-    tool_call_id: token,
-    options: ['once', 'session', 'always'].map((scope) => ({
-      label: scope,
-      value: `gateway_scope:${scope}:${TOOL}`,
-    })),
-    presentation: {
-      key: 'approval.gateway.mutation',
-      params: { tool: TOOL, risk: 'destructive', args },
-    },
-    ...over,
-  });
-const mail = (token: string, subject = 'Offerta', body = 'Ciao,\n  saluti'): Approval =>
-  gated(token, `to: anna@x.test\nsubject: ${subject}\nbody: ${body}`, {
-    message: { fields: ['subject', 'body'], subject },
-  });
 
 interface Answer {
   readonly status: number;
@@ -211,7 +186,7 @@ describe('a message corrected in its card', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /for this conversation/ }));
     await pass(10);
     expect(posts[0]?.body).toMatchObject({
-      content: `gateway_scope:session:${TOOL}`,
+      content: `gateway_scope:session:${MAIL_TOOL}`,
       edits: { subject: 'Offerta 2' },
     });
     view.unmount();
