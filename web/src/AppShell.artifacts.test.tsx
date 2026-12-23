@@ -221,6 +221,47 @@ describe('AppShell — what comes back when the side panel closes below lg', () 
   });
 });
 
+describe('AppShell — the navigation drawer across the lg breakpoint', () => {
+  // CSS hides it from `lg` up, but an open drawer still takes the next Back.
+  it('closes when the window widens, and stays closed when it narrows again', async () => {
+    const media = switchableMatchMedia(false);
+    window.matchMedia = media.matchMedia;
+    const { container } = renderShell();
+    await screen.findByTestId('chat-lane');
+    const shell = container.querySelector('.aura-shell');
+    if (shell === null) throw new Error('no shell');
+    const at = (clientX: number) => [{ clientX, clientY: 100 }];
+    fireEvent.touchStart(shell, { touches: at(6) });
+    fireEvent.touchMove(shell, { touches: at(200) });
+    fireEvent.touchMove(shell, { touches: at(400) });
+    fireEvent.touchEnd(shell, { touches: [], changedTouches: at(400) });
+    expect(screen.getByRole('dialog', { name: 'Aura' })).toBeTruthy();
+
+    act(() => {
+      media.set(true);
+    });
+    expect(screen.queryByRole('dialog', { name: 'Aura' })).toBeNull();
+    act(() => {
+      media.set(false);
+    });
+    expect(screen.queryByRole('dialog', { name: 'Aura' })).toBeNull();
+  });
+
+  it('is not opened by a swipe from `lg` up', async () => {
+    setViewport(true);
+    const { container } = renderShell();
+    await screen.findByTestId('chat-lane');
+    const shell = container.querySelector('.aura-shell');
+    if (shell === null) throw new Error('no shell');
+    const at = (clientX: number) => [{ clientX, clientY: 100 }];
+    fireEvent.touchStart(shell, { touches: at(6) });
+    fireEvent.touchMove(shell, { touches: at(200) });
+    fireEvent.touchMove(shell, { touches: at(400) });
+    fireEvent.touchEnd(shell, { touches: [], changedTouches: at(400) });
+    expect(screen.queryByRole('dialog', { name: 'Aura' })).toBeNull();
+  });
+});
+
 describe('AppShell — onArtifact handler (invalidate + one-time auto-open, D-11)', () => {
   it('is wired to ExternalStoreChat and invalidates ["assets", threadId] when fired', async () => {
     setViewport(true);

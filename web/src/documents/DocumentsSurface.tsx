@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { useTranslation } from 'react-i18next';
 import { Files, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { DocumentsNavigation } from './DocumentsNavigation';
+import { DocumentsPending, DocumentsPhoneBar } from './DocumentsPhoneBar';
 import { DocumentsOverview } from './DocumentsOverview';
 import { DocumentUpload, UploadQueue } from './DocumentUpload';
 import { IngestionStatus } from './IngestionStatus';
@@ -44,9 +45,11 @@ export default function DocumentsSurface({ mobileMenu }: { readonly mobileMenu?:
   const { t } = useTranslation();
   if (!identityId)
     return (
-      <p role={isError ? 'alert' : 'status'} className="p-5">
-        {t(isError ? 'documents.loadFailed' : 'documents.loading')}
-      </p>
+      <DocumentsPending mobileMenu={mobileMenu}>
+        <p role={isError ? 'alert' : 'status'} className="p-5">
+          {t(isError ? 'documents.loadFailed' : 'documents.loading')}
+        </p>
+      </DocumentsPending>
     );
   return <Surface key={identityId} identity={identityId} mobileMenu={mobileMenu} />;
 }
@@ -225,7 +228,7 @@ function Surface({
         {nav}
       </aside>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-2 lg:hidden">
+        <DocumentsPhoneBar>
           {mobileMenu}
           <Button
             variant="ghost"
@@ -238,7 +241,7 @@ function Surface({
             <Files aria-hidden="true" />
           </Button>
           <span className="font-semibold">{title}</span>
-        </div>
+        </DocumentsPhoneBar>
         {uploads.items.length > 0 && destination !== 'processing' && (
           <Link
             to="/documents/processing"

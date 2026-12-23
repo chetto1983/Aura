@@ -122,3 +122,22 @@ it('keeps mobile search and file type visible while secondary controls open on r
   expect(await screen.findByRole('combobox', { name: 'Sort by' })).toBeTruthy();
   expect(screen.getByRole('group', { name: 'Display' })).toBeTruthy();
 });
+
+// Aura's header is hidden on a phone here: the menu button is the only way out, so it cannot wait
+// for the page to know who is asking.
+it.each([
+  ['loads', 'status', () => new Promise<Response>(() => undefined)],
+  ['cannot load', 'alert', () => Promise.resolve(new Response('no', { status: 500 }))],
+])('keeps the menu button while it %s', async (_state, role, me) => {
+  await act(() => i18n.changeLanguage('en'));
+  vi.stubGlobal('fetch', vi.fn(me));
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <DocumentsSurface mobileMenu={<button type="button">menu</button>} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole(role)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'menu' })).toBeTruthy();
+});

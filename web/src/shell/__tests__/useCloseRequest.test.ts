@@ -105,7 +105,7 @@ describe('useCloseRequest — Back with the focus in a frame', () => {
   let frame: HTMLIFrameElement;
 
   beforeEach(() => {
-    navigation = new EventTarget();
+    navigation = Object.assign(new EventTarget(), { currentEntry: { index: 1 } });
     vi.stubGlobal('navigation', navigation);
     frame = document.createElement('iframe');
     document.body.appendChild(frame);
@@ -116,9 +116,13 @@ describe('useCloseRequest — Back with the focus in a frame', () => {
     frame.remove();
   });
 
-  function traverse(over: { navigationType?: string; cancelable?: boolean } = {}) {
+  // Back by default: to the entry before the current one.
+  function traverse(over: { navigationType?: string; cancelable?: boolean; to?: number } = {}) {
     const event = new Event('navigate', { cancelable: over.cancelable ?? true });
-    Object.assign(event, { navigationType: over.navigationType ?? 'traverse' });
+    Object.assign(event, {
+      navigationType: over.navigationType ?? 'traverse',
+      destination: { index: over.to ?? 0 },
+    });
     act(() => {
       navigation.dispatchEvent(event);
     });
@@ -171,6 +175,7 @@ describe('useCloseRequest — Back with the focus in a frame', () => {
     ['the traverse cannot be cancelled', { cancelable: false }, true],
     ['the navigation is a push', { navigationType: 'push' }, true],
     ['the navigation is a replace', { navigationType: 'replace' }, true],
+    ['the traverse goes forward', { to: 2 }, true],
   ])('leaves it alone when %s', (_why, over, framed) => {
     const onClose = vi.fn();
     mount(true, onClose);

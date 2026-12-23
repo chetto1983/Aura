@@ -6,6 +6,9 @@ const layers: (() => void)[] = [];
 
 function keepPageAndCloseTop(event: NavigateEvent) {
   if (event.navigationType !== 'traverse' || !event.cancelable) return;
+  // Back only: Forward goes on as before.
+  const here = window.navigation.currentEntry;
+  if (here === null || event.destination.index >= here.index) return;
   if (!(document.activeElement instanceof HTMLIFrameElement)) return;
   event.preventDefault();
   layers.at(-1)?.();

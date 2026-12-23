@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Filemanager,
   Willow,
@@ -26,10 +26,6 @@ import { useShareFiles } from '@/chat/artifacts/useSaveFile';
 import { isIOSHomeScreenApp } from '@/lib/installedApp';
 import { useThemeMode } from '@/theme/useThemeMode';
 
-interface FilesWorkspaceProps {
-  readonly mobileMenu?: ReactNode;
-}
-
 /**
  * The corpus browser IS the component: SVAR React File Manager (MIT), driven by its OWN
  * RestDataProvider against a mount that speaks its REST dialect. Every write -- create,
@@ -40,7 +36,7 @@ interface FilesWorkspaceProps {
  * only ever had rows for documents uploaded through it, so a file reconciled from the
  * bucket was invisible here no matter that it was fully indexed and answerable.
  */
-export default function FilesWorkspace({ mobileMenu }: FilesWorkspaceProps) {
+export default function FilesWorkspace() {
   const { t, i18n } = useTranslation();
   const [data, setData] = useState<IEntity[]>([]);
   const [error, setError] = useState('');
@@ -181,11 +177,9 @@ export default function FilesWorkspace({ mobileMenu }: FilesWorkspaceProps) {
       aria-label={t('files.title')}
       className="relative flex h-full min-h-0 min-w-0 flex-col bg-bg"
     >
-      {/* Only on mobile, where the nav button has nowhere else to live. On desktop the
-          widget's own toolbar is the header, so a second one would just repeat the mode
-          tab that opened this surface. */}
+      {/* Only on mobile. On desktop the widget's own toolbar is the header, so a second one
+          would just repeat the mode tab that opened this surface. */}
       <header className="flex items-center gap-2 border-b border-border px-3 py-2 md:hidden">
-        {mobileMenu}
         <h1 className="text-[15px] font-semibold text-text">{t('files.title')}</h1>
       </header>
       {error !== '' && (

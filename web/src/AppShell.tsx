@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from 'react-router';
 import { RuntimeFooter } from './chat/RuntimeFooter';
 import { ConversationSidebar } from './conversations/ConversationSidebar';
 import { PostaWorkspace } from './mail/PostaWorkspace';
+import { DocumentsPending } from './documents/DocumentsPhoneBar';
 import { BottomDock } from './shell/BottomDock';
 import { Drawer } from './shell/Drawer';
 import { MobileAppSidebar } from './shell/MobileAppSidebar';
@@ -146,6 +147,10 @@ export function AppShell() {
   // and the dynamic panel IDs.
   const side = useSidePanel(surfaces, CHAT_SHELL_PANEL_IDS, activeThreadId, packPinsIntoComposer);
   const { autoOpen, close: closeSidePanel, open: openSide, isDesktop: sideIsDesktop } = side;
+  // CSS hides the navigation drawer from `lg` up, but left open it would still take Back.
+  useEffect(() => {
+    if (sideIsDesktop) closeNav();
+  }, [closeNav, sideIsDesktop]);
   // Handlers get a click event; `close` would read it as its `intent`.
   const closeSide = useCallback(() => {
     closeSidePanel();
@@ -275,9 +280,8 @@ export function AppShell() {
     });
   }
 
-  const edgeSwipe = useEdgeSwipe({
-    onLeftEdge: surfaces.openNav,
-  });
+  // No swipe opens the navigation from `lg` up: CSS hides it there.
+  const edgeSwipe = useEdgeSwipe(sideIsDesktop ? {} : { onLeftEdge: surfaces.openNav });
 
   const navigation = (
     <div className="flex h-full min-h-0 flex-col gap-2 bg-surface px-3 py-3">
@@ -352,10 +356,19 @@ export function AppShell() {
   // open draft) when Chat swaps the rest of the main around it.
   const posta = <PostaWorkspace active={surface === 'posta'} />;
 
-  const loadingLine = (
-    <div role="status" className="grid h-full place-items-center text-sm text-text-muted">
+  const inDocuments = surface === 'documents';
+  const waitingLine = (
+    <div
+      role="status"
+      className={`grid place-items-center text-sm text-text-muted ${inDocuments ? 'min-h-0 flex-1' : 'h-full'}`}
+    >
       {t(SURFACE_LOADING[surface])}
     </div>
+  );
+  const loadingLine = inDocuments ? (
+    <DocumentsPending mobileMenu={mobileNavButton}>{waitingLine}</DocumentsPending>
+  ) : (
+    waitingLine
   );
 
   const workspace = (

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -47,22 +46,7 @@ vi.mock('../settings/SettingsWorkspace', () => ({
 }));
 
 vi.mock('../documents/DocumentsSurface', () => ({
-  default: ({ mobileMenu }: { readonly mobileMenu?: ReactNode }) => (
-    <section aria-label="Documents workspace">Document overview{mobileMenu}</section>
-  ),
-}));
-
-// A page handed a menu button would show it, so these two show that they are handed none.
-vi.mock('../crm/CRMWorkspace', () => ({
-  default: ({ mobileMenu }: { readonly mobileMenu?: ReactNode }) => (
-    <section aria-label="CRM workspace">{mobileMenu}</section>
-  ),
-}));
-
-vi.mock('../board/BoardWorkspace', () => ({
-  default: ({ mobileMenu }: { readonly mobileMenu?: ReactNode }) => (
-    <section aria-label="Board workspace">{mobileMenu}</section>
-  ),
+  default: () => <div>Document overview</div>,
 }));
 
 // The chat lane is a lazy chunk whose cold module graph (assistant-ui) took 20 s to load on
@@ -469,35 +453,6 @@ describe('AppShell', () => {
     expect(within(nav).getByRole('button', { name: 'Settings' })).toBeTruthy();
     expect(within(drawer).queryByText('Projects')).toBeNull();
     expect(within(drawer).queryByText('Scheduled')).toBeNull();
-  });
-
-  // The Drawer is lg:hidden; a button shown above it opened nothing (the CRM, 2026-12-07).
-  it('shows the Documents navigation button only where its drawer shows', async () => {
-    renderShell();
-
-    fireEvent.click(
-      within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', {
-        name: 'Documents',
-      }),
-    );
-
-    const documents = await screen.findByRole('region', { name: 'Documents workspace' });
-    const button = within(documents).getByRole('button', { name: 'Open navigation' });
-    expect(button.className.split(' ')).toContain('lg:hidden');
-    fireEvent.click(button);
-    const overlay = screen.getByRole('dialog', { name: 'Aura' }).parentElement;
-    expect(overlay?.className.split(' ')).toContain('lg:hidden');
-  });
-
-  it.each(['Board', 'CRM'])('gives %s no menu button of its own', async (name) => {
-    renderShell();
-
-    fireEvent.click(
-      within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', { name }),
-    );
-
-    const page = await screen.findByRole('region', { name: `${name} workspace` });
-    expect(within(page).queryByRole('button')).toBeNull();
   });
 
   it('has no page bar: the pages are in the header and in the drawer', () => {
