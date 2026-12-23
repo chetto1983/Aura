@@ -131,6 +131,8 @@ export function BrowserLiveView({ session, actions, className }: BrowserLiveView
           {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
           <div
             role="application"
+            // A flick on the page picture must not close the panel and give control back.
+            data-no-swipe
             // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the stage must take keyboard focus
             tabIndex={0}
             aria-label={t('browserLive.stageLabel')}

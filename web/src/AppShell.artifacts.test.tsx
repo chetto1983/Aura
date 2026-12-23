@@ -187,6 +187,40 @@ describe('AppShell — Artefatti panel mount (desktop ResizablePanel / mobile Dr
   });
 });
 
+describe('AppShell — what comes back when the side panel closes below lg', () => {
+  function swipe(target: Element, fromX: number, toX: number) {
+    const at = (clientX: number) => [{ clientX, clientY: 100 }];
+    fireEvent.touchStart(target, { touches: at(fromX) });
+    fireEvent.touchMove(target, { touches: at((fromX + toX) / 2) });
+    fireEvent.touchMove(target, { touches: at(toX) });
+    fireEvent.touchEnd(target, { touches: [], changedTouches: at(toX) });
+  }
+
+  it.each([
+    ['Escape', true],
+    ['a swipe', false],
+  ])('closed by %s, the navigation it replaced is back: %s', async (how, restored) => {
+    setViewport(false);
+    const { container } = renderShell();
+    await screen.findByTestId('chat-lane');
+    const shell = container.querySelector('.aura-shell');
+    if (shell === null) throw new Error('no shell');
+    swipe(shell, 6, 400);
+    expect(screen.getByRole('dialog', { name: 'Aura' })).toBeTruthy();
+
+    act(() => {
+      lastChat.onArtifact?.('asset-1');
+    });
+    const panel = await screen.findByTestId('artifacts-panel');
+    expect(screen.queryByRole('dialog', { name: 'Aura' })).toBeNull();
+
+    if (how === 'Escape') fireEvent.keyDown(panel, { key: 'Escape' });
+    else swipe(panel, 40, 400);
+    expect(screen.queryByTestId('artifacts-panel')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Aura' }) !== null).toBe(restored);
+  });
+});
+
 describe('AppShell — onArtifact handler (invalidate + one-time auto-open, D-11)', () => {
   it('is wired to ExternalStoreChat and invalidates ["assets", threadId] when fired', async () => {
     setViewport(true);

@@ -61,8 +61,9 @@ export function ImageZoom({
   readonly labels: ImageZoomLabels;
   readonly children: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <button
           type="button"

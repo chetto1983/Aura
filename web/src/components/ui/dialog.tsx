@@ -1,12 +1,19 @@
 import { type ComponentProps } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { XIcon } from 'lucide-react';
+import { useCloseRequest } from '@/shell/useCloseRequest';
 import { cn } from '@/lib/utils';
 
 // new-york Dialog on Aura tokens. The overlay dims the bg; the content card reads
 // --color-surface with the drawer shadow. The built-in close ✕ keeps the 44px touch
 // floor. Radix owns focus-trap + aria-labelledby/aria-describedby wiring.
+// A controlled Dialog is one layer of Back, as of Escape: a request is its `onOpenChange(false)`,
+// which the owner may decline. One that nothing can close takes no watcher.
 export function Dialog({ ...props }: ComponentProps<typeof DialogPrimitive.Root>) {
+  const { open, onOpenChange } = props;
+  useCloseRequest(open === true && onOpenChange !== undefined, () => {
+    onOpenChange?.(false);
+  });
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
 }
 

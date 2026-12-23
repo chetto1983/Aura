@@ -72,8 +72,9 @@ export function RestartAuraControl() {
 
       <Dialog
         open={status === 'restarting' || timedOut}
+        // Escape is refused below until the restart times out; Back arrives here, so it is too.
         onOpenChange={(open) => {
-          if (!open) setStatus('idle');
+          if (!open && timedOut) setStatus('idle');
         }}
       >
         <DialogContent

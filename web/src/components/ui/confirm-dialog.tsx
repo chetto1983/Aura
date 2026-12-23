@@ -9,7 +9,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { useCloseRequest } from '@/shell/useCloseRequest';
 
 export interface ConfirmDialogProps {
   readonly open: boolean;
@@ -45,9 +44,6 @@ export function ConfirmDialog({
   role = 'dialog',
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
-  useCloseRequest(open, () => {
-    onOpenChange(false);
-  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

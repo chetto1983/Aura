@@ -71,6 +71,19 @@ describe('Drawer — the finger closes it', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('a drag that starts in a data-no-swipe area does not close it', () => {
+    const onClose = vi.fn();
+    render(
+      <Drawer open side="left" title="Aura" onClose={onClose}>
+        <div data-no-swipe>
+          <button type="button">chip</button>
+        </div>
+      </Drawer>,
+    );
+    drag(screen.getByRole('button', { name: 'chip' }), [300, 100], [60, 104]);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('swipes again after it was closed and reopened', () => {
     const onClose = vi.fn();
     const tree = (open: boolean) => (
