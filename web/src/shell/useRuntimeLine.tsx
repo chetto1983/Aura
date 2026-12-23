@@ -31,6 +31,7 @@ export function useRuntimeLine(
   const line = (
     <RuntimeFooter
       {...props}
+      compact={phone}
       {...(windowTokens !== undefined ? { windowTokens } : {})}
       {...(sessionBaseline !== undefined ? { sessionBaseline } : {})}
     />

@@ -66,6 +66,17 @@ describe('AgentPresence', () => {
     expect(name.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('says the idle state in words where the name is already written above', () => {
+    render(
+      <ChatActivityProvider>
+        <AgentPresence variant="panel" titled />
+      </ChatActivityProvider>,
+    );
+    expect(line()).toBe('Available');
+    expect(screen.getByRole('status').className).not.toContain('sr-only');
+    expect(screen.queryByText('Aura', { selector: 'span' })).toBeNull();
+  });
+
   it('stills the disc when Anima Aura is off', () => {
     const { rerender } = render(view({}));
     expect(document.querySelector('.aura-loop video[src]')).not.toBeNull();

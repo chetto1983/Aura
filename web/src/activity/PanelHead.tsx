@@ -22,7 +22,7 @@ export function PanelHead({
     <header
       className={`grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-border px-4 py-3${phone ? ' sticky -top-px z-20 bg-surface' : ''}`}
     >
-      <AgentPresence variant="panel" />
+      <AgentPresence variant="panel" titled={phone} />
       <h2 className="col-start-2 row-start-1 font-display text-[1.125rem] font-semibold text-text">
         {phone ? 'Aura' : t('activity.title')}
       </h2>

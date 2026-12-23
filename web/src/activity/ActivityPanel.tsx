@@ -164,7 +164,9 @@ export function ActivityPanel({
         </div>
         <BoardLink onOpenBoard={onOpenBoard} />
         {phone.footer === null ? null : (
-          <div className="mt-auto border-t border-border">{phone.footer}</div>
+          <div className="sticky bottom-0 z-20 mt-auto border-t border-border bg-surface">
+            {phone.footer}
+          </div>
         )}
       </div>
     );

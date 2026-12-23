@@ -429,3 +429,30 @@ describe('RuntimeFooter (CHAT-04 / D-10/D-12)', () => {
     });
   });
 });
+
+describe('RuntimeFooter, compact', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', stubFetch({ rotEvents: [] }));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps tokens, cost and context, with their session figures, and no cache', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <RuntimeFooter compact conversationId="c-1" usageState={usageState(0, 'idle')} />
+      </QueryClientProvider>,
+    );
+    const metrics = screen.getByTestId('footer-visible-metrics');
+    await waitFor(() => {
+      expect(metrics).toHaveTextContent('Session $0.0500');
+    });
+    expect(metrics).toHaveTextContent('Tokens');
+    expect(metrics).toHaveTextContent('Session 1.5k');
+    expect(metrics).not.toHaveTextContent('Cache');
+    expect(metrics).toHaveTextContent(`0 / ${formatTokens(DEFAULT_CONTEXT_WINDOW)}`);
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+  });
+});

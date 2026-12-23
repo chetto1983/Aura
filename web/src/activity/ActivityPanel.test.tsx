@@ -97,6 +97,23 @@ describe('ActivityPanel on a phone', () => {
     expect(screen.getAllByRole('button', { name: /Offerta, Marco Rossi/ })).toHaveLength(3);
   });
 
+  it('writes her name once, with the state under it', async () => {
+    serve(snapshot());
+    open();
+    await screen.findByRole('heading', { name: 'Prossime' });
+    expect(screen.getByText('Disponibile').className).not.toContain('sr-only');
+    expect(screen.queryByText('Aura', { selector: 'span' })).toBeNull();
+  });
+
+  it('keeps the cost line at the bottom of the sheet while it scrolls', async () => {
+    serve(snapshot());
+    open();
+    const line = await screen.findByTestId('runtime-line');
+    expect(line.parentElement?.className.split(' ')).toEqual(
+      expect.arrayContaining(['sticky', 'bottom-0']),
+    );
+  });
+
   it('ends with no ruled box when there is no cost line', async () => {
     serve(snapshot());
     renderPanel(vi.fn(), undefined, { footer: null });

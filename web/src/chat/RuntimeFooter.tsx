@@ -18,6 +18,8 @@ export interface RuntimeFooterProps {
   readonly conversationId: string;
   readonly windowTokens?: number;
   readonly sessionBaseline?: RunSessionBaselineEvent;
+  /** A phone's two short rows: tokens, cost and context. */
+  readonly compact?: boolean;
 }
 
 interface NumericCluster {
@@ -34,6 +36,7 @@ export function RuntimeFooter({
   conversationId,
   windowTokens,
   sessionBaseline,
+  compact = false,
 }: RuntimeFooterProps) {
   const { t } = useTranslation();
   const { data: conv } = useConversation(conversationId);
@@ -104,31 +107,40 @@ export function RuntimeFooter({
   return (
     <footer
       aria-label={t('footer.runtimeLabel')}
-      className="shell-runtime-footer bg-surface px-3 py-2 sm:px-4"
+      className={`shell-runtime-footer bg-surface ${compact ? 'px-3 py-1.5' : 'px-3 py-2 sm:px-4'}`}
     >
       <div
         data-testid="footer-visible-metrics"
-        className="flex flex-wrap items-center gap-x-6 gap-y-2"
+        className={
+          compact
+            ? 'grid grid-cols-[auto_auto_auto] justify-between gap-x-2'
+            : 'flex flex-wrap items-center gap-x-6 gap-y-2'
+        }
       >
         <Metric
+          compact={compact}
           label={t('footer.tokens')}
           value={liveCluster.tokens}
           session={liveCluster.sessionTokens}
           sessionLabel={sessionLabel}
         />
+        {compact ? null : (
+          <Metric
+            label={t('footer.cache')}
+            value={liveCluster.cache}
+            session={liveCluster.sessionCache}
+            sessionLabel={sessionLabel}
+          />
+        )}
         <Metric
-          label={t('footer.cache')}
-          value={liveCluster.cache}
-          session={liveCluster.sessionCache}
-          sessionLabel={sessionLabel}
-        />
-        <Metric
+          compact={compact}
           label={t('footer.cost')}
           value={liveCluster.cost}
           session={liveCluster.sessionCost}
           sessionLabel={sessionLabel}
         />
         <ContextBudgetGauge
+          compact={compact}
           usedTokens={usedTokens}
           windowTokens={window}
           conversationId={conversationId}
@@ -189,9 +201,23 @@ interface MetricProps {
   readonly value: string;
   readonly session: string;
   readonly sessionLabel: string;
+  readonly compact?: boolean;
 }
 
-function Metric({ label, value, session, sessionLabel }: MetricProps) {
+function Metric({ label, value, session, sessionLabel, compact = false }: MetricProps) {
+  if (compact) {
+    return (
+      <div className="flex flex-col text-[0.75rem]">
+        <span className="flex items-baseline gap-1 text-text-faint">
+          {label}
+          <span className="font-mono text-text">{value}</span>
+        </span>
+        <span className="text-text-muted">
+          {sessionLabel} <span className="font-mono">{session}</span>
+        </span>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col">
       <span className="text-[0.75rem] font-medium uppercase tracking-wider text-text-faint">

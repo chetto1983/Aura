@@ -28,12 +28,15 @@ export interface ContextBudgetGaugeProps {
   readonly windowTokens: number;
   /** The open conversation; drives the rot-events read for the compaction marker. */
   readonly conversationId: string;
+  /** The footer's phone form: a column two lines high. */
+  readonly compact?: boolean;
 }
 
 export function ContextBudgetGauge({
   usedTokens,
   windowTokens,
   conversationId,
+  compact = false,
 }: ContextBudgetGaugeProps) {
   const { t } = useTranslation();
   const { data: rotEvents } = useConversationRotEvents(conversationId);
@@ -44,6 +47,55 @@ export function ContextBudgetGauge({
   const fillClass =
     tier === 'critical' ? 'bg-danger' : tier === 'near' ? 'bg-warning' : 'bg-accent';
 
+  // The fill bar. role=progressbar + aria-valuenow carry the meaning so the colour is decorative
+  // only (WCAG 1.4.1). motion-reduce disables the fill transition (UI-SPEC reduced-motion).
+  const bar = (
+    <div
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      aria-label={t('footer.contextLabel', {
+        near: CONTEXT_NEAR_FULL_PERCENT,
+        critical: CONTEXT_CRITICAL_PERCENT,
+      })}
+      className={`w-full overflow-hidden rounded-full bg-surface-2 ${compact ? 'h-0.5' : 'h-1.5'}`}
+    >
+      <div
+        className={`h-full rounded-full transition-[width] motion-reduce:transition-none ${fillClass}`}
+        style={{ width: `${String(percent)}%` }}
+      />
+    </div>
+  );
+  const compaction =
+    dropped > 0 ? (
+      <p
+        className={`${compact ? 'col-span-full ' : ''}font-mono text-[0.75rem] ${failedDrop > 0 ? 'text-danger' : 'text-text-muted'}`}
+      >
+        {t(failedDrop > 0 ? 'footer.compactionFailed' : 'footer.compacted', {
+          count: failedDrop > 0 ? failedDrop : dropped,
+        })}
+      </p>
+    ) : null;
+  const figures = { used: formatTokens(usedTokens), window: formatTokens(windowTokens) };
+
+  if (compact) {
+    return (
+      <>
+        <div className="flex flex-col text-[0.75rem]">
+          <span className="flex items-baseline gap-1 text-text-faint">
+            {t('footer.context')}
+            <span className="font-mono text-text">{percent}%</span>
+          </span>
+          <span className="font-mono text-text-muted">
+            {figures.used} / {figures.window}
+          </span>
+          {bar}
+        </div>
+        {compaction}
+      </>
+    );
+  }
   return (
     <div className="flex min-w-[10rem] flex-col gap-1">
       <div className="flex items-baseline justify-between gap-2">
@@ -51,41 +103,11 @@ export function ContextBudgetGauge({
           {t('footer.context')}
         </span>
         <span className="font-mono text-xs text-text">
-          {t('footer.gaugeValue', {
-            used: formatTokens(usedTokens),
-            window: formatTokens(windowTokens),
-            percent,
-          })}
+          {t('footer.gaugeValue', { ...figures, percent })}
         </span>
       </div>
-      {/* The fill bar. role=progressbar + aria-valuenow carry the meaning so the
-          colour is decorative only (WCAG 1.4.1). motion-reduce disables the fill
-          transition (UI-SPEC reduced-motion contract). */}
-      <div
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        aria-label={t('footer.contextLabel', {
-          near: CONTEXT_NEAR_FULL_PERCENT,
-          critical: CONTEXT_CRITICAL_PERCENT,
-        })}
-        className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2"
-      >
-        <div
-          className={`h-full rounded-full transition-[width] motion-reduce:transition-none ${fillClass}`}
-          style={{ width: `${String(percent)}%` }}
-        />
-      </div>
-      {dropped > 0 ? (
-        <p
-          className={`font-mono text-[0.75rem] ${failedDrop > 0 ? 'text-danger' : 'text-text-muted'}`}
-        >
-          {t(failedDrop > 0 ? 'footer.compactionFailed' : 'footer.compacted', {
-            count: failedDrop > 0 ? failedDrop : dropped,
-          })}
-        </p>
-      ) : null}
+      {bar}
+      {compaction}
     </div>
   );
 }

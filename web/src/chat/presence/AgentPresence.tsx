@@ -65,6 +65,8 @@ export interface AgentPresenceProps {
   readonly onOpen?: () => void;
   /** 'bar' only: another presence is announcing. */
   readonly quiet?: boolean;
+  /** 'panel' only: her name is written above, so the line says the state in idle too. */
+  readonly titled?: boolean;
 }
 
 export function AgentPresence({
@@ -74,6 +76,7 @@ export function AgentPresence({
   label,
   onOpen,
   quiet = false,
+  titled = false,
 }: AgentPresenceProps) {
   const { t } = useTranslation();
   const activity = useChatActivity();
@@ -118,6 +121,7 @@ export function AgentPresence({
       </div>
     );
   }
+  const named = idle && !titled;
   return (
     <div
       className="aura-presence"
@@ -142,12 +146,12 @@ export function AgentPresence({
       </span>
       <span className="aura-presence__line flex min-w-0 items-center gap-1.5 text-[0.75rem] leading-tight text-text-muted">
         <span aria-hidden="true" className="aura-presence__dot" />
-        {idle ? (
+        {named ? (
           <span aria-hidden="true" className="truncate font-display text-text">
             {t('chat.presence.name')}
           </span>
         ) : null}
-        <span role="status" className={idle ? 'sr-only' : 'truncate'}>
+        <span role="status" className={named ? 'sr-only' : 'truncate'}>
           {t(lineKey(state))}
         </span>
         {run.running || workerRunning ? <Elapsed shown={state === 'working'} /> : null}

@@ -95,6 +95,22 @@ test.describe('Aura’s panel on a phone', () => {
       const subject =
         'Offerta per la sostituzione dei quadri elettrici del capannone nord, seconda versione';
       await openThread(page, [question]);
+      // A long session's figures, the widest the line has to fit.
+      await page.route(`**/api/conversations/${CONV_ID}`, (route) =>
+        route.fulfill(
+          json({
+            ID: CONV_ID,
+            Title: 'Calm Prism review',
+            TitleSet: true,
+            Status: 'active',
+            TotalInputTokens: 123_400_000,
+            TotalOutputTokens: 1_100_000,
+            TotalCachedTokens: 9_000_000,
+            TotalCostUSD: 0.0184,
+            LastInputTokens: 888_800,
+          }),
+        ),
+      );
       await page.route('**/api/mail-follows', (route) =>
         route.fulfill(json([follow({ id: 7, subject, counterpart: 'ada@example.com' })])),
       );
@@ -120,9 +136,24 @@ test.describe('Aura’s panel on a phone', () => {
         contentType: 'image/png',
       });
 
+      // Her name once, and the state in words under it.
+      await expect(panel.getByText('Aura', { exact: true })).toHaveCount(1);
+      await expect(panel.getByRole('status').filter({ hasText: 'Waiting' })).toBeVisible();
+
+      // The cost line is there before anything is scrolled, and stays at the sheet's end.
       const line = panel.getByRole('contentinfo', { name: 'Runtime telemetry' });
-      await line.scrollIntoViewIfNeeded();
-      await expect(line).toBeVisible();
+      await expect(line).toBeInViewport({ ratio: 1 });
+      const scroller = panel.getByTestId('sheet-content');
+      expect(await scroller.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+      expect((await boxOf(line)).height, 'two short rows').toBeLessThanOrEqual(96);
+      await testInfo.attach('panel-unscrolled.png', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await scroller.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      await expect(line).toBeInViewport({ ratio: 1 });
       // The head stays while the sheet scrolls.
       await expect(
         panel.getByRole('button', { name: 'Close the activity panel' }),
@@ -156,14 +187,15 @@ test.describe('Aura’s panel on a phone', () => {
       const panel = sheet(page, 'Activity');
       const top = (await boxOf(panel)).y;
       const head = await boxOf(panel.locator('header'));
+      const line = panel.getByRole('contentinfo', { name: 'Runtime telemetry' });
+      await expect(line).toBeInViewport({ ratio: 1 });
+      const foot = await boxOf(line);
       sizes[`${String(size.width)}x${String(size.height)}`] = {
         panelTop: top,
         head: head.height,
-        list: size.height - (head.y + head.height),
+        list: foot.y - (head.y + head.height),
+        line: foot.height,
       };
-      const line = panel.getByRole('contentinfo', { name: 'Runtime telemetry' });
-      await line.scrollIntoViewIfNeeded();
-      await expect(line).toBeVisible();
       await page.keyboard.press('Escape');
     }
     await testInfo.attach('panel-sizes.json', {
