@@ -83,3 +83,31 @@ Every tap, swipe and Back was a real input over ADB; the page was only read. Not
 reach `CloseWatcher`. The page changed under the open panel, 5 times out of 5. In a document editor, which is a
 frame too, unsaved edits would go. The browser does announce that change: a `navigate` event of type `traverse`,
 cancelable, 3 times out of 3, and preventing it keeps the page.
+
+**The gap, closed** (`aura:lab-535aa1d7e`, the same day): with the focus in the artifact's frame, the first Back
+returns to the list, the second closes the panel, the third goes to the page before.
+
+**No page bar at the bottom, one menu button** (the operator's request): the nine tabs are gone and every page
+opens from the drawer. Bacheca and CRM have one menu button. Posta keeps Gofer's own, which opens the mail
+folders. Nothing sits under Android's buttons: the page ends at 726 of 726 px, on all pages but the chat, which
+still has the cost line.
+
+## Task 4: Back returns to the page before
+
+2026-12-23, the same phone and build. Pages were chosen in the drawer.
+
+| Path | Back |
+|---|---|
+| Chat, Posta, CRM, Impostazioni | CRM, Posta, chat: one press each |
+| Posta, then a conversation picked in the drawer | Posta |
+| Posta, Documenti, Bacheca | Documenti, Posta; 5 times in 5 |
+| Documenti, Governance | Documenti |
+
+Once Back seemed lost on Bacheca. The picture taken just before shows Chrome's own "touch to search" sheet, open
+on a word of the page: Back closed that.
+
+**Not proven on the phone:** a member's session (tests cover the gate), Back onto a conversation deleted meanwhile,
+and a notification tapped with the app closed.
+
+**Seen, not caused by this:** a page reloaded in the seconds in which the server restarts shows Cloudflare's 502
+page. It came back by itself.
