@@ -16,7 +16,7 @@
       (function () {
         try {
           var r = document.documentElement;
-          var theme = localStorage.getItem('aura.theme');
+          var theme = localStorage.getItem('aura.theme') || 'dark';
           if (theme === 'system')
             theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
           r.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
