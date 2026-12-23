@@ -34,9 +34,9 @@ export function ChatWorkspaceControls({
   return (
     <div
       data-chat-workspace-controls
-      className="grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center max-[359px]:grid-cols-[minmax(0,1fr)_auto_auto] gap-x-1 gap-y-0.5 border-b border-border px-3 py-1.5"
+      className="grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-1 gap-y-0.5 border-b border-border px-3 py-1.5"
     >
-      <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-1 md:row-span-2">
+      <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-1 row-span-2">
         <WorkerActivityButton />
       </div>
       {activityActive ? (
@@ -44,7 +44,7 @@ export function ChatWorkspaceControls({
       ) : (
         <AgentPresence activityActive={activityActive} onActivityToggle={onActivityToggle} />
       )}
-      <div className="col-start-3 row-start-1 flex items-center justify-end gap-1 md:row-span-2">
+      <div className="col-start-3 row-start-1 flex items-center justify-end gap-1 row-span-2">
         <VoiceModeToggle />
         {/* 37F plan 14: hasInternalShare/hasPublicShare are hardcoded false — no share-list data
           hook exists yet. Plan 37F-15 (which mounts the actual ShareModal in AppShell.tsx) wires

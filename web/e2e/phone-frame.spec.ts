@@ -183,6 +183,41 @@ async function drag(page: Page, from: { x: number; y: number }, toY: number) {
   await cdp.detach();
 }
 
+// A tap lands where it was aimed: nothing over the thread may move between press and release.
+// Where the header collapses, on a wide phone on its side, it comes back only after a moment.
+function firstTaps(size: { width: number; height: number }) {
+  test('sends on the first tap while the composer is focused', async ({ page }) => {
+    const sent = await openThread(page);
+    await page.setViewportSize(size);
+    await composer(page).click();
+    await composer(page).fill('Send this.');
+    await tapInPlace(page, page.getByRole('button', { name: 'Send message' }));
+    await expect.poll(() => sent.runs).toBe(1);
+  });
+
+  test('answers a waiting card on the first tap', async ({ page }) => {
+    const sent = await openThread(page, [question]);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize(size);
+    const card = page.locator(`[data-approval-token="${QUESTION_TOKEN}"]`);
+    const answer = card.getByRole('button', { name: 'Answer' });
+    await expect(card.getByRole('button', { name: 'Decline' })).toBeEnabled();
+    const field = card.getByPlaceholder('Type your answer');
+    await field.click();
+    await field.fill('Go ahead.');
+
+    await answer.evaluate((button) => {
+      const view = button.closest('[data-thread-viewport]');
+      if (view === null) return;
+      const over = button.getBoundingClientRect().bottom - view.getBoundingClientRect().bottom;
+      if (over > 0) view.scrollTop += over;
+    });
+    expect(await inThread(answer)).toBe(true);
+    await tapInPlace(page, answer);
+    await expect.poll(() => sent.answers.length).toBe(1);
+  });
+}
+
 test.describe('on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
 
@@ -411,36 +446,7 @@ test.describe('on a phone', () => {
     }
   });
 
-  test('sends on the first tap while the composer is focused', async ({ page }) => {
-    const sent = await openThread(page);
-    await page.setViewportSize(KEYBOARD_OPEN);
-    await composer(page).click();
-    await composer(page).fill('Send this.');
-    await tapInPlace(page, page.getByRole('button', { name: 'Send message' }));
-    await expect.poll(() => sent.runs).toBe(1);
-  });
-
-  test('answers a waiting card on the first tap', async ({ page }) => {
-    const sent = await openThread(page, [question]);
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.setViewportSize(KEYBOARD_OPEN);
-    const card = page.locator(`[data-approval-token="${QUESTION_TOKEN}"]`);
-    const answer = card.getByRole('button', { name: 'Answer' });
-    await expect(card.getByRole('button', { name: 'Decline' })).toBeEnabled();
-    const field = card.getByPlaceholder('Type your answer');
-    await field.click();
-    await field.fill('Go ahead.');
-
-    await answer.evaluate((button) => {
-      const view = button.closest('[data-thread-viewport]');
-      if (view === null) return;
-      const over = button.getBoundingClientRect().bottom - view.getBoundingClientRect().bottom;
-      if (over > 0) view.scrollTop += over;
-    });
-    expect(await inThread(answer)).toBe(true);
-    await tapInPlace(page, answer);
-    await expect.poll(() => sent.answers.length).toBe(1);
-  });
+  firstTaps(KEYBOARD_OPEN);
 
   test('jumps to the last message from further up', async ({ page }) => {
     await openThread(page);
@@ -486,6 +492,8 @@ test.describe('on a wide phone on its side', () => {
     await composer(page).blur();
     await expect(header).toBeVisible();
   });
+
+  firstTaps(WIDE_PHONE_TURNED);
 
   test('keeps the header while a checkbox or a button is focused', async ({ page }) => {
     await openThread(page);

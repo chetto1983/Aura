@@ -32,7 +32,7 @@ export function ShellHeader({
   const communityLabel = t('shell.community');
 
   return (
-    <header className="shell-header grid min-h-16 grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-surface px-2 py-2 sm:px-3">
+    <header className="shell-header grid min-h-16 grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-surface px-3 py-2">
       {navigationAvailable ? (
         <Button
           type="button"
@@ -40,16 +40,16 @@ export function ShellHeader({
           size="icon"
           onClick={onNavigationOpen}
           aria-label={t('shell.openNavigation')}
-          className="shell-nav-trigger text-text-muted hover:bg-surface-2 hover:text-text lg:hidden"
+          className="text-text-muted hover:bg-surface-2 hover:text-text lg:hidden"
         >
           <PanelLeft data-icon="icon" aria-hidden="true" focusable="false" />
         </Button>
       ) : null}
       <div className="flex min-w-0 items-center gap-2">
-        <BrandMark size={44} label="Aura" className="h-10 w-10 text-text sm:h-11 sm:w-11" />
+        <BrandMark size={44} label="Aura" className="h-11 w-11 text-text" />
         <div className="min-w-0">
           <p className="font-display text-lg leading-none text-text">Aura</p>
-          <p className="hidden truncate text-[0.75rem] uppercase tracking-[0.18em] text-text-faint sm:block">
+          <p className="truncate text-[0.75rem] uppercase tracking-[0.18em] text-text-faint">
             {t('shell.workspace')}
           </p>
         </div>
@@ -58,13 +58,13 @@ export function ShellHeader({
       <div className="flex min-w-0 items-center justify-end gap-2">
         <UpdateIndicator />
         <RuntimeStatusChip />
-        <ThemeSwitcher className="shell-header__wide-only hidden sm:flex" />
-        <LanguageSwitcher className="shell-header__wide-only hidden sm:flex" />
+        <ThemeSwitcher />
+        <LanguageSwitcher />
         <Button
           asChild
           variant="outline"
           size="icon"
-          className="hidden text-text-muted hover:border-border-strong hover:text-text md:inline-flex"
+          className="text-text-muted hover:border-border-strong hover:text-text"
         >
           <a
             href={COMMUNITY_URL}

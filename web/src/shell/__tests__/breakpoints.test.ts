@@ -18,6 +18,10 @@ describe('the shell’s breakpoints', () => {
     expect(css.match(/[^\n]*44rem[^\n]*/g)).toEqual(['@container aura-graph (max-width: 44rem) {']);
   });
 
+  it('cuts the card editor’s rules there too', () => {
+    expect(read('board/board.css')).toContain(`@media ${PHONE_QUERY} {`);
+  });
+
   it('writes no other media query in the shell', () => {
     const offenders = readdirSync(resolve(process.cwd(), 'src/shell'))
       .filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.'))

@@ -6,11 +6,10 @@
   display: contents;
 }
 
-/* The header's grid places the two (ChatWorkspaceControls.tsx). Below `md` the line gets the
-   whole row under the disc, so a long state line truncates at the row's edges and never
-   reaches the controls; from `md` it sits in the centre track under the disc. */
+/* The header's grid places the two (ChatWorkspaceControls.tsx): the disc in the centre track,
+   its line under it. */
 .aura-presence__disc {
-  --aura-loop-size: 2.75rem;
+  --aura-loop-size: 3.5rem;
   display: block;
   inline-size: var(--aura-loop-size);
   block-size: var(--aura-loop-size);
@@ -22,20 +21,10 @@
 /* One line of text-[0.75rem] leading-tight, held also by the empty line of the header's space. */
 .aura-presence__line {
   min-block-size: 0.9375rem;
-  grid-column: 1 / -1;
+  grid-column: 2;
   grid-row: 2;
   justify-self: center;
   max-inline-size: 100%;
-}
-
-@media (min-width: 768px) {
-  .aura-presence__disc {
-    --aura-loop-size: 3.5rem;
-  }
-
-  .aura-presence__line {
-    grid-column: 2;
-  }
 }
 
 .aura-presence__dot {
