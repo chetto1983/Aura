@@ -89,18 +89,19 @@ export function isDiscardNotice(value: unknown): value is { readonly message_id:
   );
 }
 
+const TOOL_OUTCOMES = ['error', 'refused', 'held', 'unknown'] as const;
+type ToolOutcome = (typeof TOOL_OUTCOMES)[number];
+
 /** The `aura.tool_outcome` CUSTOM payload (spec 2026-10-12): the call named by `tool_call_id`
- *  failed, the gateway refused it, or it never ran (held behind a parked call).
+ *  failed, the gateway refused it, it never ran (held behind a parked call), or it failed and may
+ *  have acted all the same.
  *  TOOL_CALL_RESULT itself carries no error field. */
 export function isToolOutcome(
   value: unknown,
-): value is { readonly tool_call_id: string; readonly outcome: 'error' | 'refused' | 'held' } {
+): value is { readonly tool_call_id: string; readonly outcome: ToolOutcome } {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as { readonly tool_call_id?: unknown; readonly outcome?: unknown };
-  return (
-    typeof v.tool_call_id === 'string' &&
-    (v.outcome === 'error' || v.outcome === 'refused' || v.outcome === 'held')
-  );
+  return typeof v.tool_call_id === 'string' && TOOL_OUTCOMES.some((known) => known === v.outcome);
 }
 
 /** The `aura.tool_edits` CUSTOM payload: what the person changed in the message the call named by

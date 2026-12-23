@@ -166,7 +166,7 @@ export interface ToolPart {
   readonly refused?: boolean;
   /** The call was held behind a parked one and never ran. It is not isError: nothing failed. */
   readonly held?: boolean;
-  /** Replay only: a parked call that may have run with no result recorded. It is also isError. */
+  /** The call failed or was cut short and may have acted all the same. It is also isError. */
   readonly outcomeUnknown?: boolean;
 }
 export interface TextPart {

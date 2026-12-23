@@ -203,6 +203,11 @@ describe('ToolActivityCard — compact row (AC-6/AC-7/AC-11)', () => {
     expect(within(row()).getByText('No known result').className).toContain('text-text-muted');
     expect(within(row()).queryByText('Failed')).toBeNull();
     expect(i18n.t('chat.tool.status.interrupted', { lng: 'it' })).toBe('Senza esito');
+    fireEvent.click(trigger());
+    expect(
+      screen.getByText('Nothing confirmed how this ended: it may have gone through.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('No result was recorded for this execution.')).toBeNull();
   });
 
   it('toolStatus puts a refusal ahead of the error it also is', () => {

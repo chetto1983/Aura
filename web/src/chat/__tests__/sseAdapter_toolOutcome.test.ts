@@ -48,6 +48,12 @@ describe('sseAdapter — CUSTOM/aura.tool_outcome', () => {
     expect(toolStatus(part)).toBe('refused');
   });
 
+  it('marks a call that may have acted all the same as an unknown outcome, never as failed', () => {
+    const part = toolPart([...settledCall('t1'), outcome('t1', 'unknown')]);
+    expect(part).toMatchObject({ isError: true, outcomeUnknown: true });
+    expect(toolStatus(part)).toBe('interrupted');
+  });
+
   it('marks a held call as not run: neither an error nor a refusal, so never Completed', () => {
     const part = toolPart([
       { type: 'TOOL_CALL_END', toolCallId: 't1' },

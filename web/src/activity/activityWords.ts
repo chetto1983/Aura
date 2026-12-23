@@ -108,8 +108,13 @@ function approvalWords(row: ActivityRow): ApprovalWords {
         line: [...scopeLine, 'activity.approval.running'],
         tone: 'neutral',
       };
-    case 'not_run':
     case 'unknown':
+      return {
+        word: 'activity.approval.accepted',
+        line: [...scopeLine, 'activity.approval.unknown'],
+        tone: 'attention',
+      };
+    case 'not_run':
       return accepted
         ? {
             word: 'activity.approval.accepted',

@@ -41,6 +41,7 @@ const chatToolEn = {
     minutes: '{{minutes}} min {{seconds}} s',
   },
   interruptedDetail: 'No result was recorded for this execution.',
+  unknownDetail: 'Nothing confirmed how this ended: it may have gone through.',
   status: {
     running: 'Running',
     done: 'Done',
@@ -74,6 +75,7 @@ const chatToolIt = {
     minutes: '{{minutes}} min {{seconds}} s',
   },
   interruptedDetail: 'Non è stato registrato un risultato per questa esecuzione.',
+  unknownDetail: 'Niente conferma come è finita: potrebbe essere andata a buon fine.',
   status: {
     running: 'In corso',
     done: 'Completato',

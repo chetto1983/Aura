@@ -14,8 +14,8 @@ export interface ToolStatusInput {
   readonly refused?: boolean | undefined;
   /** The call was held behind a parked one and never ran: neither a refusal nor a fault. */
   readonly held?: boolean | undefined;
-  /** A parked call that may have run but whose result was never recorded: shown interrupted,
-   *  ahead of the error it also is. */
+  /** A call that may have acted although nothing confirmed it: shown interrupted, ahead of the
+   *  error it also is. */
   readonly outcomeUnknown?: boolean | undefined;
   readonly display?: DisplayPayload | undefined;
   readonly partStatus?: ToolCallMessagePartStatus | undefined;

@@ -145,7 +145,9 @@ export function ToolActivityCard({
         <p className="px-3 pt-2 font-mono text-[0.75rem] text-text-faint">{toolName}</p>
       ) : null}
       {status === 'interrupted' ? (
-        <p className="px-3 pt-2 text-xs text-text-muted">{t('chat.tool.interruptedDetail')}</p>
+        <p className="px-3 pt-2 text-xs text-text-muted">
+          {t(outcomeUnknown === true ? 'chat.tool.unknownDetail' : 'chat.tool.interruptedDetail')}
+        </p>
       ) : null}
       {edits !== undefined ? <SentEdits edits={edits} /> : null}
       {display !== undefined ? (

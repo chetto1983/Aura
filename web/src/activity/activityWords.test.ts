@@ -107,10 +107,22 @@ describe('activityWords for a decided approval', () => {
     expect(rowTone(row)).toBe('neutral');
   });
 
-  it.each(['not_run', 'unknown'])('shows an accepted call that ended %s as not run', (status) => {
-    const row = card({ status, scope: 'once' });
+  it('shows an accepted call that never ran as not run', () => {
+    const row = card({ status: 'not_run', scope: 'once' });
     expect(rowLine(row, t)).toBe('Approvata · poi non eseguita');
     expect(rowTone(row)).toBe('failed');
+  });
+
+  // A send cut short may have gone out: the panel says neither that it failed nor that it left.
+  it('shows an accepted call nothing confirmed as an unknown outcome', () => {
+    const row = card({ status: 'unknown', scope: 'once' });
+    expect(rowLine(row, t)).toBe(
+      'Approvata · solo questa volta · esito sconosciuto, potrebbe essere andata a buon fine',
+    );
+    expect(rowLine(row, i18n.getFixedT('en'))).toBe(
+      'Approved · just this once · outcome unknown, it may have gone through',
+    );
+    expect(rowTone(row)).toBe('attention');
   });
 
   // A new message closes a card nobody answered as not_run too (runner closeForMessage): it has no

@@ -42,8 +42,8 @@ import type { GarageDocumentScope } from './composer/garageMentions';
 //   REASONING_START/MESSAGE_*/END          → a { type: "reasoning" } part (pill) + span
 //                                            timestamps
 //   TOOL_CALL_START(name)/ARGS/END/RESULT  → a { type: "tool-call" } part (raw result)
-//   CUSTOM aura.tool_outcome               → isError (+ refused) on that tool part; held alone
-//                                            for a call that never ran
+//   CUSTOM aura.tool_outcome               → isError (+ refused, or outcomeUnknown) on that tool
+//                                            part; held alone for a call that never ran
 //   CUSTOM aura.tool_edits                 → what the person changed in the message it sends
 //   STATE_DELTA { tool_call_id }           → a tool-result marker → tool part (Pitfall 2)
 //   STATE_DELTA { usage keys }             → footer usage (NOT a message part)
@@ -317,7 +317,12 @@ export function reduceFrame(state: AssistantTurnState, frame: AguiFrame): Assist
           state,
           outcome === 'held'
             ? { ...part, held: true }
-            : { ...part, isError: true, ...(outcome === 'refused' ? { refused: true } : {}) },
+            : {
+                ...part,
+                isError: true,
+                ...(outcome === 'refused' ? { refused: true } : {}),
+                ...(outcome === 'unknown' ? { outcomeUnknown: true } : {}),
+              },
         );
       }
       if (frame.name === 'aura.tool_edits' && isToolEdits(frame.value)) {
