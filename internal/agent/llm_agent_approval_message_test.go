@@ -59,3 +59,22 @@ func TestAMessageParksOffTheStrictProfiles(t *testing.T) {
 		}
 	}
 }
+
+// A batch that ends the turn is not the gateway source's to park (D14), and off the strict profiles
+// no dispatch would refuse the message instead: the terminal's own rule must keep it from leaving.
+func TestAMessageBesideTheFinalAnswerDoesNotLeave(t *testing.T) {
+	for _, profile := range []config.RuntimeProfile{config.ProfileDev, config.ProfileLocalTrusted, config.ProfileSingleUserHardened} {
+		f := newMessageFixture(t,
+			toolCall("M", "mail__send_message", `{"to":"a@example.com","body":"b"}`),
+			toolCall("F", terminalTool, `{"text":"Fatto."}`),
+		)
+		f.agent.gateway = gateway.New(profile, &fakeReserveStore{})
+		evs := f.run(t, personCtx())
+		if ran := f.log.entries(); len(ran) != 0 {
+			t.Errorf("%s: %v ran with nobody asked", profile, ran)
+		}
+		if pauses := pausesIn(evs); len(pauses) != 0 {
+			t.Errorf("%s: pauses = %+v, want none", profile, pauses)
+		}
+	}
+}
