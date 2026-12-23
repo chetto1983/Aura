@@ -22,7 +22,7 @@ if (typeof Element !== 'undefined' && typeof Element.prototype.scrollTo !== 'fun
   Element.prototype.scrollTo = (): void => undefined;
 }
 
-// Same gap for Element.scrollIntoView, which the Settings rail calls to bring the remembered
+// Same gap for Element.scrollIntoView, which a section rail calls to bring the remembered
 // pane's chip on screen when the rail is a narrow horizontal strip.
 if (typeof Element !== 'undefined' && typeof Element.prototype.scrollIntoView !== 'function') {
   Element.prototype.scrollIntoView = (): void => undefined;

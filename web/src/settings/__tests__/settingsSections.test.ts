@@ -1,14 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { SETTINGS_SECTIONS, isSettingsSectionId, visibleSections } from '../settingsSections';
+import { resources } from '../../i18n/resources';
+import { parentOf, SETTINGS_PAGES, settingsPage, visiblePages } from '../settingsSections';
 
-describe('settingsSections', () => {
-  it('puts security in the personal group, for every identity', () => {
-    const security = SETTINGS_SECTIONS.find((section) => section.id === 'security');
+const rows = (isAdmin: boolean, authula: boolean) =>
+  visiblePages(isAdmin, authula).filter((page) => page.group !== undefined);
 
-    expect(security?.group).toBe('personal');
-    expect(security?.adminOnly).toBe(false);
-    expect(security?.labelKey).toBe('settings.security.heading');
-    expect(visibleSections(false).map((section) => section.id)).toContain('security');
-    expect(isSettingsSectionId('security')).toBe(true);
+describe('the registry of the settings', () => {
+  it('has twelve rows for an admin and six for a member, one fewer without Authula', () => {
+    expect(rows(true, true)).toHaveLength(12);
+    expect(rows(false, true).map((page) => page.id)).toEqual([
+      'notifications',
+      'profile',
+      'mail',
+      'permissions',
+      'sharing',
+      'security',
+    ]);
+    expect(rows(true, false)).toHaveLength(11);
+    expect(rows(false, false)).toHaveLength(5);
+  });
+
+  it('opens a page without a row from a page that has one, seen by the same people', () => {
+    const lone = SETTINGS_PAGES.filter((page) => page.group === undefined);
+    expect(lone.map((page) => page.id)).toEqual(['mail-alerts', 'reminders']);
+    for (const page of lone) {
+      const parent = settingsPage(parentOf(page.id));
+      expect(parent?.group).toBeDefined();
+      expect(parent?.adminOnly).toBe(page.adminOnly);
+    }
+  });
+
+  it('names every page in both languages', () => {
+    for (const language of ['en', 'it'] as const) {
+      const names: Record<string, string> = resources[language].translation.settings.pages;
+      for (const page of SETTINGS_PAGES) {
+        expect(page.labelKey).toBe(`settings.pages.${page.id}`);
+        expect(names[page.id]).toBeTruthy();
+      }
+    }
   });
 });

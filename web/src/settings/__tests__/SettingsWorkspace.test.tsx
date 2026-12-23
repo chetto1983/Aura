@@ -1,106 +1,90 @@
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import '../../i18n/i18n';
+import { switchableMatchMedia } from '../../test/mediaQuery';
+import { servePhone, serveSettings } from '../../test/settingsServer';
 import SettingsWorkspace from '../SettingsWorkspace';
 
-// The sub-panels have their own dedicated tests + own network calls; mock the ones this suite
-// navigates to so it focuses on the SettingsWorkspace obligations: the capability gate, the
-// rail, and the rule that only the SELECTED pane mounts.
-vi.mock('../IdentityRoster', () => ({
-  IdentityRoster: () => <div>Roster panel</div>,
+// The panels have their own tests and their own requests; here they are markers, so that this suite
+// reads what is the workspace's own: the list and the page on a phone and on a desktop, which page
+// holds which panel, and where the focus and the scroll go.
+vi.mock('../IdentityRoster', () => ({ IdentityRoster: () => <div>Roster panel</div> }));
+vi.mock('../SpendOverview', () => ({ SpendOverview: () => <div>Spend panel</div> }));
+vi.mock('../StandingApprovalsPanel', () => ({
+  StandingApprovalsPanel: () => <div>Approvals panel</div>,
+}));
+vi.mock('../ModelSettingsPanel', () => ({
+  ModelSettingsPanel: ({ groups }: { groups: readonly string[] }) => (
+    <div>{`Settings of ${groups.join()}`}</div>
+  ),
 }));
 vi.mock('../TelegramSettingsPanel', () => ({
   TelegramSettingsPanel: () => <div>Telegram panel</div>,
 }));
-vi.mock('../SharedLinksSection', () => ({
-  SharedLinksSection: () => <div>Shared links panel</div>,
+vi.mock('../TelegramLinkedAccounts', () => ({
+  TelegramLinkedAccounts: () => <div>Telegram accounts panel</div>,
 }));
+vi.mock('../SharedLinksSection', () => ({ SharedLinksSection: () => <div>Links panel</div> }));
+vi.mock('../SecurityPanel', () => ({ SecurityPanel: () => <div>Security panel</div> }));
 vi.mock('../remoteAccess/RemoteAccessPanel', () => ({
   RemoteAccessPanel: () => <div>Remote access panel</div>,
 }));
-
 vi.mock('../mail/MailSettingsSection', () => ({
-  MailSettingsSection: () => <div>Mail accounts panel</div>,
+  MailSettingsSection: () => <div>Mail panel</div>,
 }));
 
-const SECTION_LABELS = [
-  'Your profile',
-  'Mail and calendar',
-  'Model routing',
-  'Token and turn budget',
-  'Sidecar and cloud backends',
-  'Identities & access',
-  'Telegram',
-  'Shared links',
-  'Remote access',
-];
-
-const ADMIN = [
-  'identity.create',
-  'identity.delete',
-  'agent.run',
-  'governance.read',
-  'governance.write',
-  'share.public',
-];
+const ADMIN = ['identity.create', 'agent.run', 'governance.write'];
 // Every identity holds governance.write; what a member lacks is identity.create.
-const MEMBER = ['agent.run', 'governance.read', 'governance.write', 'share.public'];
+const MEMBER = ['agent.run', 'governance.write'];
 
-let caller: readonly string[] = [];
+const SETTINGS = { pathname: '/', state: { surface: 'settings' } };
+const at = (settings: string) => ({ pathname: '/', state: { surface: 'settings', settings } });
 
-/** As in the cockpit, where PasswordChangeGate has read /api/me before any page mounts. */
-function cockpitClient() {
+function draw(
+  capabilities: readonly string[],
+  { entry = SETTINGS, authula = true, strict = false, onCreateIdentity = vi.fn() } = {},
+) {
+  const { asked } = serveSettings({
+    '/api/auth/config': authula ? { provider: 'authula' } : {},
+    '/api/push/key': { publicKey: 'BKey' },
+    '/api/profile': { name: 'Ada' },
+    '/api/settings': { restart_required: false, settings: [] },
+    '/api/settings/remote-access': { enabled: false, phase: 'disabled' },
+    '/api/settings/chatgpt/status': { connected: false, status: 'disconnected' },
+    '/api/admin/identities': { identities: [] },
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(['me'], { identity_id: 'local', capabilities: caller });
-  return client;
-}
-
-function stubFetch(capabilities: readonly string[], { authula = false, configFailures = 0 } = {}) {
-  caller = capabilities;
-  let failuresLeft = configFailures;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((input: RequestInfo | URL) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (authula && url.includes('/api/auth/config')) {
-        if (failuresLeft > 0) {
-          failuresLeft -= 1;
-          return Promise.resolve(new Response('', { status: 502 }));
-        }
-        return Promise.resolve(
-          new Response(JSON.stringify({ provider: 'authula' }), { status: 200 }),
-        );
-      }
-      if (url.includes('/api/me')) {
-        return Promise.resolve(
-          new Response(JSON.stringify({ identity_id: 'local', capabilities }), { status: 200 }),
-        );
-      }
-      if (url.includes('/api/profile')) {
-        return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
-      }
-      if (url.includes('/api/quiet-hours')) {
-        return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
-      }
-      if (url.includes('/api/settings/remote-access')) {
-        return Promise.resolve(
-          new Response(JSON.stringify({ enabled: false, phase: 'disabled' }), { status: 200 }),
-        );
-      }
-      return Promise.resolve(
-        new Response(JSON.stringify({ restart_required: false, settings: [] }), { status: 200 }),
-      );
-    }),
+  // As in the cockpit, where PasswordChangeGate has read /api/me before any page mounts.
+  client.setQueryData(['me'], { identity_id: 'local', capabilities });
+  const router = createMemoryRouter(
+    [{ path: '*', element: <SettingsWorkspace onCreateIdentity={onCreateIdentity} /> }],
+    { initialEntries: [{ pathname: '/', state: { surface: 'chat' } }, entry], initialIndex: 1 },
   );
-}
-
-function renderWorkspace(onCreateIdentity = vi.fn(), client = cockpitClient()) {
-  return render(
+  const app = (
     <QueryClientProvider client={client}>
-      <SettingsWorkspace onCreateIdentity={onCreateIdentity} />
-    </QueryClientProvider>,
+      <RouterProvider router={router} />
+    </QueryClientProvider>
   );
+  const view = render(strict ? <StrictMode>{app}</StrictMode> : app);
+  return { ...view, asked, client, router };
+}
+
+const list = () => screen.queryByRole('navigation', { name: 'Settings' });
+const row = (name: string) => screen.getByRole('button', { name });
+const title = () => screen.queryByRole('heading', { level: 1 });
+
+async function press(name: string) {
+  fireEvent.click(await screen.findByRole('button', { name }));
+  await waitFor(() => {
+    expect(title()).toHaveTextContent(name);
+  });
+}
+async function back(router: ReturnType<typeof draw>['router']) {
+  await act(() => router.navigate(-1));
 }
 
 describe('SettingsWorkspace', () => {
@@ -113,174 +97,168 @@ describe('SettingsWorkspace', () => {
     vi.restoreAllMocks();
   });
 
-  it('gives an admin a rail of every section and opens the profile pane first', async () => {
-    stubFetch(ADMIN);
-    renderWorkspace();
+  describe('on a phone', () => {
+    beforeEach(() => {
+      servePhone(true);
+    });
 
-    const rail = await screen.findByRole('navigation', { name: 'Settings sections' });
-    for (const label of SECTION_LABELS) {
-      expect(screen.getByRole('button', { name: label })).toBeTruthy();
-    }
-    // The rail is grouped, and the captions survive at every width (sr-only on the strip).
-    expect(rail.textContent).toContain('Runtime');
-    expect(rail.textContent).toContain('Access & channels');
+    it('shows the list, or the page of the row pressed, never both', async () => {
+      const { router } = draw(MEMBER);
+      expect(list()).toBeInTheDocument();
+      expect(title()).toBeNull();
+      await press("Aura's permissions");
+      expect(list()).toBeNull();
+      expect(screen.getByText('Approvals panel')).toBeInTheDocument();
+      await back(router);
+      expect(list()).toBeInTheDocument();
+      expect(title()).toBeNull();
+      expect(screen.queryByText('Approvals panel')).toBeNull();
+    });
 
-    expect(screen.getByRole('button', { name: 'Your profile' }).getAttribute('aria-current')).toBe(
-      'page',
+    it('sends the focus to the title, and on the way back to the row, where the list was', async () => {
+      const { router, container } = draw(MEMBER, { strict: true });
+      const scroller = () => container.querySelector('[data-settings-list]');
+      const before = scroller();
+      if (before === null) throw new Error('no list');
+      before.scrollTop = 300;
+      await press('Shared links');
+      expect(title()).toHaveFocus();
+      await back(router);
+      expect(row('Shared links')).toHaveFocus();
+      expect(scroller()).not.toBe(before);
+      expect(scroller()?.scrollTop).toBe(300);
+    });
+
+    it('leaves the focus alone at the start', () => {
+      draw(MEMBER, { entry: at('sharing') });
+      expect(title()).toHaveTextContent('Shared links');
+      expect(document.body).toHaveFocus();
+    });
+
+    it('opens the first row on two quick presses of two', async () => {
+      const { router } = draw(MEMBER);
+      const [first, second] = [row('Shared links'), row('Your profile')];
+      fireEvent.click(first);
+      fireEvent.click(second);
+      await waitFor(() => {
+        expect(title()).toBeInTheDocument();
+      });
+      await back(router);
+      expect(list()).toBeInTheDocument();
+    });
+  });
+
+  describe('on a desktop', () => {
+    it('shows the list beside Notifications until another page is opened', async () => {
+      const { router } = draw(ADMIN);
+      expect(title()).toHaveTextContent('Notifications');
+      expect(row('Notifications')).toHaveAttribute('aria-current', 'page');
+      const { key } = router.state.location;
+      fireEvent.click(row('Notifications'));
+      expect(router.state.location.key).toBe(key);
+
+      await press('Telegram');
+      expect(list()).toBeInTheDocument();
+      expect(row('Telegram')).toHaveAttribute('aria-current', 'page');
+      expect(row('Notifications')).not.toHaveAttribute('aria-current');
+      await press('People');
+      await back(router);
+      expect(title()).toHaveTextContent('Telegram');
+      await back(router);
+      expect(title()).toHaveTextContent('Notifications');
+    });
+
+    it('keeps the page, and the list where it was, when the window becomes a phone’s', async () => {
+      const width = switchableMatchMedia(false);
+      vi.stubGlobal('matchMedia', width.matchMedia);
+      draw(MEMBER);
+      await press('Shared links');
+      const panel = screen.getByText('Links panel');
+      act(() => {
+        width.set(true);
+      });
+      expect(list()).toBeNull();
+      expect(screen.getByText('Links panel')).toBe(panel);
+      act(() => {
+        width.set(false);
+      });
+      expect(list()).toBeInTheDocument();
+      expect(screen.getByText('Links panel')).toBe(panel);
+    });
+  });
+
+  it.each([
+    ['Mail and calendar', ['Mail panel']],
+    ["Aura's permissions", ['Approvals panel']],
+    ['Shared links', ['Links panel']],
+    ['Security', ['Security panel']],
+    ['Models', ['Settings of routing']],
+    ['Spending and limits', ['Spend panel', 'Settings of tokens']],
+    ['People', ['Roster panel']],
+    ['Telegram', ['Telegram panel', 'Telegram accounts panel']],
+    ['Remote access', ['Remote access panel']],
+    ['Services', ['Settings of backends']],
+  ])('holds in %s the panels %j, and no other', async (name, panels) => {
+    draw(ADMIN);
+    await press(name);
+    expect(screen.getAllByText(/panel$|^Settings of/).map((panel) => panel.textContent)).toEqual(
+      panels,
     );
   });
 
-  it('mounts only the selected pane, not every panel on the surface', async () => {
-    stubFetch(ADMIN);
-    renderWorkspace();
-
-    await screen.findByRole('navigation', { name: 'Settings sections' });
-    // On the profile pane the admin panels must not be mounted — that unmounted state is the
-    // whole point of the rail (the old single scroll fired all of their queries at once).
-    expect(screen.queryByText('Roster panel')).toBeNull();
-    expect(screen.queryByText('Telegram panel')).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Model routing' })).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Telegram' }));
-    expect(screen.getByText('Telegram panel')).toBeTruthy();
-  });
-
-  it('scopes a runtime pane to its own group', async () => {
-    stubFetch(ADMIN);
-    renderWorkspace();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Token and turn budget' }));
-
-    expect(await screen.findByRole('heading', { name: 'Token and turn budget' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Model routing' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Sidecar and cloud backends' })).toBeNull();
-  });
-
-  it('exposes identity creation and the roster on one pane', async () => {
+  it('opens the wizard for a new person from People', async () => {
     const onCreateIdentity = vi.fn();
-    stubFetch(ADMIN);
-    renderWorkspace(onCreateIdentity);
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Identities & access' }));
-    expect(screen.getByText('Roster panel')).toBeTruthy();
-
+    draw(ADMIN, { onCreateIdentity });
+    await press('People');
     fireEvent.click(screen.getByRole('button', { name: 'Create identity' }));
     expect(onCreateIdentity).toHaveBeenCalledOnce();
   });
 
-  it('remembers the pane across mounts', async () => {
-    stubFetch(ADMIN);
-    const first = renderWorkspace();
-    fireEvent.click(await screen.findByRole('button', { name: 'Shared links' }));
-    expect(screen.getByText('Shared links panel')).toBeTruthy();
-    first.unmount();
-
-    renderWorkspace();
-    expect(await screen.findByText('Shared links panel')).toBeTruthy();
-  });
-
-  it('gives a member a rail of the personal sections only', async () => {
-    stubFetch(MEMBER);
-    renderWorkspace();
-
-    const rail = await screen.findByRole('navigation', { name: 'Settings sections' });
-    expect(
-      within(rail)
-        .getAllByRole('button')
-        .map((button) => button.textContent.trim()),
-    ).toEqual(['Your profile', 'Mail and calendar']);
-    expect(rail.textContent).not.toContain('Runtime');
-    expect(screen.queryByRole('heading', { name: 'Model routing' })).toBeNull();
-    expect(screen.queryByText('Roster panel')).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Admin access required' })).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Mail and calendar' }));
-    expect(screen.getByText('Mail accounts panel')).toBeTruthy();
-  });
-
-  it('adds the security pane to a member rail when the deployment signs in through Authula', async () => {
-    stubFetch(MEMBER, { authula: true });
-    renderWorkspace();
-
-    const security = await screen.findByRole('button', { name: 'Security' });
-    const rail = screen.getByRole('navigation', { name: 'Settings sections' });
-    expect(
-      within(rail)
-        .getAllByRole('button')
-        .map((button) => button.textContent.trim()),
-    ).toEqual(['Your profile', 'Mail and calendar', 'Security']);
-
-    fireEvent.click(security);
-    expect(screen.getByRole('heading', { name: 'Security' })).toBeTruthy();
-  });
-
-  it('brings the security pane back once a failed config read succeeds', async () => {
-    stubFetch(MEMBER, { authula: true, configFailures: 1 });
-    const client = cockpitClient();
-    const first = renderWorkspace(vi.fn(), client);
+  it('brings Security back once a failed config read succeeds', async () => {
+    const { client, unmount } = draw(MEMBER, { authula: false });
     await waitFor(() => {
       expect(client.getQueryState(['auth', 'config'])?.status).toBe('success');
     });
     expect(screen.queryByRole('button', { name: 'Security' })).toBeNull();
-    first.unmount();
-
-    // A minute later the null answer is stale, so the next visit reads the config again.
-    const later = Date.now() + 61_000;
-    vi.spyOn(Date, 'now').mockReturnValue(later);
-    renderWorkspace(vi.fn(), client);
-
-    expect(await screen.findByRole('button', { name: 'Security' })).toBeTruthy();
+    unmount();
+    draw(MEMBER);
+    expect(await screen.findByRole('button', { name: 'Security' })).toBeInTheDocument();
   });
 
-  it('keeps the ChatGPT account on the profile pane for a member, not for an admin', async () => {
-    stubFetch(MEMBER);
-    const member = renderWorkspace();
-    expect(await screen.findByRole('heading', { name: 'Your ChatGPT account' })).toBeTruthy();
+  it('keeps the ChatGPT account in the profile for a member, not for an admin', async () => {
+    const member = draw(MEMBER, { entry: at('profile') });
+    expect(
+      await screen.findByRole('heading', { name: 'Your ChatGPT account' }),
+    ).toBeInTheDocument();
     member.unmount();
-
-    stubFetch(ADMIN);
-    renderWorkspace();
-    await screen.findByRole('button', { name: 'Model routing' });
+    draw(ADMIN, { entry: at('profile') });
+    expect(await screen.findByDisplayValue('Ada')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Your ChatGPT account' })).toBeNull();
   });
 
-  it('puts «Do not disturb» on the profile pane, for a member and an admin alike', async () => {
-    stubFetch(MEMBER);
-    const member = renderWorkspace();
-    expect(await screen.findByRole('switch', { name: 'Do not disturb' })).toBeTruthy();
-    member.unmount();
-
-    stubFetch(ADMIN);
-    renderWorkspace();
-    expect(await screen.findByRole('switch', { name: 'Do not disturb' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Telegram' }));
-    expect(screen.queryByRole('switch', { name: 'Do not disturb' })).toBeNull();
-  });
-
-  // jsdom is not a secure page, so the section says what the address lacks.
-  it('puts the notifications on the profile pane, with the way to remote access for an admin', async () => {
-    stubFetch(MEMBER);
-    const { unmount } = renderWorkspace();
+  // jsdom is not a secure page, so the page says what the address lacks.
+  it('goes from Notifications to remote access for an admin, and offers a member no way', async () => {
     const name = 'Notifications on this device';
+    const member = draw(MEMBER);
     const region = await screen.findByRole('region', { name });
     expect(within(region).getByText(/remote access address/)).toBeInTheDocument();
     expect(within(region).queryByRole('button')).toBeNull();
-    unmount();
+    member.unmount();
 
-    stubFetch(ADMIN);
-    renderWorkspace();
+    const { asked } = draw(ADMIN);
     const own = await screen.findByRole('region', { name });
     fireEvent.click(await within(own).findByRole('button', { name: 'Remote access' }));
-    expect(screen.getByText('Remote access panel')).toBeInTheDocument();
+    expect(await screen.findByText('Remote access panel')).toBeInTheDocument();
+    expect(asked).toContain('GET /api/settings/remote-access');
   });
 
-  it('falls back to a visible pane when the remembered one is admin-only', async () => {
-    localStorage.setItem('aura.settings.section', 'backends');
-    stubFetch(MEMBER);
-    renderWorkspace();
-
-    const profile = await screen.findByRole('button', { name: 'Your profile' });
-    expect(profile.getAttribute('aria-current')).toBe('page');
-    expect(screen.queryByRole('heading', { name: 'Sidecar and cloud backends' })).toBeNull();
+  it('shows a member the list for an admin page, and asks nothing of an admin', async () => {
+    const { asked } = draw(MEMBER, { entry: at('backends') });
+    expect(title()).toHaveTextContent('Notifications');
+    expect(screen.queryByText('Settings of backends')).toBeNull();
+    await screen.findByRole('switch', { name: 'Do not disturb' });
+    expect(asked.filter((path) => /\/api\/(settings$|settings\/remote|admin)/.test(path))).toEqual(
+      [],
+    );
   });
 });

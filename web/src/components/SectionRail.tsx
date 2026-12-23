@@ -6,9 +6,8 @@ import { useColumnResize } from './useColumnResize';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-// SectionRail — the one section navigator for every workspace that splits into panes
-// (Settings, Governance). It wears the CHAT sidebar's language so the three surfaces read as
-// one app: an `aside`-width column on `bg-surface` behind a `border-r` from `lg` up, rows that
+// SectionRail — the section navigator of a workspace that splits into panes (Governance). It
+// wears the CHAT sidebar's language so the two surfaces read as one app: an `aside`-width column on `bg-surface` behind a `border-r` from `lg` up, rows that
 // are ghost Buttons with the `aria-[current=page]:bg-surface-2` selected state
 // (AppShell.tsx:451-455 + shell/MobileAppSidebar.tsx:40-52 are the originals it copies).
 //
@@ -42,7 +41,7 @@ export interface SectionRailGroup {
 export interface SectionRailProps {
   /** Distinguishes this rail's remembered width from every other rail's. */
   readonly id: string;
-  /** Names the nav landmark — every rail needs its own ("Settings sections"). */
+  /** Names the nav landmark — every rail needs its own. */
   readonly label: string;
   readonly groups: readonly SectionRailGroup[];
   readonly activeId: string;

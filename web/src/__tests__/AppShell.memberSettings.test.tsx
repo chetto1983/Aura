@@ -7,8 +7,8 @@ import '../i18n/i18n';
 import { fetchOnboardingStatus } from '../onboarding/onboardingApi';
 
 // A member in the real shell and the real Settings workspace (spec A1, 2026-11-20): Settings is
-// theirs to open, its rail carries only the personal sections, and no deep link reaches an admin
-// pane. The member holds governance.write like every identity, but not identity.create, which is
+// theirs to open, the list carries only the pages of their own, and no deep link reaches an admin
+// page. The member holds governance.write like every identity, but not identity.create, which is
 // what makes an administrator in the cockpit.
 
 vi.mock('../activity/ActivityPanel', () => import('@/test/activityPanelStub'));
@@ -64,10 +64,21 @@ function renderShellAt(entry: string) {
 // Settings is a lazy chunk; its first import under a busy worker pool outlasts findBy's default 1 s.
 const LAZY = { timeout: 8_000 };
 
-function railLabels(rail: HTMLElement): string[] {
-  return within(rail)
+const ROWS = [
+  'Notifications',
+  'Your profile',
+  'Mail and calendar',
+  "Aura's permissions",
+  'Shared links',
+];
+
+/** The header's button is there too, as is the drawer's: the list is the navigation named so. */
+const findList = () => screen.findByRole('navigation', { name: 'Settings' }, LAZY);
+
+function rows(list: HTMLElement): (string | null | undefined)[] {
+  return within(list)
     .getAllByRole('button')
-    .map((button) => button.textContent.trim());
+    .map((row) => row.querySelector('[data-slot=item-title]')?.textContent);
 }
 
 describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
@@ -86,7 +97,7 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
     vi.unstubAllGlobals();
   });
 
-  it('AMemberOpensSettingsAndSeesOnlyPersonalSections', async () => {
+  it('AMemberOpensSettingsAndSeesOnlyTheirOwnPages', async () => {
     const paths = stubServer();
     renderShellAt('/');
     const nav = await screen.findByRole('navigation', { name: 'Primary' });
@@ -96,9 +107,10 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
 
     fireEvent.click(await within(nav).findByRole('button', { name: 'Settings' }));
 
-    const rail = await screen.findByRole('navigation', { name: 'Settings sections' }, LAZY);
-    expect(railLabels(rail)).toEqual(['Your profile', 'Mail and calendar']);
+    const list = await findList();
+    expect(rows(list)).toEqual(ROWS);
     expect(within(nav).queryByRole('button', { name: 'Governance' })).toBeNull();
+    fireEvent.click(within(list).getByRole('button', { name: 'Your profile' }));
     expect(await screen.findByRole('heading', { name: 'Your ChatGPT account' })).toBeTruthy();
     expect(paths).not.toContain('/api/settings');
   });
@@ -107,7 +119,9 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
     const paths = stubServer();
     const router = renderShellAt('/?settings=mail');
 
-    expect(await screen.findByRole('heading', { name: 'Mail and calendar' }, LAZY)).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: 'Mail and calendar', level: 1 }, LAZY),
+    ).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Mail and calendar' }).getAttribute('aria-current'),
     ).toBe('page');
@@ -122,15 +136,15 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
     expect(paths).not.toContain('/api/mail/provider-apps');
   });
 
-  it('lands a member who follows a link to an admin pane on their profile', async () => {
+  it('lands a member who follows a link to an admin page on their notifications', async () => {
     stubServer();
     renderShellAt('/?settings=backends');
 
-    const rail = await screen.findByRole('navigation', { name: 'Settings sections' }, LAZY);
-    expect(railLabels(rail)).toEqual(['Your profile', 'Mail and calendar']);
-    expect(screen.getByRole('button', { name: 'Your profile' }).getAttribute('aria-current')).toBe(
-      'page',
-    );
+    const list = await findList();
+    expect(rows(list)).toEqual(ROWS);
+    expect(
+      within(list).getByRole('button', { name: 'Notifications' }).getAttribute('aria-current'),
+    ).toBe('page');
     expect(screen.queryByRole('heading', { name: 'Sidecar and cloud backends' })).toBeNull();
   });
 });

@@ -9,14 +9,6 @@ import { claudeEn, claudeIt, providerEn, providerIt } from './resources.settings
 export const settingsEn = {
   settings: {
     ...listEn,
-    rail: {
-      label: 'Settings sections',
-    },
-    groups: {
-      personal: 'Personal',
-      runtime: 'Runtime',
-      access: 'Access & channels',
-    },
     loading: 'Loading runtime settings...',
     error: "Couldn't load runtime settings. Check the server and try again.",
     restartRequired:
@@ -270,14 +262,6 @@ export const settingsEn = {
 export const settingsIt = {
   settings: {
     ...listIt,
-    rail: {
-      label: 'Sezioni impostazioni',
-    },
-    groups: {
-      personal: 'Personale',
-      runtime: 'Runtime',
-      access: 'Accesso e canali',
-    },
     loading: 'Caricamento impostazioni runtime...',
     error: 'Impossibile caricare le impostazioni runtime. Controlla il server e riprova.',
     restartRequired:

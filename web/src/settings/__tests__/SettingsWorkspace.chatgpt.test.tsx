@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
 import '../../i18n/i18n';
 import SettingsWorkspace from '../SettingsWorkspace';
 
@@ -24,7 +25,11 @@ it('lets a member connect their own ChatGPT account without exposing provider or
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <SettingsWorkspace onCreateIdentity={vi.fn()} />
+      <MemoryRouter
+        initialEntries={[{ pathname: '/', state: { surface: 'settings', settings: 'profile' } }]}
+      >
+        <SettingsWorkspace onCreateIdentity={vi.fn()} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
   await screen.findByRole('heading', { name: 'Your ChatGPT account' });

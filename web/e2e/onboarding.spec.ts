@@ -158,11 +158,10 @@ async function openOnboarding(page: Page) {
     await waitForVisibleCandidate(settingsButtons);
     await clickFirstVisible(settingsButtons);
   }
-  // Settings is a section rail now, and it opens on the profile pane. Identity creation
-  // lives on the Identities & access pane, so the wizard is two clicks in, not one.
-  const identitiesSection = page.getByRole('button', { name: 'Identities & access' });
-  await waitForVisibleCandidate(identitiesSection);
-  await clickFirstVisible(identitiesSection);
+  // People are a page of the settings' list, so the wizard is two clicks in, not one.
+  const people = page.getByRole('button', { name: 'People', exact: true });
+  await waitForVisibleCandidate(people);
+  await clickFirstVisible(people);
   const createButtons = page.getByRole('button', { name: 'Create identity' });
   await waitForVisibleCandidate(createButtons);
   await clickFirstVisible(createButtons);

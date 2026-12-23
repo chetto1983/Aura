@@ -29,13 +29,34 @@ export function isDocumentsAddress(address: string): boolean {
   return /^\/documents($|[/?#])/.test(address);
 }
 
-function stateKeys(state: unknown): { readonly surface?: unknown } {
+/** What an entry of the history says: the page, and the settings' own page (useSettingsPage). */
+interface EntryKeys {
+  readonly surface?: unknown;
+  readonly settings?: unknown;
+  readonly settingsUnder?: unknown;
+}
+
+export function stateKeys(state: unknown): EntryKeys {
   return typeof state === 'object' && state !== null ? state : {};
 }
 
-/** The history state of an entry that shows `surface`, with whatever else the entry held. */
+/** The history state of an entry that shows `surface`, with whatever else the entry held. The
+ * settings' page goes once the page changes, or it would come back open. */
 function withSurface(state: unknown, surface: SurfaceIntent) {
-  return { ...stateKeys(state), surface };
+  const keys = stateKeys(state);
+  if (keys.surface === surface) return keys;
+  const { settings: _settings, settingsUnder: _under, ...kept } = keys;
+  return { ...kept, surface };
+}
+
+/** The state of an entry whose address alone changes: a page of the settings stays open. In an
+ * entry added above it, what is below is that page and no longer its list. */
+function withAddress(state: unknown, replace: boolean) {
+  const keys = stateKeys(state);
+  if (keys.surface !== 'settings') return undefined;
+  if (replace) return keys;
+  const { settingsUnder: _under, ...kept } = keys;
+  return kept;
 }
 
 /**
@@ -126,15 +147,17 @@ export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES) {
     [address, inDocuments, location.state, modes, navigate, surface],
   );
 
-  const onDocuments = useRef(inDocuments);
+  const shown = useRef({ inDocuments, state: location.state as unknown });
   useLayoutEffect(() => {
-    onDocuments.current = inDocuments;
-  }, [inDocuments]);
+    shown.current = { inDocuments, state: location.state };
+  }, [inDocuments, location.state]);
   // For an address that changes once a request answers, when the person may be elsewhere: the
   // entry names no page, so the one shown by then is stamped on it. Documents keeps its address.
   const showAddress = useCallback(
     (path: string, options?: { readonly replace?: boolean }) => {
-      if (!onDocuments.current) void navigate(path, options);
+      if (shown.current.inDocuments) return;
+      const state = withAddress(shown.current.state, options?.replace ?? false);
+      void navigate(path, { ...options, state });
     },
     [navigate],
   );

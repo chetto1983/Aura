@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { REASONING_CAPABILITIES_QUERY_KEY } from '../chat/composer/useReasoningCapabilities';
 import {
   deleteSetting,
@@ -7,6 +7,7 @@ import {
   fetchSettings,
   putLLMProfile,
   putSetting,
+  SERVICE_KEY,
   type LLMProviderRoute,
   type OpenRouterKeysResult,
   type SettingItem,
@@ -169,6 +170,15 @@ export interface ModelSettingsState {
   readonly resetSetting: (key: SettingsKey) => Promise<void>;
 }
 
+/** What the cockpit shows of the model route, elsewhere than in this form. */
+async function rereadRoute(queryClient: QueryClient) {
+  await Promise.all(
+    [['me'], REASONING_CAPABILITIES_QUERY_KEY, SERVICE_KEY].map((queryKey) =>
+      queryClient.invalidateQueries({ queryKey }),
+    ),
+  );
+}
+
 // useModelSettings owns the load/dirty/save/reset machinery for one settings pane. `scope` is
 // the set of keys THIS pane may write: a pane that showed only the token budgets must not push
 // the backend rows it happens to be holding in state.
@@ -293,10 +303,7 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
           Object.fromEntries(profileKeys.map((key) => [key, loaded.values[key] ?? ''])),
         );
         if (written.openrouter_keys !== undefined) openRouterKeys.push(written.openrouter_keys);
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['me'] }),
-          queryClient.invalidateQueries({ queryKey: REASONING_CAPABILITIES_QUERY_KEY }),
-        ]);
+        await rereadRoute(queryClient);
       };
       try {
         for (const key of dirtyKeys.filter((key) => PRE_PROFILE_KEYS.has(key))) await putRow(key);
@@ -346,10 +353,7 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
       try {
         await deleteSetting(key);
         if (HOT_LLM_PROFILE_KEYS.has(key)) {
-          await Promise.all([
-            queryClient.invalidateQueries({ queryKey: ['me'] }),
-            queryClient.invalidateQueries({ queryKey: REASONING_CAPABILITIES_QUERY_KEY }),
-          ]);
+          await rereadRoute(queryClient);
         }
         await reload();
       } catch (err) {

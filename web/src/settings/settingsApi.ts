@@ -130,6 +130,9 @@ async function readErrorMessage(res: Response): Promise<string> {
   return `HTTP ${String(res.status)}`;
 }
 
+/** The list's row for the models; a save of the route makes it ask again. */
+export const SERVICE_KEY = ['settings', 'service'] as const;
+
 export async function fetchSettings(): Promise<SettingsList> {
   const res = await fetch('/api/settings', {
     headers: { Accept: 'application/json' },

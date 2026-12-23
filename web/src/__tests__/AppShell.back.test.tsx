@@ -422,9 +422,9 @@ describe('AppShell — Back returns to the page before', () => {
       const { router, pushes } = cockpit(link, true);
       await act(() => Promise.resolve());
       expect(router.state.location.search).toBe('');
-      expect(router.state.location.state).toEqual({
-        surface: link.includes('settings') ? 'settings' : 'chat',
-      });
+      expect(router.state.location.state).toEqual(
+        link.includes('settings') ? { surface: 'settings', settings: 'mail' } : { surface: 'chat' },
+      );
       expect(pushes()).toEqual([]);
     },
   );

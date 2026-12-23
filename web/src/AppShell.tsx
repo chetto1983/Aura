@@ -16,8 +16,7 @@ import type { SurfaceIntent } from './shell/modes';
 import { MODES, SURFACE_LOADING, visibleModes } from './shell/modes';
 import { useEdgeSwipe } from './shell/useEdgeSwipe';
 import { isDocumentsAddress, useRoutedSurface } from './shell/useRoutedSurface';
-import { isSettingsSectionId } from './settings/settingsSections';
-import { storeSettingsSection } from './settings/useSettingsSection';
+import { useSettingsChoice, useSettingsLink } from './settings/settingsShell';
 import { useSurfaceRestore } from './shell/useSurfaceRestore';
 import { useCapabilities } from './admin/useAdmin';
 import { ShellOnboarding } from './onboarding/ShellOnboarding';
@@ -69,7 +68,8 @@ export function AppShell() {
   // history, is shown the chat. PasswordChangeGate has read the capabilities before this mounts.
   const { isAdmin, contextWindow } = useCapabilities();
   const liveModes = visibleModes(MODES, isAdmin);
-  const { surface, setSurface, showAddress } = useRoutedSurface(liveModes);
+  const { surface, setSurface: goTo, showAddress } = useRoutedSurface(liveModes);
+  const setSurface = useSettingsChoice(surface, goTo);
   const showConversationNavigation = surface === 'chat';
   const createConversation = useCreateConversation();
   const [selectedId, setSelectedId] = useState(routeId ?? '');
@@ -118,7 +118,7 @@ export function AppShell() {
     onOpen: closeNav,
     clearLink: clearOnboardingLink,
   });
-  const deepLinkedSettings = useRef(false);
+  useSettingsLink(closeNav);
 
   const nextRouteId = routeId ?? '';
   if (nextRouteId !== lastRouteId) {
@@ -183,20 +183,6 @@ export function AppShell() {
   const { onArtifact: handleArtifact } = useRunSignals(activeThreadId, () => {
     autoOpen({ kind: 'list' });
   });
-
-  // `?settings=<section>` opens the Settings surface on one pane, then cleans the URL — the
-  // same one-shot idiom as ?onboarding=1 (useFirstRunGate). Only Documents has addresses in this
-  // shell, so the parameter hands the choice to the pane's own persisted selection rather than
-  // becoming a route. Settings is every identity's: a member who follows a link to an admin
-  // pane lands on the first pane their rail shows (useSettingsSection).
-  useEffect(() => {
-    const requested = searchParams.get('settings');
-    if (!isSettingsSectionId(requested) || deepLinkedSettings.current) return;
-    deepLinkedSettings.current = true;
-    storeSettingsSection(requested);
-    closeNav();
-    setSurface('settings', '/', { replace: true });
-  }, [closeNav, searchParams, setSurface]);
 
   function selectThread(id: string) {
     setSelectedId(id);

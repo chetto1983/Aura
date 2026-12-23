@@ -1,13 +1,17 @@
+import { useLayoutEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities } from '../admin/useAdmin';
+import { usePhoneShell } from '../shell/breakpoints';
 import { IdentityAccessPanel } from './IdentityAccessPanel';
 import { ModelSettingsPanel } from './ModelSettingsPanel';
 import { ChatGPTPlanConnection } from './ChatGPTPlanConnection';
 import { ProfilePanel } from './ProfilePanel';
 import { SecurityPanel } from './SecurityPanel';
-import { SettingsRail } from './SettingsRail';
+import { SettingsList } from './SettingsList';
 import { SharedLinksSection } from './SharedLinksSection';
+import { SpendOverview } from './SpendOverview';
+import { StandingApprovalsPanel } from './StandingApprovalsPanel';
 import { TelegramLinkedAccounts } from './TelegramLinkedAccounts';
 import { TelegramSettingsPanel } from './TelegramSettingsPanel';
 import { TELEGRAM_ACCOUNTS_KEY } from './settingsApi';
@@ -15,113 +19,176 @@ import { MailSettingsSection } from './mail/MailSettingsSection';
 import { DeviceNotificationsSection } from './notifications/DeviceNotificationsSection';
 import { QuietHoursSection } from './notifications/QuietHoursSection';
 import { RemoteAccessPanel } from './remoteAccess/RemoteAccessPanel';
-import { useAuthulaProvider } from './securityApi';
-import { visibleSections, type SettingsSectionId } from './settingsSections';
-import { useSettingsSection } from './useSettingsSection';
+import { parentOf, settingsPage, settingsRowId, type SettingsPageId } from './settingsSections';
+import { useSettingsPage } from './useSettingsPage';
+import { cn } from '@/lib/utils';
 
 interface SettingsWorkspaceProps {
   readonly onCreateIdentity: () => void;
 }
 
-// SettingsWorkspace is every identity's settings surface (spec A1, 2026-11-20). It used to stack
-// every panel on one scroll — nine headings, seventeen action buttons, and every panel's queries
-// firing at once. It is a rail + pane now: the rail is the map, and only the selected pane mounts,
-// so opening Settings no longer costs a roster fetch, a Telegram availability probe and a settings
-// read nobody asked for. A member's rail carries only the personal sections (profile, mail and
-// calendar, security); the runtime and access panes are the administrator's, dropped from the
-// rail here and gated server-side by RequireCapability on every route. The security pane drives
-// Authula's own routes, so it is on the rail only when the deployment signs in through Authula.
+/** Pages that still mount a panel headed with the page's own name: their title is for a screen
+ * reader and the focus, until the panel is redrawn without its heading. */
+const HEADED_BY_THEIR_PANEL: ReadonlySet<SettingsPageId> = new Set([
+  'profile',
+  'mail',
+  'sharing',
+  'security',
+  'channels',
+  'remote-access',
+]);
+
+// SettingsWorkspace is every identity's settings (docs/superpowers/specs/2026-12-23-settings-
+// redesign-design.md): a list, and one page per topic. A phone shows one or the other, a desktop
+// both, and opens on Notifications. Only the open page mounts, so nothing is asked for the others.
 export default function SettingsWorkspace({ onCreateIdentity }: SettingsWorkspaceProps) {
-  const { isAdmin } = useCapabilities();
-  const authula = useAuthulaProvider();
-  const sections = visibleSections(isAdmin).filter(
-    (candidate) => candidate.id !== 'security' || authula,
-  );
-  const { section, setSection } = useSettingsSection(sections);
+  const { t } = useTranslation();
+  const phone = usePhoneShell();
+  const { page, open } = useSettingsPage();
+  const shown = settingsPage(page ?? (phone ? undefined : 'notifications'));
+  const listRef = useRef<HTMLDivElement>(null);
+  const listTop = useRef(0);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+
+  // The focus follows the person: into the page they open, and back to its row. The first page
+  // shown takes no focus, as nobody opened it from here.
+  const before = useRef(page);
+  useLayoutEffect(() => {
+    const left = before.current;
+    before.current = page;
+    if (left === page) return;
+    if (phone && page === undefined && listRef.current !== null) {
+      listRef.current.scrollTop = listTop.current;
+    }
+    const row =
+      left !== undefined && parentOf(left) === page
+        ? document.getElementById(settingsRowId(left))
+        : null;
+    (row ?? titleRef.current)?.focus({ preventScroll: true });
+  }, [page, phone]);
+
+  function openPage(next: SettingsPageId) {
+    if (next === shown?.id) return;
+    listTop.current = listRef.current?.scrollTop ?? listTop.current;
+    open(next);
+  }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-bg lg:flex-row">
-      <SettingsRail sections={sections} activeId={section} onSelect={setSection} />
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <SettingsPane
-            section={section}
-            isAdmin={isAdmin}
-            onCreateIdentity={onCreateIdentity}
-            onSelect={setSection}
-          />
+    <div className="flex h-full min-h-0 bg-bg">
+      {phone && shown !== undefined ? null : (
+        <div
+          ref={listRef}
+          data-settings-list
+          className="min-h-0 w-full overflow-y-auto md:w-72 md:shrink-0 md:border-r md:border-border"
+        >
+          <SettingsList current={shown?.parent ?? shown?.id} onOpen={openPage} />
         </div>
-      </div>
+      )}
+      {shown === undefined ? null : (
+        // Keyed by the page, so that each one starts from its top.
+        <div key={shown.id} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+          <div
+            className={cn(
+              'mx-auto flex w-full flex-col gap-5 px-4 pt-3 pb-12 md:px-8 md:pt-7',
+              // The administration keeps the width of its panels until they are redrawn.
+              shown.adminOnly ? 'max-w-5xl' : 'max-w-3xl',
+            )}
+          >
+            <h1
+              ref={titleRef}
+              tabIndex={-1}
+              className={cn(
+                'font-display text-[1.75rem] leading-tight font-semibold text-text outline-none',
+                (phone || HEADED_BY_THEIR_PANEL.has(shown.id)) && 'sr-only',
+              )}
+            >
+              {t(shown.labelKey)}
+            </h1>
+            <SettingsPageBody
+              page={shown.id}
+              onCreateIdentity={onCreateIdentity}
+              onOpen={openPage}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function SettingsPane({
-  section,
-  isAdmin,
+function SettingsPageBody({
+  page,
   onCreateIdentity,
-  onSelect,
+  onOpen,
 }: {
-  readonly section: SettingsSectionId;
-  readonly isAdmin: boolean;
+  readonly page: SettingsPageId;
   readonly onCreateIdentity: () => void;
-  readonly onSelect: (section: SettingsSectionId) => void;
+  readonly onOpen: (page: SettingsPageId) => void;
 }) {
   const client = useQueryClient();
-  switch (section) {
-    case 'profile':
-      // The notifications on this device and «Non disturbare» are the person's own, so they sit on
-      // the pane every identity has, under the channel their notices default to; the channels pane
-      // is the administrator's.
+  const { isAdmin } = useCapabilities();
+  switch (page) {
+    case 'notifications':
       return (
-        <div className="flex flex-col gap-8">
-          {isAdmin ? <ProfilePanel /> : <MemberProfile />}
+        <>
           <DeviceNotificationsSection
             onOpenRemoteAccess={
               isAdmin
                 ? () => {
-                    onSelect('remote-access');
+                    onOpen('remote-access');
                   }
                 : null
             }
           />
           <QuietHoursSection />
-        </div>
+        </>
       );
+    case 'mail-alerts':
+    case 'reminders':
+      return null;
+    case 'profile':
+      return isAdmin ? <ProfilePanel /> : <MemberProfile />;
     case 'mail':
       return <MailSettingsSection isAdmin={isAdmin} />;
+    case 'permissions':
+      return <StandingApprovalsPanel />;
+    case 'sharing':
+      return <SharedLinksSection />;
     case 'security':
       return <SecurityPanel />;
     case 'model':
       return <ModelSettingsPanel groups={['routing']} />;
     case 'budget':
-      return <ModelSettingsPanel groups={['tokens']} />;
-    case 'backends':
-      return <ModelSettingsPanel groups={['backends']} />;
+      return (
+        <>
+          <SpendOverview />
+          <ModelSettingsPanel groups={['tokens']} />
+        </>
+      );
     case 'identities':
       return <IdentityAccessPanel onCreateIdentity={onCreateIdentity} />;
     case 'channels':
       return (
-        <div className="flex flex-col gap-8">
+        <>
           <TelegramSettingsPanel
             onLinked={() => void client.invalidateQueries({ queryKey: TELEGRAM_ACCOUNTS_KEY })}
           />
           <TelegramLinkedAccounts />
-        </div>
+        </>
       );
-    case 'sharing':
-      return <SharedLinksSection />;
     case 'remote-access':
       return <RemoteAccessPanel />;
+    case 'backends':
+      return <ModelSettingsPanel groups={['backends']} />;
   }
 }
 
-// A member's ChatGPT account sits on their profile: an administrator connects it in model
-// routing, the pane a member does not have.
+// A member's ChatGPT account sits on their profile: an administrator connects it with the models,
+// a page a member does not have.
 function MemberProfile() {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col items-start gap-6">
+    <>
       <ProfilePanel />
       <section aria-labelledby="own-chatgpt-account" className="flex w-full flex-col gap-3">
         <h2 id="own-chatgpt-account" className="text-[20px] font-semibold text-text">
@@ -130,6 +197,6 @@ function MemberProfile() {
         <p className="text-[13px] text-text-muted">{t('settings.chatgpt.accountBody')}</p>
         <ChatGPTPlanConnection />
       </section>
-    </div>
+    </>
   );
 }
