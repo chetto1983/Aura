@@ -1,1 +1,0 @@
-import{t as e}from"./web--34Qlk25.js";e();
