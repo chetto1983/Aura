@@ -101,6 +101,11 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    Relaticle image, its patch and the per-recipe CRM risk code. Its run on the lab VM covers what the
    closed CRM plans never ran there: the requirements' §14 scenarios with a real model, and a deal
    dragged on a real phone.
+10. **Tests that bring `internal/webauth` to the 85% floor.** The coverage gate measured 337 of 490
+    statements (68.78%) on 2026-12-23, so at least 80 more are needed. 123 of the 153 missing are the
+    sign-in of outside MCP clients: `mcp_oauth_handlers.go` (88) and `mcp_oauth_server.go` (35). Then the
+    package moves from `baseline` to `target` in `scripts/coverage_package_policy.json`. Asked by the
+    operator on 2026-12-23.
 
 Items 4 to 6 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
