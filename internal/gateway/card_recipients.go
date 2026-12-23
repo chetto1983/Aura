@@ -3,6 +3,7 @@ package gateway
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -13,8 +14,8 @@ import (
 )
 
 // CardRecipients names whom a parked call sends to, for the history of the card: the canonical
-// recipients its declared recipient fields name (consent.Recipients), joined with ", ". A field
-// whose card value shows the mask anywhere shows as the mask, never its value. Arguments the
+// recipients its declared recipient fields name, in any letter case (namedRecipients), joined with
+// ", ". A field whose card value shows the mask anywhere shows as the mask, never its value. Arguments the
 // consent cannot read name nobody: "" is a missing line on a record, never a refused card.
 func CardRecipients(spec tools.Spec, raw json.RawMessage) string {
 	target := tools.ConsentTarget(spec)
@@ -28,17 +29,14 @@ func CardRecipients(spec tools.Spec, raw json.RawMessage) string {
 	}
 	schema := parseSecretSchema(spec.Parameters)
 	hidden := false
-	for _, field := range fields {
-		if value, present := args[field]; present && masksOnTheCard(value, schema.property(field)) {
+	for name, value := range args {
+		isRecipient := slices.ContainsFunc(fields, func(field string) bool { return strings.EqualFold(field, name) })
+		if isRecipient && masksOnTheCard(value, schema.property(name)) {
 			hidden = hidden || namesSomeone(value)
-			delete(args, field)
+			delete(args, name)
 		}
 	}
-	shown, err := json.Marshal(args)
-	if err != nil {
-		return ""
-	}
-	recipients, err := consent.Recipients(target, shown)
+	recipients, err := namedRecipients(target, args)
 	if err != nil {
 		return ""
 	}

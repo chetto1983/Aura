@@ -15,7 +15,8 @@ import (
 // nothing to edit. A call that names nobody, or whose server says it sends nothing (a true
 // MessageUnless argument), is not a message. Where that cannot be told, it is one: a mail server
 // reads addresses, and an argument in another letter case, that Aura does not. A field the call
-// leaves out, blank or not text is not editable, nor is a secret, nor a recipient.
+// leaves out, blank or not text is not editable, nor is a secret, nor a recipient, nor one the card
+// cannot tell from another argument (oneOnTheCard).
 //
 // The declaration is the server's own: it chooses words, and what may be edited on the card. It
 // never decides whether a strict profile asks.
@@ -39,16 +40,41 @@ func MessageFields(spec tools.Spec, raw json.RawMessage) []string {
 		var text string
 		_ = json.Unmarshal(args[field], &text) // absent or not text: nothing to edit
 		isRecipient := slices.ContainsFunc(recipients, func(r string) bool { return strings.EqualFold(r, field) })
-		if strings.TrimSpace(text) != "" && !isRecipient && !schema.property(field).secret && !slices.Contains(editable, field) {
+		if strings.TrimSpace(text) != "" && !isRecipient && !schema.property(field).secret &&
+			oneOnTheCard(args, field) && !slices.Contains(editable, field) {
 			editable = append(editable, field)
 		}
 	}
 	return editable
 }
 
+// oneOnTheCard is whether the card shows the argument under its own name and no other argument under
+// that name in any letter case. An edit would otherwise change one spelling while the server reads
+// the other ("body" beside "Body"), or be shown on the other's line ("body" beside one with an
+// invisible character).
+func oneOnTheCard(args map[string]json.RawMessage, field string) bool {
+	if cardName(field) != field {
+		return false
+	}
+	for name := range args {
+		if name != field && strings.EqualFold(cardName(name), field) {
+			return false
+		}
+	}
+	return true
+}
+
 // namesNobody is whether every recipient argument, in any letter case, reads as an empty one. One
 // that cannot be read may name somebody.
 func namesNobody(target consent.Target, args map[string]json.RawMessage) bool {
+	named, err := namedRecipients(target, args)
+	return err == nil && len(named) == 0
+}
+
+// namedRecipients is consent.Recipients over the recipient arguments in any letter case, every
+// spelling counted: which one the server reads is not known.
+func namedRecipients(target consent.Target, args map[string]json.RawMessage) ([]string, error) {
+	var named []string
 	for _, field := range consent.RecipientFields(target) {
 		for name, value := range args {
 			if !strings.EqualFold(name, field) {
@@ -56,14 +82,17 @@ func namesNobody(target consent.Target, args map[string]json.RawMessage) bool {
 			}
 			alone, err := json.Marshal(map[string]json.RawMessage{field: value})
 			if err != nil {
-				return false
+				return nil, err
 			}
-			if named, err := consent.Recipients(target, alone); err != nil || len(named) > 0 {
-				return false
+			read, err := consent.Recipients(target, alone)
+			if err != nil {
+				return nil, err
 			}
+			named = append(named, read...)
 		}
 	}
-	return true
+	slices.Sort(named)
+	return slices.Compact(named), nil
 }
 
 // onlyTrue is whether the argument is there, in any letter case, and true in every spelling: with
