@@ -81,7 +81,7 @@ Task 2's review measured, on mocks, that a double click on a closed line opened 
 2. **A real double click on "Approva una volta"**, 12 ms apart. One request left. The card says "1 di 3", the first line "Approvata", and the second mail is open with its Approva at the same place, untouched.
 3. The other two were declined.
 
-4. **The approved mail did not go out.** Gofer answered "failed to queue message", and again on a second try. Aura showed the failure and said so. The card and the approval did their part. The cause is in the mail server and is open at the time of writing: the VM had lost power that night, and yesterday's sends worked.
+4. **The approved mail did not go out.** Gofer answered "failed to queue message", and again on a second try. Aura showed the failure and said so. The card and the approval did their part. The cause is an old default in Gofer, found the same morning: a send that names no account takes the first one in the person's order, on this VM "Local folders", which cannot send. A send that names an account works.
 
 **Cards the agent decided:** `mail__send_message` to the operator's own address, approved twice (both failed in Gofer) and declined three times.
 
