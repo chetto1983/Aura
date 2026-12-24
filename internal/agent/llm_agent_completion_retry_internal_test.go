@@ -348,6 +348,8 @@ func TestRetryableStreamOpenError_HTTP2(t *testing.T) {
 	for text, retryable := range map[string]bool{
 		"http2: client connection lost":                                                                          true,
 		"http2: client connection force closed via ClientConn.Close":                                             true,
+		"http2: client conn is closed":                                                                           true,
+		"write tcp 127.0.0.1:1->127.0.0.1:2: use of closed network connection":                                   true,
 		"http2: client conn could not be established":                                                            true,
 		`http2: server sent GOAWAY and closed the connection; LastStreamID=3, ErrCode=NO_ERROR, debug=""`:        true,
 		"stream error: stream ID 5; INTERNAL_ERROR; received from peer":                                          true,

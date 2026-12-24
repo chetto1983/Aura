@@ -17,11 +17,11 @@ import (
 	"github.com/chetto1983/aura/internal/llm/openai_compat"
 )
 
-// The health check of the model transport, shortened. testPong is long enough for a loaded
-// machine to answer a ping on loopback.
+// The health check of the model transport, shortened. testPong leaves a stalled CI runner the
+// time to answer a ping on loopback.
 const (
 	testPing = 250 * time.Millisecond
-	testPong = time.Second
+	testPong = 3 * time.Second
 )
 
 // relay forwards TCP to a server and counts the connections. silence makes the ones it holds
@@ -185,6 +185,7 @@ func TestSequentialCallsShareOneHTTP2Connection(t *testing.T) {
 func TestASilentConnectionEndsInPingTimeAndIsNotReused(t *testing.T) {
 	for name, midStream := range map[string]bool{"before headers": false, "after the first text delta": true} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			arrived := make(chan struct{}, 1)
 			var calls atomic.Int32
 			client, relay := relayedClient(t, func(w http.ResponseWriter, r *http.Request) {
@@ -206,7 +207,7 @@ func TestASilentConnectionEndsInPingTimeAndIsNotReused(t *testing.T) {
 					relay.silence()
 				}()
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 			defer cancel()
 			err := call(ctx, client, "hi", relay.silence)
 			if ctx.Err() != nil {
@@ -229,6 +230,7 @@ func TestASilentConnectionEndsInPingTimeAndIsNotReused(t *testing.T) {
 // A model that thinks for longer than the health check allows is alive as long as the peer
 // answers the pings.
 func TestASlowModelIsNotCutWhileItsConnectionAnswers(t *testing.T) {
+	t.Parallel()
 	const silence = testPing + testPong + 500*time.Millisecond
 	protos := make(chan string, 1)
 	client, relay := relayedClient(t, func(w http.ResponseWriter, r *http.Request) {
@@ -239,7 +241,7 @@ func TestASlowModelIsNotCutWhileItsConnectionAnswers(t *testing.T) {
 		pause(r, silence)
 		writeEvents(w, messageDelta("end_turn", 5), messageStop())
 	})
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := call(ctx, client, "hi", nil); err != nil {
 		t.Fatalf("a slow answer was cut: %v", err)

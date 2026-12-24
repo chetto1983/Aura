@@ -437,9 +437,6 @@ func (a *LlmAgent) Run(ic InvocationContext) iter.Seq2[*Event, error] {
 				stopped := a.reportLLMError(ic, requestID, "stream", streamErr)
 				if !a.streamRetryUsed && retryableStreamOpenError(streamErr) {
 					a.streamRetryUsed = true
-					if a.breaker != nil {
-						a.breaker.Failure(streamErr)
-					}
 					reasoningtrace.Record("agent_stream_mid_retry", map[string]any{
 						"request_id": requestID,
 						"thread_id":  a.sessionID,
@@ -456,6 +453,9 @@ func (a *LlmAgent) Run(ic InvocationContext) iter.Seq2[*Event, error] {
 					retryRequest = &req
 					retryRound = modelRound
 					continue
+				}
+				if a.breaker != nil && retryableStreamOpenError(streamErr) {
+					a.breaker.Failure(streamErr)
 				}
 				turnReason = "stream_error"
 				if stopped {

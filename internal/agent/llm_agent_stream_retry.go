@@ -65,10 +65,12 @@ func (a *LlmAgent) streamWithOpenRetry(ctx context.Context, req llm.Request, req
 		if !retryableStreamOpenError(err) {
 			return nil, err
 		}
-		if a.breaker != nil {
-			a.breaker.Failure(err)
-		}
 		if attempt == streamOpenMaxAttempts {
+			// Counted only here, and in Run once a mid-stream retry is spent: the turns that
+			// share a connection all fail with it, and one lost connection is not an outage.
+			if a.breaker != nil {
+				a.breaker.Failure(err)
+			}
 			return nil, err
 		}
 		recordLLMStreamRetry()
@@ -206,6 +208,7 @@ func retryableNetworkText(s string) bool {
 		// that was lost; it retries "client conn not usable" and a graceful GOAWAY itself.
 		"http2: client connection lost",
 		"http2: client connection force closed",
+		"http2: client conn is closed",
 		"http2: client conn could not be established",
 		"http2: server sent goaway and closed the connection",
 		"; internal_error; received from peer",
