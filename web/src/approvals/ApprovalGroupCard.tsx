@@ -6,6 +6,8 @@ import { LEAD_CARD_ATTRIBUTE, showTop } from '../chat/useHeldCard';
 import { FailedAnswer } from './ApprovalAnswers';
 import { AnswerReceipt, ApprovalFrame, CancelRun } from './ApprovalFrame';
 import {
+  decisionOf,
+  lineOutcome,
   waits,
   type ApprovalGroup,
   type ApprovalLine,
@@ -59,7 +61,7 @@ function GroupCard({
   isStopping,
 }: ApprovalGroupCardProps & { readonly first: ApprovalLine }) {
   const { t } = useTranslation();
-  const { lines, open, opened, shown, held } = group;
+  const { lines, open, opened, shown } = group;
   const baseId = useId();
   const rested = useOpeningPause(shown);
   // The answers come back under the pointer that pressed Save or Cancel.
@@ -107,13 +109,8 @@ function GroupCard({
     onResolved: (resolution) => {
       setAnswering((count) => count - 1);
       const { approval } = resolution;
-      const outcome = outcomeOf(resolution);
-      if (outcome === 'cancelled') onCancelled(approval.token);
-      else {
-        const state =
-          outcome === 'declined' || outcome === 'stopping' ? outcome : ('approved' as const);
-        onDecided(approval, state, resolution.outcome === 'pending');
-      }
+      if (outcomeOf(resolution) === 'cancelled') onCancelled(approval.token);
+      else onDecided(approval, decisionOf(resolution), resolution.outcome === 'pending');
       return onResolved?.(resolution);
     },
     isStopping,
@@ -169,7 +166,7 @@ function GroupCard({
               {...answers}
               line={line}
               grouped={grouped}
-              held={held}
+              outcome={lineOutcome(group, line)}
               open={isOpen}
               marks={grouped && isOpen ? marks(token) : undefined}
               panelId={panelId(index)}
@@ -194,8 +191,8 @@ interface GroupLineProps extends Lifecycle {
   readonly line: ApprovalLine;
   /** False for an approval alone in its card, which has no line of its own to open. */
   readonly grouped: boolean;
-  /** What was approved in the card has not run yet. */
-  readonly held: boolean;
+  /** How the line closed, by what the card knows now. */
+  readonly outcome: AnswerOutcome | undefined;
   readonly open: boolean;
   readonly marks: Readonly<Record<`data-${string}`, string>> | undefined;
   readonly panelId: string;
@@ -211,7 +208,7 @@ interface GroupLineProps extends Lifecycle {
 function GroupLine({
   line,
   grouped,
-  held,
+  outcome,
   open,
   marks,
   panelId,
@@ -237,7 +234,7 @@ function GroupLine({
           approval={approval}
           title={title}
           state={state}
-          held={held}
+          outcome={outcome}
           open={open}
           panelId={panelId}
           toggleRef={toggleRef}
@@ -261,7 +258,7 @@ function GroupLine({
           {grouped && !waiting ? null : (
             <AnswerReceipt
               approval={approval}
-              outcome={answer.outcome && (STOP_OUTCOMES[state] ?? answer.outcome)}
+              outcome={answer.outcome && (outcome ?? answer.outcome)}
               given={answer.given}
             />
           )}
@@ -273,20 +270,13 @@ function GroupLine({
   );
 }
 
-/** What Stop has made of an answer since it was given. */
-const STOP_OUTCOMES: Partial<Record<ApprovalLine['state'], AnswerOutcome>> = {
-  stopping: 'stopping',
-  unsettled: 'stopping',
-  cancelled: 'cancelled',
-};
-
 const STATES: Record<
   ApprovalLine['state'],
   { readonly icon: LucideIcon; readonly tone: string; readonly label?: string }
 > = {
   waiting: { icon: Clock, tone: 'text-warning' },
   approved: { icon: Check, tone: 'text-success', label: 'approval.group.approved' },
-  stopping: { icon: Check, tone: 'text-success', label: 'approval.group.approved' },
+  begun: { icon: Check, tone: 'text-success', label: 'approval.group.approved' },
   unsettled: { icon: Check, tone: 'text-success', label: 'approval.group.approved' },
   declined: { icon: X, tone: 'text-text-muted', label: 'approval.group.declined' },
   gone: { icon: Minus, tone: 'text-text-muted', label: 'approval.group.gone' },
@@ -296,7 +286,7 @@ const STATES: Record<
 interface LineToggleProps
   extends
     ApprovalLine,
-    Pick<GroupLineProps, 'held' | 'open' | 'panelId' | 'toggleRef' | 'onToggle'> {
+    Pick<GroupLineProps, 'outcome' | 'open' | 'panelId' | 'toggleRef' | 'onToggle'> {
   readonly title: string;
 }
 
@@ -304,7 +294,7 @@ function LineToggle({
   approval,
   title,
   state,
-  held,
+  outcome,
   open,
   panelId,
   toggleRef,
@@ -312,7 +302,6 @@ function LineToggle({
 }: LineToggleProps) {
   const { t } = useTranslation();
   const { icon: Icon, tone, label: word } = STATES[state];
-  const outcome = state === 'approved' ? (held ? 'held' : 'answered') : state;
   const label =
     approval.message !== undefined && (outcome === 'answered' || outcome === 'declined')
       ? outcomeWords(approval, outcome)

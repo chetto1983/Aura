@@ -352,7 +352,7 @@ export function ExternalStoreChat({
     isRunningRef,
     activeRunIdRef,
     runGenerationRef,
-    stopping,
+    stop: stop.state.request,
     foldAppendedStream,
     setMessages,
     onArtifact,

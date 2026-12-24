@@ -5,6 +5,7 @@ import {
   cutTurn,
   hasAnswerText,
   isAbortError,
+  toolCallIdsInOrder,
 } from './ExternalStoreChat_folds';
 import { messageInterruptedReason } from './interruptedRound';
 import { placeTurn } from './ExternalStoreChat_tree';
@@ -201,6 +202,7 @@ export function useStreamFolds(deps: StreamFoldDeps): StreamFolds {
       const last = history.at(-1);
       const ended =
         last?.role === 'assistant' &&
+        toolCallIdsInOrder([last]).length === 0 &&
         (hasAnswerText(last) || messageInterruptedReason(last) !== undefined);
       const said = ended || unanswered === undefined ? [] : [assistantErrorMessage(unanswered)];
       setMessages((prev) => [...withHistory(prev, history), ...said]);

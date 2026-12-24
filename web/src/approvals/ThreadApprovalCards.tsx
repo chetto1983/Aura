@@ -83,7 +83,9 @@ export function ThreadApprovalCards({
     setStopSeen(stop);
     // What was said of an answer before the Stop is not true any more, or not known to be.
     if (stop === 'asking') setAnnouncement(({ id }) => ({ id, text: '' }));
-    if (stop === 'stopped' && stopSeen === 'asking') {
+    // Not while a line cannot say whether it was carried out: this would answer for it.
+    const known = !group.lines.some(({ state }) => state === 'unsettled');
+    if (stop === 'stopped' && stopSeen === 'asking' && known) {
       const text = t('approval.card.cancelled');
       setAnnouncement((last) => ({ id: last.id + 1, text }));
     }

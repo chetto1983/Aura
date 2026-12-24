@@ -7,6 +7,7 @@ import {
   fetchConversation,
   type Conversation,
 } from '../conversations/useConversations';
+import type { StopRequest } from '../approvals/approvalState';
 import { fetchOpenElicitations } from '../questions/elicitationApi';
 import { attachRun } from './sseResume';
 import type { SteerNotice, TurnUsage } from './sseAdapter';
@@ -38,8 +39,8 @@ export interface LiveRunAttachArgs {
   readonly isRunningRef: { readonly current: boolean };
   readonly activeRunIdRef: { current: string | null };
   readonly runGenerationRef?: { readonly current: number };
-  /** The thread is being stopped: its run is on its way out, and only shown again if Stop fails. */
-  readonly stopping?: boolean;
+  /** The thread's Stop: its run is on its way out, and only shown again if Stop fails. */
+  readonly stop?: StopRequest;
   readonly foldAppendedStream: AppendedStreamFold;
   readonly setMessages: Dispatch<SetStateAction<ThreadMessageLike[]>>;
   readonly onArtifact?: ((assetId: string | undefined) => void) | undefined;
@@ -104,7 +105,7 @@ export function useLiveRunAttach({
   isRunningRef,
   activeRunIdRef,
   runGenerationRef,
-  stopping = false,
+  stop = 'none',
   foldAppendedStream,
   setMessages,
   onArtifact,
@@ -116,6 +117,7 @@ export function useLiveRunAttach({
   const queryClient = useQueryClient();
   /** One reload-attach attempt per (thread, run): a 404/410 must not re-loop. */
   const attachedRunsRef = useRef<Set<string>>(new Set());
+  const stoppingRunRef = useRef<string | null>(null);
 
   const attachLiveRun = useCallback(
     async (runId: string) => {
@@ -199,10 +201,15 @@ export function useLiveRunAttach({
     if (threadId.length === 0 || liveRunId === undefined || liveRunId.length === 0) return;
     if (historyReadiness.threadId !== threadId || historyReadiness.status !== 'ready') return;
     const key = `${threadId}:${liveRunId}`;
-    if (stopping) {
-      attachedRunsRef.current.delete(key);
+    if (stop === 'asking') {
+      stoppingRunRef.current = key;
       return;
     }
+    if (stoppingRunRef.current === key) {
+      if (stop === 'failed') attachedRunsRef.current.delete(key);
+      else attachedRunsRef.current.add(key);
+    }
+    stoppingRunRef.current = null;
     if (isRunningRef.current) return;
     if (attachedRunsRef.current.has(key)) return;
     attachedRunsRef.current.add(key);
@@ -212,7 +219,7 @@ export function useLiveRunAttach({
         return attachLiveRun(liveRunId);
       })
       .catch(() => undefined);
-  }, [threadId, liveRunId, historyReadiness, isRunningRef, stopping, attachLiveRun]);
+  }, [threadId, liveRunId, historyReadiness, isRunningRef, stop, attachLiveRun]);
 }
 
 /**

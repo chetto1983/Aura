@@ -59,7 +59,7 @@ interface Script {
   /** c-1 has a live run: until a Stop, or whatever the Stops get. */
   readonly live?: boolean | 'always';
   /** The server's verdict on every answer, instead of the one the open approvals make. */
-  readonly outcome?: string;
+  readonly outcome?: string | ((answers: number) => string);
   /** The approvals cannot be read again after an answer. */
   readonly unlisted?: boolean;
   /** The thread's history from the first run on. */
@@ -86,7 +86,10 @@ export function serve({
       await reply?.();
       posted.push('replied');
       const directive = await base(input, init);
-      return outcome === undefined ? directive : jsonResponse({ outcome, remaining: 0 });
+      if (outcome === undefined) return directive;
+      const answers = posted.filter((url) => url === 'replied').length;
+      const said = typeof outcome === 'string' ? outcome : outcome(answers);
+      return jsonResponse({ outcome: said, remaining: said === 'pending' ? 1 : 0 });
     }
     if (input.endsWith('/stop')) {
       stopRequests.push(init ?? {});

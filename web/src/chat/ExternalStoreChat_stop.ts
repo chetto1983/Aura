@@ -23,18 +23,17 @@ interface ThreadStop {
   /** An approved call waits for another card to be answered. */
   readonly held: boolean;
   readonly request: StopRequest;
+  /** Counts the runs started from an answer: one can be over before a render sees it. */
+  readonly runs: number;
 }
 
-const QUIET: ThreadStop = { going: 0, held: false, request: 'none' };
+const QUIET: ThreadStop = { going: 0, held: false, request: 'none', runs: 0 };
 const NO_THREADS: Readonly<Record<string, ThreadStop>> = {};
 
-/** An answer given here, until the thread is done with it. */
-interface Answer {
+interface Reply {
   readonly threadId: string;
-  readonly token: string;
   readonly given: Promise<void>;
   readonly settle: () => void;
-  replied: boolean;
 }
 
 /** The thread's cards, told what Stop makes of what was approved in them. */
@@ -89,7 +88,7 @@ export function useStop({
   // By thread: a Stop finishes on the thread it was pressed on, also when another one is open.
   const threads = useRef(NO_THREADS);
   const [shown, setShown] = useState(NO_THREADS);
-  const given = useRef(new Map<string, Answer>());
+  const replies = useRef(new Map<string, Reply>());
   /** Threads whose answers, given before the Stop, start no run. */
   const stopped = useRef(new Set<string>());
 
@@ -105,14 +104,13 @@ export function useStop({
   );
 
   const awaited = useCallback(
-    (id: string) =>
-      [...given.current.values()].filter((answer) => answer.threadId === id && !answer.replied),
+    (id: string) => [...replies.current.values()].filter((reply) => reply.threadId === id),
     [],
   );
   const everyReply = useCallback(
     async (id: string) => {
       for (let left = awaited(id); left.length > 0; left = awaited(id)) {
-        await Promise.all(left.map((answer) => answer.given));
+        await Promise.all(left.map((reply) => reply.given));
       }
     },
     [awaited],
@@ -190,12 +188,7 @@ export function useStop({
       if (fromMessage && runId !== null) void cancel(threadId, runId);
       const goesOn = run === null ? held || asked === 'failed' : !fromMessage;
       if (!goesOn && going === 0) return;
-      if (run === null) {
-        const answers = [...given.current.values()].filter(
-          (answer) => answer.threadId === threadId,
-        );
-        cards.stopping(new Set(answers.map((answer) => answer.token)));
-      }
+      cards.stopping(threadId, run !== null);
       void ask(threadId, cards);
     },
     [abortRef, activeRunIdRef, ask, cancel, goesOnRef, setMessages, stateOf, threadId],
@@ -203,29 +196,25 @@ export function useStop({
 
   const goOn = useCallback(
     async (id: string) => {
-      if (!stopped.current.has(id)) await foldResumeRun(id);
+      if (stopped.current.has(id)) return;
+      change(id, { runs: stateOf(id).runs + 1 });
+      await foldResumeRun(id);
     },
-    [foldResumeRun],
+    [change, foldResumeRun, stateOf],
   );
 
   const follow = useCallback(
     (answers: Omit<ThreadLifecycle, 'isStopping'>): ThreadLifecycle => {
       const replied = (attemptId: string) => {
-        const answer = given.current.get(attemptId);
-        if (answer === undefined) return;
-        answer.replied = true;
-        answer.settle();
+        replies.current.get(attemptId)?.settle();
+        replies.current.delete(attemptId);
       };
       /** Runs what the thread makes of the reply, which lasts as long as the run it starts. */
-      const over = async (
-        { approval, action, attemptId }: ApprovalResolution,
-        done: () => unknown,
-      ) => {
+      const over = async ({ approval, action }: ApprovalResolution, done: () => unknown) => {
         const id = approval.conversation_id;
         try {
           await done();
         } finally {
-          given.current.delete(attemptId);
           if (action !== 'cancel') change(id, { going: stateOf(id).going - 1 });
         }
       };
@@ -237,16 +226,10 @@ export function useStop({
             // An answer given after a Stop goes on as usual.
             if (awaited(id).length === 0) stopped.current.delete(id);
             let settle: () => void = () => undefined;
-            const reply = new Promise<void>((resolve) => {
+            const given = new Promise<void>((resolve) => {
               settle = resolve;
             });
-            given.current.set(attempt.attemptId, {
-              threadId: id,
-              token: attempt.approval.token,
-              given: reply,
-              settle,
-              replied: false,
-            });
+            replies.current.set(attempt.attemptId, { threadId: id, given, settle });
             const { going, request: asked } = stateOf(id);
             change(id, { going: going + 1, request: asked === 'asking' ? asked : 'none' });
           }

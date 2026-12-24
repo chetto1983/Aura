@@ -25,7 +25,7 @@ export interface ThreadAnswersArgs {
   readonly history: ThreadHistory;
   readonly elicitations: readonly ElicitationItem[];
   readonly composerInput: HTMLTextAreaElement | null;
-  readonly stop: Pick<Stop, 'goOn' | 'follow'>;
+  readonly stop: Pick<Stop, 'state' | 'goOn' | 'follow'>;
 }
 
 export function useThreadAnswers({
@@ -36,7 +36,7 @@ export function useThreadAnswers({
   history: { historyReadiness, afterAnswer },
   elicitations,
   composerInput,
-  stop: { goOn, follow },
+  stop: { state, goOn, follow },
 }: ThreadAnswersArgs) {
   const focusRef = useRef<(next: Approval | undefined) => void>(() => undefined);
   const dispatchFocus = useCallback((next: Approval | undefined) => {
@@ -54,6 +54,7 @@ export function useThreadAnswers({
   const approvalGroup = useApprovalGroup(
     historySettled ? threadApprovals.approvals : NO_APPROVALS,
     toolCallIdsInOrder(messages),
+    state.runs,
   );
   const answers = follow({
     onResolutionStarted: threadApprovals.onResolutionStarted,

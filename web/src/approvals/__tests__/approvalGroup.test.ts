@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import {
   approvalGroup,
+  lineOutcome,
   NO_GROUP,
   useApprovalGroup,
   type ApprovalGroup,
@@ -30,7 +31,7 @@ const listed = (
 ): GroupEvent => ({ type: 'listed', approvals, callIds });
 const decided = (
   token: string,
-  state: 'approved' | 'declined' = 'declined',
+  state: 'approved' | 'begun' | 'declined' = 'declined',
   held = false,
 ): GroupEvent => ({
   type: 'decided',
@@ -261,11 +262,70 @@ describe('approvalGroup', () => {
     const over = stop(held);
     expect(lines(over)).toEqual(['a cancelled', 'b waiting', 'c waiting']);
     expect(over).toMatchObject({ held: false, open: 'b' });
-    expect(stop(held, 'x')).toBe(held);
-    expect(stop(held, 'conv', false)).toBe(held);
-    // What was approved and let go on is no longer held.
-    const gone = after(listed([a, b]), decided('a', 'approved', false));
-    expect(stop(gone)).toBe(gone);
+    expect(lines(stop(held, 'x'))).toEqual(lines(held));
+    expect(stop(held, 'conv', false)).toMatchObject({ held: true, lines: held.lines });
+  });
+
+  describe('what Stop makes of an approved line', () => {
+    const stopping = (running = false): GroupEvent => ({
+      type: 'stopping',
+      conversationId: 'conv',
+      running,
+    });
+    const over = (taken: boolean): GroupEvent => ({
+      type: 'stopped',
+      conversationId: 'conv',
+      taken,
+    });
+    const said = (group: ApprovalGroup) => group.lines.map((line) => lineOutcome(group, line));
+    const BEGUN: GroupEvent = { type: 'begun' };
+
+    it.each(['approved', 'declined'] as const)(
+      'one held until the last was %s has not begun: cancelled',
+      (last) => {
+        const group = after(
+          listed([a, b, c]),
+          decided('a', 'approved', true),
+          stopping(),
+          decided('b', last),
+        );
+        expect(said(group)).toEqual([
+          'stopping',
+          last === 'approved' ? 'stopping' : last,
+          undefined,
+        ]);
+        expect(lines(approvalGroup(group, over(true)))[0]).toBe('a cancelled');
+        // Refused, and nobody knows: a later Stop does not make it cancelled.
+        const refused = approvalGroup(group, over(false));
+        expect(lines(refused)[0]).toBe('a unsettled');
+        expect(lines([stopping(), over(true)].reduce(approvalGroup, refused))[0]).toBe(
+          'a unsettled',
+        );
+      },
+    );
+
+    it('one given to a run that is on: unknown', () => {
+      const group = after(listed([a, b]), decided('a', 'approved'), BEGUN, stopping(true));
+      expect(said(group)).toEqual(['stopping', undefined]);
+      expect(lines(approvalGroup(group, over(true)))).toEqual(['a unsettled', 'b waiting']);
+    });
+
+    it('one that an earlier run took is not held with a later one', () => {
+      const group = after(
+        listed([a, b, c]),
+        decided('a', 'approved'),
+        BEGUN,
+        decided('b', 'approved', true),
+      );
+      expect(said(group)).toEqual(['answered', 'held', undefined]);
+      const next = [stopping(), over(true)].reduce(approvalGroup, group);
+      expect(lines(next)).toEqual(['a begun', 'b cancelled', 'c waiting']);
+    });
+
+    it('one that a worker has: unknown, not cancelled', () => {
+      const group = after(listed([a, b]), stopping(), decided('a', 'begun'), over(true));
+      expect(lines(group)).toEqual(['a unsettled', 'b waiting']);
+    });
   });
 });
 

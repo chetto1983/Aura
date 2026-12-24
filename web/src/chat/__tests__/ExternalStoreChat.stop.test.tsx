@@ -288,6 +288,16 @@ describe('Stop on the run that goes on from the answer', () => {
   });
 });
 
+it('a live run that was stopped is not attached again while the server still lists it', async () => {
+  const { posted } = serve({ rows: [], live: 'always' });
+  renderChat(<ExternalStoreChat threadId="c-1" />);
+  fireEvent.click(await stopButton());
+  expect(await screen.findByText(STOPPED)).toBeInTheDocument();
+  await settle(200);
+  expect(posted).toEqual([STOP]);
+  expect(screen.queryByRole('button', { name: stopName() })).toBeNull();
+});
+
 describe('Stop that does not go through', () => {
   it('shows an attached run again, with Stop', async () => {
     serve({ rows: [], live: 'always', stops: [refused(404)] });

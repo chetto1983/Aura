@@ -9,6 +9,7 @@ import { sseBody } from './chatTestHarness';
 import {
   asked,
   deferred,
+  openRun,
   press,
   refused,
   serve,
@@ -151,6 +152,101 @@ describe('a message that Stop has held', () => {
   });
 });
 
+// A worker's card keeps the shared card on screen after the turn's own two are decided.
+describe('a message approved while another card waited', () => {
+  const second = here('m-2', 'Listino');
+  const lastOfTwo = (answers: number) => (answers === 1 ? 'pending' : 'continue');
+  const cards = () => within(screen.getByTestId('thread-approvals'));
+  /** On the lines: the region for a screen reader is a paragraph. */
+  const reading = (word: string) => cards().queryAllByText(word, { selector: 'span' });
+  const both = async (script: Parameters<typeof serve>[0], answerSecond: string, of = 3) => {
+    const last = deferred<undefined>();
+    const later = deferred<undefined>();
+    let answers = 0;
+    const served = await open({
+      rows: [offer, second, worker],
+      outcome: lastOfTwo,
+      reply: () => {
+        answers += 1;
+        if (answers === 1) return Promise.resolve();
+        return answers === 2 ? last.promise : later.promise;
+      },
+      ...script,
+    });
+    await press('button', 'Invia');
+    await screen.findByText(`1 di ${String(of)}`);
+    await press('button', answerSecond);
+    return { ...served, last, later };
+  };
+
+  it('is cancelled when the other is declined and Stop comes before that reply', async () => {
+    const { last, words, posted } = await both({}, 'Non inviare');
+    fireEvent.click(await stopButton());
+    last.settle(undefined);
+    await screen.findByText(STOPPED);
+    expect(await cards().findByText('Annullata')).toBeInTheDocument();
+    expect(cards().getByText('Non inviata')).toBeInTheDocument();
+    await settle();
+    words.end();
+    expect(words.all()).not.toContain('Inviata');
+    expect(posted).not.toContain('/agent/run');
+  });
+
+  it('is cancelled with the other when Stop comes after the replies and before the run', async () => {
+    const { last, posted } = await both({}, 'Invia');
+    const list = deferred<undefined>();
+    const server = fetch;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      if (input === '/api/approvals') await list.promise;
+      return server(input, init);
+    });
+    last.settle(undefined);
+    await screen.findByText('2 di 3');
+    fireEvent.click(await stopButton());
+    await waitFor(() => {
+      expect(reading('Annullata')).toHaveLength(2);
+    });
+    expect(cards().queryByText('Inviata')).toBeNull();
+    list.settle(undefined);
+    await settle();
+    expect(posted).not.toContain('/agent/run');
+  });
+
+  it('is only approved when Stop comes with their run on: it may have left', async () => {
+    const { last, posted } = await both({ run: openRun }, 'Invia');
+    last.settle(undefined);
+    await waitFor(() => {
+      expect(posted).toContain('/agent/run');
+      expect(reading('Inviata')).toHaveLength(2);
+    });
+    fireEvent.click(await stopButton());
+    await screen.findByText(STOPPED);
+    expect(reading('Approvata')).toHaveLength(2);
+    expect(cards().queryByText(/^(Inviata|Annullata)$/)).toBeNull();
+  });
+
+  it('stays sent when a later message is stopped', async () => {
+    const third = here('m-3', 'Fattura');
+    const { last, later, posted } = await both(
+      { rows: [offer, second, third, worker] },
+      'Invia',
+      4,
+    );
+    last.settle(undefined);
+    await waitFor(() => {
+      expect(posted).toContain('/agent/run');
+    });
+    await settle();
+    expect(reading('Inviata')).toHaveLength(2);
+    await press('button', 'Invia');
+    fireEvent.click(await stopButton());
+    later.settle(undefined);
+    await screen.findByText(STOPPED);
+    expect(reading('Annullata')).toHaveLength(1);
+    expect(reading('Inviata')).toHaveLength(2);
+  });
+});
+
 describe('a message whose Stop the server refused', () => {
   it('reads approved: neither sent nor cancelled, and not either after another Stop', async () => {
     const { reply, words, stopRequests } = await open({
@@ -175,6 +271,7 @@ describe('a message whose Stop the server refused', () => {
     words.end();
     expect(cards.getByText('Approvata')).toBeInTheDocument();
     expect(words.all()).not.toContain('Inviata');
+    expect(words.all()).not.toContain('Esecuzione annullata.');
   });
 });
 
@@ -231,8 +328,16 @@ describe('a run that goes on from an answer and is cut', () => {
     expect(document.body.textContent).not.toMatch(RESEND);
   });
 
+  // Aura often says what she is about to do in the turn that waits: that is no answer yet.
+  const waiting = {
+    id: 'msg-2',
+    role: 'assistant',
+    content: 'Preparo la mail.',
+    toolCalls: [{ id: 'm-1', type: 'function', function: { name: 'mail__send_message' } }],
+  };
   it.each([
     ['read', () => historyResponse([asked])],
+    ['read, with words before the call', () => historyResponse([asked, waiting])],
     ['not read', refused(500)],
   ])('before any call, the history %s: still offers to try again', async (_name, after) => {
     await cut({ run: cutAfter([]), after });
