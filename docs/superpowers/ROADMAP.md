@@ -89,23 +89,28 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    in the settings' rows; the settings' icons for the whole cockpit; the small faults of every page. Four
    small plans. The first, [strumenti-1](plans/2026-12-24-strumenti-1.md), goes before settings-redesign-2b;
    the other three have no plan yet. Approved by the operator on 2026-12-24, drawing and text.
-5. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
+5. **The end of a spoken turn.** The voice mode does not close when the operator has
+   finished. It waits for 1.1 s under a fixed level (`web/src/chat/voice/silenceGate.ts`), so a noisy room
+   holds it for 30 s and a soft voice is never heard. To spec, after Strumenti: a level that follows the
+   room, a longer wait when the sentence is not finished, and a microphone that closes when nobody speaks.
+   First the levels are measured on their phone. Asked by the operator on 2026-12-24.
+6. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
    into. Small. Done together with 4.
-6. **A proactive Feed** (item 13), in this order: the silent run, the check before the model, the Feed
+7. **A proactive Feed** (item 13), in this order: the silent run, the check before the model, the Feed
    surface, the follow-up review. To spec. Two requirements from the Muse study of 2026-12-23: every
    item says why it was sent, and one free-text instruction box steers the Feed instead of settings.
-7. **Goals, offers and one library** (item 14). To spec with item 13.
-8. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are. To spec. It retires the
+8. **Goals, offers and one library** (item 14). To spec with item 13.
+9. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are. To spec. It retires the
    Relaticle image, its patch and the per-recipe CRM risk code. Its run on the lab VM covers what the
    closed CRM plans never ran there: the requirements' §14 scenarios with a real model, and a deal
    dragged on a real phone.
-9. **Tests that bring `internal/webauth` to the 85% floor.** The coverage gate measured 342 of 494
+10. **Tests that bring `internal/webauth` to the 85% floor.** The coverage gate measured 342 of 494
     statements (69.23%) on 2026-12-23, so at least 78 more are needed. 123 of the 152 missing are the
     sign-in of outside MCP clients: `mcp_oauth_handlers.go` (88) and `mcp_oauth_server.go` (35). Then the
     package moves from `baseline` to `target` in `scripts/coverage_package_policy.json`. Asked by the
     operator on 2026-12-23.
 
-Items 3 to 5 come from the Muse study of 2026-12-23. The operator set the order the same day.
+Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
 ## Owed by closed plans
 
