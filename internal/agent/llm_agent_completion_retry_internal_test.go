@@ -341,6 +341,34 @@ func TestRetryableStreamOpenError_TLSRecordCorruption(t *testing.T) {
 	}
 }
 
+// The texts are net/http's own (Go 1.27.5, net/http/internal/http2/transport.go and errors.go),
+// which exports none of their types. internal/llm/anthropic meets a lost connection and an
+// aborted answer over real ones.
+func TestRetryableStreamOpenError_HTTP2(t *testing.T) {
+	for text, retryable := range map[string]bool{
+		"http2: client connection lost":                                                                          true,
+		"http2: client connection force closed via ClientConn.Close":                                             true,
+		"http2: client conn could not be established":                                                            true,
+		`http2: server sent GOAWAY and closed the connection; LastStreamID=3, ErrCode=NO_ERROR, debug=""`:        true,
+		"stream error: stream ID 5; INTERNAL_ERROR; received from peer":                                          true,
+		"stream error: stream ID 5; REFUSED_STREAM; received from peer":                                          true,
+		"net/http: HTTP/1.x transport connection broken: write tcp 127.0.0.1:1->127.0.0.1:2: write: broken pipe": true,
+		"stream error: stream ID 5; PROTOCOL_ERROR; received from peer":                                          false,
+		"stream error: stream ID 5; INTERNAL_ERROR":                                                              false,
+		"http2: Transport received GOAWAY from server ErrCode:ENHANCE_YOUR_CALM":                                 false,
+	} {
+		bare := errors.New(text)
+		for _, err := range []error{bare, &url.Error{Op: "Post", URL: "https://api.anthropic.com/v1/messages", Err: bare}} {
+			if got := retryableStreamOpenError(err); got != retryable {
+				t.Errorf("retryable = %v, want %v (%v)", got, retryable, err)
+			}
+		}
+	}
+	if retryableStreamOpenError(errors.Join(errors.New("http2: client connection lost"), context.DeadlineExceeded)) {
+		t.Error("a connection lost at the deadline is still a deadline")
+	}
+}
+
 // opaqueWrapErr wraps a sentinel via Unwrap while presenting a message that
 // contains none of the substring markers — so only errors.Is can classify it.
 type opaqueWrapErr struct {

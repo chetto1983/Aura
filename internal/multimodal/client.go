@@ -32,10 +32,10 @@ const defaultTimeoutSec = 30
 // ctx deadline.
 const connectTimeoutSec = 10
 
-// HTTPClient builds the shared HTTP client for the media sidecars. It mirrors
-// internal/llm/openai_compat.New: a connect timeout on the dialer, NO
-// http.Client.Timeout (the deadline rides the request ctx), and DisableKeepAlives
-// so a pooled conn never lingers past the request and trips the package goleak.
+// HTTPClient builds the shared HTTP client for the media sidecars: a connect timeout
+// on the dialer, NO http.Client.Timeout (the deadline rides the request ctx), and
+// DisableKeepAlives so a pooled conn never lingers past the request and trips the
+// package goleak.
 func HTTPClient() *http.Client {
 	return &http.Client{
 		Transport: &http.Transport{

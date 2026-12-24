@@ -3,7 +3,6 @@ package openai_compat
 import (
 	"context"
 	"errors"
-	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -34,14 +33,7 @@ var _ llm.Client = (*Client)(nil)
 
 // New constructs an OpenAI-compatible client with provider retries disabled.
 func New(cfg llm.Config) *Client {
-	httpClient := &http.Client{
-		Transport: &http.Transport{
-			DialContext: (&net.Dialer{
-				Timeout: time.Duration(cfg.ConnectTimeoutSec) * time.Second,
-			}).DialContext,
-			DisableKeepAlives: true,
-		},
-	}
+	httpClient := &http.Client{Transport: newModelTransport(cfg.ConnectTimeoutSec)}
 	opts := []option.RequestOption{
 		option.WithBaseURL(cfg.BaseURL),
 		option.WithHTTPClient(httpClient),

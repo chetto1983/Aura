@@ -40,9 +40,9 @@ type keyLoader interface {
 type llmClientFactory func(cfg llm.Config) llm.Client
 
 // IdentityLLMResolver builds a per-identity llm.RuntimeSnapshot from that identity's
-// stored OpenRouter key (seam A). It caches one client per identity — openai_compat's
-// client.go:43 already sets DisableKeepAlives, so N cached clients cost N transports,
-// not N connection pools.
+// stored OpenRouter key (seam A). It caches one client per identity, and each client keeps
+// its own connections open. A client dropped by Invalidate or by a route switch needs no
+// closing: its transport closes a connection 90 s after its last call.
 type IdentityLLMResolver struct {
 	loader keyLoader
 	// runtime is the live route: every identity-scoped client is built on its config with

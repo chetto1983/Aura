@@ -376,13 +376,13 @@ func TestRequestLogLineCarriesNoContentOrKey(t *testing.T) {
 	}
 }
 
-func TestNewRefusesRedirectsAndKeepAlives(t *testing.T) {
+func TestNewRefusesRedirectsAndKeepsItsConnection(t *testing.T) {
 	hc := New(testConfig(), staticKey(houseKey)).httpClient
 	if err := hc.CheckRedirect(nil, nil); !errors.Is(err, http.ErrUseLastResponse) {
 		t.Fatalf("redirect policy %v", err)
 	}
-	if !hc.Transport.(*http.Transport).DisableKeepAlives {
-		t.Fatal("keep-alives on")
+	if hc.Transport.(*http.Transport).DisableKeepAlives {
+		t.Fatal("keep-alives off")
 	}
 }
 

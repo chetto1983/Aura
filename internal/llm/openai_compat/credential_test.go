@@ -11,14 +11,11 @@ import (
 
 const testSecret = "sk-test-credential-0123456789abcdef"
 
-func TestCredentialHTTPClientRefusesRedirectsAndKeepAlives(t *testing.T) {
+func TestCredentialHTTPClientRefusesRedirects(t *testing.T) {
 	t.Parallel()
 	hc := NewCredentialHTTPClient(5)
 	if err := hc.CheckRedirect(nil, nil); !errors.Is(err, http.ErrUseLastResponse) {
 		t.Fatalf("redirect policy %v", err)
-	}
-	if !hc.Transport.(*http.Transport).DisableKeepAlives {
-		t.Fatal("keep-alives on")
 	}
 }
 

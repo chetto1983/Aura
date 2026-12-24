@@ -2,24 +2,19 @@ package openai_compat
 
 import (
 	"errors"
-	"net"
 	"net/http"
 	"strings"
-	"time"
 )
 
 // Redacted replaces a credential in every string a provider error carries.
 const Redacted = "[redacted]"
 
-// NewCredentialHTTPClient is the transport of a route that sends a credential Aura holds
-// for the account (the Claude house key, the ChatGPT access token): it bounds the connect
-// and refuses redirects, so the credential is only ever sent to the endpoint it was meant for.
+// NewCredentialHTTPClient is the client of a route that sends a credential Aura holds for the
+// account (the Claude house key, the ChatGPT access token): the model transport, refusing
+// redirects, so the credential is only ever sent to the endpoint it was meant for.
 func NewCredentialHTTPClient(connectTimeoutSec int) *http.Client {
 	return &http.Client{
-		Transport: &http.Transport{
-			DialContext:       (&net.Dialer{Timeout: time.Duration(connectTimeoutSec) * time.Second}).DialContext,
-			DisableKeepAlives: true,
-		},
+		Transport:     newModelTransport(connectTimeoutSec),
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 }

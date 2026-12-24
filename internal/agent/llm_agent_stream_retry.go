@@ -199,6 +199,17 @@ func retryableNetworkText(s string) bool {
 		"connection timed out",
 		"server closed idle connection",
 		"unexpected eof",
+		// The peer closed a kept connection while a prompt was being sent.
+		"broken pipe",
+		"use of closed network connection",
+		// net/http exports no type for its HTTP/2 errors. These end a connection or a stream
+		// that was lost; it retries "client conn not usable" and a graceful GOAWAY itself.
+		"http2: client connection lost",
+		"http2: client connection force closed",
+		"http2: client conn could not be established",
+		"http2: server sent goaway and closed the connection",
+		"; internal_error; received from peer",
+		"; refused_stream; received from peer",
 	} {
 		if strings.Contains(s, marker) {
 			return true

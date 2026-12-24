@@ -34,7 +34,9 @@ func OpenRouterID(model string) string {
 // FetchModels lists the account's active models in the API's order (newest first), with
 // the window, output cap and reasoning levels each declares, reading every page.
 func FetchModels(ctx context.Context, key KeySource) ([]llm.ModelCatalogEntry, error) {
-	return fetchModels(ctx, key, openai_compat.NewCredentialHTTPClient(catalogConnectTimeoutSec), llm.AnthropicBaseURL)
+	hc := openai_compat.NewCredentialHTTPClient(catalogConnectTimeoutSec)
+	defer hc.CloseIdleConnections()
+	return fetchModels(ctx, key, hc, llm.AnthropicBaseURL)
 }
 
 func fetchModels(ctx context.Context, source KeySource, hc *http.Client, baseURL string) ([]llm.ModelCatalogEntry, error) {
