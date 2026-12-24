@@ -43,6 +43,18 @@ select {
   color: var(--color-text);
 }
 
+/* `min-h-11`, `h-11`, `size-11`: the smallest thing a finger hits is 44 real pixels, and the root
+   is 15.5px. A mouse keeps the 42.6px the desktop was drawn with. */
+@theme {
+  --spacing-11: 2.75rem;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --spacing-11: max(2.75rem, 44px);
+  }
+}
+
 ::-webkit-scrollbar {
   width: 0.75rem;
   height: 0.75rem;

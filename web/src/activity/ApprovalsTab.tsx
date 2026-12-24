@@ -192,7 +192,7 @@ export function GrantsSection({ timeZone }: { readonly timeZone: string | undefi
   );
 }
 
-/** The cards decided today and yesterday; `label` heads them where runs have the same days. */
+/** The cards decided today, and yesterday's folded; `label` heads them where runs have the same days. */
 export function DecidedDays({
   data,
   label,
@@ -228,6 +228,7 @@ export function DecidedDays({
         heading={heading(t('activity.yesterday'))}
         rows={data.days[1]?.approvals ?? []}
         omitted={data.days[1]?.approvalsOmitted ?? 0}
+        folded
         renderRow={renderRow}
       />
     </>

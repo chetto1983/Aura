@@ -10,6 +10,7 @@ export default function HtmlArtifactViewerStub({
   assetId,
   onClose,
   closeLabel,
+  versions,
   headerExtra,
   annotate,
   frameRef,
@@ -18,6 +19,7 @@ export default function HtmlArtifactViewerStub({
   readonly assetId: string;
   readonly onClose?: () => void;
   readonly closeLabel?: string;
+  readonly versions?: ReactNode;
   readonly headerExtra?: ReactNode;
   readonly annotate?: boolean;
   readonly frameRef?: RefObject<HTMLIFrameElement | null>;
@@ -33,6 +35,7 @@ export default function HtmlArtifactViewerStub({
       >
         close-viewer
       </button>
+      {versions}
       {headerExtra}
       <iframe title="artifact frame" data-annotate={String(annotate)} ref={frameRef} />
       {footer}

@@ -242,13 +242,15 @@ export function ArtifactPanelView({
       variant="ghost"
       size="sm"
       aria-pressed={commenting}
+      aria-label={t('artifacts.pins.comment')}
+      title={t('artifacts.pins.comment')}
       onClick={() => {
         setCommenting(!commenting);
       }}
       className={commenting ? 'bg-surface-2 text-accent-text' : ''}
     >
       <MapPin />
-      <span>{t('artifacts.pins.comment')}</span>
+      <span className="max-md:hidden">{t('artifacts.pins.comment')}</span>
     </Button>
   ) : undefined;
 
@@ -260,13 +262,15 @@ export function ArtifactPanelView({
           {...artifact}
           expanded
           onClose={onClose}
-          headerExtra={
-            <>
-              {stepper}
-              {offer}
-              {comment}
-            </>
+          versions={
+            stepper === undefined && offer === undefined ? undefined : (
+              <>
+                {stepper}
+                {offer}
+              </>
+            )
           }
+          headerExtra={comment}
           closeLabel={t(
             from === 'list' ? 'artifacts.workspace.backToList' : 'artifacts.workspace.closePanel',
           )}

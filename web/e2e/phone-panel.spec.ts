@@ -303,6 +303,15 @@ test.describe('Aura’s panel on a phone', () => {
     await expect(page.getByRole('dialog')).toHaveCount(1);
     await expect.poll(async () => (await boxOf(one)).width).toBe(PHONE.width);
     expect((await boxOf(one)).height).toBe(PHONE.height);
+    // Its buttons are icons with names, and the file's name has the room.
+    const name = one.getByText('kpi.html', { exact: true });
+    expect((await boxOf(name)).width, 'of the name').toBeGreaterThan(100);
+    for (const label of ['Comment', 'Show code']) {
+      expect((await boxOf(one.getByRole('button', { name: label }))).height).toBeGreaterThanOrEqual(
+        44,
+      );
+      await expect(one.getByText(label, { exact: true })).toBeHidden();
+    }
 
     await page.keyboard.press('Escape');
     await expect(list.getByTestId('sheet-handle')).toBeVisible();

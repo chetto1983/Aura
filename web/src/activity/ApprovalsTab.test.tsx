@@ -142,6 +142,22 @@ describe('ApprovalsTab', () => {
     ).toBeInTheDocument();
   });
 
+  it('folds yesterday under its count, and leaves today open', async () => {
+    const yesterday = { ...APPROVAL, id: 'old', conversationId: 'conv-8' };
+    const days = snapshot({}, { approvals: [APPROVAL] }).days.map((day, i) =>
+      i === 0 ? day : { ...day, approvals: [yesterday], approvalsOmitted: 4 },
+    );
+    serve(snapshot({ days }));
+    renderPanel();
+    await openApprovals();
+    const folded = (await screen.findByRole('heading', { name: 'Ieri · 5' })).closest('details');
+    expect(folded?.open).toBe(false);
+    expect(folded?.querySelector('a')?.getAttribute('href')).toBe('/c/conv-8');
+    const open = screen.getByRole('heading', { name: 'Oggi' });
+    expect(open.closest('details')).toBeNull();
+    expect(open.parentElement?.querySelector('a')?.getAttribute('href')).toBe('/c/conv-9');
+  });
+
   it('says Niente for a day with no decided card', async () => {
     serve(snapshot());
     renderPanel();

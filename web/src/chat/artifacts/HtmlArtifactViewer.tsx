@@ -13,7 +13,9 @@ interface Props extends RendererProps {
   readonly expanded?: boolean;
   readonly onExpand?: () => void;
   readonly onClose?: () => void;
-  /** Rendered after the file name when expanded: the panel's version stepper. */
+  /** Rendered after the file name when expanded. On a phone the versions have a row of their own:
+   *  beside the buttons they left the name no room. */
+  readonly versions?: ReactNode;
   readonly headerExtra?: ReactNode;
   /** The close control's name; the dialog fallback keeps "Back to conversation". */
   readonly closeLabel?: string;
@@ -41,6 +43,7 @@ export default function HtmlArtifactViewer({
   expanded = false,
   onExpand,
   onClose,
+  versions,
   headerExtra,
   closeLabel,
   annotate = false,
@@ -56,7 +59,7 @@ export default function HtmlArtifactViewer({
       aria-label={t('artifacts.workspace.label', { name: fileName })}
       className={`flex min-h-0 min-w-0 flex-col overflow-hidden bg-surface ${expanded ? 'h-full' : 'h-[480px] max-h-[70dvh] rounded-[22px] border border-border'}`}
     >
-      <header className="flex min-h-12 shrink-0 items-center gap-1 px-2 text-text">
+      <header className="flex min-h-12 shrink-0 items-center gap-1 px-2 text-text max-md:flex-wrap">
         {expanded ? (
           <Button
             variant="ghost"
@@ -87,7 +90,7 @@ export default function HtmlArtifactViewer({
         >
           <Code2 />
           {expanded && (
-            <span>
+            <span className="max-md:hidden">
               {t(showCode ? 'artifacts.workspace.hideCode' : 'artifacts.workspace.showCode')}
             </span>
           )}
@@ -97,6 +100,11 @@ export default function HtmlArtifactViewer({
             <span className="min-w-0 flex-1 truncate px-2 text-xs text-text-muted" title={fileName}>
               {fileName}
             </span>
+            {versions === undefined ? null : (
+              <span className="contents max-md:order-last max-md:flex max-md:w-full max-md:items-center max-md:justify-center max-md:gap-1">
+                {versions}
+              </span>
+            )}
             {headerExtra}
             <ArtifactCopyButton assetId={assetId} />
             <Button asChild variant="ghost" size="icon">
