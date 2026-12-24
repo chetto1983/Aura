@@ -38,6 +38,7 @@ strumenti-1, under "Daily use", starts next.
 
 | Plan | What is left |
 |---|---|
+| [nothing-typed-is-lost](plans/2026-12-24-nothing-typed-is-lost.md) | In progress, asked by the operator on 2026-12-24: unsent text and pins kept, and what the phone frame left |
 | [card-names-what-it-touches](plans/2026-12-24-card-names-what-it-touches.md) | Not started, four tasks: Trash without a card, the sender on every mail, the other deletions, Stop. First the Gofer fork is aligned with upstream |
 | [strumenti-1](plans/2026-12-24-strumenti-1.md) | Not started, four tasks: the area shared with the settings and the name, Connettori with their state, a connector's page, what Aura does alone and what it asks. Before settings-redesign-2b |
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After strumenti-1 |
