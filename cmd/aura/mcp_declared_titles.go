@@ -16,6 +16,12 @@ func (m *mountedMCPServers) keep(name string, host *mcptools.MountedServer) {
 	}
 }
 
+func (m *mountedMCPServers) forget(name string) {
+	if m != nil {
+		m.hosts.Delete(name)
+	}
+}
+
 func (m *mountedMCPServers) declaredTitle(name string) string {
 	if m == nil {
 		return ""

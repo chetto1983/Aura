@@ -8,6 +8,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/chetto1983/aura/internal/mcp"
 	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
@@ -139,35 +142,87 @@ func (a scriptedAccounts) AuthorizationState(context.Context, string) (MCPAuthor
 	return a.state, a.err
 }
 
-func TestProbeAsksForTheAccountBeforeAnyDial(t *testing.T) {
-	remote := func(env ...string) mcp.ManagedConfig {
-		return mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{
-			"linear": {Type: mcp.ServerTypeStreamableHTTP, URL: "https://x.invalid/mcp", Env: env},
-		}}
+// Only the server knows whether it wants an account, so without a grant it is dialled, by the
+// real probe.
+func TestProbeOfARemoteServer(t *testing.T) {
+	echo := sdkmcp.NewStreamableHTTPHandler(func(*http.Request) *sdkmcp.Server {
+		return sdkmcp.NewServer(&sdkmcp.Implementation{Name: "open", Version: "1"}, nil)
+	}, nil)
+	challenge := func(w http.ResponseWriter) {
+		w.Header().Set("WWW-Authenticate", `Bearer realm="x"`)
+		w.WriteHeader(http.StatusUnauthorized)
 	}
+	open := httptest.NewServer(echo)
+	locked := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { challenge(w) }))
+	keyed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Api-Key") != "k" {
+			challenge(w)
+			return
+		}
+		echo.ServeHTTP(w, r)
+	}))
+	down := httptest.NewServer(echo)
+	down.Close()
+	t.Cleanup(func() {
+		// An answering server holds the session's stream open until its connection goes.
+		for _, server := range []*httptest.Server{open, locked, keyed} {
+			server.CloseClientConnections()
+			server.Close()
+		}
+	})
+
+	noGrant := MCPAuthorization{Supported: true}
 	for name, tc := range map[string]struct {
-		doc   mcp.ManagedConfig
+		url   string
+		env   []string
 		auth  MCPAuthorization
 		err   error
 		want  string
 		dials int
 	}{
-		"unlinked":        {doc: remote(), auth: MCPAuthorization{Supported: true}, want: "sign_in"},
-		"expired":         {doc: remote(), auth: MCPAuthorization{Supported: true, Expired: true}, want: "sign_in"},
-		"linked":          {doc: remote(), auth: MCPAuthorization{Supported: true, Authorized: true}, want: "connected", dials: 1},
-		"takes none":      {doc: remote(), want: "ready", dials: 1},
-		"has its own key": {doc: remote("MCP_HEADER_X-API-Key=k"), auth: MCPAuthorization{Supported: true}, want: "ready", dials: 1},
-		"unreadable":      {doc: remote(), err: errors.New("grant store down"), want: "error"},
+		"takes no login":          {url: open.URL, auth: noGrant, want: "ready", dials: 1},
+		"keyed by a header":       {url: keyed.URL, env: []string{"MCP_HEADER_X-Api-Key=k"}, auth: noGrant, want: "ready", dials: 1},
+		"asks for authorization":  {url: locked.URL, auth: noGrant, want: "sign_in", dials: 1},
+		"tenant header, unlinked": {url: locked.URL, env: []string{"MCP_HEADER_X-Tenant=acme"}, auth: noGrant, want: "sign_in", dials: 1},
+		"down":                    {url: down.URL, auth: noGrant, want: "error", dials: 1},
+		"linked and answering":    {url: open.URL, auth: MCPAuthorization{Supported: true, Authorized: true}, want: "connected", dials: 1},
+		"linked and refused now":  {url: locked.URL, auth: MCPAuthorization{Supported: true, Authorized: true}, want: "sign_in", dials: 1},
+		"consent expired or gone": {url: open.URL, auth: MCPAuthorization{Supported: true, Expired: true}, want: "sign_in"},
+		"grant store unreadable":  {url: open.URL, err: errors.New("grant store down"), want: "error"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			board := &scriptedMCPBoard{doc: tc.doc}
+			server := mcp.ManagedServer{Type: mcp.ServerTypeStreamableHTTP, URL: tc.url, Env: tc.env}
+			board := &scriptedMCPBoard{doc: mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{"linear": server}}}
+			board.probe = func(ctx context.Context, name string, server mcp.ManagedServer) mcp.ProbeResult {
+				return mcp.ProbeServerWithOptions(ctx, name, server, mcp.RuntimeEgressPolicy(false, server), mcp.SessionOptions{})
+			}
 			s := govServer(GovernanceProviders{MCP: board})
+			s.probeTimeout = 10 * time.Second
 			s.SetMCPAuthorizations(scriptedAccounts{state: tc.auth, err: tc.err})
-			state, _, _ := lookAt(t, s, "linear")
+			state, _, errText := lookAt(t, s, "linear")
 			if state != tc.want || len(board.probed) != tc.dials {
-				t.Errorf("state %q, dials %v; want %q, %d", state, board.probed, tc.want, tc.dials)
+				t.Errorf("state %q, dials %v (%s); want %q, %d", state, board.probed, errText, tc.want, tc.dials)
+			}
+			if state == "error" && errText == "" {
+				t.Error("an error with no reason")
+			}
+			if state == "sign_in" && errText != "" {
+				t.Errorf("an account wanted is no fault, yet err = %q", errText)
 			}
 		})
+	}
+}
+
+// Aura uses nothing of a blocked server, so there is nothing to ask it.
+func TestProbeOfABlockedServerDialsNothing(t *testing.T) {
+	doc := boxDoc("recipe:gridcraft")
+	server := doc.MCPServers["sheets"]
+	server.Trust = mcp.ManagedTrust{Class: mcp.TrustBlocked}
+	doc.MCPServers["sheets"] = server
+	board := &scriptedMCPBoard{doc: doc, inBox: true, boxStates: []usersandbox.BoxState{usersandbox.BoxRunning}}
+	state, _, _ := lookAt(t, govServer(GovernanceProviders{MCP: board}), "sheets")
+	if state != "off" || len(board.probed) != 0 || board.boxAsked != 0 {
+		t.Errorf("state %q, dials %v, box asked %d; want off and nothing asked", state, board.probed, board.boxAsked)
 	}
 }
 

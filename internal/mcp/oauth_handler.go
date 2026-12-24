@@ -103,6 +103,11 @@ type OAuthOptions struct {
 	// invalidates the registration. Hermes caches its callback port for exactly this
 	// reason (_cached_redirect_port).
 	RedirectURL string
+
+	// LookOnly is for a session that only asks how a server stands: a stored grant is used,
+	// and a 401 is reported as ErrOAuthAuthorizationRequired at once. The SDK's own handler
+	// discovers the authorization server and registers a client before it asks the Fetcher.
+	LookOnly bool
 }
 
 // oauthHandlerFor builds the handler for one mount, or nil when this server takes no
@@ -155,6 +160,9 @@ func oauthHandlerFor(ctx context.Context, name string, server ManagedServer, set
 	if err != nil {
 		return nil, err
 	}
+	if o.LookOnly {
+		return lookOnlyHandler{name: name, tokens: primary}, nil
+	}
 	// A client the operator registered is an explicit statement of which client Aura is
 	// here, and the MCP spec ranks pre-registration first; nothing falls back from it.
 	if settings.Preregistered() {
@@ -165,6 +173,25 @@ func oauthHandlerFor(ctx context.Context, name string, server ManagedServer, set
 		return nil, err
 	}
 	return newRegistrationFallback(primary, fallback), nil
+}
+
+// lookOnlyHandler sends the stored grant and starts nothing.
+type lookOnlyHandler struct {
+	name   string
+	tokens auth.OAuthHandler
+}
+
+func (h lookOnlyHandler) TokenSource(ctx context.Context) (oauth2.TokenSource, error) {
+	return h.tokens.TokenSource(ctx)
+}
+
+// Authorize leaves a 403 to the connection, as the SDK's handler does.
+func (h lookOnlyHandler) Authorize(_ context.Context, _ *http.Request, response *http.Response) error {
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		return nil
+	}
+	return fmt.Errorf("%w: %s", ErrOAuthAuthorizationRequired, h.name)
 }
 
 // codeHandlerBuilder holds what every authorization-code handler of one mount shares: the

@@ -6,7 +6,7 @@ import { RouterProvider } from 'react-router/dom';
 import '../../../i18n/i18n';
 import { useAreaBar } from '../../../shell/area/areaShell';
 import { servePhone } from '../../../test/settingsServer';
-import type { McpProbeResult, McpServerRow } from '../../mcpApi';
+import type { McpEnvChip, McpProbeResult, McpServerRow } from '../../mcpApi';
 
 // The connectors' list and pages, through Strumenti itself, over a mocked data layer.
 
@@ -58,7 +58,10 @@ const SERVERS = [
     about: { it: '', en: 'Aura makes and edits sheets with formulas.' },
     icon: 'table-2',
   }),
-  server('acme_tools', { envKeys: [{ key: 'ACME_TOKEN', redacted: true }] }),
+  // A value no answer should carry, so that a page printing a whole chip is caught.
+  server('acme_tools', {
+    envKeys: [{ key: 'ACME_TOKEN', redacted: true, value: 'secret-value' } as McpEnvChip],
+  }),
   server('old', { startupState: 'disabled' }),
 ];
 
@@ -144,6 +147,16 @@ describe('the connectors’ list', () => {
     expect(document.body.textContent).not.toContain('trusted_recipe');
     expect(document.body.textContent).not.toContain('ACME_TOKEN');
     expect(document.body.textContent).not.toContain('gridcraft');
+  });
+
+  it.each([
+    [true, 'item-description'],
+    [false, 'item-value'],
+  ])('puts the state under the name on a phone only (phone: %s)', async (phone, slot) => {
+    servePhone(phone);
+    draws();
+    const state = await screen.findByText('Starts when needed');
+    expect(state.closest('[data-slot^="item-"]')?.getAttribute('data-slot')).toBe(slot);
   });
 
   it('keeps a look that fails, or hangs, to its own row', async () => {

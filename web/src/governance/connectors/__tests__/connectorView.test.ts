@@ -62,7 +62,8 @@ describe('connectorView', () => {
 
   it('counts a switched-off connector as one to add', () => {
     expect(isOff(row({ startupState: 'disabled' }))).toBe(true);
-    expect(isOff(row({ startupState: 'blocked' }))).toBe(false);
+    expect(isOff(row({ startupState: 'blocked' }))).toBe(true);
+    expect(isOff(row({ startupState: 'ready' }))).toBe(false);
   });
 
   it('words a state, a look not yet back, and a look that failed', () => {

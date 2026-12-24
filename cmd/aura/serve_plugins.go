@@ -54,7 +54,7 @@ func buildPluginBackend(cfg *config.Config, pool *pgxpool.Pool, live *liveMCPMou
 		},
 		Mount: live.MountNow,
 		Unmount: func(name string) {
-			live.Unmount(name)
+			live.Remove(name)
 			if err := prep.Remove(name); err != nil {
 				slog.Warn("plugin removal: the connector's prepared environment stayed", "server", name, "err", err)
 			}

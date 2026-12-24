@@ -47,6 +47,18 @@ const MCP_SERVERS = {
       icon: 'mail',
     },
     {
+      name: 'wordcraft',
+      trust: 'trusted_recipe',
+      runtime: 'box',
+      startupState: 'ready',
+      authStatus: 'ok',
+      envKeys: [],
+      removable: false,
+      title: { it: 'Documenti Word', en: 'Word documents' },
+      about: { it: 'Aura scrive documenti.', en: 'Aura writes documents.' },
+      icon: 'file-pen',
+    },
+    {
       name: 'averyveryverylongregisteredservernamewithnobreakatall_and_more_of_it_still',
       trust: 'blocked',
       runtime: 'stdio',
@@ -69,6 +81,7 @@ const LOOKS: Record<string, object> = {
     err: 'connection refused',
   },
   mail: { state: 'asleep', ok: false, tool_count: 0, detail: '' },
+  wordcraft: { state: 'asleep', ok: false, tool_count: 0, detail: '' },
 };
 
 const SKILLS_ACTIVE = {
@@ -227,6 +240,18 @@ test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     });
+  });
+
+  test('on a phone a sleeping connector’s row is as tall as a ready one’s', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 726 });
+    await openGovernance(page);
+    const ready = connector(page, 'github');
+    const asleep = connector(page, 'Word documents');
+    await expect(ready).toHaveAccessibleDescription('Ready', { timeout: 15000 });
+    await expect(asleep).toHaveAccessibleDescription('Starts when needed');
+    // Without the line a card draws between its rows, which the last one has none of.
+    const height = (row: Locator) => row.evaluate((element) => element.clientHeight);
+    expect(await height(asleep)).toBe(await height(ready));
   });
 
   test('a connector’s row opens its page, named after it, and Back returns', async ({ page }) => {

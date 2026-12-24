@@ -216,7 +216,9 @@ func (s *Server) handleMCPProbe(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(scopedCtx(r.Context()), s.probeDeadline())
 	defer cancel()
-	res, facts := s.lookAtConnector(ctx, name, server)
+	// Aura uses nothing of a server switched off or blocked.
+	off := (server.Enabled != nil && !*server.Enabled) || doc.NormalizedTrust(name) == mcp.TrustBlocked
+	res, facts := s.lookAtConnector(ctx, name, server, off)
 	// The probe already redacts its own Detail/Err; sanitizeErr is the belt-and-suspenders
 	// over the wire string. A timeout/dial failure is OK=false (200, isolated), not a 5xx.
 	res.Detail = SanitizeString(res.Detail)

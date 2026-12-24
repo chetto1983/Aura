@@ -262,7 +262,7 @@ func (a mcpWriteAdapter) RemoveServer(ctx context.Context, actor, name string) e
 	// A removed server must stop being offered to the model now, not at the next restart.
 	// The operator reported the mirror of this bug on 2026-08-24: Remove reported success
 	// and the row stayed on screen.
-	a.live.Unmount(name)
+	a.live.Remove(name)
 	// And its prepared environment goes with it, for the same reason (audit A6).
 	if err := a.prep.Remove(name); err != nil {
 		return err

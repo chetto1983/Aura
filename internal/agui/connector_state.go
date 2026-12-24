@@ -71,10 +71,10 @@ type connectorProbe struct {
 }
 
 // lookAtConnector gathers the facts in the order they decide, and dials only when nothing before
-// the dial has settled the state.
-func (s *Server) lookAtConnector(ctx context.Context, name string, server mcp.ManagedServer) (mcp.ProbeResult, connectorFacts) {
+// the dial has settled the state. off is a connector Aura does not use.
+func (s *Server) lookAtConnector(ctx context.Context, name string, server mcp.ManagedServer, off bool) (mcp.ProbeResult, connectorFacts) {
 	res := mcp.ProbeResult{Name: name}
-	facts := connectorFacts{off: server.Enabled != nil && !*server.Enabled}
+	facts := connectorFacts{off: off}
 	if facts.off {
 		return res, facts
 	}
@@ -96,6 +96,11 @@ func (s *Server) lookAtConnector(ctx context.Context, name string, server mcp.Ma
 		return res, facts
 	}
 	res = s.governance.MCP.Probe(ctx, name, server)
+	if res.AuthRequired {
+		// Only the server knows that it wants an account, and wanting one is no fault to report.
+		facts.needsAccount = true
+		return mcp.ProbeResult{Name: name}, facts
+	}
 	facts.answered = res.OK
 	facts.late = !res.OK && errors.Is(ctx.Err(), context.DeadlineExceeded)
 	if !res.OK && !facts.late && facts.inBox {
@@ -107,7 +112,8 @@ func (s *Server) lookAtConnector(ctx context.Context, name string, server mcp.Ma
 	return res, facts
 }
 
-// connectorAccount says whether the connector waits for the person's account, or holds it.
+// connectorAccount says what is known of the person's account before any dial: needs, when it
+// was linked and no longer works; linked, when it does. With neither, the server is asked.
 func (s *Server) connectorAccount(ctx context.Context, name string, server mcp.ManagedServer) (needs, linked bool, err error) {
 	if server.Source == whatsappSource {
 		_, err := s.whatsappBridge.LinkedNumber(ctx, scopedIdentityID(ctx))
@@ -122,15 +128,15 @@ func (s *Server) connectorAccount(ctx context.Context, name string, server mcp.M
 			return false, false, err
 		}
 	}
-	// A server with a key of its own waits for nobody, although a consent could still be given.
-	if s.mcpAuth == nil || mcp.HasOwnCredential(server.Env) {
+	if s.mcpAuth == nil {
 		return false, false, nil
 	}
+	// Supported says only that a consent could be attempted.
 	state, err := s.mcpAuth.AuthorizationState(ctx, name)
 	if err != nil || !state.Supported {
 		return false, false, err
 	}
-	return !state.Authorized, state.Authorized, nil
+	return state.Expired, state.Authorized, nil
 }
 
 // connectorWords is what a row shows of a connector besides its registered name.

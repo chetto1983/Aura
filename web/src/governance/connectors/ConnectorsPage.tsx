@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { LinkRow, SettingsCard } from '../../settings/SettingsRows';
 import { rowId } from '../../shell/area/areaPages';
+import { usePhoneShell } from '../../shell/breakpoints';
 import { BoardStateView, boardStatus } from '../governanceView';
 import type { McpServerRow } from '../mcpApi';
 import { connectorView, isOff, stateLabelKey, STATE_LABEL_KEYS } from './connectorView';
@@ -102,18 +103,19 @@ function ConnectorRow({ row, onOpen }: ConnectorsPageProps & { readonly row: Mcp
   const { t, i18n } = useTranslation();
   const probe = useConnectorProbe(row.name);
   const view = connectorView(row, i18n.language);
+  // On a phone the state takes the second line, or a long one would squeeze the name.
+  const phone = usePhoneShell();
   const label = stateLabelKey(probe.data, probe.isError);
+  const state = (
+    <span className={label === STATE_LABEL_KEYS.error ? 'text-danger' : undefined}>{t(label)}</span>
+  );
   return (
     <LinkRow
       id={rowId('governance', `mcp/${row.name}`)}
       icon={view.icon}
       label={view.name}
       longLabel
-      value={
-        <span className={label === STATE_LABEL_KEYS.error ? 'text-danger' : undefined}>
-          {t(label)}
-        </span>
-      }
+      {...(phone ? { hint: t(label) } : { value: state })}
       onOpen={() => {
         onOpen(row.name);
       }}

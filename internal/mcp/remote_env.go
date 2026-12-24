@@ -83,15 +83,3 @@ func readsRemoteEnvKey(key string) bool {
 	_, ok := oauthEnvKeys[strings.TrimSpace(key)]
 	return ok
 }
-
-// HasOwnCredential reports whether a server's Env already holds a credential it sends: a header
-// or a bearer token with a value.
-func HasOwnCredential(env []string) bool {
-	for _, entry := range env {
-		key, value, _ := strings.Cut(entry, "=")
-		if value != "" && (key == BearerTokenEnvKey || strings.HasPrefix(key, envHeaderPrefix)) {
-			return true
-		}
-	}
-	return false
-}

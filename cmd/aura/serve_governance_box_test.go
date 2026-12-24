@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/chetto1983/aura/internal/agent/mcptools"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mcp"
@@ -60,5 +61,30 @@ func TestBoardBoxStateWithoutASandbox(t *testing.T) {
 	}
 	if got := (mcpBoardAdapter{}).DeclaredTitle("x"); got != "" {
 		t.Errorf("DeclaredTitle without a registry = %q", got)
+	}
+}
+
+// A removed server's title goes with it: another server under its name is not shown as it.
+func TestARemovedServerLeavesNoTitleBehind(t *testing.T) {
+	withMemoryMCPRegistry(t)
+	seedMCPRegistry(t, mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{"srv": {Command: "srv-bin"}}})
+	live := newTestLiveMount()
+	live.handles.MCPMounted = &mountedMCPServers{}
+	t.Cleanup(func() { _ = live.Close() })
+	live.handles.MCPMounted.keep("srv", mcptools.NewMountedServer("srv", nil))
+	kept := func() bool {
+		_, ok := live.handles.MCPMounted.hosts.Load("srv")
+		return ok
+	}
+
+	live.Unmount("srv")
+	if !kept() {
+		t.Fatal("switching a server off dropped what it declared")
+	}
+	if err := (mcpWriteAdapter{live: live}).RemoveServer(context.Background(), "admin", "srv"); err != nil {
+		t.Fatalf("RemoveServer: %v", err)
+	}
+	if kept() {
+		t.Fatal("a removed server is still remembered")
 	}
 }

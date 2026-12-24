@@ -32,6 +32,9 @@ type ProbeResult struct {
 	ToolCount int    `json:"tool_count"`
 	Detail    string `json:"detail"`
 	Err       string `json:"err,omitempty"`
+	// AuthRequired: the server answered by asking for an authorization. Typed, so that nobody
+	// reads it out of Err.
+	AuthRequired bool `json:"-"`
 }
 
 // ProbeServerWithOptions dials one configured MCP server under ctx, completes the initialize
@@ -53,6 +56,8 @@ type ProbeResult struct {
 // opts carries the caller's credentials: a board that probes without them reports
 // "dial failed" for every server behind OAuth, which is a lie about a server whose tools
 // are mounted and working.
+//
+// A probe only looks: it starts no consent and registers no client.
 func ProbeServerWithOptions(ctx context.Context, name string, server ManagedServer, egress EgressPolicy, opts SessionOptions) ProbeResult {
 	res := ProbeResult{Name: name}
 
@@ -64,6 +69,7 @@ func ProbeServerWithOptions(ctx context.Context, name string, server ManagedServ
 		return res
 	}
 
+	opts.OAuth.LookOnly = true
 	session, err := OpenSDKSession(ctx, name, server, egress, opts)
 	if errors.Is(err, ErrNoBox) {
 		res.Detail = "runs in each identity's sandbox box; not probed from here"
@@ -71,6 +77,7 @@ func ProbeServerWithOptions(ctx context.Context, name string, server ManagedServ
 		return res
 	}
 	if err != nil {
+		res.AuthRequired = errors.Is(err, ErrOAuthAuthorizationRequired)
 		res.Detail = "dial failed"
 		res.Err = RedactSecrets(err.Error())
 		return res
@@ -79,6 +86,7 @@ func ProbeServerWithOptions(ctx context.Context, name string, server ManagedServ
 
 	count, err := countTools(ctx, server, session)
 	if err != nil {
+		res.AuthRequired = errors.Is(err, ErrOAuthAuthorizationRequired)
 		res.Detail = "tools/list failed"
 		res.Err = RedactSecrets(err.Error())
 		return res

@@ -360,6 +360,15 @@ func (m *liveMCPMount) Unmount(name string) {
 	m.unmountLocked(name)
 }
 
+// Remove is Unmount for a server that is gone: the name it declared goes with it, so that
+// another server under its name is not shown as it.
+func (m *liveMCPMount) Remove(name string) {
+	m.Unmount(name)
+	if m != nil && m.handles != nil {
+		m.handles.MCPMounted.forget(name)
+	}
+}
+
 // unmountLocked runs under the server's lock.
 func (m *liveMCPMount) unmountLocked(name string) {
 	// The bridge namespaces every tool as <server>__<tool> and refuses to register over an
