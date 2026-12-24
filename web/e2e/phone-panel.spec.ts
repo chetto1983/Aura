@@ -96,29 +96,28 @@ test.describe('Aura’s panel on a phone', () => {
     }, testInfo) => {
       const subject =
         'Offerta per la sostituzione dei quadri elettrici del capannone nord, seconda versione';
-      await openThread(page, [question]);
-      // A long session's figures, the widest the line has to fit.
-      await page.route(`**/api/conversations/${CONV_ID}`, (route) =>
-        route.fulfill(
-          json({
-            ID: CONV_ID,
-            Title: 'Calm Prism review',
-            TitleSet: true,
-            Status: 'active',
-            TotalInputTokens: 123_400_000,
-            TotalOutputTokens: 1_100_000,
-            TotalCachedTokens: 9_000_000,
-            TotalCostUSD: 0.0184,
-            LastInputTokens: 888_800,
-          }),
-        ),
-      );
-      await page.route('**/api/mail-follows', (route) =>
-        route.fulfill(json([follow({ id: 7, subject, counterpart: 'ada@example.com' })])),
-      );
       await page.setViewportSize(size);
-      // The follow-ups were read at load, and are read again only a minute later.
-      await page.reload();
+      await openThread(page, [question], async () => {
+        // A long session's figures, the widest the line has to fit.
+        await page.route(`**/api/conversations/${CONV_ID}`, (route) =>
+          route.fulfill(
+            json({
+              ID: CONV_ID,
+              Title: 'Calm Prism review',
+              TitleSet: true,
+              Status: 'active',
+              TotalInputTokens: 123_400_000,
+              TotalOutputTokens: 1_100_000,
+              TotalCachedTokens: 9_000_000,
+              TotalCostUSD: 0.0184,
+              LastInputTokens: 888_800,
+            }),
+          ),
+        );
+        await page.route('**/api/mail-follows', (route) =>
+          route.fulfill(json([follow({ id: 7, subject, counterpart: 'ada@example.com' })])),
+        );
+      });
       await page.getByRole('button', { name: /^Activity, 2 decisions/ }).click();
       const panel = sheet(page, 'Activity');
 
@@ -208,29 +207,29 @@ test.describe('Aura’s panel on a phone', () => {
   });
 
   test('gives a row of one line a thumb’s height', async ({ page }) => {
-    await openThread(page);
-    const run = {
-      at: '2026-12-23T08:00:00Z',
-      kind: 'run',
-      id: 'run-1',
-      taskKind: 'agent_job',
-      taskPayload: { title: 'Digest' },
-      status: 'completed',
-      summary: '',
-      conversationId: CONV_ID,
-    };
-    await page.route('**/api/activity', (route) =>
-      route.fulfill(
-        json({
-          timeZone: 'UTC',
-          upcoming: [],
-          days: [
-            { date: '2026-12-23', rows: [run], omitted: 0, approvals: [], approvalsOmitted: 0 },
-          ],
-        }),
-      ),
-    );
-    await page.reload();
+    await openThread(page, [], async () => {
+      const run = {
+        at: '2026-12-23T08:00:00Z',
+        kind: 'run',
+        id: 'run-1',
+        taskKind: 'agent_job',
+        taskPayload: { title: 'Digest' },
+        status: 'completed',
+        summary: '',
+        conversationId: CONV_ID,
+      };
+      await page.route('**/api/activity', (route) =>
+        route.fulfill(
+          json({
+            timeZone: 'UTC',
+            upcoming: [],
+            days: [
+              { date: '2026-12-23', rows: [run], omitted: 0, approvals: [], approvalsOmitted: 0 },
+            ],
+          }),
+        ),
+      );
+    });
     await page.getByRole('button', { name: 'Activity', exact: true }).click();
     const row = sheet(page, 'Activity').getByRole('listitem').filter({ hasText: 'Digest' });
     await expect(row.getByRole('link')).toBeVisible();
@@ -361,41 +360,41 @@ test.describe('Aura’s panel on a phone', () => {
       test(`keeps two rows with a compaction and an unpriced turn (${posture}, ${language})`, async ({
         page,
       }) => {
-        await openThread(page);
-        await page.route(`**/api/conversations/${CONV_ID}`, (route) =>
-          route.fulfill(
-            json({
-              ID: CONV_ID,
-              Title: 'Calm Prism review',
-              TitleSet: true,
-              Status: 'active',
-              TotalInputTokens: 123_400_000,
-              TotalOutputTokens: 1_100_000,
-              TotalCachedTokens: 9_000_000,
-              TotalCostUSD: 0.0184,
-              UnpricedTurns: 1,
-              LastInputTokens: 888_800,
-            }),
-          ),
-        );
-        await page.route('**/api/conversations/*/rot-events', (route) =>
-          route.fulfill(
-            json([
-              {
-                TS: '2026-12-23T08:00:00Z',
-                Action: 'hard_drop_pairs',
-                PairsDropped: 128,
-                TokensBefore: 100,
-                TokensAfter: 60,
-              },
-            ]),
-          ),
-        );
-        await page.addInitScript((chosen) => {
-          localStorage.setItem('aura.language', chosen);
-        }, language);
         await page.setViewportSize(size);
-        await page.reload();
+        await openThread(page, [], async () => {
+          await page.route(`**/api/conversations/${CONV_ID}`, (route) =>
+            route.fulfill(
+              json({
+                ID: CONV_ID,
+                Title: 'Calm Prism review',
+                TitleSet: true,
+                Status: 'active',
+                TotalInputTokens: 123_400_000,
+                TotalOutputTokens: 1_100_000,
+                TotalCachedTokens: 9_000_000,
+                TotalCostUSD: 0.0184,
+                UnpricedTurns: 1,
+                LastInputTokens: 888_800,
+              }),
+            ),
+          );
+          await page.route('**/api/conversations/*/rot-events', (route) =>
+            route.fulfill(
+              json([
+                {
+                  TS: '2026-12-23T08:00:00Z',
+                  Action: 'hard_drop_pairs',
+                  PairsDropped: 128,
+                  TokensBefore: 100,
+                  TokensAfter: 60,
+                },
+              ]),
+            ),
+          );
+          await page.addInitScript((chosen) => {
+            localStorage.setItem('aura.language', chosen);
+          }, language);
+        });
         await page.getByRole('button', { name: /^(Activity|Attività)$/ }).click();
         const line = page
           .getByRole('dialog')
@@ -416,44 +415,44 @@ test.describe('Aura’s panel on a phone', () => {
   }
 
   test('leaves a row’s opened text and its waiting buttons their own taps', async ({ page }) => {
-    await openThread(page);
-    const decided = {
-      at: '2026-12-23T08:00:00Z',
-      kind: 'approval',
-      id: 'ap-1',
-      status: 'done',
-      scope: 'once',
-      brief: 'to: ada@example.com',
-      title: 'Send a message',
-      conversationId: CONV_ID,
-    };
-    await page.route('**/api/activity', (route) =>
-      route.fulfill(
-        json({
-          timeZone: 'UTC',
-          upcoming: [],
-          days: [
-            {
-              date: '2026-12-23',
-              rows: [],
-              omitted: 0,
-              approvals: [decided],
-              approvalsOmitted: 0,
-            },
-          ],
-        }),
-      ),
-    );
-    await page.route('**/api/mail-follows', (route) =>
-      route.fulfill(
-        json([
-          { ...follow({ id: 7, subject: 'Offerta', counterpart: '' }), conversation_id: CONV_ID },
-        ]),
-      ),
-    );
-    // The answer never comes: the buttons stay disabled.
-    await page.route('**/api/mail-follows/7/answer', () => undefined);
-    await page.reload();
+    await openThread(page, [], async () => {
+      const decided = {
+        at: '2026-12-23T08:00:00Z',
+        kind: 'approval',
+        id: 'ap-1',
+        status: 'done',
+        scope: 'once',
+        brief: 'to: ada@example.com',
+        title: 'Send a message',
+        conversationId: CONV_ID,
+      };
+      await page.route('**/api/activity', (route) =>
+        route.fulfill(
+          json({
+            timeZone: 'UTC',
+            upcoming: [],
+            days: [
+              {
+                date: '2026-12-23',
+                rows: [],
+                omitted: 0,
+                approvals: [decided],
+                approvalsOmitted: 0,
+              },
+            ],
+          }),
+        ),
+      );
+      await page.route('**/api/mail-follows', (route) =>
+        route.fulfill(
+          json([
+            { ...follow({ id: 7, subject: 'Offerta', counterpart: '' }), conversation_id: CONV_ID },
+          ]),
+        ),
+      );
+      // The answer never comes: the buttons stay disabled.
+      await page.route('**/api/mail-follows/7/answer', () => undefined);
+    });
     await openPage(page, 'CRM');
     await page.getByRole('button', { name: /^Activity, 1 decision/ }).click();
     const panel = sheet(page, 'Activity');

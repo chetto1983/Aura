@@ -53,10 +53,12 @@ const onTop = (target: Locator) =>
   });
 
 async function openPanelOn(page: Page, size = PHONE, from = 'CRM') {
-  await openThread(page);
-  const server = await waitingMail(page);
+  // No reload to pick these up: a served /c/<id> without a session is redirected to /login.
   await page.setViewportSize(size);
-  await page.reload();
+  let server!: Awaited<ReturnType<typeof waitingMail>>;
+  await openThread(page, [], async () => {
+    server = await waitingMail(page);
+  });
   if (from !== 'Chat') await openPage(page, from);
   await page.getByRole('button', { name: /^Activity, 1 decision/ }).click();
   const panel = sheet(page, 'Activity');
