@@ -31,6 +31,16 @@ note as a numbered mark, Escape drops it. The batch goes into the composer as te
 
 **LibreChat** (`danny-avila/LibreChat` at `b3701195`). The code of an artifact can be edited; nothing points at a part.
 
+**Open Artifacts** (`openartifactsai/open-artifacts`, v0.35.0 at `19e21de`, Apache-2.0; the operator's pointer the same
+day). Run in a container on the development host on 2026-12-24 and used on a small page. A click opens a box beside the
+part, headed with the part's own words; "Send to Agent" keeps the thread on the page with "Waiting for the agent".
+"Ask Agent" is a side box, "What should change?", for the whole page. The agent reads the part's selector, kind, words
+and place over MCP. Its docs also promise slides, docs, sheets and design canvases edited by hand, several people with
+roles, OIDC and a remote MCP: read, not tried. Against taking it now: five weeks old and nearly all by one author
+(1466 commits), no Italian (English, Chinese, Brazilian Portuguese), its tools do not declare what is destructive, and
+a server needs a second address with a name per artifact. The operator chose the same way of working inside Aura, and
+Open Artifacts as a study of its own in the roadmap.
+
 **Taken:** the box beside the part and the marks from Claude and Hermes, the box for the whole page and the direct send
 from Claude. No new dependency: the picker, the button, the text area and the send path are already in the tree.
 

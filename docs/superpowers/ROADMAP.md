@@ -109,6 +109,11 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     sign-in of outside MCP clients: `mcp_oauth_handlers.go` (88) and `mcp_oauth_server.go` (35). Then the
     package moves from `baseline` to `target` in `scripts/coverage_package_policy.json`. Asked by the
     operator on 2026-12-23.
+11. **Open Artifacts, a study** (`openartifactsai/open-artifacts`, Apache-2.0): pages, slides, documents,
+    sheets and design canvases that people edit and comment and an agent answers over MCP. Tried in a
+    container on 2026-12-24 ([what was seen](specs/2026-12-24-change-a-page-design.md)). To measure on the lab
+    VM before any plan: its site with Aura's sign-in and two people, the address it needs per artifact, its
+    memory, Italian, and what it would replace. The operator chose on 2026-12-24 to study it, not to adopt it.
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
