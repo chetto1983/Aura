@@ -38,7 +38,6 @@ strumenti-1, under "Daily use", starts next.
 
 | Plan | What is left |
 |---|---|
-| [nothing-typed-is-lost](plans/2026-12-24-nothing-typed-is-lost.md) | In progress, asked by the operator on 2026-12-24: unsent text and pins kept, and what the phone frame left |
 | [card-names-what-it-touches](plans/2026-12-24-card-names-what-it-touches.md) | Not started, four tasks: Trash without a card, the sender on every mail, the other deletions, Stop. First the Gofer fork is aligned with upstream |
 | [strumenti-1](plans/2026-12-24-strumenti-1.md) | Not started, four tasks: the area shared with the settings and the name, Connettori with their state, a connector's page, what Aura does alone and what it asks. Before settings-redesign-2b |
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After strumenti-1 |
@@ -163,15 +162,6 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
   - Components built before `obs.InitRuntime` log at INFO, whatever the level set.
   - `shell.spec` runs on Chromium only: no WebKit in CI.
 - **The cockpit's frame on a phone.** [What was checked](verification/2026-12-23-cockpit-phone-frame.md). Left:
-  - Documenti and Studio have two main headings, the bar's and their own.
-  - A tapped notification for another conversation drops unsent pins and unsaved artifact edits without a
-    question, as every change of conversation does.
-  - The panel shows the decisions of the last two days all open. `components/ui` has no collapsible yet.
-  - After Documenti, Chat comes back as a new chat.
-  - On a desktop 1280 px wide the status covers the word "Impostazioni", and a page's cards move sideways
-    when its scroll bar comes or goes. For the rail's plan.
-  - On a phone `min-h-11` is 42.6 px, not 44: the chat's displays, workers, artifacts and players still use it.
-  - In an artifact open on a phone two of the bar's buttons leave its name two letters wide.
   - No iPhone and no phone longer than 768 px was looked at.
 - **The settings on one list, part 1.** [What was checked](verification/2026-12-23-settings-redesign.md). Left:
   - No iPhone, and no member's account on a real server, was looked at.
@@ -184,9 +174,12 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
   - The list of models, open while the page scrolls, is drawn over the phone's bar.
   - Going back from OpenRouter to Aura's own search was not applied on a real server.
 - **A mail notification opens inside Aura.** [What was checked](verification/2026-12-24-mail-notification-inside-aura.md). Left:
-  - With Posta never opened, the tap loads Aura again: the conversation on screen and a text not sent yet are gone
-    from it. Gofer's worker could ask the open cockpit first, as Aura's own notifications do.
   - Adding a Google or Microsoft account from the framed page was not tried on a phone.
+- **Nothing typed is lost.** [What was checked](verification/2026-12-24-nothing-typed-is-lost.md). Left:
+  - A file attached and not sent goes with the page, and so does a message whose sending is still being retried.
+  - Hands-free voice and an empty chat's starters replace what was typed.
+  - A refused steer, or a dictation that ends, lands in the conversation open by then.
+  - The settings' cards still move sideways when their scroll bar comes or goes.
 - **Security scan, issue #398.** The findings left after the sandbox image was cleaned.
 - **A scheduled result appears in an open chat only after a reload.** The conversation polls only while
   a run is live.
@@ -200,8 +193,7 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
 - **Garage can lose the last acknowledged writes on a hard reset** (prd.md §17). The reconciler is
   deferred.
 - **Memory tidy.** The baseline out of sample, and a Sunday run started by the clock.
-- **Side-panel pins, two questions for the operator.** Should only HTML artifacts be versioned? May
-  unsent pins be dropped without a warning when the panel or the chat changes?
+- **Side-panel pins, a question for the operator.** Should only HTML artifacts be versioned?
 - **Local sidecars off.** The status reads `unknown` for about 14 s after a boot that stops Kokoro.
 - **OpenRouter provider sort.** Whether it moves a fresh session, and whether 90 s lets a fallback end.
 - **Document exact terms.** Whether to report ArcadeDB's phrase order upstream is the operator's call.

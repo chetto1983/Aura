@@ -4608,8 +4608,16 @@ name. The other pages of its settings stay out, because a provider's sign-in com
 behind another page, Gofer's worker moves the frame and posts `gofer:notification`, and the cockpit shows it. Measured on
 the operator's phone (`docs/superpowers/verification/2026-12-24-mail-notification-inside-aura.md`).
 
-*Not proven:* an iPhone, a real mail's notification, and adding an account from the framed page on a phone. With Posta
-never opened the tap loads Aura again, without the conversation that was on screen.
+*Not proven:* an iPhone, a real mail's notification, and adding an account from the framed page on a phone.
+
+**2026-12-24: what a person typed and did not send outlives the page.** A tapped mail notification loads Aura again when
+Posta was never opened, and any other page of the cockpit unmounts the composer. The text is now kept in the browser,
+under its conversation, and so are the unsent pins under the version they point at; a sign-out removes both. A send that
+reached no run gives its text back to its conversation, open or not. Documenti and Posta keep the conversation that was
+open. Leaving an edited file asks first. Measured on the lab VM and on the operator's phone
+(`docs/superpowers/verification/2026-12-24-nothing-typed-is-lost.md`).
+
+*Not proven:* an iPhone, a real loss of signal, and a file attached and not sent, which is still lost.
 
 **2026-12-24: a message is corrected in its approval card, and an approval is answered in the panel.**
 Measured on the lab VM on 2026-12-23 and 2026-12-24, in the operator's cockpit
