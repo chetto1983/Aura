@@ -493,7 +493,7 @@ describe('AppShell on a phone', () => {
     }
   });
 
-  it('keeps an artifact with unsent pins when a notification is tapped', async () => {
+  it('keeps an artifact with unsent changes when a notification is tapped', async () => {
     const worker = new EventTarget();
     Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: worker });
     try {
@@ -505,7 +505,7 @@ describe('AppShell on a phone', () => {
           'chat',
         );
       });
-      fireEvent.click(await screen.findByRole('button', { name: 'Comment' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
       act(() => {
         window.dispatchEvent(
           new MessageEvent('message', {
@@ -522,7 +522,7 @@ describe('AppShell on a phone', () => {
           }),
         );
       });
-      await screen.findByRole('textbox', { name: 'Note for pin 1' });
+      await screen.findByRole('textbox', { name: 'Change to Title “Orders”' });
       await act(async () => {
         worker.dispatchEvent(
           new MessageEvent('message', { data: { type: 'aura:open', path: '/c/c1?from=push' } }),
@@ -530,7 +530,7 @@ describe('AppShell on a phone', () => {
         await Promise.resolve();
       });
       expect(router.state.location.search).toBe('?from=push');
-      expect(screen.getByRole('textbox', { name: 'Note for pin 1' })).toBeTruthy();
+      expect(screen.getByRole('textbox', { name: 'Change to Title “Orders”' })).toBeTruthy();
     } finally {
       Reflect.deleteProperty(navigator, 'serviceWorker');
     }
