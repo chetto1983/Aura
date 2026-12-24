@@ -65,7 +65,9 @@ Aura takes both, and keeps the text through a reload as well: on a phone a notif
 
 - **A file attached and not sent** is still lost with the page: it is an upload, not text.
 - **Two tabs on one conversation** share one text: the last to type wins.
-- **A message stopped by hand before its run starts** is not given back.
+- **A message left or stopped while it is on its way** counts as sent. After a network failure the opposite can
+  happen, rarely: the server had it, the reading of the history failed too, and the text comes back.
+- **A reload while a message with no signal is still being retried** (about 15 seconds) loses it.
 - **Hands-free voice** still replaces what was typed, and so does a starter of an empty chat.
 - **A steer refused, or a dictation that ends, after another conversation was opened** lands in that one.
 - **A conversation deleted on another device** and open last here is what a cold mail address returns to:
