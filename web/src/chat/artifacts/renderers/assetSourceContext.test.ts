@@ -54,6 +54,7 @@ describe('useAssetSource (provider mounted)', () => {
     const tokenScoped: AssetSource = {
       assetUrl: (assetId) => `/s/tok123/asset/${encodeURIComponent(assetId)}`,
       streamUrl: (assetId) => `/s/tok123/asset/${encodeURIComponent(assetId)}/stream`,
+      renderUrl: (assetId) => `/s/tok123/asset/${encodeURIComponent(assetId)}/render`,
       credentials: 'omit',
     };
     const wrapper = ({ children }: { children: ReactNode }) =>
@@ -82,6 +83,7 @@ describe('useAssetContent + useAssetSource integration', () => {
     const tokenScoped: AssetSource = {
       assetUrl: (assetId) => `/s/tok123/asset/${encodeURIComponent(assetId)}`,
       streamUrl: (assetId) => `/s/tok123/asset/${encodeURIComponent(assetId)}/stream`,
+      renderUrl: (assetId) => `/s/tok123/asset/${encodeURIComponent(assetId)}/render`,
       credentials: 'omit',
     };
     const wrapper = ({ children }: { children: ReactNode }) =>

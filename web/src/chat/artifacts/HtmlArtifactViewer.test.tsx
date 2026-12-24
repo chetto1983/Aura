@@ -97,6 +97,7 @@ describe('HTML artifact workflow', () => {
         value={{
           assetUrl: () => '/share/token/file',
           streamUrl: () => '/share/token/file/stream',
+          renderUrl: () => '',
           credentials: 'omit',
         }}
       >

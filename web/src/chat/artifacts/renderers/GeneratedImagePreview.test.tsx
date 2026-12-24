@@ -123,6 +123,7 @@ describe('GeneratedImagePreview', () => {
     const shareTier: AssetSource = {
       assetUrl: (id) => `/s/tok/asset/${encodeURIComponent(id)}`,
       streamUrl: (id) => `/s/tok/asset/${encodeURIComponent(id)}/stream`,
+      renderUrl: (id) => `/s/tok/asset/${encodeURIComponent(id)}/render`,
       credentials: 'omit',
     };
     render(

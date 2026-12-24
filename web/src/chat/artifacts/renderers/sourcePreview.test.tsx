@@ -4,8 +4,6 @@ import '@/i18n/i18n';
 import { previewKind } from '../artifactMeta';
 import { HighlightedSource } from './HighlightedSource';
 import TextPreview from './TextPreview';
-import HtmlPreview from './HtmlPreview';
-import { AssetSourceContext, IDENTITY_SCOPED } from './assetSourceContext';
 
 afterEach(() => vi.unstubAllGlobals());
 const asset = { assetId: 'source', fileName: 'source.rs', mimeType: '' };
@@ -60,26 +58,6 @@ it('identifies binary content without displaying or tokenizing bytes', async () 
     expect(screen.getByRole('status').textContent).toMatch(/binary|binari/i);
   });
   expect(container.querySelector('pre')).toBeNull();
-});
-
-it('does not render incomplete HTML through srcdoc', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => new Response('<p>'.repeat(100000))),
-  );
-  const { container } = render(
-    <AssetSourceContext.Provider
-      value={{
-        assetUrl: IDENTITY_SCOPED.assetUrl,
-        streamUrl: IDENTITY_SCOPED.streamUrl,
-        credentials: 'omit',
-      }}
-    >
-      <HtmlPreview {...asset} />
-    </AssetSourceContext.Provider>,
-  );
-  expect((await screen.findByRole('alert')).textContent).toMatch(/truncat|limitat/i);
-  expect(container.querySelector('iframe')).toBeNull();
 });
 
 it('resets highlighted HTML when the same source switches to an unsupported language', async () => {

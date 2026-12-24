@@ -61,12 +61,15 @@ func (s *Server) handleAssetRender(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeSealedArtifact(w, r, rc)
+	// Only the side panel asks for the picker, for its newest version and for a version held back
+	// by its pins; any other value is off.
+	writeSealedArtifact(w, rc, r.URL.Query().Get("annotate") == "1")
 }
 
-// writeSealedArtifact answers with one HTML document of the caller's, sealed: the half the
-// asset route and the file manager's (handleFileRender) share once each has found the bytes.
-func writeSealedArtifact(w http.ResponseWriter, r *http.Request, body io.Reader) {
+// writeSealedArtifact answers with one HTML document, sealed: what the asset route, the file
+// manager's (handleFileRender) and the shared links' (renderShareArtifact) have in common once
+// each has decided that the caller may read the bytes.
+func writeSealedArtifact(w http.ResponseWriter, body io.Reader, annotate bool) {
 	// One byte past the cap distinguishes "exactly at the cap" from "over it", so a
 	// document that would be truncated is refused instead of rendered malformed.
 	raw, err := io.ReadAll(io.LimitReader(body, maxRenderableArtifactBytes+1))
@@ -79,9 +82,7 @@ func writeSealedArtifact(w http.ResponseWriter, r *http.Request, body io.Reader)
 		return
 	}
 
-	// Only the side panel asks for the picker, for its newest version and for a version held back
-	// by its pins; any other value is off.
-	sealed, err := prepareArtifactHTML(string(raw), r.URL.Query().Get("annotate") == "1")
+	sealed, err := prepareArtifactHTML(string(raw), annotate)
 	if err != nil {
 		http.Error(w, "artifact could not be prepared for rendering", http.StatusUnprocessableEntity)
 		return

@@ -57,6 +57,28 @@ func (s *Server) streamShareArtifact(w http.ResponseWriter, r *http.Request, sna
 	serveMediaStream(w, r, body, contentType, artifact.FileName, assetID)
 }
 
+// renderShareArtifact serves a bundled HTML page as a sealed document for the share page's frame,
+// under the same seal and cap as /api/assets/{id}/render. The type is checked before the store is
+// touched, as for a stream.
+func (s *Server) renderShareArtifact(w http.ResponseWriter, r *http.Request, snap share.Snapshot, link share.Link, assetID string) {
+	artifact, ok := snapshotArtifact(snap, assetID)
+	if !ok {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	if !renderableArtifact(artifact.MIMEType, artifact.FileName) {
+		http.Error(w, "asset is not a renderable HTML artifact", http.StatusUnsupportedMediaType)
+		return
+	}
+	rc, err := s.share.OpenArtifact(r.Context(), link.ID, link.SnapshotID, assetID)
+	if err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	defer func() { _ = rc.Close() }()
+	writeSealedArtifact(w, rc, false)
+}
+
 func snapshotArtifact(snap share.Snapshot, assetID string) (share.SnapshotArtifact, bool) {
 	for _, artifact := range snap.Artifacts {
 		if artifact.AssetID == assetID {

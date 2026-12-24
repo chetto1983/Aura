@@ -2,9 +2,8 @@ import { useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Code2, Eye } from 'lucide-react';
 import { HighlightedSource } from './HighlightedSource';
-import { useAssetContent } from './useAssetContent';
 import { useAssetSource } from './assetSourceContext';
-import { PreviewErrorWithDownload, PreviewLoading, type RendererProps } from './PreviewStatus';
+import type { RendererProps } from './PreviewStatus';
 
 // text/html (D-07 / WEBART-07 / T-37B-08): an agent-written page is untrusted markup, so it
 // renders in a NULL-ORIGIN iframe. sandbox="allow-scripts" WITHOUT the same-origin token is
@@ -32,59 +31,8 @@ import { PreviewErrorWithDownload, PreviewLoading, type RendererProps } from './
 
 type FrameRef = RefObject<HTMLIFrameElement | null> | undefined;
 
-/** The sealed document lane: the server renders, we only frame it. */
-function RenderedFrame({
-  src,
-  title,
-  frameRef,
-}: {
-  readonly src: string;
-  readonly title: string;
-  readonly frameRef: FrameRef;
-}) {
-  return (
-    <iframe
-      ref={frameRef}
-      src={src}
-      sandbox="allow-scripts"
-      title={title}
-      className="h-full w-full border-0 bg-white"
-    />
-  );
-}
-
-/** The fallback lane for a tier with no render route (the share pages): the bytes are fetched
- *  and inlined via srcdoc. Same null-origin sandbox, but the document inherits the embedder's
- *  CSP and gets no scrub — the pre-existing behavior, kept rather than removed so those pages
- *  do not regress while they wait for a sealed route of their own. */
-function SrcdocFrame({ assetId, title }: { readonly assetId: string; readonly title: string }) {
-  const { data, error, truncated, binary } = useAssetContent(assetId, 'text');
-  const { t } = useTranslation();
-  if (error !== undefined || truncated || binary)
-    return (
-      <PreviewErrorWithDownload
-        assetId={assetId}
-        fileName={title}
-        detail={
-          error ??
-          t(binary ? 'artifacts.preview.binarySource' : 'artifacts.preview.truncatedSource')
-        }
-      />
-    );
-  if (data === undefined) return <PreviewLoading />;
-  return (
-    <iframe
-      srcDoc={data}
-      sandbox="allow-scripts"
-      title={title}
-      className="h-full w-full border-0 bg-white"
-    />
-  );
-}
-
 /** `annotate` asks the render route for the pin picker (the side panel's newest version, and a
- *  version held back by its pins); `frameRef` lets the panel talk to it. The share pages have no
- *  render route and no pins. */
+ *  version held back by its pins); `frameRef` lets the panel talk to it. */
 export function ArtifactFrame({
   assetId,
   fileName,
@@ -95,13 +43,14 @@ export function ArtifactFrame({
   readonly frameRef?: FrameRef;
 }) {
   const { renderUrl } = useAssetSource();
-  if (renderUrl === undefined) return <SrcdocFrame assetId={assetId} title={fileName} />;
   const src = renderUrl(assetId);
   return (
-    <RenderedFrame
+    <iframe
+      ref={frameRef}
       src={annotate ? `${src}${src.includes('?') ? '&' : '?'}annotate=1` : src}
+      sandbox="allow-scripts"
       title={fileName}
-      frameRef={frameRef}
+      className="h-full w-full border-0 bg-white"
     />
   );
 }

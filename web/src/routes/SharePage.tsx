@@ -66,7 +66,8 @@ function dataRequestFor(tier: ShareTier, key: string): DataRequest {
  *  HtmlPreview included — resolves bytes through this value with ZERO edits to any of
  *  them. Exact inverse pairing with dataRequestFor above; the id is percent-encoded,
  *  never interpolated raw into a path segment. `streamUrl` is the tier's Range route for
- *  <video src>, the `/stream` sibling of the asset URL. */
+ *  <video src> and `renderUrl` the sealed document of an HTML page, both siblings of the asset
+ *  URL. */
 function assetSourceFor(tier: ShareTier, key: string): AssetSource {
   if (tier === 'public') return tierAssetSource(`/s/${encodeURIComponent(key)}`, 'omit');
   return tierAssetSource(`/api/shares/${encodeURIComponent(key)}`, 'same-origin');
@@ -74,7 +75,12 @@ function assetSourceFor(tier: ShareTier, key: string): AssetSource {
 
 function tierAssetSource(shareRoot: string, credentials: RequestCredentials): AssetSource {
   const assetUrl = (assetId: string) => `${shareRoot}/asset/${encodeURIComponent(assetId)}`;
-  return { assetUrl, streamUrl: (assetId) => `${assetUrl(assetId)}/stream`, credentials };
+  return {
+    assetUrl,
+    streamUrl: (assetId) => `${assetUrl(assetId)}/stream`,
+    renderUrl: (assetId) => `${assetUrl(assetId)}/render`,
+    credentials,
+  };
 }
 
 function formatSnapshotDate(iso: string): string {

@@ -295,7 +295,7 @@ func (s *Server) handleFileRender(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "file is not a renderable HTML page", http.StatusUnsupportedMediaType)
 		return
 	}
-	writeSealedArtifact(w, r, file.body)
+	writeSealedArtifact(w, file.body, false)
 }
 
 // ownFile is one open object of the caller's bucket, under the name it is known by.

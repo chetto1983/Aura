@@ -20,6 +20,8 @@ const (
 	streamVideoID     = "0199a000-0000-7000-8000-0000000000b1"
 	streamDocID       = "0199a000-0000-7000-8000-0000000000b2"
 	streamAudioID     = "0199a000-0000-7000-8000-0000000000b3"
+	renderPageID      = "0199a000-0000-7000-8000-0000000000b4"
+	renderGoneID      = "0199a000-0000-7000-8000-0000000000b5"
 	streamShareBucket = "share-bucket"
 )
 
@@ -88,11 +90,16 @@ func newShareStreamRig(t *testing.T) (*Server, *rangeRecordingStore) {
 	if _, err := store.Put(context.Background(), streamShareRef(t, link, streamAudioID), bytes.NewReader(streamClip()), objectstore.PutOptions{Size: streamClipSize}); err != nil {
 		t.Fatalf("seed audio: %v", err)
 	}
+	if _, err := store.Put(context.Background(), streamShareRef(t, link, renderPageID), strings.NewReader(sharedPage), objectstore.PutOptions{}); err != nil {
+		t.Fatalf("seed page: %v", err)
+	}
 	svc := &streamShareService{
 		snap: share.Snapshot{Artifacts: []share.SnapshotArtifact{
 			{AssetID: streamVideoID, FileName: "clip.mp4", MIMEType: "video/mp4", SizeBytes: streamClipSize},
 			{AssetID: streamDocID, FileName: "notes.txt", MIMEType: "text/plain", SizeBytes: int64(len(doc))},
 			{AssetID: streamAudioID, FileName: "recording.webm", MIMEType: "audio/webm;codecs=opus", SizeBytes: streamClipSize},
+			{AssetID: renderPageID, FileName: "kpi.html", MIMEType: "text/html", SizeBytes: int64(len(sharedPage))},
+			{AssetID: renderGoneID, FileName: "gone.html", MIMEType: "text/html"},
 		}},
 		link:    link,
 		objects: store,
@@ -124,6 +131,51 @@ func TestShareStreamAudioRangeAndScope(t *testing.T) {
 				t.Fatalf("foreign asset = %d, want 404", rec.Code)
 			}
 		})
+	}
+}
+
+// sharedPage is over the 256 KiB the source viewer stops at, as every page Aura makes with its
+// libraries inside is.
+var sharedPage = `<html><head><base href="https://evil.test/"></head><body><p>ciao</p><script>var pad="` +
+	strings.Repeat("a", 300<<10) + `"</script></body></html>`
+
+func TestShareRenderServesTheSealedPageOnBothTiers(t *testing.T) {
+	for _, tier := range shareTiers() {
+		t.Run(tier.name, func(t *testing.T) {
+			s, _ := newShareStreamRig(t)
+			rec := streamRequest(s, http.MethodGet, tier.asset(renderPageID)+"/render?annotate=1", tier.principal, nil)
+			if rec.Code != http.StatusOK || rec.Header().Get("Content-Security-Policy") != artifactRenderCSP() ||
+				rec.Header().Get("X-Content-Type-Options") != "nosniff" || rec.Header().Get("Cache-Control") != "no-store" {
+				t.Fatalf("render: status=%d headers=%v", rec.Code, rec.Header())
+			}
+			body := rec.Body.String()
+			if !strings.Contains(body, "<p>ciao</p>") || len(body) < len(sharedPage)-100 || strings.Contains(body, "evil.test") {
+				t.Fatalf("the page came back cut or not scrubbed: %d bytes of %d", len(body), len(sharedPage))
+			}
+			if strings.Contains(body, "aura-annotate") {
+				t.Fatal("a shared page carries the pin picker")
+			}
+			for _, refused := range []struct {
+				name, assetID string
+				want          int
+			}{
+				{"not a page", streamDocID, http.StatusUnsupportedMediaType},
+				{"not in this snapshot", "0199a000-0000-7000-8000-0000000000ff", http.StatusNotFound},
+				{"its bytes are gone", renderGoneID, http.StatusNotFound},
+			} {
+				if got := streamRequest(s, http.MethodGet, tier.asset(refused.assetID)+"/render", tier.principal, nil).Code; got != refused.want {
+					t.Fatalf("%s = %d, want %d", refused.name, got, refused.want)
+				}
+			}
+		})
+	}
+
+	s, _ := newShareStreamRig(t)
+	if got := streamRequest(s, http.MethodGet, "/s/wrong/asset/"+renderPageID+"/render", "", nil).Code; got != http.StatusNotFound {
+		t.Fatalf("unknown token = %d, want 404", got)
+	}
+	if got := streamRequest(s, http.MethodGet, "/api/shares/"+streamShareID+"/asset/"+renderPageID+"/render", "", nil).Code; got != http.StatusUnauthorized {
+		t.Fatalf("internal link with no session = %d, want 401", got)
 	}
 }
 

@@ -22,6 +22,7 @@ describe('AudioPreview', () => {
     const source: AssetSource = {
       assetUrl: (id) => `/s/token/asset/${encodeURIComponent(id)}`,
       streamUrl: (id) => `/s/token/asset/${encodeURIComponent(id)}/stream`,
+      renderUrl: (id) => `/s/token/asset/${encodeURIComponent(id)}/render`,
       credentials: 'omit',
     };
     const { container } = render(
@@ -53,6 +54,7 @@ describe('AudioPreview', () => {
     const source: AssetSource = {
       assetUrl: () => '/safe/download',
       streamUrl: () => 'https://elsewhere.example/recording.mp3',
+      renderUrl: () => '',
       credentials: 'omit',
     };
     const { container } = render(

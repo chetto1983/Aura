@@ -47,6 +47,7 @@ const props = { assetId: 'asset-1', mimeType: 'application/octet-stream', fileNa
 const FILE_SOURCE: AssetSource = {
   assetUrl: (id) => `/files/${id}`,
   streamUrl: (id) => `/files/${id}`,
+  renderUrl: (id) => `/files/${id}/render`,
   credentials: 'same-origin',
 };
 
@@ -195,11 +196,11 @@ describe('HtmlPreview (WEBART-07 / T-37B-08)', () => {
     });
   });
 
-  it('falls back to the null-origin srcdoc lane when the tier has no render route', async () => {
-    stubFetch({ text: '<h1>shared</h1>' });
+  it("frames another tier's page from that tier's own sealed route", async () => {
     const shareTier: AssetSource = {
       assetUrl: (id) => `/s/tok/asset/${id}`,
       streamUrl: (id) => `/s/tok/asset/${id}/stream`,
+      renderUrl: (id) => `/s/tok/asset/${id}/render`,
       credentials: 'omit',
     };
     const { container } = render(
@@ -212,8 +213,8 @@ describe('HtmlPreview (WEBART-07 / T-37B-08)', () => {
       expect(container.querySelector('iframe')).not.toBeNull();
     });
     const frame = iframeOf(container);
-    expect(frame.getAttribute('srcdoc')).toBe('<h1>shared</h1>');
-    expect(frame.getAttribute('src')).toBeNull();
+    expect(frame.getAttribute('src')).toBe('/s/tok/asset/asset-1/render');
+    expect(frame.getAttribute('srcdoc')).toBeNull();
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
   });
 });

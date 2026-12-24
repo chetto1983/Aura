@@ -137,7 +137,7 @@ describe('SharePage — public tier (/s/:token)', () => {
     expect(container.querySelector('script')).toBeNull();
   });
 
-  it('renders an HTML artifact in a null-origin iframe fed via srcDoc', async () => {
+  it('renders an HTML artifact in a null-origin iframe from its sealed route', async () => {
     stubFetch({
       snapshot: {
         ...baseSnapshot,
@@ -155,8 +155,8 @@ describe('SharePage — public tier (/s/:token)', () => {
     if (!frame) throw new Error('expected an iframe');
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
     expect(frame.getAttribute('sandbox')).not.toContain('allow-same-origin');
-    expect(frame.getAttribute('srcdoc')).toBe('<h1>Turin</h1>');
-    expect(frame.getAttribute('src')).toBeNull();
+    expect(frame.getAttribute('src')).toBe('/s/tok-123/asset/a1/render');
+    expect(frame.getAttribute('srcdoc')).toBeNull();
   });
 
   it('renders an image artifact through the token-scoped provider (useBlobPreview fix)', async () => {
@@ -373,8 +373,8 @@ describe('SharePage — internal tier (/shared/:id)', () => {
     expect(calls[0]?.init.credentials).toBe('same-origin');
   });
 
-  it('resolves an artifact via /api/shares/{id}/asset/{assetId} with credentials: same-origin', async () => {
-    const { calls } = stubFetch({
+  it('frames an HTML artifact from /api/shares/{id}/asset/{assetId}/render', async () => {
+    stubFetch({
       snapshot: {
         ...baseSnapshot,
         artifacts: [
@@ -385,12 +385,10 @@ describe('SharePage — internal tier (/shared/:id)', () => {
     });
     const { container } = renderShare('/shared/share-42');
     await waitFor(() => {
-      expect(container.querySelector('iframe')).not.toBeNull();
+      expect(container.querySelector('iframe')?.getAttribute('src')).toBe(
+        '/api/shares/share-42/asset/a1/render',
+      );
     });
-    const assetCall = calls.find((c) => c.url.includes('/asset/'));
-    if (!assetCall) throw new Error('expected an asset fetch');
-    expect(assetCall.url).toBe('/api/shares/share-42/asset/a1');
-    expect(assetCall.init.credentials).toBe('same-origin');
   });
 
   it('streams a video artifact from /api/shares/{id}/asset/{assetId}/stream', async () => {

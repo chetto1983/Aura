@@ -1,6 +1,6 @@
 // share_api_internal.go owns the D-10 BEARER-WITHIN-AUTH internal share routes
 // (WEBSHARE-02/03, plan 37F-10): GET /api/shares/{id}/data, GET /api/shares/{id}/asset/{assetID}
-// and its video stream sibling. These are the ONLY routes in the phase where a
+// and its /stream and /render siblings. These are the ONLY routes in the phase where a
 // non-owner's read succeeds BY DESIGN — RequireAuth (the parent-mux mount, plan 37F-12) is the
 // gate and the unguessable share id is the capability; the already-redacted snapshot (D-08)
 // bounds what a bearer can see. No handler here runs an owner predicate, and that omission is
@@ -27,6 +27,7 @@ func (s *Server) registerShareInternalRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/shares/{id}/data", s.handleShareResolveInternal)
 	mux.HandleFunc("GET /api/shares/{id}/asset/{assetID}", s.handleShareAssetInternal)
 	mux.HandleFunc("GET /api/shares/{id}/asset/{assetID}/stream", s.handleShareAssetStreamInternal)
+	mux.HandleFunc("GET /api/shares/{id}/asset/{assetID}/render", s.handleShareAssetRenderInternal)
 }
 
 // handleShareResolveInternal is the D-10 route the whole internal tier hangs on:
@@ -62,6 +63,16 @@ func (s *Server) handleShareAssetStreamInternal(w http.ResponseWriter, r *http.R
 		return
 	}
 	s.streamShareArtifact(w, r, snap, link, r.PathValue("assetID"))
+}
+
+// handleShareAssetRenderInternal is the sealed document of a bundled HTML page, under the same
+// D-10 bearer rule.
+func (s *Server) handleShareAssetRenderInternal(w http.ResponseWriter, r *http.Request) {
+	snap, link, ok := s.resolveInternalShare(w, r)
+	if !ok {
+		return
+	}
+	s.renderShareArtifact(w, r, snap, link, r.PathValue("assetID"))
 }
 
 // resolveInternalShare passes the caller's identity to ResolveInternal ONLY for the service's

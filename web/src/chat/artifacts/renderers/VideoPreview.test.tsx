@@ -50,6 +50,7 @@ describe('VideoPreview', () => {
     const shareTier: AssetSource = {
       assetUrl: (id) => `/s/tok/asset/${encodeURIComponent(id)}`,
       streamUrl: (id) => `/s/tok/asset/${encodeURIComponent(id)}/stream`,
+      renderUrl: (id) => `/s/tok/asset/${encodeURIComponent(id)}/render`,
       credentials: 'omit',
     };
     const { container } = renderIn(shareTier, <VideoPreview {...props} />);
@@ -63,6 +64,7 @@ describe('VideoPreview', () => {
     const route = (extra: string): AssetSource => ({
       assetUrl: (id) => `/api/filemanager/direct?id=${encodeURIComponent(id)}${extra}`,
       streamUrl: (id) => `/api/filemanager/direct?id=${encodeURIComponent(id)}${extra}`,
+      renderUrl: (id) => `/api/filemanager/direct?id=${encodeURIComponent(id)}${extra}/render`,
       credentials: 'same-origin',
     });
     const file = { ...props, assetId: '/prove-craft/clip.mp4' };
@@ -82,6 +84,7 @@ describe('VideoPreview', () => {
     const source: AssetSource = {
       assetUrl: () => '/safe/download',
       streamUrl: () => 'https://provider.example/clip.mp4',
+      renderUrl: () => '',
       credentials: 'omit',
     };
     const { container } = renderIn(source, <VideoPreview {...props} />);

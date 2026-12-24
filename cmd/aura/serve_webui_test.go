@@ -228,8 +228,10 @@ func TestServeWebui(t *testing.T) {
 			"/api/assets/asset-1/stream",
 			"/s/token-1/asset/asset-1",
 			"/s/token-1/asset/asset-1/stream",
+			"/s/token-1/asset/asset-1/render",
 			"/api/shares/share-1/asset/asset-1",
 			"/api/shares/share-1/asset/asset-1/stream",
+			"/api/shares/share-1/asset/asset-1/render",
 		} {
 			aguiHits = nil
 			resp, err := http.Get(srv.URL + route)
