@@ -95,7 +95,7 @@ export const spendingIt = {
     confirm: 'Elimina la chiave',
     claude: {
       title: 'Eliminare la chiave di Claude?',
-      body: 'La chat di nessuno potrà usare Claude finché non ne salvi un’altra. La chiave non si può rileggere.',
+      body: 'Nessuno potrà più usare Claude in chat finché non ne salvi un’altra. La chiave non si può rileggere.',
     },
     management: {
       title: 'Eliminare la chiave di gestione di OpenRouter?',

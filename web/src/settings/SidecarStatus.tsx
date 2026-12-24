@@ -61,7 +61,8 @@ export function SidecarStatus() {
   });
   return SERVICES.map(([backend, label]) => {
     const said = say(query.data?.find((sidecar) => sidecar.backend === backend));
-    const word = query.isPending ? 'checking' : said.word;
+    // A read that failed keeps the last answer: that is not said as if it still held.
+    const word = query.isPending ? 'checking' : query.isError ? 'check' : said.word;
     const why = query.isError ? 'readError' : query.isPending ? undefined : said.why;
     return (
       <ValueRow

@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { requestRestart, watchRestart, type RestartWatchDeps } from '../restartAura';
+import {
+  browserRestartDeps,
+  requestRestart,
+  watchRestart,
+  type RestartWatchDeps,
+} from '../restartAura';
 
 // The in-app restart's timing rules, proven with fake timers. The browser cannot see the
 // restart itself, only /healthz: down-then-up is the new process; a restart faster than the
@@ -23,6 +28,7 @@ function deps(fetchImpl: RestartWatchDeps['fetch'], reload: () => void): Restart
   return {
     fetch: fetchImpl,
     reload,
+    onPageHide: browserRestartDeps.onPageHide,
     setTimeout: (callback, ms) => window.setTimeout(callback, ms),
     clearTimeout: (handle) => {
       window.clearTimeout(handle);
@@ -171,6 +177,18 @@ describe('watchRestart', () => {
     expect(onStayed).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(130_000);
     expect(onStayed).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a slow reload three seconds, and says nothing once the page is leaving', async () => {
+    const slow = vi.fn();
+    watchRestart(deps(healthSequence(['offline', 200]), vi.fn()), vi.fn(), slow);
+    // Aura is back at the second poll, 3s in.
+    await vi.advanceTimersByTimeAsync(5999);
+    expect(slow).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.advanceTimersByTimeAsync(130_000);
+    expect(slow).not.toHaveBeenCalled();
   });
 
   it('says nothing once the watch is cancelled after the reload', async () => {

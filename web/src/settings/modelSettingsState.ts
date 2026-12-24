@@ -14,9 +14,13 @@ import {
 } from './settingsApi';
 import { ALL_SETTINGS, type SettingDef, type SettingsKey } from './modelSettingsDefs';
 import { EMBEDDING_ROUTE_KEYS } from './embeddingBackendState';
+import type { EmbeddingRoute } from './embeddingSpaceApi';
+
+/** A row, and whether what it says of the stored value could not be read again. */
+export type LoadedRow = SettingItem & { readonly unread?: boolean };
 
 export interface LoadedState {
-  readonly rows: Record<string, SettingItem>;
+  readonly rows: Record<string, LoadedRow>;
   readonly values: Record<string, string>;
   readonly initial: Record<string, string>;
   readonly restartRequired: boolean;
@@ -84,7 +88,7 @@ function emptyItem(def: SettingDef): SettingItem {
   };
 }
 
-export function settingRow(loaded: LoadedState, def: SettingDef): SettingItem {
+export function settingRow(loaded: LoadedState, def: SettingDef): LoadedRow {
   return loaded.rows[def.key] ?? emptyItem(def);
 }
 
@@ -184,7 +188,7 @@ function markStored(
     const row = rows[key];
     if (row === undefined) continue;
     const value = sent[key] ?? '';
-    rows[key] = { ...row, overridden: true, has_value: value !== '' };
+    rows[key] = { ...row, overridden: true, has_value: value !== '', unread: false };
     // A stored secret never comes back, so the form has nothing to compare it with.
     if (!row.secret) initial[key] = value;
   }
@@ -214,23 +218,30 @@ export interface ModelSettingsState {
   /** Completes without saving, as Skip does, still reporting what earlier held saves ran. */
   readonly finish: (onComplete: (outcome: SaveOutcome) => void | Promise<void>) => Promise<void>;
   readonly resetSetting: (key: SettingsKey) => Promise<void>;
-  /** The embedding route on the form was applied, by its own button: it is stored now. */
-  readonly routeApplied: () => Promise<void>;
+  /** This embedding route was applied, by its own button: it is stored now. */
+  readonly routeApplied: (route: EmbeddingRoute) => Promise<void>;
   /** Asks again only whether something waits for a restart: the form stays as it is. */
   readonly rereadRestart: () => Promise<void>;
 }
 
 type RestartFlags = Pick<LoadedState, 'restartRequired' | 'restartKeys' | 'restartSupported'>;
 
-/** Whether what is stored waits for a restart, asked on its own: the rows on the form stay. */
-async function fetchRestartFlags(): Promise<RestartFlags | undefined> {
-  try {
-    const { restartRequired, restartKeys, restartSupported } = buildState(await fetchSettings());
-    return { restartRequired, restartKeys, restartSupported };
-  } catch {
-    // Who asks has said what failed already, and the next read of the page brings the flags.
-    return undefined;
+/** What is stored of `keys`, and whether anything waits for a restart: the form's values stay. */
+function withStored(
+  state: LoadedState,
+  stored: LoadedState,
+  keys: readonly SettingsKey[],
+): LoadedState {
+  const rows = { ...state.rows };
+  const initial = { ...state.initial };
+  for (const key of keys) {
+    const row = stored.rows[key];
+    if (row === undefined) continue;
+    rows[key] = row;
+    initial[key] = stored.initial[key] ?? '';
   }
+  const { restartRequired, restartKeys, restartSupported }: RestartFlags = stored;
+  return { ...state, rows, initial, restartRequired, restartKeys, restartSupported };
 }
 
 /** What the cockpit shows of the model route, elsewhere than in this form. */
@@ -343,12 +354,15 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
     setResetError(undefined);
   }, []);
 
-  const rereadRestart = useCallback(async () => {
-    const flags = await fetchRestartFlags();
-    if (flags !== undefined) {
-      setLoaded((prev) => (prev === undefined ? prev : { ...prev, ...flags }));
+  const reread = useCallback(async (keys: readonly SettingsKey[]) => {
+    try {
+      const stored = buildState(await fetchSettings());
+      setLoaded((prev) => (prev === undefined ? prev : withStored(prev, stored, keys)));
+    } catch {
+      // Who asks has said what failed already, and the next read of the page brings it.
     }
   }, []);
+  const rereadRestart = useCallback(() => reread([]), [reread]);
 
   const save = useCallback(
     async (onComplete?: (outcome: SaveOutcome) => void | Promise<void>, holdRoute = false) => {
@@ -466,7 +480,9 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
         setLoaded((prev) => {
           const row = prev?.rows[key];
           if (prev === undefined || row === undefined) return prev;
-          return { ...prev, rows: { ...prev.rows, [key]: { ...row, overridden: false } } };
+          // Whether a value is left, from the environment say, is what was not read.
+          const unread = { ...row, overridden: false, unread: true };
+          return { ...prev, rows: { ...prev.rows, [key]: unread } };
         });
       } finally {
         setResetting(undefined);
@@ -475,13 +491,20 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
     [loaded, queryClient, reloadRoutes, resetting],
   );
 
-  const routeApplied = useCallback(async () => {
-    const applied = ALL_SETTINGS.map((def) => def.key).filter((key) =>
-      EMBEDDING_ROUTE_KEYS.has(key),
-    );
-    setLoaded((prev) => (prev === undefined ? prev : markStored(prev, prev.values, applied)));
-    await rereadRestart();
-  }, [rereadRestart]);
+  const routeApplied = useCallback(
+    async (route: EmbeddingRoute) => {
+      // What was sent, not what the form holds by now: what was typed meanwhile is still an edit.
+      // It is marked at once, as the daemon may be too busy restarting to be read.
+      setLoaded((prev) =>
+        prev === undefined ? prev : { ...prev, initial: { ...prev.initial, ...route } },
+      );
+      const sent = ALL_SETTINGS.map((def) => def.key).filter((key) =>
+        EMBEDDING_ROUTE_KEYS.has(key),
+      );
+      await reread(sent);
+    },
+    [reread],
+  );
 
   return {
     loaded,

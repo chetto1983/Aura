@@ -11,8 +11,8 @@ const POLL_INTERVAL_MS = 1500;
 // Past this window, two consecutive 200s are trusted.
 const SETTLE_MS = 6000;
 const TIMEOUT_MS = 120_000;
-// A reload that is under way unloads the page well within this.
-const LEAVE_MS = 1000;
+// How long a reload has to take the page away before the person is taken to have kept it.
+const LEAVE_MS = 3000;
 
 export type RestartRequestOutcome = 'accepted' | 'unsupported';
 
@@ -32,6 +32,8 @@ export interface RestartWatchDeps {
   readonly reload: () => void;
   readonly setTimeout: (callback: () => void, ms: number) => number;
   readonly clearTimeout: (handle: number) => void;
+  /** Calls back when the page starts to leave; returns the way to stop listening. */
+  readonly onPageHide: (callback: () => void) => () => void;
 }
 
 export const browserRestartDeps: RestartWatchDeps = {
@@ -42,6 +44,12 @@ export const browserRestartDeps: RestartWatchDeps = {
   setTimeout: (callback, ms) => window.setTimeout(callback, ms),
   clearTimeout: (handle) => {
     window.clearTimeout(handle);
+  },
+  onPageHide: (callback) => {
+    window.addEventListener('pagehide', callback);
+    return () => {
+      window.removeEventListener('pagehide', callback);
+    };
   },
 };
 
@@ -87,6 +95,7 @@ export function watchRestart(
   let probe: HealthProbe = { sawDown: false, settledUps: 0, back: false };
   let polls = 0;
   let pollTimer: number | undefined;
+  let forgetLeave: (() => void) | undefined;
   // Its own timer, so a health request that never answers cannot hold the deadline open.
   const deadline = deps.setTimeout(() => {
     stop();
@@ -97,6 +106,7 @@ export function watchRestart(
     controller.abort();
     deps.clearTimeout(deadline);
     if (pollTimer !== undefined) deps.clearTimeout(pollTimer);
+    forgetLeave?.();
   }
 
   function schedule() {
@@ -113,7 +123,13 @@ export function watchRestart(
     if (probe.back) {
       stop();
       deps.reload();
-      if (onStayed !== undefined) pollTimer = deps.setTimeout(onStayed, LEAVE_MS);
+      if (onStayed !== undefined) {
+        const stayed = deps.setTimeout(onStayed, LEAVE_MS);
+        pollTimer = stayed;
+        forgetLeave = deps.onPageHide(() => {
+          deps.clearTimeout(stayed);
+        });
+      }
       return;
     }
     schedule();

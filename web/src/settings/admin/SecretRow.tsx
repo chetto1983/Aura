@@ -32,8 +32,13 @@ export function SecretRow({
   const label = t(def.plainLabelKey ?? def.labelKey);
   const helpKey = def.plainHelpKey ?? def.helpKey;
   const open = value !== '' || opened !== undefined;
-  const stored = settingRow(loaded, def).has_value;
-  const hint = [helpKey, stored ? undefined : def.unsetHelpKey]
+  const { has_value: stored, unread = false } = settingRow(loaded, def);
+  const state = unread
+    ? 'settings.servicesPage.state.check'
+    : stored
+      ? 'settings.key.saved'
+      : 'settings.key.notSet';
+  const hint = [helpKey, stored || unread ? undefined : def.unsetHelpKey]
     .flatMap((key) => (key === undefined ? [] : [t(key)]))
     .join(' ');
 
@@ -45,7 +50,7 @@ export function SecretRow({
         <ItemTitle>{label}</ItemTitle>
         <ItemActions className="flex-wrap justify-end @md:row-span-2">
           <span data-slot="item-value" className="text-text-faint">
-            {t(stored ? 'settings.key.saved' : 'settings.key.notSet')}
+            {t(state)}
           </span>
           {open ? null : (
             <Button

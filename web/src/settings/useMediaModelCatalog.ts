@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { fetchMediaCatalog, type MediaCatalogModel, type MediaKind } from './mediaModelCatalog';
+import {
+  fetchMediaCatalog,
+  MediaCatalogError,
+  type MediaCatalogModel,
+  type MediaKind,
+} from './mediaModelCatalog';
 import { catalogError, type ModelCatalogState } from './useModelCatalog';
 
 interface CatalogRequest {
@@ -54,7 +59,8 @@ export function useMediaModelCatalog(
         setAnswer({ request, models, localSidecar, error: undefined });
       } catch (err) {
         if (controller.signal.aborted) return;
-        setAnswer({ request, models: [], localSidecar: undefined, error: catalogError(err) });
+        const localSidecar = err instanceof MediaCatalogError ? err.localSidecar : undefined;
+        setAnswer({ request, models: [], localSidecar, error: catalogError(err) });
       }
     }
     void run();

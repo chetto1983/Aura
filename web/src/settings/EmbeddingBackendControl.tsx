@@ -22,6 +22,7 @@ import {
   applyEmbeddingRoute,
   previewEmbeddingRoute,
   refusalText,
+  type EmbeddingRoute,
   type EmbeddingRoutePreview,
 } from './embeddingSpaceApi';
 import type { LoadedState } from './modelSettingsState';
@@ -33,8 +34,8 @@ interface EmbeddingBackendControlProps {
   readonly modelPicker: PickerBinding;
   /** The manual endpoint's own key, drawn by the page that saves it. */
   readonly keyRow: ReactNode;
-  /** The route on the form was applied. */
-  readonly onApplied: () => void;
+  /** This route was applied. */
+  readonly onApplied: (route: EmbeddingRoute) => void;
   /** Aura restarted on it and the page was kept. */
   readonly onStayed: () => void;
 }
@@ -155,7 +156,9 @@ export function EmbeddingBackendControl({
     setError(undefined);
     try {
       const applied = await applyEmbeddingRoute(route, current.space);
-      onApplied();
+      // `route` is the one sent: the fields stay open while the daemon applies it.
+      onApplied(route);
+      setPreview(undefined);
       await queryClient.invalidateQueries({ queryKey: EMBEDDING_SPACE_QUERY_KEY });
       setStatus(applied.restarting ? 'restarting' : 'restartRequired');
     } catch (err) {
@@ -232,7 +235,7 @@ export function EmbeddingBackendControl({
           )}
         </p>
       ) : null}
-      {changed && status !== 'restarting' && status !== 'restartRequired' ? (
+      {changed && status !== 'restarting' ? (
         <div className="flex flex-col gap-3 px-4 pt-3">
           <p className="text-[0.9rem] leading-snug text-text-faint">
             {t('embeddingRoute.changed')}
@@ -242,7 +245,7 @@ export function EmbeddingBackendControl({
               type="button"
               variant="outline"
               className="min-h-[44px]"
-              disabled={!valid || status !== 'idle'}
+              disabled={!valid || (status !== 'idle' && status !== 'restartRequired')}
               aria-busy={status === 'previewing'}
               onClick={() => void runPreview()}
             >

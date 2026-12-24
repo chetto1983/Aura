@@ -25,14 +25,14 @@ function FamilyRows({ family }: { readonly family: FamilyState }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <h5 id={headingId} className="text-[13px] font-semibold text-text">
+        <h5 id={headingId} className="text-[0.9rem] font-semibold text-text">
           {t(`embeddingRoute.space.families.${family.family}`, { defaultValue: family.family })}
         </h5>
         <Badge variant={family.open ? 'success' : 'warning'}>
           {t(family.open ? 'embeddingRoute.space.dense' : 'embeddingRoute.space.lexical')}
         </Badge>
       </div>
-      <ul aria-labelledby={headingId} className="flex flex-col text-[13px]">
+      <ul aria-labelledby={headingId} className="flex flex-col text-[0.9rem]">
         {family.types.map((tally) => (
           <li key={tally.type} className="flex flex-col border-t border-border py-1">
             <span className="text-text">
@@ -59,14 +59,14 @@ function TenantReport({ report }: { readonly report: TenantSpaceReport }) {
   const { t } = useTranslation();
   return (
     <article className="flex flex-col gap-3 rounded-md border border-border bg-surface p-3">
-      <h4 className="font-mono text-[12px] wrap-anywhere text-text-faint">
+      <h4 className="font-mono text-[0.85rem] wrap-anywhere text-text-faint">
         {t('embeddingRoute.space.tenant', { id: report.identity_id })}
       </h4>
       {report.families.map((family) => (
         <FamilyRows key={family.family} family={family} />
       ))}
       {report.stuck_documents.length > 0 ? (
-        <div className="flex flex-col gap-1 text-[13px]">
+        <div className="flex flex-col gap-1 text-[0.9rem]">
           <p className="font-semibold text-text">{t('embeddingRoute.space.stuck')}</p>
           <ul className="flex flex-col gap-0.5">
             {report.stuck_documents.map((doc) => (
@@ -78,7 +78,7 @@ function TenantReport({ report }: { readonly report: TenantSpaceReport }) {
         </div>
       ) : null}
       {report.ingest_errors > 0 ? (
-        <p className="text-[13px] text-danger">
+        <p className="text-[0.9rem] text-danger">
           {t('embeddingRoute.space.ingestErrors', { count: report.ingest_errors })}
         </p>
       ) : null}
@@ -117,7 +117,7 @@ function SpaceGate({ tenants }: { readonly tenants: readonly TenantSpaceReport[]
 
 // EmbeddingSpacePanel shows, per identity and family, where every stored vector stands against
 // the space Aura reads in (spec §10): a family with any vector elsewhere is keyword-only until
-// it is re-embedded, and a document that will not re-index is named here. The tables run to a
+// it is re-embedded, and a document that will not re-index is named here. The lists run to a
 // screen per identity, so the panel stays closed while the report needs no look; the gate in
 // its header says the rest.
 export function EmbeddingSpacePanel() {
@@ -133,35 +133,35 @@ export function EmbeddingSpacePanel() {
   let body;
   if (query.isPending) {
     body = (
-      <p role="status" className="text-[13px] text-text-muted">
+      <p role="status" className="text-[0.9rem] text-text-muted">
         {t('embeddingRoute.space.loading')}
       </p>
     );
   } else if (query.isError) {
     body = (
-      <p role="alert" className="text-[13px] text-danger">
+      <p role="alert" className="text-[0.9rem] text-danger">
         {t('embeddingRoute.space.error')}
       </p>
     );
   } else if (spaceError !== '') {
     body = (
-      <p role="alert" className="text-[13px] text-danger">
+      <p role="alert" className="text-[0.9rem] text-danger">
         {t('embeddingRoute.space.spaceError', { message: spaceError })}
       </p>
     );
   } else {
     body = (
       <>
-        <p className="text-[13px] text-text">
+        <p className="text-[0.9rem] text-text">
           <span className="text-text-faint">{t('embeddingRoute.space.current')}: </span>
-          <span className="font-mono text-[12px] wrap-anywhere">{query.data.space}</span> ·{' '}
+          <span className="font-mono text-[0.85rem] wrap-anywhere">{query.data.space}</span> ·{' '}
           {query.data.space_label}
         </p>
         {query.data.floors_calibrated ? null : (
-          <p className="text-[13px] text-warning">{t('embeddingRoute.space.uncalibrated')}</p>
+          <p className="text-[0.9rem] text-warning">{t('embeddingRoute.space.uncalibrated')}</p>
         )}
         {tenants.length === 0 ? (
-          <p className="text-[13px] text-text-muted">{t('embeddingRoute.space.noTenants')}</p>
+          <p className="text-[0.9rem] text-text-muted">{t('embeddingRoute.space.noTenants')}</p>
         ) : (
           tenants.map((report) => <TenantReport key={report.identity_id} report={report} />)
         )}
@@ -192,7 +192,7 @@ export function EmbeddingSpacePanel() {
       <div id={bodyId} hidden={!open} className="flex flex-col gap-3">
         {open ? (
           <>
-            <p className="max-w-2xl text-[13px] leading-relaxed text-text-muted">
+            <p className="max-w-2xl text-[0.9rem] leading-relaxed text-text-muted">
               {t('embeddingRoute.space.body')}
             </p>
             {body}

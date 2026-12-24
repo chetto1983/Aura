@@ -40,6 +40,7 @@ export function RestartAuraControl({ row = false, ask = true, onStayed }: Restar
   const [failure, setFailure] = useState('');
   // A ref, so that a new callback does not start the watch again.
   const stayed = useRef(onStayed);
+  const watched = onStayed !== undefined;
   useEffect(() => {
     stayed.current = onStayed;
   }, [onStayed]);
@@ -51,12 +52,15 @@ export function RestartAuraControl({ row = false, ask = true, onStayed }: Restar
       () => {
         setStatus('timedOut');
       },
-      () => {
-        setStatus('idle');
-        stayed.current?.();
-      },
+      // With no one to tell, nothing on the page can keep it: it waits for the reload.
+      watched
+        ? () => {
+            setStatus('idle');
+            stayed.current?.();
+          }
+        : undefined,
     );
-  }, [status]);
+  }, [status, watched]);
 
   async function restart() {
     // A ref: two presses can arrive before the state is drawn.

@@ -54,20 +54,20 @@ export function EmbeddingRoutePreviewCard({
       aria-labelledby="embedding-route-preview-heading"
       className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-border bg-surface p-4"
     >
-      <h4 id="embedding-route-preview-heading" className="text-[14px] font-semibold text-text">
+      <h4 id="embedding-route-preview-heading" className="text-[0.95rem] font-semibold text-text">
         {t('embeddingRoute.heading')}
       </h4>
       {refused ? (
-        <ul role="alert" className="flex flex-col gap-1 text-[13px] text-danger">
+        <ul role="alert" className="flex flex-col gap-1 text-[0.9rem] text-danger">
           {preview.refusals.map((refusal) => (
             <li key={refusal.code}>{refusalText(t, refusal)}</li>
           ))}
         </ul>
       ) : null}
       {preview.space === '' ? null : (
-        <dl className="flex flex-col gap-2 text-[13px]">
+        <dl className="flex flex-col gap-2 text-[0.9rem]">
           <Fact label={t('embeddingRoute.target')}>
-            <span className="font-mono text-[12px] wrap-anywhere">{preview.space}</span> ·{' '}
+            <span className="font-mono text-[0.85rem] wrap-anywhere">{preview.space}</span> ·{' '}
             {preview.space_label}
           </Fact>
           <Fact label={t('embeddingRoute.width')}>
@@ -105,13 +105,13 @@ export function EmbeddingRoutePreviewCard({
           </Fact>
         </dl>
       )}
-      <p className="text-[13px] leading-relaxed text-text-muted">{t('embeddingRoute.lexical')}</p>
+      <p className="text-[0.9rem] leading-relaxed text-text-muted">{t('embeddingRoute.lexical')}</p>
       {preview.floors_calibrated ? null : (
-        <p className="text-[13px] leading-relaxed text-warning">
+        <p className="text-[0.9rem] leading-relaxed text-warning">
           {t('embeddingRoute.uncalibrated')}
         </p>
       )}
-      <label className="flex min-h-[44px] items-center gap-2 text-[13px] text-text">
+      <label className="flex min-h-[44px] items-center gap-2 text-[0.9rem] text-text">
         <input
           type="checkbox"
           checked={confirmed}

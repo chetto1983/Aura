@@ -1,4 +1,4 @@
-import { readJSON, type LLMCatalogModel } from './settingsApi';
+import type { LLMCatalogModel } from './settingsApi';
 
 export type MediaKind = 'image' | 'video' | 'transcription' | 'speech' | 'embeddings' | 'decisions';
 
@@ -74,6 +74,28 @@ export interface MediaCatalog {
   readonly localSidecar: boolean | undefined;
 }
 
+/** A list the daemon refused. What it knows of this appliance comes with the refusal. */
+export class MediaCatalogError extends Error {
+  readonly localSidecar: boolean | undefined;
+
+  constructor(message: string, localSidecar: boolean | undefined) {
+    super(message);
+    this.localSidecar = localSidecar;
+  }
+}
+
+async function refusal(res: Response): Promise<MediaCatalogError> {
+  const body = (await res.json().catch(() => null)) as {
+    readonly error?: unknown;
+    readonly local_sidecar?: unknown;
+  } | null;
+  const said = typeof body?.error === 'string' ? body.error.trim() : '';
+  return new MediaCatalogError(
+    said === '' ? `HTTP ${String(res.status)}` : said,
+    typeof body?.local_sidecar === 'boolean' ? body.local_sidecar : undefined,
+  );
+}
+
 // The daemon lists the catalogue of the route it runs on, shared with the generation tools,
 // so the browser names no base URL and receives no credential.
 export async function fetchMediaCatalog(
@@ -86,9 +108,10 @@ export async function fetchMediaCatalog(
     credentials: 'same-origin',
     signal: signal ?? null,
   });
-  const body = await readJSON<{
+  if (!res.ok) throw await refusal(res);
+  const body = (await res.json()) as {
     readonly models?: readonly MediaCatalogModel[];
     readonly local_sidecar?: boolean;
-  }>(res);
+  };
   return { models: body.models ?? [], localSidecar: body.local_sidecar };
 }

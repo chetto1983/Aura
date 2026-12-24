@@ -180,6 +180,40 @@ describe('ModelsPage, the way back to a default', () => {
   });
 });
 
+describe('ModelsPage, a key being deleted', () => {
+  const open = async () => {
+    const server = serve({ claudeKeyStored: true });
+    draw();
+    await ready();
+    choose('Claude');
+    technical().setAttribute('open', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Key' }));
+    return server;
+  };
+  const keyRow = () => document.querySelector(`[data-setting=${KEYS.claude}]`);
+
+  it('deletes once on a second press', async () => {
+    await open();
+    const confirm = screen.getByRole('button', { name: 'Delete the key' });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(deletes()).toEqual([`/api/settings/${KEYS.claude}`]);
+  });
+
+  it('no longer says "Saved" when the page could not read what is left', async () => {
+    const server = await open();
+    server.answer = (url, method) =>
+      url === '/api/settings' && method === 'GET' ? json({ error: 'down' }, 500) : undefined;
+    fireEvent.click(screen.getByRole('button', { name: 'Delete the key' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The default is restored');
+    expect(keyRow()).toHaveTextContent('Needs a look');
+    expect(keyRow()).not.toHaveTextContent(/Saved|Save it to see/);
+  });
+});
+
 describe('ModelsPage, listening and voice', () => {
   const saved = async (server: ReturnType<typeof serve>) => {
     fireEvent.click(saveButton());

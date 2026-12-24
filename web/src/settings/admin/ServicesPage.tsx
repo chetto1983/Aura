@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { useQueryClient } from '@tanstack/react-query';
 import { DecideBackendControl } from '../DecideBackendControl';
 import { EmbeddingBackendControl } from '../EmbeddingBackendControl';
 import { embeddingRouteOf, sameEmbeddingRoute } from '../embeddingBackendState';
@@ -10,6 +11,8 @@ import { SettingsNotice } from '../SettingsNotice';
 import { SettingsCard, TechnicalDetailsCard, ValueRow } from '../SettingsRows';
 import { SidecarStatus } from '../SidecarStatus';
 import { useMediaModelCatalog } from '../useMediaModelCatalog';
+import type { ModelCatalogState } from '../useModelCatalog';
+import { SIDECARS_QUERY_KEY } from '../sidecarsApi';
 import { useRowFormat } from '../useMediaPickers';
 import { SecretRow } from './SecretRow';
 import { SettingsForm } from './SettingsForm';
@@ -18,19 +21,27 @@ import { TechnicalNames } from './TechnicalNames';
 const ENDPOINT_KEY = SERVICES_SCOPE.filter((def) => def.secret);
 
 /** Where memory's search and the mail's reading run now: what is stored, not what is being
- * edited. An empty model is Aura's own computer, where it has one for the mail. */
-function routes(loaded: LoadedState, localDecider: boolean | undefined) {
+ * edited. An empty model is Aura's own computer, where it has one for the mail: until the daemon
+ * has said whether it does, nothing is claimed. */
+function routes(loaded: LoadedState, decisions: ModelCatalogState<unknown>) {
   const decide = (loaded.initial.AURA_DECIDE_MODEL ?? '').trim();
-  const here = localDecider === false ? 'off' : 'here';
+  const unread = decisions.status === 'error' ? 'state.check' : 'state.checking';
+  const here =
+    decisions.localSidecar === undefined
+      ? unread
+      : decisions.localSidecar
+        ? 'route.here'
+        : 'route.off';
   return {
-    memory: (loaded.initial.AURA_EMBED_MODEL ?? '').trim() === '' ? 'here' : 'online',
-    mail: decide === '' ? here : decide === DECIDE_OFF ? 'off' : 'online',
+    memory: (loaded.initial.AURA_EMBED_MODEL ?? '').trim() === '' ? 'route.here' : 'route.online',
+    mail: decide === '' ? here : decide === DECIDE_OFF ? 'route.off' : 'route.online',
   };
 }
 
 /** What runs for Aura, and where. */
 export function ServicesPage() {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const settings = useModelSettings(SERVICES_SCOPE);
   const { loaded, setValue } = settings;
   const formatRow = useRowFormat(true);
@@ -41,7 +52,12 @@ export function ServicesPage() {
   const pending =
     loaded !== undefined &&
     !sameEmbeddingRoute(embeddingRouteOf(loaded.values), embeddingRouteOf(loaded.initial));
-  const used = loaded === undefined ? undefined : routes(loaded, decisions.localSidecar);
+  const used = loaded === undefined ? undefined : routes(loaded, decisions);
+  // Aura came back and the page was kept: the services restarted with it.
+  const stayed = () => {
+    void settings.rereadRestart();
+    void queryClient.invalidateQueries({ queryKey: SIDECARS_QUERY_KEY });
+  };
 
   return (
     <SettingsForm settings={settings} pending={pending}>
@@ -58,16 +74,16 @@ export function ServicesPage() {
             <SidecarStatus />
             <ValueRow
               label={t('settings.servicesPage.memory')}
-              value={t(`settings.servicesPage.route.${used.memory}`)}
+              value={t(`settings.servicesPage.${used.memory}`)}
             />
             <ValueRow
               label={t('settings.servicesPage.mail')}
-              value={t(`settings.servicesPage.route.${used.mail}`)}
+              value={t(`settings.servicesPage.${used.mail}`)}
             />
           </SettingsCard>
           {loaded.restartSupported ? (
             <SettingsCard>
-              <RestartAuraControl row onStayed={() => void settings.rereadRestart()} />
+              <RestartAuraControl row onStayed={stayed} />
             </SettingsCard>
           ) : null}
           <TechnicalDetailsCard>
@@ -82,8 +98,8 @@ export function ServicesPage() {
               keyRow={ENDPOINT_KEY.map((def) => (
                 <SecretRow key={def.key} def={def} settings={settings} />
               ))}
-              onApplied={() => void settings.routeApplied()}
-              onStayed={() => void settings.rereadRestart()}
+              onApplied={(route) => void settings.routeApplied(route)}
+              onStayed={stayed}
             />
             <EmbeddingSpacePanel />
             <DecideBackendControl

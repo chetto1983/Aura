@@ -54,6 +54,21 @@ describe('a restart whose reload is refused', () => {
     expect(server.puts).toEqual([]);
   });
 
+  it('asks the services again, which restarted too', async () => {
+    services.serve({ restartRequired: true });
+    services.draw();
+    await services.ready();
+    const asked = () =>
+      vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/admin/sidecars').length;
+
+    vi.useFakeTimers();
+    await press('Restart Aura', 'Restart');
+    const before = asked();
+    await comeBack();
+
+    expect(asked()).toBeGreaterThan(before);
+  });
+
   it('closes on Models, with the edit kept and nothing waiting any more', async () => {
     const server = models.serve({ restartRequired: true });
     models.draw();
