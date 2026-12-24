@@ -7,7 +7,6 @@ package agui
 
 import (
 	"net/http"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -83,7 +82,8 @@ func TestStopOverOneApprovedCallLeavesTheOtherCard(t *testing.T) {
 	h.wantModelCalls(2)
 }
 
-// The first call has begun, so its line does not say cancelled; the second never runs.
+// The first call has begun, so nobody knows what it did; the run that Stop cancels ends the second
+// without running it.
 func TestStopOverACallThatHasBegun(t *testing.T) {
 	skill := &parkedSkill{hold: true, started: make(chan struct{})}
 	h, cards, seq := parkedTwoWith(t, skill, answerWith("F", "Too much."))
@@ -97,10 +97,7 @@ func TestStopOverACallThatHasBegun(t *testing.T) {
 	}
 	h.stop()
 	h.settled()
-	got := h.statuses(seq)
-	if got["G1"] == toolapprovals.StatusCancelled || slices.Contains([]toolapprovals.Status{toolapprovals.StatusAccepted, toolapprovals.StatusDone, toolapprovals.StatusRunning}, got["G2"]) {
-		t.Fatalf("records = %v; want G1 never cancelled and G2 closed without running", got)
-	}
+	h.wantStatuses(seq, map[string]toolapprovals.Status{"G1": toolapprovals.StatusUnknown, "G2": toolapprovals.StatusNotRun})
 	if !skill.ranOnly(deleteFirst) {
 		t.Fatalf("runs = %v, want the first alone", skill.runs())
 	}

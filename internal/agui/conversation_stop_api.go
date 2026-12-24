@@ -9,10 +9,10 @@ import (
 	"github.com/chetto1983/aura/internal/runner"
 )
 
-// conversation_stop_api.go is Stop for a conversation whose run the page cannot name yet: it has
-// just answered a card, and the run that goes on from the answer is still to come, or its id is
-// (spec 2026-12-24, "Stop after Invia"). A run the page can name is cancelled by its id
-// (handleRunCancel).
+// conversation_stop_api.go is Stop for a conversation that goes on from an answer (spec 2026-12-24,
+// "Stop after Invia"). It cancels the run, if one is on, and closes the approved calls that have not
+// begun, which a cancel by the run's id (handleRunCancel) does not: the page asks for it from the
+// answer on, also when it knows the run's id. A run that a message started is cancelled by its id.
 
 const (
 	// stopLockWait is what a cancelled run has to let its conversation go.
@@ -28,8 +28,9 @@ type approvedStopper interface {
 }
 
 // handleStopConversation answers 202 once nothing of what the person approved can start any more.
-// 409 is a run that did not let the conversation go in time: nothing goes on from the answers all the
-// same, but the calls are still to close, so the page may ask again.
+// 409 is a conversation that was not free in time: no new run goes on from the answers given before
+// the Stop, but the turn that holds it may still be running them. No call was closed, so the page may
+// ask again.
 func (s *Server) handleStopConversation(w http.ResponseWriter, r *http.Request) {
 	stopper, ok := s.run.(approvedStopper)
 	if !ok {

@@ -23,6 +23,15 @@ type stoppableRunner struct {
 	closes atomic.Int32
 	// failures fail the first closes.
 	failures atomic.Int32
+	// beforeLock is what another request does just before this one takes the lock.
+	beforeLock func()
+}
+
+func (r *stoppableRunner) TryLockThread(ctx context.Context, conv string) (func(), bool) {
+	if r.beforeLock != nil {
+		r.beforeLock()
+	}
+	return r.answeredRunner.TryLockThread(ctx, conv)
 }
 
 func (r *stoppableRunner) StopApproved(ctx context.Context, conv string) error {
@@ -254,6 +263,19 @@ func TestAnAnswerWhileStopWaitsIsStoppedToo(t *testing.T) {
 		})
 		wantStopped(t, s, run, 2*time.Second)
 		wantNothingToDo(t, s)
+		wantTurns(t, run.answeredRunner, 0)
+	})
+}
+
+// The page's run finds the conversation free only once the Stop before it is over: what the Stop said
+// of the last answer has to be read after that.
+func TestThePagesRunReadsTheLastAnswerUnderTheLock(t *testing.T) {
+	onStoppable(t, func(t *testing.T, s *Server, run *stoppableRunner) {
+		answerHere(t, s)
+		ctx := identityctx.WithIdentityID(t.Context(), localIdentityID)
+		run.beforeLock = func() { s.stopsHere(ctx, answeredConv) }
+		wantNothingToDo(t, s)
+		run.beforeLock = nil
 		wantTurns(t, run.answeredRunner, 0)
 	})
 }
