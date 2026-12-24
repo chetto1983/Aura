@@ -9,10 +9,13 @@ import type { InterruptedReason } from './interruptedRound';
 export function InterruptedRoundNotice({
   reason,
   retry = true,
+  worked = false,
 }: {
   readonly reason: InterruptedReason | undefined;
   /** Whether the reader can send the question again; a share's reader cannot. */
   readonly retry?: boolean;
+  /** Whether calls of the turn have run: sent again, the question would make them twice. */
+  readonly worked?: boolean;
 }) {
   const { t } = useTranslation();
   if (reason === undefined) return null;
@@ -23,7 +26,7 @@ export function InterruptedRoundNotice({
       className="rounded-md border border-warning/60 bg-warning/10 px-3 py-2 text-[0.8rem] leading-snug text-warning"
     >
       {t(`chat.interrupted.reason.${reason}`)}
-      {retry ? ` ${t('chat.interrupted.retry')}` : null}
+      {retry ? ` ${t(worked ? 'chat.interrupted.done' : 'chat.interrupted.retry')}` : null}
     </p>
   );
 }

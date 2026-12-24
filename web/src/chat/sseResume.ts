@@ -1,5 +1,5 @@
 import type { ThreadMessageLike } from '@assistant-ui/react';
-import { getJSON } from '../api/json';
+import { getJSON, HttpError } from '../api/json';
 import { buildAuraRunBody } from './auraRunBody';
 import {
   artifactDescriptorValue,
@@ -449,5 +449,25 @@ export async function cancelRun(
           signal: options.signal,
         }),
   });
-  if (!res.ok) throw new Error(await errorDetail(res));
+  if (!res.ok) throw new HttpError(res.status, await errorDetail(res));
+}
+
+/** The server holds a Stop for ten seconds at most. */
+const STOP_ANSWER_MS = 15_000;
+
+/**
+ * Stops a conversation that goes on from an answer: its run, whatever its id, and what was approved
+ * and has not begun. It resolves once none of it can start any more. Every call is an operation of
+ * its own: the same key again would only repeat a refusal. keepalive, so that a page closed right
+ * after the press still sends it.
+ */
+export async function stopConversation(threadId: string): Promise<void> {
+  const res = await fetch(`/api/conversations/${encodeURIComponent(threadId)}/stop`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    keepalive: true,
+    signal: AbortSignal.timeout(STOP_ANSWER_MS),
+  });
+  if (!res.ok) throw new HttpError(res.status, await errorDetail(res));
 }

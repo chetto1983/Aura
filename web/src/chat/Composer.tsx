@@ -16,7 +16,12 @@ import { useTranslation } from 'react-i18next';
 import { usePhoneShell } from '../shell/breakpoints';
 import { DraftKeeper } from './DraftKeeper';
 import { AttachmentChip } from './attachments/AttachmentChip';
-import { DictationButton, RunButton, SteerButton } from './composer/ComposerActions';
+import {
+  DictationButton,
+  RunButton,
+  SteerButton,
+  type ComposerStop,
+} from './composer/ComposerActions';
 import { GarageMentionPicker } from './composer/GarageMentionPicker';
 import { PhoneToolbarEnd, PhoneToolbarStart } from './composer/PhoneToolbar';
 import { SkillPicker } from './composer/SkillPicker';
@@ -56,6 +61,8 @@ interface ComposerProps {
   /** RS-07 §4.2: blocks ONLY Send (typing stays free) while the thread's detached run is live. */
   readonly sendBlocked?: boolean;
   readonly steerAvailable?: boolean; // D-10: true while the live run for this thread is steerable.
+  /** Offered in place of Send, and under the approval lock too. */
+  readonly stop?: ComposerStop | undefined;
   readonly onSteerSubmit?: (text: string) => void; // D-10: routes composer text as a steer.
   /** Text a submit took from the composer and a refusal gave back, once per id. */
   readonly returnedDraft?: ComposerReturnedDraft | undefined;
@@ -93,6 +100,7 @@ export function Composer({
   approvalLocked = false,
   sendBlocked = false,
   steerAvailable = false,
+  stop,
   onSteerSubmit,
   returnedDraft,
   draftPrompt,
@@ -338,6 +346,7 @@ export function Composer({
   ) : null;
   const runButton = (
     <RunButton
+      stop={stop}
       running={isRunning}
       stopDisabled={approvalLocked}
       sendDisabled={sendDisabled}
@@ -384,7 +393,8 @@ export function Composer({
               {t('approval.lock')}
             </p>
           ) : null}
-          <fieldset disabled={approvalLocked} className="contents">
+          {/* A disabled fieldset would take Stop with it. Every other control has the lock itself. */}
+          <fieldset disabled={approvalLocked && stop === undefined} className="contents">
             <SkillPicker
               skills={skillList}
               disabled={approvalLocked}
@@ -429,15 +439,17 @@ export function Composer({
               />
             ) : null}
             {phone ? (
-              <PhoneToolbarStart
-                pickerRef={pickerRef}
-                locked={approvalLocked}
-                skills={skillList}
-                effort={effort ?? 'auto'}
-                effortLevels={effortLevels ?? []}
-                onEffortChange={onEffortChange}
-                onSkillChosen={focusComposerEnd}
-              />
+              <fieldset disabled={approvalLocked} className="contents">
+                <PhoneToolbarStart
+                  pickerRef={pickerRef}
+                  locked={approvalLocked}
+                  skills={skillList}
+                  effort={effort ?? 'auto'}
+                  effortLevels={effortLevels ?? []}
+                  onEffortChange={onEffortChange}
+                  onSkillChosen={focusComposerEnd}
+                />
+              </fieldset>
             ) : null}
             <ComposerPrimitive.Input
               ref={composerInputRef}
@@ -463,7 +475,7 @@ export function Composer({
             />
             {phone ? (
               <PhoneToolbarEnd
-                running={isRunning}
+                running={isRunning || stop !== undefined}
                 dictation={dictationButton}
                 steer={steerButton}
                 run={runButton}

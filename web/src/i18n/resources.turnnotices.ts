@@ -1,5 +1,10 @@
 import { chatBudgetEn, chatBudgetIt } from './resources.budget';
-import { chatInterruptedEn, chatInterruptedIt } from './resources.interrupted';
+import {
+  chatInterruptedEn,
+  chatInterruptedIt,
+  chatStopEn,
+  chatStopIt,
+} from './resources.interrupted';
 import { chatSteerEn, chatSteerIt } from './resources.steer';
 
 // The thread-level notices a turn can raise — a redirected steer (Phase 52), a budget trip
@@ -10,9 +15,11 @@ export const chatTurnNoticesEn = {
   steer: chatSteerEn,
   budget: chatBudgetEn,
   interrupted: chatInterruptedEn,
+  stop: chatStopEn,
 };
 export const chatTurnNoticesIt = {
   steer: chatSteerIt,
   budget: chatBudgetIt,
   interrupted: chatInterruptedIt,
+  stop: chatStopIt,
 };

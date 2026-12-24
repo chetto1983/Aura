@@ -113,6 +113,29 @@ describe('ExternalStoreChat — the error slot', () => {
     expect(readUnsent('conv-1')).toBe('');
   });
 
+  // "Try again" would make the calls twice: a mail sent before the failure would leave again.
+  it.each([
+    ['its calls have run', true],
+    ['nothing ran', false],
+  ])('says what to do about a turn that failed when %s', async (_name, ran) => {
+    const call = [
+      { type: 'TOOL_CALL_START', toolCallId: 'm', toolCallName: 'mail__send_message' },
+      { type: 'TOOL_CALL_END', toolCallId: 'm' },
+      { type: 'TOOL_CALL_RESULT', toolCallId: 'm', messageId: 't', content: 'sent' },
+    ];
+    const frames = [
+      { type: 'RUN_STARTED', threadId: 'conv-1', runId: 'run-1' },
+      ...(ran ? call : []),
+      { type: 'RUN_ERROR', message: 'upstream 5xx' },
+    ];
+    serve(() => Promise.resolve(sseResponse(frames)));
+    renderChat(<ExternalStoreChat threadId="conv-1" />);
+    sendPrompt('send it');
+    const alert = await screen.findByRole('alert');
+    if (ran) expect(alert.textContent).toContain('the steps above show what was done');
+    expect(/try again/i.test(alert.textContent)).toBe(!ran);
+  });
+
   it('does not give back a message the server had, found after a retry', async () => {
     let posts = 0;
     serve(() => {

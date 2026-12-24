@@ -253,6 +253,17 @@ describe('approvalGroup', () => {
       'c cancelled',
     ]);
   });
+
+  it('Stop takes back only what was approved and held, in its own conversation', () => {
+    const held = after(listed([a, b, c]), decided('a', 'approved', true));
+    const over = approvalGroup(held, { type: 'stopped', conversationId: 'conv' });
+    expect(lines(over)).toEqual(['a cancelled', 'b waiting', 'c waiting']);
+    expect(over).toMatchObject({ held: false, open: 'b' });
+    expect(approvalGroup(held, { type: 'stopped', conversationId: 'x' })).toBe(held);
+    // What was approved and let go on is no longer held.
+    const gone = after(listed([a, b]), decided('a', 'approved', false));
+    expect(approvalGroup(gone, { type: 'stopped', conversationId: 'conv' })).toBe(gone);
+  });
 });
 
 // The texts corrected in a message are what its line shows once it is sent, whatever the server

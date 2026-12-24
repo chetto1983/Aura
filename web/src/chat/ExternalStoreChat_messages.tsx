@@ -31,6 +31,7 @@ import { AnswerText } from './AnswerText';
 import { MarkdownText } from './MarkdownText';
 import { INLINE_DISPLAY_TYPES, isSilentMessage, type WorkMessage } from './toolGrouping';
 import { WorkParts } from './WorkParts';
+import { turnWorked } from './workSummary';
 import { backendSeqOf } from './messageSeq';
 
 // ExternalStoreChat_messages — the presentational message-render components split
@@ -167,6 +168,11 @@ export function AssistantMessage({ conversationId }: { readonly conversationId: 
   );
   const answered = hasAnswerText(message);
   const interrupted = messageInterruptedReason(message);
+  const worked = useAuiState(
+    (s) =>
+      (interrupted !== undefined || s.message.status?.type === 'incomplete') &&
+      turnWorked(s.thread.messages as unknown as readonly WorkMessage[], s.message.index),
+  );
   return (
     <MessagePrimitive.Root
       data-message-role="assistant"
@@ -182,7 +188,7 @@ export function AssistantMessage({ conversationId }: { readonly conversationId: 
       {/* Amendment #188: a turn the loop budget cut says so under its answer. */}
       <BudgetLimitNotice limit={messageBudgetLimit(message)} />
       {/* Migration 0164: a round that ended with no answer says why, in the reader's language. */}
-      <InterruptedRoundNotice reason={interrupted} />
+      <InterruptedRoundNotice reason={interrupted} worked={worked} />
       <MessagePrimitive.Error>
         {/* CRED-05's refusal lands here rather than as a new component: the slot already
             renders on every errored turn and until now held nothing, so an identity out of
@@ -193,7 +199,7 @@ export function AssistantMessage({ conversationId }: { readonly conversationId: 
         <p role="alert" className="text-sm text-danger">
           {isCreditExhausted(message) && identityName !== ''
             ? t('admin.credit.exhaustedRefusal', { name: identityName })
-            : t('admin.credit.turnErrorGeneric')}
+            : t(worked ? 'chat.interrupted.done' : 'admin.credit.turnErrorGeneric')}
         </p>
       </MessagePrimitive.Error>
       {/* Assistant action bar: Copy + Reload (regenerate). The feedback rating group is deferred;
@@ -201,7 +207,7 @@ export function AssistantMessage({ conversationId }: { readonly conversationId: 
           carry a real answer (non-empty text part): tool-card-only and
           reasoning-only turns show no Copy/Regenerate/TTS (operator directive —
           the machinery rows are not copyable answers). An interrupted round has no answer
-          to copy or read aloud, but keeps Regenerate: it is the retry its notice asks for. */}
+          to copy or read aloud, but keeps Regenerate, as any other turn. */}
       {answered || interrupted !== undefined ? (
         <ActionBarPrimitive.Root data-message-actions className={MESSAGE_ACTION_ROW_CLASS}>
           {answered ? (

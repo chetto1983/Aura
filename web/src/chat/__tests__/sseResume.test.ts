@@ -12,7 +12,7 @@ import {
   toThreadMessage,
   type AguiFrame,
 } from '../sseAdapter';
-import { attachRun, cancelRun, streamRunResilient } from '../sseResume';
+import { attachRun, cancelRun, stopConversation, streamRunResilient } from '../sseResume';
 
 const golden = goldenEvents as Record<string, AguiFrame>;
 
@@ -550,5 +550,17 @@ describe('sseResume — cancelRun (§4.4 Stop)', () => {
       vi.fn(() => Promise.resolve(new Response('run not found', { status: 404 }))),
     );
     await expect(cancelRun('run-x')).rejects.toThrow('run not found');
+  });
+});
+
+describe('stopConversation', () => {
+  it('posts the route of that conversation, and says how it was refused', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response('busy', { status: 409 })));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(stopConversation('a/b')).rejects.toMatchObject({ status: 409 });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/conversations/a%2Fb/stop',
+      expect.objectContaining({ method: 'POST', credentials: 'same-origin', keepalive: true }),
+    );
   });
 });

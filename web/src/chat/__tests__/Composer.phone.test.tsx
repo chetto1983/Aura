@@ -14,6 +14,7 @@ import { switchableMatchMedia } from '../../test/mediaQuery';
 import { PHONE_QUERY } from '../../shell/breakpoints';
 import { Composer } from '../Composer';
 import type { ComposerSkillRow } from '../composer/api';
+import type { ComposerStop } from '../composer/ComposerActions';
 import { SidePanelContext, type SidePanelSlot } from '../../shell/sidePanelContext';
 
 // The composer's one row on a phone, over the real assistant-ui runtime: the file picker, the
@@ -72,6 +73,7 @@ interface HarnessProps {
   readonly running?: boolean;
   readonly locked?: boolean;
   readonly steer?: (text: string) => void;
+  readonly stop?: ComposerStop;
   readonly effort?: string;
   readonly onEffort?: (effort: string) => void;
   /** What the shell says lies under the composer's sheet. */
@@ -86,6 +88,7 @@ function Harness({
   running = false,
   locked = false,
   steer,
+  stop,
   effort,
   onEffort,
   coverKey = 'c1',
@@ -113,6 +116,7 @@ function Harness({
         <Composer
           approvalLocked={locked}
           steerAvailable
+          stop={stop}
           {...(steer === undefined ? {} : { onSteerSubmit: steer })}
           skills={SKILLS}
           effort={effort ?? 'auto'}
@@ -240,6 +244,31 @@ describe('Composer on a phone: the row', () => {
       'disabled',
       true,
     );
+  });
+});
+
+// An answer on its way still counts as a card that waits, so the lock is on when Stop matters most.
+describe('Composer with a Stop of its own', () => {
+  it.each([
+    ['on a phone', true],
+    ['from 48rem up', false],
+  ])('%s: only Stop works under the lock, once', (_name, phone) => {
+    media.set(phone);
+    const onPress = vi.fn();
+    const { rerender } = render(<Harness locked stop={{ busy: false, onPress }} />);
+    const stop = () => screen.getByRole('button', { name: 'Stop the current response' });
+    const buttons = [...screen.getByTestId('chat-composer').querySelectorAll('button')];
+    const usable = buttons.filter((button) => !button.hidden && !button.matches(':disabled'));
+    expect(usable).toEqual([stop()]);
+    expect(field().matches(':disabled')).toBe(true);
+
+    fireEvent.click(stop());
+    expect(onPress).toHaveBeenCalledOnce();
+    expect(cancelled).not.toHaveBeenCalled();
+
+    rerender(<Harness locked stop={{ busy: true, onPress }} />);
+    fireEvent.click(stop());
+    expect(onPress).toHaveBeenCalledOnce();
   });
 });
 

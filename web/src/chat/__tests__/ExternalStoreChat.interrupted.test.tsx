@@ -33,14 +33,19 @@ const TTS_ON: VoiceModeState = {
   clearTurnDictated: () => undefined,
 };
 
-function serveThread(assistant: Record<string, unknown>) {
+type Rows = readonly Record<string, unknown>[];
+
+/** The thread, with the calls of the interrupted turn and the turns before it. */
+function serveThread(assistant: Record<string, unknown>, calls: Rows = [], before: Rows = []) {
   vi.stubGlobal(
     'fetch',
     vi.fn((url: unknown) =>
       Promise.resolve(
         url === '/threads/conv-1/messages'
           ? messagesSnapshotResponse([
+              ...before,
               { id: 'msg-1', role: 'user', content: 'riassumi il rapporto' },
+              ...calls,
               { id: 'msg-2', role: 'assistant', content: NOTICE, ...assistant },
               { id: 'msg-3', role: 'user', content: 'riassumi il rapporto' },
               { id: 'msg-4', role: 'assistant', content: 'Ecco il riassunto.' },
@@ -107,6 +112,56 @@ describe('an interrupted round in the transcript', () => {
       'The model provider was unavailable or overloaded. The question above is unanswered: send it again to retry.',
     );
     expect(screen.queryByText(/run interrupted/)).toBeNull();
+  });
+
+  // Whoever sends the question again after a turn that sent a mail sends the mail twice.
+  const mailCall = (outcome: Record<string, unknown>): Rows => [
+    {
+      id: 'msg-11',
+      role: 'assistant',
+      toolCalls: [
+        { id: 'm', type: 'function', function: { name: 'mail__send_message', arguments: '{}' } },
+      ],
+    },
+    { id: 'msg-12', role: 'tool', toolCallId: 'm', content: 'result', ...outcome },
+  ];
+  const noticeText = async () => {
+    await screen.findByText('Ecco il riassunto.');
+    return document.querySelector('[data-interrupted-reason]')?.textContent ?? '';
+  };
+  const UNKNOWN = { isError: true, outcomeUnknown: true };
+
+  it.each([
+    ['it', 'was made', {}, 'i passi qui sopra mostrano che cosa è stato fatto'],
+    ['en', 'was made', {}, 'the steps above show what was done'],
+    ['en', 'failed', { isError: true }, 'the steps above show what was done'],
+    ['en', 'has no known result', UNKNOWN, 'the steps above show what was done'],
+  ] as const)(
+    'in %s, when a call of the turn %s, says what was done and not to send it again',
+    async (language, _name, outcome, words) => {
+      await switchTo(language);
+      serveThread({ interrupted: 'internal' }, mailCall(outcome));
+      const text = await noticeText();
+      expect(text).toContain(words);
+      expect(text).not.toMatch(/rimanda|riprova|again|retry/i);
+    },
+  );
+
+  it.each([
+    ['refused', { isError: true, refused: true }],
+    ['never run', { held: true }],
+  ])('still asks to send again when its only call was %s', async (_name, outcome) => {
+    serveThread({ interrupted: 'internal' }, mailCall(outcome));
+    expect(await noticeText()).toContain('send it again to retry');
+  });
+
+  it('still asks to send again when only the turn before did something', async () => {
+    serveThread(
+      { interrupted: 'internal' },
+      [],
+      [{ id: 'msg-10', role: 'user', content: 'prima' }, ...mailCall({})],
+    );
+    expect(await noticeText()).toContain('send it again to retry');
   });
 
   it('leaves an unmarked turn as it is, even with the same English sentence', async () => {

@@ -26,6 +26,8 @@ export interface StreamFoldDeps {
   readonly abortRef: RefObject<AbortController | null>;
   readonly isRunningRef: RefObject<boolean>;
   readonly activeRunIdRef: RefObject<string | null>;
+  /** The last run appended here, which no message started: Stop ends it through its conversation. */
+  readonly goesOnRef: RefObject<AbortController | null>;
   readonly usageThreadRef: RefObject<string | null>;
   readonly setIsRunning: (running: boolean) => void;
   /** Names the thread the run belongs to, for the presence (chatActivity.ts). */
@@ -81,6 +83,7 @@ export function useStreamFolds(deps: StreamFoldDeps): StreamFolds {
     abortRef,
     isRunningRef,
     activeRunIdRef,
+    goesOnRef,
     usageThreadRef,
     setIsRunning,
     setRunThreadId,
@@ -175,6 +178,7 @@ export function useStreamFolds(deps: StreamFoldDeps): StreamFolds {
   const foldAppendedStream = useCallback<StreamFolds['foldAppendedStream']>(
     async (runThreadId, run) => {
       const controller = beginRun(runThreadId);
+      goesOnRef.current = controller;
       let appended = false;
       const usageRunId = usageLifecycle.start();
       try {
@@ -200,7 +204,15 @@ export function useStreamFolds(deps: StreamFoldDeps): StreamFolds {
         endRun(controller, runThreadId, usageRunId);
       }
     },
-    [beginRun, endRun, prepareUsageBaseline, setMessages, streamErrorText, usageLifecycle],
+    [
+      beginRun,
+      endRun,
+      goesOnRef,
+      prepareUsageBaseline,
+      setMessages,
+      streamErrorText,
+      usageLifecycle,
+    ],
   );
 
   const foldResumeRun = useCallback(

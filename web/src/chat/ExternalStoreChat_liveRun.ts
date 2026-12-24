@@ -38,6 +38,8 @@ export interface LiveRunAttachArgs {
   readonly isRunningRef: { readonly current: boolean };
   readonly activeRunIdRef: { current: string | null };
   readonly runGenerationRef?: { readonly current: number };
+  /** The thread is being stopped: its run is on its way out, and only shown again if Stop fails. */
+  readonly stopping?: boolean;
   readonly foldAppendedStream: AppendedStreamFold;
   readonly setMessages: Dispatch<SetStateAction<ThreadMessageLike[]>>;
   readonly onArtifact?: ((assetId: string | undefined) => void) | undefined;
@@ -102,6 +104,7 @@ export function useLiveRunAttach({
   isRunningRef,
   activeRunIdRef,
   runGenerationRef,
+  stopping = false,
   foldAppendedStream,
   setMessages,
   onArtifact,
@@ -195,7 +198,7 @@ export function useLiveRunAttach({
   useEffect(() => {
     if (threadId.length === 0 || liveRunId === undefined || liveRunId.length === 0) return;
     if (historyReadiness.threadId !== threadId || historyReadiness.status !== 'ready') return;
-    if (isRunningRef.current) return;
+    if (isRunningRef.current || stopping) return;
     const key = `${threadId}:${liveRunId}`;
     if (attachedRunsRef.current.has(key)) return;
     attachedRunsRef.current.add(key);
@@ -205,7 +208,7 @@ export function useLiveRunAttach({
         return attachLiveRun(liveRunId);
       })
       .catch(() => undefined);
-  }, [threadId, liveRunId, historyReadiness, isRunningRef, attachLiveRun]);
+  }, [threadId, liveRunId, historyReadiness, isRunningRef, stopping, attachLiveRun]);
 }
 
 /**

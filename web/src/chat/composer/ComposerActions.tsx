@@ -79,15 +79,43 @@ export function SteerButton({ className, onClick }: SteerButtonProps) {
   );
 }
 
+/** Stop for what no run of the thread shows yet: an answer on its way, a call that is approved. */
+export interface ComposerStop {
+  readonly busy: boolean;
+  readonly onPress: () => void;
+}
+
 interface RunButtonProps {
+  readonly stop: ComposerStop | undefined;
   readonly running: boolean;
   readonly stopDisabled: boolean;
   readonly sendDisabled: boolean;
   readonly className: string;
 }
 
-export function RunButton({ running, stopDisabled, sendDisabled, className }: RunButtonProps) {
+export function RunButton({
+  stop,
+  running,
+  stopDisabled,
+  sendDisabled,
+  className,
+}: RunButtonProps) {
   const { t } = useTranslation();
+  if (stop !== undefined) {
+    return (
+      <Button
+        type="button"
+        size="icon"
+        aria-label={t('chat.composer.stopAria')}
+        aria-busy={stop.busy}
+        disabled={stop.busy}
+        onClick={stop.onPress}
+        className={className}
+      >
+        <Square data-icon aria-hidden="true" className="size-3.5 fill-current" />
+      </Button>
+    );
+  }
   return running ? (
     <Button asChild size="icon" className={className}>
       <ComposerPrimitive.Cancel aria-label={t('chat.composer.stopAria')} disabled={stopDisabled}>

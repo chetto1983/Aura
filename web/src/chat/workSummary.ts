@@ -1,4 +1,4 @@
-import type { WorkPart, WorkRun } from './toolGrouping';
+import type { WorkMessage, WorkPart, WorkRun } from './toolGrouping';
 import { toolStatus, type ToolStatus } from './toolStatus';
 
 // workSummary — what a run's closed line says: every outcome that is not a success, so a sent
@@ -36,6 +36,19 @@ export function stepStatus(part: WorkPart): ToolStatus {
     display: part.display as never,
     partStatus: part.status as never,
   });
+}
+
+/** Whether a call of the turn that message `at` ends has run, or may have: a failed one can have
+ *  acted, and so can one with no known result. */
+export function turnWorked(messages: readonly WorkMessage[], at: number): boolean {
+  const upTo = messages.slice(0, at + 1);
+  const turn = upTo.slice(upTo.findLastIndex((message) => message.role === 'user') + 1);
+  return turn.some((message) =>
+    message.parts.some(
+      (part) =>
+        part.type === 'tool-call' && !['running', 'refused', 'notRun'].includes(stepStatus(part)),
+    ),
+  );
 }
 
 /** When a run began and ended, as far as this tab saw it. */

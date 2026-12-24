@@ -45,6 +45,8 @@ export type GroupEvent =
       readonly outside?: boolean;
     }
   | { readonly type: 'cancelled'; readonly token: string }
+  /** The person stopped the conversation: what was approved and held is taken back. */
+  | { readonly type: 'stopped'; readonly conversationId: string }
   | { readonly type: 'toggled'; readonly token: string };
 
 export const NO_GROUP: ApprovalGroup = {
@@ -68,6 +70,8 @@ export function approvalGroup(group: ApprovalGroup, event: GroupEvent): Approval
       return decided(group, event);
     case 'cancelled':
       return cancelled(group, event.token);
+    case 'stopped':
+      return stopped(group, event.conversationId);
     case 'toggled':
       return group.open === event.token
         ? { ...group, open: undefined }
@@ -161,6 +165,17 @@ function cancelled(group: ApprovalGroup, token: string): ApprovalGroup {
   };
 }
 
+function stopped(group: ApprovalGroup, conversationId: string): ApprovalGroup {
+  const over = ({ approval, state }: ApprovalLine) =>
+    group.held && state === 'approved' && approval.conversation_id === conversationId;
+  if (!group.lines.some(over)) return group;
+  return {
+    ...group,
+    held: false,
+    lines: group.lines.map((line) => (over(line) ? { ...line, state: 'cancelled' } : line)),
+  };
+}
+
 function openNext(group: ApprovalGroup): ApprovalGroup {
   const next = group.lines.find(waits)?.approval.token;
   if (next === undefined) return group;
@@ -178,6 +193,8 @@ export interface ThreadApprovalGroup {
   readonly decidedOutside: (approval: Approval, state: Decision, held: boolean) => void;
   /** The run was cancelled through this line. */
   readonly cancelled: (token: string) => void;
+  /** The conversation was stopped: the lines that wait stay open. */
+  readonly stopped: (conversationId: string) => void;
   readonly toggle: (token: string) => void;
 }
 
@@ -214,6 +231,9 @@ export function useApprovalGroup(
     },
     cancelled: (token) => {
       send({ type: 'cancelled', token });
+    },
+    stopped: (conversationId) => {
+      send({ type: 'stopped', conversationId });
     },
     toggle: (token) => {
       send({ type: 'toggled', token });

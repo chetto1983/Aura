@@ -16,15 +16,9 @@ import {
   CONVERSATION_ROT_EVENTS_KEY,
   useConversation,
 } from '../conversations/useConversations';
-import { useApprovalGroup, waits } from '../approvals/approvalGroup';
-import { leadCardId } from '../approvals/leadCard';
 import { ThreadApprovalCards } from '../approvals/ThreadApprovalCards';
-import { useThreadMessageDrafts } from '../approvals/useThreadMessageDrafts';
-import { useThreadApprovals } from '../approvals/useThreadApprovals';
-import { usePublishOpenThread, type ThreadLifecycle } from '../approvals/openThread';
 import { ToolCallReceiptsProvider } from '../questions/ToolCallReceipts';
-import { isPendingQuestion, useThreadElicitations } from '../questions/useThreadElicitations';
-import type { Approval } from '../approvals/useApprovals';
+import { useThreadElicitations } from '../questions/useThreadElicitations';
 import { Composer } from './Composer';
 import { EmptyThreadStarters } from './EmptyThreadStarters';
 import { createAuraAttachmentAdapter } from './attachments/auraAttachmentAdapter';
@@ -47,11 +41,9 @@ import {
   endsParked,
   isAbortError,
   placeAssistant,
-  settleApproval,
-  stopRunning,
-  toolCallIdsInOrder,
   userMessage,
 } from './ExternalStoreChat_folds';
+import { useThreadAnswers } from './ExternalStoreChat_answers';
 import { useAssetActions } from './ExternalStoreChat_assets';
 import { useStreamFolds } from './ExternalStoreChat_streams';
 import { useBranchEdits } from './ExternalStoreChat_branches';
@@ -61,10 +53,11 @@ import { hostMessages, placeTurn } from './ExternalStoreChat_tree';
 import { leafSeqOf } from './messageSeq';
 import { useLiveRunAttach } from './ExternalStoreChat_liveRun';
 import { useSteerSend } from './ExternalStoreChat_steer';
+import { useStop } from './ExternalStoreChat_stop';
 import { ThreadViewport } from './ExternalStoreChat_viewport';
 import { SteerNotice } from './SteerNotice';
+import { StopNotice } from './StopNotice';
 import { NotifyOffer } from './NotifyOffer';
-import { cancelRun } from './sseResume';
 import { sendOrGiveBack } from './sendOrGiveBack';
 import { giveBackUnsent } from './unsentText';
 import { useRunUsageLifecycle } from './runUsage';
@@ -74,11 +67,9 @@ export type { ExternalStoreChatProps } from './ExternalStoreChat_props';
 import { AutoSpeak } from './voice/AutoSpeak';
 import { VoiceOverlay } from './voice/VoiceOverlay';
 import { useVoiceRuntime } from './voice/useVoiceRuntime';
-import { useApprovalFocus } from './useApprovalFocus';
 import { useWorkerReportRefresh } from './workers/useWorkerReportRefresh';
 
 const ignoreDraftPrompt = () => undefined;
-const NO_APPROVALS: readonly Approval[] = [];
 
 export function ExternalStoreChat({
   threadId,
@@ -112,15 +103,12 @@ export function ExternalStoreChat({
   const isRunningRef = useRef(false);
   /** The live runId of the stream this tab drives/watches — the §4.4 cancel key. */
   const activeRunIdRef = useRef<string | null>(null);
+  const goesOnRef = useRef<AbortController | null>(null);
   const usageThreadRef = useRef<string | null>(null);
   const usageLifecycle = useRunUsageLifecycle(onUsage, allocateUsageRunId);
   const prepareUsageBaseline = useRunUsageBaseline(onUsageBaseline);
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [composerInput, setComposerInput] = useState<HTMLTextAreaElement | null>(null);
-  const approvalFocusRef = useRef<(next: Approval | undefined) => void>(() => undefined);
-  const dispatchApprovalFocus = useCallback((next: Approval | undefined) => {
-    approvalFocusRef.current(next);
-  }, []);
   const attachments = useMemo(() => createAuraAttachmentAdapter({ threadId }), [threadId]);
   // Which detached video jobs this thread has collected: a job's "arriving" frame is dropped
   // once its clip has been fetched, so the clip below it is the only copy on screen.
@@ -292,23 +280,6 @@ export function ExternalStoreChat({
     ],
   );
 
-  const onCancel = useCallback(() => {
-    abortRef.current?.abort();
-    setMessages(stopRunning);
-    const runId = activeRunIdRef.current;
-    activeRunIdRef.current = null;
-    if (runId !== null) {
-      // §4.4: with run-detach on, abort only detaches this viewer — the cancel
-      // POST is what actually stops the agent. Fire-and-forget; the composer is
-      // already released, so a failure is only logged (the run stays bounded by
-      // the server's Budget/wallclock caps either way).
-      void cancelRun(runId).catch((err: unknown) => {
-        console.error('aura: run cancel failed', err);
-      });
-    }
-    return Promise.resolve();
-  }, []);
-
   useEffect(
     () => () => {
       const controller = abortRef.current;
@@ -318,7 +289,7 @@ export function ExternalStoreChat({
     [],
   );
 
-  const { historyReadiness, afterAnswer } = useThreadHistory({
+  const history = useThreadHistory({
     threadId,
     runtimeRef,
     usageThreadRef,
@@ -344,6 +315,7 @@ export function ExternalStoreChat({
     abortRef,
     isRunningRef,
     activeRunIdRef,
+    goesOnRef,
     usageThreadRef,
     setIsRunning,
     setRunThreadId,
@@ -356,18 +328,27 @@ export function ExternalStoreChat({
     streamErrorText: t('chat.error.stream'),
   });
 
-  const resumeRun = useCallback(async () => {
-    if (threadId.length === 0) return;
-    await foldResumeRun(threadId);
-  }, [foldResumeRun, threadId]);
+  const stop = useStop({
+    threadId,
+    abortRef,
+    activeRunIdRef,
+    goesOnRef,
+    usageThreadRef,
+    setMessages,
+    foldResumeRun,
+    afterAnswer: history.afterAnswer,
+    invalidateRuntimeReads,
+  });
 
+  const stopping = stop.state.request === 'asking';
   useLiveRunAttach({
     threadId,
     liveRunId,
-    historyReadiness,
+    historyReadiness: history.historyReadiness,
     isRunningRef,
     activeRunIdRef,
     runGenerationRef,
+    stopping,
     foldAppendedStream,
     setMessages,
     onArtifact,
@@ -376,35 +357,30 @@ export function ExternalStoreChat({
     onElicitationSnapshot: elicitations.onSnapshot,
   });
 
-  const threadApprovals = useThreadApprovals(threadId, resumeRun, dispatchApprovalFocus);
-  const messageDrafts = useThreadMessageDrafts(threadId, isRunning, foldResumeRun, afterAnswer);
-  const isLoadOfThread = historyReadiness.threadId === threadId;
-  const historyReady = isLoadOfThread && historyReadiness.status === 'ready';
-  // The cards wait for it: it orders the calls, and an answer needs a thread to change.
-  const historySettled = isLoadOfThread && historyReadiness.status !== 'loading';
-  const approvalGroup = useApprovalGroup(
-    historySettled ? threadApprovals.approvals : NO_APPROVALS,
-    toolCallIdsInOrder(messages),
-  );
-  const answers: ThreadLifecycle = {
-    onResolutionStarted: threadApprovals.onResolutionStarted,
-    onResolutionFailed: threadApprovals.onResolutionFailed,
-    onResolved: (resolution) =>
-      afterAnswer(resolution.approval.conversation_id, () => {
-        setMessages((prev) => settleApproval(prev, resolution));
-        return threadApprovals.onResolved(resolution);
-      }),
+  const {
+    threadApprovals,
+    messageDrafts,
+    approvalGroup,
+    answers,
+    leadCard,
+    historyReady,
+    historySettled,
+    approvalPending,
+    questionPending,
+  } = useThreadAnswers({
+    threadId,
+    messages,
+    setMessages,
+    isRunning,
+    history,
+    elicitations: elicitations.items,
+    composerInput,
+    stop,
+  });
+  const pressStop = () => {
+    stop.press(approvalGroup.stopped);
   };
-  usePublishOpenThread(threadId, answers, approvalGroup.decidedOutside);
-  const leadCard = leadCardId(
-    messageDrafts.drafts,
-    threadApprovals.approvals,
-    approvalGroup.group,
-    elicitations.items,
-  );
-  // A draft awaiting review locks the composer as an approval does, so it is one.
-  const approvalPending = threadApprovals.isPending || messageDrafts.isPending;
-  const questionPending = elicitations.items.some(isPendingQuestion);
+  const holdsAnswer = stop.state.going > 0 || (stop.state.held && approvalPending);
   usePublishChatActivity({
     threadId,
     running: isRunning,
@@ -414,22 +390,6 @@ export function ExternalStoreChat({
     lastTurnFailed: endsInError(messages),
     lastTurnParked: endsParked(messages),
   });
-  const requestApprovalFocus = useApprovalFocus(
-    threadId,
-    threadApprovals.isPending,
-    isRunning,
-    composerInput,
-    approvalGroup.group.lines.some(waits) ? approvalGroup.group.open : undefined,
-  );
-  useLayoutEffect(() => {
-    approvalFocusRef.current = requestApprovalFocus;
-    return () => {
-      if (approvalFocusRef.current === requestApprovalFocus) {
-        approvalFocusRef.current = () => undefined;
-      }
-    };
-  }, [requestApprovalFocus]);
-
   const workOpen = useThreadWorkOpen(threadId);
   const { onEdit, onReload } = useBranchEdits({
     threadId,
@@ -460,7 +420,10 @@ export function ExternalStoreChat({
     onNew,
     onEdit,
     onReload,
-    onCancel,
+    onCancel: () => {
+      pressStop();
+      return Promise.resolve();
+    },
     adapters: { ...voiceAdapters, attachments },
   });
   useLayoutEffect(() => {
@@ -559,6 +522,11 @@ export function ExternalStoreChat({
                   {t('chat.liveRun.hint')}
                 </p>
               ) : null}
+              <StopNotice
+                failed={stop.state.request === 'failed'}
+                onAgain={pressStop}
+                onDismiss={stop.dismiss}
+              />
               <SteerNotice notice={steer.notice} refusal={steer.refusal} />
               <NotifyOffer
                 waiting={approvalPending || questionPending}
@@ -574,9 +542,10 @@ export function ExternalStoreChat({
               <Composer
                 inputRef={composerInputRef}
                 onInputAvailable={setComposerInput}
-                approvalLocked={threadApprovals.isPending || messageDrafts.isPending}
+                approvalLocked={approvalPending}
                 sendBlocked={false} // D-10: a live run redirects (steerAvailable) instead of blocking.
                 steerAvailable
+                stop={stopping || holdsAnswer ? { busy: stopping, onPress: pressStop } : undefined}
                 onSteerSubmit={(steerText) =>
                   void steer.trySend(steerText).then((steered) => {
                     if (!steered) runtime.thread.append(steerText);
