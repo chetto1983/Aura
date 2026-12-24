@@ -18,7 +18,7 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-cockpit-phone-frame and settings-redesign-1, under "Daily use", are built and land next.
+settings-redesign-1, under "Daily use", is built and lands next.
 
 ### Security and continuity
 
@@ -38,7 +38,6 @@ cockpit-phone-frame and settings-redesign-1, under "Daily use", are built and la
 
 | Plan | What is left |
 |---|---|
-| [cockpit-phone-frame](plans/2026-12-23-cockpit-phone-frame.md) | Not started, four tasks: one thin bar, what waits in Aura's panel, one drawer, a one-row composer |
 | [settings-redesign-1](plans/2026-12-23-settings-redesign-1.md) | Built and reviewed; it lands on the phone frame, after the last look on a phone |
 | [settings-redesign-2a](plans/2026-12-24-settings-redesign-2a.md) | Not started, three tasks: Spesa e limiti, Modelli, Servizi. After part 1 lands |
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After 2a |
@@ -161,6 +160,17 @@ Items 4 to 6 come from the Muse study of 2026-12-23. The operator set the order 
     addresses exist. Reporting it upstream is the operator's call.
   - Components built before `obs.InitRuntime` log at INFO, whatever the level set.
   - `shell.spec` runs on Chromium only: no WebKit in CI.
+- **The cockpit's frame on a phone.** [What was checked](verification/2026-12-23-cockpit-phone-frame.md). Left:
+  - Documenti and Studio have two main headings, the bar's and their own.
+  - A tapped notification for another conversation drops unsent pins and unsaved artifact edits without a
+    question, as every change of conversation does.
+  - The panel shows the decisions of the last two days all open. `components/ui` has no collapsible yet.
+  - After Documenti, Chat comes back as a new chat.
+  - On a desktop 1280 px wide the status covers the word "Impostazioni", and a page's cards move sideways
+    when its scroll bar comes or goes. For the rail's plan.
+  - On a phone `min-h-11` is 42.6 px, not 44: the chat's displays, workers, artifacts and players still use it.
+  - In an artifact open on a phone two of the bar's buttons leave its name two letters wide.
+  - No iPhone and no phone longer than 768 px was looked at.
 - **Security scan, issue #398.** The findings left after the sandbox image was cleaned.
 - **A scheduled result appears in an open chat only after a reload.** The conversation polls only while
   a run is live.

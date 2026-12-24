@@ -143,7 +143,8 @@ These belong to later specs (see Plan outline).
      - amber: waits for you, from a pending approval with its `conversation_id`;
      - pulsing: working, from `live_run_id`.
    - Search and "new" sit at the top of the column.
-7. **Mobile, below 44rem.**
+7. **Mobile, below 44rem.** Replaced on 2026-12-23 by `2026-12-23-cockpit-phone-frame-design.md`, built on
+   2026-12-24: no dock. What follows is the earlier idea.
    - **Top:** Aura's presence, centred, with its status pill.
    - **Bottom:** a dock with Chat, Posta, Bacheca, the Aura panel, and **≡**.
    - **≡ "Altro"** is a bottom sheet with the other destinations, theme, language and logout.

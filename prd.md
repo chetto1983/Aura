@@ -4518,6 +4518,19 @@ This does not establish:
 Gofer's own menu open, Back leaves Posta instead of closing it. A page reloaded while the server restarts shows
 Cloudflare's 502 for some seconds.
 
+**2026-12-24: the cockpit's frame on a phone.** Below 48rem Aura has one 52 px bar on top, on every page and over
+Posta too, and nothing at the bottom. Measured on the operator's phone and in Chrome at its size, on the lab VM
+(`docs/superpowers/verification/2026-12-23-cockpit-phone-frame.md`):
+- **Room for the conversation:** 626 px at rest (466 before, 345 on the morning of the 23rd), 371 with the keyboard
+  open (273 and 90), 228 on its side (68).
+- **What waits is on Aura's avatar,** with its count, from any page. Her panel is a sheet from the bottom: what waits
+  first, decided there with every value in sight, then her day, then cost and context, always in view.
+- **One drawer** holds seven pages, the conversations and, near the thumb, Altro, search and "Nuova chat".
+- **One row to write in.** "+" holds files, effort and skills. While Aura works the row has the correction and Stop.
+- **One breakpoint,** `shell/breakpoints.ts`, for CSS and JS: a media query, because `rem` in a container query is
+  the page's own font size. From 48rem up nothing changed.
+
+*What it does not prove.* No iPhone and no phone longer than 768 px was looked at; days of use have yet to pass.
 
 **2026-12-24: a message is corrected in its approval card, and an approval is answered in the panel.**
 Measured on the lab VM on 2026-12-23 and 2026-12-24, in the operator's cockpit
