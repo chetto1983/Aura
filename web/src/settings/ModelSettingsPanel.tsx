@@ -12,7 +12,7 @@ import { SidecarStatus } from './SidecarStatus';
 import { ChatGPTPlanConnection } from './ChatGPTPlanConnection';
 import { heldSaveKey, useModelSettings, type SaveOutcome } from './modelSettingsState';
 import { useMediaPickers } from './useMediaPickers';
-import { useModelRoute } from './useModelRoute';
+import { useModelRoute } from './admin/useModelRoute';
 import { useMediaModelCatalog } from './useMediaModelCatalog';
 import {
   MODEL_SETTINGS_GROUPS,

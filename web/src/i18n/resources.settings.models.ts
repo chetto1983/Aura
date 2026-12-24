@@ -14,9 +14,9 @@ export const modelsPageEn = {
     listening: 'Listening',
     voice: 'Voice',
     timbre: 'Tone of voice',
-    onComputer: 'On Aura’s computer',
+    onComputer: "On Aura's computer",
     online: 'Online',
-    mediaHelp: 'Runs on OpenRouter with each person’s own key, whatever the conversation uses.',
+    mediaHelp: "Runs on OpenRouter with each person's own key, whatever the conversation uses.",
     waiting: 'A change is waiting for Aura to restart.',
     picker: {
       loading: 'Reading the list…',

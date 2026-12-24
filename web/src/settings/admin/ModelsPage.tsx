@@ -19,7 +19,7 @@ import {
   TechnicalDetailsCard,
 } from '../SettingsRows';
 import { useMediaPickers } from '../useMediaPickers';
-import { useModelRoute } from '../useModelRoute';
+import { useModelRoute } from './useModelRoute';
 import { SecretRow } from './SecretRow';
 import { SettingsForm } from './SettingsForm';
 import { TechnicalNames } from './TechnicalNames';

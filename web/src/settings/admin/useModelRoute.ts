@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useModelCatalog } from './useModelCatalog';
-import { isModelRouteKey, type ModelSettingsState } from './modelSettingsState';
+import { useModelCatalog } from '../useModelCatalog';
+import { isModelRouteKey, type ModelSettingsState } from '../modelSettingsState';
 import {
   FIXED_BASE_URLS,
   PROVIDER_OPTIONS,
   resolveProvider,
   routeForProvider,
   type ProviderChoice,
-} from './modelSettingsDefs';
-import type { PickerBinding } from './SettingField';
+} from '../modelSettingsDefs';
+import type { PickerBinding } from '../SettingField';
 
 /** The chat's route as a form edits it: which service is in use, how another is chosen, what its
  * model is picked from, and whether it can be saved. */

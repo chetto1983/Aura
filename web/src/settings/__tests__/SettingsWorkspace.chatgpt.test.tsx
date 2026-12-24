@@ -34,7 +34,7 @@ it('lets a member connect their own ChatGPT account without exposing provider or
   );
   await screen.findByRole('heading', { name: 'Your ChatGPT account' });
   await screen.findByRole('button', { name: 'Continue with ChatGPT' });
-  expect(screen.queryByRole('radiogroup', { name: 'Primary model provider' })).toBeNull();
-  expect(screen.queryByRole('combobox', { name: 'Primary model' })).toBeNull();
+  expect(screen.queryByRole('radiogroup', { name: 'Service', hidden: true })).toBeNull();
+  expect(screen.queryByRole('combobox', { name: 'Model' })).toBeNull();
   expect(fetchMock.mock.calls.some(([input]) => input === '/api/settings')).toBe(false);
 });

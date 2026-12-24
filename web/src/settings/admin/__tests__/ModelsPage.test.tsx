@@ -233,15 +233,15 @@ describe('ModelsPage', () => {
     expect(screen.getByRole('heading', { name: 'Images, video and voice' })).toBeVisible();
     for (const name of ['Images', 'Video', 'Listening', 'Voice']) expect(combo(name)).toBeVisible();
     expect(query('Tone of voice')).toBeNull();
-    expect(combo('Listening')).toHaveTextContent('On Aura’s computer');
-    expect(combo('Voice')).toHaveTextContent('On Aura’s computer');
+    expect(combo('Listening')).toHaveTextContent("On Aura's computer");
+    expect(combo('Voice')).toHaveTextContent("On Aura's computer");
     expect(screen.queryByText('Online')).toBeNull();
 
     await pick('Voice', /tts\/one/);
     expect(combo('Tone of voice')).toHaveTextContent('alba');
     expect(screen.getByText('Online')).toBeVisible();
 
-    await pick('Voice', /On Aura’s computer/);
+    await pick('Voice', /On Aura's computer/);
     expect(query('Tone of voice')).toBeNull();
     expect(saveButton()).toBeDisabled();
   });
@@ -252,7 +252,7 @@ describe('ModelsPage', () => {
     await ready();
     fireEvent.click(combo('Images'));
     await screen.findByRole('option', { name: /img\/one/ });
-    expect(screen.queryByRole('option', { name: /On Aura’s computer/ })).toBeNull();
+    expect(screen.queryByRole('option', { name: /On Aura's computer/ })).toBeNull();
   });
 
   it('keeps OpenRouter’s order and the names in the closed card', async () => {

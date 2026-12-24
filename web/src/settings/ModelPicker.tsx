@@ -106,7 +106,11 @@ export function ModelPicker<M extends { readonly id: string }>({
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const words = plain ? 'settings.modelsPage.picker' : 'settings.models';
-  const face = plain ? 'min-h-[44px]' : 'font-mono text-[13px]';
+  // A field is 16px on a touch screen; the sheet that gives buttons their font beats a utility
+  // unless it is marked important.
+  const face = plain
+    ? 'min-h-[44px] pointer-coarse:text-[length:max(1rem,16px)]!'
+    : 'font-mono text-[13px]';
   const publishedOptions = toModelOptions(
     catalog.models,
     noPriceLabel ?? t(`${words}.noCharge`),
@@ -196,7 +200,12 @@ export function ModelPicker<M extends { readonly id: string }>({
         </ModelSelectorContent>
       </ModelSelectorRoot>
 
-      <div className="flex items-center justify-between gap-2 text-[12px]">
+      <div
+        className={cn(
+          'flex items-center justify-between gap-2',
+          plain ? 'text-[0.9rem]' : 'text-[12px]',
+        )}
+      >
         <span className={catalog.error === undefined ? 'text-text-faint' : 'text-warning'}>
           {catalog.status === 'loading'
             ? t(`${words}.loading`)
@@ -212,7 +221,7 @@ export function ModelPicker<M extends { readonly id: string }>({
           disabled={disabled || catalog.status === 'loading'}
           className={cn(
             'inline-flex shrink-0 items-center gap-1 text-text-muted underline-offset-2 hover:underline disabled:opacity-60',
-            plain && 'min-h-[44px] justify-end px-2 text-[0.9rem]',
+            plain && 'min-h-[44px] justify-end px-2',
           )}
         >
           {catalog.status === 'loading' ? (
