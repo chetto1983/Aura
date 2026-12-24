@@ -157,10 +157,10 @@ type Server struct {
 	// push turns the person's devices on and off (push_api.go); nil ⇒ its routes answer 503.
 	push pushService
 	// background holds what a request leaves running: a device's welcome (push_api.go) and the wait
-	// to continue an answered conversation (approval_continue.go). continuing is each such wait's
-	// *context.CancelFunc by threadKey.
+	// to continue an answered conversation (approval_continue.go). answered is each conversation's
+	// last answer, an *answered by threadKey.
 	background        sync.WaitGroup
-	continuing        sync.Map
+	answered          sync.Map
 	documents         documentsStore
 	documentsTrash    documentsTrash
 	documentPreviews  documentPreviewer

@@ -172,6 +172,10 @@ func newParkedHTTP(t *testing.T, detach bool, skill *parkedSkill, rounds ...agen
 		registry := NewRunRegistry(ServerConfig{})
 		t.Cleanup(registry.Close)
 		s.SetRunRegistry(registry)
+		t.Cleanup(func() {
+			s.BeginShutdown()
+			s.WaitBackground()
+		})
 	}
 	mux := s.Mux()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -488,7 +492,11 @@ func TestRunCancelDuringAnApprovedCallLeavesNothingAccepted(t *testing.T) {
 			t.Fatalf("%s is still accepted after the cancel: %v", call, h.statuses(seq))
 		}
 	}
-	h.run(h.continueRun())
+	// A bare run finds that the cancelled one already went on from the answers: the next is a message's.
+	if code, body := h.post("/agent/run", h.continueRun()); code != http.StatusNoContent {
+		t.Fatalf("a second run from the same answers = %d %s, want none", code, body)
+	}
+	h.run(h.userRun("go on"))
 	if !skill.ranOnly(deleteFirst) {
 		t.Fatalf("runs = %v, want only the first call, once", skill.runs())
 	}

@@ -111,6 +111,12 @@ func (r *answeredRunner) ran() []context.Context {
 	return slices.Clone(r.turns)
 }
 
+func (r *answeredRunner) forget() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.turns = nil
+}
+
 // answerServer serves answeredConv's waiting card on a server that can host runs.
 func answerServer(run Runner, cfg ServerConfig) *Server {
 	s := NewServer(run, &fakeConvStore{known: map[string]bool{answeredConv: true}}, cfg)
@@ -195,14 +201,12 @@ func TestTheLastAnswerStartsTheConversationsRun(t *testing.T) {
 }
 
 func TestAnAnswerThatStartsNoRun(t *testing.T) {
-	const accept = `{"action":"accept","content":"ok"}`
 	for name, tc := range map[string]struct {
 		body    string
 		outcome runner.ResolveOutcome
 		want    string
 		server  func(*Server)
 	}{
-		"without the flag":     {body: accept, want: "continue"},
 		"another card waits":   {body: acceptAndGo, outcome: runner.OutcomePending, want: "pending"},
 		"a cancel":             {body: `{"action":"cancel","continue":true}`, outcome: runner.OutcomeTerminated, want: "terminated"},
 		"a worker's card":      {body: acceptAndGo, outcome: runner.OutcomeApproved, want: "approved"},

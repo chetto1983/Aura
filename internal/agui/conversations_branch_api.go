@@ -109,6 +109,7 @@ func (s *Server) forkAndRerun(w http.ResponseWriter, r *http.Request, convID str
 		writeForkErr(w, err)
 		return
 	}
+	s.goesOn(ctx, convID)
 
 	runID := "run-" + uuid.NewString()
 	w.Header().Set("Content-Type", "text/event-stream")

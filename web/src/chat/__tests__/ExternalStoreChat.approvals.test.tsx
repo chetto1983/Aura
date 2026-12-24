@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import i18n from '../../i18n/i18n';
 import type { Approval } from '../../approvals/useApprovals';
 import { ExternalStoreChat } from '../ExternalStoreChat';
-import { approvalsFetch, first, renderChat, row } from './approvalChatHarness';
+import { approvalsFetch, first, historyResponse, renderChat, row } from './approvalChatHarness';
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -120,6 +120,46 @@ describe('ExternalStoreChat approval gate', () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByPlaceholderText('Ask Aura'));
     });
+  });
+
+  it.each([
+    ['shows the reply of a run that already went on', false],
+    ['keeps the thread as it is when the history cannot be read', true],
+  ])('%s, with no error and no empty turn', async (_name, unreadable) => {
+    const asked = { id: 'u1', role: 'user', content: 'Send it' };
+    const replied = { id: 'a1', role: 'assistant', content: 'Sent from the server.' };
+    const runRequests: RequestInit[] = [];
+    const base = approvalsFetch([row('token-1', 'First decision')], runRequests, [
+      asked,
+    ]) as unknown as typeof fetch;
+    const server = vi.fn((input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      if (input === '/agent/run') {
+        runRequests.push(init ?? {});
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      if (input === '/threads/c-1/messages' && runRequests.length > 0) {
+        return Promise.resolve(
+          unreadable ? new Response(null, { status: 500 }) : historyResponse([asked, replied]),
+        );
+      }
+      return base(input, init);
+    });
+    vi.stubGlobal('fetch', server);
+    renderChat(<ExternalStoreChat threadId="c-1" />);
+
+    fireEvent.click(await screen.findByRole('option', { name: 'Yes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
+    await waitFor(() => {
+      expect(runRequests).toHaveLength(1);
+      expect(screen.getByPlaceholderText('Ask Aura')).toHaveProperty('disabled', false);
+      expect(screen.queryByRole('button', { name: 'Stop the current response' })).toBeNull();
+    });
+    if (!unreadable) expect(await screen.findByText('Sent from the server.')).toBeInTheDocument();
+    expect(screen.getByText('Send it')).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-message-role="assistant"]')).toHaveLength(
+      unreadable ? 0 : 1,
+    );
+    expect(document.body.textContent).not.toMatch(/HTTP 204|went wrong|error/i);
   });
 
   it('cancels the approval queue without re-driving and restores composer focus', async () => {

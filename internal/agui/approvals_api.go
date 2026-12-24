@@ -334,8 +334,9 @@ type resolveBody struct {
 // re-drives the turn with a no-Resume POST /agent/run only for outcome "continue"
 // (continue-after-resume, plan 25-06) — a scheduled approval is already complete when its
 // resume transaction commits, so re-driving it would resume a turn that no longer exists. With
-// `continue` the server does that re-drive itself and says "continued" (continueAnswered); the
-// decision is committed by then, and nothing about the run can make the resolve fail.
+// `continue` the server does that re-drive itself and says "continued" (continueAnswered); without
+// it, only when the page has not done it after pageGoesFirst. The decision is committed by then, and
+// nothing about the run can make the resolve fail.
 func (s *Server) handleResolveApproval(w http.ResponseWriter, r *http.Request) {
 	token := r.PathValue("token")
 	if _, err := uuid.Parse(token); err != nil {
@@ -404,9 +405,14 @@ func (s *Server) handleResolveApproval(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	outcome := outcomeString(directive.Outcome)
-	if body.Continue && directive.Outcome == runner.OutcomeContinue && pending.ConversationID != "" &&
-		s.continueAnswered(r.Context(), pending.ConversationID) {
-		outcome = outcomeContinued
+	if directive.Outcome == runner.OutcomeContinue && pending.ConversationID != "" {
+		delay := pageGoesFirst
+		if body.Continue {
+			delay = 0
+		}
+		if s.continueAnswered(r.Context(), pending.ConversationID, delay) && body.Continue {
+			outcome = outcomeContinued
+		}
 	}
 	writeJSON(w, resolveResponse{Outcome: outcome, Remaining: directive.Remaining})
 }

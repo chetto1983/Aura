@@ -166,6 +166,9 @@ func (s *Server) handleResolveMessageDraft(w http.ResponseWriter, r *http.Reques
 		}
 		return
 	}
+	if resolution.Directive.Outcome == runner.OutcomeContinue {
+		s.continueAnswered(r.Context(), resolution.ConversationID, pageGoesFirst)
+	}
 	writeJSON(w, struct {
 		Status    messagedrafts.Status `json:"status"`
 		Outcome   string               `json:"outcome"`

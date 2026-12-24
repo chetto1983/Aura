@@ -53,8 +53,20 @@ func detachedRunContext(reqCtx context.Context, maxWallclock time.Duration) (con
 // into RunRegistry.Start (§1.2 — the producer's terminal cleanup releases it, so the
 // lock now spans the run's true duration), SubmitAnswers unchanged, then the
 // producer goroutine + subscriber-#0 drain.
+//
+// A bare run goes on from an answer the server also knows of (approval_continue.go). It ends with 204
+// when a run already did, and when one cannot start now, because the server then waits for its turn.
 func (s *Server) handleRunDetached(w http.ResponseWriter, r *http.Request, ctx context.Context, in types.RunAgentInput, parentSeq *int, userMsg, modelUserMsg *string) {
+	var last *answered
+	if userMsg == nil && len(in.Resume) == 0 && parentSeq == nil {
+		last = s.lastAnswer(ctx, in.ThreadID)
+	}
 	if s.runs.atCapacity() {
+		if last != nil {
+			last.asked.Store(true)
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		w.Header().Set("Retry-After", detachRetryAfterSec)
 		http.Error(w, "too many live runs", http.StatusServiceUnavailable)
 		return
@@ -62,7 +74,17 @@ func (s *Server) handleRunDetached(w http.ResponseWriter, r *http.Request, ctx c
 
 	unlock, locked := s.run.TryLockThread(ctx, in.ThreadID)
 	if !locked {
+		if last != nil {
+			last.asked.Store(true)
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		http.Error(w, runner.ErrThreadBusy.Error(), http.StatusConflict)
+		return
+	}
+	if last != nil && last.wentOn.Load() {
+		unlock()
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	// NO defer: on the detached path the lock is released by the session's terminal cleanup
@@ -112,8 +134,8 @@ func (s *Server) handleRunDetached(w http.ResponseWriter, r *http.Request, ctx c
 }
 
 // registerDetached registers a run of the conversation whose lock the caller holds, on a context
-// that outlives ctx (detachedRunContext). The lock goes with the run; a refusal leaves it with the
-// caller.
+// that outlives ctx (detachedRunContext). The lock goes with the run, and the run with the
+// conversation's last answer (goesOn); a refusal leaves both with the caller.
 func (s *Server) registerDetached(ctx context.Context, conv string, unlock func()) (context.Context, *RunSession, error) {
 	dctx, cancel := detachedRunContext(ctx, s.runs.cfg.maxWallclock)
 	sess, err := s.runs.Start(runParams{
@@ -124,6 +146,7 @@ func (s *Server) registerDetached(ctx context.Context, conv string, unlock func(
 		cancel()
 		return nil, nil, err
 	}
+	s.goesOn(ctx, conv)
 	return dctx, sess, nil
 }
 

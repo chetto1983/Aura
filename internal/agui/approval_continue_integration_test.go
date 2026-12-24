@@ -2,7 +2,7 @@
 
 // The server's own continuation of an answered conversation, on the real Runner and stores:
 //
-//	go test -tags db_integration -race ./internal/agui -run 'TestThePanel' -count=1
+//	go test -tags db_integration -race ./internal/agui -run 'TestThePanel|TestTheThread' -count=1
 package agui
 
 import (
@@ -16,7 +16,9 @@ import (
 	"github.com/chetto1983/aura/internal/agent/agenttest"
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/askuser"
+	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/db"
+	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -114,7 +116,7 @@ func TestThePanelsDeclinesAreAnsweredOnce(t *testing.T) {
 	h.decide(cards["G2"], askuser.ActionDecline, "continued")
 	h.settled()
 	h.wantModelCalls(2)
-	if !h.server.continueAnswered(ownerCtx(), h.convID) {
+	if !h.server.continueAnswered(ownerCtx(), h.convID, 0) {
 		t.Fatal("the server took no charge")
 	}
 	h.settled()
@@ -155,6 +157,54 @@ func TestThePanelsRunIsNotASecondOne(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The thread answers without asking the server to go on. Whoever comes first runs the calls, and the
+// page's own request, however late, adds no answer. The page that never comes costs its real wait.
+func TestTheThreadsAnswersRunOnce(t *testing.T) {
+	for name, pageComes := range map[string]bool{"the page goes on": true, "the page never comes": false} {
+		t.Run(name, func(t *testing.T) {
+			h, cards, seq := parkedTwo(t, answerWith("F", "Both deleted."), answerWith("F2", "Too much."))
+			for _, id := range []string{"G1", "G2"} {
+				if code, body := h.resolve(cards[id], askuser.ActionAccept); code != http.StatusOK || strings.Contains(body, "continued") {
+					t.Fatalf("resolve %s = %d %s", id, code, body)
+				}
+			}
+			if pageComes {
+				h.run(h.continueRun())
+			}
+			h.settled()
+			h.wantModelCalls(2)
+			if code, body := h.post("/agent/run", h.continueRun()); code != http.StatusNoContent || body != "" {
+				t.Fatalf("a late page = %d %q, want nothing to do", code, body)
+			}
+			h.wantModelCalls(2)
+			if got := len(h.skill.runs()); got != 2 {
+				t.Fatalf("the skill ran %d times, want 2: %v", got, h.statuses(seq))
+			}
+		})
+	}
+}
+
+// A record stored after the last decline reads as its reply (ContinuationDue). The open thread's own
+// run is not asked that question, and still answers.
+func TestTheThreadAnswersItsDeclinesPastARecord(t *testing.T) {
+	h, cards, _ := parkedTwo(t, answerWith("F", "Nothing deleted."))
+	for _, id := range []string{"G1", "G2"} {
+		if code, body := h.resolve(cards[id], askuser.ActionDecline); code != http.StatusOK {
+			t.Fatalf("resolve %s = %d %s", id, code, body)
+		}
+	}
+	store := conversations.New(h.pool, conversations.Config{RunDir: t.TempDir(), TurnCapBytes: 65536})
+	if err := store.AppendTurn(ownerCtx(), conversations.AppendTurnParams{
+		ConversationID: h.convID, Role: llm.RoleAssistant, Content: "A reminder went out.",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if raw := h.run(h.continueRun()); !strings.Contains(raw, "Nothing deleted.") {
+		t.Fatalf("the thread's run = %s, want the reply to the declines", raw)
+	}
+	h.wantModelCalls(2)
 }
 
 // A draft whose review is over is on no list, so the mail is the last card the person sees.

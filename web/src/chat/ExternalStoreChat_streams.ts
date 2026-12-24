@@ -4,6 +4,8 @@ import { assistantErrorMessage, isAbortError } from './ExternalStoreChat_folds';
 import { placeTurn } from './ExternalStoreChat_tree';
 import { streamPost, type TurnUsage } from './sseAdapter';
 import type { ElicitationSignal } from './sseAdapter_elicitation';
+import { fetchThreadHistory } from './threadHistory';
+import { withHistory } from './workers/useWorkerReportRefresh';
 
 // ExternalStoreChat_streams — the scaffolding every non-primary stream shares: cancel the
 // history load in flight, take the run lock, open one AbortController, spend one usage
@@ -65,7 +67,8 @@ export interface StreamFolds {
       onUpdate: (assistant: ThreadMessageLike, usage: TurnUsage | undefined) => void,
     ) => Promise<unknown>,
   ) => Promise<void>;
-  /** The HITL resume: a run with no fresh user message. */
+  /** The HITL resume: a run with no fresh user message. When the server already went on, or does so
+   *  by itself later, there is no run to show: the thread reads its history instead. */
   readonly foldResumeRun: (resumeThreadId: string) => Promise<void>;
 }
 
@@ -210,9 +213,18 @@ export function useStreamFolds(deps: StreamFoldDeps): StreamFolds {
           ...(onArtifact !== undefined ? { onArtifact } : {}),
           ...(onElicitation !== undefined ? { onElicitation } : {}),
           onUpdate,
+          onNoRun: async () => {
+            setMessages((prev) => prev.slice(0, -1));
+            const history = await fetchThreadHistory(resumeThreadId, controller.signal).catch(
+              () => undefined,
+            );
+            // Unread, or another thread is on screen: what the answer said stays.
+            if (history === undefined || controller.signal.aborted) return;
+            setMessages((prev) => withHistory(prev, history));
+          },
         }),
       ),
-    [foldAppendedStream, onArtifact, onElicitation],
+    [foldAppendedStream, onArtifact, onElicitation, setMessages],
   );
 
   return { foldReRun, foldAppendedStream, foldResumeRun };

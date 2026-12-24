@@ -15,8 +15,9 @@ import (
 // MessageDraftResolution returns only a disposition and continuation decision.
 // The API reads the owner's review projection separately from the draft store.
 type MessageDraftResolution struct {
-	Status    messagedrafts.Status
-	Directive ResolveDirective
+	ConversationID string
+	Status         messagedrafts.Status
+	Directive      ResolveDirective
 }
 
 // ListMessageDrafts joins draft rows to durable pending pauses. A failed pause
@@ -144,7 +145,7 @@ func (r *Runner) ResolveMessageDraft(ctx context.Context, draftID, action string
 	if err != nil {
 		return MessageDraftResolution{}, err
 	}
-	return MessageDraftResolution{Status: draft.Status, Directive: directive}, nil
+	return MessageDraftResolution{ConversationID: draft.ConversationID, Status: draft.Status, Directive: directive}, nil
 }
 
 func draftResumeAction(action string) string {

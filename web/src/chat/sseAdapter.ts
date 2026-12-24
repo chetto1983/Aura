@@ -468,6 +468,8 @@ export interface StreamPostOptions {
   /** Mirrors StreamRunOptions.onSteer — the mid-turn redirect echo. */
   readonly onSteer?: (notice: SteerNotice) => void;
   readonly onElicitation?: (signal: ElicitationSignal) => void;
+  /** The server had nothing to run (204): the turn onUpdate has shown so far is no turn. */
+  readonly onNoRun?: () => Promise<void>;
   readonly newId?: () => string;
 }
 
@@ -476,13 +478,8 @@ export const SSE_REQUEST_HEADERS: Record<string, string> = {
   Accept: 'text/event-stream',
 };
 
-interface StreamSSEOptions {
+interface StreamSSEOptions extends Omit<StreamPostOptions, 'url' | 'body' | 'signal'> {
   readonly request: (assistantId: string) => readonly [string, RequestInit];
-  readonly onUpdate: (message: ThreadMessageLike, usage: TurnUsage | undefined) => void;
-  readonly onArtifact?: ((assetId: string | undefined) => void) | undefined;
-  readonly onSteer?: ((notice: SteerNotice) => void) | undefined;
-  readonly onElicitation?: ((signal: ElicitationSignal) => void) | undefined;
-  readonly newId?: (() => string) | undefined;
 }
 
 async function streamSSE(opts: StreamSSEOptions): Promise<TurnUsage | undefined> {
@@ -493,6 +490,10 @@ async function streamSSE(opts: StreamSSEOptions): Promise<TurnUsage | undefined>
   const [url, init] = opts.request(id);
   const res = await fetch(url, init);
 
+  if (res.status === 204 && opts.onNoRun !== undefined) {
+    await opts.onNoRun();
+    return undefined;
+  }
   if (!res.ok || res.body === null) {
     state.error = await errorDetail(res);
     state.status = { type: 'incomplete', reason: 'error' };
@@ -524,11 +525,7 @@ async function streamSSE(opts: StreamSSEOptions): Promise<TurnUsage | undefined>
  */
 export async function streamPost(opts: StreamPostOptions): Promise<TurnUsage | undefined> {
   return streamSSE({
-    newId: opts.newId,
-    onUpdate: opts.onUpdate,
-    onArtifact: opts.onArtifact,
-    onSteer: opts.onSteer,
-    onElicitation: opts.onElicitation,
+    ...opts,
     request: () => [
       opts.url,
       {
@@ -550,11 +547,7 @@ export async function streamPost(opts: StreamPostOptions): Promise<TurnUsage | u
  */
 export async function streamRun(opts: StreamRunOptions): Promise<TurnUsage | undefined> {
   return streamSSE({
-    newId: opts.newId,
-    onUpdate: opts.onUpdate,
-    onArtifact: opts.onArtifact,
-    onSteer: opts.onSteer,
-    onElicitation: opts.onElicitation,
+    ...opts,
     request: (id) => [
       '/agent/run',
       {
