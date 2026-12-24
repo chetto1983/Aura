@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- **Needs part 2a landed** (`SecretRow`, `SettingsForm`) **and the phone frame's plan landed** (`shell/`).
+- **Needs part 2a landed** (`SecretRow`, `SettingsForm`), **the phone frame's plan landed** (`shell/`), **and strumenti-1 landed:** it moves `useUnsavedGuard` to `web/src/shell/area/` and gives both areas one history entry. `unsavedForms.ts` goes beside it there, and Strumenti's forms register too.
 - **Nothing is lost; no new server route, no migration, no new dependency.**
 - **No question that stands today goes away:** the typed confirmation before a person is removed, the one before a Telegram account is unlinked, the ones of remote access.
 - **Plain words first.** No "identità operatore", "RBAC", "token", "tunnel" or "connettore" outside "Dettagli tecnici" or a step that must name what Cloudflare calls it.
@@ -52,7 +52,7 @@
 
 ## File structure
 
-- New: `web/src/settings/admin/PeoplePage.tsx`, `web/src/settings/unsavedForms.ts`.
+- New: `web/src/settings/admin/PeoplePage.tsx`, `web/src/shell/area/unsavedForms.ts`.
 - Changed: `IdentityRoster.tsx`, `CreditPanel.tsx`, `IdentityAccessPanel.tsx` (goes), `TelegramSettingsPanel.tsx`, `TelegramLinkedAccounts.tsx`, `remoteAccess/*`, `useUnsavedGuard.tsx`, `documents/DocumentDetail.tsx`, `useLogoutSession.ts`, `LogoutButton`, `SettingsWorkspace.tsx`, the i18n files.
 - Playwright: `settings.spec.ts`, `remote-access.spec.ts`, `telegram-linked-accounts.spec.ts`, `management-key-onboarding-live.spec.ts`, `identities.ts`.
 

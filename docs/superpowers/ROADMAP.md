@@ -40,7 +40,8 @@ settings-redesign-2a, under "Daily use", starts next.
 |---|---|
 | [card-names-what-it-touches](plans/2026-12-24-card-names-what-it-touches.md) | Not started, four tasks: Trash without a card, the sender on every mail, the other deletions, Stop. First the Gofer fork is aligned with upstream |
 | [settings-redesign-2a](plans/2026-12-24-settings-redesign-2a.md) | Not started, three tasks: Spesa e limiti, Modelli, Servizi |
-| [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After 2a |
+| [strumenti-1](plans/2026-12-24-strumenti-1.md) | Not started, four tasks: the area shared with the settings and the name, Connettori with their state, a connector's page, what Aura does alone and what it asks. After 2a, before 2b |
+| [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After strumenti-1 |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
@@ -86,8 +87,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
 4. **Memoria, Strumenti and one size of icon** ([spec](specs/2026-12-24-memory-tools-icons-design.md)): the
    memory as a page of sentences to read, correct and forget, in place of the map; Governance as Strumenti,
    in the settings' rows; the settings' icons for the whole cockpit; the small faults of every page. Four
-   small plans, after settings-redesign-2a and 2b. Approved by the operator on
-   2026-12-24, drawing and text.
+   small plans. The first, [strumenti-1](plans/2026-12-24-strumenti-1.md), goes before settings-redesign-2b;
+   the other three have no plan yet. Approved by the operator on 2026-12-24, drawing and text.
 5. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
    into. Small. Done together with 4.
 6. **A proactive Feed** (item 13), in this order: the silent run, the check before the model, the Feed

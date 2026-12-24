@@ -224,7 +224,8 @@ design of their own. The library's six seconds of "Loading" are measured before 
 
 ## Plans
 
-One spec, four small plans, each checked live and pushed before the next, after settings-redesign-2a and 2b:
+One spec, four small plans, each checked live and pushed before the next. Plan 3 comes first, after
+settings-redesign-2a and before 2b (operator, 2026-12-24: Governance now); then 2b, 4, 2 and 1:
 
 1. **Small faults and icons.** Web only.
 2. **Memoria,** and the map removed.
