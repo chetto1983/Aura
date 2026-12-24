@@ -10,7 +10,7 @@ import (
 // seedFormNudge is the Italian pointer at the cockpit's profile seed form. It names what
 // is actually produced (memory the agent keeps updating), never an Agent.md artifact —
 // Amendment #87 deleted that file and Amendment #95 deleted the interview that promised it.
-const seedFormNudge = "Non ho ancora il tuo profilo: aprilo dal pannello web (Impostazioni → Profilo) e compila il modulo — bastano nome, lingua e dove sei. Poi tengo la memoria aggiornata da sola mentre lavoriamo."
+const seedFormNudge = "Non ho ancora il tuo profilo: aprilo dal pannello web (Impostazioni → Il tuo profilo) e compila il modulo — bastano nome, lingua e dove sei. Poi tengo la memoria aggiornata da sola mentre lavoriamo."
 
 type profileAccountResolver interface {
 	GetAccountByTelegramID(ctx context.Context, telegramUserID int64) (Account, error)

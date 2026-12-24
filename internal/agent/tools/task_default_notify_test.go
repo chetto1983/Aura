@@ -83,7 +83,7 @@ func TestAnEmptyNotifyUsesTheOperatorsDefault(t *testing.T) {
 	}
 }
 
-func TestNoDefaultStillAsksAndPointsToTheProfilePanel(t *testing.T) {
+func TestNoDefaultStillAsksAndPointsToTheNotificationsPage(t *testing.T) {
 	t.Parallel()
 	store, res, err := scheduleWithDefault(t, &TaskTool{Defaults: fakeDefaults{}}, reminderWithoutNotify+`}`)
 	if err != nil {

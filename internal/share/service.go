@@ -288,13 +288,13 @@ func (svc *Service) Create(ctx context.Context, req CreateRequest) (CreateResult
 	if err := svc.store.Insert(ctx, link, tokenHash); err != nil {
 		return CreateResult{}, fmt.Errorf("create share: %w", err)
 	}
+	if err := svc.audit.Append(ctx, req.OwnerIdentityID, shareID, convUUID, AuditCreate, string(tier), ""); err != nil {
+		return CreateResult{}, fmt.Errorf("create share: audit: %w", err)
+	}
 	// The row as stored: its dates are the database's.
 	link, err = svc.store.GetForIdentity(ctx, shareID.String(), req.OwnerIdentityID)
 	if err != nil {
 		return CreateResult{}, fmt.Errorf("create share: %w", err)
-	}
-	if err := svc.audit.Append(ctx, req.OwnerIdentityID, shareID, convUUID, AuditCreate, string(tier), ""); err != nil {
-		return CreateResult{}, fmt.Errorf("create share: audit: %w", err)
 	}
 
 	// 9. Return the plaintext token exactly once (public only).

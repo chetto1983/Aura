@@ -187,7 +187,7 @@ func (c *commands) dispatchRich(ctx context.Context, chatID int64, text string) 
 	case "/search":
 		return true, c.searchRich(ctx, chatID, arg)
 	case "/onboard":
-		return true, textReply("Il profilo si imposta dal pannello web (Impostazioni → Profilo): un modulo con nome, lingua, dove sei e cosa fai. Da lì in poi tengo la memoria aggiornata da sola mentre lavoriamo.")
+		return true, textReply("Il profilo si imposta dal pannello web (Impostazioni → Il tuo profilo): un modulo con nome, lingua, dove sei e cosa fai. Da lì in poi tengo la memoria aggiornata da sola mentre lavoriamo.")
 	case "/new":
 		return true, textReply("In Telegram questa chat resta un thread continuo. Per ricominciare da capo usa /clear; per aprire o gestire conversazioni separate usa l'app o la CLI.")
 	case "/list":
