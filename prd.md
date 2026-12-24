@@ -4583,6 +4583,23 @@ the first thing on its page. Three measurements changed the design:
 *Not proven:* an iPhone, a member's account on a real server (tests and invented data only), and two Backs in
 the same instant, which lose unsaved text (`docs/superpowers/verification/2026-12-23-settings-redesign.md`).
 
+**2026-12-24, spending, models and services are three pages in plain words, measured.** The admin's one form of 25
+settings is split by what a person looks for: what Aura spends and its limits, which model answers, which services run
+(`docs/superpowers/specs/2026-12-23-settings-redesign-design.md`). Variables, routes and rare controls stay under
+"Dettagli tecnici", one closed card on each page. No server route changed. On the lab VM every figure and value was the
+one the old form showed, and a change saved from the page was in `aura.settings`. The runs and the reviews fixed three rules:
+- **A state is shown only when it was read.** The mail row said "Sul computer di Aura" while the list of models was
+  loading or refused, on an install where nothing reads the mail. Unknown is now "Da controllare".
+- **A key is deleted only after a question.** "Ripristina" on a key deletes it at once and nobody can read it back; the
+  model and the address have none, because alone they leave a service with another one's model.
+- **A page outlives a restart that it asked for.** With an unsaved edit the browser asks before the reload; on "stay"
+  the page goes on with the edit, where it used to wait for ever.
+
+The voice mode shows the same 3D figure as the chat, with a loop for each of its four phases.
+
+*Not proven:* an iPhone, a member on a real server, a new embedding route applied from the page, a local speech service
+starting (`docs/superpowers/verification/2026-12-24-settings-redesign-2a.md`).
+
 **2026-12-24: a page of the mail client opens inside Aura, never on its own.** The operator tapped a mail notification
 and met Gofer as a whole page, with no way back: the notification is Gofer's own, and the installed app shows any address
 of its origin. The cockpit has an address for a mail page, `/mail/...`, which shows Posta with the frame on that page.

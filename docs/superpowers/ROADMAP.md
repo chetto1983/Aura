@@ -18,7 +18,7 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-settings-redesign-2a, under "Daily use", starts next.
+strumenti-1, under "Daily use", starts next.
 
 ### Security and continuity
 
@@ -39,8 +39,7 @@ settings-redesign-2a, under "Daily use", starts next.
 | Plan | What is left |
 |---|---|
 | [card-names-what-it-touches](plans/2026-12-24-card-names-what-it-touches.md) | Not started, four tasks: Trash without a card, the sender on every mail, the other deletions, Stop. First the Gofer fork is aligned with upstream |
-| [settings-redesign-2a](plans/2026-12-24-settings-redesign-2a.md) | Not started, three tasks: Spesa e limiti, Modelli, Servizi |
-| [strumenti-1](plans/2026-12-24-strumenti-1.md) | Not started, four tasks: the area shared with the settings and the name, Connettori with their state, a connector's page, what Aura does alone and what it asks. After 2a, before 2b |
+| [strumenti-1](plans/2026-12-24-strumenti-1.md) | Not started, four tasks: the area shared with the settings and the name, Connettori with their state, a connector's page, what Aura does alone and what it asks. Before settings-redesign-2b |
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After strumenti-1 |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
@@ -64,7 +63,6 @@ settings-redesign-2a, under "Daily use", starts next.
 | [image-video-generation](plans/2026-09-14-image-video-generation.md) | Criteria 1 (part), 6, 8, 9 and 10. Paid |
 | [turn-recall-2-core](plans/2026-10-07-turn-recall-2-core.md) | Live. The frozen final split needs a new dated question set, then one paid run |
 | [context-breakdown](plans/2026-08-09-context-breakdown.md) | Not started |
-| [aura-avatar](plans/2026-12-17-aura-avatar.md) | The voice overlay on the VM. The 3D presence replaced its chat half |
 
 ## Next
 
@@ -93,6 +91,7 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    finished. It waits for 1.1 s under a fixed level (`web/src/chat/voice/silenceGate.ts`), so a noisy room
    holds it for 30 s and a soft voice is never heard. To spec, after Strumenti: a level that follows the
    room, a longer wait when the sentence is not finished, and a microphone that closes when nobody speaks.
+   The dictation in the message box (`dictationAdapter.ts`) has no automatic end at all: the spec takes both.
    First the levels are measured on their phone. Asked by the operator on 2026-12-24.
 6. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
    into. Small. Done together with 4.
@@ -174,8 +173,15 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
   - In an artifact open on a phone two of the bar's buttons leave its name two letters wide.
   - No iPhone and no phone longer than 768 px was looked at.
 - **The settings on one list, part 1.** [What was checked](verification/2026-12-23-settings-redesign.md). Left:
-  - The row "Quali mail contano" in Posta e calendario says "Attivi", which does not agree with its words. With 2a.
   - No iPhone, and no member's account on a real server, was looked at.
+- **Spending, models and services, part 2a.** [What was checked](verification/2026-12-24-settings-redesign-2a.md). Left, the first three older than the plan:
+  - After "Ripristina" on listening, voice or tone, the page shows the old value as the default until Aura
+    restarts: `GET /api/settings` answers a deleted row with what the last boot read. A search route applied by
+    deleting its rows comes back the same way if another row is saved before the restart.
+  - Two tabs can mix a route: a save sends only the edited keys, merged over what the other tab saved.
+  - "Ripristina" on the services cap or on the management key does not read the spend again.
+  - The list of models, open while the page scrolls, is drawn over the phone's bar.
+  - Going back from OpenRouter to Aura's own search was not applied on a real server.
 - **A mail notification opens inside Aura.** [What was checked](verification/2026-12-24-mail-notification-inside-aura.md). Left:
   - With Posta never opened, the tap loads Aura again: the conversation on screen and a text not sent yet are gone
     from it. Gofer's worker could ask the open cockpit first, as Aura's own notifications do.

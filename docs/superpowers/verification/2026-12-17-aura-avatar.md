@@ -1,6 +1,8 @@
 # Aura's avatar: acceptance runs
 
-Plan: [2026-12-17-aura-avatar.md](../plans/2026-12-17-aura-avatar.md).
+The plan closed on 2026-12-24 and is in git. The figure below was replaced by the 3D one: the chat's on 2026-12-20
+([run](2026-12-20-cockpit-3d-presence.md)), the voice overlay's on 2026-12-24, checked on the lab VM and a phone
+([run](2026-12-24-settings-redesign-2a.md)).
 Spec: [2026-12-17-aura-avatar-design.md](../specs/2026-12-17-aura-avatar-design.md).
 
 ## Task 1: Aura in the voice overlay (2026-12-17, local stack, not the lab VM)
