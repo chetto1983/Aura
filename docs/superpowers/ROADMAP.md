@@ -43,7 +43,9 @@ Finish these first.
 | Plan | What is left |
 |---|---|
 | [cockpit-phone-frame](plans/2026-12-23-cockpit-phone-frame.md) | Not started, four tasks: one thin bar, what waits in Aura's panel, one drawer, a one-row composer |
-| [settings-redesign-1](plans/2026-12-23-settings-redesign-1.md) | Four tasks: the list with Notifiche first, Aspetto e lingua, the profile, the other personal pages. Part 2, the administration pages, gets its plan after it |
+| [settings-redesign-1](plans/2026-12-23-settings-redesign-1.md) | Built and reviewed; it lands on the phone frame, after the last look on a phone |
+| [settings-redesign-2a](plans/2026-12-24-settings-redesign-2a.md) | Not started, three tasks: Spesa e limiti, Modelli, Servizi. After part 1 lands |
+| [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After 2a |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
