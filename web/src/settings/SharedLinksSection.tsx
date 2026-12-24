@@ -7,7 +7,7 @@ import { ShareLinkRow } from '../chat/share/ShareLinkRow';
 import { listShares, revokeShare } from '../chat/share/shareApi';
 import { selectActiveShares } from '../chat/share/useThreadShares';
 import { Spinner } from '../components/Spinner';
-import { PressRow, SettingsCard, TextRow } from './SettingsRows';
+import { CardAlert, PressRow, SettingsCard, TextRow } from './SettingsRows';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -91,21 +91,19 @@ export function SharedLinksSection() {
         ) : null}
 
         {query.isError ? (
-          <Alert variant="destructive">
-            <AlertDescription>
-              {t('share.settings.loadError')}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-2 w-fit"
-                onClick={() => void query.refetch()}
-              >
-                <RefreshCw aria-hidden="true" className="size-3.5" />
-                {t('settings.actions.retry')}
-              </Button>
-            </AlertDescription>
-          </Alert>
+          <CardAlert>
+            {t('share.settings.loadError')}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-2 w-fit"
+              onClick={() => void query.refetch()}
+            >
+              <RefreshCw aria-hidden="true" className="size-3.5" />
+              {t('settings.actions.retry')}
+            </Button>
+          </CardAlert>
         ) : null}
 
         {!query.isError && !query.isLoading && links.length === 0 ? (

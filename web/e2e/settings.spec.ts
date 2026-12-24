@@ -138,6 +138,12 @@ const PERSONAL: readonly [string, string, (page: Page) => Locator][] = [
   ['permissions', "Aura's permissions", (page) => page.getByText(TOOL).first()],
   ['sharing', 'Shared links', (page) => page.getByRole('button', { name: 'Revoke all' })],
   ['security', 'Security', (page) => page.getByLabel('Current password', { exact: true })],
+  [
+    'mail-alerts',
+    'Which mail matters',
+    (page) => page.getByRole('textbox', { name: 'Alert me for…' }),
+  ],
+  ['reminders', 'Reminders and results', (page) => page.getByRole('radio', { name: 'Telegram' })],
 ];
 
 test.describe('on a phone', () => {
@@ -335,9 +341,10 @@ for (const width of [320, 360, 1280]) {
   });
 }
 
-// Italian has the longest words of the form's choices.
-test('the form of the rules stays inside its card in Italian', async ({ page }, testInfo) => {
+// Italian has the longest words, of the rows' values and of the choices in the form of the rules.
+test('every page of Per te is whole in Italian', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chrome', 'it sets its own width');
+  test.setTimeout(90_000);
   await installSettings(page);
   await gotoAuthenticated(page, '/');
   await page.evaluate(() => {
@@ -345,11 +352,14 @@ test('the form of the rules stays inside its card in Italian', async ({ page }, 
   });
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/?settings=permissions');
-    await expect(page.getByRole('button', { name: 'Imposta regola' })).toBeVisible({
-      timeout: 15_000,
-    });
-    await expectNoSidewaysScroll(page, `Permessi di Aura at ${String(width)} px`);
+    for (const [id] of PERSONAL) {
+      const where = `${id} in Italian at ${String(width)} px`;
+      await page.goto(`/?settings=${id}`);
+      await expect(page.locator('section[tabindex="-1"]'), where).toBeVisible({ timeout: 15_000 });
+      await page.waitForLoadState('networkidle');
+      await expectNoSidewaysScroll(page, where);
+      await expectWholeWords(page.locator('.shell-main'));
+    }
   }
 });
 

@@ -101,22 +101,24 @@ describe('ToolPoliciesPanel', () => {
     const ask = screen.getByText('shell_exec', { selector: 'span' }).closest('li');
     expect(deny?.textContent).toContain('Never run it');
     expect(ask?.textContent).toContain('Always ask me');
+    expect(deny?.querySelector('[data-slot=item-media]')).toHaveClass('text-danger');
+    expect(ask?.querySelector('[data-slot=item-media]')).toHaveClass('text-accent-text');
   });
 
   it('says what an empty list means', async () => {
     stubFetch({ list: [] });
     renderPanel();
-    expect(await screen.findByText(/No tool policies/)).toBeTruthy();
+    expect(await screen.findByText(/No rules\./)).toBeTruthy();
   });
 
   it('sets the subject picked from the agent tools, with its action', async () => {
     const calls = stubFetch({ list: [] });
     renderPanel();
-    await screen.findByText(/No tool policies/);
+    await screen.findByText(/No rules\./);
     await pickTool('board');
     await chooseOption('Action (optional)', 'delete');
-    await chooseOption('Policy', 'Never run it');
-    fireEvent.click(screen.getByRole('button', { name: 'Set policy' }));
+    await chooseOption('Rule', 'Never run it');
+    fireEvent.click(screen.getByRole('button', { name: 'Set rule' }));
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'PUT')).toBe(true);
     });
@@ -128,13 +130,13 @@ describe('ToolPoliciesPanel', () => {
   it('sets a PIM tool as a plain tool, with no action list', async () => {
     const calls = stubFetch({ list: [] });
     renderPanel();
-    await screen.findByText(/No tool policies/);
+    await screen.findByText(/No rules\./);
     await pickTool('calendar__send_email');
     const action = screen.getByRole('combobox', { name: 'Action (optional)' });
     expect(action.hasAttribute('disabled')).toBe(true);
     expect(action.textContent).toContain('This tool has no actions');
-    await chooseOption('Policy', 'Never run it');
-    fireEvent.click(screen.getByRole('button', { name: 'Set policy' }));
+    await chooseOption('Rule', 'Never run it');
+    fireEvent.click(screen.getByRole('button', { name: 'Set rule' }));
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'PUT')).toBe(true);
     });
@@ -145,7 +147,7 @@ describe('ToolPoliciesPanel', () => {
   it('groups the tools under Aura and under each MCP server', async () => {
     stubFetch({ list: [] });
     renderPanel();
-    await screen.findByText(/No tool policies/);
+    await screen.findByText(/No rules\./);
     fireEvent.click(await screen.findByRole('combobox', { name: 'Tool' }));
     const browser = screen.getByRole('group', { name: 'browser' });
     expect(within(browser).getByRole('option', { name: /agent_browser_open/ })).toBeTruthy();
@@ -157,7 +159,7 @@ describe('ToolPoliciesPanel', () => {
   it('offers actions only for a tool the gateway keys by action', async () => {
     stubFetch({ list: [] });
     renderPanel();
-    await screen.findByText(/No tool policies/);
+    await screen.findByText(/No rules\./);
     const action = () => screen.getByRole('combobox', { name: 'Action (optional)' });
     expect(action().hasAttribute('disabled')).toBe(true);
     await pickTool('board');
@@ -184,8 +186,8 @@ describe('ToolPoliciesPanel', () => {
   it('will not submit an empty tool', async () => {
     const calls = stubFetch({ list: [] });
     renderPanel();
-    await screen.findByText(/No tool policies/);
-    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Set policy' });
+    await screen.findByText(/No rules\./);
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Set rule' });
     expect(button.disabled).toBe(true);
     const form = button.closest('form');
     if (form === null) throw new Error('the submit button is outside its form');
@@ -211,10 +213,10 @@ describe('ToolPoliciesPanel', () => {
   it('shows a failed save instead of pretending it worked', async () => {
     stubFetch({ list: [], writeStatus: 500 });
     renderPanel();
-    await screen.findByText(/No tool policies/);
+    await screen.findByText(/No rules\./);
     await pickTool('shell_exec');
-    fireEvent.click(screen.getByRole('button', { name: 'Set policy' }));
-    expect(await screen.findByText(/Could not save that policy/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Set rule' }));
+    expect(await screen.findByText(/Could not save that rule/)).toBeTruthy();
   });
 
   it('shows a failed load', async () => {
@@ -223,6 +225,6 @@ describe('ToolPoliciesPanel', () => {
       vi.fn(() => Promise.resolve(new Response('nope', { status: 500 }))),
     );
     renderPanel();
-    expect(await screen.findByText(/Could not load your tool policies/)).toBeTruthy();
+    expect(await screen.findByText(/Could not load your rules/)).toBeTruthy();
   });
 });

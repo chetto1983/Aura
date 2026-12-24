@@ -11,8 +11,7 @@ import {
 } from '../approvals/useApprovalPolicies';
 import { Spinner } from '../components/Spinner';
 import { PolicyToolPicker } from './PolicyToolPicker';
-import { ActionRow, SettingsCard, TextRow } from './SettingsRows';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { ActionRow, CardAlert, SettingsCard, TextRow } from './SettingsRows';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
@@ -37,16 +36,10 @@ export function ToolPoliciesPanel() {
         </TextRow>
       ) : null}
 
-      {policiesQuery.isError ? (
-        <Alert variant="destructive">
-          <AlertDescription>{t('settings.toolPolicies.error')}</AlertDescription>
-        </Alert>
-      ) : null}
+      {policiesQuery.isError ? <CardAlert>{t('settings.toolPolicies.error')}</CardAlert> : null}
 
       {setPolicy.isError || clearPolicy.isError ? (
-        <Alert variant="destructive">
-          <AlertDescription>{t('settings.toolPolicies.saveError')}</AlertDescription>
-        </Alert>
+        <CardAlert>{t('settings.toolPolicies.saveError')}</CardAlert>
       ) : null}
 
       {!policiesQuery.isPending && !policiesQuery.isError && policies.length === 0 ? (
@@ -91,6 +84,7 @@ function PolicyRow({ policy, busy, onClear }: PolicyRowProps) {
       <ActionRow
         data
         icon={policy.policy === 'deny' ? Ban : Hand}
+        iconTone={policy.policy === 'deny' ? 'danger' : 'accent'}
         label={policy.subject}
         hint={t(`settings.toolPolicies.policy.${policy.policy}`)}
       >
@@ -132,9 +126,9 @@ function PolicyForm({ busy, onSubmit }: PolicyFormProps) {
       className="flex flex-wrap items-end gap-3 px-4 py-3"
     >
       {toolsQuery.isError ? (
-        <Alert variant="destructive" className="basis-full">
-          <AlertDescription>{t('settings.toolPolicies.toolsError')}</AlertDescription>
-        </Alert>
+        <div className="basis-full">
+          <CardAlert>{t('settings.toolPolicies.toolsError')}</CardAlert>
+        </div>
       ) : null}
       <div className="flex min-w-0 flex-[2_1_12rem] flex-col gap-1.5">
         <Label htmlFor={toolId}>{t('settings.toolPolicies.toolLabel')}</Label>

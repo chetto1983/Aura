@@ -342,6 +342,19 @@ describe('ProfilePanel', () => {
     expect(screen.queryByText(/invalid request body/)).toBeNull();
   });
 
+  it('stops asking to try again once the edits are undone', async () => {
+    const server = serveProfile();
+    server.refusal = 'invalid request body';
+    drawPanel();
+    await loaded();
+    type('Name', 'Bea');
+    save();
+    await screen.findByRole('alert');
+    type('Name', 'Ada');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled();
+  });
+
   it('writes back only what was edited, so a change made elsewhere since stays', async () => {
     const server = serveProfile();
     drawPanel();

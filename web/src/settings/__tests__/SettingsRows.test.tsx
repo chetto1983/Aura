@@ -6,6 +6,7 @@ import '../../i18n/i18n';
 import {
   ActionRow,
   AnchorRow,
+  CardAlert,
   ChoiceRows,
   LinkRow,
   PressRow,
@@ -152,11 +153,24 @@ describe('the card of technical details', () => {
     expect(details()).toHaveAttribute('open');
   });
 
-  it('starts open where its page has a reason, and stays as the person leaves it', () => {
-    const { rerender } = render(<TechnicalDetailsCard initiallyOpen>AURA_X</TechnicalDetailsCard>);
-    expect(details()).toHaveAttribute('open');
-    fireEvent.click(screen.getByText('Technical details'));
-    rerender(<TechnicalDetailsCard initiallyOpen={false}>AURA_X</TechnicalDetailsCard>);
+  it('says on its row how things stand, still closed', () => {
+    render(
+      <TechnicalDetailsCard hint="Provider apps" value="1 of 3">
+        AURA_X
+      </TechnicalDetailsCard>,
+    );
+    const summary = details()?.querySelector('summary');
+    expect(summary).toHaveTextContent('Technical detailsProvider apps1 of 3');
     expect(details()).not.toHaveAttribute('open');
+  });
+});
+
+describe('a failure said inside a card', () => {
+  it('has no border of its own, and leaves the card its line', () => {
+    render(<CardAlert>Not saved</CardAlert>);
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Not saved');
+    expect(alert).toHaveClass('border-0');
+    expect(alert.parentElement).not.toHaveAttribute('class');
   });
 });

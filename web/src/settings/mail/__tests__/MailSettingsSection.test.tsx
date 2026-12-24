@@ -78,7 +78,9 @@ describe('MailSettingsSection', () => {
   it('shows the provider apps to an admin, inside the technical details', async () => {
     renderSection(true);
     const apps = await screen.findByText(/App OAuth dei provider/);
-    expect(apps.closest('details')?.querySelector('summary')?.textContent).toBe('Dettagli tecnici');
+    const card = apps.closest('details');
+    expect(card?.open).toBe(false);
+    expect(card?.querySelector('summary')?.textContent).toContain('Dettagli tecnici');
     expect(requested).toContain('/api/mail/provider-apps');
   });
 

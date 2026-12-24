@@ -12,7 +12,7 @@ import SettingsWorkspace from '../SettingsWorkspace';
 
 const PAGES = [
   ['mail', 'Mail and calendar', /Manage accounts/],
-  ['permissions', "Aura's permissions", /No standing approvals/],
+  ['permissions', "Aura's permissions", /Nothing approved for good/],
   ['sharing', 'Shared links', /no shared conversations/i],
   ['security', 'Security', /Turn on two-step sign-in/],
 ] as const;

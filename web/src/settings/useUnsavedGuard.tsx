@@ -12,7 +12,14 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
  */
 export function useUnsavedGuard(
   dirty: boolean,
-  save: { readonly isPending: boolean; readonly isError: boolean },
+  save: {
+    readonly isPending: boolean;
+    readonly isError: boolean;
+    /** Something was typed after the save on its way was sent. */
+    readonly unsent: boolean;
+  },
+  /** The id of the field to go to after "stay", instead of where the person was. */
+  stayOn?: string,
 ): ReactNode {
   const { t } = useTranslation();
   const blocker = useBlocker(
@@ -37,9 +44,12 @@ export function useUnsavedGuard(
   }, [asking]);
 
   // While a save is on its way the text is not lost yet, and after one that failed it says so.
-  const [title, body, leave] = save.isPending
-    ? ['savingTitle', 'savingBody', 'leaveSaving']
-    : ['title', save.isError ? 'failedBody' : 'body', 'leave'];
+  // With nothing unsaved the question is on its way out, and keeps the words of the save it waited
+  // for: it must not turn into "you lose them" for a frame.
+  const [title, body, leave] =
+    save.isPending || !dirty
+      ? ['savingTitle', save.unsent ? 'savingMoreBody' : 'savingBody', 'leaveSaving']
+      : ['title', save.isError ? 'failedBody' : 'body', 'leave'];
 
   // A save that was on its way can answer while the question is open: nothing is lost any more.
   useEffect(() => {
@@ -67,8 +77,10 @@ export function useUnsavedGuard(
         blocker.reset();
       }}
       onCloseAutoFocus={(event) => {
-        const back = stayedAt.current;
+        const asked = stayedAt.current;
         stayedAt.current = null;
+        if (asked === null) return;
+        const back = (stayOn === undefined ? null : document.getElementById(stayOn)) ?? asked;
         if (!(back instanceof HTMLElement) || !back.isConnected) return;
         event.preventDefault();
         back.focus();

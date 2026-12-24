@@ -64,6 +64,8 @@ export const listEn = {
     leave: 'Leave without saving',
     savingTitle: 'Saving your changes',
     savingBody: 'You will go on as soon as they are saved.',
+    savingMoreBody:
+      'What you typed after pressing Save is not part of it: if you leave now you lose it.',
     leaveSaving: 'Leave without waiting',
     failedBody: 'They could not be saved. If you leave now you lose them.',
   },
@@ -135,6 +137,8 @@ export const listIt = {
     leave: 'Esci senza salvare',
     savingTitle: 'Sto salvando le modifiche',
     savingBody: 'Appena sono salvate vai avanti.',
+    savingMoreBody:
+      'Quello che hai scritto dopo aver premuto Salva non è compreso: se esci adesso lo perdi.',
     leaveSaving: 'Esci senza aspettare',
     failedBody: 'Non sono riuscita a salvarle. Se esci adesso le perdi.',
   },

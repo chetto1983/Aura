@@ -87,7 +87,8 @@ export function PasswordChangeForm({ onDone }: PasswordChangeFormProps) {
 
   if (changed) {
     return (
-      <Alert role="status">
+      // Both places that show this form are cards, with the border already.
+      <Alert role="status" className="border-0 px-0">
         <AlertDescription>{t('settings.security.password.changed')}</AlertDescription>
       </Alert>
     );
@@ -143,7 +144,7 @@ export function PasswordChangeForm({ onDone }: PasswordChangeFormProps) {
           aria-describedby={describedBy(NEW_ERRORS)}
           className={fieldClass}
         />
-        <p className="text-[13px] text-text-muted">
+        <p className="text-[0.9rem] text-text-muted">
           {t('settings.security.password.hint', { min: PASSWORD_MIN_LENGTH })}
         </p>
       </div>
@@ -165,7 +166,7 @@ export function PasswordChangeForm({ onDone }: PasswordChangeFormProps) {
         />
       </div>
       {error === null ? null : (
-        <p id={ids.error} role="alert" className="text-[13px] text-danger">
+        <p id={ids.error} role="alert" className="text-[0.9rem] text-danger">
           {t(`settings.security.password.${error}`, { min: PASSWORD_MIN_LENGTH })}
         </p>
       )}

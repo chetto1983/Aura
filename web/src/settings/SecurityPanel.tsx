@@ -5,10 +5,9 @@ import { useCapabilities } from '../admin/useAdmin';
 import { PasswordChangeForm } from '../auth/PasswordChangeForm';
 import { goToSignIn } from '../auth/passwordChangeApi';
 import { BackupCodes } from './BackupCodes';
-import { PressRow, SettingsCard, TextRow } from './SettingsRows';
+import { CardAlert, CardBlock, PressRow, SettingsCard, TextRow } from './SettingsRows';
 import { TotpSetup } from './TotpSetup';
 import { disableTotp, enableTotp, regenerateBackupCodes, type TotpEnrollment } from './securityApi';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 /** The «Sicurezza» Settings page: every identity's own sign-in security. */
@@ -26,12 +25,12 @@ function PasswordChange() {
   const { t } = useTranslation();
   return (
     <SettingsCard title={t('settings.security.password.title')}>
-      <div className="flex flex-col gap-3 px-4 py-3">
+      <CardBlock>
         <p className="text-[0.9rem] text-text-faint">
           {t('settings.security.password.description')}
         </p>
         <PasswordChangeForm onDone={goToSignIn} />
-      </div>
+      </CardBlock>
     </SettingsCard>
   );
 }
@@ -123,16 +122,20 @@ function TwoStepSignIn() {
       </TextRow>
 
       {status === undefined ? (
-        <p role="note" className="px-4 py-3 text-[0.9rem] text-warning">
-          {t('settings.security.totp.statusUnknown')}
-        </p>
+        <CardBlock>
+          <p role="note" className="text-[0.9rem] text-warning">
+            {t('settings.security.totp.statusUnknown')}
+          </p>
+        </CardBlock>
       ) : null}
       {turned === null ? null : (
-        <p role="status" className="px-4 py-3 text-[0.9rem] text-success">
-          {turned
-            ? t('settings.security.totp.enabledNotice')
-            : t('settings.security.totp.disabledNotice')}
-        </p>
+        <CardBlock>
+          <p role="status" className="text-[0.9rem] text-success">
+            {turned
+              ? t('settings.security.totp.enabledNotice')
+              : t('settings.security.totp.disabledNotice')}
+          </p>
+        </CardBlock>
       )}
       {status === false && enrollment === null ? (
         <PressRow
@@ -146,7 +149,7 @@ function TwoStepSignIn() {
         />
       ) : null}
       {enrollment === null ? null : (
-        <div className="px-4 py-4">
+        <CardBlock>
           <TotpSetup
             enrollment={enrollment}
             onVerified={verified}
@@ -154,7 +157,7 @@ function TwoStepSignIn() {
               setEnrollment(null);
             }}
           />
-        </div>
+        </CardBlock>
       )}
       {status === true ? (
         <PressRow
@@ -178,18 +181,14 @@ function TwoStepSignIn() {
         />
       ) : null}
       {newCodes === null ? null : (
-        <div className="flex flex-col gap-3 px-4 py-4">
+        <CardBlock>
           <p role="status" className="text-[0.9rem] text-success">
             {t('settings.security.totp.regeneratedNotice')}
           </p>
           <BackupCodes codes={newCodes} />
-        </div>
+        </CardBlock>
       )}
-      {failed ? (
-        <Alert variant="destructive">
-          <AlertDescription>{t('settings.security.totp.actionFailed')}</AlertDescription>
-        </Alert>
-      ) : null}
+      {failed ? <CardAlert>{t('settings.security.totp.actionFailed')}</CardAlert> : null}
       <ConfirmDialog
         open={confirmingOff}
         onOpenChange={setConfirmingOff}

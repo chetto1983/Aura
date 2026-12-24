@@ -154,6 +154,27 @@ describe('SharedLinksSection', () => {
     });
   });
 
+  it('says when one of them could not be closed, and keeps that one listed', async () => {
+    mockRevoke.mockImplementation((id) =>
+      id === 'b' ? Promise.reject(new Error('boom')) : Promise.resolve(),
+    );
+    mockList
+      .mockResolvedValueOnce([link({ id: 'a' }), link({ id: 'b', tier: 'public' })])
+      .mockResolvedValue([link({ id: 'b', tier: 'public' })]);
+    const { container } = renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke all' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Revoke all' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not revoke. Try again.');
+    expect(mockRevoke).toHaveBeenCalledTimes(2);
+    await waitFor(() => {
+      expect(container.querySelectorAll('li')).toHaveLength(1);
+    });
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(screen.getByRole('button', { name: 'Revoke all' })).toBeEnabled();
+  });
+
   it('renders a load error in role="alert" with a working retry', async () => {
     mockList.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce([]);
     renderSection();

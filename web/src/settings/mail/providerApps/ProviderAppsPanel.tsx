@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { HttpError } from '../../../api/json';
 import { Spinner } from '../../../components/Spinner';
-import { TechnicalDetailsCard, ValueRow } from '../../SettingsRows';
+import { CardBlock, TechnicalDetailsCard } from '../../SettingsRows';
 import { ProviderAppField, ProviderSelect } from './ProviderAppField';
 import { PROVIDER_APPS, type ProviderAppDef } from './providerApps';
 import {
@@ -17,10 +17,10 @@ import { Button } from '@/components/ui/button';
 
 // ProviderAppsPanel is the admin's OAuth client per managed provider, set once and handed to Posta,
 // where every member's Google or Microsoft sign-in rides on it. The secret field is never
-// pre-filled — the server never returns it — and an empty one keeps the stored secret. Once every
-// provider is configured its technical details start closed; they open by themselves, on the first
-// provider still missing its app, while one is. Both are decided when the list first loads: a save
-// that completes the set must not fold the card or switch the form under the admin's "Saved.".
+// pre-filled — the server never returns it — and an empty one keeps the stored secret. The closed
+// technical details say on their row how many providers are configured. The form opens on the first
+// provider still missing its app, decided when the list first loads: a save must not switch it under
+// the admin's "Saved.".
 
 export function ProviderAppsPanel() {
   const apps = useQuery({
@@ -47,16 +47,15 @@ function ProviderApps({ apps }: { readonly apps: readonly ProviderApp[] }) {
   }
 
   return (
-    <TechnicalDetailsCard initiallyOpen={configured < PROVIDER_APPS.length}>
-      <ValueRow
-        label={t('settings.mail.providerApps.heading')}
-        value={t('settings.mail.providerApps.summary', {
-          configured,
-          total: PROVIDER_APPS.length,
-        })}
-      />
+    <TechnicalDetailsCard
+      hint={t('settings.mail.providerApps.heading')}
+      value={t('settings.mail.providerApps.summary', {
+        configured,
+        total: PROVIDER_APPS.length,
+      })}
+    >
       {current ? (
-        <div className="flex flex-col gap-3 px-4 py-3">
+        <CardBlock>
           <p className="text-[0.9rem] text-text-faint">{t('settings.mail.providerApps.intro')}</p>
           <ProviderSelect
             id={selectId}
@@ -66,7 +65,7 @@ function ProviderApps({ apps }: { readonly apps: readonly ProviderApp[] }) {
             optionLabel={statusOf}
           />
           <ProviderAppForm key={current.id} def={current} app={appOf(current)} />
-        </div>
+        </CardBlock>
       ) : null}
     </TechnicalDetailsCard>
   );

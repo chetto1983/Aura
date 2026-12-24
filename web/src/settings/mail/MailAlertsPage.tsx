@@ -82,10 +82,8 @@ export function MailAlertsPage({
           stored={stored.sentence}
           pending={save.isPending}
           // The two switches below write through the same mutation.
-          save={{
-            isPending: save.isPending && save.variables.sentence !== undefined,
-            isError: save.isError && save.variables.sentence !== undefined,
-          }}
+          sent={save.isPending ? save.variables.sentence : undefined}
+          failed={save.isError && save.variables.sentence !== undefined}
           onSave={(sentence, kept) => {
             save.mutate(
               { sentence },
@@ -120,7 +118,7 @@ export function MailAlertsPage({
           }}
         />
       </SettingsCard>
-      {save.isError ? (
+      {save.isError && save.variables.sentence === undefined ? (
         <p role="alert" className="px-3 text-[0.9rem] text-danger">
           {t('settings.mail.alert.error')}
         </p>
@@ -160,12 +158,15 @@ function oneLine(text: string): string {
 function SentenceField({
   stored,
   pending,
-  save,
+  sent,
+  failed,
   onSave,
 }: {
   readonly stored: string;
   readonly pending: boolean;
-  readonly save: { readonly isPending: boolean; readonly isError: boolean };
+  /** The words on their way to who keeps them. */
+  readonly sent: string | undefined;
+  readonly failed: boolean;
   readonly onSave: (sentence: string, kept: (sentence: string) => void) => void;
 }) {
   const { t } = useTranslation();
@@ -175,7 +176,11 @@ function SentenceField({
   const [typed, setTyped] = useState<Draft>();
   const draft = shownText(typed, stored, oneLine);
   const dirty = isEdited(typed, stored, oneLine);
-  const guard = useUnsavedGuard(dirty, save);
+  const guard = useUnsavedGuard(dirty, {
+    isPending: sent !== undefined,
+    isError: failed,
+    unsent: sent !== undefined && draft !== sent,
+  });
   const count = Array.from(draft).length;
 
   return (
@@ -214,6 +219,11 @@ function SentenceField({
           {t('settings.mail.alert.save')}
         </Button>
       </div>
+      {failed && dirty ? (
+        <p role="alert" className="text-[0.9rem] text-danger">
+          {t('settings.mail.alert.error')}
+        </p>
+      ) : null}
       {guard}
     </form>
   );

@@ -10,7 +10,7 @@ import { ChatGPTPlanConnection } from './ChatGPTPlanConnection';
 import { ProfilePanel } from './ProfilePanel';
 import { SecurityPanel } from './SecurityPanel';
 import { SettingsList } from './SettingsList';
-import { SettingsCard } from './SettingsRows';
+import { CardBlock, SettingsCard } from './SettingsRows';
 import { SharedLinksSection } from './SharedLinksSection';
 import { SpendOverview } from './SpendOverview';
 import { StandingApprovalsPanel } from './StandingApprovalsPanel';
@@ -205,10 +205,10 @@ function MemberChatGPT() {
   const { t } = useTranslation();
   return (
     <SettingsCard title={t('settings.chatgpt.accountHeading')}>
-      <div className="flex flex-col gap-3 px-4 py-3">
+      <CardBlock>
         <p className="text-[0.9rem] text-text-faint">{t('settings.chatgpt.accountBody')}</p>
         <ChatGPTPlanConnection />
-      </div>
+      </CardBlock>
     </SettingsCard>
   );
 }

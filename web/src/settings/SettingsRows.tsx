@@ -1,7 +1,8 @@
-import { useId, useState, type ReactNode, type Ref } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 import { Check, ChevronDown, ChevronRight, ExternalLink, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '@/components/Spinner';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   Item,
   ItemActions,
@@ -289,21 +290,49 @@ export function TextRow({
   );
 }
 
+/** What a card holds that is not a row, with a row's room around it. */
+export function CardBlock({ children }: { readonly children: ReactNode }) {
+  return <div className="flex flex-col gap-3 px-4 py-3">{children}</div>;
+}
+
+/** A failure said inside a card, which has the border already. The wrapper keeps the card's line
+ * between its rows. */
+export function CardAlert({ children }: { readonly children: ReactNode }) {
+  return (
+    <div>
+      <Alert variant="destructive" className="border-0">
+        <AlertDescription>{children}</AlertDescription>
+      </Alert>
+    </div>
+  );
+}
+
+const ICON_TONES = { danger: 'text-danger', accent: 'text-accent-text' } as const;
+
 interface ActionRowProps {
   readonly label: string;
   readonly hint?: string;
   readonly icon?: LucideIcon;
+  /** Set where the icon tells the rows apart. */
+  readonly iconTone?: keyof typeof ICON_TONES;
   /** The label is a name the server holds. */
   readonly data?: boolean;
   readonly children: ReactNode;
 }
 
-export function ActionRow({ label, hint, icon: Icon, data = false, children }: ActionRowProps) {
+export function ActionRow({
+  label,
+  hint,
+  icon: Icon,
+  iconTone,
+  data = false,
+  children,
+}: ActionRowProps) {
   const id = useId();
   return (
     <Item className="flex-wrap">
       {Icon === undefined ? null : (
-        <ItemMedia>
+        <ItemMedia className={iconTone === undefined ? undefined : ICON_TONES[iconTone]}>
           <Icon aria-hidden="true" />
         </ItemMedia>
       )}
@@ -374,26 +403,26 @@ export function AnchorRow({
   );
 }
 
-/** A row that opens onto the rows under it, closed unless it has a reason to start open. */
+/** A row that opens onto the rows under it, closed until it is asked for. */
 export function DetailsRow({
   label,
   hint,
-  initiallyOpen = false,
+  value,
   children,
 }: {
   readonly label: string;
-  readonly hint?: string;
-  readonly initiallyOpen?: boolean;
+  readonly hint?: string | undefined;
+  /** How things stand inside, said without opening. */
+  readonly value?: ReactNode;
   readonly children: ReactNode;
 }) {
   const id = useId();
-  // Read once: afterwards it is as the person leaves it.
-  const [open] = useState(initiallyOpen);
   return (
-    <details open={open} className="group/details">
+    <details className="group/details">
       <Item asChild className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
         <summary>
           <RowText id={id} label={label} hint={hint} />
+          {value === undefined ? null : <RowValue>{value}</RowValue>}
           <ChevronDown
             aria-hidden="true"
             className="size-[1.125rem] shrink-0 text-text-faint transition-transform group-open/details:rotate-180 motion-reduce:transition-none"
@@ -407,16 +436,18 @@ export function DetailsRow({
 
 /** The card for what only a technician looks for, on whichever page has some. */
 export function TechnicalDetailsCard({
-  initiallyOpen = false,
+  hint,
+  value,
   children,
 }: {
-  readonly initiallyOpen?: boolean;
+  readonly hint?: string;
+  readonly value?: ReactNode;
   readonly children: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
     <SettingsCard>
-      <DetailsRow label={t('settings.technical')} initiallyOpen={initiallyOpen}>
+      <DetailsRow label={t('settings.technical')} hint={hint} value={value}>
         {children}
       </DetailsRow>
     </SettingsCard>

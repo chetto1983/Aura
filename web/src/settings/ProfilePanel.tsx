@@ -92,7 +92,16 @@ function ProfileForm({ stored }: { readonly stored: ProfileDoc }) {
       queryClient.setQueryData<ProfileDoc>(PROFILE_KEY, kept);
     },
   });
-  const guard = useUnsavedGuard(dirty, save);
+  const guard = useUnsavedGuard(
+    dirty,
+    {
+      isPending: save.isPending,
+      isError: save.isError,
+      unsent: save.isPending && JSON.stringify(changes) !== JSON.stringify(save.variables),
+    },
+    // A refusal that came under the question is then scrolled to and read out.
+    refused === undefined ? undefined : `${formId}-${refused.field}`,
+  );
 
   function type(name: FieldName, typed: string) {
     if (save.isSuccess) save.reset();
@@ -181,7 +190,7 @@ function ProfileForm({ stored }: { readonly stored: ProfileDoc }) {
           </span>
         ) : null}
       </div>
-      {save.isError && refused === undefined ? (
+      {save.isError && dirty && refused === undefined ? (
         <Alert variant="destructive">
           <AlertDescription>{t('profile.saveError')}</AlertDescription>
         </Alert>

@@ -8,7 +8,7 @@ import {
   type ApprovalGrant,
 } from '../approvals/useApprovalGrants';
 import { Spinner } from '../components/Spinner';
-import { ActionRow, SettingsCard, TextRow } from './SettingsRows';
+import { ActionRow, CardAlert, SettingsCard, TextRow } from './SettingsRows';
 import { ToolPoliciesPanel } from './ToolPoliciesPanel';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -48,15 +48,11 @@ export function StandingApprovalsPanel() {
         ) : null}
 
         {grantsQuery.isError ? (
-          <Alert variant="destructive">
-            <AlertDescription>{t('settings.standingApprovals.error')}</AlertDescription>
-          </Alert>
+          <CardAlert>{t('settings.standingApprovals.error')}</CardAlert>
         ) : null}
 
         {revoke.isError ? (
-          <Alert variant="destructive">
-            <AlertDescription>{t('settings.standingApprovals.revokeError')}</AlertDescription>
-          </Alert>
+          <CardAlert>{t('settings.standingApprovals.revokeError')}</CardAlert>
         ) : null}
 
         {!grantsQuery.isPending && !grantsQuery.isError && grants.length === 0 ? (

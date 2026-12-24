@@ -302,6 +302,113 @@ describe('the question before unsaved text is lost', () => {
     expect(name().value).toBe('Bea');
   });
 
+  /** The profile's save is answered only when the test says, with this status. */
+  function holdTheProfile(status: number) {
+    const served = fetch;
+    let release: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method !== 'PUT') return served(input, init);
+        await answered;
+        return status === 400
+          ? new Response('profile: field too long', { status })
+          : new Response(init.body as string, { status });
+      }),
+    );
+    return () =>
+      act(async () => {
+        release();
+        await answered;
+      });
+  }
+
+  async function saveThenWaitForIt() {
+    press('Save profile');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled();
+    });
+  }
+
+  const LOST =
+    'What you typed after pressing Save is not part of it: if you leave now you lose it.';
+  const role = () => screen.getByLabelText<HTMLInputElement>('Role');
+  const typeRole = (value: string) => {
+    fireEvent.change(role(), { target: { value } });
+  };
+
+  it.each([
+    [
+      'another field',
+      () => {
+        typeRole('capo');
+      },
+    ],
+    [
+      'one field typed back, with another still unsaved',
+      () => {
+        fireEvent.change(name(), { target: { value: 'Ada' } });
+      },
+    ],
+  ])('says what leaving during a save would lose: %s', async (_case, later) => {
+    servePhone(true);
+    draw();
+    await openProfile();
+    typeRole('tester');
+    const answer = holdTheProfile(200);
+    await saveThenWaitForIt();
+    later();
+    press('Graph');
+    expect(await screen.findByRole('dialog', { name: 'Saving your changes' })).toHaveTextContent(
+      LOST,
+    );
+    press('Leave without waiting');
+    expect(await graph()).toBeInTheDocument();
+    await answer();
+  });
+
+  it('goes to the refused field after "stay", when it was refused under the question', async () => {
+    servePhone(true);
+    draw();
+    await openProfile('x'.repeat(600));
+    const answer = holdTheProfile(400);
+    await saveThenWaitForIt();
+    press('Graph');
+    await screen.findByRole('dialog', { name: 'Saving your changes' });
+    await answer();
+    await asked();
+    press('Stay');
+    await waitFor(() => {
+      expect(name()).toHaveFocus();
+    });
+    expect(name()).toHaveAccessibleDescription(/Name is too long/);
+  });
+
+  it('never says the text is lost once the save it waited for has succeeded', async () => {
+    servePhone(true);
+    draw();
+    await openProfile();
+    const answer = holdTheProfile(200);
+    await saveThenWaitForIt();
+    press('Graph');
+    await screen.findByRole('dialog', { name: 'Saving your changes' });
+    const shown: string[] = [];
+    const watch = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const added of record.addedNodes) shown.push(added.textContent ?? '');
+        if (record.type === 'characterData') shown.push(record.target.textContent ?? '');
+      }
+    });
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    await answer();
+    expect(await graph()).toBeInTheDocument();
+    watch.disconnect();
+    expect(shown.join()).not.toContain('If you leave now you lose them.');
+  });
+
   it('still asks after a save that failed', async () => {
     servePhone(true);
     draw();

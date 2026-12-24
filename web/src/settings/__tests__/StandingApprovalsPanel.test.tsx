@@ -11,7 +11,7 @@ import { StandingApprovalsPanel } from '../StandingApprovalsPanel';
 // deployment never sees it flash.
 
 const NOT_APPLIED = /saved but not applied/;
-const GRANTS_NOT_APPLIED = /^Standing approvals below are saved but not applied/;
+const GRANTS_NOT_APPLIED = /^“Always approved” below is saved but not applied/;
 const ME = { identity_id: 'local', capabilities: [] };
 
 function urlOf(input: RequestInfo | URL): string {
@@ -59,14 +59,27 @@ describe('StandingApprovalsPanel', () => {
     renderPanel();
     const standing = screen.getByRole('region', { name: 'Always approved' });
     const rules = screen.getByRole('region', { name: 'Your rules' });
-    await within(standing).findByText(/No standing approvals/);
-    await within(rules).findByText(/No tool policies/);
-    expect(standing).toHaveTextContent('until you revoke it here');
-    expect(rules).toHaveTextContent('A policy outranks the standing approvals above');
+    await within(standing).findByText(/Nothing approved for good/);
+    await within(rules).findByText(/No rules\./);
+    expect(standing).toHaveTextContent('until you revoke them here');
+    expect(rules).toHaveTextContent('A rule counts more than what you always approve');
     expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual([
       'Always approved',
       'Your rules',
     ]);
+  });
+
+  // The words a person reads on this page name its two cards, and no profile, worker or policy.
+  it.each(['en', 'it'])('speaks plainly in %s', async (language) => {
+    await act(() => i18n.changeLanguage(language));
+    stubFetch(answer(ME));
+    renderPanel();
+    await waitFor(() => {
+      expect(screen.queryAllByTestId('spinner')).toEqual([]);
+    });
+    expect(document.body.textContent).not.toMatch(
+      /profil|worker|task|standing|polic|approvazion[ei] permanent|sugli strumenti/i,
+    );
   });
 
   it('breaks a long tool name anywhere and revokes it', async () => {
@@ -115,7 +128,7 @@ describe('StandingApprovalsPanel', () => {
     await waitFor(() => {
       expect(client.getQueryState(['me'])?.status).not.toBe('pending');
     });
-    await screen.findByText(/No standing approvals/);
+    await screen.findByText(/Nothing approved for good/);
     expect(screen.queryByText(NOT_APPLIED)).toBeNull();
   });
 
@@ -126,14 +139,14 @@ describe('StandingApprovalsPanel', () => {
     renderPanel();
     const notice = await screen.findByText(GRANTS_NOT_APPLIED);
     expect(notice.closest('[role="status"]')).not.toBeNull();
-    expect(screen.queryByText(/Tool policies and standing approvals/)).toBeNull();
+    expect(screen.queryByText(/“Your rules” and “Always approved”/)).toBeNull();
   });
 
   it('says that in Italian too', async () => {
     await act(() => i18n.changeLanguage('it'));
     stubFetch(answer({ ...ME, policies_enforced: true, grants_applied: false }));
     renderPanel();
-    expect(await screen.findByText(/approvazioni permanenti qui sotto sono salvate/)).toBeTruthy();
+    expect(await screen.findByText(/«Approvate per sempre», qui sotto, è salvato/)).toBeTruthy();
   });
 
   it.each([
@@ -148,14 +161,14 @@ describe('StandingApprovalsPanel', () => {
     await waitFor(() => {
       expect(client.getQueryState(['me'])?.status).not.toBe('pending');
     });
-    await screen.findByText(/No standing approvals/);
+    await screen.findByText(/Nothing approved for good/);
     expect(screen.queryByText(GRANTS_NOT_APPLIED)).toBeNull();
   });
 
   it('does not show the notice while /api/me has not answered', async () => {
     stubFetch();
     renderPanel();
-    await screen.findByText(/No standing approvals/);
+    await screen.findByText(/Nothing approved for good/);
     expect(screen.queryByText(NOT_APPLIED)).toBeNull();
   });
 });

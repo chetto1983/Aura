@@ -24,7 +24,7 @@ export function ProviderSelect({
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-1">
-      <Label htmlFor={id} className="text-[13px] font-semibold text-text">
+      <Label htmlFor={id} className="text-[0.9rem] font-semibold text-text">
         {t('settings.mail.providerApps.providerLabel')}
       </Label>
       <Select
@@ -59,7 +59,7 @@ export function ProviderAppField({
   const describedBy = hint !== undefined ? hintId : undefined;
   return (
     <div className="flex flex-col gap-1">
-      <Label htmlFor={id} className="text-[13px] font-semibold text-text">
+      <Label htmlFor={id} className="text-[0.9rem] font-semibold text-text">
         {label}
       </Label>
       {type === 'password' ? (
@@ -72,7 +72,7 @@ export function ProviderAppField({
           showLabel={t('secret.show', { label })}
           hideLabel={t('secret.hide', { label })}
           aria-describedby={describedBy}
-          className="bg-surface-3 font-mono text-[13px]"
+          className="bg-surface-3 font-mono text-[0.9rem]"
         />
       ) : (
         <Input
@@ -83,11 +83,11 @@ export function ProviderAppField({
             onChange(event.target.value);
           }}
           aria-describedby={describedBy}
-          className="bg-surface-3 font-mono text-[13px]"
+          className="bg-surface-3 font-mono text-[0.9rem]"
         />
       )}
       {hint !== undefined ? (
-        <span id={hintId} className="text-[13px] text-text-muted">
+        <span id={hintId} className="text-[0.9rem] text-text-muted">
           {hint}
         </span>
       ) : null}

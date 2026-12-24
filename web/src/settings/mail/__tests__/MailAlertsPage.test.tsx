@@ -269,6 +269,17 @@ describe('MailAlertsPage', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
+  it('stops asking to try again once the words are put back', async () => {
+    serve({ status: 200, body: OFF }, { status: 500, body: { error: 'mail_alert_failed' } });
+    drawPage();
+    const field = await screen.findByLabelText('Alert me for…');
+    fireEvent.change(field, { target: { value: 'clienti' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('alert');
+    fireEvent.change(field, { target: { value: '' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('has the two arms off, each saying what it sends, and writes each alone', async () => {
     const { sent } = serve({ status: 200, body: OFF });
     drawPage();

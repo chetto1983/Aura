@@ -78,22 +78,21 @@ beforeEach(() => {
 });
 
 describe('ProviderAppsPanel', () => {
-  it('stays collapsed once every managed provider is configured', async () => {
-    listProviderApps.mockResolvedValue([
-      { ...configured('google'), tenantId: '', secretSet: true, redirectUri: RELAY },
-      configured('microsoft365'),
-      configured('outlook.com'),
-    ]);
+  it.each([
+    ['every provider is configured', 3],
+    ['a provider still needs its app', 1],
+  ])('is closed while %s, and says how many are on its row', async (_case, count) => {
+    if (count === 3) {
+      listProviderApps.mockResolvedValue([
+        { ...configured('google'), tenantId: '', secretSet: true, redirectUri: RELAY },
+        configured('microsoft365'),
+        configured('outlook.com'),
+      ]);
+    }
     renderPanel();
-    const summary = await screen.findByText('3 of 3 configured');
-    expect(screen.getByText('Technical details')).toBeTruthy();
+    const summary = await screen.findByText(`${String(count)} of 3 configured`);
+    expect(summary.closest('summary')?.textContent).toContain('Technical details');
     expect(summary.closest('details')?.open).toBe(false);
-  });
-
-  it('opens by itself while a provider still needs its app', async () => {
-    renderPanel();
-    const summary = await screen.findByText('1 of 3 configured');
-    expect(summary.closest('details')?.open).toBe(true);
   });
 
   it('shows one form at a time, starting on the first provider still missing its app', async () => {
@@ -106,7 +105,7 @@ describe('ProviderAppsPanel', () => {
     expect(screen.queryByText(RELAY)).toBeNull();
   });
 
-  it('keeps the panel open on the saved provider when that save completes the set', async () => {
+  it('stays as the person left it on the saved provider when that save completes the set', async () => {
     const saved = { ...configured('outlook.com'), tenantId: 'consumers' };
     listProviderApps
       .mockResolvedValueOnce([
@@ -122,6 +121,7 @@ describe('ProviderAppsPanel', () => {
     saveProviderApp.mockResolvedValueOnce(saved);
     renderPanel();
     expect(await shownProvider()).toBe('Outlook.com · not configured');
+    fireEvent.click(screen.getByText('Technical details'));
     fireEvent.click(screen.getByRole('button', { name: /save/i }));
     const summary = await screen.findByText('3 of 3 configured');
     expect(summary.closest('details')?.open).toBe(true);
