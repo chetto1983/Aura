@@ -1,8 +1,7 @@
 # Memoria, Strumenti and one size of icon — design
 
-Date: 2026-12-24. Status: the drawing approved by the operator on 2026-12-24 ("il disegno va bene, Strumenti va bene,
-scrivi il progetto"); this text waits for the operator. Builder check
-done (sonnet, 2026-12-24): six questions and nine wrong points, all settled below, marked "builder check" where a
+Date: 2026-12-24. Status: approved by the operator on 2026-12-24, drawing and text ("sì, il progetto va bene").
+Builder check done (sonnet, 2026-12-24): six questions and nine wrong points, all settled below, marked "builder check" where a
 choice was made.
 
 ## Why
@@ -201,8 +200,20 @@ error of a run is shown; the log's `share` and `capability` events get a name; e
 | Everywhere | The update notice opens by itself over the page at every new version, and says "in attesa da 5 ore" of one built ten minutes before | By itself at most once a day, never over a page in use; the dot in the menu stays. It says how long this version has waited |
 | Chat, desktop | Titles cut at 15 letters; "per avviare questa esecuzione"; a WhatsApp send in English with a raw address | The title takes the row, its button on hover and focus; plain words; the panel's words in the reader's language |
 
-Before the first plan is written the round is finished: Posta, a chat with messages, the light theme, English, and the
-inner pages of CRM and Documenti. What it finds is added here.
+The round was finished on 2026-12-24 (lab-6d66c836f, a desktop of 1568 px, light theme and English): no contrast fault,
+and no Italian word left in Aura's own English text. It added these, for the same plan:
+
+| Page | Fault | Fix |
+|---|---|---|
+| Chat, wide screen | The answer keeps the left edge and the person's message the far right, over 400 px away | One centred column for both, and for the message box |
+| Chat, desktop | The open conversation has no title above its messages and no mark in the list | Its title in the bar, the row marked |
+| Conversations | "Senza titolo" four times in a day: a voice mode where nothing was said, runs that stopped | One with no message is not listed; one with a message takes its first words until it has a title |
+| Bacheca and CRM, empty | Grey columns, eleven rows of zeros, "Nessuna attività" and no way on | One sentence and the button that starts: a card, a deal, a contact, an import |
+| Documenti | "Organizzazione" in the list is "Liste e regole" on its page, with a second way back; the file manager in SVAR's cyan | One name, one way back; Aura's tokens over SVAR's, as on the Bacheca |
+
+Posta is Gofer's: its own "Esci", its name in the corner, two tabs cut, and Italian while the cockpit is in English go to
+the fork, each checked there first. Not taken: the two rows of controls over the documents' table, which ask for a
+design of their own. The library's six seconds of "Loading" are measured before anything is changed.
 
 ## Constraints
 
