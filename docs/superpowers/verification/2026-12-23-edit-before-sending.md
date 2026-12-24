@@ -96,7 +96,9 @@ Spec: `docs/superpowers/specs/2026-12-22-edit-before-sending-design.md`.
 - Approved: five `whatsapp__send_message` or scheduled messages to the operator's own number (one corrected, one sent, one cut, one cancelled, one scheduled), one `whatsapp__send_reaction` and one `mail__send_message` that never ran, two `whatsapp__send_reaction` after the fix, and one `mail__send_message` that Gofer refused.
 - Declined: one `whatsapp__send_message` and two `mail__send_message`.
 
-**What this does not prove.** Whether the message cut from the network and the cancelled one reached the phone: the bridge does not store a send that ended unknown, so only the phone says. A group, a file or a voice message. An answer from Telegram. A consent stored for a phone number that meets the same person's `@lid` address.
+**On the phone (2026-12-24, 08:30).** The message cut from the network and the cancelled one are not in WhatsApp on the operator's phone: a search for each finds nothing, while the same search finds four other test messages of that day. So "Senza esito" was a message that never arrived.
+
+**What this does not prove.** A group, a file or a voice message. An answer from Telegram. A consent stored for a phone number that meets the same person's `@lid` address.
 
 ## Task 4: decide from the panel (2026-12-24)
 
