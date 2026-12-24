@@ -1,6 +1,7 @@
 import { lazy, type ReactNode } from 'react';
 import type { PreviewKind } from '../artifactMeta';
 import type { RendererProps } from './PreviewStatus';
+import { CraftPreview } from './CraftPreview';
 import EditInCraft from './EditInCraft';
 import { MediaStage } from './MediaStage';
 
@@ -10,7 +11,7 @@ import { MediaStage } from './MediaStage';
 // a kind added to one and forgotten in the other is a silent blank frame on that surface.
 //
 // Each renderer keeps its own lazy boundary (D-08). PDF and supported Office formats open
-// directly in the installed Craft apps. Images and video retain their players/viewers and
+// directly in the installed Craft apps, or are downloaded on a phone. Images and video retain their players/viewers and
 // offer Craft editing through EditInCraft, centred on a MediaStage here and not in the renderers,
 // which a chat message also mounts at its own card width. Callers differ only in what
 // "no safe renderer" looks like, so that arm is a prop. This is a component rather than a plain
@@ -21,7 +22,6 @@ import { MediaStage } from './MediaStage';
 const ImagePreview = lazy(() => import('./ImagePreview'));
 const TextPreview = lazy(() => import('./TextPreview'));
 const HtmlPreview = lazy(() => import('./HtmlPreview'));
-const CraftFrame = lazy(() => import('./CraftFrame'));
 const VideoPreview = lazy(() => import('./VideoPreview'));
 const AudioPreview = lazy(() => import('./AudioPreview'));
 
@@ -41,17 +41,17 @@ export function PreviewByKind({ kind, asset, downloadFallback }: PreviewByKindPr
         </EditInCraft>
       );
     case 'pdf':
-      return <CraftFrame app="pdfcraft" {...asset} />;
+      return <CraftPreview app="pdfcraft" asset={asset} />;
     case 'text':
       return <TextPreview {...asset} />;
     case 'html':
       return <HtmlPreview {...asset} />;
     case 'docx':
-      return <CraftFrame app="wordcraft" {...asset} />;
+      return <CraftPreview app="wordcraft" asset={asset} />;
     case 'xlsx':
-      return <CraftFrame app="gridcraft" {...asset} />;
+      return <CraftPreview app="gridcraft" asset={asset} />;
     case 'pptx':
-      return <CraftFrame app="deckcraft" {...asset} />;
+      return <CraftPreview app="deckcraft" asset={asset} />;
     case 'video':
       return (
         <EditInCraft app="filmcraft" asset={asset}>

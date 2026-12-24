@@ -6,6 +6,7 @@ import { PreviewLoading, type RendererProps } from './PreviewStatus';
 import type { CraftApp } from './CraftFrame';
 import { PreviewAction } from './PreviewAction';
 import { previewActionClass } from './previewActionsContext';
+import { usePhoneShell } from '@/shell/breakpoints';
 
 const CraftFrame = lazy(() => import('./CraftFrame'));
 
@@ -13,7 +14,8 @@ const CraftFrame = lazy(() => import('./CraftFrame'));
 // the viewer stays the preview, so reading costs no app download, and Edit swaps the app in. It
 // is offered only where the source can store what the app saves: the file manager's tier writes
 // it beside the file, the chat's attaches it to the next message (composerSource). An edit made
-// anywhere else could only be lost. Edit sits in the host's header, beside its download.
+// anywhere else could only be lost. A phone has no Edit (CraftPreview). Edit sits in the host's
+// header, beside its download.
 export default function EditInCraft({
   app,
   asset,
@@ -25,6 +27,7 @@ export default function EditInCraft({
 }) {
   const { t } = useTranslation();
   const { save } = useAssetSource();
+  const phone = usePhoneShell();
   const [editing, setEditing] = useState(false);
   if (editing) {
     return (
@@ -33,7 +36,7 @@ export default function EditInCraft({
       </Suspense>
     );
   }
-  if (save === undefined) return children;
+  if (save === undefined || phone) return children;
   return (
     <>
       {children}

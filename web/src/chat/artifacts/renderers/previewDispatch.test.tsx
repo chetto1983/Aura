@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { Suspense } from 'react';
 import '../../../i18n/i18n'; // side-effect: initialise i18next so preview t() keys resolve
 import { PreviewByKind } from './previewDispatch';
+import { PHONE_QUERY } from '@/shell/mediaQueries';
+import { switchableMatchMedia } from '@/test/mediaQuery';
 
 // PreviewByKind is the preview modal's dispatch. A clip and a recording sit centred in the
 // space under the header, the clip at its own width rather than a chat card's; the same
@@ -42,5 +44,59 @@ describe('PreviewByKind', () => {
     const stage = container.querySelector('[data-slot="media-stage"]');
     expect(stage?.classList.contains('justify-center')).toBe(true);
     expect(stage?.contains(container.querySelector('[data-slot="audio-player"]'))).toBe(true);
+  });
+});
+
+// The Craft apps are drawn for a desk (operator, 2026-12-24): on a phone their files are downloaded.
+describe('PreviewByKind on a phone', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const office = [
+    ['pdf', 'offer.pdf'],
+    ['docx', 'memo.docx'],
+    ['xlsx', 'book.xlsx'],
+    ['pptx', 'deck.pptx'],
+  ] as const;
+
+  function renderOffice(kind: (typeof office)[number][0], fileName: string) {
+    return render(
+      <Suspense fallback={null}>
+        <PreviewByKind
+          kind={kind}
+          asset={{ assetId: 'file-1', mimeType: '', fileName }}
+          downloadFallback={null}
+        />
+      </Suspense>,
+    );
+  }
+
+  it.each(office)('offers a %s for download and starts no app', (kind, fileName) => {
+    vi.stubGlobal('matchMedia', switchableMatchMedia(true, PHONE_QUERY).matchMedia);
+    const { container } = renderOffice(kind, fileName);
+    const link = screen.getByRole('link', { name: 'Download file' });
+    expect(link.getAttribute('download')).toBe(fileName);
+    expect(link.getAttribute('href')).toContain('file-1');
+    expect(screen.getByText(fileName)).toBeTruthy();
+    expect(container.querySelector('iframe')).toBeNull();
+  });
+
+  it('keeps an open app, and what was typed in it, when the window narrows', async () => {
+    const media = switchableMatchMedia(false, PHONE_QUERY);
+    vi.stubGlobal('matchMedia', media.matchMedia);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => undefined)),
+    );
+    const { container } = renderOffice('xlsx', 'book.xlsx');
+    await waitFor(() => {
+      expect(container.querySelector('iframe')).not.toBeNull();
+    });
+    const frame = container.querySelector('iframe');
+    act(() => {
+      media.set(true);
+    });
+    expect(container.querySelector('iframe')).toBe(frame);
   });
 });

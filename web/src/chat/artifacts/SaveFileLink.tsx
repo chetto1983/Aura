@@ -27,6 +27,8 @@ interface SaveFileLinkProps extends Omit<
   readonly mimeType: string;
   /** The idle text: what the link has always said. */
   readonly label: string;
+  /** On a phone the icon alone, where the room is the file name's: pass an aria-label. */
+  readonly iconOnPhone?: boolean;
 }
 
 export function SaveFileLink({
@@ -34,6 +36,7 @@ export function SaveFileLink({
   fileName,
   mimeType,
   label,
+  iconOnPhone = false,
   'aria-label': ariaLabel,
   ...rest
 }: SaveFileLinkProps) {
@@ -50,7 +53,7 @@ export function SaveFileLink({
       aria-busy={save.state === 'preparing'}
     >
       <SaveIcon state={save.state} className="size-4 shrink-0" />
-      {stateLabel ?? label}
+      <span className={iconOnPhone ? 'max-md:sr-only' : undefined}>{stateLabel ?? label}</span>
     </a>
   );
 }

@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DETAILS, renderDetail, renderDocuments, stubServer } from './documentsTestServer';
 import i18n from '@/i18n/i18n';
-import { mediaQueryList } from '@/test/mediaQuery';
+import { mediaQueryList, switchableMatchMedia } from '@/test/mediaQuery';
 
 beforeEach(async () => {
   await act(() => i18n.changeLanguage('en'));
@@ -307,9 +307,10 @@ it('blocks browser Back with metadata edits and restores the same result after d
 });
 
 it.each([false, true])(
-  'connects every detail tab to its named panel and retains the native frame (mobile=%s)',
-  async (mobile) => {
-    vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, mobile));
+  'connects every detail tab to its named panel and retains the native frame (narrowed=%s)',
+  async (narrowed) => {
+    const media = switchableMatchMedia(false);
+    vi.stubGlobal('matchMedia', media.matchMedia);
     server();
     renderDocuments(path);
     await screen.findByRole('heading', { name: invoice.file_name });
@@ -319,6 +320,10 @@ it.each([false, true])(
       return found;
     });
     const nativeWindow = frame.contentWindow;
+    // A window made narrow keeps the app that was opened wide, with what was typed in it.
+    act(() => {
+      media.set(narrowed);
+    });
     for (const trigger of screen.getAllByRole('tab')) {
       const panel = document.getElementById(trigger.getAttribute('aria-controls') ?? '');
       expect(panel?.getAttribute('role')).toBe('tabpanel');
@@ -337,7 +342,7 @@ it.each([false, true])(
       'Details',
       'Content',
       'History',
-      ...(mobile ? ['Preview', 'Details', 'Preview'] : []),
+      ...(narrowed ? ['Preview', 'Details', 'Preview'] : []),
     ]) {
       const trigger = screen.getByRole('tab', { name });
       fireEvent.mouseDown(trigger, { button: 0, ctrlKey: false });
@@ -352,3 +357,16 @@ it.each([false, true])(
     expect(await screen.findByRole('dialog', { name: 'Close without saving?' })).toBeTruthy();
   },
 );
+
+it('offers a PDF for download on a phone, and starts no app', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, true));
+  server();
+  renderDocuments(path);
+  fireEvent.mouseDown(await screen.findByRole('tab', { name: 'Preview' }), {
+    button: 0,
+    ctrlKey: false,
+  });
+  const link = await screen.findByRole('link', { name: 'Download file' });
+  expect(link.getAttribute('download')).toBe(invoice.file_name);
+  expect(document.querySelector('iframe')).toBeNull();
+});

@@ -5,6 +5,8 @@ import '../../../i18n/i18n'; // side-effect: initialise i18next so preview t() k
 import { AssetSourceContext, IDENTITY_SCOPED, type AssetSource } from './assetSourceContext';
 import EditInCraft from './EditInCraft';
 import { PreviewActionsContext } from './previewActionsContext';
+import { PHONE_QUERY } from '@/shell/mediaQueries';
+import { switchableMatchMedia } from '@/test/mediaQuery';
 
 // EditInCraft: the light viewer stays the preview, and the Craft app is offered only where what
 // it saves can be stored.
@@ -41,6 +43,22 @@ describe('EditInCraft', () => {
         <EditInCraft app="photocraft" asset={asset}>
           {viewer()}
         </EditInCraft>
+      </AssetSourceContext.Provider>,
+    );
+    expect(screen.getByTestId('viewer')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('offers no Edit on a phone, where the apps are not used', () => {
+    vi.stubGlobal('matchMedia', switchableMatchMedia(true, PHONE_QUERY).matchMedia);
+    const source: AssetSource = { ...IDENTITY_SCOPED, save: vi.fn(() => Promise.resolve()) };
+    render(
+      <AssetSourceContext.Provider value={source}>
+        <Host>
+          <EditInCraft app="photocraft" asset={asset}>
+            {viewer()}
+          </EditInCraft>
+        </Host>
       </AssetSourceContext.Provider>,
     );
     expect(screen.getByTestId('viewer')).toBeTruthy();

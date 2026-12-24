@@ -82,6 +82,7 @@ export const artifactsEn = {
     unsavedChanges: 'Unsaved changes: save from the app (Ctrl+S).',
     closeDiscards: 'Unsaved changes: save from the app (Ctrl+S), or close again to discard them.',
     notStarted: 'The app did not start.',
+    onPhone: 'Aura opens this file on a computer. On your phone, download it and use your apps.',
     edit: 'Edit',
     fullscreen: 'Full screen',
     exitFullscreen: 'Exit full screen',
@@ -195,6 +196,7 @@ export const artifactsIt = {
     closeDiscards:
       "Modifiche non salvate: salva dall'app (Ctrl+S), oppure chiudi di nuovo per scartarle.",
     notStarted: "L'app non si è avviata.",
+    onPhone: 'Aura apre questo file sul computer. Sul telefono scaricalo e usa le tue app.',
     edit: 'Modifica',
     fullscreen: 'Schermo intero',
     exitFullscreen: 'Esci dallo schermo intero',

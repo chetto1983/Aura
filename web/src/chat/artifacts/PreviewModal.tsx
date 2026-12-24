@@ -1,9 +1,9 @@
 import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileDown } from 'lucide-react';
 import type { Asset } from '../attachments/types';
 import { previewKind } from './artifactMeta';
 import { SaveFileLink } from './SaveFileLink';
+import { DownloadCard } from './renderers/DownloadCard';
 import { PreviewLoading, type RendererProps } from './renderers/PreviewStatus';
 import { PreviewByKind } from './renderers/previewDispatch';
 import { useAssetSource } from './renderers/assetSourceContext';
@@ -33,7 +33,8 @@ export interface PreviewModalProps {
   readonly onClose: () => void;
 }
 
-function renderKind(active: PreviewTarget): React.ReactNode {
+function PreviewBody({ active }: { readonly active: PreviewTarget }) {
+  const { t } = useTranslation();
   const props: RendererProps = {
     assetId: active.id,
     mimeType: active.mime_type,
@@ -43,35 +44,8 @@ function renderKind(active: PreviewTarget): React.ReactNode {
     <PreviewByKind
       kind={previewKind(active.mime_type, active.file_name)}
       asset={props}
-      downloadFallback={<DownloadCard active={active} />}
+      downloadFallback={<DownloadCard asset={props} note={t('artifacts.preview.unsupported')} />}
     />
-  );
-}
-
-/** The affordance for the download-only kinds (svg/pptx/unknown, T-37B-05): no renderer is
- *  mounted — script-bearing or unpreviewable bytes never reach an executing context. */
-function DownloadCard({ active }: { active: PreviewTarget }) {
-  const { t } = useTranslation();
-  const { assetUrl } = useAssetSource();
-  return (
-    <div className="flex h-full flex-col items-center justify-center gap-5 p-10 text-center">
-      <span className="grid size-20 place-items-center rounded-2xl bg-surface-2 text-accent-text ring-1 ring-border">
-        <FileDown className="size-9" strokeWidth={1.5} />
-      </span>
-      <div className="flex flex-col gap-1">
-        <p className="max-w-[36ch] truncate font-mono text-sm text-text" title={active.file_name}>
-          {active.file_name}
-        </p>
-        <p className="text-[13px] text-text-muted">{t('artifacts.preview.unsupported')}</p>
-      </div>
-      <SaveFileLink
-        href={assetUrl(active.id)}
-        fileName={active.file_name}
-        mimeType={active.mime_type}
-        label={t('artifacts.preview.downloadFallback')}
-        className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-surface px-4 py-2 text-sm font-medium text-accent-text transition-colors hover:border-accent hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-      />
-    </div>
   );
 }
 
@@ -104,6 +78,7 @@ export function PreviewModal({ active, onClose }: PreviewModalProps) {
                 mimeType={active.mime_type}
                 label={t('artifacts.preview.downloadFallback')}
                 aria-label={t('artifacts.preview.download', { name: active.file_name })}
+                iconOnPhone
                 className={previewActionClass}
               />
             </div>
@@ -114,7 +89,9 @@ export function PreviewModal({ active, onClose }: PreviewModalProps) {
             <div className="min-h-0 flex-1 overflow-auto bg-surface">
               <PreviewActionsContext.Provider value={actions}>
                 <PreviewCloseGuardContext.Provider value={guard}>
-                  <Suspense fallback={<PreviewLoading />}>{renderKind(active)}</Suspense>
+                  <Suspense fallback={<PreviewLoading />}>
+                    <PreviewBody active={active} />
+                  </Suspense>
                 </PreviewCloseGuardContext.Provider>
               </PreviewActionsContext.Provider>
             </div>
