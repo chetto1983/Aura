@@ -24,6 +24,7 @@ func (fakeMCPBoard) BoxState(context.Context, mcp.ManagedServer) (usersandbox.Bo
 }
 func (fakeMCPBoard) Mounted(string) bool               { return false }
 func (fakeMCPBoard) RemovableServers() map[string]bool { return nil }
+func (fakeMCPBoard) LeftOut() map[string]bool          { return nil }
 func (fakeMCPBoard) Probe(context.Context, string, mcp.ManagedServer) mcp.ProbeResult {
 	return mcp.ProbeResult{}
 }

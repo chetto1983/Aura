@@ -1,12 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryRouter } from 'react-router';
-import { RouterProvider } from 'react-router/dom';
-import '../../../i18n/i18n';
-import { useAreaBar } from '../../../shell/area/areaShell';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { servePhone } from '../../../test/settingsServer';
 import type { McpEnvChip, McpProbeResult, McpServerRow } from '../../mcpApi';
+import { answer, back, bar, draw, row, server } from './harness';
 
 // The connectors' list and pages, through Strumenti itself, over a mocked data layer.
 
@@ -29,23 +25,6 @@ vi.mock('../../mcpAuthApi', async (importOriginal) => ({
 }));
 
 const authApi = await import('../../mcpAuthApi');
-const { default: GovernanceWorkspace } = await import('../../GovernanceWorkspace');
-
-function server(name: string, over: Partial<McpServerRow> = {}): McpServerRow {
-  return {
-    name,
-    source: 'manual',
-    trust: 'trusted_recipe',
-    riskPolicy: 'trusted_recipe',
-    runtime: 'local',
-    startupState: 'ready',
-    authStatus: 'ok',
-    profiles: [],
-    envKeys: [],
-    removable: true,
-    ...over,
-  };
-}
 
 const SERVERS = [
   server('mail', {
@@ -71,47 +50,6 @@ const STATES: Record<string, string> = {
   acme_tools: 'sign_in',
   old: 'off',
 };
-
-const answer = (name: string, state: string): McpProbeResult => ({
-  name,
-  ok: state === 'ready',
-  tool_count: 0,
-  detail: state === 'ready' ? 'ok (3 tools)' : '',
-  state: state as NonNullable<McpProbeResult['state']>,
-});
-
-function Bar() {
-  const { title } = useAreaBar('governance');
-  return <p data-testid="bar">{title}</p>;
-}
-
-function draw(state: object = { surface: 'governance' }) {
-  const router = createMemoryRouter(
-    [
-      {
-        path: '*',
-        element: (
-          <>
-            <Bar />
-            <GovernanceWorkspace />
-          </>
-        ),
-      },
-    ],
-    { initialEntries: [{ pathname: '/', state }] },
-  );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = render(
-    <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
-  return { router, ...view };
-}
-
-const row = (name: string) => screen.findByRole('button', { name });
-const bar = () => screen.getByTestId('bar').textContent;
-const back = (router: ReturnType<typeof draw>['router']) => act(() => router.navigate(-1));
 
 beforeEach(() => {
   servePhone(true);
@@ -229,36 +167,10 @@ describe('a connector’s page', () => {
     expect(bar()).toBe('Spreadsheets');
   });
 
-  it('holds its keys as names only, and its own close leads back to the list', async () => {
-    const { router, container } = open();
-    fireEvent.click(await row('acme_tools'));
-    expect(await screen.findByText('ACME_TOKEN')).toBeTruthy();
-    expect(container.textContent).not.toContain('secret-value');
-    // Nothing was dialled for an unlinked account: the page says its state, and warns of nothing.
-    expect(await screen.findByText('Needs your account')).toBeTruthy();
-    expect(screen.queryByRole('note')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(await row('acme_tools')).toBeTruthy();
-    expect(router.state.location.state).toEqual({ surface: 'governance', page: 'mcp' });
-  });
-
-  it('says so when the connector is no longer there, under its registered name', async () => {
-    draw({ surface: 'governance', page: 'mcp/gone_one' });
-    expect(await screen.findByText('This connector is no longer there.')).toBeTruthy();
-    expect(bar()).toBe('gone_one');
-    expect(probeMcpServer).not.toHaveBeenCalled();
-  });
-
-  it('shows a failed list, never a blank page', async () => {
-    fetchMcpServers.mockRejectedValue(new Error('HTTP 500'));
-    draw({ surface: 'governance', page: 'mcp/mail' });
-    expect(await screen.findByRole('alert')).toBeTruthy();
-    expect(bar()).toBe('mail');
-  });
-
   // The pages hold per-server state (a pending consent, an open env form) that must not carry
   // over: measured 2026-10-13, one server's consent URL under another's name.
   it('starts over on another connector, even without the list in between', async () => {
+    probeMcpServer.mockImplementation((name: string) => Promise.resolve(answer(name, 'sign_in')));
     const consentURL = 'https://github.com/login/oauth/authorize?state=s';
     const pending = {
       flowId: 'f1',
@@ -277,14 +189,14 @@ describe('a connector’s page', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Connect' }));
     expect(await screen.findByDisplayValue(consentURL)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit environment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit environment', hidden: true }));
     await act(() =>
       router.navigate('/', { state: { surface: 'governance', page: 'mcp/acme_tools' } }),
     );
 
     expect(await screen.findByRole('button', { name: 'Connect' })).toBeTruthy();
     expect(screen.queryByDisplayValue(consentURL)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Edit environment' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save changes', hidden: true })).toBeNull();
   });
 });
 
@@ -294,22 +206,8 @@ describe('the way back on a desktop', () => {
     servePhone(false);
     const { router } = draw();
     fireEvent.click(await row('acme_tools'));
-    await screen.findByText('ACME_TOKEN');
+    await screen.findByRole('switch', { name: 'Aura can use it' });
     await back(router);
     expect(await row('acme_tools')).toHaveFocus();
-  });
-});
-
-describe('adding a connector', () => {
-  it('has a page of its own, and its close leads back to the button', async () => {
-    const { router } = draw({ surface: 'governance', page: 'mcp' });
-    await row('acme_tools');
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    expect(await screen.findByRole('region', { name: 'Add' })).toBeTruthy();
-    expect(bar()).toBe('Add');
-    expect(router.state.location.state).toMatchObject({ page: 'mcp/+' });
-    expect(await screen.findByLabelText('Command')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(await screen.findByRole('button', { name: 'Add' })).toHaveFocus();
   });
 });

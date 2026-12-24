@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SecretInput } from '@/components/ui/secret-input';
+import { PHONE_FIELD_TEXT } from '@/settings/fieldClasses';
 
 // The fields the two env forms (McpEnvEditForm, McpRemoteAuthForm) share.
 
@@ -98,10 +99,10 @@ export function EnvRowInput({ row, label, fieldId, onChange }: EnvRowInputProps)
         }}
         placeholder={row.present ? undefined : '-'}
         aria-describedby={hint === null ? undefined : `${fieldId}-hint`}
-        className="font-mono text-[13px]"
+        className={`min-h-[44px] font-mono text-base ${PHONE_FIELD_TEXT}`}
       />
       {hint === null ? null : (
-        <span id={`${fieldId}-hint`} className="text-[13px] text-text-muted">
+        <span id={`${fieldId}-hint`} className="text-[0.9rem] text-text-muted">
           {t(hint)}
         </span>
       )}

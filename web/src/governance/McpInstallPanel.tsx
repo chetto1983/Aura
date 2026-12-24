@@ -1,24 +1,24 @@
 import { useId, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, X } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ariaInvalid } from '../a11y/aria';
 import { HttpError } from '../api/json';
 import { Spinner } from '../components/Spinner';
+import { useUnsavedGuard } from '../shell/area/useUnsavedGuard';
 import { installMcpServer, type McpInstallRequest } from './mcpApi';
+import { ADD_CONNECTOR, useConnectors } from './connectors/useConnectors';
+import { CardBlock, ChoiceRows, SettingsCard, TechnicalDetailsCard } from '@/settings/SettingsRows';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PHONE_FIELD_TEXT } from '@/settings/fieldClasses';
 
-// McpInstallPanel (MCPW-01) — the install form in the BoardLayout detail slot. It starts on
-// Custom (stdio), with Remote (HTTP) as the other transport. Built-in recipe installation
-// remains available through the CLI/API, but duplicating that catalog here made the form open
-// on an already-installed recipe and immediately show an error. A live read-only PREVIEW shows
-// the CLI-equivalent (`aura mcp add …`) and the `Will write to:` managed-config destination
-// BEFORE save (MCPW-01 AC). A duplicate name → an inline aria-invalid field error + Install
-// disabled, no request fires (idempotency edge). Abandon = Discard install.
+// McpInstallPanel (MCPW-01): the page that adds a connector, a program to run or a web address.
+// Built-in recipe installation remains available through the CLI/API. The technical details hold
+// a read-only preview, the CLI equivalent and where it is written, BEFORE save (MCPW-01 AC), and
+// the server's reason for a refusal. A taken name is an inline field error and no request fires.
 
 /** Where an installed server lands, shown in the preview before save. It was a filesystem
  * path, which only meant anything to somebody with a shell inside the container; the
@@ -48,11 +48,23 @@ export interface McpInstallPanelProps {
   readonly onClose: () => void;
 }
 
+/** The page itself: the names it refuses are those taken, and the one its own address takes. */
+export function AddConnectorPage({ onClose }: { readonly onClose: () => void }) {
+  const connectors = useConnectors();
+  const rows = connectors.data ?? [];
+  return (
+    <McpInstallPanel
+      existingNames={[ADD_CONNECTOR, ...rows.map(({ name }) => name)]}
+      onClose={onClose}
+    />
+  );
+}
+
 export function McpInstallPanel({ existingNames, onClose }: McpInstallPanelProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const headingId = useId();
   const nameId = useId();
+  const [discarded, setDiscarded] = useState(false);
 
   const [mode, setMode] = useState<Mode>('custom');
   const [name, setName] = useState('');
@@ -80,8 +92,16 @@ export function McpInstallPanel({ existingNames, onClose }: McpInstallPanelProps
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['governance', 'mcp'] });
     },
-    onSuccess: onClose,
   });
+
+  const typed = [name, command, url, initTimeout, ...args].some((text) => text.trim() !== '');
+  const done = discarded || mutation.isSuccess;
+  const guard = useUnsavedGuard(
+    typed && !done,
+    { isPending: mutation.isPending, isError: mutation.isError, unsent: false },
+    undefined,
+    done ? onClose : undefined,
+  );
 
   const cliEquivalent =
     mode === 'remote'
@@ -116,119 +136,78 @@ export function McpInstallPanel({ existingNames, onClose }: McpInstallPanelProps
     mutation.mutate(buildRequest());
   }
 
-  // The server's own sentence is the only thing that says what to change, and sendJSON already
-  // carries it on HttpError.reason — this panel used to drop it and print the board's generic
-  // "could not load this card", which described neither the request nor the failure. Measured
-  // 2026-08-24: the panel sent a `type` the classifier rejects, the API answered 502 with
-  // "mcp classify: unknown type", and the operator saw a load error. A 409 is worded locally
-  // because `existingNames` goes stale whenever another session or the CLI installs a name.
-  function installFailureMessage(error: unknown): string {
-    if (!(error instanceof HttpError)) return t('governance.mcp.install.failed');
-    if (error.status === 409) {
-      return t('governance.mcp.install.duplicateName', { name: effectiveName });
-    }
-    return error.reason !== '' ? error.reason : t('governance.mcp.install.failed');
-  }
+  // A 409 is worded by name, because `existingNames` goes stale whenever another session or the
+  // CLI installs one. Any other refusal is said in our words here, and in the server's, which is
+  // the only thing that says what to change, in the technical details.
+  const error = mutation.error;
+  const reason = error instanceof HttpError ? error.reason : '';
+  const failure =
+    error instanceof HttpError && error.status === 409
+      ? t('governance.mcp.install.duplicateName', { name: effectiveName })
+      : t(`governance.mcp.install.${reason === '' ? 'failed' : 'failedSeeDetails'}`);
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4"
-    >
-      <header className="flex items-start justify-between gap-2">
-        <h3 id={headingId} className="font-display text-[20px] font-semibold text-text">
-          {t('governance.mcp.install.heading')}
-        </h3>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={onClose}
-          aria-label={t('governance.closeAria')}
-          className="text-text-muted hover:text-text"
-        >
-          <X data-icon aria-hidden="true" className="size-4" />
-        </Button>
-      </header>
-
-      {/* Mode toggle — Custom (stdio) | Remote (HTTP). */}
-      <div
-        role="group"
-        aria-label={t('governance.mcp.install.modeLabel')}
-        className="flex gap-1 rounded-md bg-surface-2 p-1"
-      >
-        {(['custom', 'remote'] as const).map((m) => (
-          <Button
-            key={m}
-            type="button"
-            variant={mode === m ? 'default' : 'ghost'}
-            aria-pressed={mode === m}
-            onClick={() => {
-              setMode(m);
-            }}
-            className="flex-1"
-          >
-            {t(`governance.mcp.install.mode.${m}`)}
-          </Button>
-        ))}
-      </div>
-
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={nameId} className="text-[13px] font-semibold text-text">
-          {t('governance.mcp.install.nameLabel')}
-        </Label>
-        <Input
-          id={nameId}
-          type="text"
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value);
-          }}
-          aria-invalid={ariaInvalid(duplicate)}
-          aria-describedby={duplicate ? `${nameId}-err` : undefined}
-          className="font-mono text-[13px]"
+    <>
+      <SettingsCard>
+        <ChoiceRows
+          label={t('governance.mcp.install.modeLabel')}
+          value={mode}
+          options={(['custom', 'remote'] as const).map((value) => ({
+            value,
+            label: t(`governance.mcp.install.mode.${value}`),
+          }))}
+          onChange={setMode}
         />
-        {duplicate ? (
-          <p id={`${nameId}-err`} role="alert" className="text-[13px] text-danger">
-            {t('governance.mcp.install.duplicateName', { name: effectiveName })}
-          </p>
-        ) : null}
-      </div>
+      </SettingsCard>
 
-      {mode === 'remote' ? (
-        <RemoteFields url={url} onURLChange={setUrl} />
-      ) : (
-        <CustomFields
-          command={command}
-          onCommandChange={setCommand}
-          args={args}
-          onArgsChange={setArgs}
+      <SettingsCard>
+        <CardBlock>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={nameId} className="text-[0.9rem] font-medium text-text">
+              {t('governance.mcp.install.nameLabel')}
+            </Label>
+            <Input
+              id={nameId}
+              type="text"
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value);
+              }}
+              aria-invalid={ariaInvalid(duplicate)}
+              aria-describedby={duplicate ? `${nameId}-err` : undefined}
+              className={`text-base ${PHONE_FIELD_TEXT}`}
+            />
+            {duplicate ? (
+              <p id={`${nameId}-err`} role="alert" className="text-[0.9rem] text-danger">
+                {t('governance.mcp.install.duplicateName', { name: effectiveName })}
+              </p>
+            ) : null}
+          </div>
+          {mode === 'remote' ? (
+            <RemoteFields url={url} onURLChange={setUrl} />
+          ) : (
+            <CustomFields
+              command={command}
+              onCommandChange={setCommand}
+              args={args}
+              onArgsChange={setArgs}
+            />
+          )}
+        </CardBlock>
+      </SettingsCard>
+
+      {mode === 'custom' ? (
+        <RuntimeFields
           runtime={runtime}
           onRuntimeChange={setRuntime}
           initTimeout={initTimeout}
           onInitTimeoutChange={setInitTimeout}
         />
-      )}
-
-      {/* Live read-only preview — CLI-equivalent + the destination, BEFORE save. */}
-      <Card className="gap-2 bg-surface-3 p-4">
-        <div className="flex flex-col gap-1">
-          <span className="text-[13px] font-semibold uppercase tracking-wide text-text-muted">
-            {t('governance.mcp.install.cliLabel')}
-          </span>
-          <code className="break-all font-mono text-[13px] text-text">{cliEquivalent}</code>
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-[13px] font-semibold uppercase tracking-wide text-text-muted">
-            {t('governance.mcp.install.willWriteTo')}
-          </span>
-          <code className="break-all font-mono text-[13px] text-text">{DEFAULT_DESTINATION}</code>
-        </div>
-      </Card>
+      ) : null}
 
       {mutation.isError ? (
         <Alert variant="destructive">
-          <AlertDescription>{installFailureMessage(mutation.error)}</AlertDescription>
+          <AlertDescription>{failure}</AlertDescription>
         </Alert>
       ) : null}
 
@@ -242,14 +221,45 @@ export function McpInstallPanel({ existingNames, onClose }: McpInstallPanelProps
           {mutation.isPending ? <Spinner /> : null}
           {t('governance.mcp.install.submit')}
         </Button>
-        <Button type="button" variant="outline" disabled={mutation.isPending} onClick={onClose}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={mutation.isPending}
+          onClick={() => {
+            setDiscarded(true);
+          }}
+        >
           {t('governance.mcp.install.discard')}
         </Button>
         {mutation.isPending ? (
-          <p className="text-[13px] text-text-muted">{t('governance.mcp.install.preparing')}</p>
+          <p className="text-[0.9rem] text-text-muted">{t('governance.mcp.install.preparing')}</p>
         ) : null}
       </div>
-    </section>
+
+      <TechnicalDetailsCard>
+        <CardBlock>
+          <span className="text-[0.9rem] text-text-muted">
+            {t('governance.mcp.install.cliLabel')}
+          </span>
+          <code className="font-mono text-[0.9rem] wrap-anywhere text-text">{cliEquivalent}</code>
+          <span className="text-[0.9rem] text-text-muted">
+            {t('governance.mcp.install.willWriteTo')}
+          </span>
+          <code className="font-mono text-[0.9rem] wrap-anywhere text-text">
+            {DEFAULT_DESTINATION}
+          </code>
+          {reason === '' ? null : (
+            <>
+              <span className="text-[0.9rem] text-text-muted">
+                {t('governance.mcp.detail.lastProblem')}
+              </span>
+              <code className="font-mono text-[0.9rem] wrap-anywhere text-danger">{reason}</code>
+            </>
+          )}
+        </CardBlock>
+      </TechnicalDetailsCard>
+      {guard}
+    </>
   );
 }
 
@@ -280,7 +290,7 @@ function RemoteFields({
   const invalid = url.trim() !== '' && !isHTTPSURL(url);
   return (
     <div className="flex flex-col gap-1">
-      <Label htmlFor={fieldId} className="text-[13px] font-semibold text-text">
+      <Label htmlFor={fieldId} className="text-[0.9rem] font-semibold text-text">
         {t('governance.mcp.install.urlLabel')}
       </Label>
       <Input
@@ -291,17 +301,17 @@ function RemoteFields({
         onChange={(event) => {
           onURLChange(event.target.value);
         }}
-        placeholder="https://mcp.example.com/mcp"
+        placeholder="https://example.com/connect"
         aria-invalid={ariaInvalid(invalid)}
         aria-describedby={invalid ? `${fieldId}-err` : `${fieldId}-hint`}
-        className="font-mono text-[13px]"
+        className={`min-h-[44px] font-mono text-base ${PHONE_FIELD_TEXT}`}
       />
       {invalid ? (
-        <p id={`${fieldId}-err`} role="alert" className="text-[13px] text-danger">
+        <p id={`${fieldId}-err`} role="alert" className="text-[0.9rem] text-danger">
           {t('governance.mcp.install.urlInvalid')}
         </p>
       ) : (
-        <p id={`${fieldId}-hint`} className="text-[13px] text-text-muted">
+        <p id={`${fieldId}-hint`} className="text-[0.9rem] text-text-muted">
           {t('governance.mcp.install.urlHint')}
         </p>
       )}
@@ -314,19 +324,18 @@ function CustomFields({
   onCommandChange,
   args,
   onArgsChange,
-  ...runtimeProps
 }: {
   readonly command: string;
   readonly onCommandChange: (next: string) => void;
   readonly args: readonly string[];
   readonly onArgsChange: (next: string[]) => void;
-} & RuntimeFieldsProps) {
+}) {
   const { t } = useTranslation();
   const commandId = useId();
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <Label htmlFor={commandId} className="text-[13px] font-semibold text-text">
+        <Label htmlFor={commandId} className="text-[0.9rem] font-semibold text-text">
           {t('governance.mcp.install.commandLabel')}
         </Label>
         <Input
@@ -336,15 +345,15 @@ function CustomFields({
           onChange={(event) => {
             onCommandChange(event.target.value);
           }}
-          className="font-mono text-[13px]"
+          className={`min-h-[44px] font-mono text-base ${PHONE_FIELD_TEXT}`}
           aria-describedby={`${commandId}-hint`}
         />
-        <p id={`${commandId}-hint`} className="text-[13px] text-text-muted">
+        <p id={`${commandId}-hint`} className="text-[0.9rem] text-text-muted">
           {t('governance.mcp.install.commandHint')}
         </p>
       </div>
       <div className="flex flex-col gap-1">
-        <span className="text-[13px] font-semibold text-text">
+        <span className="text-[0.9rem] font-semibold text-text">
           {t('governance.mcp.install.argsLabel')}
         </span>
         {args.map((arg, index) => (
@@ -358,7 +367,7 @@ function CustomFields({
               next[index] = event.target.value;
               onArgsChange(next);
             }}
-            className="font-mono text-[13px]"
+            className={`min-h-[44px] font-mono text-base ${PHONE_FIELD_TEXT}`}
           />
         ))}
         <Button
@@ -373,7 +382,6 @@ function CustomFields({
           {t('governance.mcp.install.addArg')}
         </Button>
       </div>
-      <RuntimeFields {...runtimeProps} />
     </div>
   );
 }
@@ -392,42 +400,25 @@ function RuntimeFields({
   onInitTimeoutChange,
 }: RuntimeFieldsProps) {
   const { t } = useTranslation();
-  const labelId = useId();
   const timeoutId = useId();
   const invalid = Number.isNaN(parseInitTimeout(initTimeout));
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <span id={labelId} className="text-[13px] font-semibold text-text">
-          {t('governance.mcp.install.runtimeLabel')}
-        </span>
-        <div
-          role="group"
-          aria-labelledby={labelId}
-          className="flex gap-1 rounded-md bg-surface-2 p-1"
-        >
-          {(['local', 'box'] as const).map((r) => (
-            <Button
-              key={r}
-              type="button"
-              variant={runtime === r ? 'default' : 'ghost'}
-              aria-pressed={runtime === r}
-              onClick={() => {
-                onRuntimeChange(r);
-              }}
-              className="flex-1"
-            >
-              {t(`governance.mcp.install.runtime.${r}`)}
-            </Button>
-          ))}
-        </div>
-        <p className="text-[13px] text-text-muted">
-          {t(`governance.mcp.install.runtimeHint.${runtime}`)}
-        </p>
-      </div>
+    <SettingsCard
+      title={t('governance.mcp.install.runtimeLabel')}
+      hint={t(`governance.mcp.install.runtimeHint.${runtime}`)}
+    >
+      <ChoiceRows
+        label={t('governance.mcp.install.runtimeLabel')}
+        value={runtime}
+        options={(['local', 'box'] as const).map((value) => ({
+          value,
+          label: t(`governance.mcp.install.runtime.${value}`),
+        }))}
+        onChange={onRuntimeChange}
+      />
       {runtime === 'box' ? (
-        <div className="flex flex-col gap-1">
-          <Label htmlFor={timeoutId} className="text-[13px] font-semibold text-text">
+        <CardBlock>
+          <Label htmlFor={timeoutId} className="text-[0.9rem] font-semibold text-text">
             {t('governance.mcp.install.initTimeoutLabel')}
           </Label>
           <Input
@@ -441,19 +432,19 @@ function RuntimeFields({
             placeholder="30"
             aria-invalid={ariaInvalid(invalid)}
             aria-describedby={`${timeoutId}-${invalid ? 'err' : 'hint'}`}
-            className="font-mono text-[13px]"
+            className={`min-h-[44px] font-mono text-base ${PHONE_FIELD_TEXT}`}
           />
           {invalid ? (
-            <p id={`${timeoutId}-err`} role="alert" className="text-[13px] text-danger">
+            <p id={`${timeoutId}-err`} role="alert" className="text-[0.9rem] text-danger">
               {t('governance.mcp.install.initTimeoutInvalid')}
             </p>
           ) : (
-            <p id={`${timeoutId}-hint`} className="text-[13px] text-text-muted">
+            <p id={`${timeoutId}-hint`} className="text-[0.9rem] text-text-muted">
               {t('governance.mcp.install.initTimeoutHint')}
             </p>
           )}
-        </div>
+        </CardBlock>
       ) : null}
-    </div>
+    </SettingsCard>
   );
 }

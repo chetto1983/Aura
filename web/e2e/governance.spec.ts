@@ -166,6 +166,10 @@ async function installGovernanceRoutes(page: Page) {
     const look = LOOKS[name] ?? { state: 'off', ok: false, tool_count: 0, detail: '' };
     return route.fulfill(json({ name, ...look }));
   });
+  // No connector here has an account of its own to link.
+  await page.route('**/api/governance/mcp/*/authorization', (route) =>
+    route.fulfill(json({ supported: false, authorized: false })),
+  );
   await page.route('**/api/governance/skills?*', (route) => route.fulfill(json(SKILLS_ACTIVE)));
   await page.route('**/api/governance/skills/audit*', (route) => route.fulfill(json({ rows: [] })));
   await page.route('**/api/governance/scheduler', (route) => route.fulfill(json(SCHED_TASKS)));
@@ -215,6 +219,8 @@ async function dragHandleBy(page: Page, handle: Locator, deltaX: number) {
 const connector = (page: Page, name: string | RegExp) =>
   region(page, 'Connectors').getByRole('button', { name });
 
+const technicalDetails = (page: Page) => page.locator('summary', { hasText: 'Technical details' });
+
 test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
   test('opens Strumenti on the connectors’ list, each with its state in words', async ({
     page,
@@ -261,27 +267,54 @@ test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
     await page.goBack();
     await connector(page, 'filesystem').click();
     await expect(region(page, 'filesystem')).toBeVisible();
-    await expect(page.getByText('No environment keys.')).toBeVisible();
+    await technicalDetails(page).click();
+    await expect(page.getByText('No keys.')).toBeVisible();
     await page.goBack();
     await expect(connector(page, 'filesystem')).toBeFocused();
   });
 
-  test('the MCP installer starts on custom stdio and does not expose recipes', async ({ page }) => {
+  test('Back finds the list of connectors where it was left', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 420 });
+    await openGovernance(page);
+    const list = region(page, 'Connectors');
+    await expect(connector(page, 'github')).toHaveAccessibleDescription('Ready', {
+      timeout: 15000,
+    });
+    // Far enough down that the first rows are out of sight, not at the very end.
+    const top = await list.evaluate((element) => {
+      element.scrollTop = element.scrollHeight - element.clientHeight - 40;
+      return element.scrollTop;
+    });
+    expect(top).toBeGreaterThan(0);
+    await connector(page, /^averyvery/).click();
+    await expect(page.getByRole('switch', { name: 'Aura can use it' })).toBeVisible();
+    await page.goBack();
+    await expect(connector(page, /^averyvery/)).toBeFocused();
+    await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(top);
+  });
+
+  test('the page that adds a connector starts on a program and offers no recipe', async ({
+    page,
+  }) => {
     await openGovernance(page);
     await page.getByRole('button', { name: 'Add', exact: true }).click();
 
-    await expect(page.getByRole('button', { name: 'Recipe', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Custom (stdio)', pressed: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Remote (HTTP)', pressed: false })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Recipe', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: 'A program', exact: true })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'A web address' })).not.toBeChecked();
     await expect(page.getByLabel('Command')).toBeVisible();
   });
 
-  test('an implicit default-on MCP can be disabled but does not offer Remove', async ({ page }) => {
+  test('a connector that cannot be removed can be switched off, and offers no Remove', async ({
+    page,
+  }) => {
     await openGovernance(page);
-    await page.getByText('filesystem').click();
+    await connector(page, 'filesystem').click();
 
-    await expect(page.getByRole('button', { name: /Disable server/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Remove server' })).toHaveCount(0);
+    await expect(page.getByRole('switch', { name: 'Aura can use it' })).toBeChecked();
+    await technicalDetails(page).click();
+    await expect(page.getByRole('button', { name: 'Edit environment' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
   });
 
   test('selecting a scheduled task shows its paginated run history', async ({ page }) => {
@@ -357,12 +390,20 @@ test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
 test.describe('a connector’s page on a narrow screen', () => {
   test.use({ viewport: { width: 414, height: 896 } });
 
-  test('its close leads back to the list', async ({ page }) => {
+  test('its rows and controls meet the touch floor, and Back returns', async ({ page }) => {
     await openGovernance(page);
     await connector(page, 'github').click();
+    await technicalDetails(page).click();
     await expect(page.getByText('GITHUB_TOKEN')).toBeVisible();
+    for (const control of [
+      technicalDetails(page),
+      page.getByRole('button', { name: 'Edit environment' }),
+      page.getByRole('button', { name: 'Remove', exact: true }),
+    ]) {
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
 
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.goBack();
     await expect(connector(page, 'github')).toBeVisible();
     await expect(page.getByText('GITHUB_TOKEN')).toBeHidden();
   });
@@ -441,6 +482,28 @@ for (const width of [320, 360, 1280]) {
         await expectAxeClean(page, where);
         if (width < 768) await arrow(page).click();
       }
+
+      // A connector's page with everything open, the one with a name that cannot break too.
+      for (const name of ['github', /^averyvery/]) {
+        await toolsRow(page, 'Connectors').click();
+        await connector(page, name).click();
+        await technicalDetails(page).click();
+        await page.getByRole('button', { name: 'Edit environment' }).click();
+        await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible();
+        const where = `the page of ${String(name)}, ${theme}`;
+        await expectNoSidewaysScroll(page, where);
+        await expectAxeClean(page, where);
+        await page.goBack();
+        if (width < 768) await arrow(page).click();
+      }
+      await toolsRow(page, 'Connectors').click();
+      await page.getByRole('button', { name: 'Add', exact: true }).click();
+      await technicalDetails(page).click();
+      await expect(page.getByText('Equivalent command')).toBeVisible();
+      await expectNoSidewaysScroll(page, `Add, ${theme}`);
+      await expectAxeClean(page, `Add, ${theme}`);
+      await page.goBack();
+      if (width < 768) await arrow(page).click();
     }
   });
 }

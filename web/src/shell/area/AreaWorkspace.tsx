@@ -49,6 +49,8 @@ export function AreaWorkspace<Id extends string>({
   const shownFull = shown === undefined ? undefined : joinPage(shown.id, item);
   const listRef = useRef<HTMLDivElement>(null);
   const listTop = useRef(0);
+  /** Where a page with rows of its own was left, to be found again on the way back to it. */
+  const pageTops = useRef(new Map<string, number>());
   const pageRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
@@ -70,9 +72,13 @@ export function AreaWorkspace<Id extends string>({
         ? document.getElementById(rowId(area.surface, left))
         : null;
     const row = opener?.matches(':enabled') === true ? opener : null;
-    // The list is where it was left, while a page starts from its top: there the row may be below.
+    const top =
+      parent !== undefined && parent === shownFull ? pageTops.current.get(shownFull) : undefined;
+    if (top !== undefined && pageRef.current !== null) pageRef.current.scrollTop = top;
+    // The list, or the page come back to, is where it was left; any other page starts from its
+    // top, and there the row may be below.
     (row ?? titleRef.current ?? pageRef.current)?.focus({
-      preventScroll: row === null || (phone && full === undefined),
+      preventScroll: row === null || top !== undefined || (phone && full === undefined),
     });
   }, [area, full, phone, shownFull]);
 
@@ -90,7 +96,7 @@ export function AreaWorkspace<Id extends string>({
         ref={titleRef}
         tabIndex={-1}
         className={cn(
-          'font-display text-[1.75rem] leading-tight font-semibold text-text outline-none',
+          'font-display text-[1.75rem] leading-tight font-semibold wrap-anywhere text-text outline-none',
           (fills || headed(shown)) && 'sr-only',
         )}
       >
@@ -121,6 +127,11 @@ export function AreaWorkspace<Id extends string>({
           ref={pageRef}
           tabIndex={-1}
           aria-label={title}
+          onClickCapture={(event) => {
+            if (shownFull !== undefined) {
+              pageTops.current.set(shownFull, event.currentTarget.scrollTop);
+            }
+          }}
           className={cn(
             'min-h-0 min-w-0 flex-1 outline-none',
             fills ? 'relative flex flex-col' : 'overflow-y-auto scrollbar-gutter-stable',

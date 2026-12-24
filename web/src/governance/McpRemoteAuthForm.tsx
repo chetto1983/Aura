@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PHONE_FIELD_TEXT } from '@/settings/fieldClasses';
 
 // McpRemoteAuthForm: a remote server's credentials named the way its vendor documents them. A
 // remote server has no process environment, so the env rows it stores are shown as what Aura
@@ -45,8 +46,6 @@ export function McpRemoteAuthForm({
   const { t } = useTranslation();
   const headingId = useId();
   const [rows, setRows] = useState<EnvRow[]>(() => withBearerRow(initialRows(envKeys, [])));
-  const { mutation, save } = useEnvSave(serverName, onSaved, onClose);
-
   const [newHeader, setNewHeader] = useState('');
   const headerName = newHeader.trim();
   const headerTaken = rows.some(
@@ -63,6 +62,14 @@ export function McpRemoteAuthForm({
   const [newOauth, setNewOauth] = useState('');
   const oauthKey = newOauth.trim().toUpperCase();
   const canAddOauth = OAUTH_KEYS.has(oauthKey) && !rows.some((row) => row.key === oauthKey);
+
+  const { mutation, save, guard } = useEnvSave(
+    serverName,
+    rows,
+    `${headerName}${oauthKey}`,
+    onSaved,
+    onClose,
+  );
 
   function setRowValue(key: string, value: string) {
     setRows((prev) => prev.map((row) => (row.key === key ? { ...row, value } : row)));
@@ -111,7 +118,7 @@ export function McpRemoteAuthForm({
     <section aria-labelledby={headingId} className="flex flex-col gap-5">
       <h4
         id={headingId}
-        className="text-[13px] font-semibold uppercase tracking-wide text-text-muted"
+        className="text-[0.9rem] font-semibold uppercase tracking-wide text-text-muted"
       >
         {t('governance.mcp.remote.headersHeading')}
       </h4>
@@ -120,11 +127,11 @@ export function McpRemoteAuthForm({
         {ofClass('header').map((row) => field(row, headerNameOf(row.key) ?? row.key))}
         {ofClass('ignored').map((row) => (
           <li key={row.key} className="flex items-center justify-between gap-2">
-            <span className="break-all font-mono text-[13px] text-text-muted line-through">
+            <span className="break-all font-mono text-[0.9rem] text-text-muted line-through">
               {row.key}
             </span>
             <span className="flex items-center gap-1">
-              <Badge variant="warning" className="text-[13px]">
+              <Badge variant="warning" className="text-[0.9rem]">
                 {t('governance.mcp.remote.notSent')}
               </Badge>
               <RemoveButton
@@ -141,7 +148,7 @@ export function McpRemoteAuthForm({
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-end gap-2">
           <span className="flex min-w-[220px] flex-1 flex-col gap-1">
-            <Label htmlFor={headerId} className="text-[13px] font-semibold text-text-muted">
+            <Label htmlFor={headerId} className="text-[0.9rem] font-semibold text-text-muted">
               {t('governance.mcp.remote.headerName')}
             </Label>
             <Input
@@ -158,7 +165,7 @@ export function McpRemoteAuthForm({
                 event.preventDefault();
                 addHeader();
               }}
-              className="font-mono text-[13px]"
+              className={`min-h-[44px] font-mono text-base ${PHONE_FIELD_TEXT}`}
             />
           </span>
           <Button type="button" variant="outline" disabled={!canAddHeader} onClick={addHeader}>
@@ -166,7 +173,7 @@ export function McpRemoteAuthForm({
           </Button>
         </div>
         {headerError === null ? null : (
-          <span id={`${headerId}-error`} className="text-[13px] text-danger">
+          <span id={`${headerId}-error`} className="text-[0.9rem] text-danger">
             {headerError}
           </span>
         )}
@@ -179,7 +186,7 @@ export function McpRemoteAuthForm({
       )}
 
       <details className="flex flex-col gap-3 rounded-sm border border-border px-3 py-2">
-        <summary className="cursor-pointer text-[13px] font-semibold text-text-muted">
+        <summary className="min-h-[44px] cursor-pointer content-center text-[0.9rem] font-semibold text-text-muted">
           {t('governance.mcp.remote.oauthHeading')}
         </summary>
         <ul className="mt-3 flex flex-col gap-3">
@@ -187,7 +194,7 @@ export function McpRemoteAuthForm({
         </ul>
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <span className="flex min-w-[220px] flex-1 flex-col gap-1">
-            <Label htmlFor={oauthId} className="text-[13px] font-semibold text-text-muted">
+            <Label htmlFor={oauthId} className="text-[0.9rem] font-semibold text-text-muted">
               {t('governance.mcp.env.addKeyLabel')}
             </Label>
             <Input
@@ -198,7 +205,7 @@ export function McpRemoteAuthForm({
               onChange={(event) => {
                 setNewOauth(event.target.value);
               }}
-              className="font-mono text-[13px]"
+              className={`min-h-[44px] font-mono text-base ${PHONE_FIELD_TEXT}`}
             />
           </span>
           <Button type="button" variant="outline" disabled={!canAddOauth} onClick={addOauth}>
@@ -210,11 +217,10 @@ export function McpRemoteAuthForm({
       <EnvFormFooter
         error={mutation.isError ? envSaveError(mutation.error, t) : null}
         pending={mutation.isPending}
-        onSave={() => {
-          save(rows);
-        }}
+        onSave={save}
         onClose={onClose}
       />
+      {guard}
     </section>
   );
 }
@@ -234,7 +240,7 @@ function RowField({ row, label, fieldId, onChange, onRemove }: RowFieldProps) {
       <span className="flex items-center justify-between gap-2">
         <Label
           htmlFor={fieldId}
-          className="break-all font-mono text-[13px] font-semibold text-text"
+          className="break-all font-mono text-[0.9rem] font-semibold text-text"
         >
           {label}
         </Label>

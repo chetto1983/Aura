@@ -68,7 +68,9 @@ export function stateLabelKey(probe: McpProbeResult | undefined, failed: boolean
     : STATE_LABEL_KEYS.error;
 }
 
-/** A connector Aura does not use, switched off or blocked, is one to add. */
+const NOT_USED: ReadonlySet<string> = new Set(['disabled', 'blocked', 'left_out']);
+
+/** A connector Aura does not use (switched off, blocked, left out of the profile) is one to add. */
 export function isOff(row: McpServerRow): boolean {
-  return row.startupState === 'disabled' || row.startupState === 'blocked';
+  return NOT_USED.has(row.startupState);
 }

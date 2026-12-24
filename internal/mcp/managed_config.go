@@ -225,6 +225,27 @@ func (c ManagedConfig) ProfileServerNames(profile string) []string {
 	return names
 }
 
+// LeftOutServers names the registered servers that a defined active profile does not: none of
+// them runs. Ask it of the stored registry: a default recipe with no row runs whatever a profile
+// says.
+func (c ManagedConfig) LeftOutServers() map[string]bool {
+	profile, ok := c.Profiles[c.ActiveProfileName()]
+	if !ok {
+		return nil
+	}
+	named := make(map[string]bool, len(profile.Servers))
+	for _, name := range profile.Servers {
+		named[strings.TrimSpace(name)] = true
+	}
+	out := map[string]bool{}
+	for name := range c.MCPServers {
+		if !named[name] {
+			out[name] = true
+		}
+	}
+	return out
+}
+
 // NormalizedTrust resolves a server's effective trust class. It is a thin
 // wrapper over Classify (D-01): a missing server is TrustBlocked, and a
 // Classify error (an ambiguous or internally-inconsistent server) falls back

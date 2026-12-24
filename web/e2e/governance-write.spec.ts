@@ -1,21 +1,19 @@
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
+import { expectAxeClean, expectNoSidewaysScroll } from './support/settingsChecks';
 import { openTools } from './support/tools';
 
 // governance-write.spec.ts — the Phase-29 cockpit WRITE flow E2E (MCPW-01/02/03 + SKW-01/02/03).
 // It drives the full operator flow on the served SPA (auth from `aura serve`) with the
 // /api/governance/* WRITE endpoints mocked at the page-network layer (so the spec is
 // deterministic + CI-ready against the embedded dist):
-//   (1) MCP custom install → the CLI-equiv + `Will write to:` destination preview,
-//       then trust-approve → the row shows mounted with a live tool count;
-//   (2) env-edit → submit a secret, re-open and submit the redacted ${KEY} placeholder → the
-//       secret persists AND a DOM-grep asserts no secret VALUE is in the DOM (key-only echo);
-//   (3) the four env states render; a placeholder-required save shows the soft warning yet succeeds;
-//   (4) skill install (source field) → direct container-validated activation with no RISKY
+//   (1) a connector added from its own page (CLI-equivalent + destination preview), switched off
+//       and on, its key edited and saved as the redacted ${KEY} placeholder, then removed;
+//   (2) that page at 320 px, axe in both themes, no secret VALUE in the DOM;
+//   (3) skill install (source field) → direct container-validated activation with no RISKY
 //       approval ceremony;
-//   (5) restore/archive across tabs, with a colliding restore showing the safe inline error;
-//   (6) the remove confirmation dialog (action-specific labels, the safe action default-focused).
+//   (4) restore/archive across tabs, with a colliding restore showing the safe inline error.
 // axe runs on each new surface (0 serious/critical WCAG-AA), on chromium + mobile-chrome.
 //
 // NOTE: a FULL live e2e against a freshly-built dist + a re-served binary is the HUMAN-UAT item
@@ -69,6 +67,8 @@ interface ServerState {
   active: { name: string; description: string; type: string; owned: boolean }[];
   archived: { name: string; description: string; type: string; owned: boolean }[];
   collideOnRestore: boolean;
+  /** What the env editor last sent. */
+  sentEnv: string[];
 }
 
 function freshState(): ServerState {
@@ -77,9 +77,9 @@ function freshState(): ServerState {
       {
         name: 'github',
         removable: true,
-        trust: 'blocked',
+        trust: 'trusted',
         runtime: 'stdio',
-        startupState: 'blocked',
+        startupState: 'ready',
         authStatus: 'ok',
         envKeys: [{ key: 'GITHUB_TOKEN', redacted: true }],
       },
@@ -91,6 +91,7 @@ function freshState(): ServerState {
       { name: 'retired-skill', description: 'an old skill', type: 'instruction', owned: true },
     ],
     collideOnRestore: false,
+    sentEnv: [],
   };
 }
 
@@ -125,72 +126,58 @@ async function installGovernanceWriteRoutes(page: Page, state: ServerState) {
   // --- Reads ---
   await page.route('**/api/governance/mcp', (route) => {
     if (route.request().method() === 'POST') {
-      // Install: add a new (blocked-until-trust) server row.
+      // Install: add the row the page asked for.
       const body = JSON.parse(route.request().postData() ?? '{}') as { name?: string };
       const name = body.name ?? 'new-server';
       state.mcp.push({
         name,
         removable: true,
-        trust: 'blocked',
+        trust: 'trusted',
         runtime: 'stdio',
-        startupState: 'blocked',
+        startupState: 'ready',
         authStatus: 'ok',
         envKeys: [],
       });
-      return route.fulfill(
-        json({
-          name,
-          envKeys: [],
-          cliEquivalent: `aura mcp add ${name}`,
-          destination: '/home/op/.aura/mcp/servers.json',
-          probe: { name, ok: true, tool_count: 3 },
-          warnings: [],
-        }),
-      );
+      return route.fulfill(json({ name, envKeys: [] }));
     }
     return route.fulfill(json({ servers: state.mcp }));
   });
-  await page.route('**/api/governance/mcp/*/probe', (route) =>
-    route.fulfill(
-      json({ name: 'x', state: 'ready', ok: true, tool_count: 4, detail: 'ok (4 tools)' }),
-    ),
+  await page.route('**/api/governance/mcp/*/probe', (route) => {
+    const name = mcpNameFromUrl(route.request().url());
+    const off = state.mcp.find((s) => s.name === name)?.startupState === 'disabled';
+    return route.fulfill(
+      json(
+        off
+          ? { name, state: 'off', ok: false, tool_count: 0, detail: '' }
+          : { name, state: 'ready', ok: true, tool_count: 4, detail: 'ok (4 tools)' },
+      ),
+    );
+  });
+  await page.route('**/api/governance/mcp/*/authorization', (route) =>
+    route.fulfill(json({ supported: false, authorized: false })),
   );
 
-  // Trust-approve flips the row to trusted (mounted) + returns a probe tool count.
-  await page.route('**/api/governance/mcp/*/trust', (route) => {
-    const name = mcpNameFromUrl(route.request().url());
-    const row = state.mcp.find((s) => s.name === name);
-    if (row !== undefined) {
-      row.trust = 'trusted';
-      row.startupState = 'configured';
-    }
-    return route.fulfill(
-      json({ name, server: { trust: 'trusted' }, probe: { name, ok: true, tool_count: 4 } }),
-    );
-  });
-
-  // env-edit: echo ONLY key-only redacted chips (NEVER the value), preserve a ${KEY} placeholder.
+  // env-edit: echo ONLY key-only redacted chips (NEVER the value).
   await page.route('**/api/governance/mcp/*/env', (route) => {
     const submitted = JSON.parse(route.request().postData() ?? '{}') as { env?: string[] };
-    const keys = (submitted.env ?? []).map((e) => {
-      const key = e.split('=')[0] ?? '';
+    state.sentEnv = submitted.env ?? [];
+    const keys = state.sentEnv.map((entry) => {
+      const key = entry.split('=')[0] ?? '';
       return { key, redacted: /key|token|secret|pass/i.test(key) };
     });
-    const stillPlaceholder = (submitted.env ?? []).some((e) => e.includes('${'));
-    return route.fulfill(
-      json({
-        name: mcpNameFromUrl(route.request().url()),
-        envKeys: keys,
-        warnings: stillPlaceholder ? ['A required value is still a placeholder.'] : [],
-      }),
-    );
+    return route.fulfill(json({ name: mcpNameFromUrl(route.request().url()), envKeys: keys }));
   });
 
-  // enable/disable toggles (idempotent).
-  for (const verb of ['enable', 'disable']) {
-    await page.route(`**/api/governance/mcp/*/${verb}`, (route) =>
-      route.fulfill(json({ name: mcpNameFromUrl(route.request().url()) })),
-    );
+  for (const [verb, startupState] of [
+    ['enable', 'ready'],
+    ['disable', 'disabled'],
+  ] as const) {
+    await page.route(`**/api/governance/mcp/*/${verb}`, (route) => {
+      const name = mcpNameFromUrl(route.request().url());
+      const row = state.mcp.find((s) => s.name === name);
+      if (row !== undefined) row.startupState = startupState;
+      return route.fulfill(json({ name }));
+    });
   }
   // remove → 204.
   await page.route('**/api/governance/mcp/*', (route) => {
@@ -279,6 +266,10 @@ async function openGovernance(page: Page, state: ServerState, name?: string) {
   await openTools(page, name);
 }
 
+const technicalDetails = (page: Page) => page.locator('summary', { hasText: 'Technical details' });
+
+const connectorRow = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
 async function runAxe(page: Page): Promise<AxeResult> {
   await page.addScriptTag({ path: AXE_PATH });
   return page.evaluate(async () =>
@@ -294,38 +285,66 @@ function assertNoSeriousAxe(result: AxeResult, surface: string) {
 }
 
 test.describe('Phase 29 — Governance write flow (desktop + mobile)', () => {
-  test('MCP install previews the CLI-equiv + destination, then trust-approve mounts it', async ({
+  test('a connector is added, switched off and on, given a new key and removed', async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     const state = freshState();
     await openGovernance(page, state);
-    await expect(page.getByText('github')).toBeVisible({ timeout: 15000 });
 
-    // Open the install panel; assert the CLI-equiv + `Will write to:` preview.
     await page.getByRole('button', { name: 'Add', exact: true }).click();
-    await expect(page.getByText('CLI equivalent')).toBeVisible();
-    await expect(page.getByText('Will write to:')).toBeVisible();
-    assertNoSeriousAxe(await runAxe(page), 'mcp-install-panel');
+    await page.getByLabel('Name', { exact: true }).fill('notes');
+    await page.getByLabel('Command').fill('notes-server');
+    await technicalDetails(page).click();
+    await expect(page.getByText('aura mcp add notes -- notes-server')).toBeVisible();
+    await expect(page.getByText('Will be written to')).toBeVisible();
+    assertNoSeriousAxe(await runAxe(page), 'connector-add');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(connectorRow(page, 'notes')).toBeVisible();
+
+    await connectorRow(page, 'github').click();
+    const use = page.getByRole('switch', { name: 'Aura can use it' });
+    await expect(use).toBeChecked();
+    await use.click();
+    await expect(page.getByRole('status').filter({ hasText: 'Off' })).toBeVisible();
+    await expect(use).not.toBeChecked();
+    await use.click();
+    await expect(page.getByRole('status').filter({ hasText: 'Ready' })).toBeVisible();
+    await expect(use).toBeChecked();
+
+    await technicalDetails(page).click();
+    await page.getByRole('button', { name: 'Edit environment' }).click();
+    await page.getByLabel('GITHUB_TOKEN', { exact: true }).fill(SECRET_VALUE);
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('button', { name: 'Edit environment' })).toBeVisible();
+    expect(state.sentEnv).toEqual([`GITHUB_TOKEN=${SECRET_VALUE}`]);
+    expect(await page.content()).not.toContain(SECRET_VALUE);
+
+    await page.getByRole('button', { name: 'Remove', exact: true }).click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog.getByRole('button', { name: 'Keep' })).toBeFocused();
+    assertNoSeriousAxe(await runAxe(page), 'connector-remove');
+    await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(connectorRow(page, 'notes')).toBeVisible();
+    await expect(connectorRow(page, 'github')).toHaveCount(0);
   });
 
-  test('env-edit echoes only redacted key chips — no secret value reaches the DOM', async ({
-    page,
-  }) => {
-    const state = freshState();
-    await openGovernance(page, state);
-    await expect(page.getByText('github')).toBeVisible({ timeout: 15000 });
-    await page.getByText('github').click();
-
-    // Open env-edit, submit the redacted placeholder; the response is key-only.
-    const editBtn = page.getByRole('button', { name: 'Edit environment' });
-    if (await editBtn.isVisible().catch(() => false)) {
-      await editBtn.click();
-      // DOM-grep: the secret VALUE is never present.
-      const body = await page.locator('body').innerText();
-      expect(body).not.toContain(SECRET_VALUE);
-      assertNoSeriousAxe(await runAxe(page), 'mcp-env-edit');
-    }
-  });
+  for (const theme of ['light', 'dark']) {
+    test(`a connector’s page is whole at 320 px, ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.addInitScript((chosen) => {
+        localStorage.setItem('aura.theme', chosen);
+      }, theme);
+      await openGovernance(page, freshState());
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await connectorRow(page, 'github').click();
+      await technicalDetails(page).click();
+      await page.getByRole('button', { name: 'Edit environment' }).click();
+      await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible();
+      await expectNoSidewaysScroll(page, theme);
+      await expectAxeClean(page, theme);
+    });
+  }
 
   test('skill install activates directly with the container note and no RISKY ceremony', async ({
     page,
@@ -393,28 +412,5 @@ test.describe('Phase 29 — Governance write flow (desktop + mobile)', () => {
     // archived verb: a collision must never silently overwrite the active skill.
     await expect(row.getByRole('alert')).toBeVisible({ timeout: 15000 });
     await expect(row.getByRole('button', { name: 'Restore skill' })).toBeVisible();
-  });
-
-  test('the remove confirmation dialog has action-specific labels (Remove / Keep)', async ({
-    page,
-  }) => {
-    const state = freshState();
-    await openGovernance(page, state);
-    await expect(page.getByText('github')).toBeVisible({ timeout: 15000 });
-    await page.getByText('github').click();
-
-    const removeBtn = page.getByRole('button', { name: 'Remove server' }).first();
-    if (await removeBtn.isVisible().catch(() => false)) {
-      await removeBtn.click();
-      // Destructive confirmation uses role="alertdialog" (WAI-ARIA interrupt semantics).
-      const dialog = page.getByRole('alertdialog');
-      await expect(dialog).toBeVisible();
-      // Action-specific labels, never generic OK/Cancel.
-      await expect(page.getByRole('button', { name: 'Keep server' })).toBeVisible();
-      assertNoSeriousAxe(await runAxe(page), 'mcp-remove-dialog');
-      // Escape dismisses (safe default).
-      await page.keyboard.press('Escape');
-      await expect(dialog).toBeHidden();
-    }
   });
 });

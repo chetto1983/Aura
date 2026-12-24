@@ -132,6 +132,21 @@ func TestProbeOfASwitchedOffServerDialsNothing(t *testing.T) {
 	}
 }
 
+// Aura runs no server the active profile leaves out: the list and the look say it is off.
+func TestServerLeftOutOfTheProfileReadsOff(t *testing.T) {
+	board := &scriptedMCPBoard{doc: boxDoc("recipe:gridcraft"), inBox: true, leftOut: map[string]bool{"sheets": true},
+		mounted: map[string]bool{"sheets": true}}
+	s := govServer(GovernanceProviders{MCP: board})
+	state, _, _ := lookAt(t, s, "sheets")
+	if state != "off" || len(board.probed) != 0 || board.boxAsked != 0 {
+		t.Errorf("state %q, dials %v, box asked %d; want off and nothing asked", state, board.probed, board.boxAsked)
+	}
+	rec := doGov(t, s, http.MethodGet, "/api/governance/mcp")
+	if !strings.Contains(rec.Body.String(), `"startupState":"left_out"`) {
+		t.Errorf("list = %s, want the row left out", rec.Body)
+	}
+}
+
 type scriptedAccounts struct {
 	MCPAuthorizationProvider
 	state MCPAuthorization
@@ -183,6 +198,7 @@ func TestProbeOfARemoteServer(t *testing.T) {
 		"takes no login":          {url: open.URL, auth: noGrant, want: "ready", dials: 1},
 		"keyed by a header":       {url: keyed.URL, env: []string{"MCP_HEADER_X-Api-Key=k"}, auth: noGrant, want: "ready", dials: 1},
 		"asks for authorization":  {url: locked.URL, auth: noGrant, want: "sign_in", dials: 1},
+		"refused bearer token":    {url: locked.URL, env: []string{"MCP_BEARER_TOKEN=x"}, want: "sign_in", dials: 1},
 		"tenant header, unlinked": {url: locked.URL, env: []string{"MCP_HEADER_X-Tenant=acme"}, auth: noGrant, want: "sign_in", dials: 1},
 		"down":                    {url: down.URL, auth: noGrant, want: "error", dials: 1},
 		"linked and answering":    {url: open.URL, auth: MCPAuthorization{Supported: true, Authorized: true}, want: "connected", dials: 1},

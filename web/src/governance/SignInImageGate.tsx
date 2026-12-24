@@ -104,7 +104,7 @@ export function SignInImageGate({
       ) : null}
       <div>
         <Button type="button" variant="ghost" size="sm" onClick={onPaste}>
-          {t('governance.mcp.detail.authorization.ownBrowser')}
+          {t('governance.mcp.account.ownBrowser')}
         </Button>
       </div>
     </div>

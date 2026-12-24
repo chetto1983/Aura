@@ -9,9 +9,10 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PHONE_FIELD_TEXT } from '@/settings/fieldClasses';
 
-// McpEnvEditForm (MCPW-02): the four-state redacted env editor that replaces the read-only
-// env-keys section of McpServerDetail in edit mode. It renders the four env states
+// McpEnvEditForm (MCPW-02): the four-state redacted env editor a connector page's technical
+// details open. It renders the four env states
 // (required / optional / missing / placeholder) as a dot + label (never color-alone), masks
 // secret rows by default, and surfaces a soft warning when a required var is still
 // missing/placeholder at save. The save remains allowed (informational, MCPW-02 / D-F2).
@@ -62,7 +63,6 @@ export function McpEnvEditForm({
   const { t } = useTranslation();
   const headingId = useId();
   const [rows, setRows] = useState<EnvRow[]>(() => initialRows(envKeys, requiredEnv));
-  const { mutation, save } = useEnvSave(serverName, onSaved, onClose);
 
   function setRowValue(key: string, value: string) {
     setRows((prev) => prev.map((row) => (row.key === key ? { ...row, value } : row)));
@@ -76,6 +76,7 @@ export function McpEnvEditForm({
   // in the cockpit to type them.
   const [newKey, setNewKey] = useState('');
   const newKeyId = `env-${serverName}-new`;
+  const { mutation, save, guard } = useEnvSave(serverName, rows, newKey, onSaved, onClose);
   const normalizedNewKey = newKey.trim().toUpperCase();
   const newKeyValid =
     /^[A-Z_][A-Z0-9_]*$/.test(normalizedNewKey) &&
@@ -103,7 +104,7 @@ export function McpEnvEditForm({
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <h4
         id={headingId}
-        className="text-[13px] font-semibold uppercase tracking-wide text-text-muted"
+        className="text-[0.9rem] font-semibold uppercase tracking-wide text-text-muted"
       >
         {t('governance.mcp.env.editHeading')}
       </h4>
@@ -117,14 +118,14 @@ export function McpEnvEditForm({
               <span className="flex items-center justify-between gap-2">
                 <Label
                   htmlFor={fieldId}
-                  className="break-all font-mono text-[13px] font-semibold text-text"
+                  className="break-all font-mono text-[0.9rem] font-semibold text-text"
                 >
                   {row.key}
                 </Label>
                 <span className="flex items-center gap-1">
                   <Badge
                     variant={stateVariant(state)}
-                    className={`text-[13px] ${stateTone(state)}`}
+                    className={`text-[0.9rem] ${stateTone(state)}`}
                   >
                     <span
                       aria-hidden="true"
@@ -159,7 +160,7 @@ export function McpEnvEditForm({
 
       <div className="flex flex-wrap items-end gap-2">
         <span className="flex min-w-[220px] flex-1 flex-col gap-1">
-          <Label htmlFor={newKeyId} className="text-[13px] font-semibold text-text-muted">
+          <Label htmlFor={newKeyId} className="text-[0.9rem] font-semibold text-text-muted">
             {t('governance.mcp.env.addKeyLabel')}
           </Label>
           <Input
@@ -175,7 +176,7 @@ export function McpEnvEditForm({
               event.preventDefault();
               addRow();
             }}
-            className="font-mono text-[13px]"
+            className={`min-h-[44px] font-mono text-base ${PHONE_FIELD_TEXT}`}
           />
         </span>
         <Button type="button" variant="outline" disabled={!newKeyValid} onClick={addRow}>
@@ -185,15 +186,15 @@ export function McpEnvEditForm({
 
       {offending.length > 0 ? (
         <Card role="note" className="gap-1 border-warning bg-warning/10 px-3 py-2">
-          <p className="text-[13px] font-semibold text-warning">
+          <p className="text-[0.9rem] font-semibold text-warning">
             {t('governance.mcp.env.softWarning.heading')}
           </p>
-          <p className="text-[15.5px] leading-relaxed text-text">
+          <p className="text-base leading-relaxed text-text">
             {t('governance.mcp.env.softWarning.body')}
           </p>
           <ul className="flex flex-col gap-1">
             {offending.map((key) => (
-              <li key={key} className="break-all font-mono text-[13px] text-warning">
+              <li key={key} className="break-all font-mono text-[0.9rem] text-warning">
                 {key}
               </li>
             ))}
@@ -204,11 +205,10 @@ export function McpEnvEditForm({
       <EnvFormFooter
         error={mutation.isError ? envSaveError(mutation.error, t) : null}
         pending={mutation.isPending}
-        onSave={() => {
-          save(rows);
-        }}
+        onSave={save}
         onClose={onClose}
       />
+      {guard}
     </section>
   );
 }

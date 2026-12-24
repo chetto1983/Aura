@@ -15,7 +15,7 @@ import (
 const (
 	mcpOperator = "operator-1"
 	mapsURL     = "https://mapstools.googleapis.com/mcp"
-	mapsCockpit = `Strumenti → Connettori → "maps-aura-misura" → "Modifica ambiente"`
+	mapsCockpit = `Strumenti → Connettori → "maps-aura-misura" → "Dettagli tecnici" → "Modifica ambiente"`
 )
 
 // fakeMCPServerBackend answers as cmd/aura's adapter does, recording what reached it.

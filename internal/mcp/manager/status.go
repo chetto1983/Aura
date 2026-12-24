@@ -16,7 +16,9 @@ const (
 	StartupFailed   = "failed"
 	StartupBlocked  = "blocked"
 	StartupDisabled = "disabled"
-	StartupUnknown  = "unknown"
+	// StartupLeftOut: the active profile does not name the server.
+	StartupLeftOut = "left_out"
+	StartupUnknown = "unknown"
 
 	AuthUnsupported = "unsupported"
 	AuthNotLoggedIn = "notLoggedIn"

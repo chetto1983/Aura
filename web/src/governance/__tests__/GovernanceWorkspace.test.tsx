@@ -20,7 +20,7 @@ vi.mock('../connectors/ConnectorsPage', () => ({
   ConnectorsPage: () => <div data-testid="board">mcp</div>,
 }));
 vi.mock('../connectors/ConnectorPage', () => ({
-  ConnectorPage: ({ item }: { item: string }) => <div data-testid="board">{`mcp ${item}`}</div>,
+  ConnectorPage: ({ name }: { name: string }) => <div data-testid="board">{`mcp ${name}`}</div>,
 }));
 vi.mock('../SkillsBoard', () => ({
   SkillsBoard: () => <div data-testid="board">skills</div>,
@@ -130,12 +130,16 @@ describe('Strumenti on a desktop', () => {
     draw();
     expect(await board()).toBe('mcp');
     expect(row('Connectors').getAttribute('aria-current')).toBe('page');
-    // The page's name is there for the focus and a screen reader; the board draws what is seen.
-    expect(screen.getByRole('heading', { level: 1, name: 'Connectors' }).className).toContain(
+    // The connectors' pages are headed as the settings' are.
+    expect(screen.getByRole('heading', { level: 1, name: 'Connectors' }).className).not.toContain(
       'sr-only',
     );
     fireEvent.click(row('Activity log'));
     expect(await screen.findByText('audit')).toBeTruthy();
+    // A board draws what is seen: its name is there for the focus and a screen reader.
+    expect(screen.getByRole('heading', { level: 1, name: 'Activity log' }).className).toContain(
+      'sr-only',
+    );
     expect(screen.getByTestId('board').closest('.overflow-y-auto')).not.toBeNull();
     expect(screen.getAllByTestId('board')).toHaveLength(1);
   });

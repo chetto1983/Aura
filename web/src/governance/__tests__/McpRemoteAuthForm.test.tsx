@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../i18n/i18n';
 import { HttpError } from '../../api/json';
 import type { McpEnvChip, McpWriteResponse } from '../mcpApi';
+import { InDataRouter } from '../../test/dataRouter';
 
 // McpRemoteAuthForm: a remote server's credentials named as the vendor documents them (an HTTP
 // header, a Bearer token, the OAuth settings), over the same env storage and four-state merge.
@@ -27,7 +28,9 @@ function renderForm(envKeys: readonly McpEnvChip[] = MAPS_KEYS) {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const Wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    <QueryClientProvider client={qc}>
+      <InDataRouter>{children}</InDataRouter>
+    </QueryClientProvider>
   );
   return render(
     <McpRemoteAuthForm serverName="maps" envKeys={envKeys} onClose={() => undefined} />,

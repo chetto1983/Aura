@@ -238,7 +238,7 @@ describe('PluginInstallPanel', () => {
     expect(within(report).getByText('broker-report')).toBeTruthy();
   });
 
-  it('reports each step and opens a connector that needs attention on the MCP board', async () => {
+  it('reports each step and opens a connector that needs attention on its page', async () => {
     installPlugin.mockResolvedValue({
       review: REVIEW,
       skills: [
@@ -273,11 +273,9 @@ describe('PluginInstallPanel', () => {
     expect(within(skippedSkill).getByText('name is taken')).toBeTruthy();
     expect(within(attention).getByText('needs attention')).toBeTruthy();
     expect(within(attention).getByText('401 Unauthorized')).toBeTruthy();
-    expect(within(report).getAllByRole('button', { name: 'Open on the MCP board' })).toHaveLength(
-      1,
-    );
+    expect(within(report).getAllByRole('button', { name: 'Open the connector' })).toHaveLength(1);
 
-    fireEvent.click(within(attention).getByRole('button', { name: 'Open on the MCP board' }));
+    fireEvent.click(within(attention).getByRole('button', { name: 'Open the connector' }));
     expect(onOpenServer).toHaveBeenCalledWith('broker-cloud');
   });
 });

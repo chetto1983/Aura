@@ -32,7 +32,7 @@ type ProbeResult struct {
 	ToolCount int    `json:"tool_count"`
 	Detail    string `json:"detail"`
 	Err       string `json:"err,omitempty"`
-	// AuthRequired: the server answered by asking for an authorization. Typed, so that nobody
+	// AuthRequired: the server answered by asking for an authorization, or refused the key. Typed, so that nobody
 	// reads it out of Err.
 	AuthRequired bool `json:"-"`
 }
@@ -77,7 +77,7 @@ func ProbeServerWithOptions(ctx context.Context, name string, server ManagedServ
 		return res
 	}
 	if err != nil {
-		res.AuthRequired = errors.Is(err, ErrOAuthAuthorizationRequired)
+		res.AuthRequired = wantsCredential(err)
 		res.Detail = "dial failed"
 		res.Err = RedactSecrets(err.Error())
 		return res
@@ -86,7 +86,7 @@ func ProbeServerWithOptions(ctx context.Context, name string, server ManagedServ
 
 	count, err := countTools(ctx, server, session)
 	if err != nil {
-		res.AuthRequired = errors.Is(err, ErrOAuthAuthorizationRequired)
+		res.AuthRequired = wantsCredential(err)
 		res.Detail = "tools/list failed"
 		res.Err = RedactSecrets(err.Error())
 		return res
@@ -95,6 +95,12 @@ func ProbeServerWithOptions(ctx context.Context, name string, server ManagedServ
 	res.ToolCount = count
 	res.Detail = RedactSecrets(fmt.Sprintf("ok (%d tools)", count))
 	return res
+}
+
+// wantsCredential tells a server that wants a consent, or refused the credential it was given,
+// from one that failed.
+func wantsCredential(err error) bool {
+	return errors.Is(err, ErrOAuthAuthorizationRequired) || errors.Is(err, ErrStaticBearerRejected)
 }
 
 // countTools drains the SDK's paginated tools iterator. Not ListTools: that returns one

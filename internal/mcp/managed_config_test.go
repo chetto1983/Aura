@@ -160,6 +160,22 @@ func TestProfileServerNamesFallsBackToEnabledServers(t *testing.T) {
 	}
 }
 
+// Only a stored row is left out: a default recipe has none, and runs whatever the profile says.
+func TestLeftOutServers(t *testing.T) {
+	doc := ManagedConfig{
+		ActiveProfile: "work",
+		Profiles:      map[string]ManagedProfile{"work": {Servers: []string{" mail ", "gone"}}},
+		MCPServers:    map[string]ManagedServer{"mail": {}, "crm": {}},
+	}
+	if got := doc.LeftOutServers(); !reflect.DeepEqual(got, map[string]bool{"crm": true}) {
+		t.Fatalf("LeftOutServers = %v, want crm alone", got)
+	}
+	doc.ActiveProfile = "undefined-profile"
+	if got := doc.LeftOutServers(); len(got) != 0 {
+		t.Fatalf("with no profile defined every server runs, got %v", got)
+	}
+}
+
 func TestNormalizedTrustUnknownServerIsBlocked(t *testing.T) {
 	doc := ManagedConfig{MCPServers: map[string]ManagedServer{}}
 	if got := doc.NormalizedTrust("missing"); got != TrustBlocked {

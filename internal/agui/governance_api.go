@@ -137,7 +137,7 @@ func (s *Server) handleMCPList(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	doc := s.governance.MCP.Servers()
-	removable := s.governance.MCP.RemovableServers()
+	removable, leftOut := s.governance.MCP.RemovableServers(), s.governance.MCP.LeftOut()
 	statuses := mcpmanager.SnapshotStatus(doc)
 	rows := make([]mcpServerRow, 0, len(statuses))
 	for _, st := range statuses {
@@ -145,7 +145,11 @@ func (s *Server) handleMCPList(w http.ResponseWriter, _ *http.Request) {
 		// A server nothing has ruled out is "unknown" until the registry is asked. Asking
 		// is the difference between a board that describes the config and a board that
 		// describes the process.
-		if st.StartupState == mcpmanager.StartupUnknown && s.governance.MCP.Mounted(st.Name) {
+		switch {
+		case st.StartupState != mcpmanager.StartupUnknown:
+		case leftOut[st.Name]:
+			st.StartupState = mcpmanager.StartupLeftOut
+		case s.governance.MCP.Mounted(st.Name):
 			st.StartupState = mcpmanager.StartupReady
 		}
 		rows = append(rows, mcpServerRow{
@@ -216,8 +220,9 @@ func (s *Server) handleMCPProbe(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(scopedCtx(r.Context()), s.probeDeadline())
 	defer cancel()
-	// Aura uses nothing of a server switched off or blocked.
-	off := (server.Enabled != nil && !*server.Enabled) || doc.NormalizedTrust(name) == mcp.TrustBlocked
+	// Aura uses nothing of a server switched off, blocked or left out of the profile.
+	off := (server.Enabled != nil && !*server.Enabled) || doc.NormalizedTrust(name) == mcp.TrustBlocked ||
+		s.governance.MCP.LeftOut()[name]
 	res, facts := s.lookAtConnector(ctx, name, server, off)
 	// The probe already redacts its own Detail/Err; sanitizeErr is the belt-and-suspenders
 	// over the wire string. A timeout/dial failure is OK=false (200, isolated), not a 5xx.

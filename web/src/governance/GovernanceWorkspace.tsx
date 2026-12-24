@@ -1,9 +1,10 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AreaList } from '../shell/area/AreaList';
+import type { AreaPage } from '../shell/area/areaPages';
 import { AreaWorkspace } from '../shell/area/AreaWorkspace';
 import { useAreaPage } from '../shell/area/useAreaPage';
-import { useConnectorTitle } from './connectors/useConnectors';
+import { ADD_CONNECTOR, useConnectorTitle } from './connectors/useConnectors';
 import { TOOLS_AREA, useToolsPages, type ToolsPageId } from './toolsPages';
 
 const ConnectorsPage = lazy(() =>
@@ -11,6 +12,9 @@ const ConnectorsPage = lazy(() =>
 );
 const ConnectorPage = lazy(() =>
   import('./connectors/ConnectorPage').then((m) => ({ default: m.ConnectorPage })),
+);
+const AddConnectorPage = lazy(() =>
+  import('./McpInstallPanel').then((m) => ({ default: m.AddConnectorPage })),
 );
 const SkillsBoard = lazy(() => import('./SkillsBoard').then((m) => ({ default: m.SkillsBoard })));
 const PluginsBoard = lazy(() =>
@@ -25,14 +29,17 @@ const AdminAuditView = lazy(() =>
   import('../audit/AdminAuditView').then((m) => ({ default: m.AdminAuditView })),
 );
 
-const whole = () => true;
+// Strumenti: what Aura can use and does, in the settings' shape. The connectors' pages stand in
+// the area's column, as the settings' do; the other boards still draw and scroll themselves.
+const whole = (page: AreaPage<ToolsPageId>) => page.id !== 'mcp';
 
-// Strumenti: what Aura can use and does, in the settings' shape. Each page draws itself.
 export default function GovernanceWorkspace() {
   const { t } = useTranslation();
   const visible = useToolsPages();
   const shown = useAreaPage(TOOLS_AREA, visible);
   const itemName = useConnectorTitle(shown.page, shown.item);
+  // A connector that went while its page was open is said on the list it leads back to.
+  const [gone, setGone] = useState(false);
   return (
     <AreaWorkspace
       area={TOOLS_AREA}
@@ -44,7 +51,10 @@ export default function GovernanceWorkspace() {
           area={TOOLS_AREA}
           visible={visible}
           current={current}
-          onOpen={onOpen}
+          onOpen={(page) => {
+            setGone(false);
+            onOpen(page);
+          }}
           label={t('shell.modes.governance')}
         />
       )}
@@ -63,10 +73,15 @@ export default function GovernanceWorkspace() {
           <ToolsPageBody
             page={page}
             item={item}
+            gone={gone}
             onOpenServer={(name) => {
+              setGone(false);
               open('mcp', name);
             }}
-            onBack={back}
+            onLeave={(wasGone = false) => {
+              setGone(wasGone);
+              back();
+            }}
           />
         </Suspense>
       )}
@@ -77,21 +92,21 @@ export default function GovernanceWorkspace() {
 function ToolsPageBody({
   page,
   item,
+  gone,
   onOpenServer,
-  onBack,
+  onLeave,
 }: {
   readonly page: ToolsPageId;
   readonly item: string | undefined;
+  readonly gone: boolean;
   readonly onOpenServer: (name: string) => void;
-  readonly onBack: () => void;
+  readonly onLeave: (gone?: boolean) => void;
 }) {
   switch (page) {
     case 'mcp':
-      return item === undefined ? (
-        <ConnectorsPage onOpen={onOpenServer} />
-      ) : (
-        <ConnectorPage item={item} onBack={onBack} />
-      );
+      if (item === undefined) return <ConnectorsPage gone={gone} onOpen={onOpenServer} />;
+      if (item === ADD_CONNECTOR) return <AddConnectorPage onClose={onLeave} />;
+      return <ConnectorPage name={item} onLeave={onLeave} />;
     case 'skills':
       return <SkillsBoard />;
     case 'plugins':

@@ -1,65 +1,232 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { McpAuthorizationPanel } from '../McpAuthorizationPanel';
+import { WhatsAppConnect } from '../WhatsAppConnect';
 import { BoardStateView, boardStatus } from '../governanceView';
-import { McpInstallPanel } from '../McpInstallPanel';
-import { McpServerDetail } from '../McpServerDetail';
-import { ADD_CONNECTOR, useConnectorProbe, useConnectors } from './useConnectors';
+import { isWhatsAppServer, setMcpServerEnabled, type McpServerRow } from '../mcpApi';
+import { ConnectorDetails } from './ConnectorDetails';
+import { connectorView, isOff, stateLabelKey, STATE_LABEL_KEYS } from './connectorView';
+import { useConnectorAccount, useConnectorProbe, useConnectors } from './useConnectors';
+import { HttpError } from '@/api/json';
+import { PressRow, SettingsCard, SwitchRow, TextRow } from '@/settings/SettingsRows';
+import { Item, ItemContent, ItemMedia } from '@/components/ui/item';
+import { cn } from '@/lib/utils';
 
-// The page of one connector, or the page that adds one.
+// The page of one connector: what it is and how it stands, whether Aura can use it, the person's
+// account where it has one, and the technical details, closed.
 
 interface ConnectorPageProps {
-  /** A registered name, or ADD_CONNECTOR. */
-  readonly item: string;
-  readonly onBack: () => void;
+  readonly name: string;
+  /** Back to the list; `gone` says that the connector is no longer there. */
+  readonly onLeave: (gone?: boolean) => void;
 }
 
-export function ConnectorPage({ item, onBack }: ConnectorPageProps) {
-  const { t } = useTranslation();
-  const connectors = useConnectors();
-  const rows = connectors.data ?? [];
-  const adding = item === ADD_CONNECTOR;
-  const server = adding ? undefined : rows.find(({ name }) => name === item);
-  const probe = useConnectorProbe(item, server !== undefined);
-  const status = boardStatus({
-    isLoading: connectors.isLoading,
-    isError: connectors.isError,
-    error: connectors.error,
-    isEmpty: false,
-  });
+export function ConnectorPage({ name, onLeave }: ConnectorPageProps) {
+  const connectors = useConnectors(true, true);
+  const server = connectors.data?.find((row) => row.name === name);
+  // The person's own "Togli" takes the row away too, and is not news to them.
+  const removing = useRef(false);
+  const left = useRef(false);
+  // Judged on a list read for this page: one cached before the connector was added lacks it.
+  const gone =
+    connectors.data !== undefined &&
+    server === undefined &&
+    connectors.isFetchedAfterMount &&
+    !connectors.isFetching &&
+    !connectors.isError;
+  useEffect(() => {
+    if (!gone || left.current) return;
+    left.current = true;
+    // Also when the list is read before the removal answers: the part that asked is gone with
+    // the row, and nothing else would lead back.
+    onLeave(!removing.current);
+  }, [gone, onLeave]);
+
+  if (server === undefined) {
+    return (
+      <BoardStateView
+        status={boardStatus({
+          isLoading: true,
+          isError: connectors.data === undefined && connectors.isError,
+          error: connectors.error,
+          isEmpty: false,
+        })}
+        emptyHeading=""
+        emptyBody=""
+        onRetry={() => {
+          void connectors.refetch();
+        }}
+      >
+        {null}
+      </BoardStateView>
+    );
+  }
+  // Keyed by server: the page holds per-server state (an authorization flow, an open editor) that
+  // must start over, or it acts on the previous server.
+  return (
+    <Connector
+      key={server.name}
+      server={server}
+      onRemoving={(next) => {
+        removing.current = next;
+      }}
+      onRemoved={() => {
+        left.current = true;
+        onLeave();
+      }}
+    />
+  );
+}
+
+function Connector({
+  server,
+  onRemoving,
+  onRemoved,
+}: {
+  readonly server: McpServerRow;
+  readonly onRemoving: (removing: boolean) => void;
+  readonly onRemoved: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
+  const view = connectorView(server, i18n.language);
+  const off = isOff(server);
+  const probe = useConnectorProbe(server.name, true);
+  const account = useConnectorAccount(server.name, !off);
+  const [accountProblem, setAccountProblem] = useState('');
+  const [switchProblem, setSwitchProblem] = useState('');
+  const [editing, setEditing] = useState(false);
+  const details = useRef<HTMLDetailsElement>(null);
+
+  // A look that finds no such connector: the list is what says it is gone.
+  const lost = probe.error instanceof HttpError && probe.error.status === 404;
+  useEffect(() => {
+    if (lost) void queryClient.invalidateQueries({ queryKey: ['governance', 'mcp', 'list'] });
+  }, [lost, queryClient]);
+
+  // While a look is on its way its last answer is old news: never "Da collegare" beside an
+  // account that has just been linked.
+  const checking = probe.isFetching || lost;
+  const label = checking
+    ? 'governance.mcp.status.checking'
+    : stateLabelKey(probe.data, probe.isError);
+  // What the last look found, kept while the next is on its way: a consent under way must not
+  // lose its part of the page.
+  const wanted = probe.data?.state === 'sign_in';
+  const refused = !checking && wanted;
+  const whatsapp = isWhatsAppServer(server);
+  const keyRefused = refused && !whatsapp && account.data?.supported === false;
+
+  const onAccountProblem = useCallback((reason: string) => {
+    setAccountProblem(reason);
+  }, []);
 
   return (
-    <div className="mx-auto h-full min-h-0 w-full max-w-3xl overflow-y-auto">
-      {adding ? (
-        // The names it refuses: those taken, and the one this page's own address takes.
-        <McpInstallPanel
-          existingNames={[ADD_CONNECTOR, ...rows.map(({ name }) => name)]}
-          onClose={onBack}
-        />
-      ) : (
-        <BoardStateView
-          status={status}
-          emptyHeading=""
-          emptyBody=""
-          onRetry={() => {
-            void connectors.refetch();
-          }}
-        >
-          {server === undefined ? (
-            <p role="status" className="p-4 text-base text-text-muted">
-              {t('governance.mcp.gone')}
+    <>
+      <SettingsCard>
+        <Item>
+          <ItemMedia>
+            <view.icon aria-hidden="true" />
+          </ItemMedia>
+          <ItemContent>
+            {view.about === '' ? null : <p className="wrap-anywhere">{view.about}</p>}
+            <p
+              role="status"
+              className={cn(
+                'text-[0.9rem]',
+                label === STATE_LABEL_KEYS.error ? 'text-danger' : 'text-text-faint',
+              )}
+            >
+              {t(label)}
             </p>
-          ) : (
-            // Keyed by server: the page holds per-server state (an authorization flow, an open
-            // env form) that must start over, or it acts on the previous server.
-            <McpServerDetail
-              key={server.name}
-              server={server}
-              probe={probe.data}
-              probeLoading={probe.isLoading}
-              onClose={onBack}
-            />
-          )}
-        </BoardStateView>
-      )}
-    </div>
+          </ItemContent>
+        </Item>
+        <UseSwitch server={server} onProblem={setSwitchProblem} />
+      </SettingsCard>
+
+      {whatsapp ? <WhatsAppConnect /> : null}
+      {!whatsapp && !off ? (
+        <McpAuthorizationPanel
+          serverName={server.name}
+          needed={wanted}
+          refused={refused}
+          onProblem={onAccountProblem}
+        />
+      ) : null}
+      {keyRefused ? (
+        <SettingsCard>
+          <TextRow>{t('governance.mcp.key.refused')}</TextRow>
+          <PressRow
+            label={t('governance.mcp.key.change')}
+            onPress={() => {
+              if (details.current !== null) details.current.open = true;
+              setEditing(true);
+            }}
+          />
+        </SettingsCard>
+      ) : null}
+
+      {/* The connector's tools (ConnectorTools, the next task) go here, above the details. */}
+
+      <ConnectorDetails
+        server={server}
+        title={view.name}
+        probe={probe.data}
+        accountReason={account.data?.reason ?? ''}
+        problems={[switchProblem, accountProblem]}
+        editing={editing}
+        onEditing={setEditing}
+        detailsRef={details}
+        onRemoving={onRemoving}
+        onRemoved={onRemoved}
+      />
+    </>
+  );
+}
+
+/** "Aura può usarlo": it moves at once, and goes back with the reason when refused. */
+function UseSwitch({
+  server,
+  onProblem,
+}: {
+  readonly server: McpServerRow;
+  readonly onProblem: (reason: string) => void;
+}) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  // Set in the press itself, so a second tap finds the switch already waiting.
+  const [wanted, setWanted] = useState<boolean>();
+  const toggle = useMutation({
+    mutationFn: (next: boolean) => setMcpServerEnabled(server.name, next),
+    onError: (error) => {
+      onProblem(error instanceof HttpError ? error.reason : error.message);
+    },
+    onSettled: async () => {
+      void queryClient.invalidateQueries({ queryKey: ['governance', 'mcp', 'probe'] });
+      await queryClient.invalidateQueries({ queryKey: ['governance', 'mcp', 'list'] });
+      setWanted(undefined);
+    },
+  });
+  // Nothing the cockpit can write lifts a block.
+  const blocked = server.startupState === 'blocked' || server.trust === 'blocked';
+  const refused = toggle.error instanceof HttpError && toggle.error.status === 403;
+
+  return (
+    <SwitchRow
+      label={t('governance.mcp.use.label')}
+      {...(blocked ? { hint: t('governance.mcp.use.blocked') } : {})}
+      checked={wanted ?? (!isOff(server) && !blocked)}
+      busy={wanted !== undefined}
+      disabled={blocked}
+      error={
+        toggle.isError ? t(`governance.mcp.use.${refused ? 'forbidden' : 'failed'}`) : undefined
+      }
+      onChange={(next) => {
+        setWanted(next);
+        onProblem('');
+        toggle.mutate(next);
+      }}
+    />
   );
 }

@@ -5,7 +5,7 @@ import { openTools } from './support/tools';
 // phase32-uat.spec.ts — automates Phase 32's two human-verification items (screenshots are
 // attached to the test result, never written into the tracked tree):
 //   (1) the canonical web/src/a11y/focusTrap.ts (trapTabKey) keyboard behaviour in the
-//       McpLifecycleCluster RemoveDialog — Tab/Shift+Tab cycle through every focusable
+//       a connector’s Remove question — Tab/Shift+Tab cycle through every focusable
 //       element and wrap at the edges, focus never escapes the dialog; and
 //   (2) the rich SkeletonBlock CSS-wave loading visuals in the three migrated consumers
 //       (ConversationSidebar, ConversationSidebar's search (SearchPending), governanceView),
@@ -95,7 +95,7 @@ function expectRemHeight(
   ).toBeLessThanOrEqual(1.5);
 }
 
-test.describe('Phase 32 UAT — focusTrap keyboard accessibility (McpLifecycleCluster RemoveDialog)', () => {
+test.describe('Phase 32 UAT — focusTrap keyboard accessibility (a connector’s Remove question)', () => {
   test('Tab/Shift+Tab cycle and wrap; focus stays trapped; safe action default-focused; Escape dismisses', async ({
     page,
   }, testInfo) => {
@@ -109,6 +109,9 @@ test.describe('Phase 32 UAT — focusTrap keyboard accessibility (McpLifecycleCl
     await page.route('**/api/governance/mcp/*/probe', (r) =>
       r.fulfill(json({ name: 'github', ok: true, tool_count: 4, detail: 'ok (4 tools)' })),
     );
+    await page.route('**/api/governance/mcp/*/authorization', (r) =>
+      r.fulfill(json({ supported: false, authorized: false })),
+    );
     await page.route('**/api/governance/skills?*', (r) => r.fulfill(json({ skills: [] })));
     await page.route('**/api/governance/skills/audit*', (r) => r.fulfill(json({ rows: [] })));
     await page.route('**/api/governance/scheduler', (r) => r.fulfill(json({ tasks: [] })));
@@ -116,13 +119,14 @@ test.describe('Phase 32 UAT — focusTrap keyboard accessibility (McpLifecycleCl
     await gotoAuthenticated(page, `/c/${CONV_ID}`);
     await openTools(page);
 
-    // Open the github MCP detail (the lifecycle cluster lives in the detail pane).
+    // Open github's page: "Remove" is in its technical details.
     const githubRow = page.getByRole('button', { name: /github/ }).first();
     await expect(githubRow).toBeVisible({ timeout: 15000 });
     await githubRow.click();
 
-    // Open the destructive confirmation dialog from the lifecycle cluster's toolbar.
-    await page.getByRole('button', { name: 'Remove server' }).first().click();
+    // Open the destructive confirmation dialog.
+    await page.locator('summary', { hasText: 'Technical details' }).click();
+    await page.getByRole('button', { name: 'Remove', exact: true }).click();
 
     // Destructive confirmation uses role="alertdialog" (WAI-ARIA: interrupt semantics for an
     // irreversible action), not a plain dialog.
@@ -131,9 +135,9 @@ test.describe('Phase 32 UAT — focusTrap keyboard accessibility (McpLifecycleCl
     await expect(dialog).toHaveAttribute('aria-modal', 'true');
     await expect(dialog.getByText(/Remove "github"\?/)).toBeVisible();
 
-    // The dialog's full focusable set: Keep server (safe) + Remove server (destructive).
-    const keep = dialog.getByRole('button', { name: 'Keep server' });
-    const remove = dialog.getByRole('button', { name: 'Remove server' });
+    // The dialog's full focusable set: Keep (safe) + Remove (destructive).
+    const keep = dialog.getByRole('button', { name: 'Keep' });
+    const remove = dialog.getByRole('button', { name: 'Remove' });
     await expect(keep).toBeVisible();
     await expect(remove).toBeVisible();
 
@@ -144,21 +148,21 @@ test.describe('Phase 32 UAT — focusTrap keyboard accessibility (McpLifecycleCl
         return dlg !== null && active !== null && dlg.contains(active);
       });
 
-    // 1) The SAFE action (Keep server) is default-focused, never the destructive Remove (NN/g).
+    // 1) The SAFE action (Keep) is default-focused, never the destructive Remove (NN/g).
     await expect(keep).toBeFocused();
     expect(await focusInside()).toBe(true);
 
-    // 2) Tab advances to the next focusable (Remove server) — focus stays inside the dialog.
+    // 2) Tab advances to the next focusable (Remove) — focus stays inside the dialog.
     await page.keyboard.press('Tab');
     await expect(remove).toBeFocused();
     expect(await focusInside()).toBe(true);
 
-    // 3) Tab at the LAST focusable wraps forward to the first (Keep server) — trapped.
+    // 3) Tab at the LAST focusable wraps forward to the first (Keep) — trapped.
     await page.keyboard.press('Tab');
     await expect(keep).toBeFocused();
     expect(await focusInside()).toBe(true);
 
-    // 4) Shift+Tab at the FIRST focusable wraps backward to the last (Remove server) — trapped.
+    // 4) Shift+Tab at the FIRST focusable wraps backward to the last (Remove) — trapped.
     await page.keyboard.press('Shift+Tab');
     await expect(remove).toBeFocused();
     expect(await focusInside()).toBe(true);

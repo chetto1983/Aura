@@ -38,7 +38,7 @@ import { Card } from '@/components/ui/card';
 // left open on another tab would otherwise show a snapshot from whenever it mounted.
 
 export interface PluginsBoardProps {
-  /** Opens a connector on the MCP board, where its authorization lives. */
+  /** Opens a connector's page, where its account lives. */
   readonly onOpenServer: (name: string) => void;
 }
 

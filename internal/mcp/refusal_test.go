@@ -204,7 +204,7 @@ func TestRefusalErrorWording(t *testing.T) {
 	base := errors.New(`sending "tools/call": Forbidden`)
 	got := RefusalError("maps-aura-misura", base, Refusal{Status: 403, Text: "Permission denied on the service."})
 	want := `the server refused the call (HTTP 403): "Permission denied on the service." ` +
-		`Its credential is set by an operator in Strumenti → Connettori → "maps-aura-misura" → "Modifica ambiente", ` +
+		`Its credential is set by an operator in Strumenti → Connettori → "maps-aura-misura" → "Dettagli tecnici" → "Modifica ambiente", ` +
 		`as an HTTP header or a Bearer token; Aura cannot change it. ` +
 		`(sending "tools/call": Forbidden)`
 	if got.Error() != want {

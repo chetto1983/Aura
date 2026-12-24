@@ -76,6 +76,16 @@ func (a mcpBoardAdapter) RemovableServers() map[string]bool {
 	return out
 }
 
+// LeftOut judges the stored rows, not the board's merged document: a default recipe has no row.
+func (a mcpBoardAdapter) LeftOut() map[string]bool {
+	doc, err := loadManagedMCPConfig()
+	if err != nil {
+		slog.Error("aura serve: mcp profile read failed", "err", err)
+		return nil
+	}
+	return doc.LeftOutServers()
+}
+
 func (a mcpBoardAdapter) Servers() mcp.ManagedConfig {
 	doc, err := governanceMCPBoardConfig()
 	if err != nil {

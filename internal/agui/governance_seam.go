@@ -34,6 +34,8 @@ type MCPBoardProvider interface {
 	// row to delete; the cockpit must not offer a destructive action that can only 404.
 	RemovableServers() map[string]bool
 	Probe(ctx context.Context, name string, server mcp.ManagedServer) mcp.ProbeResult
+	// LeftOut is the set of registered servers the active profile does not name.
+	LeftOut() map[string]bool
 	// Mounted reports whether this server's tools are in the live registry right now.
 	//
 	// Without it the board could only derive a startup state from enabled/trust, so every

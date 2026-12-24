@@ -153,7 +153,7 @@ func emptyRowsReply(name string, probe *mcp.ProbeResult, empty []string) string 
 	}
 	if len(empty) > 0 {
 		fmt.Fprintf(&b, "\nStored EMPTY, for the operator to fill: %s. Its tools fail until they are filled. "+
-			"Tell the operator to type them in the cockpit: Strumenti → Connettori → %q → \"Modifica ambiente\". Never ask for the values in chat.",
+			"Tell the operator to type them in the cockpit: Strumenti → Connettori → %q → \"Dettagli tecnici\" → \"Modifica ambiente\". Never ask for the values in chat.",
 			strings.Join(empty, ", "), name)
 	}
 	return b.String() + "\n"

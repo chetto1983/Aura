@@ -20,6 +20,9 @@ export function useUnsavedGuard(
   },
   /** The id of the field to go to after "stay", instead of where the person was. */
   stayOn?: string,
+  /** Given once the page is finished with (saved, added, discarded): what leaves it. It is not
+   * called when the question was open, which already takes the person where they asked to go. */
+  finished?: () => void,
 ): ReactNode {
   const { t } = useTranslation();
   const blocker = useBlocker(
@@ -52,9 +55,19 @@ export function useUnsavedGuard(
       : ['title', save.isError ? 'failedBody' : 'body', 'leave'];
 
   // A save that was on its way can answer while the question is open: nothing is lost any more.
+  const proceeded = useRef(false);
   useEffect(() => {
-    if (blocker.state === 'blocked' && !dirty) blocker.proceed();
+    if (blocker.state !== 'blocked' || dirty) return;
+    proceeded.current = true;
+    blocker.proceed();
   }, [blocker, dirty]);
+
+  // After the render that lets the question go, so leaving is not asked about.
+  const done = finished !== undefined;
+  useEffect(() => {
+    if (done && !proceeded.current) finished();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- leaves once, when done
+  }, [done]);
 
   // A layout effect, so that the tab is let go in the same commit as the save that answered.
   useLayoutEffect(() => {

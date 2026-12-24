@@ -144,14 +144,17 @@ describe('SettingsWorkspace', () => {
       expect(scroller()?.scrollTop).toBe(300);
     });
 
-    it('brings into view the row of Notifications it goes back to', async () => {
+    it('puts Notifications back where it was left, on the row it goes back to', async () => {
       const { router } = draw(MEMBER);
       await press('Notifications');
+      const section = () => screen.getByRole('region', { name: 'Notifications' });
+      section().scrollTop = 200;
       await press('Reminders and results');
       const focused = vi.spyOn(HTMLElement.prototype, 'focus');
       await back(router);
       expect(row('Reminders and results')).toHaveFocus();
-      expect(focused.mock.lastCall).toEqual([{ preventScroll: false }]);
+      expect(section().scrollTop).toBe(200);
+      expect(focused.mock.lastCall).toEqual([{ preventScroll: true }]);
       // The list is put back where it was, and the focus moves nothing there.
       await back(router);
       expect(row('Notifications')).toHaveFocus();

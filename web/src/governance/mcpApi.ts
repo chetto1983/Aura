@@ -225,7 +225,7 @@ export async function whatsappConnectLogout(): Promise<void> {
 }
 
 /** isWhatsAppServer detects the WhatsApp MCP server by recipe/source (preferred) with a
- * name/source-substring fallback, so the detail pane knows when to render the connect section.
+ * name/source-substring fallback, so a connector page knows when its account is a paired phone.
  * Pure; lives here (not the component file) so WhatsAppConnect.tsx exports only components. */
 export function isWhatsAppServer(server: {
   readonly name: string;

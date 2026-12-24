@@ -24,6 +24,7 @@ type scriptedMCPBoard struct {
 	// learned to ask the registry assumes.
 	mounted   map[string]bool
 	removable map[string]bool
+	leftOut   map[string]bool
 	doc       mcp.ManagedConfig
 	probe     func(ctx context.Context, name string, server mcp.ManagedServer) mcp.ProbeResult
 	probed    []string
@@ -52,6 +53,8 @@ func (b *scriptedMCPBoard) DeclaredTitle(name string) string { return b.titles[n
 func (b *scriptedMCPBoard) Servers() mcp.ManagedConfig { return b.doc }
 
 func (b *scriptedMCPBoard) RemovableServers() map[string]bool { return b.removable }
+
+func (b *scriptedMCPBoard) LeftOut() map[string]bool { return b.leftOut }
 
 func (b *scriptedMCPBoard) Mounted(name string) bool { return b.mounted[name] }
 

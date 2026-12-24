@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
 import type { McpWriteResponse } from '../mcpApi';
+import { InDataRouter } from '../../test/dataRouter';
 
 // McpInstallPanel test (MCPW-01). It mocks installMcpServer so it can assert:
 //  - the live PREVIEW shows the CLI-equivalent + the `Will write to:` destination,
@@ -29,7 +30,9 @@ function renderPanel(
   qc = client(),
 ) {
   const Wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    <QueryClientProvider client={qc}>
+      <InDataRouter>{children}</InDataRouter>
+    </QueryClientProvider>
   );
   return render(
     <McpInstallPanel
@@ -54,13 +57,13 @@ describe('McpInstallPanel (MCPW-01)', () => {
   // connector was unaddable from the cockpit however well the authorization flow worked.
   it('installs a remote HTTP server by URL', async () => {
     renderPanel({});
-    fireEvent.click(screen.getByRole('button', { name: 'Remote (HTTP)', pressed: false }));
-    fireEvent.change(screen.getByLabelText('Server name'), { target: { value: 'slack' } });
-    fireEvent.change(screen.getByLabelText('Server URL'), {
+    fireEvent.click(screen.getByRole('radio', { name: 'A web address', checked: false }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'slack' } });
+    fireEvent.change(screen.getByLabelText('Address'), {
       target: { value: 'https://mcp.slack.com/mcp' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Install server' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => {
       expect(installMcpServer).toHaveBeenCalledTimes(1);
     });
@@ -80,20 +83,23 @@ describe('McpInstallPanel (MCPW-01)', () => {
   // A refused install must say WHY. The panel used to render the board's generic
   // "could not load this card" for every failure, which hid the server's own sentence and
   // made a wrong-payload bug look like a runtime outage.
-  it('surfaces the server reason when the install is refused', async () => {
+  it('keeps the server reason in the technical details when the install is refused', async () => {
     const { HttpError } = await import('../../api/json');
     installMcpServer.mockRejectedValue(
       new HttpError(502, 'mcp classify: unknown type "streamable-http"'),
     );
     renderPanel({});
-    fireEvent.click(screen.getByRole('button', { name: 'Remote (HTTP)', pressed: false }));
-    fireEvent.change(screen.getByLabelText('Server name'), { target: { value: 'slack' } });
-    fireEvent.change(screen.getByLabelText('Server URL'), {
+    fireEvent.click(screen.getByRole('radio', { name: 'A web address', checked: false }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'slack' } });
+    fireEvent.change(screen.getByLabelText('Address'), {
       target: { value: 'https://mcp.slack.com/mcp' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Install server' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
-    expect(await screen.findByText(/mcp classify: unknown type/)).toBeTruthy();
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'The connector was not added. The reason is in Technical details.',
+    );
+    expect(screen.getByText(/mcp classify: unknown type/).closest('details')).not.toBeNull();
   });
 
   // A 409 means the name was taken since the panel opened (another session, or the CLI), so
@@ -102,14 +108,14 @@ describe('McpInstallPanel (MCPW-01)', () => {
     const { HttpError } = await import('../../api/json');
     installMcpServer.mockRejectedValue(new HttpError(409, ''));
     renderPanel({});
-    fireEvent.click(screen.getByRole('button', { name: 'Remote (HTTP)', pressed: false }));
-    fireEvent.change(screen.getByLabelText('Server name'), { target: { value: 'slack' } });
-    fireEvent.change(screen.getByLabelText('Server URL'), {
+    fireEvent.click(screen.getByRole('radio', { name: 'A web address', checked: false }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'slack' } });
+    fireEvent.change(screen.getByLabelText('Address'), {
       target: { value: 'https://mcp.slack.com/mcp' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Install server' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
-    expect(await screen.findByText(/A server named "slack" already exists/)).toBeTruthy();
+    expect(await screen.findByText(/A connector called "slack" already exists/)).toBeTruthy();
   });
 
   // A failed install can still have saved its row: a proxy that stopped waiting on a slow
@@ -120,12 +126,12 @@ describe('McpInstallPanel (MCPW-01)', () => {
     const qc = client();
     const invalidate = vi.spyOn(qc, 'invalidateQueries');
     renderPanel({}, qc);
-    fireEvent.click(screen.getByRole('button', { name: 'Remote (HTTP)', pressed: false }));
-    fireEvent.change(screen.getByLabelText('Server name'), { target: { value: 'slack' } });
-    fireEvent.change(screen.getByLabelText('Server URL'), {
+    fireEvent.click(screen.getByRole('radio', { name: 'A web address', checked: false }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'slack' } });
+    fireEvent.change(screen.getByLabelText('Address'), {
       target: { value: 'https://mcp.slack.com/mcp' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Install server' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     await waitFor(() => {
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ['governance', 'mcp'] });
@@ -136,34 +142,48 @@ describe('McpInstallPanel (MCPW-01)', () => {
   // anyone on the path, so Install stays disabled rather than saving a server that leaks.
   it('refuses a plaintext remote URL and fires no request', () => {
     renderPanel({});
-    fireEvent.click(screen.getByRole('button', { name: 'Remote (HTTP)', pressed: false }));
-    fireEvent.change(screen.getByLabelText('Server name'), { target: { value: 'slack' } });
-    fireEvent.change(screen.getByLabelText('Server URL'), {
+    fireEvent.click(screen.getByRole('radio', { name: 'A web address', checked: false }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'slack' } });
+    fireEvent.change(screen.getByLabelText('Address'), {
       target: { value: 'http://mcp.slack.com/mcp' },
     });
 
-    expect(screen.getByRole('button', { name: 'Install server' }).hasAttribute('disabled')).toBe(
-      true,
-    );
+    expect(screen.getByRole('button', { name: 'Add' }).hasAttribute('disabled')).toBe(true);
     expect(installMcpServer).not.toHaveBeenCalled();
   });
+
+  it.each(['A program', 'A web address'])(
+    'shows no technician’s word outside its details (%s)',
+    (kind) => {
+      const { container } = renderPanel({});
+      fireEvent.click(screen.getByRole('radio', { name: kind }));
+      container.querySelector('details')?.remove();
+      const shown = [
+        container.textContent,
+        ...[...container.querySelectorAll('input')].map((input) => input.placeholder),
+      ].join(' ');
+      for (const word of [/\bmcp\b/i, /\bserver\b/i, /\bprobe\b/i, /\btoken\b/i]) {
+        expect(shown).not.toMatch(word);
+      }
+    },
+  );
 
   it('starts with custom stdio, omits recipes, and shows the live preview', () => {
     renderPanel({});
     expect(screen.queryByRole('button', { name: 'Recipe' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Custom (stdio)', pressed: true })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Remote (HTTP)', pressed: false })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'A program', checked: true })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'A web address', checked: false })).toBeTruthy();
     expect(screen.getByLabelText('Command')).toBeTruthy();
-    expect(screen.getByText('CLI equivalent')).toBeTruthy();
+    expect(screen.getByText('Equivalent command')).toBeTruthy();
     expect(screen.getByText('aura mcp add <name>')).toBeTruthy();
-    expect(screen.getByText('Will write to:')).toBeTruthy();
+    expect(screen.getByText('Will be written to')).toBeTruthy();
     // The registry is a Postgres table now (migration 0101), not a file in a container.
     expect(screen.getByText('postgres: aura.mcp_server')).toBeTruthy();
   });
 
   it('updates the CLI-equivalent live when typing a custom command', () => {
     renderPanel({});
-    fireEvent.change(screen.getByLabelText('Server name'), { target: { value: 'mytool' } });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'mytool' } });
     fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'mytool-bin' } });
     expect(screen.getByText('aura mcp add mytool -- mytool-bin')).toBeTruthy();
   });
@@ -173,7 +193,7 @@ describe('McpInstallPanel (MCPW-01)', () => {
   // CLI would not run. Blank rows stay out; the panel does not send them either.
   it('carries the arguments into the CLI-equivalent, trimmed, blanks dropped', () => {
     renderPanel({});
-    fireEvent.change(screen.getByLabelText('Server name'), { target: { value: 'calc' } });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'calc' } });
     fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'uvx' } });
     fireEvent.change(screen.getByLabelText('Argument 1'), { target: { value: '  --from ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add argument' }));
@@ -193,19 +213,19 @@ describe('McpInstallPanel (MCPW-01)', () => {
   // when it is not called like its package — the only way to install a git-hosted server.
   it('explains the resolver forms next to the command field', () => {
     renderPanel({});
-    const hint = screen.getByText(/uvx --from <spec> <executable>/);
+    const hint = screen.getByText(/uvx --from <package> <program>/);
     // And the field points at it, so a screen reader announces the two together.
     expect(screen.getByLabelText('Command').getAttribute('aria-describedby')).toBe(hint.id);
   });
 
   it('disables Install + shows an aria-invalid error on a duplicate name, no request fires', () => {
     renderPanel({ existingNames: ['calendar'] });
-    fireEvent.change(screen.getByLabelText('Server name'), { target: { value: 'calendar' } });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'calendar' } });
     fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'uvx' } });
-    const install = screen.getByRole('button', { name: 'Install server' });
+    const install = screen.getByRole('button', { name: 'Add' });
     expect(install.hasAttribute('disabled')).toBe(true);
 
-    const nameField = screen.getByLabelText('Server name');
+    const nameField = screen.getByLabelText('Name');
     expect(nameField.getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByRole('alert').textContent).toContain('already exists');
 
@@ -213,10 +233,10 @@ describe('McpInstallPanel (MCPW-01)', () => {
     expect(installMcpServer).not.toHaveBeenCalled();
   });
 
-  it('Discard install calls onClose without a request', () => {
+  it('Cancel calls onClose without a request', () => {
     const onClose = vi.fn();
     renderPanel({ onClose });
-    fireEvent.click(screen.getByRole('button', { name: 'Discard install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(installMcpServer).not.toHaveBeenCalled();
   });
@@ -224,10 +244,10 @@ describe('McpInstallPanel (MCPW-01)', () => {
   it('fires a custom stdio install request with the command + trimmed args', async () => {
     const onClose = vi.fn();
     renderPanel({ onClose });
-    fireEvent.change(screen.getByLabelText('Server name'), { target: { value: 'mytool' } });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'mytool' } });
     fireEvent.change(screen.getByLabelText('Command'), { target: { value: '  mytool-bin  ' } });
     fireEvent.change(screen.getByLabelText('Argument 1'), { target: { value: '  --flag  ' } });
-    const install = screen.getByRole('button', { name: 'Install server' });
+    const install = screen.getByRole('button', { name: 'Add' });
     expect(install.hasAttribute('disabled')).toBe(false);
     fireEvent.click(install);
     await waitFor(() => {
@@ -245,15 +265,15 @@ describe('McpInstallPanel (MCPW-01)', () => {
 
   it('declares a box server with its first-start timeout, previewed as the CLI flags', async () => {
     renderPanel({});
-    fireEvent.change(screen.getByLabelText('Server name'), { target: { value: 'fetch' } });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'fetch' } });
     fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'uvx' } });
     fireEvent.change(screen.getByLabelText('Argument 1'), {
       target: { value: 'mcp-server-fetch==2026.8.18' },
     });
-    expect(screen.queryByLabelText('First-start timeout (seconds)')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: "Each identity's box", pressed: false }));
-    const timeout = screen.getByLabelText('First-start timeout (seconds)');
-    const install = screen.getByRole('button', { name: 'Install server' });
+    expect(screen.queryByLabelText('Wait at the first start (seconds)')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: "In each person's space", checked: false }));
+    const timeout = screen.getByLabelText('Wait at the first start (seconds)');
+    const install = screen.getByRole('button', { name: 'Add' });
 
     fireEvent.change(timeout, { target: { value: '601' } });
     expect(timeout.getAttribute('aria-invalid')).toBe('true');
@@ -296,17 +316,15 @@ describe('McpInstallPanel (MCPW-01)', () => {
       }),
     );
     renderPanel({ existingNames: ['memory'], onClose });
-    fireEvent.change(screen.getByLabelText('Server name'), { target: { value: 'mytool' } });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'mytool' } });
     fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'mytool-bin' } });
-    const install = screen.getByRole('button', { name: 'Install server' });
+    const install = screen.getByRole('button', { name: 'Add' });
     fireEvent.click(install);
     await waitFor(() => {
       expect(install.getAttribute('aria-busy')).toBe('true');
     });
     expect(screen.getByTestId('spinner')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Discard install' }).hasAttribute('disabled')).toBe(
-      true,
-    );
+    expect(screen.getByRole('button', { name: 'Cancel' }).hasAttribute('disabled')).toBe(true);
     resolve({ name: 'mytool', envKeys: [] });
     await waitFor(() => {
       expect(onClose).toHaveBeenCalledTimes(1);
@@ -319,11 +337,11 @@ describe('McpInstallPanel (MCPW-01)', () => {
   it('shows the destructive error alert when the install request fails', async () => {
     installMcpServer.mockRejectedValueOnce(new Error('boom'));
     renderPanel({ existingNames: ['memory'] });
-    fireEvent.change(screen.getByLabelText('Server name'), { target: { value: 'mytool' } });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'mytool' } });
     fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'mytool-bin' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Install server' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => {
-      expect(screen.getByText(/The install was refused/)).toBeTruthy();
+      expect(screen.getByText('The connector was not added.')).toBeTruthy();
     });
     // The failed request still fired exactly once (no retry).
     expect(installMcpServer).toHaveBeenCalledTimes(1);

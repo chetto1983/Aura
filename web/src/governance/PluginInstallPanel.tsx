@@ -26,7 +26,7 @@ import { Label } from '@/components/ui/label';
 export interface PluginInstallPanelProps {
   /** The installed plugin names: a review of one of them cannot be installed again. */
   readonly installedNames: readonly string[];
-  /** Opens a connector on the MCP board, where its authorization lives. */
+  /** Opens a connector's page, where its account lives. */
   readonly onOpenServer: (name: string) => void;
 }
 

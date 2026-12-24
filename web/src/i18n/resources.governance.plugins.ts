@@ -78,7 +78,7 @@ export const pluginsEn = {
       failed: 'failed',
       attention: 'needs attention',
     },
-    openServer: 'Open on the MCP board',
+    openServer: 'Open the connector',
     stopped: 'The install stopped part way: {{reason}}',
   },
 };
@@ -157,7 +157,7 @@ export const pluginsIt = {
       failed: 'fallito',
       attention: 'richiede attenzione',
     },
-    openServer: 'Apri nel board MCP',
+    openServer: 'Apri il connettore',
     stopped: "L'installazione si è fermata a metà: {{reason}}",
   },
 };

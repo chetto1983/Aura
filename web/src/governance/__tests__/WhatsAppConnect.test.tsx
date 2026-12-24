@@ -6,7 +6,7 @@ import '../../i18n/i18n';
 import type { WhatsAppConnectStatus } from '../mcpApi';
 
 // WhatsAppConnect test — the cockpit "Link device" section. It mocks the connect API to drive
-// each status state: connected (JID + Unlink → logout → invalidate), waiting_qr (the QR <img>
+// each status state: connected (number + Unlink → logout → invalidate), waiting_qr (the QR <img>
 // + scan instructions), and the status-query error (the graceful bridge-offline note). It also
 // covers the isWhatsAppServer recipe/source/name heuristic.
 
@@ -94,12 +94,13 @@ describe('WhatsAppConnect', () => {
     });
   });
 
-  it('shows Connected + the JID + an Unlink button when paired', async () => {
+  it('shows Connected + the number + an Unlink button when paired', async () => {
     whatsappConnectStatus.mockResolvedValue(CONNECTED);
     renderConnect();
 
     expect(await screen.findByText('Connected')).toBeTruthy();
-    expect(screen.getByText('393331234567@s.whatsapp.net')).toBeTruthy();
+    expect(screen.getByText('+393331234567')).toBeTruthy();
+    expect(screen.queryByText(/whatsapp\.net/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Unlink' })).toBeTruthy();
     // The QR image must NOT render in the connected state.
     expect(screen.queryByRole('img')).toBeNull();
@@ -147,11 +148,11 @@ describe('WhatsAppConnect', () => {
     });
   });
 
-  it('shows the bridge-offline note when the status query errors', async () => {
+  it('says in plain words that WhatsApp does not answer when the status query errors', async () => {
     whatsappConnectStatus.mockRejectedValue(new Error('HTTP 503'));
     renderConnect();
 
-    expect(await screen.findByText(/WhatsApp bridge offline/i)).toBeTruthy();
+    expect(await screen.findByText(/WhatsApp is not answering/i)).toBeTruthy();
     expect(screen.queryByRole('img')).toBeNull();
   });
   it('offers a new code while waiting, because the one on screen is probably dead', async () => {

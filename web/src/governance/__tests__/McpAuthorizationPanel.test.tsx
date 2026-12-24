@@ -24,6 +24,8 @@ const { McpAuthorizationPanel } = await import('../McpAuthorizationPanel');
 const PROBE_KEY = ['governance', 'mcp', 'probe', 'linear'];
 const STALE_PROBE = { name: 'linear', ok: false, tool_count: 0, detail: 'dial failed' };
 
+const onProblem = vi.fn();
+
 function renderPanel() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -32,7 +34,9 @@ function renderPanel() {
   function Providers({ children }: { children: ReactNode }) {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   }
-  render(<McpAuthorizationPanel serverName="linear" />, { wrapper: Providers });
+  render(<McpAuthorizationPanel serverName="linear" onProblem={onProblem} />, {
+    wrapper: Providers,
+  });
   return client;
 }
 
@@ -115,7 +119,8 @@ describe('McpAuthorizationPanel', () => {
     renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: 'Connect' }));
     expect(await screen.findByLabelText('Return address')).not.toBeNull();
-    expect(screen.getByText(pending.reason)).not.toBeNull();
+    expect(screen.queryByText(pending.reason)).toBeNull();
+    expect(onProblem).toHaveBeenLastCalledWith(pending.reason);
   });
 
   it('ends the waiting state when closing the desktop removes the flow', async () => {
@@ -180,6 +185,9 @@ describe('McpAuthorizationPanel', () => {
         });
         if (refused) {
           expect((await screen.findByRole('alert')).textContent).toContain(
+            'The connection did not work.',
+          );
+          expect(onProblem).toHaveBeenLastCalledWith(
             'This address does not match the pending sign-in.',
           );
           expect(probeInvalidated(client)).toBe(false);
@@ -200,7 +208,7 @@ describe('McpAuthorizationPanel', () => {
       expired: true,
     });
     renderPanel();
-    expect(await screen.findByText('Access expired: authorize again')).toBeTruthy();
+    expect(await screen.findByText('Access has expired: connect it again.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Connect' })).toBeTruthy();
   });
 

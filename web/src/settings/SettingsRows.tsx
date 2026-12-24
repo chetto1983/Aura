@@ -421,17 +421,20 @@ export function DetailsRow({
   label,
   hint,
   value,
+  detailsRef,
   children,
 }: {
   readonly label: string;
   readonly hint?: string | undefined;
   /** How things stand inside, said without opening. */
   readonly value?: ReactNode;
+  /** For who opens it from elsewhere on the page. */
+  readonly detailsRef?: Ref<HTMLDetailsElement> | undefined;
   readonly children: ReactNode;
 }) {
   const id = useId();
   return (
-    <details className="group/details">
+    <details ref={detailsRef} className="group/details">
       <Item asChild className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
         <summary>
           <RowText id={id} label={label} hint={hint} />
@@ -451,16 +454,18 @@ export function DetailsRow({
 export function TechnicalDetailsCard({
   hint,
   value,
+  detailsRef,
   children,
 }: {
   readonly hint?: string;
   readonly value?: ReactNode;
+  readonly detailsRef?: Ref<HTMLDetailsElement>;
   readonly children: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
     <SettingsCard>
-      <DetailsRow label={t('settings.technical')} hint={hint} value={value}>
+      <DetailsRow label={t('settings.technical')} hint={hint} value={value} detailsRef={detailsRef}>
         {children}
       </DetailsRow>
     </SettingsCard>

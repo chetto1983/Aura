@@ -14,11 +14,13 @@ import { Input } from '@/components/ui/input';
 // The connectors: those in use and those to add, each a row with its drawing, name and state.
 
 interface ConnectorsPageProps {
+  /** The connector whose page was just left is no longer there. */
+  readonly gone?: boolean;
   /** Opens a connector's page by its registered name, or the page that adds one. */
   readonly onOpen: (item: string) => void;
 }
 
-export function ConnectorsPage({ onOpen }: ConnectorsPageProps) {
+export function ConnectorsPage({ gone = false, onOpen }: ConnectorsPageProps) {
   const { t, i18n } = useTranslation();
   const [query, setQuery] = useState('');
   const connectors = useConnectors();
@@ -45,61 +47,67 @@ export function ConnectorsPage({ onOpen }: ConnectorsPageProps) {
   ].filter((section) => section.rows.length > 0);
 
   return (
-    <div className="h-full min-h-0 overflow-y-auto scrollbar-gutter-stable">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 pt-3 pb-12 md:px-8 md:pt-7">
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            type="search"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-            }}
-            placeholder={t('governance.mcp.search')}
-            aria-label={t('governance.mcp.search')}
-            className="min-w-0 flex-[1_1_12rem] text-base"
-          />
-          <Button
-            id={rowId('governance', `mcp/${ADD_CONNECTOR}`)}
-            type="button"
-            className="min-h-[44px]"
-            onClick={() => {
-              onOpen(ADD_CONNECTOR);
-            }}
-          >
-            <Plus data-icon="inline-start" aria-hidden="true" focusable="false" />
-            {t('governance.mcp.add')}
-          </Button>
-        </div>
-
-        <BoardStateView
-          status={status}
-          emptyHeading={t('governance.mcp.emptyHeading')}
-          emptyBody={t('governance.mcp.emptyBody')}
-          onRetry={() => {
-            void connectors.refetch();
+    <>
+      {gone ? (
+        <p role="status" className="px-3 text-base text-text">
+          {t('governance.mcp.gone')}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          type="search"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+          }}
+          placeholder={t('governance.mcp.search')}
+          aria-label={t('governance.mcp.search')}
+          className="min-w-0 flex-[1_1_12rem] text-base"
+        />
+        <Button
+          id={rowId('governance', `mcp/${ADD_CONNECTOR}`)}
+          type="button"
+          className="min-h-[44px]"
+          onClick={() => {
+            onOpen(ADD_CONNECTOR);
           }}
         >
-          {sections.length === 0 ? (
-            <p role="status" className="px-3 text-base text-text-muted">
-              {t('governance.mcp.nothingFound')}
-            </p>
-          ) : (
-            sections.map((section) => (
-              <SettingsCard key={section.title} title={section.title}>
-                {section.rows.map(({ row }) => (
-                  <ConnectorRow key={row.name} row={row} onOpen={onOpen} />
-                ))}
-              </SettingsCard>
-            ))
-          )}
-        </BoardStateView>
+          <Plus data-icon="inline-start" aria-hidden="true" focusable="false" />
+          {t('governance.mcp.add')}
+        </Button>
       </div>
-    </div>
+
+      <BoardStateView
+        status={status}
+        emptyHeading={t('governance.mcp.emptyHeading')}
+        emptyBody={t('governance.mcp.emptyBody')}
+        onRetry={() => {
+          void connectors.refetch();
+        }}
+      >
+        {sections.length === 0 ? (
+          <p role="status" className="px-3 text-base text-text-muted">
+            {t('governance.mcp.nothingFound')}
+          </p>
+        ) : (
+          sections.map((section) => (
+            <SettingsCard key={section.title} title={section.title}>
+              {section.rows.map(({ row }) => (
+                <ConnectorRow key={row.name} row={row} onOpen={onOpen} />
+              ))}
+            </SettingsCard>
+          ))
+        )}
+      </BoardStateView>
+    </>
   );
 }
 
 // Each row looks on its own, so one that hangs or fails holds back no other.
-function ConnectorRow({ row, onOpen }: ConnectorsPageProps & { readonly row: McpServerRow }) {
+function ConnectorRow({
+  row,
+  onOpen,
+}: Pick<ConnectorsPageProps, 'onOpen'> & { readonly row: McpServerRow }) {
   const { t, i18n } = useTranslation();
   const probe = useConnectorProbe(row.name);
   const view = connectorView(row, i18n.language);

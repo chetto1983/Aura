@@ -32,7 +32,7 @@ describe('i18n bundle parity (en ↔ it)', () => {
     const required = [
       'governance.mcp.install.submit',
       'governance.mcp.env.softWarning.heading',
-      'governance.mcp.lifecycle.removeConfirm',
+      'governance.mcp.remove.action',
       'governance.skills.install.riskBanner',
       'governance.skills.install.submit',
       'governance.skills.collidingRestore',

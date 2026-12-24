@@ -109,3 +109,22 @@ func TestGovernanceMCPBoardDoesNotOfferRemoveForADefaultOnOverride(t *testing.T)
 		t.Fatal("disabled default-on whatsapp reported as removable; deleting its override would re-enable it")
 	}
 }
+
+// A stored row outside the active profile is not run; a default recipe with no row is.
+func TestGovernanceMCPBoardLeavesOutOnlyStoredRows(t *testing.T) {
+	t.Setenv("AURA_IN_CONTAINER", "1")
+	withMemoryMCPRegistry(t)
+	seedMCPRegistry(t, mcp.ManagedConfig{
+		ActiveProfile: "work",
+		Profiles:      map[string]mcp.ManagedProfile{"work": {}},
+		MCPServers: map[string]mcp.ManagedServer{
+			"slack": {Source: "custom", Type: mcp.ServerTypeStreamableHTTP, URL: "https://mcp.slack.com/mcp"},
+		},
+	})
+
+	providers := buildGovernanceProviders(&config.Config{}, nil, nil, nil, nil)
+	left := providers.MCP.LeftOut()
+	if !left["slack"] || left["memory"] || left["mail"] {
+		t.Fatalf("LeftOut = %v, want the stored slack row alone", left)
+	}
+}

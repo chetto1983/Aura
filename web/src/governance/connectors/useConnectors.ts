@@ -1,6 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { fetchMcpServers, probeMcpServer } from '../mcpApi';
+import { fetchMcpAuthorization } from '../mcpAuthApi';
 import { connectorView } from './connectorView';
 
 /** The page that adds a connector, as an item of the connectors' page. */
@@ -8,24 +10,54 @@ export const ADD_CONNECTOR = '+';
 
 // The keys every write of a connector invalidates, by their ['governance', 'mcp'] root.
 
-export function useConnectors(enabled = true) {
+// A connector's own page reads again on the way back to the tab: a consent is given, and a
+// connector removed, in other tabs too.
+const AGAIN = { refetchOnWindowFocus: 'always' } as const;
+
+export function useConnectors(enabled = true, own = false) {
   return useQuery({
     queryKey: ['governance', 'mcp', 'list'],
     queryFn: fetchMcpServers,
     retry: false,
     enabled,
+    ...(own ? { ...AGAIN, refetchOnMount: 'always' as const } : {}),
   });
 }
 
 /** One look at one connector, which starts no box. Nothing polls it. */
-export function useConnectorProbe(name: string, enabled = true) {
+export function useConnectorProbe(name: string, own = false) {
   return useQuery({
     queryKey: ['governance', 'mcp', 'probe', name],
     queryFn: () => probeMcpServer(name),
     retry: false,
     staleTime: 30_000,
-    enabled,
+    ...(own ? { ...AGAIN, refetchOnMount: 'always' as const } : {}),
   });
+}
+
+/** What is known of the person's account on a connector. */
+export function useConnectorAccount(name: string, enabled = true) {
+  return useQuery({
+    queryKey: ['mcp-authorization', name],
+    queryFn: () => fetchMcpAuthorization(name),
+    enabled,
+    ...AGAIN,
+  });
+}
+
+/** A look at the connector again, each time what was last read of its account changes: the state
+ * would otherwise stay as it was before the consent, or the phone, came or went. */
+export function useLookAgainOn(name: string | undefined, account: string | undefined) {
+  const queryClient = useQueryClient();
+  const seen = useRef(account);
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = account;
+    if (before === undefined || account === undefined || before === account) return;
+    void queryClient.invalidateQueries({
+      queryKey: ['governance', 'mcp', 'probe', ...(name === undefined ? [] : [name])],
+    });
+  }, [account, name, queryClient]);
 }
 
 /** What the bar calls the page of one thing: the connector's name from the list, its registered

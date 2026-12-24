@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../i18n/i18n';
 import { HttpError } from '../../api/json';
 import type { McpEnvChip, McpWriteResponse } from '../mcpApi';
+import { InDataRouter } from '../../test/dataRouter';
 
 // McpEnvEditForm test (MCPW-02 / T-29-04-01). It mocks setMcpServerEnv so it can assert:
 //  - the FOUR env states render distinctly (required / optional / missing / placeholder),
@@ -37,7 +38,9 @@ function renderForm(props: {
 }) {
   const qc = client();
   const Wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    <QueryClientProvider client={qc}>
+      <InDataRouter>{children}</InDataRouter>
+    </QueryClientProvider>
   );
   return render(
     <McpEnvEditForm
