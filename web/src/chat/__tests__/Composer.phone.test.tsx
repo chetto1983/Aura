@@ -14,6 +14,7 @@ import { switchableMatchMedia } from '../../test/mediaQuery';
 import { PHONE_QUERY } from '../../shell/breakpoints';
 import { Composer } from '../Composer';
 import type { ComposerSkillRow } from '../composer/api';
+import { SidePanelContext, type SidePanelSlot } from '../../shell/sidePanelContext';
 
 // The composer's one row on a phone, over the real assistant-ui runtime: the file picker, the
 // draft and the dictation session are the library's, and a double of them would hide how they
@@ -73,13 +74,22 @@ interface HarnessProps {
   readonly steer?: (text: string) => void;
   readonly effort?: string;
   readonly onEffort?: (effort: string) => void;
+  /** What the shell says lies under the composer's sheet. */
+  readonly coverKey?: string;
 }
 
 const held: { runtime?: AssistantRuntime } = {};
 const sent: string[] = [];
 const cancelled = vi.fn();
 
-function Harness({ running = false, locked = false, steer, effort, onEffort }: HarnessProps) {
+function Harness({
+  running = false,
+  locked = false,
+  steer,
+  effort,
+  onEffort,
+  coverKey = 'c1',
+}: HarnessProps) {
   const runtime = useExternalStoreRuntime<ThreadMessageLike>({
     messages: [],
     isRunning: running,
@@ -99,15 +109,17 @@ function Harness({ running = false, locked = false, steer, effort, onEffort }: H
   });
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <Composer
-        approvalLocked={locked}
-        steerAvailable
-        {...(steer === undefined ? {} : { onSteerSubmit: steer })}
-        skills={SKILLS}
-        effort={effort ?? 'auto'}
-        effortLevels={['auto', 'off', 'high']}
-        onEffortChange={onEffort ?? (() => undefined)}
-      />
+      <SidePanelContext.Provider value={{ coverKey } as SidePanelSlot}>
+        <Composer
+          approvalLocked={locked}
+          steerAvailable
+          {...(steer === undefined ? {} : { onSteerSubmit: steer })}
+          skills={SKILLS}
+          effort={effort ?? 'auto'}
+          effortLevels={['auto', 'off', 'high']}
+          onEffortChange={onEffort ?? (() => undefined)}
+        />
+      </SidePanelContext.Provider>
     </AssistantRuntimeProvider>
   );
 }
@@ -276,6 +288,35 @@ describe('Composer on a phone: the "+" sheet', () => {
     });
   });
 
+  it('takes the file of a picker the window widened under', async () => {
+    render(<Harness />);
+    fireEvent.click(within(openSheet()).getByRole('button', { name: 'Add files' }));
+    const picker = document.querySelector<HTMLInputElement>('body > input[type="file"]');
+    if (picker === null) throw new Error('no file picker was opened');
+
+    act(() => {
+      media.set(false);
+    });
+    Object.defineProperty(picker, 'files', { value: [new File(['x'], 'turned.jpg')] });
+    await act(async () => {
+      fireEvent.change(picker);
+      await Promise.resolve();
+    });
+
+    expect(await screen.findByText('turned.jpg')).toBeDefined();
+  });
+
+  it('closes when the shell puts something else there, and stays closed', () => {
+    const { rerender } = render(<Harness />);
+    openSheet();
+
+    rerender(<Harness coverKey="c2" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    rerender(<Harness />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it.each([
     ['', '/pdf '],
     ['the tables', '/pdf the tables'],
@@ -306,6 +347,13 @@ describe('Composer on a phone: the "+" sheet', () => {
 });
 
 describe('Composer across 48rem', () => {
+  it('adds no hidden button on a window that was never a phone', () => {
+    media.set(false);
+    const { container } = render(<Harness />);
+
+    expect(container.querySelector('button[hidden]')).toBeNull();
+  });
+
   it('keeps the field itself, with its draft, its attachments and the focus', async () => {
     render(<Harness />);
     const input = field();

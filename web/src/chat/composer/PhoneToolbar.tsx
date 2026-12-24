@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ComposerPrimitive, useAui, useAuiState } from '@assistant-ui/react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useAui, useAuiState } from '@assistant-ui/react';
 import { Paperclip, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from '../../shell/Drawer';
+import { useSidePanelSlot } from '../../shell/sidePanelContext';
 import type { ComposerSkillRow } from './api';
 import { withSkill } from './skillTrigger';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,8 @@ const ROW = 'min-h-12 w-full justify-start gap-3 px-3 text-[0.95rem] font-medium
 const HEADING = 'flex items-center justify-between gap-3 px-3 py-2 text-[0.8rem] text-text-muted';
 
 interface PhoneToolbarStartProps {
+  /** The composer's hidden button that opens the file picker. */
+  readonly pickerRef: RefObject<HTMLButtonElement | null>;
   readonly locked: boolean;
   readonly skills: readonly ComposerSkillRow[];
   readonly effort: string;
@@ -24,6 +27,7 @@ interface PhoneToolbarStartProps {
 
 /** "+" and its sheet: attachments, effort and skills. */
 export function PhoneToolbarStart({
+  pickerRef,
   locked,
   skills,
   effort,
@@ -33,10 +37,13 @@ export function PhoneToolbarStart({
 }: PhoneToolbarStartProps) {
   const { t } = useTranslation();
   const aui = useAui();
-  const [open, setOpen] = useState(false);
-  // The sheet is outside the fieldset the lock disables, so a card that arrives closes it.
-  if (open && locked) setOpen(false);
-  const attachRef = useRef<HTMLButtonElement>(null);
+  const coverKey = useSidePanelSlot()?.coverKey ?? '';
+  // The sheet ends with what it was opened over: the panel can open by itself, and a tapped
+  // notification can change the conversation.
+  const [openOver, setOpenOver] = useState<string | null>(null);
+  // It is outside the fieldset the lock disables, so a card that arrives closes it too.
+  if (openOver !== null && (openOver !== coverKey || locked)) setOpenOver(null);
+  const open = openOver !== null;
   const skillChosen = useRef(false);
   const effortId = useId();
   const skillsId = useId();
@@ -51,7 +58,7 @@ export function PhoneToolbarStart({
   const chooseSkill = (name: string) => {
     aui.composer.setText(withSkill(aui.composer.getState().text, name, skills));
     skillChosen.current = true;
-    setOpen(false);
+    setOpenOver(null);
   };
 
   return (
@@ -64,24 +71,18 @@ export function PhoneToolbarStart({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => {
-          setOpen(true);
+          setOpenOver(coverKey);
         }}
         className="rounded-full text-text-muted hover:text-text"
       >
         <Plus data-icon aria-hidden="true" className="size-5" />
       </Button>
-      {/* Mounted while the sheet is closed: the library drops the files of a picker whose
-          button has unmounted. */}
-      <ComposerPrimitive.AddAttachment
-        multiple
-        render={<button ref={attachRef} type="button" hidden />}
-      />
       <Drawer
         open={open}
         side="bottom"
         title={t('phone.composer.more')}
         onClose={() => {
-          setOpen(false);
+          setOpenOver(null);
         }}
       >
         <div className="flex flex-col gap-1 p-2">
@@ -89,8 +90,8 @@ export function PhoneToolbarStart({
             type="button"
             variant="ghost"
             onClick={() => {
-              setOpen(false);
-              attachRef.current?.click();
+              setOpenOver(null);
+              pickerRef.current?.click();
             }}
             className={ROW}
           >

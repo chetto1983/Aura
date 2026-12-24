@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
 /** The bottom sheet the bar or the drawer opened; one at a time. */
 export type ShellSheet = 'conversation' | 'more' | null;
@@ -20,10 +20,8 @@ export function useShellSheet(
     const sheet = held.page === page && !blocked ? held.sheet : null;
     setHeld({ page, blocked, sheet });
   }
-  return [
-    blocked ? null : held.sheet,
-    (sheet) => {
-      setHeld((current) => ({ ...current, sheet }));
-    },
-  ];
+  const setSheet = useCallback((sheet: ShellSheet) => {
+    setHeld((current) => ({ ...current, sheet }));
+  }, []);
+  return [blocked ? null : held.sheet, setSheet];
 }

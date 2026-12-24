@@ -8,17 +8,24 @@ import { PHONE_QUERY } from '../shell/breakpoints';
 import { useSidePanelSlot, type SidePanelSlot } from '../shell/sidePanelContext';
 import { htmlVersions } from '../test/htmlArtifactVersions';
 import { switchableMatchMedia } from '../test/mediaQuery';
+import { useWatchWorker, type WorkerWatchController } from '../chat/workers/workerWatchControls';
 import { closeRequest, liveWatchers, stubCloseWatcher } from '../shell/__tests__/closeWatcherStub';
 
 // The shell below 48rem: one bar, its two sheets, and what the chat publishes once it is gone.
 
 // The slot the chat sees is how a chat card opens an artifact in the side panel.
 let chatSlot: SidePanelSlot | null = null;
+let watchWorker: WorkerWatchController['watchWorker'] = () => undefined;
 vi.mock('../chat/ExternalStoreChat', () => ({
   ExternalStoreChat: () => {
     chatSlot = useSidePanelSlot();
+    ({ watchWorker } = useWatchWorker());
     return <textarea aria-label="composer" />;
   },
+}));
+vi.mock('../chat/workers/WorkerPane', () => ({ WorkerPane: () => <div>worker pane</div> }));
+vi.mock('../browserLive/BrowserLiveView', () => ({
+  BrowserLiveView: () => <div>browser view</div>,
 }));
 vi.mock('../chat/artifacts/HtmlArtifactViewer', () => import('../test/htmlArtifactViewerStub'));
 vi.mock('../chat/attachments/api', async (importOriginal) => ({
@@ -379,6 +386,94 @@ describe('AppShell on a phone', () => {
         await Promise.resolve();
       });
       expect(router.state.location.pathname).toBe('/c/c2');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+  });
+
+  // Each notice comes from a service worker the shell finds as it mounts.
+  function openWithNotices() {
+    const worker = new EventTarget();
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: worker });
+    const view = open();
+    return {
+      ...view,
+      tap: (path: string) =>
+        act(async () => {
+          worker.dispatchEvent(new MessageEvent('message', { data: { type: 'aura:open', path } }));
+          await Promise.resolve();
+        }),
+    };
+  }
+  const openConversationSheet = () => {
+    fireEvent.click(screen.getByRole('button', { name: /Offerta quadri.*actions/ }));
+  };
+  const openMore = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(within(drawer()).getByRole('button', { name: 'More' }));
+  };
+  const openShare = () => {
+    openConversationSheet();
+    fireEvent.click(screen.getByRole('button', { name: 'Share conversation' }));
+  };
+
+  it.each([
+    ['the conversation’s sheet', openConversationSheet],
+    ['Altro', openMore],
+    ['Share', openShare],
+  ])('drops %s when a notification opens another conversation', async (_, raise) => {
+    try {
+      const { router, tap } = openWithNotices();
+      await titleButton();
+      raise();
+      expect(screen.getByRole('dialog')).toBeTruthy();
+      await tap('/c/c2');
+      expect(router.state.location.pathname).toBe('/c/c2');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+  });
+
+  it('closes Share for a notification from 48rem up too', async () => {
+    media.set(false);
+    try {
+      const { tap } = openWithNotices();
+      fireEvent.click(await screen.findByRole('button', { name: 'Share conversation' }));
+      expect(await screen.findByRole('dialog')).toBeTruthy();
+      await tap('/c/c2');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+  });
+
+  // The same conversation: another one drops a worker and a browser by itself.
+  it.each([
+    [
+      'a worker',
+      'worker pane',
+      () => {
+        watchWorker('w1', [{ child_id: 'w1', goal_index: 0, status: 'running' }]);
+      },
+    ],
+    [
+      'the browser',
+      'browser view',
+      () => {
+        chatSlot?.openBrowser('default');
+      },
+    ],
+  ])('closes %s for a notification', async (_, shown, raise) => {
+    try {
+      const { tap } = openWithNotices();
+      await titleButton();
+      act(() => {
+        raise();
+      });
+      expect(await screen.findByText(shown)).toBeTruthy();
+      await tap('/c/c1?from=push');
       expect(screen.queryByRole('dialog')).toBeNull();
     } finally {
       Reflect.deleteProperty(navigator, 'serviceWorker');

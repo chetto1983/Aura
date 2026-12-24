@@ -106,6 +106,11 @@ export function Composer({
   const { caps, markTurnDictated } = useVoiceMode();
   const fallbackComposerInputRef = useRef<HTMLTextAreaElement | null>(null);
   const composerInputRef = inputRef ?? fallbackComposerInputRef;
+  // The library drops the files of a picker whose button has unmounted, and a phone turned inside
+  // the camera can cross 48rem: once a phone has drawn the button, it stays.
+  const pickerRef = useRef<HTMLButtonElement>(null);
+  const [pickerHeld, setPickerHeld] = useState(phone);
+  if (phone && !pickerHeld) setPickerHeld(true);
 
   // An artifact edited in the preview goes into this composer's next message (composerAttach.ts).
   useEffect(() => registerComposerAttach((file) => aui.composer.addAttachment(file)), [aui]);
@@ -398,8 +403,15 @@ export function Composer({
               sides of 48rem, so a window that crosses it keeps the draft, the caret and the focus.
               From 48rem the text has a line of its own: sharing one with the desktop's controls left
               it too narrow to read. */}
+            {pickerHeld ? (
+              <ComposerPrimitive.AddAttachment
+                multiple
+                render={<button ref={pickerRef} type="button" hidden />}
+              />
+            ) : null}
             {phone ? (
               <PhoneToolbarStart
+                pickerRef={pickerRef}
                 locked={approvalLocked}
                 skills={skillList}
                 effort={effort ?? 'auto'}

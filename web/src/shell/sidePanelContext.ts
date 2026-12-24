@@ -13,6 +13,9 @@ export interface SidePanelSlot {
   readonly draftToComposer: (text: string) => void;
   /** The artifact list says a preview is open over it, which may hold unsaved work. */
   readonly holdPreview?: (open: boolean) => void;
+  /** Changes with the conversation and with the panel opening over it: what a sheet of the chat's
+   *  was opened over. */
+  readonly coverKey?: string;
   /** The artifact's unsent pins, kept while the slot holds it. */
   readonly pinKeeper: PinKeeper;
 }

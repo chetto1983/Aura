@@ -72,8 +72,8 @@ export interface SidePanelState {
   readonly toggleActivity: () => void;
   readonly close: (intent?: CloseIntent) => void;
   /**
-   * Closes a tenant that holds nothing of the person's: the activity, or the list with no preview
-   * over it. An artifact, a worker or the browser stays.
+   * Closes a tenant that holds nothing of the person's: all but an artifact, and the list with a
+   * preview over it.
    */
   readonly closeIfEmpty: () => void;
   /** What the chat's cards and the artifact views need of the slot. */
@@ -341,12 +341,16 @@ export function useSidePanel(
   }, []);
   const closeIfEmpty = useCallback(() => {
     const kind = heldRef.current.tenant?.kind;
-    if (kind === 'activity' || (kind === 'list' && !previewHeld.current)) close('swipe');
+    if (kind === undefined || kind === 'artifact' || (kind === 'list' && previewHeld.current))
+      return;
+    close('swipe');
   }, [close]);
 
   const browserSession = tenant?.kind === 'browser' && active ? tenant.session : null;
+  const coverKey = `${conversationId}/${String(overlayOpen)}`;
   const slotApi = useMemo<SidePanelSlot>(
     () => ({
+      coverKey,
       shownSession: browserSession,
       openBrowser: (session) => {
         open({ kind: 'browser', session });
@@ -366,7 +370,7 @@ export function useSidePanel(
       holdPreview,
       pinKeeper,
     }),
-    [autoOpen, browserSession, close, holdPreview, isDesktop, onDraft, open, pinKeeper],
+    [autoOpen, browserSession, close, coverKey, holdPreview, isDesktop, onDraft, open, pinKeeper],
   );
 
   const panelMounted = isDesktop && tenant !== null;

@@ -152,20 +152,25 @@ export function AppShell() {
     [openSide],
   );
   const phone = usePhoneShell();
-  const followNotice = useCallback(
-    (path: string) => {
-      setSurface(isDocumentsAddress(path) ? 'documents' : 'chat', path);
-      closeNav();
-      // A phone's panel covers what was just asked for.
-      if (phone) closeIfEmpty();
-    },
-    [closeIfEmpty, closeNav, phone, setSurface],
-  );
-  usePushNotices(followNotice);
   const [sheet, setSheet] = useShellSheet(
     surface,
     !phone || surfaces.navOpen || surfaces.overlayOpen,
   );
+  // Not persisted: a reload starts closed (useSharePanel.ts).
+  const { shareModalState, openShare, closeShare } = useSharePanel();
+  const followNotice = useCallback(
+    (path: string) => {
+      setSurface(isDocumentsAddress(path) ? 'documents' : 'chat', path);
+      closeNav();
+      // Either would stay over the new conversation, and Share would publish that one.
+      setSheet(null);
+      closeShare();
+      // A phone's panel covers what was just asked for.
+      if (phone) closeIfEmpty();
+    },
+    [closeIfEmpty, closeNav, closeShare, phone, setSheet, setSurface],
+  );
+  usePushNotices(followNotice);
   const showList = useCallback(() => {
     openSide({ kind: 'list' });
   }, [openSide]);
@@ -174,11 +179,6 @@ export function AppShell() {
     if (!sideIsDesktop) closeSidePanel();
     setSurface('governance');
   }, [closeSidePanel, setSurface, sideIsDesktop]);
-
-  // 37F plan 14: useSharePanel owns the share modal's open/closed state (not persisted, no
-  // desktop/mobile split — see useSharePanel.ts). Plan 37F-15 (below) mounts the actual
-  // ShareModal via the conditional-mount idiom, gated on shareModalState.
-  const { shareModalState, openShare, closeShare } = useSharePanel();
 
   const { onArtifact: handleArtifact } = useRunSignals(activeThreadId, () => {
     autoOpen({ kind: 'list' });

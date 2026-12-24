@@ -269,16 +269,33 @@ describe('useSidePanel closing for a notification', () => {
     return view.result.current.side.active;
   };
 
-  it.each([{ kind: 'activity' }, { kind: 'list' }] as const)('closes %o', (request) => {
+  it.each([
+    { kind: 'activity' },
+    { kind: 'list' },
+    BROWSER,
+    { kind: 'worker', childId: 'w1' },
+  ] as const)('closes %o, which holds nothing typed', (request) => {
     expect(dismiss(opened(request))).toBe(false);
   });
 
-  it.each([artifact('chat'), BROWSER, { kind: 'worker', childId: 'w1' }] as const)(
-    'keeps %o, which may hold unsaved work',
-    (request) => {
-      expect(dismiss(opened(request))).toBe(true);
-    },
-  );
+  it('keeps an artifact, which may hold unsaved work', () => {
+    expect(dismiss(opened(artifact('chat')))).toBe(true);
+  });
+
+  it('names what lies under the chat: the conversation, and the panel over it', () => {
+    const view = renderHook(({ id }) => useSlot(id), { initialProps: { id: 'thread-1' } });
+    const key = () => view.result.current.side.slot.coverKey;
+    const bare = key();
+
+    act(() => {
+      view.result.current.side.autoOpen({ kind: 'list' });
+    });
+    const covered = key();
+    expect(covered).not.toBe(bare);
+
+    view.rerender({ id: 'thread-2' });
+    expect(key()).not.toBe(covered);
+  });
 
   it('keeps the list while a preview is open over it, and closes it once that is gone', () => {
     const view = opened({ kind: 'list' });
