@@ -16,7 +16,8 @@ Lab VM, `aura:lab-857a4c22d`. The test file is `prova.xlsx`, 4.83 kB.
 | Download, then *Apri* in Chrome's message | Android's choice of apps |
 | The same after two downloads in a row | Chrome's own list of downloads |
 | A generated page (`kpi.html`, `faro.html`) from Documents | failed: "Anteprima limitata a 256 KiB". After the render route, `aura:lab-b20756620`, desktop Chrome: `kpi.html` opens whole; the route answers 200 with the sealed policy for the four pages (266-267 kB) and 415 for the `.xlsx` and the `.md` |
-| A shared link to such a page, `aura:lab-7c8393c4f`, internal tier, desktop Chrome | The four pages of the chat answer 200 (267-268 kB) and show; the `.xlsx` answers 415. **Failed:** the frame was 150 px high. Fixed in "Give a shared page its height", not yet seen live |
+| A shared link to such a page, `aura:lab-7c8393c4f`, internal tier, desktop Chrome | The four pages of the chat answer 200 (267-268 kB) and show; the `.xlsx` answers 415. **Failed:** the frame was 150 px high. Fixed in "Give a shared page its height" |
+| A shared link to a page of 260 kB after that fix, `aura:lab-72dc10858`, internal tier, desktop Chrome | The page shows whole in a frame 742 px wide and 554 px high, sandboxed with scripts only; the link was then revoked: 404 |
 | The same link revoked | 404 for the snapshot and for the page |
 
 The copies downloaded by the run were deleted from the phone.

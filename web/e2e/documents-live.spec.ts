@@ -207,13 +207,20 @@ test.describe('the Documenti view, live', () => {
           await expect(page.getByRole('heading', { name: reviewedName })).toBeVisible();
           const use = page.getByRole('button', { name: `Usa il suggerimento ${typeName}` });
           await expect(use).toBeVisible();
-          // The preview is GridCraft (/apps/gridcraft/): its own loader leaves once the app
+          // On a phone the sheet is offered as a download: the craft editors are made for a desktop.
+          // Elsewhere the preview is GridCraft (/apps/gridcraft/): its own loader leaves once the app
           // runs, and the workbook it is sent then paints on its canvas, which the DOM cannot
           // see, so a short wait follows.
-          await expect(
-            page.frameLocator(`iframe[title="${reviewedName}"]`).locator('#gridcraft_loading'),
-          ).toBeHidden({ timeout: 60_000 });
-          await page.waitForTimeout(1_500);
+          const craft = page.locator(`iframe[title="${reviewedName}"]`);
+          if (device.isMobile) {
+            await expect(page.getByRole('link', { name: 'Scarica il file' })).toBeVisible();
+            await expect(craft).toHaveCount(0);
+          } else {
+            await expect(craft.contentFrame().locator('#gridcraft_loading')).toBeHidden({
+              timeout: 60_000,
+            });
+            await page.waitForTimeout(1_500);
+          }
           await shot(page, testInfo, `${device.name}-07-dettaglio`);
           await use.click();
           await expect(
