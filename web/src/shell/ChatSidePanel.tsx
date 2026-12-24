@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useRef, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -6,8 +6,6 @@ import { ActivityPanel } from '../activity/ActivityPanel';
 import { FollowedLinkContext } from '../activity/followedLinkContext';
 import { focusIsLost } from '../a11y/focusTrap';
 import { ArtifactPanelView } from '../chat/artifacts/ArtifactPanelView';
-import { PreviewCloseGuardContext } from '../chat/artifacts/renderers/previewCloseGuardContext';
-import { useHeldClose } from '../chat/artifacts/renderers/useHeldClose';
 import { BrowserLiveView } from '../browserLive/BrowserLiveView';
 import { Drawer } from './Drawer';
 import { SIDE_PANEL_IDS, type SidePanelTenant } from './useSidePanel';
@@ -175,11 +173,7 @@ export function SidePanelResizable({
   const { t } = useTranslation();
   const id = SIDE_PANEL_IDS[tenant.kind];
   const closeArtifact = tenant.kind === 'artifact' && tenant.from === 'list' ? onShowList : onClose;
-  // Pins an operator has not sent are lost by closing the artifact: every route that closes it,
-  // here and in the drawer (✕, Escape, backdrop), goes through this one hold. Another tenant or
-  // conversation replaces the artifact and discards them unasked.
-  const { guard, requestClose } = useHeldClose(closeArtifact);
-  const panel = useArtifactFocus(tenant.kind === 'artifact', requestClose);
+  const panel = useArtifactFocus(tenant.kind === 'artifact', closeArtifact);
   return (
     <>
       <ResizableHandle
@@ -204,14 +198,12 @@ export function SidePanelResizable({
           tabIndex={tenant.kind === 'artifact' ? -1 : undefined}
           className="flex h-full min-h-0 flex-col border-l border-border bg-surface outline-none"
         >
-          <PreviewCloseGuardContext.Provider value={guard}>
-            <TenantContent
-              tenant={tenant}
-              conversationId={conversationId}
-              onClose={tenant.kind === 'artifact' ? requestClose : onClose}
-              onOpenBoard={onOpenBoard}
-            />
-          </PreviewCloseGuardContext.Provider>
+          <TenantContent
+            tenant={tenant}
+            conversationId={conversationId}
+            onClose={closeArtifact}
+            onOpenBoard={onOpenBoard}
+          />
         </aside>
       </ResizablePanel>
     </>
@@ -242,19 +234,9 @@ export function SidePanelDrawer({
 }) {
   const { t } = useTranslation();
   // The Drawer's close says how it was asked (a swipe from a list-opened artifact is not "back").
-  const intent = useRef<CloseIntent | undefined>(undefined);
-  const closeNow = useCallback(() => {
-    if (tenant?.kind === 'artifact' && tenant.from === 'list' && intent.current !== 'swipe') {
-      onShowList();
-    } else {
-      onClose(intent.current ?? 'explicit');
-    }
-  }, [tenant, onClose, onShowList]);
-  const { guard, requestClose } = useHeldClose(closeNow);
-  const ask = (asked: CloseIntent) => {
-    intent.current = asked;
-    if (tenant?.kind === 'artifact') requestClose();
-    else closeNow();
+  const close = (intent: CloseIntent) => {
+    if (tenant?.kind === 'artifact' && tenant.from === 'list' && intent !== 'swipe') onShowList();
+    else onClose(intent);
   };
   if (tenant === null) return null;
   const page = tenant.kind === 'browser' || tenant.kind === 'artifact';
@@ -269,28 +251,26 @@ export function SidePanelDrawer({
       hideHeader={ownHeader}
       contentKey={tenant.kind}
       title={panelTitle(tenant, t)}
-      onClose={(asked) => {
-        ask(asked ?? 'explicit');
+      onClose={(intent) => {
+        close(intent ?? 'explicit');
       }}
     >
-      <PreviewCloseGuardContext.Provider value={guard}>
-        {/* The drawer covers where a link leads: it goes, without bringing the nav back. */}
-        <FollowedLinkContext.Provider
-          value={() => {
-            onClose('swipe');
+      {/* The drawer covers where a link leads: it goes, without bringing the nav back. */}
+      <FollowedLinkContext.Provider
+        value={() => {
+          onClose('swipe');
+        }}
+      >
+        <TenantContent
+          tenant={tenant}
+          conversationId={conversationId}
+          onClose={() => {
+            close('explicit');
           }}
-        >
-          <TenantContent
-            tenant={tenant}
-            conversationId={conversationId}
-            onClose={() => {
-              ask('explicit');
-            }}
-            onOpenBoard={onOpenBoard}
-            {...(phone === undefined ? {} : { phone })}
-          />
-        </FollowedLinkContext.Provider>
-      </PreviewCloseGuardContext.Provider>
+          onOpenBoard={onOpenBoard}
+          {...(phone === undefined ? {} : { phone })}
+        />
+      </FollowedLinkContext.Provider>
     </Drawer>
   );
 }

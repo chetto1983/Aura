@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useState, type RefObject } from 'react';
+import { readUnsent, writeUnsent } from '../../unsentText';
 import {
   PIN_CAPS,
   isPickerEnd,
@@ -11,8 +12,8 @@ import {
 
 type NumberedPick = PinPick & { readonly n: number };
 
-/** One version's pins: what the operator would lose. */
-export interface PinsState {
+/** One version's pins. */
+interface PinsState {
   readonly assetId: string;
   readonly picks: readonly NumberedPick[];
   /** The panel numbers the pins: 1, 2, … in order, never reused while the list lives. */
@@ -20,20 +21,48 @@ export interface PinsState {
   readonly notes: Readonly<Record<number, string>>;
 }
 
-/** Holds the shown artifact's pins above the view, so a view that remounts (the desktop panel
- *  and the drawer swap at the `lg` breakpoint) finds them again. */
-export interface PinKeeper {
-  readonly load: (assetId: string) => PinsState | null;
-  readonly save: (state: PinsState) => void;
-}
-
 type PinsAction =
   | { readonly type: 'add'; readonly pick: PinPick }
   | { readonly type: 'note'; readonly n: number; readonly note: string }
   | { readonly type: 'remove'; readonly n: number }
-  | { readonly type: 'reset'; readonly assetId: string };
+  | { readonly type: 'clear' }
+  | { readonly type: 'show'; readonly pins: PinsState };
 
 const noPins = (assetId: string): PinsState => ({ assetId, picks: [], next: 1, notes: {} });
+
+const pinsKey = (assetId: string) => `pins.${assetId}`;
+
+function isPinsState(value: unknown): value is PinsState {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'picks' in value &&
+    Array.isArray(value.picks) &&
+    'next' in value &&
+    typeof value.next === 'number' &&
+    'notes' in value &&
+    typeof value.notes === 'object' &&
+    value.notes !== null
+  );
+}
+
+/** The pins a version was left with, unsent: they stay with it until they are sent or removed. */
+function keptPins(assetId: string): PinsState {
+  try {
+    const kept: unknown = JSON.parse(readUnsent(pinsKey(assetId)));
+    return isPinsState(kept) ? { ...kept, assetId } : noPins(assetId);
+  } catch {
+    return noPins(assetId);
+  }
+}
+
+function keepPins(state: PinsState): void {
+  writeUnsent(pinsKey(state.assetId), state.picks.length === 0 ? '' : JSON.stringify(state));
+}
+
+export function hasUnsentPins(assetId: string): boolean {
+  return keptPins(assetId).picks.length > 0;
+}
 
 function reducePins(state: PinsState, action: PinsAction): PinsState {
   switch (action.type) {
@@ -58,31 +87,29 @@ function reducePins(state: PinsState, action: PinsAction): PinsState {
           Object.entries(state.notes).filter(([n]) => n !== String(action.n)),
         ),
       };
-    case 'reset':
-      return noPins(action.assetId);
+    case 'clear':
+      return noPins(state.assetId);
+    case 'show':
+      return action.pins;
   }
 }
 
 /** The pins of the artifact version `assetId` in `frame`, kept in sync with the picker inside it.
- *  Another version starts with none, out of comment mode. */
-export function usePins(
-  frame: RefObject<HTMLIFrameElement | null>,
-  assetId: string,
-  keeper: PinKeeper | null,
-) {
-  const [state, dispatch] = useReducer(reducePins, assetId, (id) => keeper?.load(id) ?? noPins(id));
+ *  Another version shows its own, out of comment mode. */
+export function usePins(frame: RefObject<HTMLIFrameElement | null>, assetId: string) {
+  const [state, dispatch] = useReducer(reducePins, assetId, keptPins);
   const [commenting, setCommenting] = useState(false);
-  // Pins point into one version's document. Until the reset lands, this render shows none.
-  const shown = state.assetId === assetId ? state : noPins(assetId);
+  // Pins point into one version's document.
+  const shown = state.assetId === assetId ? state : keptPins(assetId);
   if (shown !== state) {
-    dispatch({ type: 'reset', assetId });
+    dispatch({ type: 'show', pins: shown });
     setCommenting(false);
   }
   const { picks, notes } = shown;
 
   useEffect(() => {
-    keeper?.save(state);
-  }, [keeper, state]);
+    keepPins(state);
+  }, [state]);
 
   // The frame's origin is opaque, so '*' is the only target that reaches it.
   const post = useCallback(
@@ -148,8 +175,8 @@ export function usePins(
   }, []);
 
   const clear = useCallback(() => {
-    dispatch({ type: 'reset', assetId });
-  }, [assetId]);
+    dispatch({ type: 'clear' });
+  }, []);
 
   return { pins, commenting, setCommenting, setNote, remove, clear };
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DESKTOP_QUERY } from './breakpoints';
 import type { SidePanelSlot } from './sidePanelContext';
-import { usePinKeeper } from './usePinKeeper';
+import { usePinsInSight } from './usePinsInSight';
 import type { CloseIntent, SurfaceRestore } from './useSurfaceRestore';
 
 // The slot after the chat holds one tenant at a time: the artifact list, the activity, a worker,
@@ -233,7 +233,7 @@ export function useSidePanel(
   }
   const tenant = shownTenant(slot, conversationId, isDesktop);
   const active = tenant !== null && (isDesktop || overlayOpen);
-  const pinKeeper = usePinKeeper(tenant, isDesktop, overlayOpen, openOverlay);
+  usePinsInSight(tenant, isDesktop, overlayOpen, openOverlay);
 
   const heldRef = useRef({ tenant, active });
   useEffect(() => {
@@ -371,9 +371,8 @@ export function useSidePanel(
         if (!isDesktop) close('swipe');
       },
       holdPreview,
-      pinKeeper,
     }),
-    [autoOpen, browserSession, close, coverKey, holdPreview, isDesktop, onDraft, open, pinKeeper],
+    [autoOpen, browserSession, close, coverKey, holdPreview, isDesktop, onDraft, open],
   );
 
   const panelMounted = isDesktop && tenant !== null;

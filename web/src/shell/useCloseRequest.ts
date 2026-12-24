@@ -43,7 +43,7 @@ export function useCloseRequest(open: boolean, onClose: () => void): void {
     });
   }, [open]);
 
-  // A request spends its watcher, and the layer may stay open (unsent pins, a delete that is
+  // A request spends its watcher, and the layer may stay open (unsaved edits, a delete that is
   // still running, a tenant that goes back to its list): a new one is armed after each.
   const [spent, setSpent] = useState(0);
   useEffect(() => {

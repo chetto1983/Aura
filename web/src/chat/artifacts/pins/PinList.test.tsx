@@ -9,7 +9,7 @@ import { usePins } from './usePins';
 // The list as the panel uses it: fed by usePins from picks the frame posts.
 function Harness({ onSend = vi.fn() }: { onSend?: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const { pins, setCommenting, setNote, remove } = usePins(frame, 'kpi', null);
+  const { pins, setCommenting, setNote, remove } = usePins(frame, 'kpi');
   useEffect(() => {
     setCommenting(true);
   }, [setCommenting]);
@@ -39,6 +39,7 @@ const items = () => screen.getAllByRole('listitem');
 
 describe('PinList', () => {
   beforeEach(async () => {
+    localStorage.clear();
     await i18n.changeLanguage('en');
   });
 

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
+import { createMemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import '../../i18n/i18n';
 import type { Asset } from '../../chat/attachments/types';
 import { PreviewModal } from '../../chat/artifacts/PreviewModal';
@@ -103,7 +105,10 @@ describe('a preview over the drawer', () => {
 
   it('holds the first Back over unsaved edits, and closes on the second', async () => {
     const onDrawer = vi.fn();
-    render(<PanelWithPreview file={asset('report.pdf', 'application/pdf')} onDrawer={onDrawer} />);
+    const panel = (
+      <PanelWithPreview file={asset('report.pdf', 'application/pdf')} onDrawer={onDrawer} />
+    );
+    render(<RouterProvider router={createMemoryRouter([{ path: '*', element: panel }])} />);
     fireEvent.click(screen.getByRole('button', { name: 'report.pdf' }));
     fireEvent.click(await screen.findByRole('button', { name: 'edit' }));
     back();

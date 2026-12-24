@@ -1,5 +1,8 @@
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createMemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import '../../i18n/i18n'; // side-effect: initialise i18next so the modal's t() keys resolve
 import type { Asset } from '../attachments/types';
 import { PreviewModal } from './PreviewModal';
@@ -45,6 +48,11 @@ const RENDERER_IDS = [
   'r-deckcraft',
   'r-video',
 ];
+
+// The cockpit's own router: the question before leaving an edit needs it.
+function renderRouted(element: ReactNode) {
+  render(<RouterProvider router={createMemoryRouter([{ path: '*', element }])} />);
+}
 
 function asset(over: Partial<Asset>): Asset {
   return {
@@ -158,7 +166,7 @@ describe('PreviewModal close (a preview with unsaved changes)', () => {
 
   it('holds the first close while the preview has unsaved changes, and closes on the second', async () => {
     const onClose = vi.fn();
-    render(<PreviewModal active={book} onClose={onClose} />);
+    renderRouted(<PreviewModal active={book} onClose={onClose} />);
     const app = await screen.findByTestId('r-gridcraft');
     expect(app.dataset.held).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: 'edit in gridcraft' }));
@@ -171,12 +179,76 @@ describe('PreviewModal close (a preview with unsaved changes)', () => {
 
   it('closes at once once the changes are saved', async () => {
     const onClose = vi.fn();
-    render(<PreviewModal active={book} onClose={onClose} />);
+    renderRouted(<PreviewModal active={book} onClose={onClose} />);
     await screen.findByTestId('r-gridcraft');
     fireEvent.click(screen.getByRole('button', { name: 'edit in gridcraft' }));
     fireEvent.click(screen.getByRole('button', { name: 'save in gridcraft' }));
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Back, or a notification for another conversation, dropped the edit with the page.
+describe('PreviewModal and the history (a preview with unsaved changes)', () => {
+  const book = asset({ mime_type: 'application/octet-stream', file_name: 'book.xlsx' });
+  const press = (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name, hidden: true }));
+  };
+  const question = () => screen.queryByRole('dialog', { name: 'Close without saving?' });
+
+  async function open() {
+    const router = createMemoryRouter(
+      [
+        { path: '/c/one', element: <PreviewModal active={book} onClose={vi.fn()} /> },
+        { path: '*' },
+      ],
+      { initialEntries: ['/before', '/c/one'] },
+    );
+    render(<RouterProvider router={router} />);
+    await screen.findByTestId('r-gridcraft');
+    return router;
+  }
+
+  it.each([
+    ['Back', -1],
+    ['another conversation', '/c/two'],
+  ] as const)('asks before %s, and stays', async (_, to) => {
+    const router = await open();
+    press('edit in gridcraft');
+    await act(() => (typeof to === 'number' ? router.navigate(to) : router.navigate(to)));
+    expect(question()).toBeTruthy();
+    press('Stay');
+    expect(question()).toBeNull();
+    expect(router.state.location.pathname).toBe('/c/one');
+    expect(screen.getByTestId('r-gridcraft')).toBeTruthy();
+  });
+
+  it('goes once told to leave the edit', async () => {
+    const router = await open();
+    press('edit in gridcraft');
+    await act(() => router.navigate('/c/two'));
+    press('Close without saving');
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/c/two');
+    });
+  });
+
+  it('goes by itself when the save it waited for ends', async () => {
+    const router = await open();
+    press('edit in gridcraft');
+    await act(() => router.navigate('/c/two'));
+    press('save in gridcraft');
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/c/two');
+    });
+  });
+
+  it('asks nothing with nothing to lose', async () => {
+    const router = await open();
+    press('edit in gridcraft');
+    press('save in gridcraft');
+    await act(() => router.navigate('/c/two'));
+    expect(router.state.location.pathname).toBe('/c/two');
   });
 });
 

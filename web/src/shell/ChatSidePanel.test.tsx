@@ -443,7 +443,11 @@ describe('the desktop artifact panel focus and Escape', () => {
   });
 });
 
-describe('the held close while pins are unsent', () => {
+describe('the close with unsent pins', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
   const pick = {
     source: 'aura-annotate',
     type: 'pick',
@@ -453,7 +457,6 @@ describe('the held close while pins are unsent', () => {
     text: 'Ordini',
     rect: { x: 0, y: 0, width: 100, height: 20 },
   };
-  const held = () => screen.queryByText('You have 1 unsent pin: repeat to discard it.');
   const comment = () => screen.getByRole('button', { name: 'Comment' });
   // Leaves comment mode, where Escape is the panel's close (in comment mode it ends the mode).
   async function pin() {
@@ -507,19 +510,13 @@ describe('the held close while pins are unsent', () => {
     </QueryClientProvider>
   );
 
-  it.each(routes)(
-    'holds the first close from %s, the second closes',
-    async (_name, inDrawer, close) => {
-      const onClose = vi.fn();
-      render(mount(inDrawer, onClose));
-      await pin();
-      close();
-      expect(onClose).not.toHaveBeenCalled();
-      expect(held()).toBeTruthy();
-      close();
-      expect(onClose).toHaveBeenCalledOnce();
-    },
-  );
+  it.each(routes)('goes through at once from %s', async (_name, inDrawer, close) => {
+    const onClose = vi.fn();
+    render(mount(inDrawer, onClose));
+    await pin();
+    close();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
 
   it.each([
     ['the desktop panel', false],
@@ -538,16 +535,13 @@ describe('the held close while pins are unsent', () => {
   it.each([
     ['the desktop panel', false],
     ['the drawer', true],
-  ])('Escape out of comment mode in %s holds the close of unsent pins', async (_n, inDrawer) => {
+  ])('Escape in %s ends comment mode first, then closes', async (_n, inDrawer) => {
     const onClose = vi.fn();
     render(mount(inDrawer, onClose));
     await pin();
     fireEvent.click(comment());
     fireEvent.keyDown(comment(), { key: 'Escape' });
-    expect(held()).toBeNull();
-    fireEvent.keyDown(comment(), { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
-    expect(held()).toBeTruthy();
     fireEvent.keyDown(comment(), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledOnce();
   });
@@ -564,7 +558,7 @@ describe('the held close while pins are unsent', () => {
   it.each([
     ['another tenant', { kind: 'list' } as const],
     ['a conversation change', null],
-  ])('discards the pins unasked when %s replaces the artifact', async (_name, next) => {
+  ])('keeps the pins when %s replaces the artifact', async (_name, next) => {
     const onClose = vi.fn();
     const client = seededClient();
     const drawerWith = (tenant: SidePanelTenant | null) => (
@@ -582,14 +576,9 @@ describe('the held close while pins are unsent', () => {
     const { rerender } = render(drawerWith(artifactFrom('chat')));
     await pin();
     rerender(drawerWith(next));
-    expect(held()).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Note for pin 1' })).toBeNull();
 
     rerender(drawerWith(artifactFrom('chat')));
-    await screen.findByTestId('viewer-html-1');
-    expect(screen.queryByRole('textbox', { name: 'Note for pin 1' })).toBeNull();
-    // Nothing is left to lose: the close is not held.
-    fireEvent.click(screen.getByTestId('viewer-html-1'));
-    expect(onClose).toHaveBeenCalledOnce();
+    expect(await screen.findByRole('textbox', { name: 'Note for pin 1' })).toBeTruthy();
   });
 });

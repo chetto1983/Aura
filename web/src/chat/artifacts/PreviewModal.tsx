@@ -10,6 +10,7 @@ import { useAssetSource } from './renderers/assetSourceContext';
 import { PreviewActionsContext, previewActionClass } from './renderers/previewActionsContext';
 import { PreviewCloseGuardContext } from './renderers/previewCloseGuardContext';
 import { useHeldClose } from './renderers/useHeldClose';
+import { UnsavedEditsQuestion } from './UnsavedEditsQuestion';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
 // PreviewModal (WEBART-05 / D-09): a ~90vw×90vh Radix Dialog that previews an agent-
@@ -78,7 +79,10 @@ export function PreviewModal({ active, onClose }: PreviewModalProps) {
   const { t } = useTranslation();
   const { assetUrl } = useAssetSource();
   const [actions, setActions] = useState<HTMLElement | null>(null);
-  const { guard, requestClose } = useHeldClose(onClose);
+  const { guard, requestClose, unsaved } = useHeldClose(onClose);
+  // From the first edit on: a save that ends lets go what the question holds.
+  const [edited, setEdited] = useState(false);
+  if (unsaved && !edited) setEdited(true);
   return (
     <Dialog
       open={active !== undefined}
@@ -106,6 +110,7 @@ export function PreviewModal({ active, onClose }: PreviewModalProps) {
                 className={previewActionClass}
               />
             </div>
+            {edited ? <UnsavedEditsQuestion unsaved={unsaved} /> : null}
             <DialogDescription className="sr-only">
               {t('artifacts.preview.description', { name: active.file_name })}
             </DialogDescription>

@@ -6,6 +6,7 @@ import type { PreviewCloseGuard } from './previewCloseGuardContext';
 export function useHeldClose(onClose: () => void): {
   readonly guard: PreviewCloseGuard;
   readonly requestClose: () => void;
+  readonly unsaved: boolean;
 } {
   const [unsaved, setUnsavedFlag] = useState(false);
   const [held, setHeld] = useState(false);
@@ -22,5 +23,5 @@ export function useHeldClose(onClose: () => void): {
     setHeld(false);
     onClose();
   }, [unsaved, held, onClose]);
-  return { guard, requestClose };
+  return { guard, requestClose, unsaved };
 }

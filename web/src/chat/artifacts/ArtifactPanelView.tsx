@@ -1,13 +1,4 @@
-import {
-  Suspense,
-  lazy,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MapPin } from 'lucide-react';
 import type { Asset } from '../attachments/types';
@@ -19,7 +10,6 @@ import { PinList } from './pins/PinList';
 import { packPins } from './pins/packPins';
 import { usePins } from './pins/usePins';
 import { PreviewLoading, type RendererProps } from './renderers/PreviewStatus';
-import { PreviewCloseGuardContext } from './renderers/previewCloseGuardContext';
 import { useThreadArtifacts } from './useThreadArtifacts';
 import { Button } from '@/components/ui/button';
 
@@ -155,30 +145,10 @@ export function ArtifactPanelView({
   const { pins, commenting, setCommenting, setNote, remove, clear } = usePins(
     frame,
     artifact.assetId,
-    slot?.pinKeeper ?? null,
   );
   useEscapeEndsCommenting(root, commenting, setCommenting);
   const unsent = pins.length > 0;
-  const guard = useContext(PreviewCloseGuardContext);
-  const setUnsaved = guard?.setUnsaved;
-  useEffect(() => {
-    setUnsaved?.(unsent);
-  }, [setUnsaved, unsent]);
-  useEffect(
-    () => () => {
-      setUnsaved?.(false);
-    },
-    [setUnsaved],
-  );
-  // A step or a version offer with unsent pins is held once, as a close is; like the close, the
-  // hold ends when no pin is left to lose.
-  const [stepHeld, setStepHeld] = useState(false);
-  if (!unsent && stepHeld) setStepHeld(false);
   const goTo = (target: Asset) => {
-    if (unsent && !stepHeld) {
-      setStepHeld(true);
-      return;
-    }
     slot?.openArtifact(
       { assetId: target.id, fileName: target.file_name, mimeType: target.mime_type },
       from,
@@ -304,14 +274,7 @@ export function ArtifactPanelView({
           frameRef={frame}
           footer={
             unsent ? (
-              <>
-                {stepHeld || guard?.held === true ? (
-                  <p role="alert" className="bg-warning/15 px-4 py-2 text-[13px] text-text">
-                    {t('artifacts.pins.held', { count: pins.length })}
-                  </p>
-                ) : null}
-                <PinList pins={pins} onNote={setNote} onRemove={remove} onSend={sendPins} />
-              </>
+              <PinList pins={pins} onNote={setNote} onRemove={remove} onSend={sendPins} />
             ) : undefined
           }
         />

@@ -85,7 +85,6 @@ describe('ArtifactsPanel', () => {
     autoOpenBrowser: vi.fn(),
     openArtifact: vi.fn(),
     draftToComposer: vi.fn(),
-    pinKeeper: { load: () => null, save: vi.fn() },
   });
 
   it('an HTML row opens the artifact tenant', async () => {
