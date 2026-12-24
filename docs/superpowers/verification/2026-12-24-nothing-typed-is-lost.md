@@ -23,8 +23,9 @@ decided. The test chat is `[aura-misura]`.
 | Check | Where | Result |
 |---|---|---|
 | Back over an edited sheet | Both | It stays open and says that the edits are not saved |
-| Back again | Phone | "Chiudere senza salvare?", with "Esci senza salvare" and "Resta" |
-| A jump two entries back in the history | Desktop | The sheet stays open |
+| Back again, a minute later | Phone | "Chiudere senza salvare?", with "Esci senza salvare" and "Resta" |
+| Back again, a second later | Desktop | It closes, as the notice says it will |
+| A tapped notification for another conversation, sent to the page by the test | Desktop | "Chiudere senza salvare?" over the sheet; "Esci senza salvare" goes there |
 
 ## What the phone's frame had left
 
@@ -34,13 +35,14 @@ decided. The test chat is `[aura-misura]`.
 | `min-h-11` on the phone | 44 px (42.6 before) |
 | An artifact's bar on the phone | The file's name is readable; the buttons are icons of 44 px |
 | Main headings on the phone | One in the chat, in Documenti and in Studio |
+| The header at 1280 px, the cockpit in a frame that wide on the VM | **Failed**, then fixed: with "Aggiornamento disponibile" in the header, "Impostazioni" was out of sight behind a scroll. Below 1600 px the button is now its icon |
 
 ## In the browser specs
 
 On the real server in WSL, 147 passed. Five failed for one reason: Playwright's own Chromium has no push service, so
 the notifications' switch is not there. `phone-frame`, `phone-panel` and `phone-drawer` with the installed Chrome: 92
-passed. The header at 1280 px (Italian names, nothing covered) and the cards that do not move with the scroll bar are
-measured there, not on the VM.
+passed. The header with a waiting update, in Italian, hides no page name at 1280, 1360 and 1600 px: measured there after
+the fix, not on the VM. The cards that do not move with the scroll bar are measured there too.
 
 ## Not proven
 
