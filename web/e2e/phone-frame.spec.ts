@@ -93,13 +93,12 @@ test.describe('on a phone', () => {
       for (const name of PAGES.slice(1)) {
         await openPage(page, name);
         await expectWholeBar(page, name);
-        // The bar is the page's only title of that name.
-        await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toHaveCount(1);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText([name]);
         await expect(page.getByRole('dialog')).toHaveCount(0);
       }
-      // Documents has addresses of its own: leaving it lands on a new chat.
+      // Documents, among them, has addresses of its own: the conversation is still the open one.
       await openPage(page, 'Chat');
-      await expectWholeBar(page, 'New chat');
+      await expectWholeBar(page, 'Calm Prism review');
     });
   }
 
@@ -387,4 +386,23 @@ test.describe('on a desktop', () => {
     });
     await expect(jump(page)).toBeVisible();
   });
+});
+
+test.describe('from 1024 px', () => {
+  for (const width of [1024, 1280, 1536]) {
+    test(`the header's status covers no page name at ${String(width)} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openThread(page);
+      const header = page.locator('.shell-header');
+      const pages = await boxOf(header.getByRole('navigation', { name: 'Primary' }));
+      const status = await boxOf(header.getByRole('status', { name: /^Runtime/ }));
+      expect(status.x).toBeGreaterThanOrEqual(pages.x + pages.width);
+      const last = header.getByRole('button', { name: 'Settings', exact: true });
+      await last.scrollIntoViewIfNeeded();
+      const at = await boxOf(last);
+      expect(at.x + at.width).toBeLessThanOrEqual(pages.x + pages.width + 1);
+      await last.click();
+      await expect(page.locator('.aura-shell')).toHaveAttribute('data-surface', 'settings');
+    });
+  }
 });

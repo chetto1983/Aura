@@ -50,7 +50,7 @@ export function CRMMyTasks({
     );
   }
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4 [scrollbar-gutter:stable]">
       {owner.isError && (
         <p role="alert" className="text-sm text-danger">
           {crmErrorText(owner.error, t)}

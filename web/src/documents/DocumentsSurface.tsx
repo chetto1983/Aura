@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Files, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { PageHeading } from '../shell/PageHeading';
 import { DocumentsNavigation } from './DocumentsNavigation';
 import { DocumentsPhoneBar } from './DocumentsPhoneBar';
 import { DocumentsOverview } from './DocumentsOverview';
@@ -97,8 +98,8 @@ function Surface({
       break;
     case 'processing':
       content = (
-        <div className="h-full overflow-y-auto p-4 md:p-6">
-          <h1 className="font-display text-2xl">{title}</h1>
+        <div className="h-full overflow-y-auto p-4 md:p-6 [scrollbar-gutter:stable]">
+          <PageHeading className="font-display text-2xl">{title}</PageHeading>
           <p className="my-3 max-w-2xl text-sm text-text-muted">
             {t('documents.workspace.processingHint')}
           </p>

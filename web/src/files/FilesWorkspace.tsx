@@ -10,6 +10,7 @@ import {
 import { Locale } from '@svar-ui/react-core';
 import { useTranslation } from 'react-i18next';
 import '@/styles/svarWidgets';
+import { PageHeading } from '../shell/PageHeading';
 import {
   createFileManagerProvider,
   directURL,
@@ -180,7 +181,9 @@ export default function FilesWorkspace() {
       {/* Only on mobile. On desktop the widget's own toolbar is the header, so a second one
           would just repeat the mode tab that opened this surface. */}
       <header className="flex items-center gap-2 border-b border-border px-3 py-2 md:hidden">
-        <h1 className="text-[15px] font-semibold text-text">{t('files.title')}</h1>
+        <PageHeading className="text-[15px] font-semibold text-text">
+          {t('files.title')}
+        </PageHeading>
       </header>
       {error !== '' && (
         <p role="alert" className="px-3 py-2 text-sm text-danger">

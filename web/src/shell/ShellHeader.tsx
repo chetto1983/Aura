@@ -32,7 +32,7 @@ export function ShellHeader({
   const communityLabel = t('shell.community');
 
   return (
-    <header className="shell-header grid min-h-16 grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-surface px-3 py-2">
+    <header className="shell-header grid min-h-16 grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center lg:grid-cols-[auto_minmax(0,1fr)_auto] gap-2 border-b border-border bg-surface px-3 py-2">
       {navigationAvailable ? (
         <Button
           type="button"

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Trash2 } from 'lucide-react';
+import { PageHeading } from '../shell/PageHeading';
 import { documentsQuery, errorMessage } from './documentsApi';
 import { deleteView, saveView, type SavedView } from './workspaceApi';
 import { savedViewHref, type DocumentQuery } from './documentRoute';
@@ -104,8 +105,10 @@ export function SavedViews({
 }) {
   const { t } = useTranslation();
   return (
-    <section className="h-full overflow-y-auto p-4 md:p-6">
-      <h1 className="mb-5 font-display text-2xl font-semibold">{t('documents.workspace.views')}</h1>
+    <section className="h-full overflow-y-auto p-4 md:p-6 [scrollbar-gutter:stable]">
+      <PageHeading className="mb-5 font-display text-2xl font-semibold">
+        {t('documents.workspace.views')}
+      </PageHeading>
       {error ? (
         <p role="alert">
           {t('documents.loadFailed')}{' '}

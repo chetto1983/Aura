@@ -94,7 +94,7 @@ export function CRMOverview({ onEntity, onPipeline, onMine }: Props) {
   const rows = stageRows(data, stages.data.options);
   const widest = Math.max(1, ...rows.map((row) => row.amount));
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4 [scrollbar-gutter:stable]">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
         <p className="text-xs text-text-muted">
           {t('crm.overview.asOf', { day: formatDay(data.as_of.date, i18n.language) })}

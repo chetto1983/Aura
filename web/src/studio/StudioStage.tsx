@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { GenerationFrame } from '../chat/generation/GenerationFrame';
 import { PreviewLoading } from '../chat/artifacts/renderers/PreviewStatus';
 import { PreviewByKind } from '../chat/artifacts/renderers/previewDispatch';
+import { PageHeading } from '../shell/PageHeading';
 import { assetDownloadUrl, type StudioRecord } from './studioApi';
 import { studioErrorSentence } from './studioErrors';
 import { isActive } from './studioForm';
@@ -39,9 +40,9 @@ export function StudioStage({ record, onReuse, reuseState }: StudioStageProps) {
   if (record === undefined) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
-        <h1 className="studio-title font-display text-4xl leading-tight font-semibold sm:text-5xl">
+        <PageHeading className="studio-title font-display text-4xl leading-tight font-semibold sm:text-5xl">
           {t('studio.stage.headline')}
-        </h1>
+        </PageHeading>
         <p className="max-w-md text-sm text-text-muted">{t('studio.stage.idle')}</p>
       </div>
     );

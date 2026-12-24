@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RotateCcw, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { PageHeading } from '../shell/PageHeading';
 import { errorMessage } from './documentsApi';
 import { fetchTrash, purgeDocument, restoreDocument, type TrashedDocument } from './trashApi';
 import { HttpError } from '@/api/json';
@@ -57,8 +58,8 @@ export function DocumentTrash() {
   const busy = restore.isPending || purge.isPending;
 
   return (
-    <div className="h-full overflow-y-auto p-4 md:p-6">
-      <h1 className="font-display text-2xl">{t('documents.trash.title')}</h1>
+    <div className="h-full overflow-y-auto p-4 md:p-6 [scrollbar-gutter:stable]">
+      <PageHeading className="font-display text-2xl">{t('documents.trash.title')}</PageHeading>
       <p className="my-3 max-w-2xl text-sm text-text-muted">{t('documents.trash.hint')}</p>
       {failure && (
         <p role="alert" className="mb-3 text-sm text-danger">

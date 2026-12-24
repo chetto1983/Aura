@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { PageHeading } from '../shell/PageHeading';
 import { CustomFieldsAdmin } from './CustomFieldsAdmin';
 import {
   EMPTY_FILTER,
@@ -87,9 +88,9 @@ export function ListsPage({ onClose, onFilter }: ListsPageProps) {
           <ArrowLeft aria-hidden="true" className="size-3.5" />
           {t('documents.lists.back')}
         </button>
-        <h1 id={headingId} className="font-display text-xl font-semibold text-text">
+        <PageHeading id={headingId} className="font-display text-xl font-semibold text-text">
           {t('documents.lists.title')}
-        </h1>
+        </PageHeading>
       </header>
       {failed && (
         <p role="alert" className="p-4">
@@ -110,7 +111,11 @@ export function ListsPage({ onClose, onFilter }: ListsPageProps) {
           </Button>
         </p>
       )}
-      <Tabs value={tab} onValueChange={setTab} className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+      <Tabs
+        value={tab}
+        onValueChange={setTab}
+        className="min-h-0 flex-1 overflow-y-auto px-4 py-3 [scrollbar-gutter:stable]"
+      >
         <TabsList className="max-w-full flex-wrap justify-start">
           {LISTS.map(({ kind }) => (
             <TabsTrigger key={kind} value={kind} className="flex-none">

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { PageHeading } from '../shell/PageHeading';
 import { EMPTY_FILTER, fetchDocuments, fetchTotal } from './documentsApi';
 import { documentHref, readDocumentQuery, savedViewHref } from './documentRoute';
 import type { SavedView } from './workspaceApi';
@@ -27,12 +28,12 @@ export function DocumentsOverview({
     queryFn: ({ signal }) => fetchTotal({ ...EMPTY_FILTER, inbox: true }, signal),
   });
   return (
-    <section className="h-full overflow-y-auto p-4 md:p-8">
+    <section className="h-full overflow-y-auto p-4 md:p-8 [scrollbar-gutter:stable]">
       <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight">
+          <PageHeading className="font-display text-3xl font-semibold tracking-tight">
             {t('documents.workspace.overview')}
-          </h1>
+          </PageHeading>
           <p className="mt-2 text-sm text-text-muted">{t('documents.workspace.subtitle')}</p>
         </div>
         {upload}

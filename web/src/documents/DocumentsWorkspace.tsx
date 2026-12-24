@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { PageHeading } from '../shell/PageHeading';
 import { EMPTY_FILTER, fetchTotal, withField, type DocumentsFilter } from './documentsApi';
 import { BulkBar } from './BulkBar';
 import { BulkConfirmDialog } from './BulkConfirmDialog';
@@ -169,9 +170,9 @@ export default function DocumentsWorkspace({ upload }: { readonly upload?: React
     >
       <header className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
         <div className="mr-auto">
-          <h1 className="font-display text-xl font-semibold">
+          <PageHeading className="font-display text-xl font-semibold">
             {t(`documents.workspace.${filter.inbox ? 'inbox' : 'library'}`)}
-          </h1>
+          </PageHeading>
           {/* While the counts are missing the total is 0 and pending: no false zero is shown. */}
           {(!page.isPending || total > 0) && (
             <span className="text-xs text-text-muted">

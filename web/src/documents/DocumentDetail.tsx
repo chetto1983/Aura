@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBeforeUnload, useBlocker, useSearchParams } from 'react-router';
 import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { PageHeading } from '../shell/PageHeading';
 import { DetailFields } from './DetailFields';
 import { formDiff, formWithDiff } from './detailModel';
 import { detailNames } from './detailNames';
@@ -255,9 +256,12 @@ function DetailPage({
             <ArrowLeft aria-hidden className="size-4" />
             {t('documents.detail.back')}
           </button>
-          <h1 title={doc.file_name} className="truncate font-display text-xl font-semibold">
+          <PageHeading
+            title={doc.file_name}
+            className="truncate font-display text-xl font-semibold"
+          >
             {doc.file_name}
-          </h1>
+          </PageHeading>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
