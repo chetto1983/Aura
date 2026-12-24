@@ -1256,19 +1256,27 @@ VMware's NAT, not by the provider, so a TCP keep-alive cannot see this fault. An
 because only the peer that holds the TLS session answers it. One kept connection answered 68 calls
 of 68.
 
-The OpenRouter, ChatGPT, Claude and llama.cpp clients therefore share one transport
-(`internal/llm/openai_compat/transport.go`): connections are reused and closed after 90 s idle,
-HTTP/2 is asked for, a connection with no frame for 15 s is pinged and given up 10 s later, a write
-that moves no byte for 15 s ends it, and the TLS handshake is bounded by the connect timeout. A
-connection lost this way is a transient error, retried on a new connection. So is an answer the
-provider aborts: HTTP/2 reports it as a stream reset where HTTP/1.1 reported a cut body, which was
-already retried. The call's own deadline is still never retried.
+The OpenRouter, ChatGPT, Claude and llama.cpp clients therefore build their transport with one
+constructor (`internal/llm/openai_compat/transport.go`), and each client keeps its own connections:
+one client for every identity on Claude and ChatGPT, one per identity on OpenRouter. Connections are
+reused and closed after 90 s idle, HTTP/2 is asked for, a connection with no frame for 15 s is
+pinged and given up 10 s later, a write that moves no byte for 15 s ends it, and the TLS handshake
+is bounded by the connect timeout. A connection lost this way is a transient error, retried on a new
+connection. So is an answer the provider aborts: HTTP/2 reports it as a stream reset where HTTP/1.1
+reported a cut body, which was already retried. The call's own deadline is still never retried.
+Turns that share a connection fail together, so the process-wide breaker counts a failed turn only
+after its retry has failed too: three turns on one lost connection used to open it, and then no
+identity got an answer for 30 s.
 
-This does not establish why some connections open late, which also happens without Aura; that a kept
-connection never stalls, since 68 of 68 is one connection; or that every provider's edge answers a
-PING through a long silence, which was tried only against a Go server on loopback. A plain `http://`
-route (llama.cpp) has no HTTP/2 and so no ping. The new transport had not run on the VM when this was
-written.
+Measured on the lab VM the same day, 12:12 to 12:25 UTC, with this transport: 35 model calls to
+Claude, none failed, on two connections, one per burst of activity. HTTP/2 was negotiated, and the
+pings sent every 15 s of silence were answered.
+
+This does not establish that the stalls are gone: before, about 6 calls of 70 stalled, so 35 clean
+ones are weak evidence. Nor does it establish why some connections open late, which also happens
+without Aura; that OpenRouter and ChatGPT negotiate HTTP/2 and answer pings, since only Claude was
+seen doing it; or that a prompt of several megabytes on a slow uplink leaves room for the ping's
+answer. A plain `http://` route (llama.cpp) has no HTTP/2 and so no ping.
 
 The Ollama route uses the signed-in local server for inference. Its model picker merges
 the models available from that server's `/api/tags` with the current cloud catalogue
