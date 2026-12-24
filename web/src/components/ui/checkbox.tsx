@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { CheckIcon } from 'lucide-react';
+import { CheckIcon, MinusIcon } from 'lucide-react';
 import { Checkbox as CheckboxPrimitive } from 'radix-ui';
 import { cn } from '@/lib/utils';
 
@@ -15,13 +15,17 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
     >
       <span
         aria-hidden="true"
-        className="pointer-events-none size-4 rounded-[4px] border border-input bg-transparent shadow-xs transition-colors group-data-[state=checked]:border-primary group-data-[state=checked]:bg-primary dark:bg-input/30 dark:group-data-[state=checked]:bg-primary"
+        className="pointer-events-none size-4 rounded-[4px] border border-border-strong bg-transparent shadow-xs transition-colors group-data-[state=checked]:border-primary group-data-[state=checked]:bg-primary group-data-[state=indeterminate]:border-primary group-data-[state=indeterminate]:bg-primary"
       />
       <CheckboxPrimitive.Indicator
         data-slot="checkbox-indicator"
         className="absolute inset-0 grid place-content-center text-primary-foreground transition-none"
       >
-        <CheckIcon className="size-3.5" />
+        {props.checked === 'indeterminate' ? (
+          <MinusIcon className="size-3.5" />
+        ) : (
+          <CheckIcon className="size-3.5" />
+        )}
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );

@@ -36,7 +36,6 @@ export function ConversationBulkActions({
               disabled={selection.pending || total === 0}
               onCheckedChange={selection.toggleAll}
               aria-label={t('conversations.bulk.selectAll')}
-              className="data-[state=indeterminate]:bg-primary"
             />
             <Label htmlFor={selectAllId} className="flex-1 text-xs font-normal">
               {t('conversations.bulk.selected', { count })}

@@ -10,4 +10,13 @@ describe('Checkbox', () => {
     expect(checkbox.className).toContain('size-[32px]');
     expect(checkbox.querySelector('[aria-hidden="true"]')?.className).toContain('size-4');
   });
+
+  it('shows a dash, not a tick, when only some are selected', () => {
+    const { rerender } = render(<Checkbox aria-label="Select all" checked="indeterminate" />);
+    const icon = () => screen.getByRole('checkbox', { name: 'Select all' }).querySelector('svg');
+    expect(icon()).toHaveClass('lucide-minus');
+
+    rerender(<Checkbox aria-label="Select all" checked />);
+    expect(icon()).toHaveClass('lucide-check');
+  });
 });

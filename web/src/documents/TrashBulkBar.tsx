@@ -45,7 +45,6 @@ export function TrashBulkBar({
               disabled={disabled}
               onCheckedChange={selection.toggleAll}
               aria-label={t('documents.trash.selectAll')}
-              className="data-[state=indeterminate]:bg-primary"
             />
             {count > 0 ? t('documents.bulk.selected', { count }) : t('documents.trash.selectAll')}
           </Label>
