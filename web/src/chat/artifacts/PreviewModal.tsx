@@ -80,9 +80,6 @@ export function PreviewModal({ active, onClose }: PreviewModalProps) {
   const { assetUrl } = useAssetSource();
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const { guard, requestClose, unsaved } = useHeldClose(onClose);
-  // From the first edit on: a save that ends lets go what the question holds.
-  const [edited, setEdited] = useState(false);
-  if (unsaved && !edited) setEdited(true);
   return (
     <Dialog
       open={active !== undefined}
@@ -110,7 +107,7 @@ export function PreviewModal({ active, onClose }: PreviewModalProps) {
                 className={previewActionClass}
               />
             </div>
-            {edited ? <UnsavedEditsQuestion unsaved={unsaved} /> : null}
+            {unsaved ? <UnsavedEditsQuestion /> : null}
             <DialogDescription className="sr-only">
               {t('artifacts.preview.description', { name: active.file_name })}
             </DialogDescription>

@@ -18,7 +18,7 @@ export interface ExternalStoreChatProps {
   readonly onArtifact?: (assetId: string | undefined) => void;
   readonly draftPrompt?: ComposerDraftPrompt | undefined;
   readonly onDraftPromptConsumed?: (nonce: number) => void;
-  readonly onRequestDraftPrompt?: (text: string) => void;
+  readonly onRequestDraftPrompt?: (text: string, keepTyped?: boolean) => void;
   /** Open the thread on this turn instead of at the bottom: a search hit. */
   readonly openAt?: ThreadOpenAt | undefined;
 }

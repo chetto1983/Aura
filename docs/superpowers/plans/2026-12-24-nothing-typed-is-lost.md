@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Web only: no server change, no new dependency. `chat/ExternalStoreChat*`, `web/src/settings/`, `governance/`, `graph/` and `chat/voice/` belong to live sessions and are not edited.
+- Web only: no server change, no new dependency. `web/src/settings/`, `governance/`, `graph/` and `chat/voice/` belong to live sessions and are not edited.
 - Files stay at 600 lines or fewer. EN and IT copy. No text size outside `readabilityTokens`.
 - The desktop's calm-prism pictures do not change.
 - Tests: vitest on the touched files, from `D:\…\web`; then typecheck, lint, deadcode, build.
@@ -25,12 +25,13 @@
 2. **A prepared text** (a reminder, a card's "discuss") arriving in a conversation with a kept text: both are there. Task 1.
 3. **A remembered conversation deleted here:** the next cold mail address opens on a new chat. Task 1.
 4. **Pins of a version that is no longer the newest** come back with their markers and the offer of the newest. Task 2.
-5. **A file being saved when the person leaves:** the question goes away by itself if the save ends. Task 2.
+5. **A file being saved when the person leaves:** the question goes away if the save ends, and the person stays. Task 2.
 
 ## Decisions taken while writing this plan
 
 - **Pins no longer hold a close.** The hold existed because closing lost them.
 - **The question for a file is its own small component,** not `useUnsavedGuard`: that one lets a change of address alone pass, which here is the very case.
+- **`chat/ExternalStoreChat.tsx` changes by four lines,** agreed with the session that owns it, to give back a text that started no run.
 - **44 px through the theme:** `--spacing-11` is `2.75rem`, and `max(2.75rem, 44px)` on a coarse pointer. One rule instead of 25 classes.
 
 ### Task 1: The composer's text and the open conversation

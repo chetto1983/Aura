@@ -233,14 +233,16 @@ describe('PreviewModal and the history (a preview with unsaved changes)', () => 
     });
   });
 
-  it('goes by itself when the save it waited for ends', async () => {
+  it('goes away and stays there when the save ends, then leaves unasked', async () => {
     const router = await open();
     press('edit in gridcraft');
     await act(() => router.navigate('/c/two'));
+    expect(question()).toBeTruthy();
     press('save in gridcraft');
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/c/two');
-    });
+    expect(question()).toBeNull();
+    expect(router.state.location.pathname).toBe('/c/one');
+    await act(() => router.navigate('/c/two'));
+    expect(router.state.location.pathname).toBe('/c/two');
   });
 
   it('asks nothing with nothing to lose', async () => {

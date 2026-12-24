@@ -37,7 +37,13 @@ import { usePushNotices } from './shell/usePushNotices';
 import { useRunSignals } from './shell/useRunSignals';
 import { useSharePanel } from './shell/useSharePanel';
 import { ShareModal } from './chat/share/ShareModal';
-import { ComposerDraftKeyContext, composerKey, writeUnsent } from './chat/unsentText';
+import {
+  ComposerDraftKeyContext,
+  composerKey,
+  moveUnsent,
+  readUnsent,
+  writeUnsent,
+} from './chat/unsentText';
 import type { ThreadOpenAt } from './chat/ExternalStoreChat_props';
 import { ChatActivityProvider } from './chat/presence/ChatActivityProvider';
 import { SystemUpdateLayer } from './update/SystemUpdateLayer';
@@ -197,13 +203,27 @@ export function AppShell() {
     setOpenAt({ threadId: id, seq, nonce: searchHitNonce.current });
   }
 
-  const ensureThread = useCallback(async () => {
-    if (activeThreadId.length > 0) return activeThreadId;
-    const conv = await createConversation.mutateAsync();
-    setSelectedId(conv.ID);
-    showAddress(conversationAddress(conv.ID));
-    return conv.ID;
-  }, [activeThreadId, createConversation, setSelectedId, showAddress]);
+  const newChatKey = composerKey('', identityId);
+  const chatShown = useRef(surface === 'chat');
+  useEffect(() => {
+    chatShown.current = surface === 'chat';
+  }, [surface]);
+
+  const ensureThread = useCallback(
+    async (text: string) => {
+      if (activeThreadId.length > 0) return activeThreadId;
+      const conv = await createConversation.mutateAsync();
+      moveUnsent(newChatKey, conv.ID);
+      // The chat left with its page and sends nothing any more: the message waits in its composer.
+      if (!chatShown.current) {
+        writeUnsent(conv.ID, [text, readUnsent(conv.ID)].filter(Boolean).join('\n\n'));
+      }
+      setSelectedId(conv.ID);
+      showAddress(conversationAddress(conv.ID));
+      return conv.ID;
+    },
+    [activeThreadId, createConversation, newChatKey, setSelectedId, showAddress],
+  );
 
   // Operator report: deleting the ACTIVE conversation left the main pane bound
   // to the dead threadId (messages + composer still live; the next send hit
@@ -229,21 +249,26 @@ export function AppShell() {
     closeNav();
   }, [closeNav]);
 
-  // Resolves whether a conversation was started, so a caller can put a draft into it.
-  const startNewConversation = useCallback(async (): Promise<boolean> => {
-    if (createConversation.isPending) return false;
-    try {
-      const conv = await createConversation.mutateAsync();
-      setSelectedId(conv.ID);
-      resetUsage();
-      closeNav();
-      setSurface('chat', conversationAddress(conv.ID));
-      return true;
-    } catch {
-      // The mutation keeps the failure state; the current thread remains selected.
-      return false;
-    }
-  }, [closeNav, createConversation, resetUsage, setSelectedId, setSurface]);
+  // Resolves whether a conversation was started, so a caller can put a draft into it. What was typed
+  // in the new chat goes along, unless that draft is to stand alone.
+  const startNewConversation = useCallback(
+    async (keepTyped: boolean): Promise<boolean> => {
+      if (createConversation.isPending) return false;
+      try {
+        const conv = await createConversation.mutateAsync();
+        if (keepTyped) moveUnsent(newChatKey, conv.ID);
+        setSelectedId(conv.ID);
+        resetUsage();
+        closeNav();
+        setSurface('chat', conversationAddress(conv.ID));
+        return true;
+      } catch {
+        // The mutation keeps the failure state; the current thread remains selected.
+        return false;
+      }
+    },
+    [closeNav, createConversation, newChatKey, resetUsage, setSelectedId, setSurface],
+  );
 
   // A board card's "discuss": its own conversation, or a new one with the card in the composer.
   function discussCard(conversationId: string, draft: string) {
@@ -251,7 +276,7 @@ export function AppShell() {
       selectThread(conversationId);
       return;
     }
-    void startNewConversation().then((started) => {
+    void startNewConversation(false).then((started) => {
       if (started) requestComposerDraft(draft);
     });
   }
@@ -266,7 +291,7 @@ export function AppShell() {
       requestComposerDraft(text, true);
       return;
     }
-    void startNewConversation().then((started) => {
+    void startNewConversation(true).then((started) => {
       if (started) requestComposerDraft(text, true);
     });
   }
@@ -276,7 +301,7 @@ export function AppShell() {
 
   const creating = createConversation.isPending;
   const startChat = () => {
-    void startNewConversation();
+    void startNewConversation(true);
   };
   const list = {
     activeId: activeThreadId,

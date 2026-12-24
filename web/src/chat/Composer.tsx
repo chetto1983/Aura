@@ -2,6 +2,7 @@ import { useAui, useAuiState, ComposerPrimitive } from '@assistant-ui/react';
 import { Paperclip } from 'lucide-react';
 import {
   useCallback,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -21,6 +22,7 @@ import { PhoneToolbarEnd, PhoneToolbarStart } from './composer/PhoneToolbar';
 import { SkillPicker } from './composer/SkillPicker';
 import type { ComposerSkillRow } from './composer/api';
 import { registerComposerAttach } from './composer/composerAttach';
+import { ComposerDraftKeyContext, readUnsent } from './unsentText';
 import { useVoiceMode } from './voice/voiceModeContext';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
@@ -104,6 +106,7 @@ export function Composer({
   const { t } = useTranslation();
   const aui = useAui();
   const phone = usePhoneShell();
+  const draftKey = useContext(ComposerDraftKeyContext);
   const isRunning = useAuiState((s) => s.thread.isRunning);
   const dictation = useAuiState((s) => s.composer.dictation);
   const { caps, markTurnDictated } = useVoiceMode();
@@ -143,9 +146,9 @@ export function Composer({
   const [dictationPhase, setDictationPhase] = useState<DictationPhase>('idle');
   const dictationStartLen = useRef(0);
   const wasDictating = useRef(false);
-  const suppressedDictationRef = useRef<{ readonly draft: string; sawActive: boolean } | undefined>(
-    undefined,
-  );
+  const suppressedDictationRef = useRef<
+    { readonly draft: string; readonly draftKey: string | null; sawActive: boolean } | undefined
+  >(undefined);
   // Whether the mic can be a DICTATION button at all — if it cannot, there is no mic,
   // because ComposerPrimitive.Dictate renders itself DISABLED rather than absent, and a
   // disabled control that never becomes enabled is a dead end.
@@ -195,11 +198,12 @@ export function Composer({
     if (dictationBusy) {
       suppressedDictationRef.current = {
         draft: aui.composer.getState().text,
+        draftKey,
         sawActive: isDictating || wasDictating.current,
       };
       aui.composer.stopDictation();
     }
-  }, [approvalLocked, aui, captureEpoch, dictationPhase, isDictating]);
+  }, [approvalLocked, aui, captureEpoch, dictationPhase, draftKey, isDictating]);
 
   // Skill / command picker (WEBSKILL-01/03): the '/'-triggered ARIA combobox. The composer
   // text is read reactively and every decision (trigger, filter, wrap-around active index,
@@ -254,7 +258,10 @@ export function Composer({
         return;
       }
       const composer = aui.composer;
-      if (composer.getState().text !== suppressed.draft) composer.setText(suppressed.draft);
+      // Another conversation may be open by now, with a text of its own.
+      const draft =
+        suppressed.draftKey === draftKey ? suppressed.draft : readUnsent(draftKey ?? '');
+      if (composer.getState().text !== draft) composer.setText(draft);
       if (suppressed.sawActive || !approvalLocked) {
         suppressedDictationRef.current = undefined;
         wasDictating.current = false;
@@ -274,7 +281,7 @@ export function Composer({
     } else {
       setDictationPhase((phase) => (phase === 'idle' ? 'idle' : 'error'));
     }
-  }, [approvalLocked, isDictating, aui, markTurnDictated]);
+  }, [approvalLocked, draftKey, isDictating, aui, markTurnDictated]);
 
   // Paste and drop are the primitives': ComposerPrimitive.Input pastes files itself
   // (addAttachmentOnPaste, default true) and ComposerPrimitive.AttachmentDropzone owns the

@@ -39,7 +39,7 @@ export function useOpenConversation(identityId: string, onMove: () => void) {
     elsewhere ? rememberedConversation(identityId) : (id ?? ''),
   );
   const [lastNamed, setLastNamed] = useState(openId);
-  const named = elsewhere ? lastNamed : (id ?? '');
+  const named = elsewhere ? openId : (id ?? '');
   if (named !== lastNamed) {
     setLastNamed(named);
     if (named !== openId) {

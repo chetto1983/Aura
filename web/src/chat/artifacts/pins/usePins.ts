@@ -175,8 +175,10 @@ export function usePins(frame: RefObject<HTMLIFrameElement | null>, assetId: str
   }, []);
 
   const clear = useCallback(() => {
+    // Now, not in the effect: sending them closes a phone's panel, and the view goes with it.
+    keepPins(noPins(assetId));
     dispatch({ type: 'clear' });
-  }, []);
+  }, [assetId]);
 
   return { pins, commenting, setCommenting, setNote, remove, clear };
 }

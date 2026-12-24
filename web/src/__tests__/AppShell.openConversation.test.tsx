@@ -6,11 +6,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
 import { AppShell } from '../AppShell';
+import { readUnsent } from '../chat/unsentText';
 
 // Operator, 2026-12-24: after Documenti, Chat came back as a new chat; and a tapped mail
 // notification that loads Aura again took away the conversation and the text not sent yet.
 
 const me = vi.hoisted(() => ({ identityId: 'ada' }));
+const created: { current: () => Promise<Response> } = {
+  current: () => Promise.reject(new Error()),
+};
 vi.mock('../admin/useAdmin', () => ({
   useCapabilities: () => ({ isAdmin: false, identityId: me.identityId }),
 }));
@@ -52,10 +56,15 @@ describe('AppShell — the open conversation', () => {
   beforeEach(() => {
     localStorage.clear();
     me.identityId = 'ada';
+    created.current = () =>
+      Promise.resolve(
+        new Response(JSON.stringify({ ID: 'made', Status: 'active' }), { status: 201 }),
+      );
     vi.stubGlobal(
       'fetch',
-      vi.fn((input: RequestInfo | URL) => {
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = input instanceof Request ? input.url : String(input);
+        if (url.endsWith('/api/conversations') && init?.method === 'POST') return created.current();
         const body = url.includes('/api/conversations') ? '[]' : '{}';
         return Promise.resolve(new Response(body, { status: 200 }));
       }),
@@ -117,6 +126,42 @@ describe('AppShell — the open conversation', () => {
       expect(router.state.location.pathname).toBe('/');
     });
   });
+
+  it('takes the text typed in a new chat into the conversation "New chat" makes', async () => {
+    const { router } = cockpit('/');
+    await type('half a message');
+    const [start] = screen.getAllByRole('button', { name: 'New chat' });
+    if (start === undefined) throw new Error('no way to a new chat');
+    fireEvent.click(start);
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/c/made');
+    });
+    expect((await field()).value).toBe('half a message');
+    expect(readUnsent('new.ada')).toBe('');
+  }, 20_000);
+
+  it('gives back a first message whose page was left before its conversation was made', async () => {
+    let answer: (made: Response) => void = () => {
+      throw new Error('nothing was asked for');
+    };
+    created.current = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    const { router } = cockpit('/');
+    await type('the first message');
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    await type('and a second');
+    await go('Studio');
+    act(() => {
+      answer(new Response(JSON.stringify({ ID: 'made', Status: 'active' }), { status: 201 }));
+    });
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/c/made');
+    });
+    await go('Chat');
+    expect((await field()).value).toBe('the first message\n\nand a second');
+  }, 20_000);
 
   it('gives way to the conversation a link names', async () => {
     const { router } = cockpit('/c/one');

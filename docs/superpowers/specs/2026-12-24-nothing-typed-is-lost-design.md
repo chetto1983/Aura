@@ -24,18 +24,17 @@ l'avviso e le altre". It closes what the plans cockpit-phone-frame and mail-noti
 
 1. **Every conversation keeps its unsent text,** in this browser, until it is sent or deleted by hand. A
    new chat keeps its own. The text comes back after another page, another conversation, a reload, or an app
-   the phone closed.
+   the phone closed. "Nuova chat" takes the new chat's text along. A send that starts no run (no signal,
+   Aura restarting, a refusal) gives the text back to the composer.
 2. **Aura returns to the open conversation** from Documenti, and from a mail address opened cold.
 3. **Unsent pins stay with their version** until sent or removed, in this browser. Closing, stepping and
    changing conversation no longer ask, because nothing is lost.
-4. **Leaving a file with unsaved edits asks once,** whatever takes the person away: "Chiudere senza
-   salvare?".
+4. **Back, or a tapped notification, asks before leaving a file with unsaved edits:** "Chiudere senza
+   salvare?". The preview's own close keeps its notice.
 5. **The panel folds yesterday's decisions** under their heading and count. Today's stay open.
 6. **On a phone** an artifact's buttons are icons, with their names for a screen reader, and its name takes
    the room. `11` in the spacing scale is 44 real pixels on a touch screen, everywhere at once.
-7. **One main heading per page:** on a phone the bar's. The page's own title goes where the bar already
-   says it, and becomes a second-level heading where it says more (a document's name, the Studio's
-   sentence).
+7. **One main heading per page:** on a phone the bar's, and the page's own title is a second-level one.
 8. **At 1280 px** the pages take the room that is left and scroll inside it; the status covers nothing.
    A page's scroll bar has its place kept, so cards do not move.
 
@@ -66,6 +65,12 @@ Aura takes both, and keeps the text through a reload as well: on a phone a notif
 
 - **A file attached and not sent** is still lost with the page: it is an upload, not text.
 - **Two tabs on one conversation** share one text: the last to type wins.
+- **A message stopped by hand before its run starts** is not given back.
+- **Hands-free voice** still replaces what was typed, and so does a starter of an empty chat.
+- **A steer refused, or a dictation that ends, after another conversation was opened** lands in that one.
+- **A conversation deleted on another device** and open last here is what a cold mail address returns to:
+  it says that it cannot be loaded.
+- **The pins of a deleted conversation** stay in the browser, unseen, until the sign-out.
 - **A pin's page state:** the pins come back, what the person did inside the artifact does not.
 - No server change, no new dependency.
 

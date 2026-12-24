@@ -8,7 +8,13 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
 import { Composer, type ComposerDraftPrompt } from '../Composer';
-import { ComposerDraftKeyContext, composerKey, forgetUnsent, readUnsent } from '../unsentText';
+import {
+  ComposerDraftKeyContext,
+  composerKey,
+  forgetUnsent,
+  moveUnsent,
+  readUnsent,
+} from '../unsentText';
 
 // Operator, 2026-12-24: a text typed and not sent was lost when a mail notification loaded Aura
 // again. The real composer runtime and the real storage run here.
@@ -106,6 +112,7 @@ describe('the composer keeps what was not sent', () => {
   it('typed while the new chat gets its conversation, which then owns it', () => {
     const view = show({ draftKey: NEW, running: true });
     type('and one more thing');
+    moveUnsent(NEW, 'c-9');
     again(view, { draftKey: 'c-9', running: true });
     expect(field().value).toBe('and one more thing');
     expect(readUnsent('c-9')).toBe('and one more thing');

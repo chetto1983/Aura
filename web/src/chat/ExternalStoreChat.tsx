@@ -119,8 +119,6 @@ export function ExternalStoreChat({
   const dispatchApprovalFocus = useCallback((next: Approval | undefined) => {
     approvalFocusRef.current(next);
   }, []);
-  // The upload lifecycle is the runtime's now (assistant-ui AttachmentAdapter), not a hook
-  // holding component state beside it; the composer renders progress straight off it.
   const attachments = useMemo(() => createAuraAttachmentAdapter({ threadId }), [threadId]);
   // Which detached video jobs this thread has collected: a job's "arriving" frame is dropped
   // once its clip has been fetched, so the clip below it is the only copy on screen.
@@ -266,6 +264,9 @@ export function ExternalStoreChat({
       } finally {
         usageLifecycle.settle(usageRunId);
         if (abortRef.current === controller) {
+          // No run started: the text was not sent, and nothing but this page has it.
+          const sent = activeRunIdRef.current !== null || controller.signal.aborted;
+          if (!sent) onRequestDraftPrompt(text, true);
           isRunningRef.current = false;
           setIsRunning(false);
           abortRef.current = null;
@@ -277,6 +278,7 @@ export function ExternalStoreChat({
     [
       threadId,
       onEnsureThread,
+      onRequestDraftPrompt,
       usageLifecycle,
       onArtifact,
       invalidateRuntimeReads,
@@ -427,8 +429,6 @@ export function ExternalStoreChat({
     };
   }, [requestApprovalFocus]);
 
-  // The D-09 branch-edit callbacks (onEdit/onReload) live in ./ExternalStoreChat_branches
-  // (600-LOC split); the stream fold stays here.
   const workOpen = useThreadWorkOpen(threadId);
   const { onEdit, onReload } = useBranchEdits({
     threadId,

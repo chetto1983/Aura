@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import '../../i18n/i18n'; // side-effect: initialise i18next so t() resolves keys
 import { ExternalStoreChat } from '../ExternalStoreChat';
 import {
@@ -8,6 +8,7 @@ import {
   messagesSnapshotResponse,
   renderChat,
   sendPrompt,
+  sseBody,
   sseResponse,
 } from './chatTestHarness';
 
@@ -35,7 +36,8 @@ describe('ExternalStoreChat — the error slot', () => {
         ),
       ),
     );
-    renderChat(<ExternalStoreChat threadId="conv-1" />);
+    const giveBack = vi.fn();
+    renderChat(<ExternalStoreChat threadId="conv-1" onRequestDraftPrompt={giveBack} />);
     sendPrompt('boom');
     // The reducer routes RUN_ERROR into an error text part rendered as markdown.
     await waitFor(() => {
@@ -46,6 +48,67 @@ describe('ExternalStoreChat — the error slot', () => {
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toBe('Something went wrong with this turn. Try again.');
     expect(alert.className).toContain('text-danger');
+    // The server has the message: the turn failed, not the send.
+    expect(giveBack).not.toHaveBeenCalled();
+  });
+
+  // Operator, 2026-12-24: a text that was not sent must not be lost. The composer is empty by now,
+  // and the bubble is gone with the page.
+  it.each([
+    ['the server refuses it', 'conv-1', () => Promise.resolve(new Response('', { status: 502 }))],
+    ['its conversation cannot be made', '', () => Promise.resolve(new Response(''))],
+  ])('gives the text back when %s', async (_, threadId, run) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url === '/agent/run' ? run() : Promise.resolve(messagesSnapshotResponse([])),
+      ),
+    );
+    const giveBack = vi.fn();
+    renderChat(
+      <ExternalStoreChat
+        threadId={threadId}
+        onEnsureThread={() => Promise.reject(new TypeError('offline'))}
+        onRequestDraftPrompt={giveBack}
+      />,
+    );
+    sendPrompt('a long message');
+    await waitFor(() => {
+      expect(giveBack).toHaveBeenCalledExactlyOnceWith('a long message', true);
+    });
+  });
+
+  it('gives nothing back when the person stops a run', async () => {
+    const runs = (signal: AbortSignal | null | undefined) =>
+      new ReadableStream<Uint8Array>({
+        start(stream) {
+          const started = { type: 'RUN_STARTED', threadId: 'conv-1', runId: 'run-1' };
+          stream.enqueue(new TextEncoder().encode(sseBody([started])));
+          signal?.addEventListener('abort', () => {
+            stream.error(new DOMException('stopped', 'AbortError'));
+          });
+        },
+      });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        Promise.resolve(
+          url === '/agent/run'
+            ? new Response(runs(init?.signal), {
+                headers: { 'Content-Type': 'text/event-stream' },
+              })
+            : messagesSnapshotResponse([]),
+        ),
+      ),
+    );
+    const giveBack = vi.fn();
+    renderChat(<ExternalStoreChat threadId="conv-1" onRequestDraftPrompt={giveBack} />);
+    sendPrompt('stop this');
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop the current response' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Stop the current response' })).toBeNull();
+    });
+    expect(giveBack).not.toHaveBeenCalled();
   });
 
   // CRED-05: a zero-credit identity is refused BEFORE the model is called, and the sentinel

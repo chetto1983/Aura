@@ -1,18 +1,14 @@
-import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBlocker } from 'react-router';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 /** The question before the history takes away a file with unsaved edits: Back, or a tapped
- * notification for another conversation. The preview's own close holds them by itself. */
-export function UnsavedEditsQuestion({ unsaved }: { readonly unsaved: boolean }) {
+ * notification for another conversation. Shown only while there are some: a save that ends takes
+ * the question away and leaves the person where they are, because in the chat what was saved is an
+ * attachment of the message being written. The preview's own close holds them by itself. */
+export function UnsavedEditsQuestion() {
   const { t } = useTranslation();
-  const blocker = useBlocker(unsaved);
-
-  // A save that was on its way can end while the question is open: nothing is lost any more.
-  useEffect(() => {
-    if (blocker.state === 'blocked' && !unsaved) blocker.proceed();
-  }, [blocker, unsaved]);
+  const blocker = useBlocker(true);
 
   return (
     <ConfirmDialog

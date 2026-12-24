@@ -13,10 +13,6 @@ export function composerKey(conversationId: string, identityId: string): string 
   return conversationId === '' ? NEW_CHAT + identityId : conversationId;
 }
 
-export function isNewChatKey(key: string): boolean {
-  return key.startsWith(NEW_CHAT);
-}
-
 export function readUnsent(key: string): string {
   try {
     return localStorage.getItem(PREFIX + key) ?? '';
@@ -33,6 +29,12 @@ export function writeUnsent(key: string, text: string): void {
   } catch {
     // Refused or full: the text lasts as long as the page.
   }
+}
+
+/** A new chat got its conversation: what was typed in it goes along. */
+export function moveUnsent(from: string, to: string): void {
+  writeUnsent(to, readUnsent(from));
+  writeUnsent(from, '');
 }
 
 /** Removes every kept text, for a sign-out. */
