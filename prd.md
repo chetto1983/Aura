@@ -4619,6 +4619,17 @@ open. Leaving an edited file asks first. Measured on the lab VM and on the opera
 
 *Not proven:* an iPhone, a real loss of signal, and a file attached and not sent, which is still lost.
 
+**2026-12-24: a page Aura made is changed from a box beside the part.** "Modifica" lets a person point at a part of the
+page and write there what to change, or write for the page as a whole. One press sends everything as a message of the
+chat, or to the run that is working; the chat shows it as a list, and the text packed for the agent is never put in the
+composer. What the chat cannot take or deliver stays in, or comes back to, the panel. What the page says of its parts
+is data: capped, on one line, and drawn by the cockpit, never by the page. Measured on the lab VM
+(`docs/superpowers/verification/2026-12-24-change-a-page.md`): three changes asked with one press were all in the next
+version in under a minute, and one sent during the work was in the version that work delivered.
+
+*Not proven:* an iPhone, a real loss of signal. Writing directly in the page is out: the page is built from a source in
+the agent's box, and the next build would drop it.
+
 **2026-12-24: a message is corrected in its approval card, and an approval is answered in the panel.**
 Measured on the lab VM on 2026-12-23 and 2026-12-24, in the operator's cockpit
 (`docs/superpowers/verification/2026-12-23-edit-before-sending.md`):
