@@ -99,7 +99,7 @@ export function ArtifactFrame({
   const src = renderUrl(assetId);
   return (
     <RenderedFrame
-      src={annotate ? `${src}?annotate=1` : src}
+      src={annotate ? `${src}${src.includes('?') ? '&' : '?'}annotate=1` : src}
       title={fileName}
       frameRef={frameRef}
     />

@@ -35,8 +35,8 @@ export interface AssetSource {
    *  under its own Content-Security-Policy by the server (internal/agui/assets_render_api.go).
    *
    *  OPTIONAL because only the identity-scoped lane and the file manager have such a route. A
-   *  tier that omits it (the public/internal share pages, which serve asset bytes but no sealed document) makes
-   *  HtmlPreview fall back to `srcdoc` — the pre-existing behavior for those pages, not a
+   *  tier that omits it (the public/internal share pages, which serve asset bytes but no sealed
+   *  document) makes HtmlPreview fall back to `srcdoc` — the pre-existing behavior for those pages, not a
    *  regression. Giving the share tiers their own render route is what would let this become
    *  required. */
   readonly renderUrl?: (assetId: string) => string;

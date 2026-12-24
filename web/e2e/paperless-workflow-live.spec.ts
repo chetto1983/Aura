@@ -101,11 +101,16 @@ test.describe('Paperless document workflow on the real backend', () => {
         await expect(result).toBeVisible();
         await result.click();
         if (width === 390) await page.getByRole('tab', { name: 'Preview', exact: true }).click();
-        await expect(page.locator(`iframe[title="${pdfName}"]`)).toBeVisible();
-        await expect(page.locator(`iframe[title="${pdfName}"]`)).toHaveAttribute(
-          'src',
-          '/apps/pdfcraft/?host=parent',
-        );
+        const craft = page.locator(`iframe[title="${pdfName}"]`);
+        if (width === 390) {
+          await expect(
+            page.getByRole('link', { name: 'Download file', exact: true }),
+          ).toBeVisible();
+          await expect(craft).toHaveCount(0);
+        } else {
+          await expect(craft).toBeVisible();
+          await expect(craft).toHaveAttribute('src', '/apps/pdfcraft/?host=parent');
+        }
         await page.getByRole('tab', { name: 'Content', exact: true }).click();
         await expect(
           page.getByRole('tabpanel').filter({ hasText: 'Indexed text may omit' }),

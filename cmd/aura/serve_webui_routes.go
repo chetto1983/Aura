@@ -363,7 +363,7 @@ const approvalsResolveRoute = "POST /api/approvals/{token}/resolve"
 const assetsRoutePrefix = "/api/assets"
 const assetsSubtreeRoute = "/api/assets/"
 
-// The file-manager subtree (/api/filemanager/{files,direct,upload}). Like every other
+// The file-manager subtree (/api/filemanager/{files,direct,render,upload}). Like every other
 // backend surface it must be registered HERE as well as on the AG-UI mux: the parent mux
 // falls everything it does not recognise through to the embedded SPA, so a route that
 // exists only on the inner mux answers the SPA's 404 with an HTML body — which is exactly

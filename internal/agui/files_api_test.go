@@ -527,6 +527,9 @@ func TestFileRenderServesASealedDocument(t *testing.T) {
 	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
 		t.Fatalf("X-Content-Type-Options = %q, want nosniff", got)
 	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("Cache-Control = %q, want no-store", got)
+	}
 	body := rec.Body.String()
 	if !strings.Contains(body, "<p>ciao</p>") || len(body) < len(page)-100 {
 		t.Fatalf("the page came back cut: %d bytes of %d", len(body), len(page))

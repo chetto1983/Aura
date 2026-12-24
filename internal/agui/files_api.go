@@ -16,11 +16,12 @@ import (
 
 // fileManagerBase is the mount point of the SVAR File Manager REST contract.
 //
-// The three routes below are that component's own dialect, taken from its official Go
+// GET /files, /files/{id} and /direct are that component's own dialect, taken from its official Go
 // reference backend (svar-widgets/filemanager-backend-go, MIT) and confirmed against the
 // live demo on 2026-08-08: it asks for GET /files, GET /files/<percent-encoded id> and
 // GET /direct?id=. Speaking the component's dialect is the point — it means the cockpit
-// mounts the real widget with no adapter of ours in between.
+// mounts the real widget with no adapter of ours in between. GET /render is ours, for the
+// cockpit's preview.
 const fileManagerBase = "/api/filemanager"
 
 // FileBrowser lists one identity's stored objects as folders and files.

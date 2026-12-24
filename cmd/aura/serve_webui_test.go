@@ -305,6 +305,7 @@ func TestServeWebui(t *testing.T) {
 			{http.MethodGet, "/api/filemanager/files"},
 			{http.MethodGet, "/api/filemanager/files/%2Fcontabilita"},
 			{http.MethodGet, "/api/filemanager/direct"},
+			{http.MethodGet, "/api/filemanager/render"},
 			{http.MethodPost, "/api/filemanager/upload"},
 			{http.MethodPost, "/api/filemanager/files/%2Fcontabilita"},
 			{http.MethodPut, "/api/filemanager/files"},
