@@ -145,6 +145,21 @@ test('attaches from "+": the sheet closes and the picker’s file is taken', asy
   }
 });
 
+// The wide layout's paperclip unmounts as the page narrows: the picker it opened still answers.
+test('takes the file of a picker opened wide and answered upright', async ({ page }) => {
+  await open(page);
+  await page.setViewportSize({ width: 900, height: 700 });
+  const chooser = page.waitForEvent('filechooser');
+  await button(page, 'Add files').click();
+  const picker = await chooser;
+
+  await page.setViewportSize(PHONE);
+  await expect(more(page)).toBeVisible();
+  await picker.setFiles({ name: 'turned.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
+
+  await expect(card(page).getByText('turned.txt')).toBeVisible();
+});
+
 test('sets the effort in the sheet, with no list over it', async ({ page }) => {
   await open(page);
   await more(page).click();

@@ -253,7 +253,7 @@ describe('Composer on a phone: a run that ends under the finger', () => {
     return clock;
   };
   const tap = (name: string) => {
-    fireEvent.click(screen.getByRole('button', { name }));
+    fireEvent.click(screen.getByRole('button', { name }), { detail: 1 });
   };
 
   it('takes no tap meant for Stop or the correction', async () => {
@@ -275,6 +275,17 @@ describe('Composer on a phone: a run that ends under the finger', () => {
     clock.mockReturnValue(1400);
 
     tap('Send message');
+
+    await waitFor(() => {
+      expect(sent).toEqual(['Also']);
+    });
+    clock.mockRestore();
+  });
+
+  it('takes a key or a screen reader at once', async () => {
+    const clock = endARun();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }), { detail: 0 });
 
     await waitFor(() => {
       expect(sent).toEqual(['Also']);
@@ -399,6 +410,27 @@ describe('Composer on a phone: the "+" sheet', () => {
 });
 
 describe('Composer across 48rem', () => {
+  it('takes the file of a picker the window narrowed under', async () => {
+    media.set(false);
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add files' }));
+    const pickers = document.querySelectorAll<HTMLInputElement>('body > input[type="file"]');
+    expect(pickers).toHaveLength(1);
+    const [picker] = pickers;
+    if (picker === undefined) throw new Error('no file picker was opened');
+
+    act(() => {
+      media.set(true);
+    });
+    Object.defineProperty(picker, 'files', { value: [new File(['x'], 'upright.jpg')] });
+    await act(async () => {
+      fireEvent.change(picker);
+      await Promise.resolve();
+    });
+
+    expect(await screen.findByText('upright.jpg')).toBeDefined();
+  });
+
   it('adds no hidden button on a window that was never a phone', () => {
     media.set(false);
     const { container } = render(<Harness />);

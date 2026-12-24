@@ -339,7 +339,10 @@ export function useSidePanel(
   const holdPreview = useCallback((open: boolean) => {
     previewHeld.current = open;
   }, []);
+  // Counted so that a notification for this very conversation ends the chat's sheet too.
+  const [asked, setAsked] = useState(0);
   const closeIfEmpty = useCallback(() => {
+    setAsked((count) => count + 1);
     const kind = heldRef.current.tenant?.kind;
     if (kind === undefined || kind === 'artifact' || (kind === 'list' && previewHeld.current))
       return;
@@ -347,7 +350,7 @@ export function useSidePanel(
   }, [close]);
 
   const browserSession = tenant?.kind === 'browser' && active ? tenant.session : null;
-  const coverKey = `${conversationId}/${String(overlayOpen)}`;
+  const coverKey = `${conversationId}/${String(overlayOpen)}/${String(asked)}`;
   const slotApi = useMemo<SidePanelSlot>(
     () => ({
       coverKey,

@@ -436,6 +436,19 @@ describe('AppShell on a phone', () => {
     }
   });
 
+  // The composer's sheet goes by what the slot says lies under it.
+  it('ends the composer’s sheet for a notification to the same conversation', async () => {
+    try {
+      const { tap } = openWithNotices();
+      await titleButton();
+      const before = chatSlot?.coverKey;
+      await tap('/c/c1');
+      expect(chatSlot?.coverKey).not.toBe(before);
+    } finally {
+      Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+  });
+
   it('closes Share for a notification from 48rem up too', async () => {
     media.set(false);
     try {

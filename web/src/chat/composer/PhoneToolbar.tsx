@@ -195,7 +195,8 @@ export function PhoneToolbarEnd({ running, dictation, steer, run }: PhoneToolbar
     <div
       className="flex items-center gap-1 empty:hidden"
       onClickCapture={(event) => {
-        if (performance.now() - endedAt.current >= SWAP_PAUSE_MS) return;
+        // A key or a screen reader, with no press counted, is aimed at the button it names.
+        if (event.detail === 0 || performance.now() - endedAt.current >= SWAP_PAUSE_MS) return;
         event.preventDefault();
         event.stopPropagation();
       }}

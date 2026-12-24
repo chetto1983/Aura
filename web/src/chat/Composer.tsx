@@ -7,8 +7,10 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type MouseEvent,
   type RefObject,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { usePhoneShell } from '../shell/breakpoints';
 import { AttachmentChip } from './attachments/AttachmentChip';
@@ -107,10 +109,18 @@ export function Composer({
   const fallbackComposerInputRef = useRef<HTMLTextAreaElement | null>(null);
   const composerInputRef = inputRef ?? fallbackComposerInputRef;
   // The library drops the files of a picker whose button has unmounted, and a phone turned inside
-  // the camera can cross 48rem: once a phone has drawn the button, it stays.
+  // the camera can cross 48rem either way. So one button, which stays, opens every picker: drawn by
+  // the phone's row, or at the wide layout's first use of its paperclip.
   const pickerRef = useRef<HTMLButtonElement>(null);
   const [pickerHeld, setPickerHeld] = useState(phone);
   if (phone && !pickerHeld) setPickerHeld(true);
+  const openHeldPicker = (event: MouseEvent) => {
+    event.preventDefault();
+    flushSync(() => {
+      setPickerHeld(true);
+    });
+    pickerRef.current?.click();
+  };
 
   // An artifact edited in the preview goes into this composer's next message (composerAttach.ts).
   useEffect(() => registerComposerAttach((file) => aui.composer.addAttachment(file)), [aui]);
@@ -455,6 +465,7 @@ export function Composer({
                     filters by the adapter's `accept`, and feeds add() directly. */}
                 <ComposerPrimitive.AddAttachment
                   multiple
+                  onClick={openHeldPicker}
                   render={
                     <Button
                       type="button"
