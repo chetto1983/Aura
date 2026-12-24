@@ -11,7 +11,7 @@ import { StandingApprovalsPanel } from '../StandingApprovalsPanel';
 // deployment never sees it flash.
 
 const NOT_APPLIED = /saved but not applied/;
-const GRANTS_NOT_APPLIED = /^“Always approved” below is saved but not applied/;
+const GRANTS_NOT_APPLIED = /^On this profile \(server_production\) what you always approve is saved but not applied/;
 const ME = { identity_id: 'local', capabilities: [] };
 
 function urlOf(input: RequestInfo | URL): string {
@@ -115,7 +115,7 @@ describe('StandingApprovalsPanel', () => {
     await act(() => i18n.changeLanguage('it'));
     stubFetch(answer({ ...ME, policies_enforced: false }));
     renderPanel();
-    expect(await screen.findByText(/salvate ma non applicate/)).toBeTruthy();
+    expect(await screen.findByText(/sono salvati ma non applicati/)).toBeTruthy();
   });
 
   it.each([
@@ -146,7 +146,7 @@ describe('StandingApprovalsPanel', () => {
     await act(() => i18n.changeLanguage('it'));
     stubFetch(answer({ ...ME, policies_enforced: true, grants_applied: false }));
     renderPanel();
-    expect(await screen.findByText(/«Approvate per sempre», qui sotto, è salvato/)).toBeTruthy();
+    expect(await screen.findByText(/ciò che approvi per sempre è salvato ma non applicato/)).toBeTruthy();
   });
 
   it.each([

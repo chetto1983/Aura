@@ -46,9 +46,9 @@ export const settingsEn = {
       revokeError: 'Could not revoke that approval. Nothing changed.',
       grantedAt: 'Granted {{date}}',
       notEnforced:
-        '“Your rules” and “Always approved” below are saved but not applied on this profile (dev or local_trusted).',
+        'On this profile (dev or local_trusted) your rules and what you always approve are saved but not applied.',
       grantsNotApplied:
-        '“Always approved” below is saved but not applied on this profile (server_production): none of it lets an action run. Your rules still apply.',
+        'On this profile (server_production) what you always approve is saved but not applied: none of it lets an action run. Your rules still apply.',
     },
     toolPolicies: {
       body: 'For one tool at a time you can have Aura ask you every time, or never run it. A rule counts more than what you always approve.',
@@ -297,9 +297,9 @@ export const settingsIt = {
       revokeError: 'Non sono riuscita a revocare questa approvazione. Non è cambiato niente.',
       grantedAt: 'Concessa il {{date}}',
       notEnforced:
-        '«Le tue regole» e «Approvate per sempre», qui sotto, sono salvate ma non applicate su questo profilo (dev o local_trusted).',
+        'Su questo profilo (dev o local_trusted) le tue regole e ciò che approvi per sempre sono salvati ma non applicati.',
       grantsNotApplied:
-        'Quello che sta in «Approvate per sempre», qui sotto, è salvato ma non applicato su questo profilo (server_production): non lascia eseguire nessuna azione. Le tue regole restano valide.',
+        'Su questo profilo (server_production) ciò che approvi per sempre è salvato ma non applicato: non lascia eseguire nessuna azione. Le tue regole restano valide.',
     },
     toolPolicies: {
       body: 'Per un singolo strumento puoi farti chiedere ogni volta, o vietarlo. Una regola vale più di ciò che hai approvato per sempre.',
