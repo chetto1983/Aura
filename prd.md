@@ -1245,6 +1245,31 @@ VM ran at 60 s / 120 s, not on the route defaults: `compose.yaml` forwarded both
 fallbacks, so the container always set them. The compose lines are now empty, so the route decides.
 No call stalled, so the 90 s window is pinned by unit tests only.
 
+**The connection to the model is kept open and pinged (operator, 2026-12-24).** Until now every
+model call opened a new TCP and TLS connection over HTTP/1.1: the transport set `DisableKeepAlives`,
+and its own dialer turned HTTP/2 off. On the lab VM, between 10:20 and 10:52 UTC, six calls stalled.
+They got either no headers for 120 s, which failed the turn, or about 2 KB and then 60 s of silence,
+which was retried. The packet record holds three stalled connections, one of Aura's and two of a
+Python probe. All three had their SYN-ACK about 1.05 s after the first SYN, and none of about 124
+connections that opened at once stalled. In the stalled one the TCP keep-alives were acknowledged by
+VMware's NAT, not by the provider, so a TCP keep-alive cannot see this fault. An HTTP/2 PING can,
+because only the peer that holds the TLS session answers it. One kept connection answered 68 calls
+of 68.
+
+The OpenRouter, ChatGPT, Claude and llama.cpp clients therefore share one transport
+(`internal/llm/openai_compat/transport.go`): connections are reused and closed after 90 s idle,
+HTTP/2 is asked for, a connection with no frame for 15 s is pinged and given up 10 s later, a write
+that moves no byte for 15 s ends it, and the TLS handshake is bounded by the connect timeout. A
+connection lost this way is a transient error, retried on a new connection. So is an answer the
+provider aborts: HTTP/2 reports it as a stream reset where HTTP/1.1 reported a cut body, which was
+already retried. The call's own deadline is still never retried.
+
+This does not establish why some connections open late, which also happens without Aura; that a kept
+connection never stalls, since 68 of 68 is one connection; or that every provider's edge answers a
+PING through a long silence, which was tried only against a Go server on loopback. A plain `http://`
+route (llama.cpp) has no HTTP/2 and so no ping. The new transport had not run on the VM when this was
+written.
+
 The Ollama route uses the signed-in local server for inference. Its model picker merges
 the models available from that server's `/api/tags` with the current cloud catalogue
 from the fixed, unauthenticated `https://ollama.com/api/tags` endpoint, deduplicating
