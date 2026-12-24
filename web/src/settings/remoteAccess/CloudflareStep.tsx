@@ -168,7 +168,6 @@ export function CloudflareStep({
           showLabel={t('secret.show', { label: t('remoteAccess.cloudflare.tokenLabel') })}
           hideLabel={t('secret.hide', { label: t('remoteAccess.cloudflare.tokenLabel') })}
           aria-invalid={tokenFault || undefined}
-          autoComplete="off"
         />
       </div>
       <Button

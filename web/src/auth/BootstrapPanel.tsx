@@ -200,7 +200,6 @@ export function BootstrapPanel({ onCancel, onCreated }: BootstrapPanelProps) {
           <SecretInput
             id="bootstrap-security-answer"
             name="securityAnswer"
-            autoComplete="off"
             value={securityAnswer}
             onChange={(event) => {
               setSecurityAnswer(event.target.value);

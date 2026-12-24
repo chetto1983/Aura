@@ -144,7 +144,6 @@ export function CredentialStep({
         </Label>
         <SecretInput
           id={answerId}
-          autoComplete="off"
           value={securityAnswer}
           aria-describedby={answerHintId}
           onChange={(e) => {

@@ -10,6 +10,8 @@ interface SecretInputProps extends Omit<ComponentProps<'input'>, 'type'> {
 }
 
 export function SecretInput({
+  // Browsers ignore "off" on a password field and fill in the account saved for this site.
+  autoComplete = 'new-password',
   className,
   disabled,
   hideLabel,
@@ -27,6 +29,7 @@ export function SecretInput({
       <Input
         id={inputId}
         type={revealed ? 'text' : 'password'}
+        autoComplete={autoComplete}
         disabled={disabled}
         className={cn('pr-11', className)}
         {...props}

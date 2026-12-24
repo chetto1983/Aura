@@ -169,7 +169,7 @@ export function TelegramTokenStep({ onDone }: TelegramTokenStepProps) {
         </span>
         <input
           type="password"
-          autoComplete="off"
+          autoComplete="new-password"
           spellCheck={false}
           value={token}
           disabled={busy}

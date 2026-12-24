@@ -287,7 +287,6 @@ export function PasswordResetPanel({ onCancel }: PasswordResetPanelProps) {
                 ref={answerRef}
                 id="reset-answer"
                 name="answer"
-                autoComplete="off"
                 value={answer}
                 onChange={(event) => {
                   setAnswer(event.target.value);
