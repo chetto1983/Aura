@@ -4,6 +4,7 @@ import {
   FIXED_BASE_URLS,
   MODELS_SCOPE,
   PROVIDER_OPTIONS,
+  settingsIn,
   type SettingDef,
   type SettingsKey,
 } from '../modelSettingsDefs';
@@ -24,8 +25,7 @@ import { SecretRow } from './SecretRow';
 import { SettingsForm } from './SettingsForm';
 import { TechnicalNames } from './TechnicalNames';
 
-const scoped = (...keys: readonly SettingsKey[]) =>
-  keys.flatMap((key) => MODELS_SCOPE.filter((def) => def.key === key));
+const scoped = (...keys: readonly SettingsKey[]) => settingsIn(MODELS_SCOPE, ...keys);
 
 const CLAUDE_KEY = scoped('ANTHROPIC_API_KEY');
 // Claude's key is restored only where its row is.
@@ -84,7 +84,10 @@ export function ModelsPage() {
       {loaded !== undefined && waits(loaded) ? (
         <SettingsNotice sentence={t('settings.modelsPage.waiting')}>
           {loaded.restartSupported ? (
-            <RestartAuraControl onStayed={() => void settings.rereadRestart()} />
+            <RestartAuraControl
+              onStayed={() => void settings.rereadRestart()}
+              unsaved={settings.dirtyKeys.length > 0}
+            />
           ) : (
             <p className="basis-full text-[0.9rem]">{t('settings.restart.byHand')}</p>
           )}

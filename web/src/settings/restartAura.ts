@@ -53,6 +53,12 @@ export const browserRestartDeps: RestartWatchDeps = {
   },
 };
 
+/** A page that may be kept: what it asks at the reload, and what it is told. */
+export interface Stay {
+  readonly unsaved: () => boolean;
+  readonly onStayed: () => void;
+}
+
 interface HealthProbe {
   readonly sawDown: boolean;
   readonly settledUps: number;
@@ -82,14 +88,14 @@ async function isUp(deps: RestartWatchDeps, signal: AbortSignal): Promise<boolea
 
 /**
  * watchRestart polls /healthz until the restarted daemon is serving, then reloads the page;
- * after ~120s without that it gives up and calls onTimeout. A page still there a moment after the
- * reload was kept by the person, asked by the browser about unsaved text: onStayed says so. The
- * returned function cancels it all.
+ * after ~120s without that it gives up and calls onTimeout. With something unsaved the browser asks
+ * before the page goes: one still there a moment later was kept, and onStayed says so. With nothing
+ * unsaved it is leaving, however slowly. The returned function cancels it all.
  */
 export function watchRestart(
   deps: RestartWatchDeps,
   onTimeout: () => void,
-  onStayed?: () => void,
+  stay?: Stay,
 ): () => void {
   const controller = new AbortController();
   let probe: HealthProbe = { sawDown: false, settledUps: 0, back: false };
@@ -123,8 +129,8 @@ export function watchRestart(
     if (probe.back) {
       stop();
       deps.reload();
-      if (onStayed !== undefined) {
-        const stayed = deps.setTimeout(onStayed, LEAVE_MS);
+      if (stay?.unsaved() === true) {
+        const stayed = deps.setTimeout(stay.onStayed, LEAVE_MS);
         pollTimer = stayed;
         forgetLeave = deps.onPageHide(() => {
           deps.clearTimeout(stayed);

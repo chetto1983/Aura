@@ -36,6 +36,8 @@ function deps(fetchImpl: RestartWatchDeps['fetch'], reload: () => void): Restart
   };
 }
 
+const kept = (onStayed: () => void) => ({ unsaved: () => true, onStayed });
+
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -171,7 +173,7 @@ describe('watchRestart', () => {
   // The browser asks before it drops unsaved text, and a "stay" leaves the page up.
   it('says so once when the page is still there after the reload', async () => {
     const onStayed = vi.fn();
-    watchRestart(deps(healthSequence(['offline', 200]), vi.fn()), vi.fn(), onStayed);
+    watchRestart(deps(healthSequence(['offline', 200]), vi.fn()), vi.fn(), kept(onStayed));
 
     await vi.advanceTimersByTimeAsync(3000);
     expect(onStayed).not.toHaveBeenCalled();
@@ -181,7 +183,7 @@ describe('watchRestart', () => {
 
   it('gives a slow reload three seconds, and says nothing once the page is leaving', async () => {
     const slow = vi.fn();
-    watchRestart(deps(healthSequence(['offline', 200]), vi.fn()), vi.fn(), slow);
+    watchRestart(deps(healthSequence(['offline', 200]), vi.fn()), vi.fn(), kept(slow));
     // Aura is back at the second poll, 3s in.
     await vi.advanceTimersByTimeAsync(5999);
     expect(slow).not.toHaveBeenCalled();
@@ -191,9 +193,27 @@ describe('watchRestart', () => {
     expect(slow).not.toHaveBeenCalled();
   });
 
+  it('gives the reload all its time when nothing is unsaved as Aura comes back', async () => {
+    const onStayed = vi.fn();
+    let typed = true;
+    watchRestart(deps(healthSequence(['offline', 200]), vi.fn()), vi.fn(), {
+      unsaved: () => typed,
+      onStayed,
+    });
+    // Asked at the reload, not when the watch started.
+    typed = false;
+
+    await vi.advanceTimersByTimeAsync(130_000);
+    expect(onStayed).not.toHaveBeenCalled();
+  });
+
   it('says nothing once the watch is cancelled after the reload', async () => {
     const onStayed = vi.fn();
-    const stop = watchRestart(deps(healthSequence(['offline', 200]), vi.fn()), vi.fn(), onStayed);
+    const stop = watchRestart(
+      deps(healthSequence(['offline', 200]), vi.fn()),
+      vi.fn(),
+      kept(onStayed),
+    );
 
     await vi.advanceTimersByTimeAsync(3000);
     stop();

@@ -324,6 +324,23 @@ describe('SpendingPage', () => {
     expect(screen.queryByText('Saved.')).toBeNull();
   });
 
+  it('reads the spend again after a save, which a new key changes', async () => {
+    const server: Server = serve(() =>
+      server.puts.some(([url]) => url.endsWith(KEYS.management))
+        ? json(overview())
+        : json({ error: 'no key' }, 503),
+    );
+    draw();
+    await ready();
+    const unread = "Couldn't load the spend. Try refreshing.";
+    expect(await screen.findByText(unread)).toBeVisible();
+    typeKey('sk-or-v1-typed');
+    fireEvent.click(saveButton());
+    await waitFor(() => {
+      expect(screen.queryByText(unread)).toBeNull();
+    });
+  });
+
   it('asks before an edit is left, and not after it is saved', async () => {
     serve();
     const { router } = draw();

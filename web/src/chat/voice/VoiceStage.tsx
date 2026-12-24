@@ -22,6 +22,7 @@ export function VoiceStage({ phase, level }: VoiceStageProps) {
     <div
       className="voice-stage"
       data-phase={phase}
+      data-still={still || undefined}
       data-testid="voice-stage"
       style={{ '--voice-level': clamped } as CSSProperties}
     >

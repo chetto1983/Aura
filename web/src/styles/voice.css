@@ -49,11 +49,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .voice-stage[data-phase='thinking']::before {
+  .voice-stage[data-phase='thinking']:not([data-still])::before {
     animation: voice-halo-breathe 2.6s ease-in-out infinite;
   }
 
-  .voice-stage[data-phase='speaking']::before {
+  .voice-stage[data-phase='speaking']:not([data-still])::before {
     animation: voice-halo-breathe 1.5s ease-in-out infinite;
   }
 }

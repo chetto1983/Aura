@@ -1,4 +1,4 @@
-import type { LLMCatalogModel } from './settingsApi';
+import { readErrorMessage, type LLMCatalogModel } from './settingsApi';
 
 export type MediaKind = 'image' | 'video' | 'transcription' | 'speech' | 'embeddings' | 'decisions';
 
@@ -85,13 +85,12 @@ export class MediaCatalogError extends Error {
 }
 
 async function refusal(res: Response): Promise<MediaCatalogError> {
-  const body = (await res.json().catch(() => null)) as {
-    readonly error?: unknown;
-    readonly local_sidecar?: unknown;
-  } | null;
-  const said = typeof body?.error === 'string' ? body.error.trim() : '';
+  const body = (await res
+    .clone()
+    .json()
+    .catch(() => null)) as { readonly local_sidecar?: unknown } | null;
   return new MediaCatalogError(
-    said === '' ? `HTTP ${String(res.status)}` : said,
+    await readErrorMessage(res),
     typeof body?.local_sidecar === 'boolean' ? body.local_sidecar : undefined,
   );
 }

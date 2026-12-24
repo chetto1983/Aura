@@ -263,8 +263,7 @@ export const EMBEDDING_SETTINGS: readonly SettingDef[] = [
     kind: 'string',
     secret: true,
     labelKey: 'settings.fields.embedCloudApiKey',
-    helpKey: 'settings.help.embedCloudApiKey',
-    plainHelpKey: 'settings.servicesPage.endpointKeyHelp',
+    helpKey: 'settings.servicesPage.endpointKeyHelp',
   },
 ];
 
@@ -282,20 +281,17 @@ export const SPEECH_SETTINGS: readonly SettingDef[] = [
   {
     key: 'AURA_STT_CLOUD_MODEL',
     kind: 'string',
-    labelKey: 'settings.fields.sttCloudModel',
-    plainLabelKey: 'settings.modelsPage.listening',
+    labelKey: 'settings.modelsPage.listening',
   },
   {
     key: 'AURA_TTS_MODEL',
     kind: 'string',
-    labelKey: 'settings.fields.ttsModel',
-    plainLabelKey: 'settings.modelsPage.voice',
+    labelKey: 'settings.modelsPage.voice',
   },
   {
     key: 'AURA_TTS_CLOUD_VOICE',
     kind: 'string',
-    labelKey: 'settings.fields.ttsCloudVoice',
-    plainLabelKey: 'settings.modelsPage.timbre',
+    labelKey: 'settings.modelsPage.timbre',
   },
 ];
 
@@ -307,6 +303,10 @@ export const ALL_SETTINGS: readonly SettingDef[] = [
   DECIDE_MODEL_SETTING,
   ...SPEECH_SETTINGS,
 ];
+
+/** The rows of `scope` named by `keys`, in the order named. */
+export const settingsIn = (scope: readonly SettingDef[], ...keys: readonly SettingsKey[]) =>
+  keys.flatMap((key) => scope.filter((def) => def.key === key));
 
 /** The rows of the first run's model form that the settings keep on Spending and limits. */
 export const SPENDING_ONLY_KEYS: ReadonlySet<SettingsKey> = new Set([

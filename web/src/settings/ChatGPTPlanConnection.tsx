@@ -25,7 +25,7 @@ export function ChatGPTPlanConnection({ onConnectionChange }: ChatGPTPlanConnect
   } = useChatGPTPlanConnection(onConnectionChange);
   return (
     <div className="flex flex-col gap-3 rounded-md border border-border bg-surface p-4">
-      <div role="status" className="text-[13px] text-text-muted">
+      <div role="status" className="text-[0.9rem] text-text-muted">
         {busy && activeLogin && authURL === undefined
           ? t('settings.chatgpt.opening')
           : connection === undefined
@@ -42,12 +42,12 @@ export function ChatGPTPlanConnection({ onConnectionChange }: ChatGPTPlanConnect
         ) : null}
       </div>
       {ended === 'cancelled' ? (
-        <p role="status" className="text-[13px] text-text-muted">
+        <p role="status" className="text-[0.9rem] text-text-muted">
           {busy ? t('settings.chatgpt.cancelling') : t('settings.chatgpt.cancelled')}
         </p>
       ) : null}
       {error !== undefined || ended === 'timeout' ? (
-        <div role="alert" className="text-[13px] text-danger">
+        <div role="alert" className="text-[0.9rem] text-danger">
           {ended === 'timeout' ? t('settings.chatgpt.timedOut') : error}
         </div>
       ) : null}
@@ -97,7 +97,7 @@ export function ChatGPTPlanConnection({ onConnectionChange }: ChatGPTPlanConnect
           href={authURL}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[13px] text-text underline underline-offset-4"
+          className="text-[0.9rem] text-text underline underline-offset-4"
         >
           {t('settings.chatgpt.openLogin')}
         </a>

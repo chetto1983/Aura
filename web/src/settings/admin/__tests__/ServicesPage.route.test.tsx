@@ -103,6 +103,21 @@ describe('ServicesPage, memory and search', () => {
     });
   });
 
+  it('drops a key typed for a manual address once the choice is no longer manual', async () => {
+    serve();
+    draw();
+    await ready();
+    technical();
+    fireEvent.click(embedding('Manual endpoint'));
+    fireEvent.click(screen.getByRole('button', { name: 'Change: Endpoint API key' }));
+    fireEvent.change(screen.getByLabelText('Endpoint API key', { exact: true }), {
+      target: { value: TYPED_KEY },
+    });
+    expect(saveButton()).toBeEnabled();
+    fireEvent.click(embedding('Local'));
+    expect(saveButton()).toBeDisabled();
+  });
+
   it('asks for a key on a manual address only, and saves it alone, never with the route', async () => {
     const server = await open({ values: MANUAL, keyStored: true });
     fireEvent.click(embedding('Local'));

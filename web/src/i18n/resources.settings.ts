@@ -187,8 +187,6 @@ export const settingsEn = {
       openRouterProviderSort:
         'OpenRouter only. Tries providers in this order instead of its price-weighted default. Throughput is not :nitro: it does not admit priority-tier endpoints.',
       mediaModel: "Runs on OpenRouter with each person's own key, whatever route the chat uses.",
-      embedCloudApiKey:
-        'Sent only to the endpoint above, never to OpenRouter. Leave it empty to keep the saved key.',
       loopBackgroundAfter:
         'Seconds a tool call may hold the turn. A call still running is not stopped: it moves to the background and Aura picks the conversation up when it finishes (default 60).',
       loopBackgroundMax:
@@ -221,9 +219,6 @@ export const settingsEn = {
       embedCloudBaseUrl: 'Embedding cloud base URL',
       embedModel: 'Embedding model',
       embedCloudApiKey: 'Endpoint API key',
-      sttCloudModel: 'Speech-to-text cloud model',
-      ttsModel: 'Text-to-speech model',
-      ttsCloudVoice: 'Text-to-speech cloud voice',
       imageModel: 'Image generation model',
       videoModel: 'Video generation model',
       telegramBotToken: 'Telegram bot token',
@@ -430,8 +425,6 @@ export const settingsIt = {
       openRouterProviderSort:
         "Solo OpenRouter. Prova i provider in quest'ordine invece del predefinito pesato sul prezzo. Velocità non è :nitro: non ammette gli endpoint priority.",
       mediaModel: 'Gira su OpenRouter con la chiave di ogni persona, qualunque rotta usi la chat.',
-      embedCloudApiKey:
-        "Inviata solo all'endpoint qui sopra, mai a OpenRouter. Lasciala vuota per tenere quella salvata.",
       loopBackgroundAfter:
         'Secondi per cui una chiamata a uno strumento può tenere il turno. Se è ancora in corso non viene fermata: passa in background e Aura riprende la conversazione quando finisce (default 60).',
       loopBackgroundMax:
@@ -464,9 +457,6 @@ export const settingsIt = {
       embedCloudBaseUrl: 'URL base cloud embedding',
       embedModel: 'Modello embedding',
       embedCloudApiKey: "Chiave API dell'endpoint",
-      sttCloudModel: 'Modello cloud speech-to-text',
-      ttsModel: 'Modello text-to-speech',
-      ttsCloudVoice: 'Voce cloud text-to-speech',
       imageModel: 'Modello per generare immagini',
       videoModel: 'Modello per generare video',
       telegramBotToken: 'Token bot Telegram',

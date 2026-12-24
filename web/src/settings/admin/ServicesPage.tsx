@@ -52,6 +52,7 @@ export function ServicesPage() {
   const pending =
     loaded !== undefined &&
     !sameEmbeddingRoute(embeddingRouteOf(loaded.values), embeddingRouteOf(loaded.initial));
+  const unsaved = pending || settings.dirtyKeys.length > 0;
   const used = loaded === undefined ? undefined : routes(loaded, decisions);
   // Aura came back and the page was kept: the services restarted with it.
   const stayed = () => {
@@ -83,7 +84,7 @@ export function ServicesPage() {
           </SettingsCard>
           {loaded.restartSupported ? (
             <SettingsCard>
-              <RestartAuraControl row onStayed={stayed} />
+              <RestartAuraControl row onStayed={stayed} unsaved={unsaved} />
             </SettingsCard>
           ) : null}
           <TechnicalDetailsCard>
@@ -100,6 +101,7 @@ export function ServicesPage() {
               ))}
               onApplied={(route) => void settings.routeApplied(route)}
               onStayed={stayed}
+              unsaved={unsaved}
             />
             <EmbeddingSpacePanel />
             <DecideBackendControl

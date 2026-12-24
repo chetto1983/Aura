@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScanSearch } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
@@ -6,7 +6,7 @@ import { Spinner } from '../components/Spinner';
 import { SettingsFields, type PickerBinding } from './SettingField';
 import { ChoiceRows } from './SettingsRows';
 import { EmbeddingRoutePreviewCard } from './EmbeddingRoutePreview';
-import { browserRestartDeps, watchRestart } from './restartAura';
+import { useRestartWatch } from './useRestartWatch';
 import { EMBEDDING_SETTINGS, type SettingDef, type SettingsKey } from './modelSettingsDefs';
 import {
   embeddingBackendChoice,
@@ -38,6 +38,8 @@ interface EmbeddingBackendControlProps {
   readonly onApplied: (route: EmbeddingRoute) => void;
   /** Aura restarted on it and the page was kept. */
   readonly onStayed: () => void;
+  /** Something on the page would be lost: only then can the reload be refused. */
+  readonly unsaved: boolean;
 }
 
 type ChangeStatus =
@@ -67,6 +69,7 @@ export function EmbeddingBackendControl({
   keyRow,
   onApplied,
   onStayed,
+  unsaved,
 }: EmbeddingBackendControlProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -99,25 +102,17 @@ export function EmbeddingBackendControl({
   }>();
   const current = preview?.key === routeKey ? preview.value : undefined;
 
-  // A ref, so that a new callback does not start the watch again.
-  const stayed = useRef(onStayed);
-  useEffect(() => {
-    stayed.current = onStayed;
-  }, [onStayed]);
-
-  useEffect(() => {
-    if (status !== 'restarting') return undefined;
-    return watchRestart(
-      browserRestartDeps,
-      () => {
-        setStatus('timedOut');
-      },
-      () => {
-        setStatus('idle');
-        stayed.current();
-      },
-    );
-  }, [status]);
+  useRestartWatch({
+    restarting: status === 'restarting',
+    unsaved,
+    onTimeout: () => {
+      setStatus('timedOut');
+    },
+    onStayed: () => {
+      setStatus('idle');
+      onStayed();
+    },
+  });
 
   const manualURLMissing =
     choice === 'manual' && (loaded.values.AURA_EMBED_CLOUD_BASE_URL ?? '').trim() === '';
@@ -129,6 +124,8 @@ export function EmbeddingBackendControl({
     for (const [key, value] of Object.entries(embeddingBackendValues(next))) {
       onValueChange(key as SettingsKey, value);
     }
+    // The key's row goes with the choice: what was typed there must not be saved unseen.
+    if (next !== 'manual') onValueChange('AURA_EMBED_CLOUD_API_KEY', '');
   };
   const changeModel = (value: string) => {
     onValueChange('AURA_EMBED_MODEL', value);

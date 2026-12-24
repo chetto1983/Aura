@@ -117,7 +117,7 @@ export async function readJSON<T>(res: Response): Promise<T> {
 // that string is the only thing that says WHICH value was wrong and how ("must be an int",
 // "unknown setting key"). Collapsing it to "HTTP 400" turned an actionable message into a
 // shrug, and the panel then had nothing worth showing the operator.
-async function readErrorMessage(res: Response): Promise<string> {
+export async function readErrorMessage(res: Response): Promise<string> {
   try {
     const body: unknown = await res.json();
     if (body !== null && typeof body === 'object' && 'error' in body) {

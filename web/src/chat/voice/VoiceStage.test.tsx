@@ -34,6 +34,7 @@ describe('VoiceStage', () => {
       expect(screen.getByTestId('voice-stage').dataset.phase).toBe(phase);
       expect(new Set(sources())).toEqual(new Set([AURA_LOOPS[phase].video]));
       expect(level()).toBe('0.5');
+      expect(screen.getByTestId('voice-stage').hasAttribute('data-still')).toBe(false);
     },
   );
 
@@ -42,6 +43,8 @@ describe('VoiceStage', () => {
     render(<VoiceStage phase="speaking" level={0} />);
     expect(sources()).toEqual([null, null]);
     expect(posters().every((url) => url.endsWith(AURA_LOOPS.speaking.poster))).toBe(true);
+    // The halo is told too: voice.css does not breathe it.
+    expect(screen.getByTestId('voice-stage').hasAttribute('data-still')).toBe(true);
   });
 
   it('clamps the level onto the stage and survives a non-finite sample', () => {

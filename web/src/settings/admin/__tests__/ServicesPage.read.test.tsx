@@ -1,6 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { back, draw, json, question, ready, serve, sidecar, technical } from './servicesHarness';
+import {
+  KEYS,
+  back,
+  draw,
+  json,
+  question,
+  radio,
+  ready,
+  serve,
+  sidecar,
+  technical,
+} from './servicesHarness';
 
 // What the Services page says of a thing it has not read, and what it counts as stored.
 
@@ -128,5 +139,48 @@ describe('ServicesPage, what is typed while the route is applied', () => {
     expect(screen.getByRole('button', { name: 'Preview change' })).toBeEnabled();
     await back(router);
     expect(question()).toBeInTheDocument();
+  });
+});
+
+// Going back to Aura's own search deletes the stored rows: until the new process is up, a read
+// answers the environment of the last boot, which still names the old route.
+describe('ServicesPage, a read that still names the old route after "Apply"', () => {
+  it('keeps the route that was sent as the stored one', async () => {
+    const server = serve({ values: { [KEYS.model]: 'emb/one' } });
+    server.answer = (url) =>
+      url === '/api/settings' && server.posts.includes('/api/settings/embedding-route')
+        ? json({
+            restart_required: false,
+            restart_supported: true,
+            settings: [
+              {
+                key: KEYS.model,
+                kind: 'string',
+                secret: false,
+                value: 'emb/one',
+                has_value: true,
+                overridden: false,
+                applied: 'boot',
+              },
+            ],
+          })
+        : undefined;
+    const { router } = draw();
+    await ready();
+    technical();
+    fireEvent.click(radio('Local', 'Embedding backend route'));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
+    const card = await screen.findByRole('region', { name: 'What this change does' });
+    fireEvent.click(within(card).getByRole('checkbox'));
+    await act(async () => {
+      fireEvent.click(within(card).getByRole('button', { name: 'Apply and restart' }));
+      await Promise.resolve();
+    });
+    await screen.findByText('Saved. Restart Aura to switch to the new route.');
+
+    expect(value('Memory and search')).toBe("On Aura's computer");
+    expect(screen.queryByRole('button', { name: 'Preview change' })).toBeNull();
+    await back(router);
+    expect(question()).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SPENDING_SCOPE, type SettingDef, type SettingsKey } from '../modelSettingsDefs';
+import { useQueryClient } from '@tanstack/react-query';
+import { SPENDING_SCOPE, settingsIn, type SettingDef } from '../modelSettingsDefs';
 import { useModelSettings } from '../modelSettingsState';
 import { SettingsFields } from '../SettingField';
 import { SettingsCard, TechnicalDetailsCard } from '../SettingsRows';
@@ -9,11 +10,8 @@ import { SecretRow } from './SecretRow';
 import { SettingsForm } from './SettingsForm';
 import { TechnicalNames } from './TechnicalNames';
 
-const scoped = (...keys: readonly SettingsKey[]) =>
-  SPENDING_SCOPE.filter((def) => keys.includes(def.key));
-
-const CAP = scoped('AURA_OPENROUTER_SERVICES_CAP_USD');
-const PER_ANSWER = scoped('AURA_LOOP_MAX_STEPS', 'AURA_LOOP_MAX_WALLCLOCK_SEC');
+const CAP = settingsIn(SPENDING_SCOPE, 'AURA_OPENROUTER_SERVICES_CAP_USD');
+const PER_ANSWER = settingsIn(SPENDING_SCOPE, 'AURA_LOOP_MAX_STEPS', 'AURA_LOOP_MAX_WALLCLOCK_SEC');
 const RARE = SPENDING_SCOPE.filter(
   (def) => !def.secret && !CAP.includes(def) && !PER_ANSWER.includes(def),
 );
@@ -21,6 +19,7 @@ const RARE = SPENDING_SCOPE.filter(
 /** What Aura spends, and the limits it works within. */
 export function SpendingPage() {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const settings = useModelSettings(SPENDING_SCOPE);
   const { loaded, saveError, dirtyKeys } = settings;
 
@@ -45,7 +44,13 @@ export function SpendingPage() {
   return (
     <>
       <SpendOverview />
-      <SettingsForm settings={settings}>
+      {/* The spend is read with the stored key and caps. */}
+      <SettingsForm
+        settings={settings}
+        afterSave={() =>
+          void queryClient.invalidateQueries({ queryKey: ['admin', 'spend-overview'] })
+        }
+      >
         <SettingsCard>
           {fields(CAP)}
           {SPENDING_SCOPE.filter((def) => def.secret).map((def) => (

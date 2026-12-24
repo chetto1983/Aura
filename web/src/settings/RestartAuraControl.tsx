@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Loader2, RotateCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '../components/Spinner';
-import { browserRestartDeps, requestRestart, watchRestart } from './restartAura';
+import { requestRestart } from './restartAura';
 import { PressRow } from './SettingsRows';
+import { useRestartWatch } from './useRestartWatch';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
@@ -25,12 +26,19 @@ interface RestartAuraControlProps {
   readonly ask?: boolean;
   /** Aura is back and the page was kept: what it showed as waiting may not wait any more. */
   readonly onStayed?: (() => void) | undefined;
+  /** Something on the page would be lost: only then can the reload be refused. */
+  readonly unsaved?: boolean;
 }
 
 // RestartAuraControl carries out the restart for an operator with no shell on the box. Once the
 // daemon accepts, the page is blocked: every other control would be talking to a process that is
 // about to exit.
-export function RestartAuraControl({ row = false, ask = true, onStayed }: RestartAuraControlProps) {
+export function RestartAuraControl({
+  row = false,
+  ask = true,
+  onStayed,
+  unsaved = false,
+}: RestartAuraControlProps) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -38,29 +46,21 @@ export function RestartAuraControl({ row = false, ask = true, onStayed }: Restar
   const [status, setStatus] = useState<RestartStatus>('idle');
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
-  // A ref, so that a new callback does not start the watch again.
-  const stayed = useRef(onStayed);
-  const watched = onStayed !== undefined;
-  useEffect(() => {
-    stayed.current = onStayed;
-  }, [onStayed]);
-
-  useEffect(() => {
-    if (status !== 'restarting') return undefined;
-    return watchRestart(
-      browserRestartDeps,
-      () => {
-        setStatus('timedOut');
-      },
-      // With no one to tell, nothing on the page can keep it: it waits for the reload.
-      watched
-        ? () => {
+  useRestartWatch({
+    restarting: status === 'restarting',
+    unsaved,
+    onTimeout: () => {
+      setStatus('timedOut');
+    },
+    // With no one to tell, nothing on the page can keep it: it waits for the reload.
+    onStayed:
+      onStayed === undefined
+        ? undefined
+        : () => {
             setStatus('idle');
-            stayed.current?.();
-          }
-        : undefined,
-    );
-  }, [status, watched]);
+            onStayed();
+          },
+  });
 
   async function restart() {
     // A ref: two presses can arrive before the state is drawn.
@@ -150,7 +150,7 @@ export function RestartAuraControl({ row = false, ask = true, onStayed }: Restar
           }}
           className="w-[calc(100vw-2rem)] max-w-sm items-center py-8 text-center"
         >
-          <DialogHeader aria-live="assertive" className="items-center gap-3 text-center">
+          <DialogHeader aria-live="assertive" className="items-center gap-3 pr-0 text-center">
             {timedOut ? null : (
               <Loader2 aria-hidden="true" className="size-8 animate-spin text-text-muted" />
             )}

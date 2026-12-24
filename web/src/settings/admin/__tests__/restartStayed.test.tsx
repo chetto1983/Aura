@@ -58,6 +58,8 @@ describe('a restart whose reload is refused', () => {
     services.serve({ restartRequired: true });
     services.draw();
     await services.ready();
+    services.technical();
+    fireEvent.click(services.radio('Off', 'Decision model route'));
     const asked = () =>
       vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/admin/sidecars').length;
 
@@ -67,6 +69,19 @@ describe('a restart whose reload is refused', () => {
     await comeBack();
 
     expect(asked()).toBeGreaterThan(before);
+  });
+
+  // With nothing to lose the browser does not ask: the page is leaving, however slowly.
+  it('waits for the reload when nothing is unsaved', async () => {
+    services.serve({ restartRequired: true });
+    services.draw();
+    await services.ready();
+
+    vi.useFakeTimers();
+    await press('Restart Aura', 'Restart');
+    await comeBack();
+
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
   });
 
   it('closes on Models, with the edit kept and nothing waiting any more', async () => {

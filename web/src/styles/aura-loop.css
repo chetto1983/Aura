@@ -1,9 +1,9 @@
 /* aura-loop.css — Aura in 3D (AuraLoop.tsx): a round box over two stacked videos, the front
    one opaque. The loop is a square render of the whole figure; the box scales it about the face
    (--aura-loop-zoom, origin 50% 48%) so the head fills the disc, as the comparison page did.
-   The disc's size is --aura-loop-size, declared by the disc's own box (presence.css) so the box
-   and its placeholder in the controls row cannot drift: 3.5rem from Tailwind's `md` up, 2.75rem
-   below. */
+   The disc's size is --aura-loop-size, declared by whatever holds it: presence.css for the
+   header, where the box and its placeholder in the controls row cannot drift, and voice.css for
+   the voice stage. */
 
 .aura-loop {
   --aura-loop-zoom: 1.5;

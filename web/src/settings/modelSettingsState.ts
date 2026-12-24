@@ -226,22 +226,21 @@ export interface ModelSettingsState {
 
 type RestartFlags = Pick<LoadedState, 'restartRequired' | 'restartKeys' | 'restartSupported'>;
 
-/** What is stored of `keys`, and whether anything waits for a restart: the form's values stay. */
+/** The rows of `keys` as read, and whether anything waits for a restart. The form's values stay,
+ * and so does what counts as stored: a route applied by deleting its rows is read back as the last
+ * boot's until Aura restarts. */
 function withStored(
   state: LoadedState,
   stored: LoadedState,
   keys: readonly SettingsKey[],
 ): LoadedState {
   const rows = { ...state.rows };
-  const initial = { ...state.initial };
   for (const key of keys) {
     const row = stored.rows[key];
-    if (row === undefined) continue;
-    rows[key] = row;
-    initial[key] = stored.initial[key] ?? '';
+    if (row !== undefined) rows[key] = row;
   }
   const { restartRequired, restartKeys, restartSupported }: RestartFlags = stored;
-  return { ...state, rows, initial, restartRequired, restartKeys, restartSupported };
+  return { ...state, rows, restartRequired, restartKeys, restartSupported };
 }
 
 /** What the cockpit shows of the model route, elsewhere than in this form. */

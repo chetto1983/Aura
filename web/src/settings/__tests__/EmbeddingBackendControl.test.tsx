@@ -49,6 +49,7 @@ function Harness() {
       keyRow={null}
       onApplied={() => undefined}
       onStayed={() => undefined}
+      unsaved={false}
     />
   );
 }
