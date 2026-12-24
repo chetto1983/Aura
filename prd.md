@@ -4625,7 +4625,8 @@ chat, or to the run that is working; the chat shows it as a list, and the text p
 composer. What the chat cannot take or deliver stays in, or comes back to, the panel. What the page says of its parts
 is data: capped, on one line, and drawn by the cockpit, never by the page. Measured on the lab VM
 (`docs/superpowers/verification/2026-12-24-change-a-page.md`): three changes asked with one press were all in the next
-version in under a minute, and one sent during the work was in the version that work delivered.
+version in under a minute, and one sent during the work was in the version that work delivered. On the operator's phone
+the box stands over the keyboard and the page scrolls to the part it is about.
 
 *Not proven:* an iPhone, a real loss of signal. Writing directly in the page is out: the page is built from a source in
 the agent's box, and the next build would drop it.

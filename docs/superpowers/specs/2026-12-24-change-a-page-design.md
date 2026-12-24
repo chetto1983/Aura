@@ -74,7 +74,8 @@ from Claude. No new dependency: the picker, the button, the text area and the se
    arrow says how many when they are more than one. It goes to the agent as a message of the conversation; what is being
    written in the chat's composer is not touched. During a run it redirects the run, as a message typed then does.
 5. **In the chat** the message reads as what was asked: "Modifiche a kpi.html" and a numbered list, part and note.
-6. **On a phone** there is no room beside a part: its box takes the place of the page's box, above the keyboard. After
+6. **On a phone** there is no room beside a part: its box takes the place of the page's box, above the keyboard, and the
+   page scrolls when the keyboard would cover the part. After
    sending, the panel closes and the chat shows the message, as before.
 7. **When the chat cannot take a message** (Aura waits for an answer there, or Stop stands where Send is), nothing is
    sent and nothing is lost: the panel says so. **When it took them and could not deliver them** (no signal, a run that

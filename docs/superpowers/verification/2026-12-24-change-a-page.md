@@ -1,8 +1,9 @@
 # Changing a page from a box beside the part: live checks
 
-Spec: `docs/superpowers/specs/2026-12-24-change-a-page-design.md`. 2026-12-24 on the lab VM, in the operator's Chrome at
-1920 px, on a `kpi.html` Aura had made. Two builds: `aura:lab-4ae9e109d` for the first run, then `aura:lab-b20756620`
-with what that run and the review found. The test texts are `[aura-misura]`. One card was raised, a mail to the
+Spec: `docs/superpowers/specs/2026-12-24-change-a-page-design.md`. The plan is closed and read from git. 2026-12-24 on the
+lab VM, on a `kpi.html` Aura had made: the operator's Chrome at 1920 px, and the operator's Android phone (the installed
+app, 360×726 CSS px) with real taps over ADB. `aura:lab-4ae9e109d` for the first run, `aura:lab-b20756620` with what that
+run and the review found, `aura:lab-7c8393c4f` and `aura:lab-0ebe46868` for the phone. The test texts are `[aura-misura]`. One card was raised, a mail to the
 operator's own address, and declined: nothing was sent.
 
 ## On a desktop
@@ -19,6 +20,16 @@ operator's own address, and declined: nothing was sent.
 | Another conversation, then the page loaded again | The written mark and its row are there |
 | A mail card waiting in the chat | Nothing is sent, the note stays, the panel says why |
 | The request for the run refused, as with no signal | After the retries the change is back in the panel, with the reason; the composer keeps what was typed and nothing else |
+
+## On the phone
+
+| Check | Result |
+|---|---|
+| "Modifica", then the title touched | The keyboard opens, the box is right above it with the cursor in it, the title is in sight |
+| A second part touched, its words written | The first is a row over the box, the arrow says 2 |
+| Sent | The panel closes and the chat shows "Modifiche a kpi.html" with both; the new version had them after 45 seconds |
+| A part low in the page touched | **Failed**, then fixed: the keyboard covered the part. The page now scrolls to it, seen on the next build |
+| Back with the keyboard open | It closes the keyboard, the box stays |
 
 ## Found by the first run, and fixed
 
