@@ -35,6 +35,7 @@ type PinsAction =
   | { readonly type: 'page'; readonly note: string }
   | { readonly type: 'remove'; readonly n: number }
   | { readonly type: 'refuse' }
+  | { readonly type: 'back'; readonly sent: PinsState }
   | { readonly type: 'clear' }
   | { readonly type: 'show'; readonly pins: PinsState };
 
@@ -82,22 +83,28 @@ function keepPins({ assetId, picks, notes, page }: PinsState): void {
   writeUnsent(pinsKey(assetId), empty ? '' : JSON.stringify({ picks: kept, notes, page }));
 }
 
-/** The panels on screen, told when a version gets its changes back. */
-const views = new Set<(assetId: string) => void>();
-
-/** Changes the chat took and could not deliver: unsent again, ahead of any written since. */
-function giveBack(sent: PinsState): void {
-  const since = keptPins(sent.assetId);
+/** `sent` and what was written `since`, which takes the numbers after. */
+function joined(sent: PinsState, since: PinsState): PinsState {
   const after = Math.max(0, ...sent.picks.map((pick) => pick.n));
-  const picks = since.picks.map((pick) => ({ ...pick, n: pick.n + after }));
-  const notes = since.picks.map((pick) => [pick.n + after, since.notes[pick.n]] as const);
-  keepPins({
-    ...sent,
-    picks: [...sent.picks, ...picks],
+  const notes = since.picks.map((pick) => [pick.n + after, since.notes[pick.n] ?? ''] as const);
+  return {
+    assetId: sent.assetId,
+    picks: [...sent.picks, ...since.picks.map((pick) => ({ ...pick, n: pick.n + after }))],
     notes: { ...sent.notes, ...Object.fromEntries(notes) },
     page: [sent.page, since.page].filter(written).join('\n'),
-  });
-  for (const view of views) view(sent.assetId);
+    active: since.active === null ? null : since.active + after,
+    refused: true,
+  };
+}
+
+/** The panels on screen: each takes back the changes of the version it shows. */
+const views = new Set<(sent: PinsState) => boolean>();
+
+/** Changes the chat took and could not deliver: unsent again, ahead of any written since. */
+function giveBack(state: PinsState): void {
+  const sent = withOpen(state, null);
+  const taken = [...views].map((view) => view(sent));
+  if (!taken.includes(true)) keepPins(joined(sent, keptPins(sent.assetId)));
 }
 
 export function hasUnsentPins(assetId: string): boolean {
@@ -146,6 +153,8 @@ function reducePins(state: PinsState, action: PinsAction): PinsState {
       };
     case 'refuse':
       return { ...state, refused: true };
+    case 'back':
+      return joined(action.sent, state);
     case 'clear':
       return noPins(state.assetId);
     case 'show':
@@ -177,8 +186,10 @@ export function usePins(frame: RefObject<HTMLIFrameElement | null>, assetId: str
   }, [state]);
 
   useEffect(() => {
-    const view = (id: string) => {
-      if (id === assetId) dispatch({ type: 'show', pins: { ...keptPins(id), refused: true } });
+    const view = (sent: PinsState) => {
+      if (sent.assetId !== assetId) return false;
+      dispatch({ type: 'back', sent });
+      return true;
     };
     views.add(view);
     return () => {

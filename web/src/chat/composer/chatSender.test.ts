@@ -28,9 +28,15 @@ describe('chatSender', () => {
     sendToChat('refused', refused);
     expect(returnToSender('typed by hand')).toBe(false);
     expect(undelivered).not.toHaveBeenCalled();
-    expect(returnToSender('changes')).toBe(true);
+    // A second one goes while the first is still being retried.
+    const later = vi.fn();
+    sendToChat('more changes', later);
+    expect(returnToSender('more changes')).toBe(true);
     expect(returnToSender('changes')).toBe(true);
     expect(undelivered).toHaveBeenCalledOnce();
+    expect(later).toHaveBeenCalledOnce();
+    // The same words sent by hand afterwards are the composer's.
+    expect(returnToSender('changes')).toBe(false);
     expect(returnToSender('refused')).toBe(false);
     expect(refused).not.toHaveBeenCalled();
     close();

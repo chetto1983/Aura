@@ -317,9 +317,15 @@ describe('ArtifactPanelView changes', () => {
     await startChanging();
     point('Resi', 1);
     write(box('Resi'), 'rosso');
+    point('Clienti', 2);
     act(() => {
       sendToChat.mock.calls[0]?.[1]();
     });
+    place(3);
+    // The box being written in stays, under its new number.
+    expect(box('Clienti')).toBeTruthy();
+    expect(button('Remove change 3')).toBeTruthy();
+    fireEvent.click(button('Remove change 3'));
     expect(screen.getByRole('alert').textContent).toMatch(/chat/);
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       '1Title “Ordini”blu',

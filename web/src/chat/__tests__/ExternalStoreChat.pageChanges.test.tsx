@@ -31,7 +31,7 @@ const packed = packPins({
   ],
 });
 
-function serve(messages: readonly Record<string, unknown>[]) {
+function serve(messages: readonly Record<string, unknown>[], answer: 'hold' | 'refuse' = 'hold') {
   const runs: string[] = [];
   vi.stubGlobal(
     'fetch',
@@ -40,6 +40,7 @@ function serve(messages: readonly Record<string, unknown>[]) {
       if (url === '/agent/run') {
         const body = JSON.parse(init?.body as string) as { messages: { content: string }[] };
         runs.push(body.messages[0]?.content ?? '');
+        if (answer === 'refuse') return Promise.resolve(new Response('', { status: 400 }));
         return new Promise<Response>(() => undefined);
       }
       return Promise.resolve(jsonResponse([]));
@@ -85,6 +86,20 @@ describe('the changes asked in a page', () => {
     const undelivered = vi.fn();
     act(() => {
       expect(sendToChat(packed, undelivered)).toBe(true);
+    });
+    await waitFor(() => {
+      expect(undelivered).toHaveBeenCalledOnce();
+    });
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('');
+  });
+
+  it('go back where they were written when the request does not reach Aura', async () => {
+    serve([{ id: 'msg-1', role: 'user', content: 'fammi una pagina' }], 'refuse');
+    renderChat(<ExternalStoreChat threadId="conv-1" />);
+    await screen.findByText('fammi una pagina');
+    const undelivered = vi.fn();
+    act(() => {
+      sendToChat(packed, undelivered);
     });
     await waitFor(() => {
       expect(undelivered).toHaveBeenCalledOnce();
