@@ -83,8 +83,11 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
 3. **The scheduled task's card in the panel**, for members too: on/off, what it may do, run history,
    edit in chat, run now. Today the panel's upcoming rows open nothing, and only an admin gets the link
    to the full board. To spec.
-4. **Correct or forget a memory from the cockpit**, with each fact's date and source. The graph view is
-   read-only today. No approval: memory is not destructive. To spec.
+4. **Memoria, Strumenti and one size of icon** ([spec](specs/2026-12-24-memory-tools-icons-design.md)): the
+   memory as a page of sentences to read, correct and forget, in place of the map; Governance as Strumenti,
+   in the settings' rows; the settings' icons for the whole cockpit; the small faults of every page. Four
+   small plans, after settings-redesign-2a and 2b. The operator approved the drawing on 2026-12-24; the
+   text waits for them.
 5. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
    into. Small. Done together with 4.
 6. **A proactive Feed** (item 13), in this order: the silent run, the check before the model, the Feed
