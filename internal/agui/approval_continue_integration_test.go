@@ -80,7 +80,12 @@ func (h *parkedHTTP) fillRuns() (free func()) {
 
 func parkedTwo(t *testing.T, rounds ...agenttest.FakeTurn) (*parkedHTTP, map[string]string, int) {
 	t.Helper()
-	h := newParkedHTTP(t, true, &parkedSkill{}, append([]agenttest.FakeTurn{gatedRound(
+	return parkedTwoWith(t, &parkedSkill{}, rounds...)
+}
+
+func parkedTwoWith(t *testing.T, skill *parkedSkill, rounds ...agenttest.FakeTurn) (*parkedHTTP, map[string]string, int) {
+	t.Helper()
+	h := newParkedHTTP(t, true, skill, append([]agenttest.FakeTurn{gatedRound(
 		agenttest.MakeToolCall("G1", "skill_manage", deleteFirst),
 		agenttest.MakeToolCall("G2", "skill_manage", deleteSecond),
 	)}, rounds...)...)

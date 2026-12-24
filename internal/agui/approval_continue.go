@@ -31,9 +31,11 @@ const continueRetryPause = time.Second
 const pageGoesFirst = 12 * time.Second
 
 // answered is a conversation's last answer. It is kept while the server waits to go on from it, and
-// once a run did, until the next answer: a page's own run can still be on its way.
+// once a run did or the person stopped it, until the next answer: a page's own run can still be on
+// its way.
 type answered struct {
-	stop   context.CancelFunc
+	stop context.CancelFunc
+	// wentOn: a run went on from the answer, or the person's Stop says that none does.
 	wentOn atomic.Bool
 	// asked: the page's run came and could not start. The server's then starts without asking whether
 	// it is due, as the page's would have: a record that lands after the last decline hides that it is.
@@ -70,9 +72,7 @@ func (s *Server) continueAnswered(ctx context.Context, conv string, delay time.D
 	waiting, cancel := context.WithTimeout(running, runner.AcceptedRunWindow)
 	key := threadKey{identity: scopedIdentityID(ctx), thread: conv}
 	last := &answered{stop: cancel}
-	if earlier, loaded := s.answered.Swap(key, last); loaded {
-		earlier.(*answered).stop()
-	}
+	s.replaceAnswer(key, last)
 	s.background.Go(func() {
 		defer stop()
 		defer cancel()
@@ -84,8 +84,38 @@ func (s *Server) continueAnswered(ctx context.Context, conv string, delay time.D
 	return true
 }
 
+// replaceAnswer puts last in the place of the conversation's earlier answer, whose wait ends.
+func (s *Server) replaceAnswer(key threadKey, last *answered) {
+	if earlier, loaded := s.answered.Swap(key, last); loaded {
+		earlier.(*answered).stop()
+	}
+}
+
+// stopsHere is the person's Stop: nobody goes on from the conversation's last answer any more, not
+// even the page's run that is still on its way, and also when the server knows of no answer, as after
+// a restart. Without hosted runs the server keeps no answers, and nothing would take the mark away.
+func (s *Server) stopsHere(ctx context.Context, conv string) {
+	if s.runs == nil {
+		return
+	}
+	stopped := &answered{stop: func() {}}
+	stopped.wentOn.Store(true)
+	s.replaceAnswer(threadKey{identity: scopedIdentityID(ctx), thread: conv}, stopped)
+}
+
+// leaveToServer leaves the page's run, which cannot start now, to the server that waits to go on from
+// the same answer. It reports false when the server knows of none.
+func (s *Server) leaveToServer(ctx context.Context, conv string) bool {
+	last := s.lastAnswer(ctx, conv)
+	if last == nil {
+		return false
+	}
+	last.asked.Store(true)
+	return true
+}
+
 // lastAnswer is the conversation's answer that the server waits to go on from, or that a run already
-// went on from; nil when it knows of none, as after a restart.
+// went on from, or that was stopped; nil when it knows of none, as after a restart.
 func (s *Server) lastAnswer(ctx context.Context, conv string) *answered {
 	last, _ := s.answered.Load(threadKey{identity: scopedIdentityID(ctx), thread: conv})
 	known, _ := last.(*answered)
@@ -142,6 +172,11 @@ func (s *Server) tryContinue(ctx, waiting context.Context, run continuingRunner,
 	unlock, locked := s.run.TryLockThread(ctx, conv)
 	if !locked {
 		return runner.ErrThreadBusy
+	}
+	// The wait can have ended between the last look at it and the lock, by a Stop or by another run.
+	if err := waiting.Err(); err != nil {
+		unlock()
+		return err
 	}
 	if last := s.lastAnswer(ctx, conv); last == nil || !last.asked.Load() {
 		due, err := run.ContinuationDue(runner.WithThreadLockHeld(waiting), conv)

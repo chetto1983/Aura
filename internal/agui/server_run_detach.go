@@ -55,15 +55,12 @@ func detachedRunContext(reqCtx context.Context, maxWallclock time.Duration) (con
 // producer goroutine + subscriber-#0 drain.
 //
 // A bare run goes on from an answer the server also knows of (approval_continue.go). It ends with 204
-// when a run already did, and when one cannot start now, because the server then waits for its turn.
+// when a run already did, when the person stopped the conversation there, and when one cannot start
+// now, because the server then waits for its turn.
 func (s *Server) handleRunDetached(w http.ResponseWriter, r *http.Request, ctx context.Context, in types.RunAgentInput, parentSeq *int, userMsg, modelUserMsg *string) {
-	var last *answered
-	if userMsg == nil && len(in.Resume) == 0 && parentSeq == nil {
-		last = s.lastAnswer(ctx, in.ThreadID)
-	}
+	bare := userMsg == nil && len(in.Resume) == 0 && parentSeq == nil
 	if s.runs.atCapacity() {
-		if last != nil {
-			last.asked.Store(true)
+		if bare && s.leaveToServer(ctx, in.ThreadID) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
@@ -74,15 +71,15 @@ func (s *Server) handleRunDetached(w http.ResponseWriter, r *http.Request, ctx c
 
 	unlock, locked := s.run.TryLockThread(ctx, in.ThreadID)
 	if !locked {
-		if last != nil {
-			last.asked.Store(true)
+		if bare && s.leaveToServer(ctx, in.ThreadID) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		http.Error(w, runner.ErrThreadBusy.Error(), http.StatusConflict)
 		return
 	}
-	if last != nil && last.wentOn.Load() {
+	// Read under the lock: whoever marks the answer does it before it lets the conversation go.
+	if last := s.lastAnswer(ctx, in.ThreadID); bare && last != nil && last.wentOn.Load() {
 		unlock()
 		w.WriteHeader(http.StatusNoContent)
 		return

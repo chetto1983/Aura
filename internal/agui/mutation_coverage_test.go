@@ -28,6 +28,7 @@ func TestHTTPMutationCoverageHasCompleteIdempotencyMetadata(t *testing.T) {
 		"POST /api/message-drafts/{id}/resolve",
 		"POST /api/conversations",
 		"DELETE /api/conversations/{id}",
+		"POST /api/conversations/{id}/stop",
 		"POST /api/assets/{id}/finalize",
 		"POST /api/governance/mcp",
 		"POST /api/governance/scheduler/{id}/run",
