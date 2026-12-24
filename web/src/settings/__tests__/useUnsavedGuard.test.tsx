@@ -157,7 +157,7 @@ describe('the question before unsaved text is lost', () => {
     expect(router.state.location.state).toEqual(before.state);
 
     // A control that is still there once the person has left, where it was one.
-    const asker = screen.queryByRole('button', { name: 'Graph' }) ?? name();
+    const asker = screen.getByRole('button', { name: 'Graph' });
     asker.focus();
     expect(asker).toHaveFocus();
     await leave(router);

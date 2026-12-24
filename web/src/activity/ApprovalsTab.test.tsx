@@ -162,11 +162,8 @@ describe('ApprovalsTab', () => {
   });
 
   it.each([
-    [
-      'policies',
-      'Le policy degli strumenti e le approvazioni permanenti qui sotto sono salvate ma non applicate',
-    ],
-    ['grants', 'Le approvazioni permanenti qui sotto sono salvate ma non applicate'],
+    ['policies', 'sono salvate ma non applicate su questo profilo (dev o local_trusted)'],
+    ['grants', 'è salvato ma non applicato su questo profilo (server_production)'],
   ])('warns that the grants do not apply when the %s are inert', async (inert, warning) => {
     caps.policiesInert = inert === 'policies';
     caps.grantsInert = inert === 'grants';
@@ -181,7 +178,7 @@ describe('ApprovalsTab', () => {
     renderPanel();
     await openApprovals();
     await screen.findByRole('button', { name: 'Revoca Send a message' });
-    expect(screen.queryByText('salvate ma non applicate', { exact: false })).toBeNull();
+    expect(screen.queryByText(/non applicat[eo] su questo profilo/)).toBeNull();
   });
 
   it('tells apart the Revoca of two grants that share a title', async () => {
