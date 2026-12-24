@@ -21,7 +21,7 @@ const PICKER = readFileSync(
 );
 const PAGE = `<!doctype html><html><head><script>${PICKER}</script><style>
   body{margin:0;font-family:sans-serif} h1{margin:24px} .tall{height:1500px}
-  button{margin:180px 24px 24px;height:44px}</style></head><body>
+  button{margin:330px 24px 24px;height:44px}</style></head><body>
   <h1>Indicatori di vendita</h1><button id="go">Aggiorna</button><div class="tall"></div>
   <p id="end">Fine</p></body></html>`;
 
