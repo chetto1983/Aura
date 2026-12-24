@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ListFilter, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useCloseRequest } from '../shell/useCloseRequest';
@@ -37,7 +37,7 @@ export function PhoneConversations({
   onDeleted,
 }: ConversationSidebarProps) {
   const { t } = useTranslation();
-  const { more, newChat, onSearching } = usePhoneDrawer();
+  const { more, newChat, onSearching, escapeRef } = usePhoneDrawer();
   const list = useConversationList(onDeleted);
   const { selection } = list;
   const [searchOpen, setSearchOpen] = useState(false);
@@ -56,23 +56,11 @@ export function PhoneConversations({
   useCloseRequest(searchOpen, closeSearch);
   useCloseRequest(selection.selecting, selection.reset);
 
-  // The drawer closes on an Escape nothing has claimed, and it listens on `document`: this
-  // listener, lower down, claims the key first.
-  const rootRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const root = rootRef.current;
-    if (root === null) return undefined;
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (selection.selecting) selection.reset();
-      else if (searchOpen) closeSearch();
-      else return;
-      event.preventDefault();
-    }
-    root.addEventListener('keydown', onKeyDown);
-    return () => {
-      root.removeEventListener('keydown', onKeyDown);
-    };
+  useImperativeHandle(escapeRef, () => () => {
+    if (selection.selecting) selection.reset();
+    else if (searchOpen) closeSearch();
+    else return false;
+    return true;
   });
 
   // The selection's actions leave with it, and whichever of them had focus.
@@ -83,57 +71,62 @@ export function PhoneConversations({
     if (left && document.activeElement === document.body) optionsRef.current?.focus();
   }, [selection.selecting]);
 
+  // A page too short for the pages and a list (a phone on its side) stops squeezing the list:
+  // both scroll in the drawer, under the last row.
   return (
-    // A very short page scrolls the whole drawer rather than squeezing the list away.
-    <div ref={rootRef} className="flex min-h-[15rem] flex-1 flex-col bg-bg">
-      <div className="flex items-center justify-between gap-2 pt-1 pr-2 pl-5">
-        <h2 className="text-[0.75rem] font-medium uppercase tracking-wider text-text-faint">
-          {t('conversations.heading')}
-        </h2>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              ref={optionsRef}
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t('phone.conversations.options')}
-              className="text-text-muted hover:bg-surface-2 hover:text-text"
-            >
-              <ListFilter aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuCheckboxItem
-              checked={list.includeArchived}
-              disabled={selection.pending}
-              onCheckedChange={list.showArchived}
-              className="min-h-[2.875rem]"
-            >
-              {t('conversations.includeArchived')}
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuItem
-              inset
-              disabled={selection.selecting || list.conversations.length === 0}
-              onSelect={selection.start}
-              className="min-h-[2.875rem]"
-            >
-              {t('conversations.bulk.select')}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+    <>
+      <div className="flex min-h-0 flex-1 flex-col [@media(max-height:26rem)]:flex-none">
+        <div className="flex items-center justify-between gap-2 pt-1 pr-2 pl-5">
+          <h2 className="text-[0.75rem] font-medium uppercase tracking-wider text-text-faint">
+            {t('conversations.heading')}
+          </h2>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                ref={optionsRef}
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t('phone.conversations.options')}
+                className="text-text-muted hover:bg-surface-2 hover:text-text"
+              >
+                <ListFilter aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuCheckboxItem
+                checked={list.includeArchived}
+                disabled={selection.pending}
+                onCheckedChange={list.showArchived}
+                className="min-h-[2.875rem]"
+              >
+                {t('conversations.includeArchived')}
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuItem
+                inset
+                disabled={selection.selecting || list.conversations.length === 0}
+                onSelect={selection.start}
+                className="min-h-[2.875rem]"
+              >
+                {t('conversations.bulk.select')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        <div
+          className={`flex min-h-0 flex-1 flex-col gap-2 overflow-hidden px-3 pb-2 ${THUMB_ROWS}`}
+        >
+          <ConversationList
+            list={list}
+            activeId={activeId}
+            onSelect={onSelect}
+            onOpenHit={onOpenHit}
+          />
+        </div>
       </div>
 
-      <div className={`flex min-h-0 flex-1 flex-col gap-2 overflow-hidden px-3 pb-2 ${THUMB_ROWS}`}>
-        <ConversationList
-          list={list}
-          activeId={activeId}
-          onSelect={onSelect}
-          onOpenHit={onOpenHit}
-        />
-      </div>
-
-      <div className="flex shrink-0 flex-col gap-2 border-t border-border p-2 [&_[role=checkbox]]:size-[2.875rem]">
+      <div className="sticky bottom-0 flex shrink-0 flex-col gap-2 border-t border-border bg-bg p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] [&_[role=checkbox]]:size-[2.875rem]">
         {searchOpen ? (
           <SearchPanel query={list.query} onQueryChange={changeQuery} inputRef={focusOnMount} />
         ) : null}
@@ -164,6 +157,6 @@ export function PhoneConversations({
           </div>
         )}
       </div>
-    </div>
+    </>
   );
 }

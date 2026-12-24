@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Ellipsis } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useUpdateCenter } from '../update/updateCenterContext';
@@ -8,7 +8,7 @@ import { NewChatButton } from './NewChatButton';
 import { PhoneDrawerContext } from './phoneDrawerContext';
 import { Button } from '@/components/ui/button';
 
-// Governance and Settings are behind More; Documents comes before the pages a phone opens less.
+// Governance and Settings are behind More.
 const PAGES: readonly SurfaceIntent[] = [
   'chat',
   'posta',
@@ -41,6 +41,15 @@ export function PhoneDrawer({
   const { t } = useTranslation();
   const updateWaiting = useUpdateCenter()?.indicatorVisible === true;
   const [searching, setSearching] = useState(false);
+  const escapeRef = useRef<(() => boolean) | null>(null);
+
+  // The drawer closes on an Escape nothing has claimed. A field inside, such as a row's rename,
+  // answers first: it is lower in the tree.
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (escapeRef.current?.() === true) event.preventDefault();
+  }
+
   const more = (
     <Button
       type="button"
@@ -66,8 +75,13 @@ export function PhoneDrawer({
     />
   );
   return (
-    <PhoneDrawerContext.Provider value={{ more, newChat, onSearching: setSearching }}>
-      <div className="flex h-full min-h-0 flex-col bg-bg pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-text [&_nav_button]:min-h-[2.875rem]">
+    <PhoneDrawerContext.Provider value={{ more, newChat, onSearching: setSearching, escapeRef }}>
+      {/* It scrolls only on a short page, under the list's pinned last row. */}
+      <div
+        role="presentation"
+        onKeyDown={onKeyDown}
+        className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain bg-bg pt-[env(safe-area-inset-top)] text-text [&_nav_button]:min-h-[2.875rem]"
+      >
         {searching ? null : (
           <div className="shrink-0 border-b border-border p-3">
             <DrawerPages

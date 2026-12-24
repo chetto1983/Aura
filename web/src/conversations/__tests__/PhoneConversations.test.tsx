@@ -13,7 +13,12 @@ import {
 import { PhoneConversations } from '../PhoneConversations';
 import type { Conversation } from '../useConversations';
 
-const server = { rows: [] as Conversation[], searchStatus: 200, deleted: [] as string[] };
+const server = {
+  rows: [] as Conversation[],
+  searchStatus: 200,
+  deleted: [] as string[],
+  renamed: 0,
+};
 
 function conv(ID: string, Title: string, Status = 'active'): Conversation {
   return {
@@ -39,6 +44,7 @@ beforeEach(() => {
   ];
   server.searchStatus = 200;
   server.deleted = [];
+  server.renamed = 0;
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -52,6 +58,10 @@ beforeEach(() => {
           .filter((row) => row.Title.toLowerCase().includes(query.toLowerCase()))
           .map((row) => ({ ConversationID: row.ID, Seq: 4, Content: row.Title }));
         return json(hits, server.searchStatus);
+      }
+      if (url.pathname.endsWith('/rename')) {
+        server.renamed += 1;
+        return Promise.resolve(new Response(null, { status: 204 }));
       }
       if (method === 'DELETE') {
         server.deleted.push(url.pathname);
@@ -265,6 +275,38 @@ describe('PhoneConversations', () => {
     expect(liveWatchers()).toHaveLength(1);
     request();
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('cancels a rename on Escape and keeps the search open', async () => {
+    mount();
+    await row('Fattura');
+    type('fatt');
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Offerta quadri' })).toBeNull();
+    });
+    fireEvent.click(await rowMenu('Fattura'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
+    const input = screen.getByRole('textbox', { name: 'Conversation title' });
+    fireEvent.change(input, { target: { value: 'Another title' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.queryByRole('textbox', { name: 'Conversation title' })).toBeNull();
+    expect(field()).not.toBeNull();
+    await act(() => Promise.resolve());
+    expect(server.renamed).toBe(0);
+  });
+
+  it('leaves a selection and an empty search on Escape from a page button', async () => {
+    const { onClose } = mount();
+    await row('Fattura');
+    fireEvent.click(searchButton());
+    startSelecting();
+    screen.getByRole('button', { name: 'Chat' }).focus();
+    escape();
+    expect(screen.queryByRole('button', { name: 'Cancel selection' })).toBeNull();
+    screen.getByRole('button', { name: 'Chat' }).focus();
+    escape();
+    expect(field()).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('closes a row’s menu and the options menu before anything else', async () => {

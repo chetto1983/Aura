@@ -84,12 +84,19 @@ const lastRow = (page: Page) =>
     .locator('xpath=..')
     .getByRole('button');
 
-// The drawer's own wrapper: it scrolls only on a page too short for the list's minimum.
+// What holds the pages, the list and the last row: it scrolls only on a short page.
 const overflowOfDrawer = (page: Page) =>
-  sheet(page, 'Aura')
-    .locator(':scope > div')
-    .last()
+  pages(page)
+    .locator('xpath=../..')
     .evaluate((element) => element.scrollHeight - element.clientHeight);
+
+// The last row, in view as the page stands: nothing is scrolled to reach it.
+async function expectLastRowInView(page: Page) {
+  const drawer = sheet(page, 'Aura');
+  for (const name of ['More', 'Search conversations', 'New chat']) {
+    await expect(drawer.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+  }
+}
 
 async function expectThumbTargets(page: Page) {
   const buttons = await sheet(page, 'Aura').getByRole('button').filter({ visible: true }).all();
@@ -161,6 +168,8 @@ test.describe('the drawer on a phone', () => {
       `keyboard: list ${String(view.height)}, field at ${String(box.y)}, hits ${String(whole.length)}`,
     );
     expect(whole.length).toBeGreaterThanOrEqual(3);
+    // Upright, the list still scrolls by itself with the keyboard open.
+    expect(view.height).toBeLessThan(KEYBOARD_OPEN.height);
 
     await field.fill('');
     await expect(pages(page)).toBeVisible();
@@ -189,7 +198,7 @@ test.describe('the drawer on a phone', () => {
     await expect(menu).toBeVisible();
     const items = menu.getByRole('menuitem').or(menu.getByRole('menuitemcheckbox'));
     await expect(items).toHaveCount(2);
-    for (const item of await items.all()) expect(await heightOf(item)).toBeGreaterThanOrEqual(43.9);
+    for (const item of await items.all()) expect(await heightOf(item)).toBeGreaterThanOrEqual(44);
     await stays();
     await expect(menu).toHaveCount(0);
 
@@ -246,7 +255,7 @@ test.describe('the drawer on a phone', () => {
     await expect(options).toBeFocused();
   });
 
-  test('cuts nothing at 320px, and keeps every control reachable turned', async ({ page }) => {
+  test('cuts nothing at 320px', async ({ page }) => {
     const drawer = await openDrawer(page);
     await page.setViewportSize(NARROW);
     const panel = await boxOf(drawer);
@@ -261,13 +270,38 @@ test.describe('the drawer on a phone', () => {
       const box = await boxOf(part);
       expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width);
     }
+  });
 
+  test('pins the last row on a phone turned on its side', async ({ page }) => {
+    const drawer = await openDrawer(page);
     await page.setViewportSize(TURNED);
-    const height = await heightOf(list(page));
-    console.log(`turned: list ${String(height)}`);
-    expect(height).toBeGreaterThanOrEqual(88);
-    await drawer.getByRole('button', { name: 'New chat' }).scrollIntoViewIfNeeded();
-    await expect(drawer.getByRole('button', { name: 'New chat' })).toBeInViewport({ ratio: 1 });
+    await expectLastRowInView(page);
+    const newChat = drawer.getByRole('button', { name: 'New chat' });
+    const rowTop = (await boxOf(newChat)).y;
+
+    // The pages and the conversations go up together; the row stays where it is.
+    await list(page).locator('li li').nth(3).scrollIntoViewIfNeeded();
+    await expect(pages(page).getByRole('button', { name: 'Chat' })).not.toBeInViewport();
+    await expectLastRowInView(page);
+    expect((await boxOf(newChat)).y).toBeCloseTo(rowTop, 0);
+
+    await list(page).evaluate((element) => {
+      element.scrollIntoView({ block: 'start' });
+    });
+    const room = (await boxOf(newChat)).y - (await boxOf(list(page))).y;
+    console.log(`turned: ${String(room)} of the list above the last row`);
+    expect(room).toBeGreaterThanOrEqual(130);
+
+    await drawer.getByRole('button', { name: 'Search conversations' }).click();
+    const field = drawer.getByRole('searchbox', { name: 'Search conversations' });
+    await field.fill('switchboard');
+    await expect(pages(page)).toHaveCount(0);
+    await expect(field).toBeInViewport({ ratio: 1 });
+    const top = (await boxOf(field)).y;
+    const hit = await boxOf(list(page).locator('li').first());
+    console.log(`turned search: field at ${String(top)}, first hit ${String(hit.y)}`);
+    expect(hit.y).toBeGreaterThanOrEqual(0);
+    expect(hit.y + hit.height).toBeLessThanOrEqual(top);
   });
 
   test('keeps the last row with no conversation and with a search that fails', async ({ page }) => {
