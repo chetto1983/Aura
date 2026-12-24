@@ -337,6 +337,30 @@ This does not establish that iOS plays the clip in the preview, or that the shee
 takes several files whose type is `application/octet-stream`; and each file is fetched whole
 before the sheet opens, so a selection of large files is held in memory at once.
 
+**On a phone, office files and PDFs are downloaded, and a generated page opens whole (2026-12-24).**
+Measured on the operator's Android phone (Chrome 159, the installed app): GridCraft took more than
+the 30 s its frame allows on the first opening, and its toolbar overlapped. The operator decided that
+under the phone's width (48rem) PDF, Word, Excel and PowerPoint files are offered for download in place
+of their Craft app, and that images and videos keep their viewer without *Modifica*. The choice is made
+when the preview opens, so a window narrowed later keeps the app and what was typed in it.
+
+From the download the file reaches the phone's own apps: after one download Chrome shows *File
+scaricato -- Apri*, and *Apri* brought Android's choice of apps for an `.xlsx`. After several in a row it
+opened Chrome's list of downloads instead. Aura has no button of its own for this, because Chrome's web
+share takes a closed list of file types with PDF in it and no Word, Excel or PowerPoint
+(`chrome/browser/webshare/share_service_impl.cc`, read the same day).
+
+The same run found that the Documents page could not show the two pages Aura had made: it had no sealed
+render route, so the preview inlined the page and stopped at the source viewer's 256 KiB.
+`GET /api/filemanager/render` now gives them the asset route's scrub, policy and 8 MiB cap. The four
+pages on that machine weigh 266 to 267 kB, because each carries its libraries, so every page Aura makes was
+over the limit: by reading, the shared links had failed the same way since the limit came (2026-10-22).
+Their two tiers have a sealed route too (`/s/{token}/asset/{id}/render` and
+`/api/shares/{id}/asset/{assetID}/render`), and no preview inlines a page any more.
+
+This does not establish: how an iPhone behaves with the download card; a phone held sideways, which is
+wider than 48rem and still opens the Craft app.
+
 **An admin-set password is changed before anything else (2026-12-03).** Onboarding's
 `EnforceFirstLogin` writes `aura_must_change_password` into the Authula user's metadata, and
 until now nothing read it. `RequireAuth` now reads the session's whole account state (session,
