@@ -94,6 +94,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    sentence is finished, a level that follows a noisy room, and a microphone that closes when nobody speaks.
    The dictation in the message box (`dictationAdapter.ts`) has no automatic end at all: the spec takes both.
    Still to measure: a noisy room. Asked by the operator on 2026-12-24.
+   The same spec looks at the voice mode's shape. In Muse a call does not leave the chat: the figure grows at
+   the top, what is said becomes messages below it, and three buttons hang up, mute and enlarge.
 6. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
    into. Small. Done together with 4.
 7. **A proactive Feed** (item 13), in this order: the silent run, the check before the model, the Feed
@@ -102,6 +104,9 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    Asked by the operator on 2026-12-24: the empty chat ("Chiedi ad Aura") is where it shows, in place of
    the four fixed starters: what waits today, with why, and one tap to begin. First a look at Muse's own
    home and feed, then a drawing for them to choose.
+   Seen in Muse's app on their phone the same day: one main chat, permanent, where its own messages arrive,
+   and secondary chats for one subject each, which can be renamed, pinned and archived; one memory for all;
+   the result of a job goes back to the chat it started from. To decide with them whether Aura gets a main chat.
 8. **Goals, offers and one library** (item 14). To spec with item 13.
 9. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are. To spec. It retires the
    Relaticle image, its patch and the per-recipe CRM risk code. Its run on the lab VM covers what the
