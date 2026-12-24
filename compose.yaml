@@ -737,6 +737,8 @@ services:
     image: arcadedata/arcadedb:26.12.1-native@sha256:3e66b3fa4cfd5657d43bd80a0536bbf5344541a3362ae3d9beb513d3e0b035b1
     container_name: aura-arcadedb
     restart: unless-stopped
+    # Reaps the wget a timed-out health check leaves behind; ArcadeDB as PID 1 does not.
+    init: true
     # The whole heap policy, apart from the page cache's share of it (maxPageRAM below). The
     # native binary has no ARCADEDB_OPTS_MEMORY: it sizes its heap from this limit, and
     # reported a 2.40 GiB maximum (ramHeapMax) under 3 GB.
@@ -1835,7 +1837,7 @@ services:
     volumes:
       - ./observability/tempo/tempo.yml:/etc/tempo/tempo.yml:ro
       - aura-tempo:/var/tempo
-    mem_limit: ${AURA_TEMPO_MEM_LIMIT:-512m}
+    mem_limit: ${AURA_TEMPO_MEM_LIMIT:-1g}
     cpus: ${AURA_TEMPO_CPUS:-0.50}
     pids_limit: 256
     healthcheck:
@@ -1854,6 +1856,8 @@ services:
     image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
     profiles: [observability]
     restart: unless-stopped
+    # Reaps the wget a timed-out health check leaves behind; Grafana as PID 1 does not.
+    init: true
     depends_on:
       prometheus:
         condition: service_healthy
@@ -1872,6 +1876,11 @@ services:
       # fresh data volume. Aura dashboards use only built-ins, so keep startup bounded
       # and compatible with an egress-restricted appliance.
       GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      # Grafana starts one process for each bundled data source, 15 of them. The dashboards use
+      # Prometheus and Tempo; with the other 13 running, the 384 MB limit was hit without pause
+      # and Grafana spent half a CPU reading its own code back from disk (lab VM, 2026-12-24:
+      # docs/superpowers/verification/2026-12-24-observability-memory.md).
+      GF_PLUGINS_DISABLE_PLUGINS: cloudwatch,elasticsearch,grafana-azure-monitor-datasource,grafana-postgresql-datasource,grafana-pyroscope-datasource,influxdb,jaeger,loki,mssql,mysql,opentsdb,stackdriver,zipkin
     ports:
       - "127.0.0.1:${AURA_GRAFANA_PORT:-3000}:3000"
     volumes:
