@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { focusIsLost } from '../a11y/focusTrap';
 import { FailedAnswer } from '../approvals/ApprovalAnswers';
 import { AnswerReceipt } from '../approvals/ApprovalFrame';
@@ -12,7 +12,9 @@ import type { AnswerOutcome } from '../approvals/approvalState';
 import { outcomeOf } from '../approvals/useApprovalAnswer';
 import type { Approval } from '../approvals/useApprovals';
 import { useCorrectedAnswer, type CorrectedAnswer } from '../approvals/useCorrectedAnswer';
+import { conversationLink } from '../shell/useRoutedSurface';
 import { TONE_LED, waitingTitle } from './activityWords';
+import { FollowedLinkContext } from './followedLinkContext';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -41,6 +43,8 @@ export function PendingRow({
   const { t } = useTranslation();
   const panelId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
+  const followed = useContext(FollowedLinkContext);
+  const from = useLocation();
   const thread = useLifecycleOf(approval.conversation_id);
   const given = useCorrectedAnswer({
     approval,
@@ -99,7 +103,8 @@ export function PendingRow({
           />
         </Button>
         <Link
-          to={`/c/${encodeURIComponent(approval.conversation_id)}`}
+          {...conversationLink(approval.conversation_id, from)}
+          onClick={followed}
           className="flex min-h-[1.75rem] items-center text-[0.8125rem] wrap-anywhere text-text-muted underline-offset-2 hover:underline pointer-coarse:min-h-[2.75rem]"
         >
           {conversationTitle}

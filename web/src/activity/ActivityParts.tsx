@@ -33,7 +33,7 @@ export function Entry({
   const from = useLocation();
   const titleClass = `min-w-0 break-words text-[14px] font-medium text-text${clampTitle ? ' line-clamp-2' : ''}`;
   return (
-    <li className="flex items-start gap-2 py-1.5">
+    <li data-row className="flex items-start gap-2 py-1.5">
       <span aria-hidden="true" className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${led}`} />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">

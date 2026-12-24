@@ -166,6 +166,7 @@ export function Drawer({
         )}
         <div
           data-testid={sheet ? 'sheet-content' : undefined}
+          data-sheet-scroller={sheet ? true : undefined}
           className={`min-h-0 overflow-y-auto ${sheet ? 'flex-auto overscroll-contain' : 'flex-1'}`}
         >
           {children}

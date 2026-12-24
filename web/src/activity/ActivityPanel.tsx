@@ -25,13 +25,21 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 // decided. A dot on Approvazioni says something waits. A phone's sheet has no tabs: what waits comes
 // first, and the sheet scrolls through the rest.
 
-// A phone's row is one target: its link covers it, under what the row has of its own: its
-// buttons, the line of actions (a disabled button lets a tap through) and the text a button opened.
+// A phone's row that only links is one target: its link covers it, under what the row has of its
+// own: its buttons, the line of actions (a disabled button lets a tap through) and the text a button
+// opened. A row that opens on a card has no such cover: its opener is the target (PendingRow).
 const TOUCH_ROWS = [
-  '[&_li]:relative [&_li]:min-h-[2.875rem] [&_li_a]:after:absolute [&_li_a]:after:inset-0',
-  '[&_li_button]:relative [&_li_button]:z-10 [&_li_button~p]:relative [&_li_button~p]:z-10',
-  '[&_li_[data-row-actions]]:relative [&_li_[data-row-actions]]:z-10',
+  '[&_[data-row]]:relative [&_[data-row]]:min-h-[2.875rem]',
+  '[&_[data-row]_a]:after:absolute [&_[data-row]_a]:after:inset-0',
+  '[&_[data-row]_button]:relative [&_[data-row]_button]:z-10',
+  '[&_[data-row]_button~p]:relative [&_[data-row]_button~p]:z-10',
+  '[&_[data-row-actions]]:relative [&_[data-row-actions]]:z-10',
 ].join(' ');
+
+// While a message is corrected the sheet's few lines go to it: the head scrolls with the list and
+// the cost line waits.
+const WHILE_EDITING =
+  '[&:has([data-message-editor])_header]:static [&:has([data-message-editor])_[data-panel-line]]:hidden';
 
 type PanelTab = 'activity' | 'approvals';
 
@@ -156,7 +164,13 @@ export function ActivityPanel({
     );
   if (phone !== undefined) {
     return (
-      <div className={`flex min-h-full flex-col ${TOUCH_ROWS}`}>
+      // Marked as the desktop's panel is: the thread under the sheet leaves the focus here. It
+      // takes it itself once the last row is answered, since the row that had it is gone.
+      <div
+        {...{ [APPROVALS_PANEL_ATTRIBUTE]: '' }}
+        tabIndex={-1}
+        className={`flex min-h-full flex-col outline-none ${TOUCH_ROWS} ${WHILE_EDITING}`}
+      >
         <PanelHead onClose={onClose} phone />
         <div className="divide-y divide-border">
           <PendingSection />
@@ -168,7 +182,10 @@ export function ActivityPanel({
         </div>
         <BoardLink onOpenBoard={onOpenBoard} />
         {phone.footer === null ? null : (
-          <div className="sticky bottom-0 z-20 mt-auto border-t border-border bg-surface">
+          <div
+            data-panel-line
+            className="sticky bottom-0 z-20 mt-auto border-t border-border bg-surface"
+          >
             {phone.footer}
           </div>
         )}

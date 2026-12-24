@@ -6,6 +6,7 @@ import { goneWords } from '../approvals/approvalQuestion';
 import { isWaitingCall, outcomeWords, type AnswerOutcome } from '../approvals/approvalState';
 import { useLostEdit } from '../approvals/messageEdits';
 import type { Approval } from '../approvals/useApprovals';
+import { APPROVALS_PANEL_ATTRIBUTE } from '../chat/useApprovalFocus';
 import { CONVERSATIONS_KEY, type Conversation } from '../conversations/useConversations';
 import { Entry, Section } from './ActivityParts';
 import { TONE_LED, waitingTitle } from './activityWords';
@@ -64,7 +65,10 @@ function useFocusAfterAnswer(waiting: readonly Approval[]) {
     (rows?.[Math.min(last.at, rows.length - 1)] ?? last.panel)?.focus();
   }, [waiting]);
   const follow = (token: string) => {
-    const panel = list.current?.closest<HTMLElement>('[role="tabpanel"]') ?? null;
+    // A desktop's tab, else the panel itself: a phone's has no tabs.
+    const panel =
+      list.current?.closest<HTMLElement>(`[role="tabpanel"], [${APPROVALS_PANEL_ATTRIBUTE}]`) ??
+      null;
     const at = waiting.findIndex((approval) => approval.token === token);
     answered.current = { token, at, panel };
   };

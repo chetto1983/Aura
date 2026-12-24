@@ -511,8 +511,7 @@ export function AppShell() {
                   {mobileNavigation}
                 </Drawer>
 
-                {/* D-04: below `lg` the slot is a Drawer, routed through useSurfaceRestore's overlay
-          slot so it obeys "one heavy overlay at a time" against the nav drawer. */}
+                {/* D-04: below `lg` the slot is a Drawer: one heavy overlay at a time with the nav's. */}
                 <SidePanelDrawer
                   open={!side.isDesktop && side.active}
                   tenant={side.tenant}
