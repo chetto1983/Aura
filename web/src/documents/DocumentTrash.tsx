@@ -1,33 +1,19 @@
 import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { RotateCcw, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
 import { PageHeading } from '../shell/PageHeading';
-import { errorMessage } from './documentsApi';
 import { fetchTrash, purgeDocument, restoreDocument, type TrashedDocument } from './trashApi';
-import { HttpError } from '@/api/json';
+import { TrashBulkBar } from './TrashBulkBar';
+import { trashError, useTrashRefresh, useTrashSelection } from './useTrashSelection';
 import { useCapabilities } from '@/admin/useAdmin';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Label } from '@/components/ui/label';
 
 /** How long the undo offer stays after a delete. */
 const UNDO_WINDOW_MS = 10_000;
-
-function useTrashRefresh(identity: string | undefined) {
-  const client = useQueryClient();
-  return () =>
-    Promise.all([
-      client.invalidateQueries({ queryKey: ['documents-trash', identity] }),
-      client.invalidateQueries({ queryKey: ['documents', identity] }),
-    ]);
-}
-
-function trashError(err: unknown, doc: TrashedDocument | undefined, t: TFunction) {
-  if (err instanceof HttpError && err.status === 409)
-    return t('documents.trash.taken', { key: doc?.original_key ?? '' });
-  return t('documents.trash.failed', { message: errorMessage(err) });
-}
 
 /** The trash (spec A4): what the operator deleted, newest first, each with its purge date, to
  * restore where it was or delete for good. */
@@ -41,6 +27,7 @@ export function DocumentTrash() {
     enabled: !!identityId,
     queryFn: ({ signal }) => fetchTrash(signal),
   });
+  const selection = useTrashSelection(trash.data ?? [], identityId);
   const restore = useMutation({
     mutationFn: (doc: TrashedDocument) => restoreDocument(doc.record_id),
     onSuccess: refresh,
@@ -55,7 +42,7 @@ export function DocumentTrash() {
   const day = (at: string) =>
     new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(at));
   const failure = restore.error ?? purge.error;
-  const busy = restore.isPending || purge.isPending;
+  const busy = restore.isPending || purge.isPending || selection.pending;
 
   return (
     <div className="h-full overflow-y-auto p-4 md:p-6 [scrollbar-gutter:stable]">
@@ -83,12 +70,35 @@ export function DocumentTrash() {
       {trash.data?.length === 0 && (
         <p className="text-sm text-text-muted">{t('documents.trash.empty')}</p>
       )}
+      <TrashBulkBar
+        documents={trash.data ?? []}
+        selection={selection}
+        disabled={busy}
+        onStart={() => {
+          restore.reset();
+          purge.reset();
+        }}
+      />
       <ul className="flex max-w-3xl flex-col gap-2" aria-label={t('documents.trash.title')}>
         {trash.data?.map((doc) => (
           <li
             key={doc.record_id}
             className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface-2 p-3"
           >
+            <Label
+              htmlFor={`trash-${doc.record_id}`}
+              className="min-h-11 min-w-11 cursor-pointer justify-center"
+            >
+              <Checkbox
+                id={`trash-${doc.record_id}`}
+                checked={selection.has(doc.record_id)}
+                disabled={busy}
+                onCheckedChange={() => {
+                  selection.toggle(doc.record_id);
+                }}
+                aria-label={t('documents.trash.select', { name: doc.file_name })}
+              />
+            </Label>
             <div className="min-w-0 flex-1 basis-56">
               <p className="break-words font-semibold">{doc.file_name}</p>
               <p className="break-all text-xs text-text-muted">
@@ -106,6 +116,7 @@ export function DocumentTrash() {
               disabled={busy}
               aria-label={`${t('documents.trash.restore')} ${doc.file_name}`}
               onClick={() => {
+                selection.reset();
                 purge.reset();
                 restore.mutate(doc);
               }}
@@ -140,6 +151,7 @@ export function DocumentTrash() {
         confirmPending={purge.isPending}
         onConfirm={() => {
           if (!purging) return;
+          selection.reset();
           restore.reset();
           purge.mutate(purging);
         }}

@@ -17,6 +17,22 @@ export const trashEn = {
   undo: 'Undo',
   restored: '“{{name}}” is back. It returns to search within a few seconds.',
   dismiss: 'Dismiss',
+  selectAll: 'Select all',
+  select: 'Select {{name}}',
+  emptyAll: 'Empty trash',
+  working: 'Working on the trash…',
+  restoredMany_one: '{{count}} document restored.',
+  restoredMany_other: '{{count}} documents restored.',
+  purgedMany_one: '{{count}} document deleted forever.',
+  purgedMany_other: '{{count}} documents deleted forever.',
+  failedMany_one: '{{count}} failed.',
+  failedMany_other: '{{count}} failed.',
+  manyTitle_one: 'Delete {{count}} document forever?',
+  manyTitle_other: 'Delete {{count}} documents forever?',
+  manyBody_one:
+    'The file, its fields, its notes and its history are removed. This cannot be undone.',
+  manyBody_other:
+    'The files, their fields, their notes and their history are removed. This cannot be undone.',
 };
 
 export const trashIt: typeof trashEn = {
@@ -39,4 +55,20 @@ export const trashIt: typeof trashEn = {
   undo: 'Annulla',
   restored: '“{{name}}” è tornato. Rientra nella ricerca in pochi secondi.',
   dismiss: 'Chiudi',
+  selectAll: 'Seleziona tutti',
+  select: 'Seleziona {{name}}',
+  emptyAll: 'Svuota cestino',
+  working: 'Sto lavorando sul cestino…',
+  restoredMany_one: '{{count}} documento ripristinato.',
+  restoredMany_other: '{{count}} documenti ripristinati.',
+  purgedMany_one: '{{count}} documento eliminato per sempre.',
+  purgedMany_other: '{{count}} documenti eliminati per sempre.',
+  failedMany_one: '{{count}} non riuscito.',
+  failedMany_other: '{{count}} non riusciti.',
+  manyTitle_one: 'Eliminare {{count}} documento per sempre?',
+  manyTitle_other: 'Eliminare {{count}} documenti per sempre?',
+  manyBody_one:
+    'Il file, i suoi campi, le note e la cronologia vengono rimossi. Non si può annullare.',
+  manyBody_other:
+    'I file, i loro campi, le note e la cronologia vengono rimossi. Non si può annullare.',
 };
