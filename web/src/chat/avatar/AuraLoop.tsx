@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PresenceState } from '../presence/presenceState';
-import { PRESENCE_LOOPS } from './loops';
+import { AURA_LOOPS, type LoopState } from './loops';
 
-// AuraLoop — Aura in 3D: the loop of the presence state, in a round box. Two stacked <video>
+// AuraLoop — Aura in 3D: the loop of a state, in a round box. Two stacked <video>
 // layers, as Muse's player does (spec 2026-12-20-cockpit-3d-presence-design.md): a state
 // change loads the back layer (its poster, then its MP4) and the layer fades in only once it
 // is `playing`, so the disc never shows an empty frame. Idle plays once and rests on its
@@ -17,7 +16,7 @@ import { PRESENCE_LOOPS } from './loops';
 type Layer = 0 | 1;
 
 interface View {
-  readonly slots: readonly [PresenceState, PresenceState];
+  readonly slots: readonly [LoopState, LoopState];
   readonly front: Layer;
   /** The back layer while it loads, until its `playing`. */
   readonly pending: Layer | null;
@@ -29,7 +28,7 @@ function otherLayer(layer: Layer): Layer {
   return layer === 0 ? 1 : 0;
 }
 
-function withSlot(slots: View['slots'], layer: Layer, state: PresenceState): View['slots'] {
+function withSlot(slots: View['slots'], layer: Layer, state: LoopState): View['slots'] {
   return layer === 0 ? [state, slots[1]] : [slots[0], state];
 }
 
@@ -52,7 +51,7 @@ function usePrefersReducedMotion(): boolean {
 }
 
 /** The view that shows `state`: the swap is cancelled, or the back layer starts loading it. */
-function retarget(view: View, state: PresenceState, still: boolean): View {
+function retarget(view: View, state: LoopState, still: boolean): View {
   if (view.slots[view.front] === state) {
     // A settled back layer keeps the video it holds: rewriting its slot would request it again.
     return view.pending === null
@@ -66,7 +65,7 @@ function retarget(view: View, state: PresenceState, still: boolean): View {
 }
 
 export interface AuraLoopProps {
-  readonly state: PresenceState;
+  readonly state: LoopState;
   /** Posters only, no playback; the operator's "animate Aura" switch feeds it. */
   readonly still?: boolean;
 }
@@ -121,7 +120,7 @@ export function AuraLoop({ state, still = false }: AuraLoopProps) {
   return (
     <span className="aura-loop" aria-hidden="true">
       {([0, 1] as const).map((layer) => {
-        const loop = PRESENCE_LOOPS[view.slots[layer]];
+        const loop = AURA_LOOPS[view.slots[layer]];
         return (
           <video
             key={layer}

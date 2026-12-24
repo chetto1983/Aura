@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
 import type { DisplayChildReport } from '../displays/types';
 import { WorkerWatchContext, type WorkerWatchController } from '../workers/workerWatchControls';
-import { PRESENCE_LOOPS } from '../avatar/loops';
+import { AURA_LOOPS } from '../avatar/loops';
 import { AgentPresence } from './AgentPresence';
 import { IDLE_CHAT_ACTIVITY, usePublishChatActivity, type ChatActivity } from './chatActivity';
 import { ChatActivityProvider } from './ChatActivityProvider';
@@ -84,7 +84,7 @@ describe('AgentPresence', () => {
       setAnimate(false);
     });
     expect(document.querySelector('.aura-loop video[src]')).toBeNull();
-    expect(poster()).toBe(PRESENCE_LOOPS.idle.poster);
+    expect(poster()).toBe(AURA_LOOPS.idle.poster);
     rerender(view({ running: true }));
     expect(document.querySelector('.aura-loop video[src]')).toBeNull();
     act(() => {
@@ -95,12 +95,12 @@ describe('AgentPresence', () => {
 
   it('renders the 3D loop of the state', () => {
     const { rerender } = render(view({}));
-    expect(poster()).toBe(PRESENCE_LOOPS.idle.poster);
+    expect(poster()).toBe(AURA_LOOPS.idle.poster);
     rerender(view({ approvalPending: true }));
     expect(presence().dataset.state).toBe('awaiting-approval');
     expect(
       [...document.querySelectorAll('.aura-loop video')].map((v) => v.getAttribute('poster')),
-    ).toContain(PRESENCE_LOOPS['awaiting-approval'].poster);
+    ).toContain(AURA_LOOPS['awaiting-approval'].poster);
     expect(screen.queryByText('Aura')).toBeNull();
   });
 

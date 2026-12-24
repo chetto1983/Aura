@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react';
 import type { VoicePhase } from './voiceSessionMachine';
-import { AuraAvatar } from '@/chat/avatar/AuraAvatar';
-import { VOICE_POSES } from '@/chat/avatar/poses';
+import { AuraLoop } from '@/chat/avatar/AuraLoop';
+import { useAnimateAura } from '@/theme/animate';
 
-// VoiceStage — Aura in the pose of the voice phase, over a halo that swells with the
+// VoiceStage — Aura in the loop of the voice phase, over a halo that swells with the
 // microphone. The level rides ONE inline custom property, so the browser animates the
 // halo off it; a class per loudness band would rewrite class lists ~16 times a second and
 // still quantize the swell into steps. The halo swells, never the figure: a character
@@ -16,6 +16,7 @@ export interface VoiceStageProps {
 }
 
 export function VoiceStage({ phase, level }: VoiceStageProps) {
+  const still = !useAnimateAura();
   const clamped = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 0;
   return (
     <div
@@ -24,7 +25,7 @@ export function VoiceStage({ phase, level }: VoiceStageProps) {
       data-testid="voice-stage"
       style={{ '--voice-level': clamped } as CSSProperties}
     >
-      <AuraAvatar pose={phase} poses={VOICE_POSES} />
+      <AuraLoop state={phase} still={still} />
     </div>
   );
 }

@@ -26,23 +26,26 @@
   --voice-hue: var(--color-danger);
 }
 
-/* The halo: a soft field behind the head and shoulders that swells with the voice. */
+/* The halo: a soft ring round the disc that swells with the voice. */
 .voice-stage::before {
   content: '';
   position: absolute;
-  inset: -12% -12% 8%;
+  inset: -24%;
   border-radius: 50%;
   background: radial-gradient(
-    circle at 50% 48%,
-    color-mix(in oklab, var(--voice-hue) var(--voice-halo-mix), transparent),
-    transparent 66%
+    closest-side,
+    color-mix(in oklab, var(--voice-hue) var(--voice-halo-mix), transparent) 60%,
+    transparent
   );
   transform: scale(calc(1 + var(--voice-level) * 0.28));
   transition: transform 90ms linear;
 }
 
-.voice-stage > .aura-avatar {
-  position: relative;
+/* The whole square of the render: the hands say the phase, and the header's zoom cuts them. */
+.voice-stage > .aura-loop {
+  --aura-loop-size: 100%;
+  --aura-loop-zoom: 1;
+  aspect-ratio: 1;
 }
 
 @media (prefers-reduced-motion: no-preference) {
