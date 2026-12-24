@@ -8192,6 +8192,9 @@ Not proved:
 - **The run's length.** 47526796077 took 54 minutes, because Web E2E took 48. Over the 12 latest
   green master runs, Web E2E took 28 to 48 minutes, the two longest while a PR's CI ran beside
   them. The run is now bounded by Web E2E, not by mutation.
+  *2026-12-24:* on a slow runner the job reached its 55-minute limit with no test failed (51626822794).
+  It is three jobs side by side since: cockpit 19 minutes, live documents 25, sandbox box and vision
+  15 (51640274718). One run: a slow runner was not measured on the three.
 - **turn_reading cold in its new group.** It was reused, so that duration is unmeasured.
 - **Queueing.** Jobs wait for the 20-job limit (2026-09-28, above). That waiting is counted in
   both runs.
