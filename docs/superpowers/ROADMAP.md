@@ -38,6 +38,7 @@ settings-redesign-1, under "Daily use", is built and lands next.
 
 | Plan | What is left |
 |---|---|
+| [card-names-what-it-touches](plans/2026-12-24-card-names-what-it-touches.md) | Not started, four tasks: Trash without a card, the sender on every mail, the other deletions, Stop. First the Gofer fork is aligned with upstream; its new pin waits for the settings' part 1 |
 | [settings-redesign-1](plans/2026-12-23-settings-redesign-1.md) | Built and reviewed; it lands on the phone frame, after the last look on a phone |
 | [settings-redesign-2a](plans/2026-12-24-settings-redesign-2a.md) | Not started, three tasks: Spesa e limiti, Modelli, Servizi. After part 1 lands |
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After 2a |
@@ -73,40 +74,35 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    list on a desktop, then a visual pass ([spec](specs/2026-12-21-cockpit-shell-muse-layout-design.md)).
    Two questions in the spec are the operator's first. The operator put the shell first on 2026-12-23, the
    phone before the desktop ([spec](specs/2026-12-23-cockpit-phone-frame-design.md)).
-2. **The card says which mail, and from which address**
-   ([spec](specs/2026-12-24-card-names-what-it-touches-design.md)). Moves to Trash stop asking, a permanent
-   deletion shows the subjects, every mail shows the address it leaves from, and Stop holds a message just
-   approved. The operator chose the approach on 2026-12-24. The Gofer fork is aligned with upstream first.
-   A calendar event's card still names its calendar by an opaque id: left out of the spec.
-3. **Phone notifications, part 2**: mail notices and their choice, alert buttons in the panel,
+2. **Phone notifications, part 2**: mail notices and their choice, alert buttons in the panel,
    reminders and task results, the list of devices
    ([spec](specs/2026-12-23-push-notifications-design.md)). Part 1 is live since 2026-12-23. From its
    reviews and its phone run, part 2 also takes: the device list first, because a lost phone cannot be
    turned off from another device; withdrawing a notice whose card was answered elsewhere; dropping a
    device that never opens or always refuses; and a push service that hangs, which delays everyone by
    ten seconds a notice.
-4. **The scheduled task's card in the panel**, for members too: on/off, what it may do, run history,
+3. **The scheduled task's card in the panel**, for members too: on/off, what it may do, run history,
    edit in chat, run now. Today the panel's upcoming rows open nothing, and only an admin gets the link
    to the full board. To spec.
-5. **Correct or forget a memory from the cockpit**, with each fact's date and source. The graph view is
+4. **Correct or forget a memory from the cockpit**, with each fact's date and source. The graph view is
    read-only today. No approval: memory is not destructive. To spec.
-6. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
-   into. Small. Done together with 5.
-7. **A proactive Feed** (item 13), in this order: the silent run, the check before the model, the Feed
+5. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
+   into. Small. Done together with 4.
+6. **A proactive Feed** (item 13), in this order: the silent run, the check before the model, the Feed
    surface, the follow-up review. To spec. Two requirements from the Muse study of 2026-12-23: every
    item says why it was sent, and one free-text instruction box steers the Feed instead of settings.
-8. **Goals, offers and one library** (item 14). To spec with item 13.
-9. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are. To spec. It retires the
+7. **Goals, offers and one library** (item 14). To spec with item 13.
+8. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are. To spec. It retires the
    Relaticle image, its patch and the per-recipe CRM risk code. Its run on the lab VM covers what the
    closed CRM plans never ran there: the requirements' §14 scenarios with a real model, and a deal
    dragged on a real phone.
-10. **Tests that bring `internal/webauth` to the 85% floor.** The coverage gate measured 342 of 494
+9. **Tests that bring `internal/webauth` to the 85% floor.** The coverage gate measured 342 of 494
     statements (69.23%) on 2026-12-23, so at least 78 more are needed. 123 of the 152 missing are the
     sign-in of outside MCP clients: `mcp_oauth_handlers.go` (88) and `mcp_oauth_server.go` (35). Then the
     package moves from `baseline` to `target` in `scripts/coverage_package_policy.json`. Asked by the
     operator on 2026-12-23.
 
-Items 4 to 6 come from the Muse study of 2026-12-23. The operator set the order the same day.
+Items 3 to 5 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
 ## Owed by closed plans
 
@@ -131,8 +127,8 @@ Items 4 to 6 come from the Muse study of 2026-12-23. The operator set the order 
     through `agent.OperatorNote`, as the card does, and drop most of `messagedrafts/edits.go`.
   - A WhatsApp recipient written with spaces or "+" reaches the bridge as written. Measure it on the
     operator's number, then normalise it in the fork.
-  - "Invia" and then Stop before the run has an id: the message can still leave 12 seconds later, because
-    the server goes on from the approval when the page does not. Decide what Stop means there.
+  - "Invia" and then Stop: taken by the plan card-names-what-it-touches, Task 4.
+  - The card of a calendar event names its calendar by an opaque id. That plan leaves it out.
   - After such an answer, in rare moments: a page refused because the conversation is busy waits the full
     12 seconds; a page that asks while the server checks an answer of declines alone can get no reply;
     the last free slot lost to someone else shows an error although the server runs the call; and the
