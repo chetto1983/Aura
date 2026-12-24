@@ -28,10 +28,16 @@ function loadPicker(body: string, times = 1) {
   const post = vi.spyOn(win.parent, 'postMessage').mockImplementation(() => undefined);
   // jsdom implements no window focus and logs that it does not.
   const focus = vi.spyOn(win, 'focus').mockImplementation(() => undefined);
+  // Nor any layout, so nothing to scroll.
+  const scrolled = vi.fn();
+  win.Element.prototype.scrollIntoView = function (options) {
+    scrolled(this.id, options);
+  };
   for (let i = 0; i < times; i++) win.eval(PICKER);
   const doc = win.document;
   return {
     doc,
+    scrolled,
     byId: (id: string) => {
       const el = doc.getElementById(id);
       if (el === null) throw new Error(`#${id} missing`);
@@ -219,6 +225,26 @@ describe('the artifact picker', () => {
     press('mouse');
     press('touch');
     expect(posted().map((message) => message.type)).toEqual(['pick', 'open']);
+  });
+
+  it('brings the open part back in sight, also when the phone’s keyboard takes the room', () => {
+    const { doc, fromPanel, scrolled } = loadPicker('<h2 id="a">A</h2><h2 id="b">B</h2>');
+    const rect = { x: 0, y: 0, width: 1, height: 1 };
+    const pins = [
+      { n: 1, selector: '#a', rect },
+      { n: 2, selector: '#b', rect },
+      { n: 3, rect },
+    ];
+    fromPanel({ type: 'pins', pins, active: null });
+    fromPanel({ type: 'pins', pins, active: 3 });
+    expect(scrolled).not.toHaveBeenCalled();
+    fromPanel({ type: 'pins', pins, active: 2 });
+    doc.defaultView?.dispatchEvent(new Event('resize'));
+    const nearest = { block: 'nearest', inline: 'nearest' };
+    expect(scrolled.mock.calls).toEqual([
+      ['b', nearest],
+      ['b', nearest],
+    ]);
   });
 
   it('a click on a marker opens its pin, the nearest one, and picks nothing', () => {

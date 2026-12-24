@@ -72,8 +72,7 @@
   var pins = [];
   var active = null;
   var recent = new Map();
-  // The latest pick that went without a selector: its element and the rect it was posted with.
-  var loose = null;
+  var loose = null; // the latest pick with no selector: its element and the rect it was posted with
   var host = null;
   var layer = null;
   var hover = null;
@@ -285,19 +284,15 @@
       position: 'absolute',
       width: MARKER + 'px',
       height: MARKER + 'px',
-      display: 'flex',
-      'align-items': 'center',
-      'justify-content': 'center',
+      display: 'grid',
+      'place-content': 'center',
       background: BLUE,
       border: '2px solid #fff',
       'border-radius': '999px',
       'box-shadow': '0 2px 8px rgba(15, 23, 42, 0.28)',
       color: '#fff',
-      'font-family': "-apple-system, 'Segoe UI', sans-serif",
-      'font-size': '11px',
-      'font-weight': '700',
+      font: "700 11px/1 -apple-system, 'Segoe UI', sans-serif",
       'letter-spacing': '0',
-      'line-height': '1',
       'pointer-events': 'none',
       'z-index': '2'
     });
@@ -353,8 +348,7 @@
     return pin.el && read(pin.el, 'isConnected') ? viewBox(pin.el) : shift(pin.rect, -1);
   };
 
-  // Where a marker's centre stands on one axis: out of the part's corner, clear of the part's first
-  // letters, unless the part stands at the window's own edge.
+  // Where a marker's centre stands on one axis: clear of the part's first letters, in the window.
   var markerCentre = function (edge) {
     return edge < 0 ? edge : Math.max(edge - MARKER_OUT, MARKER / 2);
   };
@@ -369,6 +363,12 @@
       });
       if (pin.n === active) post({ type: 'at', n: pin.n, rect: box });
     });
+  };
+
+  // The open pin's part, back in sight if the phone's keyboard or its row in the panel left it out.
+  var reveal = function () {
+    var open = pins.find(function (pin) { return pin.n === active && pin.el; });
+    if (open) Element.prototype.scrollIntoView.call(open.el, { block: 'nearest', inline: 'nearest' });
   };
 
   // The nearest one: two markers can stand closer than a finger.
@@ -440,6 +440,7 @@
     });
     if (pins.length) {
       mount();
+      reveal();
       draw();
     }
     // A pick this echo left out was dropped by the panel (past 20, or posted as comment mode
@@ -595,5 +596,5 @@
     hide(hover);
     draw();
   }, true);
-  window.addEventListener('resize', draw);
+  window.addEventListener('resize', function () { reveal(); draw(); });
 })();

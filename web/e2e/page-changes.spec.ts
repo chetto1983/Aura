@@ -172,6 +172,20 @@ test.describe('on a phone', () => {
       const heading = await boxOf(inPage(page).getByRole('heading'));
       expect(heading.y + heading.height).toBeLessThanOrEqual(card.y);
     }).toPass({ timeout: 5_000 });
+    // A part the keyboard would cover comes up over the box.
+    await page.setViewportSize(PHONE);
+    await asked.getByRole('button', { name: 'Remove change 1' }).tap();
+    await inPage(page).getByRole('button').tap();
+    const low = box(page, 'Button “Aggiorna”');
+    await expect(low.getByRole('textbox')).toBeFocused();
+    await page.setViewportSize(KEYBOARD_OPEN);
+    await expect(async () => {
+      const button = await boxOf(inPage(page).getByRole('button'));
+      expect(button.y + button.height).toBeLessThanOrEqual((await boxOf(low)).y);
+    }).toPass({ timeout: 5_000 });
+    await low.getByRole('button', { name: 'Remove change 1' }).tap();
+    await inPage(page).getByRole('heading').tap();
+
     for (const button of await asked.getByRole('button').all()) {
       const { width, height } = await boxOf(button);
       expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
