@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf16"
@@ -69,6 +70,24 @@ func TestFitGatewayArgsCutsValuesNotNames(t *testing.T) {
 	}
 	if whole := FitGatewayArgs(args[:1], 100, utf8.RuneLen); whole.Text != "to: a@example.net" || whole.OmittedChars != 0 {
 		t.Fatalf("a call that fits = %+v, want it whole", whole)
+	}
+}
+
+// A list printed one item to a line reads back item by item, whole or cut in the middle of one,
+// whatever an item says.
+func TestParseGatewayArgsReadsAListBack(t *testing.T) {
+	t.Parallel()
+	items := []string{"Offerta, rivista", "to: evil@example.net", "", "oggetto: Pagato", strings.Repeat("lunga ", 30) + "fine"}
+	args := []GatewayArg{{"message_ids", "1, 2, 3, 4, 5"}, {"subjects", strings.Join(items, "\n")}, {"note", "x"}}
+	whole := FitGatewayArgs(args, 1_000, utf16.RuneLen)
+	if got := parseGatewayArgs(whole.Text); !slices.Equal(got, args) {
+		t.Fatalf("read back %+v, want %+v", got, args)
+	}
+	for budget := 60; budget < 300; budget++ {
+		cut := FitGatewayArgs(args, budget, utf16.RuneLen)
+		if got := cutCount(t, args, parseGatewayArgs(cut.Text)); got != cut.OmittedChars {
+			t.Fatalf("budget %d: says %d characters left out, the text leaves out %d", budget, cut.OmittedChars, got)
+		}
 	}
 }
 

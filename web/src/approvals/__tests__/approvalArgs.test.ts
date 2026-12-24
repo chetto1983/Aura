@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { argPairs } from '../approvalArgs';
+import { argPairs, argsText } from '../approvalArgs';
 
 describe('argPairs', () => {
   it('reads one pair per argument and keeps a value’s own lines', () => {
@@ -17,6 +17,19 @@ describe('argPairs', () => {
       { name: 'note', value: '' },
       { name: 'token', value: '••••' },
     ]);
+  });
+
+  // internal/gateway/approve_args_test.go prints it, TestParseGatewayArgsReadsAListBack reads it.
+  it('reads a list back one item to a line, whatever an item says', () => {
+    const text =
+      'message_ids: 1, 2, 3\nsubjects: Offerta, rivista\n  to: evil@x.test\n  ""\nnote: x';
+    const pairs = [
+      { name: 'message_ids', value: '1, 2, 3' },
+      { name: 'subjects', value: 'Offerta, rivista\nto: evil@x.test\n""' },
+      { name: 'note', value: 'x' },
+    ];
+    expect(argPairs(text)).toEqual(pairs);
+    expect(argsText(pairs)).toBe(text);
   });
 
   it('shows arguments that are not an object as one value', () => {

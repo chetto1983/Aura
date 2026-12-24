@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/approvaltext"
+	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
 // hiddenValue is what the card shows for a value its tool's schema marks writeOnly.
@@ -73,8 +74,8 @@ func cardName(key string) string {
 	return name
 }
 
-// cardValue prints one value: a string as it is, an array of strings joined with ", ", any other
-// value as compact JSON with its writeOnly members masked.
+// cardValue prints one value: a string as it is, an array of strings as joinedStrings does, any
+// other value as compact JSON with its writeOnly members masked.
 func cardValue(raw json.RawMessage, s secretSchema) (string, error) {
 	if s.secret {
 		return hiddenValue, nil
@@ -94,19 +95,32 @@ func cardValue(raw json.RawMessage, s secretSchema) (string, error) {
 	return b.String(), err
 }
 
-// joinedStrings is a non-empty array of strings, none of them a secret, joined with ", ".
+// joinedStrings is a non-empty array of strings, none of them a secret: joined with ", ", or one
+// item to a line when it has several and any holds a comma or a space, since joined they could
+// read as more items than there are. Each item is folded to one line, so no line is a part of one,
+// and an item that shows nothing prints as "" there, so that it still has its line.
 func joinedStrings(raw json.RawMessage, s secretSchema) (string, bool) {
 	items, err := arrayItems(raw)
 	if err != nil || len(items) == 0 || s.item().secret {
 		return "", false
 	}
-	texts := make([]string, len(items))
+	texts, ambiguous := make([]string, len(items)), false
 	for i, item := range items {
 		if item[0] != '"' || json.Unmarshal(item, &texts[i]) != nil {
 			return "", false
 		}
+		texts[i] = utf8cut.OneLine(texts[i])
+		ambiguous = ambiguous || strings.ContainsAny(texts[i], ", ")
 	}
-	return strings.Join(texts, ", "), true
+	if len(texts) == 1 || !ambiguous {
+		return strings.Join(texts, ", "), true
+	}
+	for i, text := range texts {
+		if text == "" {
+			texts[i] = `""`
+		}
+	}
+	return strings.Join(texts, "\n"), true
 }
 
 // writeMasked writes raw as compact JSON in its own key order, numbers as written, with every
