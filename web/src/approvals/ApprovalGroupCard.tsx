@@ -6,7 +6,6 @@ import { LEAD_CARD_ATTRIBUTE, showTop } from '../chat/useHeldCard';
 import { FailedAnswer } from './ApprovalAnswers';
 import { AnswerReceipt, ApprovalFrame, CancelRun } from './ApprovalFrame';
 import {
-  decisionOf,
   lineOutcome,
   waits,
   type ApprovalGroup,
@@ -108,9 +107,8 @@ function GroupCard({
     },
     onResolved: (resolution) => {
       setAnswering((count) => count - 1);
-      const { approval } = resolution;
-      if (outcomeOf(resolution) === 'cancelled') onCancelled(approval.token);
-      else onDecided(approval, decisionOf(resolution), resolution.outcome === 'pending');
+      if (outcomeOf(resolution) === 'cancelled') onCancelled(resolution.approval.token);
+      else onDecided(resolution);
       return onResolved?.(resolution);
     },
     isStopping,
@@ -275,6 +273,7 @@ const STATES: Record<
   { readonly icon: LucideIcon; readonly tone: string; readonly label?: string }
 > = {
   waiting: { icon: Clock, tone: 'text-warning' },
+  held: { icon: Check, tone: 'text-success', label: 'approval.group.approved' },
   approved: { icon: Check, tone: 'text-success', label: 'approval.group.approved' },
   begun: { icon: Check, tone: 'text-success', label: 'approval.group.approved' },
   unsettled: { icon: Check, tone: 'text-success', label: 'approval.group.approved' },

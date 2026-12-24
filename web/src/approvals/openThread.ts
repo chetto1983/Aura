@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import { decisionOf, type ThreadApprovalGroup } from './approvalGroup';
+import type { ThreadApprovalGroup } from './approvalGroup';
 import type { ApprovalAnswerProps } from './useApprovalAnswer';
 
 // The thread on screen, as a card outside it needs it: an approval of that thread answered from the
@@ -58,8 +58,7 @@ export function usePublishOpenThread(
         onResolutionStarted: (attempt) => latest.current.lifecycle.onResolutionStarted(attempt),
         onResolutionFailed: (attempt) => latest.current.lifecycle.onResolutionFailed(attempt),
         onResolved: (resolution) => {
-          const { approval, outcome } = resolution;
-          latest.current.decided(approval, decisionOf(resolution), outcome === 'pending');
+          latest.current.decided(resolution);
           return latest.current.lifecycle.onResolved(resolution);
         },
         isStopping: (id) => latest.current.lifecycle.isStopping(id),

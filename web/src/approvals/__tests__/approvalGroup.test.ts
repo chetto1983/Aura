@@ -29,15 +29,18 @@ const listed = (
   approvals: readonly Approval[],
   callIds: readonly string[] = CALLS,
 ): GroupEvent => ({ type: 'listed', approvals, callIds });
+/** An answer to a card: begun is a worker's, and held says that another card of the turn waits. */
 const decided = (
   token: string,
   state: 'approved' | 'begun' | 'declined' = 'declined',
   held = false,
 ): GroupEvent => ({
   type: 'decided',
-  approval: [a, b, c].find((known) => known.token === token) ?? row(token),
-  state,
-  held,
+  resolution: {
+    approval: [a, b, c].find((known) => known.token === token) ?? row(token),
+    action: state === 'declined' ? 'decline' : 'accept',
+    outcome: state === 'begun' ? 'approved' : held ? 'pending' : 'continue',
+  },
 });
 const toggled = (token: string): GroupEvent => ({ type: 'toggled', token });
 const after = (...events: readonly GroupEvent[]) => events.reduce(approvalGroup, NO_GROUP);
@@ -98,9 +101,7 @@ describe('approvalGroup', () => {
     const before = after(listed([a, b]));
     const group = approvalGroup(before, {
       type: 'decided',
-      approval: a,
-      state: 'approved',
-      held: false,
+      resolution: { approval: a, action: 'accept', outcome: 'continue' },
       outside: true,
     });
     expect(lines(group)).toEqual(['a approved', 'b waiting']);
@@ -233,13 +234,49 @@ describe('approvalGroup', () => {
     expect(next).toMatchObject({ open: 'd', id: group.id + 1 });
   });
 
-  it('holds what was approved until an answer lets the turn go on, and a new group starts free', () => {
+  it('holds what was approved until an answer lets the turn go on', () => {
     const first = after(listed([a, b, c]), decided('a', 'approved', true));
-    expect(first.held).toBe(true);
-    const last = approvalGroup(approvalGroup(first, decided('b', 'declined', true)), decided('c'));
-    expect(last.held).toBe(false);
-    const elsewhere = listed([row('d', undefined, { conversation_id: 'x' })]);
-    expect(approvalGroup(first, elsewhere).held).toBe(false);
+    const second = approvalGroup(first, decided('b', 'declined', true));
+    expect(lines(second)).toEqual(['a held', 'b declined', 'c waiting']);
+    expect(lines(approvalGroup(second, decided('c')))[0]).toBe('a approved');
+    // The server goes on by itself: no run starts here to say so.
+    const continued: GroupEvent = {
+      type: 'decided',
+      resolution: { approval: c, action: 'decline', outcome: 'continued' },
+    };
+    expect(lines(approvalGroup(second, continued))[0]).toBe('a begun');
+  });
+
+  it.each(['approved', 'rejected', 'pending'] as const)(
+    'an answer to a worker lets go of nothing, whatever the server says: %s',
+    (outcome) => {
+      const worker = row('w', undefined, { source: 'worker-1' });
+      const action = outcome === 'rejected' ? 'decline' : 'accept';
+      const group = after(listed([a, b, worker]), decided('a', 'approved', true), {
+        type: 'decided',
+        resolution: { approval: worker, action, outcome },
+      });
+      const own = action === 'accept' ? 'w begun' : 'w declined';
+      expect(lines(group)).toEqual(['a held', 'b waiting', own]);
+    },
+  );
+
+  // Answered on another device, or expired: this page cannot tell whether the held one left.
+  describe('one that was held, by what the list still has', () => {
+    const worker = row('w', undefined, { source: 'worker-1' });
+    const held = after(listed([a, b, worker]), decided('a', 'approved', true));
+
+    it.each([
+      ['a card of a worker', [worker], 'unsettled'],
+      ['its own row, not let go of yet', [a, worker], 'unsettled'],
+      ['an expired card', [{ ...b, terminal: true }, worker], 'unsettled'],
+      ['a question of its turn', [row('q', undefined, { kind: 'clarification' }), worker], 'held'],
+    ])('%s', (_name, rows, state) => {
+      const group = approvalGroup(held, listed(rows));
+      expect(lines(group)).toEqual([`a ${state}`, 'b gone', 'w waiting']);
+      // The turn can park again: what it did meanwhile stays unknown.
+      expect(lines(approvalGroup(group, listed([c, worker])))[0]).toBe(`a ${state}`);
+    });
   });
 
   it('a cancel takes back what was approved and held, never a decline', () => {
@@ -261,9 +298,15 @@ describe('approvalGroup', () => {
       approvalGroup(group, { type: 'stopped', conversationId, taken });
     const over = stop(held);
     expect(lines(over)).toEqual(['a cancelled', 'b waiting', 'c waiting']);
-    expect(over).toMatchObject({ held: false, open: 'b' });
-    expect(lines(stop(held, 'x'))).toEqual(lines(held));
-    expect(stop(held, 'conv', false)).toMatchObject({ held: true, lines: held.lines });
+    expect(over.open).toBe('b');
+    expect(stop(held, 'x')).toBe(held);
+    expect(stop(held, 'conv', false)).toBe(held);
+    const pressed = approvalGroup(held, {
+      type: 'stopping',
+      conversationId: 'conv',
+      running: false,
+    });
+    expect(stop(pressed, 'x')).toBe(pressed);
   });
 
   describe('what Stop makes of an approved line', () => {
@@ -335,9 +378,7 @@ it('a decided line keeps the approval it was answered with', () => {
   const corrected = { ...a, question: 'Corrected' };
   const group = after(listed([a, b]), {
     type: 'decided',
-    approval: corrected,
-    state: 'approved',
-    held: false,
+    resolution: { approval: corrected, action: 'accept', outcome: 'continue' },
   });
   expect(group.lines[0]).toEqual({ approval: corrected, state: 'approved' });
   const listedStill = approvalGroup(group, listed([a, b]));
@@ -355,7 +396,7 @@ describe('useApprovalGroup', () => {
     const now = () => lines(result.current.group);
     expect(now()).toEqual(['a waiting', 'b waiting']);
     act(() => {
-      result.current.decided(a, 'approved', false);
+      result.current.decided({ approval: a, action: 'accept', outcome: 'continue' });
     });
     expect(now()).toEqual(['a approved', 'b waiting']);
     act(() => {

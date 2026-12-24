@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { turnAfter } from './approvalGroup';
 import type { AnswerOutcome } from './approvalState';
 import type { Texts } from './messageEdits';
 import type { ApprovalResolution, ApprovalResolutionAttempt } from './useThreadApprovals';
@@ -40,16 +41,15 @@ export interface ApprovalAnswer {
  * outcomeOf maps the server's verdict to the receipt. The server is authoritative — a
  * worker-owned approval reports approved/rejected regardless of which button produced it: the
  * worker continues on its own — and the action is only the fallback for the in-session verdicts
- * ('continue'/'pending'), where the receipt reflects what the operator just did: an accept that
- * leaves the turn 'pending' is held, and one that the person stopped meanwhile is not sent yet.
+ * ('continue'/'pending'), where the receipt reflects what the operator just did: an accept whose
+ * turn waits for another card is held, and one that the person stopped meanwhile is not sent yet.
  */
-export function outcomeOf({
-  outcome: verdict,
-  action,
-  stopping = false,
-}: Pick<ApprovalResolution, 'outcome' | 'action' | 'stopping'>): AnswerOutcome {
-  if (verdict === 'pending' && action === 'accept') return 'held';
-  switch (verdict) {
+export function outcomeOf(
+  resolution: Pick<ApprovalResolution, 'approval' | 'outcome' | 'action' | 'stopping'>,
+): AnswerOutcome {
+  const { action, stopping = false } = resolution;
+  if (action === 'accept' && turnAfter(resolution) === 'waits') return 'held';
+  switch (resolution.outcome) {
     case 'approved':
       return 'answered';
     case 'rejected':

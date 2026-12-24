@@ -7,11 +7,13 @@ import type { ApprovalResolution } from './useThreadApprovals';
 // what that card remembers and the server's list does not: the order, the open line, and the
 // lines already closed, until nothing waits any more.
 
-// 'gone' is closed elsewhere, as far as the last list says; the others are closed here. 'approved'
-// has not begun, 'begun' was let go: a run started, or a worker has it. 'unsettled' was approved, and
-// a Stop leaves it unknown whether it was carried out.
-type LineState = 'waiting' | 'gone' | 'approved' | 'begun' | 'unsettled' | 'declined' | 'cancelled';
-type Decision = 'approved' | 'begun' | 'declined';
+// 'gone' is closed elsewhere, as far as the last list says; the others are closed here. An approved
+// one is 'held' while its turn waits for another card, 'approved' once the turn goes on, and 'begun'
+// when it was let go: a run started, or a worker has it. 'unsettled' was approved, and nobody here
+// knows whether it was carried out.
+type LineState =
+  'waiting' | 'gone' | 'held' | 'approved' | 'begun' | 'unsettled' | 'declined' | 'cancelled';
+type Decision = Pick<ApprovalResolution, 'approval' | 'action' | 'outcome'>;
 
 export interface ApprovalLine {
   readonly approval: Approval;
@@ -29,8 +31,6 @@ export interface ApprovalGroup {
   readonly shown: number;
   /** Counts the groups: a new one shares nothing with the last. */
   readonly id: number;
-  /** The turn waits for another card, in this group or not: what was approved has not run yet. */
-  readonly held: boolean;
   /** The conversation that the person is stopping, from the press to the server's word. */
   readonly stopping: string | undefined;
 }
@@ -43,10 +43,7 @@ export type GroupEvent =
     }
   | {
       readonly type: 'decided';
-      readonly approval: Approval;
-      readonly state: Decision;
-      /** The turn still waits for another card (ApprovalGroup.held). */
-      readonly held: boolean;
+      readonly resolution: Decision;
       /** Decided outside the card: no other line opens and takes the focus from there. */
       readonly outside?: boolean;
     }
@@ -65,12 +62,31 @@ export const NO_GROUP: ApprovalGroup = {
   opened: 0,
   shown: 0,
   id: 0,
-  held: false,
   stopping: undefined,
 };
 
 export function waits(line: ApprovalLine): boolean {
   return line.state === 'waiting';
+}
+
+const closedHere = (line: ApprovalLine) => !waits(line) && line.state !== 'gone';
+
+/** A worker's card names it: the conversation's turn does not wait for that one. */
+const isOfTurn = ({ source = '' }: Approval) => source === '';
+
+/** Whether a card of the turn waits, by the server's list. */
+export const turnWaits = (approvals: readonly Approval[]) =>
+  approvals.some((row) => row.terminal !== true && isOfTurn(row));
+
+/** What an answer does to the turn of its conversation, and so to what is held in it. */
+export function turnAfter({
+  approval,
+  outcome,
+}: Pick<ApprovalResolution, 'approval' | 'outcome'>): 'waits' | 'goesOn' | 'asBefore' {
+  if (outcome === 'approved' || outcome === 'rejected') return 'asBefore';
+  if (outcome !== 'pending') return 'goesOn';
+  // After a worker's answer the server counts every card, and the worker waits for none.
+  return isOfTurn(approval) ? 'waits' : 'asBefore';
 }
 
 export function approvalGroup(group: ApprovalGroup, event: GroupEvent): ApprovalGroup {
@@ -82,7 +98,7 @@ export function approvalGroup(group: ApprovalGroup, event: GroupEvent): Approval
     case 'cancelled':
       return cancelled(group, event.token);
     case 'begun':
-      return group.held ? group : moved(group, (line) => line.state === 'approved', 'begun');
+      return moved(group, (line) => line.state === 'approved', 'begun');
     case 'stopping':
       return stopping(group, event);
     case 'stopped':
@@ -111,9 +127,11 @@ function listed(
     (line) => line.approval.conversation_id === conversation && (!wasOver || isListed(line)),
   );
   const known = new Set(kept.map((line) => line.approval.token));
+  const closed = new Set(kept.filter(closedHere).map((line) => line.approval.token));
+  const waitsOn = turnWaits(approvals.filter((row) => !closed.has(row.token)));
   const lines = inCallOrder(
     [
-      ...kept.map((line) => relisted(line, pending.get(line.approval.token))),
+      ...kept.map((line) => relisted(line, pending.get(line.approval.token), waitsOn)),
       ...[...pending.values()]
         .filter((row) => !known.has(row.token))
         .map((approval): ApprovalLine => ({ approval, state: 'waiting' })),
@@ -126,7 +144,7 @@ function listed(
   if (!waiting && !lines.some(isListed)) {
     return group.lines.length === 0 ? group : { ...group, lines: [], open: undefined };
   }
-  if (kept.length === 0) return openNext({ ...group, lines, id: group.id + 1, held: false });
+  if (kept.length === 0) return openNext({ ...group, lines, id: group.id + 1 });
   if (wasOver && waiting) return openNext({ ...group, lines });
   const same =
     lines.length === group.lines.length && lines.every((line, at) => line === group.lines[at]);
@@ -134,9 +152,11 @@ function listed(
 }
 
 /** A line after a new list: one that waited and is not in it was closed elsewhere, and one closed
- *  here keeps what it was closed on. */
-function relisted(line: ApprovalLine, row: Approval | undefined): ApprovalLine {
-  if (!waits(line) && line.state !== 'gone') return line;
+ *  here keeps what it was closed on. One held for a card that nobody answered here was let go
+ *  elsewhere, or never. */
+function relisted(line: ApprovalLine, row: Approval | undefined, waitsOn: boolean): ApprovalLine {
+  if (line.state === 'held' && !waitsOn) return { ...line, state: 'unsettled' };
+  if (closedHere(line)) return line;
   if (row === undefined) return waits(line) ? { ...line, state: 'gone' } : line;
   return row === line.approval && waits(line) ? line : { approval: row, state: 'waiting' };
 }
@@ -155,27 +175,41 @@ function inCallOrder(lines: ApprovalLine[], callIds: readonly string[]): Approva
 /** The line keeps the approval as it was answered, with the texts corrected in it. */
 function decided(
   group: ApprovalGroup,
-  { approval, state, held, outside = false }: Extract<GroupEvent, { type: 'decided' }>,
+  { resolution, outside = false }: Extract<GroupEvent, { type: 'decided' }>,
 ): ApprovalGroup {
+  const { approval, action, outcome } = resolution;
   const line = group.lines.find((other) => other.approval.token === approval.token);
-  if (line === undefined || (!waits(line) && line.state !== 'gone')) return group;
-  // Who has it by now does not hear the Stop.
-  const closed: LineState = state === 'begun' && isStopping(group, line) ? 'unsettled' : state;
+  if (line === undefined || closedHere(line)) return group;
+  const turn = turnAfter(resolution);
+  const given = givenBy(resolution, isStopping(group, line));
+  const declined = action !== 'accept' || outcome === 'rejected';
+  const answered = declined ? 'declined' : turn === 'waits' ? 'held' : given;
+  const freed = (other: ApprovalLine) =>
+    turn === 'goesOn' && other.state === 'held' && isIn(other, approval.conversation_id);
   const next = {
     ...group,
-    held,
-    lines: group.lines.map((other) => (other === line ? { approval, state: closed } : other)),
+    lines: group.lines.map((other): ApprovalLine => {
+      if (other === line) return { approval, state: answered };
+      return freed(other) ? { ...other, state: given } : other;
+    }),
   };
   // A line the person opened by hand meanwhile is under their pointer: it stays.
   const reading = next.lines.some((other) => waits(other) && other.approval.token === group.open);
   return reading || outside ? next : openNext(next);
 }
 
+/** Where an approved line is once it waits for no other card. A worker goes on by itself, and so does
+ *  the server that says "continued": who has it by now does not hear the Stop. */
+function givenBy({ outcome }: Decision, stopping: boolean): LineState {
+  if (outcome === undefined || outcome === 'continue') return 'approved';
+  return stopping ? 'unsettled' : 'begun';
+}
+
 // Every line that waited, whichever carried the cancel, and what was approved and had not run: the
 // run they waited for is over.
 function cancelled(group: ApprovalGroup, token: string): ApprovalGroup {
   if (!group.lines.some(({ approval }) => approval.token === token)) return group;
-  const over = (line: ApprovalLine) => waits(line) || (group.held && line.state === 'approved');
+  const over = (line: ApprovalLine) => waits(line) || line.state === 'held';
   return {
     ...group,
     lines: group.lines.map((line) => (over(line) ? { ...line, state: 'cancelled' } : line)),
@@ -193,8 +227,10 @@ function moved(
   return { ...group, lines };
 }
 
-const isStopping = (group: ApprovalGroup, { approval }: ApprovalLine) =>
-  group.stopping === approval.conversation_id;
+const isIn = ({ approval }: ApprovalLine, conversationId: string | undefined) =>
+  approval.conversation_id === conversationId;
+
+const isStopping = (group: ApprovalGroup, line: ApprovalLine) => isIn(line, group.stopping);
 
 /** A run that is on may have carried out what it was given. */
 function stopping(
@@ -204,8 +240,7 @@ function stopping(
   const next = { ...group, stopping: conversationId };
   if (!running) return next;
   const given = (line: ApprovalLine) =>
-    isStopping(next, line) &&
-    (line.state === 'begun' || (line.state === 'approved' && !group.held));
+    isStopping(next, line) && (line.state === 'begun' || line.state === 'approved');
   return moved(next, given, 'unsettled');
 }
 
@@ -213,12 +248,11 @@ function stopped(
   group: ApprovalGroup,
   { conversationId, taken }: Extract<GroupEvent, { type: 'stopped' }>,
 ): ApprovalGroup {
-  const over = { ...group, stopping: undefined };
-  const waited = ({ approval, state }: ApprovalLine) =>
-    state === 'approved' && approval.conversation_id === conversationId;
-  if (taken) return moved({ ...over, held: false }, waited, 'cancelled');
-  // One held for another card goes on waiting for it.
-  return group.held ? over : moved(over, waited, 'unsettled');
+  const over = group.stopping === conversationId ? { ...group, stopping: undefined } : group;
+  // Refused, one held for another card goes on waiting for it.
+  const waited = (line: ApprovalLine) =>
+    isIn(line, conversationId) && (line.state === 'approved' || (taken && line.state === 'held'));
+  return moved(over, waited, taken ? 'cancelled' : 'unsettled');
 }
 
 function openNext(group: ApprovalGroup): ApprovalGroup {
@@ -232,22 +266,16 @@ function openNext(group: ApprovalGroup): ApprovalGroup {
   };
 }
 
-/** What an answer makes of its line. A worker goes on by itself, and so does the server. */
-export function decisionOf({ action, outcome }: ApprovalResolution): Decision {
-  if (action !== 'accept' || outcome === 'rejected') return 'declined';
-  return outcome === 'approved' || outcome === 'continued' ? 'begun' : 'approved';
-}
-
 /** How a line closed, for the words it shows; none while it waits or when it was closed elsewhere. */
 export function lineOutcome(group: ApprovalGroup, line: ApprovalLine): AnswerOutcome | undefined {
   switch (line.state) {
     case 'approved':
-      if (group.held) return 'held';
       return isStopping(group, line) ? 'stopping' : 'answered';
     case 'begun':
       return 'answered';
     case 'unsettled':
       return 'stopping';
+    case 'held':
     case 'declined':
     case 'cancelled':
       return line.state;
@@ -258,8 +286,8 @@ export function lineOutcome(group: ApprovalGroup, line: ApprovalLine): AnswerOut
 
 export interface ThreadApprovalGroup {
   readonly group: ApprovalGroup;
-  readonly decided: (approval: Approval, state: Decision, held: boolean) => void;
-  readonly decidedOutside: (approval: Approval, state: Decision, held: boolean) => void;
+  readonly decided: (resolution: Decision) => void;
+  readonly decidedOutside: (resolution: Decision) => void;
   /** The run was cancelled through this line. */
   readonly cancelled: (token: string) => void;
   readonly stopping: (conversationId: string, running: boolean) => void;
@@ -297,11 +325,11 @@ export function useApprovalGroup(
   };
   return {
     group,
-    decided: (approval, state, held) => {
-      send({ type: 'decided', approval, state, held });
+    decided: (resolution) => {
+      send({ type: 'decided', resolution });
     },
-    decidedOutside: (approval, state, held) => {
-      send({ type: 'decided', approval, state, held, outside: true });
+    decidedOutside: (resolution) => {
+      send({ type: 'decided', resolution, outside: true });
     },
     cancelled: (token) => {
       send({ type: 'cancelled', token });

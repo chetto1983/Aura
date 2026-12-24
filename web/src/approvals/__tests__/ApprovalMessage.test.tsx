@@ -170,6 +170,24 @@ describe('an approval that is a message', () => {
     expect(spoken()).toBe('Answered.');
   });
 
+  // The server counts every card after a worker's answer, and none of them holds the worker.
+  it.each(['approved', 'pending'])(
+    'stays held when a worker’s message is answered: the server says %s',
+    async (verdict) => {
+      vi.stubGlobal('fetch', stubResolve(calls, false, 'pending'));
+      const fromWorker = { ...mail('w1', 'Gita'), source: 'worker-1' };
+      await show(mail('m1', 'Offerta'), fromWorker, mail('m2', 'Ordine 42'));
+      await press('Send');
+      vi.stubGlobal('fetch', stubResolve(calls, false, verdict));
+      await press('Send');
+      const sent = i18n.t('approval.message.sent');
+      expect(items()[0]?.textContent).toContain(held());
+      expect(items()[0]?.textContent).not.toContain(sent);
+      expect(items()[1]?.textContent).toContain(sent);
+      expect(spoken()).toBe(sent);
+    },
+  );
+
   it('Cancel run takes back a message that was approved and had not left', async () => {
     vi.stubGlobal('fetch', stubResolve(calls, false, 'pending'));
     await show(mail('m1', 'Offerta'), mail('m2', 'Ordine 42'));

@@ -370,6 +370,7 @@ export function ExternalStoreChat({
     historyReady,
     historySettled,
     approvalPending,
+    turnWaiting,
     questionPending,
   } = useThreadAnswers({
     threadId,
@@ -384,7 +385,7 @@ export function ExternalStoreChat({
   const pressStop = () => {
     stop.press(approvalGroup);
   };
-  const holdsAnswer = stop.state.going > 0 || (stop.state.held && approvalPending);
+  const holdsAnswer = stop.state.going > 0 || (stop.state.held && turnWaiting);
   usePublishChatActivity({
     threadId,
     running: isRunning,

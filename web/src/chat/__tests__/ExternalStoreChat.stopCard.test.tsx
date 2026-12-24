@@ -5,7 +5,7 @@ import { mail } from '../../approvals/__tests__/approvalCardHarness';
 import type { Approval } from '../../approvals/useApprovals';
 import { ExternalStoreChat } from '../ExternalStoreChat';
 import { historyResponse, renderChat } from './approvalChatHarness';
-import { sseBody } from './chatTestHarness';
+import { jsonResponse, sseBody } from './chatTestHarness';
 import {
   asked,
   deferred,
@@ -17,6 +17,7 @@ import {
   stopButton,
   STOP,
   STOPPED,
+  stopName,
   stopped,
 } from './stopChatHarness';
 
@@ -245,6 +246,43 @@ describe('a message approved while another card waited', () => {
     expect(reading('Annullata')).toHaveLength(1);
     expect(reading('Inviata')).toHaveLength(2);
   });
+});
+
+// The other card was answered on another device: the turn goes on there.
+it('a held message is only approved once no card of its turn waits: it may have left', async () => {
+  const reply = deferred<undefined>();
+  let answers = 0;
+  const { posted } = await open({
+    rows: [offer, here('m-2', 'Listino'), worker],
+    outcome: (count) => (count === 1 ? 'pending' : 'approved'),
+    reply: () => {
+      answers += 1;
+      return answers === 1 ? Promise.resolve() : reply.promise;
+    },
+  });
+  const cards = within(screen.getByTestId('thread-approvals'));
+  await press('button', 'Invia');
+  await screen.findByText('1 di 3');
+  await stopButton();
+  const server = fetch;
+  vi.stubGlobal('fetch', (input: string, init?: RequestInit) =>
+    input === '/api/approvals' ? Promise.resolve(jsonResponse([worker])) : server(input, init),
+  );
+  window.dispatchEvent(new Event('visibilitychange'));
+  await screen.findByText('2 di 3');
+  expect(cards.getByText('Approvata', { selector: 'span' })).toBeInTheDocument();
+  // Nothing is left here for a Stop to hold.
+  expect(screen.queryByRole('button', { name: stopName() })).toBeNull();
+
+  fireEvent.click(cards.getByRole('button', { name: /Gita/ }));
+  await press('button', 'Invia');
+  fireEvent.click(await stopButton());
+  reply.settle(undefined);
+  await screen.findByText(STOPPED);
+  await settle();
+  expect(posted.at(-1)).toBe(STOP);
+  expect(cards.queryByText('Annullata')).toBeNull();
+  expect(cards.queryByText(i18n.t('approval.message.held'))).toBeNull();
 });
 
 describe('a message whose Stop the server refused', () => {

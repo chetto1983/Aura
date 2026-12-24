@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import type { ThreadMessageLike } from '@assistant-ui/react';
-import { useApprovalGroup, waits } from '../approvals/approvalGroup';
+import { turnWaits, useApprovalGroup, waits } from '../approvals/approvalGroup';
 import { leadCardId } from '../approvals/leadCard';
 import { usePublishOpenThread } from '../approvals/openThread';
 import type { Approval } from '../approvals/useApprovals';
@@ -96,6 +96,8 @@ export function useThreadAnswers({
     historySettled,
     // A draft awaiting review locks the composer as an approval does, so it is one.
     approvalPending: threadApprovals.isPending || messageDrafts.isPending,
+    // Not for a worker's card, which only the worker waits for.
+    turnWaiting: turnWaits(threadApprovals.approvals) || messageDrafts.isPending,
     questionPending: elicitations.some(isPendingQuestion),
   };
 }

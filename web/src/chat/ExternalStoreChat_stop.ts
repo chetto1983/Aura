@@ -2,7 +2,7 @@ import { useCallback, useRef, useState, type RefObject, type SetStateAction } fr
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { HttpError } from '../api/json';
 import type { ThreadLifecycle } from '../approvals/openThread';
-import type { ThreadApprovalGroup } from '../approvals/approvalGroup';
+import { turnAfter, type ThreadApprovalGroup } from '../approvals/approvalGroup';
 import type { StopRequest } from '../approvals/approvalState';
 import type { ApprovalResolution } from '../approvals/useThreadApprovals';
 import { stopRunning } from './ExternalStoreChat_folds';
@@ -68,10 +68,10 @@ const canPass = (error: unknown) =>
   !(error instanceof HttpError) || error.status === 409 || error.status >= 500;
 
 /** Whether an approved call still waits for another card, after this answer. */
-function heldAfter(was: boolean, { action, approval, outcome }: ApprovalResolution): boolean {
-  if (outcome === 'pending') return was || (action === 'accept' && approval.kind === 'approval');
-  // A worker's card or a schedule's: the thread's own calls are as they were.
-  return outcome === 'approved' || outcome === 'rejected' ? was : false;
+function heldAfter(was: boolean, resolution: ApprovalResolution): boolean {
+  const turn = turnAfter(resolution);
+  if (turn !== 'waits') return was && turn === 'asBefore';
+  return was || (resolution.action === 'accept' && resolution.approval.kind === 'approval');
 }
 
 export function useStop({
