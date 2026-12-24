@@ -85,6 +85,7 @@ test('the file manager lists the bucket root', async ({ page }) => {
 test('a file opens in the cockpit preview in the iOS home-screen app', async ({
   page,
   context,
+  isMobile,
 }) => {
   await emulateIOSHomeScreen(page);
   const pdf = readFileSync(resolve(process.cwd(), 'e2e/fixtures/documents/Appunti.pdf'));
@@ -104,8 +105,14 @@ test('a file opens in the cockpit preview in the iOS home-screen app', async ({
   await panelEntry(page, 'listino-2026.pdf').dblclick();
   const preview = page.getByRole('dialog', { name: 'listino-2026.pdf' });
   await expect(preview).toBeVisible();
-  await expect(preview.locator('iframe[src="/apps/pdfcraft/?host=parent"]')).toHaveCount(1);
-  await expect.poll(() => read).toContain('?id=%2Flistino-2026.pdf');
+  const craft = preview.locator('iframe[src="/apps/pdfcraft/?host=parent"]');
+  if (isMobile) {
+    await expect(preview.getByRole('link', { name: 'Download file' })).toBeVisible();
+    await expect(craft).toHaveCount(0);
+  } else {
+    await expect(craft).toHaveCount(1);
+    await expect.poll(() => read).toContain('?id=%2Flistino-2026.pdf');
+  }
   expect(tabs).toEqual([]);
   expect(page.url()).toBe(before);
 
