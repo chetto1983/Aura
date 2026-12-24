@@ -76,8 +76,10 @@ from Claude. No new dependency: the picker, the button, the text area and the se
 5. **In the chat** the message reads as what was asked: "Modifiche a kpi.html" and a numbered list, part and note.
 6. **On a phone** there is no room beside a part: its box takes the place of the page's box, above the keyboard. After
    sending, the panel closes and the chat shows the message, as before.
-7. **When the chat cannot take a message** (Aura waits for an answer there), nothing is sent and nothing is lost: the
-   box says to answer in the chat first.
+7. **When the chat cannot take a message** (Aura waits for an answer there, or Stop stands where Send is), nothing is
+   sent and nothing is lost: the panel says so. **When it took them and could not deliver them** (no signal, a run that
+   cannot be redirected yet), they come back to the panel as they were, ahead of any written since. The chat's composer
+   never gets the text packed for the agent.
 
 What does not change: the text the agent reads (`packPins`, measured three times out of three on 2026-12-18), with one
 block more for a note on the whole page; the 20 marks and 2000 characters; notes kept until sent, with their version; a
@@ -90,11 +92,13 @@ new version that waits while something is unsent; the frame's sandbox.
   a mark. Escape only says `end`; the panel decides whether it closes a box or ends the changes.
 - **The box is the cockpit's**, drawn over the frame. The page never sees a note.
 - **What the page says stays data.** A page can forge a message to the panel. A rectangle must be four finite numbers and
-  is clamped to the frame; a number must be one of the marks. The names and selectors a page gives are capped as before.
+  is clamped to the frame; a number must be one of the marks. The names and selectors a page gives are capped as
+  before, and kept on one line, so that none can read as a note of the person's.
   The person no longer reads the selector before it goes. What contains a forged one: it is at most 180 characters, it
   goes to the agent that wrote the page, and what the agent sends or destroys still asks.
 - **Sending** uses the composer's own ways: the thread's append, or the steer while a run is live.
-- **The chat's bubble** reads the packed text back (`readPageChanges`). A text it cannot read is shown as it is. "Modifica"
+- **The chat's bubble** reads the packed text back (`readPageChanges`). A text it cannot read whole is shown as it is,
+  so that no word of a person's is left out. "Modifica"
   on such a message is not offered: its text is not for people.
 
 ## What this does not do
