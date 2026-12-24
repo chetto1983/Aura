@@ -114,3 +114,20 @@ Spec: `docs/superpowers/specs/2026-12-22-edit-before-sending-design.md`.
 **Cards the agent decided.** Approved: two `mail__send_message` to the operator's own address, one `mail__delete_messages` for the two test mails, after reading in the search result what each number was. Declined: one `mail__send_message`.
 
 **What this does not prove.** A phone. A conversation that is busy, or a full registry, when the last answer comes: tests only. A restart between the answer and the run: the accepted call closes as not run after 30 minutes, by design. The clean-up inside a real tick of the timer.
+
+## After the final review (2026-12-24)
+
+**An invitation the calendar server refuses.** Gofer `0.28.0-aura.10` (fork `8ba0bb75`, image digest `sha256:c68fcf17…`), swapped on the VM at 01:53 with Aura unchanged. Aura was asked for an event with a guest in a calendar that does not exist. The card was approved and Gofer refused the call before writing anything. Aura said that the server had refused it, not that it may have gone out, and a second card with the right calendar came at once. That one was declined, and no event was created. Before this version the same refusal read "may have gone out" and held the guest's address.
+
+**The last fixes.** `aura:lab-e6c79f6a9` at 04:20: this plan's `a451038fd` with the phone frame and the first part of the settings on top, Gofer `0.28.0-aura.10`, WhatsApp `0.4.0`. Desktop, Italian, dark theme, the operator's signed-in cockpit with Claude in Chrome. Mails went only to the operator's own address.
+
+1. **Words that do not promise.** Two mails in one turn. After "Invia" on the first, its line in the thread and the panel's history both said "Approvata · parte quando rispondi anche alle altre". After the second, the history said "Approvata · non ancora partita" until the run, then "Approvata · solo questa volta".
+2. **The page gone before it asked the server to go on.** The page's request to `/agent/run` was held back in the browser, "Invia" was pressed on the second mail and the page left. The answer was given at 03:21:25 UTC. The server started the run at 03:21:37, twelve seconds later, once. Each mail arrived once, and the conversation held Aura's answer when it was opened again.
+3. **The page that stays.** Two deletions approved with the thread open: each went on at once, and no second run followed.
+4. **"Annulla esecuzione" after one approval.** Two mails, the first approved, then the run cancelled. The history says "Annullata" for both, the ledger holds both as cancelled, no run started in the minute after, and nothing left.
+
+After the first deletion the search still showed one of the two test mails under Sent, so Aura asked to delete it again. Gofer refused that second call, because the mail was already in the Trash and deleting it there is for good. Aura said so, and both mails are in the Trash.
+
+**Cards the agent decided.** Approved: one `mail__create_event`, refused by Gofer; three `mail__send_message` to the operator's own address, two sent and one cancelled with its run; two `mail__delete_messages` for the two test mails, after reading in the search result what each number was, the second refused by Gofer. Declined: one `mail__create_event`. Cancelled unanswered: one `mail__send_message`.
+
+**What this does not prove.** A phone. A conversation that is busy, or no free slot, when the page asks to go on, and a second tab: tests only. A restart inside the twelve seconds: the message does not leave and closes as not run. "Invia" and then Stop before the run has an id: the message can still leave.
