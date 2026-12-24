@@ -72,13 +72,8 @@ export function useMediaPickers(
     loaded !== undefined && shown.speech,
   );
   const speechCatalog = useMediaModelCatalog('speech', loaded !== undefined && shown.speech);
-  // Empty is the local sidecar: the model is the whole local-versus-cloud switch.
-  const local = plain
-    ? { label: t('settings.modelsPage.onComputer') }
-    : {
-        label: t('settings.models.useLocalSidecar'),
-        description: t('settings.models.useLocalSidecarDescription'),
-      };
+  // Empty is this computer's own service: the model is the whole local-versus-online switch.
+  const local = { label: t('settings.modelsPage.onComputer') };
   const speech = (key: SettingsKey) => ({
     formatRow,
     emptyOption: local,
@@ -113,5 +108,5 @@ export function useMediaPickers(
       formatRow,
     },
   };
-  return { pickers, formatRow, local };
+  return { pickers, formatRow };
 }

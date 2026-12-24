@@ -116,16 +116,7 @@ export function ModelPicker<M extends { readonly id: string }>({
   const options: readonly ModelOption[] =
     emptyOption === undefined
       ? publishedOptions
-      : [
-          {
-            id: EMPTY_MODEL_VALUE,
-            name: emptyOption.label,
-            ...(emptyOption.description === undefined
-              ? {}
-              : { description: emptyOption.description }),
-          },
-          ...publishedOptions,
-        ];
+      : [{ id: EMPTY_MODEL_VALUE, name: emptyOption.label }, ...publishedOptions];
   const pickerValue = emptyOption !== undefined && value.trim() === '' ? EMPTY_MODEL_VALUE : value;
   // The saved model may not be in the catalogue (an alias, or a route the endpoint no
   // longer serves). It still has to render as the current value rather than disappear.

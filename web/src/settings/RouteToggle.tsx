@@ -1,16 +1,15 @@
 import type { LucideIcon } from 'lucide-react';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
-// RouteToggle — the one control for "which route serves this capability". Model routing and
-// the embedding backend both ask that question, and as three loose buttons they read as three
-// independent actions rather than one choice with one answer. A segmented track says
-// mutually-exclusive by shape, and Radix gives it the radiogroup semantics the shape promises.
+// RouteToggle is the first run's one control for "which service runs the model". As loose buttons
+// the choices read as independent actions rather than one choice with one answer. A segmented
+// track says mutually-exclusive by shape, and Radix gives it the radiogroup semantics the shape
+// promises. The settings' pages draw their choices as rows.
 
 export interface RouteOption<T extends string> {
   readonly id: T;
   readonly label: string;
   readonly icon: LucideIcon;
-  readonly disabled?: boolean;
 }
 
 interface RouteToggleProps<T extends string> {
@@ -46,7 +45,6 @@ export function RouteToggle<T extends string>({
         <ToggleGroupItem
           key={option.id}
           value={option.id}
-          disabled={option.disabled === true}
           className="h-9 gap-2 rounded-[var(--radius-sm)] px-3.5 text-[13px] font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text data-[state=on]:bg-accent data-[state=on]:text-accent-text"
         >
           <option.icon aria-hidden="true" />

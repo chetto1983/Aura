@@ -20,6 +20,7 @@ export const servicesPageEn = {
     startFailed: "It didn't start: restart Aura to try again.",
     route: { here: "On Aura's computer", online: 'Online', off: 'Off' },
     savedRoutePending: 'Saved. The new search route is still to be applied.',
+    endpointKeyHelp: 'Sent only to the address above, never to OpenRouter.',
   },
 } as const;
 
@@ -43,5 +44,6 @@ export const servicesPageIt = {
     startFailed: 'Non è partito: riavvia Aura per riprovare.',
     route: { here: 'Sul computer di Aura', online: 'In rete', off: 'Spenta' },
     savedRoutePending: 'Salvato. Il nuovo percorso di ricerca è ancora da applicare.',
+    endpointKeyHelp: 'Inviata solo all’indirizzo qui sopra, mai a OpenRouter.',
   },
 } as const;

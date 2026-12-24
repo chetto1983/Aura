@@ -69,7 +69,6 @@ export const embeddingRouteEn = {
       ingestErrors_one: 'The ingest reported {{count}} error.',
       ingestErrors_other: 'The ingest reported {{count}} errors.',
       columns: {
-        type: 'Records',
         inSpace: 'In space',
         otherSpace: 'Other space',
         noVector: 'No vector',
@@ -157,7 +156,6 @@ export const embeddingRouteIt = {
       ingestErrors_one: 'L’ingestione ha segnalato {{count}} errore.',
       ingestErrors_other: 'L’ingestione ha segnalato {{count}} errori.',
       columns: {
-        type: 'Record',
         inSpace: 'Nello spazio',
         otherSpace: 'Altro spazio',
         noVector: 'Senza vettore',

@@ -264,6 +264,7 @@ export const EMBEDDING_SETTINGS: readonly SettingDef[] = [
     secret: true,
     labelKey: 'settings.fields.embedCloudApiKey',
     helpKey: 'settings.help.embedCloudApiKey',
+    plainHelpKey: 'settings.servicesPage.endpointKeyHelp',
   },
 ];
 

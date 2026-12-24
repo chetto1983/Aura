@@ -141,7 +141,7 @@ export function serve({
             label: key,
             kind: 'string',
             secret: key === KEYS.apiKey,
-            value: key === KEYS.apiKey ? '' : value,
+            value,
             has_value: value !== '',
             overridden: value !== '',
             applied: 'live',

@@ -84,9 +84,6 @@ describe('FirstRunModelForm routes', () => {
     );
 
     expect(await screen.findByRole('heading', { name: 'Model routing' })).toBeTruthy();
-    // Scoped to its group: the embedding backend control publishes a 'Local' route of its
-    // own, so a panel-wide query by name is ambiguous. A screen reader is not — each control
-    // is a role="radiogroup" with its own aria-label.
     const providerRoutes = within(
       screen.getByRole('radiogroup', { name: 'Primary model provider' }),
     );

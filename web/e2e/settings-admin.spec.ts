@@ -1,6 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
-import { expectAxeClean, expectNoSidewaysScroll, expectWholeWords } from './support/settingsChecks';
+import {
+  expectAxeClean,
+  expectKeySentenceWide,
+  expectNoSidewaysScroll,
+  expectWholeWords,
+} from './support/settingsChecks';
 
 // The administration's settings pages over the real shell. Their reads are fixtures, and a write
 // is answered without reaching the stack.
@@ -104,6 +109,9 @@ for (const width of [320, 360, 1280]) {
           timeout: 15_000,
         });
         await expect(title(page, name)).toHaveCount(1);
+        if (width < 768) {
+          await expectKeySentenceWide(page, 'AURA_OPENROUTER_MANAGEMENT_KEY', where);
+        }
         await page.getByRole('button', { name: new RegExp(`^${change}:`) }).click();
         await page.getByText(technical, { exact: true }).click();
         await expectNoSidewaysScroll(page, where);
@@ -217,6 +225,7 @@ for (const width of [320, 360, 1280]) {
         for (const target of targets) {
           expect((await target.boundingBox())?.height, where).toBeGreaterThanOrEqual(44);
         }
+        if (width < 768) await expectKeySentenceWide(page, 'ANTHROPIC_API_KEY', where);
         await page.getByRole('button', { name: new RegExp(`^${change}:`) }).click();
         await page.getByText(technical, { exact: true }).click();
         const whole = async (state: string) => {
@@ -376,6 +385,7 @@ for (const width of [320, 360, 1280]) {
         await page.getByText(technical, { exact: true }).click();
         // The space's report opens by itself: a family of it is keyword only.
         await expect(page.getByRole('list', { name: /Memor/ }), where).toBeVisible();
+        if (width < 768) await expectKeySentenceWide(page, 'AURA_EMBED_CLOUD_API_KEY', where);
         await expectNoSidewaysScroll(page, where);
         await expectWholeWords(page.locator('.shell-main'));
         await expectAxeClean(page, where);

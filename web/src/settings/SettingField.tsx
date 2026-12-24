@@ -44,10 +44,7 @@ export interface PickerBinding {
   /** What the value chosen means, said under the plain row in place of its help. */
   readonly hint?: string;
   /** Optional choice that stores an empty model id (for example, use the local sidecar). */
-  readonly emptyOption?: {
-    readonly label: string;
-    readonly description?: string;
-  };
+  readonly emptyOption?: { readonly label: string };
 }
 
 export type PickerBindings = Partial<Readonly<Record<SettingsKey, PickerBinding>>>;

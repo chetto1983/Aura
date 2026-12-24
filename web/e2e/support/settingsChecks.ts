@@ -78,3 +78,12 @@ export async function expectAxeClean(page: Page, where: string) {
   });
   expect(violations, where).toEqual([]);
 }
+
+/** A key's sentence is not squeezed beside "Saved" and "Change": on a phone it has the card's
+ * width, less the row's padding. */
+export async function expectKeySentenceWide(page: Page, key: string, where: string) {
+  const row = page.locator(`.shell-main [data-setting=${key}] [data-slot=item]`);
+  const sentence = await row.locator('[data-slot=item-description]').boundingBox();
+  const whole = await row.boundingBox();
+  expect(sentence?.width, where).toBeGreaterThanOrEqual((whole?.width ?? 0) - 34);
+}

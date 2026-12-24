@@ -79,7 +79,7 @@ export function RestartAuraControl({ row = false, ask = true }: RestartAuraContr
           disabled={pending}
           aria-busy={pending}
           onClick={press}
-          className="min-h-[44px]"
+          className={ask ? 'min-h-[44px]' : undefined}
         >
           {pending ? <Spinner /> : <RotateCw aria-hidden="true" />}
           {t('settings.restart.action')}
