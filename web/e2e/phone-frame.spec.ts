@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { CONV_ID } from './support/calmPrismFixture';
+import { CONV_ID, openCalmPrism } from './support/calmPrismFixture';
 import { openPage } from './support/openPage';
 import {
   bar,
@@ -117,18 +117,18 @@ test.describe('on a phone', () => {
     expect(await text.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
   });
 
-  test('keeps a text that was not sent across the pages and a reload', async ({ page }) => {
+  test('keeps a text that was not sent across the pages and a new load', async ({ page }) => {
     await openThread(page);
     const text = 'Two lines\nand not sent.';
     await composer(page).fill(text);
     for (const name of ['Documents', 'Studio']) await openPage(page, name);
     await openPage(page, 'Chat');
     await expect(composer(page)).toHaveValue(text);
-    await page.reload();
+    await openCalmPrism(page, false, false);
     await expect(composer(page)).toHaveValue(text);
     await page.getByRole('button', { name: 'Send message' }).click();
     await expect(composer(page)).toHaveValue('');
-    await page.reload();
+    await openCalmPrism(page, false, false);
     await expect(page.getByText(LAST)).toBeAttached();
     await expect(composer(page)).toHaveValue('');
   });
@@ -414,6 +414,15 @@ test.describe('from 1024 px', () => {
       const status = await boxOf(header.getByRole('status', { name: /^Runtime/ }));
       expect(status.x).toBeGreaterThanOrEqual(pages.x + pages.width);
       const last = header.getByRole('button', { name: 'Settings', exact: true });
+      if (width >= 1280) {
+        // The longest words are Italian, and there they fit without a scroll.
+        await header.getByRole('button', { name: 'Italiano' }).click();
+        const hidden = await header
+          .getByRole('navigation', { name: 'Principale' })
+          .evaluate((nav) => nav.scrollWidth - nav.clientWidth);
+        expect(hidden).toBeLessThanOrEqual(0);
+        await header.getByRole('button', { name: 'English' }).click();
+      }
       await last.scrollIntoViewIfNeeded();
       const at = await boxOf(last);
       expect(at.x + at.width).toBeLessThanOrEqual(pages.x + pages.width + 1);

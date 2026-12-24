@@ -49,7 +49,7 @@ export function ShellHeader({
         <BrandMark size={44} label="Aura" className="h-11 w-11 text-text" />
         <div className="min-w-0">
           <p className="font-display text-lg leading-none text-text">Aura</p>
-          <p className="truncate text-[0.75rem] uppercase tracking-[0.18em] text-text-faint">
+          <p className="truncate text-[0.75rem] uppercase tracking-[0.18em] text-text-faint max-[85rem]:hidden">
             {t('shell.workspace')}
           </p>
         </div>
