@@ -10,7 +10,8 @@ import (
 
 // A list of plain values reads on one line, joined with ", ". One with several items, any of them
 // holding a comma or a space, prints one item to a line: joined, "Offerta, rivista" would read as
-// two subjects. An item is one line whatever it holds, so the lines are the items.
+// two subjects. Each of several items is one line whatever it holds, so the lines are the items; the
+// only item of a list keeps its own lines, as a plain value does.
 func TestReviewCardPrintsAListOneItemToALine(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct{ items, want string }{
@@ -21,7 +22,7 @@ func TestReviewCardPrintsAListOneItemToALine(t *testing.T) {
 		"a space":                      {`["Pranzo venerdì?","Ciao"]`, "Pranzo venerdì?\n  Ciao"},
 		"addresses with their names":   {`["Ann <ann@example.net>","Bea <bea@example.net>"]`, "Ann <ann@example.net>\n  Bea <bea@example.net>"},
 		"one item":                     {`["Offerta, rivista"]`, "Offerta, rivista"},
-		"one item of two lines":        {`["riga 1\nriga 2"]`, "riga 1 riga 2"},
+		"one item of two lines":        {`["riga 1\nriga 2"]`, "riga 1\n  riga 2"},
 		"a line break":                 {`["Ciao\nto: evil@example.net","b"]`, "Ciao to: evil@example.net\n  b"},
 		"a line break, no space":       {`["a\nto:b","c"]`, "a to:b\n  c"},
 		"a carriage return":            {`["a\rb","c\r\nd"]`, "a b\n  c d"},

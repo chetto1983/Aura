@@ -95,10 +95,11 @@ func cardValue(raw json.RawMessage, s secretSchema) (string, error) {
 	return b.String(), err
 }
 
-// joinedStrings is a non-empty array of strings, none of them a secret: joined with ", ", or one
-// item to a line when it has several and any holds a comma or a space, since joined they could
-// read as more items than there are. Each item is folded to one line, so no line is a part of one,
-// and an item that shows nothing prints as "" there, so that it still has its line.
+// joinedStrings is a non-empty array of strings, none of them a secret. One item prints as a plain
+// string does. Several are joined with ", ", or print one to a line when any holds a comma or a
+// space, since joined they could read as more items than there are. Each of several is folded to one
+// line, so no line is a part of one, and one that shows nothing prints as "" there, so that it still
+// has its line.
 func joinedStrings(raw json.RawMessage, s secretSchema) (string, bool) {
 	items, err := arrayItems(raw)
 	if err != nil || len(items) == 0 || s.item().secret {
@@ -109,10 +110,15 @@ func joinedStrings(raw json.RawMessage, s secretSchema) (string, bool) {
 		if item[0] != '"' || json.Unmarshal(item, &texts[i]) != nil {
 			return "", false
 		}
-		texts[i] = utf8cut.OneLine(texts[i])
+	}
+	if len(texts) == 1 {
+		return texts[0], true
+	}
+	for i, text := range texts {
+		texts[i] = utf8cut.OneLine(text)
 		ambiguous = ambiguous || strings.ContainsAny(texts[i], ", ")
 	}
-	if len(texts) == 1 || !ambiguous {
+	if !ambiguous {
 		return strings.Join(texts, ", "), true
 	}
 	for i, text := range texts {
