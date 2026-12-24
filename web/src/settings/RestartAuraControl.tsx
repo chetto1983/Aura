@@ -26,7 +26,7 @@ interface RestartAuraControlProps {
   readonly ask?: boolean;
   /** Aura is back and the page was kept: what it showed as waiting may not wait any more. */
   readonly onStayed?: (() => void) | undefined;
-  /** Something on the page would be lost: only then can the reload be refused. */
+  /** Something on the page would be lost, so the browser will ask before reloading. */
   readonly unsaved?: boolean;
 }
 

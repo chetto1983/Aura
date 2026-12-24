@@ -11,8 +11,11 @@ const POLL_INTERVAL_MS = 1500;
 // Past this window, two consecutive 200s are trusted.
 const SETTLE_MS = 6000;
 const TIMEOUT_MS = 120_000;
-// How long a reload has to take the page away before the person is taken to have kept it.
+// How long a reload has to take the page away before the person is taken to have kept it. With
+// nothing unsaved on the page it is leaving, however slowly; but the mail's frame guards its own
+// draft, so even then the wait ends.
 const LEAVE_MS = 3000;
+const LEAVE_UNEXPECTED_MS = 30_000;
 
 export type RestartRequestOutcome = 'accepted' | 'unsupported';
 
@@ -88,9 +91,9 @@ async function isUp(deps: RestartWatchDeps, signal: AbortSignal): Promise<boolea
 
 /**
  * watchRestart polls /healthz until the restarted daemon is serving, then reloads the page;
- * after ~120s without that it gives up and calls onTimeout. With something unsaved the browser asks
- * before the page goes: one still there a moment later was kept, and onStayed says so. With nothing
- * unsaved it is leaving, however slowly. The returned function cancels it all.
+ * after ~120s without that it gives up and calls onTimeout. A page still there after the reload was
+ * kept by the person, asked by the browser about unsaved text: onStayed says so, a moment later
+ * when the page itself holds some. The returned function cancels it all.
  */
 export function watchRestart(
   deps: RestartWatchDeps,
@@ -129,8 +132,9 @@ export function watchRestart(
     if (probe.back) {
       stop();
       deps.reload();
-      if (stay?.unsaved() === true) {
-        const stayed = deps.setTimeout(stay.onStayed, LEAVE_MS);
+      if (stay !== undefined) {
+        const wait = stay.unsaved() ? LEAVE_MS : LEAVE_UNEXPECTED_MS;
+        const stayed = deps.setTimeout(stay.onStayed, wait);
         pollTimer = stayed;
         forgetLeave = deps.onPageHide(() => {
           deps.clearTimeout(stayed);

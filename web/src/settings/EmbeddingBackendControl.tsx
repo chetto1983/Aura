@@ -38,7 +38,7 @@ interface EmbeddingBackendControlProps {
   readonly onApplied: (route: EmbeddingRoute) => void;
   /** Aura restarted on it and the page was kept. */
   readonly onStayed: () => void;
-  /** Something on the page would be lost: only then can the reload be refused. */
+  /** Something on the page would be lost, so the browser will ask before reloading. */
   readonly unsaved: boolean;
 }
 

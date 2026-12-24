@@ -193,7 +193,9 @@ describe('watchRestart', () => {
     expect(slow).not.toHaveBeenCalled();
   });
 
-  it('gives the reload all its time when nothing is unsaved as Aura comes back', async () => {
+  // The mail's frame stays mounted behind the settings and guards its own draft: the browser can
+  // refuse the reload for something the page knows nothing of.
+  it('gives the reload far longer when nothing is unsaved, but not for ever', async () => {
     const onStayed = vi.fn();
     let typed = true;
     watchRestart(deps(healthSequence(['offline', 200]), vi.fn()), vi.fn(), {
@@ -203,8 +205,11 @@ describe('watchRestart', () => {
     // Asked at the reload, not when the watch started.
     typed = false;
 
-    await vi.advanceTimersByTimeAsync(130_000);
+    // Aura is back at the second poll, 3s in.
+    await vi.advanceTimersByTimeAsync(32_999);
     expect(onStayed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onStayed).toHaveBeenCalledTimes(1);
   });
 
   it('says nothing once the watch is cancelled after the reload', async () => {
