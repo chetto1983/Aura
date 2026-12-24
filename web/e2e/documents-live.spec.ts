@@ -227,7 +227,8 @@ test.describe('the Documenti view, live', () => {
             .filter({ has: page.getByRole('button', { name: 'Rivisto, salva e avanti' }) });
           await detail.getByRole('button', { name: 'Rivisto, salva e avanti' }).click();
           await expect(page.getByRole('heading', { name: reviewedName })).toBeHidden();
-          await expect(detail.getByRole('heading', { level: 1 })).toBeVisible();
+          const next = new RegExp(bulkNames.join('|'));
+          await expect(detail.getByRole('heading', { name: next })).toBeVisible();
           const [reviewed] = await documentsNamed(page, reviewedName);
           expect(reviewed?.needs_review).toBe(false);
           expect(reviewed?.values.some((v) => v.value_key === labels.type && v.accepted)).toBe(
