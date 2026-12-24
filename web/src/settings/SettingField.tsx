@@ -6,6 +6,7 @@ import type { SettingItem } from './settingsApi';
 import type { SettingDef, SettingsKey } from './modelSettingsDefs';
 import { settingRow, type LoadedState } from './modelSettingsState';
 import { ModelPicker } from './ModelPicker';
+import { PHONE_FIELD_TEXT } from './fieldClasses';
 import type { ModelRow } from './mediaModelCatalog';
 import type { ModelCatalogState } from './useModelCatalog';
 import { Badge } from '@/components/ui/badge';
@@ -140,12 +141,15 @@ function SettingField({
   const inputId = `setting-${def.key}`;
   const plain = variant === 'plain';
   const label = t((plain ? def.plainLabelKey : undefined) ?? def.labelKey);
-  const helpKey = (plain ? def.plainHelpKey : undefined) ?? def.helpKey;
+  const helpKey =
+    plain && def.plainHelpKey !== undefined ? (def.plainHelpKey ?? undefined) : def.helpKey;
   const help =
     (plain ? picker?.hint : undefined) ?? (helpKey === undefined ? undefined : t(helpKey));
   const helpId = `${inputId}-help`;
   const description = plain && help !== undefined ? helpId : describedBy;
   const textClass = plain ? 'text-base md:text-base' : 'font-mono text-[13px]';
+  // A button, unlike a text box, takes its font from the sheet unless the size is forced.
+  const selectClass = plain ? cn(textClass, PHONE_FIELD_TEXT) : 'text-[13px]';
   const isBooleanActive = def.kind === 'bool' && value === 'true';
   const isConfigured = def.kind === 'bool' ? isBooleanActive : item.has_value;
   const status =
@@ -191,7 +195,7 @@ function SettingField({
           value: option.value,
           label: t(option.labelKey),
         }))}
-        className={plain ? textClass : 'text-[13px]'}
+        className={selectClass}
       />
     ) : def.secret ? (
       <SecretInput

@@ -95,9 +95,11 @@ describe('TechnicalNames', () => {
     const rows = Object.fromEntries(ALL_SETTINGS.map((def) => [def.key, { ...row, key: def.key }]));
     draw(<TechnicalNames defs={ALL_SETTINGS} settings={state({ loaded: { ...loaded, rows } })} />);
     expect(screen.getAllByRole('button', { name: /^Reset / })).toHaveLength(
-      ALL_SETTINGS.length - 6,
+      ALL_SETTINGS.length - 8,
     );
     expect(screen.queryByRole('button', { name: 'Reset Embedding model' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Reset Service' })).toBeNull();
+    for (const name of ['Service', 'Model', 'Address']) {
+      expect(screen.queryByRole('button', { name: `Reset ${name}` })).toBeNull();
+    }
   });
 });

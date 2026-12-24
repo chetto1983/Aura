@@ -38,6 +38,18 @@ export const spendingEn = {
     default: 'Default',
     reset: 'Reset {{label}}',
   },
+  deleteKey: {
+    cancel: 'Cancel',
+    confirm: 'Delete the key',
+    claude: {
+      title: 'Delete the Claude key?',
+      body: "Nobody's chat can use Claude until a new key is saved. The key can't be read back.",
+    },
+    management: {
+      title: 'Delete the OpenRouter management key?',
+      body: "Aura can no longer create people's keys or read what was spent until a new one is saved. The key can't be read back.",
+    },
+  },
 } as const;
 
 export const spendingIt = {
@@ -77,5 +89,17 @@ export const spendingIt = {
     here: 'Salvato qui',
     default: 'Predefinito',
     reset: 'Ripristina {{label}}',
+  },
+  deleteKey: {
+    cancel: 'Annulla',
+    confirm: 'Elimina la chiave',
+    claude: {
+      title: 'Eliminare la chiave di Claude?',
+      body: 'La chat di nessuno potrà usare Claude finché non ne salvi un’altra. La chiave non si può rileggere.',
+    },
+    management: {
+      title: 'Eliminare la chiave di gestione di OpenRouter?',
+      body: 'Aura non potrà più creare le chiavi delle persone né leggere quanto è stato speso, finché non ne salvi un’altra. La chiave non si può rileggere.',
+    },
   },
 } as const;

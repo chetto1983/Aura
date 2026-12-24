@@ -216,6 +216,19 @@ export interface ModelSettingsState {
   readonly resetSetting: (key: SettingsKey) => Promise<void>;
 }
 
+type RestartFlags = Pick<LoadedState, 'restartRequired' | 'restartKeys' | 'restartSupported'>;
+
+/** Whether what is stored waits for a restart, asked on its own: the rows on the form stay. */
+async function fetchRestartFlags(): Promise<RestartFlags | undefined> {
+  try {
+    const { restartRequired, restartKeys, restartSupported } = buildState(await fetchSettings());
+    return { restartRequired, restartKeys, restartSupported };
+  } catch {
+    // Who asks has said what failed already, and the next read of the page brings the flags.
+    return undefined;
+  }
+}
+
 /** What the cockpit shows of the model route, elsewhere than in this form. */
 async function rereadRoute(queryClient: QueryClient) {
   await Promise.all(
@@ -391,6 +404,10 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
         // the edits intact and the server's reason next to the button that failed.
         setSaveError(errorMessage(err));
         setLoaded((prev) => markStored(prev ?? loaded, loaded.values, stored));
+        const flags = stored.length === 0 ? undefined : await fetchRestartFlags();
+        if (flags !== undefined) {
+          setLoaded((prev) => (prev === undefined ? prev : { ...prev, ...flags }));
+        }
       } finally {
         setSaving(false);
       }

@@ -28,6 +28,8 @@ const scoped = (...keys: readonly SettingsKey[]) =>
   keys.flatMap((key) => MODELS_SCOPE.filter((def) => def.key === key));
 
 const CLAUDE_KEY = scoped('ANTHROPIC_API_KEY');
+// Claude's key is restored only where its row is.
+const OFF_CLAUDE: ReadonlySet<SettingsKey> = new Set(['ANTHROPIC_API_KEY']);
 const MODEL = scoped('AURA_LLM_MODEL');
 const ADDRESS = scoped('AURA_LLM_BASE_URL');
 const ORDER = scoped('AURA_OPENROUTER_PROVIDER_SORT');
@@ -94,14 +96,14 @@ export function ModelsPage() {
         <SettingsCard title={t('settings.modelsPage.conversation')}>
           <DetailsRow
             label={t('settings.modelsPage.service')}
-            value={service === undefined ? null : t(service.labelKey)}
+            value={service === undefined ? null : t(service.plainLabelKey ?? service.labelKey)}
           >
             <ChoiceRows
               label={t('settings.modelsPage.service')}
               value={route.provider}
               options={PROVIDER_OPTIONS.map((option) => ({
                 value: option.id,
-                label: t(option.labelKey),
+                label: t(option.plainLabelKey ?? option.labelKey),
               }))}
               onChange={route.choose}
             />
@@ -123,7 +125,11 @@ export function ModelsPage() {
         </SettingsCard>
         <TechnicalDetailsCard>
           {fields(ORDER)}
-          <TechnicalNames defs={MODELS_SCOPE} settings={settings} />
+          <TechnicalNames
+            defs={MODELS_SCOPE}
+            settings={settings}
+            noReset={route.provider === 'claude' ? undefined : OFF_CLAUDE}
+          />
         </TechnicalDetailsCard>
       </SettingsForm>
     </>

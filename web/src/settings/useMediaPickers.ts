@@ -3,13 +3,27 @@ import type { TFunction } from 'i18next';
 import { useMediaModelCatalog } from './useMediaModelCatalog';
 import type { ModelCatalogState } from './useModelCatalog';
 import type { MediaCatalogModel, ModelRow, VoiceCatalogModel } from './mediaModelCatalog';
-import { modelRowMeta, type MediaLabels } from './mediaModelCatalogFormat';
+import { modelRowMeta, type MediaLabels, type NumberWords } from './mediaModelCatalogFormat';
+import { formatCount, formatPrice, formatUsd } from './formatNumber';
 import type { LoadedState } from './modelSettingsState';
 import type { PickerBindings } from './SettingField';
 import type { SettingsKey } from './modelSettingsDefs';
 
-function mediaLabels(t: TFunction, plain: boolean): MediaLabels {
+/** The settings pages' numbers, in the reader's language and with no technician's word. */
+function plainNumbers(t: TFunction, language: string): NumberWords {
+  const words = 'settings.modelsPage.picker';
   return {
+    context: (tokens) => t(`${words}.context`, { size: formatCount(tokens, language) }),
+    rate: (perMillion) => formatUsd(perMillion, language),
+    price: (usd) => formatPrice(usd, language),
+    perImage: (price) => t(`${words}.perImage`, { price }),
+    perSecond: (price) => t(`${words}.perSecond`, { price }),
+  };
+}
+
+function mediaLabels(t: TFunction, plain: boolean, language: string): MediaLabels {
+  return {
+    ...(plain ? { numbers: plainNumbers(t, language) } : {}),
     references: (max) => t('settings.models.references', { count: max }),
     duration: (min, max) =>
       t('settings.models.seconds', {
@@ -41,7 +55,7 @@ export function useMediaPickers(
   setValue: (key: SettingsKey, value: string) => void,
   shown: { readonly generation: boolean; readonly speech: boolean; readonly plain: boolean },
 ) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { plain } = shown;
   const imageCatalog = useMediaModelCatalog('image', loaded !== undefined && shown.generation);
   const videoCatalog = useMediaModelCatalog('video', loaded !== undefined && shown.generation);
@@ -50,7 +64,7 @@ export function useMediaPickers(
     loaded !== undefined && shown.speech,
   );
   const speechCatalog = useMediaModelCatalog('speech', loaded !== undefined && shown.speech);
-  const labels = mediaLabels(t, plain);
+  const labels = mediaLabels(t, plain, i18n.language);
   const formatRow = (row: ModelRow, freeLabel: string) => modelRowMeta(row, freeLabel, labels);
   // Empty is the local sidecar: the model is the whole local-versus-cloud switch.
   const local = plain

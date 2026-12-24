@@ -55,7 +55,7 @@ function ModelState(): ReactNode {
   const { t } = useTranslation();
   const { data } = useQuery({ queryKey: SERVICE_KEY, queryFn: fetchService, retry: false });
   const service = PROVIDER_OPTIONS.find((option) => option.id === data);
-  return service === undefined ? null : t(service.labelKey);
+  return service === undefined ? null : t(service.plainLabelKey ?? service.labelKey);
 }
 
 function PeopleState(): ReactNode {

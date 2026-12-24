@@ -56,7 +56,10 @@ export interface SettingDef {
   readonly helpKey?: string;
   /** The words of the settings' pages, where they differ from the first run's. */
   readonly plainLabelKey?: string;
-  readonly plainHelpKey?: string;
+  /** null where the page's row says nothing under its control. */
+  readonly plainHelpKey?: string | null;
+  /** A second sentence of a key's row, said only while there is no key. */
+  readonly unsetHelpKey?: string;
   /** A closed set of values, drawn as a select instead of a text box. */
   readonly options?: readonly SettingOption[];
 }
@@ -106,6 +109,7 @@ export const PRIMARY_SETTINGS: readonly SettingDef[] = [
     placeholder: 'sk-ant-...',
     helpKey: 'settings.claude.apiKeyHelp',
     plainHelpKey: 'settings.modelsPage.keyHelp',
+    unsetHelpKey: 'settings.modelsPage.keyUnset',
   },
   {
     key: 'AURA_LLM_MODEL',
@@ -128,6 +132,7 @@ export const PRIMARY_SETTINGS: readonly SettingDef[] = [
     kind: 'string',
     labelKey: 'settings.fields.openRouterProviderSort',
     helpKey: 'settings.help.openRouterProviderSort',
+    plainHelpKey: 'settings.modelsPage.orderHelp',
     options: [
       { value: '', labelKey: 'settings.openRouterSort.default' },
       { value: 'price', labelKey: 'settings.openRouterSort.price' },
@@ -158,7 +163,8 @@ export const PRIMARY_SETTINGS: readonly SettingDef[] = [
     plainLabelKey: 'settings.modelsPage.video',
     placeholder: 'minimax/hailuo-3-max',
     helpKey: 'settings.help.mediaModel',
-    plainHelpKey: 'settings.modelsPage.mediaHelp',
+    // The image row above says it for both.
+    plainHelpKey: null,
   },
 ];
 
@@ -350,6 +356,8 @@ export interface ProviderOption {
   readonly id: ProviderChoice;
   readonly provider: string;
   readonly labelKey: string;
+  /** The words of the settings' pages, where they differ from the first run's. */
+  readonly plainLabelKey?: string;
   /** Last-resort route, used ONLY for a provider that has never been saved or booted. */
   readonly fallbackBaseURL: string;
   readonly fallbackModel: string;
@@ -360,6 +368,7 @@ export const PROVIDER_OPTIONS: readonly ProviderOption[] = [
     id: 'cloud',
     provider: CLOUD_PROVIDER,
     labelKey: 'settings.provider.cloud',
+    plainLabelKey: 'settings.modelsPage.serviceOnline',
     fallbackBaseURL: OPENROUTER_BASE_URL,
     fallbackModel: OPENROUTER_MODEL,
   },
@@ -367,6 +376,7 @@ export const PROVIDER_OPTIONS: readonly ProviderOption[] = [
     id: 'local',
     provider: LOCAL_PROVIDER,
     labelKey: 'settings.provider.local',
+    plainLabelKey: 'settings.modelsPage.onComputer',
     fallbackBaseURL: LOCAL_BASE_URL,
     fallbackModel: LOCAL_MODEL,
   },

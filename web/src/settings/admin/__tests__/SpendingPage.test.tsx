@@ -518,6 +518,46 @@ describe('SpendingPage', () => {
     expect(await ready()).toBeVisible();
   });
 
+  it.each([
+    [
+      'en',
+      'Reset OpenRouter management key',
+      'Delete the OpenRouter management key?',
+      'Cancel',
+      'Delete the key',
+      "can no longer create people's keys or read what was spent",
+    ],
+    [
+      'it',
+      'Ripristina Chiave di gestione di OpenRouter',
+      'Eliminare la chiave di gestione di OpenRouter?',
+      'Annulla',
+      'Elimina la chiave',
+      'non potrà più creare le chiavi delle persone né leggere quanto è stato speso',
+    ],
+  ])(
+    'asks before deleting the management key, in %s',
+    async (language, reset, title, cancel, confirm, stops) => {
+      await i18n.changeLanguage(language);
+      const server = serve();
+      draw();
+      await screen.findByLabelText(
+        language === 'en' ? 'Monthly limit for services' : 'Limite mensile dei servizi',
+      );
+      fireEvent.click(screen.getByRole('button', { name: reset, hidden: true }));
+      const question = screen.getByRole('dialog', { name: title });
+      expect(question).toHaveTextContent(stops);
+      fireEvent.click(within(question).getByRole('button', { name: cancel }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(server.deletes).toEqual([]);
+      fireEvent.click(screen.getByRole('button', { name: reset, hidden: true }));
+      fireEvent.click(screen.getByRole('button', { name: confirm }));
+      await waitFor(() => {
+        expect(server.deletes).toEqual([KEYS.management]);
+      });
+    },
+  );
+
   it('speaks Italian with the plain words', async () => {
     await i18n.changeLanguage('it');
     serve();

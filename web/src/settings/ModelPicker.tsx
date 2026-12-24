@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '../components/Spinner';
 import type { ModelCatalogState } from './useModelCatalog';
+import { PHONE_FIELD_TEXT } from './fieldClasses';
 import {
   ModelSelectorContent,
   ModelSelectorEmpty,
@@ -106,11 +107,7 @@ export function ModelPicker<M extends { readonly id: string }>({
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const words = plain ? 'settings.modelsPage.picker' : 'settings.models';
-  // A field is 16px on a touch screen; the sheet that gives buttons their font beats a utility
-  // unless it is marked important.
-  const face = plain
-    ? 'min-h-[44px] pointer-coarse:text-[length:max(1rem,16px)]!'
-    : 'font-mono text-[13px]';
+  const face = plain ? cn('min-h-[44px]', PHONE_FIELD_TEXT) : 'font-mono text-[13px]';
   const publishedOptions = toModelOptions(
     catalog.models,
     noPriceLabel ?? t(`${words}.noCharge`),

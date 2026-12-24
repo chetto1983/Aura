@@ -32,12 +32,16 @@ export function SecretRow({
   const label = t(def.plainLabelKey ?? def.labelKey);
   const helpKey = def.plainHelpKey ?? def.helpKey;
   const open = value !== '' || opened !== undefined;
+  const stored = settingRow(loaded, def).has_value;
+  const hint = [helpKey, stored ? undefined : def.unsetHelpKey]
+    .flatMap((key) => (key === undefined ? [] : [t(key)]))
+    .join(' ');
 
   return (
     <div data-setting={def.key}>
-      <ActionRow label={label} {...(helpKey === undefined ? {} : { hint: t(helpKey) })}>
+      <ActionRow label={label} {...(hint === '' ? {} : { hint })}>
         <span data-slot="item-value" className="text-text-faint">
-          {t(settingRow(loaded, def).has_value ? 'settings.key.saved' : 'settings.key.notSet')}
+          {t(stored ? 'settings.key.saved' : 'settings.key.notSet')}
         </span>
         {open ? null : (
           <Button

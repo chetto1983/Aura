@@ -225,8 +225,6 @@ test('ChatGPT VM sign-in saves an account slug and restores its route', async ({
   await closed;
   expect(fixture.cancellations).toHaveLength(0);
   await expect(model).toBeEnabled();
-  await chooseService(page, 'ChatGPT');
-  await expect(model).toBeEnabled();
   await model.click();
   await page.getByRole('option', { name: /Account reasoning/ }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -237,7 +235,7 @@ test('ChatGPT VM sign-in saves an account slug and restores its route', async ({
     /Account reasoning/,
     { timeout: 15_000 },
   );
-  await chooseService(page, 'Cloud');
+  await chooseService(page, 'Online (OpenRouter)');
   await chooseService(page, 'ChatGPT');
   await expect(page.getByRole('combobox', { name: 'Model', exact: true })).toHaveText(
     /Account reasoning/,

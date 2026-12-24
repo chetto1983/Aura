@@ -24,14 +24,29 @@ export function formatRate(perMillion: number): string {
   return `$${perMillion.toFixed(2)}`;
 }
 
+/** How a row's context window and token rate are written. */
+export interface ModelWords {
+  readonly context: (tokens: number) => string;
+  readonly rate: (perMillion: number) => string;
+}
+
+const TECHNICAL_WORDS: ModelWords = {
+  context: (tokens) => `${formatContext(tokens)} ctx`,
+  rate: formatRate,
+};
+
 /** The right-hand column of a catalogue row. */
-export function modelMeta(model: LLMCatalogModel, freeLabel: string): string {
+export function modelMeta(
+  model: LLMCatalogModel,
+  freeLabel: string,
+  words: ModelWords = TECHNICAL_WORDS,
+): string {
   const parts: string[] = [];
   if (model.context_window !== undefined && model.context_window > 0) {
-    parts.push(`${formatContext(model.context_window)} ctx`);
+    parts.push(words.context(model.context_window));
   }
   if (model.has_price) {
-    parts.push(`${formatRate(model.input_per_1m ?? 0)} / ${formatRate(model.output_per_1m ?? 0)}`);
+    parts.push(`${words.rate(model.input_per_1m ?? 0)} / ${words.rate(model.output_per_1m ?? 0)}`);
   } else {
     parts.push(freeLabel);
   }

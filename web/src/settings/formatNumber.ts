@@ -1,4 +1,4 @@
-// The spending page's numbers, written the reader's way.
+// The settings pages' numbers, written the reader's way.
 
 function format(value: number, language: string, options: Intl.NumberFormatOptions): string {
   // Italian groups four digits only when asked to.
@@ -18,6 +18,20 @@ export function formatUsd(value: number, language: string): string {
     ...money,
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
+  });
+}
+
+/** A price per piece: four significant digits below a dollar, cents from there, so that the two
+ * ends of a range a fraction of a cent apart stay two. */
+export function formatPrice(value: number, language: string): string {
+  const abs = Math.abs(value);
+  return format(value, language, {
+    style: 'currency',
+    currency: 'USD',
+    currencyDisplay: 'narrowSymbol',
+    minimumFractionDigits: 2,
+    maximumFractionDigits:
+      abs === 0 || abs >= 1 ? 2 : Math.min(12, 3 - Math.floor(Math.log10(abs))),
   });
 }
 

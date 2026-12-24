@@ -96,6 +96,21 @@ describe('SettingsList', { timeout: 15_000 }, () => {
     }
   });
 
+  it.each([
+    ['openrouter', 'Online (OpenRouter)'],
+    ['llamacpp', "On Aura's computer"],
+  ])('says where the models run for %s in plain words', async (provider, words) => {
+    draw(ADMIN, {
+      ...ANSWERS,
+      '/api/settings': {
+        settings: [{ key: 'AURA_LLM_PROVIDER', value: provider }],
+      },
+    });
+    await waitFor(() => {
+      expect(row('Models')).toHaveAccessibleDescription(words);
+    }, BUSY);
+  });
+
   it('gives a member the seven rows of their own, asking nothing of an admin', async () => {
     const { asked } = draw(MEMBER, ANSWERS);
     await waitFor(() => {

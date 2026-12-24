@@ -244,6 +244,9 @@ test('on a phone the model rows are a thumb high and do not zoom', async ({ page
   const model = page.getByRole('combobox', { name: 'Model', exact: true });
   await expect(model).toBeVisible({ timeout: 15_000 });
   await expect(model).toHaveCSS('font-size', '16px');
+  await page.getByText('Technical details', { exact: true }).tap();
+  const order = page.getByRole('combobox', { name: 'OpenRouter: sort providers by' });
+  await expect(order).toHaveCSS('font-size', '16px');
   for (const target of [model, page.getByRole('button', { name: /^Change:/ })]) {
     expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }

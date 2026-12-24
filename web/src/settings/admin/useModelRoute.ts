@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModelCatalog } from '../useModelCatalog';
 import { isModelRouteKey, type ModelSettingsState } from '../modelSettingsState';
@@ -23,6 +23,10 @@ export function useModelRoute(settings: ModelSettingsState) {
   // AURA_LLM_PROVIDER still reads as the service its address points at.
   const provider = resolveProvider(values.AURA_LLM_PROVIDER ?? '', baseURL);
   const [chatGPTReady, setChatGPTReady] = useState(false);
+  const onForm = useRef(provider);
+  useEffect(() => {
+    onForm.current = provider;
+  }, [provider]);
   const claudeKeyStored = loaded?.rows.ANTHROPIC_API_KEY?.has_value === true;
   const claudeKeyTyped = (values.ANTHROPIC_API_KEY ?? '').trim() !== '';
   // An account route lists exactly what the account may run, so a typed id is never offered, and
@@ -90,9 +94,10 @@ export function useModelRoute(settings: ModelSettingsState) {
     setChatGPTReady,
     /** A replaced key may list an account the old one could not: ask again rather than leave the
      * old key's refusal under the picker. A first key needs no call, the list starts once it is
-     * stored. Read before the save, called once it has answered. */
+     * stored. Read before the save, called once it has answered; on another service by then, the
+     * old service's list is not asked for, which would cancel the new one's. */
     afterSave: () => {
-      if (claudeKeyTyped && claudeKeyStored) catalog.reload();
+      if (claudeKeyTyped && claudeKeyStored && onForm.current === provider) catalog.reload();
     },
   };
 }

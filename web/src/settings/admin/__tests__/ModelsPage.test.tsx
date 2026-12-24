@@ -1,212 +1,30 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryRouter } from 'react-router';
-import { RouterProvider } from 'react-router/dom';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import i18n from '../../../i18n/i18n';
 import { chooseOption } from '../../../test/chooseOption';
-import { ModelsPage } from '../ModelsPage';
-
-const STORED_KEY = 'sk-ant-stored-never-drawn';
-const TYPED_KEY = 'sk-ant-invented';
-const CLOUD_URL = 'https://openrouter.ai/api/v1';
-const LOCAL_URL = 'http://my-box:9999/v1';
-
-const KEYS = {
-  provider: 'AURA_LLM_PROVIDER',
-  url: 'AURA_LLM_BASE_URL',
-  model: 'AURA_LLM_MODEL',
-  sort: 'AURA_OPENROUTER_PROVIDER_SORT',
-  claude: 'ANTHROPIC_API_KEY',
-  image: 'AURA_IMAGE_MODEL',
-  video: 'AURA_VIDEO_MODEL',
-  stt: 'AURA_STT_CLOUD_MODEL',
-  tts: 'AURA_TTS_MODEL',
-  voice: 'AURA_TTS_CLOUD_VOICE',
-} as const;
-
-const CATALOGUES: Record<string, unknown> = {
-  image: { models: [{ kind: 'image', id: 'img/one', has_price: false }] },
-  video: { models: [{ kind: 'video', id: 'vid/one', has_price: false }] },
-  transcription: { models: [{ kind: 'transcription', id: 'stt/one', has_price: false }] },
-  speech: {
-    models: [{ kind: 'speech', id: 'tts/one', has_price: false, voices: ['alba', 'bruno'] }],
-  },
-};
-
-const LLM_MODELS: Record<string, readonly string[]> = {
-  openrouter: ['cloud/model', 'cloud/other'],
-  llamacpp: ['local-model'],
-  anthropic: ['claude-model'],
-  chatgpt: ['account-model'],
-};
-
-function json(body: unknown, status = 200) {
-  return Promise.resolve(new Response(JSON.stringify(body), { status }));
-}
-
-interface Options {
-  readonly values?: Partial<Record<string, string>>;
-  readonly claudeKeyStored?: boolean;
-  readonly restartKeys?: readonly string[];
-  readonly restartRequired?: boolean;
-  readonly connected?: boolean;
-}
-
-function serve({
-  values = {},
-  claudeKeyStored = false,
-  restartKeys,
-  restartRequired = false,
-  connected = true,
-}: Options = {}) {
-  const rows = new Map<string, string | undefined>(
-    Object.entries({
-      [KEYS.provider]: 'openrouter',
-      [KEYS.url]: CLOUD_URL,
-      [KEYS.model]: 'cloud/model',
-      [KEYS.sort]: '',
-      [KEYS.image]: '',
-      [KEYS.video]: 'vid/one',
-      [KEYS.stt]: '',
-      [KEYS.tts]: '',
-      [KEYS.voice]: '',
-      ...values,
-    }),
-  );
-  let stored = claudeKeyStored;
-  let signedIn = connected;
-  const server = {
-    puts: [] as [string, unknown][],
-    catalogueAsks: [] as string[],
-    /** What answers instead of the usual, to any request. */
-    answer: (_url: string, _method: string): Promise<Response> | undefined => undefined,
-  };
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = input instanceof Request ? input.url : String(input);
-      const method = init?.method ?? 'GET';
-      if (method === 'PUT') server.puts.push([url, JSON.parse(init?.body as string)]);
-      if (url.startsWith('/api/settings/llm-models')) server.catalogueAsks.push(url);
-      const other = server.answer(url, method);
-      if (other !== undefined) return other;
-      if (method === 'PUT') {
-        const body = JSON.parse(init?.body as string) as {
-          value?: string;
-          settings?: Record<string, string>;
-        };
-        const written = body.settings ?? { [url.split('/').pop() ?? '']: body.value ?? '' };
-        for (const [key, value] of Object.entries(written)) {
-          if (key === KEYS.claude) stored = true;
-          else rows.set(key, value);
-        }
-        return json({});
-      }
-      if (url === '/api/settings/chatgpt') {
-        signedIn = false;
-        return json({ disconnected: true });
-      }
-      if (url === '/api/settings/chatgpt/status') {
-        return json({
-          connected: signedIn,
-          plan_enabled: signedIn,
-          email: 'operator@example.com',
-          status: signedIn ? 'approved' : 'disconnected',
-        });
-      }
-      if (url === '/api/settings/llm-routes') {
-        return json({
-          routes: [{ provider: 'llamacpp', base_url: LOCAL_URL, model: 'local-model' }],
-        });
-      }
-      if (url.startsWith('/api/settings/llm-models')) {
-        const provider = new URL(url, 'http://x').searchParams.get('provider') ?? '';
-        return json({
-          models: (LLM_MODELS[provider] ?? []).map((id) => ({ id, has_price: false })),
-        });
-      }
-      const media = /^\/api\/settings\/(\w+)-models/.exec(url)?.[1];
-      if (media !== undefined) return json(CATALOGUES[media] ?? { models: [] });
-      return json({
-        restart_required: restartRequired,
-        restart_keys: restartKeys,
-        restart_supported: true,
-        settings: [...rows, [KEYS.claude, stored ? STORED_KEY : ''] as const].map(
-          ([key, value = '']) => ({
-            key,
-            label: key,
-            kind: 'string',
-            secret: key === KEYS.claude,
-            value,
-            has_value: value !== '',
-            overridden: value !== '',
-            applied: 'live',
-          }),
-        ),
-      });
-    }),
-  );
-  return server;
-}
-
-function draw() {
-  const router = createMemoryRouter([{ path: '*', element: <ModelsPage /> }], {
-    initialEntries: [
-      { pathname: '/', state: { surface: 'chat' } },
-      { pathname: '/', state: { surface: 'settings', settings: 'model' } },
-    ],
-    initialIndex: 1,
-  });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = render(
-    <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
-  return { ...view, router };
-}
-
-const combo = (name: string) => screen.getByRole('combobox', { name });
-const query = (name: string) => screen.queryByRole('combobox', { name });
-const ready = () => screen.findByRole('combobox', { name: 'Model' });
-const saveButton = () => screen.getByRole('button', { name: 'Save' });
-const details = (summary: string) => {
-  const found = screen
-    .getAllByText(summary, { selector: '[data-slot=item-title]' })
-    .find((title) => title.closest('summary') !== null)
-    ?.closest('details');
-  if (!found) throw new Error(`no ${summary}`);
-  return found;
-};
-const technical = () => details('Technical details');
-/** Opens "Service" and chooses. */
-const choose = (name: string) => {
-  details('Service').setAttribute('open', '');
-  fireEvent.click(screen.getByRole('radio', { name }));
-};
-const pick = async (name: string, option: RegExp) => {
-  await waitFor(() => {
-    expect(combo(name)).toBeEnabled();
-  });
-  fireEvent.click(combo(name));
-  fireEvent.click(await screen.findByRole('option', { name: option }));
-};
-const changeKey = (value: string) => {
-  fireEvent.click(screen.getByRole('button', { name: 'Change: Key' }));
-  fireEvent.change(screen.getByLabelText('Key', { exact: true }), { target: { value } });
-};
-const back = (router: ReturnType<typeof draw>['router']) => act(() => router.navigate(-1));
-const question = () => screen.queryByRole('dialog', { name: 'You have unsaved changes' });
-/** What a person reads and hears outside the technical card. */
-const plainText = (container: HTMLElement) => {
-  const copy = container.cloneNode(true) as HTMLElement;
-  for (const card of copy.querySelectorAll('details')) {
-    if (card.textContent?.includes('AURA_')) card.remove();
-  }
-  return copy.textContent ?? '';
-};
-const BANNED = /AURA_|ANTHROPIC|token|sidecar|embedding|routing|instradamento|endpoint/i;
+import {
+  STORED_KEY,
+  TYPED_KEY,
+  CLOUD_URL,
+  LOCAL_URL,
+  KEYS,
+  json,
+  serve,
+  draw,
+  combo,
+  query,
+  ready,
+  saveButton,
+  details,
+  technical,
+  choose,
+  pick,
+  changeKey,
+  back,
+  question,
+  plainText,
+  BANNED,
+} from './modelsHarness';
 
 afterEach(async () => {
   vi.unstubAllGlobals();
@@ -219,7 +37,7 @@ describe('ModelsPage', () => {
     draw();
     await ready();
     expect(within(details('Service')).getAllByRole('radio', { hidden: true })).toHaveLength(5);
-    expect(details('Service')).toHaveTextContent(/Service\s*Cloud/);
+    expect(details('Service')).toHaveTextContent(/Service\s*Online/);
     expect(screen.getByRole('heading', { name: 'Conversation' })).toBeVisible();
     expect(screen.getByLabelText('Address')).toHaveValue(CLOUD_URL);
     // The key belongs to Claude.
@@ -285,22 +103,33 @@ describe('ModelsPage', () => {
     serve();
     draw();
     await ready();
-    choose('Local');
+    choose("On Aura's computer");
     expect(screen.getByLabelText('Address')).toHaveValue(LOCAL_URL);
     expect(combo('Model')).toHaveTextContent('local-model');
     expect(saveButton()).toBeEnabled();
-    choose('Cloud');
+    choose('Online (OpenRouter)');
     expect(screen.getByLabelText('Address')).toHaveValue(CLOUD_URL);
     expect(combo('Model')).toHaveTextContent('cloud/model');
     expect(saveButton()).toBeDisabled();
   });
 
   it('counts nothing edited on the way back to a service routed by the environment', async () => {
-    serve({ values: { [KEYS.provider]: '' } });
+    const server = serve({ values: { [KEYS.provider]: '' } });
+    // The memory of the service differs from what runs: going back gives what runs.
+    server.answer = (url) =>
+      url.endsWith('llm-routes')
+        ? json({
+            routes: [
+              { provider: 'openrouter', base_url: CLOUD_URL, model: 'cloud/other' },
+              { provider: 'llamacpp', base_url: LOCAL_URL, model: 'local-model' },
+            ],
+          })
+        : undefined;
     draw();
     await ready();
-    choose('Local');
-    choose('Cloud');
+    choose("On Aura's computer");
+    choose('Online (OpenRouter)');
+    expect(combo('Model')).toHaveTextContent('cloud/model');
     expect(saveButton()).toBeDisabled();
   });
 
@@ -453,7 +282,7 @@ describe('ModelsPage', () => {
     serve();
     const { router } = draw();
     await ready();
-    choose('Local');
+    choose("On Aura's computer");
     await back(router);
     expect(question()).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
