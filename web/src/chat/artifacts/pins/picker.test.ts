@@ -247,6 +247,28 @@ describe('the artifact picker', () => {
     expect(doc.querySelector('aura-annotate')).toBeNull();
   });
 
+  it('stands a marker clear of the part’s first letters, and inside the window', () => {
+    const { doc, fromPanel } = loadPicker('<h2 id="kpi">Ordini</h2>');
+    const size = { width: 50, height: 20 };
+    fromPanel({
+      type: 'pins',
+      pins: [
+        { n: 1, rect: { x: 100, y: 100, ...size } },
+        { n: 2, rect: { x: 0, y: 3, ...size } },
+        { n: 3, rect: { x: 100, y: -300, ...size } },
+      ],
+    });
+    const markers = doc
+      .querySelector('aura-annotate')
+      ?.shadowRoot?.querySelectorAll<HTMLElement>('[data-annotate-marker]');
+    // From the inside of the part's outline, 2 px wide; a marker is 22 px across.
+    expect(Array.from(markers ?? [], ({ style }) => [style.left, style.top])).toEqual([
+      ['-20px', '-20px'],
+      ['-2px', '-5px'],
+      ['-20px', '-13px'],
+    ]);
+  });
+
   it('draws no more markers than the panel keeps pins', () => {
     const { doc, fromPanel } = loadPicker('<h2 id="kpi">Ordini</h2>');
     const rect = { x: 5, y: 5, width: 50, height: 20 };

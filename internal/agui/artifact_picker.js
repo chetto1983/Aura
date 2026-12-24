@@ -47,6 +47,8 @@
   var BLUE = '#2F80ED';
   var FILL = 'rgba(47, 128, 237, 0.14)';
   var MARKER = 22;
+  var MARKER_OUT = 7;
+  var BORDER = 2;
   // A finger's target around a marker's centre, as wide as the cockpit's own.
   var MARKER_REACH = 22;
   var DRAG = 8;
@@ -266,7 +268,7 @@
     style(el, {
       position: 'fixed',
       background: FILL,
-      border: '2px solid ' + BLUE,
+      border: BORDER + 'px solid ' + BLUE,
       'border-radius': '4px',
       'box-shadow': '0 0 0 1px ' + BLUE + ', 0 8px 24px rgba(15, 23, 42, 0.18)',
       'box-sizing': 'border-box',
@@ -281,8 +283,6 @@
     mark.textContent = String(n);
     style(mark, {
       position: 'absolute',
-      left: -MARKER / 2 + 'px',
-      top: -MARKER / 2 + 'px',
       width: MARKER + 'px',
       height: MARKER + 'px',
       display: 'flex',
@@ -353,10 +353,20 @@
     return pin.el && read(pin.el, 'isConnected') ? viewBox(pin.el) : shift(pin.rect, -1);
   };
 
+  // Where a marker's centre stands on one axis: out of the part's corner, clear of the part's first
+  // letters, unless the part stands at the window's own edge.
+  var markerCentre = function (edge) {
+    return edge < 0 ? edge : Math.max(edge - MARKER_OUT, MARKER / 2);
+  };
+
   var draw = function () {
     pins.forEach(function (pin) {
       var box = boxOf(pin);
       place(pin.wrap, box);
+      style(pin.mark, {
+        left: markerCentre(box.x) - box.x - BORDER - MARKER / 2 + 'px',
+        top: markerCentre(box.y) - box.y - BORDER - MARKER / 2 + 'px'
+      });
       if (pin.n === active) post({ type: 'at', n: pin.n, rect: box });
     });
   };
@@ -367,7 +377,7 @@
     var best = MARKER_REACH;
     pins.forEach(function (pin) {
       var box = boxOf(pin);
-      var away = Math.max(Math.abs(x - box.x), Math.abs(y - box.y));
+      var away = Math.max(Math.abs(x - markerCentre(box.x)), Math.abs(y - markerCentre(box.y)));
       if (away > best) return;
       best = away;
       found = pin;
@@ -414,11 +424,12 @@
         n: raw.n,
         selector: raw.selector,
         rect: { x: raw.rect.x, y: raw.rect.y, width: raw.rect.width, height: raw.rect.height },
-        wrap: outline()
+        wrap: outline(),
+        mark: marker(raw.n)
       };
       pin.el = resolve(pin, previous.get(pin.n));
       pin.wrap.setAttribute('data-annotate-pin', String(pin.n));
-      pin.wrap.appendChild(marker(pin.n));
+      pin.wrap.appendChild(pin.mark);
       pins.push(pin);
     });
     if (pins.length) {

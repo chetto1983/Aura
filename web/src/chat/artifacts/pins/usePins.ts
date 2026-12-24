@@ -57,12 +57,16 @@ function keptPins(assetId: string): PinsState {
     if (!isRecord(kept) || !Array.isArray(kept.picks) || !isRecord(kept.notes)) {
       return noPins(assetId);
     }
-    return {
-      ...noPins(assetId),
-      picks: kept.picks as readonly NumberedPick[],
-      notes: kept.notes as PinsState['notes'],
-      page: typeof kept.page === 'string' ? kept.page : '',
-    };
+    // Closed, so that a pin the panel's earlier version kept with no words goes too.
+    return withOpen(
+      {
+        ...noPins(assetId),
+        picks: kept.picks as readonly NumberedPick[],
+        notes: kept.notes as PinsState['notes'],
+        page: typeof kept.page === 'string' ? kept.page : '',
+      },
+      null,
+    );
   } catch {
     return noPins(assetId);
   }
