@@ -150,7 +150,9 @@ for (const theme of ['dark', 'light'] as const) {
     await next.click();
     await answer(page, 'Non inviare').click();
     await expect(panel(page).getByRole('heading', { name: 'Da decidere' })).toHaveCount(0);
-    await expect(panel(page)).toBeFocused();
+    // A sheet's content takes the focus, not the dialog around it.
+    const rest = isMobile ? panel(page).locator('[data-approvals-panel]') : panel(page);
+    await expect(rest).toBeFocused();
 
     expect(posts).toEqual([
       {
