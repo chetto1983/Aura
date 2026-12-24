@@ -59,7 +59,7 @@ export function ChatGPTPlanConnection({ onConnectionChange }: ChatGPTPlanConnect
             disabled={busy || (connection === undefined && error === undefined)}
             aria-busy={busy}
             onClick={() => void login()}
-            className="min-h-11 border-black/20 bg-white text-black hover:bg-neutral-100 dark:border-white/30 dark:bg-black dark:text-white dark:hover:bg-neutral-900"
+            className="border-black/20 bg-white text-black hover:bg-neutral-100 dark:border-white/30 dark:bg-black dark:text-white dark:hover:bg-neutral-900"
           >
             {busy ? <Spinner /> : null}
             {t('settings.chatgpt.login')}
