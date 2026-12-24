@@ -58,6 +58,7 @@ describe('leadCardId', () => {
       type: 'decided',
       approval: approval('a'),
       state: 'approved',
+      held: false,
     });
     expect(leadCardId([], rows, next, [])).toBe('group:2');
   });
@@ -67,6 +68,7 @@ describe('leadCardId', () => {
       type: 'decided',
       approval: approval('a'),
       state: 'approved',
+      held: false,
     });
     expect(leadCardId([], [approval('a')], group, [form('f')])).toBe('f');
   });

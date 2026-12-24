@@ -12,6 +12,7 @@ export const approvalEn = {
       approved: 'Approved',
       declined: 'Declined',
       gone: 'No longer waiting',
+      cancelled: 'Cancelled',
     },
     lock: 'Answer the request above to continue.',
     question: {
@@ -81,11 +82,13 @@ export const approvalEn = {
       always: 'Always approve {{subject}}, tasks included',
       more: 'Other durations',
     },
-    // A message that leaves is sent or not sent. "Sent" is the decision, not proof of delivery.
+    // A message that leaves is sent or not sent. "Sent" is the answer that lets the turn go on, not
+    // proof of delivery; before it, an approved message is held.
     message: {
       send: 'Send',
       decline: "Don't send",
       sent: 'Sent',
+      held: 'Approved · leaves once you answer the others',
       notSent: 'Not sent',
     },
     edit: {
@@ -134,6 +137,7 @@ export const approvalIt = {
       approved: 'Approvata',
       declined: 'Rifiutata',
       gone: 'Non più in attesa',
+      cancelled: 'Annullata',
     },
     lock: 'Rispondi alla richiesta qui sopra per continuare.',
     question: {
@@ -205,6 +209,7 @@ export const approvalIt = {
       send: 'Invia',
       decline: 'Non inviare',
       sent: 'Inviata',
+      held: 'Approvata · parte quando rispondi anche alle altre',
       notSent: 'Non inviata',
     },
     edit: {

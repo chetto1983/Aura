@@ -4,7 +4,7 @@ import { MessageSquareText, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { CancelControl } from '../questions/CancelControl';
 import { QuestionCard, type QuestionCardProps } from '../questions/QuestionCard';
 import { QuestionReceipt, type ReceiptTone } from '../questions/QuestionReceipt';
-import { decidedWords } from './approvalState';
+import { outcomeWords, type AnswerOutcome } from './approvalState';
 import type { ApprovalAnswer } from './useApprovalAnswer';
 import type { Approval } from './useApprovals';
 
@@ -72,15 +72,11 @@ export function CancelRun({ answer, isStreaming, disabled = false, className }: 
   );
 }
 
-interface Receipt {
-  readonly tone: ReceiptTone;
-  readonly key: string;
-}
-
-const RECEIPTS: Record<NonNullable<ApprovalAnswer['outcome']>, Receipt> = {
-  answered: { tone: 'success', key: 'approval.card.answered' },
-  declined: { tone: 'neutral', key: 'approval.card.declined' },
-  cancelled: { tone: 'danger', key: 'approval.card.cancelled' },
+const RECEIPT_TONES: Readonly<Record<AnswerOutcome, ReceiptTone>> = {
+  answered: 'success',
+  held: 'success',
+  declined: 'neutral',
+  cancelled: 'danger',
 };
 
 interface AnswerReceiptProps extends Pick<ApprovalAnswer, 'outcome' | 'given'> {
@@ -91,16 +87,16 @@ interface AnswerReceiptProps extends Pick<ApprovalAnswer, 'outcome' | 'given'> {
 export function AnswerReceipt({ approval, outcome, given }: AnswerReceiptProps) {
   const { t } = useTranslation();
   if (outcome === undefined) return null;
-  const { tone, key } = RECEIPTS[outcome];
-  const label =
-    outcome === 'cancelled'
-      ? key
-      : decidedWords(approval, outcome === 'answered' ? 'approved' : 'declined', key);
+  const accepted = outcome === 'answered' || outcome === 'held';
   const summary =
-    outcome === 'answered' && given !== ''
-      ? [{ label: t('approval.card.freeText'), value: given }]
-      : [];
-  return <QuestionReceipt tone={tone} label={t(label)} summary={summary} />;
+    accepted && given !== '' ? [{ label: t('approval.card.freeText'), value: given }] : [];
+  return (
+    <QuestionReceipt
+      tone={RECEIPT_TONES[outcome]}
+      label={t(outcomeWords(approval, outcome))}
+      summary={summary}
+    />
+  );
 }
 
 /** A request the server closed: nobody can answer it any more. */

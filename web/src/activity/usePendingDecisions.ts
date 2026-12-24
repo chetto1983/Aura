@@ -15,6 +15,13 @@ export type PendingDecision =
   | { readonly kind: 'draft'; readonly draft: MessageDraft }
   | { readonly kind: 'follow'; readonly follow: MailFollow };
 
+/** One that holds the turn of its conversation. */
+export type CardDecision = Exclude<PendingDecision, { kind: 'follow' }>;
+
+export function conversationOf(item: CardDecision): string {
+  return item.kind === 'approval' ? item.approval.conversation_id : item.draft.conversation_id;
+}
+
 export function usePendingDecisions(): {
   readonly items: readonly PendingDecision[];
   /** The tool calls among them, which are answered in their row. */

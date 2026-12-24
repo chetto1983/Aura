@@ -8,7 +8,9 @@ import { AnswerReceipt } from '../approvals/ApprovalFrame';
 import { OpenApproval } from '../approvals/OpenApproval';
 import { useOpeningPause } from '../approvals/openingPause';
 import { useLifecycleOf } from '../approvals/openThread';
-import type { Approval, ResolveAction } from '../approvals/useApprovals';
+import type { AnswerOutcome } from '../approvals/approvalState';
+import { outcomeOf } from '../approvals/useApprovalAnswer';
+import type { Approval } from '../approvals/useApprovals';
 import { useCorrectedAnswer, type CorrectedAnswer } from '../approvals/useCorrectedAnswer';
 import { TONE_LED, waitingTitle } from './activityWords';
 import { Button } from '@/components/ui/button';
@@ -22,7 +24,7 @@ interface PendingRowProps {
   /** An answer left, and came back refused or lost. */
   readonly onAnswering: (token: string) => void;
   readonly onFailed: (token: string) => void;
-  readonly onAnswered: (approval: Approval, action: ResolveAction) => void;
+  readonly onAnswered: (approval: Approval, outcome: AnswerOutcome) => void;
 }
 
 /** A tool approval in Da decidere: its line opens in place on the thread's own card, and its
@@ -51,7 +53,7 @@ export function PendingRow({
       return thread.onResolutionFailed(attempt);
     },
     onResolved: (resolution) => {
-      onAnswered(resolution.approval, resolution.action);
+      onAnswered(resolution.approval, outcomeOf(resolution.outcome, resolution.action));
       return thread.onResolved(resolution);
     },
   });

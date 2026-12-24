@@ -46,6 +46,8 @@ const deletion = gated('deletion', 'mail__delete_event', {
 
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
 const items = () => screen.getAllByRole('listitem');
+const held = () => i18n.t('approval.message.held');
+const spoken = () => screen.getByTestId('thread-approvals').lastElementChild?.textContent;
 
 describe('an approval that is a message', () => {
   let calls: ResolveCall[];
@@ -123,8 +125,10 @@ describe('an approval that is a message', () => {
   it('a message and a deletion in one card each keep their own words', async () => {
     await show(mail('m1', 'Offerta quadri'), deletion, mail('m2', 'Ordine 42'));
     expect(screen.getByRole('form', { name: '3 requests to approve' })).toBeTruthy();
+    vi.stubGlobal('fetch', stubResolve(calls, false, 'pending'));
     await press('Send');
-    expect(items()[0]?.textContent).toBe('Send a messageanna@x.testOfferta quadriSent');
+    // Nothing has left yet: the turn waits for the other two.
+    expect(items()[0]?.textContent).toBe(`Send a messageanna@x.testOfferta quadri${held()}`);
 
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
     expect(screen.queryByRole('button', { name: "Don't send" })).toBeNull();
@@ -132,14 +136,50 @@ describe('an approval that is a message', () => {
     await press('Decline');
     expect(items()[1]?.textContent).toBe('Delete an eventanna@x.testDeclined');
 
+    vi.stubGlobal('fetch', stubResolve(calls));
     await press("Don't send");
     // The last one stays open, on the values that were not sent.
     expect(items()[2]?.textContent).toMatch(/^Send a messageanna@x\.testNot sent.*for m2$/);
+    expect(items()[0]?.textContent).toBe('Send a messageanna@x.testOfferta quadriSent');
     expect(calls.map(({ url, body }) => `${body.action} ${url.split('/').at(-2) ?? ''}`)).toEqual([
       'accept m1',
       'decline deletion',
       'decline m2',
     ]);
+  });
+
+  // A scheduled message under its review waits in a card of its own, which this one cannot see.
+  it.each(['en', 'it'])(
+    'alone in its card while another waits, in %s: it is held',
+    async (language) => {
+      await i18n.changeLanguage(language);
+      vi.stubGlobal('fetch', stubResolve(calls, false, 'pending'));
+      await show(mail('m1', 'Offerta'));
+      await press(i18n.t('approval.message.send'));
+      expect(screen.getByRole('form').textContent).toContain(held());
+      expect(spoken()).toBe(held());
+      expect(screen.queryByText(i18n.t('approval.message.sent'))).toBeNull();
+    },
+  );
+
+  it('an approval that is no message keeps its word while the turn waits', async () => {
+    vi.stubGlobal('fetch', stubResolve(calls, false, 'pending'));
+    await show(deletion, mail('m1', 'Offerta'));
+    await press('Approve once');
+    expect(items()[0]?.textContent).toBe('Delete an eventanna@x.testApproved');
+    expect(spoken()).toBe('Answered.');
+  });
+
+  it('Cancel run takes back a message that was approved and had not left', async () => {
+    vi.stubGlobal('fetch', stubResolve(calls, false, 'pending'));
+    await show(mail('m1', 'Offerta'), mail('m2', 'Ordine 42'));
+    await press('Send');
+    vi.stubGlobal('fetch', stubResolve(calls, false, 'terminated'));
+    await press('Cancel run');
+    for (const item of items()) {
+      expect(item.textContent).toContain(i18n.t('approval.group.cancelled'));
+      expect(item.textContent).not.toContain(held());
+    }
   });
 
   // Red says an answer destroys something: a message sent is not that.
@@ -209,7 +249,6 @@ describe('an approval that is a message', () => {
 
   it('what is said aloud follows the approval answered', async () => {
     await show(deletion, mail('m1', 'Offerta quadri'));
-    const spoken = () => screen.getByTestId('thread-approvals').lastElementChild?.textContent;
     await press('Approve once');
     expect(spoken()).toBe('Answered.');
     await press("Don't send");

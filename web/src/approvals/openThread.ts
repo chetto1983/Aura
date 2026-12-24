@@ -57,8 +57,9 @@ export function usePublishOpenThread(
         onResolutionStarted: (attempt) => latest.current.lifecycle.onResolutionStarted(attempt),
         onResolutionFailed: (attempt) => latest.current.lifecycle.onResolutionFailed(attempt),
         onResolved: (resolution) => {
-          const { approval, action } = resolution;
-          latest.current.decided(approval, action === 'accept' ? 'approved' : 'declined');
+          const { approval, action, outcome } = resolution;
+          const state = action === 'accept' ? 'approved' : 'declined';
+          latest.current.decided(approval, state, outcome === 'pending');
           return latest.current.lifecycle.onResolved(resolution);
         },
       },

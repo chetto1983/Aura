@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { approvalEn } from '../src/i18n/resources.approval';
 import {
   installCalmPrismFixture,
   openCalmPrism,
@@ -87,7 +88,8 @@ for (const theme of ['dark', 'light'] as const) {
     await shot('waiting');
 
     await page.getByRole('button', { name: 'Send', exact: true }).click();
-    await expect(line(0)).toContainText('Sent');
+    // It leaves with the last answer of the card.
+    await expect(line(0)).toContainText(approvalEn.approval.message.held);
     await expect(line(0)).toContainText('Ordine 42');
     await expect(line(1)).toContainText('Buongiorno');
     await page.getByRole('button', { name: "Don't send" }).click();

@@ -441,7 +441,7 @@ describe('a message corrected in a shared card', () => {
     await pass(600);
     await press('Send');
     expect(lineAt(0).textContent).toContain('Offerta 2');
-    expect(lineAt(0).textContent).toContain('Sent');
+    expect(lineAt(0).textContent).toContain(i18n.t('approval.message.held'));
     keepEdits(new Set(['m2']));
     await list(mail('m2', 'Ordine'));
     expect(lineAt(0).textContent).toContain('Offerta 2');
@@ -472,7 +472,7 @@ describe('a message corrected in a shared card', () => {
     write('subject', 'Scritto');
     field('subject').focus();
     await pass(3000);
-    expect(lineAt(0).textContent).toContain('Sent');
+    expect(lineAt(0).textContent).toContain(i18n.t('approval.message.held'));
     expect(within(lineAt(1)).getByLabelText<HTMLInputElement>('subject').value).toBe('Scritto');
     expect(document.activeElement).toBe(field('subject'));
     expect(toggleOf(2).getAttribute('aria-expanded')).toBe('false');

@@ -28,10 +28,15 @@ const listed = (
   approvals: readonly Approval[],
   callIds: readonly string[] = CALLS,
 ): GroupEvent => ({ type: 'listed', approvals, callIds });
-const decided = (token: string, state: 'approved' | 'declined' = 'declined'): GroupEvent => ({
+const decided = (
+  token: string,
+  state: 'approved' | 'declined' = 'declined',
+  held = false,
+): GroupEvent => ({
   type: 'decided',
   approval: [a, b, c].find((known) => known.token === token) ?? row(token),
   state,
+  held,
 });
 const toggled = (token: string): GroupEvent => ({ type: 'toggled', token });
 const after = (...events: readonly GroupEvent[]) => events.reduce(approvalGroup, NO_GROUP);
@@ -94,6 +99,7 @@ describe('approvalGroup', () => {
       type: 'decided',
       approval: a,
       state: 'approved',
+      held: false,
       outside: true,
     });
     expect(lines(group)).toEqual(['a approved', 'b waiting']);
@@ -225,6 +231,28 @@ describe('approvalGroup', () => {
     expect(approvalGroup(next, { type: 'cancelled', token: 'b' })).toBe(next);
     expect(next).toMatchObject({ open: 'd', id: group.id + 1 });
   });
+
+  it('holds what was approved until an answer lets the turn go on, and a new group starts free', () => {
+    const first = after(listed([a, b, c]), decided('a', 'approved', true));
+    expect(first.held).toBe(true);
+    const last = approvalGroup(approvalGroup(first, decided('b', 'declined', true)), decided('c'));
+    expect(last.held).toBe(false);
+    const elsewhere = listed([row('d', undefined, { conversation_id: 'x' })]);
+    expect(approvalGroup(first, elsewhere).held).toBe(false);
+  });
+
+  it('a cancel takes back what was approved and held, never a decline', () => {
+    const held = after(
+      listed([a, b, c]),
+      decided('a', 'approved', true),
+      decided('b', 'declined', true),
+    );
+    expect(lines(approvalGroup(held, { type: 'cancelled', token: 'c' }))).toEqual([
+      'a cancelled',
+      'b declined',
+      'c cancelled',
+    ]);
+  });
 });
 
 // The texts corrected in a message are what its line shows once it is sent, whatever the server
@@ -235,6 +263,7 @@ it('a decided line keeps the approval it was answered with', () => {
     type: 'decided',
     approval: corrected,
     state: 'approved',
+    held: false,
   });
   expect(group.lines[0]).toEqual({ approval: corrected, state: 'approved' });
   const listedStill = approvalGroup(group, listed([a, b]));
@@ -252,7 +281,7 @@ describe('useApprovalGroup', () => {
     const now = () => lines(result.current.group);
     expect(now()).toEqual(['a waiting', 'b waiting']);
     act(() => {
-      result.current.decided(a, 'approved');
+      result.current.decided(a, 'approved', false);
     });
     expect(now()).toEqual(['a approved', 'b waiting']);
     act(() => {

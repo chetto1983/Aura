@@ -3,9 +3,9 @@ import { useQueries } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { focusIsLost } from '../a11y/focusTrap';
 import { goneWords } from '../approvals/approvalQuestion';
-import { decidedWords, isWaitingCall } from '../approvals/approvalState';
+import { isWaitingCall, outcomeWords, type AnswerOutcome } from '../approvals/approvalState';
 import { useLostEdit } from '../approvals/messageEdits';
-import type { Approval, ResolveAction } from '../approvals/useApprovals';
+import type { Approval } from '../approvals/useApprovals';
 import { CONVERSATIONS_KEY, type Conversation } from '../conversations/useConversations';
 import { Entry, Section } from './ActivityParts';
 import { TONE_LED, waitingTitle } from './activityWords';
@@ -13,7 +13,7 @@ import { FollowDecision } from './FollowDecision';
 import { FollowFailure } from './FollowParts';
 import { PendingRow } from './PendingRow';
 import { useAnswerFollow } from './useFollows';
-import { usePendingDecisions, type PendingDecision } from './usePendingDecisions';
+import { conversationOf, usePendingDecisions, type CardDecision } from './usePendingDecisions';
 
 // Da decidere: every approval, question and message draft waiting for the person, then the expired
 // mail follow-ups. A tool approval and a follow-up are answered here; a question and a draft lead to
@@ -42,14 +42,8 @@ function useCachedConversationTitles(): (conversationId: string) => string | und
   };
 }
 
-type CardDecision = Exclude<PendingDecision, { kind: 'follow' }>;
-
 function decisionKey(item: CardDecision): string {
   return item.kind === 'approval' ? `approval ${item.approval.token}` : `draft ${item.draft.id}`;
-}
-
-function conversationOf(item: CardDecision): string {
-  return item.kind === 'approval' ? item.approval.conversation_id : item.draft.conversation_id;
 }
 
 const holds = (rows: readonly Approval[], token: string) =>
@@ -95,12 +89,8 @@ export function PendingSection() {
     const written = seen.find(({ token }) => token === lost && !holds(waitingCalls, token));
     if (written !== undefined) setSaid({ text: goneWords(written, t), onScreen: true });
   }
-  const answered = (approval: Approval, action: ResolveAction) => {
-    const [state, words] =
-      action === 'accept'
-        ? (['approved', 'approval.card.answered'] as const)
-        : (['declined', 'approval.card.declined'] as const);
-    setSaid({ text: t(decidedWords(approval, state, words)), onScreen: false });
+  const answered = (approval: Approval, outcome: AnswerOutcome) => {
+    setSaid({ text: t(outcomeWords(approval, outcome)), onScreen: false });
   };
   const titleOf = useCachedConversationTitles();
   const nothing = items.length === 0 && !isError;

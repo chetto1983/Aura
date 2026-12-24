@@ -25,6 +25,8 @@ export interface ApprovalGroup {
   readonly shown: number;
   /** Counts the groups: a new one shares nothing with the last. */
   readonly id: number;
+  /** The turn waits for another card, in this group or not: what was approved has not run yet. */
+  readonly held: boolean;
 }
 
 export type GroupEvent =
@@ -37,6 +39,8 @@ export type GroupEvent =
       readonly type: 'decided';
       readonly approval: Approval;
       readonly state: Decision;
+      /** The turn still waits for another card (ApprovalGroup.held). */
+      readonly held: boolean;
       /** Decided outside the card: no other line opens and takes the focus from there. */
       readonly outside?: boolean;
     }
@@ -49,6 +53,7 @@ export const NO_GROUP: ApprovalGroup = {
   opened: 0,
   shown: 0,
   id: 0,
+  held: false,
 };
 
 export function waits(line: ApprovalLine): boolean {
@@ -60,7 +65,7 @@ export function approvalGroup(group: ApprovalGroup, event: GroupEvent): Approval
     case 'listed':
       return listed(group, event.approvals, event.callIds);
     case 'decided':
-      return decided(group, event.approval, event.state, event.outside === true);
+      return decided(group, event);
     case 'cancelled':
       return cancelled(group, event.token);
     case 'toggled':
@@ -102,7 +107,7 @@ function listed(
   if (!waiting && !lines.some(isListed)) {
     return group.lines.length === 0 ? group : { ...group, lines: [], open: undefined };
   }
-  if (kept.length === 0) return openNext({ ...group, lines, id: group.id + 1 });
+  if (kept.length === 0) return openNext({ ...group, lines, id: group.id + 1, held: false });
   if (wasOver && waiting) return openNext({ ...group, lines });
   const same =
     lines.length === group.lines.length && lines.every((line, at) => line === group.lines[at]);
@@ -131,14 +136,13 @@ function inCallOrder(lines: ApprovalLine[], callIds: readonly string[]): Approva
 /** The line keeps the approval as it was answered, with the texts corrected in it. */
 function decided(
   group: ApprovalGroup,
-  approval: Approval,
-  state: Decision,
-  outside: boolean,
+  { approval, state, held, outside = false }: Extract<GroupEvent, { type: 'decided' }>,
 ): ApprovalGroup {
   const line = group.lines.find((other) => other.approval.token === approval.token);
   if (line === undefined || (!waits(line) && line.state !== 'gone')) return group;
   const next = {
     ...group,
+    held,
     lines: group.lines.map((other) => (other === line ? { approval, state } : other)),
   };
   // A line the person opened by hand meanwhile is under their pointer: it stays.
@@ -146,12 +150,14 @@ function decided(
   return reading || outside ? next : openNext(next);
 }
 
-// Every line that waited, whichever carried the cancel: the run they waited for is over.
+// Every line that waited, whichever carried the cancel, and what was approved and had not run: the
+// run they waited for is over.
 function cancelled(group: ApprovalGroup, token: string): ApprovalGroup {
   if (!group.lines.some(({ approval }) => approval.token === token)) return group;
+  const over = (line: ApprovalLine) => waits(line) || (group.held && line.state === 'approved');
   return {
     ...group,
-    lines: group.lines.map((line) => (waits(line) ? { ...line, state: 'cancelled' } : line)),
+    lines: group.lines.map((line) => (over(line) ? { ...line, state: 'cancelled' } : line)),
   };
 }
 
@@ -168,8 +174,8 @@ function openNext(group: ApprovalGroup): ApprovalGroup {
 
 export interface ThreadApprovalGroup {
   readonly group: ApprovalGroup;
-  readonly decided: (approval: Approval, state: Decision) => void;
-  readonly decidedOutside: (approval: Approval, state: Decision) => void;
+  readonly decided: (approval: Approval, state: Decision, held: boolean) => void;
+  readonly decidedOutside: (approval: Approval, state: Decision, held: boolean) => void;
   /** The run was cancelled through this line. */
   readonly cancelled: (token: string) => void;
   readonly toggle: (token: string) => void;
@@ -200,11 +206,11 @@ export function useApprovalGroup(
   };
   return {
     group,
-    decided: (approval, state) => {
-      send({ type: 'decided', approval, state });
+    decided: (approval, state, held) => {
+      send({ type: 'decided', approval, state, held });
     },
-    decidedOutside: (approval, state) => {
-      send({ type: 'decided', approval, state, outside: true });
+    decidedOutside: (approval, state, held) => {
+      send({ type: 'decided', approval, state, held, outside: true });
     },
     cancelled: (token) => {
       send({ type: 'cancelled', token });

@@ -87,6 +87,9 @@ const NEVER_RAN: ApprovalWords = {
   tone: 'neutral',
 };
 
+/** Whether an approved call is a message: only its card names whom it sends to. */
+const sends = (row: ActivityRow) => present(row.recipients);
+
 // Only an accept records a scope, so a scope tells an accepted card from one closed unanswered:
 // a new message closes a pending card as not_run too, and that one was never approved. A status
 // this table does not know reads as never run: the panel never claims an approval it cannot vouch for.
@@ -96,6 +99,11 @@ function approvalWords(row: ActivityRow): ApprovalWords {
   const scopeLine = scope === undefined ? [] : [scope];
   switch (row.status) {
     case 'accepted':
+      return {
+        word: 'activity.approval.accepted',
+        line: [sends(row) ? 'activity.approval.notSentYet' : 'activity.approval.notRunYet'],
+        tone: 'neutral',
+      };
     case 'done':
       return row.failed === true
         ? {
@@ -135,6 +143,16 @@ function approvalWords(row: ActivityRow): ApprovalWords {
     default:
       return NEVER_RAN;
   }
+}
+
+/** What came of a decided card. held: another card of its conversation still waits, and an approved
+ *  message leaves after it. */
+export function approvalLine(row: ActivityRow, t: TFunction, held: boolean): string {
+  const { word, line } = approvalWords(row);
+  const words =
+    held && row.status === 'accepted' && sends(row) ? ['approval.message.held'] : [word, ...line];
+  const edited = row.edits === undefined ? [] : ['approval.edit.edited'];
+  return [...words, ...edited].map((key) => t(key)).join(' · ');
 }
 
 export function rowTone(row: ActivityRow): RowTone {
@@ -184,11 +202,7 @@ export function rowTitle(row: ActivityRow, t: TFunction): string {
  * sender and subject; an outage's cause and the hour it began, said in the clock's zone.
  */
 export function rowLine(row: ActivityRow, t: TFunction, clock?: RowClock): string {
-  if (row.kind === 'approval') {
-    const words = approvalWords(row);
-    const edited = row.edits === undefined ? [] : ['approval.edit.edited'];
-    return [words.word, ...words.line, ...edited].map((key) => t(key)).join(' · ');
-  }
+  if (row.kind === 'approval') return approvalLine(row, t, false);
   if (row.kind === 'mail_alert') {
     const mail = [row.from, row.subject].filter(present).join(' — ');
     return [mail, row.notUseful === true ? t('activity.mailAlert.notUseful') : '']

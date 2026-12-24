@@ -9,8 +9,9 @@ import { goneWords } from './approvalQuestion';
 import { InlineApprovalCard } from './InlineApprovalCard';
 import { groupLeadId } from './leadCard';
 import { MessageDraftCard } from './MessageDraftCard';
-import { decidedWords, isTerminal } from './approvalState';
+import { isTerminal, outcomeWords } from './approvalState';
 import { useLostEdit } from './messageEdits';
+import { outcomeOf } from './useApprovalAnswer';
 import type { Approval } from './useApprovals';
 import type { ApprovalResolution, ApprovalResolutionAttempt } from './useThreadApprovals';
 import type { ThreadMessageDrafts } from './useThreadMessageDrafts';
@@ -72,14 +73,11 @@ export function ThreadApprovalCards({
   }
 
   function handleResolved(resolution: ApprovalResolution) {
-    const { approval, action } = resolution;
-    const key =
-      action === 'accept'
-        ? decidedWords(approval, 'approved', 'approval.card.answered')
-        : action === 'decline'
-          ? decidedWords(approval, 'declined', 'approval.card.declined')
-          : 'approval.card.cancelled';
-    setAnnouncement((last) => ({ id: last.id + 1, text: t(key) }));
+    const words = outcomeWords(
+      resolution.approval,
+      outcomeOf(resolution.outcome, resolution.action),
+    );
+    setAnnouncement((last) => ({ id: last.id + 1, text: t(words) }));
     void onResolved?.(resolution);
   }
 

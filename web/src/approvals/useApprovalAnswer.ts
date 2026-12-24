@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import type { AnswerOutcome } from './approvalState';
 import type { Texts } from './messageEdits';
 import type { ApprovalResolution, ApprovalResolutionAttempt } from './useThreadApprovals';
 import {
@@ -7,8 +8,6 @@ import {
   type ResolveAction,
   type ResolveOutcome,
 } from './useApprovals';
-
-type AnswerOutcome = 'answered' | 'declined' | 'cancelled';
 
 export interface ApprovalAnswerProps {
   readonly approval: Approval;
@@ -43,13 +42,14 @@ export interface ApprovalAnswer {
  * outcomeOf maps the server's verdict to the receipt. The server is authoritative — a
  * worker-owned approval reports approved/rejected regardless of which button produced it: the
  * worker continues on its own — and the action is only the fallback for the in-session verdicts
- * ('continue'/'pending'), where the receipt reflects what the operator just did while the turn
- * goes on.
+ * ('continue'/'pending'), where the receipt reflects what the operator just did: an accept that
+ * leaves the turn 'pending' is held.
  */
 export function outcomeOf(
   verdict: ResolveOutcome | undefined,
   action: ResolveAction,
 ): AnswerOutcome {
+  if (verdict === 'pending' && action === 'accept') return 'held';
   switch (verdict) {
     case 'approved':
       return 'answered';

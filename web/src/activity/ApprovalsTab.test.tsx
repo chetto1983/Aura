@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { mail } from '../approvals/__tests__/approvalCardHarness';
 import i18n from '../i18n/i18n';
 import { APPROVAL, GRANT, renderPanel, serve, snapshot, urlOf } from '../test/activityServer';
 
@@ -116,6 +117,20 @@ describe('ApprovalsTab', () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Dettagli' }));
     expect(screen.getByText(/subject: Offerta 2/)).toBeInTheDocument();
+  });
+
+  // The row that was answered has left "Da decidere": its place in the history says it, on screen.
+  it.each([
+    ['the same conversation', 'conv-9', () => i18n.t('approval.message.held')],
+    ['another one', 'conv-b', () => `Approvata · ${i18n.t('activity.approval.notSentYet')}`],
+  ])('says what an approved message waits for while a card of %s waits', async (_, conv, line) => {
+    const accepted = { ...APPROVAL, status: 'accepted', scope: 'once' };
+    serve(snapshot({}, { approvals: [accepted] }), {
+      approvals: [{ ...mail('m2'), conversation_id: conv }],
+    });
+    renderPanel();
+    await openApprovals();
+    expect(await screen.findByText(line())).toBeInTheDocument();
   });
 
   it('says a failed approved call failed', async () => {

@@ -12,15 +12,16 @@ import type { ActivityRow, ActivitySnapshot } from './activityApi';
 import { DaySection, Entry, Section, SnapshotStatus } from './ActivityParts';
 import { PendingSection } from './PendingSection';
 import {
+  approvalLine,
   grantLine,
   grantName,
   grantTitle,
-  rowLine,
   rowTitle,
   rowTone,
   timeOf,
   TONE_LED,
 } from './activityWords';
+import { conversationOf, usePendingDecisions } from './usePendingDecisions';
 import { Button } from '@/components/ui/button';
 
 // The Activity panel's Approvazioni tab: what waits for the person first, then the standing grants,
@@ -59,10 +60,13 @@ function detailsOf(row: ActivityRow, t: TFunction): string {
  */
 function ApprovalEntry({
   row,
+  held,
   timeZone,
   language,
 }: {
   readonly row: ActivityRow;
+  /** Another card of its conversation still waits. */
+  readonly held: boolean;
   readonly timeZone: string;
   readonly language: string;
 }) {
@@ -75,7 +79,7 @@ function ApprovalEntry({
       led={TONE_LED[rowTone(row)]}
       title={rowTitle(row, t)}
       meta={timeOf(row.at, timeZone, language)}
-      line={rowLine(row, t)}
+      line={approvalLine(row, t, held)}
       {...(row.conversationId === undefined
         ? {}
         : { href: `/c/${encodeURIComponent(row.conversationId)}` })}
@@ -199,8 +203,19 @@ export function ApprovalsTab({
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
+  const waiting = new Set(
+    usePendingDecisions().items.flatMap((item) =>
+      item.kind === 'follow' ? [] : [conversationOf(item)],
+    ),
+  );
   const renderRow = (timeZone: string) => (row: ActivityRow) => (
-    <ApprovalEntry key={row.id} row={row} timeZone={timeZone} language={language} />
+    <ApprovalEntry
+      key={row.id}
+      row={row}
+      held={row.conversationId !== undefined && waiting.has(row.conversationId)}
+      timeZone={timeZone}
+      language={language}
+    />
   );
   return (
     <>

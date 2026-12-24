@@ -75,7 +75,7 @@ function card(over: Partial<ActivityRow>): ActivityRow {
 // word leads the line; the brief, written for the model, is never the title.
 describe('activityWords for a decided approval', () => {
   it.each([
-    ['accepted', 'once', 'Approvata · solo questa volta'],
+    ['done', 'once', 'Approvata · solo questa volta'],
     ['done', 'session', 'Approvata · per questa conversazione'],
     ['done', 'always', 'Approvata · sempre'],
   ])('shows %s with scope %s as approved, with the scope word', (status, scope, line) => {
@@ -85,15 +85,23 @@ describe('activityWords for a decided approval', () => {
     expect(rowTone(row)).toBe('ok');
   });
 
-  it.each(['done', 'accepted'])(
-    'shows an accepted call %s whose tool failed as not succeeded, in the failed tone',
-    (status) => {
-      const row = card({ status, scope: 'once', failed: true });
-      expect(rowLine(row, t)).toBe('Approvata · solo questa volta · non riuscita');
-      expect(rowTone(row)).toBe('failed');
-      expect(rowLine(row, i18n.getFixedT('en'))).toBe('Approved · just this once · failed');
-    },
-  );
+  it('shows an accepted call whose tool failed as not succeeded, in the failed tone', () => {
+    const row = card({ status: 'done', scope: 'once', failed: true });
+    expect(rowLine(row, t)).toBe('Approvata · solo questa volta · non riuscita');
+    expect(rowTone(row)).toBe('failed');
+    expect(rowLine(row, i18n.getFixedT('en'))).toBe('Approved · just this once · failed');
+  });
+
+  // Accepted is a decision: the call has not run, and may never.
+  it.each(['it', 'en'])('says in %s that an accepted call has not run yet', (language) => {
+    const words = i18n.getFixedT(language);
+    const accepted = words('activity.approval.accepted');
+    const mail = card({ status: 'accepted', scope: 'once' });
+    expect(rowLine(mail, words)).toBe(`${accepted} · ${words('activity.approval.notSentYet')}`);
+    const other = card({ status: 'accepted', scope: 'once', recipients: '' });
+    expect(rowLine(other, words)).toBe(`${accepted} · ${words('activity.approval.notRunYet')}`);
+    expect(rowTone(mail)).toBe('neutral');
+  });
 
   it('never calls failed a card that did not run, whatever the wire says', () => {
     const row = card({ status: 'declined', failed: true });

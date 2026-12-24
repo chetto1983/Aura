@@ -34,14 +34,27 @@ export function isDestructiveApproval(
   return approval.message === undefined && approval.presentation?.params.risk === 'destructive';
 }
 
-/** The words for how an approval was decided: a message was sent or not, any other keeps its own. */
-export function decidedWords(
-  approval: Pick<Approval, 'message'>,
-  state: 'approved' | 'declined',
-  otherwise: string,
-): string {
-  if (approval.message === undefined) return otherwise;
-  return state === 'approved' ? 'approval.message.sent' : 'approval.message.notSent';
+/** How an answer left its request. 'held' is approved while the turn still waits for another card:
+ *  nothing runs before the last one is answered. */
+export type AnswerOutcome = 'answered' | 'held' | 'declined' | 'cancelled';
+
+const WORDS: Readonly<Record<AnswerOutcome, string>> = {
+  answered: 'approval.card.answered',
+  held: 'approval.card.answered',
+  declined: 'approval.card.declined',
+  cancelled: 'approval.card.cancelled',
+};
+
+const MESSAGE_WORDS: Readonly<Record<AnswerOutcome, string>> = {
+  answered: 'approval.message.sent',
+  held: 'approval.message.held',
+  declined: 'approval.message.notSent',
+  cancelled: 'approval.card.cancelled',
+};
+
+/** The words for how a request was answered: a message was sent or not, any other keeps its own. */
+export function outcomeWords(approval: Pick<Approval, 'message'>, outcome: AnswerOutcome): string {
+  return (approval.message === undefined ? WORDS : MESSAGE_WORDS)[outcome];
 }
 
 /** The server's refusals of a corrected text that have words of their own, by its code. */

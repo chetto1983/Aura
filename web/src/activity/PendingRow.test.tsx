@@ -32,6 +32,7 @@ const QUESTION: Approval = {
 const server = {
   waiting: [] as Approval[],
   status: 200,
+  outcome: 'continued',
   posts: [] as unknown[],
   /** Holds the resolve's reply, or the list's. */
   reply: undefined as Promise<void> | undefined,
@@ -65,7 +66,7 @@ function answerFetch(input: string, init?: RequestInit): Promise<Response> {
     server.posts.push({ token: resolve[1], ...(JSON.parse(init?.body as string) as object) });
     if (server.status !== 200) return json({}, server.status);
     server.waiting = server.waiting.filter((row) => row.token !== resolve[1]);
-    return json({ outcome: 'continued', remaining: 0 }, 200, server.reply);
+    return json({ outcome: server.outcome, remaining: 0 }, 200, server.reply);
   }
   return json([]);
 }
@@ -113,6 +114,7 @@ beforeEach(async () => {
   Object.assign(server, {
     waiting: [],
     status: 200,
+    outcome: 'continued',
     posts: [],
     reply: undefined,
     list: undefined,
@@ -200,6 +202,16 @@ describe('PendingRow', () => {
     const next = await row(/^Delete an event/);
     expect(next).toHaveFocus();
     expect(next).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('does not say that a message left while the turn waits for another answer', async () => {
+    server.outcome = 'pending';
+    show([anna, event]);
+    await openRow(/Offerta/);
+    fireEvent.click(button('Invia'));
+    await waitFor(() => {
+      expect(panel().getByRole('status')).toHaveTextContent(i18n.t('approval.message.held'));
+    });
   });
 
   it('gives the focus to the panel after the last one', async () => {

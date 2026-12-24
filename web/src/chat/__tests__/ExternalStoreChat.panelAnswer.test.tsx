@@ -100,7 +100,7 @@ describe('an approval answered in the panel beside a chat', () => {
     const { runs } = open([here('m-1', 'Offerta'), here('m-2', 'Gita')]);
     await chat().findByRole('form');
     await answerInPanel('Offerta');
-    expect(await chat().findByRole('button', { name: /Sent$/ })).toBeInTheDocument();
+    expect(await chat().findByText(i18n.t('approval.message.held'))).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(runs).toHaveLength(0);
     expect(screen.getByTestId('panel')).toContainElement(document.activeElement as HTMLElement);
