@@ -26,6 +26,8 @@ interface ConnectorDetailsProps {
   readonly editing: boolean;
   readonly onEditing: (editing: boolean) => void;
   readonly detailsRef: Ref<HTMLDetailsElement>;
+  /** Where the account's offer is drawn, when the account has no part of its own on the page. */
+  readonly offerRef: Ref<HTMLDivElement>;
   /** The removal is on its way (or failed): the row's going is then the person's own doing. */
   readonly onRemoving: (removing: boolean) => void;
   readonly onRemoved: () => void;
@@ -54,6 +56,7 @@ export function ConnectorDetails({
   editing,
   onEditing,
   detailsRef,
+  offerRef,
   onRemoving,
   onRemoved,
 }: ConnectorDetailsProps) {
@@ -95,6 +98,7 @@ export function ConnectorDetails({
           <Words key={key} label={t(`governance.mcp.detail.${key}`)} text={text} />
         ),
       )}
+      <div ref={offerRef} className="empty:hidden" />
       <Keys server={server} editing={editing} onEditing={onEditing} />
       {server.removable ? (
         <Remove name={server.name} title={title} onRemoving={onRemoving} onRemoved={onRemoved} />

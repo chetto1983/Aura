@@ -9,7 +9,10 @@ interface ImageState {
   readonly done?: number;
   readonly total?: number;
   readonly reason?: string;
+  /** The server's own words. */
   readonly error?: string;
+  /** The image could not be asked about at all. */
+  readonly failed?: boolean;
 }
 
 const imagePath = '/api/governance/sign-in/image';
@@ -17,9 +20,12 @@ const imagePath = '/api/governance/sign-in/image';
 export function SignInImageGate({
   onReady,
   onPaste,
+  onProblem,
 }: {
   readonly onReady: () => void;
   readonly onPaste: () => void;
+  /** The server's own words for why the download failed, for the technical details. */
+  readonly onProblem?: (reason: string) => void;
 }) {
   const { t } = useTranslation();
   const [image, setImage] = useState<ImageState>({ present: false, pulling: false });
@@ -41,7 +47,7 @@ export function SignInImageGate({
         }
       } catch {
         if (active && request === sequence.current) {
-          setImage({ present: false, pulling: false, error: t('signIn.imageFailed') });
+          setImage({ present: false, pulling: false, failed: true });
         }
       }
     };
@@ -54,7 +60,11 @@ export function SignInImageGate({
       controller.abort();
       window.clearInterval(timer);
     };
-  }, [onReady, t]);
+  }, [onReady]);
+
+  useEffect(() => {
+    onProblem?.(image.error ?? '');
+  }, [image.error, onProblem]);
 
   const download = async () => {
     const request = ++sequence.current;
@@ -63,8 +73,7 @@ export function SignInImageGate({
       const state = await sendJSON<ImageState>('POST', imagePath, {});
       if (request === sequence.current) setImage(state);
     } catch {
-      if (request === sequence.current)
-        setImage({ present: false, pulling: false, error: t('signIn.imageFailed') });
+      if (request === sequence.current) setImage({ present: false, pulling: false, failed: true });
     } finally {
       setPending(false);
     }
@@ -73,8 +82,8 @@ export function SignInImageGate({
     ? Math.min(100, Math.floor((100 * (image.done ?? 0)) / image.total))
     : 0;
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-border p-3">
-      <p className="text-[14px] text-text">{t('signIn.imageSize')}</p>
+    <div className="flex flex-col gap-2">
+      <p className="text-base text-text">{t('signIn.imageSize')}</p>
       {image.pulling ? (
         <progress
           aria-label={t('signIn.imageProgress')}
@@ -84,29 +93,25 @@ export function SignInImageGate({
           className="w-full"
         />
       ) : (
-        <div>
-          <Button
-            type="button"
-            size="sm"
-            disabled={pending || image.present}
-            onClick={() => {
-              void download();
-            }}
-          >
-            {t('signIn.imageDownload')}
-          </Button>
-        </div>
+        <Button
+          type="button"
+          className="self-start text-[0.9rem]"
+          disabled={pending || image.present}
+          onClick={() => {
+            void download();
+          }}
+        >
+          {t('signIn.imageDownload')}
+        </Button>
       )}
-      {image.error ? (
-        <p role="alert" className="text-[13px] text-danger">
-          {image.error}
+      {image.failed || image.error ? (
+        <p role="alert" className="text-[0.9rem] text-danger">
+          {t('signIn.imageFailed')}
         </p>
       ) : null}
-      <div>
-        <Button type="button" variant="ghost" size="sm" onClick={onPaste}>
-          {t('governance.mcp.account.ownBrowser')}
-        </Button>
-      </div>
+      <Button type="button" variant="ghost" className="self-start text-[0.9rem]" onClick={onPaste}>
+        {t('governance.mcp.account.ownBrowser')}
+      </Button>
     </div>
   );
 }

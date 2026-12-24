@@ -28,6 +28,7 @@ export function ConnectorPage({ name, onLeave }: ConnectorPageProps) {
   // The person's own "Togli" takes the row away too, and is not news to them.
   const removing = useRef(false);
   const left = useRef(false);
+  const [removed, setRemoved] = useState(false);
   // Judged on a list read for this page: one cached before the connector was added lacks it.
   const gone =
     connectors.data !== undefined &&
@@ -35,20 +36,23 @@ export function ConnectorPage({ name, onLeave }: ConnectorPageProps) {
     connectors.isFetchedAfterMount &&
     !connectors.isFetching &&
     !connectors.isError;
+  // Leaving waits for the page's parts to be taken down: an editor still standing would ask about
+  // text typed for a connector that no longer exists, and hold the way back.
+  const leaving = removed || gone;
   useEffect(() => {
-    if (!gone || left.current) return;
+    if (!leaving || left.current) return;
     left.current = true;
     // Also when the list is read before the removal answers: the part that asked is gone with
     // the row, and nothing else would lead back.
     onLeave(!removing.current);
-  }, [gone, onLeave]);
+  }, [leaving, onLeave]);
 
-  if (server === undefined) {
+  if (server === undefined || removed) {
     return (
       <BoardStateView
         status={boardStatus({
           isLoading: true,
-          isError: connectors.data === undefined && connectors.isError,
+          isError: connectors.isError,
           error: connectors.error,
           isEmpty: false,
         })}
@@ -72,8 +76,7 @@ export function ConnectorPage({ name, onLeave }: ConnectorPageProps) {
         removing.current = next;
       }}
       onRemoved={() => {
-        left.current = true;
-        onLeave();
+        setRemoved(true);
       }}
     />
   );
@@ -98,6 +101,7 @@ function Connector({
   const [switchProblem, setSwitchProblem] = useState('');
   const [editing, setEditing] = useState(false);
   const details = useRef<HTMLDetailsElement>(null);
+  const [offerSlot, setOfferSlot] = useState<HTMLDivElement | null>(null);
 
   // A look that finds no such connector: the list is what says it is gone.
   const lost = probe.error instanceof HttpError && probe.error.status === 404;
@@ -151,6 +155,7 @@ function Connector({
           serverName={server.name}
           needed={wanted}
           refused={refused}
+          offerIn={offerSlot}
           onProblem={onAccountProblem}
         />
       ) : null}
@@ -178,6 +183,7 @@ function Connector({
         editing={editing}
         onEditing={setEditing}
         detailsRef={details}
+        offerRef={setOfferSlot}
         onRemoving={onRemoving}
         onRemoved={onRemoved}
       />

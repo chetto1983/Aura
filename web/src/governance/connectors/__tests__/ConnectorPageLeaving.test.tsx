@@ -10,6 +10,7 @@ import { answer, back, bar, draw, row, server } from './harness';
 const fetchMcpServers = vi.fn();
 const installMcpServer = vi.fn();
 const setMcpServerEnv = vi.fn();
+const removeMcpServer = vi.fn();
 
 vi.mock('../../../admin/useAdmin', () => ({
   useCapabilities: () => ({ isAdmin: true, answered: true }),
@@ -21,6 +22,7 @@ vi.mock('../../mcpApi', async (importOriginal) => ({
   installMcpServer: (request: unknown) => installMcpServer(request) as Promise<unknown>,
   setMcpServerEnv: (name: string, env: readonly string[]) =>
     setMcpServerEnv(name, env) as Promise<unknown>,
+  removeMcpServer: (name: string) => removeMcpServer(name) as Promise<void>,
 }));
 vi.mock('../../mcpAuthApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../mcpAuthApi')>()),
@@ -97,6 +99,54 @@ describe('typed keys and headers', () => {
     await back(router);
     await row('local');
     expect(question()).toBeNull();
+  });
+});
+
+// What was typed belongs to the connector: once it is removed there is nothing left to ask about.
+describe('“Remove” with text in the editor', () => {
+  const removeTyped = async (name: string, label: string) => {
+    const view = await openEditor(name);
+    fireEvent.change(screen.getByLabelText(label, { selector: 'input' }), {
+      target: { value: 'typed' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove', hidden: true }));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove' }),
+    );
+    return view;
+  };
+
+  it.each([
+    ['local', 'API_KEY', 'remote'],
+    ['remote', 'Header name', 'local'],
+  ])('leads to the list without a question (%s, %s)', async (name, label, other) => {
+    removeMcpServer.mockImplementation(() => {
+      fetchMcpServers.mockResolvedValue([server(other)]);
+      return Promise.resolve();
+    });
+    const { router } = await removeTyped(name, label);
+    await waitFor(() => {
+      expect(router.state.location.state).toEqual({ surface: 'governance', page: 'mcp' });
+    });
+    expect(await row(other)).toBeTruthy();
+    expect(question()).toBeNull();
+    expect(screen.queryByText('This connector is no longer there.')).toBeNull();
+  });
+
+  it('keeps the page, the text and the question when it is refused', async () => {
+    removeMcpServer.mockRejectedValue(new HttpError(500, 'boom'));
+    const { router } = await removeTyped('local', 'API_KEY');
+    const dialog = await screen.findByRole('alertdialog');
+    await within(dialog).findByRole('alert');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+    expect(screen.getByLabelText<HTMLInputElement>('API_KEY', { selector: 'input' }).value).toBe(
+      'typed',
+    );
+    await back(router);
+    expect(await screen.findByRole('dialog', QUESTION)).toBeTruthy();
   });
 });
 

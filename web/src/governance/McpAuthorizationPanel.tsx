@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -35,6 +36,9 @@ export interface McpAuthorizationPanelProps {
   readonly needed?: boolean;
   /** The connector's state says it wants the account now: a grant held is no longer accepted. */
   readonly refused?: boolean;
+  /** Where to offer the connection when the connector works without it and there is no "Il tuo
+   * account" to show: a place in the technical details. */
+  readonly offerIn?: HTMLElement | null;
   /** The server's own words for what went wrong, for the technical details. */
   readonly onProblem?: (reason: string) => void;
 }
@@ -51,6 +55,7 @@ export function McpAuthorizationPanel({
   serverName,
   needed = true,
   refused = false,
+  offerIn = null,
   onProblem,
 }: McpAuthorizationPanelProps) {
   const { t, i18n } = useTranslation();
@@ -59,6 +64,7 @@ export function McpAuthorizationPanel({
   const [copied, setCopied] = useState(false);
   const [ownBrowser, setOwnBrowser] = useState(false);
   const [address, setAddress] = useState('');
+  const [imageProblem, setImageProblem] = useState('');
 
   const authorization = useConnectorAccount(serverName);
   const known = authorization.data;
@@ -155,7 +161,12 @@ export function McpAuthorizationPanel({
   const failedError = paste.error ?? start.error ?? revoke.error;
   const failed = live?.status === 'error' || flow.isError || failedError !== null;
   // What the server said is in its own words: it goes to the technical details, not the page.
-  const problem = [live?.error, started?.reason, reasonOf(failedError)]
+  const problem = [
+    live?.error,
+    started?.reason,
+    reasonOf(failedError),
+    preparing ? imageProblem : '',
+  ]
     .filter((text) => text !== undefined && text !== '')
     .join(' · ');
   useEffect(() => {
@@ -189,16 +200,22 @@ export function McpAuthorizationPanel({
       </SettingsCard>
     );
   }
-  const underWay = start.isPending || start.data !== undefined || flowId !== null;
-  if (!known.supported || !(needed || known.authorized || known.expired || underWay)) return null;
+  if (!known.supported) return null;
+  const connect = () => {
+    start.mutate(undefined);
+  };
+  // A start that failed is under way too: what it says belongs to the account's part.
+  const underWay = start.isPending || start.isError || start.data !== undefined || flowId !== null;
+  if (!(needed || known.authorized || known.expired || underWay)) {
+    return offerIn === null
+      ? null
+      : createPortal(<PressRow label={t(`${COPY}offer`)} onPress={connect} />, offerIn);
+  }
 
   const linked = known.authorized && !refused;
   const idle = !waitingURL && !preparing;
   const lost = known.expired ? 'expired' : known.authorized ? 'refused' : 'notLinked';
   const until = known.expiresAt ? new Date(known.expiresAt).toLocaleString(i18n.language) : '';
-  const connect = () => {
-    start.mutate(undefined);
-  };
 
   return (
     <SettingsCard title={t(`${COPY}title`)}>
@@ -212,7 +229,11 @@ export function McpAuthorizationPanel({
 
       {preparing ? (
         <CardBlock>
-          <SignInImageGate onReady={startPrepared} onPaste={startPaste} />
+          <SignInImageGate
+            onReady={startPrepared}
+            onPaste={startPaste}
+            onProblem={setImageProblem}
+          />
         </CardBlock>
       ) : null}
 

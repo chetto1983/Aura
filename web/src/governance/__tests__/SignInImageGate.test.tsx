@@ -69,8 +69,14 @@ describe('sign-in image gate', () => {
       ),
     );
     const paste = vi.fn();
-    render(<SignInImageGate onReady={vi.fn()} onPaste={paste} />);
-    expect(await screen.findByText('download failed')).not.toBeNull();
+    const problem = vi.fn();
+    render(<SignInImageGate onReady={vi.fn()} onPaste={paste} onProblem={problem} />);
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'The sign-in browser could not be downloaded. Retry or use your own browser.',
+    );
+    // The server's words are the caller's to keep for the technical details.
+    expect(screen.queryByText('download failed')).toBeNull();
+    expect(problem).toHaveBeenLastCalledWith('download failed');
     fireEvent.click(screen.getByRole('button', { name: /Use your own browser/ }));
     expect(paste).toHaveBeenCalledTimes(1);
   });

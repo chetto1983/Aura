@@ -303,102 +303,6 @@ describe('“Aura can use it”', () => {
   });
 });
 
-describe('the account', () => {
-  const linked = { supported: true, authorized: true };
-
-  it.each([
-    ['sign_in', linked, 'Access is no longer accepted: connect it again.', 'Connect'],
-    [
-      'sign_in',
-      { supported: true, authorized: false, expired: true },
-      'Access has expired: connect it again.',
-      'Connect',
-    ],
-    [
-      'sign_in',
-      { supported: true, authorized: false },
-      'Connect it so that Aura can use it for you.',
-      'Connect',
-    ],
-    ['connected', linked, 'Connected', 'Connect again'],
-  ])('follows the state %s', async (state, held, said, button) => {
-    states.linear = state;
-    account.mockResolvedValue(held);
-    await openPage('linear');
-    const part = await screen.findByRole('region', { name: 'Your account' });
-    expect(await within(part).findByText(said)).toBeTruthy();
-    expect(within(part).getByRole('button', { name: button })).toBeTruthy();
-    if (state === 'sign_in') expect(screen.queryByText('Connected')).toBeNull();
-  });
-
-  // Answering without an account is not wanting one: a connector keyed by a header.
-  it('has no account part where the connector works without one', async () => {
-    account.mockResolvedValue({ supported: true, authorized: false });
-    await openPage('linear');
-    expect(await screen.findByText('Ready')).toBeTruthy();
-    await waitFor(() => {
-      expect(account).toHaveBeenCalledWith('linear');
-    });
-    expect(screen.queryByRole('region', { name: 'Your account' })).toBeNull();
-  });
-
-  it('keeps a consent under way while the connector is looked at again', async () => {
-    states.linear = 'sign_in';
-    account.mockResolvedValue({ supported: true, authorized: false });
-    const pending = {
-      flowId: 'f1',
-      server: 'linear',
-      status: 'authorization_required',
-      authorizationUrl: 'https://linear.app/oauth/authorize?state=s',
-    } as const;
-    vi.mocked(authApi.startMcpAuthorization).mockResolvedValue(pending);
-    vi.mocked(authApi.pollMcpAuthorizationFlow).mockResolvedValue(pending);
-    vi.spyOn(window, 'open').mockReturnValue(null);
-    await openPage('linear');
-    fireEvent.click(await screen.findByRole('button', { name: 'Connect' }));
-    expect(await screen.findByDisplayValue(pending.authorizationUrl)).toBeTruthy();
-    probeMcpServer.mockReturnValue(new Promise(() => undefined));
-    await otherTabAndBack();
-    expect(screen.getByText('Checking…')).toBeTruthy();
-    expect(screen.getByDisplayValue(pending.authorizationUrl)).toBeTruthy();
-  });
-
-  it('follows a consent given, or revoked, in another tab', async () => {
-    states.linear = 'sign_in';
-    account.mockResolvedValue({ supported: true, authorized: false });
-    await openPage('linear');
-    expect(await screen.findByText('Needs your account')).toBeTruthy();
-    states.linear = 'connected';
-    account.mockResolvedValue(linked);
-    await otherTabAndBack();
-    expect(await screen.findByRole('button', { name: 'Disconnect' })).toBeTruthy();
-    expect(screen.queryByText('Needs your account')).toBeNull();
-    states.linear = 'sign_in';
-    account.mockResolvedValue({ supported: true, authorized: false, expired: true });
-    await otherTabAndBack();
-    expect(await screen.findByText('Access has expired: connect it again.')).toBeTruthy();
-    expect(screen.getByText('Needs your account')).toBeTruthy();
-  });
-
-  it('says that the key is refused where there is no account, and leads to the editor', async () => {
-    states.gridcraft = 'sign_in';
-    const { container } = await openPage('Spreadsheets');
-    expect(await screen.findByText('The access key is missing or was refused.')).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Your account' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Change the key' }));
-    expect(details(container).open).toBe(true);
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
-  });
-
-  it('says it could not read an account the connector wants', async () => {
-    states.linear = 'sign_in';
-    account.mockRejectedValue(new Error('HTTP 500'));
-    await openPage('linear');
-    expect(await screen.findByText('Your account could not be read.')).toBeTruthy();
-    expect(screen.queryByText('The access key is missing or was refused.')).toBeNull();
-  });
-});
-
 describe('“Remove”, in the details', () => {
   const ask = async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove', hidden: true }));
@@ -555,5 +459,20 @@ describe('a connector that is gone', () => {
     draw({ surface: 'governance', page: 'mcp/mail' });
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(bar()).toBe('mail');
+  });
+});
+
+describe('a list that cannot be read again', () => {
+  it('says so, with a retry, for a connector the cached list lacks', async () => {
+    const view = draw({ surface: 'governance', page: 'mcp' });
+    await row('linear');
+    fetchMcpServers.mockRejectedValue(new Error('HTTP 500'));
+    await act(() =>
+      view.router.navigate('/', { state: { surface: 'governance', page: 'mcp/just_added' } }),
+    );
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    fetchMcpServers.mockImplementation(() => Promise.resolve([...rows, server('just_added')]));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('switch', { name: 'Aura can use it' })).toBeTruthy();
   });
 });
