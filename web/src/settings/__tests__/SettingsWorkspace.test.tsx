@@ -17,6 +17,9 @@ vi.mock('../admin/SpendingPage', () => ({ SpendingPage: () => <div>Spend panel</
 vi.mock('../StandingApprovalsPanel', () => ({
   StandingApprovalsPanel: () => <div>Approvals panel</div>,
 }));
+vi.mock('../admin/ModelsPage', () => ({
+  ModelsPage: () => <div>Models panel</div>,
+}));
 vi.mock('../ModelSettingsPanel', () => ({
   ModelSettingsPanel: ({
     groups,
@@ -240,17 +243,15 @@ describe('SettingsWorkspace', () => {
     ["Aura's permissions", ['Approvals panel']],
     ['Shared links', ['Links panel']],
     ['Security', ['Security panel']],
-    [
-      'Models',
-      [
-        'Settings of routing without AURA_OPENROUTER_SERVICES_CAP_USD,AURA_OPENROUTER_MANAGEMENT_KEY',
-      ],
-    ],
+    ['Models', ['Models panel']],
     ['Spending and limits', ['Spend panel']],
     ['People', ['Roster panel']],
     ['Telegram', ['Telegram panel', 'Telegram accounts panel']],
     ['Remote access', ['Remote access panel']],
-    ['Services', ['Settings of backends without ']],
+    [
+      'Services',
+      ['Settings of backends without AURA_STT_CLOUD_MODEL,AURA_TTS_MODEL,AURA_TTS_CLOUD_VOICE'],
+    ],
   ])('holds in %s the panels %j, and no other', async (name, panels) => {
     draw(ADMIN);
     await press(name);

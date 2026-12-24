@@ -523,3 +523,107 @@ test('on a phone the steps are changed and saved with targets a thumb high', asy
   await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
   expect(written).toEqual([JSON.stringify({ settings: { AURA_LOOP_MAX_STEPS: '26' } })]);
 });
+
+// Models is the administration's too: its reads are fixtures.
+async function installModels(page: Page) {
+  const row = (key: string, value: string, secret = false) => ({
+    key,
+    label: key,
+    kind: 'string',
+    secret,
+    value,
+    has_value: true,
+    overridden: true,
+    applied: 'live',
+  });
+  const long = 'un-fornitore-dal-nome-lungo/un-modello-dal-nome-altrettanto-lungo-e-senza-spazi';
+  const answers: [string, unknown][] = [
+    [
+      'settings',
+      {
+        restart_required: true,
+        restart_keys: ['AURA_TTS_MODEL'],
+        restart_supported: true,
+        settings: [
+          row('AURA_LLM_PROVIDER', 'anthropic'),
+          row('AURA_LLM_BASE_URL', 'https://api.anthropic.com'),
+          row('AURA_LLM_MODEL', long),
+          row('ANTHROPIC_API_KEY', '', true),
+          row('AURA_IMAGE_MODEL', long),
+          row('AURA_VIDEO_MODEL', long),
+          row('AURA_STT_CLOUD_MODEL', ''),
+          row('AURA_TTS_MODEL', long),
+          row('AURA_TTS_CLOUD_VOICE', 'alba'),
+        ],
+      },
+    ],
+    ['settings/llm-routes', { routes: [] }],
+    ['settings/llm-models?*', { models: [{ id: long, has_price: false }] }],
+    ['settings/image-models', { models: [] }],
+    ['settings/video-models', { models: [] }],
+    ['settings/transcription-models', { models: [] }],
+    ['settings/speech-models', { models: [] }],
+  ];
+  for (const [path, json] of answers) {
+    await page.route(`**/api/${path}`, (route) => route.fulfill({ json }));
+  }
+}
+
+const MODELS_WORDS = [
+  ['en', 'Models', 'Model', 'Listening', 'Change', 'Refresh', 'Technical details'],
+  ['it', 'Modelli', 'Modello', 'Ascolto', 'Cambia', 'Aggiorna', 'Dettagli tecnici'],
+] as const;
+
+for (const width of [320, 360, 1280]) {
+  test(`Models is whole in both languages and themes at ${String(width)} px`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chrome', 'it sets its own width');
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height: width < 768 ? 726 : 800 });
+    await installModels(page);
+    await gotoAuthenticated(page, '/');
+    for (const [language, name, model, listening, change, refresh, technical] of MODELS_WORDS) {
+      for (const theme of ['light', 'dark']) {
+        const where = `${name}, ${theme}`;
+        await page.evaluate(
+          ([chosenLanguage, chosenTheme]) => {
+            localStorage.setItem('aura.language', chosenLanguage ?? '');
+            localStorage.setItem('aura.theme', chosenTheme ?? '');
+          },
+          [language, theme],
+        );
+        await page.goto('/?settings=model');
+        const picker = page.getByRole('combobox', { name: model, exact: true });
+        await expect(picker, where).toBeVisible({ timeout: 15_000 });
+        await expect(title(page, name)).toHaveCount(1);
+        const targets = [
+          picker,
+          page.getByRole('combobox', { name: listening, exact: true }),
+          page.getByRole('button', { name: new RegExp(`^${change}:`) }),
+          page.getByRole('button', { name: refresh, exact: true }).first(),
+        ];
+        for (const target of targets) {
+          expect((await target.boundingBox())?.height, where).toBeGreaterThanOrEqual(44);
+        }
+        await page.getByRole('button', { name: new RegExp(`^${change}:`) }).click();
+        await page.getByText(technical, { exact: true }).click();
+        await expectNoSidewaysScroll(page, where);
+        await expectWholeWords(page.locator('.shell-main'));
+        await expectAxeClean(page, where);
+      }
+    }
+  });
+}
+
+test('on a phone the model rows are a thumb high', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile-chrome', 'the phone’s layout');
+  await page.setViewportSize(PHONE);
+  await installModels(page);
+  await gotoAuthenticated(page, '/?settings=model');
+  const model = page.getByRole('combobox', { name: 'Model', exact: true });
+  await expect(model).toBeVisible({ timeout: 15_000 });
+  for (const target of [model, page.getByRole('button', { name: /^Change:/ })]) {
+    expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+});

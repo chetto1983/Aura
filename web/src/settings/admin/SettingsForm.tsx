@@ -13,7 +13,8 @@ interface SettingsFormProps {
   readonly blocked?: boolean;
   /** Saves every row but the route, which stays on the form. */
   readonly holdRoute?: boolean;
-  readonly onSaved?: () => void;
+  /** Called once a save has answered, whatever it answered. */
+  readonly afterSave?: () => void;
   readonly children: ReactNode;
 }
 
@@ -23,7 +24,7 @@ export function SettingsForm({
   settings,
   blocked = false,
   holdRoute = false,
-  onSaved,
+  afterSave,
   children,
 }: SettingsFormProps) {
   const { t } = useTranslation();
@@ -83,7 +84,7 @@ export function SettingsForm({
           aria-busy={saving}
           onClick={() => {
             setSent(loaded.values);
-            void settings.save(onSaved, holdRoute);
+            void settings.save(undefined, holdRoute).then(afterSave);
           }}
         >
           {saving ? <Spinner /> : <Save aria-hidden="true" />}

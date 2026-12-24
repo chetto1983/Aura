@@ -16,6 +16,7 @@ import {
   type ModelOption,
 } from '@/components/model-selector';
 import { CommandItem } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
 
 // ModelPicker is assistant-ui's model-selector element over a catalogue the daemon lists:
 // the LLM endpoint's models, or OpenRouter's image or video models. The list is grouped by
@@ -36,6 +37,8 @@ interface ModelPickerProps<M extends { readonly id: string }> {
   readonly allowCustom?: boolean;
   readonly disabled?: boolean;
   readonly noPriceLabel?: string;
+  /** A row of a settings page: everyday words, its text size, and targets a thumb high. */
+  readonly plain?: boolean;
   readonly emptyOption?: {
     readonly label: string;
     readonly description?: string;
@@ -98,12 +101,15 @@ export function ModelPicker<M extends { readonly id: string }>({
   allowCustom = true,
   disabled = false,
   noPriceLabel,
+  plain = false,
 }: ModelPickerProps<M>) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
+  const words = plain ? 'settings.modelsPage.picker' : 'settings.models';
+  const face = plain ? 'min-h-[44px]' : 'font-mono text-[13px]';
   const publishedOptions = toModelOptions(
     catalog.models,
-    noPriceLabel ?? t('settings.models.noCharge'),
+    noPriceLabel ?? t(`${words}.noCharge`),
     formatRow,
   );
   const options: readonly ModelOption[] =
@@ -126,7 +132,7 @@ export function ModelPicker<M extends { readonly id: string }>({
   // "not published" is a claim about the endpoint, and it is only true once the endpoint
   // has answered: while the probe is in flight the catalogue is empty for every model,
   // and saying so about the one that is actually running would be a lie on every load.
-  const unpublished = catalog.status === 'ready' ? t('settings.models.notPublished') : '';
+  const unpublished = catalog.status === 'ready' ? t(`${words}.notPublished`) : '';
   const selectable =
     known || value.trim() === ''
       ? options
@@ -151,7 +157,7 @@ export function ModelPicker<M extends { readonly id: string }>({
           onChange(next === EMPTY_MODEL_VALUE ? '' : next);
         }}
       >
-        <ModelSelectorTrigger id={id} disabled={disabled} className="w-full font-mono text-[13px]">
+        <ModelSelectorTrigger id={id} disabled={disabled} className={cn('w-full', face)}>
           <ModelSelectorValue placeholder={t('settings.models.select')} />
         </ModelSelectorTrigger>
         <ModelSelectorContent searchable className="w-(--radix-popover-trigger-width)">
@@ -170,7 +176,7 @@ export function ModelPicker<M extends { readonly id: string }>({
                   onSelect={() => {
                     onChange(typed);
                   }}
-                  className="font-mono text-[13px]"
+                  className={face}
                 >
                   {t('settings.models.useTyped', { model: typed })}
                 </CommandItem>
@@ -182,11 +188,7 @@ export function ModelPicker<M extends { readonly id: string }>({
                 heading={group.name === '' ? undefined : group.name}
               >
                 {group.models.map((model) => (
-                  <ModelSelectorItem
-                    key={model.id}
-                    model={model}
-                    className="font-mono text-[13px]"
-                  />
+                  <ModelSelectorItem key={model.id} model={model} className={face} />
                 ))}
               </ModelSelectorGroup>
             ))}
@@ -197,18 +199,21 @@ export function ModelPicker<M extends { readonly id: string }>({
       <div className="flex items-center justify-between gap-2 text-[12px]">
         <span className={catalog.error === undefined ? 'text-text-faint' : 'text-warning'}>
           {catalog.status === 'loading'
-            ? t('settings.models.loading')
+            ? t(`${words}.loading`)
             : catalog.error !== undefined
-              ? t(allowCustom ? 'settings.models.error' : 'settings.models.accountError', {
+              ? t(allowCustom ? `${words}.error` : 'settings.models.accountError', {
                   message: catalog.error,
                 })
-              : t('settings.models.count', { count: catalog.models.length })}
+              : t(`${words}.count`, { count: catalog.models.length })}
         </span>
         <button
           type="button"
           onClick={catalog.reload}
           disabled={disabled || catalog.status === 'loading'}
-          className="inline-flex shrink-0 items-center gap-1 text-text-muted underline-offset-2 hover:underline disabled:opacity-60"
+          className={cn(
+            'inline-flex shrink-0 items-center gap-1 text-text-muted underline-offset-2 hover:underline disabled:opacity-60',
+            plain && 'min-h-[44px] justify-end px-2 text-[0.9rem]',
+          )}
         >
           {catalog.status === 'loading' ? (
             <Spinner />

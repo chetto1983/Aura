@@ -5,7 +5,7 @@ import {
   MODEL_SETTINGS_GROUPS,
   MODELS_SCOPE,
   SERVICES_SCOPE,
-  SPENDING_ONLY_KEYS,
+  SPEECH_KEYS,
   SPENDING_SCOPE,
   type SettingDef,
 } from '../modelSettingsDefs';
@@ -43,9 +43,9 @@ describe('the scopes of the settings pages', () => {
     ]);
   });
 
-  // The other two pages are still the old panes.
-  it('leave every key editable on exactly one page, the old panes included', () => {
-    const shown = [...SPENDING_SCOPE, ...pane('routing', SPENDING_ONLY_KEYS), ...pane('backends')];
+  // Services is still the old pane, less what moved to Models.
+  it('leave every key editable on exactly one page, the old pane included', () => {
+    const shown = [...SPENDING_SCOPE, ...MODELS_SCOPE, ...pane('backends', SPEECH_KEYS)];
     expect(sorted(shown)).toEqual(sorted(ALL_SETTINGS));
   });
 

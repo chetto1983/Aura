@@ -216,7 +216,7 @@ describe('ChatGPT provider and account model selection', () => {
     expect(writes[0]).toEqual({ AURA_OPENROUTER_PROVIDER_SORT: 'latency' });
     expect(
       await screen.findByText(
-        'Saved, except the model route: once the account lists the model you pick, save again.',
+        'Saved, except the choice of the model: once the account lists the one you pick, save again.',
       ),
     ).toBeTruthy();
     expect(screen.queryByText('Runtime settings saved.')).toBeNull();

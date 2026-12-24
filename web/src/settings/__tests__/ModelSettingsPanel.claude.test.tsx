@@ -22,7 +22,7 @@ const SORT_LABEL = 'OpenRouter: sort providers by';
 const KEY_SAVED =
   "Claude API key saved. Pick a model from the account's list, then save again to switch the chat to Claude.";
 const ROUTE_HELD =
-  'Saved, except the model route: once the account lists the model you pick, save again.';
+  'Saved, except the choice of the model: once the account lists the one you pick, save again.';
 const NO_KEY_REFUSAL = 'add the Claude Console API key in Settings before selecting a Claude model';
 const CLOUD = {
   provider: 'openrouter',

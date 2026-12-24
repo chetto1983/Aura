@@ -10,7 +10,7 @@ export const providerEn = {
   chatgpt: 'ChatGPT',
   claude: 'Claude',
   routeHeld:
-    'Saved, except the model route: once the account lists the model you pick, save again.',
+    'Saved, except the choice of the model: once the account lists the one you pick, save again.',
 };
 
 export const providerIt = {
@@ -21,7 +21,7 @@ export const providerIt = {
   chatgpt: 'ChatGPT',
   claude: 'Claude',
   routeHeld:
-    'Salvato, tranne il percorso del modello: quando l’account elenca il modello che scegli, salva di nuovo.',
+    'Salvato, tranne la scelta del modello: quando l’account elenca quello che scegli, salva di nuovo.',
 };
 
 export const claudeEn = {

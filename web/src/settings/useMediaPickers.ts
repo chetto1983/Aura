@@ -1,0 +1,97 @@
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
+import { useMediaModelCatalog } from './useMediaModelCatalog';
+import type { ModelCatalogState } from './useModelCatalog';
+import type { MediaCatalogModel, ModelRow, VoiceCatalogModel } from './mediaModelCatalog';
+import { modelRowMeta, type MediaLabels } from './mediaModelCatalogFormat';
+import type { LoadedState } from './modelSettingsState';
+import type { PickerBindings } from './SettingField';
+import type { SettingsKey } from './modelSettingsDefs';
+
+function mediaLabels(t: TFunction, plain: boolean): MediaLabels {
+  return {
+    references: (max) => t('settings.models.references', { count: max }),
+    duration: (min, max) =>
+      t('settings.models.seconds', {
+        range: min === max ? String(min) : `${String(min)}–${String(max)}`,
+      }),
+    imageToVideo: t('settings.models.imageToVideo'),
+    imageTokens: (price) =>
+      t(plain ? 'settings.modelsPage.picker.imageUnits' : 'settings.models.imageTokens', { price }),
+  };
+}
+
+function voiceCatalog(
+  catalog: ModelCatalogState<MediaCatalogModel>,
+  modelID: string,
+): ModelCatalogState<ModelRow> {
+  const model = catalog.models.find(
+    (row): row is VoiceCatalogModel => row.kind === 'speech' && row.id === modelID,
+  );
+  return {
+    ...catalog,
+    models: (model?.voices ?? []).map((id) => ({ kind: 'speech', id, has_price: false })),
+  };
+}
+
+/** The pickers of the image, video, listening, voice and timbre rows, over OpenRouter's lists
+ * whatever the chat route is. Only the rows on screen ask for their lists. */
+export function useMediaPickers(
+  loaded: LoadedState | undefined,
+  setValue: (key: SettingsKey, value: string) => void,
+  shown: { readonly generation: boolean; readonly speech: boolean; readonly plain: boolean },
+) {
+  const { t } = useTranslation();
+  const { plain } = shown;
+  const imageCatalog = useMediaModelCatalog('image', loaded !== undefined && shown.generation);
+  const videoCatalog = useMediaModelCatalog('video', loaded !== undefined && shown.generation);
+  const transcriptionCatalog = useMediaModelCatalog(
+    'transcription',
+    loaded !== undefined && shown.speech,
+  );
+  const speechCatalog = useMediaModelCatalog('speech', loaded !== undefined && shown.speech);
+  const labels = mediaLabels(t, plain);
+  const formatRow = (row: ModelRow, freeLabel: string) => modelRowMeta(row, freeLabel, labels);
+  // Empty is the local sidecar: the model is the whole local-versus-cloud switch.
+  const local = plain
+    ? { label: t('settings.modelsPage.onComputer') }
+    : {
+        label: t('settings.models.useLocalSidecar'),
+        description: t('settings.models.useLocalSidecarDescription'),
+      };
+  const speech = (key: SettingsKey) => ({
+    formatRow,
+    emptyOption: local,
+    ...(plain && (loaded?.values[key] ?? '') !== ''
+      ? { hint: t('settings.modelsPage.online') }
+      : {}),
+  });
+  const selectTTSModel = (modelID: string) => {
+    setValue('AURA_TTS_MODEL', modelID);
+    if (modelID === '') {
+      setValue('AURA_TTS_CLOUD_VOICE', '');
+      return;
+    }
+    const model = speechCatalog.models.find(
+      (row): row is VoiceCatalogModel => row.kind === 'speech' && row.id === modelID,
+    );
+    const voices = model?.voices ?? [];
+    const currentVoice = loaded?.values.AURA_TTS_CLOUD_VOICE ?? '';
+    if (!voices.includes(currentVoice)) setValue('AURA_TTS_CLOUD_VOICE', voices[0] ?? '');
+  };
+  const pickers: PickerBindings = {
+    AURA_IMAGE_MODEL: { catalog: imageCatalog, formatRow },
+    AURA_VIDEO_MODEL: { catalog: videoCatalog, formatRow },
+    AURA_STT_CLOUD_MODEL: { catalog: transcriptionCatalog, ...speech('AURA_STT_CLOUD_MODEL') },
+    AURA_TTS_MODEL: {
+      catalog: speechCatalog,
+      ...speech('AURA_TTS_MODEL'),
+      onValueChange: selectTTSModel,
+    },
+    AURA_TTS_CLOUD_VOICE: {
+      catalog: voiceCatalog(speechCatalog, loaded?.values.AURA_TTS_MODEL ?? ''),
+      formatRow,
+    },
+  };
+  return { pickers, formatRow, local };
+}

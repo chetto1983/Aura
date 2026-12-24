@@ -49,6 +49,8 @@ export interface PickerBinding {
   readonly allowCustom?: boolean;
   readonly disabled?: boolean;
   readonly noPriceLabel?: string;
+  /** What the value chosen means, said under the plain row in place of its help. */
+  readonly hint?: string;
   /** Optional choice that stores an empty model id (for example, use the local sidecar). */
   readonly emptyOption?: {
     readonly label: string;
@@ -139,8 +141,10 @@ function SettingField({
   const plain = variant === 'plain';
   const label = t((plain ? def.plainLabelKey : undefined) ?? def.labelKey);
   const helpKey = (plain ? def.plainHelpKey : undefined) ?? def.helpKey;
+  const help =
+    (plain ? picker?.hint : undefined) ?? (helpKey === undefined ? undefined : t(helpKey));
   const helpId = `${inputId}-help`;
-  const description = plain && helpKey !== undefined ? helpId : describedBy;
+  const description = plain && help !== undefined ? helpId : describedBy;
   const textClass = plain ? 'text-base md:text-base' : 'font-mono text-[13px]';
   const isBooleanActive = def.kind === 'bool' && value === 'true';
   const isConfigured = def.kind === 'bool' ? isBooleanActive : item.has_value;
@@ -175,6 +179,7 @@ function SettingField({
         {...(picker.allowCustom === undefined ? {} : { allowCustom: picker.allowCustom })}
         {...(picker.disabled === undefined ? {} : { disabled: picker.disabled })}
         {...(picker.noPriceLabel === undefined ? {} : { noPriceLabel: picker.noPriceLabel })}
+        plain={plain}
         onChange={picker.onValueChange ?? onChange}
       />
     ) : def.options !== undefined ? (
@@ -223,9 +228,9 @@ function SettingField({
           {label}
         </Label>
         {control}
-        {helpKey === undefined ? null : (
+        {help === undefined ? null : (
           <p id={helpId} className="text-[0.9rem] leading-snug text-text-faint">
-            {t(helpKey)}
+            {help}
           </p>
         )}
       </div>

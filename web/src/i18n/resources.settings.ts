@@ -1,5 +1,6 @@
 import { listEn, listIt } from './resources.settings.list';
 import { mailEn, mailIt } from './resources.settings.mail';
+import { modelsPageEn, modelsPageIt } from './resources.settings.models';
 import { pushEn, pushIt } from './resources.settings.push';
 import { quietHoursEn, quietHoursIt } from './resources.settings.quietHours';
 import { securityEn, securityIt } from './resources.settings.security';
@@ -11,6 +12,7 @@ export const settingsEn = {
   settings: {
     ...listEn,
     ...spendingEn,
+    ...modelsPageEn,
     loading: 'Loading runtime settings...',
     error: "Couldn't load runtime settings. Check the server and try again.",
     restartRequired:
@@ -191,7 +193,7 @@ export const settingsEn = {
     },
     backends: {
       heading: 'Sidecar and cloud backends',
-      body: 'Swap embeddings, speech, vision, and memory embedding backends between local services and cloud models.',
+      body: 'Swap embeddings, vision, and memory embedding backends between local services and cloud models.',
     },
     embedding: {
       heading: 'Embedding backend',
@@ -253,6 +255,7 @@ export const settingsIt = {
   settings: {
     ...listIt,
     ...spendingIt,
+    ...modelsPageIt,
     loading: 'Caricamento impostazioni runtime...',
     error: 'Impossibile caricare le impostazioni runtime. Controlla il server e riprova.',
     restartRequired:
@@ -435,7 +438,7 @@ export const settingsIt = {
     },
     backends: {
       heading: 'Sidecar e backend cloud',
-      body: 'Scambia embedding, voce, visione e memoria tra servizi locali e modelli cloud.',
+      body: 'Scambia embedding, visione e memoria tra servizi locali e modelli cloud.',
     },
     embedding: {
       heading: 'Backend embedding',

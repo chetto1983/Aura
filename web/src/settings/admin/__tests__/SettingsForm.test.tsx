@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import '../../../i18n/i18n';
@@ -47,16 +47,20 @@ function draw(element: ReactElement) {
 const save = () => screen.getByRole('button', { name: 'Save' });
 
 describe('SettingsForm', () => {
-  it('saves holding the route, and calls back when the save is complete', () => {
+  // A save that holds the route completes nothing, and still has to be followed.
+  it('saves holding the route, and calls back once the save has answered', async () => {
     const settings = state();
-    const onSaved = vi.fn();
+    const afterSave = vi.fn();
     draw(
-      <SettingsForm settings={settings} holdRoute onSaved={onSaved}>
+      <SettingsForm settings={settings} holdRoute afterSave={afterSave}>
         fields
       </SettingsForm>,
     );
     fireEvent.click(save());
-    expect(settings.save).toHaveBeenCalledWith(onSaved, true);
+    expect(settings.save).toHaveBeenCalledWith(undefined, true);
+    await waitFor(() => {
+      expect(afterSave).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('saves nothing while blocked', () => {
@@ -72,7 +76,7 @@ describe('SettingsForm', () => {
     draw(
       <SettingsForm settings={state({ saved: { written: [], routeHeld: true } })}>x</SettingsForm>,
     );
-    expect(screen.getByRole('status')).toHaveTextContent(/except the model route/);
+    expect(screen.getByRole('status')).toHaveTextContent(/except the choice of the model/);
   });
 });
 
@@ -94,6 +98,6 @@ describe('TechnicalNames', () => {
       ALL_SETTINGS.length - 6,
     );
     expect(screen.queryByRole('button', { name: 'Reset Embedding model' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Reset Primary provider' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reset Service' })).toBeNull();
   });
 });

@@ -102,19 +102,23 @@ export const PRIMARY_SETTINGS: readonly SettingDef[] = [
     kind: 'string',
     secret: true,
     labelKey: 'settings.claude.apiKey',
+    plainLabelKey: 'settings.modelsPage.key',
     placeholder: 'sk-ant-...',
     helpKey: 'settings.claude.apiKeyHelp',
+    plainHelpKey: 'settings.modelsPage.keyHelp',
   },
   {
     key: 'AURA_LLM_MODEL',
     kind: 'string',
     labelKey: 'settings.fields.primaryModel',
+    plainLabelKey: 'settings.modelsPage.model',
     placeholder: 'deepseek/deepseek-v4-flash:nitro',
   },
   {
     key: 'AURA_LLM_BASE_URL',
     kind: 'string',
     labelKey: 'settings.fields.primaryBaseUrl',
+    plainLabelKey: 'settings.modelsPage.address',
     placeholder: OPENROUTER_BASE_URL,
   },
   // OpenRouter's provider.sort. Hot: a save reaches the next call. Measured on the lab VM
@@ -142,15 +146,19 @@ export const PRIMARY_SETTINGS: readonly SettingDef[] = [
     key: 'AURA_IMAGE_MODEL',
     kind: 'string',
     labelKey: 'settings.fields.imageModel',
+    plainLabelKey: 'settings.modelsPage.images',
     placeholder: 'microsoft/mai-image-2.6',
     helpKey: 'settings.help.mediaModel',
+    plainHelpKey: 'settings.modelsPage.mediaHelp',
   },
   {
     key: 'AURA_VIDEO_MODEL',
     kind: 'string',
     labelKey: 'settings.fields.videoModel',
+    plainLabelKey: 'settings.modelsPage.video',
     placeholder: 'minimax/hailuo-3-max',
     helpKey: 'settings.help.mediaModel',
+    plainHelpKey: 'settings.modelsPage.mediaHelp',
   },
 ];
 
@@ -160,7 +168,12 @@ export const PRIMARY_SETTINGS: readonly SettingDef[] = [
 // previous adapter against the new endpoint (live 2026-07-27: llama.cpp pointed at
 // OpenRouter).
 export const ROUTING_SETTINGS: readonly SettingDef[] = [
-  { key: 'AURA_LLM_PROVIDER', kind: 'string', labelKey: 'settings.fields.primaryProvider' },
+  {
+    key: 'AURA_LLM_PROVIDER',
+    kind: 'string',
+    labelKey: 'settings.fields.primaryProvider',
+    plainLabelKey: 'settings.modelsPage.service',
+  },
 ];
 
 export const TOKEN_SETTINGS: readonly SettingDef[] = [
@@ -259,9 +272,24 @@ export const DECIDE_MODEL_SETTING: SettingDef = {
 export const BACKEND_SETTINGS: readonly SettingDef[] = [
   ...EMBEDDING_SETTINGS,
   DECIDE_MODEL_SETTING,
-  { key: 'AURA_STT_CLOUD_MODEL', kind: 'string', labelKey: 'settings.fields.sttCloudModel' },
-  { key: 'AURA_TTS_MODEL', kind: 'string', labelKey: 'settings.fields.ttsModel' },
-  { key: 'AURA_TTS_CLOUD_VOICE', kind: 'string', labelKey: 'settings.fields.ttsCloudVoice' },
+  {
+    key: 'AURA_STT_CLOUD_MODEL',
+    kind: 'string',
+    labelKey: 'settings.fields.sttCloudModel',
+    plainLabelKey: 'settings.modelsPage.listening',
+  },
+  {
+    key: 'AURA_TTS_MODEL',
+    kind: 'string',
+    labelKey: 'settings.fields.ttsModel',
+    plainLabelKey: 'settings.modelsPage.voice',
+  },
+  {
+    key: 'AURA_TTS_CLOUD_VOICE',
+    kind: 'string',
+    labelKey: 'settings.fields.ttsCloudVoice',
+    plainLabelKey: 'settings.modelsPage.timbre',
+  },
 ];
 
 export const ALL_SETTINGS: readonly SettingDef[] = [
@@ -271,7 +299,8 @@ export const ALL_SETTINGS: readonly SettingDef[] = [
   ...BACKEND_SETTINGS,
 ];
 
-const SPEECH_KEYS: ReadonlySet<SettingsKey> = new Set([
+/** The rows of the backends pane that the settings keep on Models. */
+export const SPEECH_KEYS: ReadonlySet<SettingsKey> = new Set([
   'AURA_STT_CLOUD_MODEL',
   'AURA_TTS_MODEL',
   'AURA_TTS_CLOUD_VOICE',

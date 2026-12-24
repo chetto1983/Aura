@@ -183,6 +183,15 @@ async function installFixture(context: BrowserContext, immediateApproval = false
   return { writes, cancellations, mutationKeys, sessions };
 }
 
+/** Opens "Service" and picks one of the five. */
+async function chooseService(page: Page, name: string) {
+  const choices = page.getByRole('radiogroup', { name: 'Service' });
+  if (!(await choices.isVisible())) {
+    await page.locator('summary').filter({ hasText: 'Service' }).click();
+  }
+  await choices.getByText(name, { exact: true }).click();
+}
+
 async function openLogin(page: Page) {
   const popupPromise = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'Continue with ChatGPT' }).click();
@@ -202,9 +211,12 @@ test('ChatGPT VM sign-in saves an account slug and restores its route', async ({
 }) => {
   const fixture = await installFixture(context);
   await gotoAuthenticated(page, '/?settings=model');
-  await expect(page.getByRole('heading', { name: 'Model routing' })).toBeVisible();
-  await page.getByRole('radio', { name: 'ChatGPT' }).click();
-  const model = page.getByRole('combobox', { name: 'Primary model', exact: true });
+  // The first load fetches the app's chunks, slow on a busy runner.
+  await expect(page.getByRole('heading', { name: 'Conversation' })).toBeVisible({
+    timeout: 15_000,
+  });
+  await chooseService(page, 'ChatGPT');
+  const model = page.getByRole('combobox', { name: 'Model', exact: true });
   await expect(model).toBeDisabled();
   const popup = await openLogin(page);
   const closed = popup.waitForEvent('close', { timeout: 10_000 });
@@ -213,24 +225,25 @@ test('ChatGPT VM sign-in saves an account slug and restores its route', async ({
   await closed;
   expect(fixture.cancellations).toHaveLength(0);
   await expect(model).toBeEnabled();
-  await page.getByRole('radio', { name: 'ChatGPT' }).click();
+  await chooseService(page, 'ChatGPT');
   await expect(model).toBeEnabled();
   await model.click();
   await page.getByRole('option', { name: /Account reasoning/ }).click();
-  await page.getByRole('button', { name: 'Save runtime settings' }).click();
-  await expect(page.getByText('Runtime settings saved.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
   expect(fixture.writes).toHaveLength(1);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('combobox', { name: 'Primary model', exact: true })).toHaveText(
+  await expect(page.getByRole('combobox', { name: 'Model', exact: true })).toHaveText(
     /Account reasoning/,
+    { timeout: 15_000 },
   );
-  await page.getByRole('radio', { name: 'Cloud' }).click();
-  await page.getByRole('radio', { name: 'ChatGPT' }).click();
-  await expect(page.getByRole('combobox', { name: 'Primary model', exact: true })).toHaveText(
+  await chooseService(page, 'Cloud');
+  await chooseService(page, 'ChatGPT');
+  await expect(page.getByRole('combobox', { name: 'Model', exact: true })).toHaveText(
     /Account reasoning/,
   );
   await page.getByRole('button', { name: 'Disconnect ChatGPT' }).click();
-  await expect(page.getByRole('combobox', { name: 'Primary model', exact: true })).toBeDisabled();
+  await expect(page.getByRole('combobox', { name: 'Model', exact: true })).toBeDisabled();
   expect(fixture.mutationKeys).toHaveLength(2);
   for (const key of fixture.mutationKeys) expect(key).toMatch(/^[\da-f-]{36}$/);
   expect(fixture.mutationKeys[0]).not.toBe(fixture.mutationKeys[1]);
@@ -242,7 +255,7 @@ test('closing the VM popup or cancelling Settings ends only that pending sign-in
 }) => {
   const fixture = await installFixture(context);
   await gotoAuthenticated(page, '/?settings=model');
-  await page.getByRole('radio', { name: 'ChatGPT' }).click();
+  await chooseService(page, 'ChatGPT');
   const firstPopup = await openLogin(page);
   await firstPopup.close();
   await expect(
@@ -256,7 +269,7 @@ test('closing the VM popup or cancelling Settings ends only that pending sign-in
   await expect
     .poll(() => fixture.cancellations)
     .toEqual(fixture.sessions.map((session) => `/browser/${session}`));
-  await expect(page.getByRole('combobox', { name: 'Primary model', exact: true })).toBeDisabled();
+  await expect(page.getByRole('combobox', { name: 'Model', exact: true })).toBeDisabled();
 });
 
 test('a returning approved account closes the blank popup and loads its catalog', async ({
@@ -265,13 +278,13 @@ test('a returning approved account closes the blank popup and loads its catalog'
 }) => {
   const fixture = await installFixture(context, true);
   await gotoAuthenticated(page, '/?settings=model');
-  await page.getByRole('radio', { name: 'ChatGPT' }).click();
+  await chooseService(page, 'ChatGPT');
   const popupPromise = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'Continue with ChatGPT' }).click();
   const popup = await popupPromise;
   await expect.poll(() => popup.isClosed()).toBe(true);
   await expect(page.getByText('ChatGPT connected')).toBeVisible();
-  const model = page.getByRole('combobox', { name: 'Primary model', exact: true });
+  const model = page.getByRole('combobox', { name: 'Model', exact: true });
   await expect(model).toBeEnabled();
   await model.click();
   await page.getByRole('option', { name: /Account reasoning/ }).click();

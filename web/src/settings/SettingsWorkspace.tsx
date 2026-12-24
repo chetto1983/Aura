@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities } from '../admin/useAdmin';
 import { usePhoneShell } from '../shell/breakpoints';
+import { ModelsPage } from './admin/ModelsPage';
 import { SpendingPage } from './admin/SpendingPage';
 import { AppearancePage } from './AppearancePage';
 import { IdentityAccessPanel } from './IdentityAccessPanel';
@@ -17,7 +18,7 @@ import { StandingApprovalsPanel } from './StandingApprovalsPanel';
 import { TelegramLinkedAccounts } from './TelegramLinkedAccounts';
 import { TelegramSettingsPanel } from './TelegramSettingsPanel';
 import { TELEGRAM_ACCOUNTS_KEY } from './settingsApi';
-import { SPENDING_ONLY_KEYS } from './modelSettingsDefs';
+import { SPEECH_KEYS } from './modelSettingsDefs';
 import { MailAlertsPage } from './mail/MailAlertsPage';
 import { MailSettingsSection } from './mail/MailSettingsSection';
 import { NotificationsPage } from './notifications/NotificationsPage';
@@ -32,7 +33,7 @@ interface SettingsWorkspaceProps {
 }
 
 /** Administration pages already in rows; the others keep the width of their panels. */
-const DRAWN_IN_ROWS: ReadonlySet<SettingsPageId> = new Set(['budget']);
+const DRAWN_IN_ROWS: ReadonlySet<SettingsPageId> = new Set(['model', 'budget']);
 
 /** Pages that still mount a panel headed with the page's own name: their title is for a screen
  * reader and the focus, until the panel is redrawn without its heading. */
@@ -176,7 +177,7 @@ function SettingsPageBody({
     case 'security':
       return <SecurityPanel />;
     case 'model':
-      return <ModelSettingsPanel groups={['routing']} omit={SPENDING_ONLY_KEYS} />;
+      return <ModelsPage />;
     case 'budget':
       return <SpendingPage />;
     case 'identities':
@@ -193,7 +194,7 @@ function SettingsPageBody({
     case 'remote-access':
       return <RemoteAccessPanel />;
     case 'backends':
-      return <ModelSettingsPanel groups={['backends']} />;
+      return <ModelSettingsPanel groups={['backends']} omit={SPEECH_KEYS} />;
   }
 }
 
