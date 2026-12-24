@@ -3,12 +3,14 @@
  * runtime shim, only when the render URL carries ?annotate=1, and it stays inert until the
  * panel posts {type:'mode', on:true}. While comment mode is on, a click picks its target and a
  * drag past 8 px picks an area; the artifact's own handlers do not see either. The panel
- * numbers the picks and posts the list back, which is drawn as numbered markers.
+ * numbers the picks and posts the list back, which is drawn as numbered markers. The panel draws
+ * the open pin's box over this frame, so the picker tells it where that pin is.
  *
  * Protocol (every message carries source:'aura-annotate'):
- *   panel -> frame  {type:'mode', on}            {type:'pins', pins:[{n, selector?, rect}]}
+ *   panel -> frame  {type:'mode', on}    {type:'pins', pins:[{n, selector?, rect}], active?}
  *   frame -> panel  {type:'pick', kind, selector?, tag?, text?, rect}   {type:'end'} on Escape
- * rect is in page coordinates (scroll included).
+ *                   {type:'at', n, rect} where the active pin is   {type:'open', n} on its marker
+ * rect is in page coordinates (scroll included), except in 'at': there it is the frame's.
  *
  * Ported from NousResearch/hermes-agent apps/desktop/src/lib/preview-annotate/in-page.ts at
  * fe8f6d84f0: the selector builder, the text rules and the marker look, with the secret-control
@@ -45,6 +47,8 @@
   var BLUE = '#2F80ED';
   var FILL = 'rgba(47, 128, 237, 0.14)';
   var MARKER = 22;
+  // A finger's target around a marker's centre, as wide as the cockpit's own.
+  var MARKER_REACH = 22;
   var DRAG = 8;
   var MAX_PINS = 20;
   var MAX_TEXT = 80;
@@ -64,6 +68,7 @@
   var swallowClick = false;
   var cursor = null;
   var pins = [];
+  var active = null;
   var recent = new Map();
   // The latest pick that went without a selector: its element and the rect it was posted with.
   var loose = null;
@@ -344,10 +349,30 @@
     host = null;
   };
 
+  var boxOf = function (pin) {
+    return pin.el && read(pin.el, 'isConnected') ? viewBox(pin.el) : shift(pin.rect, -1);
+  };
+
   var draw = function () {
     pins.forEach(function (pin) {
-      place(pin.wrap, pin.el && read(pin.el, 'isConnected') ? viewBox(pin.el) : shift(pin.rect, -1));
+      var box = boxOf(pin);
+      place(pin.wrap, box);
+      if (pin.n === active) post({ type: 'at', n: pin.n, rect: box });
     });
+  };
+
+  // The nearest one: two markers can stand closer than a finger.
+  var markerAt = function (x, y) {
+    var found = null;
+    var best = MARKER_REACH;
+    pins.forEach(function (pin) {
+      var box = boxOf(pin);
+      var away = Math.max(Math.abs(x - box.x), Math.abs(y - box.y));
+      if (away > best) return;
+      best = away;
+      found = pin;
+    });
+    return found;
   };
 
   var sameRect = function (a, b) {
@@ -379,7 +404,8 @@
       (raw.selector === undefined || typeof raw.selector === 'string');
   };
 
-  var showPins = function (list) {
+  var showPins = function (list, open) {
+    active = finite(open) ? open : null;
     var previous = new Map(pins.map(function (pin) { return [pin.n, pin]; }));
     pins.forEach(function (pin) { pin.wrap.remove(); });
     pins = [];
@@ -495,6 +521,11 @@
       swallowClick = false;
       return;
     }
+    var marked = markerAt(event.clientX, event.clientY);
+    if (marked) {
+      post({ type: 'open', n: marked.n });
+      return;
+    }
     var target = event.target;
     if (!pickable(target)) return;
     var pick = {
@@ -526,8 +557,8 @@
 
   window.addEventListener('keydown', function (event) {
     if (!on || event.key !== 'Escape') return;
+    // The panel decides what ends, an open box or the mode, and says so.
     swallow(event);
-    setMode(false);
     post({ type: 'end' });
   }, true);
 
@@ -538,7 +569,7 @@
     var data = event.data;
     if (!data || typeof data !== 'object' || data.source !== SOURCE) return;
     if (data.type === 'mode') setMode(data.on === true);
-    else if (data.type === 'pins' && Array.isArray(data.pins)) showPins(data.pins);
+    else if (data.type === 'pins' && Array.isArray(data.pins)) showPins(data.pins, data.active);
   });
 
   // Capture: an inner scroller's scroll event does not bubble to window. A scroll moves the page

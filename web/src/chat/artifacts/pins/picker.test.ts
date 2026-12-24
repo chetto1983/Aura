@@ -145,16 +145,65 @@ describe('the artifact picker', () => {
     expect(posted()[1]).toMatchObject({ kind: 'element', selector: '#chart' });
   });
 
-  it('Escape ends comment mode and posts end', () => {
+  it('Escape says so and leaves the mode to the panel', () => {
     const { byId, doc, fromPanel, posted } = loadPicker('<h2 id="kpi">Ordini</h2>');
-    const own = vi.fn();
-    byId('kpi').addEventListener('click', own);
     fromPanel({ type: 'mode', on: true });
     fireEvent.keyDown(doc.body, { key: 'Escape' });
     expect(posted()).toEqual([{ source: 'aura-annotate', type: 'end' }]);
     fireEvent.click(byId('kpi'));
+    expect(posted()[1]).toMatchObject({ type: 'pick', selector: '#kpi' });
+
+    const own = vi.fn();
+    byId('kpi').addEventListener('click', own);
+    fromPanel({ type: 'mode', on: false });
+    fireEvent.click(byId('kpi'));
     expect(own).toHaveBeenCalledOnce();
-    expect(posted()).toHaveLength(1);
+    expect(posted()).toHaveLength(2);
+  });
+
+  it('says where the open pin is, again as the page scrolls, and nothing of the others', () => {
+    const { byId, doc, fromPanel, posted } = loadPicker('<h2 id="kpi">Ordini</h2>');
+    const box = vi.spyOn(byId('kpi'), 'getBoundingClientRect');
+    const boxAt = (y: number) => ({ left: 10, top: y, width: 50, height: 20 }) as DOMRect;
+    box.mockReturnValue(boxAt(100));
+    // The picker reads through the prototype, which a page's own names cannot reach.
+    const proto = vi
+      .spyOn(
+        (doc.defaultView as unknown as { Element: typeof Element }).Element.prototype,
+        'getBoundingClientRect',
+      )
+      .mockReturnValue(boxAt(100));
+    const rect = { x: 10, y: 100, width: 50, height: 20 };
+    const pins = [
+      { n: 1, selector: '#kpi', rect },
+      { n: 2, rect },
+    ];
+    fromPanel({ type: 'pins', pins, active: 1 });
+    expect(posted()).toEqual([{ source: 'aura-annotate', type: 'at', n: 1, rect }]);
+    proto.mockReturnValue(boxAt(40));
+    fireEvent.scroll(doc);
+    expect(posted()[1]).toEqual({
+      source: 'aura-annotate',
+      type: 'at',
+      n: 1,
+      rect: { ...rect, y: 40 },
+    });
+    fromPanel({ type: 'pins', pins, active: null });
+    fireEvent.scroll(doc);
+    expect(posted()).toHaveLength(2);
+  });
+
+  it('a click on a marker opens its pin, the nearest one, and picks nothing', () => {
+    const { byId, fromPanel, posted } = loadPicker('<div id="chart">chart</div>');
+    const pinAt = (n: number, x: number) => ({ n, rect: { x, y: 100, width: 200, height: 80 } });
+    fromPanel({ type: 'pins', pins: [pinAt(1, 100), pinAt(2, 130)] });
+    fireEvent.click(byId('chart'), { clientX: 118, clientY: 95 });
+    expect(posted()).toEqual([]);
+    fromPanel({ type: 'mode', on: true });
+    fireEvent.click(byId('chart'), { clientX: 118, clientY: 95 });
+    expect(posted()).toEqual([{ source: 'aura-annotate', type: 'open', n: 2 }]);
+    fireEvent.click(byId('chart'), { clientX: 200, clientY: 140 });
+    expect(posted()[1]).toMatchObject({ type: 'pick', selector: '#chart' });
   });
 
   it('ignores messages not from window.parent', () => {

@@ -1,0 +1,84 @@
+import { act, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import '../../i18n/i18n';
+import { ExternalStoreChat } from '../ExternalStoreChat';
+import { packPins } from '../artifacts/pins/packPins';
+import { sendToChat } from '../composer/chatSender';
+import {
+  isHistoryURL,
+  jsonResponse,
+  messagesSnapshotResponse,
+  renderChat,
+} from './chatTestHarness';
+
+// The changes asked in a page Aura made: a message of the chat like any other for the agent, and in
+// a person's words for who reads it.
+const packed = packPins({
+  fileName: 'kpi.html',
+  version: null,
+  boxPath: '/workspace/artifacts/kpi.html',
+  page: '',
+  pins: [
+    {
+      n: 1,
+      kind: 'element',
+      tag: 'h1',
+      text: 'Ordini',
+      selector: 'body>h1',
+      rect: { x: 0, y: 0, width: 1, height: 1 },
+      note: 'rendilo *blu*',
+    },
+  ],
+});
+
+function serve(messages: readonly Record<string, unknown>[]) {
+  const runs: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: unknown, init?: RequestInit) => {
+      if (isHistoryURL(url)) return Promise.resolve(messagesSnapshotResponse(messages));
+      if (url === '/agent/run') {
+        const body = JSON.parse(init?.body as string) as { messages: { content: string }[] };
+        runs.push(body.messages[0]?.content ?? '');
+        return new Promise<Response>(() => undefined);
+      }
+      return Promise.resolve(jsonResponse([]));
+    }),
+  );
+  return runs;
+}
+
+describe('the changes asked in a page', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('go as a message of their own and read as what was asked', async () => {
+    const runs = serve([{ id: 'msg-0', role: 'user', content: 'fammi una pagina' }]);
+    renderChat(<ExternalStoreChat threadId="conv-1" />);
+    await screen.findByText('fammi una pagina');
+    let sent = false;
+    act(() => {
+      sent = sendToChat(packed);
+    });
+    expect(sent).toBe(true);
+    await waitFor(() => {
+      expect(runs).toEqual([packed]);
+    });
+    expect(await screen.findByText('Changes to kpi.html')).toBeTruthy();
+    expect(screen.getByText('Title “Ordini”')).toBeTruthy();
+    expect(screen.getByText('rendilo *blu*')).toBeTruthy();
+    expect(screen.queryByText(/Selector/)).toBeNull();
+  });
+
+  it('read the same from the history, with nothing to edit', async () => {
+    serve([
+      { id: 'msg-0', role: 'user', content: 'fammi una pagina', seq: 1 },
+      { id: 'msg-1', role: 'user', content: packed, seq: 2 },
+    ]);
+    renderChat(<ExternalStoreChat threadId="conv-1" />);
+    expect(await screen.findByText('Changes to kpi.html')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(2);
+    expect(screen.queryAllByRole('button', { name: 'Edit' }).length).toBeLessThanOrEqual(1);
+  });
+});

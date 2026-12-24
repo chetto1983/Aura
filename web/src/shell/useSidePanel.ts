@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { sendToChat } from '../chat/composer/chatSender';
 import { DESKTOP_QUERY } from './breakpoints';
 import type { SidePanelSlot } from './sidePanelContext';
 import { usePinsInSight } from './usePinsInSight';
@@ -221,7 +222,7 @@ export function useSidePanel(
   surfaces: SurfaceRestore,
   basePanelIds: readonly string[],
   conversationId: string,
-  onDraft: (text: string) => void,
+  showChat: () => void,
 ): SidePanelState {
   const isDesktop = useIsDesktop();
   const { closeOverlay, openOverlay, overlayOpen } = surfaces;
@@ -364,15 +365,20 @@ export function useSidePanel(
       openArtifact: ({ assetId, fileName, mimeType }, from) => {
         open({ kind: 'artifact', assetId, fileName, mimeType, from });
       },
-      draftToComposer: (text) => {
-        onDraft(text);
-        // A phone's drawer covers the composer the text is in. The operator wants the chat, not
-        // the nav drawer the panel replaced: the swipe's intent.
+      sendToChat: (text) => {
+        if (!sendToChat(text)) {
+          // The drawer can stay open over another page, where no chat is mounted.
+          showChat();
+          return false;
+        }
+        // A phone's drawer covers the message. The operator wants the chat, not the nav drawer the
+        // panel replaced: the swipe's intent.
         if (!isDesktop) close('swipe');
+        return true;
       },
       holdPreview,
     }),
-    [autoOpen, browserSession, close, coverKey, holdPreview, isDesktop, onDraft, open],
+    [autoOpen, browserSession, close, coverKey, holdPreview, isDesktop, open, showChat],
   );
 
   const panelMounted = isDesktop && tenant !== null;

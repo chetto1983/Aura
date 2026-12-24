@@ -7,10 +7,12 @@ interface PackInput {
   /** Where the box delivered the file: what the agent rebuilds and sends again. */
   readonly boxPath: string | null;
   readonly pins: readonly Pin[];
+  /** The change asked for the whole page. */
+  readonly page: string;
 }
 
-/** An element pin's target, `<tag> "text"`, as the pin list shows it and the agent reads it. */
-export function elementTarget(pin: Pin): string {
+/** An element pin's target, `<tag> "text"`, as the agent reads it. */
+function elementTarget(pin: Pin): string {
   return [
     pin.tag === undefined ? '' : `<${pin.tag}>`,
     pin.text === undefined ? '' : `"${pin.text}"`,
@@ -50,8 +52,9 @@ function packPin(pin: Pin): string {
     .join('\n');
 }
 
-/** The pins as the text the operator reads in the composer and sends to the agent. */
-export function packPins({ fileName, version, boxPath, pins }: PackInput): string {
+/** The changes as the text the agent reads. The chat shows them in a person's words, read back by
+ *  readPageChanges: the two change together. */
+export function packPins({ fileName, version, boxPath, pins, page }: PackInput): string {
   const where =
     version === null ? '' : `, version ${String(version.index)} of ${String(version.count)}`;
   const head = [
@@ -62,5 +65,6 @@ export function packPins({ fileName, version, boxPath, pins }: PackInput): strin
   ]
     .filter((line) => line !== null)
     .join('\n');
-  return [head, ...pins.map(packPin)].join('\n\n');
+  const whole = page.trim() === '' ? [] : [`Comment on the whole page\nNote: ${page}`];
+  return [head, ...whole, ...pins.map(packPin)].join('\n\n');
 }

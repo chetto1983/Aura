@@ -18,6 +18,7 @@ describe('packPins', () => {
   it('packs a file, its version, its delivered path and each pin', () => {
     expect(
       packPins({
+        page: '',
         fileName: 'dashboard-magazzino.html',
         version: { index: 2, count: 3 },
         boxPath: '/workspace/artifacts/dashboard-magazzino.html',
@@ -41,7 +42,9 @@ describe('packPins', () => {
   });
 
   it('omits the version for a single version and the path when there is none', () => {
-    expect(packPins({ fileName: 'a.html', version: null, boxPath: null, pins: [area] })).toBe(
+    expect(
+      packPins({ page: '', fileName: 'a.html', version: null, boxPath: null, pins: [area] }),
+    ).toBe(
       [
         'Pinned comments on a.html.',
         '',
@@ -52,8 +55,32 @@ describe('packPins', () => {
     );
   });
 
+  it('puts the change to the whole page before the pins', () => {
+    const packed = packPins({
+      fileName: 'a.html',
+      version: null,
+      boxPath: null,
+      pins: [area],
+      page: 'più spazio\ntra le righe',
+    });
+    expect(packed).toBe(
+      [
+        'Pinned comments on a.html.',
+        '',
+        'Comment on the whole page',
+        'Note: più spazio',
+        'tra le righe',
+        '',
+        'Comment 3',
+        'Target: area on the page (320×140px)',
+        'Note: manca la legenda',
+      ].join('\n'),
+    );
+  });
+
   it('omits the Note line for an empty note', () => {
     const text = packPins({
+      page: '',
       fileName: 'a.html',
       version: null,
       boxPath: null,
@@ -68,6 +95,7 @@ describe('packPins', () => {
   it('keeps a note of 2000 characters as typed', () => {
     const note = `${'ü'.repeat(1999)}\n`;
     const text = packPins({
+      page: '',
       fileName: 'a.html',
       version: null,
       boxPath: null,
@@ -78,6 +106,7 @@ describe('packPins', () => {
 
   it('packs the page position of an element pin that has no selector', () => {
     const text = packPins({
+      page: '',
       fileName: 'a.html',
       version: null,
       boxPath: null,
@@ -105,6 +134,7 @@ describe('packPins', () => {
 
   it('names a pick that has no tag or text by its selector alone', () => {
     const text = packPins({
+      page: '',
       fileName: 'a.html',
       version: null,
       boxPath: null,

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
+import { registerChatSender } from '../chat/composer/chatSender';
 import { artifactFrom, seededClient } from '../test/htmlArtifactVersions';
 import { mediaQueryList } from '../test/mediaQuery';
 import { SidePanelDrawer, SidePanelResizable } from './ChatSidePanel';
@@ -20,7 +21,7 @@ vi.mock('@/components/ui/resizable', () => ({
 }));
 vi.mock('../chat/artifacts/HtmlArtifactViewer', () => import('../test/htmlArtifactViewerStub'));
 
-describe('the close with unsent pins', () => {
+describe('the close with unsent changes', () => {
   beforeEach(() => {
     localStorage.clear();
   });
@@ -34,10 +35,10 @@ describe('the close with unsent pins', () => {
     text: 'Ordini',
     rect: { x: 0, y: 0, width: 100, height: 20 },
   };
-  const comment = () => screen.getByRole('button', { name: 'Comment' });
-  // Leaves comment mode, where Escape is the panel's close (in comment mode it ends the mode).
+  const change = () => screen.getByRole('button', { name: 'Change' });
+  // Leaves the changes, where Escape is the panel's close (while changing it ends them).
   async function pin() {
-    fireEvent.click(await screen.findByRole('button', { name: 'Comment' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
     act(() => {
       window.dispatchEvent(
         new MessageEvent('message', {
@@ -46,8 +47,18 @@ describe('the close with unsent pins', () => {
         }),
       );
     });
-    await screen.findByRole('textbox', { name: 'Note for pin 1' });
-    fireEvent.click(comment());
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { source: 'aura-annotate', type: 'at', n: 1, rect: pick.rect },
+          source: screen.getByTitle<HTMLIFrameElement>('artifact frame').contentWindow,
+        }),
+      );
+    });
+    fireEvent.change(await screen.findByRole('textbox', { name: /Ordini/ }), {
+      target: { value: 'blu' },
+    });
+    fireEvent.click(change());
   }
   const routes: [string, boolean, () => void][] = [
     ['the ✕', false, () => fireEvent.click(screen.getByTestId('viewer-html-1'))],
@@ -98,28 +109,28 @@ describe('the close with unsent pins', () => {
   it.each([
     ['the desktop panel', false],
     ['the drawer', true],
-  ])('Escape right after Comment in %s ends comment mode, not the panel', async (_n, inDrawer) => {
+  ])('Escape right after Change in %s ends the changes, not the panel', async (_n, inDrawer) => {
     const onClose = vi.fn();
     render(mount(inDrawer, onClose));
-    fireEvent.click(await screen.findByRole('button', { name: 'Comment' }));
-    fireEvent.keyDown(comment(), { key: 'Escape' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
+    fireEvent.keyDown(change(), { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
-    expect(comment().getAttribute('aria-pressed')).toBe('false');
-    fireEvent.keyDown(comment(), { key: 'Escape' });
+    expect(change().getAttribute('aria-pressed')).toBe('false');
+    fireEvent.keyDown(change(), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledOnce();
   });
 
   it.each([
     ['the desktop panel', false],
     ['the drawer', true],
-  ])('Escape in %s ends comment mode first, then closes', async (_n, inDrawer) => {
+  ])('Escape in %s ends the changes first, then closes', async (_n, inDrawer) => {
     const onClose = vi.fn();
     render(mount(inDrawer, onClose));
     await pin();
-    fireEvent.click(comment());
-    fireEvent.keyDown(comment(), { key: 'Escape' });
+    fireEvent.click(change());
+    fireEvent.keyDown(change(), { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
-    fireEvent.keyDown(comment(), { key: 'Escape' });
+    fireEvent.keyDown(change(), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -134,10 +145,11 @@ describe('the close with unsent pins', () => {
   // useSidePanel empties the slot on a conversation change (useSidePanel.test).
   it('lets go of the pins it sends on a phone, where sending closes the panel', async () => {
     window.matchMedia = (query: string) => mediaQueryList(query, false);
-    const drafted = vi.fn();
+    const sent = vi.fn(() => true);
+    registerChatSender(sent);
     function Phone() {
       const surfaces = useSurfaceRestore();
-      const side = useSidePanel(surfaces, [], 'conv-1', drafted);
+      const side = useSidePanel(surfaces, [], 'conv-1', vi.fn());
       return (
         <SidePanelContext.Provider value={side.slot}>
           <button
@@ -166,12 +178,12 @@ describe('the close with unsent pins', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'open' }));
     await pin();
-    fireEvent.click(screen.getByRole('button', { name: 'Send to the agent (1)' }));
-    expect(drafted).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Send the change' }));
+    expect(sent).toHaveBeenCalledOnce();
     expect(screen.queryByTestId('viewer-html-1')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'open' }));
     await screen.findByTestId('viewer-html-1');
-    expect(screen.queryByRole('textbox', { name: 'Note for pin 1' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ordini/ })).toBeNull();
   });
 
   it.each([
@@ -195,9 +207,9 @@ describe('the close with unsent pins', () => {
     const { rerender } = render(drawerWith(artifactFrom('chat')));
     await pin();
     rerender(drawerWith(next));
-    expect(screen.queryByRole('textbox', { name: 'Note for pin 1' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ordini/ })).toBeNull();
 
     rerender(drawerWith(artifactFrom('chat')));
-    expect(await screen.findByRole('textbox', { name: 'Note for pin 1' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Ordini/ })).toBeTruthy();
   });
 });

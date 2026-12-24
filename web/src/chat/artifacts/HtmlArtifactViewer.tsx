@@ -22,7 +22,9 @@ interface Props extends RendererProps {
   /** Expanded only: the side panel's pin picker and its frame. */
   readonly annotate?: boolean;
   readonly frameRef?: RefObject<HTMLIFrameElement | null>;
-  /** Rendered below the frame: the panel's pin list. */
+  /** Rendered over the frame: the box of the part being changed. */
+  readonly overlay?: ReactNode;
+  /** Rendered below the frame: the panel's changes. */
   readonly footer?: ReactNode;
 }
 
@@ -48,6 +50,7 @@ export default function HtmlArtifactViewer({
   closeLabel,
   annotate = false,
   frameRef,
+  overlay,
   footer,
 }: Props) {
   const { t } = useTranslation();
@@ -161,13 +164,14 @@ export default function HtmlArtifactViewer({
             </>
           )}
           <ResizablePanel id="artifact-preview" minSize="25%">
-            <div className="h-full overflow-hidden rounded-t-[22px] border border-border">
+            <div className="relative h-full overflow-hidden rounded-t-[22px] border border-border">
               <ArtifactFrame
                 assetId={assetId}
                 fileName={fileName}
                 annotate={annotate}
                 frameRef={frameRef}
               />
+              {overlay}
             </div>
           </ResizablePanel>
         </ResizablePanelGroup>

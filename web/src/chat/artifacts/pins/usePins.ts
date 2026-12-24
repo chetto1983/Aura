@@ -4,88 +4,119 @@ import {
   PIN_CAPS,
   isPickerEnd,
   modeMessage,
+  parseOpen,
   parsePick,
+  parsePlace,
   pinsMessage,
   type Pin,
   type PinPick,
+  type PinPlace,
 } from './pinProtocol';
 
 type NumberedPick = PinPick & { readonly n: number };
 
-/** One version's pins. */
+/** What a person asks to change in one version, not sent yet. */
 interface PinsState {
   readonly assetId: string;
   readonly picks: readonly NumberedPick[];
-  /** The panel numbers the pins: 1, 2, … in order, never reused while the list lives. */
-  readonly next: number;
   readonly notes: Readonly<Record<number, string>>;
+  /** The change asked for the whole page. */
+  readonly page: string;
+  /** The pin whose box is open: the one pin that may have no words yet. */
+  readonly active: number | null;
 }
 
 type PinsAction =
   | { readonly type: 'add'; readonly pick: PinPick }
+  | { readonly type: 'open'; readonly n: number | null }
   | { readonly type: 'note'; readonly n: number; readonly note: string }
+  | { readonly type: 'page'; readonly note: string }
   | { readonly type: 'remove'; readonly n: number }
   | { readonly type: 'clear' }
   | { readonly type: 'show'; readonly pins: PinsState };
 
-const noPins = (assetId: string): PinsState => ({ assetId, picks: [], next: 1, notes: {} });
+const noPins = (assetId: string): PinsState => ({
+  assetId,
+  picks: [],
+  notes: {},
+  page: '',
+  active: null,
+});
 
 const pinsKey = (assetId: string) => `pins.${assetId}`;
 
-function isPinsState(value: unknown): value is PinsState {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'picks' in value &&
-    Array.isArray(value.picks) &&
-    'next' in value &&
-    typeof value.next === 'number' &&
-    'notes' in value &&
-    typeof value.notes === 'object' &&
-    value.notes !== null
-  );
-}
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
 
-/** The pins a version was left with, unsent: they stay with it until they are sent or removed. */
+const written = (note: string | undefined): boolean => (note ?? '').trim() !== '';
+
+/** The words a version was left with, unsent: they stay with it until they are sent or removed. */
 function keptPins(assetId: string): PinsState {
   try {
     const kept: unknown = JSON.parse(readUnsent(pinsKey(assetId)));
-    return isPinsState(kept) ? { ...kept, assetId } : noPins(assetId);
+    if (!isRecord(kept) || !Array.isArray(kept.picks) || !isRecord(kept.notes)) {
+      return noPins(assetId);
+    }
+    return {
+      ...noPins(assetId),
+      picks: kept.picks as readonly NumberedPick[],
+      notes: kept.notes as PinsState['notes'],
+      page: typeof kept.page === 'string' ? kept.page : '',
+    };
   } catch {
     return noPins(assetId);
   }
 }
 
-function keepPins(state: PinsState): void {
-  writeUnsent(pinsKey(state.assetId), state.picks.length === 0 ? '' : JSON.stringify(state));
+function keepPins({ assetId, picks, notes, page }: PinsState): void {
+  const kept = picks.filter((pick) => written(notes[pick.n]));
+  const empty = kept.length === 0 && !written(page);
+  writeUnsent(pinsKey(assetId), empty ? '' : JSON.stringify({ picks: kept, notes, page }));
 }
 
 export function hasUnsentPins(assetId: string): boolean {
-  return keptPins(assetId).picks.length > 0;
+  const { picks, page } = keptPins(assetId);
+  return picks.length > 0 || written(page);
+}
+
+/** Opens `active`, or closes the open box: a pin left with no words goes. */
+function withOpen(state: PinsState, active: number | null): PinsState {
+  return {
+    ...state,
+    active,
+    picks: state.picks.filter((pick) => pick.n === active || written(state.notes[pick.n])),
+  };
 }
 
 function reducePins(state: PinsState, action: PinsAction): PinsState {
   switch (action.type) {
-    case 'add':
-      return state.picks.length >= PIN_CAPS.pins
-        ? state
-        : {
-            ...state,
-            picks: [...state.picks, { ...action.pick, n: state.next }],
-            next: state.next + 1,
-          };
+    case 'add': {
+      const { picks, ...rest } = withOpen(state, null);
+      if (picks.length >= PIN_CAPS.pins) return { ...rest, picks };
+      const n = Math.max(0, ...picks.map((pick) => pick.n)) + 1;
+      return {
+        ...rest,
+        picks: [...picks, { ...action.pick, n }],
+        // The number may have been a pin that is gone.
+        notes: { ...rest.notes, [n]: '' },
+        active: n,
+      };
+    }
+    case 'open':
+      if (action.n !== null && !state.picks.some((pick) => pick.n === action.n)) return state;
+      return withOpen(state, action.n);
     case 'note':
       return {
         ...state,
         notes: { ...state.notes, [action.n]: action.note.slice(0, PIN_CAPS.note) },
       };
+    case 'page':
+      return { ...state, page: action.note.slice(0, PIN_CAPS.note) };
     case 'remove':
       return {
         ...state,
         picks: state.picks.filter((pick) => pick.n !== action.n),
-        notes: Object.fromEntries(
-          Object.entries(state.notes).filter(([n]) => n !== String(action.n)),
-        ),
+        active: state.active === action.n ? null : state.active,
       };
     case 'clear':
       return noPins(state.assetId);
@@ -94,18 +125,24 @@ function reducePins(state: PinsState, action: PinsAction): PinsState {
   }
 }
 
-/** The pins of the artifact version `assetId` in `frame`, kept in sync with the picker inside it.
- *  Another version shows its own, out of comment mode. */
+/** Where the open pin is in the frame, and how large the frame is. */
+export interface OpenPlace extends PinPlace {
+  readonly frame: { readonly width: number; readonly height: number };
+}
+
+/** The changes asked in the artifact version `assetId` in `frame`, kept in sync with the picker
+ *  inside it. Another version shows its own, with no box open. */
 export function usePins(frame: RefObject<HTMLIFrameElement | null>, assetId: string) {
   const [state, dispatch] = useReducer(reducePins, assetId, keptPins);
   const [commenting, setCommenting] = useState(false);
+  const [place, setPlace] = useState<OpenPlace | null>(null);
   // Pins point into one version's document.
   const shown = state.assetId === assetId ? state : keptPins(assetId);
   if (shown !== state) {
     dispatch({ type: 'show', pins: shown });
     setCommenting(false);
   }
-  const { picks, notes } = shown;
+  const { picks, notes, page, active } = shown;
 
   useEffect(() => {
     keepPins(state);
@@ -124,8 +161,8 @@ export function usePins(frame: RefObject<HTMLIFrameElement | null>, assetId: str
   }, [commenting, post]);
 
   useEffect(() => {
-    post(pinsMessage(picks));
-  }, [picks, post]);
+    post(pinsMessage(picks, active));
+  }, [active, picks, post]);
 
   // A load is a fresh picker that knows nothing: tell it the mode and the pins again. The viewer
   // is lazy, so the frame mounts after this effect runs; load does not bubble, but it does pass
@@ -134,22 +171,40 @@ export function usePins(frame: RefObject<HTMLIFrameElement | null>, assetId: str
     const onLoad = (event: Event) => {
       if (frame.current === null || event.target !== frame.current) return;
       post(modeMessage(commenting));
-      post(pinsMessage(picks));
+      post(pinsMessage(picks, active));
     };
     document.addEventListener('load', onLoad, true);
     return () => {
       document.removeEventListener('load', onLoad, true);
     };
-  }, [commenting, frame, picks, post]);
+  }, [active, commenting, frame, picks, post]);
 
-  // Only the panel frame's own window speaks for the picker, and only while commenting.
+  /** Escape, wherever it was pressed: first the open box, then the mode. */
+  const stepBack = useCallback(() => {
+    if (active === null) setCommenting(false);
+    else dispatch({ type: 'open', n: null });
+  }, [active]);
+
+  // Only the panel frame's own window speaks for the picker, and only while it has something to say:
+  // a pick, a press on a marker or Escape while changing, the place of the open pin at any time.
   useEffect(() => {
-    if (!commenting) return;
+    if (!commenting && active === null) return;
     const onMessage = (event: MessageEvent) => {
-      const own = frame.current?.contentWindow;
-      if (own === null || own === undefined || event.source !== own) return;
+      const own = frame.current;
+      if (own?.contentWindow == null || event.source !== own.contentWindow) return;
+      const at = parsePlace(event.data);
+      if (at !== null) {
+        setPlace({ ...at, frame: { width: own.clientWidth, height: own.clientHeight } });
+        return;
+      }
+      if (!commenting) return;
       if (isPickerEnd(event.data)) {
-        setCommenting(false);
+        stepBack();
+        return;
+      }
+      const pressed = parseOpen(event.data);
+      if (pressed !== null) {
+        dispatch({ type: 'open', n: pressed === active ? null : pressed });
         return;
       }
       const pick = parsePick(event.data);
@@ -159,15 +214,23 @@ export function usePins(frame: RefObject<HTMLIFrameElement | null>, assetId: str
     return () => {
       window.removeEventListener('message', onMessage);
     };
-  }, [commenting, frame]);
+  }, [active, commenting, frame, stepBack]);
 
   const pins: readonly Pin[] = useMemo(
     () => picks.map((pick) => ({ ...pick, note: notes[pick.n] ?? '' })),
     [picks, notes],
   );
 
+  const open = useCallback((n: number | null) => {
+    dispatch({ type: 'open', n });
+  }, []);
+
   const setNote = useCallback((n: number, note: string) => {
     dispatch({ type: 'note', n, note });
+  }, []);
+
+  const setPage = useCallback((note: string) => {
+    dispatch({ type: 'page', note });
   }, []);
 
   const remove = useCallback((n: number) => {
@@ -180,5 +243,19 @@ export function usePins(frame: RefObject<HTMLIFrameElement | null>, assetId: str
     dispatch({ type: 'clear' });
   }, [assetId]);
 
-  return { pins, commenting, setCommenting, setNote, remove, clear };
+  return {
+    pins,
+    page,
+    active,
+    /** Null until the frame says where the open pin is. */
+    place: place?.n === active ? place : null,
+    commenting,
+    setCommenting,
+    stepBack,
+    open,
+    setNote,
+    setPage,
+    remove,
+    clear,
+  };
 }

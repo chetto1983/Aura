@@ -313,7 +313,7 @@ describe('AppShell — onArtifact handler (invalidate + one-time auto-open, D-11
   });
 });
 
-describe('AppShell — unsent pins across the lg breakpoint', () => {
+describe('AppShell — unsent changes across the lg breakpoint', () => {
   const pick = {
     source: 'aura-annotate',
     type: 'pick',
@@ -323,19 +323,25 @@ describe('AppShell — unsent pins across the lg breakpoint', () => {
     text: 'Ordini',
     rect: { x: 0, y: 0, width: 100, height: 20 },
   };
-  // Turns comment mode on if it is off (it ends on the breakpoint swap), then picks.
-  async function pinFromFrame(n: number) {
-    const comment = await screen.findByRole('button', { name: 'Comment' });
-    if (comment.getAttribute('aria-pressed') !== 'true') fireEvent.click(comment);
+  const post = (data: unknown) => {
     act(() => {
       window.dispatchEvent(
         new MessageEvent('message', {
-          data: pick,
+          data,
           source: screen.getByTitle<HTMLIFrameElement>('artifact frame').contentWindow,
         }),
       );
     });
-    return screen.findByRole<HTMLTextAreaElement>('textbox', { name: `Note for pin ${String(n)}` });
+  };
+  // Starts changing if it is off (it ends on the breakpoint swap), then points and writes.
+  async function changeFromFrame(n: number, note: string) {
+    const change = await screen.findByRole('button', { name: 'Change' });
+    if (change.getAttribute('aria-pressed') !== 'true') fireEvent.click(change);
+    post(pick);
+    post({ source: 'aura-annotate', type: 'at', n, rect: pick.rect });
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Change to Title “Ordini”' }), {
+      target: { value: note },
+    });
   }
   const openArtifact = () => {
     act(() => {
@@ -345,39 +351,36 @@ describe('AppShell — unsent pins across the lg breakpoint', () => {
       );
     });
   };
-  const notesIn = (surface: HTMLElement) =>
+  const rowsIn = (surface: HTMLElement) =>
     within(surface)
-      .getAllByRole<HTMLTextAreaElement>('textbox', { name: /^Note for pin / })
-      .map((note) => [note.getAttribute('aria-label'), note.value]);
-  const NOTES = [
-    ['Note for pin 1', 'più piccolo'],
-    ['Note for pin 2', 'in verde'],
-  ];
+      .getAllByRole('listitem')
+      .map((row) => row.textContent);
 
-  it('keeps the pins, their notes and numbering through a flip both ways', async () => {
+  it('keeps the changes and their numbers through a flip both ways', async () => {
     const media = switchableMatchMedia(true, DESKTOP_QUERY);
     window.matchMedia = media.matchMedia;
     renderShell();
     await screen.findByTestId('chat-lane');
     openArtifact();
-    fireEvent.change(await pinFromFrame(1), { target: { value: 'più piccolo' } });
-    fireEvent.change(await pinFromFrame(2), { target: { value: 'in verde' } });
+    await changeFromFrame(1, 'più piccolo');
+    await changeFromFrame(2, 'in verde');
 
     act(() => {
       media.set(false);
     });
-    // The drawer opens on its own: the pins are not left out of sight.
+    // The drawer opens on its own: the changes are not left out of sight.
     const drawer = await screen.findByRole('dialog', { name: 'kpi.html' });
-    expect(notesIn(drawer)).toEqual(NOTES);
-    expect(within(drawer).getAllByText('<h2> "Ordini"')).toHaveLength(2);
+    const rows = ['1Title “Ordini”più piccolo', '2Title “Ordini”in verde'];
+    expect(rowsIn(drawer)).toEqual(rows);
 
     act(() => {
       media.set(true);
     });
     const panel = await screen.findByRole('complementary', { name: 'kpi.html' });
-    expect(notesIn(panel)).toEqual(NOTES);
+    expect(rowsIn(panel)).toEqual(rows);
     // Numbering goes on where it was.
-    expect(await pinFromFrame(3)).toBeTruthy();
+    await changeFromFrame(3, 'più in alto');
+    expect(within(panel).getByRole('button', { name: 'Remove change 3' })).toBeTruthy();
   });
 
   it('another tenant leaves them with their version', async () => {
@@ -386,7 +389,7 @@ describe('AppShell — unsent pins across the lg breakpoint', () => {
     renderShell();
     await screen.findByTestId('chat-lane');
     openArtifact();
-    await pinFromFrame(1);
+    await changeFromFrame(1, 'più piccolo');
     act(() => {
       media.set(false);
     });
@@ -398,6 +401,6 @@ describe('AppShell — unsent pins across the lg breakpoint', () => {
     await screen.findByTestId('artifacts-panel');
     openArtifact();
     await screen.findByTestId('viewer-html-1');
-    expect(await screen.findByRole('textbox', { name: 'Note for pin 1' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /più piccolo/ })).toBeTruthy();
   });
 });

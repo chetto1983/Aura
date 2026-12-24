@@ -7,9 +7,9 @@ export interface SidePanelSlot {
   readonly openBrowser: (session: string) => void;
   readonly autoOpenBrowser: (session: string, onceKey: string) => void;
   readonly openArtifact: (artifact: RendererProps, from: 'chat' | 'list') => void;
-  /** Puts text in the composer ahead of what is typed there; on a phone it also closes the drawer
-   *  that covers the composer. */
-  readonly draftToComposer: (text: string) => void;
+  /** Sends text as a message of the chat; on a phone it also closes the drawer that covers it.
+   *  False when the chat takes none now: nothing was sent. */
+  readonly sendToChat: (text: string) => boolean;
   /** The artifact list says a preview is open over it, which may hold unsaved work. */
   readonly holdPreview?: (open: boolean) => void;
   /** What a sheet of the chat's was opened over: it changes with the conversation, with the panel

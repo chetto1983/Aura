@@ -1,8 +1,8 @@
 // The postMessage protocol between the side panel and the picker the render route injects into
 // an artifact under ?annotate=1 (internal/agui/artifact_picker.js). The frame's origin is
 // "null", so the panel trusts a message only for coming from its own frame's contentWindow
-// (usePins); what the frame sends is capped here, never filtered: the operator reads every
-// pin before it reaches the agent.
+// (usePins); what the frame sends is capped here, never filtered: the agent gets the page's own
+// words back as the page gave them, and no page can write one of the notes.
 
 const SOURCE = 'aura-annotate';
 
@@ -30,7 +30,7 @@ export interface Pin extends PinPick {
 
 type Fields = Readonly<Record<string, unknown>>;
 
-function fromPicker(data: unknown, type: 'pick' | 'end'): Fields | null {
+function fromPicker(data: unknown, type: 'pick' | 'end' | 'at' | 'open'): Fields | null {
   if (typeof data !== 'object' || data === null) return null;
   const fields = data as Fields;
   return fields.source === SOURCE && fields.type === type ? fields : null;
@@ -71,18 +71,41 @@ export function parsePick(data: unknown): PinPick | null {
   };
 }
 
-/** The picker's Escape: comment mode ended inside the frame. */
+/** Where a pin is in the frame, not in its page. */
+export interface PinPlace {
+  readonly n: number;
+  readonly rect: PinRect;
+}
+
+export function parsePlace(data: unknown): PinPlace | null {
+  const fields = fromPicker(data, 'at');
+  const rect = parseRect(fields?.rect);
+  return rect === null || !finite(fields?.n) ? null : { n: fields.n, rect };
+}
+
+/** The number of the marker the person pressed. */
+export function parseOpen(data: unknown): number | null {
+  const n = fromPicker(data, 'open')?.n;
+  return finite(n) ? n : null;
+}
+
+/** Escape pressed inside the frame. */
 export const isPickerEnd = (data: unknown): boolean => fromPicker(data, 'end') !== null;
 
 export const modeMessage = (on: boolean) => ({ source: SOURCE, type: 'mode', on });
 
-/** What the frame needs to draw the markers: never the notes. */
-export function pinsMessage(pins: readonly (PinPick & { readonly n: number })[]) {
+/** What the frame needs to draw the markers: never the notes. It answers with the place of the
+ *  pin whose box is open. */
+export function pinsMessage(
+  pins: readonly (PinPick & { readonly n: number })[],
+  active: number | null,
+) {
   return {
     source: SOURCE,
     type: 'pins',
     pins: pins.map(({ n, selector, rect }) =>
       selector === undefined ? { n, rect } : { n, selector, rect },
     ),
+    active,
   };
 }

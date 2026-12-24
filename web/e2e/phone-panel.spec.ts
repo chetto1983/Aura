@@ -306,7 +306,7 @@ test.describe('Aura’s panel on a phone', () => {
     // Its buttons are icons with names, and the file's name has the room.
     const name = one.getByText('kpi.html', { exact: true });
     expect((await boxOf(name)).width, 'of the name').toBeGreaterThan(100);
-    for (const label of ['Comment', 'Show code']) {
+    for (const label of ['Change', 'Show code']) {
       expect((await boxOf(one.getByRole('button', { name: label }))).height).toBeGreaterThanOrEqual(
         44,
       );

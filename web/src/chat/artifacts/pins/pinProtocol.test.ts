@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PIN_CAPS, isPickerEnd, parsePick } from './pinProtocol';
+import { PIN_CAPS, isPickerEnd, parseOpen, parsePick, parsePlace } from './pinProtocol';
 
 const rect = { x: 10, y: 20, width: 100, height: 30 };
 const pick = (fields: Record<string, unknown>) => ({
@@ -69,5 +69,27 @@ describe('isPickerEnd', () => {
     expect(isPickerEnd({ source: 'other', type: 'end' })).toBe(false);
     expect(isPickerEnd(pick({}))).toBe(false);
     expect(isPickerEnd(null)).toBe(false);
+  });
+});
+
+describe('parsePlace and parseOpen', () => {
+  const rect = { x: 1, y: -2, width: 3, height: 4 };
+  it('read what the picker says of the open pin', () => {
+    expect(parsePlace({ source: 'aura-annotate', type: 'at', n: 2, rect })).toEqual({ n: 2, rect });
+    expect(parseOpen({ source: 'aura-annotate', type: 'open', n: 2 })).toBe(2);
+  });
+
+  it.each([
+    null,
+    'at',
+    { type: 'at', n: 2, rect },
+    { source: 'aura-annotate', type: 'at', n: '2', rect },
+    { source: 'aura-annotate', type: 'at', n: 2 },
+    { source: 'aura-annotate', type: 'at', n: 2, rect: { ...rect, y: Infinity } },
+    { source: 'aura-annotate', type: 'open', n: Number.NaN },
+    { source: 'aura-annotate', type: 'open' },
+  ])('drop %j', (data) => {
+    expect(parsePlace(data)).toBeNull();
+    expect(parseOpen(data)).toBeNull();
   });
 });

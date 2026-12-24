@@ -3,7 +3,7 @@ import type { ReactNode, RefObject } from 'react';
 // The real viewer frames a sealed /render document. Side panel tests mock it with this: its ✕
 // is a button named after the asset (test id `viewer-<assetId>`) and labelled `closeLabel`, and it
 // renders the header extras, a blank frame that says whether it asked for the picker
-// (`data-annotate`) and the footer it is given. A test posts from the frame's window as the
+// (`data-annotate`), and what it is given over and under it. A test posts from the frame's window as the
 // picker would.
 // Use: vi.mock('../chat/artifacts/HtmlArtifactViewer', () => import('../test/htmlArtifactViewerStub')).
 export default function HtmlArtifactViewerStub({
@@ -14,6 +14,7 @@ export default function HtmlArtifactViewerStub({
   headerExtra,
   annotate,
   frameRef,
+  overlay,
   footer,
 }: {
   readonly assetId: string;
@@ -23,6 +24,7 @@ export default function HtmlArtifactViewerStub({
   readonly headerExtra?: ReactNode;
   readonly annotate?: boolean;
   readonly frameRef?: RefObject<HTMLIFrameElement | null>;
+  readonly overlay?: ReactNode;
   readonly footer?: ReactNode;
 }) {
   return (
@@ -38,6 +40,7 @@ export default function HtmlArtifactViewerStub({
       {versions}
       {headerExtra}
       <iframe title="artifact frame" data-annotate={String(annotate)} ref={frameRef} />
+      {overlay}
       {footer}
     </>
   );

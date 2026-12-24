@@ -15,6 +15,8 @@ import { useVoiceMode } from './voice/voiceModeContext';
 import { AttachmentCard } from './attachments/AttachmentCard';
 import type { Asset } from './attachments/types';
 import { trustedImageDisplays } from './artifacts/trustedImageCandidates';
+import { PageChangesMessage } from './artifacts/pins/PageChangesMessage';
+import { readPageChanges } from './artifacts/pins/readPageChanges';
 import { TrustedImageGallery } from './artifacts/renderers/TrustedImageGallery';
 import { BranchPicker } from './BranchPicker';
 import { BrowserTurnCard } from './browser/BrowserTurnCard';
@@ -55,10 +57,19 @@ function messageAttachments(message: ThreadMessageLike): readonly Asset[] {
   return metadata?.attachments ?? [];
 }
 
+/** The changes asked in a page, when that is what the message is. */
+function pageChanges(message: ThreadMessageLike) {
+  const { content } = message;
+  const only =
+    typeof content === 'string' ? undefined : content.length === 1 ? content[0] : undefined;
+  return only?.type === 'text' ? readPageChanges(only.text) : null;
+}
+
 export function UserMessage({ onAssetRetry, onAssetPromote }: UserMessageProps) {
   const { t } = useTranslation();
   const message = useAuiState((s) => s.message) as ThreadMessageLike;
   const attachments = messageAttachments(message);
+  const changes = pageChanges(message);
   return (
     <MessagePrimitive.Root className="ml-auto flex min-w-0 max-w-[80%] flex-col items-end gap-1">
       {/* Edit mode: a message-scoped composer whose Send fires onEdit (fork + re-run). */}
@@ -85,15 +96,19 @@ export function UserMessage({ onAssetRetry, onAssetPromote }: UserMessageProps) 
       {/* Normal view: the rendered user turn + the action bar. */}
       <AuiIf condition={({ composer }) => !composer.isEditing}>
         <div className="min-w-0 max-w-full rounded-3xl bg-surface-2 px-5 py-3">
-          <MessagePrimitive.Parts
-            components={{
-              Text: () => (
-                <div className="whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-relaxed text-text">
-                  <MarkdownText />
-                </div>
-              ),
-            }}
-          />
+          {changes === null ? (
+            <MessagePrimitive.Parts
+              components={{
+                Text: () => (
+                  <div className="whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-relaxed text-text">
+                    <MarkdownText />
+                  </div>
+                ),
+              }}
+            />
+          ) : (
+            <PageChangesMessage {...changes} />
+          )}
         </div>
         {/* Edit a user turn → onEdit forks a branch + re-runs. Copy is the minimum verb. */}
         {attachments.length > 0 ? (
@@ -111,8 +126,9 @@ export function UserMessage({ onAssetRetry, onAssetPromote }: UserMessageProps) 
         <ActionBarPrimitive.Root data-message-actions className={MESSAGE_ACTION_ROW_CLASS}>
           {/* An edit forks at the message's seq. Without one it is refused, and assistant-ui's
               edit composer has already closed and dropped the text by then (spec 2026-10-27,
-              D15), so it is not offered. */}
-          {backendSeqOf(message) !== undefined ? (
+              D15), so it is not offered. The changes to a page are text for the agent, with a
+              selector for each part: not offered either. */}
+          {backendSeqOf(message) !== undefined && changes === null ? (
             <ActionBarPrimitive.Edit
               aria-label={t('chat.action.edit')}
               data-required-touch-target

@@ -1,13 +1,16 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MapPin } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import type { Asset } from '../attachments/types';
 import { focusIsLost } from '../../a11y/focusTrap';
+import { usePhoneShell } from '../../shell/breakpoints';
 import { useSidePanelSlot } from '../../shell/sidePanelContext';
 import { ArtifactVersionStepper } from './ArtifactVersionStepper';
 import { groupArtifactVersions, versionOf } from './artifactVersions';
-import { PinList } from './pins/PinList';
+import { ChangeBar } from './pins/ChangeBar';
+import { ChangeCard } from './pins/ChangeCard';
 import { packPins } from './pins/packPins';
+import { placeCard } from './pins/placeCard';
 import { usePins } from './pins/usePins';
 import { PreviewLoading, type RendererProps } from './renderers/PreviewStatus';
 import { useThreadArtifacts } from './useThreadArtifacts';
@@ -60,34 +63,46 @@ function useStepFocus(assetId: string): RefObject<HTMLDivElement | null> {
   return root;
 }
 
-// Escape in comment mode ends it and leaves the panel open. Both hosts close on Escape from a
-// native listener (the desktop aside, the drawer's document) that skips a handled key; React's
-// delegated onKeyDown runs after the aside's, so this one is native, on the root inside both.
-function useEscapeEndsCommenting(
+// Escape closes the open box, then ends the changes, and leaves the panel open. Both hosts close on
+// Escape from a native listener (the desktop aside, the drawer's document) that skips a handled
+// key; React's delegated onKeyDown runs after the aside's, so this one is native, on the root
+// inside both.
+function useEscapeStepsBack(
   root: RefObject<HTMLDivElement | null>,
-  commenting: boolean,
-  setCommenting: (on: boolean) => void,
+  changing: boolean,
+  stepBack: () => void,
 ) {
   useEffect(() => {
     const element = root.current;
-    if (!commenting || element === null) return;
+    if (!changing || element === null) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       event.preventDefault();
       event.stopPropagation();
-      setCommenting(false);
+      stepBack();
     };
     element.addEventListener('keydown', onKeyDown);
     return () => {
       element.removeEventListener('keydown', onKeyDown);
     };
-  }, [commenting, root, setCommenting]);
+  }, [changing, root, stepBack]);
+}
+
+// The open box holds the focus and takes it along as it closes: it goes to the root, where the next
+// Escape is heard.
+function useFocusAfterBox(root: RefObject<HTMLDivElement | null>, active: number | null) {
+  const open = useRef(active !== null);
+  useEffect(() => {
+    const closed = open.current && active === null;
+    open.current = active !== null;
+    if (closed && focusIsLost()) root.current?.focus({ preventScroll: true });
+  }, [active, root]);
 }
 
 /** The version on show since the panel last moved, if it was the newest while shown. */
 interface Showing {
   readonly assetId: string;
-  /** A newer version landed while this one held unsent pins. */
+  /** A newer version landed while this one held unsent changes. */
   readonly heldBack: boolean;
 }
 
@@ -110,8 +125,8 @@ function versionStepOf(target: EventTarget | null): string | null {
 
 /** One HTML artifact in the side panel; the viewer's own header carries the close control and,
  *  for an artifact with several versions, the stepper between them. The newest version also
- *  takes pins: it loads with the picker, which stays inert until "Commenta". A version held back
- *  by its pins keeps the picker until it is left, so its frame never reloads under them. */
+ *  takes changes: it loads with the picker, which stays inert until "Modifica". A version held back
+ *  by its changes keeps the picker until it is left, so its frame never reloads under them. */
 export function ArtifactPanelView({
   artifact,
   from,
@@ -142,12 +157,13 @@ export function ArtifactPanelView({
   const isNewest = newest?.assetIds.includes(artifact.assetId) === true;
 
   const frame = useRef<HTMLIFrameElement>(null);
-  const { pins, commenting, setCommenting, setNote, remove, clear } = usePins(
-    frame,
-    artifact.assetId,
-  );
-  useEscapeEndsCommenting(root, commenting, setCommenting);
-  const unsent = pins.length > 0;
+  const changes = usePins(frame, artifact.assetId);
+  const { pins, page, active, commenting, setCommenting } = changes;
+  const phone = usePhoneShell();
+  useEscapeStepsBack(root, commenting || active !== null, changes.stepBack);
+  useFocusAfterBox(root, active);
+  // The open box counts before it has a word: a new version must not take it away.
+  const unsent = pins.length > 0 || page.trim() !== '';
   const goTo = (target: Asset) => {
     slot?.openArtifact(
       { assetId: target.id, fileName: target.file_name, mimeType: target.mime_type },
@@ -168,26 +184,34 @@ export function ArtifactPanelView({
   const heldBack = nextShowing?.heldBack === true;
   if (commenting && !isNewest) setCommenting(false);
 
-  // The pins become composer text the operator reads and sends; the list and comment mode end
-  // with it, so a pick the frame posts afterwards is dropped until "Commenta" is pressed again.
-  // Outside the shell there is no composer to send to.
-  const sendPins =
+  // Everything written goes as one message of the chat; the boxes and the mode end with it, so a pick
+  // the frame posts afterwards is dropped until "Modifica" is pressed again. Outside the shell there
+  // is no chat to send to.
+  const written = pins.filter((pin) => pin.note.trim() !== '');
+  const [refused, setRefused] = useState(false);
+  const onSend =
     slot === null
       ? undefined
-      : () => {
-          const boxPath = newest?.asset.metadata?.box_path;
-          const text = packPins({
-            fileName: artifact.fileName,
-            version:
-              found !== null && versions !== undefined && versions.length > 1
-                ? { index: found.index + 1, count: versions.length }
-                : null,
-            boxPath: typeof boxPath === 'string' && boxPath !== '' ? boxPath : null,
-            pins,
-          });
-          clear();
-          setCommenting(false);
-          slot.draftToComposer(text);
+      : {
+          count: written.length + (page.trim() === '' ? 0 : 1),
+          send: () => {
+            const boxPath = newest?.asset.metadata?.box_path;
+            const text = packPins({
+              fileName: artifact.fileName,
+              version:
+                found !== null && versions !== undefined && versions.length > 1
+                  ? { index: found.index + 1, count: versions.length }
+                  : null,
+              boxPath: typeof boxPath === 'string' && boxPath !== '' ? boxPath : null,
+              pins: written,
+              page,
+            });
+            const sent = slot.sendToChat(text);
+            setRefused(!sent);
+            if (!sent) return;
+            changes.clear();
+            setCommenting(false);
+          },
         };
 
   // A new newest version pulls the panel along only from the previous newest: stepping back to an
@@ -237,22 +261,26 @@ export function ArtifactPanelView({
       </Button>
     ) : undefined;
 
-  const comment = isNewest ? (
+  const change = isNewest ? (
     <Button
       variant="ghost"
       size="sm"
       aria-pressed={commenting}
-      aria-label={t('artifacts.pins.comment')}
-      title={t('artifacts.pins.comment')}
+      aria-label={t('artifacts.pins.change')}
+      title={t('artifacts.pins.change')}
       onClick={() => {
+        changes.open(null);
         setCommenting(!commenting);
       }}
       className={commenting ? 'bg-surface-2 text-accent-text' : ''}
     >
-      <MapPin />
-      <span className="max-md:hidden">{t('artifacts.pins.comment')}</span>
+      <Pencil />
+      <span className="max-md:hidden">{t('artifacts.pins.change')}</span>
     </Button>
   ) : undefined;
+
+  const openPin = pins.find((pin) => pin.n === active);
+  const card = { onNote: changes.setNote, onRemove: changes.remove, onSend };
 
   return (
     <div ref={root} tabIndex={-1} className="h-full min-h-0 outline-none">
@@ -270,15 +298,29 @@ export function ArtifactPanelView({
               </>
             )
           }
-          headerExtra={comment}
+          headerExtra={change}
           closeLabel={t(
             from === 'list' ? 'artifacts.workspace.backToList' : 'artifacts.workspace.closePanel',
           )}
           annotate={isNewest || heldBack}
           frameRef={frame}
+          overlay={
+            !phone && openPin !== undefined && changes.place !== null ? (
+              <ChangeCard pin={openPin} style={placeCard(changes.place)} {...card} />
+            ) : undefined
+          }
           footer={
-            unsent ? (
-              <PinList pins={pins} onNote={setNote} onRemove={remove} onSend={sendPins} />
+            commenting || unsent ? (
+              <ChangeBar
+                pins={pins}
+                active={openPin}
+                docked={phone}
+                page={page}
+                onPage={changes.setPage}
+                onOpen={changes.open}
+                refused={refused}
+                {...card}
+              />
             ) : undefined
           }
         />

@@ -69,7 +69,7 @@ describe('the drawer artifact panel keeps focus through a step', () => {
     await screen.findByTestId('viewer-html-2');
     expect(document.activeElement).toBe(viewRoot());
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Tab', shiftKey: true });
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Comment' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change' }));
     (viewRoot() as HTMLElement).focus();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Tab' });
     expect(document.activeElement).toBe(screen.getByTestId('viewer-html-2'));

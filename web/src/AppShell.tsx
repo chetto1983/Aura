@@ -106,14 +106,9 @@ export function AppShell() {
     requestComposerDraft,
     consumeComposerDraft,
   } = useComposerDraft(closeNav);
-  // The side panel's drawer can stay open over another page.
-  const packPinsIntoComposer = useCallback(
-    (text: string) => {
-      setSurface('chat');
-      requestComposerDraft(text, true);
-    },
-    [requestComposerDraft, setSurface],
-  );
+  const showChat = useCallback(() => {
+    setSurface('chat');
+  }, [setSurface]);
   const { logoutPending, logout } = useLogoutSession();
   // The onboarding+provisioning wizard is a full-screen overlay (D-04), opened by an explicit
   // trigger and covering the shell while active — NOT a surface/mode.
@@ -131,7 +126,7 @@ export function AppShell() {
   // useSidePanel owns the slot after the chat: its one tenant (the Activity panel as the desktop
   // base, the list, a worker, the browser or an artifact), desktop/mobile, the persisted choice,
   // and the dynamic panel IDs.
-  const side = useSidePanel(surfaces, CHAT_SHELL_PANEL_IDS, activeThreadId, packPinsIntoComposer);
+  const side = useSidePanel(surfaces, CHAT_SHELL_PANEL_IDS, activeThreadId, showChat);
   const { autoOpen, close: closeSidePanel, open: openSide, isDesktop: sideIsDesktop } = side;
   const { closeIfEmpty } = side;
   // CSS hides the navigation drawer from `lg` up, but left open it would still take Back.

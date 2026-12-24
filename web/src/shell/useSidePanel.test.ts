@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { registerChatSender } from '../chat/composer/chatSender';
 import { mediaQueryList } from '../test/mediaQuery';
 import { SIDE_PANEL_IDS, useSidePanel } from './useSidePanel';
 import { useSurfaceRestore } from './useSurfaceRestore';
@@ -19,6 +20,7 @@ let desktop = true;
 beforeEach(() => {
   localStorage.clear();
   desktop = true;
+  registerChatSender(send);
   window.matchMedia = (query: string) => mediaQueryList(query, desktop);
 });
 
@@ -31,29 +33,30 @@ function readStored(): unknown {
   return raw === null ? null : JSON.parse(raw);
 }
 
-const onDraft = vi.fn();
+const showChat = vi.fn();
+const send = vi.fn<(text: string) => boolean>(() => true);
 
 function useSlot(conversationId = 'thread-1') {
   const surfaces = useSurfaceRestore();
-  return { surfaces, side: useSidePanel(surfaces, BASE_PANEL_IDS, conversationId, onDraft) };
+  return { surfaces, side: useSidePanel(surfaces, BASE_PANEL_IDS, conversationId, showChat) };
 }
 
 describe('useSidePanel', () => {
-  it('drafts to the composer and keeps the panel on a desktop', () => {
-    onDraft.mockClear();
+  it('sends to the chat and keeps the panel on a desktop', () => {
+    send.mockClear();
     const { result } = renderHook(() => useSlot());
     act(() => {
       result.current.side.open(ARTIFACT);
     });
     act(() => {
-      result.current.side.slot.draftToComposer('pins');
+      result.current.side.slot.sendToChat('pins');
     });
-    expect(onDraft).toHaveBeenCalledExactlyOnceWith('pins');
+    expect(send).toHaveBeenCalledExactlyOnceWith('pins');
     expect(result.current.side.tenant?.kind).toBe('artifact');
   });
 
-  it('drafts to the composer and closes the drawer on a phone', async () => {
-    onDraft.mockClear();
+  it('sends to the chat and closes the drawer on a phone', async () => {
+    send.mockClear();
     desktop = false;
     const { result } = renderHook(() => useSlot());
     act(() => {
@@ -63,15 +66,35 @@ describe('useSidePanel', () => {
       expect(result.current.side.active).toBe(true);
     });
     act(() => {
-      result.current.side.slot.draftToComposer('pins');
+      result.current.side.slot.sendToChat('pins');
     });
-    expect(onDraft).toHaveBeenCalledExactlyOnceWith('pins');
+    expect(send).toHaveBeenCalledExactlyOnceWith('pins');
     await waitFor(() => {
       expect(result.current.side.active).toBe(false);
     });
   });
 
-  it('drafts on a phone without bringing back the nav drawer the panel replaced', () => {
+  it.each([true, false])(
+    'stays, and shows the chat, when it takes nothing (desktop %s)',
+    (wide) => {
+      desktop = wide;
+      send.mockReturnValueOnce(false);
+      showChat.mockClear();
+      const { result } = renderHook(() => useSlot());
+      act(() => {
+        result.current.side.open(ARTIFACT);
+      });
+      let sent = true;
+      act(() => {
+        sent = result.current.side.slot.sendToChat('pins');
+      });
+      expect(sent).toBe(false);
+      expect(showChat).toHaveBeenCalledOnce();
+      expect(result.current.side.tenant?.kind).toBe('artifact');
+    },
+  );
+
+  it('sends on a phone without bringing back the nav drawer the panel replaced', () => {
     desktop = false;
     const { result } = renderHook(() => useSlot());
     act(() => {
@@ -82,7 +105,7 @@ describe('useSidePanel', () => {
     });
     expect(result.current.surfaces.navWasOpenBeforeOverlay).toBe(true);
     act(() => {
-      result.current.side.slot.draftToComposer('pins');
+      result.current.side.slot.sendToChat('pins');
     });
     expect(result.current.surfaces.overlayOpen).toBe(false);
     expect(result.current.surfaces.navOpen).toBe(false);
