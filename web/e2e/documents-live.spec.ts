@@ -213,8 +213,10 @@ test.describe('the Documenti view, live', () => {
           // see, so a short wait follows.
           const craft = page.locator(`iframe[title="${reviewedName}"]`);
           if (device.isMobile) {
+            await page.getByRole('tab', { name: 'Anteprima' }).click();
             await expect(page.getByRole('link', { name: 'Scarica il file' })).toBeVisible();
             await expect(craft).toHaveCount(0);
+            await page.getByRole('tab', { name: 'Dettagli' }).click();
           } else {
             await expect(craft.contentFrame().locator('#gridcraft_loading')).toBeHidden({
               timeout: 60_000,
