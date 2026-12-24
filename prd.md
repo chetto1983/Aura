@@ -1247,7 +1247,7 @@ No call stalled, so the 90 s window is pinned by unit tests only.
 
 **The connection to the model is kept open and pinged (operator, 2026-12-24).** Until now every
 model call opened a new TCP and TLS connection over HTTP/1.1: the transport set `DisableKeepAlives`,
-and its own dialer turned HTTP/2 off. On the lab VM, between 10:20 and 10:52 UTC, six calls stalled.
+and its own dialer turned HTTP/2 off. On the lab VM, between 10:20 and 10:52 UTC, five calls stalled.
 They got either no headers for 120 s, which failed the turn, or about 2 KB and then 60 s of silence,
 which was retried. The packet record holds three stalled connections, one of Aura's and two of a
 Python probe. All three had their SYN-ACK about 1.05 s after the first SYN, and none of about 124
@@ -1272,8 +1272,9 @@ Measured on the lab VM the same day, 12:12 to 12:25 UTC, with this transport: 35
 Claude, none failed, on two connections, one per burst of activity. HTTP/2 was negotiated, and the
 pings sent every 15 s of silence were answered.
 
-This does not establish that the stalls are gone: before, about 6 calls of 70 stalled, so 35 clean
-ones are weak evidence. Nor does it establish why some connections open late, which also happens
+This does not establish that the stalls are gone: before, about 5 calls of 70 stalled, so 35 clean
+ones are weak evidence (54 by 12:40:
+`docs/superpowers/verification/2026-12-24-model-connection.md`). Nor does it establish why some connections open late, which also happens
 without Aura; that OpenRouter and ChatGPT negotiate HTTP/2 and answer pings, since only Claude was
 seen doing it; or that a prompt of several megabytes on a slow uplink leaves room for the ping's
 answer. A plain `http://` route (llama.cpp) has no HTTP/2 and so no ping.
