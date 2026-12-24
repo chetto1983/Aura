@@ -58,7 +58,6 @@ export function ModelsPage() {
   const route = useModelRoute(settings);
   const { loaded, setValue } = settings;
   const media = useMediaPickers(loaded, setValue, {
-    generation: true,
     speech: true,
     plain: true,
   });
@@ -84,7 +83,11 @@ export function ModelsPage() {
     <>
       {loaded !== undefined && waits(loaded) ? (
         <SettingsNotice sentence={t('settings.modelsPage.waiting')}>
-          {loaded.restartSupported ? <RestartAuraControl /> : null}
+          {loaded.restartSupported ? (
+            <RestartAuraControl />
+          ) : (
+            <p className="basis-full text-[0.9rem]">{t('settings.restart.byHand')}</p>
+          )}
         </SettingsNotice>
       ) : null}
       <SettingsForm

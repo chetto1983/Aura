@@ -267,6 +267,8 @@ export const EMBEDDING_SETTINGS: readonly SettingDef[] = [
   },
 ];
 
+export const DECIDE_OFF = 'off';
+
 // Empty is the local sidecar, 'off' is off, anything else is an OpenRouter model id. The sidecar's
 // address is the installer's: no row names it.
 export const DECIDE_MODEL_SETTING: SettingDef = {
@@ -275,9 +277,7 @@ export const DECIDE_MODEL_SETTING: SettingDef = {
   labelKey: 'decideRoute.model',
 };
 
-export const BACKEND_SETTINGS: readonly SettingDef[] = [
-  ...EMBEDDING_SETTINGS,
-  DECIDE_MODEL_SETTING,
+export const SPEECH_SETTINGS: readonly SettingDef[] = [
   {
     key: 'AURA_STT_CLOUD_MODEL',
     kind: 'string',
@@ -302,15 +302,10 @@ export const ALL_SETTINGS: readonly SettingDef[] = [
   ...PRIMARY_SETTINGS,
   ...ROUTING_SETTINGS,
   ...TOKEN_SETTINGS,
-  ...BACKEND_SETTINGS,
+  ...EMBEDDING_SETTINGS,
+  DECIDE_MODEL_SETTING,
+  ...SPEECH_SETTINGS,
 ];
-
-/** The rows of the backends pane that the settings keep on Models. */
-export const SPEECH_KEYS: ReadonlySet<SettingsKey> = new Set([
-  'AURA_STT_CLOUD_MODEL',
-  'AURA_TTS_MODEL',
-  'AURA_TTS_CLOUD_VOICE',
-]);
 
 /** The rows of the first run's model form that the settings keep on Spending and limits. */
 export const SPENDING_ONLY_KEYS: ReadonlySet<SettingsKey> = new Set([
@@ -327,7 +322,7 @@ export const SPENDING_SCOPE: readonly SettingDef[] = [
 export const MODELS_SCOPE: readonly SettingDef[] = [
   ...PRIMARY_SETTINGS.filter((def) => !SPENDING_ONLY_KEYS.has(def.key)),
   ...ROUTING_SETTINGS,
-  ...BACKEND_SETTINGS.filter((def) => SPEECH_KEYS.has(def.key)),
+  ...SPEECH_SETTINGS,
 ];
 export const SERVICES_SCOPE: readonly SettingDef[] = [...EMBEDDING_SETTINGS, DECIDE_MODEL_SETTING];
 /** The first run's model form, whole. */
@@ -455,37 +450,3 @@ export function resolveProvider(storedProvider: string, baseURL: string): Provid
   if (isOllamaBaseURL(baseURL)) return 'ollama';
   return isLocalBaseURL(baseURL) ? 'local' : 'cloud';
 }
-
-// A group is one settings pane: the fields it renders plus any key it must dirty-track
-// without rendering. Route buttons edit AURA_LLM_PROVIDER, so a routing pane that did
-// not track it would save a base URL and leave the
-// previous provider's adapter serving the new endpoint.
-export type ModelSettingsGroup = 'routing' | 'backends';
-
-export interface ModelSettingsGroupDef {
-  readonly id: ModelSettingsGroup;
-  readonly labelId: string;
-  readonly headingKey: string;
-  readonly bodyKey: string;
-  readonly fields: readonly SettingDef[];
-  readonly tracked: readonly SettingDef[];
-}
-
-export const MODEL_SETTINGS_GROUPS: readonly ModelSettingsGroupDef[] = [
-  {
-    id: 'routing',
-    labelId: 'runtime-model-routing',
-    headingKey: 'settings.modelRouting.heading',
-    bodyKey: 'settings.modelRouting.body',
-    fields: PRIMARY_SETTINGS,
-    tracked: ROUTING_SETTINGS,
-  },
-  {
-    id: 'backends',
-    labelId: 'runtime-backends',
-    headingKey: 'settings.backends.heading',
-    bodyKey: 'settings.backends.body',
-    fields: BACKEND_SETTINGS,
-    tracked: [],
-  },
-];

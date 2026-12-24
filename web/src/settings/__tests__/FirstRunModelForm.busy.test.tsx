@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
-import { ModelSettingsPanel } from '../ModelSettingsPanel';
+import { FirstRunModelForm } from '../FirstRunModelForm';
 
 // The first run's form while a save or a reset is on its way.
 
@@ -29,12 +29,12 @@ function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <ModelSettingsPanel groups={['routing']} />
+      <FirstRunModelForm />
     </QueryClientProvider>,
   );
 }
 
-describe('ModelSettingsPanel while something is on its way', () => {
+describe('FirstRunModelForm while something is on its way', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });

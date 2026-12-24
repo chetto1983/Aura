@@ -1,0 +1,47 @@
+// The Services page: what runs for Aura, and where.
+
+export const servicesPageEn = {
+  servicesPage: {
+    listening: 'Listening',
+    voice: 'Voice',
+    memory: 'Memory and search',
+    mail: 'Reading mail',
+    state: {
+      running: 'Running',
+      starting: 'Starting',
+      stopped: 'Stopped',
+      notNeeded: 'Not needed: online is used',
+      check: 'Needs a look',
+      checking: 'Checking…',
+    },
+    readError: "Couldn't read whether it is running.",
+    notAnswering: 'It is on but does not answer.',
+    missing: 'It is not installed on this computer.',
+    startFailed: "It didn't start: restart Aura to try again.",
+    route: { here: "On Aura's computer", online: 'Online', off: 'Off' },
+    savedRoutePending: 'Saved. The new search route is still to be applied.',
+  },
+} as const;
+
+export const servicesPageIt = {
+  servicesPage: {
+    listening: 'Ascolto',
+    voice: 'Voce',
+    memory: 'Memoria e ricerca',
+    mail: 'Lettura delle mail',
+    state: {
+      running: 'In funzione',
+      starting: 'Si sta avviando',
+      stopped: 'Fermo',
+      notNeeded: 'Non serve: si usa in rete',
+      check: 'Da controllare',
+      checking: 'Controllo…',
+    },
+    readError: 'Non sono riuscita a leggere se è in funzione.',
+    notAnswering: 'È acceso ma non risponde.',
+    missing: 'Non è installato su questo computer.',
+    startFailed: 'Non è partito: riavvia Aura per riprovare.',
+    route: { here: 'Sul computer di Aura', online: 'In rete', off: 'Spenta' },
+    savedRoutePending: 'Salvato. Il nuovo percorso di ricerca è ancora da applicare.',
+  },
+} as const;

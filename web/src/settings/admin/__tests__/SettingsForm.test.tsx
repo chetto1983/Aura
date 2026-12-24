@@ -36,6 +36,7 @@ function state(extra: Partial<ModelSettingsState> = {}): ModelSettingsState {
     save: vi.fn(() => Promise.resolve()),
     finish: vi.fn(),
     resetSetting: vi.fn(),
+    routeApplied: vi.fn(),
     ...extra,
   };
 }

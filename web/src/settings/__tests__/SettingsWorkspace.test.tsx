@@ -20,14 +20,8 @@ vi.mock('../StandingApprovalsPanel', () => ({
 vi.mock('../admin/ModelsPage', () => ({
   ModelsPage: () => <div>Models panel</div>,
 }));
-vi.mock('../ModelSettingsPanel', () => ({
-  ModelSettingsPanel: ({
-    groups,
-    omit,
-  }: {
-    groups: readonly string[];
-    omit?: ReadonlySet<string>;
-  }) => <div>{`Settings of ${groups.join()} without ${[...(omit ?? [])].join()}`}</div>,
+vi.mock('../admin/ServicesPage', () => ({
+  ServicesPage: () => <div>Services panel</div>,
 }));
 vi.mock('../TelegramSettingsPanel', () => ({
   TelegramSettingsPanel: () => <div>Telegram panel</div>,
@@ -248,16 +242,11 @@ describe('SettingsWorkspace', () => {
     ['People', ['Roster panel']],
     ['Telegram', ['Telegram panel', 'Telegram accounts panel']],
     ['Remote access', ['Remote access panel']],
-    [
-      'Services',
-      ['Settings of backends without AURA_STT_CLOUD_MODEL,AURA_TTS_MODEL,AURA_TTS_CLOUD_VOICE'],
-    ],
+    ['Services', ['Services panel']],
   ])('holds in %s the panels %j, and no other', async (name, panels) => {
     draw(ADMIN);
     await press(name);
-    expect(screen.getAllByText(/panel$|^Settings of/).map((panel) => panel.textContent)).toEqual(
-      panels,
-    );
+    expect(screen.getAllByText(/panel$/).map((panel) => panel.textContent)).toEqual(panels);
   });
 
   it('opens the wizard for a new person from People', async () => {
@@ -315,7 +304,7 @@ describe('SettingsWorkspace', () => {
     async (id) => {
       const { asked } = draw(MEMBER, { entry: at(id) });
       expect(title()).toHaveTextContent('Notifications');
-      expect(screen.queryByText(/^Models panel$|^Spend panel$|^Settings of/)).toBeNull();
+      expect(screen.queryByText(/^Models panel$|^Spend panel$|^Services panel$/)).toBeNull();
       await screen.findByRole('switch', { name: 'Do not disturb' });
       expect(
         asked.filter((path) => /\/api\/(settings($|\/llm|\/remote)|admin)/.test(path)),

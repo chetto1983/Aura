@@ -11,7 +11,14 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
-function FamilyTable({ family }: { readonly family: FamilyState }) {
+const COUNTS = [
+  ['in_space', 'inSpace', ''],
+  ['other_space', 'otherSpace', 'text-warning'],
+  ['no_vector', 'noVector', ''],
+  ['rejected', 'rejected', 'text-danger'],
+] as const;
+
+function FamilyRows({ family }: { readonly family: FamilyState }) {
   const { t, i18n } = useTranslation();
   const number = (value: number) => value.toLocaleString(i18n.language);
   const headingId = `embedding-family-${family.family}-${family.space}`;
@@ -25,54 +32,25 @@ function FamilyTable({ family }: { readonly family: FamilyState }) {
           {t(family.open ? 'embeddingRoute.space.dense' : 'embeddingRoute.space.lexical')}
         </Badge>
       </div>
-      <div className="overflow-x-auto">
-        <table aria-labelledby={headingId} className="w-full min-w-[28rem] text-left text-[13px]">
-          <thead className="text-text-faint">
-            <tr>
-              <th scope="col" className="py-1 pr-3 font-normal">
-                {t('embeddingRoute.space.columns.type')}
-              </th>
-              <th scope="col" className="py-1 pr-3 text-right font-normal">
-                {t('embeddingRoute.space.columns.inSpace')}
-              </th>
-              <th scope="col" className="py-1 pr-3 text-right font-normal">
-                {t('embeddingRoute.space.columns.otherSpace')}
-              </th>
-              <th scope="col" className="py-1 pr-3 text-right font-normal">
-                {t('embeddingRoute.space.columns.noVector')}
-              </th>
-              <th scope="col" className="py-1 text-right font-normal">
-                {t('embeddingRoute.space.columns.rejected')}
-              </th>
-            </tr>
-          </thead>
-          <tbody className="tabular-nums text-text">
-            {family.types.map((tally) => (
-              <tr key={tally.type} className="border-t border-border">
-                <th scope="row" className="py-1 pr-3 font-normal">
-                  {t(`embeddingRoute.space.types.${tally.type}`, { defaultValue: tally.type })}
-                </th>
-                <td className="py-1 pr-3 text-right">{number(tally.in_space)}</td>
-                <td
-                  className={
-                    tally.other_space > 0
-                      ? 'py-1 pr-3 text-right text-warning'
-                      : 'py-1 pr-3 text-right'
-                  }
-                >
-                  {number(tally.other_space)}
-                </td>
-                <td className="py-1 pr-3 text-right">{number(tally.no_vector)}</td>
-                <td
-                  className={tally.rejected > 0 ? 'py-1 text-right text-danger' : 'py-1 text-right'}
-                >
-                  {number(tally.rejected)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul aria-labelledby={headingId} className="flex flex-col text-[13px]">
+        {family.types.map((tally) => (
+          <li key={tally.type} className="flex flex-col border-t border-border py-1">
+            <span className="text-text">
+              {t(`embeddingRoute.space.types.${tally.type}`, { defaultValue: tally.type })}
+            </span>
+            <dl className="flex flex-wrap gap-x-3 tabular-nums">
+              {COUNTS.map(([count, column, tone]) => (
+                <div key={count} className="flex gap-1">
+                  <dt className="text-text-faint">{t(`embeddingRoute.space.columns.${column}`)}</dt>
+                  <dd className={tally[count] > 0 && tone !== '' ? tone : 'text-text'}>
+                    {number(tally[count])}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -81,11 +59,11 @@ function TenantReport({ report }: { readonly report: TenantSpaceReport }) {
   const { t } = useTranslation();
   return (
     <article className="flex flex-col gap-3 rounded-md border border-border bg-surface p-3">
-      <h4 className="font-mono text-[12px] text-text-faint">
+      <h4 className="font-mono text-[12px] wrap-anywhere text-text-faint">
         {t('embeddingRoute.space.tenant', { id: report.identity_id })}
       </h4>
       {report.families.map((family) => (
-        <FamilyTable key={family.family} family={family} />
+        <FamilyRows key={family.family} family={family} />
       ))}
       {report.stuck_documents.length > 0 ? (
         <div className="flex flex-col gap-1 text-[13px]">
@@ -176,7 +154,7 @@ export function EmbeddingSpacePanel() {
       <>
         <p className="text-[13px] text-text">
           <span className="text-text-faint">{t('embeddingRoute.space.current')}: </span>
-          <span className="font-mono text-[12px]">{query.data.space}</span> ·{' '}
+          <span className="font-mono text-[12px] wrap-anywhere">{query.data.space}</span> ·{' '}
           {query.data.space_label}
         </p>
         {query.data.floors_calibrated ? null : (
@@ -192,11 +170,8 @@ export function EmbeddingSpacePanel() {
   }
 
   return (
-    <section
-      aria-labelledby="embedding-space-heading"
-      className="flex max-w-3xl flex-col gap-3 rounded-[var(--radius-md)] border border-border bg-surface-2 p-5"
-    >
-      <h3 id="embedding-space-heading" className="text-[15px] font-semibold text-text">
+    <section aria-labelledby="embedding-space-heading" className="flex flex-col gap-3 px-4 py-3">
+      <h3 id="embedding-space-heading">
         <Button
           type="button"
           variant="ghost"
@@ -205,7 +180,7 @@ export function EmbeddingSpacePanel() {
           onClick={() => {
             setToggled(!open);
           }}
-          className="-mx-2 h-auto w-[calc(100%+1rem)] justify-between gap-2 px-2 py-1.5 text-[15px] font-semibold text-text"
+          className="-mx-2 h-auto min-h-[44px] w-[calc(100%+1rem)] flex-wrap justify-between gap-2 px-2 py-1.5 text-[0.95rem] font-medium whitespace-normal text-text"
         >
           <span className="flex items-center gap-2">
             {open ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}

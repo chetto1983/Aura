@@ -67,7 +67,8 @@ export function EmbeddingRoutePreviewCard({
       {preview.space === '' ? null : (
         <dl className="flex flex-col gap-2 text-[13px]">
           <Fact label={t('embeddingRoute.target')}>
-            <span className="font-mono text-[12px]">{preview.space}</span> · {preview.space_label}
+            <span className="font-mono text-[12px] wrap-anywhere">{preview.space}</span> ·{' '}
+            {preview.space_label}
           </Fact>
           <Fact label={t('embeddingRoute.width')}>
             {t('embeddingRoute.widthValue', {
@@ -110,7 +111,7 @@ export function EmbeddingRoutePreviewCard({
           {t('embeddingRoute.uncalibrated')}
         </p>
       )}
-      <label className="flex items-start gap-2 text-[13px] text-text">
+      <label className="flex min-h-[44px] items-center gap-2 text-[13px] text-text">
         <input
           type="checkbox"
           checked={confirmed}
@@ -118,13 +119,14 @@ export function EmbeddingRoutePreviewCard({
           onChange={(event) => {
             setConfirmed(event.target.checked);
           }}
-          className="mt-0.5 size-4 accent-accent"
+          className="size-4 shrink-0 accent-accent"
         />
         {t('embeddingRoute.confirm')}
       </label>
       <div>
         <Button
           type="button"
+          className="min-h-[44px]"
           disabled={refused || !confirmed || applying}
           aria-busy={applying}
           onClick={onApply}

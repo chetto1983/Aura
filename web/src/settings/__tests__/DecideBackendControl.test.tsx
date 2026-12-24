@@ -76,7 +76,7 @@ describe('DecideBackendControl', () => {
     expect(option('Local').hasAttribute('disabled')).toBe(true);
     expect(screen.getByText('Local model not installed on this appliance')).toBeTruthy();
     // With no sidecar an empty row is no route at all, and the control says so.
-    expect(option('Off').getAttribute('aria-checked')).toBe('true');
+    expect(option('Off')).toBeChecked();
   });
 
   // The flag is unknown while the catalogue loads or when OpenRouter cannot be reached; an
@@ -86,7 +86,7 @@ describe('DecideBackendControl', () => {
     ['is loading', { status: 'loading', error: undefined, localSidecar: undefined }],
   ] as const)('keeps the local route when the catalogue %s', (_when, catalogue) => {
     renderWith('', catalogue);
-    expect(option('Local').getAttribute('aria-checked')).toBe('true');
+    expect(option('Local')).toBeChecked();
     expect(option('Local').hasAttribute('disabled')).toBe(false);
     expect(screen.queryByText('Local model not installed on this appliance')).toBeNull();
   });
@@ -97,7 +97,7 @@ describe('DecideBackendControl', () => {
       error: 'unreachable',
       localSidecar: undefined,
     });
-    expect(option('Off').getAttribute('aria-checked')).toBe('true');
+    expect(option('Off')).toBeChecked();
     fireEvent.click(option('Local'));
     expect(writes).toEqual(['AURA_DECIDE_MODEL=']);
   });
@@ -105,7 +105,7 @@ describe('DecideBackendControl', () => {
   it('offers the local model when the installer put it there', () => {
     renderControl('', true);
     expect(option('Local').hasAttribute('disabled')).toBe(false);
-    expect(option('Local').getAttribute('aria-checked')).toBe('true');
+    expect(option('Local')).toBeChecked();
     expect(screen.queryByText('Local model not installed on this appliance')).toBeNull();
   });
 
@@ -119,7 +119,7 @@ describe('DecideBackendControl', () => {
 
   it('lists OpenRouter’s decision models and says what leaves the appliance', () => {
     renderControl('liquid/d1.1', true);
-    expect(option('OpenRouter').getAttribute('aria-checked')).toBe('true');
+    expect(option('OpenRouter')).toBeChecked();
     fireEvent.click(screen.getByLabelText('Decision model'));
     expect(screen.getByRole('option', { name: /liquid\/d1\.2/ })).toBeTruthy();
     expect(
@@ -142,7 +142,7 @@ describe('DecideBackendControl', () => {
     const writes = renderControl('liquid/d1.1', true);
     fireEvent.click(option('Off'));
     expect(writes).toEqual(['AURA_DECIDE_MODEL=off']);
-    expect(option('Off').getAttribute('aria-checked')).toBe('true');
+    expect(option('Off')).toBeChecked();
   });
 
   it('switching to the local model writes an empty model', () => {
@@ -162,7 +162,7 @@ describe('DecideBackendControl', () => {
       fireEvent.click(screen.getByLabelText('Decision model'));
       fireEvent.click(screen.getByRole('option', { name: new RegExp(clearLabel) }));
       expect(writes).toEqual([written]);
-      expect(option(checked).getAttribute('aria-checked')).toBe('true');
+      expect(option(checked)).toBeChecked();
     },
   );
 

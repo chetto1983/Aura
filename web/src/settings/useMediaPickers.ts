@@ -48,24 +48,30 @@ function voiceCatalog(
   };
 }
 
+/** How a model list writes its rows, on a settings page (`plain`) or on the first run. */
+export function useRowFormat(plain: boolean) {
+  const { t, i18n } = useTranslation();
+  const labels = mediaLabels(t, plain, i18n.language);
+  return (row: ModelRow, freeLabel: string) => modelRowMeta(row, freeLabel, labels);
+}
+
 /** The pickers of the image, video, listening, voice and timbre rows, over OpenRouter's lists
  * whatever the chat route is. Only the rows on screen ask for their lists. */
 export function useMediaPickers(
   loaded: LoadedState | undefined,
   setValue: (key: SettingsKey, value: string) => void,
-  shown: { readonly generation: boolean; readonly speech: boolean; readonly plain: boolean },
+  shown: { readonly speech: boolean; readonly plain: boolean },
 ) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { plain } = shown;
-  const imageCatalog = useMediaModelCatalog('image', loaded !== undefined && shown.generation);
-  const videoCatalog = useMediaModelCatalog('video', loaded !== undefined && shown.generation);
+  const formatRow = useRowFormat(plain);
+  const imageCatalog = useMediaModelCatalog('image', loaded !== undefined);
+  const videoCatalog = useMediaModelCatalog('video', loaded !== undefined);
   const transcriptionCatalog = useMediaModelCatalog(
     'transcription',
     loaded !== undefined && shown.speech,
   );
   const speechCatalog = useMediaModelCatalog('speech', loaded !== undefined && shown.speech);
-  const labels = mediaLabels(t, plain, i18n.language);
-  const formatRow = (row: ModelRow, freeLabel: string) => modelRowMeta(row, freeLabel, labels);
   // Empty is the local sidecar: the model is the whole local-versus-cloud switch.
   const local = plain
     ? { label: t('settings.modelsPage.onComputer') }

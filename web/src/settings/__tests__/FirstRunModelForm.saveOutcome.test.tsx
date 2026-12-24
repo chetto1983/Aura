@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
-import { ModelSettingsPanel } from '../ModelSettingsPanel';
+import { FirstRunModelForm } from '../FirstRunModelForm';
 
 // What a save tells whoever asked for it: every reconciler run its writes triggered, in write
 // order, so the first-run route step can show the keys minted and what OpenRouter refused. And the
@@ -54,7 +54,7 @@ function mount(panel: ReactElement) {
   return screen.findByRole('heading', { name: 'Model routing' });
 }
 
-describe('ModelSettingsPanel save outcome', () => {
+describe('FirstRunModelForm save outcome', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -62,7 +62,7 @@ describe('ModelSettingsPanel save outcome', () => {
   it('hands onComplete every reconciler run the save triggered, in write order', async () => {
     stubSettingsAPI();
     const onComplete = vi.fn();
-    await mount(<ModelSettingsPanel groups={['routing']} onComplete={onComplete} />);
+    await mount(<FirstRunModelForm onComplete={onComplete} />);
 
     fireEvent.change(screen.getByLabelText('Services key monthly cap (USD)'), {
       target: { value: '10' },
@@ -81,7 +81,7 @@ describe('ModelSettingsPanel save outcome', () => {
   it('hands an empty outcome when nothing changed', async () => {
     stubSettingsAPI();
     const onComplete = vi.fn();
-    await mount(<ModelSettingsPanel groups={['routing']} onComplete={onComplete} />);
+    await mount(<FirstRunModelForm onComplete={onComplete} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
@@ -92,7 +92,7 @@ describe('ModelSettingsPanel save outcome', () => {
 
   it('hides Skip while the step may not be skipped', async () => {
     stubSettingsAPI();
-    await mount(<ModelSettingsPanel groups={['routing']} onComplete={vi.fn()} skippable={false} />);
+    await mount(<FirstRunModelForm onComplete={vi.fn()} skippable={false} />);
 
     expect(screen.queryByRole('button', { name: 'Skip runtime setup' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();

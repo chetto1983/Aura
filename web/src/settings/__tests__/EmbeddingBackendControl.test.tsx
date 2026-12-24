@@ -46,6 +46,8 @@ function Harness() {
         setValues((prev) => ({ ...prev, [key]: value }));
       }}
       modelPicker={picker}
+      keyRow={null}
+      onApplied={() => undefined}
     />
   );
 }

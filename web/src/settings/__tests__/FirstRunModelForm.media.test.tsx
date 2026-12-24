@@ -2,8 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../i18n/i18n';
-import { ModelSettingsPanel } from '../ModelSettingsPanel';
-import type { ModelSettingsGroup } from '../modelSettingsDefs';
+import { FirstRunModelForm } from '../FirstRunModelForm';
 
 function setting(key: string, value: string) {
   return {
@@ -94,11 +93,11 @@ function stubFetch(settings: unknown, imageAnswer: () => Response = () => json(I
   return calls;
 }
 
-function renderPanel(groups: readonly ModelSettingsGroup[] = ['routing']) {
+function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <ModelSettingsPanel groups={groups} />
+      <FirstRunModelForm />
     </QueryClientProvider>,
   );
 }
@@ -117,7 +116,7 @@ function fieldCard(label: string): HTMLElement {
   return card;
 }
 
-describe('ModelSettingsPanel media models', () => {
+describe('FirstRunModelForm media models', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     void i18n.changeLanguage('en');
@@ -202,15 +201,6 @@ describe('ModelSettingsPanel media models', () => {
       ).toBeTruthy();
     });
     expect(mediaGets(calls)).toEqual(['/api/settings/image-models', '/api/settings/video-models']);
-  });
-
-  it('asks for no media catalogue from a pane that does not show the routing fields', async () => {
-    const calls = stubFetch(settingsBody('openrouter', 'https://openrouter.ai/api/v1'));
-    renderPanel(['backends']);
-
-    await screen.findByRole('heading', { name: 'Sidecar and cloud backends' });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(mediaGets(calls)).toEqual([]);
   });
 
   it('still saves a typed image model when the catalogue cannot be read', async () => {

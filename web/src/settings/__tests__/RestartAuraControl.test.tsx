@@ -27,6 +27,7 @@ describe('RestartAuraControl — Back', () => {
   it('is refused while Aura restarts, as Escape is, and closes once it has timed out', async () => {
     render(<RestartAuraControl />);
     fireEvent.click(screen.getByRole('button', { name: 'Restart Aura' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restart' }));
     await screen.findByRole('alertdialog');
     act(() => {
       closeRequest();

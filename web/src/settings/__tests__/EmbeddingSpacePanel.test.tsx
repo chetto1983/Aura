@@ -65,15 +65,15 @@ describe('EmbeddingSpacePanel', () => {
     const toggle = await screen.findByRole('button', { name: /Embedding space/ });
     expect(await within(toggle).findByText('Dense')).toBeTruthy();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
 
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByRole('table', { name: 'Memory' })).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Memory' })).toBeTruthy();
     expect(screen.getByText(/es1-e0aa6accf0b79c6b/)).toBeTruthy();
 
     fireEvent.click(toggle);
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
   });
 
   it('opens by itself on a keyword-only family, and the operator can still close it', async () => {
@@ -101,7 +101,7 @@ describe('EmbeddingSpacePanel', () => {
     expect(await within(toggle).findByText('1 family keyword only')).toBeTruthy();
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     fireEvent.click(toggle);
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
   });
 
   it('shows each family, its gate and the documents stuck in another space', async () => {
@@ -127,11 +127,11 @@ describe('EmbeddingSpacePanel', () => {
     renderPanel();
 
     expect(await screen.findByText(/es1-e0aa6accf0b79c6b/)).toBeTruthy();
-    const memory = screen.getByRole('table', { name: 'Memory' });
-    expect(within(memory).getByRole('rowheader', { name: 'Facts' })).toBeTruthy();
+    const memory = screen.getByRole('list', { name: 'Memory' });
+    expect(within(memory).getByText('Facts')).toBeTruthy();
     expect(screen.getByText('Dense')).toBeTruthy();
     expect(screen.getByText('Keyword only')).toBeTruthy();
-    expect(within(screen.getByRole('table', { name: 'Documents' })).getByText('3')).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: 'Documents' })).getByText('3')).toBeTruthy();
     expect(screen.getByText('scan.png')).toBeTruthy();
     expect(screen.getByText('The ingest reported 2 errors.')).toBeTruthy();
     expect(screen.queryByText(/uncalibrated/)).toBeNull();

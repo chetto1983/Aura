@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Loader2, RotateCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '../components/Spinner';
 import { browserRestartDeps, requestRestart, watchRestart } from './restartAura';
+import { PressRow } from './SettingsRows';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   Dialog,
   DialogContent,
@@ -12,14 +14,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 
 type RestartStatus = 'idle' | 'restarting' | 'timedOut' | 'unsupported' | 'failed';
 
-// RestartAuraControl carries out the restart the banner asks for, for an operator with no
-// shell on the box. Once the daemon accepts, the page is blocked: every other control would
-// be talking to a process that is about to exit.
-export function RestartAuraControl() {
+interface RestartAuraControlProps {
+  /** Drawn as a row of a settings card, rather than as a button. */
+  readonly row?: boolean;
+  /** The first run restarts on the press: it has just said why. */
+  readonly ask?: boolean;
+}
+
+// RestartAuraControl carries out the restart for an operator with no shell on the box. Once the
+// daemon accepts, the page is blocked: every other control would be talking to a process that is
+// about to exit.
+export function RestartAuraControl({ row = false, ask = true }: RestartAuraControlProps) {
   const { t } = useTranslation();
+  const [asking, setAsking] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const sent = useRef(false);
   const [status, setStatus] = useState<RestartStatus>('idle');
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
@@ -32,7 +45,9 @@ export function RestartAuraControl() {
   }, [status]);
 
   async function restart() {
-    if (pending) return;
+    // A ref: two presses can arrive before the state is drawn.
+    if (sent.current) return;
+    sent.current = true;
     setPending(true);
     try {
       const outcome = await requestRestart();
@@ -41,31 +56,59 @@ export function RestartAuraControl() {
       setFailure(err instanceof Error ? err.message : String(err));
       setStatus('failed');
     } finally {
+      sent.current = false;
       setPending(false);
     }
   }
 
   const timedOut = status === 'timedOut';
 
+  function press() {
+    if (ask) setAsking(true);
+    else void restart();
+  }
+
   return (
-    <div className="mt-3 flex flex-col items-start gap-2">
-      <Button
-        type="button"
-        variant="outline"
-        disabled={pending}
-        aria-busy={pending}
-        onClick={() => void restart()}
-      >
-        {pending ? <Spinner /> : <RotateCw aria-hidden="true" />}
-        {t('settings.restart.action')}
-      </Button>
+    <div ref={root} className={row ? 'flex flex-col' : 'mt-3 flex flex-col items-start gap-2'}>
+      {row ? (
+        <PressRow label={t('settings.restart.action')} busy={pending} onPress={press} />
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending}
+          aria-busy={pending}
+          onClick={press}
+          className="min-h-[44px]"
+        >
+          {pending ? <Spinner /> : <RotateCw aria-hidden="true" />}
+          {t('settings.restart.action')}
+        </Button>
+      )}
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          root.current?.querySelector('button')?.focus();
+        }}
+        title={t('settings.restart.action')}
+        description={t('settings.restart.question')}
+        cancelLabel={t('settings.restart.cancel')}
+        confirmLabel={t('settings.restart.confirm')}
+        confirmVariant="default"
+        onConfirm={() => {
+          setAsking(false);
+          void restart();
+        }}
+      />
       {status === 'unsupported' ? (
-        <p role="alert" className="text-danger">
+        <p role="alert" className={cn('text-danger', row && 'px-4 pb-3')}>
           {t('settings.restart.unsupported')}
         </p>
       ) : null}
       {status === 'failed' ? (
-        <p role="alert" className="text-danger">
+        <p role="alert" className={cn('text-danger', row && 'px-4 pb-3')}>
           {t('settings.restart.failed', { message: failure })}
         </p>
       ) : null}

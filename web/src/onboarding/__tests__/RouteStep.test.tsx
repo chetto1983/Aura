@@ -6,14 +6,14 @@ import { requestRestart, watchRestart, type RestartWatchDeps } from '../../setti
 import { fetchOnboardingStatus, type OnboardingStatus } from '../onboardingApi';
 import { RouteStep } from '../RouteStep';
 
-// RouteStep. The ModelSettingsPanel it wraps is replaced by two buttons that report a scripted
+// RouteStep. The FirstRunModelForm it wraps is replaced by two buttons that report a scripted
 // save, so each case pins one decision the step makes after a save: move on, stay and explain, or
 // restart Aura and resume. restartAura's timing has its own suite.
 
 const h = vi.hoisted(() => ({ outcome: { openRouterKeys: [] } as SaveOutcome }));
 
-vi.mock('../../settings/ModelSettingsPanel', () => ({
-  ModelSettingsPanel: (props: {
+vi.mock('../../settings/FirstRunModelForm', () => ({
+  FirstRunModelForm: (props: {
     readonly onComplete: (outcome?: SaveOutcome) => Promise<void>;
     readonly skippable?: boolean;
   }) => (

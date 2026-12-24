@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
-import { ModelSettingsPanel } from '../ModelSettingsPanel';
+import { FirstRunModelForm } from '../FirstRunModelForm';
 
 // The restart banner used to be advice that the operator of a headless appliance could not
 // follow. When the daemon says it can come back by itself (restart_supported), the banner now
@@ -61,7 +61,7 @@ function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <ModelSettingsPanel groups={['routing', 'backends']} />
+      <FirstRunModelForm />
     </QueryClientProvider>,
   );
 }
@@ -84,7 +84,7 @@ async function crossTheDeadline() {
   });
 }
 
-describe('ModelSettingsPanel — in-app restart', () => {
+describe('FirstRunModelForm — in-app restart', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();

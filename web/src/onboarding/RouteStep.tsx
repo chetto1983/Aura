@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities } from '../admin/useAdmin';
-import { ModelSettingsPanel } from '../settings/ModelSettingsPanel';
+import { FirstRunModelForm } from '../settings/FirstRunModelForm';
 import type { SaveOutcome } from '../settings/modelSettingsState';
 import { browserRestartDeps, requestRestart, watchRestart } from '../settings/restartAura';
 import { fetchOnboardingStatus } from './onboardingApi';
@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 
 // RouteStep is the first-run step where an admin decides what the deployment's model runs on:
 // OpenRouter, with the management key Aura mints every other key from, or a local server. It is
-// the Settings routing pane plus what that pane cannot say: which keys the save minted, what
+// the first run's model form plus what that form cannot say: which keys the save minted, what
 // OpenRouter refused, and, the first time the services key exists, one restart so speech,
 // embeddings and vision pick it up. The setup resumes here once the daemon is back.
 
@@ -130,8 +130,7 @@ export function RouteStep({ required, onRequiredChange, onDone }: RouteStepProps
 
   return (
     <div className="flex flex-col gap-4">
-      <ModelSettingsPanel
-        groups={['routing']}
+      <FirstRunModelForm
         saveLabel={t('onboarding.profile.route.save')}
         skipLabel={t('onboarding.profile.route.skip')}
         skippable={!required}

@@ -4,7 +4,7 @@ import { modelsPageEn, modelsPageIt } from './resources.settings.models';
 import { pushEn, pushIt } from './resources.settings.push';
 import { quietHoursEn, quietHoursIt } from './resources.settings.quietHours';
 import { securityEn, securityIt } from './resources.settings.security';
-import { sidecarsEn, sidecarsIt } from './resources.settings.sidecars';
+import { servicesPageEn, servicesPageIt } from './resources.settings.services';
 import { spendingEn, spendingIt } from './resources.settings.spending';
 import { claudeEn, claudeIt, providerEn, providerIt } from './resources.settings.providers';
 
@@ -13,6 +13,7 @@ export const settingsEn = {
     ...listEn,
     ...spendingEn,
     ...modelsPageEn,
+    ...servicesPageEn,
     loading: 'Loading runtime settings...',
     error: "Couldn't load runtime settings. Check the server and try again.",
     restartRequired:
@@ -28,6 +29,10 @@ export const settingsEn = {
       close: 'Close',
       unsupported: 'Restart is not available on this installation.',
       failed: "Couldn't restart Aura: {{message}}",
+      question: 'Aura stops for about a minute. Restart it now?',
+      confirm: 'Restart',
+      cancel: 'Cancel',
+      byHand: 'Restart Aura on the computer that runs it.',
     },
     applied: {
       live: 'Applies immediately',
@@ -191,10 +196,6 @@ export const settingsEn = {
       loopBackgroundMax:
         'Seconds a tool call moved to the background may run before Aura stops it (default 1800).',
     },
-    backends: {
-      heading: 'Sidecar and cloud backends',
-      body: 'Swap embeddings, vision, and memory embedding backends between local services and cloud models.',
-    },
     embedding: {
       heading: 'Embedding backend',
       body: 'Choose the route that produces embeddings. The local sidecar address is never used for cloud models.',
@@ -247,7 +248,6 @@ export const settingsEn = {
     push: pushEn,
     quietHours: quietHoursEn,
     security: securityEn,
-    sidecars: sidecarsEn,
   },
 } as const;
 
@@ -256,6 +256,7 @@ export const settingsIt = {
     ...listIt,
     ...spendingIt,
     ...modelsPageIt,
+    ...servicesPageIt,
     loading: 'Caricamento impostazioni runtime...',
     error: 'Impossibile caricare le impostazioni runtime. Controlla il server e riprova.',
     restartRequired:
@@ -271,6 +272,10 @@ export const settingsIt = {
       close: 'Chiudi',
       unsupported: 'Il riavvio non è disponibile su questa installazione.',
       failed: 'Impossibile riavviare Aura: {{message}}',
+      question: 'Aura si ferma per circa un minuto. Riavviarla adesso?',
+      confirm: 'Riavvia',
+      cancel: 'Annulla',
+      byHand: 'Riavvia Aura dal computer che la ospita.',
     },
     applied: {
       live: 'Si applica subito',
@@ -436,10 +441,6 @@ export const settingsIt = {
       loopBackgroundMax:
         'Secondi che una chiamata passata in background può durare prima che Aura la fermi (default 1800).',
     },
-    backends: {
-      heading: 'Sidecar e backend cloud',
-      body: 'Scambia embedding, visione e memoria tra servizi locali e modelli cloud.',
-    },
     embedding: {
       heading: 'Backend embedding',
       body: 'Scegli il percorso che produce gli embedding. L’indirizzo del sidecar locale non viene mai usato dai modelli cloud.',
@@ -492,6 +493,5 @@ export const settingsIt = {
     push: pushIt,
     quietHours: quietHoursIt,
     security: securityIt,
-    sidecars: sidecarsIt,
   },
 } as const;

@@ -88,8 +88,8 @@ export function settingRow(loaded: LoadedState, def: SettingDef): SettingItem {
   return loaded.rows[def.key] ?? emptyItem(def);
 }
 
-// The state always holds every key, not just the rendered subset: a pane scoped to one group
-// still needs the whole row set so `resolveProvider` can read the base URL the routing pane
+// The state always holds every key, not just the rendered subset: a page scoped to some keys
+// still needs the whole row set so `resolveProvider` can read the base URL another page
 // owns, and so a reload after a reset repopulates untouched panes consistently.
 function buildState(list: Awaited<ReturnType<typeof fetchSettings>>): LoadedState {
   const byKey = Object.fromEntries(list.settings.map((item) => [item.key, item]));
@@ -214,6 +214,8 @@ export interface ModelSettingsState {
   /** Completes without saving, as Skip does, still reporting what earlier held saves ran. */
   readonly finish: (onComplete: (outcome: SaveOutcome) => void | Promise<void>) => Promise<void>;
   readonly resetSetting: (key: SettingsKey) => Promise<void>;
+  /** The embedding route on the form was applied, by its own button: it is stored now. */
+  readonly routeApplied: () => Promise<void>;
 }
 
 type RestartFlags = Pick<LoadedState, 'restartRequired' | 'restartKeys' | 'restartSupported'>;
@@ -238,8 +240,8 @@ async function rereadRoute(queryClient: QueryClient) {
   );
 }
 
-// useModelSettings owns the load/dirty/save/reset machinery for one settings pane. `scope` is
-// the set of keys THIS pane may write: a pane that showed only the token budgets must not push
+// useModelSettings owns the load/dirty/save/reset machinery for one settings form. `scope` is
+// the set of keys THIS form may write: one that shows only the token budgets must not push
 // the backend rows it happens to be holding in state.
 export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsState {
   const queryClient = useQueryClient();
@@ -382,11 +384,15 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
         // its account cannot serve yet refuses the batch, and that must not cost the rows beside it.
         if (holdRoute) await putProfile();
         const settings = await fetchSettings();
-        // What was typed while the save was on its way is not in it, and stays on the form.
+        // What this save did not send stays on the form: a held route, an embedding route not
+        // yet applied, and what was typed while the save was on its way.
         setLoaded((prev) => {
           const form = prev ?? loaded;
+          const unapplied = changedKeys(loaded.values, loaded.initial).filter((key) =>
+            EMBEDDING_ROUTE_KEYS.has(key),
+          );
           const since = changedKeys(form.values, loaded.values);
-          return withEdits(buildState(settings), form.values, [...held, ...since]);
+          return withEdits(buildState(settings), form.values, [...held, ...unapplied, ...since]);
         });
         // The save just wrote this provider's route memory server-side; re-read it so a
         // switch away and back in the same session restores what was actually saved.
@@ -463,6 +469,17 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
     [loaded, queryClient, reloadRoutes, resetting],
   );
 
+  const routeApplied = useCallback(async () => {
+    const applied = ALL_SETTINGS.map((def) => def.key).filter((key) =>
+      EMBEDDING_ROUTE_KEYS.has(key),
+    );
+    setLoaded((prev) => (prev === undefined ? prev : markStored(prev, prev.values, applied)));
+    const flags = await fetchRestartFlags();
+    if (flags !== undefined) {
+      setLoaded((prev) => (prev === undefined ? prev : { ...prev, ...flags }));
+    }
+  }, []);
+
   return {
     loaded,
     loadStatus,
@@ -478,5 +495,6 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
     save,
     finish,
     resetSetting,
+    routeApplied,
   };
 }

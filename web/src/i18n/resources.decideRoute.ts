@@ -1,4 +1,4 @@
-// The decision model's route control (Models pane): off, the local sidecar, or an OpenRouter model.
+// The decision model's route control (Services page): off, the local sidecar, or an OpenRouter model.
 
 export const decideRouteEn = {
   decideRoute: {

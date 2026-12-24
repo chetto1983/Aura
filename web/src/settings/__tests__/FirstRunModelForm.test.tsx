@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import '../../i18n/i18n';
-import { ModelSettingsPanel } from '../ModelSettingsPanel';
+import { FirstRunModelForm } from '../FirstRunModelForm';
 import { REASONING_CAPABILITIES_QUERY_KEY } from '../../chat/composer/useReasoningCapabilities';
 
 const SETTINGS_BODY = {
@@ -68,32 +68,6 @@ const SETTINGS_BODY = {
 
 const LOAD_ERROR_TEXT = "Couldn't load runtime settings. Check the server and try again.";
 
-interface RawSetting {
-  readonly key: string;
-  readonly label?: string;
-  readonly kind?: 'string' | 'bool' | 'int';
-  readonly secret?: boolean;
-  readonly value?: string;
-  readonly has_value?: boolean;
-  readonly overridden?: boolean;
-}
-
-function buildItem(raw: RawSetting) {
-  return {
-    key: raw.key,
-    label: raw.label ?? raw.key,
-    kind: raw.kind ?? 'string',
-    secret: raw.secret ?? false,
-    value: raw.value ?? '',
-    has_value: raw.has_value ?? false,
-    overridden: raw.overridden ?? false,
-  };
-}
-
-function settingsBody(items: ReturnType<typeof buildItem>[], restartRequired = false) {
-  return { restart_required: restartRequired, settings: items };
-}
-
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status: 200,
@@ -112,41 +86,7 @@ function renderPanel(
   return render(<QueryClientProvider client={client}>{panel}</QueryClientProvider>);
 }
 
-async function expectResetClears(targetKey: string) {
-  const calls: string[] = [];
-  let getCount = 0;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = urlOf(input);
-      const method = init?.method ?? 'GET';
-      calls.push(`${method} ${url}`);
-      if (method === 'DELETE') {
-        return Promise.resolve(
-          jsonResponse({ key: targetKey, deleted: true, restart_required: false }),
-        );
-      }
-      getCount += 1;
-      return Promise.resolve(
-        jsonResponse(
-          settingsBody([
-            buildItem({ key: targetKey, value: 'x', has_value: true, overridden: getCount === 1 }),
-          ]),
-        ),
-      );
-    }),
-  );
-
-  renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
-  await screen.findByRole('heading', { name: 'Model routing' });
-  fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-  await waitFor(() => {
-    expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
-  });
-  expect(calls).toContain(`DELETE /api/settings/${targetKey}`);
-}
-
-describe('ModelSettingsPanel', () => {
+describe('FirstRunModelForm', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -190,10 +130,7 @@ describe('ModelSettingsPanel', () => {
 
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const invalidate = vi.spyOn(client, 'invalidateQueries');
-    renderPanel(
-      <ModelSettingsPanel groups={['routing', 'backends']} onComplete={vi.fn()} />,
-      client,
-    );
+    renderPanel(<FirstRunModelForm onComplete={vi.fn()} />, client);
     await screen.findByRole('heading', { name: 'Model routing' });
 
     // Scoped to its group: the embedding backend control publishes a 'Local' route of its
@@ -243,7 +180,7 @@ describe('ModelSettingsPanel', () => {
       }),
     );
 
-    renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
+    renderPanel(<FirstRunModelForm />);
 
     expect(await screen.findByText(LOAD_ERROR_TEXT)).toBeTruthy();
 
@@ -275,7 +212,7 @@ describe('ModelSettingsPanel', () => {
       }),
     );
 
-    renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} onComplete={vi.fn()} />);
+    renderPanel(<FirstRunModelForm onComplete={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Model routing' });
 
     fireEvent.click(screen.getByRole('radio', { name: 'Cloud' }));
@@ -308,7 +245,7 @@ describe('ModelSettingsPanel', () => {
       }),
     );
 
-    renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} onComplete={onComplete} />);
+    renderPanel(<FirstRunModelForm onComplete={onComplete} />);
     await screen.findByRole('heading', { name: 'Model routing' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -340,7 +277,7 @@ describe('ModelSettingsPanel', () => {
       }),
     );
 
-    renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
+    renderPanel(<FirstRunModelForm />);
     await screen.findByRole('heading', { name: 'Model routing' });
 
     fireEvent.change(screen.getByLabelText('Primary base URL'), {
@@ -378,7 +315,7 @@ describe('ModelSettingsPanel', () => {
       }),
     );
 
-    renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
+    renderPanel(<FirstRunModelForm />);
     await screen.findByRole('heading', { name: 'Model routing' });
 
     const resetButtons = screen.getAllByRole('button', { name: 'Reset' });
@@ -409,12 +346,6 @@ describe('ModelSettingsPanel', () => {
     expect(calls.filter((call) => call.startsWith('DELETE')).length).toBe(1);
   });
 
-  // The embedding route rows have no Reset: the daemon writes them only as a set, after the
-  // route's preview. Another backend row stands for "a backend resets".
-  it('resets an overridden backend setting', async () => {
-    await expectResetClears('AURA_STT_CLOUD_MODEL');
-  });
-
   it('shows the saving spinner and ignores clicks while a save is in flight', async () => {
     let resolvePut: ((response: Response) => void) | undefined;
     const putPromise = new Promise<Response>((resolve) => {
@@ -433,7 +364,7 @@ describe('ModelSettingsPanel', () => {
       }),
     );
 
-    renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
+    renderPanel(<FirstRunModelForm />);
     await screen.findByRole('heading', { name: 'Model routing' });
 
     fireEvent.change(screen.getByLabelText('Primary base URL'), {
@@ -468,7 +399,7 @@ describe('ModelSettingsPanel', () => {
       vi.fn(() => getPromise),
     );
 
-    const { unmount } = renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
+    const { unmount } = renderPanel(<FirstRunModelForm />);
     unmount();
     await act(async () => {
       resolveGet?.(jsonResponse(SETTINGS_BODY));
@@ -488,7 +419,7 @@ describe('ModelSettingsPanel', () => {
       vi.fn(() => getPromise),
     );
 
-    const { unmount } = renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
+    const { unmount } = renderPanel(<FirstRunModelForm />);
     unmount();
     await act(async () => {
       rejectGet?.(new Error('boom'));
@@ -519,7 +450,7 @@ describe('ModelSettingsPanel', () => {
       }),
     );
 
-    renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
+    renderPanel(<FirstRunModelForm />);
     const field = await screen.findByLabelText('Primary base URL');
     fireEvent.change(field, { target: { value: 'http://first' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save runtime settings' }));
@@ -549,7 +480,7 @@ describe('ModelSettingsPanel', () => {
       }),
     );
 
-    renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
+    renderPanel(<FirstRunModelForm />);
     const field = await screen.findByLabelText('Primary base URL');
     fireEvent.change(field, { target: { value: 'http://first' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save runtime settings' }));

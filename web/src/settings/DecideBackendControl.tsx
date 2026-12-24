@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { Cloud, Cpu, Power } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { SettingsFields, type PickerBinding } from './SettingField';
-import { RouteToggle, type RouteOption } from './RouteToggle';
-import { DECIDE_MODEL_SETTING, type SettingsKey } from './modelSettingsDefs';
+import { ChoiceRows } from './SettingsRows';
+import { DECIDE_MODEL_SETTING, DECIDE_OFF, type SettingsKey } from './modelSettingsDefs';
 import type { LoadedState } from './modelSettingsState';
 
 interface DecideBackendControlProps {
@@ -14,11 +13,10 @@ interface DecideBackendControlProps {
 
 type DecideChoice = 'off' | 'local' | 'openrouter';
 
-const OFF = 'off';
 const LICENCE_URL =
   'https://huggingface.co/LiquidAI/d1-3B-GGUF/blob/bb1e436ea78eb96a3f1acb6da865f70c2fbeb563/LICENSE';
 
-// The route is saved with the pane, like any other row, and the mail watch reads it on its next
+// The route is saved with the page, like any other row, and the mail watch reads it on its next
 // tick: there is nothing to preview, apply or restart. An empty model is the local sidecar, which
 // exists only where the installer put one; `false` is that answer, and an empty model is then the
 // same as off. `undefined` is unknown (still loading, or OpenRouter unreachable, which is when the
@@ -34,22 +32,26 @@ export function DecideBackendControl({
   // OpenRouter is chosen before its model is: until then nothing is written.
   const [choosingModel, setChoosingModel] = useState(false);
 
-  const hosted = value !== '' && value !== OFF;
+  const hosted = value !== '' && value !== DECIDE_OFF;
   const choice: DecideChoice =
-    hosted || choosingModel ? 'openrouter' : value === OFF || sidecar === false ? 'off' : 'local';
+    hosted || choosingModel
+      ? 'openrouter'
+      : value === DECIDE_OFF || sidecar === false
+        ? 'off'
+        : 'local';
 
   const write = (next: string) => {
     onValueChange('AURA_DECIDE_MODEL', next);
   };
   const choose = (next: DecideChoice) => {
     setChoosingModel(next === 'openrouter');
-    if (next === 'off') write(OFF);
+    if (next === 'off') write(DECIDE_OFF);
     if (next === 'local') write('');
   };
   const changeModel = (model: string) => {
     if (model.trim() === '') {
       setChoosingModel(false);
-      write(sidecar === false ? OFF : '');
+      write(sidecar === false ? DECIDE_OFF : '');
       return;
     }
     setChoosingModel(false);
@@ -67,33 +69,29 @@ export function DecideBackendControl({
     values: { ...loaded.values, AURA_DECIDE_MODEL: hosted ? value : '' },
   };
 
-  const options: readonly RouteOption<DecideChoice>[] = [
-    { id: 'off', label: t('decideRoute.off'), icon: Power },
-    { id: 'local', label: t('decideRoute.local'), icon: Cpu, disabled: sidecar === false },
-    { id: 'openrouter', label: t('decideRoute.openrouter'), icon: Cloud },
-  ];
-
   return (
-    <div className="flex max-w-3xl flex-col gap-5 rounded-[var(--radius-md)] border border-border bg-surface-2 p-5">
-      <div className="flex flex-col gap-1">
-        <h3 className="text-[15px] font-semibold text-text">{t('decideRoute.heading')}</h3>
-        <p className="max-w-2xl text-[13px] leading-relaxed text-text-muted">
-          {t('decideRoute.body')}
-        </p>
+    <div className="flex flex-col py-3">
+      <div className="flex flex-col gap-1 px-4">
+        <h3 className="text-[0.95rem] font-medium text-text">{t('decideRoute.heading')}</h3>
+        <p className="text-[0.9rem] leading-snug text-text-faint">{t('decideRoute.body')}</p>
       </div>
-      <RouteToggle
+      <ChoiceRows
         label={t('decideRoute.label')}
         value={choice}
-        options={options}
+        options={[
+          { value: 'off', label: t('decideRoute.off') },
+          { value: 'local', label: t('decideRoute.local'), disabled: sidecar === false },
+          { value: 'openrouter', label: t('decideRoute.openrouter') },
+        ]}
         onChange={choose}
       />
       {sidecar === false ? (
-        <p className="text-[13px] leading-relaxed text-text-muted">
+        <p className="px-4 pt-2 text-[0.9rem] leading-snug text-text-faint">
           {t('decideRoute.localMissing')}
         </p>
       ) : null}
       {choice === 'local' ? (
-        <p className="text-[13px] leading-relaxed text-text-muted">
+        <p className="px-4 pt-2 text-[0.9rem] leading-snug text-text-faint">
           {t('decideRoute.localCaption')}{' '}
           <a
             href={LICENCE_URL}
@@ -108,14 +106,14 @@ export function DecideBackendControl({
       {choice === 'openrouter' ? (
         <>
           <SettingsFields
-            variant="inline"
+            variant="plain"
             defs={[DECIDE_MODEL_SETTING]}
             loaded={pickerLoaded}
             resetting={undefined}
             onValueChange={onValueChange}
             pickers={{ AURA_DECIDE_MODEL: picker }}
           />
-          <p className="text-[13px] leading-relaxed text-text-muted">
+          <p className="px-4 text-[0.9rem] leading-snug text-text-faint">
             {t('decideRoute.openrouterCaption')}
           </p>
         </>

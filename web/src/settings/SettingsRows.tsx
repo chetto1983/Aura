@@ -215,7 +215,11 @@ export function SwitchRow({
 interface ChoiceRowsProps<T extends string> {
   readonly label: string;
   readonly value: T;
-  readonly options: readonly { readonly value: T; readonly label: string }[];
+  readonly options: readonly {
+    readonly value: T;
+    readonly label: string;
+    readonly disabled?: boolean;
+  }[];
   readonly onChange: (next: T) => void;
 }
 
@@ -235,6 +239,7 @@ export function ChoiceRows<T extends string>({
           className={cn(
             PRESSABLE,
             'relative has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset',
+            'has-disabled:cursor-default has-disabled:opacity-50',
           )}
         >
           <label>
@@ -243,6 +248,7 @@ export function ChoiceRows<T extends string>({
               name={name}
               value={option.value}
               checked={option.value === value}
+              disabled={option.disabled === true}
               onChange={() => {
                 onChange(option.value);
               }}

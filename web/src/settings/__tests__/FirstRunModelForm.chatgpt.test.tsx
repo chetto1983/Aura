@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
 import { chooseOption } from '../../test/chooseOption';
-import { ModelSettingsPanel } from '../ModelSettingsPanel';
+import { FirstRunModelForm } from '../FirstRunModelForm';
 import {
   CHATGPT_BASE_URL,
   PROVIDER_OPTIONS,
@@ -113,7 +113,7 @@ function setup({
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <ModelSettingsPanel groups={['routing']} />
+        <FirstRunModelForm />
       </QueryClientProvider>,
     );
   const view = renderPanel();

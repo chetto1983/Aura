@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react';
-import { Cloud, Cpu, Link2, ScanSearch } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ScanSearch } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Spinner } from '../components/Spinner';
 import { SettingsFields, type PickerBinding } from './SettingField';
-import { RouteToggle, type RouteOption } from './RouteToggle';
-import { RestartAuraControl } from './RestartAuraControl';
+import { ChoiceRows } from './SettingsRows';
 import { EmbeddingRoutePreviewCard } from './EmbeddingRoutePreview';
 import { browserRestartDeps, watchRestart } from './restartAura';
 import { EMBEDDING_SETTINGS, type SettingDef, type SettingsKey } from './modelSettingsDefs';
@@ -32,6 +31,10 @@ interface EmbeddingBackendControlProps {
   readonly loaded: LoadedState;
   readonly onValueChange: (key: SettingsKey, value: string) => void;
   readonly modelPicker: PickerBinding;
+  /** The manual endpoint's own key, drawn by the page that saves it. */
+  readonly keyRow: ReactNode;
+  /** The route on the form was applied. */
+  readonly onApplied: () => void;
 }
 
 type ChangeStatus =
@@ -46,19 +49,20 @@ function embeddingSetting(key: SettingsKey): SettingDef {
 const localBaseURL = embeddingSetting('AURA_EMBED_BASE_URL');
 const cloudBaseURL = embeddingSetting('AURA_EMBED_CLOUD_BASE_URL');
 const model = embeddingSetting('AURA_EMBED_MODEL');
-const endpointKey = embeddingSetting('AURA_EMBED_CLOUD_API_KEY');
 
 function messageOf(err: unknown): string {
   return err instanceof Error && err.message.trim() !== '' ? err.message : String(err);
 }
 
-// The route is edited here but never saved with the pane: a new route moves every stored
+// The route is edited here but never saved with the page: a new route moves every stored
 // vector into another space, so it is previewed, confirmed and applied on its own (spec §4),
 // and the daemon restarts on it.
 export function EmbeddingBackendControl({
   loaded,
   onValueChange,
   modelPicker,
+  keyRow,
+  onApplied,
 }: EmbeddingBackendControlProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -135,6 +139,7 @@ export function EmbeddingBackendControl({
     setError(undefined);
     try {
       const applied = await applyEmbeddingRoute(route, current.space);
+      onApplied();
       await queryClient.invalidateQueries({ queryKey: EMBEDDING_SPACE_QUERY_KEY });
       setStatus(applied.restarting ? 'restarting' : 'restartRequired');
     } catch (err) {
@@ -155,79 +160,54 @@ export function EmbeddingBackendControl({
     return t('embeddingRoute.applyFailed', { message: reasons.join(' ') || err.message });
   }
 
-  const options: readonly RouteOption<EmbeddingBackendChoice>[] = [
-    { id: 'local', label: t('settings.embedding.local'), icon: Cpu },
-    {
-      id: 'openrouter',
-      label: t('settings.embedding.openrouter'),
-      icon: Cloud,
-    },
-    { id: 'manual', label: t('settings.embedding.manual'), icon: Link2 },
-  ];
+  const fields = (defs: readonly SettingDef[], onChange = onValueChange) => (
+    <SettingsFields
+      variant="plain"
+      defs={defs}
+      loaded={loaded}
+      resetting={undefined}
+      onValueChange={onChange}
+      pickers={{ AURA_EMBED_MODEL: picker }}
+      invalidKeys={manualURLMissing ? new Set(['AURA_EMBED_CLOUD_BASE_URL']) : undefined}
+      describedBy={
+        manualURLMissing ? { AURA_EMBED_CLOUD_BASE_URL: 'embedding-manual-url-error' } : undefined
+      }
+    />
+  );
 
   return (
-    // Capped at the width the section's own prose uses: a full-bleed card around a single URL
-    // leaves half a row of nothing, and the tiles under it are not full width either.
-    <div className="flex max-w-3xl flex-col gap-5 rounded-[var(--radius-md)] border border-border bg-surface-2 p-5">
-      <div className="flex flex-col gap-1">
-        <h3 className="text-[15px] font-semibold text-text">{t('settings.embedding.heading')}</h3>
-        <p className="max-w-2xl text-[13px] leading-relaxed text-text-muted">
-          {t('settings.embedding.body')}
-        </p>
+    <div className="flex flex-col py-3">
+      <div className="flex flex-col gap-1 px-4">
+        <h3 className="text-[0.95rem] font-medium text-text">{t('settings.embedding.heading')}</h3>
+        <p className="text-[0.9rem] leading-snug text-text-faint">{t('settings.embedding.body')}</p>
       </div>
-      <div className="flex flex-col gap-2">
-        <RouteToggle
-          label={t('settings.embedding.label')}
-          value={choice}
-          options={options}
-          onChange={choose}
-        />
-      </div>
-      {choice === 'local' ? (
-        <SettingsFields
-          variant="inline"
-          defs={[localBaseURL]}
-          loaded={loaded}
-          resetting={undefined}
-          onValueChange={onValueChange}
-        />
-      ) : null}
+      <ChoiceRows
+        label={t('settings.embedding.label')}
+        value={choice}
+        options={(['local', 'openrouter', 'manual'] as const).map((id) => ({
+          value: id,
+          label: t(`settings.embedding.${id}`),
+        }))}
+        onChange={choose}
+      />
+      {choice === 'local' ? fields([localBaseURL]) : null}
+      {choice === 'openrouter' ? fields([model]) : null}
       {choice === 'manual' ? (
-        <SettingsFields
-          variant="inline"
-          defs={[cloudBaseURL, model, endpointKey]}
-          loaded={loaded}
-          resetting={undefined}
-          onValueChange={(key, value) => {
+        <>
+          {fields([cloudBaseURL, model], (key, value) => {
             onValueChange(
               key,
               key === 'AURA_EMBED_CLOUD_BASE_URL' ? normalizeEmbeddingCloudBaseURL(value) : value,
             );
-          }}
-          pickers={{ AURA_EMBED_MODEL: picker }}
-          invalidKeys={manualURLMissing ? new Set(['AURA_EMBED_CLOUD_BASE_URL']) : undefined}
-          describedBy={
-            manualURLMissing
-              ? { AURA_EMBED_CLOUD_BASE_URL: 'embedding-manual-url-error' }
-              : undefined
-          }
-        />
-      ) : null}
-      {choice === 'openrouter' ? (
-        <SettingsFields
-          variant="inline"
-          defs={[model]}
-          loaded={loaded}
-          resetting={undefined}
-          onValueChange={onValueChange}
-          pickers={{ AURA_EMBED_MODEL: picker }}
-        />
+          })}
+          {keyRow}
+        </>
       ) : null}
       {manualURLMissing || modelMissing ? (
         <p
           {...(manualURLMissing ? { id: 'embedding-manual-url-error' } : {})}
           role="alert"
-          className="text-[13px] text-danger"
+          className="px-4 text-[0.9rem] text-danger"
         >
           {t(
             manualURLMissing
@@ -237,14 +217,15 @@ export function EmbeddingBackendControl({
         </p>
       ) : null}
       {changed && status !== 'restarting' && status !== 'restartRequired' ? (
-        <div className="flex flex-col gap-3 border-t border-border pt-4">
-          <p className="text-[13px] leading-relaxed text-text-muted">
+        <div className="flex flex-col gap-3 px-4 pt-3">
+          <p className="text-[0.9rem] leading-snug text-text-faint">
             {t('embeddingRoute.changed')}
           </p>
           <div>
             <Button
               type="button"
               variant="outline"
+              className="min-h-[44px]"
               disabled={!valid || status !== 'idle'}
               aria-busy={status === 'previewing'}
               onClick={() => void runPreview()}
@@ -264,12 +245,12 @@ export function EmbeddingBackendControl({
         </div>
       ) : null}
       {error === undefined ? null : (
-        <p role="alert" className="text-[13px] text-danger">
+        <p role="alert" className="px-4 pt-3 text-[0.9rem] text-danger">
           {error}
         </p>
       )}
       {status === 'restarting' || status === 'timedOut' ? (
-        <p role="status" className="text-[13px] text-text">
+        <p role="status" className="px-4 pt-3 text-[0.9rem] text-text">
           {t(
             status === 'restarting'
               ? 'embeddingRoute.restarting'
@@ -278,10 +259,9 @@ export function EmbeddingBackendControl({
         </p>
       ) : null}
       {status === 'restartRequired' ? (
-        <div role="status" className="text-[13px] text-warning">
+        <p role="status" className="px-4 pt-3 text-[0.9rem] text-warning">
           {t('embeddingRoute.restartRequired')}
-          <RestartAuraControl />
-        </div>
+        </p>
       ) : null}
     </div>
   );

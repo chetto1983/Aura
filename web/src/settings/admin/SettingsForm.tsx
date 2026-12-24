@@ -11,6 +11,8 @@ interface SettingsFormProps {
   readonly settings: ModelSettingsState;
   /** Nothing can be saved as the form stands. */
   readonly blocked?: boolean;
+  /** Something on the form is not saved by "Salva": it has its own button. */
+  readonly pending?: boolean;
   /** Saves every row but the route, which stays on the form. */
   readonly holdRoute?: boolean;
   /** Called once a save has answered, whatever it answered. */
@@ -24,6 +26,7 @@ export function SettingsForm({
   settings,
   blocked = false,
   holdRoute = false,
+  pending = false,
   afterSave,
   children,
 }: SettingsFormProps) {
@@ -32,7 +35,7 @@ export function SettingsForm({
     settings;
   const [sent, setSent] = useState<Readonly<Record<string, string>>>({});
   const dirty = dirtyKeys.length > 0;
-  const guard = useUnsavedGuard(dirty, {
+  const guard = useUnsavedGuard(dirty || pending, {
     isPending: saving,
     isError: saveError !== undefined,
     unsent: saving && dirtyKeys.some((key) => loaded?.values[key] !== sent[key]),
@@ -92,7 +95,9 @@ export function SettingsForm({
         </Button>
         {said ? (
           <span role="status" className="text-[0.9rem] text-text-muted">
-            {t(held ?? 'settings.form.saved')}
+            {t(
+              held ?? (pending ? 'settings.servicesPage.savedRoutePending' : 'settings.form.saved'),
+            )}
           </span>
         ) : null}
       </div>

@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import i18n from '../../../i18n/i18n';
 import {
   KEYS,
+  LOCAL_URL,
   STORED_KEY,
   TYPED_KEY,
   changeKey,
@@ -176,6 +177,52 @@ describe('ModelsPage, the way back to a default', () => {
       expect(deletes()).toEqual([`/api/settings/${KEYS.claude}`]);
     });
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('ModelsPage, listening and voice', () => {
+  const saved = async (server: ReturnType<typeof serve>) => {
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('Saved.')).toBeVisible();
+    return server.puts.map(([url, body]) => [url.split('/').pop(), body]);
+  };
+
+  it('clears both online models by choosing this computer, and saves the three rows', async () => {
+    const server = serve({
+      values: { [KEYS.stt]: 'stt/one', [KEYS.tts]: 'tts/one', [KEYS.voice]: 'alba' },
+    });
+    draw();
+    await ready();
+    await pick('Listening', /On Aura's computer/);
+    await pick('Voice', /On Aura's computer/);
+    expect(await saved(server)).toEqual([
+      [KEYS.stt, { value: '' }],
+      [KEYS.tts, { value: '' }],
+      [KEYS.voice, { value: '' }],
+    ]);
+  });
+
+  it('saves the tone of voice chosen beside the voice', async () => {
+    const server = serve();
+    draw();
+    await ready();
+    await pick('Voice', /tts\/one/);
+    await pick('Tone of voice', /bruno/);
+    expect(await saved(server)).toEqual([
+      [KEYS.tts, { value: 'tts/one' }],
+      [KEYS.voice, { value: 'bruno' }],
+    ]);
+  });
+
+  it.each([
+    ['llamacpp', LOCAL_URL],
+    ['ollama', 'http://host.docker.internal:11434/v1'],
+  ])('lists the online ones while the chat runs on %s', async (provider, url) => {
+    serve({ values: { [KEYS.provider]: provider, [KEYS.url]: url } });
+    draw();
+    await ready();
+    await pick('Listening', /stt\/one/);
+    expect(combo('Listening')).toHaveTextContent('stt/one');
   });
 });
 

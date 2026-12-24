@@ -4,8 +4,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
 import { chooseOption, optionNames, shownOption } from '../../test/chooseOption';
-import { SPENDING_ONLY_KEYS } from '../modelSettingsDefs';
-import { ModelSettingsPanel } from '../ModelSettingsPanel';
+import {} from '../modelSettingsDefs';
+import { FirstRunModelForm } from '../FirstRunModelForm';
 
 // The routing pane's OpenRouter rows on the Cloud route: the management key an admin types, and
 // the monthly cap of the services key Aura mints from it. The services key itself is minted by
@@ -80,14 +80,14 @@ function mount(panel: ReactElement) {
   return screen.findByRole('heading', { name: 'Model routing' });
 }
 
-describe('ModelSettingsPanel OpenRouter rows', () => {
+describe('FirstRunModelForm OpenRouter rows', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
   it('saves the services cap, then the management key, each as its own row', async () => {
     const calls = stubSettingsAPI();
-    await mount(<ModelSettingsPanel groups={['routing']} onComplete={vi.fn()} />);
+    await mount(<FirstRunModelForm onComplete={vi.fn()} />);
 
     fireEvent.change(screen.getByLabelText(MANAGEMENT_KEY_LABEL), {
       target: { value: 'sk-or-v1-mgmt' },
@@ -112,25 +112,11 @@ describe('ModelSettingsPanel OpenRouter rows', () => {
     ]);
   });
 
-  it('leaves them out of the settings’ pane, and writes neither', async () => {
-    const calls = stubSettingsAPI();
-    await mount(<ModelSettingsPanel groups={['routing']} omit={SPENDING_ONLY_KEYS} />);
-    expect(screen.queryByLabelText(MANAGEMENT_KEY_LABEL)).toBeNull();
-    expect(screen.queryByLabelText(SERVICES_CAP_LABEL)).toBeNull();
-
-    await chooseOption(SORT_LABEL, 'Price');
-    fireEvent.click(screen.getByRole('button', { name: 'Save runtime settings' }));
-    expect(await screen.findByText('Runtime settings saved.')).toBeTruthy();
-    expect(calls.filter((call) => call.method === 'PUT').map((call) => call.url)).toEqual([
-      '/api/settings/llm-profile',
-    ]);
-  });
-
   // Image and video generation bill on OpenRouter whatever the chat runs on, so the key that
   // mints every person's own key stays reachable on a local chat route too.
   it('shows the OpenRouter rows on every route', async () => {
     stubSettingsAPI();
-    await mount(<ModelSettingsPanel groups={['routing']} />);
+    await mount(<FirstRunModelForm />);
     const shown = () =>
       [MANAGEMENT_KEY_LABEL, SERVICES_CAP_LABEL].map(
         (label) => screen.queryByLabelText(label) !== null,
@@ -146,7 +132,7 @@ describe('ModelSettingsPanel OpenRouter rows', () => {
   // a provider that took 23-46 s. The sort rides the hot profile, so a save reaches the next call.
   it('saves the provider sort through the hot-profile batch', async () => {
     const calls = stubSettingsAPI();
-    await mount(<ModelSettingsPanel groups={['routing']} onComplete={vi.fn()} />);
+    await mount(<FirstRunModelForm onComplete={vi.fn()} />);
 
     expect(await optionNames(SORT_LABEL)).toEqual([
       'OpenRouter default',
@@ -175,7 +161,7 @@ describe('ModelSettingsPanel OpenRouter rows', () => {
       ...ROUTING_ROWS,
       { key: 'AURA_OPENROUTER_PROVIDER_SORT', value: 'throughput', secret: false },
     ]);
-    await mount(<ModelSettingsPanel groups={['routing']} onComplete={vi.fn()} />);
+    await mount(<FirstRunModelForm onComplete={vi.fn()} />);
 
     expect(shownOption(SORT_LABEL)).toBe('Throughput');
     await chooseOption(SORT_LABEL, 'OpenRouter default');
@@ -193,7 +179,7 @@ describe('ModelSettingsPanel OpenRouter rows', () => {
 
   it('never shows the services key Aura mints', async () => {
     stubSettingsAPI();
-    await mount(<ModelSettingsPanel groups={['routing']} />);
+    await mount(<FirstRunModelForm />);
     expect(screen.queryByLabelText('OpenRouter API key')).toBeNull();
   });
 });

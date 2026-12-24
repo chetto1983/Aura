@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import '../../i18n/i18n';
-import { ModelSettingsPanel } from '../ModelSettingsPanel';
+import { FirstRunModelForm } from '../FirstRunModelForm';
 
 // Amendment #188: every field reports how it reaches the running daemon, and the banner
 // names the rows waiting for a restart.
@@ -38,17 +38,17 @@ function item(raw: RawItem) {
 
 const LIST = {
   restart_required: true,
-  restart_keys: ['AURA_STT_CLOUD_MODEL'],
+  restart_keys: ['AURA_LLM_MODEL'],
   settings: [
-    item({ key: 'AURA_TTS_MODEL', kind: 'string', value: '', applied: 'live' }),
+    item({ key: 'AURA_IMAGE_MODEL', kind: 'string', value: '', applied: 'live' }),
     item({
-      key: 'AURA_STT_CLOUD_MODEL',
+      key: 'AURA_LLM_MODEL',
       kind: 'string',
-      value: 'whisper-persisted',
+      value: 'persisted/model',
       overridden: true,
       applied: 'restart',
     }),
-    item({ key: 'AURA_EMBED_MODEL', kind: 'string', value: 'embeddinggemma', applied: 'boot' }),
+    item({ key: 'AURA_VIDEO_MODEL', kind: 'string', value: 'vid/one', applied: 'boot' }),
   ],
 };
 
@@ -66,30 +66,24 @@ function stubFetch() {
   );
 }
 
-describe('ModelSettingsPanel — application state', () => {
+describe('FirstRunModelForm — application state', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
   it('labels each field with how it applies and names the restart-bound rows in the banner', async () => {
     stubFetch();
-    renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
-    await screen.findByRole('heading', { name: 'Sidecar and cloud backends' });
+    renderPanel(<FirstRunModelForm />);
+    await screen.findByRole('heading', { name: 'Model routing' });
 
-    const liveField = screen.getByLabelText('Text-to-speech model').closest('[data-setting]');
-    expect(liveField?.querySelector('[data-applied="live"]')?.textContent).toBe(
-      'Applies immediately',
-    );
-    const sttField = screen.getByLabelText('Speech-to-text cloud model').closest('[data-setting]');
-    expect(sttField?.querySelector('[data-applied="restart"]')?.textContent).toBe(
-      'Saved — needs a restart',
-    );
-    const embedField = screen.getByLabelText('Embedding model').closest('[data-setting]');
-    expect(embedField?.querySelector('[data-applied="boot"]')?.textContent).toBe(
-      'Applied at start-up',
-    );
-    expect(screen.getByRole('note').textContent).toContain(
-      'Restart Aura to apply: AURA_STT_CLOUD_MODEL',
-    );
+    const applied = (label: string, state: string) =>
+      screen
+        .getByLabelText(label)
+        .closest('[data-setting]')
+        ?.querySelector(`[data-applied="${state}"]`)?.textContent;
+    expect(applied('Image generation model', 'live')).toBe('Applies immediately');
+    expect(applied('Primary model', 'restart')).toBe('Saved — needs a restart');
+    expect(applied('Video generation model', 'boot')).toBe('Applied at start-up');
+    expect(screen.getByRole('note').textContent).toContain('Restart Aura to apply: AURA_LLM_MODEL');
   });
 });

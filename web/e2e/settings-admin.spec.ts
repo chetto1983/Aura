@@ -251,3 +251,160 @@ test('on a phone the model rows are a thumb high and do not zoom', async ({ page
     expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
 });
+
+// Services is the administration's too: its reads are fixtures.
+async function installServices(page: Page) {
+  const row = (key: string, value: string, secret = false) => ({
+    key,
+    label: key,
+    kind: 'string',
+    secret,
+    value,
+    has_value: value !== '',
+    overridden: true,
+    applied: 'live',
+  });
+  const long = 'un-fornitore-dal-nome-lungo/un-modello-dal-nome-altrettanto-lungo-e-senza-spazi';
+  const sidecar = (backend: string, state: string, wanted: boolean) => ({
+    name: `aura-${backend}`,
+    backend,
+    wanted,
+    state,
+    health: 'none',
+  });
+  const tally = (type: string) => ({
+    type,
+    in_space: 12_345,
+    other_space: 6789,
+    no_vector: 1234,
+    rejected: 12,
+  });
+  const restarts: string[] = [];
+  const answers: [string, unknown][] = [
+    [
+      'settings',
+      {
+        restart_required: true,
+        restart_keys: ['AURA_STT_CLOUD_MODEL'],
+        restart_supported: true,
+        settings: [
+          row('AURA_EMBED_BASE_URL', 'http://aura-llama-embed:8081'),
+          row('AURA_EMBED_MODEL', long),
+          row('AURA_EMBED_CLOUD_BASE_URL', `https://${long}.example`),
+          row('AURA_EMBED_CLOUD_API_KEY', '', true),
+          row('AURA_DECIDE_MODEL', long),
+          row('AURA_STT_CLOUD_MODEL', long),
+        ],
+      },
+    ],
+    [
+      'admin/sidecars',
+      { sidecars: [sidecar('stt', 'stopped', false), sidecar('tts', 'start_failed', true)] },
+    ],
+    [
+      'settings/embedding-space',
+      {
+        space: `es1-${long}`,
+        space_label: long,
+        documents_space: 'es1-a',
+        documents_space_label: 'local',
+        floors_calibrated: false,
+        tenants: [
+          {
+            identity_id: '00000000-0000-4000-8000-000000000001',
+            families: [
+              { family: 'memory', space: 'es1-a', open: false, types: [tally('FACT')] },
+              {
+                family: 'documents',
+                space: 'es1-a',
+                open: true,
+                types: [tally('IndexedDocument'), tally('Passage')],
+              },
+            ],
+            stuck_documents: [{ file_name: `${'a'.repeat(80)}.pdf`, source_key: 'a' }],
+            ingest_status: 'ready',
+            ingest_errors: 2,
+          },
+        ],
+      },
+    ],
+    ['settings/embeddings-models', { models: [] }],
+    ['settings/decisions-models', { models: [], local_sidecar: true }],
+    ['settings/llm-routes', { routes: [] }],
+  ];
+  for (const [path, json] of answers) {
+    await page.route(`**/api/${path}`, (route) => route.fulfill({ json }));
+  }
+  await page.route('**/api/admin/restart', async (route) => {
+    restarts.push(route.request().method());
+    await route.fulfill({ status: 409, json: { error: 'restart_unsupported' } });
+  });
+  return restarts;
+}
+
+const SERVICES_WORDS = [
+  ['en', 'Services', 'Listening', 'Restart Aura', 'Technical details'],
+  ['it', 'Servizi', 'Ascolto', 'Riavvia Aura', 'Dettagli tecnici'],
+] as const;
+
+for (const width of [320, 360, 1280]) {
+  test(`Services is whole in both languages and themes at ${String(width)} px`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chrome', 'it sets its own width');
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height: width < 768 ? 726 : 800 });
+    await installServices(page);
+    await gotoAuthenticated(page, '/');
+    for (const [language, name, listening, restart, technical] of SERVICES_WORDS) {
+      for (const theme of ['light', 'dark']) {
+        const where = `${name}, ${theme}`;
+        await page.evaluate(
+          ([chosenLanguage, chosenTheme]) => {
+            localStorage.setItem('aura.language', chosenLanguage ?? '');
+            localStorage.setItem('aura.theme', chosenTheme ?? '');
+          },
+          [language, theme],
+        );
+        await page.goto('/?settings=backends');
+        await expect(page.getByText(listening, { exact: true }), where).toBeVisible({
+          timeout: 15_000,
+        });
+        await expect(title(page, name)).toHaveCount(1);
+        const button = page.getByRole('button', { name: restart, exact: true });
+        expect((await button.boundingBox())?.height, where).toBeGreaterThanOrEqual(44);
+        await page.getByText(technical, { exact: true }).click();
+        // The space's report opens by itself: a family of it is keyword only.
+        await expect(page.getByRole('list', { name: /Memor/ }), where).toBeVisible();
+        await expectNoSidewaysScroll(page, where);
+        await expectWholeWords(page.locator('.shell-main'));
+        await expectAxeClean(page, where);
+      }
+    }
+  });
+}
+
+test('on a phone Aura restarts only after the question', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile-chrome', 'the phone’s layout');
+  await page.setViewportSize(PHONE);
+  const restarts = await installServices(page);
+  await gotoAuthenticated(page, '/?settings=backends');
+  const restart = page.getByRole('button', { name: 'Restart Aura', exact: true });
+  await expect(restart).toBeVisible({ timeout: 15_000 });
+  await restart.tap();
+  const question = page.getByRole('dialog', { name: 'Restart Aura' });
+  await expect(question).toContainText('Aura stops for about a minute. Restart it now?');
+  await question.getByRole('button', { name: 'Cancel' }).tap();
+  await expect(question).toBeHidden();
+  expect(restarts).toEqual([]);
+  await restart.tap();
+  await question.getByRole('button', { name: 'Restart', exact: true }).tap();
+  await expect(page.getByText('Restart is not available on this installation.')).toBeVisible();
+  expect(restarts).toEqual(['POST']);
+  await page.getByText('Technical details', { exact: true }).tap();
+  const address = page.getByLabel('Embedding cloud base URL', { exact: true });
+  await expect(address).toHaveCSS('font-size', '16px');
+  for (const target of [address, page.getByRole('button', { name: 'Change: Endpoint API key' })]) {
+    expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+});

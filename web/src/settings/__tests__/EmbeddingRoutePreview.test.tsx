@@ -98,7 +98,7 @@ describe('EmbeddingRoutePreviewCard', () => {
     );
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain('Endpoint API key');
-    expect(alert.textContent).toContain('Save runtime settings');
+    expect(alert.textContent).toContain('press Save');
     expect(alert.textContent).not.toContain('OpenRouter');
   });
 

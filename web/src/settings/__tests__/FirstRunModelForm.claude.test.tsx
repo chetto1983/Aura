@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../i18n/i18n';
 import { chooseOption } from '../../test/chooseOption';
-import { ModelSettingsPanel } from '../ModelSettingsPanel';
+import { FirstRunModelForm } from '../FirstRunModelForm';
 import {
   CLAUDE_BASE_URL,
   PROVIDER_OPTIONS,
@@ -143,7 +143,7 @@ function setup({ keyStored = false, onClaude = false, keyRefused = false } = {})
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <ModelSettingsPanel groups={['routing']} onComplete={onComplete} />
+      <FirstRunModelForm onComplete={onComplete} />
     </QueryClientProvider>,
   );
   const writes = () => calls.filter((call) => call.method !== 'GET');

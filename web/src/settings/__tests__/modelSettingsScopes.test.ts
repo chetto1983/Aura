@@ -2,23 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   ALL_SETTINGS,
   FIRST_RUN_SCOPE,
-  MODEL_SETTINGS_GROUPS,
   MODELS_SCOPE,
   SERVICES_SCOPE,
-  SPEECH_KEYS,
   SPENDING_SCOPE,
   type SettingDef,
 } from '../modelSettingsDefs';
 
 const keys = (defs: readonly SettingDef[]) => defs.map((def) => def.key);
 const sorted = (defs: readonly SettingDef[]) => keys(defs).toSorted();
-
-/** What a settings' pane of ModelSettingsPanel writes. */
-function pane(id: 'routing' | 'backends', omit: ReadonlySet<string> = new Set()) {
-  const group = MODEL_SETTINGS_GROUPS.find((candidate) => candidate.id === id);
-  if (group === undefined) throw new Error(`no group ${id}`);
-  return [...group.fields, ...group.tracked].filter((def) => !omit.has(def.key));
-}
 
 describe('the scopes of the settings pages', () => {
   it('hold every key once between the three pages', () => {
@@ -43,14 +34,18 @@ describe('the scopes of the settings pages', () => {
     ]);
   });
 
-  // Services is still the old pane, less what moved to Models.
-  it('leave every key editable on exactly one page, the old pane included', () => {
-    const shown = [...SPENDING_SCOPE, ...MODELS_SCOPE, ...pane('backends', SPEECH_KEYS)];
-    expect(sorted(shown)).toEqual(sorted(ALL_SETTINGS));
-  });
-
   it('keep the first run’s fields, order and names', () => {
-    expect(keys(FIRST_RUN_SCOPE)).toEqual(keys(pane('routing')));
+    expect(keys(FIRST_RUN_SCOPE)).toEqual([
+      'ANTHROPIC_API_KEY',
+      'AURA_LLM_MODEL',
+      'AURA_LLM_BASE_URL',
+      'AURA_OPENROUTER_PROVIDER_SORT',
+      'AURA_OPENROUTER_SERVICES_CAP_USD',
+      'AURA_OPENROUTER_MANAGEMENT_KEY',
+      'AURA_IMAGE_MODEL',
+      'AURA_VIDEO_MODEL',
+      'AURA_LLM_PROVIDER',
+    ]);
     expect(FIRST_RUN_SCOPE.map((def) => def.labelKey)).toEqual([
       'settings.claude.apiKey',
       'settings.fields.primaryModel',

@@ -1,40 +1,56 @@
-import type { TFunction } from 'i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
   SIDECARS_QUERY_KEY,
   fetchSidecars,
   sidecarsRefetchInterval,
+  type SidecarBackend,
   type SidecarStatus as Sidecar,
 } from './sidecarsApi';
-import { cn } from '@/lib/utils';
+import { ValueRow } from './SettingsRows';
 
-function stateLabel(t: TFunction, sidecar: Sidecar): string {
-  if (sidecar.state === 'running' && sidecar.health === 'unhealthy') {
-    return t('settings.sidecars.state.unhealthy');
-  }
-  return t(`settings.sidecars.state.${sidecar.state}`);
+interface Said {
+  readonly word: 'running' | 'starting' | 'stopped' | 'notNeeded' | 'check';
+  readonly why?: 'notAnswering' | 'missing' | 'startFailed';
 }
 
-function tone(sidecar: Sidecar): string {
-  if (sidecar.health === 'unhealthy') return 'bg-warning';
+/** A state this page does not know, or none at all, is one to look at. */
+function say(sidecar: Sidecar | undefined): Said {
+  if (sidecar === undefined) return { word: 'check' };
   switch (sidecar.state) {
-    case 'start_failed':
-      return 'bg-danger';
-    case 'missing':
-    case 'unknown':
-      return 'bg-warning';
     case 'running':
     case 'starting':
-      return 'bg-success';
+    case 'stopped':
+    case 'missing':
+    case 'start_failed':
+      break;
     default:
-      return 'bg-text-faint';
+      return { word: 'check' };
+  }
+  // Aura stops what the online service replaces.
+  if (!sidecar.wanted) return { word: 'notNeeded' };
+  switch (sidecar.state) {
+    case 'running':
+      if (sidecar.health === 'unhealthy') return { word: 'check', why: 'notAnswering' };
+      return { word: sidecar.health === 'starting' ? 'starting' : 'running' };
+    case 'starting':
+      return { word: 'starting' };
+    case 'stopped':
+      return { word: 'stopped' };
+    case 'missing':
+      return { word: 'check', why: 'missing' };
+    default:
+      return { word: 'check', why: 'startFailed' };
   }
 }
 
-// SidecarStatus shows whether each local model sidecar runs. Aura stops one while the cockpit
-// routes its backend to the cloud; this is where the operator sees that it did. A member, or a
-// native Aura with no loop, gets an error from the route, and the panel shows nothing.
+const SERVICES: readonly (readonly [SidecarBackend, string])[] = [
+  ['stt', 'settings.servicesPage.listening'],
+  ['tts', 'settings.servicesPage.voice'],
+];
+
+// SidecarStatus says how listening and voice stand on Aura's computer. Only an admin may ask, and a
+// native Aura has no one to answer: a failed read is said, never shown as a stopped service.
 export function SidecarStatus() {
   const { t } = useTranslation();
   const query = useQuery({
@@ -43,22 +59,17 @@ export function SidecarStatus() {
     retry: false,
     refetchInterval: (q) => sidecarsRefetchInterval(q.state.data),
   });
-  const sidecars = query.data ?? [];
-  if (sidecars.length === 0) return null;
-  return (
-    <ul aria-label={t('settings.sidecars.label')} className="flex flex-col gap-1 text-[13px]">
-      {sidecars.map((sidecar) => (
-        <li key={sidecar.name} className="flex items-center gap-2 text-text-muted">
-          <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', tone(sidecar))} />
-          {t('settings.sidecars.line', {
-            backend: t(`settings.sidecars.backend.${sidecar.backend}`),
-            route: t(
-              sidecar.wanted ? 'settings.sidecars.route.local' : 'settings.sidecars.route.cloud',
-            ),
-            state: stateLabel(t, sidecar),
-          })}
-        </li>
-      ))}
-    </ul>
-  );
+  return SERVICES.map(([backend, label]) => {
+    const said = say(query.data?.find((sidecar) => sidecar.backend === backend));
+    const word = query.isPending ? 'checking' : said.word;
+    const why = query.isError ? 'readError' : query.isPending ? undefined : said.why;
+    return (
+      <ValueRow
+        key={backend}
+        label={t(label)}
+        value={t(`settings.servicesPage.state.${word}`)}
+        {...(why === undefined ? {} : { hint: t(`settings.servicesPage.${why}`) })}
+      />
+    );
+  });
 }

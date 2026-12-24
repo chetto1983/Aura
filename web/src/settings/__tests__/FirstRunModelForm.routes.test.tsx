@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
-import { ModelSettingsPanel } from '../ModelSettingsPanel';
+import { FirstRunModelForm } from '../FirstRunModelForm';
 import { resolveProvider } from '../modelSettingsDefs';
 
 const SETTINGS_BODY = {
@@ -38,7 +38,7 @@ const SETTINGS_BODY = {
   ],
 };
 
-describe('ModelSettingsPanel routes', () => {
+describe('FirstRunModelForm routes', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -79,7 +79,7 @@ describe('ModelSettingsPanel routes', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <ModelSettingsPanel groups={['routing', 'backends']} onComplete={vi.fn()} />
+        <FirstRunModelForm onComplete={vi.fn()} />
       </QueryClientProvider>,
     );
 

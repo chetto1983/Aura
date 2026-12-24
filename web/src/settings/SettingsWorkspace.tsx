@@ -4,10 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { useCapabilities } from '../admin/useAdmin';
 import { usePhoneShell } from '../shell/breakpoints';
 import { ModelsPage } from './admin/ModelsPage';
+import { ServicesPage } from './admin/ServicesPage';
 import { SpendingPage } from './admin/SpendingPage';
 import { AppearancePage } from './AppearancePage';
 import { IdentityAccessPanel } from './IdentityAccessPanel';
-import { ModelSettingsPanel } from './ModelSettingsPanel';
 import { ChatGPTPlanConnection } from './ChatGPTPlanConnection';
 import { ProfilePanel } from './ProfilePanel';
 import { SecurityPanel } from './SecurityPanel';
@@ -18,7 +18,6 @@ import { StandingApprovalsPanel } from './StandingApprovalsPanel';
 import { TelegramLinkedAccounts } from './TelegramLinkedAccounts';
 import { TelegramSettingsPanel } from './TelegramSettingsPanel';
 import { TELEGRAM_ACCOUNTS_KEY } from './settingsApi';
-import { SPEECH_KEYS } from './modelSettingsDefs';
 import { MailAlertsPage } from './mail/MailAlertsPage';
 import { MailSettingsSection } from './mail/MailSettingsSection';
 import { NotificationsPage } from './notifications/NotificationsPage';
@@ -33,7 +32,7 @@ interface SettingsWorkspaceProps {
 }
 
 /** Administration pages already in rows; the others keep the width of their panels. */
-const DRAWN_IN_ROWS: ReadonlySet<SettingsPageId> = new Set(['model', 'budget']);
+const DRAWN_IN_ROWS: ReadonlySet<SettingsPageId> = new Set(['model', 'budget', 'backends']);
 
 /** Pages that still mount a panel headed with the page's own name: their title is for a screen
  * reader and the focus, until the panel is redrawn without its heading. */
@@ -194,7 +193,7 @@ function SettingsPageBody({
     case 'remote-access':
       return <RemoteAccessPanel />;
     case 'backends':
-      return <ModelSettingsPanel groups={['backends']} omit={SPEECH_KEYS} />;
+      return <ServicesPage />;
   }
 }
 
