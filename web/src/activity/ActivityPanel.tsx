@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities } from '../admin/useAdmin';
 import { APPROVALS_PANEL_ATTRIBUTE } from '../chat/useApprovalFocus';
-import type { SchedulerTask } from '../governance/governanceApi';
+import type { SchedulerTask } from '../governance/schedulerApi';
 import { runWords } from '../governance/scheduleWords';
 import { ledClass } from '../governance/statusStyle';
 import { taskName } from '../governance/taskName';

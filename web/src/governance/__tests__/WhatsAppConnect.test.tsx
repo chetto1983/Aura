@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
-import type { WhatsAppConnectStatus } from '../governanceApi';
+import type { WhatsAppConnectStatus } from '../mcpApi';
 
 // WhatsAppConnect test — the cockpit "Link device" section. It mocks the connect API to drive
 // each status state: connected (JID + Unlink → logout → invalidate), waiting_qr (the QR <img>
@@ -13,8 +13,8 @@ import type { WhatsAppConnectStatus } from '../governanceApi';
 const whatsappConnectStatus = vi.fn();
 const whatsappConnectLogout = vi.fn();
 
-vi.mock('../governanceApi', async () => {
-  const actual = await vi.importActual<typeof import('../governanceApi')>('../governanceApi');
+vi.mock('../mcpApi', async () => {
+  const actual = await vi.importActual<typeof import('../mcpApi')>('../mcpApi');
   return {
     WHATSAPP_CONNECT_QR_PATH: '/api/connect/whatsapp/qr.png',
     isWhatsAppServer: actual.isWhatsAppServer,
@@ -24,7 +24,7 @@ vi.mock('../governanceApi', async () => {
 });
 
 const { WhatsAppConnect } = await import('../WhatsAppConnect');
-const { isWhatsAppServer } = await import('../governanceApi');
+const { isWhatsAppServer } = await import('../mcpApi');
 
 function client() {
   return new QueryClient({
@@ -75,6 +75,23 @@ describe('WhatsAppConnect', () => {
   });
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('has the connector looked at again when the phone is unlinked, not on every status', async () => {
+    whatsappConnectStatus.mockResolvedValueOnce(CONNECTED).mockResolvedValue(WAITING);
+    whatsappConnectLogout.mockResolvedValue(undefined);
+    const qc = client();
+    const invalidate = vi.spyOn(qc, 'invalidateQueries');
+    const probes = { queryKey: ['governance', 'mcp', 'probe'] };
+    render(<WhatsAppConnect />, {
+      wrapper: ({ children }) => <Wrapper qc={qc}>{children}</Wrapper>,
+    });
+    const unlink = await screen.findByRole('button', { name: 'Unlink' });
+    expect(invalidate).not.toHaveBeenCalledWith(probes);
+    fireEvent.click(unlink);
+    await waitFor(() => {
+      expect(invalidate).toHaveBeenCalledWith(probes);
+    });
   });
 
   it('shows Connected + the JID + an Unlink button when paired', async () => {

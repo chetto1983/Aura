@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Power, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { HttpError } from '../api/json';
-import { removeMcpServer, setMcpServerEnabled, type McpServerRow } from './governanceApi';
+import { removeMcpServer, setMcpServerEnabled, type McpServerRow } from './mcpApi';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';

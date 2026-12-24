@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -87,7 +88,10 @@ type MountedServer struct {
 	// reconnects counts this server's redials (bridge_supervisor_redial.go).
 	reconnects ReconnectCounter
 
-	mu                sync.Mutex
+	mu sync.Mutex
+	// declaredTitle is the name the server gave itself when a session of it opened. It outlives
+	// the session.
+	declaredTitle     string
 	session           *sdkmcp.ClientSession
 	closed            bool
 	deadErr           error // mutex-guarded, written only by watch()
@@ -129,7 +133,29 @@ func (s *MountedServer) Attach(session *sdkmcp.ClientSession) {
 	s.mu.Lock()
 	s.session = session
 	s.mu.Unlock()
+	if init := session.InitializeResult(); init != nil && init.ServerInfo != nil {
+		s.keepDeclaredTitle(init.ServerInfo.Title)
+	}
 	go s.watch(session)
+}
+
+func (s *MountedServer) keepDeclaredTitle(title string) {
+	if title = strings.TrimSpace(title); title == "" {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.declaredTitle = title
+}
+
+// DeclaredTitle is that name, "" for a server that declared none or was never opened.
+func (s *MountedServer) DeclaredTitle() string {
+	if s == nil {
+		return ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.declaredTitle
 }
 
 // setProcessContext records the process-lifetime context a redial must use to

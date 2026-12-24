@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
-import type { AuditRow, SkillRow } from '../governanceApi';
+import type { AuditRow, SkillRow } from '../skillsApi';
 
 // SkillsBoard test (GOV-02, rebuilt for amendment #97). The board is ONE list of both
 // lifecycle stages with state filters, an audit toggle, an inline reversible verb per row,
@@ -26,7 +26,7 @@ const updateSkill = vi.fn();
 const installSkill = vi.fn();
 const searchSkillCatalog = vi.fn();
 
-vi.mock('../governanceApi', () => ({
+vi.mock('../skillsApi', () => ({
   fetchSkills: (...a: unknown[]) => fetchSkills(...a) as Promise<readonly SkillRow[]>,
   fetchSkillsAudit: (...a: unknown[]) => fetchSkillsAudit(...a) as Promise<readonly AuditRow[]>,
   fetchSkillBody: (...a: unknown[]) => fetchSkillBody(...a) as Promise<string>,

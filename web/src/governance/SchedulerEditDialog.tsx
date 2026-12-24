@@ -6,7 +6,7 @@ import { kindLabel, runWords } from './scheduleWords';
 import { editedPayload, payloadIsEditable, payloadText, payloadTitle } from './schedulerPayload';
 import { useEditTask } from './useSchedulerMutations';
 import { zoneIsValid } from './zonedTime';
-import type { SchedulerTask } from './governanceApi';
+import type { SchedulerTask } from './schedulerApi';
 import {
   Dialog,
   DialogContent,

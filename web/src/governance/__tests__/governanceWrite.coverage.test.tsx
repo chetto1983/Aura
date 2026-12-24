@@ -1,26 +1,28 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   archiveSkill,
-  installMcpServer,
   installSkill,
-  removeMcpServer,
   restoreSkill,
   searchSkillCatalog,
+  type SkillsInstallInfo,
+} from '../skillsApi';
+import {
+  installMcpServer,
+  removeMcpServer,
   setMcpServerEnabled,
   setMcpServerEnv,
   trustMcpServer,
   type McpWriteResponse,
-  type SkillsInstallInfo,
-} from '../governanceApi';
+} from '../mcpApi';
 
 // governanceWrite.coverage.test.tsx — the Phase-29-05 coverage backstop for the
-// governanceApi WRITE layer (sendJSON + the six MCP + the skills write functions). It
+// the Tools data layer WRITE layer (sendJSON + the six MCP + the skills write functions). It
 // asserts the throwing-fetch contract (a non-200, INCLUDING 401/404/409, THROWS
 // Error("HTTP <n>") so the mutation surfaces a visible error/auth state, never a silent
 // no-op), the same-origin + JSON-content-type belt, the URL each write hits (with
 // encodeURIComponent on every {name}), and the 204-No-Content coercion (remove/restore/
 // archive return without a JSON-parse throw on the empty stream). These paths were the
-// uncovered 60% of governanceApi.ts after plan 29-04.
+// uncovered 60% of the data layer after plan 29-04.
 
 function okJSON(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status });
@@ -76,7 +78,7 @@ const INSTALL_INFO: SkillsInstallInfo = {
   checklist: [{ label: 'parsed', passed: true }],
 };
 
-describe('governanceApi MCP write layer', () => {
+describe('the Tools data layer MCP write layer', () => {
   it('installMcpServer POSTs to /api/governance/mcp with same-origin + JSON body', async () => {
     const calls = captureFetch(okJSON(MCP_RESP));
     const out = await installMcpServer({ name: 'gh', command: 'gh-bin', args: [], env: [] });
@@ -136,7 +138,7 @@ describe('governanceApi MCP write layer', () => {
   });
 });
 
-describe('governanceApi skills write layer', () => {
+describe('the Tools data layer skills write layer', () => {
   it('installSkill POSTs the source and returns the RISKY install info', async () => {
     const calls = captureFetch(okJSON(INSTALL_INFO));
     const info = await installSkill('owner/repo');

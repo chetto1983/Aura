@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
-import type { McpWriteResponse } from '../governanceApi';
+import type { McpWriteResponse } from '../mcpApi';
 
 // McpInstallPanel test (MCPW-01). It mocks installMcpServer so it can assert:
 //  - the live PREVIEW shows the CLI-equivalent + the `Will write to:` destination,
@@ -12,7 +12,7 @@ import type { McpWriteResponse } from '../governanceApi';
 
 const installMcpServer = vi.fn();
 
-vi.mock('../governanceApi', () => ({
+vi.mock('../mcpApi', () => ({
   installMcpServer: (...a: unknown[]) => installMcpServer(...a) as Promise<McpWriteResponse>,
 }));
 

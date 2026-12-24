@@ -6,6 +6,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/mcp"
+	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
 	"github.com/chetto1983/aura/internal/skills"
 )
 
@@ -40,6 +41,11 @@ type MCPBoardProvider interface {
 	// cockpit shows as down. On 2026-08-24 that meant five servers reading as down while
 	// all five were mounted and answering, Linear with 53 tools.
 	Mounted(name string) bool
+	// BoxState says how the box the server runs in stands, without starting it; inBox is false
+	// for a server that runs in no box.
+	BoxState(ctx context.Context, server mcp.ManagedServer) (state usersandbox.BoxState, inBox bool, err error)
+	// DeclaredTitle is the name a server gave itself, "" when it gave none.
+	DeclaredTitle(name string) string
 }
 
 // SkillsBoardProvider is the read-only skills-governance surface (GOV-02): the active

@@ -6,7 +6,7 @@ import {
   resumeSchedulerTask,
   runSchedulerTask,
   type SchedulerEditRequest,
-} from './governanceApi';
+} from './schedulerApi';
 
 // useSchedulerMutations holds the GOV-03 write hooks (run / pause / resume / cancel / edit).
 // Each mirrors the conversations-store mutation shape: a single fetch mutationFn that THROWS

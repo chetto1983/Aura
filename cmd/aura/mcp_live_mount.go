@@ -278,6 +278,9 @@ func (m *liveMCPMount) mountHeld(ctx context.Context, name string, server mcp.Ma
 	}
 	m.closers[name] = closer
 	m.hosts[name] = host
+	if m.handles != nil {
+		m.handles.MCPMounted.keep(name, host)
+	}
 	m.owners[name] = identityctx.IdentityID(ctx)
 	if host != nil && mcp.IsSharedAdminGoverned(server) && m.handles != nil {
 		m.handles.MemoryContext.setClient(host)

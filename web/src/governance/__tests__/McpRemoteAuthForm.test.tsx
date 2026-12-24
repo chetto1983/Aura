@@ -4,14 +4,14 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../i18n/i18n';
 import { HttpError } from '../../api/json';
-import type { McpEnvChip, McpWriteResponse } from '../governanceApi';
+import type { McpEnvChip, McpWriteResponse } from '../mcpApi';
 
 // McpRemoteAuthForm: a remote server's credentials named as the vendor documents them (an HTTP
 // header, a Bearer token, the OAuth settings), over the same env storage and four-state merge.
 
 const setMcpServerEnv = vi.fn();
 
-vi.mock('../governanceApi', () => ({
+vi.mock('../mcpApi', () => ({
   setMcpServerEnv: (...a: unknown[]) => setMcpServerEnv(...a) as Promise<McpWriteResponse>,
 }));
 

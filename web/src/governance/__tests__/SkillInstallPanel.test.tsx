@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
-import type { SkillsCatalogResult, SkillsInstallInfo } from '../governanceApi';
+import type { SkillsCatalogResult, SkillsInstallInfo } from '../skillsApi';
 
 // SkillInstallPanel test (SKW-01, Claude-Code parity 2026-06-21). It mocks installSkill +
 // searchSkillCatalog so it can assert the no-ceremony contract:
@@ -17,7 +17,7 @@ import type { SkillsCatalogResult, SkillsInstallInfo } from '../governanceApi';
 const installSkill = vi.fn();
 const searchSkillCatalog = vi.fn();
 
-vi.mock('../governanceApi', () => ({
+vi.mock('../skillsApi', () => ({
   installSkill: (...a: unknown[]) => installSkill(...a) as Promise<SkillsInstallInfo>,
   searchSkillCatalog: (...a: unknown[]) => searchSkillCatalog(...a) as Promise<SkillsCatalogResult>,
 }));

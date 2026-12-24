@@ -168,6 +168,7 @@ func (p *identitySessionPool) open(ctx context.Context, owner string) (*MountedS
 		return nil, nil, nil, err
 	}
 	child.Attach(session)
+	p.parent.keepDeclaredTitle(child.DeclaredTitle())
 	child.trackAcceptedTools(advertised)
 	return child, session, advertised, nil
 }

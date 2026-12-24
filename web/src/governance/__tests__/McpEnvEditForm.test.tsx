@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../i18n/i18n';
 import { HttpError } from '../../api/json';
-import type { McpEnvChip, McpWriteResponse } from '../governanceApi';
+import type { McpEnvChip, McpWriteResponse } from '../mcpApi';
 
 // McpEnvEditForm test (MCPW-02 / T-29-04-01). It mocks setMcpServerEnv so it can assert:
 //  - the FOUR env states render distinctly (required / optional / missing / placeholder),
@@ -15,7 +15,7 @@ import type { McpEnvChip, McpWriteResponse } from '../governanceApi';
 
 const setMcpServerEnv = vi.fn();
 
-vi.mock('../governanceApi', () => ({
+vi.mock('../mcpApi', () => ({
   setMcpServerEnv: (...a: unknown[]) => setMcpServerEnv(...a) as Promise<McpWriteResponse>,
 }));
 

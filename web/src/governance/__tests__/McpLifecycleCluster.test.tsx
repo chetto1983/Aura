@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
-import type { McpServerRow } from '../governanceApi';
+import type { McpServerRow } from '../mcpApi';
 
 // McpLifecycleCluster test (MCPW-02/03) — the inline trust/enable/disable/remove controls on
 // the MCP server detail header. It drives: the enable/disable toggle (never color-alone — a
@@ -16,7 +16,7 @@ const setMcpServerEnabled = vi.fn();
 const trustMcpServer = vi.fn();
 const removeMcpServer = vi.fn();
 
-vi.mock('../governanceApi', () => ({
+vi.mock('../mcpApi', () => ({
   setMcpServerEnabled: (...a: unknown[]) => setMcpServerEnabled(...a) as Promise<unknown>,
   trustMcpServer: (...a: unknown[]) => trustMcpServer(...a) as Promise<unknown>,
   removeMcpServer: (...a: unknown[]) => removeMcpServer(...a) as Promise<void>,

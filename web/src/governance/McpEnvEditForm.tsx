@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { McpEnvChip } from './governanceApi';
+import type { McpEnvChip } from './mcpApi';
 import { initialRows, newRow, placeholderToken, type EnvRow } from './envRows';
 import { EnvFormFooter, EnvRowInput, RemoveButton } from './envFields';
 import { envSaveError, useEnvSave } from './useEnvSave';

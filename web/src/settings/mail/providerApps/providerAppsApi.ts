@@ -2,8 +2,7 @@
 // (internal/agui/mail_provider_apps_api.go). A member's rows carry only `configured`; the client
 // ID, tenant and the relay redirect URI are the admin's, and the secret never comes back.
 
-import { getJSON, isTrue } from '../../../api/json';
-import { putJSON, stringValue } from '../../../governance/governanceApi';
+import { getJSON, isTrue, sendJSON, stringValue } from '../../../api/json';
 import { PROVIDER_APPS, type ManagedProviderId } from './providerApps';
 
 const PROVIDER_APPS_PATH = '/api/mail/provider-apps';
@@ -54,7 +53,8 @@ export async function saveProviderApp(
   provider: ManagedProviderId,
   input: ProviderAppInput,
 ): Promise<ProviderApp> {
-  const raw = await putJSON<unknown>(
+  const raw = await sendJSON<unknown>(
+    'PUT',
     `${PROVIDER_APPS_PATH}/${encodeURIComponent(provider)}`,
     input,
   );

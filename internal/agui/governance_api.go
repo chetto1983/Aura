@@ -68,6 +68,7 @@ type mcpServerRow struct {
 	EnvKeys      []mcpEnvChip `json:"envKeys"`
 	Removable    bool         `json:"removable"`
 	LastError    string       `json:"lastError,omitempty"`
+	connectorWords
 }
 
 // skillRow is one GOV-02 skills-governance row. It is the projection shared by the active
@@ -148,17 +149,18 @@ func (s *Server) handleMCPList(w http.ResponseWriter, _ *http.Request) {
 			st.StartupState = mcpmanager.StartupReady
 		}
 		rows = append(rows, mcpServerRow{
-			Name:         st.Name,
-			Source:       server.Source,
-			Trust:        st.Trust,
-			RiskPolicy:   st.Trust,
-			Runtime:      st.Runtime,
-			StartupState: st.StartupState,
-			AuthStatus:   st.AuthStatus,
-			Profiles:     mcpProfiles(doc, st.Name),
-			EnvKeys:      envChips(server.Env),
-			Removable:    removable[st.Name],
-			LastError:    mcp.RedactSecrets(st.LastError),
+			connectorWords: s.wordsOf(st.Name, server),
+			Name:           st.Name,
+			Source:         server.Source,
+			Trust:          st.Trust,
+			RiskPolicy:     st.Trust,
+			Runtime:        st.Runtime,
+			StartupState:   st.StartupState,
+			AuthStatus:     st.AuthStatus,
+			Profiles:       mcpProfiles(doc, st.Name),
+			EnvKeys:        envChips(server.Env),
+			Removable:      removable[st.Name],
+			LastError:      mcp.RedactSecrets(st.LastError),
 		})
 	}
 	writeJSON(w, map[string]any{"servers": rows})
@@ -194,8 +196,8 @@ func envChips(env []string) []mcpEnvChip {
 	return chips
 }
 
-// handleMCPProbe serves GET /api/governance/mcp/{name}/probe (GOV-01): a bounded, per-row
-// LIVE doctor + tool-count probe. The {name} is looked up in the LOADED config (404 if
+// handleMCPProbe serves GET /api/governance/mcp/{name}/probe (GOV-01): how one connector stands,
+// with a bounded LIVE doctor + tool-count probe where one can be made without starting a box. The {name} is looked up in the LOADED config (404 if
 // absent — Prohibition #5: configured-servers-only, never a body-supplied URL/command); the
 // probe then runs under context.WithTimeout(r.Context(), 15s) so a hung/dead server resolves
 // to a sanitized error result for ITS row only (200, isolated) and never stalls siblings.
@@ -212,14 +214,14 @@ func (s *Server) handleMCPProbe(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "mcp server not found", http.StatusNotFound)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), s.probeDeadline())
+	ctx, cancel := context.WithTimeout(scopedCtx(r.Context()), s.probeDeadline())
 	defer cancel()
-	res := s.governance.MCP.Probe(ctx, name, server)
+	res, facts := s.lookAtConnector(ctx, name, server)
 	// The probe already redacts its own Detail/Err; sanitizeErr is the belt-and-suspenders
 	// over the wire string. A timeout/dial failure is OK=false (200, isolated), not a 5xx.
 	res.Detail = SanitizeString(res.Detail)
 	res.Err = SanitizeString(res.Err)
-	writeJSON(w, res)
+	writeJSON(w, connectorProbe{ProbeResult: res, State: connectorState(facts)})
 }
 
 // probeDeadline resolves the per-probe timeout, falling back to defaultProbeTimeout when

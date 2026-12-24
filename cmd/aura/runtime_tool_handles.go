@@ -8,6 +8,8 @@ import (
 )
 
 type runtimeToolHandles struct {
+	// MCPMounted remembers the servers mounted at boot and after it, for the name each declared.
+	MCPMounted       *mountedMCPServers
 	BackgroundShells *tools.BackgroundShells
 	// BackgroundCalls holds the tool calls interactive turns moved to the background
 	// (prd.md §15). Serve boot hooks it to the completion dispatcher and stops it on drain.

@@ -1,54 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { statusLabel } from '../McpBoard';
 import { boardStatus, isAuthError } from '../governanceView';
 
 // Pure-helper unit tests — they exercise every branch + the returned tone/text/status values
 // directly (mutation hardening: the branch ORDER, the equality operators, the tone strings, and
 // the status mapping are all asserted without going through the DOM).
-
-// A minimal t() that echoes the key + interpolation so the exact branch is observable. statusLabel
-// only ever calls t(key) / t(key, {count|state}); the branded i18next TFunction signature is cast
-// here since this stub fulfils the only shape statusLabel uses.
-type StatusLabelT = Parameters<typeof statusLabel>[0];
-const t = ((key: string, opts?: Record<string, unknown>): string => {
-  if (opts === undefined) return key;
-  const args = Object.entries(opts)
-    .map(([k, v]) => `${k}=${String(v)}`)
-    .join(',');
-  return `${key}{${args}}`;
-}) as unknown as StatusLabelT;
-
-describe('statusLabel (MCP probe → row status)', () => {
-  it('loading → Checking… (warning), taking priority over every other input', () => {
-    const r = statusLabel(t, { ok: true, tool_count: 9, detail: 'x' }, true, false);
-    expect(r.text).toBe('governance.mcp.status.checking');
-    expect(r.tone).toBe('text-warning');
-  });
-
-  it('error → Timed out (warning)', () => {
-    const r = statusLabel(t, undefined, false, true);
-    expect(r.text).toBe('governance.mcp.status.timedOut');
-    expect(r.tone).toBe('text-warning');
-  });
-
-  it('no probe yet (not loading, not error) → Checking… (warning)', () => {
-    const r = statusLabel(t, undefined, false, false);
-    expect(r.text).toBe('governance.mcp.status.checking');
-    expect(r.tone).toBe('text-warning');
-  });
-
-  it('ok probe → Healthy · N tools (success) with the live count', () => {
-    const r = statusLabel(t, { ok: true, tool_count: 4, detail: 'ok' }, false, false);
-    expect(r.text).toBe('governance.mcp.status.healthy{count=4}');
-    expect(r.tone).toBe('text-success');
-  });
-
-  it('failed probe → Error — {state} (danger) with the detail as the state', () => {
-    const r = statusLabel(t, { ok: false, tool_count: 0, detail: 'dial failed' }, false, false);
-    expect(r.text).toBe('governance.mcp.status.error{state=dial failed}');
-    expect(r.tone).toBe('text-danger');
-  });
-});
 
 describe('boardStatus + isAuthError', () => {
   it('isAuthError matches only the HTTP 401 sentinel', () => {

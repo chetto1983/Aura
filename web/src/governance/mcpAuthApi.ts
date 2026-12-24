@@ -1,5 +1,4 @@
-import { getJSON } from '../api/json';
-import { deleteJSON, postJSON } from './governanceApi';
+import { getJSON, sendJSON } from '../api/json';
 
 // mcpAuthApi — the cockpit's client for per-identity MCP authorization.
 //
@@ -55,11 +54,12 @@ export function fetchMcpAuthorization(name: string): Promise<McpAuthorizationSta
  * which is what keeps a cockpit reload from stranding a consent URL.
  */
 export function startMcpAuthorization(name: string, via?: 'paste'): Promise<McpStartResult> {
-  return postJSON<McpStartResult>(serverPath(name), via ? { via } : undefined);
+  return sendJSON<McpStartResult>('POST', serverPath(name), via ? { via } : undefined);
 }
 
 export function pasteMcpAuthorization(flowId: string, address: string): Promise<McpFlow> {
-  return postJSON<McpFlow>(
+  return sendJSON<McpFlow>(
+    'POST',
     `/api/governance/mcp/authorization/flow/${encodeURIComponent(flowId)}/paste`,
     { address },
   );
@@ -70,7 +70,7 @@ export function pollMcpAuthorizationFlow(flowId: string): Promise<McpFlow> {
 }
 
 export function revokeMcpAuthorization(name: string): Promise<{ readonly removed: boolean }> {
-  return deleteJSON<{ readonly removed: boolean }>(serverPath(name));
+  return sendJSON<{ readonly removed: boolean }>('DELETE', serverPath(name));
 }
 
 /** How often the cockpit asks whether the human has finished at the provider. */

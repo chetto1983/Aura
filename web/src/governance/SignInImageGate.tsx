@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { postJSON } from './governanceApi';
-import { getJSON } from '@/api/json';
+import { sendJSON, getJSON } from '../api/json';
 import { Button } from '@/components/ui/button';
 
 interface ImageState {
@@ -61,7 +60,7 @@ export function SignInImageGate({
     const request = ++sequence.current;
     setPending(true);
     try {
-      const state = await postJSON<ImageState>(imagePath, {});
+      const state = await sendJSON<ImageState>('POST', imagePath, {});
       if (request === sequence.current) setImage(state);
     } catch {
       if (request === sequence.current)

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { fetchSchedulerRuns, type SchedulerRun, type SchedulerTask } from './governanceApi';
+import { fetchSchedulerRuns, type SchedulerRun, type SchedulerTask } from './schedulerApi';
 import { Button } from '@/components/ui/button';
 
 // TaskRunHistory — the detail pane for a selected scheduler task (GOV-03): the paginated,

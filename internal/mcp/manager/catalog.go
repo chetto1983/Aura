@@ -38,6 +38,9 @@ type CatalogEntry struct {
 	Runtime     string            `json:"runtime"`
 	RequiredEnv []string          `json:"requiredEnv,omitempty"`
 	Server      mcp.ManagedServer `json:"server"`
+	Title       LocalText         `json:"title"`
+	About       LocalText         `json:"about"`
+	Icon        string            `json:"icon"`
 }
 
 // BuiltInCatalog returns the curated set of shipped MCP server recipes, sorted by name:
@@ -140,8 +143,22 @@ func BuiltInCatalog() []CatalogEntry {
 		},
 	}
 	entries = append(entries, craftCatalogEntries()...)
+	for i := range entries {
+		word := catalogWords[entries[i].Name]
+		entries[i].Title, entries[i].About, entries[i].Icon = word.Title, word.About, word.Icon
+	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Name < entries[j].Name })
 	return entries
+}
+
+// LookupCatalogSource returns the recipe a server was installed from, whatever its name.
+func LookupCatalogSource(source string) (CatalogEntry, bool) {
+	for _, entry := range BuiltInCatalog() {
+		if entry.Source == source {
+			return entry, true
+		}
+	}
+	return CatalogEntry{}, false
 }
 
 // LookupCatalog returns the built-in catalog entry with the given name,

@@ -3,11 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
-import type { McpProbeResult, McpServerRow } from '../governanceApi';
+import type { McpProbeResult, McpServerRow } from '../mcpApi';
 
-// The WhatsApp "Link device" section drives its own network polling (governanceApi); the detail
+// The WhatsApp "Link device" section drives its own network polling (mcpApi); the detail
 // test cares only about the PRESENCE/ABSENCE branch (isWhatsAppServer is the real heuristic from
-// governanceApi), so the section component is mocked to a sentinel. Its own status-state behavior
+// mcpApi), so the section component is mocked to a sentinel. Its own status-state behavior
 // is covered in WhatsAppConnect.test.tsx.
 vi.mock('../WhatsAppConnect', () => ({
   WhatsAppConnect: () => <div data-testid="whatsapp-connect-section" />,

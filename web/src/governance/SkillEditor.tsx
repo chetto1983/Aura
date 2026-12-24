@@ -8,7 +8,7 @@ import {
   validateSkill,
   type SkillDraft,
   type SkillValidation,
-} from './governanceApi';
+} from './skillsApi';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';

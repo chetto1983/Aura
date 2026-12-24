@@ -3,19 +3,16 @@ import { gotoAuthenticated } from './auth';
 import { openTools } from './support/tools';
 
 // ci.yml's web-e2e job starts both sidecars (aura-memory-web-ci, aura-whatsapp-web-ci) before
-// the default pass runs this spec against the live cockpit.
-const servers = ['memory', 'whatsapp'] as const;
+// the default pass runs this spec against the live cockpit. No phone is paired there, so
+// WhatsApp says it needs the account, unless the stack has no bridge to ask.
+const servers = [
+  { name: 'memory', title: 'Memory', state: /^Ready$/ },
+  { name: 'whatsapp', title: 'WhatsApp', state: /^(Needs your account|Ready)$/ },
+] as const;
 
 async function openGovernance(page: Page) {
   await openTools(page);
-  await expect(page.getByRole('list', { name: 'Connectors' })).toBeVisible();
-}
-
-async function closeServerDetailIfOverlay(page: Page) {
-  const close = page
-    .getByRole('complementary', { name: 'Select a row to see details' })
-    .getByRole('button', { name: 'Close', exact: true });
-  if (await close.isVisible()) await close.click();
+  await expect(page.getByRole('region', { name: 'Active' })).toBeVisible();
 }
 
 // The shipped sidecars take no consent: Aura mints their tokens itself (8d2a011f6,
@@ -34,36 +31,25 @@ test('runs the built-in MCP servers on credentials Aura issues itself', async ({
   await expect(page.locator('.aura-shell')).toBeVisible();
   await openGovernance(page);
 
-  const serverList = page.getByRole('list', { name: 'Connectors' });
-
-  for (const server of servers) {
-    await serverList.getByRole('button').filter({ hasText: server }).first().click();
-    await expect(page.getByRole('heading', { name: server, exact: true })).toBeVisible();
+  for (const { name, title, state } of servers) {
+    const row = page.getByRole('button', { name: title, exact: true });
+    await expect(row).toHaveAccessibleDescription(state, { timeout: 30_000 });
+    await row.click();
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
 
     const authorization = page
       .getByRole('heading', { name: 'Your authorization', exact: true })
       .locator('..');
     await expect(authorization.getByText(selfIssuedReason)).toBeVisible({ timeout: 30_000 });
     await expect(authorization.getByRole('button')).toHaveCount(0);
-    await closeServerDetailIfOverlay(page);
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
   }
 
-  // A reload keeps the page, and on a phone its bar has the arrow where the menu was.
+  // A reload keeps the list, and each connector still stands as it did.
   await page.reload({ waitUntil: 'domcontentloaded' });
-  const refreshedList = page.getByRole('list', { name: 'Connectors' });
-  for (const server of servers) {
-    const row = refreshedList.getByRole('button').filter({ hasText: server }).first();
-    await row.click();
-    const status = row.getByRole('status');
-    try {
-      await expect(status).toHaveText(/Healthy · \d+ tools/, { timeout: 15_000 });
-    } catch (error) {
-      const detail = await page
-        .getByRole('heading', { name: server, exact: true })
-        .locator('../..')
-        .innerText();
-      throw new Error(`${server} cockpit detail:\n${detail}`, { cause: error });
-    }
-    await closeServerDetailIfOverlay(page);
+  for (const { title, state } of servers) {
+    await expect(
+      page.getByRole('button', { name: title, exact: true }),
+    ).toHaveAccessibleDescription(state, { timeout: 30_000 });
   }
 });

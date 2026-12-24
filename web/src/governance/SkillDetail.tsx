@@ -3,7 +3,7 @@ import { Pencil, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import { baseMarkdownComponents, buildRehypePlugins, remarkPlugins } from '../chat/markdownConfig';
-import { fetchSkillBody, type SkillDraft, type SkillRow, type SkillStage } from './governanceApi';
+import { fetchSkillBody, type SkillDraft, type SkillRow, type SkillStage } from './skillsApi';
 import { Button } from '@/components/ui/button';
 
 // SkillDetail — the detail pane for a selected skill: the metadata strip, then the SKILL

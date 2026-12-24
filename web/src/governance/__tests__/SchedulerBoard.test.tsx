@@ -3,9 +3,9 @@ import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
-import type { SchedulerRun, SchedulerTask } from '../governanceApi';
+import type { SchedulerRun, SchedulerTask } from '../schedulerApi';
 
-// SchedulerBoard test (GOV-03). It mocks governanceApi to drive the task list + the paginated run
+// SchedulerBoard test (GOV-03). It mocks schedulerApi to drive the task list + the paginated run
 // history: selecting a task shows its runs with a "Showing X of Y" status and a Show-more control
 // that requests the next page (limit grows by RUN_PAGE=25). A full first page (exactly 25 rows)
 // keeps Show-more visible; a short final page hides it and reports shown===total.
@@ -20,7 +20,7 @@ const editSchedulerTask = vi.fn<(id: string, req: unknown) => Promise<void>>(() 
   Promise.resolve(),
 );
 
-vi.mock('../governanceApi', () => ({
+vi.mock('../schedulerApi', () => ({
   fetchSchedulerTasks: (...a: unknown[]) =>
     fetchSchedulerTasks(...a) as Promise<readonly SchedulerTask[]>,
   fetchSchedulerRuns: (...a: unknown[]) =>

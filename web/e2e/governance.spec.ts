@@ -5,8 +5,8 @@ import { expectAxeClean, expectNoSidewaysScroll } from './support/settingsChecks
 import { openTools, toolsList, toolsRow } from './support/tools';
 
 // governance.spec.ts — Strumenti (the `governance` surface) end to end: the list and one page per
-// topic, the arrow and Back, a master row that opens its detail (a bottom sheet on a phone, the
-// desktop column on chrome), the arrow-navigable master list, and the 44px floor. The
+// topic, the arrow and Back, the connectors' list and the page of one, the skills' and tasks' master
+// lists, and the 44px floor. The
 // /api/governance/* routes are mocked at the page-network layer so only the served SPA + auth come
 // from `aura serve`. Runs on desktop chromium + mobile chrome (Pixel 5).
 
@@ -33,7 +33,42 @@ const MCP_SERVERS = {
       envKeys: [],
       removable: false,
     },
+    // A catalogue connector with its words, and a server with a name that cannot be broken.
+    {
+      name: 'mail',
+      trust: 'trusted_recipe',
+      runtime: 'local',
+      startupState: 'ready',
+      authStatus: 'ok',
+      envKeys: [],
+      removable: false,
+      title: { it: 'Posta, calendario e contatti', en: 'Mail, calendar and contacts' },
+      about: { it: 'La posta.', en: 'Aura reads and writes your mail.' },
+      icon: 'mail',
+    },
+    {
+      name: 'averyveryverylongregisteredservernamewithnobreakatall_and_more_of_it_still',
+      trust: 'blocked',
+      runtime: 'stdio',
+      startupState: 'disabled',
+      authStatus: 'ok',
+      envKeys: [],
+      removable: true,
+    },
   ],
+};
+
+/** Each connector's look: its state, and what the probe said when it was dialled. */
+const LOOKS: Record<string, object> = {
+  github: { state: 'ready', ok: true, tool_count: 4, detail: 'ok (4 tools)' },
+  filesystem: {
+    state: 'error',
+    ok: false,
+    tool_count: 0,
+    detail: 'dial failed',
+    err: 'connection refused',
+  },
+  mail: { state: 'asleep', ok: false, tool_count: 0, detail: '' },
 };
 
 const SKILLS_ACTIVE = {
@@ -114,17 +149,9 @@ async function installGovernanceRoutes(page: Page) {
 
   await page.route('**/api/governance/mcp', (route) => route.fulfill(json(MCP_SERVERS)));
   await page.route('**/api/governance/mcp/*/probe', (route) => {
-    const url = route.request().url();
-    const ok = url.includes('/github/');
-    return route.fulfill(
-      json({
-        name: ok ? 'github' : 'filesystem',
-        ok,
-        tool_count: ok ? 4 : 0,
-        detail: ok ? 'ok (4 tools)' : 'dial failed',
-        ...(ok ? {} : { err: 'connection refused' }),
-      }),
-    );
+    const name = route.request().url().split('/').at(-2) ?? '';
+    const look = LOOKS[name] ?? { state: 'off', ok: false, tool_count: 0, detail: '' };
+    return route.fulfill(json({ name, ...look }));
   });
   await page.route('**/api/governance/skills?*', (route) => route.fulfill(json(SKILLS_ACTIVE)));
   await page.route('**/api/governance/skills/audit*', (route) => route.fulfill(json({ rows: [] })));
@@ -172,8 +199,13 @@ async function dragHandleBy(page: Page, handle: Locator, deltaX: number) {
   await page.mouse.up();
 }
 
+const connector = (page: Page, name: string | RegExp) =>
+  region(page, 'Connectors').getByRole('button', { name });
+
 test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
-  test('opens Strumenti on the connectors’ board', async ({ page }, testInfo) => {
+  test('opens Strumenti on the connectors’ list, each with its state in words', async ({
+    page,
+  }, testInfo) => {
     await openGovernance(page);
 
     // The obsolete read-only banner is gone now that governance has write-capable flows.
@@ -181,10 +213,15 @@ test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
       page.getByText('Read-only — viewing only. Changes arrive in a later phase.'),
     ).toHaveCount(0);
 
-    // The MCP board renders both rows; the healthy probe resolves to its tool count.
-    await expect(page.getByText('github')).toBeVisible();
-    await expect(page.getByText('filesystem')).toBeVisible();
-    await expect(page.getByText('Healthy · 4 tools')).toBeVisible({ timeout: 15000 });
+    await expect(connector(page, 'github')).toHaveAccessibleDescription('Ready', {
+      timeout: 15000,
+    });
+    await expect(connector(page, 'filesystem')).toHaveAccessibleDescription('Not responding');
+    await expect(connector(page, 'Mail, calendar and contacts')).toHaveAccessibleDescription(
+      'Starts when needed',
+    );
+    await expect(page.getByRole('region', { name: 'To add' }).getByRole('button')).toHaveCount(1);
+    expect((await connector(page, 'github').boundingBox())?.height).toBeGreaterThanOrEqual(56);
 
     await testInfo.attach('governance-mcp.png', {
       body: await page.screenshot({ fullPage: true }),
@@ -192,23 +229,21 @@ test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
     });
   });
 
-  test('the MCP master list is arrow-navigable and a row opens the detail', async ({ page }) => {
+  test('a connector’s row opens its page, named after it, and Back returns', async ({ page }) => {
     await openGovernance(page);
-    await expect(page.getByText('github')).toBeVisible({ timeout: 15000 });
-
-    // Focus the first row, arrow-down to the sibling, Enter to open its detail.
-    const firstRow = page.getByRole('button', { name: /github/ }).first();
-    await firstRow.focus();
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Enter');
-
-    // The detail pane shows the env-keys section heading (filesystem has none).
+    await connector(page, 'Mail, calendar and contacts').click();
+    await expect(region(page, 'Mail, calendar and contacts')).toBeVisible();
+    await page.goBack();
+    await connector(page, 'filesystem').click();
+    await expect(region(page, 'filesystem')).toBeVisible();
     await expect(page.getByText('No environment keys.')).toBeVisible();
+    await page.goBack();
+    await expect(connector(page, 'filesystem')).toBeFocused();
   });
 
   test('the MCP installer starts on custom stdio and does not expose recipes', async ({ page }) => {
     await openGovernance(page);
-    await page.getByRole('button', { name: 'Add MCP server' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
 
     await expect(page.getByRole('button', { name: 'Recipe', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Custom (stdio)', pressed: true })).toBeVisible();
@@ -253,8 +288,8 @@ test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
 
   test('the board list resizes beside the list of pages', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'chrome', 'the column is lg-only');
-    await openGovernance(page);
-    await expect(page.getByText('github')).toBeVisible({ timeout: 15000 });
+    await openGovernance(page, 'Skills');
+    await expect(page.getByText('golang-testing').first()).toBeVisible({ timeout: 15000 });
 
     const pages = toolsList(page);
     const listHandle = page.getByRole('separator', { name: 'Resize the list column' });
@@ -294,24 +329,16 @@ test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
   });
 });
 
-test.describe('Phase 28 — Governance mobile bottom sheet', () => {
+test.describe('a connector’s page on a narrow screen', () => {
   test.use({ viewport: { width: 414, height: 896 } });
 
-  test('a selected MCP row opens a backdrop-dismissable bottom sheet on mobile', async ({
-    page,
-  }) => {
+  test('its close leads back to the list', async ({ page }) => {
     await openGovernance(page);
-    await expect(page.getByText('github')).toBeVisible({ timeout: 15000 });
-
-    await page
-      .getByRole('button', { name: /github/ })
-      .first()
-      .click();
-    // The detail (bottom sheet) shows the env KEY; closing via the backdrop dismisses it.
+    await connector(page, 'github').click();
     await expect(page.getByText('GITHUB_TOKEN')).toBeVisible();
 
-    // The detail ✕ close button restores the list-only view.
-    await page.getByRole('button', { name: 'Close' }).first().click();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(connector(page, 'github')).toBeVisible();
     await expect(page.getByText('GITHUB_TOKEN')).toBeHidden();
   });
 });

@@ -23,6 +23,8 @@ interface AreaWorkspaceProps<Id extends string> {
   /** What the page draws is headed with the page's own name: ours is for a screen reader and the
    * focus alone. */
   readonly headed?: (page: AreaPage<Id>) => boolean;
+  /** What the open page of one thing is called; its registered name when not given. */
+  readonly itemName?: string | undefined;
 }
 
 const no = () => false;
@@ -37,6 +39,7 @@ export function AreaWorkspace<Id extends string>({
   wide = no,
   whole = no,
   headed = no,
+  itemName,
 }: AreaWorkspaceProps<Id>) {
   const { t } = useTranslation();
   const phone = usePhoneShell();
@@ -60,23 +63,26 @@ export function AreaWorkspace<Id extends string>({
     if (phone && full === undefined && listRef.current !== null) {
       listRef.current.scrollTop = listTop.current;
     }
+    // Back to the list, or to the page a desktop shows without naming it in the entry.
+    const parent = left === undefined ? undefined : parentOf(area, left);
     const opener =
-      left !== undefined && parentOf(area, left) === full
+      left !== undefined && (parent === full || parent === shownFull)
         ? document.getElementById(rowId(area.surface, left))
         : null;
     const row = opener?.matches(':enabled') === true ? opener : null;
     // The list is where it was left, while a page starts from its top: there the row may be below.
     (row ?? titleRef.current ?? pageRef.current)?.focus({
-      preventScroll: row === null || full === undefined,
+      preventScroll: row === null || (phone && full === undefined),
     });
-  }, [area, full, phone]);
+  }, [area, full, phone, shownFull]);
 
   function openPage(next: Id, nextItem?: string) {
     if (joinPage(next, nextItem) === shownFull) return;
     open(next, nextItem);
   }
 
-  const title = shown === undefined ? '' : (item ?? t(shown.labelKey));
+  const title =
+    shown === undefined ? '' : item === undefined ? t(shown.labelKey) : (itemName ?? item);
   const fills = shown !== undefined && whole(shown);
   const heading =
     shown === undefined || phone ? null : (

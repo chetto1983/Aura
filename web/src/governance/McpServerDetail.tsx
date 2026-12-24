@@ -7,7 +7,8 @@ import { headerNameOf } from './remoteHeaders';
 import { McpLifecycleCluster } from './McpLifecycleCluster';
 import { McpAuthorizationPanel } from './McpAuthorizationPanel';
 import { WhatsAppConnect } from './WhatsAppConnect';
-import { isWhatsAppServer, type McpProbeResult, type McpServerRow } from './governanceApi';
+import { isWhatsAppServer, type McpProbeResult, type McpServerRow } from './mcpApi';
+import { stateLabelKey } from './connectors/connectorView';
 import { Button } from '@/components/ui/button';
 
 // McpServerDetail — the detail pane for a selected MCP server (the NodeInspector <dl>/<dt>/<dd>
@@ -22,6 +23,11 @@ export interface McpServerDetailProps {
   readonly probe: McpProbeResult | undefined;
   readonly probeLoading: boolean;
   readonly onClose: () => void;
+}
+
+/** Off, unlinked and asleep connectors answer without being dialled. */
+function dialled(probe: McpProbeResult): boolean {
+  return probe.detail !== '' || probe.ok || (probe.err ?? '') !== '';
 }
 
 function Field({ label, value }: { readonly label: string; readonly value: string }) {
@@ -142,7 +148,7 @@ export function McpServerDetail({ server, probe, probeLoading, onClose }: McpSer
         </section>
       )}
 
-      {/* Live probe outcome — the heavier doctor result, resolved independently per row. */}
+      {/* Live probe outcome. A look that dialled nothing has only its state to tell. */}
       <section className="flex flex-col gap-1">
         <h4 className="text-[13px] font-semibold uppercase tracking-wide text-text-muted">
           {t('governance.mcp.detail.probeDetail')}
@@ -150,6 +156,10 @@ export function McpServerDetail({ server, probe, probeLoading, onClose }: McpSer
         {probeLoading ? (
           <p role="status" className="text-[15.5px] text-warning">
             {t('governance.mcp.status.checking')}
+          </p>
+        ) : probe !== undefined && !dialled(probe) ? (
+          <p role="status" className="text-[15.5px] text-text-muted">
+            {t(stateLabelKey(probe, false))}
           </p>
         ) : probe !== undefined ? (
           <dl className="flex flex-col gap-2">

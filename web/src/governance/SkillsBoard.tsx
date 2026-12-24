@@ -19,7 +19,7 @@ import {
   type SkillDraft,
   type SkillRow,
   type SkillStage,
-} from './governanceApi';
+} from './skillsApi';
 
 // Tiptap and its ProseMirror core are the heaviest thing the cockpit can load, and most
 // visits to this board never author anything — so the editor is a chunk of its own,

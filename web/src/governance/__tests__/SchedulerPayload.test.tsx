@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
-import type { SchedulerTask } from '../governanceApi';
+import type { SchedulerTask } from '../schedulerApi';
 
 // SchedulerPayload test (operator report 2026-09-07): a reminder they dictated themselves was
 // unreadable in the cockpit until it fired on Telegram, and the edit dialog offered an empty box
@@ -17,7 +17,7 @@ const editSchedulerTask = vi.fn<(id: string, req: unknown) => Promise<void>>(() 
   Promise.resolve(),
 );
 
-vi.mock('../governanceApi', () => ({
+vi.mock('../schedulerApi', () => ({
   editSchedulerTask: (id: string, req: unknown) => editSchedulerTask(id, req),
 }));
 

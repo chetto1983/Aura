@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import '../../i18n/i18n';
@@ -15,10 +16,11 @@ import { TOOLS_PAGES } from '../toolsPages';
 vi.mock('../../admin/useAdmin', () => ({
   useCapabilities: () => ({ isAdmin: true, answered: true }),
 }));
-vi.mock('../McpBoard', () => ({
-  McpBoard: ({ initialServer }: { initialServer?: string }) => (
-    <div data-testid="board">{`mcp ${initialServer ?? ''}`.trim()}</div>
-  ),
+vi.mock('../connectors/ConnectorsPage', () => ({
+  ConnectorsPage: () => <div data-testid="board">mcp</div>,
+}));
+vi.mock('../connectors/ConnectorPage', () => ({
+  ConnectorPage: ({ item }: { item: string }) => <div data-testid="board">{`mcp ${item}`}</div>,
 }));
 vi.mock('../SkillsBoard', () => ({
   SkillsBoard: () => <div data-testid="board">skills</div>,
@@ -60,7 +62,11 @@ function draw(state: object = { surface: 'governance' }) {
   const router = createMemoryRouter([{ path: '*', element: <GovernanceWorkspace /> }], {
     initialEntries: [{ pathname: '/', state }],
   });
-  render(<RouterProvider router={router} />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
   return router;
 }
 
@@ -140,6 +146,17 @@ describe('Strumenti on a desktop', () => {
     expect(row('Connectors').getAttribute('aria-current')).toBe('page');
     fireEvent.click(row('Connectors'));
     expect(await board()).toBe('mcp');
+  });
+});
+
+describe('the way back from a row on a desktop', () => {
+  it('gives the focus to the row, from the page opened with none named', async () => {
+    servePhone(false);
+    const router = draw();
+    fireEvent.click(row('Skills'));
+    expect(await screen.findByText('skills')).toBeTruthy();
+    await act(() => router.navigate(-1));
+    expect(row('Skills')).toHaveFocus();
   });
 });
 

@@ -13,6 +13,7 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mcp"
 	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
+	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
 	"github.com/chetto1983/aura/internal/skills"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -91,6 +92,38 @@ func (a mcpBoardAdapter) Servers() mcp.ManagedConfig {
 
 func (a mcpBoardAdapter) Probe(ctx context.Context, name string, server mcp.ManagedServer) mcp.ProbeResult {
 	return probeManagedMCPServer(ctx, name, server, a.live.box())
+}
+
+// BoxState says how the box a server runs in stands; inBox is false for a server outside any.
+func (a mcpBoardAdapter) BoxState(ctx context.Context, server mcp.ManagedServer) (usersandbox.BoxState, bool, error) {
+	if !mcp.IsBoxRuntime(server) {
+		return "", false, nil
+	}
+	// The same reading the launcher makes of which box a server starts in.
+	cfg, err := mcp.ManagedStdioConfig(server)
+	if err != nil {
+		return "", true, err
+	}
+	kind := usersandbox.Shell
+	if cfg.Browser {
+		kind = usersandbox.Browser
+	}
+	asker, ok := a.live.box().(interface {
+		BoxState(context.Context, usersandbox.BoxKind) (usersandbox.BoxState, error)
+	})
+	if !ok {
+		return "", true, mcp.ErrNoBox
+	}
+	state, err := asker.BoxState(ctx, kind)
+	return state, true, err
+}
+
+// DeclaredTitle is the name the server gave itself, "" until it has been mounted once.
+func (a mcpBoardAdapter) DeclaredTitle(name string) string {
+	if a.live == nil || a.live.handles == nil {
+		return ""
+	}
+	return a.live.handles.MCPMounted.declaredTitle(name)
 }
 
 // governanceMCPBoardConfig is the board's read, and it answers from exactly what the mount

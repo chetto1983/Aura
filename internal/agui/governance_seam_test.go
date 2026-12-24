@@ -8,6 +8,7 @@ import (
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/mcp"
+	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
 	"github.com/chetto1983/aura/internal/skills"
 )
 
@@ -16,7 +17,11 @@ import (
 // providers — the daemon composition root wires real ones in Plan 02 / Plan 05.
 type fakeMCPBoard struct{}
 
-func (fakeMCPBoard) Servers() mcp.ManagedConfig        { return mcp.ManagedConfig{} }
+func (fakeMCPBoard) Servers() mcp.ManagedConfig  { return mcp.ManagedConfig{} }
+func (fakeMCPBoard) DeclaredTitle(string) string { return "" }
+func (fakeMCPBoard) BoxState(context.Context, mcp.ManagedServer) (usersandbox.BoxState, bool, error) {
+	return "", false, nil
+}
 func (fakeMCPBoard) Mounted(string) bool               { return false }
 func (fakeMCPBoard) RemovableServers() map[string]bool { return nil }
 func (fakeMCPBoard) Probe(context.Context, string, mcp.ManagedServer) mcp.ProbeResult {

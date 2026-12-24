@@ -53,18 +53,21 @@ function RowText({
   label,
   hint,
   data = false,
+  long = data,
 }: {
   readonly id: string;
   readonly label: string;
   readonly hint: string | undefined;
   /** The label is a name the server holds, which may have no space to break at. */
   readonly data?: boolean;
+  /** It may be as long without being shown as data. */
+  readonly long?: boolean;
 }) {
   return (
     // Our own words are as wide as their longest at least, so the value gives way first. A name
     // instead takes a line of its own before it is squeezed by what is beside it.
-    <ItemContent className={data ? 'flex-[1_1_12rem]' : 'min-w-min'}>
-      <ItemTitle id={`${id}-label`} className={data ? 'font-mono wrap-anywhere' : undefined}>
+    <ItemContent className={long ? 'flex-[1_1_12rem]' : 'min-w-min'}>
+      <ItemTitle id={`${id}-label`} className={cn(data && 'font-mono', long && 'wrap-anywhere')}>
         {label}
       </ItemTitle>
       {hint === undefined ? null : (
@@ -95,6 +98,8 @@ interface LinkRowProps {
   readonly id?: string;
   readonly icon?: LucideIcon;
   readonly label: string;
+  /** The label comes from elsewhere and may have no space to break at. */
+  readonly longLabel?: boolean;
   readonly hint?: string;
   readonly value?: ReactNode;
   /** Given by a list that stays beside its pages on a desktop, where the open one is marked. */
@@ -108,6 +113,7 @@ export function LinkRow({
   id,
   icon: Icon,
   label,
+  longLabel = false,
   hint,
   value,
   current,
@@ -145,7 +151,7 @@ export function LinkRow({
             <Icon aria-hidden="true" />
           </ItemMedia>
         )}
-        <RowText id={textId} label={label} hint={hint} />
+        <RowText id={textId} label={label} hint={hint} long={longLabel} />
         {value === undefined ? null : <RowValue id={`${textId}-value`}>{value}</RowValue>}
         <ChevronRight
           aria-hidden="true"

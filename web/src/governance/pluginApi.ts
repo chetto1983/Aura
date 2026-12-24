@@ -5,8 +5,7 @@
 // The install and the removal carry the Idempotency-Key the shared fetch wrapper attaches
 // (api/idempotency.ts); the review writes nothing and needs none.
 
-import { getJSON } from '../api/json';
-import { deleteJSON, postJSON, stringValue } from './governanceApi';
+import { getJSON, sendJSON, stringValue } from '../api/json';
 
 export const GOV_PLUGINS_PATH = '/api/governance/plugins';
 
@@ -202,7 +201,7 @@ export async function fetchPlugins(): Promise<readonly PluginRecord[]> {
 /** POST /api/governance/plugins/review — fetch the plugin at its pinned commit and say what an
  * install would write. */
 export async function reviewPlugin(ref: string): Promise<PluginReview> {
-  return review(await postJSON<Wire>(`${GOV_PLUGINS_PATH}/review`, { ref }));
+  return review(await sendJSON<Wire>('POST', `${GOV_PLUGINS_PATH}/review`, { ref }));
 }
 
 /** A write that an error stopped after it began answers 207 with `{error, report}`: what it did,
@@ -217,7 +216,7 @@ function outcome(raw: Wire): { readonly body: Wire; readonly error: string } {
 /** POST /api/governance/plugins — install what the review showed. A 409 means the review no
  * longer holds, or the plugin is already installed. */
 export async function installPlugin(req: PluginInstallRequest): Promise<PluginReport> {
-  const { body, error } = outcome(await postJSON<Wire>(GOV_PLUGINS_PATH, req));
+  const { body, error } = outcome(await sendJSON<Wire>('POST', GOV_PLUGINS_PATH, req));
   const reviewed = body.review;
   return {
     review: review(reviewed !== null && typeof reviewed === 'object' ? (reviewed as Wire) : {}),
@@ -232,7 +231,7 @@ export async function installPlugin(req: PluginInstallRequest): Promise<PluginRe
  * that did not start leaves the old version in place. */
 export async function upgradePlugin(name: string): Promise<PluginUpgradeReport> {
   const { body, error } = outcome(
-    await postJSON<Wire>(`${GOV_PLUGINS_PATH}/${encodeURIComponent(name)}/upgrade`, {}),
+    await sendJSON<Wire>('POST', `${GOV_PLUGINS_PATH}/${encodeURIComponent(name)}/upgrade`, {}),
   );
   return {
     name: stringValue(body.name),
@@ -253,7 +252,7 @@ export async function upgradePlugin(name: string): Promise<PluginUpgradeReport> 
 export async function removePlugin(name: string, deleteData: boolean): Promise<PluginRemoveReport> {
   const query = deleteData ? '?data=delete' : '';
   const { body, error } = outcome(
-    await deleteJSON<Wire>(`${GOV_PLUGINS_PATH}/${encodeURIComponent(name)}${query}`),
+    await sendJSON<Wire>('DELETE', `${GOV_PLUGINS_PATH}/${encodeURIComponent(name)}${query}`),
   );
   return {
     name: stringValue(body.name),

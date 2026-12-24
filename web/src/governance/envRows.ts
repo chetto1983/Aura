@@ -1,4 +1,4 @@
-import type { McpEnvChip } from './governanceApi';
+import type { McpEnvChip } from './mcpApi';
 
 // The env rows a server's credential forms edit. The cockpit never receives a stored value: a
 // stored secret row starts as the redacted ${KEY} placeholder, any other stored row starts empty,

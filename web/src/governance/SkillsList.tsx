@@ -1,6 +1,6 @@
 import { Archive, RotateCcw, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { SkillRow, SkillStage } from './governanceApi';
+import type { SkillRow, SkillStage } from './skillsApi';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';

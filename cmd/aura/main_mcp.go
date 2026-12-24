@@ -41,6 +41,7 @@ func buildRegistryWithMCP(
 	reg, handles := buildBaseRegistryWithHandles(cfg, ts, sandboxRouter)
 	handles.MCPViews = mcp.NewViewCatalog()
 	handles.ViewCallers = mcptools.NewViewCallers()
+	handles.MCPMounted = &mountedMCPServers{}
 	handles.MCPFiles = &tools.MCPFileSink{Router: sandboxRouter}
 	handles.Elicitation = consent
 	handles.MCPBox = newSandboxMCPBox(sandboxRouter)
@@ -136,6 +137,7 @@ func buildRegistryWithMCP(
 			)
 			if mountErr == nil {
 				mountedHost = host
+				handles.MCPMounted.keep(name, host)
 				sharedAdmin = mcp.IsSharedAdminGoverned(server)
 			}
 			return closer, names, mountErr

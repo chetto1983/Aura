@@ -92,7 +92,7 @@ export function IdentityRoster() {
       identitiesQuery={identitiesQuery}
       identities={identities}
     >
-      {/* div + explicit role, not ul/li — the pattern McpBoard, SkillsList and PathStrip
+      {/* div + explicit role, not ul/li — the pattern SkillsList and PathStrip
           already use here. On a ul the role is redundant and the a11y lint rejects it, and
           Tailwind's preflight strips list-style anyway, which is what drops the implicit
           role in the first place. */}

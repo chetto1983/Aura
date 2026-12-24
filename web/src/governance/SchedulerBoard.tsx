@@ -21,7 +21,7 @@ import {
   useResumeTask,
   useRunTask,
 } from './useSchedulerMutations';
-import { fetchSchedulerTasks, type SchedulerTask } from './governanceApi';
+import { fetchSchedulerTasks, type SchedulerTask } from './schedulerApi';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 

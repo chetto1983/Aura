@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { SchedulerTask } from './governanceApi';
+import type { SchedulerTask } from './schedulerApi';
 import { payloadText, payloadTitle } from './schedulerPayload';
 import { kindLabel } from './scheduleWords';
 

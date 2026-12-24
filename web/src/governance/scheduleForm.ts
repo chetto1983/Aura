@@ -1,4 +1,4 @@
-import type { SchedulerEditRequest, SchedulerTask } from './governanceApi';
+import type { SchedulerEditRequest, SchedulerTask } from './schedulerApi';
 import { instantOf, wallTimeIn, zoneIsValid, type WallTime } from './zonedTime';
 
 // scheduleForm.ts is the edit dialog's reading of a schedule: the cadences a person names, and

@@ -1,12 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '../components/Spinner';
-import {
-  WHATSAPP_CONNECT_QR_PATH,
-  whatsappConnectLogout,
-  whatsappConnectStatus,
-} from './governanceApi';
+import { WHATSAPP_CONNECT_QR_PATH, whatsappConnectLogout, whatsappConnectStatus } from './mcpApi';
 import { Button } from '@/components/ui/button';
 
 // WhatsAppConnect — the inline "Link device" section the MCP server detail renders when the
@@ -34,6 +30,16 @@ export function WhatsAppConnect() {
 
   const linked = status.data?.paired === true;
   const waitingQR = status.data !== undefined && !linked;
+
+  // The connector's state follows the phone being linked or unlinked.
+  const paired = status.data?.paired;
+  const seen = useRef(paired);
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = paired;
+    if (before === undefined || before === paired) return;
+    void queryClient.invalidateQueries({ queryKey: ['governance', 'mcp', 'probe'] });
+  }, [paired, queryClient]);
 
   // Advance the QR cache-bust tick every ~3s ONLY while waiting for a scan. The interval is
   // cleared on unmount and whenever the waiting state ends (no leaked timer, mini-PC budget).

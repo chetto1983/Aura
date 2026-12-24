@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
-import type { SkillDraft } from '../governanceApi';
+import type { SkillDraft } from '../skillsApi';
 
 // SkillEditor test. The contract worth pinning is that the editor does not decide anything
 // about validity on its own: it asks the server to dry-run the real write boundary and
@@ -15,7 +15,7 @@ const validateSkill = vi.fn();
 const createSkill = vi.fn();
 const updateSkill = vi.fn();
 
-vi.mock('../governanceApi', () => ({
+vi.mock('../skillsApi', () => ({
   validateSkill: (...a: unknown[]) => validateSkill(...a) as Promise<unknown>,
   createSkill: (...a: unknown[]) => createSkill(...a) as Promise<unknown>,
   updateSkill: (...a: unknown[]) => updateSkill(...a) as Promise<unknown>,

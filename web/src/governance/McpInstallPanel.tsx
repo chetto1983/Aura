@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ariaInvalid } from '../a11y/aria';
 import { HttpError } from '../api/json';
 import { Spinner } from '../components/Spinner';
-import { installMcpServer, type McpInstallRequest } from './governanceApi';
+import { installMcpServer, type McpInstallRequest } from './mcpApi';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';

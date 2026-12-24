@@ -4,7 +4,7 @@ import { Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ariaInvalid } from '../a11y/aria';
 import { Spinner } from '../components/Spinner';
-import { installSkill, searchSkillCatalog, type SkillsInstallInfo } from './governanceApi';
+import { installSkill, searchSkillCatalog, type SkillsInstallInfo } from './skillsApi';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';

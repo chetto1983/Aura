@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
+import { useConnectorTitle } from '../../governance/connectors/useConnectors';
 import { TOOLS_AREA, useToolsPages } from '../../governance/toolsPages';
 import { SETTINGS_AREA } from '../../settings/settingsSections';
 import { useSettingsPages } from '../../settings/useSettingsPage';
@@ -71,6 +72,10 @@ export function useAreaBar(surface: SurfaceIntent): {
   const { t } = useTranslation();
   const { area, visible } = useShownArea(surface);
   const { page, item, back } = useAreaPage(area, visible);
+  const connector = useConnectorTitle(page, item);
   const labelKey = visible.find(({ id }) => id === page)?.labelKey ?? `shell.modes.${surface}`;
-  return { title: item ?? t(labelKey), onBack: page === undefined ? undefined : back };
+  return {
+    title: item === undefined ? t(labelKey) : (connector ?? item),
+    onBack: page === undefined ? undefined : back,
+  };
 }

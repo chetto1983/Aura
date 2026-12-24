@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { AuditRow } from './governanceApi';
+import type { AuditRow } from './skillsApi';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 

@@ -1,6 +1,6 @@
 import { getJSON } from '../api/json';
 import type { SentEdit } from '../approvals/sentEdits';
-import type { SchedulerTask } from '../governance/governanceApi';
+import type { SchedulerTask } from '../governance/schedulerApi';
 
 export const ACTIVITY_PATH = '/api/activity';
 /** The panel's React Query key: a decided card invalidates it so the panel refreshes at once. */

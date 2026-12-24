@@ -12,6 +12,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/mcp"
+	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
 )
 
 // scriptedMCPBoard is a configurable MCPBoardProvider for the governance-api tests: it
@@ -26,7 +27,27 @@ type scriptedMCPBoard struct {
 	doc       mcp.ManagedConfig
 	probe     func(ctx context.Context, name string, server mcp.ManagedServer) mcp.ProbeResult
 	probed    []string
+	// inBox, boxStates and boxErr are the box's side of the board: each question takes the next
+	// state, and the last one stays.
+	inBox     bool
+	boxStates []usersandbox.BoxState
+	boxErr    error
+	boxAsked  int
+	titles    map[string]string
 }
+
+func (b *scriptedMCPBoard) BoxState(context.Context, mcp.ManagedServer) (usersandbox.BoxState, bool, error) {
+	if !b.inBox {
+		return "", false, nil
+	}
+	b.boxAsked++
+	if b.boxErr != nil {
+		return "", true, b.boxErr
+	}
+	return b.boxStates[min(b.boxAsked, len(b.boxStates))-1], true, nil
+}
+
+func (b *scriptedMCPBoard) DeclaredTitle(name string) string { return b.titles[name] }
 
 func (b *scriptedMCPBoard) Servers() mcp.ManagedConfig { return b.doc }
 

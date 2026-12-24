@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { HttpError } from '../api/json';
-import { setMcpServerEnv } from './governanceApi';
+import { setMcpServerEnv } from './mcpApi';
 import { preservedSecret, submittedEnv, type EnvRow } from './envRows';
 
 // The save the two env forms (McpEnvEditForm, McpRemoteAuthForm) share, and the sentence a

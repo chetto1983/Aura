@@ -151,7 +151,9 @@ async function installGovernanceWriteRoutes(page: Page, state: ServerState) {
     return route.fulfill(json({ servers: state.mcp }));
   });
   await page.route('**/api/governance/mcp/*/probe', (route) =>
-    route.fulfill(json({ name: 'x', ok: true, tool_count: 4, detail: 'ok (4 tools)' })),
+    route.fulfill(
+      json({ name: 'x', state: 'ready', ok: true, tool_count: 4, detail: 'ok (4 tools)' }),
+    ),
   );
 
   // Trust-approve flips the row to trusted (mounted) + returns a probe tool count.
@@ -300,7 +302,7 @@ test.describe('Phase 29 — Governance write flow (desktop + mobile)', () => {
     await expect(page.getByText('github')).toBeVisible({ timeout: 15000 });
 
     // Open the install panel; assert the CLI-equiv + `Will write to:` preview.
-    await page.getByRole('button', { name: 'Add MCP server' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('CLI equivalent')).toBeVisible();
     await expect(page.getByText('Will write to:')).toBeVisible();
     assertNoSeriousAxe(await runAxe(page), 'mcp-install-panel');

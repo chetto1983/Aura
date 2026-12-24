@@ -46,7 +46,7 @@ import {
 } from './useBoard';
 import { useShownCards } from './useShownCards';
 import { useEditorCloseRequest } from './useEditorCloseRequest';
-import { fetchSchedulerTasks } from '@/governance/governanceApi';
+import { fetchSchedulerTasks } from '@/governance/schedulerApi';
 import { SCHEDULER_QUERY_KEY } from '@/governance/useSchedulerMutations';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';

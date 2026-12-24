@@ -2,21 +2,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   cancelSchedulerTask,
   editSchedulerTask,
-  fetchMcpServers,
   fetchSchedulerRuns,
   fetchSchedulerTasks,
   pauseSchedulerTask,
   resumeSchedulerTask,
   runSchedulerTask,
-  fetchSkills,
-  fetchSkillsAudit,
-  postJSON,
+} from '../schedulerApi';
+import {
+  fetchMcpServers,
   probeMcpServer,
   whatsappConnectLogout,
   whatsappConnectStatus,
-} from '../governanceApi';
+} from '../mcpApi';
+import { fetchSkills, fetchSkillsAudit } from '../skillsApi';
+import { postJSON } from '../../api/json';
 
-// governanceApi test — the data layer over the six Plan-02 reads. It asserts the same-origin
+// the Tools data layer test — the data layer over the six Plan-02 reads. It asserts the same-origin
 // throwing-fetch contract (a non-200, INCLUDING 401, THROWS Error("HTTP <n>") so the boards route
 // the auth/error state), the credentials: 'same-origin' belt, the URL each fetcher hits, and the
 // safe-empty unwrapping ({servers}/{skills}/{rows}/{tasks}/{runs} → [] when absent).
@@ -29,7 +30,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('governanceApi same-origin throwing fetch', () => {
+describe('the Tools data layer same-origin throwing fetch', () => {
   it('fetchMcpServers unwraps {servers} and sends Accept + same-origin', async () => {
     const fetchMock = okJSON({
       servers: [
@@ -62,6 +63,9 @@ describe('governanceApi same-origin throwing fetch', () => {
         profiles: ['work'],
         envKeys: [{ key: 'GITHUB_TOKEN', redacted: true }],
         removable: true,
+        title: { it: '', en: '' },
+        about: { it: '', en: '' },
+        icon: '',
       },
     ]);
 
@@ -113,6 +117,9 @@ describe('governanceApi same-origin throwing fetch', () => {
         profiles: [],
         envKeys: [],
         removable: false,
+        title: { it: '', en: '' },
+        about: { it: '', en: '' },
+        icon: '',
       },
       {
         name: 'whatsapp',
@@ -125,6 +132,9 @@ describe('governanceApi same-origin throwing fetch', () => {
         profiles: [],
         envKeys: [],
         removable: false,
+        title: { it: '', en: '' },
+        about: { it: '', en: '' },
+        icon: '',
       },
     ]);
   });

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
-import type { SchedulerTask } from '../governanceApi';
+import type { SchedulerTask } from '../schedulerApi';
 import { chooseOption, optionNames, shownOption } from '../../test/chooseOption';
 
 // SchedulerEditDialog test (fix-plan 2.1 / operator BUG-2). The notify dropdown is the only
@@ -15,7 +15,7 @@ const editSchedulerTask = vi.fn<(id: string, req: unknown) => Promise<void>>(() 
   Promise.resolve(),
 );
 
-vi.mock('../governanceApi', () => ({
+vi.mock('../schedulerApi', () => ({
   editSchedulerTask: (id: string, req: unknown) => editSchedulerTask(id, req),
 }));
 

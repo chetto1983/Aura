@@ -64,6 +64,11 @@ func (b sandboxMCPBox) startStdio(ctx context.Context, start mcp.BoxStart, stdin
 	return boxStdioProcess{ExecStreamHandle: job, touch: touch}, nil
 }
 
+// BoxState asks about the caller's box without starting it.
+func (b sandboxMCPBox) BoxState(ctx context.Context, kind usersandbox.BoxKind) (usersandbox.BoxState, error) {
+	return b.router.BoxState(ctx, kind)
+}
+
 type boxStdioProcess struct {
 	*usersandbox.ExecStreamHandle
 	touch func()

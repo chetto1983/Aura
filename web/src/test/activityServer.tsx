@@ -9,7 +9,7 @@ import type { MailFollow } from '../activity/followsApi';
 import type { ApprovalGrant } from '../approvals/useApprovalGrants';
 import type { Approval } from '../approvals/useApprovals';
 import type { MessageDraft } from '../approvals/useThreadMessageDrafts';
-import type { SchedulerTask } from '../governance/governanceApi';
+import type { SchedulerTask } from '../governance/schedulerApi';
 
 // A fake of the Activity panel's endpoints at the fetch boundary (/api/activity, the grants list and
 // its revoke, the pending approvals and drafts), so the panel's tests run through the real API

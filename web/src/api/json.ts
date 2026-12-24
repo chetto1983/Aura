@@ -50,6 +50,10 @@ function stringField(body: unknown, name: string): string {
   return typeof raw === 'string' ? raw.trim() : '';
 }
 
+export function stringValue(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
 export function isTrue(value: unknown): boolean {
   return value === true;
 }

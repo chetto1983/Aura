@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
-import type { SkillRow } from '../governanceApi';
+import type { SkillRow } from '../skillsApi';
 
 // SkillDetail test — renders the detail directly so every field label/value, the dash
 // fallback, the delete affordance, and each body branch is asserted. The body is the
@@ -12,7 +12,7 @@ import type { SkillRow } from '../governanceApi';
 
 const fetchSkillBody = vi.fn();
 
-vi.mock('../governanceApi', () => ({
+vi.mock('../skillsApi', () => ({
   fetchSkillBody: (...a: unknown[]) => fetchSkillBody(...a) as Promise<string>,
 }));
 

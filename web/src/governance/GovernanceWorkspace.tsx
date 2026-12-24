@@ -2,9 +2,16 @@ import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AreaList } from '../shell/area/AreaList';
 import { AreaWorkspace } from '../shell/area/AreaWorkspace';
+import { useAreaPage } from '../shell/area/useAreaPage';
+import { useConnectorTitle } from './connectors/useConnectors';
 import { TOOLS_AREA, useToolsPages, type ToolsPageId } from './toolsPages';
 
-const McpBoard = lazy(() => import('./McpBoard').then((m) => ({ default: m.McpBoard })));
+const ConnectorsPage = lazy(() =>
+  import('./connectors/ConnectorsPage').then((m) => ({ default: m.ConnectorsPage })),
+);
+const ConnectorPage = lazy(() =>
+  import('./connectors/ConnectorPage').then((m) => ({ default: m.ConnectorPage })),
+);
 const SkillsBoard = lazy(() => import('./SkillsBoard').then((m) => ({ default: m.SkillsBoard })));
 const PluginsBoard = lazy(() =>
   import('./PluginsBoard').then((m) => ({ default: m.PluginsBoard })),
@@ -20,15 +27,18 @@ const AdminAuditView = lazy(() =>
 
 const whole = () => true;
 
-// Strumenti: what Aura can use and does, in the settings' shape. Each board still draws its page.
+// Strumenti: what Aura can use and does, in the settings' shape. Each page draws itself.
 export default function GovernanceWorkspace() {
   const { t } = useTranslation();
   const visible = useToolsPages();
+  const shown = useAreaPage(TOOLS_AREA, visible);
+  const itemName = useConnectorTitle(shown.page, shown.item);
   return (
     <AreaWorkspace
       area={TOOLS_AREA}
       visible={visible}
       whole={whole}
+      itemName={itemName}
       list={(current, onOpen) => (
         <AreaList
           area={TOOLS_AREA}
@@ -38,7 +48,7 @@ export default function GovernanceWorkspace() {
           label={t('shell.modes.governance')}
         />
       )}
-      render={(page, item, { open }) => (
+      render={(page, item, { open, back }) => (
         // Here, so that a board's code on its way leaves the list where it is.
         <Suspense
           fallback={
@@ -56,6 +66,7 @@ export default function GovernanceWorkspace() {
             onOpenServer={(name) => {
               open('mcp', name);
             }}
+            onBack={back}
           />
         </Suspense>
       )}
@@ -67,14 +78,20 @@ function ToolsPageBody({
   page,
   item,
   onOpenServer,
+  onBack,
 }: {
   readonly page: ToolsPageId;
   readonly item: string | undefined;
   readonly onOpenServer: (name: string) => void;
+  readonly onBack: () => void;
 }) {
   switch (page) {
     case 'mcp':
-      return <McpBoard initialServer={item} />;
+      return item === undefined ? (
+        <ConnectorsPage onOpen={onOpenServer} />
+      ) : (
+        <ConnectorPage item={item} onBack={onBack} />
+      );
     case 'skills':
       return <SkillsBoard />;
     case 'plugins':
