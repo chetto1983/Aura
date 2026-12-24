@@ -51,6 +51,7 @@ export function useVoiceSession(active: boolean): VoiceSession {
 
   const [state, dispatch] = useReducer(voiceSessionReducer, initialVoiceSessionState);
   const [level, setLevel] = useState(0);
+  const [micAttempt, setMicAttempt] = useState(0);
 
   const micRef = useRef<Microphone | undefined>(undefined);
   const recordingRef = useRef<VoiceRecording | undefined>(undefined);
@@ -79,7 +80,7 @@ export function useVoiceSession(active: boolean): VoiceSession {
     releaseSpokenUrl();
   }, [releaseSpokenUrl]);
 
-  // ── the microphone: opened once for the session, closed with it ──────────────
+  // ── the microphone: opened once for the session, closed with it; again on a retry without one ──
   useEffect(() => {
     if (!active) return;
     // A holder object read through a FUNCTION (not a bare `let`, not a direct property
@@ -97,7 +98,7 @@ export function useVoiceSession(active: boolean): VoiceSession {
         micRef.current = mic;
         dispatch({ type: 'start' });
       } catch {
-        dispatch({ type: 'fail', key: 'mic' });
+        if (!disposed()) dispatch({ type: 'fail', key: 'mic' });
       }
     })();
     return () => {
@@ -110,7 +111,7 @@ export function useVoiceSession(active: boolean): VoiceSession {
       stopPlayback();
       dispatch({ type: 'close' });
     };
-  }, [active, stopPlayback]);
+  }, [active, micAttempt, stopPlayback]);
 
   // ── the halo's level, whatever the phase ─────────────────────────────────────
   useEffect(() => {
@@ -231,7 +232,8 @@ export function useVoiceSession(active: boolean): VoiceSession {
     dispatch({ type: 'interrupt' });
   }, []);
   const retry = useCallback(() => {
-    dispatch({ type: 'start' });
+    if (micRef.current === undefined) setMicAttempt((attempt) => attempt + 1);
+    else dispatch({ type: 'start' });
   }, []);
 
   return { ...state, level, endUtterance, interrupt, retry };

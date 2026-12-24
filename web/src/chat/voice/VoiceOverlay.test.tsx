@@ -170,6 +170,7 @@ describe('VoiceOverlay', () => {
       // Awaited together, or that effect lands after teardown has unstubbed MediaRecorder (CI,
       // 2026-09-28: "MediaRecorder is not defined").
       expect(FakeMediaRecorder.instances).toHaveLength(2);
+      expect(media?.hears()).toBe(true);
     });
   });
 
@@ -256,6 +257,7 @@ describe('VoiceOverlay', () => {
     await waitFor(() => {
       expect(screen.getByTestId('voice-status').textContent).toContain("Couldn't transcribe");
     });
+    expect(media?.hears()).toBe(false);
     expect(h.send).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -279,7 +281,15 @@ describe('VoiceOverlay', () => {
     });
     expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
 
+    // The person allows it in the browser, then tries again: only now is there one to hear with.
     if (descriptor !== undefined) Object.defineProperty(navigator, 'mediaDevices', descriptor);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('voice-status').textContent).toBe('Listening…');
+      expect(media?.hears()).toBe(true);
+      expect(FakeMediaRecorder.instances).toHaveLength(1);
+    });
+    expect(media?.getUserMedia).toHaveBeenCalledTimes(1);
   });
 
   it('closes from the button and from Escape, and releases the microphone', async () => {
