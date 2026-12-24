@@ -18,11 +18,7 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-Finish these first.
-
-| Plan | What is left |
-|---|---|
-| [edit-before-sending](plans/2026-12-23-edit-before-sending.md) | Tasks 1 and 2 done and checked on the lab VM. Tasks 3 and 4 to do. Task 3 also moves WhatsApp's immediate send from a draft to an approval |
+cockpit-phone-frame and settings-redesign-1, under "Daily use", are built and land next.
 
 ### Security and continuity
 
@@ -78,10 +74,13 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    list on a desktop, then a visual pass ([spec](specs/2026-12-21-cockpit-shell-muse-layout-design.md)).
    Two questions in the spec are the operator's first. The operator put the shell first on 2026-12-23, the
    phone before the desktop ([spec](specs/2026-12-23-cockpit-phone-frame-design.md)).
-2. **The deletion card names the mails.** Moving mail to the Trash asks with the messages' numbers
-   only, so nobody can tell what goes. The operator put it right after edit-before-sending
-   (2026-12-23). What a number stands for comes from the server's own declaration or answer, with no
-   per-server code in Aura. To spec.
+2. **The card says which mail, and from which account.** Moving mail to the Trash asks with the messages'
+   numbers only, so nobody can tell what goes. And the card of a mail does not say from which account
+   it leaves when the call names none, and shows an opaque id when it does: on 2026-12-23 a mail left from
+   another account than the one the operator meant. A step's line shows that id where the recipient would
+   help. What a number, or a missing one, stands for comes from the server's own declaration or answer,
+   with no per-server code in Aura. The operator put it right after edit-before-sending (2026-12-23). To
+   spec.
 3. **Phone notifications, part 2**: mail notices and their choice, alert buttons in the panel,
    reminders and task results, the list of devices
    ([spec](specs/2026-12-23-push-notifications-design.md)). Part 1 is live since 2026-12-23. From its
@@ -123,10 +122,34 @@ Items 4 to 6 come from the Muse study of 2026-12-23. The operator set the order 
 - **Phone notifications, part 1.** Not run: an iPhone, where a tap probably still asks to sign in (the
   sign-in page asking for a live session first would fix it, and `/shared/` opened from a mail too), and
   days of use. The sound was not listened to.
-- **Compact cards.** edit-before-sending carries what its last reviews found in the cockpit. Two findings
-  are the gateway's. The `AuraIdempotencyIndeterminate` alert counts ordinary cockpit runs, so it fires
-  with nothing wrong. And a reservation the reconciler closed with an unknown result is replayed as an
-  allowed call with an empty answer.
+- **Edit before sending.** [What was checked](verification/2026-12-23-edit-before-sending.md). Left:
+  - Two orders of answers still lose an approved send, both rare and older than the plan. A card of an
+    earlier turn answered before the new turn's message is approved: the turn no longer counts as the last
+    one, and the message closes as not run. And an approved message beside a scheduled one that nobody
+    answers: when that review expires nothing starts the run. Both need one decision: what a card that
+    expires, or an old one, does to the others.
+  - In the release after this one, delete what serves only the old immediate WhatsApp drafts
+    (`resolveImmediateMessage`, the "retired" branch in `MessageDraftCard.tsx` and in Telegram's review,
+    `pgtest/old_draft.go`). With it, let the scheduled review tell the model what the person changed
+    through `agent.OperatorNote`, as the card does, and drop most of `messagedrafts/edits.go`.
+  - A WhatsApp recipient written with spaces or "+" reaches the bridge as written. Measure it on the
+    operator's number, then normalise it in the fork.
+  - "Invia" and then Stop before the run has an id: the message can still leave 12 seconds later, because
+    the server goes on from the approval when the page does not. Decide what Stop means there.
+  - After such an answer, in rare moments: a page refused because the conversation is busy waits the full
+    12 seconds; a page that asks while the server checks an answer of declines alone can get no reply;
+    the last free slot lost to someone else shows an error although the server runs the call; and the
+    history read that follows has no time limit. In `internal/agui/approval_continue.go`, the first two
+    are one small change: read `asked` again, and let it end the wait.
+  - A mail server that refuses the connection still reads "may have gone out": go-sdk gives the same error
+    when the first round of a form had arrived.
+  - Small, seen live: "Message sent to ..." in English in the panel; "il turno è stato reindirizzato"
+    stays under the composer; "rimandala per riprovare" also after a send that went out; a message typed
+    during a run that fails shows only at the next turn; the thread's saved reasoning effort goes back to
+    auto after an answer (read in the code, not reproduced).
+- **Compact cards.** Two findings are the gateway's. The `AuraIdempotencyIndeterminate` alert counts
+  ordinary cockpit runs, so it fires with nothing wrong. And a reservation the reconciler closed with an
+  unknown result is replayed as an allowed call with an empty answer.
 - **Phone fixes.** [What was checked](verification/2026-12-23-phone-fixes.md). Left:
   - Back to a conversation deleted meanwhile passes through several entries that say nothing.
   - Back drops unsaved text in Governance's forms and in Bacheca's card editor, as their X does.

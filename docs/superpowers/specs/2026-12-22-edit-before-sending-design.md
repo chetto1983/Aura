@@ -1,8 +1,9 @@
 # Edit a message before it goes out — design
 
 - **Date:** 2026-12-22
-- **Status:** direction and the two WhatsApp changes approved by the operator on 2026-12-22. Work starts on 2026-12-23,
-  with the plan.
+- **Status:** built and live since 2026-12-24 (`1292c9ebe`). Direction and the two WhatsApp changes approved by the
+  operator on 2026-12-22. [What was checked](../verification/2026-12-23-edit-before-sending.md); what is left is in the
+  [roadmap](../ROADMAP.md).
 - **Comes from:** the operator, 2026-12-22, looking at Muse: "quello che manca è la modifica delle
   mail e delle decisioni come muse.ai", then "sì, ma non solo per le mail, per tutti i messaggi che
   vanno fuori".

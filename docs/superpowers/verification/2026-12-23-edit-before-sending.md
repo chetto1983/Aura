@@ -1,6 +1,6 @@
 # Edit a message before it goes — VM verification
 
-Plan: `docs/superpowers/plans/2026-12-23-edit-before-sending.md`.
+Plan: `docs/superpowers/plans/2026-12-23-edit-before-sending.md`, closed on 2026-12-24 and deleted (read it from git, see the [roadmap](../ROADMAP.md)). CI is green on `1292c9ebe`.
 Spec: `docs/superpowers/specs/2026-12-22-edit-before-sending-design.md`.
 
 ## Task 1: a message has its own words (2026-12-23)
