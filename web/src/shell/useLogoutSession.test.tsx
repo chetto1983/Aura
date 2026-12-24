@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closePushBrowser, openPushBrowser, PUSH_KEY_BYTES } from '../test/pushBrowser';
+import { readUnsent, writeUnsent } from '../chat/unsentText';
 import { useLogoutSession } from './useLogoutSession';
 
 let client = new QueryClient();
@@ -97,12 +98,14 @@ describe('useLogoutSession', () => {
       </QueryClientProvider>,
     );
 
+    writeUnsent('c-1', 'not sent');
     fireEvent.click(await screen.findByRole('button', { name: 'the operator' }));
 
     await screen.findByText('the sign-in page');
     await vi.waitFor(() => {
       expect(clearedUnder).toEqual(['sign-in']);
     });
+    expect(readUnsent('c-1')).toBe('');
     expect(client.getQueryCache().getAll()).toEqual([]);
     expect(read).toHaveBeenCalledOnce();
   });
@@ -142,8 +145,11 @@ describe('useLogoutSession', () => {
   it('keeps what it has read when the sign-out is refused', async () => {
     serve(() => Promise.resolve(new Response(null, { status: 204 })), 403);
     client.setQueryData(['me'], 'the operator');
+    writeUnsent('c-1', 'not sent');
     await signOut();
     expect(client.getQueryData(['me'])).toBe('the operator');
+    expect(readUnsent('c-1')).toBe('not sent');
+    writeUnsent('c-1', '');
   });
 
   it('ends the session when the removal fails', async () => {

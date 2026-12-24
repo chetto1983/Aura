@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Menu } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useParams, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { PostaWorkspace } from './mail/PostaWorkspace';
 import { DocumentsPending } from './documents/DocumentsPhoneBar';
 import { BottomDock } from './shell/BottomDock';
@@ -31,11 +31,13 @@ import { useComposerDraft } from './shell/useComposerDraft';
 import { PrepareReminderContext } from './activity/prepareReminderContext';
 import { useSidePanel } from './shell/useSidePanel';
 import { useLogoutSession } from './shell/useLogoutSession';
-import { isMailAddress, useMailPage } from './shell/useMailPage';
+import { useMailPage } from './shell/useMailPage';
+import { conversationAddress, useOpenConversation } from './shell/useOpenConversation';
 import { usePushNotices } from './shell/usePushNotices';
 import { useRunSignals } from './shell/useRunSignals';
 import { useSharePanel } from './shell/useSharePanel';
 import { ShareModal } from './chat/share/ShareModal';
+import { ComposerDraftKeyContext, composerKey, writeUnsent } from './chat/unsentText';
 import type { ThreadOpenAt } from './chat/ExternalStoreChat_props';
 import { ChatActivityProvider } from './chat/presence/ChatActivityProvider';
 import { SystemUpdateLayer } from './update/SystemUpdateLayer';
@@ -60,28 +62,14 @@ const CHAT_SHELL_PANEL_IDS = ['chat-navigation', 'chat-workspace'];
 
 export function AppShell() {
   const { t } = useTranslation();
-  const { id: routeId } = useParams<{ id: string }>();
-  const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
   // MUSR-01 (D-03): hide the admin-only surfaces (Governance) from the nav when the signed-in
   // identity lacks identity.create. The filtering is cosmetic — the routes are gated
   // server-side by RequireCapability — but keeps a non-admin session from ever landing on a
   // control it cannot use. A non-admin asking for an admin-only page, from storage or from the
   // history, is shown the chat. PasswordChangeGate has read the capabilities before this mounts.
-  const { isAdmin, contextWindow } = useCapabilities();
+  const { isAdmin, contextWindow, identityId } = useCapabilities();
   const liveModes = visibleModes(MODES, isAdmin);
-  const { surface, setSurface: goTo, showAddress } = useRoutedSurface(liveModes);
-  const setSurface = useSettingsChoice(surface, goTo);
-  const showConversationNavigation = surface === 'chat';
-  const createConversation = useCreateConversation();
-  const [selectedId, setSelectedId] = useState(routeId ?? '');
-  const [openAt, setOpenAt] = useState<ThreadOpenAt>();
-  const searchHitNonce = useRef(0);
-  const selectedIdRef = useRef(selectedId);
-  useEffect(() => {
-    selectedIdRef.current = selectedId;
-  }, [selectedId]);
-  const [lastRouteId, setLastRouteId] = useState(routeId ?? '');
   const {
     usageState,
     sessionBaseline,
@@ -90,6 +78,18 @@ export function AppShell() {
     acceptUsageBaseline,
     resetUsage,
   } = useRunUsageOwner();
+  const [activeThreadId, setSelectedId] = useOpenConversation(identityId, resetUsage);
+  const chatAddress = conversationAddress(activeThreadId);
+  const { surface, setSurface: goTo, showAddress } = useRoutedSurface(liveModes, chatAddress);
+  const setSurface = useSettingsChoice(surface, goTo);
+  const showConversationNavigation = surface === 'chat';
+  const createConversation = useCreateConversation();
+  const [openAt, setOpenAt] = useState<ThreadOpenAt>();
+  const searchHitNonce = useRef(0);
+  const selectedIdRef = useRef(activeThreadId);
+  useEffect(() => {
+    selectedIdRef.current = activeThreadId;
+  }, [activeThreadId]);
   // §3.1c: the mobile/tablet overlay surfaces (nav drawer + runtime sheet) are driven by
   // the one-heavy-surface intent reducer, NOT two independent booleans. At `lg` the regions
   // are permanent columns, so these only gate the portaled drawers.
@@ -121,18 +121,6 @@ export function AppShell() {
     clearLink: clearOnboardingLink,
   });
   useSettingsLink(closeNav);
-
-  // A mail address names no conversation: the open one stays, and gets its address back.
-  const nextRouteId = isMailAddress(pathname) ? lastRouteId : (routeId ?? '');
-  if (nextRouteId !== lastRouteId) {
-    setLastRouteId(nextRouteId);
-    if (nextRouteId !== selectedId) {
-      setSelectedId(nextRouteId);
-      resetUsage();
-    }
-  }
-
-  const activeThreadId = selectedId;
 
   // useSidePanel owns the slot after the chat: its one tenant (the Activity panel as the desktop
   // base, the list, a worker, the browser or an artifact), desktop/mobile, the persisted choice,
@@ -181,11 +169,7 @@ export function AppShell() {
     uncover();
   }, [setSurface, uncover]);
   usePushNotices(followNotice, followMailNotice);
-  const mailPage = useMailPage(
-    activeThreadId === '' ? '/' : `/c/${encodeURIComponent(activeThreadId)}`,
-    setSurface,
-    uncover,
-  );
+  const mailPage = useMailPage(chatAddress, setSurface, uncover);
   const showList = useCallback(() => {
     openSide({ kind: 'list' });
   }, [openSide]);
@@ -204,7 +188,7 @@ export function AppShell() {
     setOpenAt(undefined);
     resetUsage();
     surfaces.closeNav();
-    setSurface('chat', `/c/${encodeURIComponent(id)}`);
+    setSurface('chat', conversationAddress(id));
   }
 
   function openSearchHit(id: string, seq: number) {
@@ -217,9 +201,9 @@ export function AppShell() {
     if (activeThreadId.length > 0) return activeThreadId;
     const conv = await createConversation.mutateAsync();
     setSelectedId(conv.ID);
-    showAddress(`/c/${encodeURIComponent(conv.ID)}`);
+    showAddress(conversationAddress(conv.ID));
     return conv.ID;
-  }, [activeThreadId, createConversation, showAddress]);
+  }, [activeThreadId, createConversation, setSelectedId, showAddress]);
 
   // Operator report: deleting the ACTIVE conversation left the main pane bound
   // to the dead threadId (messages + composer still live; the next send hit
@@ -231,12 +215,13 @@ export function AppShell() {
   // fresh empty row, resurrecting the list the operator just emptied.
   const handleConversationDeleted = useCallback(
     (id: string) => {
+      writeUnsent(id, '');
       if (id !== selectedIdRef.current) return;
       setSelectedId('');
       resetUsage();
       showAddress('/', { replace: true });
     },
-    [resetUsage, showAddress],
+    [resetUsage, setSelectedId, showAddress],
   );
 
   const openCreateIdentity = useCallback(() => {
@@ -252,13 +237,13 @@ export function AppShell() {
       setSelectedId(conv.ID);
       resetUsage();
       closeNav();
-      setSurface('chat', `/c/${encodeURIComponent(conv.ID)}`);
+      setSurface('chat', conversationAddress(conv.ID));
       return true;
     } catch {
       // The mutation keeps the failure state; the current thread remains selected.
       return false;
     }
-  }, [closeNav, createConversation, resetUsage, setSurface]);
+  }, [closeNav, createConversation, resetUsage, setSelectedId, setSurface]);
 
   // A board card's "discuss": its own conversation, or a new one with the card in the composer.
   function discussCard(conversationId: string, draft: string) {
@@ -366,18 +351,20 @@ export function AppShell() {
           ) : surface === 'settings' ? (
             <SettingsWorkspace onCreateIdentity={openCreateIdentity} />
           ) : (
-            <ExternalStoreChat
-              threadId={activeThreadId}
-              onEnsureThread={ensureThread}
-              onUsage={acceptUsage}
-              onUsageBaseline={acceptUsageBaseline}
-              allocateUsageRunId={allocateUsageRunId}
-              onArtifact={handleArtifact}
-              draftPrompt={composerDraftPrompt}
-              onDraftPromptConsumed={consumeComposerDraft}
-              onRequestDraftPrompt={requestComposerDraft}
-              openAt={openAt}
-            />
+            <ComposerDraftKeyContext.Provider value={composerKey(activeThreadId, identityId)}>
+              <ExternalStoreChat
+                threadId={activeThreadId}
+                onEnsureThread={ensureThread}
+                onUsage={acceptUsage}
+                onUsageBaseline={acceptUsageBaseline}
+                allocateUsageRunId={allocateUsageRunId}
+                onArtifact={handleArtifact}
+                draftPrompt={composerDraftPrompt}
+                onDraftPromptConsumed={consumeComposerDraft}
+                onRequestDraftPrompt={requestComposerDraft}
+                openAt={openAt}
+              />
+            </ComposerDraftKeyContext.Provider>
           )}
         </Suspense>
       </div>

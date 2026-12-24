@@ -80,9 +80,9 @@ export function conversationLink(
 /**
  * The cockpit's page. Documents has addresses; every other page is named in the history entry, so
  * Back and Forward move between pages while the address stays. `modes` is what this identity may
- * see: a page outside them is shown as the chat.
+ * see: a page outside them is shown as the chat. Leaving Documents goes to `chatAddress`.
  */
-export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES) {
+export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES, chatAddress = '/') {
   const location = useLocation();
   const navigate = useNavigate();
   const address = `${location.pathname}${location.search}${location.hash}`;
@@ -131,7 +131,7 @@ export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES) {
       const page = modes.includes(next) ? next : 'chat';
       // Entering Documents, or leaving it, needs an address even when the caller names none.
       const own = (page === 'documents') === inDocuments;
-      const to = path ?? (own ? address : page === 'documents' ? '/documents' : '/');
+      const to = path ?? (own ? address : page === 'documents' ? '/documents' : chatAddress);
       setMemory((current) => ({ ...current, page }));
       if (page === surface && to === address) return;
       const replace = options?.replace ?? false;
@@ -144,7 +144,7 @@ export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES) {
         state: withSurface(location.state, page),
       });
     },
-    [address, inDocuments, location.state, modes, navigate, surface],
+    [address, chatAddress, inDocuments, location.state, modes, navigate, surface],
   );
 
   const shown = useRef({ inDocuments, state: location.state as unknown });

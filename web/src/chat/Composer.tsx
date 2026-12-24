@@ -13,6 +13,7 @@ import {
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { usePhoneShell } from '../shell/breakpoints';
+import { DraftKeeper } from './DraftKeeper';
 import { AttachmentChip } from './attachments/AttachmentChip';
 import { DictationButton, RunButton, SteerButton } from './composer/ComposerActions';
 import { GarageMentionPicker } from './composer/GarageMentionPicker';
@@ -343,6 +344,7 @@ export function Composer({
     // The trigger root groups the '/' and '@' popovers with the input they read from. Each
     // registers by character, so both share assistant-ui's trigger state machine.
     <ComposerPrimitive.TriggerPopoverRoot>
+      <DraftKeeper />
       {/* Root is the FORM — it is what turns Enter and the Send button into a submit — so the
           dropzone is NESTED inside it, exactly as assistant-ui's own composer nests it. Merging
           the two by handing Root a `render` of the dropzone replaces the form element with a

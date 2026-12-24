@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { authPost } from '../auth/authConfig';
+import { forgetUnsent } from '../chat/unsentText';
 import { leavePush } from '../settings/notifications/pushDevice';
 import { PUSH_SUPPORT_KEY } from '../settings/notifications/usePushSupport';
 
@@ -37,8 +38,10 @@ export function useLogoutSession(): LogoutSession {
         await navigate('/login', { replace: true, flushSync: true });
         // A page guarding unsaved work holds the navigation back, and `navigate` resolves anyway:
         // what is on screen stays read. The sign-in page empties the cache at the next sign-in.
-        if (window.location.pathname === '/login') queryClient.clear();
-        else setLogoutPending(false);
+        if (window.location.pathname === '/login') {
+          queryClient.clear();
+          forgetUnsent();
+        } else setLogoutPending(false);
         return;
       }
     } catch {
