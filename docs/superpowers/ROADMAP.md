@@ -38,7 +38,6 @@ strumenti-1, under "Daily use", starts next.
 
 | Plan | What is left |
 |---|---|
-| [card-names-what-it-touches](plans/2026-12-24-card-names-what-it-touches.md) | Not started, four tasks: Trash without a card, the sender on every mail, the other deletions, Stop. First the Gofer fork is aligned with upstream |
 | [strumenti-1](plans/2026-12-24-strumenti-1.md) | Not started, four tasks: the area shared with the settings and the name, Connettori with their state, a connector's page, what Aura does alone and what it asks. Before settings-redesign-2b |
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After strumenti-1 |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
@@ -139,8 +138,7 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
     through `agent.OperatorNote`, as the card does, and drop most of `messagedrafts/edits.go`.
   - A WhatsApp recipient written with spaces or "+" reaches the bridge as written. Measure it on the
     operator's number, then normalise it in the fork.
-  - "Invia" and then Stop: taken by the plan card-names-what-it-touches, Task 4.
-  - The card of a calendar event names its calendar by an opaque id. That plan leaves it out.
+  - The card of a calendar event names its calendar by an opaque id.
   - After such an answer, in rare moments: a page refused because the conversation is busy waits the full
     12 seconds; a page that asks while the server checks an answer of declines alone can get no reply;
     the last free slot lost to someone else shows an error although the server runs the call; and the
@@ -152,6 +150,22 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
     stays under the composer; "rimandala per riprovare" also after a send that went out; a message typed
     during a run that fails shows only at the next turn; the thread's saved reasoning effort goes back to
     auto after an answer (read in the code, not reproduced).
+- **The card names what it touches.** [What was checked](verification/2026-12-24-card-names-what-it-touches.md). Left:
+  - Gofer upstream: the split of `delete_messages` waits for a yes on its issue #297, with the branch ready;
+    the sender on every mail and the names in the other deletions follow the same answer. Issue #299: a
+    scheduled mail deleted in the web client still leaves. PRs #295 and #298 wait for a merge.
+  - Two cards can still read alike: a deletion for good does not say from which account, nor which of two
+    identities, signatures or drafts of one name.
+  - `send_message` with `draft_id` removes a draft that the card names by its id alone.
+  - Aura shows a card also for a call that lacks a required argument, which the server then refuses.
+  - The Activity panel prints a scheduled result's Markdown raw. Its history can say that an approved mail
+    "leaves once you answer the others" when only a worker's card waits.
+  - A mail held only by a worker's question has no Stop button; "Annulla esecuzione" still takes it back.
+  - On JMAP with a shared mailbox, an action replayed after a sync can reach another copy of the message, in
+    Gofer's own pages too. To report upstream.
+  - After Gofer alone restarted with new tools, Aura still used the old ones ten minutes later (seen on the
+    VM). The refresh in `internal/agent/mcptools/bridge_supervisor.go` did not catch it; the cause is not
+    traced. An appliance update restarts both.
 - **Compact cards.** Two findings are the gateway's. The `AuraIdempotencyIndeterminate` alert counts
   ordinary cockpit runs, so it fires with nothing wrong. And a reservation the reconciler closed with an
   unknown result is replayed as an allowed call with an empty answer.

@@ -71,8 +71,8 @@ An argument that names something is compared with the real value. A subject or a
 trimming and joining runs of white space, letter case included; an address without regard to letter
 case, as Gofer compares recipients today. Something with no subject is named `(no subject)`, however it
 is stored. A difference, a missing name or a different count refuses the whole call, changes nothing,
-and answers with the real values, so the next call is right. Each description says where to read the
-value.
+and answers with the real values of what differs, so the next call is right. Each description says where
+to read the value.
 
 ### Deleting mail
 
@@ -84,7 +84,11 @@ value.
 - **`delete_messages_for_good`** is new and destructive: `message_ids` and `subjects`, one for each id
   in the same order. A blank or repeated id is refused, because it would break the pairs. It has no
   `thread` option: the card would not name the rest of the conversation. At most 20 messages a call, so
-  that a card shows every subject whole on Telegram too.
+  that a card shows every subject whole on Telegram too. It deletes every copy of the message in one
+  mailbox, the person's own first; a copy in a shared mailbox stays, and the answer says so.
+- **A mail waiting to be sent is discarded, not deleted.** Deleting it leaves the send in place, and the
+  mail goes out at its hour. Both deleting tools, and a move to Trash, refuse it and name `discard_draft`,
+  which cancels the send.
 - **The card prints a list one item to a line** when it has more than one item and any holds a comma or
   a space. This is Aura's, for every server.
 - The new name matters. A standing "always" given to `delete_messages` must not reach the permanent
@@ -103,11 +107,14 @@ value.
 
 ### The other deletions
 
-`delete_folder`, `empty_folder` and `mark_folder_read` take `folder`, the folder's name, and `account`,
-the account's address, or its name when it has none, as the local folders do. `remove_account` takes
-`account` too. `discard_draft` takes `subject`. `delete_tag` takes `name`, `delete_identity`
-takes `email`, and `delete_signature` takes `name`. All required and checked. The ids stay and say which
-object it is; the names are only compared. `delete_folder` keeps asking also when it moves to Trash: a
+`delete_folder`, `empty_folder` and `mark_folder_read` take `folder`, the folder's `path` as
+`list_folders` gives it, and `account`, the account's address, or its name when it has none, as the
+local folders do. The path and not the name, because a shared mailbox's Trash and one's own have the same
+name. `remove_account` takes `account` too. `discard_draft` takes `subject`. `delete_tag` takes `name` and
+`account`, `delete_identity` takes `email`, and `delete_signature` takes `name`. All required and checked.
+What goes with the object is named too: a tag that holds other tags takes `nested`, and a folder deleted
+for good takes `subfolders`; with something inside and no such list, the call is refused. The ids stay and
+say which object it is; the names are only compared. `delete_folder` keeps asking also when it moves to Trash: a
 whole folder goes, and one card for it is no burden.
 
 ### Stop after "Invia"
@@ -115,16 +122,18 @@ whole folder goes, and one card for it is no burden.
 Today Stop cancels a run by its id, and the page never learns the id of a run that goes on from an
 approval: during all of it Stop only drops the page's request, and the server's run continues.
 
-- The page learns that run's id, as it does for a message, and Stop cancels it.
-- Before the id is known, Stop tells the server to stop the conversation. The server cancels a run that
-  has started and waits for it to let the conversation go. Then it ends its own wait and closes as
-  cancelled the approved calls that have not begun.
+- While a conversation goes on from an answer, Stop tells the server to stop the conversation, not a run
+  by its id: cancelling the run alone would leave the approved mail accepted, to leave later. The server
+  cancels a run that has started and waits for it to let the conversation go. Then it ends its own wait
+  and closes as cancelled the approved calls that have not begun.
 - A request of the page that arrives after that starts nothing.
 - A call already begun is not taken back: its line says how it ended, or "Senza esito". One that its
   run dropped before beginning reads as not run, which is as true as cancelled.
 - Cards nobody answered, questions and drafts stay open. "Annulla esecuzione" is what ends them.
 - Stop reaches only the caller's own conversations, and pressing it twice is harmless.
 - A new message whose request is still on its way when Stop is pressed is not held, as today.
+- A page closed in the instant between Stop and the answer's reply does not hold the message either, nor
+  does a reply that hangs for more than 12 seconds, because Stop waits for it.
 
 ## Failure cases to test
 
@@ -152,7 +161,8 @@ marked `[aura-misura]`.
 
 ## What this does not settle
 
-- Which address a scheduled run sends from: its consent holds the recipients, not the sender, as today.
+- Which address a scheduled run sends from. Its consent holds the recipients, not the sender. A task that
+  named none used the first account; now the model chooses, with no card, and the result says which.
 - How often a model writes a wrong subject, and so how many second cards appear. The run on the VM gives
   a first number. If it is high, approach 2 is taken up again.
 - Whether upstream wants the split of `delete_messages`. It is offered as a pull request once it works

@@ -1005,6 +1005,29 @@ the tier of the tools not called live (forward, the calendar tools that email gu
 picked `delete_messages` once, which raises a card). The generic card names a call's arguments but
 not their values; the values are in the tool row above it.
 
+**The card names what it touches, and a move to Trash asks nothing, measured (operator, 2026-12-24).**
+Measured on the lab VM through the agent
+(`docs/superpowers/verification/2026-12-24-card-names-what-it-touches.md`):
+- **The model names the object, the server checks it.** A destructive call to the mail server carries the
+  subjects, the folder's path and account, the tag's name, the sender's address. The server refuses the
+  whole call when one is not the real one, and answers with the real one. Aura has no code for it: its
+  card shows the arguments, and prints a list of subjects one to a line. A tag, or a folder deleted for
+  good, names what is nested in it too.
+- **`delete_messages` only moves to Trash**, and no longer raises a card.
+  `delete_messages_for_good` is a tool of its own, so a standing "always" on the first cannot reach it.
+- **A policy set on `delete_messages` does not follow** to the new tool: a person's "deny" there has to be
+  set again on `delete_messages_for_good`, which otherwise asks.
+- **Every mail names the address it leaves from.** It was optional, and could be an account's opaque id.
+- **A mail waiting to be sent is not deleted but discarded.** Deleting it left the send in place, so the
+  mail still went out. The deleting tools, and a move to Trash, refuse it and name `discard_draft`. A move
+  to another folder does not, and the mail then leaves at its hour.
+- **Second cards.** 3 of 35 approved calls named something wrong and cost one more card or answer:
+  `discard_draft` twice, before its words said which id it takes, and a tag with another inside, once.
+
+This does not establish: how often a model writes a wrong name over days of use; the cards for a
+signature, an identity and a folder marked read, checked by tests only; an account that is not Gmail or
+Outlook.
+
 ## 6. Model runtime and hot settings
 
 Provider, endpoint, model, supported reasoning settings, limits, credentials, loop
@@ -4654,6 +4677,21 @@ This does not establish:
 - a phone and its keyboard, a group, a file or a voice message on WhatsApp, an HTML body;
 - whether a send that ended unknown reached the recipient: the bridge does not store it;
 - a restart between the last answer and the run: the approved call closes as not run after 30 minutes.
+
+**2026-12-24: Stop holds what was just approved.** Measured on the lab VM, in the operator's cockpit
+(`docs/superpowers/verification/2026-12-24-card-names-what-it-touches.md`). While a conversation goes on
+from an answer, Stop stops the conversation (`POST /api/conversations/{id}/stop`): the server ends its
+wait, or cancels the run and waits for it, and closes as cancelled the approved calls that have not begun.
+Before, Stop only dropped the page's request and the server's run went on.
+- "Invia" and Stop at once: the mail is in no folder of any account, and its line says it did not run.
+- Two cards, one approved, Stop: the other can still be decided, and only its mail arrives.
+- Stop while Aura writes after the send: the mail's line says that it left.
+
+This does not establish:
+- a page closed in the instant between Stop and the answer's reply: the mail then leaves;
+- an answer whose reply hangs for more than 12 seconds: Stop waits for it, and the mail leaves meanwhile;
+- a call already begun, which is never taken back;
+- `/stop` and `/cancel` on Telegram right after an approval: neither changed nor tried.
 
 ## 13. MCP integrations
 
