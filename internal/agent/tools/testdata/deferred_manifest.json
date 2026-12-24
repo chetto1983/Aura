@@ -178,7 +178,7 @@
           ]
         },
         "thread": {
-          "description": "act on each message's whole conversation",
+          "description": "act on each message's conversation too: mark_messages on all of it, the other tools on its messages in the same folder",
           "type": "boolean"
         },
         "unarchive": {
@@ -384,14 +384,22 @@
   {
     "name": "mail__delete_folder",
     "deferred": true,
-    "summary": "Delete a folder: to Trash with its mail, or for good with permanent. Needs confirm: true. Required args: folder_id.",
-    "description": "Delete a folder: to Trash with its mail, or for good with permanent. Needs confirm: true.",
+    "summary": "Delete a folder and its subfolders: to Trash with their mail, or for good with permanent. When they go for good, name every one in subfolders. Needs confirm: true. Required args: folder_id, folder, account.",
+    "description": "Delete a folder and its subfolders: to Trash with their mail, or for good with permanent. When they go for good, name every one in subfolders. Needs confirm: true.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
+        "account": {
+          "description": "the address of the folder's account, as list_accounts shows it, or its name when it has no address. The call is refused if it differs",
+          "type": "string"
+        },
         "confirm": {
           "description": "must be true",
           "type": "boolean"
+        },
+        "folder": {
+          "description": "the folder's place, as list_folders shows it in path: its name alone at the top of the user's own mailbox, else after the folders or the shared mailbox it is in. The call is refused if it differs",
+          "type": "string"
         },
         "folder_id": {
           "type": "string"
@@ -399,10 +407,22 @@
         "permanent": {
           "description": "delete it and its mail for good instead of moving it to Trash",
           "type": "boolean"
+        },
+        "subfolders": {
+          "description": "the path of every folder inside it, as list_folders shows it. Needed when they are deleted for good; the call is refused if one is missing or wrong",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         }
       },
       "required": [
-        "folder_id"
+        "folder_id",
+        "folder",
+        "account"
       ],
       "type": "object"
     }
@@ -410,12 +430,16 @@
   {
     "name": "mail__delete_identity",
     "deferred": true,
-    "summary": "Delete a From address. One Gofer made for a shared mailbox is not made again. Required args: account_id, identity_id.",
+    "summary": "Delete a From address. One Gofer made for a shared mailbox is not made again. Required args: account_id, identity_id, email.",
     "description": "Delete a From address. One Gofer made for a shared mailbox is not made again.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
         "account_id": {
+          "type": "string"
+        },
+        "email": {
+          "description": "the From address to delete, as list_identities shows it in email. The call is refused if it differs",
           "type": "string"
         },
         "identity_id": {
@@ -424,7 +448,8 @@
       },
       "required": [
         "account_id",
-        "identity_id"
+        "identity_id",
+        "email"
       ],
       "type": "object"
     }
@@ -432,15 +457,11 @@
   {
     "name": "mail__delete_messages",
     "deferred": true,
-    "summary": "Move messages to Trash. Deleting for good, with permanent or for messages already in Trash, cannot be undone and needs confirm: true once the user agreed. Required args: message_ids.",
-    "description": "Move messages to Trash. Deleting for good, with permanent or for messages already in Trash, cannot be undone and needs confirm: true once the user agreed.",
+    "summary": "Move messages to Trash, from where they can be moved back. It refuses the whole call when a message you name, or one copy of it, is already in Trash, or its mailbox has no Trash; delete_messages_for_good deletes those. It also refuses a message waiting to be sent, which discard_draft cancels, or being sent. With thread it also takes the conversation's messages in the same folder as the one you name; those in other folders, such as Sent, stay. Required args: message_ids.",
+    "description": "Move messages to Trash, from where they can be moved back. It refuses the whole call when a message you name, or one copy of it, is already in Trash, or its mailbox has no Trash; delete_messages_for_good deletes those. It also refuses a message waiting to be sent, which discard_draft cancels, or being sent. With thread it also takes the conversation's messages in the same folder as the one you name; those in other folders, such as Sent, stay.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
-        "confirm": {
-          "description": "must be true to delete for good, with permanent or for messages already in Trash: it cannot be undone",
-          "type": "boolean"
-        },
         "message_ids": {
           "description": "message IDs from list_messages or search_messages",
           "items": {
@@ -451,12 +472,8 @@
             "array"
           ]
         },
-        "permanent": {
-          "description": "delete for good instead of moving to Trash; needs confirm",
-          "type": "boolean"
-        },
         "thread": {
-          "description": "act on each message's whole conversation",
+          "description": "act on each message's conversation too: mark_messages on all of it, the other tools on its messages in the same folder",
           "type": "boolean"
         }
       },
@@ -467,19 +484,60 @@
     }
   },
   {
+    "name": "mail__delete_messages_for_good",
+    "deferred": true,
+    "summary": "Delete messages for good, from every folder of their mailbox that holds a copy, such as Sent and the Inbox for mail sent to oneself. It cannot be undone: use it only when the user asked for that, and delete_messages otherwise. Name each message by its subject. It refuses a message waiting to be sent, which discard_draft cancels, or being sent. A copy in a shared mailbox stays when the user's own mailbox has one too: still_in names, by message ID, the mailboxes that keep a copy, so tell the user. Required args: message_ids, subjects.",
+    "description": "Delete messages for good, from every folder of their mailbox that holds a copy, such as Sent and the Inbox for mail sent to oneself. It cannot be undone: use it only when the user asked for that, and delete_messages otherwise. Name each message by its subject. It refuses a message waiting to be sent, which discard_draft cancels, or being sent. A copy in a shared mailbox stays when the user's own mailbox has one too: still_in names, by message ID, the mailboxes that keep a copy, so tell the user.",
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "message_ids": {
+          "description": "message IDs from list_messages or search_messages, at most 20",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "subjects": {
+          "description": "the subject of each message, in the order of message_ids, as list_messages, search_messages or read_message shows it; (no subject) for a message without one. The call is refused if one differs",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "message_ids",
+        "subjects"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "mail__delete_signature",
     "deferred": true,
-    "summary": "Delete a signature; accounts and identities using it go without. Required args: signature_id.",
+    "summary": "Delete a signature; accounts and identities using it go without. Required args: signature_id, name.",
     "description": "Delete a signature; accounts and identities using it go without.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
+        "name": {
+          "description": "the signature's name, as list_signatures shows it. The call is refused if it differs",
+          "type": "string"
+        },
         "signature_id": {
           "type": "string"
         }
       },
       "required": [
-        "signature_id"
+        "signature_id",
+        "name"
       ],
       "type": "object"
     }
@@ -487,23 +545,40 @@
   {
     "name": "mail__delete_tag",
     "deferred": true,
-    "summary": "Delete a tag; its messages stay, without it. Needs confirm: true. Required args: tag_id.",
-    "description": "Delete a tag; its messages stay, without it. Needs confirm: true.",
+    "summary": "Delete a tag, and the Gmail labels nested under it; their messages stay, without them. Name every nested label in nested. Needs confirm: true. Required args: tag_id, name, account.",
+    "description": "Delete a tag, and the Gmail labels nested under it; their messages stay, without them. Name every nested label in nested. Needs confirm: true.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
+        "account": {
+          "description": "the address of the tag's account, as list_accounts shows it: two accounts can each have a tag of one name. The call is refused if it differs",
+          "type": "string"
+        },
         "confirm": {
           "type": "boolean"
         },
         "name": {
+          "description": "the tag's name, as list_tags shows it. The call is refused if it differs",
           "type": "string"
+        },
+        "nested": {
+          "description": "the name of every label nested in it, as list_tags shows it. The call is refused if one is missing or wrong",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         },
         "tag_id": {
           "type": "string"
         }
       },
       "required": [
-        "tag_id"
+        "tag_id",
+        "name",
+        "account"
       ],
       "type": "object"
     }
@@ -511,8 +586,8 @@
   {
     "name": "mail__discard_draft",
     "deferred": true,
-    "summary": "Delete a draft, here and on the server. Required args: account_id, draft_id.",
-    "description": "Delete a draft, here and on the server.",
+    "summary": "Delete a draft, here and on the server; a send still waiting for it is canceled, and one under way cannot be stopped. Name it by the draft ID save_draft gave, or by its internet_message_id as read_message shows it. Required args: account_id, draft_id, subject.",
+    "description": "Delete a draft, here and on the server; a send still waiting for it is canceled, and one under way cannot be stopped. Name it by the draft ID save_draft gave, or by its internet_message_id as read_message shows it.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
@@ -520,12 +595,18 @@
           "type": "string"
         },
         "draft_id": {
+          "description": "the draft ID that save_draft returned, or the draft's internet_message_id as read_message shows it, not a message's ID",
+          "type": "string"
+        },
+        "subject": {
+          "description": "the draft's subject, as list_messages or read_message shows it; (no subject) for a draft without one. The call is refused if it differs",
           "type": "string"
         }
       },
       "required": [
         "account_id",
-        "draft_id"
+        "draft_id",
+        "subject"
       ],
       "type": "object"
     }
@@ -569,14 +650,22 @@
   {
     "name": "mail__empty_folder",
     "deferred": true,
-    "summary": "Delete for good every message in a Trash or Spam folder. Needs confirm: true. Required args: folder_id.",
-    "description": "Delete for good every message in a Trash or Spam folder. Needs confirm: true.",
+    "summary": "Empty a Trash or Spam folder: a Trash's messages are deleted for good, a Spam folder's are moved to Trash. Needs confirm: true. Required args: folder_id, folder, account.",
+    "description": "Empty a Trash or Spam folder: a Trash's messages are deleted for good, a Spam folder's are moved to Trash. Needs confirm: true.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
+        "account": {
+          "description": "the address of the folder's account, as list_accounts shows it, or its name when it has no address. The call is refused if it differs",
+          "type": "string"
+        },
         "confirm": {
-          "description": "must be true: its mail is deleted for good",
+          "description": "must be true: a Trash's mail is deleted for good, a Spam's goes to Trash",
           "type": "boolean"
+        },
+        "folder": {
+          "description": "the folder's place, as list_folders shows it in path: its name alone at the top of the user's own mailbox, else after the folders or the shared mailbox it is in. The call is refused if it differs",
+          "type": "string"
         },
         "folder_id": {
           "description": "a Trash or Spam folder",
@@ -584,7 +673,9 @@
         }
       },
       "required": [
-        "folder_id"
+        "folder_id",
+        "folder",
+        "account"
       ],
       "type": "object"
     }
@@ -592,8 +683,8 @@
   {
     "name": "mail__forward_message",
     "deferred": true,
-    "summary": "Pass a message on to others, with its attachments unless left out, and a note above it. Required args: message_id, to.",
-    "description": "Pass a message on to others, with its attachments unless left out, and a note above it.",
+    "summary": "Pass a message on to others, with its attachments unless left out, and a note above it. Name it by its subject in original_subject, and in from the address it leaves from: the one the message came to, or for a message in a shared mailbox, that mailbox; list_accounts shows the user's addresses. Required args: message_id, original_subject, from, to.",
+    "description": "Pass a message on to others, with its attachments unless left out, and a note above it. Name it by its subject in original_subject, and in from the address it leaves from: the one the message came to, or for a message in a shared mailbox, that mailbox; list_accounts shows the user's addresses.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
@@ -640,10 +731,15 @@
           "type": "boolean"
         },
         "from": {
+          "description": "the address the forward leaves from: the user's address the message was sent to, or was sent from if it is the user's own, or the shared mailbox it is in; another address of the same account (list_accounts) only when the user wants that. A wrong one is refused with the right one",
           "type": "string"
         },
         "message_id": {
           "description": "the message to pass on",
+          "type": "string"
+        },
+        "original_subject": {
+          "description": "the subject of the message to pass on, as list_messages, search_messages or read_message shows it; (no subject) for a message without one. The call is refused if it differs",
           "type": "string"
         },
         "to": {
@@ -662,6 +758,8 @@
       },
       "required": [
         "message_id",
+        "original_subject",
+        "from",
         "to"
       ],
       "type": "object"
@@ -670,8 +768,8 @@
   {
     "name": "mail__get_keep_mail_locally",
     "deferred": true,
-    "summary": "How much of an account's mail Gofer keeps on its own server, so it opens without the mail server: the level, how far downloading it has come, emails too big or that failed, and what each level would keep. With when_opened, only mail that is opened is kept. Required args: account_id.",
-    "description": "How much of an account's mail Gofer keeps on its own server, so it opens without the mail server: the level, how far downloading it has come, emails too big or that failed, and what each level would keep. With when_opened, only mail that is opened is kept.",
+    "summary": "How much of an account's mail Gofer keeps on its own server, so it opens without the mail server: the level, how far downloading it has come, emails too big or that failed, what each level would keep, and how long mail stays after it was last opened. With when_opened, only mail that is opened is kept. Required args: account_id.",
+    "description": "How much of an account's mail Gofer keeps on its own server, so it opens without the mail server: the level, how far downloading it has come, emails too big or that failed, what each level would keep, and how long mail stays after it was last opened. With when_opened, only mail that is opened is kept.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
@@ -885,17 +983,27 @@
   {
     "name": "mail__mark_folder_read",
     "deferred": true,
-    "summary": "Mark every message in a folder read. Required args: folder_id.",
+    "summary": "Mark every message in a folder read. Required args: folder_id, folder, account.",
     "description": "Mark every message in a folder read.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
+        "account": {
+          "description": "the address of the folder's account, as list_accounts shows it, or its name when it has no address. The call is refused if it differs",
+          "type": "string"
+        },
+        "folder": {
+          "description": "the folder's place, as list_folders shows it in path: its name alone at the top of the user's own mailbox, else after the folders or the shared mailbox it is in. The call is refused if it differs",
+          "type": "string"
+        },
         "folder_id": {
           "type": "string"
         }
       },
       "required": [
-        "folder_id"
+        "folder_id",
+        "folder",
+        "account"
       ],
       "type": "object"
     }
@@ -933,7 +1041,7 @@
           ]
         },
         "thread": {
-          "description": "act on each message's whole conversation",
+          "description": "act on each message's conversation too: mark_messages on all of it, the other tools on its messages in the same folder",
           "type": "boolean"
         }
       },
@@ -966,7 +1074,7 @@
           "type": "boolean"
         },
         "thread": {
-          "description": "act on each message's whole conversation",
+          "description": "act on each message's conversation too: mark_messages on all of it, the other tools on its messages in the same folder",
           "type": "boolean"
         }
       },
@@ -1001,8 +1109,8 @@
   {
     "name": "mail__move_messages",
     "deferred": true,
-    "summary": "Move messages to another folder, of the same account or another one. Required args: message_ids, folder_id.",
-    "description": "Move messages to another folder, of the same account or another one.",
+    "summary": "Move messages to another folder, of the same account or another one. A message waiting to be sent is not moved to Trash: discard_draft cancels it. Required args: message_ids, folder_id.",
+    "description": "Move messages to another folder, of the same account or another one. A message waiting to be sent is not moved to Trash: discard_draft cancels it.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
@@ -1021,7 +1129,7 @@
           ]
         },
         "thread": {
-          "description": "act on each message's whole conversation",
+          "description": "act on each message's conversation too: mark_messages on all of it, the other tools on its messages in the same folder",
           "type": "boolean"
         }
       },
@@ -1097,11 +1205,15 @@
   {
     "name": "mail__remove_account",
     "deferred": true,
-    "summary": "Remove an account from Gofer with all it keeps here (its mail on the server stays). Needs confirm: true. Required args: account_id.",
+    "summary": "Remove an account from Gofer with all it keeps here (its mail on the server stays). Needs confirm: true. Required args: account_id, account.",
     "description": "Remove an account from Gofer with all it keeps here (its mail on the server stays). Needs confirm: true.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
+        "account": {
+          "description": "the account's address, as list_accounts shows it, or its name when it has no address. The call is refused if it differs",
+          "type": "string"
+        },
         "account_id": {
           "type": "string"
         },
@@ -1111,7 +1223,8 @@
         }
       },
       "required": [
-        "account_id"
+        "account_id",
+        "account"
       ],
       "type": "object"
     }
@@ -1174,9 +1287,6 @@
     "parameters": {
       "additionalProperties": false,
       "properties": {
-        "confirm": {
-          "type": "boolean"
-        },
         "name": {
           "type": "string"
         },
@@ -1247,8 +1357,8 @@
   {
     "name": "mail__reply_to_message",
     "deferred": true,
-    "summary": "Answer a message, or everyone on it with reply_all, in its conversation. By default it is sent from the address the message came to, so a message in a shared mailbox is answered as that mailbox. Required args: message_id, recipients.",
-    "description": "Answer a message, or everyone on it with reply_all, in its conversation. By default it is sent from the address the message came to, so a message in a shared mailbox is answered as that mailbox.",
+    "summary": "Answer a message, or everyone on it with reply_all, in its conversation. Name in from the address it leaves from: the one the message came to, or for a message in a shared mailbox, that mailbox; list_accounts shows the user's addresses. Required args: message_id, from, recipients.",
+    "description": "Answer a message, or everyone on it with reply_all, in its conversation. Name in from the address it leaves from: the one the message came to, or for a message in a shared mailbox, that mailbox; list_accounts shows the user's addresses.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
@@ -1297,10 +1407,11 @@
           "type": "boolean"
         },
         "from": {
-          "description": "by default the address the message was sent to, or the shared mailbox it is in",
+          "description": "the address the reply leaves from: the user's address the message was sent to, or was sent from if it is the user's own, or the shared mailbox it is in; another address of the same account (list_accounts) only when the user wants that. A wrong one is refused with the right one",
           "type": "string"
         },
         "html_body": {
+          "description": "the reply as HTML, instead of body",
           "type": "string"
         },
         "message_id": {
@@ -1328,6 +1439,7 @@
       },
       "required": [
         "message_id",
+        "from",
         "recipients"
       ],
       "type": "object"
@@ -1481,8 +1593,8 @@
   {
     "name": "mail__save_draft",
     "deferred": true,
-    "summary": "Save a message as a draft, in the Drafts folder of the mailbox it is from, to send later with send_message and its draft_id. With draft_id, update that draft.",
-    "description": "Save a message as a draft, in the Drafts folder of the mailbox it is from, to send later with send_message and its draft_id. With draft_id, update that draft.",
+    "summary": "Save a message as a draft, in the Drafts folder of the mailbox it is from, to send later: send_message then takes its draft_id and the whole message again, attachments included, as it sends what the call says and not what the draft holds. With draft_id, replace that draft.",
+    "description": "Save a message as a draft, in the Drafts folder of the mailbox it is from, to send later: send_message then takes its draft_id and the whole message again, attachments included, as it sends what the call says and not what the draft holds. With draft_id, replace that draft.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
@@ -1539,7 +1651,7 @@
           ]
         },
         "draft_id": {
-          "description": "a draft's ID from save_draft, to send or update that draft",
+          "description": "a draft's ID from save_draft: the message given here is sent or saved in its place, with only the attachments given here",
           "type": "string"
         },
         "from": {
@@ -1551,7 +1663,7 @@
           "type": "string"
         },
         "html_body": {
-          "description": "the message as HTML, instead of or besides body",
+          "description": "the message as HTML, instead of body",
           "type": "string"
         },
         "subject": {
@@ -1730,15 +1842,11 @@
   {
     "name": "mail__send_message",
     "deferred": true,
-    "summary": "Write and send a new message, now or at send_at, from an account or one of its identities (shared mailboxes' included). Its copy goes to the Sent folder of the mailbox it is sent from.",
-    "description": "Write and send a new message, now or at send_at, from an account or one of its identities (shared mailboxes' included). Its copy goes to the Sent folder of the mailbox it is sent from.",
+    "summary": "Write and send a new message, now or at send_at, from the address named in from, an account's or one of its identities' (shared mailboxes' included); list_accounts shows them. Its copy goes to the Sent folder of the mailbox it is sent from. Required args: from.",
+    "description": "Write and send a new message, now or at send_at, from the address named in from, an account's or one of its identities' (shared mailboxes' included); list_accounts shows them. Its copy goes to the Sent folder of the mailbox it is sent from.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
-        "account_id": {
-          "description": "the account to send from; by default the one with the From address, or the first in your account order. Needed to send as an address of no account or identity",
-          "type": "string"
-        },
         "attachments": {
           "items": {
             "additionalProperties": false,
@@ -1788,11 +1896,11 @@
           ]
         },
         "draft_id": {
-          "description": "a draft's ID from save_draft, to send or update that draft",
+          "description": "a draft's ID from save_draft: the message given here is sent or saved in its place, with only the attachments given here",
           "type": "string"
         },
         "from": {
-          "description": "the From address: the account's own, one of its identities (list_accounts), or another the server allows",
+          "description": "the address the message leaves from: an account's own or one of its identities, as list_accounts shows them. The call is refused with those that can send if it is none of them",
           "type": "string"
         },
         "from_name": {
@@ -1800,7 +1908,7 @@
           "type": "string"
         },
         "html_body": {
-          "description": "the message as HTML, instead of or besides body",
+          "description": "the message as HTML, instead of body",
           "type": "string"
         },
         "send_at": {
@@ -1808,6 +1916,10 @@
           "type": "string"
         },
         "subject": {
+          "type": "string"
+        },
+        "through": {
+          "description": "only for a from that is an address of no account or identity: the address of the account that sends it (list_accounts). It also says which account sends when several have the from address. Some servers refuse such an address, or send from the account's own instead",
           "type": "string"
         },
         "to": {
@@ -1821,6 +1933,9 @@
           ]
         }
       },
+      "required": [
+        "from"
+      ],
       "type": "object"
     }
   },
@@ -2004,8 +2119,8 @@
   {
     "name": "mail__set_folder_roles",
     "deferred": true,
-    "summary": "Choose which of an IMAP account's folders is its Sent, Drafts, Trash, Junk or Archive, when the server does not say. Required args: account_id, roles.",
-    "description": "Choose which of an IMAP account's folders is its Sent, Drafts, Trash, Junk or Archive, when the server does not say.",
+    "summary": "Choose which of an IMAP account's folders is its Sent, Drafts, Trash, Junk or Archive, when the server does not say, or which of the Local folders is the Inbox or Junk. Required args: account_id, roles.",
+    "description": "Choose which of an IMAP account's folders is its Sent, Drafts, Trash, Junk or Archive, when the server does not say, or which of the Local folders is the Inbox or Junk.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
@@ -2016,7 +2131,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "role (sent, drafts, trash, junk, archive) to folder ID",
+          "description": "role (sent, drafts, trash, junk or archive; in Local folders inbox or junk) to folder ID; a role left out goes back to what the server says, or in Local folders to no folder",
           "type": "object"
         }
       },
@@ -2030,8 +2145,8 @@
   {
     "name": "mail__set_keep_mail_locally",
     "deferred": true,
-    "summary": "Choose how much of an account's mail Gofer keeps on its own server: when_opened (only mail that is opened, the default), the last days:30, days:90 or days:365, or all. Keeping more downloads it in the background, emails up to max_message_bytes; keeping less removes what Gofer downloaded on its own, never what was opened. Mail stays in its folders and on the mail server either way. get_keep_mail_locally shows what each level would keep; spam and trash aren't kept unless set_folder_kept_locally includes them. Required args: account_id, level.",
-    "description": "Choose how much of an account's mail Gofer keeps on its own server: when_opened (only mail that is opened, the default), the last days:30, days:90 or days:365, or all. Keeping more downloads it in the background, emails up to max_message_bytes; keeping less removes what Gofer downloaded on its own, never what was opened. Mail stays in its folders and on the mail server either way. get_keep_mail_locally shows what each level would keep; spam and trash aren't kept unless set_folder_kept_locally includes them.",
+    "summary": "Choose how much of an account's mail Gofer keeps on its own server: when_opened (only mail that is opened, the default), the last days:30, days:90 or days:365, or all. Keeping more downloads it in the background, emails up to max_message_bytes; keeping less removes what Gofer downloaded on its own. opened says how long mail that was opened stays: always, the default, or until days:30, days:90 or days:365 after it was last opened; starred mail, drafts and mail the level keeps stay. Give level, opened or both. Mail stays in its folders and on the mail server either way, and removed mail downloads again when it is opened. get_keep_mail_locally shows what each level would keep; spam and trash aren't kept unless set_ [summary truncated] Required args: account_id.",
+    "description": "Choose how much of an account's mail Gofer keeps on its own server: when_opened (only mail that is opened, the default), the last days:30, days:90 or days:365, or all. Keeping more downloads it in the background, emails up to max_message_bytes; keeping less removes what Gofer downloaded on its own. opened says how long mail that was opened stays: always, the default, or until days:30, days:90 or days:365 after it was last opened; starred mail, drafts and mail the level keeps stay. Give level, opened or both. Mail stays in its folders and on the mail server either way, and removed mail downloads again when it is opened. get_keep_mail_locally shows what each level would keep; spam and trash aren't kept unless set_folder_kept_locally includes them.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
@@ -2039,13 +2154,16 @@
           "type": "string"
         },
         "level": {
-          "description": "when_opened, days:30, days:90, days:365 or all",
+          "description": "when_opened, days:30, days:90, days:365 or all; left out, it stays as it is",
+          "type": "string"
+        },
+        "opened": {
+          "description": "how long mail stays after it was last opened: always, days:30, days:90 or days:365; left out, it stays as it is",
           "type": "string"
         }
       },
       "required": [
-        "account_id",
-        "level"
+        "account_id"
       ],
       "type": "object"
     }
@@ -2193,7 +2311,7 @@
           "type": "string"
         },
         "thread": {
-          "description": "act on each message's whole conversation",
+          "description": "act on each message's conversation too: mark_messages on all of it, the other tools on its messages in the same folder",
           "type": "boolean"
         }
       },
