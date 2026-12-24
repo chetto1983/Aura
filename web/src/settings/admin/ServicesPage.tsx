@@ -67,7 +67,7 @@ export function ServicesPage() {
           </SettingsCard>
           {loaded.restartSupported ? (
             <SettingsCard>
-              <RestartAuraControl row />
+              <RestartAuraControl row onStayed={() => void settings.rereadRestart()} />
             </SettingsCard>
           ) : null}
           <TechnicalDetailsCard>
@@ -83,6 +83,7 @@ export function ServicesPage() {
                 <SecretRow key={def.key} def={def} settings={settings} />
               ))}
               onApplied={() => void settings.routeApplied()}
+              onStayed={() => void settings.rereadRestart()}
             />
             <EmbeddingSpacePanel />
             <DecideBackendControl

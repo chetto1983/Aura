@@ -78,6 +78,7 @@ export function serve({
   );
   let stored = claudeKeyStored;
   let signedIn = connected;
+  let waiting = restartRequired;
   const server = {
     puts: [] as [string, unknown][],
     catalogueAsks: [] as string[],
@@ -105,6 +106,10 @@ export function serve({
         }
         return json({});
       }
+      if (url === '/api/admin/restart') {
+        waiting = false;
+        return json({}, 202);
+      }
       if (url === '/api/settings/chatgpt') {
         signedIn = false;
         return json({ disconnected: true });
@@ -131,7 +136,7 @@ export function serve({
       const media = /^\/api\/settings\/(\w+)-models/.exec(url)?.[1];
       if (media !== undefined) return json(CATALOGUES[media] ?? { models: [] });
       return json({
-        restart_required: restartRequired,
+        restart_required: waiting,
         restart_keys: restartKeys,
         restart_supported: true,
         settings: [...rows, [KEYS.claude, stored ? STORED_KEY : ''] as const].map(

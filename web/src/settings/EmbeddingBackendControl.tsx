@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScanSearch } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
@@ -35,6 +35,8 @@ interface EmbeddingBackendControlProps {
   readonly keyRow: ReactNode;
   /** The route on the form was applied. */
   readonly onApplied: () => void;
+  /** Aura restarted on it and the page was kept. */
+  readonly onStayed: () => void;
 }
 
 type ChangeStatus =
@@ -63,6 +65,7 @@ export function EmbeddingBackendControl({
   modelPicker,
   keyRow,
   onApplied,
+  onStayed,
 }: EmbeddingBackendControlProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -95,11 +98,24 @@ export function EmbeddingBackendControl({
   }>();
   const current = preview?.key === routeKey ? preview.value : undefined;
 
+  // A ref, so that a new callback does not start the watch again.
+  const stayed = useRef(onStayed);
+  useEffect(() => {
+    stayed.current = onStayed;
+  }, [onStayed]);
+
   useEffect(() => {
     if (status !== 'restarting') return undefined;
-    return watchRestart(browserRestartDeps, () => {
-      setStatus('timedOut');
-    });
+    return watchRestart(
+      browserRestartDeps,
+      () => {
+        setStatus('timedOut');
+      },
+      () => {
+        setStatus('idle');
+        stayed.current();
+      },
+    );
   }, [status]);
 
   const manualURLMissing =

@@ -23,12 +23,14 @@ interface RestartAuraControlProps {
   readonly row?: boolean;
   /** The first run restarts on the press: it has just said why. */
   readonly ask?: boolean;
+  /** Aura is back and the page was kept: what it showed as waiting may not wait any more. */
+  readonly onStayed?: (() => void) | undefined;
 }
 
 // RestartAuraControl carries out the restart for an operator with no shell on the box. Once the
 // daemon accepts, the page is blocked: every other control would be talking to a process that is
 // about to exit.
-export function RestartAuraControl({ row = false, ask = true }: RestartAuraControlProps) {
+export function RestartAuraControl({ row = false, ask = true, onStayed }: RestartAuraControlProps) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -36,12 +38,24 @@ export function RestartAuraControl({ row = false, ask = true }: RestartAuraContr
   const [status, setStatus] = useState<RestartStatus>('idle');
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
+  // A ref, so that a new callback does not start the watch again.
+  const stayed = useRef(onStayed);
+  useEffect(() => {
+    stayed.current = onStayed;
+  }, [onStayed]);
 
   useEffect(() => {
     if (status !== 'restarting') return undefined;
-    return watchRestart(browserRestartDeps, () => {
-      setStatus('timedOut');
-    });
+    return watchRestart(
+      browserRestartDeps,
+      () => {
+        setStatus('timedOut');
+      },
+      () => {
+        setStatus('idle');
+        stayed.current?.();
+      },
+    );
   }, [status]);
 
   async function restart() {

@@ -37,6 +37,7 @@ function state(extra: Partial<ModelSettingsState> = {}): ModelSettingsState {
     finish: vi.fn(),
     resetSetting: vi.fn(),
     routeApplied: vi.fn(),
+    rereadRestart: vi.fn(),
     ...extra,
   };
 }

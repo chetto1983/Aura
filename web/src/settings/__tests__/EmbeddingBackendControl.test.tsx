@@ -48,6 +48,7 @@ function Harness() {
       modelPicker={picker}
       keyRow={null}
       onApplied={() => undefined}
+      onStayed={() => undefined}
     />
   );
 }

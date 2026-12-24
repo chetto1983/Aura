@@ -216,6 +216,8 @@ export interface ModelSettingsState {
   readonly resetSetting: (key: SettingsKey) => Promise<void>;
   /** The embedding route on the form was applied, by its own button: it is stored now. */
   readonly routeApplied: () => Promise<void>;
+  /** Asks again only whether something waits for a restart: the form stays as it is. */
+  readonly rereadRestart: () => Promise<void>;
 }
 
 type RestartFlags = Pick<LoadedState, 'restartRequired' | 'restartKeys' | 'restartSupported'>;
@@ -341,6 +343,13 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
     setResetError(undefined);
   }, []);
 
+  const rereadRestart = useCallback(async () => {
+    const flags = await fetchRestartFlags();
+    if (flags !== undefined) {
+      setLoaded((prev) => (prev === undefined ? prev : { ...prev, ...flags }));
+    }
+  }, []);
+
   const save = useCallback(
     async (onComplete?: (outcome: SaveOutcome) => void | Promise<void>, holdRoute = false) => {
       if (loaded === undefined || saving) return;
@@ -410,15 +419,12 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
         // the edits intact and the server's reason next to the button that failed.
         setSaveError(errorMessage(err));
         setLoaded((prev) => markStored(prev ?? loaded, loaded.values, stored));
-        const flags = stored.length === 0 ? undefined : await fetchRestartFlags();
-        if (flags !== undefined) {
-          setLoaded((prev) => (prev === undefined ? prev : { ...prev, ...flags }));
-        }
+        if (stored.length > 0) await rereadRestart();
       } finally {
         setSaving(false);
       }
     },
-    [completeWith, dirtyKeys, loaded, queryClient, reloadRoutes, saving],
+    [completeWith, dirtyKeys, loaded, queryClient, reloadRoutes, rereadRestart, saving],
   );
 
   const finish = useCallback(
@@ -474,11 +480,8 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
       EMBEDDING_ROUTE_KEYS.has(key),
     );
     setLoaded((prev) => (prev === undefined ? prev : markStored(prev, prev.values, applied)));
-    const flags = await fetchRestartFlags();
-    if (flags !== undefined) {
-      setLoaded((prev) => (prev === undefined ? prev : { ...prev, ...flags }));
-    }
-  }, []);
+    await rereadRestart();
+  }, [rereadRestart]);
 
   return {
     loaded,
@@ -496,5 +499,6 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
     finish,
     resetSetting,
     routeApplied,
+    rereadRestart,
   };
 }

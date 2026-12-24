@@ -117,7 +117,10 @@ export function serve({
         return json({});
       }
       if (url === '/api/admin/sidecars') return json({ sidecars });
-      if (url === '/api/admin/restart') return json({}, 202);
+      if (url === '/api/admin/restart') {
+        waiting = false;
+        return json({}, 202);
+      }
       if (url === '/api/settings/embedding-space') {
         return json({ space: 'es1', space_label: 'local', floors_calibrated: true, tenants: [] });
       }

@@ -162,6 +162,27 @@ describe('watchRestart', () => {
     expect(fetchMock.mock.calls[0]?.[1].signal?.aborted).toBe(true);
   });
 
+  // The browser asks before it drops unsaved text, and a "stay" leaves the page up.
+  it('says so once when the page is still there after the reload', async () => {
+    const onStayed = vi.fn();
+    watchRestart(deps(healthSequence(['offline', 200]), vi.fn()), vi.fn(), onStayed);
+
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(onStayed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(130_000);
+    expect(onStayed).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing once the watch is cancelled after the reload', async () => {
+    const onStayed = vi.fn();
+    const stop = watchRestart(deps(healthSequence(['offline', 200]), vi.fn()), vi.fn(), onStayed);
+
+    await vi.advanceTimersByTimeAsync(3000);
+    stop();
+    await vi.advanceTimersByTimeAsync(130_000);
+    expect(onStayed).not.toHaveBeenCalled();
+  });
+
   it('stops polling, and never times out, once the watch is cancelled', async () => {
     const fetchMock = healthSequence(['offline']);
     const onTimeout = vi.fn();

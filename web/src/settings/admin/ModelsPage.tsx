@@ -84,7 +84,7 @@ export function ModelsPage() {
       {loaded !== undefined && waits(loaded) ? (
         <SettingsNotice sentence={t('settings.modelsPage.waiting')}>
           {loaded.restartSupported ? (
-            <RestartAuraControl />
+            <RestartAuraControl onStayed={() => void settings.rereadRestart()} />
           ) : (
             <p className="basis-full text-[0.9rem]">{t('settings.restart.byHand')}</p>
           )}

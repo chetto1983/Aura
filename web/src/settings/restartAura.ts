@@ -11,6 +11,8 @@ const POLL_INTERVAL_MS = 1500;
 // Past this window, two consecutive 200s are trusted.
 const SETTLE_MS = 6000;
 const TIMEOUT_MS = 120_000;
+// A reload that is under way unloads the page well within this.
+const LEAVE_MS = 1000;
 
 export type RestartRequestOutcome = 'accepted' | 'unsupported';
 
@@ -72,9 +74,15 @@ async function isUp(deps: RestartWatchDeps, signal: AbortSignal): Promise<boolea
 
 /**
  * watchRestart polls /healthz until the restarted daemon is serving, then reloads the page;
- * after ~120s without that it gives up and calls onTimeout. The returned function cancels it.
+ * after ~120s without that it gives up and calls onTimeout. A page still there a moment after the
+ * reload was kept by the person, asked by the browser about unsaved text: onStayed says so. The
+ * returned function cancels it all.
  */
-export function watchRestart(deps: RestartWatchDeps, onTimeout: () => void): () => void {
+export function watchRestart(
+  deps: RestartWatchDeps,
+  onTimeout: () => void,
+  onStayed?: () => void,
+): () => void {
   const controller = new AbortController();
   let probe: HealthProbe = { sawDown: false, settledUps: 0, back: false };
   let polls = 0;
@@ -105,6 +113,7 @@ export function watchRestart(deps: RestartWatchDeps, onTimeout: () => void): () 
     if (probe.back) {
       stop();
       deps.reload();
+      if (onStayed !== undefined) pollTimer = deps.setTimeout(onStayed, LEAVE_MS);
       return;
     }
     schedule();
