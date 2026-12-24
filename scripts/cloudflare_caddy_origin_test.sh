@@ -43,6 +43,7 @@ CADDY
 document /MailClient/folder/f-1 cockpit_/mail/folder/f-1
 document /MailClient/calendar?view=week&date=2026-12-24 cockpit_/mail/calendar?view=week&date=2026-12-24
 document /MailClient/contacts?resolve=1 cockpit_/mail/contacts?resolve=1
+document /MailClient/settings/advanced cockpit_/mail/settings/advanced
 document /MailClient/ cockpit_/mail/
 document /MailClient cockpit_/mail/
 document /MailClient/folders gofer_/MailClient/folders

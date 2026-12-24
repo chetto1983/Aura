@@ -36,6 +36,8 @@ func TestCockpitOpenedFromOutsideIsAskedAgainFromOurOrigin(t *testing.T) {
 		{"/?settings=notifications&lang=it", "/?settings=notifications&amp;lang=it"},
 		{"/c/0199-a?branch=2", "/c/0199-a?branch=2"},
 		{"/documents", "/documents"},
+		{"/mail/folder/f-1", "/mail/folder/f-1"},
+		{"/mail/calendar?view=week&date=2026-12-24", "/mail/calendar?view=week&amp;date=2026-12-24"},
 		{"/documents/library?q=a%20b&tags=x", "/documents/library?q=a%20b&amp;tags=x"},
 		{`/c/a?b="><script>alert(1)</script>`, "/c/a?b=&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"},
 	} {
@@ -139,6 +141,8 @@ func TestCockpitPageNeverLeavesTheCockpit(t *testing.T) {
 		"/index.html",
 		"/MailClient/",
 		"/documentsx",
+		"/mailbox",
+		"/mail/../api/me",
 		"/C/abc",
 		"/c",
 		"/c/",

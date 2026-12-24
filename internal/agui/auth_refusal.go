@@ -88,7 +88,7 @@ func (d AuthDeps) withheldFrom(r *http.Request, reason string) (string, bool) {
 }
 
 // cockpitRoute matches the routes main.tsx draws the cockpit on.
-var cockpitRoute = regexp.MustCompile(`^/(|c/[^/]+|documents(/.*)?)$`)
+var cockpitRoute = regexp.MustCompile(`^/(|c/[^/]+|(documents|mail)(/.*)?)$`)
 
 // cockpitPage is the cockpit page r asks for. A tap on a notification and the installed app's
 // icon both open one from outside (measured 2026-12-23, Chrome 159 on Android). Asking for it

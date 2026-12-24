@@ -105,13 +105,13 @@
 	redir /MailClient /MailClient/ 308
 	# A mail page opened on its own, as Gofer's notifications do, has no way back to Aura: the
 	# cockpit shows it inside Posta (web/src/shell/useMailPage.ts). These are the pages Gofer's
-	# notifications name. Its settings stay: a provider's sign-in comes back to them, on their own.
+	# notifications name. Its other settings stay: a provider's sign-in comes back to them, alone.
 	# A frame, a script or a browser that does not say what it loads is served as before
 	# (https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Dest).
 	@mailPageAlone {
 		method GET
 		header Sec-Fetch-Dest document
-		path_regexp page ^/MailClient(/(?:(?:folder|calendar|contacts)(?:/.*)?)?)$
+		path_regexp page ^/MailClient(/(?:(?:folder|calendar|contacts|settings/advanced)(?:/.*)?)?)$
 	}
 	redir @mailPageAlone /mail{re.page.1}{http.request.uri.prefixed_query} 302
 	handle /MailClient/* {
