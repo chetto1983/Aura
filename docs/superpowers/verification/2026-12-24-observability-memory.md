@@ -30,7 +30,22 @@ dashboards listed, 257 MB in use, the limit never hit in the first 34 seconds.
 
 ## On the running stack
 
-To be filled in when the change is on the VM.
+Deployed at 12:09-12:12 UTC with `bash scripts/lab_vm_deploy.sh aura arcadedb tempo grafana`.
+Read at 12:13:
+
+| | Grafana (limit 384 MB) | Tempo (limit 1 GB) |
+|---|---|---|
+| data source processes | 2 | |
+| in use | 237 MB, nothing swapped out | 146 MB, nothing swapped out |
+| times the limit was hit | 0 | 0 |
+
+No zombie process was left. Before the deploy, with both limits raised to 1 GB by hand and all 15
+modules running, the machine's load had already gone from about 8 to 1.6.
+
+The old Grafana container could not be stopped at first: Docker answered that its PID 1 was a
+zombie and advised `--init`. The deploy stopped there and was run a second time; Grafana was then
+started by hand with `docker compose up -d --no-deps grafana` and given its name back with
+`docker rename`.
 
 ## What this does not prove
 
