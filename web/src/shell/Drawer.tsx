@@ -80,10 +80,11 @@ export function Drawer({
     const returnFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     focusFirstDescendant(panel);
-    // With no header of the drawer's own, a tenant still loading has nothing to focus: the focus
-    // leaves the opener, behind the dialog, and goes to the first control that lands.
+    // A sheet with no header of the drawer's own has nothing to focus while its tenant loads: the
+    // focus leaves the opener, behind the dialog, and goes to the first control that lands.
     let stopWaiting: (() => void) | undefined;
-    if (panel !== null && !panel.contains(document.activeElement)) {
+    const isSheet = panel?.querySelector('[data-sheet-handle]') != null;
+    if (panel !== null && isSheet && !panel.contains(document.activeElement)) {
       returnFocus?.blur();
       stopWaiting = focusFirstWhenLost(panel);
     }

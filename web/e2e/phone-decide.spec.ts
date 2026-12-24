@@ -194,6 +194,7 @@ test.describe('deciding from the phone’s sheet', () => {
     const { row } = await openPanelOn(page);
     const link = row.getByRole('link');
     expect(await onTop(link)).toBe(true);
+    expect((await boxOf(link)).height).toBeGreaterThanOrEqual(44);
     await link.click();
     await expect(page.locator('.aura-shell')).toHaveAttribute('data-surface', 'chat');
     await expect(page).toHaveURL(new RegExp(`/c/${CONV_ID}$`));
