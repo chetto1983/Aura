@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createFileManagerProvider, parseDates, directURL, saveBeside } from './filesApi';
+import {
+  createFileManagerProvider,
+  parseDates,
+  directURL,
+  FILE_MANAGER_SOURCE,
+  saveBeside,
+} from './filesApi';
 
 /**
  * Captures what the provider actually put on the wire. The header is the whole subject
@@ -144,6 +150,13 @@ describe('wire helpers', () => {
     );
     expect(directURL('/a.txt', true)).toBe('/api/filemanager/direct?id=%2Fa.txt&download=true');
   });
+});
+
+// Without a render route the preview inlined the page itself and stopped at 256 KiB.
+it('frames a page from the sealed render route', () => {
+  expect(FILE_MANAGER_SOURCE.renderUrl?.('/chat/kpi & co.html')).toBe(
+    '/api/filemanager/render?id=%2Fchat%2Fkpi%20%26%20co.html',
+  );
 });
 
 describe('saveBeside', () => {

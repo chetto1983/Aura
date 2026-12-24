@@ -61,9 +61,15 @@ func (s *Server) handleAssetRender(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	writeSealedArtifact(w, r, rc)
+}
+
+// writeSealedArtifact answers with one HTML document of the caller's, sealed: the half the
+// asset route and the file manager's (handleFileRender) share once each has found the bytes.
+func writeSealedArtifact(w http.ResponseWriter, r *http.Request, body io.Reader) {
 	// One byte past the cap distinguishes "exactly at the cap" from "over it", so a
 	// document that would be truncated is refused instead of rendered malformed.
-	raw, err := io.ReadAll(io.LimitReader(rc, maxRenderableArtifactBytes+1))
+	raw, err := io.ReadAll(io.LimitReader(body, maxRenderableArtifactBytes+1))
 	if err != nil {
 		http.Error(w, sanitizeErr(err), http.StatusBadGateway)
 		return

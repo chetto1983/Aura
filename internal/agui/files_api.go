@@ -79,6 +79,7 @@ func (s *Server) registerFileRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+fileManagerBase+"/files", s.handleFileList)
 	mux.HandleFunc("GET "+fileManagerBase+"/files/{path...}", s.handleFileList)
 	mux.HandleFunc("GET "+fileManagerBase+"/direct", s.handleFileDirect)
+	mux.HandleFunc("GET "+fileManagerBase+"/render", s.handleFileRender)
 	mux.HandleFunc("POST "+fileManagerBase+"/upload", s.handleFileUpload)
 	s.registerFileWriteRoutes(mux)
 }
@@ -260,47 +261,83 @@ func browseDate(at time.Time) string {
 // and the read is scoped to the request context so a disconnect cancels it. Either way the
 // response answers Range requests (serveObject), which media playback needs.
 func (s *Server) handleFileDirect(w http.ResponseWriter, r *http.Request) {
+	file, ok := s.openOwnFile(w, r)
+	if !ok {
+		return
+	}
+	defer func() { _ = file.body.Close() }()
+
+	resp := objectResponse{
+		contentType: "application/octet-stream",
+		disposition: contentDisposition(file.name),
+		fileName:    file.name,
+		failure:     "agui: file read failed",
+		logArgs:     []any{"identity_id", file.identityID},
+	}
+	if inlineDisposition(r) && inlineSafeMIME(file.mimeType) {
+		resp.contentType, resp.disposition = file.mimeType, inlineContentDisposition(file.name)
+	}
+	serveObject(w, r, file.body, resp)
+}
+
+// handleFileRender serves an HTML file of the caller's as a sealed document, for the preview's
+// frame: the asset route's rules (handleAssetRender) on the file manager's bytes. Without it the
+// preview inlines the page itself and stops at the source viewer's 256 KiB, which a generated
+// page with its libraries inside exceeds.
+func (s *Server) handleFileRender(w http.ResponseWriter, r *http.Request) {
+	file, ok := s.openOwnFile(w, r)
+	if !ok {
+		return
+	}
+	defer func() { _ = file.body.Close() }()
+	if !renderableArtifact(file.mimeType, file.name) {
+		http.Error(w, "file is not a renderable HTML page", http.StatusUnsupportedMediaType)
+		return
+	}
+	writeSealedArtifact(w, r, file.body)
+}
+
+// ownFile is one open object of the caller's bucket, under the name it is known by.
+type ownFile struct {
+	body       *objectstore.SeekableObject
+	identityID string
+	name       string
+	mimeType   string
+}
+
+// openOwnFile opens the object ?id= names in the caller's own bucket, or answers the refusal
+// itself and reports false.
+func (s *Server) openOwnFile(w http.ResponseWriter, r *http.Request) (ownFile, bool) {
 	if s.fileObjects == nil {
 		http.Error(w, "file browser unavailable", http.StatusServiceUnavailable)
-		return
+		return ownFile{}, false
 	}
 	identityID, ok := principalIdentityID(r)
 	if !ok {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
+		return ownFile{}, false
 	}
 	key := strings.TrimPrefix(strings.TrimSpace(r.URL.Query().Get("id")), "/")
 	if key == "" {
 		http.Error(w, "id is required", http.StatusBadRequest)
-		return
+		return ownFile{}, false
 	}
 	// Aura's own storage is not addressable here. It is hidden from listings, and hiding
 	// alone would leave it reachable by anyone who typed the path.
 	if assets.IsReservedPath(key) {
 		http.Error(w, "not found", http.StatusNotFound)
-		return
+		return ownFile{}, false
 	}
 	body, attrs, err := s.fileObjects.OpenSeekable(r.Context(), identityID, key)
 	if err != nil {
 		// Not-found and not-owned collapse to the same 404 so the response cannot be used to
 		// probe which keys exist in someone else's bucket (D-12 existence hiding).
 		http.Error(w, sanitizeErr(err), http.StatusNotFound)
-		return
+		return ownFile{}, false
 	}
-	defer func() { _ = body.Close() }()
-
-	name := downloadFileName(key, attrs)
-	resp := objectResponse{
-		contentType: "application/octet-stream",
-		disposition: contentDisposition(name),
-		fileName:    name,
-		failure:     "agui: file read failed",
-		logArgs:     []any{"identity_id", identityID},
-	}
-	if inlineDisposition(r) && inlineSafeMIME(attrs.MIMEType) {
-		resp.contentType, resp.disposition = attrs.MIMEType, inlineContentDisposition(name)
-	}
-	serveObject(w, r, body, resp)
+	return ownFile{
+		body: body, identityID: identityID, name: downloadFileName(key, attrs), mimeType: attrs.MIMEType,
+	}, true
 }
 
 // handleFileUpload stores one uploaded file in the folder the caller is viewing.

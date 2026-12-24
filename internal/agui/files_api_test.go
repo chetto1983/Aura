@@ -502,3 +502,73 @@ func TestFileDirectValidatesItsInput(t *testing.T) {
 		t.Fatalf("unreadable object = %d, want 404", got)
 	}
 }
+
+// A generated page with its libraries inside is over the 256 KiB the source viewer stops at: the
+// route serves it whole, under the asset route's sealed policy, from the caller's own bucket.
+func TestFileRenderServesASealedDocument(t *testing.T) {
+	page := `<html><head><base href="https://evil.test/"></head><body><p>ciao</p><script>var pad="` +
+		strings.Repeat("a", 300<<10) + `"</script></body></html>`
+	opener := &fakeFileOpener{body: page, mime: "application/octet-stream", fileName: "kpi.html"}
+
+	rec := serveFiles(t, fileServer(nil, opener), fileManagerBase+"/render?id=%2Fchat%2Fa1b2.html")
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	if opener.identity != fileAPIIdentityID || opener.key != "chat/a1b2.html" {
+		t.Fatalf("opened %q as %q, want the caller's chat/a1b2.html", opener.key, opener.identity)
+	}
+	if got := rec.Header().Get("Content-Security-Policy"); got != artifactRenderCSP() {
+		t.Fatalf("policy = %q, want the sealed one", got)
+	}
+	if got := rec.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
+		t.Fatalf("content type = %q", got)
+	}
+	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "<p>ciao</p>") || len(body) < len(page)-100 {
+		t.Fatalf("the page came back cut: %d bytes of %d", len(body), len(page))
+	}
+	if strings.Contains(body, "evil.test") {
+		t.Fatal("the scrub did not run")
+	}
+}
+
+func TestFileRenderRefusals(t *testing.T) {
+	page := &fakeFileOpener{body: "<p>x</p>", mime: "text/html"}
+	svg := &fakeFileOpener{body: "<svg/>", mime: "image/svg+xml", fileName: "a.svg"}
+	huge := &fakeFileOpener{body: strings.Repeat("a", maxRenderableArtifactBytes+1), mime: "text/html"}
+	missing := &fakeFileOpener{err: errors.New("no such key")}
+	cases := []struct {
+		name   string
+		opener *fakeFileOpener
+		query  string
+		want   int
+	}{
+		{"no id", page, "", http.StatusBadRequest},
+		{"Aura's own storage", page, "?id=.aura-trash/x.html", http.StatusNotFound},
+		{"missing or somebody else's", missing, "?id=x.html", http.StatusNotFound},
+		{"not a page", svg, "?id=a.svg", http.StatusUnsupportedMediaType},
+		{"over the cap", huge, "?id=x.html", http.StatusRequestEntityTooLarge},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := serveFiles(t, fileServer(nil, tc.opener), fileManagerBase+"/render"+tc.query).Code; got != tc.want {
+				t.Fatalf("status = %d, want %d", got, tc.want)
+			}
+		})
+	}
+
+	mux := http.NewServeMux()
+	fileServer(nil, page).registerFileRoutes(mux)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, fileManagerBase+"/render?id=x.html", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("no session = %d, want 401", rec.Code)
+	}
+	if got := serveFiles(t, fileServer(nil, nil), fileManagerBase+"/render?id=x.html").Code; got != http.StatusServiceUnavailable {
+		t.Fatalf("no store = %d, want 503", got)
+	}
+}

@@ -95,13 +95,14 @@ export function directURL(id: string, download: boolean): string {
 }
 
 /**
- * Where the cockpit's preview reads a file manager object from: the direct route, inline. That
- * route answers Range requests itself, so a clip streams from the same URL; there is no render
- * route. Craft writes use the existing upload path beside the original object.
+ * Where the cockpit's preview reads a file manager object from: the direct route, inline, which
+ * answers Range requests itself, so a clip streams from the same URL. An HTML page comes sealed
+ * from the render route. Craft writes use the existing upload path beside the original object.
  */
 export const FILE_MANAGER_SOURCE: AssetSource = {
   assetUrl: (id) => directURL(id, false),
   streamUrl: (id) => directURL(id, false),
+  renderUrl: (id) => `${fileManagerBase}/render?id=${encodeURIComponent(id)}`,
   credentials: 'same-origin',
   save: (id, bytes, saveAs, signal) => saveBeside(id, bytes, saveAs, signal),
 };
