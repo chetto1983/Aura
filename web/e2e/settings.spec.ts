@@ -46,6 +46,7 @@ async function installSettings(page: Page) {
       ],
     ],
     ['mail/provider-apps', { providers: [] }],
+    ['settings/chatgpt/status', { connected: false, status: 'disconnected' }],
   ];
   for (const [path, json] of answers) {
     await page.route(`**/api/${path}`, (route) => route.fulfill({ json }));
