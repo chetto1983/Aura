@@ -7,9 +7,9 @@ export const PHONE = { width: 360, height: 726 };
 export const NARROW = { width: 320, height: 640 };
 export const KEYBOARD_OPEN = { width: 360, height: 471 };
 export const TURNED = { width: 754, height: 312 };
+export const SIDE = { width: 726, height: 328 };
 // Wider than the phone breakpoint, and short: the desktop's frame on a touch screen on its side.
 export const WIDE_PHONE_TURNED = { width: 844, height: 390 };
-export const HALF_THE_PAGE = 235;
 export const LAST = 'Message number 30.';
 export const PAGES = [
   'Chat',

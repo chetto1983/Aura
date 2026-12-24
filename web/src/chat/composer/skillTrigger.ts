@@ -183,3 +183,11 @@ export function resolveSlashSubmission(
     ? { skill: null, command: known.id, text }
     : { skill: known.id, command: null, text };
 }
+
+/** `text` with `/name` ahead of it, where a skill has to be to count. A skill already there is
+ * replaced; anything else stays. */
+export function withSkill(text: string, name: string, skills: readonly ComposerSkillRow[]): string {
+  const taken = resolveSlashSubmission(text, skills).skill !== null;
+  const rest = taken ? text.replace(/^\/[^ ]+ ?/, '') : text;
+  return `${SKILL_TRIGGER_CHAR}${name} ${rest}`;
+}

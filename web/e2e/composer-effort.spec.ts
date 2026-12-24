@@ -142,7 +142,11 @@ async function installComposerRoutes(page: Page) {
   );
 }
 
+// The list is the wide page's control: below 48rem the levels are a row in the composer's "+" sheet
+// (phone-composer.spec.ts).
 test.describe('cockpit composer reasoning-effort selector — dynamic levels + aura.effort wire + per-conversation restore (WEBMODEL-01/03)', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
   test('renders EXACTLY the advertised subset (auto/off/low/high, not the full 7); auto OMITS effort and picking high sends aura.effort === high', async ({
     page,
   }) => {
@@ -242,16 +246,16 @@ test('the effort list survives the keyboard closing and closes when the width ch
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(800);
   };
-  await page.setViewportSize({ width: 412, height: 500 });
+  await page.setViewportSize({ width: 900, height: 500 });
   await page.getByPlaceholder('Ask Aura').click();
   await page.getByRole('combobox', { name: 'Reasoning effort' }).click();
   const list = page.getByRole('listbox');
   await expect(list).toBeVisible();
 
   for (const height of [840, 500]) {
-    await resizeTo(412, height);
+    await resizeTo(900, height);
     await expect(list).toBeVisible();
   }
-  await resizeTo(600, 500);
+  await resizeTo(1000, 500);
   await expect(list).toHaveCount(0);
 });

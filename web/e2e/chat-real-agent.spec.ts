@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { basename } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
+import { clickAddFiles } from './support/attach';
 import { collectBrowserHealth } from './support/browserHealth';
 
 const runRealAgent = process.env.AURA_E2E_REAL_AGENT === '1';
@@ -416,7 +417,7 @@ test.describe('real-agent Calm Prism acceptance', () => {
       // See attachment-filename.spec.ts: the hidden input belongs to
       // ComposerPrimitive.AddAttachment and exists only for the duration of the click.
       const chooser = page.waitForEvent('filechooser', { timeout: 30_000 });
-      await page.getByRole('button', { name: 'Add files' }).click();
+      await clickAddFiles(page);
       await (await chooser).setFiles(documentPath);
       const presignResponse = await presignResponsePromise;
       expect(presignResponse.status()).toBe(200);

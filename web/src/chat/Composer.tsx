@@ -1,15 +1,27 @@
 import { useAui, useAuiState, ComposerPrimitive } from '@assistant-ui/react';
-import { ArrowUp, Mic, Paperclip, Square } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { Paperclip } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { useTranslation } from 'react-i18next';
+import { usePhoneShell } from '../shell/breakpoints';
 import { AttachmentChip } from './attachments/AttachmentChip';
+import { DictationButton, RunButton, SteerButton } from './composer/ComposerActions';
 import { GarageMentionPicker } from './composer/GarageMentionPicker';
+import { PhoneToolbarEnd, PhoneToolbarStart } from './composer/PhoneToolbar';
 import { SkillPicker } from './composer/SkillPicker';
 import type { ComposerSkillRow } from './composer/api';
 import { registerComposerAttach } from './composer/composerAttach';
 import { useVoiceMode } from './voice/voiceModeContext';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 
 // Composer: the query input + the Send↔Stop swap. Enter sends / Shift+Enter
 // newlines / Esc cancels are handled by ComposerPrimitive.Input. Stop is
@@ -27,8 +39,8 @@ import { Select } from '@/components/ui/select';
 // the thing speech in this product must never be. A mic that is absent says "not here";
 // a mic that quietly sends something else says nothing and is believed.
 //
-// Accent is reserved for the primary Send CTA only (UI-SPEC §Color list item 1);
-// Stop is a neutral danger-tinted control so the accent stays scarce.
+// On a phone the controls share one row with the text (PhoneToolbar); from 48rem up they sit in a
+// toolbar under it.
 
 const EMPTY_SKILLS: readonly ComposerSkillRow[] = [];
 
@@ -88,6 +100,7 @@ export function Composer({
 }: ComposerProps) {
   const { t } = useTranslation();
   const aui = useAui();
+  const phone = usePhoneShell();
   const isRunning = useAuiState((s) => s.thread.isRunning);
   const dictation = useAuiState((s) => s.composer.dictation);
   const { caps, markTurnDictated } = useVoiceMode();
@@ -181,12 +194,12 @@ export function Composer({
   // Focus + caret at the end of whatever the composer now holds. The '/' picker needs it
   // after a mouse pick (see SkillPicker.execute); it is also simply where the caret belongs
   // once text has been written into the composer on the operator's behalf.
-  const focusComposerEnd = () => {
+  const focusComposerEnd = useCallback(() => {
     const input = composerInputRef.current;
     if (!input) return;
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
-  };
+  }, [composerInputRef]);
 
   useEffect(() => {
     if (
@@ -268,7 +281,6 @@ export function Composer({
   const visibleDictationPhase = approvalLocked ? 'idle' : activeDictationPhase;
   const dictationBusy =
     visibleDictationPhase === 'listening' || visibleDictationPhase === 'transcribing';
-  const micLabel = t(dictationBusy ? 'chat.dictation.stop' : 'chat.dictation.start');
   const dictationAnnouncement =
     visibleDictationPhase === 'listening'
       ? t('chat.dictation.listening')
@@ -278,6 +290,40 @@ export function Composer({
           ? t('chat.dictation.error')
           : '';
 
+  // No mic at all where dictation is unavailable: the primitives render themselves DISABLED
+  // rather than absent, and the audio-attachment fallback that used to stand in its place sent
+  // the model bytes instead of words.
+  const dictationButton = canDictate ? (
+    <DictationButton
+      busy={dictationBusy}
+      disabled={approvalLocked}
+      onStart={armDictation}
+      onStop={() => {
+        setDictationPhase('transcribing');
+      }}
+    />
+  ) : null;
+  // ml-auto, not a spacer: in the toolbar the send is the only control anchored to the far end, so
+  // the gap before it is its own margin rather than an empty element a screen reader would have
+  // to skip.
+  const anchor = phone ? '' : 'ml-auto ';
+  const steerButton = steering ? (
+    <SteerButton
+      className={`${anchor}rounded-full text-accent-text hover:text-accent-text`}
+      onClick={submitSteer}
+    />
+  ) : null;
+  const runButton = (
+    <RunButton
+      running={isRunning}
+      stopDisabled={approvalLocked}
+      sendDisabled={sendDisabled}
+      className={`${anchor}rounded-full`}
+    />
+  );
+  // The lines above the row take its whole width.
+  const fullRow = phone ? ' col-span-full' : '';
+
   return (
     // The trigger root groups the '/' and '@' popovers with the input they read from. Each
     // registers by character, so both share assistant-ui's trigger state machine.
@@ -286,7 +332,13 @@ export function Composer({
           dropzone is NESTED inside it, exactly as assistant-ui's own composer nests it. Merging
           the two by handing Root a `render` of the dropzone replaces the form element with a
           div, and the composer then looks perfect and sends nothing. */}
-      <ComposerPrimitive.Root className="chat-composer relative mx-3 mb-3 flex shrink-0 flex-col sm:mx-4">
+      <ComposerPrimitive.Root
+        className={
+          phone
+            ? 'chat-composer relative mx-2 flex shrink-0 flex-col'
+            : 'chat-composer relative mx-3 mb-3 flex shrink-0 flex-col sm:mx-4'
+        }
+      >
         <ComposerPrimitive.AttachmentDropzone
           data-testid="chat-composer"
           aria-disabled={approvalLocked}
@@ -297,10 +349,14 @@ export function Composer({
           // reads. The two handlers it replaced called preventDefault and nothing else, so a
           // drag gave the operator no feedback at all.
           disabled={approvalLocked}
-          className="flex flex-col gap-2 rounded-[var(--radius-xl)] border border-border bg-surface p-2 shadow-[var(--shadow-popover)] transition-colors data-[dragging=true]:border-dashed data-[dragging=true]:border-accent"
+          className={cn(
+            'flex flex-col gap-2 rounded-[var(--radius-xl)] border border-border bg-surface p-2 shadow-[var(--shadow-popover)] transition-colors data-[dragging=true]:border-dashed data-[dragging=true]:border-accent',
+            // 48px with the border: a 44px row and a pixel around it.
+            phone && 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-1 p-px',
+          )}
         >
           {approvalLocked ? (
-            <p id={approvalHintId} className="px-1 text-xs text-warning">
+            <p id={approvalHintId} className={`px-1 text-xs text-warning${fullRow}`}>
               {t('approval.lock')}
             </p>
           ) : null}
@@ -315,7 +371,7 @@ export function Composer({
               disabled={approvalLocked || isRunning}
               onSelect={focusComposerEnd}
             />
-            <div className="flex flex-wrap gap-2 empty:hidden">
+            <div className={`flex flex-wrap gap-2 empty:hidden${fullRow}`}>
               <ComposerPrimitive.Attachments>
                 {({ attachment }) => (
                   <AttachmentChip attachment={attachment} disabled={approvalLocked} />
@@ -330,22 +386,25 @@ export function Composer({
               className={
                 dictationAnnouncement === ''
                   ? 'sr-only'
-                  : 'px-1 text-[0.75rem] text-text-muted [font-variant-numeric:tabular-nums]'
+                  : `px-1 text-[0.75rem] text-text-muted [font-variant-numeric:tabular-nums]${fullRow}`
               }
             >
               {dictationAnnouncement}
             </p>
-            {/* Input ABOVE its own toolbar, at every width.
-              The controls used to share one row with the textarea, and on a phone that row has
-              no width to share: measured on the operator's screen, the reasoning pill and the
-              four buttons left the input so narrow that a three-word placeholder wrapped onto
-              three lines. Stacking gives the textarea the full width and puts the toolbar where
-              assistant-ui's own composer puts it.
-              It stacks on the DESKTOP too, and that is the point rather than a side effect: a
-              breakpoint-only stack needs CSS `order` to keep one of the two layouts looking
-              right, and `order` moves the drawing without moving the focus — so the layout that
-              did not get its own DOM order would read in one sequence and tab in another. One
-              shape means DOM order IS reading order at every width. */}
+            {/* DOM order is reading order at every width, and the input is the same element on both
+              sides of 48rem, so a window that crosses it keeps the draft, the caret and the focus.
+              From 48rem the text has a line of its own: sharing one with the desktop's controls left
+              it too narrow to read. */}
+            {phone ? (
+              <PhoneToolbarStart
+                locked={approvalLocked}
+                skills={skillList}
+                effort={effort ?? 'auto'}
+                effortLevels={effortLevels ?? []}
+                onEffortChange={onEffortChange}
+                onSkillChosen={focusComposerEnd}
+              />
+            ) : null}
             <ComposerPrimitive.Input
               ref={composerInputRef}
               rows={1}
@@ -362,128 +421,63 @@ export function Composer({
                   submitSteer();
                 }
               }}
-              className="max-h-40 min-h-[44px] w-full resize-none bg-transparent px-3 py-2 text-[1.0625rem] leading-relaxed text-text outline-none placeholder:text-text-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            />
-            <div className="flex items-center gap-1">
-              {/* The hidden input is the primitive's now: AddAttachment opens the dialog,
-                    filters by the adapter's `accept`, and feeds add() directly. */}
-              <ComposerPrimitive.AddAttachment
-                multiple
-                render={
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    aria-label={t('chat.attachments.add')}
-                    disabled={approvalLocked}
-                    className="rounded-full text-text-muted hover:text-text"
-                  >
-                    <Paperclip data-icon aria-hidden="true" className="size-4" />
-                  </Button>
-                }
-              />
-              {/* Dictation is ComposerPrimitive.Dictate / StopDictation — the same two buttons
-                assistant-ui's own composer renders. They call the runtime's dictation session
-                directly, so the onClick here carries only what the primitives do NOT know
-                about: the phase our aria-live region announces, and the text length that tells
-                a transcript-inserted session from an empty one.
-                No mic at all where dictation is unavailable: the primitives render themselves
-                DISABLED rather than absent, and the audio-attachment fallback that used to
-                stand in its place sent the model bytes instead of words. */}
-              {canDictate ? (
-                dictationBusy ? (
-                  <ComposerPrimitive.StopDictation
-                    render={
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        aria-label={micLabel}
-                        aria-pressed
-                        disabled={approvalLocked}
-                        onClick={() => {
-                          setDictationPhase('transcribing');
-                        }}
-                        className="rounded-full text-text-muted hover:text-text"
-                      >
-                        <Square data-icon aria-hidden="true" className="size-3.5 fill-current" />
-                      </Button>
-                    }
-                  />
-                ) : (
-                  <ComposerPrimitive.Dictate
-                    render={
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        aria-label={micLabel}
-                        aria-pressed={false}
-                        disabled={approvalLocked}
-                        onClick={armDictation}
-                        className="rounded-full text-text-muted hover:text-text"
-                      >
-                        <Mic data-icon aria-hidden="true" className="size-4" />
-                      </Button>
-                    }
-                  />
-                )
-              ) : null}
-              {/* Reasoning-effort selector (WEBMODEL-01/03, D-13): the cockpit's compact select —
-            keyboard- and screen-reader-correct, and separate from the textbox so it never
-            reclassifies the input or intercepts Enter-send / paste / drop. It renders ONLY the
-            model's advertised levels (effortLevels, auto-first); absent ⇒ not rendered. */}
-              {effortLevels !== undefined && effortLevels.length > 0 ? (
-                <Select
-                  aria-label={t('chat.composer.effort.ariaLabel')}
-                  value={effort ?? 'auto'}
-                  disabled={approvalLocked}
-                  onValueChange={(next) => {
-                    onEffortChange?.(next);
-                  }}
-                  options={effortLevels.map((level) => ({
-                    value: level,
-                    label: t(`chat.composer.effort.${level}`),
-                  }))}
-                  size="sm"
-                  className="ml-1 h-8 w-auto rounded-full border-border bg-surface-2 pl-3 text-[0.75rem] font-medium tracking-tight text-text-muted hover:text-text [font-variant-caps:all-small-caps]"
-                />
-              ) : null}
-              {steering ? (
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  aria-label={t('chat.steer.sendAria')}
-                  onClick={submitSteer}
-                  className="ml-auto rounded-full text-accent-text hover:text-accent-text"
-                >
-                  <ArrowUp data-icon aria-hidden="true" className="size-4" />
-                </Button>
-              ) : null}
-              {/* ml-auto, not a spacer: the send is the only control anchored to the far end, so
-                the gap between the toolbar and it is the send's own margin rather than an empty
-                element a screen reader would have to skip. */}
-              {isRunning ? (
-                <Button asChild size="icon" className="ml-auto rounded-full">
-                  <ComposerPrimitive.Cancel
-                    aria-label={t('chat.composer.stopAria')}
-                    disabled={approvalLocked}
-                  >
-                    <Square data-icon aria-hidden="true" className="size-3.5 fill-current" />
-                  </ComposerPrimitive.Cancel>
-                </Button>
-              ) : (
-                <Button asChild size="icon" className="ml-auto rounded-full">
-                  <ComposerPrimitive.Send
-                    aria-label={t('chat.composer.sendAria')}
-                    disabled={sendDisabled}
-                  >
-                    <ArrowUp data-icon aria-hidden="true" className="size-4" />
-                  </ComposerPrimitive.Send>
-                </Button>
+              className={cn(
+                'max-h-40 min-h-[44px] w-full resize-none bg-transparent px-3 py-2 text-[1.0625rem] leading-relaxed text-text outline-none placeholder:text-text-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                // Two fifths of the page as it is now, keyboard included.
+                phone && 'max-h-[40dvh] min-w-0 px-2',
               )}
-            </div>
+            />
+            {phone ? (
+              <PhoneToolbarEnd
+                running={isRunning}
+                dictation={dictationButton}
+                steer={steerButton}
+                run={runButton}
+              />
+            ) : (
+              <div className="flex items-center gap-1">
+                {/* The hidden input is the primitive's now: AddAttachment opens the dialog,
+                    filters by the adapter's `accept`, and feeds add() directly. */}
+                <ComposerPrimitive.AddAttachment
+                  multiple
+                  render={
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      aria-label={t('chat.attachments.add')}
+                      disabled={approvalLocked}
+                      className="rounded-full text-text-muted hover:text-text"
+                    >
+                      <Paperclip data-icon aria-hidden="true" className="size-4" />
+                    </Button>
+                  }
+                />
+                {dictationButton}
+                {/* Reasoning-effort selector (WEBMODEL-01/03, D-13): the cockpit's compact select —
+              keyboard- and screen-reader-correct, and separate from the textbox so it never
+              reclassifies the input or intercepts Enter-send / paste / drop. It renders ONLY the
+              model's advertised levels (effortLevels, auto-first); absent ⇒ not rendered. */}
+                {effortLevels !== undefined && effortLevels.length > 0 ? (
+                  <Select
+                    aria-label={t('chat.composer.effort.ariaLabel')}
+                    value={effort ?? 'auto'}
+                    disabled={approvalLocked}
+                    onValueChange={(next) => {
+                      onEffortChange?.(next);
+                    }}
+                    options={effortLevels.map((level) => ({
+                      value: level,
+                      label: t(`chat.composer.effort.${level}`),
+                    }))}
+                    size="sm"
+                    className="ml-1 h-8 w-auto rounded-full border-border bg-surface-2 pl-3 text-[0.75rem] font-medium tracking-tight text-text-muted hover:text-text [font-variant-caps:all-small-caps]"
+                  />
+                ) : null}
+                {steerButton}
+                {runButton}
+              </div>
+            )}
           </fieldset>
         </ComposerPrimitive.AttachmentDropzone>
       </ComposerPrimitive.Root>

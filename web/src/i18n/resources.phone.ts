@@ -15,6 +15,9 @@ export const phoneEn = {
     conversations: {
       options: 'List options',
     },
+    composer: {
+      more: 'Add or adjust',
+    },
   },
 };
 
@@ -31,6 +34,9 @@ export const phoneIt = {
     },
     conversations: {
       options: "Opzioni dell'elenco",
+    },
+    composer: {
+      more: 'Aggiungi o regola',
     },
   },
 };

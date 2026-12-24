@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
+import { clickAddFiles } from './support/attach';
 
 // A chat attachment used to reach the index as "<assetID>.pdf".
 //
@@ -61,7 +62,7 @@ test('a chat attachment carries its real name to the object store', async ({ pag
   // element to setInputFiles on. The file chooser the click opens is what Playwright hands
   // back, and it is the same event a real operator's picker fires.
   const chooser = page.waitForEvent('filechooser', { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Add files' }).click();
+  await clickAddFiles(page);
   await (await chooser).setFiles(path);
 
   const presignBody = (await (await presigned).json()) as {

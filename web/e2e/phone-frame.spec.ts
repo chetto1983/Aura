@@ -10,7 +10,6 @@ import {
   expectWholeBar,
   fontSizeOf,
   fromEnd,
-  HALF_THE_PAGE,
   heightOf,
   inThread,
   json,
@@ -24,6 +23,7 @@ import {
   question,
   QUESTION_TOKEN,
   sheet,
+  SIDE,
   tapInPlace,
   thread,
   title,
@@ -134,22 +134,32 @@ test.describe('on a phone', () => {
       heights[name] = await heightOf(thread(page));
     };
     await measure('360x726');
-    expect(heights['360x726']).toBeGreaterThanOrEqual(520);
+    expect(heights['360x726']).toBeGreaterThanOrEqual(570);
     heights.bar = await heightOf(bar(page));
 
     await composer(page).click();
     await page.setViewportSize(KEYBOARD_OPEN);
     await expect(bar(page)).toBeVisible();
-    await expect.poll(() => heightOf(thread(page))).toBeGreaterThanOrEqual(HALF_THE_PAGE);
+    await expect.poll(() => heightOf(thread(page))).toBeGreaterThanOrEqual(300);
     await measure('360x471 typing');
     const card = await boxOf(page.getByTestId('chat-composer'));
-    expect(KEYBOARD_OPEN.height - (card.y + card.height), 'under the composer').toBeLessThan(16);
+    // Only the safe area, which this browser has none of.
+    expect(KEYBOARD_OPEN.height - (card.y + card.height), 'under the composer').toBeLessThan(1);
     await expect.poll(() => inThread(page.getByText(LAST))).toBe(true);
 
     await composer(page).blur();
     await page.setViewportSize(TURNED);
     await expectWholeBar(page, 'Calm Prism review');
     await measure('754x312');
+
+    await page.setViewportSize(SIDE);
+    const composerEnd = async () => {
+      const box = await boxOf(page.getByTestId('chat-composer'));
+      return box.y + box.height;
+    };
+    await expect.poll(composerEnd).toBeCloseTo(SIDE.height, 0);
+    await measure('726x328');
+    expect(heights['726x328']).toBeGreaterThanOrEqual(190);
 
     await testInfo.attach('heights.json', {
       body: JSON.stringify(heights),

@@ -1,0 +1,176 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { ComposerPrimitive, useAui, useAuiState } from '@assistant-ui/react';
+import { Paperclip, Plus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Drawer } from '../../shell/Drawer';
+import type { ComposerSkillRow } from './api';
+import { withSkill } from './skillTrigger';
+import { Button } from '@/components/ui/button';
+
+// The composer's one row on a phone: "+" before the text, at most two buttons after it.
+
+const ROW = 'min-h-12 w-full justify-start gap-3 px-3 text-[0.95rem] font-medium';
+const HEADING = 'flex items-center justify-between gap-3 px-3 py-2 text-[0.8rem] text-text-muted';
+
+interface PhoneToolbarStartProps {
+  readonly locked: boolean;
+  readonly skills: readonly ComposerSkillRow[];
+  readonly effort: string;
+  readonly effortLevels: readonly string[];
+  readonly onEffortChange?: ((effort: string) => void) | undefined;
+  /** A skill was written into the message: the text field takes the focus back. */
+  readonly onSkillChosen: () => void;
+}
+
+/** "+" and its sheet: attachments, effort and skills. */
+export function PhoneToolbarStart({
+  locked,
+  skills,
+  effort,
+  effortLevels,
+  onEffortChange,
+  onSkillChosen,
+}: PhoneToolbarStartProps) {
+  const { t } = useTranslation();
+  const aui = useAui();
+  const [open, setOpen] = useState(false);
+  // The sheet is outside the fieldset the lock disables, so a card that arrives closes it.
+  if (open && locked) setOpen(false);
+  const attachRef = useRef<HTMLButtonElement>(null);
+  const skillChosen = useRef(false);
+  const effortId = useId();
+  const skillsId = useId();
+
+  // After the sheet has given the focus back to "+", which it does as it closes.
+  useEffect(() => {
+    if (open || !skillChosen.current) return;
+    skillChosen.current = false;
+    onSkillChosen();
+  }, [open, onSkillChosen]);
+
+  const chooseSkill = (name: string) => {
+    aui.composer.setText(withSkill(aui.composer.getState().text, name, skills));
+    skillChosen.current = true;
+    setOpen(false);
+  };
+
+  return (
+    <>
+      <Button
+        type="button"
+        size="icon"
+        variant="ghost"
+        aria-label={t('phone.composer.more')}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(true);
+        }}
+        className="rounded-full text-text-muted hover:text-text"
+      >
+        <Plus data-icon aria-hidden="true" className="size-5" />
+      </Button>
+      {/* Mounted while the sheet is closed: the library drops the files of a picker whose
+          button has unmounted. */}
+      <ComposerPrimitive.AddAttachment
+        multiple
+        render={<button ref={attachRef} type="button" hidden />}
+      />
+      <Drawer
+        open={open}
+        side="bottom"
+        title={t('phone.composer.more')}
+        onClose={() => {
+          setOpen(false);
+        }}
+      >
+        <div className="flex flex-col gap-1 p-2">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setOpen(false);
+              attachRef.current?.click();
+            }}
+            className={ROW}
+          >
+            <Paperclip aria-hidden="true" />
+            {t('chat.attachments.add')}
+          </Button>
+          {effortLevels.length > 0 ? (
+            <div role="group" aria-labelledby={effortId} className="border-t border-border">
+              <p id={effortId} className={HEADING}>
+                {t('chat.composer.effort.ariaLabel')}
+                <span className="text-accent-text">{t(`chat.composer.effort.${effort}`)}</span>
+              </p>
+              <div className="flex flex-wrap gap-2 px-1 pb-1">
+                {effortLevels.map((level) => (
+                  <Button
+                    key={level}
+                    type="button"
+                    variant="ghost"
+                    aria-pressed={level === effort}
+                    onClick={() => {
+                      onEffortChange?.(level);
+                    }}
+                    className="min-h-12 min-w-12 border border-border aria-pressed:border-accent aria-pressed:bg-surface-3"
+                  >
+                    {t(`chat.composer.effort.${level}`)}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {skills.length > 0 ? (
+            <div role="group" aria-labelledby={skillsId} className="border-t border-border">
+              <p id={skillsId} className={HEADING}>
+                {t('chat.skillPicker.skillsHeader')}
+              </p>
+              {skills.map((skill) => (
+                <Button
+                  key={skill.name}
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    chooseSkill(skill.name);
+                  }}
+                  className={`${ROW} py-2 text-left`}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{skill.name}</span>
+                    <span className="block truncate text-[0.75rem] font-normal text-text-muted">
+                      {skill.description}
+                    </span>
+                  </span>
+                </Button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </Drawer>
+    </>
+  );
+}
+
+interface PhoneToolbarEndProps {
+  readonly running: boolean;
+  readonly dictation: ReactNode;
+  readonly steer: ReactNode;
+  readonly run: ReactNode;
+}
+
+/** The microphone and Send while Aura is idle; the correction and Stop while she works. A
+ * dictation a run started under keeps its button, the only way to end it, and the correction
+ * waits for it. */
+export function PhoneToolbarEnd({ running, dictation, steer, run }: PhoneToolbarEndProps) {
+  const dictating = useAuiState((s) => s.composer.dictation != null);
+  const hasText = useAuiState((s) => s.composer.text.trim().length > 0);
+  const hasFiles = useAuiState((s) => s.composer.attachments.length > 0);
+  return (
+    <div className="flex items-center gap-1 empty:hidden">
+      {running && !dictating ? null : dictation}
+      {hasText && !dictating ? steer : null}
+      {running || hasText || hasFiles ? run : null}
+    </div>
+  );
+}
