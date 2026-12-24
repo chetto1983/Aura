@@ -3,6 +3,8 @@
 Date: 2026-12-23. Status: approved by the operator on 2026-12-23, on the clickable drawing ("il disegno va bene, scrivi
 il progetto", then "close E2E approved design"). Builder check done (sonnet, 2026-12-23): nine questions and eight
 wrong or missing points, all settled below as my calls, marked "builder check".
+Part 1, "Per te", is built since 2026-12-24 ([what was checked](../verification/2026-12-23-settings-redesign.md));
+what is left is in the [roadmap](../ROADMAP.md).
 
 ## Why
 

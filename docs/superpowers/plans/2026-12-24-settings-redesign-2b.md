@@ -18,7 +18,11 @@
 - **Plain words first.** No "identità operatore", "RBAC", "token", "tunnel" or "connettore" outside "Dettagli tecnici" or a step that must name what Cloudflare calls it.
 - **A form with typed text asks before it is left:** the bot's key, a person's limit and the fields of remote access included.
 - **The operator's real links are not touched in a live check:** their Telegram account and their remote address stay as they are.
-- **Sizes, texts, tests, commits, E2E, push:** as in part 1's plan. `npm run build` is part of every task's green; the dead-code gate is `npm run deadcode`.
+- **Sizes:** rows at least 56 px, targets at least 44 px (in pixels: `min-h-11` is 42.6 px on a phone), fields 16 px, nothing cut at 320 px. Text sizes in `rem` classes that pass `readabilityTokens`.
+- **Tests:** vitest on the touched files only, from `web/` on Windows, then `npm run typecheck`, `npm run lint`, `npm run deadcode`, `npm run build`. Playwright on `mobile-chrome` and `chrome`. A changed test is named in the commit body with its reason.
+- **Commits:** one per task, by pathspec, no AI attribution. `internal/webui/dist` is rebuilt and committed when the plan lands on master.
+- **E2E of each task:** lab VM, then the operator's Android phone over ADB, only while Aura is the page in front, and a desktop Chrome. Results in `docs/superpowers/verification/2026-12-24-settings-redesign-2b.md`. The operator set the goal "close E2E approved design" (2026-12-23): the next task starts when the one before has passed, with a report and no stop.
+- **Push:** once, after the last task and the final review.
 - **Models:** `sonnet`; `opus` for Task 3 (it ends sessions), its review and the final review.
 - **Copy** (EN and IT; the rest is the implementer's, listed in the report):
 

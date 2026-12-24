@@ -18,7 +18,7 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-settings-redesign-1, under "Daily use", is built and lands next.
+settings-redesign-2a, under "Daily use", starts next.
 
 ### Security and continuity
 
@@ -38,9 +38,8 @@ settings-redesign-1, under "Daily use", is built and lands next.
 
 | Plan | What is left |
 |---|---|
-| [card-names-what-it-touches](plans/2026-12-24-card-names-what-it-touches.md) | Not started, four tasks: Trash without a card, the sender on every mail, the other deletions, Stop. First the Gofer fork is aligned with upstream; its new pin waits for the settings' part 1 |
-| [settings-redesign-1](plans/2026-12-23-settings-redesign-1.md) | Built and reviewed; it lands on the phone frame, after the last look on a phone |
-| [settings-redesign-2a](plans/2026-12-24-settings-redesign-2a.md) | Not started, three tasks: Spesa e limiti, Modelli, Servizi. After part 1 lands |
+| [card-names-what-it-touches](plans/2026-12-24-card-names-what-it-touches.md) | Not started, four tasks: Trash without a card, the sender on every mail, the other deletions, Stop. First the Gofer fork is aligned with upstream |
+| [settings-redesign-2a](plans/2026-12-24-settings-redesign-2a.md) | Not started, three tasks: Spesa e limiti, Modelli, Servizi |
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After 2a |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
@@ -165,6 +164,10 @@ Items 3 to 5 come from the Muse study of 2026-12-23. The operator set the order 
   - On a phone `min-h-11` is 42.6 px, not 44: the chat's displays, workers, artifacts and players still use it.
   - In an artifact open on a phone two of the bar's buttons leave its name two letters wide.
   - No iPhone and no phone longer than 768 px was looked at.
+- **The settings on one list, part 1.** [What was checked](verification/2026-12-23-settings-redesign.md). Left:
+  - The row "Quali mail contano" in Posta e calendario says "Attivi", which does not agree with its words. With 2a.
+  - The way to the mail accounts opens Posta without Aura's bar. With 2b.
+  - No iPhone, and no member's account on a real server, was looked at.
 - **Security scan, issue #398.** The findings left after the sandbox image was cleaned.
 - **A scheduled result appears in an open chat only after a reload.** The conversation polls only while
   a run is live.

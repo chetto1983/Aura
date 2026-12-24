@@ -4532,6 +4532,23 @@ Posta too, and nothing at the bottom. Measured on the operator's phone and in Ch
 
 *What it does not prove.* No iPhone and no phone longer than 768 px was looked at; days of use have yet to pass.
 
+**2026-12-24, the settings are one list with the notifications first, measured.** Impostazioni opens on
+one list of topics, and each personal topic has a page of its own in one set of rows; the page in view is
+named in the history entry, so Back and the phone bar's arrow walk page, list, chat
+(`docs/superpowers/specs/2026-12-23-settings-redesign-design.md`). On the operator's Android phone the
+notifications' switch went from four swipes below the profile's form to four taps from the chat, and it is
+the first thing on its page. Three measurements changed the design:
+- **A page may not put history under itself.** Chrome skips on Back the entries a page adds before the person
+  has tapped it, so Back straight after an outside link leaves Aura; one tap later it finds the list. The arrow
+  always does.
+- **`aura.theme` is a contract with Posta,** which reads it as exactly light or dark. "Come il dispositivo" is
+  a second key; stored in the first, it left Posta dark on a light phone.
+- **A profile is written field by field.** The form sent all sixteen fields from what it had read earlier, so a
+  save could undo a change made meanwhile on another device. Only edited fields are written, over a fresh read.
+
+*Not proven:* an iPhone, a member's account on a real server (tests and invented data only), and two Backs in
+the same instant, which lose unsaved text (`docs/superpowers/verification/2026-12-23-settings-redesign.md`).
+
 **2026-12-24: a message is corrected in its approval card, and an approval is answered in the panel.**
 Measured on the lab VM on 2026-12-23 and 2026-12-24, in the operator's cockpit
 (`docs/superpowers/verification/2026-12-23-edit-before-sending.md`):

@@ -21,7 +21,11 @@
 - **"Dettagli tecnici" is one closed card per page:** first the rare controls named in each task, editable, then the names list: for each key of the page its plain label, the variable, whether the value is saved here or the default, whether it applies at once, and "Ripristina" where the panel has it today.
 - **A secret is never shown:** "Salvata" or "Non impostata", and "Cambia" opens a field.
 - **A member** never sees these pages, and their browser asks none of these routes.
-- **Sizes, texts, tests, commits, E2E, push:** as in part 1's plan. `npm run build` is part of every task's green; the dead-code gate is `npm run deadcode`.
+- **Sizes:** rows at least 56 px, targets at least 44 px (in pixels: `min-h-11` is 42.6 px on a phone), fields 16 px, nothing cut at 320 px. Text sizes in `rem` classes that pass `readabilityTokens`.
+- **Tests:** vitest on the touched files only, from `web/` on Windows, then `npm run typecheck`, `npm run lint`, `npm run deadcode`, `npm run build`. Playwright on `mobile-chrome` and `chrome`. A changed test is named in the commit body with its reason.
+- **Commits:** one per task, by pathspec, no AI attribution. `internal/webui/dist` is rebuilt and committed when the plan lands on master.
+- **E2E of each task:** lab VM, then the operator's Android phone over ADB, only while Aura is the page in front, and a desktop Chrome. Results in `docs/superpowers/verification/2026-12-24-settings-redesign-2a.md`. The operator set the goal "close E2E approved design" (2026-12-23): the next task starts when the one before has passed, with a report and no stop.
+- **Push:** once, after the last task and the final review.
 - **Models:** `sonnet` for the implementers and the task reviews; `opus` for the final review.
 - **Copy** (EN and IT; what is not here is the implementer's, in the same plain words, listed in the report):
 
