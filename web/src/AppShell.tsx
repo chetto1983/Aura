@@ -40,8 +40,8 @@ import { ShareModal } from './chat/share/ShareModal';
 import {
   ComposerDraftKeyContext,
   composerKey,
+  giveBackUnsent,
   moveUnsent,
-  readUnsent,
   writeUnsent,
 } from './chat/unsentText';
 import type { ThreadOpenAt } from './chat/ExternalStoreChat_props';
@@ -204,20 +204,14 @@ export function AppShell() {
   }
 
   const newChatKey = composerKey('', identityId);
-  const chatShown = useRef(surface === 'chat');
-  useEffect(() => {
-    chatShown.current = surface === 'chat';
-  }, [surface]);
-
   const ensureThread = useCallback(
     async (text: string) => {
       if (activeThreadId.length > 0) return activeThreadId;
-      const conv = await createConversation.mutateAsync();
+      const conv = await createConversation.mutateAsync().catch((err: unknown) => {
+        giveBackUnsent(newChatKey, text);
+        throw err;
+      });
       moveUnsent(newChatKey, conv.ID);
-      // The chat left with its page and sends nothing any more: the message waits in its composer.
-      if (!chatShown.current) {
-        writeUnsent(conv.ID, [text, readUnsent(conv.ID)].filter(Boolean).join('\n\n'));
-      }
       setSelectedId(conv.ID);
       showAddress(conversationAddress(conv.ID));
       return conv.ID;

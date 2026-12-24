@@ -31,6 +31,32 @@ export function writeUnsent(key: string, text: string): void {
   }
 }
 
+interface OpenComposer {
+  readonly key: string;
+  readonly getText: () => string;
+  readonly setText: (text: string) => void;
+}
+
+let open: OpenComposer | undefined;
+
+/** The composer on screen, which holds its key's text; the returned close lets go of it. */
+export function registerComposer(composer: OpenComposer): () => void {
+  open = composer;
+  return () => {
+    if (open === composer) open = undefined;
+  };
+}
+
+/** Puts back a text that was taken for a send and not sent, ahead of what was typed since. The
+ * composer that sent it may be gone by now, or show another conversation. */
+export function giveBackUnsent(key: string, text: string): void {
+  const composer = open?.key === key ? open : undefined;
+  const typed = composer === undefined ? readUnsent(key) : composer.getText();
+  const back = [text, typed].filter((part) => part !== '').join('\n\n');
+  if (composer === undefined) writeUnsent(key, back);
+  else composer.setText(back);
+}
+
 /** A new chat got its conversation: what was typed in it goes along. */
 export function moveUnsent(from: string, to: string): void {
   writeUnsent(to, readUnsent(from));

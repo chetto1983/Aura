@@ -1,6 +1,6 @@
 import { useAui, useAuiState } from '@assistant-ui/react';
 import { useContext, useEffect, useLayoutEffect, useRef } from 'react';
-import { ComposerDraftKeyContext, readUnsent, writeUnsent } from './unsentText';
+import { ComposerDraftKeyContext, readUnsent, registerComposer, writeUnsent } from './unsentText';
 
 /** Keeps the composer's unsent text with its conversation, and puts it back. */
 export function DraftKeeper() {
@@ -22,6 +22,18 @@ function KeptDraft({ draftKey }: { readonly draftKey: string }) {
     const kept = readUnsent(draftKey);
     if (kept !== aui.composer.getState().text) aui.composer.setText(kept);
   }, [aui, draftKey]);
+
+  useLayoutEffect(
+    () =>
+      registerComposer({
+        key: draftKey,
+        getText: () => aui.composer.getState().text,
+        setText: (next) => {
+          aui.composer.setText(next);
+        },
+      }),
+    [aui, draftKey],
+  );
 
   // The composer's text now, not this render's: the effect above may just have changed it.
   useEffect(() => {

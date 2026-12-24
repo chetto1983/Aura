@@ -43,6 +43,8 @@ export interface ResilientRunOptions extends StreamRunOptions {
   readonly maxRetries?: number;
   /** Backoff base; doubles per attempt, capped at 10s, ±25% jitter. */
   readonly backoffBaseMs?: number;
+  /** A POST attempt met no server (a pre-byte network failure); another may follow. */
+  readonly onUnreached?: () => void;
   /** Fires once when RUN_STARTED reveals the runId — the Stop→cancel key (§4.4). */
   readonly onRunId?: (runId: string) => void;
   /** i18n'd note shown on the incomplete message when resume is impossible (§4.3). */
@@ -346,6 +348,7 @@ async function postRun(
       if (opts.signal.aborted) throw err;
       if (!(err instanceof TypeError) || attempt >= eng.maxRetries) throw err;
       retried = true;
+      opts.onUnreached?.();
       await sleep(backoffDelayMs(attempt, eng.backoffBaseMs), opts.signal);
       continue;
     }

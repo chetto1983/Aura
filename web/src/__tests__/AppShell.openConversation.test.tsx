@@ -140,27 +140,51 @@ describe('AppShell — the open conversation', () => {
     expect(readUnsent('new.ada')).toBe('');
   }, 20_000);
 
-  it('gives back a first message whose page was left before its conversation was made', async () => {
-    let answer: (made: Response) => void = () => {
-      throw new Error('nothing was asked for');
-    };
-    created.current = () =>
-      new Promise((resolve) => {
-        answer = resolve;
+  it.each([
+    ['and not come back to yet', false],
+    ['and come back to at once', true],
+  ])(
+    'gives back a first message whose page was left before its conversation was made, %s',
+    async (_, back) => {
+      let answer: (made: Response) => void = () => {
+        throw new Error('nothing was asked for');
+      };
+      created.current = () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        });
+      const { router } = cockpit('/');
+      await type('the first message');
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+      await type('and a second');
+      await go('Studio');
+      if (back) {
+        await go('Chat');
+        expect((await field()).value).toBe('and a second');
+      }
+      act(() => {
+        answer(new Response(JSON.stringify({ ID: 'made', Status: 'active' }), { status: 201 }));
       });
-    const { router } = cockpit('/');
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe('/c/made');
+      });
+      if (!back) await go('Chat');
+      await waitFor(async () => {
+        expect((await field()).value).toBe('the first message\n\nand a second');
+      });
+    },
+    20_000,
+  );
+
+  it('gives back a first message whose conversation cannot be made', async () => {
+    created.current = () => Promise.reject(new TypeError('offline'));
+    cockpit('/');
     await type('the first message');
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
-    await type('and a second');
-    await go('Studio');
-    act(() => {
-      answer(new Response(JSON.stringify({ ID: 'made', Status: 'active' }), { status: 201 }));
+    await waitFor(async () => {
+      expect((await field()).value).toBe('the first message');
     });
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/c/made');
-    });
-    await go('Chat');
-    expect((await field()).value).toBe('the first message\n\nand a second');
+    expect(readUnsent('new.ada')).toBe('the first message');
   }, 20_000);
 
   it('gives way to the conversation a link names', async () => {

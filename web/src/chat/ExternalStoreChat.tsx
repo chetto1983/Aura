@@ -64,7 +64,9 @@ import { useSteerSend } from './ExternalStoreChat_steer';
 import { ThreadViewport } from './ExternalStoreChat_viewport';
 import { SteerNotice } from './SteerNotice';
 import { NotifyOffer } from './NotifyOffer';
-import { cancelRun, streamRunResilient } from './sseResume';
+import { cancelRun } from './sseResume';
+import { sendOrGiveBack } from './sendOrGiveBack';
+import { giveBackUnsent } from './unsentText';
 import { useRunUsageLifecycle } from './runUsage';
 import { useRunUsageBaseline } from './useRunUsageBaseline';
 import type { ExternalStoreChatProps } from './ExternalStoreChat_props';
@@ -224,14 +226,17 @@ export function ExternalStoreChat({
           usageThreadRef.current = runThreadId;
           setRunThreadId(runThreadId);
         }
-        if (controller.signal.aborted) return;
         if (runThreadId.length === 0) {
           const failure = assistantErrorMessage(t('chat.error.createConversation'));
           setMessages((prev) => placeAssistant(prev, assistantIndex, failure));
           return;
         }
-        if (!(await prepareUsageBaseline(runThreadId, usageRunId, controller.signal))) return;
-        await streamRunResilient({
+        const { signal } = controller;
+        if (signal.aborted || !(await prepareUsageBaseline(runThreadId, usageRunId, signal))) {
+          giveBackUnsent(runThreadId, text);
+          return;
+        }
+        await sendOrGiveBack({
           threadId: runThreadId,
           userText: text,
           attachmentIds: readyAttachmentIds,
@@ -264,9 +269,6 @@ export function ExternalStoreChat({
       } finally {
         usageLifecycle.settle(usageRunId);
         if (abortRef.current === controller) {
-          // No run started: the text was not sent, and nothing but this page has it.
-          const sent = activeRunIdRef.current !== null || controller.signal.aborted;
-          if (!sent) onRequestDraftPrompt(text, true);
           isRunningRef.current = false;
           setIsRunning(false);
           abortRef.current = null;
@@ -278,7 +280,6 @@ export function ExternalStoreChat({
     [
       threadId,
       onEnsureThread,
-      onRequestDraftPrompt,
       usageLifecycle,
       onArtifact,
       invalidateRuntimeReads,
