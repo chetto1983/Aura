@@ -321,8 +321,8 @@ export function Composer({
       className={`${anchor}rounded-full`}
     />
   );
-  // The lines above the row take its whole width.
-  const fullRow = phone ? ' col-span-full' : '';
+  // What sits above the row takes the card's whole width, clear of its round corners.
+  const aboveRow = phone && 'col-span-full px-3 pt-2';
 
   return (
     // The trigger root groups the '/' and '@' popovers with the input they read from. Each
@@ -356,7 +356,7 @@ export function Composer({
           )}
         >
           {approvalLocked ? (
-            <p id={approvalHintId} className={`px-1 text-xs text-warning${fullRow}`}>
+            <p id={approvalHintId} className={cn('px-1 text-xs text-warning', aboveRow)}>
               {t('approval.lock')}
             </p>
           ) : null}
@@ -371,7 +371,7 @@ export function Composer({
               disabled={approvalLocked || isRunning}
               onSelect={focusComposerEnd}
             />
-            <div className={`flex flex-wrap gap-2 empty:hidden${fullRow}`}>
+            <div className={cn('flex flex-wrap gap-2 empty:hidden', aboveRow)}>
               <ComposerPrimitive.Attachments>
                 {({ attachment }) => (
                   <AttachmentChip attachment={attachment} disabled={approvalLocked} />
@@ -386,7 +386,10 @@ export function Composer({
               className={
                 dictationAnnouncement === ''
                   ? 'sr-only'
-                  : `px-1 text-[0.75rem] text-text-muted [font-variant-numeric:tabular-nums]${fullRow}`
+                  : cn(
+                      'px-1 text-[0.75rem] text-text-muted [font-variant-numeric:tabular-nums]',
+                      aboveRow,
+                    )
               }
             >
               {dictationAnnouncement}

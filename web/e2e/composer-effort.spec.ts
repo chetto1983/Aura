@@ -233,7 +233,7 @@ test.describe('cockpit composer reasoning-effort selector — dynamic levels + a
   });
 });
 
-// On a phone the list took the focus, the keyboard left, the window grew, and Radix closed the
+// On a touch screen the list took the focus, the keyboard left, the window grew, and Radix closed the
 // list on that resize (measured, 2026-12-23).
 test('the effort list survives the keyboard closing and closes when the width changes', async ({
   page,
