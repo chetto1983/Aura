@@ -73,13 +73,11 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    list on a desktop, then a visual pass ([spec](specs/2026-12-21-cockpit-shell-muse-layout-design.md)).
    Two questions in the spec are the operator's first. The operator put the shell first on 2026-12-23, the
    phone before the desktop ([spec](specs/2026-12-23-cockpit-phone-frame-design.md)).
-2. **The card says which mail, and from which account.** Moving mail to the Trash asks with the messages'
-   numbers only, so nobody can tell what goes. And the card of a mail does not say from which account
-   it leaves when the call names none, and shows an opaque id when it does: on 2026-12-23 a mail left from
-   another account than the one the operator meant. A step's line shows that id where the recipient would
-   help. What a number, or a missing one, stands for comes from the server's own declaration or answer,
-   with no per-server code in Aura. The operator put it right after edit-before-sending (2026-12-23). To
-   spec.
+2. **The card says which mail, and from which address**
+   ([spec](specs/2026-12-24-card-names-what-it-touches-design.md)). Moves to Trash stop asking, a permanent
+   deletion shows the subjects, every mail shows the address it leaves from, and Stop holds a message just
+   approved. The operator chose the approach on 2026-12-24. The Gofer fork is aligned with upstream first.
+   A calendar event's card still names its calendar by an opaque id: left out of the spec.
 3. **Phone notifications, part 2**: mail notices and their choice, alert buttons in the panel,
    reminders and task results, the list of devices
    ([spec](specs/2026-12-23-push-notifications-design.md)). Part 1 is live since 2026-12-23. From its
