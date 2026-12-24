@@ -564,3 +564,66 @@ describe('ModelSettingsPanel', () => {
     });
   });
 });
+
+describe('ModelSettingsPanel while something is on its way', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function serveHeld(held: 'PUT' | 'DELETE') {
+    let release: (() => void) | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const method = init?.method ?? 'GET';
+        if (method === held) {
+          return new Promise<Response>((resolve) => {
+            release = () => {
+              resolve(jsonResponse({}));
+            };
+          });
+        }
+        if (urlOf(input) !== '/api/settings') {
+          return Promise.resolve(jsonResponse({ models: [], routes: [] }));
+        }
+        return Promise.resolve(jsonResponse(SETTINGS_BODY));
+      }),
+    );
+    return () => {
+      release?.();
+    };
+  }
+
+  const tokens = () => screen.getByLabelText('OpenRouter: sort providers by');
+  const model = () => screen.getByLabelText('Primary base URL');
+  const save = () => screen.getByRole('button', { name: 'Save runtime settings' });
+
+  it('does not say saved over what was typed while the save was on its way', async () => {
+    const release = serveHeld('PUT');
+    renderPanel(<ModelSettingsPanel groups={['routing']} />);
+    await screen.findByRole('heading', { name: 'Model routing' });
+    fireEvent.change(model(), { target: { value: 'http://one/v1' } });
+    fireEvent.click(save());
+    fireEvent.change(model(), { target: { value: 'http://two/v1' } });
+    await act(async () => {
+      release();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(save()).toBeEnabled();
+    });
+    expect(model()).toHaveValue('http://two/v1');
+    expect(screen.queryByText('Runtime settings saved.')).toBeNull();
+    expect(tokens()).toBeTruthy();
+  });
+
+  it('cannot save while a row is being restored', async () => {
+    serveHeld('DELETE');
+    renderPanel(<ModelSettingsPanel groups={['routing']} />);
+    await screen.findByRole('heading', { name: 'Model routing' });
+    const reset = screen.getAllByRole('button', { name: 'Reset' })[0];
+    if (reset === undefined) throw new Error('expected a Reset button');
+    fireEvent.click(reset);
+    expect(save()).toBeDisabled();
+  });
+});

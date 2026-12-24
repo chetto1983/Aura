@@ -184,10 +184,6 @@ export const settingsEn = {
       mediaModel: "Runs on OpenRouter with each person's own key, whatever route the chat uses.",
       embedCloudApiKey:
         'Sent only to the endpoint above, never to OpenRouter. Leave it empty to keep the saved key.',
-      loopMaxSteps:
-        'LLM calls or tool rounds one turn may spend before Aura wraps up (default 25).',
-      loopMaxWallclock:
-        'Seconds one turn may run, tools included, before Aura wraps up (default 300).',
       loopBackgroundAfter:
         'Seconds a tool call may hold the turn. A call still running is not stopped: it moves to the background and Aura picks the conversation up when it finishes (default 60).',
       loopBackgroundMax:
@@ -218,8 +214,6 @@ export const settingsEn = {
       contextWindow: 'Context window tokens',
       maxOutputTokens: 'Reserved output tokens',
       compactionTrigger: 'Compact history at % of window',
-      loopMaxSteps: 'Max steps per turn',
-      loopMaxWallclock: 'Max seconds per turn',
       loopBackgroundAfter: 'Background a tool call after (seconds)',
       loopBackgroundMax: 'Max seconds for a background tool call',
       embedBaseUrl: 'Embedding base URL',
@@ -434,10 +428,6 @@ export const settingsIt = {
       mediaModel: 'Gira su OpenRouter con la chiave di ogni persona, qualunque rotta usi la chat.',
       embedCloudApiKey:
         "Inviata solo all'endpoint qui sopra, mai a OpenRouter. Lasciala vuota per tenere quella salvata.",
-      loopMaxSteps:
-        'Chiamate LLM o giri di strumenti che un turno può spendere prima che Aura concluda (default 25).',
-      loopMaxWallclock:
-        'Secondi che un turno può durare, strumenti inclusi, prima che Aura concluda (default 300).',
       loopBackgroundAfter:
         'Secondi per cui una chiamata a uno strumento può tenere il turno. Se è ancora in corso non viene fermata: passa in background e Aura riprende la conversazione quando finisce (default 60).',
       loopBackgroundMax:
@@ -468,8 +458,6 @@ export const settingsIt = {
       contextWindow: 'Token finestra contesto',
       maxOutputTokens: 'Token output riservati',
       compactionTrigger: 'Comprimi la cronologia al % della finestra',
-      loopMaxSteps: 'Passi massimi per turno',
-      loopMaxWallclock: 'Secondi massimi per turno',
       loopBackgroundAfter: 'Strumento in background dopo (secondi)',
       loopBackgroundMax: 'Secondi massimi di uno strumento in background',
       embedBaseUrl: 'URL base embedding',

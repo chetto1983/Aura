@@ -24,11 +24,14 @@ export const spendingEn = {
     saveError:
       'Not everything is confirmed as saved: {{message}}. Your changes are still here, and saving again is safe.',
     resetError: "Couldn't restore the default: {{message}}",
+    rereadError:
+      "The default is restored, but the settings couldn't be read again: {{message}}. Reload the page to see it.",
   },
   key: {
     saved: 'Saved',
     notSet: 'Not set',
     change: 'Change',
+    changeLabel: 'Change: {{label}}',
   },
   names: {
     here: 'Saved here',
@@ -61,11 +64,14 @@ export const spendingIt = {
     saveError:
       'Non risulta salvato tutto: {{message}}. Le modifiche sono ancora qui e salvare di nuovo è sicuro.',
     resetError: 'Non sono riuscita a ripristinare il valore predefinito: {{message}}',
+    rereadError:
+      'Il valore predefinito è ripristinato, ma non ho potuto rileggere le impostazioni: {{message}}. Ricarica la pagina per vederlo.',
   },
   key: {
     saved: 'Salvata',
     notSet: 'Non impostata',
     change: 'Cambia',
+    changeLabel: 'Cambia: {{label}}',
   },
   names: {
     here: 'Salvato qui',

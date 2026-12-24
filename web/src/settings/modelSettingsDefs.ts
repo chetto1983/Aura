@@ -199,20 +199,16 @@ export const TOKEN_SETTINGS: readonly SettingDef[] = [
   {
     key: 'AURA_LOOP_MAX_STEPS',
     kind: 'int',
-    labelKey: 'settings.fields.loopMaxSteps',
+    labelKey: 'settings.spending.steps',
     placeholder: '25',
-    helpKey: 'settings.help.loopMaxSteps',
-    plainLabelKey: 'settings.spending.steps',
-    plainHelpKey: 'settings.spending.stepsHelp',
+    helpKey: 'settings.spending.stepsHelp',
   },
   {
     key: 'AURA_LOOP_MAX_WALLCLOCK_SEC',
     kind: 'int',
-    labelKey: 'settings.fields.loopMaxWallclock',
+    labelKey: 'settings.spending.time',
     placeholder: '300',
-    helpKey: 'settings.help.loopMaxWallclock',
-    plainLabelKey: 'settings.spending.time',
-    plainHelpKey: 'settings.spending.timeHelp',
+    helpKey: 'settings.spending.timeHelp',
   },
   // A tool call still running after the first is moved out of the turn, not stopped, and
   // bounded by the second (prd.md §15). Both are live like the two above.

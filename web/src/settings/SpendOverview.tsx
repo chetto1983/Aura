@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { hasCapability, IDENTITY_CREATE, type SpendOverviewResponse } from '../admin/adminApi';
 import { useAdminIdentities, useSpendOverview } from '../admin/useAdmin';
 import { Spinner } from '../components/Spinner';
+import { formatCount, formatPercent, formatUsd } from './formatNumber';
 import { SettingsCard, TextRow } from './SettingsRows';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Item, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item';
@@ -58,40 +59,11 @@ function deltaClassName(metric: string, delta: number): string {
   return 'text-text-muted';
 }
 
-/** formatKPIValue is auto-compact: a large figure never overruns the tile ($5.52, 3K,
- * 52.1M, 51.5%, $0.11), and a small dollar figure keeps its full two decimals rather than
- * being rounded away by compact notation (which would turn $0.11 into $0.1). */
-function formatKPIValue(metric: string, value: number): string {
-  if (DOLLAR_METRICS.has(metric)) return formatCompactUsd(value);
-  if (COUNT_METRICS.has(metric)) {
-    return new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(
-      value,
-    );
-  }
-  if (PERCENT_METRICS.has(metric)) return `${(value * 100).toFixed(1)}%`;
+function formatKPIValue(metric: string, value: number, language: string): string {
+  if (DOLLAR_METRICS.has(metric)) return formatUsd(value, language);
+  if (COUNT_METRICS.has(metric)) return formatCount(value, language);
+  if (PERCENT_METRICS.has(metric)) return formatPercent(value * 100, language);
   return String(value);
-}
-
-function formatCompactUsd(value: number): string {
-  const abs = Math.abs(value);
-  if (abs >= 1000) {
-    return new Intl.NumberFormat('en', {
-      notation: 'compact',
-      style: 'currency',
-      currency: 'USD',
-      maximumFractionDigits: 1,
-    }).format(value);
-  }
-  if (abs === 0 || abs >= 0.01) return `$${value.toFixed(2)}`;
-  // Sub-cent: grow precision until the leading significant digit is visible, the same
-  // discipline CreditPanel.tsx's formatUsd already established for a ledger-space figure.
-  const digits = Math.min(12, 2 - Math.floor(Math.log10(abs)));
-  return `$${value.toFixed(digits)}`;
-}
-
-function formatDelta(delta: number): string {
-  const arrow = delta >= 0 ? '↑' : '↓';
-  return `${arrow}${Math.abs(delta).toFixed(1)}%`;
 }
 
 /** A 12-point inline SVG sparkline — no charting library, matching ChartDisplay.tsx's own
@@ -131,20 +103,21 @@ type KPI = SpendOverviewResponse['kpis'][number];
 
 /** A figure with how it moved against the period before, and its line. */
 function FigureRow({ kpi }: { readonly kpi: KPI }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <Item>
       <ItemContent className="gap-1">
         <ItemTitle>{t(KPI_LABEL_KEY[kpi.metric] ?? kpi.metric)}</ItemTitle>
         {kpi.delta_percent !== null ? (
           <span className={`text-[0.9rem] ${deltaClassName(kpi.metric, kpi.delta_percent)}`}>
-            {formatDelta(kpi.delta_percent)} {t('admin.overview.vsPrevPeriod')}
+            {formatPercent(kpi.delta_percent, i18n.language, 'exceptZero')}{' '}
+            {t('admin.overview.vsPrevPeriod')}
           </span>
         ) : null}
         <Sparkline series={kpi.series} />
       </ItemContent>
       <span data-slot="item-value" className="shrink-0 font-mono text-text">
-        {formatKPIValue(kpi.metric, kpi.value)}
+        {formatKPIValue(kpi.metric, kpi.value, i18n.language)}
       </span>
     </Item>
   );
@@ -156,7 +129,7 @@ function hasSpend(data: SpendOverviewResponse): boolean {
 }
 
 export function SpendOverview() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { data, isError } = useSpendOverview();
   // The role of who spent is read off the roster, which React Query reads once for both.
   const identitiesQuery = useAdminIdentities();
@@ -217,12 +190,11 @@ export function SpendOverview() {
                 <ItemContent>
                   <ItemTitle className="wrap-anywhere">{row.name}</ItemTitle>
                   <ItemDescription className="wrap-anywhere">
-                    {t(admin ? 'admin.roster.adminBadge' : 'admin.roster.memberBadge')} ·{' '}
-                    {row.masked_label}
+                    {t(admin ? 'admin.roster.adminBadge' : 'admin.roster.memberBadge')}
                   </ItemDescription>
                 </ItemContent>
                 <span data-slot="item-value" className="shrink-0 font-mono text-text">
-                  {formatKPIValue('total_usage', row.lifetime_spend)}
+                  {formatUsd(row.lifetime_spend, i18n.language)}
                 </span>
               </Item>
             );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import '../../i18n/i18n';
+import i18n from '../../i18n/i18n';
 import { messageBudgetLimit } from '../budgetLimit';
 import { BudgetLimitNotice } from '../BudgetLimitNotice';
 
@@ -42,5 +42,13 @@ describe('BudgetLimitNotice', () => {
 
     rerender(<BudgetLimitNotice limit={undefined} />);
     expect(screen.queryByRole('status')).toBeNull();
+  });
+});
+
+describe('the stopped turn’s words', () => {
+  it.each(['en', 'it'])('names the controls as Spending and limits calls them (%s)', (language) => {
+    const t = i18n.getFixedT(language);
+    expect(t('chat.budget.maxSteps')).toContain(t('settings.spending.steps'));
+    expect(t('chat.budget.wallclock')).toContain(t('settings.spending.time'));
   });
 });

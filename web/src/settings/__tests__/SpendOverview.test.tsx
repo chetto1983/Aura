@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import '../../i18n/i18n';
+import i18n from '../../i18n/i18n';
 import { IdentityRoster } from '../IdentityRoster';
 import { SpendFigures, SpendOverview } from '../SpendOverview';
 
@@ -174,7 +174,7 @@ describe('SpendOverview — populated', () => {
     expect(warningDeltas.length).toBe(1);
   });
 
-  it('lists who spent most, with their role, masked label and spend of all time', async () => {
+  it('lists who spent most, with their role and spend of all time, and no part of their key', async () => {
     stubFetch({ overview: overviewPayload() });
     renderOverview();
 
@@ -182,8 +182,9 @@ describe('SpendOverview — populated', () => {
     expect(screen.getByText('Who has spent most, all time')).toBeTruthy();
     expect(screen.getByText('$7.25')).toBeTruthy();
     await waitFor(() => {
-      expect(screen.getByRole('listitem').textContent).toContain('Member · sk-or-v1-caa...61c');
+      expect(screen.getByRole('listitem').textContent).toContain('Member');
     });
+    expect(screen.getByRole('listitem').textContent).not.toMatch(/sk-or|·/);
   });
 
   it('renders the over-allocation banner when the server says so, and nothing when it does not', async () => {
@@ -222,6 +223,37 @@ describe('SpendOverview — populated', () => {
     expect(
       await screen.findByText(/Keys with no limit, which draw on the same credit: 1\./),
     ).toBeTruthy();
+  });
+});
+
+describe('SpendOverview — the reader’s numbers', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  it.each([
+    ['en', ['$1.42', '+3,546%', '42.2M', '18.7K', '9.6%', '+20.0%', '$12.3K']],
+    ['it', ['1,42 $', '+3.546%', '42,2 Mln', '18,7K', '9,6%', '+20,0%', '12,3K $']],
+  ])('writes amounts, percentages and counts in %s', async (language, shown) => {
+    await i18n.changeLanguage(language);
+    stubFetch({
+      overview: overviewPayload({
+        kpis: fiveTiles({
+          total_usage: { value: 1.42, delta: 3546 },
+          request_count: { value: 18_700, delta: 20 },
+          tokens_total: { value: 42_200_000, delta: 20 },
+          cache_hit_rate: { value: 0.096, delta: 20 },
+        }),
+        topIdentities: [
+          { identity_id: 'x', name: 'x@example.com', masked_label: '', lifetime_spend: 12345.67 },
+        ],
+      }),
+    });
+    const { container } = renderOverview();
+    await screen.findByText('x@example.com');
+    // Intl writes a no-break space before a unit.
+    const text = container.textContent?.replace(/\u00a0/g, ' ') ?? '';
+    for (const words of shown) expect(text).toContain(words);
   });
 });
 

@@ -494,7 +494,7 @@ for (const width of [320, 360, 1280]) {
           timeout: 15_000,
         });
         await expect(title(page, name)).toHaveCount(1);
-        await page.getByRole('button', { name: change, exact: true }).click();
+        await page.getByRole('button', { name: new RegExp(`^${change}:`) }).click();
         await page.getByText(technical, { exact: true }).click();
         await expectNoSidewaysScroll(page, where);
         await expectWholeWords(page.locator('.shell-main'));
@@ -515,7 +515,7 @@ test('on a phone the steps are changed and saved with targets a thumb high', asy
   await expect(steps).toBeVisible({ timeout: 15_000 });
   await expect(steps).toHaveCSS('font-size', '16px');
   const save = page.getByRole('button', { name: 'Save', exact: true });
-  for (const target of [steps, page.getByRole('button', { name: 'Change', exact: true }), save]) {
+  for (const target of [steps, page.getByRole('button', { name: /^Change:/ }), save]) {
     expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
   await steps.fill('26');

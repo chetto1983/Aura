@@ -268,7 +268,16 @@ export function ModelSettingsPanel({
   if (decidePicker === undefined) throw new Error('decision picker must be configured');
 
   const held = saved === undefined ? undefined : heldSaveKey(saved);
-  const failure = saveError ?? resetError;
+  // As on the pages: "saved" is not said over text typed since, a held route excepted.
+  const said = saved !== undefined && (held !== undefined || dirtyKeys.length === 0);
+  const failure =
+    saveError !== undefined
+      ? t('settings.saveError', { message: saveError })
+      : resetError === undefined
+        ? undefined
+        : t(resetError.restored ? 'settings.form.rereadError' : 'settings.saveError', {
+            message: resetError.message,
+          });
 
   return (
     <div className={cn('flex flex-col gap-7', className)}>
@@ -375,14 +384,14 @@ export function ModelSettingsPanel({
         </div>
       ) : null}
 
-      {saved === undefined ? null : (
+      {said ? (
         <div
           role="status"
           className="rounded-md border border-success bg-success/10 px-4 py-3 text-[13px] text-success"
         >
           {t(held ?? 'settings.saved')}
         </div>
-      )}
+      ) : null}
 
       {failure === undefined ? null : (
         // role="alert" rather than "status": a save the operator believes succeeded but did
@@ -392,14 +401,14 @@ export function ModelSettingsPanel({
           role="alert"
           className="rounded-md border border-danger bg-danger/10 px-4 py-3 text-[13px] text-danger"
         >
-          {t('settings.saveError', { message: failure })}
+          {failure}
         </div>
       )}
 
       <div className="flex flex-wrap items-center gap-2 border-t border-border pt-5">
         <Button
           type="button"
-          disabled={saving || routeBlocked}
+          disabled={saving || resetting !== undefined || routeBlocked}
           aria-busy={saving}
           onClick={() => {
             // A replaced key may list an account the old one could not: ask again rather than

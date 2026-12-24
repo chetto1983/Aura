@@ -155,7 +155,7 @@ const card = () => {
 };
 const ready = () => screen.findByLabelText('Monthly limit for services');
 const typeKey = (value: string) => {
-  fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Change: OpenRouter management key' }));
   change('OpenRouter management key', value);
 };
 const back = (router: ReturnType<typeof draw>['router']) => act(() => router.navigate(-1));
@@ -225,7 +225,7 @@ describe('SpendingPage', () => {
     ]);
     // The key's field is gone with what was typed in it.
     expect(screen.queryByLabelText('OpenRouter management key', { exact: true })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Change' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Change: OpenRouter management key' })).toBeVisible();
     expect(saveButton()).toBeDisabled();
   });
 
@@ -285,8 +285,8 @@ describe('SpendingPage', () => {
     server.puts.length = 0;
     fireEvent.click(saveButton());
     expect(await screen.findByText('Saved.')).toBeVisible();
+    // The batch had landed, so only what had not is sent again.
     expect(server.puts.map(([url]) => url)).toEqual([
-      '/api/settings/llm-profile',
       `/api/settings/${KEYS.cap}`,
       `/api/settings/${KEYS.management}`,
     ]);
@@ -345,13 +345,114 @@ describe('SpendingPage', () => {
     await ready();
     expect(screen.getByText('Saved')).toBeVisible();
     expect(screen.queryByLabelText('OpenRouter management key', { exact: true })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change: OpenRouter management key' }));
     expect(field('OpenRouter management key')).toHaveValue('');
     expect(field('OpenRouter management key')).toHaveFocus();
     expect(container.innerHTML).not.toContain(STORED_SECRET);
     // Opened and left empty, it is no edit.
     expect(saveButton()).toBeDisabled();
     expect(server.puts).toEqual([]);
+  });
+
+  it('does not open the key field again by itself after a save closed it', async () => {
+    serve();
+    draw();
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: 'Change: OpenRouter management key' }));
+    change('Steps at most', '30');
+    fireEvent.click(saveButton());
+    await screen.findByText('Saved.');
+    expect(screen.queryByLabelText('OpenRouter management key', { exact: true })).toBeNull();
+    change('Steps at most', '31');
+    expect(screen.queryByLabelText('OpenRouter management key', { exact: true })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Change: OpenRouter management key' })).toBeVisible();
+  });
+
+  it.each([
+    ['refused', () => json({ error: 'refused' }, 400)],
+    ['lost', () => Promise.reject<Response>(new TypeError('Failed to fetch'))],
+  ])(
+    'after a partial save with the next write %s, putting the cap back is an edit',
+    async (_name, answer) => {
+      const server = serve();
+      server.answer = (url) => (url.endsWith(KEYS.management) ? answer() : undefined);
+      draw();
+      await ready();
+      change('Monthly limit for services', '12');
+      typeKey('sk-or-v1-typed');
+      fireEvent.click(saveButton());
+      await screen.findByRole('alert');
+      expect(field('Monthly limit for services')).toHaveValue('12');
+      expect(field('OpenRouter management key')).toHaveValue('sk-or-v1-typed');
+
+      server.answer = () => undefined;
+      server.puts.length = 0;
+      change('Monthly limit for services', '10');
+      fireEvent.click(saveButton());
+      await screen.findByText('Saved.');
+      expect(server.puts).toEqual([
+        [`/api/settings/${KEYS.cap}`, { value: '10' }],
+        [`/api/settings/${KEYS.management}`, { value: 'sk-or-v1-typed' }],
+      ]);
+    },
+  );
+
+  it('keeps the refused save’s message when another row is restored', async () => {
+    const server = serve();
+    server.answer = (url) => (url.includes('llm-profile') ? json({ error: 'no' }, 400) : undefined);
+    draw();
+    await ready();
+    change('Steps at most', '30');
+    fireEvent.click(saveButton());
+    await screen.findByRole('alert');
+    card().setAttribute('open', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Monthly limit for services' }));
+    await waitFor(() => {
+      expect(field('Monthly limit for services')).toHaveValue('');
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Not everything is confirmed as saved');
+  });
+
+  it('says the default is back when only the re-read after it failed', async () => {
+    const server = serve();
+    draw();
+    await ready();
+    server.answer = (url) =>
+      url.endsWith('/api/settings') ? json({ error: 'down' }, 500) : undefined;
+    card().setAttribute('open', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Monthly limit for services' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "The default is restored, but the settings couldn't be read again: down. Reload the page to see it.",
+    );
+    expect(server.deletes).toEqual([KEYS.cap]);
+    expect(screen.queryByRole('button', { name: 'Reset Monthly limit for services' })).toBeNull();
+  });
+
+  it('keeps what is typed in a row while it is being restored', async () => {
+    const server = serve();
+    draw();
+    await ready();
+    let answer: (() => void) | undefined;
+    server.answer = (url) =>
+      url.endsWith(KEYS.cap)
+        ? new Promise<Response>((resolve) => {
+            answer = () => {
+              resolve(new Response('{}', { status: 200 }));
+            };
+          })
+        : undefined;
+    card().setAttribute('open', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Monthly limit for services' }));
+    change('Monthly limit for services', '15');
+    server.answer = () => undefined;
+    await act(async () => {
+      answer?.();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(saveButton()).toBeEnabled();
+    });
+    expect(field('Monthly limit for services')).toHaveValue('15');
   });
 
   it('says a key is not set', async () => {
@@ -434,7 +535,9 @@ describe('SpendingPage', () => {
     }
     expect(field('Passaggi al massimo')).toBeVisible();
     expect(field('Tempo al massimo')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Cambia' })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Cambia: Chiave di gestione di OpenRouter' }),
+    ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Salva' })).toBeDisabled();
   });
 });

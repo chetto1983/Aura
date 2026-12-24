@@ -68,7 +68,9 @@ export function SettingsForm({
     saveError !== undefined
       ? t('settings.form.saveError', { message: saveError })
       : resetError !== undefined
-        ? t('settings.form.resetError', { message: resetError })
+        ? t(resetError.restored ? 'settings.form.rereadError' : 'settings.form.resetError', {
+            message: resetError.message,
+          })
         : undefined;
 
   return (

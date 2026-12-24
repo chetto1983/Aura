@@ -24,12 +24,14 @@ export function SecretRow({
   }, [opened]);
 
   const { loaded, saved } = settings;
+  // The save that answers closes the field: what was typed in it is stored.
+  if (opened !== undefined && saved !== undefined && saved !== opened.after) setOpened(undefined);
+
   if (loaded === undefined) return null;
   const value = loaded.values[def.key] ?? '';
   const label = t(def.plainLabelKey ?? def.labelKey);
   const helpKey = def.plainHelpKey ?? def.helpKey;
-  const open =
-    value !== '' || (opened !== undefined && (saved === undefined || saved === opened.after));
+  const open = value !== '' || opened !== undefined;
 
   return (
     <div data-setting={def.key}>
@@ -42,6 +44,7 @@ export function SecretRow({
             type="button"
             variant="outline"
             size="sm"
+            aria-label={t('settings.key.changeLabel', { label })}
             onClick={() => {
               setOpened({ after: saved });
             }}

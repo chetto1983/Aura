@@ -4,18 +4,18 @@
 
 export const chatBudgetEn = {
   maxSteps:
-    'Turn stopped at the step limit ({{steps}} steps). Send "continue" to keep going, or raise "Max steps per turn" in Settings.',
+    'Turn stopped at the step limit ({{steps}} steps). Send "continue" to keep going, or raise "Steps at most" in Settings, under Spending and limits.',
   wallclock:
-    'Turn stopped at the time limit after {{steps}} steps. Send "continue" to keep going, or raise "Max seconds per turn" in Settings.',
+    'Turn stopped at the time limit after {{steps}} steps. Send "continue" to keep going, or raise "Time at most" in Settings, under Spending and limits.',
   other:
     'Turn stopped by its budget ({{reason}}) after {{steps}} steps. Send "continue" to keep going.',
 };
 
 export const chatBudgetIt = {
   maxSteps:
-    'Turno interrotto al limite di passi ({{steps}} passi). Scrivi «continua» per proseguire, oppure alza «Passi massimi per turno» nelle Impostazioni.',
+    'Turno interrotto al limite di passi ({{steps}} passi). Scrivi «continua» per proseguire, oppure alza «Passaggi al massimo» nelle Impostazioni, in «Spesa e limiti».',
   wallclock:
-    'Turno interrotto al limite di tempo dopo {{steps}} passi. Scrivi «continua» per proseguire, oppure alza «Secondi massimi per turno» nelle Impostazioni.',
+    'Turno interrotto al limite di tempo dopo {{steps}} passi. Scrivi «continua» per proseguire, oppure alza «Tempo al massimo» nelle Impostazioni, in «Spesa e limiti».',
   other:
     'Turno interrotto dal budget ({{reason}}) dopo {{steps}} passi. Scrivi «continua» per proseguire.',
 };
