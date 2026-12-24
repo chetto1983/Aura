@@ -380,7 +380,7 @@ describe('AppShell — unsent pins across the lg breakpoint', () => {
     expect(await pinFromFrame(3)).toBeTruthy();
   });
 
-  it('another tenant still discards them', async () => {
+  it('another tenant leaves them with their version', async () => {
     const media = switchableMatchMedia(true, DESKTOP_QUERY);
     window.matchMedia = media.matchMedia;
     renderShell();
@@ -398,6 +398,6 @@ describe('AppShell — unsent pins across the lg breakpoint', () => {
     await screen.findByTestId('artifacts-panel');
     openArtifact();
     await screen.findByTestId('viewer-html-1');
-    expect(screen.queryByRole('textbox', { name: 'Note for pin 1' })).toBeNull();
+    expect(await screen.findByRole('textbox', { name: 'Note for pin 1' })).toBeTruthy();
   });
 });
