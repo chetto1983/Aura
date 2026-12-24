@@ -156,9 +156,12 @@ describe('the question before unsaved text is lost', () => {
     expect(router.state.location.key).toBe(before.key);
     expect(router.state.location.state).toEqual(before.state);
 
+    // A control that is still there once the person has left, where it was one.
+    const asker = screen.queryByRole('button', { name: 'Graph' }) ?? name();
+    asker.focus();
+    expect(asker).toHaveFocus();
     await leave(router);
     await asked();
-    const asker = document.querySelector('[aria-label="Name"], input');
     press('Leave without saving');
     expect(await there()).toBeInTheDocument();
     await unquestioned();

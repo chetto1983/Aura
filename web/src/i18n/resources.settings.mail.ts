@@ -111,6 +111,6 @@ export const mailIt = {
       'Cerca l’oggetto della mail nei tuoi documenti e fa leggere al modello fino a 600 caratteri del passaggio trovato.',
     unread: 'Non riesco a leggere i tuoi avvisi di posta.',
     retry: 'Riprova',
-    error: 'Impossibile salvare. Riprova.',
+    error: 'Non sono riuscita a salvare. Riprova.',
   },
 } as const;

@@ -260,7 +260,7 @@ describe('ApprovalsTab', () => {
     await openApprovals();
     fireEvent.click(await screen.findByRole('button', { name: 'Revoca Send a message' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Non sono riuscito a revocare questa approvazione. Non è cambiato niente.',
+      'Non sono riuscita a revocare questa approvazione. Non è cambiato niente.',
     );
     expect(screen.getByRole('button', { name: 'Revoca Send a message' })).toBeEnabled();
   });

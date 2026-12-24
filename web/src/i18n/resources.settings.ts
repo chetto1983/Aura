@@ -294,7 +294,7 @@ export const settingsIt = {
       empty: 'Niente di approvato per sempre. Aura chiede prima di ogni azione distruttiva.',
       error: 'Non riesco a caricare ciò che approvi per sempre.',
       revoke: 'Revoca',
-      revokeError: 'Non sono riuscito a revocare questa approvazione. Non è cambiato niente.',
+      revokeError: 'Non sono riuscita a revocare questa approvazione. Non è cambiato niente.',
       grantedAt: 'Concessa il {{date}}',
       notEnforced:
         '«Le tue regole» e «Approvate per sempre», qui sotto, sono salvate ma non applicate su questo profilo (dev o local_trusted).',
@@ -306,7 +306,7 @@ export const settingsIt = {
       empty:
         'Nessuna regola. Ogni strumento segue il suo rischio e ciò che hai approvato per sempre.',
       error: 'Non riesco a caricare le tue regole sugli strumenti.',
-      saveError: 'Non sono riuscito a salvare la regola. Non è cambiato niente.',
+      saveError: 'Non sono riuscita a salvare la regola. Non è cambiato niente.',
       toolLabel: 'Strumento',
       toolPlaceholder: 'Scegli uno strumento',
       toolSearch: 'Cerca strumenti',

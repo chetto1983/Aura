@@ -8,8 +8,7 @@ import { Badge } from '@/components/ui/badge';
 // SpendOverview (RBAC-11/CRED-06, plan 02-09) is the account-wide reconciliation dashboard
 // the UI-SPEC's §Admin spend dashboard — Overview specifies: five KPI tiles with
 // sparklines and prior-period deltas, a Top-Identities-by-spend ranked list, and the
-// over-allocation advisory. Mounted above the Roster inside IdentityAccessPanel.tsx, same
-// admin-gated `identities` settings section.
+// over-allocation advisory. Mounted by SettingsWorkspace on the admin-only `budget` page.
 //
 // Additive, not a replacement: this is reconciliation tier (D-08) — the figures here come
 // from OpenRouter's own key roster + analytics, refreshed periodically, and NEVER the

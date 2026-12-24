@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { useCapabilities } from '../admin/useAdmin';
 import { usePhoneShell } from '../shell/breakpoints';
 import type { SurfaceIntent } from '../shell/modes';
-import type { useRoutedSurface } from '../shell/useRoutedSurface';
+import { stateKeys, type useRoutedSurface } from '../shell/useRoutedSurface';
 import { useAuthulaAnswer } from './securityApi';
 import { parentOf, settingsPage, visiblePages, type SettingsPageId } from './settingsSections';
 import { settingsEntry, useSettingsPage } from './useSettingsPage';
@@ -40,7 +40,17 @@ export function useSettingsLink(onOpen: () => void) {
   useEffect(() => {
     if (asked === null || followed.current === location.key) return;
     // Security waits to know whether there is one: opened blindly, it would be a second list.
-    if (asksSecurity && authula === undefined) return;
+    if (asksSecurity && authula === undefined) {
+      // Meanwhile the entry names the settings, or the shell, reopening Documents on an address
+      // with no page, would take the link away.
+      if (stateKeys(location.state).surface !== 'settings') {
+        void navigate(`${location.pathname}${location.search}${location.hash}`, {
+          replace: true,
+          state: settingsEntry(location.state),
+        });
+      }
+      return;
+    }
     followed.current = location.key;
 
     const page = settingsPage(asked);

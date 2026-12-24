@@ -13,6 +13,8 @@ import { chooseValue } from './support/select';
 test.use({ trace: 'off', screenshot: 'off', video: 'off', viewport: { width: 390, height: 844 } });
 
 const step = (page: Page, name: string) => page.getByRole('heading', { name, level: 3 });
+/** The page's own section: on a phone's width the shell's bar has an arrow named Back too. */
+const wizard = (page: Page) => page.locator('section[aria-labelledby="remote-access-heading"]');
 
 test('walks forward, back to Dominio, changes the domain and returns to green', async ({
   page,
@@ -62,7 +64,7 @@ test('walks forward, back to Dominio, changes the domain and returns to green', 
 
   // A first setup keeps the domain typed, however far the operator walks.
   await page.getByLabel('Domain', { exact: true }).fill('example.test');
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await wizard(page).getByRole('button', { name: 'Back', exact: true }).click();
   await expect(step(page, 'Connect your Cloudflare account')).toBeVisible();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByLabel('Domain', { exact: true })).toHaveValue('example.test');
@@ -96,12 +98,12 @@ test('walks forward, back to Dominio, changes the domain and returns to green', 
   await expect(page.getByText('https://aura.example.test', { exact: true })).toBeVisible();
 
   // Back to Dominio: an edit left unsaved on a configured install is dropped, not carried.
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await wizard(page).getByRole('button', { name: 'Back', exact: true }).click();
   await expect(step(page, 'Connection to Cloudflare')).toBeVisible();
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await wizard(page).getByRole('button', { name: 'Back', exact: true }).click();
   await expect(step(page, 'Choose the domain')).toBeVisible();
   await page.getByLabel('Domain', { exact: true }).fill('abandoned.test');
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await wizard(page).getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByLabel('Domain', { exact: true })).toHaveValue('example.test');
 
@@ -206,7 +208,7 @@ test('the phone step accepts only from the public hostname and never sends a cli
 test('390px Italian layout fits and every control is 44px', async ({ page }, info) => {
   await remoteAccessFixture(page, configuredRemoteStatus, 'it');
   await openRemoteAccess(page);
-  const panel = page.locator('section[aria-labelledby="remote-access-heading"]');
+  const panel = wizard(page);
   const walk = [
     { heading: 'Prova dal telefono', position: 'Passo 4 di 4' },
     { heading: 'Collegamento con Cloudflare', position: 'Passo 3 di 4' },
@@ -214,7 +216,7 @@ test('390px Italian layout fits and every control is 44px', async ({ page }, inf
     { heading: 'Collega il tuo account Cloudflare', position: 'Passo 1 di 4' },
   ];
   for (const [index, { heading, position }] of walk.entries()) {
-    if (index > 0) await page.getByRole('button', { name: 'Indietro', exact: true }).click();
+    if (index > 0) await panel.getByRole('button', { name: 'Indietro', exact: true }).click();
     await expect(step(page, heading)).toBeVisible();
     await expect(page.getByText(position)).toBeVisible();
     const geometry = await panel.evaluate((element) => {

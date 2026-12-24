@@ -185,6 +185,7 @@ describe('SettingsWorkspace', () => {
       await waitFor(() => {
         expect(anyPage()).toBeInTheDocument();
       });
+      expect(anyPage()).toHaveAccessibleName('Shared links');
       await back(router);
       expect(list()).toBeInTheDocument();
     });

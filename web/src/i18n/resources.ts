@@ -401,8 +401,8 @@ export const resources = {
           },
           error: {
             mic: 'Microfono non disponibile. Concedi l’accesso e riprova.',
-            stt: 'Non sono riuscito a trascrivere. Riprova.',
-            tts: 'Non sono riuscito a riprodurre la risposta. È nella conversazione.',
+            stt: 'Non sono riuscita a trascrivere. Riprova.',
+            tts: 'Non sono riuscita a riprodurre la risposta. È nella conversazione.',
           },
         },
         dictation: {

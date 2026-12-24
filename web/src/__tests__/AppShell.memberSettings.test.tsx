@@ -200,6 +200,48 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
       expect(document.activeElement?.getAttribute('aria-label')).toBe('Shared links');
     });
 
+    it('follows a link to Security when the last page was Documents', async () => {
+      localStorage.setItem('aura.shell.surface', 'documents');
+      stubServer({ '/api/auth/config': { provider: 'authula' } });
+      const router = renderShellAt('/?settings=security');
+      await waitFor(() => {
+        expect(titles()).toEqual(['Security']);
+      }, LAZY);
+      expect(router.state.location.pathname).toBe('/');
+    });
+
+    async function chooseSettingsInTheDrawer() {
+      const drawer = await screen.findByRole('dialog', { name: 'Aura' });
+      fireEvent.click(within(drawer).getByRole('button', { name: 'More' }));
+      const more = await screen.findByRole('dialog', { name: 'More' });
+      fireEvent.click(within(more).getByRole('button', { name: 'Settings' }));
+    }
+
+    // A page's bar has the arrow where the menu button was: the drawer is swiped in from the edge.
+    it('shows the list when Settings is chosen again from the drawer on a page', async () => {
+      stubServer();
+      const router = renderShellAt('/');
+      fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+      await chooseSettingsInTheDrawer();
+      fireEvent.click(within(await findList()).getByRole('button', { name: "Aura's permissions" }));
+      await screen.findByRole('region', { name: "Aura's permissions" });
+      const shell = document.querySelector('.aura-shell');
+      if (shell === null) throw new Error('no shell');
+      fireEvent.touchStart(shell, { touches: [{ clientX: 1, clientY: 100 }] });
+      fireEvent.touchMove(shell, { touches: [{ clientX: 300, clientY: 100 }] });
+      fireEvent.touchEnd(shell, { changedTouches: [{ clientX: 300, clientY: 100 }] });
+      await chooseSettingsInTheDrawer();
+
+      expect(await findList()).toBeInTheDocument();
+      expect(titles()).toEqual(['Settings']);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy();
+      // One Back leaves the settings: the list was gone back to, not added again.
+      await act(() => router.navigate(-1));
+      expect(shell.getAttribute('data-surface')).toBe('chat');
+    });
+
     it.each([
       ['authula', 'Security', { surface: 'settings', settings: 'security', settingsUnder: true }],
       ['tailscale', 'Settings', { surface: 'settings' }],

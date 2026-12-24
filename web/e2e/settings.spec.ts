@@ -6,6 +6,14 @@ import { drawerButton, openPage } from './support/openPage';
 // The settings over the real shell, router and history: one list, one page per topic. The person's
 // own settings are fixtures, so nothing here is written to the stack.
 
+// Blocked, a service worker's registration resolves to nothing and Notifications cannot read the
+// device; over CI's self-signed TLS its script is fetched only with the certificate flag
+// (pwa-stream-lifetime.spec.ts).
+test.use({
+  serviceWorkers: 'allow',
+  launchOptions: { args: ['--ignore-certificate-errors'] },
+});
+
 const PHONE = { width: 360, height: 726 };
 const AXE_PATH = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 // A name with no space to break at.
@@ -131,7 +139,7 @@ async function expectAxeClean(page: Page, where: string) {
 
 /** Every page of "Per te", with something on it that says it has read what it shows. */
 const PERSONAL: readonly [string, string, (page: Page) => Locator][] = [
-  ['notifications', 'Notifications', (page) => page.getByLabel('From')],
+  ['notifications', 'Notifications', deviceSwitch],
   ['appearance', 'Appearance and language', (page) => page.getByRole('radio', { name: 'Dark' })],
   ['profile', 'Your profile', (page) => page.getByLabel('Name', { exact: true })],
   ['mail', 'Mail and calendar', (page) => page.getByText('Manage accounts in Mail')],
