@@ -117,6 +117,22 @@ test.describe('on a phone', () => {
     expect(await text.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
   });
 
+  test('keeps a text that was not sent across the pages and a reload', async ({ page }) => {
+    await openThread(page);
+    const text = 'Two lines\nand not sent.';
+    await composer(page).fill(text);
+    for (const name of ['Documents', 'Studio']) await openPage(page, name);
+    await openPage(page, 'Chat');
+    await expect(composer(page)).toHaveValue(text);
+    await page.reload();
+    await expect(composer(page)).toHaveValue(text);
+    await page.getByRole('button', { name: 'Send message' }).click();
+    await expect(composer(page)).toHaveValue('');
+    await page.reload();
+    await expect(page.getByText(LAST)).toBeAttached();
+    await expect(composer(page)).toHaveValue('');
+  });
+
   test('keeps nothing of the header, the controls row or the cost line', async ({ page }) => {
     await openThread(page);
     await expect(page.locator('.shell-header')).toHaveCount(0);
