@@ -15,6 +15,21 @@ import (
 // IsTransportError rather than matching opaque OS error strings.
 var ErrTransport = errors.New("mcp transport error")
 
+// ErrNotSent marks a tool call that failed before it was first sent: the server never had it, so it
+// did nothing. A dial refused inside the SDK's own call is not marked. When a server asks a form
+// half way, the call is sent again with the answer, and a refusal there reads exactly like one at
+// the start (go-sdk v1.9.1 mcp/mrtr.go, measured 2026-12-24).
+var ErrNotSent = errors.New("mcp call not sent")
+
+type notSentError struct{ err error }
+
+func (e notSentError) Error() string        { return e.err.Error() }
+func (e notSentError) Unwrap() error        { return e.err }
+func (e notSentError) Is(target error) bool { return target == ErrNotSent }
+
+// NotSent marks err with ErrNotSent. It keeps its own message.
+func NotSent(err error) error { return notSentError{err: err} }
+
 // sdkNoRegistrationMethod is the SDK's message when a server needs OAuth, has no
 // pre-registered client configured, and its authorization server advertises no
 // registration endpoint to mint one (go-sdk v1.7.0 auth/authorization_code.go:568).

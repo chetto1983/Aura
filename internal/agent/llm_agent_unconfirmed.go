@@ -11,11 +11,12 @@ import (
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
-// hadNoEffect reports a failure that provably changed nothing: the call was stopped before Execute,
-// or its server said so. Every other failure leaves open whether the call acted.
+// hadNoEffect reports a failure that provably changed nothing: the call was stopped before Execute
+// or before it was sent, or its server said so. Every other failure leaves open whether the call acted.
 func hadNoEffect(err error) bool {
 	var callErr *mcp.ToolCallError
-	return errors.Is(err, ErrToolNotExecuted) || (errors.As(err, &callErr) && callErr.DeterministicNoEffect())
+	return errors.Is(err, ErrToolNotExecuted) || errors.Is(err, mcp.ErrNotSent) ||
+		(errors.As(err, &callErr) && callErr.DeterministicNoEffect())
 }
 
 // unconfirmed marks the failure of a call that may have acted: any failure of a message, since a

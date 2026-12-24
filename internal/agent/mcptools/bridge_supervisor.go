@@ -269,18 +269,19 @@ func (s *MountedServer) CallToolText(ctx context.Context, name string, args map[
 // — the session is already known dead (sessionOrDeath's dead==true), or the
 // immediate call error is transport-shaped — triggers the redial policy below; a
 // plain tool-level error (including a domain isError:true, which never reaches
-// here as a Go error at all) is returned unchanged.
+// here as a Go error at all) is returned unchanged. An error returned before the
+// first send wraps mcp.ErrNotSent.
 func (s *MountedServer) CallTool(ctx context.Context, name string, args map[string]any) (mcp.ToolPayload, error) {
 	if s.identityPool != nil {
 		child, err := s.identityPool.server(ctx)
 		if err != nil {
-			return mcp.ToolPayload{}, err
+			return mcp.ToolPayload{}, mcp.NotSent(err)
 		}
 		return child.CallTool(ctx, name, args)
 	}
 	session, terminalErr, dead := s.sessionOrDeath()
 	if terminalErr != nil {
-		return mcp.ToolPayload{}, terminalErr
+		return mcp.ToolPayload{}, mcp.NotSent(terminalErr)
 	}
 
 	// A session watch() already saw die was never sent this call, so the redialed session
@@ -310,6 +311,9 @@ func (s *MountedServer) CallTool(ctx context.Context, name string, args map[stri
 
 	retry, redialErr := s.redialAfterTransport(ctx, session)
 	if redialErr != nil {
+		if !sent {
+			redialErr = mcp.NotSent(redialErr)
+		}
 		return mcp.ToolPayload{}, redialErr
 	}
 	if sent && !s.toolIsReadOnly(name) {

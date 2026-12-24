@@ -288,6 +288,59 @@ func TestMountedServer_MutatingCallOnAKnownDeadSessionIsSentOnce(t *testing.T) {
 	}
 }
 
+// Only a failure before the call's first send says that nothing was sent. The words stay those of
+// the failure, which the model reads.
+func TestMountedServer_AFailureBeforeTheFirstSendSaysSo(t *testing.T) {
+	failOpen := errors.New("dial refused")
+	pooled := func(connect openSessionFunc) *MountedServer {
+		srv := NewMountedServer("remote", nil)
+		srv.identityPool = newIdentitySessionPool(srv, connect, t.Context())
+		return srv
+	}
+	for name, tc := range map[string]struct {
+		server  func(*testing.T) *MountedServer
+		says    string
+		notSent bool
+	}{
+		"no session yet": {func(*testing.T) *MountedServer { return NewMountedServer("remote", nil) }, "has no session", true},
+		"the pool cannot open one": {func(*testing.T) *MountedServer {
+			return pooled(func(context.Context, context.Context, mcp.SessionOptions) (*sdkmcp.ClientSession, error) {
+				return nil, failOpen
+			})
+		}, "dial refused", true},
+		"the pool is closed": {func(t *testing.T) *MountedServer {
+			srv := pooled(nil)
+			if err := srv.Close(); err != nil {
+				t.Fatal(err)
+			}
+			return srv
+		}, "pool is closed", true},
+		"the redial failed": {func(t *testing.T) *MountedServer {
+			srv, _ := attachedMountedServer(t, readOnlyLookupServer, failOpen)
+			killLiveSession(t, srv)
+			waitUntilDead(t, srv)
+			return srv
+		}, "dial refused", true},
+		"lost after the send": {func(t *testing.T) *MountedServer {
+			srv, _ := attachedMountedServer(t, dropsConnectionOnSend)
+			return srv
+		}, "not replayed", false},
+		"lost after the send, and the redial failed": {func(t *testing.T) *MountedServer {
+			srv, _ := attachedMountedServer(t, dropsConnectionOnSend, failOpen)
+			return srv
+		}, "dial refused", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := identityctx.WithIdentityID(t.Context(), identityctx.LocalOperatorIdentity)
+			_, err := tc.server(t).CallTool(ctx, "send", nil)
+			if err == nil || errors.Is(err, mcp.ErrNotSent) != tc.notSent || !strings.Contains(err.Error(), tc.says) ||
+				strings.Contains(err.Error(), mcp.ErrNotSent.Error()) {
+				t.Fatalf("error = %v (not sent: %v), want %q and not sent %v", err, errors.Is(err, mcp.ErrNotSent), tc.says, tc.notSent)
+			}
+		})
+	}
+}
+
 func waitUntilDead(t *testing.T, srv *MountedServer) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)

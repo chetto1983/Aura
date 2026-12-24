@@ -38,6 +38,7 @@ func TestAMessageThatMayHaveGoneOut(t *testing.T) {
 	}{
 		"the server cannot tell":      {mailTool{err: mcp.DecodeToolCallError("wa", "send_message", sendUnconfirmedJSON)}, "canceled", "it may have gone out"},
 		"the server sent nothing":     {mailTool{err: mcp.DecodeToolCallError("wa", "send_message", sendRefusedJSON)}, "error", "WhatsApp is not connected"},
+		"the call never left":         {mailTool{err: mcp.NotSent(errors.New("mcp has no session"))}, "error", "has no session"},
 		"a server without an effect":  {mailTool{err: mcp.DecodeToolCallError("wa", "send_message", "boom")}, "canceled", "boom"},
 		"the transport was lost":      {mailTool{err: io.ErrUnexpectedEOF}, "canceled", "unexpected EOF"},
 		"the send's time ran out":     {mailTool{err: context.DeadlineExceeded}, "canceled", "deadline exceeded"},
