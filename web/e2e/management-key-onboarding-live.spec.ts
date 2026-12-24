@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
 import {
+  openIdentities,
   createIdentity,
   getJSON,
   identities,
@@ -123,6 +124,7 @@ test.describe('live management-key onboarding', () => {
     expect(adminRow?.lifetime_spend ?? 0).toBeGreaterThan(0);
 
     // The admin's Credit panel says there is no limit.
+    await openIdentities(page);
     await page.getByRole('button', { name: `Show credit for ${adminName}` }).click();
     await expect(page.getByText('No limit', { exact: true })).toBeVisible();
 
