@@ -27,7 +27,7 @@ export function SystemUpdateLayer({ suppressed }: { readonly suppressed: boolean
 function UpdateBanner() {
   const { t } = useTranslation();
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[4.75rem] z-[80] flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 top-[4.75rem] z-[80] flex justify-center px-4 max-md:top-[calc(3.875rem+env(safe-area-inset-top))]">
       <p role="status" className="update-banner">
         <span className="update-banner__beacon" aria-hidden="true" />
         {t('update.banner')}

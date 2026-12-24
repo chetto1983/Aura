@@ -149,6 +149,13 @@ describe('PendingRow', () => {
     expect(server.posts).toEqual([]);
   });
 
+  it('gives the conversation’s link a thumb’s height on a phone, fine pointer or not', async () => {
+    show([anna]);
+    expect((await panel().findByRole('link', { name: 'Preventivi' })).className).toContain(
+      'max-md:min-h-[2.875rem]',
+    );
+  });
+
   it("keeps the conversation's title a link, and a question's row one", async () => {
     show([anna, QUESTION]);
     expect(await panel().findByRole('link', { name: 'Preventivi' })).toHaveAttribute(

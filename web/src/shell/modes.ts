@@ -31,6 +31,17 @@ export const SURFACE_LOADING = {
 /** Where the header's and Altro's community link go. */
 export const COMMUNITY_URL = 'https://github.com/chetto1983/Aura/discussions';
 
+/** The pages in the phone's drawer, in its order. */
+export const PHONE_DRAWER_PAGES: readonly SurfaceIntent[] = [
+  'chat',
+  'posta',
+  'board',
+  'documents',
+  'crm',
+  'studio',
+  'graph',
+];
+
 /** The pages the phone's drawer leaves to Altro. */
 export function isMoreMode(mode: SurfaceIntent): mode is 'governance' | 'settings' {
   return mode === 'governance' || mode === 'settings';

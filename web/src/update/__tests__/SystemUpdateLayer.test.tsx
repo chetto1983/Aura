@@ -48,6 +48,16 @@ describe('SystemUpdateLayer — what everyone sees', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
+  // 3.375rem is the phone's bar, which the desktop's header is taller than.
+  it('lies under the phone’s bar on a phone', async () => {
+    stubDaemon(member('requested'));
+    renderCenter();
+
+    const holder = (await screen.findByRole('status')).parentElement;
+
+    expect(holder?.className).toContain('max-md:top-[calc(3.875rem+env(safe-area-inset-top))]');
+  });
+
   it('holds the page behind a full-screen overlay while the update applies', async () => {
     stubDaemon(member('applying'));
     renderCenter();

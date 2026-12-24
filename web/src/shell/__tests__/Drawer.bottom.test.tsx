@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { lazy, Suspense, useState } from 'react';
 import '../../i18n/i18n';
 import { Drawer, type DrawerCloseIntent } from '../Drawer';
 import { closeRequest, liveWatchers, stubCloseWatcher } from './closeWatcherStub';
@@ -170,4 +170,60 @@ describe('Drawer — a sheet from the bottom', () => {
     expect(document.activeElement).toBe(opener);
     expect(liveWatchers()).toHaveLength(0);
   });
+});
+
+// A tenant with its own header leaves the sheet nothing to focus until its chunk lands.
+it('takes the focus into content that mounts after it opened', async () => {
+  let land: () => void = () => undefined;
+  const Late = lazy(
+    () =>
+      new Promise<{ default: () => React.JSX.Element }>((resolve) => {
+        land = () => {
+          resolve({ default: () => <button type="button">late</button> });
+        };
+      }),
+  );
+  function Opener() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          open
+        </button>
+        <Drawer
+          open={open}
+          side="bottom"
+          title="List"
+          hideHeader
+          onClose={() => {
+            setOpen(false);
+          }}
+        >
+          <Suspense fallback={null}>
+            <Late />
+          </Suspense>
+        </Drawer>
+      </>
+    );
+  }
+  render(<Opener />);
+  const opener = screen.getByRole('button', { name: 'open' });
+  opener.focus();
+  fireEvent.click(opener);
+
+  await act(async () => {
+    land();
+    await Promise.resolve();
+  });
+  await waitFor(() => {
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'late' }));
+  });
+
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+  expect(document.activeElement).toBe(opener);
 });

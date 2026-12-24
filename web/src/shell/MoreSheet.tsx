@@ -8,6 +8,7 @@ import { LogoutButton } from './LogoutButton';
 import { MODE_ICONS } from './modeIcons';
 import { COMMUNITY_URL, isMoreMode, type SurfaceIntent } from './modes';
 import { RuntimeStatusChip } from './RuntimeStatusChip';
+import { SHEET_ROW } from './sheetRow';
 import { Button } from '@/components/ui/button';
 
 interface MoreSheetProps {
@@ -19,8 +20,6 @@ interface MoreSheetProps {
   readonly logoutPending: boolean;
   readonly onLogout: () => void;
 }
-
-const ROW = 'min-h-12 w-full justify-start gap-3 px-3 text-[0.95rem] font-medium';
 
 /** Altro: the pages the drawer leaves out, then what the header holds from 48rem up. */
 export function MoreSheet({
@@ -48,7 +47,7 @@ export function MoreSheet({
                 onClose();
                 onSelect(mode);
               }}
-              className={`${ROW} aria-[current=page]:bg-surface-2`}
+              className={`${SHEET_ROW} aria-[current=page]:bg-surface-2`}
             >
               <Icon aria-hidden="true" />
               {t(`shell.modes.${mode}`)}
@@ -63,7 +62,7 @@ export function MoreSheet({
           <RuntimeStatusChip />
           <UpdateIndicator onOpen={onClose} />
         </div>
-        <Button asChild variant="ghost" className={ROW}>
+        <Button asChild variant="ghost" className={SHEET_ROW}>
           <a href={COMMUNITY_URL} target="_blank" rel="noopener noreferrer">
             <MessagesSquare aria-hidden="true" />
             {t('shell.community')}

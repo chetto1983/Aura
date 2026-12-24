@@ -25,7 +25,7 @@ describe('the shell’s breakpoints', () => {
   it('writes no other media query in the shell', () => {
     const offenders = readdirSync(resolve(process.cwd(), 'src/shell'))
       .filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.'))
-      .filter((file) => file !== 'breakpoints.ts')
+      .filter((file) => file !== 'mediaQueries.ts')
       .filter((file) => /\(\s*(min|max)-(width|height)\s*:/.test(read(`shell/${file}`)));
     expect(offenders).toEqual([]);
   });

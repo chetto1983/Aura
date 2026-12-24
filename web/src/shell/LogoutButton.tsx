@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { SHEET_ROW } from './sheetRow';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
@@ -39,7 +40,7 @@ export function LogoutButton({
           title={label}
           disabled={pending}
           className={`text-text-muted hover:border-border-strong hover:text-text disabled:cursor-wait ${
-            labelled ? 'min-h-12 w-full justify-start gap-3 px-3 text-[0.95rem] font-medium' : ''
+            labelled ? SHEET_ROW : ''
           }`}
         >
           <LogOut data-icon="icon" aria-hidden="true" focusable="false" />

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useVoiceMode } from '../chat/voice/voiceModeContext';
 import { activeWorkers, useWatchWorker } from '../chat/workers/workerWatchControls';
 import { Drawer } from './Drawer';
+import { SHEET_ROW } from './sheetRow';
 import { Button } from '@/components/ui/button';
 
 interface ConversationSheetProps {
@@ -11,8 +12,6 @@ interface ConversationSheetProps {
   readonly onShareOpen: () => void;
   readonly onShowList: () => void;
 }
-
-const ROW = 'min-h-12 w-full justify-start gap-3 px-3 text-[0.95rem] font-medium';
 
 /** What the chat's own controls row holds from 48rem up: voice, share, artifacts and agents. */
 export function ConversationSheet({
@@ -41,17 +40,17 @@ export function ConversationSheet({
             variant="ghost"
             aria-pressed={voiceMode}
             onClick={choose(toggleVoiceMode)}
-            className={ROW}
+            className={SHEET_ROW}
           >
             {voiceMode ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
             {t(voiceMode ? 'chat.voiceMode.on' : 'chat.voiceMode.off')}
           </Button>
         ) : null}
-        <Button type="button" variant="ghost" onClick={choose(onShareOpen)} className={ROW}>
+        <Button type="button" variant="ghost" onClick={choose(onShareOpen)} className={SHEET_ROW}>
           <Share2 aria-hidden="true" />
           {t('share.toggle.label')}
         </Button>
-        <Button type="button" variant="ghost" onClick={choose(onShowList)} className={ROW}>
+        <Button type="button" variant="ghost" onClick={choose(onShowList)} className={SHEET_ROW}>
           <FileText aria-hidden="true" />
           {t('artifacts.title')}
         </Button>
@@ -62,7 +61,7 @@ export function ConversationSheet({
             onClick={choose(() => {
               watchWorker(last.child_id);
             })}
-            className={ROW}
+            className={SHEET_ROW}
           >
             <Users aria-hidden="true" />
             {t('swarm.openAgents')}

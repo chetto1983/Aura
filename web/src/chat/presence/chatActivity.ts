@@ -2,8 +2,9 @@ import { createContext, useContext, useEffect } from 'react';
 
 // chatActivity — the chat's own signals, carried from ExternalStoreChat to the toolbar row
 // above it through ChatActivityProvider (the VoiceModeProvider pattern: one provider around
-// both). The chat is the one writer and the presence the one reader, so what the presence says
-// cannot disagree with the thread. Two contexts: the writer holds only the stable setter, so a
+// both). The chat writes them while it is mounted, so what the presence says cannot disagree with
+// the thread; on a phone's other pages AwayChatActivity writes from the conversation's state. Two
+// contexts: the writer holds only the stable setter, so a
 // change re-renders the presence and never the chat that published it. Kept in a non-component
 // module so ChatActivityProvider.tsx stays component-only (react-refresh/only-export-components).
 

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
@@ -185,6 +185,16 @@ describe('SidePanelDrawer on a phone', () => {
     rerender(panel({ kind: 'list' }, PHONE));
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(handle()).not.toBeNull();
+  });
+
+  // The list and the activity carry their own title and close.
+  it('gives the list one header as a sheet, and the drawer’s off a phone', () => {
+    const { unmount } = render(panel({ kind: 'list' }, PHONE));
+    expect(within(screen.getByRole('dialog')).queryByRole('heading')).toBeNull();
+    unmount();
+
+    render(panel({ kind: 'list' }));
+    expect(within(screen.getByRole('dialog')).getByRole('heading').textContent).toBe('Artifacts');
   });
 
   it.each([

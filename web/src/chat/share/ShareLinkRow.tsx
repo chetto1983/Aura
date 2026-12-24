@@ -90,7 +90,7 @@ export function ShareLinkRow({
             copy(absoluteShareUrl(copyHref));
           }}
           aria-label={copied ? t('share.shared.copied') : t('share.shared.copy')}
-          className="grid size-8 shrink-0 place-items-center rounded-full border border-transparent text-text-faint transition-colors hover:border-accent hover:bg-surface hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="grid size-8 max-md:size-12 shrink-0 place-items-center rounded-full border border-transparent text-text-faint transition-colors hover:border-accent hover:bg-surface hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <Link2 aria-hidden="true" className="size-4" />
         </button>
@@ -100,6 +100,7 @@ export function ShareLinkRow({
         type="button"
         variant="outline"
         size="sm"
+        className="max-md:min-h-12"
         disabled={revoking}
         aria-busy={revoking || undefined}
         onClick={() => {

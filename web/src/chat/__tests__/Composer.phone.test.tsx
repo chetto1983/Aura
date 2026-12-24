@@ -243,13 +243,65 @@ describe('Composer on a phone: the row', () => {
   });
 });
 
+describe('Composer on a phone: a run that ends under the finger', () => {
+  // The clock is the only thing that says how long the new buttons have been there.
+  const endARun = () => {
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const view = render(<Harness running />);
+    type('Also');
+    view.rerender(<Harness />);
+    return clock;
+  };
+  const tap = (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name }));
+  };
+
+  it('takes no tap meant for Stop or the correction', async () => {
+    const clock = endARun();
+    clock.mockReturnValue(1300);
+
+    tap('Send message');
+    tap('Dictate');
+
+    await act(() => Promise.resolve());
+    expect(sent).toEqual([]);
+    expect(field().value).toBe('Also');
+    expect(screen.queryByRole('button', { name: 'Stop dictation' })).toBeNull();
+    clock.mockRestore();
+  });
+
+  it('takes a tap once the buttons have been there a moment', async () => {
+    const clock = endARun();
+    clock.mockReturnValue(1400);
+
+    tap('Send message');
+
+    await waitFor(() => {
+      expect(sent).toEqual(['Also']);
+    });
+    clock.mockRestore();
+  });
+
+  it('takes it at once from 48rem up', async () => {
+    media.set(false);
+    const clock = endARun();
+
+    tap('Send message');
+
+    await waitFor(() => {
+      expect(sent).toEqual(['Also']);
+    });
+    clock.mockRestore();
+  });
+});
+
 describe('Composer on a phone: the "+" sheet', () => {
   it('lists attachments, the effort with its level and the skills', () => {
     render(<Harness effort="high" />);
     const dialog = openSheet();
 
     expect(within(dialog).getByRole('button', { name: 'Add files' })).toBeDefined();
-    const effort = within(dialog).getByRole('group', { name: /Reasoning effort/ });
+    const effort = within(dialog).getByRole('group', { name: 'Reasoning effort High' });
     expect(effort.textContent).toContain('High');
     expect(within(effort).getByRole('button', { name: 'High' }).getAttribute('aria-pressed')).toBe(
       'true',

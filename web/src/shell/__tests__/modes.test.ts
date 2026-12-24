@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ADMIN_MODES, MODES, isAdminMode, visibleModes } from '../modes';
+import {
+  ADMIN_MODES,
+  MODES,
+  PHONE_DRAWER_PAGES,
+  isAdminMode,
+  isMoreMode,
+  visibleModes,
+} from '../modes';
 
 describe('admin-mode gating (MUSR-01 / D-03)', () => {
   it('marks only governance as admin-only', () => {
@@ -57,5 +64,12 @@ describe('admin-mode gating (MUSR-01 / D-03)', () => {
     expect(desktop).toContain('chat');
 
     expect(desktop).toContain('documents');
+  });
+});
+
+describe('the phone’s two lists of pages', () => {
+  it('hold every surface once between the drawer and Altro', () => {
+    const listed = [...PHONE_DRAWER_PAGES, ...MODES.filter(isMoreMode)];
+    expect(listed.sort()).toEqual([...MODES].sort());
   });
 });

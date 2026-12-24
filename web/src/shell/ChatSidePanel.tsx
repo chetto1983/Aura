@@ -259,7 +259,7 @@ export function SidePanelDrawer({
   if (tenant === null) return null;
   const page = tenant.kind === 'browser' || tenant.kind === 'artifact';
   const sheet = phone !== undefined && (tenant.kind === 'activity' || tenant.kind === 'list');
-  const ownHeader = page || tenant.kind === 'activity';
+  const ownHeader = page || sheet || tenant.kind === 'activity';
   return (
     <Drawer
       open={open}

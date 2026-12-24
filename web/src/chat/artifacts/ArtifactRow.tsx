@@ -61,7 +61,7 @@ export function ArtifactRow({ asset, onPreview, versionCount = 1 }: ArtifactRowP
             onClick={() => {
               onPreview(asset);
             }}
-            className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent max-md:min-h-12"
           >
             <span className="flex min-w-0 items-center gap-2">
               <ArtifactName name={asset.file_name} />
@@ -85,7 +85,7 @@ export function ArtifactRow({ asset, onPreview, versionCount = 1 }: ArtifactRowP
             // Touch has no hover, so the download must be visible by default (mobile Drawer,
             // WEBART-05/06). On hover-capable pointers (desktop) it stays a clean hover-reveal:
             // opacity-0 applies ONLY under @media(hover:hover), then group-hover/focus reveals it.
-            className="grid size-8 shrink-0 place-items-center rounded-full border border-transparent text-text-faint opacity-100 transition-all [@media(hover:hover)]:opacity-0 hover:border-accent hover:bg-surface hover:text-accent-text focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent group-hover/row:opacity-100"
+            className="grid size-8 max-md:size-12 shrink-0 place-items-center rounded-full border border-transparent text-text-faint opacity-100 transition-all [@media(hover:hover)]:opacity-0 hover:border-accent hover:bg-surface hover:text-accent-text focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent group-hover/row:opacity-100"
           >
             <SaveIcon
               state={save.state}

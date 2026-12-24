@@ -80,6 +80,13 @@ export function Drawer({
     const returnFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     focusFirstDescendant(panel);
+    // With no header of the drawer's own, a tenant still loading has nothing to focus: the focus
+    // leaves the opener, behind the dialog, and goes to the first control that lands.
+    let stopWaiting: (() => void) | undefined;
+    if (panel !== null && !panel.contains(document.activeElement)) {
+      returnFocus?.blur();
+      stopWaiting = focusFirstWhenLost(panel);
+    }
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented) return;
@@ -94,6 +101,7 @@ export function Drawer({
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
+      stopWaiting?.();
       returnFocus?.focus();
     };
   }, [open]);

@@ -3,21 +3,10 @@ import { Ellipsis } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useUpdateCenter } from '../update/updateCenterContext';
 import { DrawerPages } from './DrawerPages';
-import type { SurfaceIntent } from './modes';
+import { PHONE_DRAWER_PAGES, type SurfaceIntent } from './modes';
 import { NewChatButton } from './NewChatButton';
 import { PhoneDrawerContext } from './phoneDrawerContext';
 import { Button } from '@/components/ui/button';
-
-// Governance and Settings are behind More.
-const PAGES: readonly SurfaceIntent[] = [
-  'chat',
-  'posta',
-  'board',
-  'documents',
-  'crm',
-  'studio',
-  'graph',
-];
 
 interface PhoneDrawerProps {
   readonly active: SurfaceIntent;
@@ -85,7 +74,7 @@ export function PhoneDrawer({
         {searching ? null : (
           <div className="shrink-0 border-b border-border p-3">
             <DrawerPages
-              pages={PAGES.filter((page) => modes.includes(page))}
+              pages={PHONE_DRAWER_PAGES.filter((page) => modes.includes(page))}
               active={active}
               onSelect={onSelect}
             />

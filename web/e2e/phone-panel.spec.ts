@@ -287,10 +287,18 @@ test.describe('Aura’s panel on a phone', () => {
     await title(page).click();
     await sheet(page, 'Conversation actions').getByRole('button', { name: 'Artifacts' }).click();
     const list = sheet(page, 'Artifacts');
-    await list
-      .getByRole('button', { name: /kpi\.html/ })
-      .first()
-      .click();
+    const row = list.getByRole('button', { name: /kpi\.html/ }).first();
+    await expect(row).toBeVisible();
+    await expect(list.getByRole('heading', { name: 'Artifacts' })).toHaveCount(1);
+    const targets = [
+      ...(await list.getByRole('button').all()),
+      list.getByRole('link', { name: /kpi\.html/ }),
+    ];
+    for (const target of targets) {
+      // The sheet's backdrop is a button too, and the page's whole size.
+      expect((await boxOf(target)).height).toBeGreaterThanOrEqual(44);
+    }
+    await row.click();
     const one = sheet(page, 'kpi.html');
     await expect(one).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(1);

@@ -551,7 +551,10 @@ export function ExternalStoreChat({
               {/* D-10: a live detached run no longer blocks Send — this hint just orients the
               operator toward the redirect control Composer now renders. */}
               {liveRunId !== undefined && liveRunId.length > 0 ? (
-                <p role="status" className="px-3 py-1 text-[0.75rem] text-text-muted sm:px-4">
+                <p
+                  role="status"
+                  className="px-3 py-1 text-[0.75rem] text-text-muted max-md:sr-only sm:px-4"
+                >
                   {t('chat.liveRun.hint')}
                 </p>
               ) : null}

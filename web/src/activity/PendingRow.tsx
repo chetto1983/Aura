@@ -105,7 +105,7 @@ export function PendingRow({
         <Link
           {...conversationLink(approval.conversation_id, from)}
           onClick={followed}
-          className="flex min-h-[1.75rem] items-center text-[0.8125rem] wrap-anywhere text-text-muted underline-offset-2 hover:underline pointer-coarse:min-h-[2.75rem]"
+          className="flex min-h-[1.75rem] items-center text-[0.8125rem] wrap-anywhere text-text-muted underline-offset-2 hover:underline pointer-coarse:min-h-[2.75rem] max-md:min-h-[2.875rem]"
         >
           {conversationTitle}
         </Link>

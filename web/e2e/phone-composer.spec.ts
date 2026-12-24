@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { clickAddFiles } from './support/attach';
+import { CONV_ID } from './support/calmPrismFixture';
 import {
   boxOf,
   composer,
@@ -157,7 +158,7 @@ test('sets the effort in the sheet, with no list over it', async ({ page }) => {
     'aria-pressed',
     'true',
   );
-  await expect(effort).toContainText('Reasoning effortHigh');
+  await expect(effort).toHaveAccessibleName('Reasoning effort High');
   await expect(page.getByRole('listbox')).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(1);
   await page.keyboard.press('Escape');
@@ -241,6 +242,33 @@ test('shows Stop while she works, the correction with text, and loses none of it
   await expectRow(page, ['Add or adjust', 'Dictate', 'Send message']);
   await expect(composer(page)).toHaveValue('Also the totals');
   end();
+});
+
+// The buttons the hint names are in sight: it is read out, and takes no row.
+test('keeps the hint of a run it found going out of sight', async ({ page }) => {
+  await open(page, async () => {
+    await page.route(`**/api/conversations/${CONV_ID}`, (route) =>
+      route.fulfill(
+        json({
+          ID: CONV_ID,
+          Title: 'Calm Prism review',
+          TitleSet: true,
+          Status: 'active',
+          CreatedAt: '2026-12-23T08:00:00Z',
+          TotalInputTokens: 0,
+          TotalOutputTokens: 0,
+          TotalCachedTokens: 0,
+          TotalCostUSD: 0,
+          live_run_id: 'r1',
+        }),
+      ),
+    );
+    // Never answered: the run goes on for as long as the test looks.
+    await page.route('**/agent/**', () => undefined);
+  });
+  const hint = page.getByText('A run is still in progress.');
+  await expect(hint).toBeAttached();
+  expect((await boxOf(hint)).height).toBeLessThanOrEqual(1);
 });
 
 test('sends what a predictive keyboard is still composing', async ({ page, browserName }) => {

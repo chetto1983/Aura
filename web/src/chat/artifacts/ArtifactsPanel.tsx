@@ -135,7 +135,7 @@ export function ArtifactsPanel({ threadId, onClose }: ArtifactsPanelProps) {
           type="button"
           onClick={onClose}
           aria-label={t('artifacts.toggleAria')}
-          className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-text-faint transition-colors hover:bg-surface-3 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-text-faint transition-colors hover:bg-surface-3 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent max-md:size-12"
         >
           <X className="size-4" />
         </button>
@@ -148,7 +148,7 @@ export function ArtifactsPanel({ threadId, onClose }: ArtifactsPanelProps) {
         }}
         disabled={running || acceptedCount === 0 || saveState === 'preparing'}
         aria-busy={saveState === 'preparing'}
-        className="group flex shrink-0 items-center justify-center gap-2 rounded-lg border border-accent/40 bg-surface-2/60 px-3 py-2 text-[0.8125rem] font-medium text-accent-text transition-colors hover:border-accent hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-accent/40 disabled:hover:bg-surface-2/60"
+        className="group flex shrink-0 items-center justify-center gap-2 rounded-lg border border-accent/40 bg-surface-2/60 px-3 py-2 text-[0.8125rem] font-medium text-accent-text transition-colors hover:border-accent hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-accent/40 disabled:hover:bg-surface-2/60 max-md:min-h-12"
       >
         {saveState === 'idle' ? (
           <DownloadCloud className="size-4 transition-transform group-hover:translate-y-px" />

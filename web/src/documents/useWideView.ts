@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import { PHONE_QUERY } from '../shell/breakpoints';
+import { PHONE_QUERY } from '../shell/mediaQueries';
 
 function subscribe(media: string, onChange: () => void): () => void {
   if (typeof window.matchMedia !== 'function') return () => undefined;

@@ -1,16 +1,23 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { useAui, useAuiState } from '@assistant-ui/react';
 import { Paperclip, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from '../../shell/Drawer';
 import { useSidePanelSlot } from '../../shell/sidePanelContext';
+import { SHEET_ROW } from '../../shell/sheetRow';
 import type { ComposerSkillRow } from './api';
 import { withSkill } from './skillTrigger';
 import { Button } from '@/components/ui/button';
 
 // The composer's one row on a phone: "+" before the text, at most two buttons after it.
-
-const ROW = 'min-h-12 w-full justify-start gap-3 px-3 text-[0.95rem] font-medium';
 const HEADING = 'flex items-center justify-between gap-3 px-3 py-2 text-[0.8rem] text-text-muted';
 
 interface PhoneToolbarStartProps {
@@ -46,6 +53,7 @@ export function PhoneToolbarStart({
   const open = openOver !== null;
   const skillChosen = useRef(false);
   const effortId = useId();
+  const levelId = useId();
   const skillsId = useId();
 
   // After the sheet has given the focus back to "+", which it does as it closes.
@@ -93,16 +101,22 @@ export function PhoneToolbarStart({
               setOpenOver(null);
               pickerRef.current?.click();
             }}
-            className={ROW}
+            className={SHEET_ROW}
           >
             <Paperclip aria-hidden="true" />
             {t('chat.attachments.add')}
           </Button>
           {effortLevels.length > 0 ? (
-            <div role="group" aria-labelledby={effortId} className="border-t border-border">
-              <p id={effortId} className={HEADING}>
-                {t('chat.composer.effort.ariaLabel')}
-                <span className="text-accent-text">{t(`chat.composer.effort.${effort}`)}</span>
+            <div
+              role="group"
+              aria-labelledby={`${effortId} ${levelId}`}
+              className="border-t border-border"
+            >
+              <p className={HEADING}>
+                <span id={effortId}>{t('chat.composer.effort.ariaLabel')}</span>
+                <span id={levelId} className="text-accent-text">
+                  {t(`chat.composer.effort.${effort}`)}
+                </span>
               </p>
               <div className="flex flex-wrap gap-2 px-1 pb-1">
                 {effortLevels.map((level) => (
@@ -135,7 +149,7 @@ export function PhoneToolbarStart({
                   onClick={() => {
                     chooseSkill(skill.name);
                   }}
-                  className={`${ROW} py-2 text-left`}
+                  className={`${SHEET_ROW} py-2 text-left`}
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{skill.name}</span>
@@ -153,6 +167,10 @@ export function PhoneToolbarStart({
   );
 }
 
+// Send and the microphone land where the correction and Stop were: a tap on its way to those must
+// not send the draft or start a dictation.
+const SWAP_PAUSE_MS = 400;
+
 interface PhoneToolbarEndProps {
   readonly running: boolean;
   readonly dictation: ReactNode;
@@ -167,8 +185,21 @@ export function PhoneToolbarEnd({ running, dictation, steer, run }: PhoneToolbar
   const dictating = useAuiState((s) => s.composer.dictation != null);
   const hasText = useAuiState((s) => s.composer.text.trim().length > 0);
   const hasFiles = useAuiState((s) => s.composer.attachments.length > 0);
+  const wasRunning = useRef(running);
+  const endedAt = useRef(-Infinity);
+  useLayoutEffect(() => {
+    if (wasRunning.current && !running) endedAt.current = performance.now();
+    wasRunning.current = running;
+  }, [running]);
   return (
-    <div className="flex items-center gap-1 empty:hidden">
+    <div
+      className="flex items-center gap-1 empty:hidden"
+      onClickCapture={(event) => {
+        if (performance.now() - endedAt.current >= SWAP_PAUSE_MS) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
       {running && !dictating ? null : dictation}
       {hasText && !dictating ? steer : null}
       {running || hasText || hasFiles ? run : null}
