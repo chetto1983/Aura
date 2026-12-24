@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Puts the library the web-e2e document specs read into the seeded operator's bucket and waits
+# Puts the library the web-e2e-documents specs read into the seeded operator's bucket and waits
 # until the ingest sidecar has indexed all of it:
 #   - fattura_2026_0323/0386/0267.xlsx, the invoices documents-live's rule picks out, from the
 #     scale-corpus generator (spikes/document-routing-scale, fixed seed); the 400-odd other files it
 #     writes stay in the temporary directory;
 #   - the retrieval-eval corpus (scripts/fixtures/document_retrieval_eval), which
 #     documents-filter-eval-live scores and documents-survival-live renames, moves and edits.
-# It needs the stack and env of ci.yml's web-e2e job (Postgres, Garage, ArcadeDB, the embedder,
+# It needs the stack and env of ci.yml's web-e2e-documents job (Postgres, Garage, ArcadeDB, the embedder,
 # aura-ingest) and the aura binary built at the repository root.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -41,8 +41,8 @@ fi
 # internal/arcadedb/tenant.go: one database per identity.
 database="mem_${identity//-/_}"
 
-# The seeded names, not the library's total: the suite before this step uploads files of its
-# own to the same bucket, and the sidecar indexes those too.
+# The seeded names, not the library's total: a stack that has run other specs holds their
+# uploads in the same bucket, and the sidecar indexes those too.
 indexed() {
   jq -n --argjson names "$names" '{language: "sql",
     command: "SELECT DISTINCT(file_name) AS name FROM IndexedDocument WHERE file_name IN :names",

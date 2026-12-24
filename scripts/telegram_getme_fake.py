@@ -2,7 +2,8 @@
 """A Telegram Bot API stand-in for CI that answers getMe and nothing else.
 
 Provisioning a second identity names the bot in the onboarding deep link through a live getMe
-(internal/agui/onboarding_provision.go), so a CI with no bot cannot create one. web-e2e resolves
+(internal/agui/onboarding_provision.go), so a CI with no bot cannot create one.
+web-e2e-box-vision resolves
 api.telegram.org to 127.0.0.1 and gives aura serve a CA bundle holding the CA that signed CERT
 (scripts/web_e2e_telegram_fake.sh): the product's own client then reaches this server unchanged.
 

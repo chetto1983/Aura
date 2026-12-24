@@ -189,7 +189,7 @@ llm-model-contract:
 decide-model-contract:
 	bash scripts/fetch_decide_model_test.sh
 
-# The vision model web-e2e serves as native-media-live's local primary: the same pin-and-refuse contract.
+# The vision model web-e2e-box-vision serves as native-media-live's local primary: the same pin-and-refuse contract.
 vision-model-contract:
 	bash scripts/fetch_vision_model_test.sh
 

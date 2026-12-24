@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Makes api.telegram.org answer getMe locally for the web-e2e specs that provision a second
-# identity (scripts/telegram_getme_fake.py says why). It creates a throwaway CA and a certificate
+# Makes api.telegram.org answer getMe locally for the web-e2e-box-vision specs that provision a
+# second identity (scripts/telegram_getme_fake.py says why). It creates a throwaway CA and a certificate
 # for api.telegram.org signed by it, starts the fake on 127.0.0.1:443, resolves the name there
 # through /etc/hosts, and writes a CA bundle (the system roots plus the throwaway CA) whose path it
 # prints: aura serve reads it through SSL_CERT_FILE, so nothing in the product changes.

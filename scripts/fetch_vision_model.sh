@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fetches and verifies the GGUF pair web-e2e serves as a local vision primary for
+# Fetches and verifies the GGUF pair web-e2e-box-vision serves as a local vision primary for
 # web/e2e/native-media-live.spec.ts: Qwen2.5-VL-3B-Instruct at Q4_K_M and its Q8_0 vision
 # projector (mmproj), from ggml-org's conversion at one pinned commit. Like fetch_llm_model.sh,
 # it pins the published byte size AND SHA-256 of that commit and refuses anything else, loudly,

@@ -1672,11 +1672,11 @@ jobs:
   # ── Phase 23 frontend web jobs (FND-03/FND-06) ──────────────────────────────
   # Node-24 jobs, all blocking on every PR (D-16), all in the single unified workflow
   # (D-17 — no separate web.yml). Only web-lint keeps a `dorny/paths-filter` guard: it
-  # runs no tests. web-test and web-e2e run on every push, because a test behind a path
+  # runs no tests. web-test and the web-e2e jobs run on every push, because a test behind a path
   # filter goes unseen on the pushes it skips (2026-11-25).
   # The industrial set mirrors the Go gates: web-lint (Oxlint/tsc/prettier),
   # web-test (vitest + ≥85% coverage), web-mutation (Stryker and the critical Go
-  # boundaries ≥70% killed each, measured by the jobs before it), web-e2e (Playwright).
+  # boundaries ≥70% killed each, measured by the jobs before it), web-e2e* (Playwright).
   # The committed-dist freshness job was retired (PRD amendment #193): the appliance
   # image builds web/ itself in its webbuild stage.
 
@@ -2116,9 +2116,9 @@ jobs:
           if-no-files-found: error
 
   web-e2e:
-    name: Web E2E (Playwright boots aura serve over docker-compose Postgres + Garage)
+    name: Web E2E cockpit (Playwright boots aura serve over docker-compose Postgres + Garage)
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 38
     # Resolves A-SERVE-NOSTACK: `aura serve` hard-requires a Postgres pool (bootServe
     # → bootServeChatEnv → db.Open is unconditional). So the E2E provisions the stack
     # exactly like the AG-UI live smoke (integration-test job): a dummy non-empty
@@ -2127,7 +2127,10 @@ jobs:
     # CI=true arms the no-skip-as-green guards in the surrounding scripts.
     # It runs on every push: it boots aura serve, so a Go-only push changes what it tests.
     # Behind a web-path filter it ran on 13 of 40 master pushes (measured 2026-11-25).
-    env:
+    # The browser checks are three jobs that need different things: this one, web-e2e-documents
+    # and web-e2e-box-vision. They share env and setup steps by YAML anchor, not by a composite
+    # action: the pin, image and helper gates read .github/workflows only.
+    env: &web-e2e-env
       POSTGRES_USER: aura
       POSTGRES_PASSWORD: ci-test-password
       POSTGRES_DB: aura
@@ -2167,42 +2170,51 @@ jobs:
       AURA_ARCADEDB_MCP_IMAGE: aura-arcadedb-mcp:web-e2e
       AURA_WHATSAPP_MCP_IMAGE: ghcr.io/chetto1983/whatsapp-mcp:0.4.0@sha256:812d495ed32bebe0e43c680336ffedb7e9ee0801cc486ab649767c4e5444833a
     steps:
-      - name: Checkout
+      - &e2e-checkout
+        name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Set up Go
+      - &e2e-go
+        name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
           cache: true
 
-      - name: Set up Node
+      - &e2e-node
+        name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ env.AURA_CI_NODE_VERSION }}
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - name: Start Postgres (docker compose)
+      - &e2e-postgres
+        name: Start Postgres (docker compose)
         run: make db-up
 
-      - name: aura db migrate
+      - &e2e-migrate
+        name: aura db migrate
         run: go run ./cmd/aura db migrate
 
-      - name: Seed Authula E2E operator
+      - &e2e-operator
+        name: Seed Authula E2E operator
         run: go run ./scripts/authula_seed_e2e.go
 
-      - name: Install the browser-tested MCP recipes
+      - &e2e-recipes
+        name: Install the browser-tested MCP recipes
         # Memory is core/default-on. WhatsApp is appliance-default-on only inside the
         # Aura container, while this job runs aura serve on the host.
         run: go run ./cmd/aura mcp install whatsapp
 
-      - name: Build the ArcadeDB MCP sidecar from this commit
+      - &e2e-memory-image
+        name: Build the ArcadeDB MCP sidecar from this commit
         # compose.yaml's build stanza tags the result with AURA_ARCADEDB_MCP_IMAGE, the
         # reference the raw `docker run` below starts.
         run: docker compose build arcadedb-mcp
 
-      - name: Start live MCP OAuth resource sidecars
+      - &e2e-sidecars
+        name: Start live MCP OAuth resource sidecars
         # Host networking reproduces the appliance's shared loopback namespace: Aura
         # and both resource servers use the exact 127.0.0.1 catalog/issuer URLs.
         # The sidecars do not contact the issuer until Playwright has started Aura.
@@ -2251,13 +2263,16 @@ jobs:
               -fsS "$endpoint" >/dev/null
           done
 
-      - name: Build web dist (fresh embed source)
+      - &e2e-dist
+        name: Build web dist (fresh embed source)
         run: cd web && npm ci && npm run build
 
-      - name: Build aura binary (embeds the fresh dist)
+      - &e2e-binary
+        name: Build aura binary (embeds the fresh dist)
         run: go build -o aura ./cmd/aura
 
-      - name: Start Garage objectstore (asset upload E2E)
+      - &e2e-garage
+        name: Start Garage objectstore (asset upload E2E)
         env:
           AURA_OBJECTSTORE_ENDPOINT: http://127.0.0.1:3900
           AURA_OBJECTSTORE_BUCKET: aura-assets
@@ -2301,7 +2316,8 @@ jobs:
             --key "$AURA_OBJECTSTORE_ACCESS_KEY" >/dev/null
           ./aura objectstore bootstrap
 
-      - name: Install Playwright Chromium
+      - &e2e-chromium
+        name: Install Playwright Chromium
         run: cd web && npx playwright install --with-deps chromium
 
       - name: Playwright E2E (HTTPS cockpit, SC2)
@@ -2344,19 +2360,71 @@ jobs:
           bash scripts/web_e2e_ci.sh --project=chrome --workers=1
           e2e/graph-live-arcadedb.spec.ts e2e/origin-isolation-live.spec.ts e2e/skill-catalog-search-live.spec.ts
 
-      - name: Cache the EmbeddingGemma model
+      # scripts/web_e2e_ci.sh keeps each aura serve's log under $RUNNER_TEMP and nothing read them:
+      # run 45792411148 failed on a model turn whose tool calls and token counts were in a log no
+      # one could open afterwards.
+      - &e2e-serve-logs
+        name: Upload the aura serve logs (failure only)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ github.job }}-serve-logs
+          path: ${{ runner.temp }}/aura-web-e2e.*/*.log
+          if-no-files-found: warn
+
+      - &e2e-teardown
+        name: Tear down
+        if: always()
+        run: |
+          docker rm -f aura-memory-web-ci aura-whatsapp-web-ci aura-vision-ci || true
+          docker compose down
+
+      - &e2e-ledger
+        name: Upload the test ledger
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-ledger-${{ github.job }}
+          path: ${{ env.AURA_TEST_LEDGER_DIR }}
+          if-no-files-found: error
+
+  web-e2e-documents:
+    name: Web E2E live document specs (ingest sidecar over a seeded library)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env: *web-e2e-env
+    steps:
+      - *e2e-checkout
+      - *e2e-go
+      - *e2e-node
+      - *e2e-postgres
+      - *e2e-migrate
+      - *e2e-operator
+      - *e2e-recipes
+      - *e2e-memory-image
+      - *e2e-sidecars
+      - *e2e-dist
+      - *e2e-binary
+      - *e2e-garage
+      - *e2e-chromium
+
+      - &e2e-embed-cache
+        name: Cache the EmbeddingGemma model
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/aura-embed
           key: embed-model-ggml-org-embeddinggemma-300M-Q8_0-v1
 
-      - name: Materialize the validated EmbeddingGemma model
+      - &e2e-embed-model
+        name: Materialize the validated EmbeddingGemma model
         run: bash scripts/fetch_embedding_model.sh ~/.cache/aura-embed/model.gguf
 
-      - name: Build the ingestion sidecar image from this commit
+      - &e2e-ingest-image
+        name: Build the ingestion sidecar image from this commit
         run: make ingest-image
 
-      - name: Bring up the document pipeline (embedder, speech-to-text, ingest)
+      - &e2e-pipeline
+        name: Bring up the document pipeline (embedder, speech-to-text, ingest)
         # The ingest sidecar is the only indexer (internal/assets/document_processor.go);
         # .github/compose.ci-web-e2e.yaml points it at Garage by service name. Speech-to-text
         # runs the smallest Whisper model: the paperless spec checks that its WAV is indexed
@@ -2397,6 +2465,35 @@ jobs:
           e2e/documents-duplicates-live.spec.ts e2e/documents-similar-live.spec.ts e2e/documents-notes-live.spec.ts
           e2e/documents-search-snippets-live.spec.ts
           e2e/documents-trash-live.spec.ts e2e/documents-shortcuts-live.spec.ts
+
+      - *e2e-serve-logs
+      - *e2e-teardown
+      - *e2e-ledger
+
+  web-e2e-box-vision:
+    name: Web E2E second identity (sandbox box) and native media (local vision model)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env: *web-e2e-env
+    steps:
+      - *e2e-checkout
+      - *e2e-go
+      - *e2e-node
+      - *e2e-postgres
+      - *e2e-migrate
+      - *e2e-operator
+      - *e2e-recipes
+      - *e2e-memory-image
+      - *e2e-sidecars
+      - *e2e-dist
+      - *e2e-binary
+      - *e2e-garage
+      - *e2e-chromium
+
+      - *e2e-embed-cache
+      - *e2e-embed-model
+      - *e2e-ingest-image
+      - *e2e-pipeline
 
       - name: Build the sandbox box and egress images from this commit
         # The strict, isolation-on serve below refuses to boot without a box image, and it starts
@@ -2485,30 +2582,9 @@ jobs:
           fi
           bash scripts/web_e2e_ci.sh --project=chrome --workers=1 e2e/native-media-live.spec.ts
 
-      # scripts/web_e2e_ci.sh keeps each aura serve's log under $RUNNER_TEMP and nothing read them:
-      # run 45792411148 failed on a model turn whose tool calls and token counts were in a log no
-      # one could open afterwards.
-      - name: Upload the aura serve logs (failure only)
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: web-e2e-serve-logs
-          path: ${{ runner.temp }}/aura-web-e2e.*/*.log
-          if-no-files-found: warn
-
-      - name: Tear down
-        if: always()
-        run: |
-          docker rm -f aura-memory-web-ci aura-whatsapp-web-ci aura-vision-ci || true
-          docker compose down
-
-      - name: Upload the test ledger
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: test-ledger-${{ github.job }}
-          path: ${{ env.AURA_TEST_LEDGER_DIR }}
-          if-no-files-found: error
+      - *e2e-serve-logs
+      - *e2e-teardown
+      - *e2e-ledger
 
   # ── Race + goleak db_integration tier (was the Phase-42 compaction rollout gate) ──
   # The dark Phase-42 compaction engine was removed (Amendment #86); its evaluator,
@@ -2733,6 +2809,8 @@ jobs:
       - mcp-live-integration-test
       - web-test
       - web-e2e
+      - web-e2e-documents
+      - web-e2e-box-vision
       - race-db-integration-gates
       - sandbox-docker-integration
     steps:
