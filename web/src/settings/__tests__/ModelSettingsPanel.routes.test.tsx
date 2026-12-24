@@ -79,7 +79,7 @@ describe('ModelSettingsPanel routes', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <ModelSettingsPanel groups={['routing', 'tokens', 'backends']} onComplete={vi.fn()} />
+        <ModelSettingsPanel groups={['routing', 'backends']} onComplete={vi.fn()} />
       </QueryClientProvider>,
     );
 

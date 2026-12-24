@@ -95,25 +95,18 @@ export const adminEn = {
       },
     },
     overview: {
-      heading: 'Spend overview',
-      loading: 'Loading spend overview...',
-      loadError: "Couldn't load the spend overview. Try refreshing.",
+      loading: 'Loading spend…',
+      loadError: "Couldn't load the spend. Try refreshing.",
       empty: "No spend yet — this account hasn't made a billed request.",
       overAllocation:
         "Assigned caps total more than this account's available OpenRouter credit. A lower-priority identity could be starved without warning — lower a cap or add credit to the account.",
       uncappedKeys: 'Keys with no limit, which draw on the same credit: {{keys}}.',
       vsPrevPeriod: 'vs prev period',
       kpi: {
-        totalSpend: 'Total spend',
         requests: 'Requests',
         tokenVolume: 'Token volume',
         cacheHitRate: 'Cache hit rate',
         blendedCost: 'Blended $/1M',
-      },
-      topIdentities: {
-        heading: 'Top identities by spend',
-        lifetimeSpend: 'Lifetime spend',
-        seeFullRoster: 'See full roster below',
       },
     },
   },
@@ -214,9 +207,8 @@ export const adminIt = {
       },
     },
     overview: {
-      heading: 'Panoramica della spesa',
-      loading: 'Caricamento della panoramica della spesa...',
-      loadError: 'Impossibile caricare la panoramica della spesa. Prova ad aggiornare.',
+      loading: 'Sto leggendo la spesa…',
+      loadError: 'Non sono riuscita a leggere la spesa. Prova ad aggiornare.',
       empty:
         'Ancora nessuna spesa — questo account non ha ancora effettuato una richiesta fatturata.',
       overAllocation:
@@ -224,16 +216,10 @@ export const adminIt = {
       uncappedKeys: 'Chiavi senza limite, che attingono allo stesso credito: {{keys}}.',
       vsPrevPeriod: 'rispetto al periodo precedente',
       kpi: {
-        totalSpend: 'Spesa totale',
         requests: 'Richieste',
         tokenVolume: 'Volume token',
         cacheHitRate: 'Tasso di cache hit',
         blendedCost: '$/1M combinato',
-      },
-      topIdentities: {
-        heading: 'Prime identità per spesa',
-        lifetimeSpend: 'Spesa complessiva',
-        seeFullRoster: 'Vedi il registro completo qui sotto',
       },
     },
   },

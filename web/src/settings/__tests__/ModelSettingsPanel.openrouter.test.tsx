@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
 import { chooseOption, optionNames, shownOption } from '../../test/chooseOption';
+import { SPENDING_ONLY_KEYS } from '../modelSettingsDefs';
 import { ModelSettingsPanel } from '../ModelSettingsPanel';
 
 // The routing pane's OpenRouter rows on the Cloud route: the management key an admin types, and
@@ -108,6 +109,20 @@ describe('ModelSettingsPanel OpenRouter rows', () => {
         method: 'PUT',
         body: JSON.stringify({ value: 'sk-or-v1-mgmt' }),
       },
+    ]);
+  });
+
+  it('leaves them out of the settings’ pane, and writes neither', async () => {
+    const calls = stubSettingsAPI();
+    await mount(<ModelSettingsPanel groups={['routing']} omit={SPENDING_ONLY_KEYS} />);
+    expect(screen.queryByLabelText(MANAGEMENT_KEY_LABEL)).toBeNull();
+    expect(screen.queryByLabelText(SERVICES_CAP_LABEL)).toBeNull();
+
+    await chooseOption(SORT_LABEL, 'Price');
+    fireEvent.click(screen.getByRole('button', { name: 'Save runtime settings' }));
+    expect(await screen.findByText('Runtime settings saved.')).toBeTruthy();
+    expect(calls.filter((call) => call.method === 'PUT').map((call) => call.url)).toEqual([
+      '/api/settings/llm-profile',
     ]);
   });
 

@@ -206,9 +206,9 @@ describe('ModelSettingsPanel media models', () => {
 
   it('asks for no media catalogue from a pane that does not show the routing fields', async () => {
     const calls = stubFetch(settingsBody('openrouter', 'https://openrouter.ai/api/v1'));
-    renderPanel(['tokens']);
+    renderPanel(['backends']);
 
-    await screen.findByRole('heading', { name: 'Token and turn budget' });
+    await screen.findByRole('heading', { name: 'Sidecar and cloud backends' });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(mediaGets(calls)).toEqual([]);
   });

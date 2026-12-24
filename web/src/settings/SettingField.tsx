@@ -17,8 +17,9 @@ import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
 /** How a field is framed. `card` tiles a pane of many settings; `inline` drops the chrome for
- *  the one or two fields that belong to a control that already has its own card and heading. */
-export type SettingFieldVariant = 'card' | 'inline';
+ *  the one or two fields that belong to a control that already has its own card and heading;
+ *  `plain` is a row of a settings page: its plain words, the control and one sentence. */
+export type SettingFieldVariant = 'card' | 'inline' | 'plain';
 
 function SettingsGrid({
   variant,
@@ -27,6 +28,8 @@ function SettingsGrid({
   readonly variant: SettingFieldVariant;
   readonly children: ReactNode;
 }) {
+  // The rows of a settings page sit straight in their card, which draws the lines between them.
+  if (variant === 'plain') return <>{children}</>;
   return (
     <div
       className={
@@ -133,7 +136,12 @@ function SettingField({
 }) {
   const { t } = useTranslation();
   const inputId = `setting-${def.key}`;
-  const label = t(def.labelKey);
+  const plain = variant === 'plain';
+  const label = t((plain ? def.plainLabelKey : undefined) ?? def.labelKey);
+  const helpKey = (plain ? def.plainHelpKey : undefined) ?? def.helpKey;
+  const helpId = `${inputId}-help`;
+  const description = plain && helpKey !== undefined ? helpId : describedBy;
+  const textClass = plain ? 'text-base md:text-base' : 'font-mono text-[13px]';
   const isBooleanActive = def.kind === 'bool' && value === 'true';
   const isConfigured = def.kind === 'bool' ? isBooleanActive : item.has_value;
   const status =
@@ -142,6 +150,87 @@ function SettingField({
       : item.has_value
         ? t('settings.status.configured')
         : t('settings.status.notConfigured');
+
+  const control =
+    def.kind === 'bool' ? (
+      <label className="flex min-h-[44px] items-center gap-3 rounded-md border border-input bg-surface-3 px-3 text-[13px] text-text">
+        <input
+          id={inputId}
+          type="checkbox"
+          checked={value === 'true'}
+          onChange={(event) => {
+            onChange(event.target.checked ? 'true' : 'false');
+          }}
+          className="size-4 accent-accent"
+        />
+        {t('settings.fields.enabled')}
+      </label>
+    ) : picker !== undefined ? (
+      <ModelPicker
+        id={inputId}
+        value={value}
+        catalog={picker.catalog}
+        formatRow={picker.formatRow}
+        {...(picker.emptyOption === undefined ? {} : { emptyOption: picker.emptyOption })}
+        {...(picker.allowCustom === undefined ? {} : { allowCustom: picker.allowCustom })}
+        {...(picker.disabled === undefined ? {} : { disabled: picker.disabled })}
+        {...(picker.noPriceLabel === undefined ? {} : { noPriceLabel: picker.noPriceLabel })}
+        onChange={picker.onValueChange ?? onChange}
+      />
+    ) : def.options !== undefined ? (
+      <Select
+        id={inputId}
+        value={value}
+        onValueChange={onChange}
+        options={def.options.map((option) => ({
+          value: option.value,
+          label: t(option.labelKey),
+        }))}
+        className={plain ? textClass : 'text-[13px]'}
+      />
+    ) : def.secret ? (
+      <SecretInput
+        id={inputId}
+        value={value}
+        placeholder={def.placeholder ?? t('settings.secretPlaceholder')}
+        showLabel={t('secret.show', { label })}
+        hideLabel={t('secret.hide', { label })}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+        className={textClass}
+      />
+    ) : (
+      <Input
+        id={inputId}
+        type={def.kind === 'int' ? 'number' : 'text'}
+        inputMode={def.kind === 'int' ? 'numeric' : undefined}
+        value={value}
+        placeholder={def.placeholder}
+        {...(invalid ? { 'aria-invalid': true } : {})}
+        {...(description === undefined ? {} : { 'aria-describedby': description })}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+        className={textClass}
+      />
+    );
+
+  if (plain) {
+    return (
+      <div data-setting={def.key} className="flex flex-col gap-2 px-4 py-3">
+        <Label htmlFor={inputId} className="text-[0.9rem] font-medium">
+          {label}
+        </Label>
+        {control}
+        {helpKey === undefined ? null : (
+          <p id={helpId} className="text-[0.9rem] leading-snug text-text-faint">
+            {t(helpKey)}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   const inline = variant === 'inline';
 
@@ -169,71 +258,9 @@ function SettingField({
         </Label>
         <Badge variant={isConfigured ? 'success' : 'secondary'}>{status}</Badge>
       </div>
-      {def.kind === 'bool' ? (
-        <label className="flex min-h-[44px] items-center gap-3 rounded-md border border-input bg-surface-3 px-3 text-[13px] text-text">
-          <input
-            id={inputId}
-            type="checkbox"
-            checked={value === 'true'}
-            onChange={(event) => {
-              onChange(event.target.checked ? 'true' : 'false');
-            }}
-            className="size-4 accent-accent"
-          />
-          {t('settings.fields.enabled')}
-        </label>
-      ) : picker !== undefined ? (
-        <ModelPicker
-          id={inputId}
-          value={value}
-          catalog={picker.catalog}
-          formatRow={picker.formatRow}
-          {...(picker.emptyOption === undefined ? {} : { emptyOption: picker.emptyOption })}
-          {...(picker.allowCustom === undefined ? {} : { allowCustom: picker.allowCustom })}
-          {...(picker.disabled === undefined ? {} : { disabled: picker.disabled })}
-          {...(picker.noPriceLabel === undefined ? {} : { noPriceLabel: picker.noPriceLabel })}
-          onChange={picker.onValueChange ?? onChange}
-        />
-      ) : def.options !== undefined ? (
-        <Select
-          id={inputId}
-          value={value}
-          onValueChange={onChange}
-          options={def.options.map((option) => ({
-            value: option.value,
-            label: t(option.labelKey),
-          }))}
-          className="text-[13px]"
-        />
-      ) : def.secret ? (
-        <SecretInput
-          id={inputId}
-          value={value}
-          placeholder={def.placeholder ?? t('settings.secretPlaceholder')}
-          showLabel={t('secret.show', { label })}
-          hideLabel={t('secret.hide', { label })}
-          onChange={(event) => {
-            onChange(event.target.value);
-          }}
-          className="font-mono text-[13px]"
-        />
-      ) : (
-        <Input
-          id={inputId}
-          type={def.kind === 'int' ? 'number' : 'text'}
-          inputMode={def.kind === 'int' ? 'numeric' : undefined}
-          value={value}
-          placeholder={def.placeholder}
-          {...(invalid ? { 'aria-invalid': true } : {})}
-          {...(describedBy === undefined ? {} : { 'aria-describedby': describedBy })}
-          onChange={(event) => {
-            onChange(event.target.value);
-          }}
-          className="font-mono text-[13px]"
-        />
-      )}
-      {def.helpKey === undefined ? null : (
-        <p className="text-[12px] leading-snug text-text-muted">{t(def.helpKey)}</p>
+      {control}
+      {helpKey === undefined ? null : (
+        <p className="text-[12px] leading-snug text-text-muted">{t(helpKey)}</p>
       )}
       <div className="mt-auto flex items-center justify-between gap-2">
         <div className={cn('flex min-w-0 gap-1', inline ? 'items-baseline gap-2' : 'flex-col')}>

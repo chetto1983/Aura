@@ -146,6 +146,22 @@ export interface SaveReport {
   readonly routeHeld: boolean;
 }
 
+/** What to say of a save that kept the route on the form, where "saved" alone would read as the
+ * route switched. A first Claude setup saves the key alone, and picking a model is its next step. */
+export function heldSaveKey(saved: SaveReport): string | undefined {
+  if (!saved.routeHeld) return undefined;
+  return saved.written.includes('ANTHROPIC_API_KEY')
+    ? 'settings.claude.keySaved'
+    : 'settings.provider.routeHeld';
+}
+
+// What is typed on the form and not stored.
+function editedKeys(state: LoadedState): readonly SettingsKey[] {
+  return ALL_SETTINGS.map((def) => def.key).filter(
+    (key) => state.values[key] !== state.initial[key],
+  );
+}
+
 export interface ModelSettingsState {
   readonly loaded: LoadedState | undefined;
   readonly loadStatus: LoadStatus;
@@ -155,6 +171,8 @@ export interface ModelSettingsState {
   readonly resetting: string | undefined;
   readonly saved: SaveReport | undefined;
   readonly saveError: string | undefined;
+  /** Why a row could not be put back to its default. */
+  readonly resetError: string | undefined;
   readonly dirtyKeys: readonly SettingsKey[];
   readonly reload: () => Promise<void>;
   readonly setValue: (key: SettingsKey, value: string) => void;
@@ -192,6 +210,7 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
   const [saved, setSaved] = useState<SaveReport | undefined>(undefined);
   // Separate from loadStatus on purpose — a save that fails is not a load that failed.
   const [saveError, setSaveError] = useState<string | undefined>(undefined);
+  const [resetError, setResetError] = useState<string | undefined>(undefined);
   // A held save still runs the reconciler (the management key, the services cap): its runs are
   // reported by the save that completes, or by Skip, so the first-run step sees the keys it minted.
   const heldRuns = useRef<OpenRouterKeysResult[]>([]);
@@ -276,6 +295,7 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
     );
     setSaved(undefined);
     setSaveError(undefined);
+    setResetError(undefined);
   }, []);
 
   const save = useCallback(
@@ -288,6 +308,7 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
       setSaving(true);
       setSaved(undefined);
       setSaveError(undefined);
+      setResetError(undefined);
       const openRouterKeys: OpenRouterKeysResult[] = [];
       const putRow = async (key: SettingsKey) => {
         const written = await putSetting(key, loaded.values[key] ?? '');
@@ -317,7 +338,14 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
         // its account cannot serve yet refuses the batch, and that must not cost the rows beside it.
         if (holdRoute) await putProfile();
         const settings = await fetchSettings();
-        setLoaded(withEdits(buildState(settings), loaded.values, held));
+        // What was typed while the save was on its way is not in it, and stays on the form.
+        setLoaded((prev) => {
+          const form = prev ?? loaded;
+          const since = ALL_SETTINGS.map((def) => def.key).filter(
+            (key) => form.values[key] !== loaded.values[key],
+          );
+          return withEdits(buildState(settings), form.values, [...held, ...since]);
+        });
         // The save just wrote this provider's route memory server-side; re-read it so a
         // switch away and back in the same session restores what was actually saved.
         await reloadRoutes();
@@ -350,21 +378,30 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
       if (resetting !== undefined) return;
       setResetting(key);
       setSaveError(undefined);
+      setResetError(undefined);
       try {
         await deleteSetting(key);
         if (HOT_LLM_PROFILE_KEYS.has(key)) {
           await rereadRoute(queryClient);
         }
-        await reload();
+        // Not `reload`: the form stays up, and keeps what is typed in the other rows.
+        const settings = await fetchSettings();
+        setLoaded((prev) => {
+          const next = buildState(settings);
+          if (prev === undefined) return next;
+          const kept = editedKeys(prev).filter((edited) => edited !== key);
+          return withEdits(next, prev.values, kept);
+        });
+        await reloadRoutes();
       } catch (err) {
         // Reset had no error handling at all: a rejected delete only cleared the spinner, so
         // the row went back to looking normal while still holding the old override.
-        setSaveError(errorMessage(err));
+        setResetError(errorMessage(err));
       } finally {
         setResetting(undefined);
       }
     },
-    [queryClient, reload, resetting],
+    [queryClient, reloadRoutes, resetting],
   );
 
   return {
@@ -375,6 +412,7 @@ export function useModelSettings(scope: readonly SettingDef[]): ModelSettingsSta
     resetting,
     saved,
     saveError,
+    resetError,
     dirtyKeys,
     reload,
     setValue,

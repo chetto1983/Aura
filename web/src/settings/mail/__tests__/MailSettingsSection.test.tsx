@@ -55,8 +55,8 @@ describe('MailSettingsSection', () => {
   });
 
   it.each([
-    [true, 'Attivi'],
-    [false, 'Spenti'],
+    [true, 'Avvisi attivi'],
+    [false, 'Avvisi spenti'],
   ])('says on the row whether the alerts are on: %s', async (enabled, state) => {
     alerts = { enabled, sentence: '', memory: false, documents: false };
     renderSection(false);

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
 import { IdentityRoster } from '../IdentityRoster';
-import { SpendOverview } from '../SpendOverview';
+import { SpendFigures, SpendOverview } from '../SpendOverview';
 
 // SpendOverview (RBAC-11/CRED-06, plan 02-09) — the account-wide reconciliation dashboard.
 // This suite pins the things this surface can get wrong in the direction that looks fine: a
@@ -64,7 +64,7 @@ function overviewPayload(overrides?: {
         identity_id: 'id-alice',
         name: 'alice@example.com',
         masked_label: 'sk-or-v1-caa...61c',
-        lifetime_spend: 5.52,
+        lifetime_spend: 7.25,
       },
     ],
     over_allocation: overrides?.overAllocation ?? { triggered: false, sum_caps: 10, available: 20 },
@@ -106,7 +106,15 @@ function stubFetch(opts: {
   return spy;
 }
 
-function renderOverview(children = <SpendOverview />) {
+// The page shows the total and who spent, and hands the other figures to its technical card.
+const WHOLE = (
+  <>
+    <SpendOverview />
+    <SpendFigures />
+  </>
+);
+
+function renderOverview(children = WHOLE) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
 }
@@ -116,7 +124,7 @@ afterEach(() => {
 });
 
 describe('SpendOverview — populated', () => {
-  it('renders exactly five tiles with a compact value, a delta and a 12-point sparkline', async () => {
+  it('renders exactly five figures with a compact value, a delta and a 12-point sparkline', async () => {
     stubFetch({ overview: overviewPayload() });
     renderOverview();
 
@@ -166,14 +174,16 @@ describe('SpendOverview — populated', () => {
     expect(warningDeltas.length).toBe(1);
   });
 
-  it('renders the ranked list with a role badge, masked label, and Lifetime spend', async () => {
+  it('lists who spent most, with their role, masked label and spend of all time', async () => {
     stubFetch({ overview: overviewPayload() });
     renderOverview();
 
     expect(await screen.findByText('alice@example.com')).toBeTruthy();
-    expect(screen.getByText('sk-or-v1-caa...61c')).toBeTruthy();
-    expect(screen.getByText('Member')).toBeTruthy();
-    expect(screen.getByText('See full roster below')).toBeTruthy();
+    expect(screen.getByText('Who has spent most, all time')).toBeTruthy();
+    expect(screen.getByText('$7.25')).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByRole('listitem').textContent).toContain('Member · sk-or-v1-caa...61c');
+    });
   });
 
   it('renders the over-allocation banner when the server says so, and nothing when it does not', async () => {
@@ -245,7 +255,7 @@ describe('SpendOverview — loading and error guards', () => {
       vi.fn(() => new Promise(() => undefined)),
     );
     renderOverview();
-    expect(screen.getByRole('status').textContent).toContain('Loading spend overview');
+    expect(screen.getByRole('status').textContent).toContain('Loading spend');
   });
 
   it('renders the destructive alert on failure, and a roster row in the same tree is unaffected', async () => {
@@ -253,13 +263,12 @@ describe('SpendOverview — loading and error guards', () => {
     renderOverview(
       <>
         <SpendOverview />
+        <SpendFigures />
         <IdentityRoster />
       </>,
     );
 
-    expect(
-      await screen.findByText("Couldn't load the spend overview. Try refreshing."),
-    ).toBeTruthy();
+    expect(await screen.findByText("Couldn't load the spend. Try refreshing.")).toBeTruthy();
     // Substring match: the roster's own row appends " (you)" to the caller's identity, so
     // its exact textContent is "admin@aura.local (you)", not the bare email.
     expect(await screen.findByText(/admin@aura\.local/)).toBeTruthy();

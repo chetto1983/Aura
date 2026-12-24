@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities } from '../admin/useAdmin';
 import { usePhoneShell } from '../shell/breakpoints';
+import { SpendingPage } from './admin/SpendingPage';
 import { AppearancePage } from './AppearancePage';
 import { IdentityAccessPanel } from './IdentityAccessPanel';
 import { ModelSettingsPanel } from './ModelSettingsPanel';
@@ -12,11 +13,11 @@ import { SecurityPanel } from './SecurityPanel';
 import { SettingsList } from './SettingsList';
 import { CardBlock, SettingsCard } from './SettingsRows';
 import { SharedLinksSection } from './SharedLinksSection';
-import { SpendOverview } from './SpendOverview';
 import { StandingApprovalsPanel } from './StandingApprovalsPanel';
 import { TelegramLinkedAccounts } from './TelegramLinkedAccounts';
 import { TelegramSettingsPanel } from './TelegramSettingsPanel';
 import { TELEGRAM_ACCOUNTS_KEY } from './settingsApi';
+import { SPENDING_ONLY_KEYS } from './modelSettingsDefs';
 import { MailAlertsPage } from './mail/MailAlertsPage';
 import { MailSettingsSection } from './mail/MailSettingsSection';
 import { NotificationsPage } from './notifications/NotificationsPage';
@@ -29,6 +30,9 @@ import { cn } from '@/lib/utils';
 interface SettingsWorkspaceProps {
   readonly onCreateIdentity: () => void;
 }
+
+/** Administration pages already in rows; the others keep the width of their panels. */
+const DRAWN_IN_ROWS: ReadonlySet<SettingsPageId> = new Set(['budget']);
 
 /** Pages that still mount a panel headed with the page's own name: their title is for a screen
  * reader and the focus, until the panel is redrawn without its heading. */
@@ -97,8 +101,7 @@ export default function SettingsWorkspace({ onCreateIdentity }: SettingsWorkspac
           <div
             className={cn(
               'mx-auto flex w-full flex-col gap-5 px-4 pt-3 pb-12 md:px-8 md:pt-7',
-              // The administration keeps the width of its panels until they are redrawn.
-              shown.adminOnly ? 'max-w-5xl' : 'max-w-3xl',
+              shown.adminOnly && !DRAWN_IN_ROWS.has(shown.id) ? 'max-w-5xl' : 'max-w-3xl',
             )}
           >
             {phone ? null : (
@@ -173,14 +176,9 @@ function SettingsPageBody({
     case 'security':
       return <SecurityPanel />;
     case 'model':
-      return <ModelSettingsPanel groups={['routing']} />;
+      return <ModelSettingsPanel groups={['routing']} omit={SPENDING_ONLY_KEYS} />;
     case 'budget':
-      return (
-        <>
-          <SpendOverview />
-          <ModelSettingsPanel groups={['tokens']} />
-        </>
-      );
+      return <SpendingPage />;
     case 'identities':
       return <IdentityAccessPanel onCreateIdentity={onCreateIdentity} />;
     case 'channels':

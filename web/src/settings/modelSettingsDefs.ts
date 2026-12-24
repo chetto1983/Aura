@@ -54,6 +54,9 @@ export interface SettingDef {
   /** One line under the input saying what the number governs, for knobs whose label
    *  alone reads ambiguously (two output caps side by side, a step vs. a token). */
   readonly helpKey?: string;
+  /** The words of the settings' pages, where they differ from the first run's. */
+  readonly plainLabelKey?: string;
+  readonly plainHelpKey?: string;
   /** A closed set of values, drawn as a select instead of a text box. */
   readonly options?: readonly SettingOption[];
 }
@@ -62,6 +65,34 @@ export interface SettingOption {
   readonly value: string;
   readonly labelKey: string;
 }
+
+// The monthly cap of the key Aura mints for speech, embeddings and vision. It comes BEFORE the
+// management key on purpose: a save writes the rows outside the hot profile in this order, so
+// the management key's PUT runs the reconciler with the cap already stored and one pass mints
+// both keys.
+const SERVICES_CAP_SETTING: SettingDef = {
+  key: 'AURA_OPENROUTER_SERVICES_CAP_USD',
+  kind: 'string',
+  labelKey: 'settings.fields.openRouterServicesCap',
+  placeholder: '10',
+  helpKey: 'settings.help.openRouterServicesCap',
+  plainLabelKey: 'settings.spending.cap',
+  plainHelpKey: 'settings.spending.capHelp',
+};
+
+// The one OpenRouter credential an admin types: Aura mints every other key from it and reads
+// the account's spend with it, and it cannot call a model. It is outside the hot profile
+// batch, so it is saved as its own row.
+const MANAGEMENT_KEY_SETTING: SettingDef = {
+  key: 'AURA_OPENROUTER_MANAGEMENT_KEY',
+  kind: 'string',
+  secret: true,
+  labelKey: 'settings.fields.openRouterManagementKey',
+  placeholder: 'sk-or-v1-...',
+  helpKey: 'settings.help.openRouterManagementKey',
+  plainLabelKey: 'settings.spending.managementKey',
+  plainHelpKey: 'settings.spending.managementKeyHelp',
+};
 
 export const PRIMARY_SETTINGS: readonly SettingDef[] = [
   // The Claude route's house key, shown on that route only. It comes before the model because
@@ -100,29 +131,10 @@ export const PRIMARY_SETTINGS: readonly SettingDef[] = [
       { value: 'latency', labelKey: 'settings.openRouterSort.latency' },
     ],
   },
-  // The monthly cap of the key Aura mints for speech, embeddings and vision. It comes BEFORE the
-  // management key on purpose: a save writes the rows outside the hot profile in this order, so
-  // the management key's PUT runs the reconciler with the cap already stored and one pass mints
-  // both keys. Both rows show on every route: OpenRouter serves generation, and can serve
-  // embeddings, whatever the chat runs on.
-  {
-    key: 'AURA_OPENROUTER_SERVICES_CAP_USD',
-    kind: 'string',
-    labelKey: 'settings.fields.openRouterServicesCap',
-    placeholder: '10',
-    helpKey: 'settings.help.openRouterServicesCap',
-  },
-  // The one OpenRouter credential an admin types: Aura mints every other key from it and reads
-  // the account's spend with it, and it cannot call a model. It is outside the hot profile
-  // batch, so it is saved as its own row.
-  {
-    key: 'AURA_OPENROUTER_MANAGEMENT_KEY',
-    kind: 'string',
-    secret: true,
-    labelKey: 'settings.fields.openRouterManagementKey',
-    placeholder: 'sk-or-v1-...',
-    helpKey: 'settings.help.openRouterManagementKey',
-  },
+  // Both show on every route: OpenRouter serves generation, and can serve embeddings, whatever
+  // the chat runs on.
+  SERVICES_CAP_SETTING,
+  MANAGEMENT_KEY_SETTING,
   // Generation is served by OpenRouter whatever the chat route is, so the two media models show
   // on every route. Each is read on every generation call: a saved model is live for the next
   // image or video.
@@ -190,6 +202,8 @@ export const TOKEN_SETTINGS: readonly SettingDef[] = [
     labelKey: 'settings.fields.loopMaxSteps',
     placeholder: '25',
     helpKey: 'settings.help.loopMaxSteps',
+    plainLabelKey: 'settings.spending.steps',
+    plainHelpKey: 'settings.spending.stepsHelp',
   },
   {
     key: 'AURA_LOOP_MAX_WALLCLOCK_SEC',
@@ -197,6 +211,8 @@ export const TOKEN_SETTINGS: readonly SettingDef[] = [
     labelKey: 'settings.fields.loopMaxWallclock',
     placeholder: '300',
     helpKey: 'settings.help.loopMaxWallclock',
+    plainLabelKey: 'settings.spending.time',
+    plainHelpKey: 'settings.spending.timeHelp',
   },
   // A tool call still running after the first is moved out of the turn, not stopped, and
   // bounded by the second (prd.md §15). Both are live like the two above.
@@ -258,6 +274,33 @@ export const ALL_SETTINGS: readonly SettingDef[] = [
   ...TOKEN_SETTINGS,
   ...BACKEND_SETTINGS,
 ];
+
+const SPEECH_KEYS: ReadonlySet<SettingsKey> = new Set([
+  'AURA_STT_CLOUD_MODEL',
+  'AURA_TTS_MODEL',
+  'AURA_TTS_CLOUD_VOICE',
+]);
+
+/** The rows of the first run's model form that the settings keep on Spending and limits. */
+export const SPENDING_ONLY_KEYS: ReadonlySet<SettingsKey> = new Set([
+  SERVICES_CAP_SETTING.key,
+  MANAGEMENT_KEY_SETTING.key,
+]);
+
+// What each of the settings' pages writes, in the order it writes: no key is on two of them.
+export const SPENDING_SCOPE: readonly SettingDef[] = [
+  SERVICES_CAP_SETTING,
+  MANAGEMENT_KEY_SETTING,
+  ...TOKEN_SETTINGS,
+];
+export const MODELS_SCOPE: readonly SettingDef[] = [
+  ...PRIMARY_SETTINGS.filter((def) => !SPENDING_ONLY_KEYS.has(def.key)),
+  ...ROUTING_SETTINGS,
+  ...BACKEND_SETTINGS.filter((def) => SPEECH_KEYS.has(def.key)),
+];
+export const SERVICES_SCOPE: readonly SettingDef[] = [...EMBEDDING_SETTINGS, DECIDE_MODEL_SETTING];
+/** The first run's model form, whole. */
+export const FIRST_RUN_SCOPE: readonly SettingDef[] = [...PRIMARY_SETTINGS, ...ROUTING_SETTINGS];
 
 function isLocalBaseURL(value: string): boolean {
   const normalized = value.trim().toLowerCase();
@@ -382,7 +425,7 @@ export function resolveProvider(storedProvider: string, baseURL: string): Provid
 // without rendering. Route buttons edit AURA_LLM_PROVIDER, so a routing pane that did
 // not track it would save a base URL and leave the
 // previous provider's adapter serving the new endpoint.
-export type ModelSettingsGroup = 'routing' | 'tokens' | 'backends';
+export type ModelSettingsGroup = 'routing' | 'backends';
 
 export interface ModelSettingsGroupDef {
   readonly id: ModelSettingsGroup;
@@ -401,14 +444,6 @@ export const MODEL_SETTINGS_GROUPS: readonly ModelSettingsGroupDef[] = [
     bodyKey: 'settings.modelRouting.body',
     fields: PRIMARY_SETTINGS,
     tracked: ROUTING_SETTINGS,
-  },
-  {
-    id: 'tokens',
-    labelId: 'runtime-token-budgets',
-    headingKey: 'settings.tokens.heading',
-    bodyKey: 'settings.tokens.body',
-    fields: TOKEN_SETTINGS,
-    tracked: [],
   },
   {
     id: 'backends',

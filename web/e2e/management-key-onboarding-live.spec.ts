@@ -5,7 +5,6 @@ import {
   createIdentity,
   getJSON,
   identities,
-  openIdentities,
   removeIdentity,
   runTurn,
   setSpendingCap,
@@ -112,14 +111,11 @@ test.describe('live management-key onboarding', () => {
       (response) => new URL(response.url()).pathname === '/api/admin/spend/overview',
       { timeout: 120_000 },
     );
-    await openIdentities(page);
+    await page.goto('/?settings=budget', { waitUntil: 'domcontentloaded' });
     expect((await overview).status()).toBe(200);
-    await expect(
-      page
-        .getByRole('listitem')
-        .filter({ hasText: adminName })
-        .filter({ hasText: 'Lifetime spend' }),
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('listitem').filter({ hasText: adminName })).toBeVisible({
+      timeout: 30_000,
+    });
     const spend = await getJSON<{
       top_identities: { identity_id: string; lifetime_spend: number }[];
     }>(page, '/api/admin/spend/overview');
@@ -194,15 +190,15 @@ test.describe('live management-key onboarding', () => {
       activeKey(await openRouter<OpenRouterKey[]>(page, '/keys'), SERVICES_KEY_NAME).limit;
     expect(await servicesLimit()).toBe(servicesCap);
 
-    // The cap lives in Model routing. Saving it must move the key OpenRouter enforces, not only
+    // The cap lives in Spending and limits. Saving it must move the key OpenRouter enforces, not only
     // the stored value: until 2026-09-11 the cap was read when the key was minted and never again.
     const saveCap = async (value: number) => {
-      await page.goto('/?settings=model', { waitUntil: 'domcontentloaded' });
-      const field = page.getByLabel('Services key monthly cap (USD)');
+      await page.goto('/?settings=budget', { waitUntil: 'domcontentloaded' });
+      const field = page.getByLabel('Monthly limit for services');
       await expect(field).toBeVisible({ timeout: 30_000 });
       await field.fill(String(value));
-      await page.getByRole('button', { name: 'Save runtime settings' }).click();
-      await expect(page.getByText('Runtime settings saved.')).toBeVisible({ timeout: 60_000 });
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.getByText('Saved.', { exact: true })).toBeVisible({ timeout: 60_000 });
       await expect.poll(servicesLimit, { timeout: 60_000, intervals: [2_000] }).toBe(value);
     };
     try {

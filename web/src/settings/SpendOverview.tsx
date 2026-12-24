@@ -1,31 +1,21 @@
 import { useTranslation } from 'react-i18next';
-import { hasCapability, IDENTITY_CREATE } from '../admin/adminApi';
+import { hasCapability, IDENTITY_CREATE, type SpendOverviewResponse } from '../admin/adminApi';
 import { useAdminIdentities, useSpendOverview } from '../admin/useAdmin';
 import { Spinner } from '../components/Spinner';
+import { SettingsCard, TextRow } from './SettingsRows';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
+import { Item, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item';
 
-// SpendOverview (RBAC-11/CRED-06, plan 02-09) is the account-wide reconciliation dashboard
-// the UI-SPEC's §Admin spend dashboard — Overview specifies: five KPI tiles with
-// sparklines and prior-period deltas, a Top-Identities-by-spend ranked list, and the
-// over-allocation advisory. Mounted by SettingsWorkspace on the admin-only `budget` page.
+// What OpenRouter says was spent (RBAC-11/CRED-06): the total of its twelve days and who has spent
+// most of all time, and apart from them the four figures a technician reads.
 //
-// Additive, not a replacement: this is reconciliation tier (D-08) — the figures here come
-// from OpenRouter's own key roster + analytics, refreshed periodically, and NEVER the
-// number CRED-05's pre-flight refusal or the Credit panel's CRED-06 read use, which stay on
-// Aura's in-band ledger. The two legitimately disagree during the provider's measured
-// 30-40s lag (M-07) — that is by design, not a bug.
+// This is reconciliation tier (D-08): the figures come from OpenRouter's own key roster and
+// analytics, refreshed periodically, and are NEVER the number CRED-05's pre-flight refusal or the
+// Credit panel use, which stay on Aura's in-band ledger. The two legitimately disagree during the
+// provider's measured 30-40s lag (M-07).
 //
-// No charting library — matching the zero-dependency convention
-// web/src/chat/displays/ChartDisplay.tsx already established. Sparklines are inline SVG
-// <polyline> elements; the current-period trace uses --color-info (the app's accent
-// reservation is closed at exactly two items this phase, and a sparkline is not a third).
-//
-// Scope fence: no tab bar, and no chrome for OpenRouter's three other dashboard tabs
-// (named in 02-UI-SPEC.md's own Scope fence, deliberately not repeated here — this file's
-// own verify command greps for those names to prove none of them is rendered, even inert).
-// They are explicitly out of scope this phase; rendering them inert would be exactly the
-// "asilo nido" CLAUDE.md forbids.
+// No charting library, as in web/src/chat/displays/ChartDisplay.tsx: a sparkline is an inline SVG
+// <polyline> in --color-info.
 
 /** The five KPI metrics, in the order the UI-SPEC's KPI row specifies. */
 const KPI_METRIC_ORDER = [
@@ -37,7 +27,7 @@ const KPI_METRIC_ORDER = [
 ] as const;
 
 const KPI_LABEL_KEY: Record<string, string> = {
-  total_usage: 'admin.overview.kpi.totalSpend',
+  total_usage: 'settings.spending.total',
   request_count: 'admin.overview.kpi.requests',
   tokens_total: 'admin.overview.kpi.tokenVolume',
   cache_hit_rate: 'admin.overview.kpi.cacheHitRate',
@@ -137,25 +127,42 @@ function Sparkline({ series }: { readonly series: readonly number[] }) {
   );
 }
 
+type KPI = SpendOverviewResponse['kpis'][number];
+
+/** A figure with how it moved against the period before, and its line. */
+function FigureRow({ kpi }: { readonly kpi: KPI }) {
+  const { t } = useTranslation();
+  return (
+    <Item>
+      <ItemContent className="gap-1">
+        <ItemTitle>{t(KPI_LABEL_KEY[kpi.metric] ?? kpi.metric)}</ItemTitle>
+        {kpi.delta_percent !== null ? (
+          <span className={`text-[0.9rem] ${deltaClassName(kpi.metric, kpi.delta_percent)}`}>
+            {formatDelta(kpi.delta_percent)} {t('admin.overview.vsPrevPeriod')}
+          </span>
+        ) : null}
+        <Sparkline series={kpi.series} />
+      </ItemContent>
+      <span data-slot="item-value" className="shrink-0 font-mono text-text">
+        {formatKPIValue(kpi.metric, kpi.value)}
+      </span>
+    </Item>
+  );
+}
+
+/** An account with no billed request has no figure to show, and says so instead of zeros. */
+function hasSpend(data: SpendOverviewResponse): boolean {
+  return (data.kpis.find((kpi) => kpi.metric === 'request_count')?.value ?? 0) !== 0;
+}
+
 export function SpendOverview() {
   const { t } = useTranslation();
-  const overviewQuery = useSpendOverview();
-  // The Top-Identities role badge reuses the SAME roster data the Roster below already
-  // fetches (React Query dedupes the identical queryKey) rather than duplicating role
-  // derivation server-side — the ranked list IS the roster, re-sorted by spend.
+  const { data, isError } = useSpendOverview();
+  // The role of who spent is read off the roster, which React Query reads once for both.
   const identitiesQuery = useAdminIdentities();
   const rosterByID = new Map((identitiesQuery.data ?? []).map((idn) => [idn.id, idn]));
 
-  if (overviewQuery.isLoading) {
-    return (
-      <div role="status" className="flex items-center gap-2 text-sm text-text-muted">
-        <Spinner />
-        {t('admin.overview.loading')}
-      </div>
-    );
-  }
-
-  if (overviewQuery.isError) {
+  if (isError) {
     return (
       <Alert variant="destructive">
         <AlertDescription>{t('admin.overview.loadError')}</AlertDescription>
@@ -163,35 +170,27 @@ export function SpendOverview() {
     );
   }
 
-  const data = overviewQuery.data;
-  if (data === undefined) return null;
-
-  const requestsTile = data.kpis.find((k) => k.metric === 'request_count');
-  const isEmpty = (requestsTile?.value ?? 0) === 0;
-
-  if (isEmpty) {
+  if (data === undefined || !hasSpend(data)) {
     return (
-      <section aria-labelledby="settings-spend-overview" className="flex flex-col gap-2">
-        <h2 id="settings-spend-overview" className="text-[20px] font-semibold text-text">
-          {t('admin.overview.heading')}
-        </h2>
-        <p className="text-sm text-text-muted">{t('admin.overview.empty')}</p>
-      </section>
+      <SettingsCard title={t('settings.spending.lastDays')}>
+        <TextRow>
+          {data === undefined ? (
+            <span role="status" className="flex items-center gap-3 text-text-muted">
+              <Spinner />
+              {t('admin.overview.loading')}
+            </span>
+          ) : (
+            t('admin.overview.empty')
+          )}
+        </TextRow>
+      </SettingsCard>
     );
   }
 
-  const orderedKPIs = KPI_METRIC_ORDER.map((metric) =>
-    data.kpis.find((k) => k.metric === metric),
-  ).filter((k): k is (typeof data.kpis)[number] => k !== undefined);
-
   return (
-    <section aria-labelledby="settings-spend-overview" className="flex flex-col gap-4">
-      <h2 id="settings-spend-overview" className="text-[20px] font-semibold text-text">
-        {t('admin.overview.heading')}
-      </h2>
-
+    <>
       {data.over_allocation.triggered ? (
-        <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-[13px] text-warning">
+        <p className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-[0.9rem] text-warning">
           {t('admin.overview.overAllocation')}
           {data.over_allocation.uncapped_keys > 0
             ? ` ${t('admin.overview.uncappedKeys', { keys: data.over_allocation.uncapped_keys })}`
@@ -199,66 +198,47 @@ export function SpendOverview() {
         </p>
       ) : null}
 
-      <div className="flex flex-wrap gap-3">
-        {orderedKPIs.map((kpi) => (
-          <div
-            key={kpi.metric}
-            className="flex min-w-[10rem] flex-1 flex-col gap-1 rounded-lg border border-border bg-surface p-4"
-          >
-            <span className="text-xs font-semibold uppercase tracking-wide text-text-faint">
-              {t(KPI_LABEL_KEY[kpi.metric] ?? kpi.metric)}
-            </span>
-            <span className="font-mono text-[22px] font-semibold text-text">
-              {formatKPIValue(kpi.metric, kpi.value)}
-            </span>
-            {kpi.delta_percent !== null ? (
-              <span className={`text-[13px] ${deltaClassName(kpi.metric, kpi.delta_percent)}`}>
-                {formatDelta(kpi.delta_percent)} {t('admin.overview.vsPrevPeriod')}
-              </span>
-            ) : null}
-            <Sparkline series={kpi.series} />
-          </div>
-        ))}
-      </div>
+      <SettingsCard title={t('settings.spending.lastDays')}>
+        {data.kpis
+          .filter((kpi) => kpi.metric === 'total_usage')
+          .map((kpi) => (
+            <FigureRow key={kpi.metric} kpi={kpi} />
+          ))}
+      </SettingsCard>
 
-      <div className="flex flex-col gap-2">
-        <h3 className="text-[13px] font-semibold uppercase tracking-wide text-text-faint">
-          {t('admin.overview.topIdentities.heading')}
-        </h3>
-        <div role="list" className="flex flex-col gap-2">
+      <SettingsCard title={t('settings.spending.topSpenders')}>
+        <div role="list" className="divide-y divide-border">
           {data.top_identities.map((row) => {
             const roster = rosterByID.get(row.identity_id);
             const admin =
               roster !== undefined && hasCapability(roster.capabilities, IDENTITY_CREATE);
             return (
-              <div
-                role="listitem"
-                key={row.identity_id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3"
-              >
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <div className="flex items-center gap-2">
-                    <Badge variant={admin ? 'info' : 'secondary'}>
-                      {admin ? t('admin.roster.adminBadge') : t('admin.roster.memberBadge')}
-                    </Badge>
-                    <span className="break-all font-mono text-[15.5px] text-text">{row.name}</span>
-                  </div>
-                  <span className="break-all font-mono text-[12px] text-text-muted">
+              <Item role="listitem" key={row.identity_id}>
+                <ItemContent>
+                  <ItemTitle className="wrap-anywhere">{row.name}</ItemTitle>
+                  <ItemDescription className="wrap-anywhere">
+                    {t(admin ? 'admin.roster.adminBadge' : 'admin.roster.memberBadge')} ·{' '}
                     {row.masked_label}
-                  </span>
-                </div>
-                <span className="shrink-0 font-mono text-[13px] text-text">
-                  {t('admin.overview.topIdentities.lifetimeSpend')}:{' '}
+                  </ItemDescription>
+                </ItemContent>
+                <span data-slot="item-value" className="shrink-0 font-mono text-text">
                   {formatKPIValue('total_usage', row.lifetime_spend)}
                 </span>
-              </div>
+              </Item>
             );
           })}
         </div>
-        <p className="text-[12px] text-text-muted">
-          {t('admin.overview.topIdentities.seeFullRoster')}
-        </p>
-      </div>
-    </section>
+      </SettingsCard>
+    </>
   );
+}
+
+/** The other four figures, for the technical card. Nothing until the read has answered. */
+export function SpendFigures() {
+  const { data } = useSpendOverview();
+  if (data === undefined || !hasSpend(data)) return null;
+  return KPI_METRIC_ORDER.filter((metric) => metric !== 'total_usage')
+    .map((metric) => data.kpis.find((kpi) => kpi.metric === metric))
+    .filter((kpi) => kpi !== undefined)
+    .map((kpi) => <FigureRow key={kpi.metric} kpi={kpi} />);
 }

@@ -12,10 +12,10 @@ import { RestartAuraControl } from './RestartAuraControl';
 import { SidecarStatus } from './SidecarStatus';
 import { ChatGPTPlanConnection } from './ChatGPTPlanConnection';
 import {
+  heldSaveKey,
   isModelRouteKey,
   useModelSettings,
   type SaveOutcome,
-  type SaveReport,
 } from './modelSettingsState';
 import { useModelCatalog, type ModelCatalogState } from './useModelCatalog';
 import { useMediaModelCatalog } from './useMediaModelCatalog';
@@ -30,6 +30,7 @@ import {
   type ModelSettingsGroup,
   type ProviderChoice,
   type SettingDef,
+  type SettingsKey,
 } from './modelSettingsDefs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -48,14 +49,6 @@ const PROVIDER_ICONS: Record<ProviderChoice, typeof Cloud> = {
 // providerIDOf turns the active button back into the provider id the catalogue probe takes.
 function providerIDOf(choice: ProviderChoice): string {
   return PROVIDER_OPTIONS.find((option) => option.id === choice)?.provider ?? '';
-}
-
-// A held save left the route on the form, so "saved" alone would read as the route switched. A
-// first Claude setup saves the key alone, and picking a model is its next step.
-function savedMessage(t: TFunction, saved: SaveReport): string {
-  if (!saved.routeHeld) return t('settings.saved');
-  if (saved.written.includes('ANTHROPIC_API_KEY')) return t('settings.claude.keySaved');
-  return t('settings.provider.routeHeld');
 }
 
 function mediaLabels(t: TFunction): MediaLabels {
@@ -91,6 +84,8 @@ interface ModelSettingsPanelProps {
    * the routing group.
    */
   readonly groups: readonly ModelSettingsGroup[];
+  /** Rows of those groups that another page of the settings owns: neither shown nor written. */
+  readonly omit?: ReadonlySet<SettingsKey>;
   readonly onComplete?: (outcome?: SaveOutcome) => void | Promise<void>;
   readonly saveLabel?: string;
   readonly skipLabel?: string;
@@ -101,6 +96,7 @@ interface ModelSettingsPanelProps {
 export function ModelSettingsPanel({
   className,
   groups,
+  omit,
   onComplete,
   saveLabel,
   skipLabel,
@@ -112,8 +108,11 @@ export function ModelSettingsPanel({
     [groups],
   );
   const scope = useMemo(
-    () => activeGroups.flatMap((group) => [...group.fields, ...group.tracked]),
-    [activeGroups],
+    () =>
+      activeGroups
+        .flatMap((group) => [...group.fields, ...group.tracked])
+        .filter((def) => omit?.has(def.key) !== true),
+    [activeGroups, omit],
   );
   const {
     loaded,
@@ -123,6 +122,7 @@ export function ModelSettingsPanel({
     resetting,
     saved,
     saveError,
+    resetError,
     dirtyKeys,
     reload,
     setValue,
@@ -248,6 +248,7 @@ export function ModelSettingsPanel({
   // A fixed endpoint has no base URL to edit, the house key belongs to the Claude route, and the
   // cloud voice row shows only once a cloud TTS model is chosen.
   const shown = (def: SettingDef) =>
+    omit?.has(def.key) !== true &&
     !(FIXED_BASE_URLS[provider] !== undefined && def.key === 'AURA_LLM_BASE_URL') &&
     (def.key !== 'ANTHROPIC_API_KEY' || provider === 'claude') &&
     (def.key !== 'AURA_TTS_CLOUD_VOICE' || (loaded.values.AURA_TTS_MODEL ?? '').trim() !== '');
@@ -265,6 +266,9 @@ export function ModelSettingsPanel({
   if (embeddingPicker === undefined) throw new Error('embedding picker must be configured');
   const decidePicker = pickers.AURA_DECIDE_MODEL;
   if (decidePicker === undefined) throw new Error('decision picker must be configured');
+
+  const held = saved === undefined ? undefined : heldSaveKey(saved);
+  const failure = saveError ?? resetError;
 
   return (
     <div className={cn('flex flex-col gap-7', className)}>
@@ -376,11 +380,11 @@ export function ModelSettingsPanel({
           role="status"
           className="rounded-md border border-success bg-success/10 px-4 py-3 text-[13px] text-success"
         >
-          {savedMessage(t, saved)}
+          {t(held ?? 'settings.saved')}
         </div>
       )}
 
-      {saveError === undefined ? null : (
+      {failure === undefined ? null : (
         // role="alert" rather than "status": a save the operator believes succeeded but did
         // not is worth interrupting for, and it carries the server's own reason so the
         // rejected value can actually be corrected.
@@ -388,7 +392,7 @@ export function ModelSettingsPanel({
           role="alert"
           className="rounded-md border border-danger bg-danger/10 px-4 py-3 text-[13px] text-danger"
         >
-          {t('settings.saveError', { message: saveError })}
+          {t('settings.saveError', { message: failure })}
         </div>
       )}
 

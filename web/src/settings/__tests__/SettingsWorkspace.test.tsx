@@ -13,14 +13,18 @@ import SettingsWorkspace from '../SettingsWorkspace';
 // reads what is the workspace's own: the list and the page on a phone and on a desktop, which page
 // holds which panel, and where the focus and the scroll go.
 vi.mock('../IdentityRoster', () => ({ IdentityRoster: () => <div>Roster panel</div> }));
-vi.mock('../SpendOverview', () => ({ SpendOverview: () => <div>Spend panel</div> }));
+vi.mock('../admin/SpendingPage', () => ({ SpendingPage: () => <div>Spend panel</div> }));
 vi.mock('../StandingApprovalsPanel', () => ({
   StandingApprovalsPanel: () => <div>Approvals panel</div>,
 }));
 vi.mock('../ModelSettingsPanel', () => ({
-  ModelSettingsPanel: ({ groups }: { groups: readonly string[] }) => (
-    <div>{`Settings of ${groups.join()}`}</div>
-  ),
+  ModelSettingsPanel: ({
+    groups,
+    omit,
+  }: {
+    groups: readonly string[];
+    omit?: ReadonlySet<string>;
+  }) => <div>{`Settings of ${groups.join()} without ${[...(omit ?? [])].join()}`}</div>,
 }));
 vi.mock('../TelegramSettingsPanel', () => ({
   TelegramSettingsPanel: () => <div>Telegram panel</div>,
@@ -236,12 +240,17 @@ describe('SettingsWorkspace', () => {
     ["Aura's permissions", ['Approvals panel']],
     ['Shared links', ['Links panel']],
     ['Security', ['Security panel']],
-    ['Models', ['Settings of routing']],
-    ['Spending and limits', ['Spend panel', 'Settings of tokens']],
+    [
+      'Models',
+      [
+        'Settings of routing without AURA_OPENROUTER_SERVICES_CAP_USD,AURA_OPENROUTER_MANAGEMENT_KEY',
+      ],
+    ],
+    ['Spending and limits', ['Spend panel']],
     ['People', ['Roster panel']],
     ['Telegram', ['Telegram panel', 'Telegram accounts panel']],
     ['Remote access', ['Remote access panel']],
-    ['Services', ['Settings of backends']],
+    ['Services', ['Settings of backends without ']],
   ])('holds in %s the panels %j, and no other', async (name, panels) => {
     draw(ADMIN);
     await press(name);
@@ -300,13 +309,16 @@ describe('SettingsWorkspace', () => {
     expect(asked).toContain('GET /api/settings/remote-access');
   });
 
-  it('shows a member the list for an admin page, and asks nothing of an admin', async () => {
-    const { asked } = draw(MEMBER, { entry: at('backends') });
-    expect(title()).toHaveTextContent('Notifications');
-    expect(screen.queryByText('Settings of backends')).toBeNull();
-    await screen.findByRole('switch', { name: 'Do not disturb' });
-    expect(asked.filter((path) => /\/api\/(settings$|settings\/remote|admin)/.test(path))).toEqual(
-      [],
-    );
-  });
+  it.each(['budget', 'backends'])(
+    'shows a member the list for the admin page %s, and asks nothing of an admin',
+    async (id) => {
+      const { asked } = draw(MEMBER, { entry: at(id) });
+      expect(title()).toHaveTextContent('Notifications');
+      expect(screen.queryByText(/^Spend panel$|^Settings of/)).toBeNull();
+      await screen.findByRole('switch', { name: 'Do not disturb' });
+      expect(
+        asked.filter((path) => /\/api\/(settings($|\/llm|\/remote)|admin)/.test(path)),
+      ).toEqual([]);
+    },
+  );
 });

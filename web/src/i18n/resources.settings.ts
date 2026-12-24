@@ -4,11 +4,13 @@ import { pushEn, pushIt } from './resources.settings.push';
 import { quietHoursEn, quietHoursIt } from './resources.settings.quietHours';
 import { securityEn, securityIt } from './resources.settings.security';
 import { sidecarsEn, sidecarsIt } from './resources.settings.sidecars';
+import { spendingEn, spendingIt } from './resources.settings.spending';
 import { claudeEn, claudeIt, providerEn, providerIt } from './resources.settings.providers';
 
 export const settingsEn = {
   settings: {
     ...listEn,
+    ...spendingEn,
     loading: 'Loading runtime settings...',
     error: "Couldn't load runtime settings. Check the server and try again.",
     restartRequired:
@@ -161,10 +163,6 @@ export const settingsEn = {
       imageToVideo: 'image-to-video',
       imageTokens: '{{price}}/M image tokens',
     },
-    tokens: {
-      heading: 'Token and turn budget',
-      body: 'Tune the response cap, context window, compaction trigger, per-turn step limit and how long a tool call may hold the turn.',
-    },
     openRouterSort: {
       default: 'OpenRouter default',
       price: 'Price',
@@ -260,6 +258,7 @@ export const settingsEn = {
 export const settingsIt = {
   settings: {
     ...listIt,
+    ...spendingIt,
     loading: 'Caricamento impostazioni runtime...',
     error: 'Impossibile caricare le impostazioni runtime. Controlla il server e riprova.',
     restartRequired:
@@ -413,10 +412,6 @@ export const settingsIt = {
       seconds: '{{range}} s',
       imageToVideo: 'da immagine a video',
       imageTokens: '{{price}}/M token immagine',
-    },
-    tokens: {
-      heading: 'Budget token e turni',
-      body: 'Regola limite risposta, finestra contesto, soglia di compattazione, numero massimo di passi per turno e per quanto una chiamata a uno strumento può tenere il turno.',
     },
     openRouterSort: {
       default: 'Predefinito di OpenRouter',

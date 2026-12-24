@@ -137,7 +137,7 @@ async function expectResetClears(targetKey: string) {
     }),
   );
 
-  renderPanel(<ModelSettingsPanel groups={['routing', 'tokens', 'backends']} />);
+  renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
   await screen.findByRole('heading', { name: 'Model routing' });
   fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
   await waitFor(() => {
@@ -191,7 +191,7 @@ describe('ModelSettingsPanel', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     renderPanel(
-      <ModelSettingsPanel groups={['routing', 'tokens', 'backends']} onComplete={vi.fn()} />,
+      <ModelSettingsPanel groups={['routing', 'backends']} onComplete={vi.fn()} />,
       client,
     );
     await screen.findByRole('heading', { name: 'Model routing' });
@@ -243,7 +243,7 @@ describe('ModelSettingsPanel', () => {
       }),
     );
 
-    renderPanel(<ModelSettingsPanel groups={['routing', 'tokens', 'backends']} />);
+    renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
 
     expect(await screen.findByText(LOAD_ERROR_TEXT)).toBeTruthy();
 
@@ -275,9 +275,7 @@ describe('ModelSettingsPanel', () => {
       }),
     );
 
-    renderPanel(
-      <ModelSettingsPanel groups={['routing', 'tokens', 'backends']} onComplete={vi.fn()} />,
-    );
+    renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} onComplete={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Model routing' });
 
     fireEvent.click(screen.getByRole('radio', { name: 'Cloud' }));
@@ -310,9 +308,7 @@ describe('ModelSettingsPanel', () => {
       }),
     );
 
-    renderPanel(
-      <ModelSettingsPanel groups={['routing', 'tokens', 'backends']} onComplete={onComplete} />,
-    );
+    renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} onComplete={onComplete} />);
     await screen.findByRole('heading', { name: 'Model routing' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -344,7 +340,7 @@ describe('ModelSettingsPanel', () => {
       }),
     );
 
-    renderPanel(<ModelSettingsPanel groups={['routing', 'tokens', 'backends']} />);
+    renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
     await screen.findByRole('heading', { name: 'Model routing' });
 
     fireEvent.change(screen.getByLabelText('Primary base URL'), {
@@ -382,7 +378,7 @@ describe('ModelSettingsPanel', () => {
       }),
     );
 
-    renderPanel(<ModelSettingsPanel groups={['routing', 'tokens', 'backends']} />);
+    renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
     await screen.findByRole('heading', { name: 'Model routing' });
 
     const resetButtons = screen.getAllByRole('button', { name: 'Reset' });
@@ -413,10 +409,6 @@ describe('ModelSettingsPanel', () => {
     expect(calls.filter((call) => call.startsWith('DELETE')).length).toBe(1);
   });
 
-  it('resets an overridden token setting', async () => {
-    await expectResetClears('AURA_LLM_MAX_TOKENS');
-  });
-
   // The embedding route rows have no Reset: the daemon writes them only as a set, after the
   // route's preview. Another backend row stands for "a backend resets".
   it('resets an overridden backend setting', async () => {
@@ -441,7 +433,7 @@ describe('ModelSettingsPanel', () => {
       }),
     );
 
-    renderPanel(<ModelSettingsPanel groups={['routing', 'tokens', 'backends']} />);
+    renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
     await screen.findByRole('heading', { name: 'Model routing' });
 
     fireEvent.change(screen.getByLabelText('Primary base URL'), {
@@ -476,9 +468,7 @@ describe('ModelSettingsPanel', () => {
       vi.fn(() => getPromise),
     );
 
-    const { unmount } = renderPanel(
-      <ModelSettingsPanel groups={['routing', 'tokens', 'backends']} />,
-    );
+    const { unmount } = renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
     unmount();
     await act(async () => {
       resolveGet?.(jsonResponse(SETTINGS_BODY));
@@ -498,9 +488,7 @@ describe('ModelSettingsPanel', () => {
       vi.fn(() => getPromise),
     );
 
-    const { unmount } = renderPanel(
-      <ModelSettingsPanel groups={['routing', 'tokens', 'backends']} />,
-    );
+    const { unmount } = renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
     unmount();
     await act(async () => {
       rejectGet?.(new Error('boom'));
@@ -520,7 +508,7 @@ describe('ModelSettingsPanel', () => {
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         if ((init?.method ?? 'GET') === 'PUT') {
           return Promise.resolve(
-            new Response(JSON.stringify({ error: 'AURA_LLM_MAX_TOKENS must be an int' }), {
+            new Response(JSON.stringify({ error: 'AURA_LLM_BASE_URL must be a URL' }), {
               status: 400,
               headers: { 'Content-Type': 'application/json' },
             }),
@@ -531,17 +519,17 @@ describe('ModelSettingsPanel', () => {
       }),
     );
 
-    renderPanel(<ModelSettingsPanel groups={['routing', 'tokens', 'backends']} />);
-    const field = await screen.findByDisplayValue('4096');
-    fireEvent.change(field, { target: { value: '8192' } });
+    renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
+    const field = await screen.findByLabelText('Primary base URL');
+    fireEvent.change(field, { target: { value: 'http://first' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save runtime settings' }));
 
     const alert = await screen.findByRole('alert');
     // The server's own words, so the rejected value can actually be corrected.
-    expect(alert.textContent).toContain('AURA_LLM_MAX_TOKENS must be an int');
+    expect(alert.textContent).toContain('AURA_LLM_BASE_URL must be a URL');
     // Not the load-error alert, and the form is still standing with the edit intact.
     expect(screen.queryByText(LOAD_ERROR_TEXT)).toBeNull();
-    expect(screen.getByDisplayValue('8192')).toBeTruthy();
+    expect(screen.getByDisplayValue('http://first')).toBeTruthy();
   });
 
   it('clears the save error once the operator edits again', async () => {
@@ -561,14 +549,16 @@ describe('ModelSettingsPanel', () => {
       }),
     );
 
-    renderPanel(<ModelSettingsPanel groups={['routing', 'tokens', 'backends']} />);
-    const field = await screen.findByDisplayValue('4096');
-    fireEvent.change(field, { target: { value: '8192' } });
+    renderPanel(<ModelSettingsPanel groups={['routing', 'backends']} />);
+    const field = await screen.findByLabelText('Primary base URL');
+    fireEvent.change(field, { target: { value: 'http://first' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save runtime settings' }));
     await screen.findByRole('alert');
 
     failNext = false;
-    fireEvent.change(screen.getByDisplayValue('8192'), { target: { value: '16384' } });
+    fireEvent.change(screen.getByDisplayValue('http://first'), {
+      target: { value: 'http://next' },
+    });
     await waitFor(() => {
       expect(screen.queryByRole('alert')).toBeNull();
     });
