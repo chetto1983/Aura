@@ -22,7 +22,10 @@ it again; an empty one leaves nothing. The person never sees how the part is add
 changes its text, size and colour by hand.
 
 **Muse** (looked at on 2026-12-24). A page fills the window; one button puts the chat beside it, and changes are asked
-for there. No way to point at a part was found. Muse itself was not asked yet: the plan's last task does.
+for there. No way to point at a part was found. Asked the same day, Muse says the same: a change is asked for in the chat,
+naming where the part is, its text now and the result wanted, or with a screenshot marked by hand; there is no visual
+editor; several changes are best sent together as one list, which it applies as one piece of work and then checks that
+nothing else moved.
 
 **Hermes** (`NousResearch/hermes-agent` at `8b57a81693`, `apps/desktop/src/app/chat/right-rail/preview-annotate-card.tsx`
 and `src/lib/preview-annotate/`, MIT). The same idea as Claude's: a one-line box beside the marked part, Enter saves the
