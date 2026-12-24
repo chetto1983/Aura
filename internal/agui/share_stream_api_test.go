@@ -155,6 +155,14 @@ func TestShareRenderServesTheSealedPageOnBothTiers(t *testing.T) {
 			if strings.Contains(body, "aura-annotate") {
 				t.Fatal("a shared page carries the pin picker")
 			}
+			alone := http.Header{"Sec-Fetch-Dest": {"document"}}
+			if got := streamRequest(s, http.MethodGet, tier.asset(renderPageID)+"/render", tier.principal, alone).Code; got != http.StatusForbidden {
+				t.Fatalf("opened alone in a tab = %d, want 403", got)
+			}
+			framed := http.Header{"Sec-Fetch-Dest": {"iframe"}}
+			if got := streamRequest(s, http.MethodGet, tier.asset(renderPageID)+"/render", tier.principal, framed).Code; got != http.StatusOK {
+				t.Fatalf("framed = %d, want 200", got)
+			}
 			for _, refused := range []struct {
 				name, assetID string
 				want          int

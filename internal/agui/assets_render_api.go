@@ -25,7 +25,7 @@ import (
 
 // maxRenderableArtifactBytes bounds what this route will parse into memory. The whole
 // document must be resident to be parsed and re-rendered, so an unbounded artifact is
-// an unbounded allocation on an authenticated route. A self-contained page with an
+// an unbounded allocation, on a public link's route too. A self-contained page with an
 // inlined React bundle and its CSS runs a few hundred KB; 8 MiB leaves room for one
 // carrying embedded images without letting the route become a memory lever.
 const maxRenderableArtifactBytes = 8 << 20
@@ -93,7 +93,7 @@ func writeSealedArtifact(w http.ResponseWriter, body io.Reader, annotate bool) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", artifactRenderCSP())
 	// The sealed bytes are derived per request and must not be cached by a shared
-	// intermediary keyed on the URL alone — the URL is identity-scoped, the cache is not.
+	// intermediary keyed on the URL alone — the URL is scoped to an identity or a link, the cache is not.
 	h.Set("Cache-Control", "no-store")
 	_, _ = io.WriteString(w, sealed)
 }

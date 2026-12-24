@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import '../i18n/i18n';
 import type { Snapshot } from '../chat/share/shareTypes';
@@ -145,7 +145,6 @@ describe('SharePage — public tier (/s/:token)', () => {
           { asset_id: 'a1', filename: 'itinerary.html', mime_type: 'text/html', size_bytes: 128 },
         ],
       },
-      assetText: '<h1>Turin</h1>',
     });
     const { container } = renderShare('/s/tok-123');
     await waitFor(() => {
@@ -153,6 +152,8 @@ describe('SharePage — public tier (/s/:token)', () => {
     });
     const frame = container.querySelector('iframe');
     if (!frame) throw new Error('expected an iframe');
+    // A frame with no height of its own shows 150 px of the page.
+    expect(frame.closest('[data-artifact-preview]')?.className).toContain('h-[70vh]');
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
     expect(frame.getAttribute('sandbox')).not.toContain('allow-same-origin');
     expect(frame.getAttribute('src')).toBe('/s/tok-123/asset/a1/render');
@@ -374,7 +375,7 @@ describe('SharePage — internal tier (/shared/:id)', () => {
   });
 
   it('frames an HTML artifact from /api/shares/{id}/asset/{assetId}/render', async () => {
-    stubFetch({
+    const { calls } = stubFetch({
       snapshot: {
         ...baseSnapshot,
         artifacts: [
@@ -387,6 +388,14 @@ describe('SharePage — internal tier (/shared/:id)', () => {
     await waitFor(() => {
       expect(container.querySelector('iframe')?.getAttribute('src')).toBe(
         '/api/shares/share-42/asset/a1/render',
+      );
+    });
+
+    // The source is fetched with the session: without it an internal link answers 401.
+    fireEvent.click(screen.getByRole('tab', { name: 'Source' }));
+    await waitFor(() => {
+      expect(calls.find((c) => c.url === '/api/shares/share-42/asset/a1')?.init.credentials).toBe(
+        'same-origin',
       );
     });
   });

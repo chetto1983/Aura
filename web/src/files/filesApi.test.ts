@@ -154,7 +154,7 @@ describe('wire helpers', () => {
 
 // Without a render route the preview inlined the page itself and stopped at 256 KiB.
 it('frames a page from the sealed render route', () => {
-  expect(FILE_MANAGER_SOURCE.renderUrl?.('/chat/kpi & co.html')).toBe(
+  expect(FILE_MANAGER_SOURCE.renderUrl('/chat/kpi & co.html')).toBe(
     '/api/filemanager/render?id=%2Fchat%2Fkpi%20%26%20co.html',
   );
 });

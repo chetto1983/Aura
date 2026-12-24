@@ -282,9 +282,8 @@ func (s *Server) handleFileDirect(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleFileRender serves an HTML file of the caller's as a sealed document, for the preview's
-// frame: the asset route's rules (handleAssetRender) on the file manager's bytes. Without it the
-// preview inlines the page itself and stops at the source viewer's 256 KiB, which a generated
-// page with its libraries inside exceeds.
+// frame: the asset route's rules (handleAssetRender) on the file manager's bytes. /direct
+// serves a page only as an attachment.
 func (s *Server) handleFileRender(w http.ResponseWriter, r *http.Request) {
 	file, ok := s.openOwnFile(w, r)
 	if !ok {

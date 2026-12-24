@@ -51,7 +51,7 @@ func (s *Server) Mux() http.Handler {
 	s.registerMailFollowRoutes(mux)
 	s.registerAssetRoutes(mux)
 	s.registerStudioRoutes(mux)
-	// WEBSHARE-02/03 (Phase 37F plan 37F-10): the eight share-lifecycle routes across three
+	// WEBSHARE-02/03 (Phase 37F plan 37F-10): the twelve share-lifecycle routes across three
 	// trust boundaries — owner-scoped CRUD (POST/GET /api/shares, PATCH .../snapshot, DELETE),
 	// the D-10 bearer-within-auth internal reads (GET .../data, .../asset/{assetID} —
 	// RequireAuth ONLY, no capability, no owner predicate), and the unauthenticated public

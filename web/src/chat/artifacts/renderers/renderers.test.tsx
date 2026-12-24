@@ -143,7 +143,7 @@ describe('HtmlPreview (WEBART-07 / T-37B-08)', () => {
   // src= document: the OLD test pinned `srcdoc == the fetched bytes`, which is exactly the
   // property the change removes (a srcdoc document inherits the embedder's CSP and can carry
   // no policy of its own). The null-origin invariant it also pinned is preserved verbatim
-  // below, and the srcdoc lane still has a test of its own — on the tier that still uses it.
+  // below, and the other tiers' pages are framed the same way.
   it('rendered lane frames the SEALED document: src=/render, never srcdoc, null origin', async () => {
     stubFetch({ text: '<h1>hello</h1>' });
     const { container } = render(<HtmlPreview {...props} fileName="page.html" />);

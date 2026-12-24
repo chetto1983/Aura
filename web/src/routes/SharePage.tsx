@@ -19,6 +19,7 @@ import { PreviewByKind } from '../chat/artifacts/renderers/previewDispatch';
 import type { Snapshot, SnapshotArtifact, SnapshotTurn } from '../chat/share/shareTypes';
 import { isInterruptedReason } from '../chat/interruptedRound';
 import { InterruptedRoundNotice } from '../chat/InterruptedRoundNotice';
+import { cn } from '@/lib/utils';
 
 // SharePage (WEBSHARE-02/03, ADR 0039): the read-only snapshot renderer for BOTH
 // share tiers at once — ONE component, TWO routes, never a forked pair. `tier` is
@@ -258,6 +259,16 @@ function TurnCard({ turn, index }: { readonly turn: SnapshotTurn; readonly index
   );
 }
 
+// A frame has no height of its own: left to the browser it is a 150 px strip. On a phone the office
+// files are a download card, which has one.
+const FRAME_HEIGHT: Partial<Record<PreviewKind, string>> = {
+  html: 'h-[70vh]',
+  pdf: 'md:h-[70vh]',
+  docx: 'md:h-[70vh]',
+  xlsx: 'md:h-[70vh]',
+  pptx: 'md:h-[70vh]',
+};
+
 function ArtifactBlock({ artifact }: { readonly artifact: SnapshotArtifact }) {
   const { t } = useTranslation();
   const { assetUrl } = useAssetSource();
@@ -267,6 +278,7 @@ function ArtifactBlock({ artifact }: { readonly artifact: SnapshotArtifact }) {
     mimeType: artifact.mime_type,
     fileName: artifact.filename,
   };
+  const kind = previewKind(artifact.mime_type, artifact.filename);
 
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface">
@@ -291,10 +303,8 @@ function ArtifactBlock({ artifact }: { readonly artifact: SnapshotArtifact }) {
           <Download aria-hidden="true" className="size-3.5" />
         </a>
       </div>
-      <div className="min-h-32 max-h-[70vh]" data-artifact-preview="">
-        <Suspense fallback={<PreviewLoading />}>
-          {renderArtifactKind(previewKind(artifact.mime_type, artifact.filename), rendererProps)}
-        </Suspense>
+      <div className={cn('min-h-32 max-h-[70vh]', FRAME_HEIGHT[kind])} data-artifact-preview="">
+        <Suspense fallback={<PreviewLoading />}>{renderArtifactKind(kind, rendererProps)}</Suspense>
       </div>
     </div>
   );

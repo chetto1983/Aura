@@ -59,11 +59,16 @@ func (s *Server) streamShareArtifact(w http.ResponseWriter, r *http.Request, sna
 
 // renderShareArtifact serves a bundled HTML page as a sealed document for the share page's frame,
 // under the same seal and cap as /api/assets/{id}/render. The type is checked before the store is
-// touched, as for a stream.
+// touched, as for a stream. Opened alone in a tab it is refused: somebody else's page would fill the
+// window at Aura's own address, with nothing around it to say that it is a shared file.
 func (s *Server) renderShareArtifact(w http.ResponseWriter, r *http.Request, snap share.Snapshot, link share.Link, assetID string) {
 	artifact, ok := snapshotArtifact(snap, assetID)
 	if !ok {
 		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	if r.Header.Get("Sec-Fetch-Dest") == "document" {
+		http.Error(w, "open the shared link instead", http.StatusForbidden)
 		return
 	}
 	if !renderableArtifact(artifact.MIMEType, artifact.FileName) {
