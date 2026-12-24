@@ -19,7 +19,7 @@ export const PAGES = [
   'Studio',
   'Graph',
   'Documents',
-  'Governance',
+  'Tools',
   'Settings',
 ];
 

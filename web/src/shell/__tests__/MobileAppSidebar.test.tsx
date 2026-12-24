@@ -10,7 +10,7 @@ describe('MobileAppSidebar', () => {
         list
       </MobileAppSidebar>,
     );
-    expect(screen.getByRole('button', { name: 'Governance' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tools' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^More/ })).toBeNull();
   });

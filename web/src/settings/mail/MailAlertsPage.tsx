@@ -4,7 +4,7 @@ import { NoticeButton, SettingsNotice } from '../SettingsNotice';
 import { ActionRow, LinkRow, SettingsCard, SwitchRow } from '../SettingsRows';
 import { settingsRowId } from '../settingsSections';
 import { afterSave, isEdited, shownText, typedInto, type Draft } from '../draft';
-import { useUnsavedGuard } from '../useUnsavedGuard';
+import { useUnsavedGuard } from '../../shell/area/useUnsavedGuard';
 import { SENTENCE_MAX } from './mailAlertApi';
 import { useMailAlert } from './useMailAlert';
 import { Button } from '@/components/ui/button';

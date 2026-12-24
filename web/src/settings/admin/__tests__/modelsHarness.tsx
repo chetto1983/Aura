@@ -161,7 +161,7 @@ export function draw() {
   const router = createMemoryRouter([{ path: '*', element: <ModelsPage /> }], {
     initialEntries: [
       { pathname: '/', state: { surface: 'chat' } },
-      { pathname: '/', state: { surface: 'settings', settings: 'model' } },
+      { pathname: '/', state: { surface: 'settings', page: 'model' } },
     ],
     initialIndex: 1,
   });

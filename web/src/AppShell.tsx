@@ -16,7 +16,8 @@ import type { SurfaceIntent } from './shell/modes';
 import { MODES, SURFACE_LOADING, visibleModes } from './shell/modes';
 import { useEdgeSwipe } from './shell/useEdgeSwipe';
 import { isDocumentsAddress, useRoutedSurface } from './shell/useRoutedSurface';
-import { useSettingsChoice, useSettingsLink } from './settings/settingsShell';
+import { useSettingsLink } from './settings/settingsShell';
+import { useAreaChoice, useOpenAreaPage } from './shell/area/areaShell';
 import { useSurfaceRestore } from './shell/useSurfaceRestore';
 import { useCapabilities } from './admin/useAdmin';
 import { ShellOnboarding } from './onboarding/ShellOnboarding';
@@ -87,7 +88,8 @@ export function AppShell() {
   const [activeThreadId, setSelectedId] = useOpenConversation(identityId, resetUsage);
   const chatAddress = conversationAddress(activeThreadId);
   const { surface, setSurface: goTo, showAddress } = useRoutedSurface(liveModes, chatAddress);
-  const setSurface = useSettingsChoice(surface, goTo);
+  const setSurface = useAreaChoice(surface, goTo);
+  const openAreaPage = useOpenAreaPage(goTo);
   const showConversationNavigation = surface === 'chat';
   const createConversation = useCreateConversation();
   const [openAt, setOpenAt] = useState<ThreadOpenAt>();
@@ -174,11 +176,11 @@ export function AppShell() {
   const showList = useCallback(() => {
     openSide({ kind: 'list' });
   }, [openSide]);
-  const openGovernance = useCallback(() => {
+  const openScheduledTasks = useCallback(() => {
     // A desktop's panel leaves with the chat; closing it would store it as collapsed by the person.
     if (!sideIsDesktop) closeSidePanel();
-    setSurface('governance');
-  }, [closeSidePanel, setSurface, sideIsDesktop]);
+    openAreaPage('governance', 'scheduler');
+  }, [closeSidePanel, openAreaPage, sideIsDesktop]);
 
   const { onArtifact: handleArtifact } = useRunSignals(activeThreadId, () => {
     autoOpen({ kind: 'list' });
@@ -459,7 +461,7 @@ export function AppShell() {
                       workspace={workspace}
                       onShareOpen={openShare}
                       onClosePanel={closeSide}
-                      onOpenBoard={openGovernance}
+                      onOpenBoard={openScheduledTasks}
                       onShowList={showList}
                       conversationSheet={
                         phone
@@ -505,7 +507,7 @@ export function AppShell() {
                   tenant={side.tenant}
                   conversationId={activeThreadId}
                   onClose={closeSidePanel}
-                  onOpenBoard={openGovernance}
+                  onOpenBoard={openScheduledTasks}
                   onShowList={showList}
                   phone={runtime.phone}
                 />

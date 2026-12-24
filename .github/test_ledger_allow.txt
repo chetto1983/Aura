@@ -75,7 +75,12 @@ playwright | web/e2e/documents-survival-live.spec.ts [mobile-chrome] | platform 
 playwright | web/e2e/documents-trash-live.spec.ts [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only
 playwright | web/e2e/file-manager-write.spec.ts › a folder created through the widget reaches the bucket, labelled as JSON [mobile-chrome] | platform | the widget renders no Add New control on a narrow viewport (the spec's own guard)
 playwright | web/e2e/file-manager-write.spec.ts › the deployed server refuses a write that is not labelled JSON [mobile-chrome] | platform | the widget renders no Add New control on a narrow viewport (the spec's own guard)
-playwright | web/e2e/governance.spec.ts › Phase 28 — Governance boards (desktop + mobile) › the rail and the board list resize independently [mobile-chrome] | platform | both columns are lg-only (the spec's own guard)
+playwright | web/e2e/governance.spec.ts › Phase 28 — Governance boards (desktop + mobile) › the board list resizes beside the list of pages [mobile-chrome] | platform | the column is lg-only (the spec's own guard)
+playwright | web/e2e/governance.spec.ts › Strumenti on a phone › reaches each of the five pages in two taps from More [chrome] | platform | the phone's layout (the spec's own guard)
+playwright | web/e2e/governance.spec.ts › Strumenti on a phone › the arrow and Back return to the row, then Back leaves Strumenti [chrome] | platform | the phone's layout (the spec's own guard)
+playwright | web/e2e/governance.spec.ts › every page of Strumenti is whole, in both themes, at 320 px [mobile-chrome] | platform | it sets its own width (the spec's own guard)
+playwright | web/e2e/governance.spec.ts › every page of Strumenti is whole, in both themes, at 360 px [mobile-chrome] | platform | it sets its own width (the spec's own guard)
+playwright | web/e2e/governance.spec.ts › every page of Strumenti is whole, in both themes, at 1280 px [mobile-chrome] | platform | it sets its own width (the spec's own guard)
 playwright | web/e2e/graph-expand.spec.ts › Graph expansion grows the graph in place › a double click on a node expands it [mobile-chrome] | platform | a double click is a pointer gesture; touch expands from the inspector (the spec's own guard)
 playwright | web/e2e/graph-live-arcadedb.spec.ts [mobile-chrome] | platform | Web E2E runs the live specs on --project=chrome only
 playwright | web/e2e/live-rag-replay.spec.ts | paid | a real agent answers over an uploaded DOCX (AURA_E2E_LIVE_RAG)

@@ -3,12 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export type ResizeAxis = 'horizontal' | 'vertical';
 
 // useColumnResize — the drag-to-resize behind every CSS-grid track that is NOT a chat panel:
-// the governance boards' master list, the SectionRail sidebar, the graph's filters column
+// the governance boards' master list, the graph's filters column
 // (horizontal) and the graph's selected-path pane under the canvas (vertical).
 //
 // The chat rail uses react-resizable-panels, which is the right tool when panels must
 // negotiate space between three siblings. These columns have a second regime: below `lg` the
-// board detail becomes a fixed bottom sheet and the rail becomes a horizontal strip. A panel
+// board detail becomes a fixed bottom sheet. A panel
 // group cannot be either, and swapping trees at the breakpoint remounts the subtree. So the
 // column stays a CSS track and this hook only moves the number: no wrapper, no remount, and
 // the mobile layout is untouched because the track is inert there.

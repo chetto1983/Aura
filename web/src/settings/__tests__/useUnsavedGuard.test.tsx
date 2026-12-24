@@ -7,15 +7,15 @@ import '../../i18n/i18n';
 import { useRoutedSurface } from '../../shell/useRoutedSurface';
 import { servePhone, serveSettings } from '../../test/settingsServer';
 import SettingsWorkspace from '../SettingsWorkspace';
-import { useSettingsBar, useSettingsChoice } from '../settingsShell';
+import { useAreaBar, useAreaChoice } from '../../shell/area/areaShell';
 
 // The question before unsaved text is lost, over the real history and the real workspace; the
 // shell is its bar's arrow and one of its choices of page.
 
 function Cockpit() {
   const { surface, setSurface: goTo } = useRoutedSurface();
-  const setSurface = useSettingsChoice(surface, goTo);
-  const { onBack } = useSettingsBar(surface);
+  const setSurface = useAreaChoice(surface, goTo);
+  const { onBack } = useAreaBar(surface);
   return (
     <>
       {onBack === undefined ? null : <button onClick={onBack}>Arrow</button>}
@@ -130,7 +130,7 @@ const WAYS: Way[] = [
 describe('the question before unsaved text is lost', () => {
   beforeEach(() => {
     localStorage.clear();
-    // Two presses of the arrow within half a second are one (useSettingsPage).
+    // Two presses of the arrow within half a second are one (useAreaPage).
     let now = 0;
     vi.spyOn(performance, 'now').mockImplementation(() => (now += 1000));
   });

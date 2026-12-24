@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resources } from '../../i18n/resources';
-import { parentOf, SETTINGS_PAGES, settingsPage, visiblePages } from '../settingsSections';
+import { SETTINGS_PAGES, settingsPage, visiblePages } from '../settingsSections';
 
 const rows = (isAdmin: boolean, authula: boolean) =>
   visiblePages(isAdmin, authula).filter((page) => page.group !== undefined);
@@ -25,7 +25,7 @@ describe('the registry of the settings', () => {
     const lone = SETTINGS_PAGES.filter((page) => page.group === undefined);
     expect(lone.map((page) => page.id)).toEqual(['mail-alerts', 'reminders']);
     for (const page of lone) {
-      const parent = settingsPage(parentOf(page.id));
+      const parent = settingsPage(page.parent);
       expect(parent?.group).toBeDefined();
       expect(parent?.adminOnly).toBe(page.adminOnly);
     }

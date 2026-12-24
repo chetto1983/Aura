@@ -16,7 +16,7 @@ import (
 // errPluginCardInvalid refuses a call whose card the backend cut short (internal/plugins
 // card.go caps it at 3500 bytes): a card that does not show everything cannot be approved here.
 var errPluginCardInvalid = errors.New("plugin_pack: the approval card for this plugin is too long to show here, so it was not run. " +
-	"Ask the operator to do it in the cockpit, Governance → Plugins")
+	"Ask the operator to do it in the cockpit, Strumenti → Pacchetti")
 
 // ReviewCall pins an install to the commit and content digest the review read, and a removal
 // to the commit installed now (map R1): the card shows exactly what runs, and the accept runs

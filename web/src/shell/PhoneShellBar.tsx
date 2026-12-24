@@ -4,8 +4,8 @@ import { usePendingDecisions } from '../activity/usePendingDecisions';
 import { AwayChatActivity } from '../chat/presence/AwayChatActivity';
 import { activeWorkers, useWatchWorker } from '../chat/workers/workerWatchControls';
 import { displayTitle, useConversation } from '../conversations/useConversations';
-import { useSettingsBar } from '../settings/settingsShell';
 import { useUpdateCenter } from '../update/updateCenterContext';
+import { useAreaBar } from './area/areaShell';
 import { MoreSheet } from './MoreSheet';
 import { PhoneBar } from './PhoneBar';
 import type { SurfaceIntent } from './modes';
@@ -49,7 +49,7 @@ export function PhoneShellBar({
   const { workers, statuses } = useWatchWorker();
   const update = useUpdateCenter();
   const { count } = usePendingDecisions();
-  const page = useSettingsBar(surface);
+  const page = useAreaBar(surface);
   const title = !chat
     ? page.title
     : conversationId === ''

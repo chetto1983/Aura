@@ -38,7 +38,7 @@ func (t *MCPServerTool) add(ctx context.Context, a mcpServerArgs) (ToolResult, e
 		// Nothing was stored (amendment #211): a stdio server that needs its key to start gets it
 		// at install, which only the cockpit can take without the model seeing it.
 		return ToolResult{}, fmt.Errorf("mcp_server add %s: %w. If the server needs its key to start, "+
-			"install it from the cockpit (Governance → Server MCP → install) with the key filled in", a.Name, err)
+			"install it from the cockpit (Strumenti → Connettori → install) with the key filled in", a.Name, err)
 	case err != nil:
 		return ToolResult{}, fmt.Errorf("mcp_server add %s: %w", a.Name, err)
 	}
@@ -153,7 +153,7 @@ func emptyRowsReply(name string, probe *mcp.ProbeResult, empty []string) string 
 	}
 	if len(empty) > 0 {
 		fmt.Fprintf(&b, "\nStored EMPTY, for the operator to fill: %s. Its tools fail until they are filled. "+
-			"Tell the operator to type them in the cockpit: Governance → Server MCP → %q → \"Modifica ambiente\". Never ask for the values in chat.",
+			"Tell the operator to type them in the cockpit: Strumenti → Connettori → %q → \"Modifica ambiente\". Never ask for the values in chat.",
 			strings.Join(empty, ", "), name)
 	}
 	return b.String() + "\n"

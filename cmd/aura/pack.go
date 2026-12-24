@@ -15,7 +15,7 @@ const packUsage = `usage: aura pack {list <owner/repo> | show <owner/repo/plugin
   list     every plugin in a repository, one line each
   show     one plugin in full: skills, connectors, commands
 
-To put a plugin to work, install from Governance → Plugins, or ask the agent: either
+To put a plugin to work, install from Strumenti → Pacchetti, or ask the agent: either
 way the operator reads its review and confirms once.
 
 A pack is a knowledge-work plugin read as ONE unit (amendment #126). The skills

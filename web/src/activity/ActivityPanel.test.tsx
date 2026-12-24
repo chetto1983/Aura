@@ -15,19 +15,14 @@ import {
 
 const mocks = vi.hoisted(() => ({
   isAdmin: true,
-  requestGovernanceSection: vi.fn(),
 }));
 
 vi.mock('../admin/useAdmin', () => ({
   useCapabilities: () => ({ isAdmin: mocks.isAdmin }),
 }));
-vi.mock('../governance/sectionRequest', () => ({
-  requestGovernanceSection: mocks.requestGovernanceSection,
-}));
 
 beforeEach(async () => {
   mocks.isAdmin = true;
-  mocks.requestGovernanceSection.mockClear();
   await i18n.changeLanguage('it');
 });
 
@@ -181,11 +176,10 @@ describe('ActivityPanel', () => {
     expect(screen.queryByRole('link', { name: 'Senza chat' })).toBeNull();
   });
 
-  it('opens the scheduler board from "Vedi tutte le attività"', async () => {
+  it('hands "Vedi tutte le attività" to the shell', async () => {
     serve(snapshot());
     const onOpenBoard = renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: 'Vedi tutte le attività' }));
-    expect(mocks.requestGovernanceSection).toHaveBeenCalledWith('scheduler');
     expect(onOpenBoard).toHaveBeenCalledOnce();
   });
 

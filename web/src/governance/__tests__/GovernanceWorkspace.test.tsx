@@ -1,134 +1,180 @@
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import '../../i18n/i18n'; // side-effect: initialise i18next so t() resolves keys
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { createMemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
+import '../../i18n/i18n';
+import { resources } from '../../i18n/resources';
+import { PHONE_QUERY } from '../../shell/breakpoints';
+import { switchableMatchMedia } from '../../test/mediaQuery';
+import { servePhone } from '../../test/settingsServer';
+import { TOOLS_PAGES } from '../toolsPages';
 
-// GovernanceWorkspace is the lazy rail + pane shell. The five panes are mocked (their data
-// hooks are exercised by their own tests) so this suite asserts ONLY the workspace
-// obligations: the shared SectionRail renders the five sections, the obsolete read-only
-// banner is gone, and selecting a section swaps the mounted board. The rail replaced a
-// four-column tablist that truncated every label; the two-layout contract (strip above the
-// pane below `lg`, sidebar column from `lg` up) is asserted here and in SectionRail's suite.
+// Strumenti: the list of its five pages and one board per page. The boards are stubbed, their data
+// hooks have their own tests.
 
+vi.mock('../../admin/useAdmin', () => ({
+  useCapabilities: () => ({ isAdmin: true, answered: true }),
+}));
 vi.mock('../McpBoard', () => ({
   McpBoard: ({ initialServer }: { initialServer?: string }) => (
-    <div data-testid="mcp-board">{initialServer ?? 'mcp'}</div>
+    <div data-testid="board">{`mcp ${initialServer ?? ''}`.trim()}</div>
   ),
 }));
 vi.mock('../SkillsBoard', () => ({
-  SkillsBoard: () => <div data-testid="skills-board">skills</div>,
+  SkillsBoard: () => <div data-testid="board">skills</div>,
 }));
 vi.mock('../PluginsBoard', () => ({
   PluginsBoard: ({ onOpenServer }: { onOpenServer: (name: string) => void }) => (
-    <button
-      type="button"
-      onClick={() => {
-        onOpenServer('broker-cloud');
-      }}
-    >
-      open broker-cloud
-    </button>
+    <div data-testid="board">
+      plugins
+      <button
+        type="button"
+        onClick={() => {
+          onOpenServer('broker-cloud');
+        }}
+      >
+        open broker-cloud
+      </button>
+    </div>
   ),
 }));
 vi.mock('../SchedulerBoard', () => ({
-  SchedulerBoard: () => <div data-testid="scheduler-board">scheduler</div>,
+  SchedulerBoard: () => <div data-testid="board">scheduler</div>,
 }));
 vi.mock('../../audit/AdminAuditView', () => ({
-  AdminAuditView: () => <div data-testid="audit-view">audit</div>,
+  AdminAuditView: () => <div data-testid="board">audit</div>,
 }));
 
 const { default: GovernanceWorkspace } = await import('../GovernanceWorkspace');
 
-describe('GovernanceWorkspace (boards mocked)', () => {
-  it('renders the section rail with the five governance boards', async () => {
-    render(<GovernanceWorkspace />);
+const NAMES = ['Connectors', 'Skills', 'Packages', 'Scheduled tasks', 'Activity log'];
+const BOARDS = [
+  ['mcp', 'Connectors'],
+  ['skills', 'Skills'],
+  ['plugins', 'Packages'],
+  ['scheduler', 'Scheduled tasks'],
+  ['audit', 'Activity log'],
+] as const;
 
-    const rail = screen.getByRole('navigation', { name: 'Governance sections' });
-    // One rail, two layouts: a scrollable strip below `lg`, a sidebar column from `lg` up.
-    expect(rail.className).toContain('overflow-x-auto');
-    expect(rail.className).toContain('lg:w-[var(--rail-w)]');
-    expect(rail.className).toContain('lg:flex-col');
-    // The rail is drag-resizable like the chat sidebar — Governance needs it most, the boards
-    // beside it are already master + detail.
-    expect(screen.getByRole('separator', { name: 'Resize the sections rail' })).toBeTruthy();
+function draw(state: object = { surface: 'governance' }) {
+  const router = createMemoryRouter([{ path: '*', element: <GovernanceWorkspace /> }], {
+    initialEntries: [{ pathname: '/', state }],
+  });
+  render(<RouterProvider router={router} />);
+  return router;
+}
 
-    for (const name of ['MCP servers', 'Skills', 'Plugins', 'Scheduler', 'Audit']) {
-      const item = screen.getByRole('button', { name });
-      expect(item.getAttribute('data-slot')).toBe('button');
-      // Labels keep their full width on the strip — the old grid-cols-4 tablist clipped them.
-      expect(item.className).toContain('whitespace-nowrap');
-      expect(item.querySelector('svg[data-icon="inline-start"]')).not.toBeNull();
-    }
+const list = () => screen.queryByRole('navigation', { name: 'Tools' });
+const theList = () => screen.getByRole('navigation', { name: 'Tools' });
+const row = (name: string) => within(theList()).getByRole('button', { name });
+const board = async () => (await screen.findByTestId('board')).textContent;
 
-    // The MCP board is the default-open section.
-    await waitFor(() => {
-      expect(screen.getByTestId('mcp-board')).toBeTruthy();
-    });
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('Strumenti on a phone', () => {
+  beforeEach(() => {
+    servePhone(true);
   });
 
-  it('does not render the obsolete read-only banner', () => {
-    render(<GovernanceWorkspace />);
-    expect(
-      screen.queryByText('Read-only — viewing only. Changes arrive in a later phase.'),
-    ).toBeNull();
+  it('shows five rows and one page at a time', async () => {
+    const router = draw();
+    expect(within(theList()).getAllByRole('button')).toHaveLength(5);
+    for (const name of NAMES) expect(row(name)).toBeTruthy();
+    expect(screen.queryByTestId('board')).toBeNull();
+
+    fireEvent.click(row('Skills'));
+    expect(await board()).toBe('skills');
+    expect(list()).toBeNull();
+    expect(screen.getByRole('region', { name: 'Skills' })).toHaveFocus();
+
+    await act(() => router.navigate(-1));
+    expect(row('Skills')).toHaveFocus();
+    expect(screen.queryByTestId('board')).toBeNull();
   });
 
-  it('marks the active section aria-current and swaps the board on click', async () => {
-    render(<GovernanceWorkspace />);
-
-    const mcp = screen.getByRole('button', { name: 'MCP servers' });
-    const skills = screen.getByRole('button', { name: 'Skills' });
-    expect(mcp.getAttribute('aria-current')).toBe('page');
-    expect(skills.getAttribute('aria-current')).toBeNull();
-
-    fireEvent.click(skills);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('skills-board')).toBeTruthy();
-    });
-    expect(skills.getAttribute('aria-current')).toBe('page');
-    expect(mcp.getAttribute('aria-current')).toBeNull();
-    // Only the selected board is mounted — the rail is what keeps the other four unmounted.
-    expect(screen.queryByTestId('mcp-board')).toBeNull();
+  it.each(BOARDS)('mounts the %s board whole, on its page', async (id, name) => {
+    draw();
+    fireEvent.click(row(name));
+    expect(await screen.findAllByTestId('board')).toHaveLength(1);
+    expect(screen.getByTestId('board').textContent).toContain(id);
   });
 
-  it('opens the scheduler board from the rail', async () => {
-    render(<GovernanceWorkspace />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Scheduler' }));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('scheduler-board')).toBeTruthy();
-    });
-  });
-
-  // A plugin connector that needs an authorization is finished on the MCP board, where the
-  // authorization panel lives: the plugin board hands over the server, and only that visit
-  // opens on it.
-  it('opens a plugin connector on the MCP board, once', async () => {
-    render(<GovernanceWorkspace />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Plugins' }));
+  it('opens a package’s connector on the connectors’ page', async () => {
+    const router = draw();
+    fireEvent.click(row('Packages'));
     fireEvent.click(await screen.findByRole('button', { name: 'open broker-cloud' }));
+    expect(await screen.findByText('mcp broker-cloud')).toBeTruthy();
+    expect(router.state.location.state).toEqual({
+      surface: 'governance',
+      page: 'mcp/broker-cloud',
+    });
+    await act(() => router.navigate(-1));
+    expect(await screen.findByRole('button', { name: 'open broker-cloud' })).toBeTruthy();
+  });
+});
 
-    expect((await screen.findByTestId('mcp-board')).textContent).toBe('broker-cloud');
-    expect(screen.getByRole('button', { name: 'MCP servers' }).getAttribute('aria-current')).toBe(
-      'page',
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Skills' }));
-    fireEvent.click(screen.getByRole('button', { name: 'MCP servers' }));
-    expect((await screen.findByTestId('mcp-board')).textContent).toBe('mcp');
+describe('Strumenti on a desktop', () => {
+  beforeEach(() => {
+    servePhone(false);
   });
 
-  it('opens the per-identity audit feed on its own section', async () => {
-    render(<GovernanceWorkspace />);
+  it('shows the list beside the page, opened on the connectors', async () => {
+    draw();
+    expect(await board()).toBe('mcp');
+    expect(row('Connectors').getAttribute('aria-current')).toBe('page');
+    // The page's name is there for the focus and a screen reader; the board draws what is seen.
+    expect(screen.getByRole('heading', { level: 1, name: 'Connectors' }).className).toContain(
+      'sr-only',
+    );
+    fireEvent.click(row('Activity log'));
+    expect(await screen.findByText('audit')).toBeTruthy();
+    expect(screen.getByTestId('board').closest('.overflow-y-auto')).not.toBeNull();
+    expect(screen.getAllByTestId('board')).toHaveLength(1);
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Audit' }));
+  it('keeps the connectors’ row current on the page of one', async () => {
+    draw({ surface: 'governance', page: 'mcp/mail' });
+    expect(await board()).toBe('mcp mail');
+    expect(row('Connectors').getAttribute('aria-current')).toBe('page');
+    fireEvent.click(row('Connectors'));
+    expect(await board()).toBe('mcp');
+  });
+});
 
-    await waitFor(() => {
-      expect(screen.getByTestId('audit-view')).toBeTruthy();
+describe('Strumenti on a turned phone', () => {
+  it('keeps the board mounted from one column to two and back', async () => {
+    const width = switchableMatchMedia(true, PHONE_QUERY);
+    vi.stubGlobal('matchMedia', width.matchMedia);
+    draw({ surface: 'governance', page: 'skills' });
+    const mounted = await screen.findByTestId('board');
+    act(() => {
+      width.set(false);
     });
-    // The feed is a plain section, so the pane has to supply the scroller the boards own.
-    expect(screen.getByTestId('audit-view').closest('.overflow-y-auto')).not.toBeNull();
+    expect(list()).not.toBeNull();
+    expect(screen.getByTestId('board')).toBe(mounted);
+    act(() => {
+      width.set(true);
+    });
+    expect(list()).toBeNull();
+    expect(screen.getByTestId('board')).toBe(mounted);
+  });
+});
+
+describe('the names of Strumenti', () => {
+  it('are those of the approved copy, in both languages', () => {
+    const { en, it: italian } = resources;
+    const named = (names: Record<string, string>) => TOOLS_PAGES.map(({ id }) => names[id]);
+    expect(named(en.translation.governance.sections)).toEqual(NAMES);
+    expect(named(italian.translation.governance.sections)).toEqual([
+      'Connettori',
+      'Competenze',
+      'Pacchetti',
+      'Attività programmate',
+      'Registro',
+    ]);
+    expect(en.translation.shell.modes.governance).toBe('Tools');
+    expect(italian.translation.shell.modes.governance).toBe('Strumenti');
   });
 });

@@ -43,7 +43,7 @@ const ADMIN = ['identity.create', 'agent.run', 'governance.write'];
 const MEMBER = ['agent.run', 'governance.write'];
 
 const SETTINGS = { pathname: '/', state: { surface: 'settings' } };
-const at = (settings: string) => ({ pathname: '/', state: { surface: 'settings', settings } });
+const at = (page: string) => ({ pathname: '/', state: { surface: 'settings', page } });
 
 /** What /api/auth/config answers; a number is a failure's status. */
 const AUTHULA: Record<string, unknown> | number = { provider: 'authula' };
@@ -132,7 +132,7 @@ describe('SettingsWorkspace', () => {
 
     it('sends the focus to the page, and on the way back to the row, where the list was', async () => {
       const { router, container } = draw(MEMBER, { strict: true });
-      const scroller = () => container.querySelector('[data-settings-list]');
+      const scroller = () => container.querySelector('[data-area-list]');
       const before = scroller();
       if (before === null) throw new Error('no list');
       before.scrollTop = 300;
@@ -161,7 +161,7 @@ describe('SettingsWorkspace', () => {
     it('goes from the words to the switch, and focuses the page when their row is held', async () => {
       const { router } = draw(MEMBER, { entry: at('mail') });
       act(() => {
-        void router.navigate('/', { state: { surface: 'settings', settings: 'mail-alerts' } });
+        void router.navigate('/', { state: { surface: 'settings', page: 'mail-alerts' } });
       });
       await screen.findByText('The important mail alerts are off.');
       fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));

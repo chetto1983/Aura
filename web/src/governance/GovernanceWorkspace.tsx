@@ -1,10 +1,8 @@
-import { lazy, Suspense, useState } from 'react';
-import { CalendarClock, Package, ScrollText, Server, Sparkles } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { GovSection } from './govSection';
-import { takeGovernanceSection } from './sectionRequest';
-import { SectionRail } from '@/components/SectionRail';
+import { AreaList } from '../shell/area/AreaList';
+import { AreaWorkspace } from '../shell/area/AreaWorkspace';
+import { TOOLS_AREA, useToolsPages, type ToolsPageId } from './toolsPages';
 
 const McpBoard = lazy(() => import('./McpBoard').then((m) => ({ default: m.McpBoard })));
 const SkillsBoard = lazy(() => import('./SkillsBoard').then((m) => ({ default: m.SkillsBoard })));
@@ -20,52 +18,28 @@ const AdminAuditView = lazy(() =>
   import('../audit/AdminAuditView').then((m) => ({ default: m.AdminAuditView })),
 );
 
-const SECTION_ICONS: Record<GovSection, LucideIcon> = {
-  mcp: Server,
-  skills: Sparkles,
-  plugins: Package,
-  scheduler: CalendarClock,
-  audit: ScrollText,
-};
+const whole = () => true;
 
-const SECTIONS: readonly GovSection[] = ['mcp', 'skills', 'plugins', 'scheduler', 'audit'];
-
-// Governance is a rail + pane, the same shape as Settings and on the same SectionRail: a
-// sidebar column from `lg` up, a scrollable strip above the board below it. It used to be a
-// four-column shadcn tablist that gave every board an equal 25% of the width and truncated
-// its label to fit — "Pianificazione" lost half its letters on a phone.
+// Strumenti: what Aura can use and does, in the settings' shape. Each board still draws its page.
 export default function GovernanceWorkspace() {
   const { t } = useTranslation();
-  const [section, setSection] = useState<GovSection>(() => takeGovernanceSection() ?? 'mcp');
-  // The server a plugin connector hands over to the MCP board, kept only for that one visit.
-  const [mcpServer, setMcpServer] = useState<string | undefined>(undefined);
-
+  const visible = useToolsPages();
   return (
-    <section
-      aria-label={t('governance.title')}
-      className="flex h-full min-h-0 flex-col bg-bg lg:flex-row"
-    >
-      <SectionRail
-        id="governance"
-        label={t('governance.rail.label')}
-        groups={[
-          {
-            id: 'boards',
-            items: SECTIONS.map((id) => ({
-              id,
-              icon: SECTION_ICONS[id],
-              label: t(`governance.sections.${id}`),
-            })),
-          },
-        ]}
-        activeId={section}
-        onSelect={(id) => {
-          setSection(id as GovSection);
-          setMcpServer(undefined);
-        }}
-      />
-
-      <div className="min-h-0 min-w-0 flex-1">
+    <AreaWorkspace
+      area={TOOLS_AREA}
+      visible={visible}
+      whole={whole}
+      list={(current, onOpen) => (
+        <AreaList
+          area={TOOLS_AREA}
+          visible={visible}
+          current={current}
+          onOpen={onOpen}
+          label={t('shell.modes.governance')}
+        />
+      )}
+      render={(page, item, { open }) => (
+        // Here, so that a board's code on its way leaves the list where it is.
         <Suspense
           fallback={
             <div
@@ -76,32 +50,31 @@ export default function GovernanceWorkspace() {
             </div>
           }
         >
-          <GovernancePane
-            section={section}
-            mcpServer={mcpServer}
+          <ToolsPageBody
+            page={page}
+            item={item}
             onOpenServer={(name) => {
-              setMcpServer(name);
-              setSection('mcp');
+              open('mcp', name);
             }}
           />
         </Suspense>
-      </div>
-    </section>
+      )}
+    />
   );
 }
 
-function GovernancePane({
-  section,
-  mcpServer,
+function ToolsPageBody({
+  page,
+  item,
   onOpenServer,
 }: {
-  readonly section: GovSection;
-  readonly mcpServer: string | undefined;
+  readonly page: ToolsPageId;
+  readonly item: string | undefined;
   readonly onOpenServer: (name: string) => void;
 }) {
-  switch (section) {
+  switch (page) {
     case 'mcp':
-      return <McpBoard initialServer={mcpServer} />;
+      return <McpBoard initialServer={item} />;
     case 'skills':
       return <SkillsBoard />;
     case 'plugins':

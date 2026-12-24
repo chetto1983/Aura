@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
-import { openPage } from './support/openPage';
+import { openTools } from './support/tools';
 
 // phase32-uat.spec.ts — automates Phase 32's two human-verification items (screenshots are
 // attached to the test result, never written into the tracked tree):
@@ -114,7 +114,7 @@ test.describe('Phase 32 UAT — focusTrap keyboard accessibility (McpLifecycleCl
     await page.route('**/api/governance/scheduler', (r) => r.fulfill(json({ tasks: [] })));
 
     await gotoAuthenticated(page, `/c/${CONV_ID}`);
-    await openPage(page, 'Governance');
+    await openTools(page);
 
     // Open the github MCP detail (the lifecycle cluster lives in the detail pane).
     const githubRow = page.getByRole('button', { name: /github/ }).first();
@@ -274,7 +274,7 @@ test.describe('Phase 32 UAT — SkeletonBlock CSS-wave loading visuals (3 migrat
     await page.route('**/api/governance/scheduler', (r) => r.fulfill(json({ tasks: [] })));
 
     await gotoAuthenticated(page, `/c/${CONV_ID}`);
-    await openPage(page, 'Governance');
+    await openTools(page);
 
     const boardSkeletons = page.getByRole('status', { name: 'Loading' }).locator('.skeleton-block');
     await expect(boardSkeletons).toHaveCount(3, { timeout: 15000 });

@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
-import { openPage } from './support/openPage';
+import { openTools } from './support/tools';
 
 // governance-write.spec.ts — the Phase-29 cockpit WRITE flow E2E (MCPW-01/02/03 + SKW-01/02/03).
 // It drives the full operator flow on the served SPA (auth from `aura serve`) with the
@@ -271,10 +271,10 @@ function secondLastPathSeg(url: string): string {
   return decodeURIComponent(parts[parts.length - 2] ?? '');
 }
 
-async function openGovernance(page: Page, state: ServerState) {
+async function openGovernance(page: Page, state: ServerState, name?: string) {
   await installGovernanceWriteRoutes(page, state);
   await gotoAuthenticated(page, `/c/${CONV_ID}`);
-  await openPage(page, 'Governance');
+  await openTools(page, name);
 }
 
 async function runAxe(page: Page): Promise<AxeResult> {
@@ -329,11 +329,7 @@ test.describe('Phase 29 — Governance write flow (desktop + mobile)', () => {
     page,
   }) => {
     const state = freshState();
-    await openGovernance(page, state);
-    await page
-      .getByRole('navigation', { name: 'Governance sections' })
-      .getByRole('button', { name: 'Skills' })
-      .click();
+    await openGovernance(page, state, 'Skills');
     await expect(page.getByText('golang-testing')).toBeVisible({ timeout: 15000 });
 
     await page.getByRole('button', { name: 'Install skill' }).click();
@@ -354,11 +350,7 @@ test.describe('Phase 29 — Governance write flow (desktop + mobile)', () => {
 
   test('archiving flips the row in place; the state filter is what hides it', async ({ page }) => {
     const state = freshState();
-    await openGovernance(page, state);
-    await page
-      .getByRole('navigation', { name: 'Governance sections' })
-      .getByRole('button', { name: 'Skills' })
-      .click();
+    await openGovernance(page, state, 'Skills');
     const row = page.getByRole('listitem').filter({ hasText: 'golang-testing' });
     await expect(row).toBeVisible({ timeout: 15000 });
 
@@ -389,11 +381,7 @@ test.describe('Phase 29 — Governance write flow (desktop + mobile)', () => {
   test('a colliding restore shows the safe inline error (no overwrite)', async ({ page }) => {
     const state = freshState();
     state.collideOnRestore = true;
-    await openGovernance(page, state);
-    await page
-      .getByRole('navigation', { name: 'Governance sections' })
-      .getByRole('button', { name: 'Skills' })
-      .click();
+    await openGovernance(page, state, 'Skills');
     // No tab to cross any more — an archived row sits in the same list, tagged.
     const row = page.getByRole('listitem').filter({ hasText: 'retired-skill' });
     await expect(row).toBeVisible({ timeout: 15000 });

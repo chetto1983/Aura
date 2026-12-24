@@ -50,7 +50,7 @@ type RemoteEnvIgnoredError struct {
 
 func (e *RemoteEnvIgnoredError) Error() string {
 	return fmt.Sprintf("MCP server %q is remote, so %s is never sent. "+
-		`A remote server sends only HTTP headers (Governance → Server MCP → "Modifica ambiente" → Header HTTP, `+
+		`A remote server sends only HTTP headers (Strumenti → Connettori → "Modifica ambiente" → Header HTTP, `+
 		`or aura mcp add --header "Name: value"), a Bearer token and the MCP_OAUTH_* settings, `+
 		"and a header name is an HTTP field name, with no space or colon.",
 		e.Server, e.Key)

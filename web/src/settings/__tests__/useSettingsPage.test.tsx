@@ -8,9 +8,11 @@ import '../../i18n/i18n';
 import { MODES, type SurfaceIntent } from '../../shell/modes';
 import { useRoutedSurface } from '../../shell/useRoutedSurface';
 import { servePhone } from '../../test/settingsServer';
-import { SETTINGS_PAGES, type SettingsPageId } from '../settingsSections';
-import { useSettingsBar, useSettingsChoice, useSettingsLink } from '../settingsShell';
-import { useSettingsPage } from '../useSettingsPage';
+import { SETTINGS_AREA, SETTINGS_PAGES, type SettingsPageId } from '../settingsSections';
+import { useAreaBar, useAreaChoice } from '../../shell/area/areaShell';
+import { useAreaPage } from '../../shell/area/useAreaPage';
+import { useSettingsLink } from '../settingsShell';
+import { useSettingsPages } from '../useSettingsPage';
 
 // The shell and the settings over a real router: the page, the bar's title and arrow, the one-shot
 // link and what the shell's navigation does, all read from the history.
@@ -26,10 +28,10 @@ vi.mock('../securityApi', () => ({
 
 function Cockpit({ onLink }: { readonly onLink: () => void }) {
   const { surface, setSurface: goTo, showAddress } = useRoutedSurface(MODES);
-  const setSurface = useSettingsChoice(surface, goTo);
+  const setSurface = useAreaChoice(surface, goTo);
   useSettingsLink(onLink);
-  const { page, open, back } = useSettingsPage();
-  const bar = useSettingsBar(surface);
+  const { page, open, back } = useAreaPage(SETTINGS_AREA, useSettingsPages(true));
+  const bar = useAreaBar(surface);
   const location = useLocation();
   return (
     <>
@@ -86,9 +88,9 @@ function Cockpit({ onLink }: { readonly onLink: () => void }) {
 type Entry = string | { readonly pathname: string; readonly state?: unknown };
 const CHAT = { pathname: '/', state: { surface: 'chat' } };
 const SETTINGS = { pathname: '/', state: { surface: 'settings' } };
-const at = (settings: string, under = false) => ({
+const at = (page: string, under = false) => ({
   pathname: '/',
-  state: { surface: 'settings', settings, ...(under ? { settingsUnder: true } : {}) },
+  state: { surface: 'settings', page, ...(under ? { pageUnder: true } : {}) },
 });
 
 async function cockpit(entries: Entry[], { strict = false } = {}) {
@@ -254,7 +256,7 @@ describe('the page of the settings', () => {
 
   it('drops a topic from an entry that names no surface', async () => {
     localStorage.setItem('aura.shell.surface', 'board');
-    const { router } = await cockpit([{ pathname: '/', state: { settings: 'profile' } }]);
+    const { router } = await cockpit([{ pathname: '/', state: { page: 'profile' } }]);
     expect(router.state.location.state).toEqual({ surface: 'board' });
   });
 
@@ -269,7 +271,7 @@ describe('the page of the settings', () => {
     expect(title()).toBe('Settings');
     expect(arrow()).toBeNull();
     // Read, not rewritten: an answer that comes later may still open it.
-    expect(router.state.location.state).toMatchObject({ settings: id });
+    expect(router.state.location.state).toMatchObject({ page: id });
   });
 
   describe('chosen again in the shell', () => {
@@ -278,7 +280,7 @@ describe('the page of the settings', () => {
       ['alone', at('profile')],
     ])('goes to the list on a phone from a page %s', async (_case, entry) => {
       const { router } = await cockpit(
-        [CHAT, SETTINGS, entry].slice(entry.state.settingsUnder ? 0 : -1),
+        [CHAT, SETTINGS, entry].slice(entry.state.pageUnder ? 0 : -1),
       );
       await tap('go settings');
       expect(shown()).toBe('settings/list');
@@ -368,7 +370,7 @@ describe('the page of the settings', () => {
       const { router, pushes } = await cockpit(['/?settings=profile'], { strict: true });
       expect(shown()).toBe('settings/profile');
       expect(pushes()).toBe(0);
-      expect(router.state.location.state).toEqual({ surface: 'settings', settings: 'profile' });
+      expect(router.state.location.state).toEqual({ surface: 'settings', page: 'profile' });
     });
 
     it('follows a second link in the same session', async () => {

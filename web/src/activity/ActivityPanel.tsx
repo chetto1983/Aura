@@ -4,7 +4,6 @@ import { useCapabilities } from '../admin/useAdmin';
 import { APPROVALS_PANEL_ATTRIBUTE } from '../chat/useApprovalFocus';
 import type { SchedulerTask } from '../governance/governanceApi';
 import { runWords } from '../governance/scheduleWords';
-import { requestGovernanceSection } from '../governance/sectionRequest';
 import { ledClass } from '../governance/statusStyle';
 import { taskName } from '../governance/taskName';
 import type { ActivityRow, ActivitySnapshot } from './activityApi';
@@ -122,19 +121,11 @@ function RunsTab({
 
 function BoardLink({ onOpenBoard }: { readonly onOpenBoard: () => void }) {
   const { t } = useTranslation();
-  // Governance is an admin surface: a member who followed the link would be sent back to the chat.
+  // Strumenti is an admin surface: a member who followed the link would be sent back to the chat.
   const { isAdmin } = useCapabilities();
   return isAdmin ? (
     <footer className="shrink-0 border-t border-border px-4 py-2">
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={() => {
-          requestGovernanceSection('scheduler');
-          onOpenBoard();
-        }}
-        className="px-0 text-[13px]"
-      >
+      <Button type="button" variant="ghost" onClick={onOpenBoard} className="px-0 text-[13px]">
         {t('activity.openBoard')}
       </Button>
     </footer>
@@ -147,7 +138,7 @@ export function ActivityPanel({
   phone,
 }: {
   readonly onClose: () => void;
-  /** Opens the governance surface, where the scheduler board holds every task and its history. */
+  /** Opens Strumenti on the scheduled tasks, where every task and its history are. */
   readonly onOpenBoard: () => void;
   /** Below the phone breakpoint: one list, with the cost line at its end. */
   readonly phone?: { readonly footer: ReactNode };

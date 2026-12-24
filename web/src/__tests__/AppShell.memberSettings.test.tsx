@@ -117,7 +117,7 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
 
     const list = await findList();
     expect(rows(list)).toEqual(ROWS);
-    expect(within(nav).queryByRole('button', { name: 'Governance' })).toBeNull();
+    expect(within(nav).queryByRole('button', { name: 'Tools' })).toBeNull();
     fireEvent.click(within(list).getByRole('button', { name: 'Your profile' }));
     expect(await screen.findByRole('heading', { name: 'Your ChatGPT account' })).toBeTruthy();
     expect(paths).not.toContain('/api/settings');
@@ -243,7 +243,7 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
     });
 
     it.each([
-      ['authula', 'Security', { surface: 'settings', settings: 'security', settingsUnder: true }],
+      ['authula', 'Security', { surface: 'settings', page: 'security', pageUnder: true }],
       ['tailscale', 'Settings', { surface: 'settings' }],
     ])('follows a link to Security once it knows of %s', async (provider, title, state) => {
       stubServer({ '/api/auth/config': { provider } });

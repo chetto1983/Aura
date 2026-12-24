@@ -159,7 +159,7 @@ describe('AppShell on a phone', () => {
     ['CRM', 'crm page'],
     ['Studio', 'studio page'],
     ['Graph', 'graph page'],
-    ['Governance', 'governance page'],
+    ['Tools', 'governance page'],
     ['Settings', 'settings page'],
   ])('has the bar once on %s, titled with it', async (name, content) => {
     const { container, router } = open();

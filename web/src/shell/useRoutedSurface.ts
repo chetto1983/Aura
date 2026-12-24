@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { areaEntry, isAreaSurface, stateKeys } from './area/areaPages';
 import { MODES, type SurfaceIntent } from './modes';
 
 const SURFACE_KEY = 'aura.shell.surface';
@@ -29,33 +30,22 @@ export function isDocumentsAddress(address: string): boolean {
   return /^\/documents($|[/?#])/.test(address);
 }
 
-/** What an entry of the history says: the page, and the settings' own page (useSettingsPage). */
-interface EntryKeys {
-  readonly surface?: unknown;
-  readonly settings?: unknown;
-  readonly settingsUnder?: unknown;
-}
-
-export function stateKeys(state: unknown): EntryKeys {
-  return typeof state === 'object' && state !== null ? state : {};
-}
-
-/** The history state of an entry that shows `surface`, with whatever else the entry held. The
- * settings' page goes once the page changes, or it would come back open. */
+/** The history state of an entry that shows `surface`, with whatever else the entry held. An
+ * area's page goes once the surface changes, or it would come back open. */
 function withSurface(state: unknown, surface: SurfaceIntent) {
   const keys = stateKeys(state);
   if (keys.surface === surface) return keys;
-  const { settings: _settings, settingsUnder: _under, ...kept } = keys;
+  const { page: _page, pageUnder: _under, ...kept } = keys;
   return { ...kept, surface };
 }
 
-/** The state of an entry whose address alone changes: a page of the settings stays open. In an
+/** The state of an entry whose address alone changes: a page of an area stays open. In an
  * entry added above it, what is below is that page and no longer its list. */
 function withAddress(state: unknown, replace: boolean) {
   const keys = stateKeys(state);
-  if (keys.surface !== 'settings') return undefined;
+  if (!isAreaSurface(keys.surface)) return undefined;
   if (replace) return keys;
-  const { settingsUnder: _under, ...kept } = keys;
+  const { pageUnder: _under, ...kept } = keys;
   return kept;
 }
 
@@ -127,13 +117,23 @@ export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES, chatAd
   }, [surface]);
 
   const setSurface = useCallback(
-    (next: SurfaceIntent, path?: string, options?: { readonly replace?: boolean }) => {
+    (
+      next: SurfaceIntent,
+      path?: string,
+      options?: {
+        readonly replace?: boolean;
+        /** The page of an area to open there (useOpenAreaPage). */
+        readonly page?: string;
+      },
+    ) => {
       const page = modes.includes(next) ? next : 'chat';
       // Entering Documents, or leaving it, needs an address even when the caller names none.
       const own = (page === 'documents') === inDocuments;
       const to = path ?? (own ? address : page === 'documents' ? '/documents' : chatAddress);
       setMemory((current) => ({ ...current, page }));
-      if (page === surface && to === address) return;
+      const asked = options?.page;
+      const here = asked === undefined || stateKeys(location.state).page === asked;
+      if (page === surface && to === address && here) return;
       const replace = options?.replace ?? false;
       // The router renders in a transition by default, which holds the old page until the new
       // one's code arrives: a second tap would then be judged against the page before. Callers
@@ -141,7 +141,10 @@ export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES, chatAd
       void navigate(to, {
         replace,
         flushSync: !replace,
-        state: withSurface(location.state, page),
+        state:
+          asked === undefined || page !== next
+            ? withSurface(location.state, page)
+            : areaEntry(location.state, page, asked),
       });
     },
     [address, chatAddress, inDocuments, location.state, modes, navigate, surface],

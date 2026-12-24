@@ -23,7 +23,7 @@ it('lets a member connect their own ChatGPT account without exposing provider or
   vi.stubGlobal('fetch', fetchMock);
   const router = createMemoryRouter(
     [{ path: '*', element: <SettingsWorkspace onCreateIdentity={vi.fn()} /> }],
-    { initialEntries: [{ pathname: '/', state: { surface: 'settings', settings: 'profile' } }] },
+    { initialEntries: [{ pathname: '/', state: { surface: 'settings', page: 'profile' } }] },
   );
   render(
     <QueryClientProvider

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBlocker, type BlockerFunction } from 'react-router';
-import { stateKeys } from '../shell/useRoutedSurface';
+import { stateKeys } from './areaPages';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 /**
- * The question before unsaved text of a settings page is lost, to be rendered by the page. It asks
+ * The question before unsaved text of a page of an area is lost, to be rendered by the page. It asks
  * before the history leaves the page (a row, the arrow, Back, another page of the cockpit), and has
  * the browser ask before the tab is closed or reloaded. Android's Back on the open question is
  * "stay", as on every Dialog.
@@ -28,7 +28,7 @@ export function useUnsavedGuard(
         const here = stateKeys(currentLocation.state);
         const there = stateKeys(nextLocation.state);
         // An address alone may change under the page, as a conversation gets its own.
-        return dirty && (here.surface !== there.surface || here.settings !== there.settings);
+        return dirty && (here.surface !== there.surface || here.page !== there.page);
       },
       [dirty],
     ),

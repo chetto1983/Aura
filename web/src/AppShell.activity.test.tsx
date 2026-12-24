@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import './i18n/i18n';
 import { AppShell } from './AppShell';
@@ -37,7 +37,10 @@ vi.mock('./conversations/useConversations', () => ({
 vi.mock('./approvals/ThreadApprovalCards', () => ({ ThreadApprovalCards: () => null }));
 vi.mock('./conversations/ConversationSidebar', () => ({ ConversationSidebar: () => null }));
 vi.mock('./governance/GovernanceWorkspace', () => ({
-  default: () => <div data-testid="governance" />,
+  default: function Governance() {
+    const state = useLocation().state as { page?: string } | null;
+    return <div data-testid="governance">{state?.page}</div>;
+  },
 }));
 vi.mock('./chat/RuntimeFooter', () => ({ RuntimeFooter: () => null }));
 vi.mock('./shell/BottomDock', () => ({
@@ -141,7 +144,7 @@ describe('AppShell — Aura at the head of the Activity panel', () => {
     await screen.findByTestId('chat-lane');
 
     fireEvent.click(await screen.findByRole('button', { name: 'See all activity' }));
-    await screen.findByTestId('governance');
+    expect(await screen.findByTestId('governance')).toHaveTextContent('scheduler');
     expect(localStorage.getItem('aura.shell.side-panel')).toBeNull();
   });
 
@@ -153,7 +156,7 @@ describe('AppShell — Aura at the head of the Activity panel', () => {
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'See all activity' }));
 
-    await screen.findByTestId('governance');
+    expect(await screen.findByTestId('governance')).toHaveTextContent('scheduler');
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Activity' })).toBeNull();
     });

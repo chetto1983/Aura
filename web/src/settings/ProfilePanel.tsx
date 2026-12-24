@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Save } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '../components/Spinner';
+import { useUnsavedGuard } from '../shell/area/useUnsavedGuard';
 import { patchProfile, type ProfileDoc } from './profileApi';
 import { afterSave, typedInto, type Draft } from './draft';
 import {
@@ -18,7 +19,6 @@ import {
 } from './profileForm';
 import { DetailsRow, SettingsCard } from './SettingsRows';
 import { PROFILE_KEY, useProfile } from './useProfile';
-import { useUnsavedGuard } from './useUnsavedGuard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

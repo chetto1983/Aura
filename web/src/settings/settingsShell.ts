@@ -1,22 +1,16 @@
-import { useCallback, useEffect, useRef } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useCapabilities } from '../admin/useAdmin';
+import { areaEntry, stateKeys } from '../shell/area/areaPages';
 import { usePhoneShell } from '../shell/breakpoints';
-import type { SurfaceIntent } from '../shell/modes';
-import { stateKeys, type useRoutedSurface } from '../shell/useRoutedSurface';
 import { useAuthulaAnswer } from './securityApi';
-import { parentOf, settingsPage, visiblePages, type SettingsPageId } from './settingsSections';
-import { settingsEntry, useSettingsPage } from './useSettingsPage';
+import { settingsPage, visiblePages, type SettingsPageId } from './settingsSections';
 
-// What the shell needs of the settings: the one-shot link, their name in the phone's bar, and what
-// choosing Impostazioni does while a page of theirs is open.
-
-type SetSurface = ReturnType<typeof useRoutedSurface>['setSurface'];
+// The one-shot link into the settings, followed by the shell.
 
 /** The page and the pages it is reached through, outermost first. */
 function wayTo(page: SettingsPageId): SettingsPageId[] {
-  const parent = parentOf(page);
+  const parent = settingsPage(page)?.parent;
   return parent === undefined ? [page] : [...wayTo(parent), page];
 }
 
@@ -46,7 +40,7 @@ export function useSettingsLink(onOpen: () => void) {
       if (stateKeys(location.state).surface !== 'settings') {
         void navigate(`${location.pathname}${location.search}${location.hash}`, {
           replace: true,
-          state: settingsEntry(location.state),
+          state: areaEntry(location.state, 'settings'),
         });
       }
       return;
@@ -71,52 +65,14 @@ export function useSettingsLink(onOpen: () => void) {
       // One at a time: a navigation still on its way is dropped by the next.
       await navigate('/', {
         replace: true,
-        state: settingsEntry(location.state, phone ? undefined : way.at(-1)),
+        state: areaEntry(location.state, 'settings', phone ? undefined : way.at(-1)),
       });
       if (!phone) return;
       for (const step of way) {
-        await navigate('/', { state: settingsEntry(location.state, step, true) });
+        await navigate('/', { state: areaEntry(location.state, 'settings', step, true) });
       }
     }
     onOpen();
     void follow();
   }, [answered, asked, asksSecurity, authula, isAdmin, location, navigate, onOpen, phone]);
-}
-
-/** The shell's setSurface, except that Impostazioni chosen on a page of theirs opens the list on a
- * phone, where the list is not in view. */
-export function useSettingsChoice(surface: SurfaceIntent, setSurface: SetSurface): SetSurface {
-  const phone = usePhoneShell();
-  const location = useLocation();
-  const navigate = useNavigate();
-  const { page, back } = useSettingsPage();
-  return useCallback(
-    (next, path, options) => {
-      if (next !== 'settings' || surface !== 'settings' || path !== undefined) {
-        setSurface(next, path, options);
-        return;
-      }
-      if (!phone || page === undefined) return;
-      if (parentOf(page) === undefined) back();
-      else {
-        void navigate(`${location.pathname}${location.search}${location.hash}`, {
-          replace: true,
-          state: settingsEntry(location.state),
-        });
-      }
-    },
-    [back, location, navigate, page, phone, setSurface, surface],
-  );
-}
-
-/** The phone's bar on every page but the chat: the page's name and, on a page of the settings, the
- * arrow to where it was opened from. */
-export function useSettingsBar(surface: SurfaceIntent): {
-  readonly title: string;
-  readonly onBack: (() => void) | undefined;
-} {
-  const { t } = useTranslation();
-  const { page, back } = useSettingsPage();
-  const labelKey = settingsPage(page)?.labelKey ?? `shell.modes.${surface}`;
-  return { title: t(labelKey), onBack: page === undefined ? undefined : back };
 }

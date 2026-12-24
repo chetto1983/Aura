@@ -33,9 +33,9 @@ function mount({ admin = true, update = undefined as UpdateCenter | undefined } 
 }
 
 describe('MoreSheet', () => {
-  it('holds Governance and Settings, theme, language, status, community and sign-out', () => {
+  it('holds Tools and Settings, theme, language, status, community and sign-out', () => {
     const sheet = within(mount());
-    expect(sheet.getByRole('button', { name: 'Governance' })).toBeTruthy();
+    expect(sheet.getByRole('button', { name: 'Tools' })).toBeTruthy();
     expect(sheet.getByRole('button', { name: 'Settings' })).toBeTruthy();
     expect(sheet.queryByRole('button', { name: 'Chat' })).toBeNull();
     expect(sheet.getByRole('group', { name: 'Theme' })).toBeTruthy();
@@ -47,14 +47,14 @@ describe('MoreSheet', () => {
     expect(sheet.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 
-  it('shows a member no Governance', () => {
+  it('shows a member no Tools', () => {
     const sheet = within(mount({ admin: false }));
-    expect(sheet.queryByRole('button', { name: 'Governance' })).toBeNull();
+    expect(sheet.queryByRole('button', { name: 'Tools' })).toBeNull();
     expect(sheet.getByRole('button', { name: 'Settings' })).toBeTruthy();
   });
 
   it.each([
-    ['Governance', 'governance'],
+    ['Tools', 'governance'],
     ['Settings', 'settings'],
   ])('closes and goes to %s', (name, mode) => {
     fireEvent.click(within(mount()).getByRole('button', { name }));

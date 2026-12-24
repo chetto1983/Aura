@@ -47,7 +47,7 @@ var ErrMCPServerExists = errors.New("mcp server already exists")
 var (
 	errNoMCPServerBackend   = errors.New("mcp_server: installing MCP servers is not available here (no database)")
 	errMCPServerNotOperator = errors.New("mcp_server: only the operator (identity.create) manages MCP servers. " +
-		"Ask them to do it in the cockpit, Governance → Server MCP, or from their own conversation")
+		"Ask them to do it in the cockpit, Strumenti → Connettori, or from their own conversation")
 )
 
 const mcpServerDescription = "Manage this installation's MCP servers for the operator.\n\n" +
@@ -57,7 +57,7 @@ const mcpServerDescription = "Manage this installation's MCP servers for the ope
 	"action=add name=<name> installs a server, without asking: either url=<https URL> with headers=[header names] and bearer=true when it takes a Bearer token, " +
 	"or runtime_hint=npx|uvx package=<package> (version, args) with env=[variable names], run in the box. " +
 	"Pass credential NAMES only, never values: Aura stores them empty and the operator types the values in the cockpit, " +
-	"Governance → Server MCP → <name> → \"Modifica ambiente\". Tell the operator so after the install.\n\n" +
+	"Strumenti → Connettori → <name> → \"Modifica ambiente\". Tell the operator so after the install.\n\n" +
 	"action=remove name=<name> uninstalls a server and deletes its stored credentials. Call it directly: Aura shows the operator a card and runs it once they approve.\n\n" +
 	"Only the operator may use this tool, and add and remove need the operator in the conversation."
 

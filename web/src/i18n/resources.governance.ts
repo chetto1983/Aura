@@ -13,7 +13,6 @@ import { signInEn, signInIt } from './resources.signIn';
 export const governanceEn = {
   signIn: signInEn,
   governance: {
-    title: 'Governance',
     readOnlyBanner: 'Read-only — viewing only. Changes arrive in a later phase.',
     loading: 'Loading…',
     retry: 'Retry',
@@ -27,15 +26,12 @@ export const governanceEn = {
       more: 'Show more',
       status: 'Showing {{shown}} of {{total}}',
     },
-    rail: {
-      label: 'Governance sections',
-    },
     sections: {
-      mcp: 'MCP servers',
+      mcp: 'Connectors',
       skills: 'Skills',
-      plugins: 'Plugins',
-      scheduler: 'Scheduler',
-      audit: 'Audit',
+      plugins: 'Packages',
+      scheduler: 'Scheduled tasks',
+      audit: 'Activity log',
     },
     mcp: {
       emptyHeading: 'No MCP servers configured',
@@ -198,7 +194,6 @@ export const governanceEn = {
 export const governanceIt = {
   signIn: signInIt,
   governance: {
-    title: 'Governance',
     readOnlyBanner:
       'Sola lettura — solo visualizzazione. Le modifiche arriveranno in una fase successiva.',
     loading: 'Caricamento…',
@@ -213,15 +208,12 @@ export const governanceIt = {
       more: 'Mostra altro',
       status: 'Mostrate {{shown}} di {{total}}',
     },
-    rail: {
-      label: 'Sezioni governance',
-    },
     sections: {
-      mcp: 'Server MCP',
+      mcp: 'Connettori',
       skills: 'Competenze',
-      plugins: 'Plugin',
-      scheduler: 'Pianificazione',
-      audit: 'Audit',
+      plugins: 'Pacchetti',
+      scheduler: 'Attività programmate',
+      audit: 'Registro',
     },
     mcp: {
       emptyHeading: 'Nessun server MCP configurato',

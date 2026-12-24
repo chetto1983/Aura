@@ -14,7 +14,7 @@ import (
 )
 
 var errMCPCardInvalid = errors.New("mcp_server: the approval card for this removal cannot be shown here, so it was not run. " +
-	"Ask the operator to remove it in the cockpit, Governance → Server MCP")
+	"Ask the operator to remove it in the cockpit, Strumenti → Connettori")
 
 // ReviewCall pins a removal to the server definition the card shows: the accept runs only while
 // the server under that name still runs the same thing. Any other call, a caller who is not the
@@ -78,7 +78,7 @@ func (t *MCPServerTool) removableServer(name string) (mcp.ManagedServer, error) 
 		return mcp.ManagedServer{}, fmt.Errorf("mcp_server: %q is not installed; mcp_server action=list shows what is", name)
 	case !t.Backend.RemovableServers()[name]:
 		return mcp.ManagedServer{}, fmt.Errorf("mcp_server: %q is built into Aura and cannot be removed; "+
-			"the operator can disable it in the cockpit, Governance → Server MCP", name)
+			"the operator can disable it in the cockpit, Strumenti → Connettori", name)
 	}
 	return server, nil
 }

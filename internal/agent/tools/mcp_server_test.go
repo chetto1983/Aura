@@ -15,7 +15,7 @@ import (
 const (
 	mcpOperator = "operator-1"
 	mapsURL     = "https://mapstools.googleapis.com/mcp"
-	mapsCockpit = `Governance → Server MCP → "maps-aura-misura" → "Modifica ambiente"`
+	mapsCockpit = `Strumenti → Connettori → "maps-aura-misura" → "Modifica ambiente"`
 )
 
 // fakeMCPServerBackend answers as cmd/aura's adapter does, recording what reached it.
@@ -76,7 +76,7 @@ func TestMCPServerRefusesNonOperator(t *testing.T) {
 		`{"action":"add","name":"maps-aura-misura","url":"` + mapsURL + `"}`,
 	} {
 		_, err := runMCPServer(t, tool, context.Background(), "someone-else", args)
-		if err == nil || !strings.Contains(err.Error(), "Governance → Server MCP") {
+		if err == nil || !strings.Contains(err.Error(), "Strumenti → Connettori") {
 			t.Errorf("%s: err = %v, want the operator refusal", args, err)
 		}
 	}
@@ -270,7 +270,7 @@ func TestMCPServerAddStdio(t *testing.T) {
 	if len(backend.installs) != 1 || !sameInstall(backend.installs[0], want) {
 		t.Fatalf("installs = %#v, want %#v", backend.installs, want)
 	}
-	if !strings.Contains(res.Preview, "TZ_KEY") || !strings.Contains(res.Preview, `Governance → Server MCP → "time-aura-misura"`) {
+	if !strings.Contains(res.Preview, "TZ_KEY") || !strings.Contains(res.Preview, `Strumenti → Connettori → "time-aura-misura"`) {
 		t.Fatalf("reply = %s", res.Preview)
 	}
 }
@@ -300,7 +300,7 @@ func TestMCPServerAddStdioHandshakeFailed(t *testing.T) {
 	_, err := runMCPServer(t, &MCPServerTool{Backend: backend}, context.Background(), mcpOperator,
 		`{"action":"add","name":"x","runtime_hint":"npx","package":"p","env":["API_KEY"]}`)
 	if err == nil || !strings.Contains(err.Error(), "did not complete an MCP handshake") ||
-		!strings.Contains(err.Error(), "install it from the cockpit (Governance → Server MCP → install) with the key filled in") {
+		!strings.Contains(err.Error(), "install it from the cockpit (Strumenti → Connettori → install) with the key filled in") {
 		t.Fatalf("err = %v", err)
 	}
 }

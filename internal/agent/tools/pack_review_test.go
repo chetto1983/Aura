@@ -87,7 +87,7 @@ func TestPluginReviewPinsTheReviewedCommitAndDigest(t *testing.T) {
 	if !slices.Equal(b.installs, []plugins.InstallRequest{{Ref: pluginRef, Commit: pluginCommit, Digest: pluginDigest}}) || !slices.Equal(b.actors, []string{pluginAdmin}) {
 		t.Fatalf("installs %v by %v", b.installs, b.actors)
 	}
-	for _, want := range []string{"Installed plugin broker-analysis", "broker-report: ok", "broker-cloud: attention — 401 Unauthorized", "Governance → MCP servers"} {
+	for _, want := range []string{"Installed plugin broker-analysis", "broker-report: ok", "broker-cloud: attention — 401 Unauthorized", "Strumenti → Connettori"} {
 		if !strings.Contains(res.Preview, want) {
 			t.Errorf("report misses %q:\n%s", want, res.Preview)
 		}
@@ -123,7 +123,7 @@ func TestPluginReviewNeedsNothingItCannotAsk(t *testing.T) {
 			Command: strings.Repeat("u", 120), Args: []string{strings.Repeat("a", 120), strings.Repeat("b", 120), strings.Repeat("c", 120)}})
 	}
 	ctx := identityctx.WithIdentityID(ctxWith(t, pluginSession, pluginCallID), pluginAdmin)
-	if _, err := pluginTool(b).ReviewCall(ctx, json.RawMessage(pluginProposal)); err == nil || !strings.Contains(err.Error(), "Governance → Plugins") {
+	if _, err := pluginTool(b).ReviewCall(ctx, json.RawMessage(pluginProposal)); err == nil || !strings.Contains(err.Error(), "Strumenti → Pacchetti") {
 		t.Fatalf("a card cut short: err = %v, want a refusal pointing to the cockpit", err)
 	}
 	b.reviewErr = errors.New("fetch broker-analysis: exit status 128")
@@ -228,13 +228,13 @@ func TestNonOperatorAcceptStillRefused(t *testing.T) {
 	tool := pluginTool(b)
 	review := reviewPlugin(t, tool, pluginAdmin, pluginProposal)
 
-	if _, err := executePlugin(t, tool, "member-1", acceptPlugin(review), review.ExecuteArgs); err == nil || !strings.Contains(err.Error(), "Governance → Plugins") {
+	if _, err := executePlugin(t, tool, "member-1", acceptPlugin(review), review.ExecuteArgs); err == nil || !strings.Contains(err.Error(), "Strumenti → Pacchetti") {
 		t.Fatalf("a member's accepted call: err = %v, want the operator refusal", err)
 	}
 	for _, operator := range []string{"member-1", ""} {
 		accept := acceptPlugin(review)
 		accept.OperatorID = operator
-		if _, err := executePlugin(t, tool, pluginAdmin, accept, review.ExecuteArgs); err == nil || !strings.Contains(err.Error(), "Governance → Plugins") {
+		if _, err := executePlugin(t, tool, pluginAdmin, accept, review.ExecuteArgs); err == nil || !strings.Contains(err.Error(), "Strumenti → Pacchetti") {
 			t.Fatalf("an accept by %q: err = %v, want the operator refusal", operator, err)
 		}
 	}

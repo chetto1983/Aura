@@ -36,7 +36,7 @@ function draw(settings: string) {
   });
   const router = createMemoryRouter(
     [{ path: '*', element: <SettingsWorkspace onCreateIdentity={vi.fn()} /> }],
-    { initialEntries: [{ pathname: '/', state: { surface: 'settings', settings } }] },
+    { initialEntries: [{ pathname: '/', state: { surface: 'settings', page: settings } }] },
   );
   render(
     <QueryClientProvider client={client}>

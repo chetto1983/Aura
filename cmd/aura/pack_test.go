@@ -225,7 +225,7 @@ func TestPackUsageOffersOnlyListAndShow(t *testing.T) {
 			t.Errorf("pack usage still offers %q:\n%s", gone, packUsage)
 		}
 	}
-	if !strings.Contains(packUsage, "install from Governance → Plugins, or ask the agent") {
+	if !strings.Contains(packUsage, "install from Strumenti → Pacchetti, or ask the agent") {
 		t.Errorf("pack usage does not say where installing went:\n%s", packUsage)
 	}
 }

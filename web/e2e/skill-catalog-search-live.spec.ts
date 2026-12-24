@@ -1,7 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { expect, test, type Request, type Route } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
-import { openPage } from './support/openPage';
+import { openTools } from './support/tools';
 
 const live = process.env.AURA_E2E_LIVE_CATALOG === '1';
 const catalogPattern = '**/api/governance/skills/catalog?*';
@@ -87,11 +87,7 @@ test.describe('live skill catalog performance score', () => {
 
     await test.step('1/10 opens the skill install catalog', async () => {
       await gotoAuthenticated(page, '/');
-      await openPage(page, 'Governance');
-      await page
-        .getByRole('navigation', { name: 'Governance sections' })
-        .getByRole('button', { name: 'Skills' })
-        .click();
+      await openTools(page, 'Skills');
       await page.getByRole('button', { name: 'Install skill' }).click();
       const heading = page.getByRole('heading', { name: 'Install skill' });
       await expect(heading).toBeVisible();

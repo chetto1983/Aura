@@ -130,7 +130,7 @@ function draw() {
   const router = createMemoryRouter([{ path: '*', element: <SpendingPage /> }], {
     initialEntries: [
       { pathname: '/', state: { surface: 'chat' } },
-      { pathname: '/', state: { surface: 'settings', settings: 'budget' } },
+      { pathname: '/', state: { surface: 'settings', page: 'budget' } },
     ],
     initialIndex: 1,
   });

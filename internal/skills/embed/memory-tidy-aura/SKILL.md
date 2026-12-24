@@ -118,6 +118,6 @@ to tidy."
 ## Asked in chat for a regular tidy
 
 Only for a person asking in chat, never in a report. The weekly tidy is a switch in the
-cockpit, Governance → Pianificazione (Scheduler in English): Sunday at 03:00, off until the
+cockpit, Strumenti → Attività programmate (Scheduled tasks in English): Sunday at 03:00, off until the
 person turns it on. Say where it is: you cannot turn it on yourself. Do not schedule a job for
 it. Asked to tidy now, do it now.

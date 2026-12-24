@@ -147,8 +147,8 @@ func TestPluginPackRefusesAMember(t *testing.T) {
 
 	for _, args := range []string{pluginProposal, `{"action":"remove","name":"broker-analysis"}`} {
 		_, err := callPlugin(t, tool, "member-1", args)
-		if err == nil || !strings.Contains(err.Error(), "Governance → Plugin") {
-			t.Fatalf("%s: err = %v, want a refusal naming Governance → Plugins", args, err)
+		if err == nil || !strings.Contains(err.Error(), "Strumenti → Pacchetti") {
+			t.Fatalf("%s: err = %v, want a refusal naming Strumenti → Pacchetti", args, err)
 		}
 	}
 	if b.reviews != 0 {

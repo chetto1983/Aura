@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { RefreshCw, Save } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { heldSaveKey, type ModelSettingsState } from '../modelSettingsState';
-import { useUnsavedGuard } from '../useUnsavedGuard';
+import { useUnsavedGuard } from '../../shell/area/useUnsavedGuard';
 import { Spinner } from '@/components/Spinner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';

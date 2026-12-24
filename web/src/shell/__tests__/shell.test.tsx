@@ -257,7 +257,7 @@ describe('shell utilities', () => {
     const primary = within(header);
     const mobile = within(screen.getByRole('navigation', { name: 'Modes' }));
     expect(header.className).toContain('overflow-x-auto');
-    expect(primary.getByRole('button', { name: 'Governance' }).className).toContain('shrink-0');
+    expect(primary.getByRole('button', { name: 'Tools' }).className).toContain('shrink-0');
 
     const names = (nav: typeof primary) => nav.getAllByRole('button').map((b) => b.textContent);
     expect(names(mobile)).toEqual(names(primary));

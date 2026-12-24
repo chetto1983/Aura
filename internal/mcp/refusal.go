@@ -73,7 +73,7 @@ func RefusalError(server string, err error, r Refusal) error {
 		quoted = `"` + r.Text + `" `
 	}
 	return fmt.Errorf("the server refused the call (HTTP %d): %sIts credential is set by an operator in "+
-		`Governance → Server MCP → %q → "Modifica ambiente", as an HTTP header or a Bearer token; `+
+		`Strumenti → Connettori → %q → "Modifica ambiente", as an HTTP header or a Bearer token; `+
 		"Aura cannot change it. (%w)", r.Status, quoted, server, err)
 }
 

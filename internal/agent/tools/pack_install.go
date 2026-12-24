@@ -30,7 +30,7 @@ var (
 	errNoPluginBackend = errors.New("plugin_pack: installing, upgrading and removing plugins is not available here — " +
 		"this deployment has no plugin backend (it needs AURA_PLUGINS_DIR, a database and a skills directory)")
 	errPluginNotOperator = errors.New("plugin_pack: only the operator (identity.create) installs, upgrades and removes plugins. " +
-		"Ask them to do it in the cockpit, Governance → Plugins, or from their own conversation")
+		"Ask them to do it in the cockpit, Strumenti → Pacchetti, or from their own conversation")
 )
 
 // operator returns the caller when they may administer plugins.
@@ -120,7 +120,7 @@ func installReport(r plugins.Report, stopped error) string {
 	writeSteps(&b, "skills", r.Skills)
 	writeSteps(&b, "connectors", r.Connectors)
 	if slices.ContainsFunc(r.Connectors, func(s plugins.Step) bool { return s.Outcome == plugins.OutcomeAttention }) {
-		b.WriteString("A connector that needs attention waits for the operator, who authorizes it in the cockpit: Governance → MCP servers.\n")
+		b.WriteString("A connector that needs attention waits for the operator, who authorizes it in the cockpit: Strumenti → Connettori.\n")
 	}
 	return b.String()
 }

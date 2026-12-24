@@ -1,8 +1,7 @@
-import { useLayoutEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities } from '../admin/useAdmin';
-import { usePhoneShell } from '../shell/breakpoints';
+import { AreaWorkspace } from '../shell/area/AreaWorkspace';
 import { ModelsPage } from './admin/ModelsPage';
 import { ServicesPage } from './admin/ServicesPage';
 import { SpendingPage } from './admin/SpendingPage';
@@ -23,9 +22,8 @@ import { MailSettingsSection } from './mail/MailSettingsSection';
 import { NotificationsPage } from './notifications/NotificationsPage';
 import { RemindersPage } from './notifications/RemindersPage';
 import { RemoteAccessPanel } from './remoteAccess/RemoteAccessPanel';
-import { parentOf, settingsPage, settingsRowId, type SettingsPageId } from './settingsSections';
-import { useSettingsPage } from './useSettingsPage';
-import { cn } from '@/lib/utils';
+import { SETTINGS_AREA, type SettingsPageId } from './settingsSections';
+import { useSettingsPages } from './useSettingsPage';
 
 interface SettingsWorkspaceProps {
   readonly onCreateIdentity: () => void;
@@ -39,93 +37,25 @@ const DRAWN_IN_ROWS: ReadonlySet<SettingsPageId> = new Set(['model', 'budget', '
 const HEADED_BY_THEIR_PANEL: ReadonlySet<SettingsPageId> = new Set(['channels', 'remote-access']);
 
 // SettingsWorkspace is every identity's settings (docs/superpowers/specs/2026-12-23-settings-
-// redesign-design.md): a list, and one page per topic. A phone shows one or the other, a desktop
-// both, and opens on Notifications. Only the open page mounts, so nothing is asked for the others.
+// redesign-design.md): a list, and one page per topic. A desktop opens on Notifications.
 export default function SettingsWorkspace({ onCreateIdentity }: SettingsWorkspaceProps) {
-  const { t } = useTranslation();
-  const phone = usePhoneShell();
-  const { page, open, back } = useSettingsPage();
-  const shown = settingsPage(page ?? (phone ? undefined : 'notifications'));
-  const listRef = useRef<HTMLDivElement>(null);
-  const listTop = useRef(0);
-  const pageRef = useRef<HTMLElement>(null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
-
-  // The focus follows the person: into the page they open, and back to its row. On a phone the
-  // title is the shell's bar's, so the page takes the focus, named with it. The first page shown
-  // takes none, as nobody opened it from here.
-  const before = useRef(page);
-  useLayoutEffect(() => {
-    const left = before.current;
-    before.current = page;
-    if (left === page) return;
-    if (phone && page === undefined && listRef.current !== null) {
-      listRef.current.scrollTop = listTop.current;
-    }
-    const row =
-      left !== undefined && parentOf(left) === page
-        ? document.querySelector<HTMLElement>(`#${settingsRowId(left)}:enabled`)
-        : null;
-    // The list is where it was left, while a page starts from its top: there the row may be below.
-    (row ?? titleRef.current ?? pageRef.current)?.focus({
-      preventScroll: row === null || page === undefined,
-    });
-  }, [page, phone]);
-
-  function openPage(next: SettingsPageId) {
-    if (next === shown?.id) return;
-    listTop.current = listRef.current?.scrollTop ?? listTop.current;
-    open(next);
-  }
-
+  const visible = useSettingsPages(true);
   return (
-    <div className="flex h-full min-h-0 bg-bg">
-      {phone && shown !== undefined ? null : (
-        <div
-          ref={listRef}
-          data-settings-list
-          className="min-h-0 w-full overflow-y-auto scrollbar-gutter-stable md:w-72 md:shrink-0 md:border-r md:border-border"
-        >
-          <SettingsList current={shown?.parent ?? shown?.id} onOpen={openPage} />
-        </div>
+    <AreaWorkspace
+      area={SETTINGS_AREA}
+      visible={visible}
+      wide={(page) => page.adminOnly && !DRAWN_IN_ROWS.has(page.id)}
+      headed={(page) => HEADED_BY_THEIR_PANEL.has(page.id)}
+      list={(current, onOpen) => <SettingsList current={current} onOpen={onOpen} />}
+      render={(page, _item, { open, back }) => (
+        <SettingsPageBody
+          page={page}
+          onCreateIdentity={onCreateIdentity}
+          onOpen={open}
+          onBack={back}
+        />
       )}
-      {shown === undefined ? null : (
-        // Keyed by the page, so that each one starts from its top.
-        <section
-          key={shown.id}
-          ref={pageRef}
-          tabIndex={-1}
-          aria-label={t(shown.labelKey)}
-          className="min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-gutter-stable outline-none"
-        >
-          <div
-            className={cn(
-              'mx-auto flex w-full flex-col gap-5 px-4 pt-3 pb-12 md:px-8 md:pt-7',
-              shown.adminOnly && !DRAWN_IN_ROWS.has(shown.id) ? 'max-w-5xl' : 'max-w-3xl',
-            )}
-          >
-            {phone ? null : (
-              <h1
-                ref={titleRef}
-                tabIndex={-1}
-                className={cn(
-                  'font-display text-[1.75rem] leading-tight font-semibold text-text outline-none',
-                  HEADED_BY_THEIR_PANEL.has(shown.id) && 'sr-only',
-                )}
-              >
-                {t(shown.labelKey)}
-              </h1>
-            )}
-            <SettingsPageBody
-              page={shown.id}
-              onCreateIdentity={onCreateIdentity}
-              onOpen={openPage}
-              onBack={back}
-            />
-          </div>
-        </section>
-      )}
-    </div>
+    />
   );
 }
 

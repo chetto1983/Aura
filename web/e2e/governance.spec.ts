@@ -1,14 +1,14 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
-import { openPage } from './support/openPage';
+import { drawerButton, openPage } from './support/openPage';
+import { expectAxeClean, expectNoSidewaysScroll } from './support/settingsChecks';
+import { openTools, toolsList, toolsRow } from './support/tools';
 
-// governance.spec.ts — the Phase 28 Governance boards E2E. It proves the operator can open the
-// 'governance' workspace (the live mode), the MCP/Skills/Scheduler section rail is a real nav
-// landmark (a sidebar column on desktop, a scrollable strip above the board on mobile),
-// a master row opens its detail (a bottom sheet on a mobile viewport, the desktop column on
-// chromium), the master list is arrow-navigable, and the interactive targets meet the 44px floor.
-// The six /api/governance/* routes are mocked at the page-network layer so only the served SPA +
-// auth come from `aura serve`. Runs on desktop chromium + mobile chrome (Pixel 5).
+// governance.spec.ts — Strumenti (the `governance` surface) end to end: the list and one page per
+// topic, the arrow and Back, a master row that opens its detail (a bottom sheet on a phone, the
+// desktop column on chrome), the arrow-navigable master list, and the 44px floor. The
+// /api/governance/* routes are mocked at the page-network layer so only the served SPA + auth come
+// from `aura serve`. Runs on desktop chromium + mobile chrome (Pixel 5).
 
 const CONV_ID = '99999999-9999-9999-9999-999999999999';
 const TASK_ID = '11111111-1111-1111-1111-111111111111';
@@ -134,15 +134,24 @@ async function installGovernanceRoutes(page: Page) {
   );
 }
 
-async function openGovernance(page: Page) {
+/** The list's rows, by their names. */
+const PAGES = ['Connectors', 'Skills', 'Packages', 'Scheduled tasks', 'Activity log'];
+
+const arrow = (page: Page) => page.getByRole('button', { name: 'Back', exact: true });
+const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
+
+async function installPageRoutes(page: Page) {
   await installGovernanceRoutes(page);
-  await gotoAuthenticated(page, `/c/${CONV_ID}`);
-  // Switch to the live 'governance' surface via the mode control (text "Governance").
-  await openPage(page, 'Governance');
+  await page.route('**/api/governance/plugins', (route) => route.fulfill(json({ plugins: [] })));
+  await page.route('**/api/admin/identities', (route) => route.fulfill(json({ identities: [] })));
 }
 
-// The board switcher is the shared SectionRail — a nav landmark, not a tablist. Scope every
-// lookup to it: 'Skills' and 'Audit' also name controls inside the boards themselves.
+async function openGovernance(page: Page, name?: string) {
+  await installPageRoutes(page);
+  await gotoAuthenticated(page, `/c/${CONV_ID}`);
+  await openTools(page, name);
+}
+
 async function dragHandleBy(page: Page, handle: Locator, deltaX: number) {
   const box = await handle.boundingBox();
   if (box === null) throw new Error('resize handle has no bounding box');
@@ -153,27 +162,14 @@ async function dragHandleBy(page: Page, handle: Locator, deltaX: number) {
   await page.mouse.up();
 }
 
-function railItem(page: Page, name: string) {
-  return page
-    .getByRole('navigation', { name: 'Governance sections' })
-    .getByRole('button', { name });
-}
-
 test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
-  test('opens the workspace with the MCP/Skills/Scheduler section rail', async ({
-    page,
-  }, testInfo) => {
+  test('opens Strumenti on the connectors’ board', async ({ page }, testInfo) => {
     await openGovernance(page);
 
     // The obsolete read-only banner is gone now that governance has write-capable flows.
     await expect(
       page.getByText('Read-only — viewing only. Changes arrive in a later phase.'),
     ).toHaveCount(0);
-
-    // The rail is a real nav landmark carrying the three governance boards.
-    await expect(railItem(page, 'MCP servers')).toBeVisible();
-    await expect(railItem(page, 'Skills')).toBeVisible();
-    await expect(railItem(page, 'Scheduler')).toBeVisible();
 
     // The MCP board renders both rows; the healthy probe resolves to its tool count.
     await expect(page.getByText('github')).toBeVisible();
@@ -219,8 +215,7 @@ test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
   });
 
   test('selecting a scheduled task shows its paginated run history', async ({ page }) => {
-    await openGovernance(page);
-    await railItem(page, 'Scheduler').click();
+    await openGovernance(page, 'Scheduled tasks');
 
     await expect(page.getByText('Reminder')).toBeVisible({ timeout: 15000 });
     await expect(page.getByText('Every day at 09:00')).toBeVisible();
@@ -234,52 +229,42 @@ test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
     await expect(page.getByText('Showing 1 of 1')).toBeVisible();
   });
 
-  test('interactive controls meet the 44px touch-target floor', async ({ page }) => {
-    await openGovernance(page);
-    await expect(page.getByRole('navigation', { name: 'Governance sections' })).toBeVisible({
-      timeout: 15000,
-    });
+  test('the list’s rows meet the touch floor', async ({ page }) => {
+    await installPageRoutes(page);
+    await gotoAuthenticated(page, `/c/${CONV_ID}`);
+    await openPage(page, 'Tools');
+    await expect(toolsList(page)).toBeVisible({ timeout: 15000 });
 
-    for (const name of ['MCP servers', 'Skills', 'Scheduler']) {
-      const box = await railItem(page, name).boundingBox();
-      expect(box, `rail item ${name} has a bounding box`).not.toBeNull();
-      if (box !== null) {
-        expect(box.height, `rail item ${name} ≥ 44px tall`).toBeGreaterThanOrEqual(44);
-      }
+    for (const name of PAGES) {
+      const box = await toolsRow(page, name).boundingBox();
+      expect(box?.height, `row ${name} ≥ 44px tall`).toBeGreaterThanOrEqual(44);
     }
   });
 
-  test('the rail and the board list resize independently', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'chrome', 'both columns are lg-only');
+  test('the board list resizes beside the list of pages', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chrome', 'the column is lg-only');
     await openGovernance(page);
     await expect(page.getByText('github')).toBeVisible({ timeout: 15000 });
 
-    const rail = page.getByRole('navigation', { name: 'Governance sections' });
+    const pages = toolsList(page);
     const listHandle = page.getByRole('separator', { name: 'Resize the list column' });
-    const railHandle = page.getByRole('separator', { name: 'Resize the sections rail' });
-
-    const railBefore = (await rail.boundingBox())?.width ?? 0;
+    const pagesBefore = (await pages.boundingBox())?.width;
     const listBefore = Number(await listHandle.getAttribute('aria-valuenow'));
 
-    // Dragging the LIST handle moves the list by the drag delta and nothing else. The
-    // regression this pins: a width measured from the VIEWPORT instead of from the grid's own
-    // left edge, which made the column jump by the rail's full width on the first pointer move.
+    // Dragging moves the board's list by the drag delta and nothing else. The regression this
+    // pins: a width measured from the VIEWPORT instead of from the grid's own left edge, which
+    // made the column jump by the width of what stands left of it on the first pointer move.
     await dragHandleBy(page, listHandle, 60);
     const listAfter = Number(await listHandle.getAttribute('aria-valuenow'));
     expect(listAfter).toBeGreaterThan(listBefore + 40);
     expect(listAfter).toBeLessThan(listBefore + 80);
-    expect((await rail.boundingBox())?.width).toBe(railBefore);
-
-    // The rail has its own handle, with the chat sidebar's bounds.
-    await dragHandleBy(page, railHandle, 50);
-    expect((await rail.boundingBox())?.width ?? 0).toBeGreaterThan(railBefore + 30);
+    expect((await pages.boundingBox())?.width).toBe(pagesBefore);
   });
 
   test('skills lifecycle is a state-filter group with no run/activate row control', async ({
     page,
   }) => {
-    await openGovernance(page);
-    await railItem(page, 'Skills').click();
+    await openGovernance(page, 'Skills');
 
     // Amendment #97 merged the four lifecycle tabs into ONE list filtered by state: the
     // stages are a role=group of filter chips ('Pending' went away with the approval
@@ -289,9 +274,7 @@ test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
     await expect(filters.getByRole('button', { name: /^Active/ })).toBeVisible();
     await expect(filters.getByRole('button', { name: /^Archived/ })).toBeVisible();
 
-    // The audit ledger is a toggle in the same toolbar — scoped to it, because the rail's
-    // Audit section now shares the word (`pressed` does NOT separate them: Playwright reads a
-    // button with no aria-pressed as unpressed).
+    // The audit ledger is a toggle in the same toolbar.
     const toolbar = filters.locator('..');
     await expect(toolbar.getByRole('button', { name: 'Audit' })).toBeVisible();
 
@@ -322,3 +305,79 @@ test.describe('Phase 28 — Governance mobile bottom sheet', () => {
     await expect(page.getByText('GITHUB_TOKEN')).toBeHidden();
   });
 });
+
+test.describe('Strumenti on a phone', () => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile-chrome', 'the phone’s layout');
+    await installPageRoutes(page);
+  });
+
+  test('reaches each of the five pages in two taps from More', async ({ page }) => {
+    await gotoAuthenticated(page, '/');
+    for (const name of PAGES) {
+      await drawerButton(page).first().tap();
+      await page.getByRole('dialog', { name: 'Aura' }).getByRole('button', { name: 'More' }).tap();
+      const more = page.getByRole('dialog', { name: 'More' });
+      await more.getByRole('button', { name: 'Tools', exact: true }).tap();
+      await toolsRow(page, name).tap();
+      await expect(region(page, name)).toBeVisible();
+      await expect(toolsList(page)).toHaveCount(0);
+      // Back to the list, where the next page's drawer starts from.
+      await arrow(page).tap();
+      await expect(toolsList(page)).toBeVisible();
+    }
+  });
+
+  test('the arrow and Back return to the row, then Back leaves Strumenti', async ({ page }) => {
+    await gotoAuthenticated(page, '/');
+    const shell = page.locator('.aura-shell');
+    await expect(shell).toHaveAttribute('data-surface', 'chat', { timeout: 15_000 });
+    await openPage(page, 'Tools');
+    await toolsRow(page, 'Skills').tap();
+    await expect(page.getByRole('heading', { level: 1, name: 'Skills' })).toHaveCount(1);
+    await expect(region(page, 'Skills')).toBeFocused();
+
+    // The arrow goes back in the history: it adds nothing, and the next Back leaves Strumenti.
+    const before = await page.evaluate(() => window.history.length);
+    await arrow(page).tap();
+    await expect(toolsRow(page, 'Skills')).toBeFocused();
+    await expect(arrow(page)).toHaveCount(0);
+    expect(await page.evaluate(() => window.history.length)).toBe(before);
+    await toolsRow(page, 'Skills').tap();
+    await page.goBack();
+    await expect(toolsRow(page, 'Skills')).toBeFocused();
+    await page.goBack();
+    await expect(shell).toHaveAttribute('data-surface', 'chat');
+  });
+});
+
+// The phone's two widths and a desktop's, in one browser.
+for (const width of [320, 360, 1280]) {
+  test(`every page of Strumenti is whole, in both themes, at ${String(width)} px`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chrome', 'it sets its own width');
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height: width < 768 ? 726 : 800 });
+    await installPageRoutes(page);
+    await gotoAuthenticated(page, '/');
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((chosen) => {
+        localStorage.setItem('aura.theme', chosen);
+      }, theme);
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await openPage(page, 'Tools');
+      for (const name of PAGES) {
+        const where = `${name}, ${theme}`;
+        await toolsRow(page, name).click();
+        await expect(region(page, name), where).toBeVisible();
+        await expect(page.locator('.shell-main .skeleton-block')).toHaveCount(0);
+        await expect(page.getByRole('heading', { level: 1, name })).toHaveCount(1);
+        await expectNoSidewaysScroll(page, where);
+        await expectAxeClean(page, where);
+        if (width < 768) await arrow(page).click();
+      }
+    }
+  });
+}

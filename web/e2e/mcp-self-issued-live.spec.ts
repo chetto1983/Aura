@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
-import { openPage } from './support/openPage';
+import { openTools } from './support/tools';
 
 // ci.yml's web-e2e job starts both sidecars (aura-memory-web-ci, aura-whatsapp-web-ci) before
 // the default pass runs this spec against the live cockpit.
 const servers = ['memory', 'whatsapp'] as const;
 
 async function openGovernance(page: Page) {
-  await openPage(page, 'Governance');
+  await openTools(page);
   await expect(page.getByRole('list', { name: 'MCP servers' })).toBeVisible();
 }
 

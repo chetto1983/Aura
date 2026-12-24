@@ -16,6 +16,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { rowId, type Area, type AreaPage } from '../shell/area/areaPages';
 
 // The one registry of the settings' pages: what is in the list, in its order, who sees it, and
 // which pages are opened from another page instead. A page's title is its row's label.
@@ -39,18 +40,10 @@ export type SettingsPageId =
 
 export type SettingsGroupId = 'personal' | 'admin';
 
-export interface SettingsPageDef {
-  readonly id: SettingsPageId;
-  readonly icon: LucideIcon;
-  readonly labelKey: string;
+export interface SettingsPageDef extends AreaPage<SettingsPageId> {
   /** Its group in the list; a page without one is opened from its parent. */
   readonly group?: SettingsGroupId;
-  readonly parent?: SettingsPageId;
-  /** Hidden from a member; the server refuses its routes either way. */
-  readonly adminOnly: boolean;
 }
-
-export const SETTINGS_GROUPS: readonly SettingsGroupId[] = ['personal', 'admin'];
 
 const listed =
   (group: SettingsGroupId) =>
@@ -90,6 +83,12 @@ export const SETTINGS_PAGES: readonly SettingsPageDef[] = [
   under('notifications', 'reminders', CalendarClock),
 ];
 
+export const SETTINGS_AREA: Area<SettingsPageId> = {
+  surface: 'settings',
+  pages: SETTINGS_PAGES,
+  first: 'notifications',
+};
+
 /** The pages of one person. Security drives Authula's own routes, so it is there only where Aura
  * signs in through Authula. */
 export function visiblePages(isAdmin: boolean, authula: boolean): readonly SettingsPageDef[] {
@@ -103,9 +102,4 @@ export function settingsPage(id: string | undefined): SettingsPageDef | undefine
 }
 
 /** The id of the row that opens a page, where the focus returns. */
-export const settingsRowId = (id: SettingsPageId) => `settings-row-${id}`;
-
-/** Undefined for a page of the list. */
-export function parentOf(id: SettingsPageId): SettingsPageId | undefined {
-  return settingsPage(id)?.parent;
-}
+export const settingsRowId = (id: SettingsPageId) => rowId('settings', id);
