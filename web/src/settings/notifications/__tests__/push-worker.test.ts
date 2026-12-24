@@ -198,6 +198,7 @@ describe('the push part of the worker', () => {
     '/MailClient/',
     '/apps/writer/',
     '/documentsx',
+    '/mailbox',
     '/cx',
     '/nowhere',
   ])('does not take a tab on %s for the cockpit', async (path) => {

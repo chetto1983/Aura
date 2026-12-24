@@ -134,7 +134,7 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
       screen.getByRole('button', { name: 'Mail and calendar' }).getAttribute('aria-current'),
     ).toBe('page');
     expect(screen.getByRole('link', { name: 'Manage accounts in Mail' }).getAttribute('href')).toBe(
-      '/MailClient/settings/accounts',
+      '/mail/settings/accounts',
     );
     await waitFor(() => {
       expect(router.state.location.search).toBe('');

@@ -6,9 +6,10 @@ import { usePushNotices } from './usePushNotices';
 vi.mock('../settings/notifications/pushDevice', () => ({ keepPushSaved: vi.fn() }));
 
 const follow = vi.fn();
+const openMail = vi.fn();
 
 function Cockpit() {
-  usePushNotices(follow);
+  usePushNotices(follow, openMail);
   return <output>cockpit</output>;
 }
 
@@ -39,6 +40,10 @@ describe('usePushNotices', () => {
     for (const other of [null, 'x', { type: 'x', path: '/c/1' }, { type: 'aura:open', path: 7 }]) {
       tell(container, other);
     }
+    expect(follow).not.toHaveBeenCalled();
+    expect(openMail).not.toHaveBeenCalled();
+    tell(container, { type: 'gofer:notification', url: 'https://aura.test/MailClient/folder/1' });
+    expect(openMail).toHaveBeenCalledOnce();
     expect(follow).not.toHaveBeenCalled();
     tell(container, { type: 'aura:open', path: '/c/42' });
     expect(follow).toHaveBeenCalledExactlyOnceWith('/c/42');

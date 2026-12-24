@@ -9,10 +9,15 @@ image="${AURA_CADDY_TEST_IMAGE:-aura-caddy:local}"
 docker image inspect "$image" >/dev/null
 for variant in Caddyfile Caddyfile.domain; do
   # DNS certificate issuance is external to this test; keep every shipped routing directive.
-  sed -e 's/aura:9080/127.0.0.1:18080/g' -e 's/import desec_tls/tls internal/g' \
+  sed -e 's/aura:9080/127.0.0.1:18080/g' -e 's/aura-gofer:8090/127.0.0.1:18081/g' -e 's/import desec_tls/tls internal/g' \
     "$repo_root/caddy/$variant" >"$fixture/Caddyfile"
   cat >>"$fixture/Caddyfile" <<'CADDY'
+http://:18081 {
+  respond "gofer {http.request.uri}"
+}
 http://:18080 {
+  @cockpitMail path /mail /mail/*
+  respond @cockpitMail "cockpit {http.request.uri}"
   respond "{http.request.header.X-Forwarded-Proto}://{http.request.host}|{http.request.header.X-Aura-Remote-Ingress}"
 }
 CADDY
@@ -30,6 +35,24 @@ CADDY
   [[ "$spoofed" == 'https://remote.example.test|tunnel' ]]
   direct="$(docker exec "$name" wget --no-check-certificate -qO- --header 'X-Forwarded-Proto: http' --header 'X-Aura-Remote-Ingress: tunnel' https://localhost/api/assets/presign)"
   [[ "$direct" == 'https://localhost|' ]] || { echo "FAIL: $variant direct origin or marker boundary: $direct" >&2; exit 1; }
+  # A mail page opened on its own goes into the cockpit; everything else is still Gofer's.
+  while read -r dest path want; do
+    got="$(docker exec "$name" wget --no-check-certificate -qO- --header "Sec-Fetch-Dest: $dest" "https://localhost$path")"
+    [[ "$got" == "${want/_/ }" ]] || { echo "FAIL: $variant $dest $path answered '$got', want '${want/_/ }'" >&2; exit 1; }
+  done <<'PAGES'
+document /MailClient/folder/f-1 cockpit_/mail/folder/f-1
+document /MailClient/calendar?view=week&date=2026-12-24 cockpit_/mail/calendar?view=week&date=2026-12-24
+document /MailClient/contacts?resolve=1 cockpit_/mail/contacts?resolve=1
+document /MailClient/ cockpit_/mail/
+document /MailClient cockpit_/mail/
+document /MailClient/folders gofer_/MailClient/folders
+document /MailClient/settings/accounts gofer_/MailClient/settings/accounts
+document /MailClient/auth/google/mailbox/callback?code=x gofer_/MailClient/auth/google/mailbox/callback?code=x
+iframe /MailClient/folder/f-1 gofer_/MailClient/folder/f-1
+empty /MailClient/folder/f-1 gofer_/MailClient/folder/f-1
+PAGES
+  unsaid="$(docker exec "$name" wget --no-check-certificate -qO- https://localhost/MailClient/folder/f-1)"
+  [[ "$unsaid" == 'gofer /MailClient/folder/f-1' ]] || { echo "FAIL: $variant without Sec-Fetch-Dest answered '$unsaid'" >&2; exit 1; }
   docker rm -f "$name" >/dev/null
-  echo "ok: $variant tunnel and direct HTTPS preserve secure origin; spoofed downgrade and ingress marker refused"
+  echo "ok: $variant tunnel and direct HTTPS preserve secure origin; spoofed downgrade and ingress marker refused; mail pages open in the cockpit"
 done

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Menu } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useParams, useSearchParams } from 'react-router';
+import { useLocation, useParams, useSearchParams } from 'react-router';
 import { PostaWorkspace } from './mail/PostaWorkspace';
 import { DocumentsPending } from './documents/DocumentsPhoneBar';
 import { BottomDock } from './shell/BottomDock';
@@ -31,6 +31,7 @@ import { useComposerDraft } from './shell/useComposerDraft';
 import { PrepareReminderContext } from './activity/prepareReminderContext';
 import { useSidePanel } from './shell/useSidePanel';
 import { useLogoutSession } from './shell/useLogoutSession';
+import { isMailAddress, useMailPage } from './shell/useMailPage';
 import { usePushNotices } from './shell/usePushNotices';
 import { useRunSignals } from './shell/useRunSignals';
 import { useSharePanel } from './shell/useSharePanel';
@@ -60,6 +61,7 @@ const CHAT_SHELL_PANEL_IDS = ['chat-navigation', 'chat-workspace'];
 export function AppShell() {
   const { t } = useTranslation();
   const { id: routeId } = useParams<{ id: string }>();
+  const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
   // MUSR-01 (D-03): hide the admin-only surfaces (Governance) from the nav when the signed-in
   // identity lacks identity.create. The filtering is cosmetic — the routes are gated
@@ -120,7 +122,8 @@ export function AppShell() {
   });
   useSettingsLink(closeNav);
 
-  const nextRouteId = routeId ?? '';
+  // A mail address names no conversation: the open one stays, and gets its address back.
+  const nextRouteId = isMailAddress(pathname) ? lastRouteId : (routeId ?? '');
   if (nextRouteId !== lastRouteId) {
     setLastRouteId(nextRouteId);
     if (nextRouteId !== selectedId) {
@@ -158,19 +161,31 @@ export function AppShell() {
   );
   // Not persisted: a reload starts closed (useSharePanel.ts).
   const { shareModalState, openShare, closeShare } = useSharePanel();
+  const uncover = useCallback(() => {
+    closeNav();
+    // Either would stay over the new conversation, and Share would publish that one.
+    setSheet(null);
+    closeShare();
+    // A phone's panel covers what was just asked for.
+    if (phone) closeIfEmpty();
+  }, [closeIfEmpty, closeNav, closeShare, phone, setSheet]);
   const followNotice = useCallback(
     (path: string) => {
       setSurface(isDocumentsAddress(path) ? 'documents' : 'chat', path);
-      closeNav();
-      // Either would stay over the new conversation, and Share would publish that one.
-      setSheet(null);
-      closeShare();
-      // A phone's panel covers what was just asked for.
-      if (phone) closeIfEmpty();
+      uncover();
     },
-    [closeIfEmpty, closeNav, closeShare, phone, setSheet, setSurface],
+    [setSurface, uncover],
   );
-  usePushNotices(followNotice);
+  const followMailNotice = useCallback(() => {
+    setSurface('posta');
+    uncover();
+  }, [setSurface, uncover]);
+  usePushNotices(followNotice, followMailNotice);
+  const mailPage = useMailPage(
+    activeThreadId === '' ? '/' : `/c/${encodeURIComponent(activeThreadId)}`,
+    setSurface,
+    uncover,
+  );
   const showList = useCallback(() => {
     openSide({ kind: 'list' });
   }, [openSide]);
@@ -311,7 +326,7 @@ export function AppShell() {
 
   // First child of both <main> branches below, so React keeps the one mail frame (and its
   // open draft) when Chat swaps the rest of the main around it.
-  const posta = <PostaWorkspace active={surface === 'posta'} />;
+  const posta = <PostaWorkspace active={surface === 'posta'} page={mailPage} />;
 
   // From the phone breakpoint to `lg`, Documents draws its own menu row, loading or not.
   const ownRow = surface === 'documents' && !phone;

@@ -48,7 +48,7 @@ async function show(title, options) {
 
 // The routes main.tsx draws the cockpit on. A client's url is the one its page was loaded with, so a
 // cockpit entered from /login does not match, and the tap opens another at the right place.
-const COCKPIT = /^\/($|c\/|documents($|\/))/;
+const COCKPIT = /^\/($|c\/|(documents|mail)($|\/))/;
 
 /** Brings the open cockpit forward and tells it where to go (usePushNotices), or opens one. */
 async function openCockpit(path) {

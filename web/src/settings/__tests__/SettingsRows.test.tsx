@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Bell } from 'lucide-react';
+import { MemoryRouter } from 'react-router';
 import '../../i18n/i18n';
 import {
   ActionRow,
@@ -118,9 +119,11 @@ describe('the rows of the settings', () => {
   });
 
   it('leaves the cockpit by a plain link', () => {
-    render(<AnchorRow label="Open Mail" hint="Accounts live there" href="/MailClient/" />);
+    render(<AnchorRow label="Open Mail" hint="Accounts live there" to="/mail/" />, {
+      wrapper: MemoryRouter,
+    });
     const link = screen.getByRole('link', { name: 'Open Mail' });
-    expect(link).toHaveAttribute('href', '/MailClient/');
+    expect(link).toHaveAttribute('href', '/mail/');
     expect(link).toHaveAccessibleDescription('Accounts live there');
   });
 

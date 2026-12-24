@@ -1,6 +1,7 @@
 import { useId, type ReactNode, type Ref } from 'react';
-import { Check, ChevronDown, ChevronRight, ExternalLink, type LucideIcon } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { Spinner } from '@/components/Spinner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -378,27 +379,27 @@ export function PressRow({
   );
 }
 
-/** A row that leaves the cockpit for a page of the same origin. */
+/** A row that leads to another page of the cockpit, by its address. */
 export function AnchorRow({
   label,
   hint,
-  href,
+  to,
 }: {
   readonly label: string;
   readonly hint?: string;
-  readonly href: string;
+  readonly to: string;
 }) {
   const id = useId();
   return (
     <Item asChild className={PRESSABLE}>
-      <a
-        href={href}
+      <Link
+        to={to}
         aria-labelledby={`${id}-label`}
         aria-describedby={hint === undefined ? undefined : `${id}-hint`}
       >
         <RowText id={id} label={label} hint={hint} />
-        <ExternalLink aria-hidden="true" className="size-[1.125rem] shrink-0 text-text-faint" />
-      </a>
+        <ChevronRight aria-hidden="true" className="size-[1.125rem] shrink-0 text-text-faint" />
+      </Link>
     </Item>
   );
 }

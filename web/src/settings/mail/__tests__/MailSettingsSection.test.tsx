@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
 import i18n from '../../../i18n/i18n';
 import { MailSettingsSection } from '../MailSettingsSection';
 
@@ -16,7 +17,9 @@ function renderSection(isAdmin: boolean) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <MailSettingsSection isAdmin={isAdmin} onOpenAlerts={openAlerts} />
+      <MemoryRouter>
+        <MailSettingsSection isAdmin={isAdmin} onOpenAlerts={openAlerts} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -47,7 +50,7 @@ describe('MailSettingsSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Quali mail contano' }));
     expect(openAlerts).toHaveBeenCalledOnce();
     const link = screen.getByRole('link', { name: 'Gestisci gli account in Posta' });
-    expect(link.getAttribute('href')).toBe('/MailClient/settings/accounts');
+    expect(link.getAttribute('href')).toBe('/mail/settings/accounts');
     expect(link).toHaveAccessibleDescription('Gli account si aggiungono e si rimuovono in Posta.');
   });
 

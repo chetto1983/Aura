@@ -58,6 +58,7 @@ const router = createBrowserRouter([
       { path: '/', element: cockpit },
       { path: '/c/:id', element: cockpit },
       { path: '/documents/*', element: cockpit },
+      { path: '/mail/*', element: cockpit },
       { path: '/s/:token', element: <SharePage tier="public" /> },
       { path: '/shared/:id', element: <SharePage tier="internal" /> },
       { path: '/browser/:session', element: <BrowserLivePage /> },
