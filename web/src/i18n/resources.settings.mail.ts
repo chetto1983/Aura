@@ -2,7 +2,6 @@
 // for an admin the OAuth client each provider signs members in with.
 
 export const mailEn = {
-  heading: 'Mail and calendar',
   accountsNote: 'Accounts are added and removed in Mail.',
   openPosta: 'Manage accounts in Mail',
   providerApps: {
@@ -37,6 +36,8 @@ export const mailEn = {
     pitch:
       'Aura reads your new mail and tells you when one matters. It never alerts you twice about the same mail.',
     off: 'The important mail alerts are off.',
+    stateOn: 'On',
+    stateOff: 'Off',
     consent:
       'Turning this on lets Aura have a model read the sender, the subject and the first 600 characters of each new mail.',
     sentenceLabel: 'Alert me for…',
@@ -58,7 +59,6 @@ export const mailEn = {
 } as const;
 
 export const mailIt = {
-  heading: 'Posta e calendario',
   accountsNote: 'Gli account si aggiungono e si rimuovono in Posta.',
   openPosta: 'Gestisci gli account in Posta',
   providerApps: {
@@ -93,6 +93,8 @@ export const mailIt = {
     pitch:
       'Aura legge la posta nuova e ti avvisa quando ne arriva una che conta. Non ti avvisa due volte per la stessa mail.',
     off: 'Gli avvisi delle mail importanti sono spenti.',
+    stateOn: 'Attivi',
+    stateOff: 'Spenti',
     consent:
       'Accendendo l’interruttore autorizzi Aura a far leggere a un modello il mittente, l’oggetto e i primi 600 caratteri di ogni mail nuova.',
     sentenceLabel: 'Avvisami per…',

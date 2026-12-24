@@ -32,13 +32,7 @@ interface SettingsWorkspaceProps {
 
 /** Pages that still mount a panel headed with the page's own name: their title is for a screen
  * reader and the focus, until the panel is redrawn without its heading. */
-const HEADED_BY_THEIR_PANEL: ReadonlySet<SettingsPageId> = new Set([
-  'mail',
-  'sharing',
-  'security',
-  'channels',
-  'remote-access',
-]);
+const HEADED_BY_THEIR_PANEL: ReadonlySet<SettingsPageId> = new Set(['channels', 'remote-access']);
 
 // SettingsWorkspace is every identity's settings (docs/superpowers/specs/2026-12-23-settings-
 // redesign-design.md): a list, and one page per topic. A phone shows one or the other, a desktop

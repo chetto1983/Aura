@@ -63,7 +63,7 @@ export function PolicyToolPicker({ id, tools, value, onChange }: PolicyToolPicke
         className={selectTriggerClass}
       >
         {value === '' ? (
-          <span className="truncate text-text-faint">
+          <span className="truncate text-text-muted">
             {t('settings.toolPolicies.toolPlaceholder')}
           </span>
         ) : (

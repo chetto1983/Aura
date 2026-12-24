@@ -116,10 +116,11 @@ export function setDensity(density: Density): void {
 
 export function setThemeChoice(choice: ThemeChoice): void {
   try {
-    // The follow key first: a tab that hears of one write reads both.
+    // Leaving the device, the theme goes first: a storage that refuses it keeps the old choice
+    // whole. Both are written before another tab reads either.
     if (choice === 'system') localStorage.setItem(THEME_FOLLOW_KEY, 'device');
-    else localStorage.removeItem(THEME_FOLLOW_KEY);
     localStorage.setItem(THEME_STORAGE_KEY, themeOf(choice));
+    if (choice !== 'system') localStorage.removeItem(THEME_FOLLOW_KEY);
     unkept = undefined;
   } catch {
     unkept = choice;

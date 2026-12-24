@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../../i18n/i18n';
 import { MailSettingsSection } from '../MailSettingsSection';
@@ -9,6 +9,7 @@ import { MailSettingsSection } from '../MailSettingsSection';
 // only, the provider OAuth apps every Google or Microsoft sign-in in Posta rides on.
 
 let requested: string[] = [];
+let alerts: unknown = { enabled: true, sentence: '', memory: false, documents: false };
 const openAlerts = vi.fn();
 
 function renderSection(isAdmin: boolean) {
@@ -26,29 +27,58 @@ describe('MailSettingsSection', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
-        requested.push(input instanceof Request ? input.url : String(input));
-        return Promise.resolve(new Response(JSON.stringify({ providers: [] }), { status: 200 }));
+        const url = input instanceof Request ? input.url : String(input);
+        requested.push(url);
+        const body = url === '/api/mail-alert' ? alerts : { providers: [] };
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
       }),
     );
     await i18n.changeLanguage('it');
   });
   afterEach(async () => {
+    alerts = { enabled: true, sentence: '', memory: false, documents: false };
     vi.unstubAllGlobals();
     await i18n.changeLanguage('en');
   });
 
-  it('heads the pane, leads to the alerts and links to the accounts in Posta', () => {
+  it('has no heading of its own, leads to the alerts and links to the accounts in Posta', () => {
     renderSection(false);
-    expect(screen.getByRole('heading', { name: 'Posta e calendario' })).toBeTruthy();
+    expect(screen.queryByRole('heading')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Quali mail contano' }));
     expect(openAlerts).toHaveBeenCalledOnce();
     const link = screen.getByRole('link', { name: 'Gestisci gli account in Posta' });
     expect(link.getAttribute('href')).toBe('/MailClient/settings/accounts');
+    expect(link).toHaveAccessibleDescription('Gli account si aggiungono e si rimuovono in Posta.');
   });
 
-  it('shows the provider apps to an admin', async () => {
+  it.each([
+    [true, 'Attivi'],
+    [false, 'Spenti'],
+  ])('says on the row whether the alerts are on: %s', async (enabled, state) => {
+    alerts = { enabled, sentence: '', memory: false, documents: false };
+    renderSection(false);
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Quali mail contano' }),
+      ).toHaveAccessibleDescription(state);
+    });
+  });
+
+  it('keeps the row and says no state where there are no alerts to read', async () => {
+    alerts = null;
+    renderSection(false);
+    await waitFor(() => {
+      expect(requested).toContain('/api/mail-alert');
+    });
+    expect(screen.getByRole('button', { name: 'Quali mail contano' })).not.toHaveAttribute(
+      'aria-describedby',
+    );
+  });
+
+  it('shows the provider apps to an admin, inside the technical details', async () => {
     renderSection(true);
-    expect(await screen.findByText(/App OAuth dei provider/)).toBeTruthy();
+    const apps = await screen.findByText(/App OAuth dei provider/);
+    expect(apps.closest('details')?.querySelector('summary')?.textContent).toBe('Dettagli tecnici');
     expect(requested).toContain('/api/mail/provider-apps');
   });
 

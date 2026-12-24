@@ -5,11 +5,14 @@ import { Bell } from 'lucide-react';
 import '../../i18n/i18n';
 import {
   ActionRow,
+  AnchorRow,
   ChoiceRows,
   LinkRow,
+  PressRow,
   SettingsCard,
   SwitchRow,
-  TechnicalDetails,
+  TechnicalDetailsCard,
+  TextRow,
   ValueRow,
 } from '../SettingsRows';
 
@@ -79,22 +82,81 @@ describe('the rows of the settings', () => {
     expect(screen.getByRole('radio', { name: 'Ask me' })).not.toBeChecked();
   });
 
-  it('names a card, and holds values, actions and the closed details', () => {
+  it('names a card, and holds values and actions', () => {
     render(
       <SettingsCard title="What tells you">
         <ValueRow label="Aura waits" value="Always" />
         <ActionRow label="Accounts" hint="In Mail">
           <button>Open</button>
         </ActionRow>
-        <TechnicalDetails>AURA_X</TechnicalDetails>
       </SettingsCard>,
     );
     const card = screen.getByRole('region', { name: 'What tells you' });
     expect(card).toHaveTextContent('Aura waitsAlways');
     expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument();
-    const details = screen.getByText('Technical details').closest('details');
-    expect(details).not.toHaveAttribute('open');
+  });
+
+  it('says under a card what holds for all of it', () => {
+    render(
+      <SettingsCard title="Your rules" hint="A rule wins">
+        <TextRow>No rules.</TextRow>
+      </SettingsCard>,
+    );
+    const card = screen.getByRole('region', { name: 'Your rules' });
+    expect(card).toHaveTextContent('No rules.A rule wins');
+  });
+
+  it('presses a whole row, and not while it is busy', () => {
+    const press = vi.fn();
+    const { rerender } = render(<PressRow label="Revoke all" tone="danger" onPress={press} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke all' }));
+    expect(press).toHaveBeenCalledOnce();
+    rerender(<PressRow label="Revoke all" busy onPress={press} />);
+    expect(screen.getByRole('button', { name: 'Revoke all' })).toBeDisabled();
+    expect(screen.getByRole('button')).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('leaves the cockpit by a plain link', () => {
+    render(<AnchorRow label="Open Mail" hint="Accounts live there" href="/MailClient/" />);
+    const link = screen.getByRole('link', { name: 'Open Mail' });
+    expect(link).toHaveAttribute('href', '/MailClient/');
+    expect(link).toHaveAccessibleDescription('Accounts live there');
+  });
+
+  // Our words break between words only; a name the server holds may break anywhere.
+  it('breaks a name anywhere, and our own words and values never inside one', () => {
+    render(
+      <>
+        <ActionRow label="server__a_very_long_tool_name" data>
+          <button>Clear</button>
+        </ActionRow>
+        <ValueRow label="Notifications" value="Not available here" />
+      </>,
+    );
+    expect(screen.getByText('server__a_very_long_tool_name')).toHaveClass('wrap-anywhere');
+    const value = screen.getByText('Not available here');
+    expect(value).toHaveClass('min-w-min');
+    expect(value).not.toHaveClass('break-words');
+    expect(screen.getByText('Notifications')).not.toHaveClass('wrap-anywhere');
+  });
+});
+
+describe('the card of technical details', () => {
+  const details = () => screen.getByText('Technical details').closest('details');
+
+  it('is a card of its own, closed until it is asked for', () => {
+    render(<TechnicalDetailsCard>AURA_X</TechnicalDetailsCard>);
+    expect(details()?.parentElement).toHaveClass('rounded-lg');
+    expect(details()).not.toHaveAttribute('open');
     fireEvent.click(screen.getByText('Technical details'));
-    expect(details).toHaveAttribute('open');
+    expect(details()).toHaveAttribute('open');
+  });
+
+  it('starts open where its page has a reason, and stays as the person leaves it', () => {
+    const { rerender } = render(<TechnicalDetailsCard initiallyOpen>AURA_X</TechnicalDetailsCard>);
+    expect(details()).toHaveAttribute('open');
+    fireEvent.click(screen.getByText('Technical details'));
+    rerender(<TechnicalDetailsCard initiallyOpen={false}>AURA_X</TechnicalDetailsCard>);
+    expect(details()).not.toHaveAttribute('open');
   });
 });

@@ -1,9 +1,7 @@
-import { useId } from 'react';
-import { Inbox, Mail } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { LinkRow, SettingsCard } from '../SettingsRows';
+import { AnchorRow, LinkRow, SettingsCard } from '../SettingsRows';
 import { ProviderAppsPanel } from './providerApps/ProviderAppsPanel';
-import { Button } from '@/components/ui/button';
+import { useMailAlert } from './useMailAlert';
 
 // MailSettingsSection is the identity's «Posta e calendario» page in Settings. Accounts are added
 // and removed in Posta, which serves its own pages outside the SPA router, so the page links there
@@ -19,30 +17,29 @@ interface MailSettingsSectionProps {
 
 export function MailSettingsSection({ isAdmin, onOpenAlerts }: MailSettingsSectionProps) {
   const { t } = useTranslation();
-  const headingId = useId();
+  const enabled = useMailAlert().status.data?.enabled;
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <h2 id={headingId} className="flex items-center gap-2 text-[20px] font-semibold text-text">
-        <Mail aria-hidden="true" className="size-5 text-accent-text" />
-        {t('settings.mail.heading')}
-      </h2>
-
-      <div className="flex flex-col gap-2">
-        <p className="text-[15.5px] text-text-muted">{t('settings.mail.accountsNote')}</p>
-        <Button asChild variant="outline" className="self-start whitespace-normal">
-          <a href={POSTA_ACCOUNTS_HREF}>
-            <Inbox data-icon aria-hidden="true" />
-            {t('settings.mail.openPosta')}
-          </a>
-        </Button>
-      </div>
-
+    <>
       <SettingsCard>
-        <LinkRow label={t('settings.pages.mail-alerts')} onOpen={onOpenAlerts} />
+        <AnchorRow
+          label={t('settings.mail.openPosta')}
+          hint={t('settings.mail.accountsNote')}
+          href={POSTA_ACCOUNTS_HREF}
+        />
       </SettingsCard>
-
+      <SettingsCard>
+        <LinkRow
+          label={t('settings.pages.mail-alerts')}
+          value={
+            enabled === undefined
+              ? undefined
+              : t(enabled ? 'settings.mail.alert.stateOn' : 'settings.mail.alert.stateOff')
+          }
+          onOpen={onOpenAlerts}
+        />
+      </SettingsCard>
       {isAdmin ? <ProviderAppsPanel /> : null}
-    </section>
+    </>
   );
 }

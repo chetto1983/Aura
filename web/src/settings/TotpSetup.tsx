@@ -77,10 +77,10 @@ export function TotpSetup({ enrollment, onVerified, onCancel }: TotpSetupProps) 
           />
         </div>
         <div className="flex min-w-0 flex-col gap-2">
-          <p className="text-[15.5px] text-text">{t('settings.security.totp.scan')}</p>
-          <p className="text-[13px] text-text-muted">{t('settings.security.totp.keyLabel')}</p>
+          <p className="text-[1.0325rem] text-text">{t('settings.security.totp.scan')}</p>
+          <p className="text-[0.9rem] text-text-muted">{t('settings.security.totp.keyLabel')}</p>
           <div className="flex flex-wrap items-center gap-2">
-            <code className="rounded-md border border-border bg-surface-2 px-3 py-2 font-mono text-[13px] break-all text-text">
+            <code className="rounded-md border border-border bg-surface-2 px-3 py-2 font-mono text-[0.9rem] break-all text-text">
               {groupedKey(secret)}
             </code>
             <CopyTextButton text={secret} label={t('settings.security.totp.copyKey')} />
@@ -124,7 +124,7 @@ export function TotpSetup({ enrollment, onVerified, onCancel }: TotpSetupProps) 
           </Button>
         </div>
         {error === null ? null : (
-          <p id={errorId} role="alert" className="text-[13px] text-danger">
+          <p id={errorId} role="alert" className="text-[0.9rem] text-danger">
             {error === 'wrongCode'
               ? t('settings.security.totp.wrongCode')
               : t('settings.security.totp.actionFailed')}

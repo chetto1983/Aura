@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from 'react';
+import { createElement, type ComponentType, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAdminIdentities } from '../admin/useAdmin';
@@ -41,7 +41,8 @@ function AppearanceState(): ReactNode {
 }
 
 function ProfileState(): ReactNode {
-  return useProfile().data?.name;
+  const name = useProfile().data?.name;
+  return name === undefined ? null : createElement('span', { className: 'wrap-anywhere' }, name);
 }
 
 async function fetchService(): Promise<ProviderChoice> {

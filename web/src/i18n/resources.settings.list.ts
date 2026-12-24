@@ -53,6 +53,10 @@ export const listEn = {
     more: 'More about you',
     moreHint: 'Expertise, stack, projects, goals, interests, people',
   },
+  permissions: {
+    standing: 'Always approved',
+    rules: 'Your rules',
+  },
   unsaved: {
     title: 'You have unsaved changes',
     body: 'If you leave now you lose them.',
@@ -115,6 +119,10 @@ export const listIt = {
     how: 'Come ti risponde',
     more: 'Altro su di te',
     moreHint: 'Competenze, stack, progetti, obiettivi, interessi, persone',
+  },
+  permissions: {
+    standing: 'Approvate per sempre',
+    rules: 'Le tue regole',
   },
   unsaved: {
     title: 'Hai modifiche non salvate',

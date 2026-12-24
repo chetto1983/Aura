@@ -52,6 +52,21 @@ describe('SharedLinksSection', () => {
     });
   });
 
+  it('has no heading of its own, and closes all from a row of its own', async () => {
+    mockList.mockResolvedValue([link({ id: 'a' })]);
+    renderSection();
+    const all = await screen.findByRole('button', { name: 'Revoke all' });
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(all.dataset.slot).toBe('item');
+  });
+
+  it('says it is reading before the list is there', () => {
+    mockList.mockReturnValue(new Promise(() => undefined));
+    renderSection();
+    expect(screen.getByTestId('spinner')).toBeTruthy();
+    expect(screen.queryByText(/no shared conversations/i)).toBeNull();
+  });
+
   it('shows the empty state when the owner has no shared links', async () => {
     mockList.mockResolvedValue([]);
     renderSection();

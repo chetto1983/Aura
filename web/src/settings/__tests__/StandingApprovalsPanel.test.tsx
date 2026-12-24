@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../i18n/i18n';
 import { StandingApprovalsPanel } from '../StandingApprovalsPanel';
@@ -54,6 +54,43 @@ afterEach(async () => {
 });
 
 describe('StandingApprovalsPanel', () => {
+  it('is two cards, each with its empty sentence and what holds for it', async () => {
+    stubFetch(answer(ME));
+    renderPanel();
+    const standing = screen.getByRole('region', { name: 'Always approved' });
+    const rules = screen.getByRole('region', { name: 'Your rules' });
+    await within(standing).findByText(/No standing approvals/);
+    await within(rules).findByText(/No tool policies/);
+    expect(standing).toHaveTextContent('until you revoke it here');
+    expect(rules).toHaveTextContent('A policy outranks the standing approvals above');
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual([
+      'Always approved',
+      'Your rules',
+    ]);
+  });
+
+  it('breaks a long tool name anywhere and revokes it', async () => {
+    const subject = 'server__a_tool_with_a_very_long_name_that_has_no_spaces';
+    const sent: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        sent.push(`${init?.method ?? 'GET'} ${urlOf(input)}`);
+        const list =
+          urlOf(input) === '/api/approvals/grants'
+            ? [{ tool: subject, action: '', subject, granted_at: '2026-10-09T18:00:00Z' }]
+            : [];
+        return Promise.resolve(new Response(JSON.stringify(list), { status: 200 }));
+      }),
+    );
+    renderPanel();
+    expect((await screen.findByText(subject)).className).toContain('wrap-anywhere');
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
+    await waitFor(() => {
+      expect(sent).toContain('POST /api/approvals/grants/revoke');
+    });
+  });
+
   it('says the policies and approvals are saved but not applied when the profile skips them', async () => {
     stubFetch(answer({ ...ME, policies_enforced: false }));
     renderPanel();

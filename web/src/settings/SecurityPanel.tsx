@@ -1,51 +1,38 @@
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ShieldCheck } from 'lucide-react';
 import { useCapabilities } from '../admin/useAdmin';
 import { PasswordChangeForm } from '../auth/PasswordChangeForm';
 import { goToSignIn } from '../auth/passwordChangeApi';
 import { BackupCodes } from './BackupCodes';
+import { PressRow, SettingsCard, TextRow } from './SettingsRows';
 import { TotpSetup } from './TotpSetup';
 import { disableTotp, enableTotp, regenerateBackupCodes, type TotpEnrollment } from './securityApi';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
-/** The «Sicurezza» Settings pane: every identity's own sign-in security. */
+/** The «Sicurezza» Settings page: every identity's own sign-in security. */
 export function SecurityPanel() {
-  const { t } = useTranslation();
-  const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <h2 id={headingId} className="flex items-center gap-2 text-[20px] font-semibold text-text">
-        <ShieldCheck aria-hidden="true" className="size-5 text-accent-text" />
-        {t('settings.security.heading')}
-      </h2>
+    <>
       <TwoStepSignIn />
       <PasswordChange />
-    </section>
+    </>
   );
 }
 
 // A change ends every session of the account, this one included, so its end is the sign-in page.
 function PasswordChange() {
   const { t } = useTranslation();
-  const headingId = useId();
   return (
-    <section
-      aria-labelledby={headingId}
-      className="flex flex-col gap-4 rounded-md border border-border bg-surface px-4 py-4"
-    >
-      <div className="flex flex-col gap-1">
-        <h3 id={headingId} className="text-[15.5px] font-semibold text-text">
-          {t('settings.security.password.title')}
-        </h3>
-        <p className="text-[13px] text-text-muted">{t('settings.security.password.description')}</p>
+    <SettingsCard title={t('settings.security.password.title')}>
+      <div className="flex flex-col gap-3 px-4 py-3">
+        <p className="text-[0.9rem] text-text-faint">
+          {t('settings.security.password.description')}
+        </p>
+        <PasswordChangeForm onDone={goToSignIn} />
       </div>
-      <PasswordChangeForm onDone={goToSignIn} />
-    </section>
+    </SettingsCard>
   );
 }
 
@@ -125,72 +112,74 @@ function TwoStepSignIn() {
   }
 
   const status = turned ?? totpEnabled;
+  const state = status
+    ? t('settings.security.totp.statusOn')
+    : t('settings.security.totp.statusOff');
 
   return (
-    <div className="flex flex-col gap-4 rounded-md border border-border bg-surface px-4 py-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h3 className="text-[15.5px] font-semibold text-text">
-            {t('settings.security.totp.title')}
-          </h3>
-          <p className="text-[13px] text-text-muted">{t('settings.security.totp.description')}</p>
-        </div>
-        {status === undefined ? null : (
-          <Badge variant={status ? 'success' : 'secondary'}>
-            {status ? t('settings.security.totp.statusOn') : t('settings.security.totp.statusOff')}
-          </Badge>
-        )}
-      </div>
+    <SettingsCard title={t('settings.security.totp.title')}>
+      <TextRow value={status === undefined ? undefined : state}>
+        {t('settings.security.totp.description')}
+      </TextRow>
 
       {status === undefined ? (
-        <p role="note" className="text-[13px] text-warning">
+        <p role="note" className="px-4 py-3 text-[0.9rem] text-warning">
           {t('settings.security.totp.statusUnknown')}
         </p>
       ) : null}
       {turned === null ? null : (
-        <p role="status" className="text-[13px] text-success">
+        <p role="status" className="px-4 py-3 text-[0.9rem] text-success">
           {turned
             ? t('settings.security.totp.enabledNotice')
             : t('settings.security.totp.disabledNotice')}
         </p>
       )}
       {status === false && enrollment === null ? (
-        <Button className="w-fit" disabled={busy !== null} onClick={() => void start()}>
-          {busy === 'enable'
-            ? t('settings.security.totp.enabling')
-            : t('settings.security.totp.enable')}
-        </Button>
+        <PressRow
+          label={
+            busy === 'enable'
+              ? t('settings.security.totp.enabling')
+              : t('settings.security.totp.enable')
+          }
+          disabled={busy !== null}
+          onPress={() => void start()}
+        />
       ) : null}
       {enrollment === null ? null : (
-        <TotpSetup
-          enrollment={enrollment}
-          onVerified={verified}
-          onCancel={() => {
-            setEnrollment(null);
-          }}
-        />
+        <div className="px-4 py-4">
+          <TotpSetup
+            enrollment={enrollment}
+            onVerified={verified}
+            onCancel={() => {
+              setEnrollment(null);
+            }}
+          />
+        </div>
       )}
       {status === true ? (
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={busy !== null} onClick={() => void regenerate()}>
-            {busy === 'regenerate'
+        <PressRow
+          label={
+            busy === 'regenerate'
               ? t('settings.security.totp.regenerating')
-              : t('settings.security.totp.regenerate')}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={busy !== null}
-            onClick={() => {
-              setConfirmingOff(true);
-            }}
-          >
-            {t('settings.security.totp.disable')}
-          </Button>
-        </div>
+              : t('settings.security.totp.regenerate')
+          }
+          disabled={busy !== null}
+          onPress={() => void regenerate()}
+        />
+      ) : null}
+      {status === true ? (
+        <PressRow
+          label={t('settings.security.totp.disable')}
+          tone="danger"
+          disabled={busy !== null}
+          onPress={() => {
+            setConfirmingOff(true);
+          }}
+        />
       ) : null}
       {newCodes === null ? null : (
-        <div className="flex flex-col gap-3">
-          <p role="status" className="text-[13px] text-success">
+        <div className="flex flex-col gap-3 px-4 py-4">
+          <p role="status" className="text-[0.9rem] text-success">
             {t('settings.security.totp.regeneratedNotice')}
           </p>
           <BackupCodes codes={newCodes} />
@@ -211,6 +200,6 @@ function TwoStepSignIn() {
         confirmPending={busy === 'disable'}
         onConfirm={disable}
       />
-    </div>
+    </SettingsCard>
   );
 }

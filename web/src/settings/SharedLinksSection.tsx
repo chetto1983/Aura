@@ -1,36 +1,25 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { RefreshCw, Share2 } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RevokeConfirmDialog } from '../chat/share/RevokeConfirmDialog';
 import { ShareLinkRow } from '../chat/share/ShareLinkRow';
 import { listShares, revokeShare } from '../chat/share/shareApi';
 import { selectActiveShares } from '../chat/share/useThreadShares';
+import { Spinner } from '../components/Spinner';
+import { PressRow, SettingsCard, TextRow } from './SettingsRows';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 
-// SharedLinksSection (D-01/D-14, RESEARCH.md "Shared-links management") — the global Settings
-// surface: every share link the owner holds, across every conversation, with per-row and bulk
-// revoke. Registered directly in SettingsWorkspace.tsx using the SAME shape
-// TelegramSettingsPanel.tsx already establishes for a self-contained top-level panel: one
-// <section> owning its own top border-t divider, no new registration mechanism.
+// SharedLinksSection is the «Link condivisi» page: every share link the owner holds, across every
+// conversation (D-01/D-14), newest first, each closed on its own or all together.
 //
-// Rows are RICHER than open-webui's equivalent list (tier + created + relative expiry;
-// open-webui's own shared-chats list has no expiry column at all) — reuses ShareLinkRow and
-// selectActiveShares from the "Condiviso" section (web/src/chat/share/) rather than duplicating
-// either.
+// NO BULK ENDPOINT: internal/agui/share_api.go has no bulk-revoke route, so "Revoke all" sends one
+// request per listed link, via Promise.allSettled so that one failure does not stop the others.
 //
-// NO BULK ENDPOINT: the already-shipped internal/agui/share_api.go (plan 37F-10) exposes
-// exactly four owner routes (create/list/update-snapshot/single revoke) and no bulk-revoke
-// route; adding one is a backend change outside this (frontend-only) plan's scope. "Revoke all"
-// therefore fans the existing single-delete call out client-side, one request per currently
-// listed link, via Promise.allSettled so one failure never blocks the others from clearing.
-//
-// NO CONVERSATION TITLE: the list response deliberately does not carry a conversation
-// identifier (see ShareLinkRow.tsx's own header note), so ShareLinkRow's optional `title` prop
-// is simply left unset here — every other richer-than-reference field is unaffected.
+// NO CONVERSATION TITLE: the list response carries no conversation identifier (see
+// ShareLinkRow.tsx), so the rows here have no title.
 
 const SHARES_KEY = ['shares'];
 
@@ -93,68 +82,64 @@ export function SharedLinksSection() {
   const busy = revokingId !== undefined || revokingAll;
 
   return (
-    <section aria-labelledby="settings-shared-links" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2 id="settings-shared-links" className="text-[20px] font-semibold text-text">
-          {t('share.settings.heading')}
-        </h2>
-        {links.length > 0 ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            aria-busy={revokingAll || undefined}
-            onClick={() => {
-              setConfirmRevokeAll(true);
-            }}
-          >
-            {t('share.settings.revokeAll')}
-          </Button>
+    <>
+      <SettingsCard>
+        {query.isLoading ? (
+          <TextRow>
+            <Spinner />
+          </TextRow>
         ) : null}
-      </div>
 
-      {query.isError ? (
-        <Alert variant="destructive">
-          <AlertDescription>
-            {t('share.settings.loadError')}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="mt-2 w-fit"
-              onClick={() => void query.refetch()}
-            >
-              <RefreshCw aria-hidden="true" className="size-3.5" />
-              {t('settings.actions.retry')}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : null}
+        {query.isError ? (
+          <Alert variant="destructive">
+            <AlertDescription>
+              {t('share.settings.loadError')}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2 w-fit"
+                onClick={() => void query.refetch()}
+              >
+                <RefreshCw aria-hidden="true" className="size-3.5" />
+                {t('settings.actions.retry')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
-      {!query.isError && !query.isLoading && links.length === 0 ? (
-        <Empty className="border border-dashed border-border bg-surface-2/40 py-8">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Share2 aria-hidden="true" className="size-5" />
-            </EmptyMedia>
-            <EmptyTitle className="text-sm">{t('share.settings.empty')}</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
-      ) : null}
+        {!query.isError && !query.isLoading && links.length === 0 ? (
+          <TextRow>{t('share.settings.empty')}</TextRow>
+        ) : null}
+
+        {links.length > 0 ? (
+          <ul className="divide-y divide-border">
+            {links.map((link) => (
+              <li key={link.id}>
+                <ShareLinkRow
+                  inCard
+                  link={link}
+                  revoking={revokingId === link.id || revokingAll}
+                  onRevokeClick={setPendingRevokeId}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </SettingsCard>
 
       {links.length > 0 ? (
-        <ul className="flex flex-col gap-1.5">
-          {links.map((link) => (
-            <li key={link.id}>
-              <ShareLinkRow
-                link={link}
-                revoking={revokingId === link.id || revokingAll}
-                onRevokeClick={setPendingRevokeId}
-              />
-            </li>
-          ))}
-        </ul>
+        <SettingsCard>
+          <PressRow
+            label={t('share.settings.revokeAll')}
+            tone="danger"
+            busy={revokingAll}
+            disabled={busy}
+            onPress={() => {
+              setConfirmRevokeAll(true);
+            }}
+          />
+        </SettingsCard>
       ) : null}
 
       {revoke.isError || revokeAll.isError ? (
@@ -184,6 +169,6 @@ export function SharedLinksSection() {
         confirmLabel={t('share.settings.revokeAllConfirm.confirm')}
         onConfirm={handleRevokeAllConfirmed}
       />
-    </section>
+    </>
   );
 }

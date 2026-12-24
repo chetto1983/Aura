@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
 import { drawerButton, openPage } from './support/openPage';
@@ -6,6 +7,9 @@ import { drawerButton, openPage } from './support/openPage';
 // own settings are fixtures, so nothing here is written to the stack.
 
 const PHONE = { width: 360, height: 726 };
+const AXE_PATH = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+// A name with no space to break at.
+const TOOL = 'calendar__create_an_event_with_attendees_and_send_every_invitation';
 
 async function installSettings(page: Page) {
   const answers: [string, unknown][] = [
@@ -13,6 +17,27 @@ async function installSettings(page: Page) {
     ['mail-alert', { enabled: true, sentence: 'clienti', memory: false, documents: true }],
     ['quiet-hours', { start: '22:00', end: '07:00' }],
     ['profile', { name: 'Ada', interests: ['vela'] }],
+    [
+      'approvals/grants',
+      [{ tool: TOOL, action: '', subject: TOOL, granted_at: '2026-10-09T18:00:00Z' }],
+    ],
+    [
+      'approvals/policies',
+      [{ tool: TOOL, action: '', subject: TOOL, policy: 'ask', set_at: '2026-10-09T18:00:00Z' }],
+    ],
+    ['approvals/policies/tools', [{ name: TOOL, summary: 'Create an event.' }]],
+    [
+      'shares',
+      [
+        {
+          id: 'share-1',
+          tier: 'internal',
+          created_at: '2026-10-01T00:00:00Z',
+          updated_at: '2026-10-01T00:00:00Z',
+        },
+      ],
+    ],
+    ['mail/provider-apps', { providers: [] }],
   ];
   for (const [path, json] of answers) {
     await page.route(`**/api/${path}`, (route) => route.fulfill({ json }));
@@ -40,31 +65,80 @@ async function expectNoSidewaysScroll(page: Page, where: string) {
     const past = [...document.querySelectorAll('.shell-main button, .shell-main label')].filter(
       (element) => element.getBoundingClientRect().right > window.innerWidth + 1,
     );
+    // A card clips what it holds: a control past its edge is cut with no scroll to show it.
+    const cut = [...document.querySelectorAll('.shell-main section :is(button, input, a)')].filter(
+      (element) => {
+        const card = element.closest('section .overflow-hidden');
+        return (
+          card !== null &&
+          element.getBoundingClientRect().right > card.getBoundingClientRect().right + 1
+        );
+      },
+    );
     return {
       page: document.documentElement.scrollWidth - window.innerWidth,
-      inside: [...wide, ...past].map((element) => element.outerHTML.slice(0, 120)),
+      inside: [...wide, ...past, ...cut].map((element) => element.outerHTML.slice(0, 120)),
     };
   });
   expect(overflow.page, where).toBeLessThanOrEqual(0);
   expect(overflow.inside, where).toEqual([]);
 }
 
-/** No label of the list is broken inside a word: each word is drawn on one line. */
-async function expectWholeWords(listed: Locator) {
-  const broken = await listed.locator('[data-slot=item-title]').evaluateAll((titles) =>
-    titles.flatMap((title) => {
-      const text = title.firstChild;
-      if (text === null) return [];
-      return [...(text.textContent ?? '').matchAll(/\S+/g)].flatMap((word) => {
-        const range = document.createRange();
-        range.setStart(text, word.index);
-        range.setEnd(text, word.index + word[0].length);
-        return range.getClientRects().length > 1 ? [word[0]] : [];
-      });
-    }),
-  );
+/** No label or value of our own is broken inside a word: each word is drawn on one line. A name,
+ * which wraps anywhere, is left out. */
+async function expectWholeWords(within: Locator) {
+  const broken = await within
+    .locator('[data-slot=item-title], [data-slot=item-value]')
+    .evaluateAll((parts) =>
+      parts.flatMap((part) => {
+        const texts = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+        const found: string[] = [];
+        for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
+          if (text.parentElement?.closest('.wrap-anywhere')) continue;
+          for (const word of (text.textContent ?? '').matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(text, word.index);
+            range.setEnd(text, word.index + word[0].length);
+            if (range.getClientRects().length > 1) found.push(word[0]);
+          }
+        }
+        return found;
+      }),
+    );
   expect(broken).toEqual([]);
 }
+
+async function expectAxeClean(page: Page, where: string) {
+  await page.addScriptTag({ path: AXE_PATH });
+  const violations = await page.evaluate(async () => {
+    const { axe } = window as unknown as {
+      axe: {
+        run(
+          context: string,
+          options: unknown,
+        ): Promise<{ violations: { id: string; impact: string; nodes: { html: string }[] }[] }>;
+      };
+    };
+    const results = await axe.run('.shell-main', {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] },
+    });
+    return results.violations
+      .filter(({ impact }) => impact === 'serious' || impact === 'critical')
+      .map(({ id, nodes }) => `${id}: ${nodes[0]?.html.slice(0, 120) ?? ''}`);
+  });
+  expect(violations, where).toEqual([]);
+}
+
+/** Every page of "Per te", with something on it that says it has read what it shows. */
+const PERSONAL: readonly [string, string, (page: Page) => Locator][] = [
+  ['notifications', 'Notifications', (page) => page.getByLabel('From')],
+  ['appearance', 'Appearance and language', (page) => page.getByRole('radio', { name: 'Dark' })],
+  ['profile', 'Your profile', (page) => page.getByLabel('Name', { exact: true })],
+  ['mail', 'Mail and calendar', (page) => page.getByText('Manage accounts in Mail')],
+  ['permissions', "Aura's permissions", (page) => page.getByText(TOOL).first()],
+  ['sharing', 'Shared links', (page) => page.getByRole('button', { name: 'Revoke all' })],
+  ['security', 'Security', (page) => page.getByLabel('Current password', { exact: true })],
+];
 
 test.describe('on a phone', () => {
   test.beforeEach(async ({ page }, testInfo) => {
@@ -100,10 +174,7 @@ test.describe('on a phone', () => {
     await openPage(page, 'Settings');
     await row(page, 'Shared links').tap();
     await expect(title(page, 'Shared links')).toHaveCount(1);
-    // The panel inside the page is a region of the same name.
-    await expect(
-      page.getByRole('region', { name: 'Shared links', exact: true }).first(),
-    ).toBeFocused();
+    await expect(page.getByRole('region', { name: 'Shared links', exact: true })).toBeFocused();
     await expect(list(page)).toHaveCount(0);
 
     // The arrow goes back in the history: it adds nothing, and the next Back leaves the settings.
@@ -199,6 +270,30 @@ test.describe('on a phone', () => {
 
 // The phone's two widths and a desktop's, in one browser.
 for (const width of [320, 360, 1280]) {
+  test(`every page of Per te is whole, in both themes, at ${String(width)} px`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chrome', 'it sets its own width');
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height: width < 768 ? 726 : 800 });
+    await installSettings(page);
+    await gotoAuthenticated(page, '/');
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((chosen) => {
+        localStorage.setItem('aura.theme', chosen);
+      }, theme);
+      for (const [id, name, settled] of PERSONAL) {
+        const where = `${name}, ${theme}`;
+        await page.goto(`/?settings=${id}`);
+        await expect(settled(page), where).toBeVisible({ timeout: 15_000 });
+        await expect(title(page, name)).toHaveCount(1);
+        await expectNoSidewaysScroll(page, where);
+        await expectWholeWords(page.locator('.shell-main'));
+        await expectAxeClean(page, where);
+      }
+    }
+  });
+
   test(`Appearance and language applies at once and nothing is cut at ${String(width)} px`, async ({
     page,
   }, testInfo) => {
@@ -235,8 +330,28 @@ for (const width of [320, 360, 1280]) {
     if (width < 768) await listed.getByRole('button', { name: 'Aspetto e lingua' }).click();
     await page.getByText('English', { exact: true }).click();
     await expect(html).toHaveAttribute('lang', 'en');
+    if (width < 768) await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expectWholeWords(list(page));
   });
 }
+
+// Italian has the longest words of the form's choices.
+test('the form of the rules stays inside its card in Italian', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chrome', 'it sets its own width');
+  await installSettings(page);
+  await gotoAuthenticated(page, '/');
+  await page.evaluate(() => {
+    localStorage.setItem('aura.language', 'it');
+  });
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/?settings=permissions');
+    await expect(page.getByRole('button', { name: 'Imposta regola' })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expectNoSidewaysScroll(page, `Permessi di Aura at ${String(width)} px`);
+  }
+});
 
 test('a desktop keeps the list beside the page, one entry per topic', async ({
   page,

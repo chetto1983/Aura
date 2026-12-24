@@ -3,7 +3,6 @@
 // is also the screen an identity created with an admin-set password meets before anything else.
 
 export const securityEn = {
-  heading: 'Security',
   totp: {
     title: 'Two-step sign-in',
     description: 'After your password, Aura asks for a code from an authenticator app.',
@@ -65,7 +64,6 @@ export const securityEn = {
 } as const;
 
 export const securityIt = {
-  heading: 'Sicurezza',
   totp: {
     title: 'Verifica in due passaggi',
     description: "Dopo la password, Aura ti chiede un codice dall'app di autenticazione.",

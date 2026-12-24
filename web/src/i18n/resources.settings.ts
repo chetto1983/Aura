@@ -39,7 +39,6 @@ export const settingsEn = {
       body: 'Create operator identities, connect their setup channels, and grant or revoke what each one is allowed to do.',
     },
     standingApprovals: {
-      heading: 'Standing approvals',
       body: 'Actions you told Aura to always approve. Where this profile applies them, Aura runs each one without stopping to ask until you revoke it here, also in scheduled tasks and in workers running without you.',
       empty: 'No standing approvals. Aura asks before every destructive action.',
       error: 'Could not load your standing approvals.',
@@ -52,7 +51,6 @@ export const settingsEn = {
         'Standing approvals below are saved but not applied on this profile (server_production): none of them lets an action run. The tool policies still apply.',
     },
     toolPolicies: {
-      heading: 'Tool policies',
       body: 'Narrow what Aura may do, one tool at a time. Ask stops for your approval every time, whatever the tool; deny refuses it outright. A policy outranks the standing approvals above.',
       empty: 'No tool policies. Every tool follows its risk and the standing approvals.',
       error: 'Could not load your tool policies.',
@@ -292,7 +290,6 @@ export const settingsIt = {
       body: 'Crea identità operatore, collega i loro canali di setup e concedi o revoca cosa ognuna può fare.',
     },
     standingApprovals: {
-      heading: 'Approvazioni permanenti',
       body: 'Azioni per cui hai detto ad Aura di approvare sempre. Dove questo profilo le applica, Aura le esegue senza fermarsi a chiedere finché non le revochi qui, anche nei task programmati e nei worker che girano senza di te.',
       empty: 'Nessuna approvazione permanente. Aura chiede prima di ogni azione distruttiva.',
       error: 'Non riesco a caricare le tue approvazioni permanenti.',
@@ -305,7 +302,6 @@ export const settingsIt = {
         'Le approvazioni permanenti qui sotto sono salvate ma non applicate su questo profilo (server_production): nessuna di esse lascia eseguire un’azione. Le regole sugli strumenti restano valide.',
     },
     toolPolicies: {
-      heading: 'Regole sugli strumenti',
       body: 'Restringi ciò che Aura può fare, uno strumento alla volta. Chiedi la ferma per la tua approvazione ogni volta, qualunque sia lo strumento; nega lo rifiuta del tutto. Una regola vale più delle approvazioni permanenti qui sopra.',
       empty: 'Nessuna regola. Ogni strumento segue il suo rischio e le approvazioni permanenti.',
       error: 'Non riesco a caricare le tue regole sugli strumenti.',

@@ -191,6 +191,33 @@ describe('SecurityPanel two-step sign-in', () => {
     vi.restoreAllMocks();
   });
 
+  it('is two named cards, with no heading that repeats the page', async () => {
+    fakeAuthula();
+    renderPanel();
+    await enableButton();
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual([
+      tr('settings.security.totp.title'),
+      tr('settings.security.password.title'),
+    ]);
+  });
+
+  it.each([
+    ['answers', 200],
+    ['fails', 503],
+  ])('keeps the codes on screen when a re-read of /api/me %s', async (_case, status) => {
+    const { server } = fakeAuthula();
+    const client = newClient();
+    renderPanel(client);
+    await startActivation();
+    const first = codesFor(SECRETS[0])[0] ?? '';
+    server.meStatus = status;
+    await act(() => client.refetchQueries({ queryKey: ['me'] }));
+    expect(screen.getByText(first)).toBeTruthy();
+    server.enabled = true;
+    await act(() => client.refetchQueries({ queryKey: ['me'] }));
+    expect(screen.getByText(first)).toBeTruthy();
+  });
+
   it('offers to turn it on when /api/me says it is off', async () => {
     fakeAuthula();
     renderPanel();

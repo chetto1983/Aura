@@ -86,6 +86,7 @@ describe('ProviderAppsPanel', () => {
     ]);
     renderPanel();
     const summary = await screen.findByText('3 of 3 configured');
+    expect(screen.getByText('Technical details')).toBeTruthy();
     expect(summary.closest('details')?.open).toBe(false);
   });
 

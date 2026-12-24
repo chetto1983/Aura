@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { HttpError } from '../../../api/json';
 import { Spinner } from '../../../components/Spinner';
+import { TechnicalDetailsCard, ValueRow } from '../../SettingsRows';
 import { ProviderAppField, ProviderSelect } from './ProviderAppField';
 import { PROVIDER_APPS, type ProviderAppDef } from './providerApps';
 import {
@@ -17,9 +18,9 @@ import { Button } from '@/components/ui/button';
 // ProviderAppsPanel is the admin's OAuth client per managed provider, set once and handed to Posta,
 // where every member's Google or Microsoft sign-in rides on it. The secret field is never
 // pre-filled — the server never returns it — and an empty one keeps the stored secret. Once every
-// provider is configured the panel starts collapsed; it opens by itself, on the first provider
-// still missing its app, while one is. Both are decided when the list first loads: a save that
-// completes the set must not fold the panel or switch the form under the admin's "Saved.".
+// provider is configured its technical details start closed; they open by themselves, on the first
+// provider still missing its app, while one is. Both are decided when the list first loads: a save
+// that completes the set must not fold the card or switch the form under the admin's "Saved.".
 
 export function ProviderAppsPanel() {
   const apps = useQuery({
@@ -35,7 +36,6 @@ function ProviderApps({ apps }: { readonly apps: readonly ProviderApp[] }) {
   const selectId = useId();
   const appOf = (def: ProviderAppDef) => apps.find((a) => a.provider === def.id);
   const configured = PROVIDER_APPS.filter((def) => appOf(def)?.configured).length;
-  const [open, setOpen] = useState(() => configured < PROVIDER_APPS.length);
   const [selected, setSelected] = useState(
     () => (PROVIDER_APPS.find((def) => !appOf(def)?.configured) ?? PROVIDER_APPS[0])?.id,
   );
@@ -47,38 +47,28 @@ function ProviderApps({ apps }: { readonly apps: readonly ProviderApp[] }) {
   }
 
   return (
-    <details
-      open={open}
-      onToggle={(event) => {
-        setOpen(event.currentTarget.open);
-      }}
-      className="max-w-3xl rounded-md border border-border bg-surface px-3 py-3"
-    >
-      <summary className="cursor-pointer text-[13px] font-semibold text-text-muted">
-        {t('settings.mail.providerApps.heading')} ·{' '}
-        <span className="font-normal">
-          {t('settings.mail.providerApps.summary', {
-            configured,
-            total: PROVIDER_APPS.length,
-          })}
-        </span>
-      </summary>
-      <div className="mt-3 flex flex-col gap-3">
-        <p className="text-[13px] text-text-muted">{t('settings.mail.providerApps.intro')}</p>
-        {current ? (
-          <>
-            <ProviderSelect
-              id={selectId}
-              value={current.id}
-              onChange={setSelected}
-              providers={PROVIDER_APPS}
-              optionLabel={statusOf}
-            />
-            <ProviderAppForm key={current.id} def={current} app={appOf(current)} />
-          </>
-        ) : null}
-      </div>
-    </details>
+    <TechnicalDetailsCard initiallyOpen={configured < PROVIDER_APPS.length}>
+      <ValueRow
+        label={t('settings.mail.providerApps.heading')}
+        value={t('settings.mail.providerApps.summary', {
+          configured,
+          total: PROVIDER_APPS.length,
+        })}
+      />
+      {current ? (
+        <div className="flex flex-col gap-3 px-4 py-3">
+          <p className="text-[0.9rem] text-text-faint">{t('settings.mail.providerApps.intro')}</p>
+          <ProviderSelect
+            id={selectId}
+            value={current.id}
+            onChange={setSelected}
+            providers={PROVIDER_APPS}
+            optionLabel={statusOf}
+          />
+          <ProviderAppForm key={current.id} def={current} app={appOf(current)} />
+        </div>
+      ) : null}
+    </TechnicalDetailsCard>
   );
 }
 
@@ -124,7 +114,7 @@ function ProviderAppForm({
 
   return (
     <form
-      className="flex flex-col gap-2 rounded-md border border-border-strong bg-surface-2 px-3 py-3"
+      className="flex flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         save.mutate();
@@ -145,11 +135,11 @@ function ProviderAppForm({
       ))}
       {app?.redirectUri ? (
         <>
-          <p className="text-[13px] font-semibold text-text">
+          <p className="text-[0.9rem] font-semibold text-text">
             {t('settings.mail.providerApps.redirectHeading')}
           </p>
-          <p className="break-all font-mono text-[13px] text-text">{app.redirectUri}</p>
-          <p className="text-[13px] text-text-muted">
+          <p className="break-all font-mono text-[0.9rem] text-text">{app.redirectUri}</p>
+          <p className="text-[0.9rem] text-text-muted">
             {t('settings.mail.providerApps.redirectHint')}
           </p>
         </>
@@ -158,20 +148,20 @@ function ProviderAppForm({
         type="submit"
         disabled={save.isPending}
         aria-busy={save.isPending}
-        className="self-start text-[13px]"
+        className="self-start text-[0.9rem]"
       >
         {save.isPending ? <Spinner /> : null}
         {t('settings.mail.providerApps.save')}
       </Button>
       {save.isError ? (
-        <p role="alert" className="text-[13px] text-danger">
+        <p role="alert" className="text-[0.9rem] text-danger">
           {save.error instanceof HttpError && save.error.reason !== ''
             ? save.error.reason
             : t('governance.error')}
         </p>
       ) : null}
       {save.isSuccess ? (
-        <p role="status" className="text-[13px] text-success">
+        <p role="status" className="text-[0.9rem] text-success">
           {t('settings.mail.providerApps.saved')}
         </p>
       ) : null}

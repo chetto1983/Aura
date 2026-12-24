@@ -1,5 +1,5 @@
-import { useId, type ReactNode, type Ref } from 'react';
-import { Check, ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react';
+import { useId, useState, type ReactNode, type Ref } from 'react';
+import { Check, ChevronDown, ChevronRight, ExternalLink, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '@/components/Spinner';
 import {
@@ -17,13 +17,16 @@ import { cn } from '@/lib/utils';
 // it holds, so a row that draws nothing leaves none behind.
 
 const LINES = 'divide-y divide-border';
+const PRESSABLE = 'cursor-pointer transition-colors hover:bg-surface-2';
 
 interface SettingsCardProps {
   readonly title?: string;
+  /** What holds for the whole card, said under it. */
+  readonly hint?: string;
   readonly children: ReactNode;
 }
 
-export function SettingsCard({ title, children }: SettingsCardProps) {
+export function SettingsCard({ title, hint, children }: SettingsCardProps) {
   const titleId = useId();
   return (
     <section
@@ -38,6 +41,7 @@ export function SettingsCard({ title, children }: SettingsCardProps) {
       <div className={cn('overflow-hidden rounded-lg border border-border bg-surface', LINES)}>
         {children}
       </div>
+      {hint === undefined ? null : <p className="px-3 text-[0.9rem] text-text-faint">{hint}</p>}
     </section>
   );
 }
@@ -46,15 +50,21 @@ function RowText({
   id,
   label,
   hint,
+  data = false,
 }: {
   readonly id: string;
   readonly label: string;
   readonly hint: string | undefined;
+  /** The label is a name the server holds, which may have no space to break at. */
+  readonly data?: boolean;
 }) {
   return (
-    // As wide as the label's longest word at least: the value gives way first.
-    <ItemContent className="min-w-min">
-      <ItemTitle id={`${id}-label`}>{label}</ItemTitle>
+    // Our own words are as wide as their longest at least, so the value gives way first. A name
+    // instead takes a line of its own before it is squeezed by what is beside it.
+    <ItemContent className={data ? 'flex-[1_1_12rem]' : 'min-w-min'}>
+      <ItemTitle id={`${id}-label`} className={data ? 'font-mono wrap-anywhere' : undefined}>
+        {label}
+      </ItemTitle>
       {hint === undefined ? null : (
         <ItemDescription id={`${id}-hint`} className="wrap-anywhere">
           {hint}
@@ -64,9 +74,15 @@ function RowText({
   );
 }
 
+// Never narrower than its longest word, so ours are not broken: a value that is a name wraps
+// itself (`wrap-anywhere`).
 function RowValue({ id, children }: { readonly id?: string; readonly children: ReactNode }) {
   return (
-    <span id={id} className="max-w-[48%] min-w-0 text-right break-words text-text-faint">
+    <span
+      id={id}
+      data-slot="item-value"
+      className="max-w-[48%] min-w-min text-right text-text-faint"
+    >
       {children}
     </span>
   );
@@ -107,7 +123,8 @@ export function LinkRow({
     <Item
       asChild
       className={cn(
-        'cursor-pointer transition-colors hover:bg-surface-2 disabled:pointer-events-none disabled:opacity-50',
+        PRESSABLE,
+        'disabled:pointer-events-none disabled:opacity-50',
         current !== undefined &&
           'md:min-h-[46px] md:rounded-md md:px-3 md:py-1.5 aria-[current=page]:bg-surface-2',
       )}
@@ -213,7 +230,10 @@ export function ChoiceRows<T extends string>({
         <Item
           key={option.value}
           asChild
-          className="relative cursor-pointer transition-colors hover:bg-surface-2 has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset"
+          className={cn(
+            PRESSABLE,
+            'relative has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset',
+          )}
         >
           <label>
             <input
@@ -253,35 +273,124 @@ export function ValueRow({ label, hint, value }: ValueRowProps) {
   );
 }
 
-interface ActionRowProps {
-  readonly label: string;
-  readonly hint?: string;
+/** A sentence in a row of its own: an empty list, or what a card is about and where it stands. */
+export function TextRow({
+  value,
+  children,
+}: {
+  readonly value?: ReactNode;
   readonly children: ReactNode;
-}
-
-export function ActionRow({ label, hint, children }: ActionRowProps) {
-  const id = useId();
+}) {
   return (
-    <Item className="flex-wrap">
-      <RowText id={id} label={label} hint={hint} />
-      <ItemActions>{children}</ItemActions>
+    <Item>
+      <ItemContent>{children}</ItemContent>
+      {value === undefined ? null : <RowValue>{value}</RowValue>}
     </Item>
   );
 }
 
-/** A row that opens onto the rows under it, closed until it is asked for. */
+interface ActionRowProps {
+  readonly label: string;
+  readonly hint?: string;
+  readonly icon?: LucideIcon;
+  /** The label is a name the server holds. */
+  readonly data?: boolean;
+  readonly children: ReactNode;
+}
+
+export function ActionRow({ label, hint, icon: Icon, data = false, children }: ActionRowProps) {
+  const id = useId();
+  return (
+    <Item className="flex-wrap">
+      {Icon === undefined ? null : (
+        <ItemMedia>
+          <Icon aria-hidden="true" />
+        </ItemMedia>
+      )}
+      <RowText id={id} label={label} hint={hint} data={data} />
+      <ItemActions className="ml-auto">{children}</ItemActions>
+    </Item>
+  );
+}
+
+/** A row that is its own button: what can be done about the card it closes. */
+export function PressRow({
+  label,
+  tone,
+  busy = false,
+  disabled = false,
+  onPress,
+}: {
+  readonly label: string;
+  readonly tone?: 'danger';
+  readonly busy?: boolean;
+  readonly disabled?: boolean;
+  readonly onPress: () => void;
+}) {
+  return (
+    <Item
+      asChild
+      className={cn(
+        PRESSABLE,
+        'font-medium disabled:pointer-events-none disabled:opacity-50',
+        tone === 'danger' ? 'text-danger' : 'text-accent-text',
+      )}
+    >
+      <button
+        type="button"
+        disabled={busy || disabled}
+        aria-busy={busy || undefined}
+        onClick={onPress}
+      >
+        <ItemContent>{label}</ItemContent>
+        {busy ? <Spinner /> : null}
+      </button>
+    </Item>
+  );
+}
+
+/** A row that leaves the cockpit for a page of the same origin. */
+export function AnchorRow({
+  label,
+  hint,
+  href,
+}: {
+  readonly label: string;
+  readonly hint?: string;
+  readonly href: string;
+}) {
+  const id = useId();
+  return (
+    <Item asChild className={PRESSABLE}>
+      <a
+        href={href}
+        aria-labelledby={`${id}-label`}
+        aria-describedby={hint === undefined ? undefined : `${id}-hint`}
+      >
+        <RowText id={id} label={label} hint={hint} />
+        <ExternalLink aria-hidden="true" className="size-[1.125rem] shrink-0 text-text-faint" />
+      </a>
+    </Item>
+  );
+}
+
+/** A row that opens onto the rows under it, closed unless it has a reason to start open. */
 export function DetailsRow({
   label,
   hint,
+  initiallyOpen = false,
   children,
 }: {
   readonly label: string;
   readonly hint?: string;
+  readonly initiallyOpen?: boolean;
   readonly children: ReactNode;
 }) {
   const id = useId();
+  // Read once: afterwards it is as the person leaves it.
+  const [open] = useState(initiallyOpen);
   return (
-    <details className="group/details">
+    <details open={open} className="group/details">
       <Item asChild className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
         <summary>
           <RowText id={id} label={label} hint={hint} />
@@ -296,8 +405,20 @@ export function DetailsRow({
   );
 }
 
-/** What only a technician looks for. */
-export function TechnicalDetails({ children }: { readonly children: ReactNode }) {
+/** The card for what only a technician looks for, on whichever page has some. */
+export function TechnicalDetailsCard({
+  initiallyOpen = false,
+  children,
+}: {
+  readonly initiallyOpen?: boolean;
+  readonly children: ReactNode;
+}) {
   const { t } = useTranslation();
-  return <DetailsRow label={t('settings.technical')}>{children}</DetailsRow>;
+  return (
+    <SettingsCard>
+      <DetailsRow label={t('settings.technical')} initiallyOpen={initiallyOpen}>
+        {children}
+      </DetailsRow>
+    </SettingsCard>
+  );
 }

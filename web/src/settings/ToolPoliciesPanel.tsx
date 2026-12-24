@@ -11,6 +11,7 @@ import {
 } from '../approvals/useApprovalPolicies';
 import { Spinner } from '../components/Spinner';
 import { PolicyToolPicker } from './PolicyToolPicker';
+import { ActionRow, SettingsCard, TextRow } from './SettingsRows';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -29,17 +30,12 @@ export function ToolPoliciesPanel() {
   const policies = policiesQuery.data ?? [];
 
   return (
-    <section aria-labelledby="settings-tool-policies" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <h3 id="settings-tool-policies" className="text-[17px] font-semibold text-text">
-          {t('settings.toolPolicies.heading')}
-        </h3>
-        <p className="max-w-3xl text-[15px] leading-relaxed text-text-muted">
-          {t('settings.toolPolicies.body')}
-        </p>
-      </div>
-
-      {policiesQuery.isPending ? <Spinner /> : null}
+    <SettingsCard title={t('settings.permissions.rules')} hint={t('settings.toolPolicies.body')}>
+      {policiesQuery.isPending ? (
+        <TextRow>
+          <Spinner />
+        </TextRow>
+      ) : null}
 
       {policiesQuery.isError ? (
         <Alert variant="destructive">
@@ -54,11 +50,11 @@ export function ToolPoliciesPanel() {
       ) : null}
 
       {!policiesQuery.isPending && !policiesQuery.isError && policies.length === 0 ? (
-        <p className="text-[15px] text-text-muted">{t('settings.toolPolicies.empty')}</p>
+        <TextRow>{t('settings.toolPolicies.empty')}</TextRow>
       ) : null}
 
       {policies.length > 0 ? (
-        <ul className="flex flex-col gap-2">
+        <ul className="divide-y divide-border">
           {policies.map((policy) => (
             <PolicyRow
               key={`${policy.tool} ${policy.action}`}
@@ -78,7 +74,7 @@ export function ToolPoliciesPanel() {
           setPolicy.mutate(vars);
         }}
       />
-    </section>
+    </SettingsCard>
   );
 }
 
@@ -90,36 +86,19 @@ interface PolicyRowProps {
 
 function PolicyRow({ policy, busy, onClear }: PolicyRowProps) {
   const { t } = useTranslation();
-  const Icon = policy.policy === 'deny' ? Ban : Hand;
   return (
-    <li className="flex items-center justify-between gap-4 rounded-md border border-border bg-surface px-3 py-2.5">
-      <span className="flex min-w-0 items-center gap-2.5">
-        <Icon
-          aria-hidden="true"
-          className={
-            policy.policy === 'deny'
-              ? 'size-4 shrink-0 text-danger'
-              : 'size-4 shrink-0 text-accent-text'
-          }
-        />
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate font-mono text-[14px] text-text">{policy.subject}</span>
-          <span className="text-[12.5px] text-text-muted">
-            {t(`settings.toolPolicies.policy.${policy.policy}`)}
-          </span>
-        </span>
-      </span>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={busy}
-        onClick={onClear}
-        className="shrink-0 text-[0.8125rem]"
+    <li>
+      <ActionRow
+        data
+        icon={policy.policy === 'deny' ? Ban : Hand}
+        label={policy.subject}
+        hint={t(`settings.toolPolicies.policy.${policy.policy}`)}
       >
-        <X aria-hidden="true" />
-        {t('settings.toolPolicies.clear')}
-      </Button>
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onClear}>
+          <X aria-hidden="true" />
+          {t('settings.toolPolicies.clear')}
+        </Button>
+      </ActionRow>
     </li>
   );
 }
@@ -150,14 +129,14 @@ function PolicyForm({ busy, onSubmit }: PolicyFormProps) {
         setTool('');
         setAction('');
       }}
-      className="grid gap-3 sm:grid-cols-[2fr_1.5fr_1fr_auto] sm:items-end"
+      className="flex flex-wrap items-end gap-3 px-4 py-3"
     >
       {toolsQuery.isError ? (
-        <Alert variant="destructive" className="sm:col-span-4">
+        <Alert variant="destructive" className="basis-full">
           <AlertDescription>{t('settings.toolPolicies.toolsError')}</AlertDescription>
         </Alert>
       ) : null}
-      <div className="flex flex-col gap-1.5">
+      <div className="flex min-w-0 flex-[2_1_12rem] flex-col gap-1.5">
         <Label htmlFor={toolId}>{t('settings.toolPolicies.toolLabel')}</Label>
         <PolicyToolPicker
           id={toolId}
@@ -169,7 +148,7 @@ function PolicyForm({ busy, onSubmit }: PolicyFormProps) {
           }}
         />
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex min-w-0 flex-[1_1_12rem] flex-col gap-1.5">
         <Label htmlFor={actionId}>{t('settings.toolPolicies.actionLabel')}</Label>
         <Select
           id={actionId}
@@ -189,7 +168,7 @@ function PolicyForm({ busy, onSubmit }: PolicyFormProps) {
           className="font-mono"
         />
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex min-w-0 flex-[1_1_12rem] flex-col gap-1.5">
         <Label htmlFor={policyId}>{t('settings.toolPolicies.policyLabel')}</Label>
         <Select
           id={policyId}

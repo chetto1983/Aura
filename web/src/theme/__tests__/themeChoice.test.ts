@@ -121,6 +121,16 @@ describe('the choice of theme', () => {
     expect(write).not.toHaveBeenCalled();
   });
 
+  it('keeps the old choice whole when storage refuses to leave the device', () => {
+    follows('dark');
+    load(true);
+    refuse('setItem');
+    setThemeChoice('light');
+    expect(inForce()).toBe('light');
+    expect(localStorage.getItem(THEME_FOLLOW_KEY)).toBe('device');
+    expect(stored()).toBe('dark');
+  });
+
   it.each(['light', 'dark'] as const)('stops following once %s is chosen', (choice) => {
     follows('dark');
     const device = load(choice === 'light');
@@ -217,6 +227,14 @@ describe('the script of index.html', () => {
       expect(getTheme()).toBe(theme);
     },
   );
+
+  it('follows no device for a follow key it does not know, as the store reads it', () => {
+    localStorage.setItem(THEME_FOLLOW_KEY, 'yes');
+    localStorage.setItem(THEME_STORAGE_KEY, 'light');
+    stamp(true);
+    expect(inForce()).toBe('light');
+    expect(getTheme()).toBe('light');
+  });
 
   it('stamps dark where storage throws, as the store reads it', () => {
     refuse('getItem');

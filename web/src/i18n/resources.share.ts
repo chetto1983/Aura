@@ -85,7 +85,6 @@ export const shareEn = {
       empty: 'This conversation has not been shared.',
     },
     settings: {
-      heading: 'Shared links',
       empty: 'You have no shared conversations.',
       // The global list's own load-error copy (a query-level failure, distinct from a
       // per-link revoke failure below) — scoped here rather than reusing the generic
@@ -185,7 +184,6 @@ export const shareIt = {
       empty: 'Questa conversazione non è stata condivisa.',
     },
     settings: {
-      heading: 'Link condivisi',
       empty: 'Non hai conversazioni condivise.',
       loadError: 'Impossibile caricare i link condivisi. Controlla la connessione e riprova.',
       tier: {

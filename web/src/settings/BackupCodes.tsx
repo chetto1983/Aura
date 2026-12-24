@@ -29,14 +29,14 @@ export function BackupCodes({ codes }: { readonly codes: readonly string[] }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <h4 id={titleId} className="text-[13px] font-semibold text-text">
+        <h3 id={titleId} className="text-[1.0325rem] font-semibold text-text">
           {t('settings.security.totp.backup.title')}
-        </h4>
-        <p className="text-[13px] text-text-muted">{t('settings.security.totp.backup.help')}</p>
+        </h3>
+        <p className="text-[0.9rem] text-text-muted">{t('settings.security.totp.backup.help')}</p>
       </div>
       <ul
         aria-labelledby={titleId}
-        className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-md border border-border bg-surface-2 px-4 py-3 font-mono text-[13px] text-text sm:w-fit"
+        className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-md border border-border bg-surface-2 px-4 py-3 font-mono text-[0.9rem] text-text sm:w-fit"
       >
         {codes.map((code) => (
           <li key={code}>{code}</li>
