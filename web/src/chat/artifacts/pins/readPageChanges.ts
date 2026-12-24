@@ -26,18 +26,22 @@ function targetOf(line: string): Target {
   };
 }
 
+const FIELD = /^(?:Target|Selector|Position): /;
+
 function changeOf(block: string): PageChange | null {
   const [title = '', ...lines] = block.split('\n');
   const heading = BLOCK.exec(title);
   if (heading === null) return null;
   // The note is the last field and may have any number of lines, so it is what follows its label.
   const at = lines.findIndex((line) => line.startsWith('Note: '));
-  const fields = at === -1 ? lines : lines.slice(0, at);
+  const fields = lines.slice(0, at);
+  // Words of the person's that stand anywhere else must not be left out of their message.
+  if (at === -1 || !fields.every((line) => FIELD.test(line))) return null;
   const target = fields.find((line) => line.startsWith('Target: '));
   return {
     n: heading[1] === undefined ? null : Number(heading[1]),
     target: heading[1] === undefined ? null : targetOf(target?.slice('Target: '.length) ?? ''),
-    note: at === -1 ? '' : lines.slice(at).join('\n').slice('Note: '.length),
+    note: lines.slice(at).join('\n').slice('Note: '.length),
   };
 }
 

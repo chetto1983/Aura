@@ -30,7 +30,7 @@ export function setup(
   });
   if (assets !== undefined) client.setQueryData(['assets', 't-1'], assets);
   const openArtifact = vi.fn();
-  const sendToChat = vi.fn<(text: string) => boolean>(() => true);
+  const sendToChat = vi.fn<(text: string, undelivered: () => void) => boolean>(() => true);
   let slot: SidePanelSlot = {
     shownSession: null,
     openBrowser: vi.fn(),

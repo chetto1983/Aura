@@ -24,6 +24,8 @@ interface PinsState {
   readonly page: string;
   /** The pin whose box is open: the one pin that may have no words yet. */
   readonly active: number | null;
+  /** The chat did not take them at the last send. */
+  readonly refused: boolean;
 }
 
 type PinsAction =
@@ -32,6 +34,7 @@ type PinsAction =
   | { readonly type: 'note'; readonly n: number; readonly note: string }
   | { readonly type: 'page'; readonly note: string }
   | { readonly type: 'remove'; readonly n: number }
+  | { readonly type: 'refuse' }
   | { readonly type: 'clear' }
   | { readonly type: 'show'; readonly pins: PinsState };
 
@@ -41,6 +44,7 @@ const noPins = (assetId: string): PinsState => ({
   notes: {},
   page: '',
   active: null,
+  refused: false,
 });
 
 const pinsKey = (assetId: string) => `pins.${assetId}`;
@@ -76,6 +80,24 @@ function keepPins({ assetId, picks, notes, page }: PinsState): void {
   const kept = picks.filter((pick) => written(notes[pick.n]));
   const empty = kept.length === 0 && !written(page);
   writeUnsent(pinsKey(assetId), empty ? '' : JSON.stringify({ picks: kept, notes, page }));
+}
+
+/** The panels on screen, told when a version gets its changes back. */
+const views = new Set<(assetId: string) => void>();
+
+/** Changes the chat took and could not deliver: unsent again, ahead of any written since. */
+function giveBack(sent: PinsState): void {
+  const since = keptPins(sent.assetId);
+  const after = Math.max(0, ...sent.picks.map((pick) => pick.n));
+  const picks = since.picks.map((pick) => ({ ...pick, n: pick.n + after }));
+  const notes = since.picks.map((pick) => [pick.n + after, since.notes[pick.n]] as const);
+  keepPins({
+    ...sent,
+    picks: [...sent.picks, ...picks],
+    notes: { ...sent.notes, ...Object.fromEntries(notes) },
+    page: [sent.page, since.page].filter(written).join('\n'),
+  });
+  for (const view of views) view(sent.assetId);
 }
 
 export function hasUnsentPins(assetId: string): boolean {
@@ -122,6 +144,8 @@ function reducePins(state: PinsState, action: PinsAction): PinsState {
         picks: state.picks.filter((pick) => pick.n !== action.n),
         active: state.active === action.n ? null : state.active,
       };
+    case 'refuse':
+      return { ...state, refused: true };
     case 'clear':
       return noPins(state.assetId);
     case 'show':
@@ -146,11 +170,21 @@ export function usePins(frame: RefObject<HTMLIFrameElement | null>, assetId: str
     dispatch({ type: 'show', pins: shown });
     setCommenting(false);
   }
-  const { picks, notes, page, active } = shown;
+  const { picks, notes, page, active, refused } = shown;
 
   useEffect(() => {
     keepPins(state);
   }, [state]);
+
+  useEffect(() => {
+    const view = (id: string) => {
+      if (id === assetId) dispatch({ type: 'show', pins: { ...keptPins(id), refused: true } });
+    };
+    views.add(view);
+    return () => {
+      views.delete(view);
+    };
+  }, [assetId]);
 
   // The frame's origin is opaque, so '*' is the only target that reaches it.
   const post = useCallback(
@@ -212,7 +246,10 @@ export function usePins(frame: RefObject<HTMLIFrameElement | null>, assetId: str
         return;
       }
       const pick = parsePick(event.data);
-      if (pick !== null) dispatch({ type: 'add', pick });
+      if (pick === null) return;
+      // A number is used again: the place known is another part's until the frame answers.
+      setPlace(null);
+      dispatch({ type: 'add', pick });
     };
     window.addEventListener('message', onMessage);
     return () => {
@@ -241,11 +278,21 @@ export function usePins(frame: RefObject<HTMLIFrameElement | null>, assetId: str
     dispatch({ type: 'remove', n });
   }, []);
 
-  const clear = useCallback(() => {
+  /** Sends what is written: `deliver` says whether the chat takes it, and calls what it is given if
+   *  the message then does not get there. */
+  const send = (deliver: (undelivered: () => void) => boolean) => {
+    const undelivered = () => {
+      giveBack(shown);
+    };
+    if (!deliver(undelivered)) {
+      dispatch({ type: 'refuse' });
+      return;
+    }
     // Now, not in the effect: sending them closes a phone's panel, and the view goes with it.
     keepPins(noPins(assetId));
     dispatch({ type: 'clear' });
-  }, [assetId]);
+    setCommenting(false);
+  };
 
   return {
     pins,
@@ -260,6 +307,7 @@ export function usePins(frame: RefObject<HTMLIFrameElement | null>, assetId: str
     setNote,
     setPage,
     remove,
-    clear,
+    refused,
+    send,
   };
 }

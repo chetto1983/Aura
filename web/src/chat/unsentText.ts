@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import { returnToSender } from './composer/chatSender';
 
 // What a person typed and has not sent, kept in this browser. The page it was typed in does not
 // last: another page of the cockpit unmounts the composer, and on a phone a tapped notification
@@ -50,6 +51,7 @@ export function registerComposer(composer: OpenComposer): () => void {
 /** Puts back a text that was taken for a send and not sent, ahead of what was typed since. The
  * composer that sent it may be gone by now, or show another conversation. */
 export function giveBackUnsent(key: string, text: string): void {
+  if (returnToSender(text)) return;
   const composer = open?.key === key ? open : undefined;
   const typed = composer === undefined ? readUnsent(key) : composer.getText();
   const back = [text, typed].filter((part) => part !== '').join('\n\n');

@@ -1,8 +1,8 @@
 // The postMessage protocol between the side panel and the picker the render route injects into
 // an artifact under ?annotate=1 (internal/agui/artifact_picker.js). The frame's origin is
 // "null", so the panel trusts a message only for coming from its own frame's contentWindow
-// (usePins); what the frame sends is capped here, never filtered: the agent gets the page's own
-// words back as the page gave them, and no page can write one of the notes.
+// (usePins). What the frame sends is capped here and kept on one line, never filtered: the agent
+// gets the page's own words back, and no page can write a line of its own, such as a note.
 
 const SOURCE = 'aura-annotate';
 
@@ -50,7 +50,9 @@ type Capped = 'selector' | 'tag' | 'text';
 
 function capped(fields: Fields, key: Capped): Pick<PinPick, Capped> {
   const value = fields[key];
-  return typeof value === 'string' && value !== '' ? { [key]: value.slice(0, PIN_CAPS[key]) } : {};
+  if (typeof value !== 'string') return {};
+  const line = value.replace(/\s+/g, ' ').trim();
+  return line === '' ? {} : { [key]: line.slice(0, PIN_CAPS[key]) };
 }
 
 /** A pick from the picker, every string capped, or null for anything not in the pick shape. */

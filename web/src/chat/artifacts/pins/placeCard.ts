@@ -1,22 +1,20 @@
+import type { CSSProperties } from 'react';
 import type { OpenPlace } from './usePins';
 
-/** The box as it opens, one line written. It grows down, and the frame clips nothing it needs. */
-export const CARD = { width: 300, height: 104 } as const;
+/** The box, as tall as its field lets it grow. */
+export const CARD = { width: 300, tallest: 176 } as const;
 const GAP = 8;
 
-const within = (value: number, room: number) => Math.min(Math.max(GAP, value), Math.max(GAP, room));
+const atLeastGap = (value: number) => Math.max(GAP, value);
 
-/** Where the open pin's box goes over the frame: under what it points at, over it when there is no
- *  room under, and always inside, whatever the page says. */
-export function placeCard({ rect, frame }: OpenPlace) {
+/** Where the open pin's box goes over the frame, whatever the page says: under what it points at;
+ *  with no room there, over it; else at the frame's end. In the last two it grows up, so that a
+ *  long note never takes the arrow out of the frame. */
+export function placeCard({ rect, frame }: OpenPlace): CSSProperties {
   const width = Math.min(CARD.width, frame.width - GAP * 2);
-  const lowest = frame.height - CARD.height - GAP;
-  const under = rect.y + rect.height + GAP;
-  const over = rect.y - CARD.height - GAP;
-  const top = under <= lowest ? under : over >= GAP ? over : lowest;
-  return {
-    left: within(rect.x, frame.width - width - GAP),
-    top: within(top, lowest),
-    width,
-  };
+  const left = atLeastGap(Math.min(rect.x, frame.width - width - GAP));
+  const under = atLeastGap(rect.y + rect.height + GAP);
+  if (under + CARD.tallest + GAP <= frame.height) return { left, width, top: under };
+  const fitsOver = rect.y >= CARD.tallest + GAP * 2;
+  return { left, width, bottom: fitsOver ? atLeastGap(frame.height - rect.y + GAP) : GAP };
 }

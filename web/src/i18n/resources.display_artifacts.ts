@@ -27,7 +27,8 @@ export const artifactsEn = {
     send_one: 'Send the change',
     send_other: 'Send {{count}} changes',
     full: '20 changes reached: send them to ask for more',
-    refused: 'Aura is waiting for an answer in the chat. Answer there, then send.',
+    refused:
+      'The chat did not take the changes. If Aura is waiting for an answer there, give it, then send again.',
     sent: 'Changes to {{name}}',
     named: '{{name}} “{{text}}”',
     kind: {
@@ -142,7 +143,8 @@ export const artifactsIt = {
     send_one: 'Invia la modifica',
     send_other: 'Invia {{count}} modifiche',
     full: 'Sei a 20 modifiche: inviale per chiederne altre',
-    refused: 'Aura aspetta una risposta nella chat. Rispondi lì, poi invia.',
+    refused:
+      'La chat non ha ricevuto le modifiche. Se lì Aura aspetta una risposta, dagliela, poi invia di nuovo.',
     sent: 'Modifiche a {{name}}',
     named: '{{name}} «{{text}}»',
     kind: {

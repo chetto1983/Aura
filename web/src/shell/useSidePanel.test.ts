@@ -49,7 +49,7 @@ describe('useSidePanel', () => {
       result.current.side.open(ARTIFACT);
     });
     act(() => {
-      result.current.side.slot.sendToChat('pins');
+      result.current.side.slot.sendToChat('pins', () => undefined);
     });
     expect(send).toHaveBeenCalledExactlyOnceWith('pins');
     expect(result.current.side.tenant?.kind).toBe('artifact');
@@ -66,7 +66,7 @@ describe('useSidePanel', () => {
       expect(result.current.side.active).toBe(true);
     });
     act(() => {
-      result.current.side.slot.sendToChat('pins');
+      result.current.side.slot.sendToChat('pins', () => undefined);
     });
     expect(send).toHaveBeenCalledExactlyOnceWith('pins');
     await waitFor(() => {
@@ -86,7 +86,7 @@ describe('useSidePanel', () => {
       });
       let sent = true;
       act(() => {
-        sent = result.current.side.slot.sendToChat('pins');
+        sent = result.current.side.slot.sendToChat('pins', () => undefined);
       });
       expect(sent).toBe(false);
       expect(showChat).toHaveBeenCalledOnce();
@@ -105,7 +105,7 @@ describe('useSidePanel', () => {
     });
     expect(result.current.surfaces.navWasOpenBeforeOverlay).toBe(true);
     act(() => {
-      result.current.side.slot.sendToChat('pins');
+      result.current.side.slot.sendToChat('pins', () => undefined);
     });
     expect(result.current.surfaces.overlayOpen).toBe(false);
     expect(result.current.surfaces.navOpen).toBe(false);

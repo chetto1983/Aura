@@ -77,8 +77,10 @@ function useEscapeStepsBack(
     if (!changing || element === null) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      event.preventDefault();
       event.stopPropagation();
+      // The keyboard's own: it drops the word being composed.
+      if (event.isComposing) return;
+      event.preventDefault();
       stepBack();
     };
     element.addEventListener('keydown', onKeyDown);
@@ -88,15 +90,15 @@ function useEscapeStepsBack(
   }, [changing, root, stepBack]);
 }
 
-// The open box holds the focus and takes it along as it closes: it goes to the root, where the next
-// Escape is heard.
-function useFocusAfterBox(root: RefObject<HTMLDivElement | null>, active: number | null) {
-  const open = useRef(active !== null);
+// A box, a row or the whole bar takes the focus along as it goes: it moves to the root, where the
+// next Escape is heard.
+function useFocusKept(root: RefObject<HTMLDivElement | null>, onShow: string) {
+  const last = useRef(onShow);
   useEffect(() => {
-    const closed = open.current && active === null;
-    open.current = active !== null;
-    if (closed && focusIsLost()) root.current?.focus({ preventScroll: true });
-  }, [active, root]);
+    if (last.current === onShow) return;
+    last.current = onShow;
+    if (focusIsLost()) root.current?.focus({ preventScroll: true });
+  }, [onShow, root]);
 }
 
 /** The version on show since the panel last moved, if it was the newest while shown. */
@@ -161,9 +163,10 @@ export function ArtifactPanelView({
   const { pins, page, active, commenting, setCommenting } = changes;
   const phone = usePhoneShell();
   useEscapeStepsBack(root, commenting || active !== null, changes.stepBack);
-  useFocusAfterBox(root, active);
   // The open box counts before it has a word: a new version must not take it away.
   const unsent = pins.length > 0 || page.trim() !== '';
+  const bar = commenting || unsent;
+  useFocusKept(root, [bar, active, ...pins.map((pin) => pin.n)].join());
   const goTo = (target: Asset) => {
     slot?.openArtifact(
       { assetId: target.id, fileName: target.file_name, mimeType: target.mime_type },
@@ -188,7 +191,6 @@ export function ArtifactPanelView({
   // the frame posts afterwards is dropped until "Modifica" is pressed again. Outside the shell there
   // is no chat to send to.
   const written = pins.filter((pin) => pin.note.trim() !== '');
-  const [refused, setRefused] = useState(false);
   const onSend =
     slot === null
       ? undefined
@@ -206,11 +208,7 @@ export function ArtifactPanelView({
               pins: written,
               page,
             });
-            const sent = slot.sendToChat(text);
-            setRefused(!sent);
-            if (!sent) return;
-            changes.clear();
-            setCommenting(false);
+            changes.send((undelivered) => slot.sendToChat(text, undelivered));
           },
         };
 
@@ -310,7 +308,7 @@ export function ArtifactPanelView({
             ) : undefined
           }
           footer={
-            commenting || unsent ? (
+            bar ? (
               <ChangeBar
                 pins={pins}
                 active={openPin}
@@ -318,7 +316,7 @@ export function ArtifactPanelView({
                 page={page}
                 onPage={changes.setPage}
                 onOpen={changes.open}
-                refused={refused}
+                refused={changes.refused}
                 {...card}
               />
             ) : undefined

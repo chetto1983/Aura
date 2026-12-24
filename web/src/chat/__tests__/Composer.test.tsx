@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import '../../i18n/i18n';
 import { Composer } from '../Composer';
+import { sendToChat } from '../composer/chatSender';
 import { attachToComposer } from '../composer/composerAttach';
 import { chooseOption, optionNames, shownOption } from '../../test/chooseOption';
 import type { ComposerSkillRow } from '../composer/api';
@@ -30,6 +31,7 @@ const h = vi.hoisted(() => {
     startDictation: vi.fn(),
     stopDictation: vi.fn(),
     markTurnDictated: vi.fn(),
+    append: vi.fn(),
     auiState: { thread: { isRunning: false, capabilities: { dictation: true } }, composer },
     addAttachment,
     caps,
@@ -39,6 +41,7 @@ const h = vi.hoisted(() => {
 vi.mock('@assistant-ui/react', async () => ({
   ...(await import('./composerPrimitiveMock')).spread(h),
   useAui: () => ({
+    thread: { append: h.append },
     // assistant-ui 0.15 exposes the scopes as PROPERTIES (aui.composer), not calls.
     composer: {
       setText: h.setText,
@@ -375,5 +378,36 @@ describe('Composer reasoning-effort selector', () => {
     // The selector is a separate combobox; the message input stays a plain textbox (shell.spec).
     expect(screen.getByRole('textbox', { name: 'Ask Aura' })).toBeTruthy();
     expect(screen.getByLabelText('Ask Aura').getAttribute('role')).toBeNull();
+  });
+});
+
+describe('a message sent from the side panel', () => {
+  const nothing = () => undefined;
+  afterEach(() => {
+    h.auiState.thread.isRunning = false;
+    h.append.mockClear();
+  });
+
+  it('is a turn of its own with no run live, and a steer during one', () => {
+    const onSteerSubmit = vi.fn();
+    const composer = <Composer steerAvailable onSteerSubmit={onSteerSubmit} />;
+    const { rerender } = render(composer);
+    expect(sendToChat('modifiche', nothing)).toBe(true);
+    expect(h.append).toHaveBeenCalledExactlyOnceWith('modifiche');
+    h.auiState.thread.isRunning = true;
+    rerender(<Composer steerAvailable onSteerSubmit={onSteerSubmit} effort="low" />);
+    expect(sendToChat('altre', nothing)).toBe(true);
+    expect(onSteerSubmit).toHaveBeenCalledExactlyOnceWith('altre');
+    expect(h.append).toHaveBeenCalledOnce();
+    expect(h.setText).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an answer is awaited', { approvalLocked: true }],
+    ['Stop has the place of Send', { stop: { busy: false, onPress: nothing } }],
+  ])('is refused while %s', (_, props) => {
+    render(<Composer steerAvailable {...props} />);
+    expect(sendToChat('modifiche', nothing)).toBe(false);
+    expect(h.append).not.toHaveBeenCalled();
   });
 });

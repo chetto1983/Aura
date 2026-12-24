@@ -13,13 +13,19 @@ describe('placeCard', () => {
     expect(placeCard(at(40, 50))).toEqual({ left: 40, top: 78, width: CARD.width });
   });
 
-  it('goes over a part near the bottom', () => {
-    expect(placeCard(at(40, 560)).top).toBe(560 - CARD.height - 8);
+  it('goes over a part near the bottom, and grows up from there', () => {
+    expect(placeCard(at(40, 560))).toEqual({ left: 40, bottom: 48, width: CARD.width });
   });
 
-  it('stays in the frame for a part as tall as it', () => {
-    const { top } = placeCard(at(0, 0, 800, 600));
-    expect(top).toBe(600 - CARD.height - 8);
+  it('goes to the frame’s end for a part with no room under or over it', () => {
+    expect(placeCard(at(0, 0, 800, 600))).toEqual({ left: 8, bottom: 8, width: CARD.width });
+    expect(placeCard(at(0, 100, 800, 350))).toEqual({ left: 8, bottom: 8, width: CARD.width });
+  });
+
+  it('has room under for the longest note, or does not go there', () => {
+    const last = 600 - 20 - 8 - CARD.tallest - 8;
+    expect(placeCard(at(40, last)).top).toBe(last + 28);
+    expect(placeCard(at(40, last + 1)).top).toBeUndefined();
   });
 
   it.each([
@@ -28,9 +34,10 @@ describe('placeCard', () => {
     at(1e12, 1e12, 1e12, 1e12),
     { ...at(700, 10), frame: { width: 320, height: 90 } },
   ])('never leaves the frame', (place) => {
-    const { left, top, width } = placeCard(place);
+    const { left, top, bottom, width } = placeCard(place);
     expect(left).toBeGreaterThanOrEqual(8);
-    expect(top).toBeGreaterThanOrEqual(8);
-    expect(left + width).toBeLessThanOrEqual(place.frame.width);
+    expect(top ?? bottom).toBeGreaterThanOrEqual(8);
+    expect(Number(top ?? bottom)).toBeLessThanOrEqual(Math.max(8, place.frame.height - 8));
+    expect(Number(left) + Number(width)).toBeLessThanOrEqual(place.frame.width);
   });
 });

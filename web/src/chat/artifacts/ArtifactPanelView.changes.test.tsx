@@ -267,6 +267,7 @@ describe('ArtifactPanelView changes', () => {
         'Selector: #kpi',
         'Note: più piccolo',
       ].join('\n'),
+      expect.any(Function),
     );
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(button('Change').getAttribute('aria-pressed')).toBe('false');
@@ -302,6 +303,63 @@ describe('ArtifactPanelView changes', () => {
     fireEvent.keyDown(must(box('Ordini')), { key: 'Enter' });
     expect(sendToChat).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('takes them back, numbered before any written since, when the chat could not deliver', async () => {
+    const { sendToChat } = setup([V1], 'v1');
+    await startChanging();
+    write(pageBox(), 'più spazio');
+    point('Ordini', 1);
+    write(box('Ordini'), 'blu');
+    fireEvent.keyDown(must(box('Ordini')), { key: 'Enter' });
+    expect(screen.queryByRole('textbox')).toBeNull();
+
+    await startChanging();
+    point('Resi', 1);
+    write(box('Resi'), 'rosso');
+    act(() => {
+      sendToChat.mock.calls[0]?.[1]();
+    });
+    expect(screen.getByRole('alert').textContent).toMatch(/chat/);
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      '1Title “Ordini”blu',
+      '2Title “Resi”rosso',
+    ]);
+    expect((pageBox() as HTMLTextAreaElement).value).toBe('più spazio');
+  });
+
+  it('finds them on the next opening when no panel was there to take them back', async () => {
+    const { sendToChat, unmount } = setup([V1], 'v1');
+    await startChanging();
+    point('Ordini', 1);
+    write(box('Ordini'), 'blu');
+    fireEvent.keyDown(must(box('Ordini')), { key: 'Enter' });
+    unmount();
+    sendToChat.mock.calls[0]?.[1]();
+    setup([V1], 'v1');
+    await screen.findByRole('button', { name: 'Change' });
+    expect(row('Ordini')?.textContent).toContain('blu');
+  });
+
+  it('keeps the focus in the panel when what held it goes', async () => {
+    setup([V1], 'v1');
+    await startChanging();
+    point('Ordini', 1);
+    write(box('Ordini'), 'blu');
+    fireEvent.click(must(pageBox()));
+    act(() => {
+      must(pageBox()).focus();
+    });
+    fireEvent.keyDown(must(pageBox()), { key: 'Enter' });
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('leaves Escape to the keyboard while it composes a word', async () => {
+    setup([V1], 'v1');
+    await startChanging();
+    point('Ordini', 1);
+    fireEvent.keyDown(must(box('Ordini')), { key: 'Escape', isComposing: true });
+    expect(box('Ordini')).toBeTruthy();
   });
 
   it('starts another version with no changes, and finds them again on the way back', async () => {
@@ -353,6 +411,14 @@ describe('ArtifactPanelView changes', () => {
     await screen.findByRole('button', { name: 'Change' });
     expect(row('Ordini')?.textContent).toContain('blu');
     expect(row('Ordini')?.textContent).toContain('3');
+  });
+
+  it('drops the pins with no words the version before left', async () => {
+    const picks = [{ kind: 'element', selector: '#kpi', tag: 'h2', text: 'Ordini', rect, n: 1 }];
+    localStorage.setItem('aura.unsent.pins.v1', JSON.stringify({ picks, next: 2, notes: {} }));
+    setup([V1], 'v1');
+    await screen.findByRole('button', { name: 'Change' });
+    expect(row('Ordini')).toBeNull();
   });
 
   it.each(['{', '[]', '{"picks":3,"next":1,"notes":{}}', '{"picks":[],"notes":null}', 'null'])(

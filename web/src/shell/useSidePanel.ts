@@ -365,8 +365,8 @@ export function useSidePanel(
       openArtifact: ({ assetId, fileName, mimeType }, from) => {
         open({ kind: 'artifact', assetId, fileName, mimeType, from });
       },
-      sendToChat: (text) => {
-        if (!sendToChat(text)) {
+      sendToChat: (text, undelivered) => {
+        if (!sendToChat(text, undelivered)) {
           // The drawer can stay open over another page, where no chat is mounted.
           showChat();
           return false;

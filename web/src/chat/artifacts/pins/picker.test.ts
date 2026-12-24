@@ -193,6 +193,34 @@ describe('the artifact picker', () => {
     expect(posted()).toHaveLength(2);
   });
 
+  it('takes a number used again for another part, not for the one that had it', () => {
+    const { byId, doc, fromPanel, posted } = loadPicker('<h2 id="a">A</h2><h2 id="b">B</h2>');
+    const proto = (doc.defaultView as unknown as { Element: typeof Element }).Element.prototype;
+    vi.spyOn(proto, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return { left: 10, top: this === byId('b') ? 300 : 10, width: 50, height: 20 } as DOMRect;
+    });
+    const rectAt = (y: number) => ({ x: 10, y, width: 50, height: 20 });
+    fromPanel({ type: 'pins', pins: [{ n: 1, selector: '#a', rect: rectAt(10) }], active: 1 });
+    fromPanel({ type: 'pins', pins: [{ n: 1, selector: '#b', rect: rectAt(300) }], active: 1 });
+    expect(posted().map((message) => message.rect)).toEqual([rectAt(10), rectAt(300)]);
+    // The same for an area, which has no selector to tell it by.
+    fromPanel({ type: 'pins', pins: [{ n: 1, rect: rectAt(120) }], active: 1 });
+    expect(posted()[2]?.rect).toEqual(rectAt(120));
+  });
+
+  it('gives a mouse the marker itself, and a finger the room around it', () => {
+    const { byId, fromPanel, posted } = loadPicker('<div id="chart">chart</div>');
+    fromPanel({ type: 'pins', pins: [{ n: 1, rect: { x: 100, y: 100, width: 200, height: 80 } }] });
+    fromPanel({ type: 'mode', on: true });
+    const press = (pointerType: string) => {
+      const click = new MouseEvent('click', { bubbles: true, clientX: 110, clientY: 110 });
+      fireEvent(byId('chart'), Object.assign(click, { pointerType }));
+    };
+    press('mouse');
+    press('touch');
+    expect(posted().map((message) => message.type)).toEqual(['pick', 'open']);
+  });
+
   it('a click on a marker opens its pin, the nearest one, and picks nothing', () => {
     const { byId, fromPanel, posted } = loadPicker('<div id="chart">chart</div>');
     const pinAt = (n: number, x: number) => ({ n, rect: { x, y: 100, width: 200, height: 80 } });

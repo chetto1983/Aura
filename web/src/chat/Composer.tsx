@@ -26,7 +26,7 @@ import { GarageMentionPicker } from './composer/GarageMentionPicker';
 import { PhoneToolbarEnd, PhoneToolbarStart } from './composer/PhoneToolbar';
 import { SkillPicker } from './composer/SkillPicker';
 import type { ComposerSkillRow } from './composer/api';
-import { registerChatSender } from './composer/chatSender';
+import { registerChatSender, returnToSender } from './composer/chatSender';
 import { registerComposerAttach } from './composer/composerAttach';
 import { ComposerDraftKeyContext, readUnsent } from './unsentText';
 import { useVoiceMode } from './voice/voiceModeContext';
@@ -191,16 +191,18 @@ export function Composer({
   };
 
   // The changes asked in the side panel go as a message of their own (chatSender.ts), under the
-  // rules of the buttons here: none while an answer is awaited, a steer while a run is live.
+  // rules of the buttons here: none while an answer is awaited or Stop has Send's place, a steer
+  // while a run is live.
   useEffect(
     () =>
       registerChatSender((text) => {
-        if (approvalLocked || sendBlocked || (isRunning && !steering)) return false;
+        if (approvalLocked || sendBlocked || stop !== undefined) return false;
+        if (isRunning && !steering) return false;
         if (steering) onSteerSubmit?.(text);
         else aui.thread.append(text);
         return true;
       }),
-    [approvalLocked, aui, isRunning, onSteerSubmit, sendBlocked, steering],
+    [approvalLocked, aui, isRunning, onSteerSubmit, sendBlocked, steering, stop],
   );
 
   useLayoutEffect(() => {
@@ -262,6 +264,7 @@ export function Composer({
   useEffect(() => {
     if (returnedDraft === undefined || returnedDraft.id === returnedDraftId.current) return;
     returnedDraftId.current = returnedDraft.id;
+    if (returnToSender(returnedDraft.draft)) return;
     const typed = aui.composer.getState().text;
     aui.composer.setText(
       typed.trim().length === 0 ? returnedDraft.draft : `${returnedDraft.draft}\n${typed}`,

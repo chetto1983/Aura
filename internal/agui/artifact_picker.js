@@ -372,12 +372,12 @@
   };
 
   // The nearest one: two markers can stand closer than a finger.
-  var markerAt = function (x, y) {
+  var markerAt = function (event) {
     var found = null;
-    var best = MARKER_REACH;
+    var best = event.pointerType === 'mouse' ? MARKER / 2 : MARKER_REACH;
     pins.forEach(function (pin) {
       var box = boxOf(pin);
-      var away = Math.max(Math.abs(x - markerCentre(box.x)), Math.abs(y - markerCentre(box.y)));
+      var away = Math.max(Math.abs(event.clientX - markerCentre(box.x)), Math.abs(event.clientY - markerCentre(box.y)));
       if (away > best) return;
       best = away;
       found = pin;
@@ -395,6 +395,11 @@
     var el = loose.el;
     loose = null;
     return el;
+  };
+
+  // A number is used again once its pin is gone: the place is what makes it the same pin.
+  var samePin = function (a, b) {
+    return a.selector === b.selector && sameRect(a.rect, b.rect);
   };
 
   // The element a pin points at: the one this pin already had, else the one just picked under
@@ -427,7 +432,8 @@
         wrap: outline(),
         mark: marker(raw.n)
       };
-      pin.el = resolve(pin, previous.get(pin.n));
+      var before = previous.get(pin.n);
+      pin.el = resolve(pin, before && samePin(before, pin) ? before : null);
       pin.wrap.setAttribute('data-annotate-pin', String(pin.n));
       pin.wrap.appendChild(pin.mark);
       pins.push(pin);
@@ -532,7 +538,7 @@
       swallowClick = false;
       return;
     }
-    var marked = markerAt(event.clientX, event.clientY);
+    var marked = markerAt(event);
     if (marked) {
       post({ type: 'open', n: marked.n });
       return;

@@ -59,7 +59,7 @@ describe('the changes asked in a page', () => {
     await screen.findByText('fammi una pagina');
     let sent = false;
     act(() => {
-      sent = sendToChat(packed);
+      sent = sendToChat(packed, () => undefined);
     });
     expect(sent).toBe(true);
     await waitFor(() => {
@@ -71,14 +71,35 @@ describe('the changes asked in a page', () => {
     expect(screen.queryByText(/Selector/)).toBeNull();
   });
 
+  it('go back where they were written, not in the composer, when Aura cannot take them yet', async () => {
+    const runs = serve([{ id: 'msg-0', role: 'user', content: 'fammi una pagina' }]);
+    renderChat(<ExternalStoreChat threadId="conv-1" />);
+    await screen.findByText('fammi una pagina');
+    act(() => {
+      sendToChat('prima', () => undefined);
+    });
+    await waitFor(() => {
+      expect(runs).toEqual(['prima']);
+    });
+    // That run is live and has said no id yet: there is nothing to steer.
+    const undelivered = vi.fn();
+    act(() => {
+      expect(sendToChat(packed, undelivered)).toBe(true);
+    });
+    await waitFor(() => {
+      expect(undelivered).toHaveBeenCalledOnce();
+    });
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('');
+  });
+
   it('read the same from the history, with nothing to edit', async () => {
     serve([
-      { id: 'msg-0', role: 'user', content: 'fammi una pagina', seq: 1 },
-      { id: 'msg-1', role: 'user', content: packed, seq: 2 },
+      { id: 'msg-1', role: 'user', content: 'fammi una pagina' },
+      { id: 'msg-2', role: 'user', content: packed },
     ]);
     renderChat(<ExternalStoreChat threadId="conv-1" />);
     expect(await screen.findByText('Changes to kpi.html')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(2);
-    expect(screen.queryAllByRole('button', { name: 'Edit' }).length).toBeLessThanOrEqual(1);
+    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(1);
   });
 });

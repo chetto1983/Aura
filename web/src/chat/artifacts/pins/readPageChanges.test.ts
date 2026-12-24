@@ -72,6 +72,10 @@ describe('readPageChanges', () => {
     'Pinned comments on the wall are nice',
     'Pinned comments on kpi.html.\n\nComment uno\nNote: x',
     'Prima\nPinned comments on kpi.html.\n\nComment 1\nNote: x',
+    // The panel's earlier version: pins with no note, and the request typed under them.
+    'Pinned comments on kpi.html.\n\nComment 1\nTarget: <h1> "Ordini"\nSelector: h1\n\nfallo blu',
+    'Pinned comments on kpi.html.\n\nComment 1\nTarget: <h1>\nfallo blu\nNote: x',
+    'Pinned comments on kpi.html.\n\nComment 1\nNote: x\n\nComment 3\ne poi il resto',
   ])('leaves %j as it is', (text) => {
     expect(readPageChanges(text)).toBeNull();
   });
