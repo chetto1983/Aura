@@ -91,6 +91,15 @@ func (r *Runner) tryLockUnlessHeld(ctx context.Context, convID string) (func(), 
 	return unlock, nil
 }
 
+// lockUnlessHeld is tryLockUnlessHeld with a context marked as holding the lock.
+func (r *Runner) lockUnlessHeld(ctx context.Context, convID string) (context.Context, func(), error) {
+	unlock, err := r.tryLockUnlessHeld(ctx, convID)
+	if err != nil {
+		return ctx, nil, err
+	}
+	return WithThreadLockHeld(ctx), unlock, nil
+}
+
 // trackSession records the in-flight turn's ctx-cancel under the (identity, session) key so
 // the delete lifecycle can abort exactly this identity's live turn (MUSR-05 step 1) without
 // reaching another identity that presents the same session id (D-23). It returns the

@@ -29,12 +29,29 @@ const QUESTION: Approval = {
   priority: 0,
 };
 
-const server = { waiting: [] as Approval[], status: 200, posts: [] as unknown[] };
+const server = {
+  waiting: [] as Approval[],
+  status: 200,
+  posts: [] as unknown[],
+  /** Holds the resolve's reply, or the list's. */
+  reply: undefined as Promise<void> | undefined,
+  list: undefined as Promise<void> | undefined,
+};
+
+function gate() {
+  let open: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { held, open };
+}
 
 function answerFetch(input: string, init?: RequestInit): Promise<Response> {
-  const json = (body: unknown, status = 200) =>
-    Promise.resolve(new Response(JSON.stringify(body), { status }));
-  if (input === '/api/approvals') return json(server.waiting);
+  const json = async (body: unknown, status = 200, held?: Promise<void>) => {
+    await held;
+    return new Response(JSON.stringify(body), { status });
+  };
+  if (input === '/api/approvals') return json(server.waiting, 200, server.list);
   if (input.endsWith('/message')) {
     return json({
       fields: [
@@ -48,7 +65,7 @@ function answerFetch(input: string, init?: RequestInit): Promise<Response> {
     server.posts.push({ token: resolve[1], ...(JSON.parse(init?.body as string) as object) });
     if (server.status !== 200) return json({}, server.status);
     server.waiting = server.waiting.filter((row) => row.token !== resolve[1]);
-    return json({ outcome: 'continued', remaining: 0 });
+    return json({ outcome: 'continued', remaining: 0 }, 200, server.reply);
   }
   return json([]);
 }
@@ -93,7 +110,13 @@ async function openRow(name: RegExp) {
 
 beforeEach(async () => {
   await i18n.changeLanguage('it');
-  Object.assign(server, { waiting: [], status: 200, posts: [] });
+  Object.assign(server, {
+    waiting: [],
+    status: 200,
+    posts: [],
+    reply: undefined,
+    list: undefined,
+  });
   vi.stubGlobal('fetch', vi.fn(answerFetch));
 });
 afterEach(() => {
@@ -221,6 +244,71 @@ describe('PendingRow', () => {
     const said = await panel().findByText('Send a message · anna@x.test · Non più in attesa');
     expect(said).not.toHaveClass('sr-only');
     expect(panel().queryByLabelText('subject')).toBeNull();
+  });
+
+  it('says so too when the row was closed over that text', async () => {
+    const reread = show([anna, gita]);
+    await openRow(/Offerta/);
+    fireEvent.click(button('Modifica'));
+    fireEvent.change(await panel().findByLabelText('subject'), { target: { value: 'Nuova' } });
+    fireEvent.click(await row(/Gita/));
+    server.waiting = [gita];
+    await reread();
+    expect(
+      await panel().findByText('Send a message · anna@x.test · Non più in attesa'),
+    ).not.toHaveClass('sr-only');
+    expect(await row(/^Send a message/)).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('shows the text that left, until the list is read again', async () => {
+    show([anna]);
+    await openRow(/Offerta/);
+    fireEvent.click(button('Modifica'));
+    fireEvent.change(await panel().findByLabelText('subject'), { target: { value: 'Nuova' } });
+    fireEvent.click(button('Salva'));
+    await waitFor(() => {
+      expect(button('Invia').disabled).toBe(false);
+    });
+    const list = gate();
+    server.list = list.held;
+    fireEvent.click(button('Invia'));
+    await waitFor(() => {
+      expect(panel().queryByRole('button', { name: 'Invia' })).toBeNull();
+    });
+    expect(panel().getByTestId('approval-args')).toHaveTextContent('Nuova');
+    await act(async () => {
+      list.open();
+      await list.held;
+    });
+  });
+
+  it('gives the focus on when the list comes before the reply, and only then', async () => {
+    const reread = show([anna, gita, event]);
+    await openRow(/Offerta/);
+    const reply = gate();
+    server.reply = reply.held;
+    button('Invia').focus();
+    fireEvent.click(button('Invia'));
+    await waitFor(() => {
+      expect(server.waiting).toEqual([gita, event]);
+    });
+    await reread();
+    expect(await row(/Gita/)).toHaveFocus();
+
+    await act(async () => {
+      reply.open();
+      await reply.held;
+    });
+    await waitFor(() => {
+      expect(panel().getByRole('status')).toHaveTextContent('Inviata');
+    });
+    (document.activeElement as HTMLElement).blur();
+    server.waiting = [event];
+    await reread();
+    await waitFor(() => {
+      expect(panel().queryByRole('button', { name: /Gita/ })).toBeNull();
+    });
+    expect(document.body).toHaveFocus();
   });
 
   it('leaves in silence when it is answered elsewhere and nothing was being written', async () => {

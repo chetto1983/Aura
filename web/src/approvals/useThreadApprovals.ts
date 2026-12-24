@@ -53,6 +53,7 @@ interface AttemptOwner {
 interface DeferredOutcome {
   readonly generation: number;
   readonly remaining: readonly Approval[];
+  readonly goesOn?: boolean;
   readonly resolvedToken?: string;
   readonly recoveryKind?: 'resume' | 'focus';
 }
@@ -220,8 +221,10 @@ export function useThreadApprovals(
     }
   }, [onFocusRequested, pendingApprovals, pendingTokens, session, threadId]);
 
+  /** goesOn: the server counts nothing more for the thread, so the cards that remain are a
+   *  background worker's and hold no run. They are a new generation, for the answers after it. */
   const settleAndResume = useCallback(
-    async (generation: number, remaining: readonly Approval[]) => {
+    async (generation: number, remaining: readonly Approval[], goesOn = false) => {
       const current = gate.current;
       if (
         current.threadId !== threadId ||
@@ -232,13 +235,15 @@ export function useThreadApprovals(
         return;
       }
       if (remaining.length > 0) {
+        if (goesOn) rotateGeneration(current, tokensFor(remaining));
         current.hadPending = true;
         current.pendingTokens = tokensFor(remaining);
         current.pendingRows = remaining;
         focusPendingOnce(current, remaining[0], onFocusRequested);
+        if (goesOn) await onResume();
         return;
       }
-      if (current.settled === generation) return;
+      if (current.settled === generation && !goesOn) return;
       current.settled = generation;
       clearGenerationRecoveries(current, generation);
       current.hadPending = false;
@@ -380,7 +385,7 @@ export function useThreadApprovals(
       }
       if (deferred.recoveryKind === 'focus')
         settleWithoutResume(owner.generation, deferred.remaining);
-      else await settleAndResume(owner.generation, deferred.remaining);
+      else await settleAndResume(owner.generation, deferred.remaining, deferred.goesOn);
     },
     [settleWithoutResume, settleAndResume, takeAttempt],
   );
@@ -395,6 +400,8 @@ export function useThreadApprovals(
       // but WITHOUT the re-drive: the scheduled gate's resume transaction already activated or
       // cancelled the task, so POSTing a continuation would resume a turn that no longer exists.
       const noResume = owner.action === 'cancel' || isTerminalOutcome(attempt.outcome);
+      // The server's word that this was the thread's last answer, whatever the list says after it.
+      const goesOn = owner.action !== 'cancel' && attempt.outcome === 'continue';
       if (owner.action === 'cancel') {
         current.cancelled = generation;
         clearGenerationRecoveries(current, generation);
@@ -423,7 +430,7 @@ export function useThreadApprovals(
           attemptId: owner.attemptId,
           generation,
           resolvedToken: owner.token,
-          kind: noResume ? 'focus' : 'resume',
+          kind: noResume || attempt.outcome === 'pending' ? 'focus' : 'resume',
         };
         active.recoveries.set(owner.attemptId, recovery);
         if (active.pendingTokens.size !== 0) return;
@@ -436,36 +443,37 @@ export function useThreadApprovals(
         else void settleAndResume(generation, []);
       };
 
-      let refreshed: Awaited<ReturnType<typeof query.refetch>>;
-      try {
-        refreshed = await query.refetch();
-      } catch {
-        installRecovery();
-        return;
-      }
+      const refreshed = await query.refetch().catch(() => undefined);
       if (
         sessionEpoch.current !== owner.epoch ||
         gate.current.threadId !== threadId ||
-        gate.current.session !== session ||
-        gate.current.generation !== generation
+        gate.current.session !== session
       ) {
         return;
       }
-      if (refreshed.error != null) {
+      if (gate.current.generation !== generation) {
+        // Only a worker's question can have taken the place of the thread's last card.
+        if (goesOn) await onResume();
+        return;
+      }
+      const unread = refreshed === undefined || refreshed.error != null;
+      const listed = unread
+        ? gate.current.pendingRows
+        : selectPendingThreadApprovals(refreshed.data, threadId);
+      if (!goesOn && (unread || listed.some((approval) => approval.token === owner.token))) {
         installRecovery();
         return;
       }
-
-      const remaining = selectPendingThreadApprovals(refreshed.data, threadId);
-      if (remaining.some((approval) => approval.token === owner.token)) {
-        installRecovery();
-        return;
-      }
-      // Another card waited when the server took this answer, and is answered since: the page that
-      // did it, or the server, goes on. When it was this page, its own reply settles the generation.
+      const remaining = listed.filter((approval) => approval.token !== owner.token);
+      // The server still counts a card that this list does not show: a draft, or one answered since
+      // from another place. That answer goes on. One given here settles the generation by its reply.
       if (attempt.outcome === 'pending' && remaining.length === 0) return;
       const remainingTokens = tokensFor(remaining);
-      if (remaining.length > 0 && !overlaps(gate.current.pendingTokens, remainingTokens)) {
+      if (
+        !goesOn &&
+        remaining.length > 0 &&
+        !overlaps(gate.current.pendingTokens, remainingTokens)
+      ) {
         rotateGeneration(gate.current, remainingTokens);
         gate.current.pendingRows = remaining;
         focusPendingOnce(gate.current, remaining[0], onFocusRequested);
@@ -481,6 +489,7 @@ export function useThreadApprovals(
           generation,
           remaining,
           resolvedToken: owner.token,
+          goesOn,
           ...(noResume ? { recoveryKind: 'focus' as const } : {}),
         };
         return;
@@ -489,9 +498,18 @@ export function useThreadApprovals(
         settleWithoutResume(generation, remaining);
         return;
       }
-      await settleAndResume(generation, remaining);
+      await settleAndResume(generation, remaining, goesOn);
     },
-    [settleWithoutResume, settleAndResume, onFocusRequested, query, session, takeAttempt, threadId],
+    [
+      settleWithoutResume,
+      settleAndResume,
+      onFocusRequested,
+      onResume,
+      query,
+      session,
+      takeAttempt,
+      threadId,
+    ],
   );
 
   return {

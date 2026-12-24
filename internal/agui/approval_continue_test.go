@@ -383,3 +383,44 @@ func TestAnswersRacingForOneConversationRunItOnce(t *testing.T) {
 		t.Fatalf("%d turns, want one", n)
 	}
 }
+
+// A run that waits for a busy conversation is no news. What will not pass by itself is told as it
+// happens, once, and not only when the wait is over.
+func TestTheWaitSaysOnceWhatStopsIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		logs := captureWarnings(t)
+		run := newAnsweredRunner()
+		run.locked.Store(true)
+		s := answerServer(run, ServerConfig{})
+		defer stopServer(s)
+		wantContinued(t, s)
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		if got := logs.String(); strings.Contains(got, "answered conversation") {
+			t.Fatalf("a busy conversation was logged: %s", got)
+		}
+		run.failChecks(slices.Repeat([]error{errDSNLeak}, 10)...)
+		run.locked.Store(false)
+		time.Sleep(3 * continueRetryPause)
+		synctest.Wait()
+		if n := strings.Count(logs.String(), "an answered conversation cannot go on yet"); n != 1 {
+			t.Fatalf("told %d times after %d failures, want once: %s", n, run.checks.Load(), logs.String())
+		}
+	})
+}
+
+func TestAnAnswerTheServerCannotGoOnFromIsLogged(t *testing.T) {
+	logs := captureWarnings(t)
+	s := answerServer(newAnsweredRunner(), ServerConfig{})
+	s.runs.Close()
+	s.SetRunRegistry(nil)
+	if _, outcome := postAnswer(t, s, `{"action":"accept","content":"ok"}`); outcome != "continue" || logs.String() != "" {
+		t.Fatalf("without the flag: %q, log %q", outcome, logs.String())
+	}
+	if _, outcome := postAnswer(t, s, acceptAndGo); outcome != "continue" {
+		t.Fatalf("outcome = %q, want continue", outcome)
+	}
+	if got := logs.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, "AURA_AGUI_RUN_DETACH") {
+		t.Fatalf("log = %q, want one line that names the switch", got)
+	}
+}

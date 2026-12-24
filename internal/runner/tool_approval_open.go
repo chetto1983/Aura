@@ -107,7 +107,8 @@ func (r *Runner) openParkedTurnOn(ctx context.Context, convID string, leaf int) 
 		return parkedTurnState{}, true, fmt.Errorf("read the parked turn's cards: %w", err)
 	}
 	for _, p := range pending {
-		if slices.Contains(state.Calls, p.ToolCallID) {
+		// A worker's call id is its own model's, and can be the same as one of the turn's.
+		if p.OwningWorkerID == "" && slices.Contains(state.Calls, p.ToolCallID) {
 			state.PendingCards++
 		}
 	}
@@ -223,7 +224,7 @@ func (r *Runner) draftHolds(ctx context.Context, p askuser.Pending) (bool, error
 // never dispatches it again. A claim another writer won first (the sweep, or another process) is
 // that writer's answer. While a parked turn is open, only its own drafts are answered: an older
 // draft's answer would land after the parked turn, which would then never be ready. It returns
-// how many it answered.
+// how many it answered. The caller holds the thread lock.
 func (r *Runner) answerSettledDrafts(ctx context.Context, convID string) (int, error) {
 	if r.messageDrafts == nil || r.pause == nil {
 		return 0, nil
@@ -254,7 +255,7 @@ func (r *Runner) answerSettledDrafts(ctx context.Context, convID string) (int, e
 			continue
 		}
 		if err == nil {
-			_, err = r.ResolveMessageDraft(ctx, id, verb, nil)
+			_, _, err = r.answerDraftReview(ctx, identityctx.IdentityID(ctx), id, verb, nil)
 			if errors.Is(err, askuser.ErrPauseNotFound) || errors.Is(err, messagedrafts.ErrUnavailable) {
 				continue
 			}

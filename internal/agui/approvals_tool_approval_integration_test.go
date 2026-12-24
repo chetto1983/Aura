@@ -25,10 +25,12 @@ import (
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/conversations"
+	"github.com/chetto1983/aura/internal/dbtest/pgtest"
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/idempotency"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
+	"github.com/chetto1983/aura/internal/messagedrafts"
 	"github.com/chetto1983/aura/internal/runner"
 	"github.com/chetto1983/aura/internal/steer"
 	"github.com/chetto1983/aura/internal/toolapprovals"
@@ -89,6 +91,29 @@ func (p *parkedSkill) ranOnly(want string) bool {
 		json.Unmarshal([]byte(want), &wanted) == nil && reflect.DeepEqual(got, wanted)
 }
 
+// oldSend parks its call as an older version of Aura parked a WhatsApp send: a draft behind its
+// review, which outlives the upgrade.
+type oldSend struct {
+	parkedSkill
+	t    *testing.T
+	pool *pgxpool.Pool
+}
+
+func (o *oldSend) Spec() tools.Spec {
+	return tools.Spec{
+		Name: "whatsapp__send_message", Summary: "send", Description: "send",
+		Parameters: json.RawMessage(`{"type":"object"}`), Mutating: true,
+	}
+}
+
+func (o *oldSend) HostReview(_ context.Context, conv, call string, _ json.RawMessage) (*tools.ErrAwaitingUserInput, bool) {
+	id := pgtest.OldImmediateDraft(o.t, o.pool, localIdentityID, conv, call)
+	return &tools.ErrAwaitingUserInput{
+		Question: "Review this message before sending", Kind: tools.KindApproval, ToolCallID: call,
+		ResumeContext: json.RawMessage(`{"type":"message_draft","draft_id":"` + id + `"}`),
+	}, true
+}
+
 const (
 	deleteFirst  = `{"action":"delete","name":"first-skill"}`
 	deleteSecond = `{"action":"delete","name":"second-skill"}`
@@ -121,6 +146,7 @@ func newParkedHTTP(t *testing.T, detach bool, skill *parkedSkill, rounds ...agen
 	reg.Register(tools.TextResponse{})
 	reg.Register(tools.AskUser{})
 	reg.Register(skill)
+	reg.Register(&oldSend{t: t, pool: pool})
 	client := agenttest.NewFakeClient(rounds...)
 	// As serve wires them: without the registry the gateway asks for no operation.
 	operations := idempotency.New(pool, idempotency.Config{})
@@ -130,6 +156,7 @@ func newParkedHTTP(t *testing.T, detach bool, skill *parkedSkill, rounds ...agen
 		Conv: conv, Pause: pauses, ApprovalExpiry: pauses,
 		Identity: steerE2EIdentityStore{}, CacheMetrics: steerE2ECacheMetricStore{}, ToolInvocations: ledger,
 		Gateway:         gate,
+		MessageDrafts:   messagedrafts.NewStore(pool),
 		ResumeCommitter: committer, ToolApprovals: records, Paths: conv,
 		Steer: queue, SteerHold: runner.SteerHolderOrNil(queue),
 		Client:       agenttest.TitleClient{Main: client, Title: agenttest.NewFakeClient(agenttest.TextChunks("stop", "Parked"))},

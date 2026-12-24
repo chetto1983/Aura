@@ -106,12 +106,13 @@ func (c ResumeClaim) appendsAnswer() bool {
 // lockParkRound takes the thread lock for the resolve of a pause a park round writes (D2): the
 // round commits its pauses before its siblings run, so an answer given meanwhile would start a
 // continuation the live turn refuses and leave the record accepted. The pause type is the
-// discriminator because no pause row records whether its turn was a park round.
-func (r *Runner) lockParkRound(ctx context.Context, convID string, pendings ...askuser.Pending) (func(), error) {
+// discriminator because no pause row records whether its turn was a park round. The context it
+// returns is marked as holding the lock when it does.
+func (r *Runner) lockParkRound(ctx context.Context, convID string, pendings ...askuser.Pending) (context.Context, func(), error) {
 	if !slices.ContainsFunc(pendings, isParkRoundPause) {
-		return func() {}, nil
+		return ctx, func() {}, nil
 	}
-	return r.tryLockUnlessHeld(ctx, convID)
+	return r.lockUnlessHeld(ctx, convID)
 }
 
 func isParkRoundPause(p askuser.Pending) bool {

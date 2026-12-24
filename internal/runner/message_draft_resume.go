@@ -131,38 +131,52 @@ func (r *Runner) ResolveMessageDraft(ctx context.Context, draftID, action string
 	if err != nil {
 		return MessageDraftResolution{}, err
 	}
-	unlock, err := r.tryLockUnlessHeld(ctx, draft.ConversationID)
+	ctx, unlock, err := r.lockUnlessHeld(ctx, draft.ConversationID)
 	if err != nil {
 		return MessageDraftResolution{}, err
 	}
 	defer unlock()
-	draft, err = r.messageDrafts.Reconcile(ctx, ownerID, draftID)
+	draft, pending, err := r.answerDraftReview(ctx, ownerID, draftID, action, overrides)
 	if err != nil {
 		return MessageDraftResolution{}, err
 	}
-	pending, err := r.pendingForMessageDraft(ctx, draft)
+	directive, err := r.directiveAfter(ctx, pending, draftResumeAction(action))
 	if err != nil {
 		return MessageDraftResolution{}, err
+	}
+	return MessageDraftResolution{Status: draft.Status, Directive: directive}, nil
+}
+
+func draftResumeAction(action string) string {
+	if action == "decline" {
+		return askuser.ActionDecline
+	}
+	return askuser.ActionAccept
+}
+
+// answerDraftReview is ResolveMessageDraft up to its commit, for a caller that holds the thread
+// lock. It returns the draft as it ended and the pause it answered.
+func (r *Runner) answerDraftReview(ctx context.Context, ownerID, draftID, action string, overrides json.RawMessage) (messagedrafts.Draft, askuser.Pending, error) {
+	draft, err := r.messageDrafts.Reconcile(ctx, ownerID, draftID)
+	if err != nil {
+		return draft, askuser.Pending{}, err
+	}
+	pending, err := r.pendingForMessageDraft(ctx, draft)
+	if err != nil {
+		return draft, askuser.Pending{}, err
 	}
 
 	content := ""
 	if draft.Scheduled() {
 		draft, content, err = r.resolveScheduledMessage(ctx, ownerID, draft, action, overrides)
-		if err != nil {
-			return MessageDraftResolution{}, err
-		}
 	} else {
 		draft, content, err = r.resolveImmediateMessage(ctx, ownerID, draft, action)
-		if err != nil {
-			return MessageDraftResolution{}, err
-		}
+	}
+	if err != nil {
+		return draft, pending, err
 	}
 
-	resumeAction := askuser.ActionAccept
-	if action == "decline" {
-		resumeAction = askuser.ActionDecline
-	}
-	claim := r.resumeClaim(pending.Token, pending, ResponseInput{Action: resumeAction, Content: content})
+	claim := r.resumeClaim(pending.Token, pending, ResponseInput{Action: draftResumeAction(action), Content: content})
 	// The ordinary decline marker refers to answering a question. This pause was
 	// a send request, so the tool result must state that no message was sent.
 	claim.Turn.Content = content
@@ -170,14 +184,10 @@ func (r *Runner) ResolveMessageDraft(ctx context.Context, draftID, action string
 	claim.Turn.Held = action == "decline"
 	claim.Answer.Content = content
 	if err := r.resumeCommitter.CommitResume(ctx, claim); err != nil {
-		return MessageDraftResolution{}, fmt.Errorf("commit message review answer: %w", err)
+		return draft, pending, fmt.Errorf("commit message review answer: %w", err)
 	}
 	r.releaseAfterClaims(ctx, draft.ConversationID, claim)
-	remaining, err := r.remainingPending(ctx, draft.ConversationID)
-	if err != nil {
-		return MessageDraftResolution{}, err
-	}
-	return MessageDraftResolution{Status: draft.Status, Directive: classifyResolve(pending, resumeAction, remaining)}, nil
+	return draft, pending, nil
 }
 
 // resolveImmediateMessage answers the review of a draft an older version of Aura held to send at

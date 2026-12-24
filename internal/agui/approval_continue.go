@@ -40,6 +40,8 @@ var _ continuingRunner = (*runner.Runner)(nil)
 func (s *Server) continueAnswered(ctx context.Context, conv string) bool {
 	run, ok := s.run.(continuingRunner)
 	if !ok || s.runs == nil {
+		slog.Warn("agui: an answered conversation has nobody to go on: the server hosts no run with AURA_AGUI_RUN_DETACH=false",
+			"conv", redact.Line(conv))
 		return false
 	}
 	ctx = context.WithoutCancel(scopedCtx(ctx))
@@ -59,10 +61,16 @@ func (s *Server) continueAnswered(ctx context.Context, conv string) bool {
 }
 
 func (s *Server) continueWhenFree(ctx, waiting context.Context, run continuingRunner, conv string) {
+	told := false
 	for {
 		err := s.tryContinue(ctx, waiting, run, conv)
 		if err == nil || errors.Is(err, conversations.ErrConversationNotFound) {
 			return
+		}
+		if !told && waiting.Err() == nil && !errors.Is(err, runner.ErrThreadBusy) && !errors.Is(err, errRunRegistryFull) {
+			told = true
+			slog.Warn("agui: an answered conversation cannot go on yet",
+				"conv", redact.Line(conv), "err", redact.Line(err.Error()))
 		}
 		select {
 		case <-time.After(continueRetryPause):

@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
-	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/llm"
 )
 
@@ -31,11 +29,11 @@ func (r *Runner) ContinuationDue(ctx context.Context, convID string) (bool, erro
 	if err != nil || parked.outcome != 0 {
 		return err == nil && parked.outcome == parkedTurnReady, err
 	}
-	pending, err := r.pause.ListPending(ctx, convID)
+	waiting, err := r.ownCards(ctx, convID)
 	if err != nil {
-		return false, fmt.Errorf("continuation: read the conversation's cards: %w", err)
+		return false, fmt.Errorf("continuation: %w", err)
 	}
-	if slices.ContainsFunc(pending, func(p askuser.Pending) bool { return p.OwningWorkerID == "" }) {
+	if len(waiting) > 0 {
 		return false, nil
 	}
 	head, err := r.Conv.LatestTurnSeq(ctx, convID)

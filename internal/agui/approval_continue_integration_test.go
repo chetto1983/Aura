@@ -6,6 +6,7 @@
 package agui
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,8 +14,12 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent/agenttest"
+	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/askuser"
+	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/toolapprovals"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // decide answers a card as the panel does for a conversation that is not open.
@@ -147,6 +152,69 @@ func TestThePanelsRunIsNotASecondOne(t *testing.T) {
 			h.wantModelCalls(2)
 			if got := len(h.skill.runs()); got != tc.ran {
 				t.Fatalf("the skill ran %d times, want %d: %v", got, tc.ran, h.statuses(seq))
+			}
+		})
+	}
+}
+
+// A draft whose review is over is on no list, so the mail is the last card the person sees.
+func TestThePanelsAnswerBesideAnExpiredDraftRunsTheCall(t *testing.T) {
+	h := newParkedHTTP(t, true, &parkedSkill{}, agenttest.ToolCallTurn(
+		agenttest.MakeToolCall("S", "whatsapp__send_message", `{"recipient":"12345","message":"ciao"}`),
+		agenttest.MakeToolCall("G1", "skill_manage", deleteFirst),
+	), answerWith("F", "One deleted."), answerWith("F2", "Too much."))
+	h.run(h.userRun("remove the skill and write to them"))
+	if err := db.WithIdentityTxRaw(ownerCtx(), h.pool, localIdentityID, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ownerCtx(), `UPDATE aura.message_drafts SET expires_at = now() - interval '1 minute' WHERE conversation_id=$1`, h.convID)
+		if err == nil && tag.RowsAffected() != 1 {
+			err = fmt.Errorf("%d drafts, want one", tag.RowsAffected())
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.decide(h.cards()["G1"], askuser.ActionAccept, "continued")
+	h.settled()
+	h.wantModelCalls(2)
+	if !h.skill.ranOnly(deleteFirst) {
+		t.Fatalf("runs = %v, want the approved delete once", h.skill.runs())
+	}
+}
+
+// A background worker's question neither holds the conversation's own call nor continues it,
+// whichever is answered first.
+func TestThePanelsAnswerBesideAWorkersQuestion(t *testing.T) {
+	for name, workerFirst := range map[string]bool{"worker first": true, "worker last": false} {
+		t.Run(name, func(t *testing.T) {
+			h := newParkedHTTP(t, true, &parkedSkill{}, gatedRound(agenttest.MakeToolCall("G1", "skill_manage", deleteFirst)),
+				answerWith("F", "One deleted."), answerWith("F2", "Too much."))
+			h.run(h.userRun("remove the skill"))
+			worker := uuid.NewString()
+			if err := askuser.New(h.pool).Insert(ownerCtx(), askuser.InsertParams{
+				Token: worker, ConversationID: h.convID, Kind: tools.KindClarification, Question: "Which folder?", ToolCallID: "W",
+				OwningWorkerID: new("job"), ResumeContext: []byte(`{"allowed_decisions":["accept","decline","cancel"]}`),
+			}); err != nil {
+				t.Fatal(err)
+			}
+			answerWorker := func(want string) {
+				code, body := h.post("/api/approvals/"+worker+"/resolve", `{"action":"accept","content":"docs","continue":true}`)
+				if code != http.StatusOK || !strings.Contains(body, `"outcome":"`+want+`"`) {
+					t.Fatalf("worker = %d %s, want %s", code, body, want)
+				}
+				h.settled()
+			}
+			if workerFirst {
+				answerWorker("pending")
+				h.wantModelCalls(1)
+			}
+			h.decide(h.cards()["G1"], askuser.ActionAccept, "continued")
+			h.settled()
+			if !workerFirst {
+				answerWorker("approved")
+			}
+			h.wantModelCalls(2)
+			if !h.skill.ranOnly(deleteFirst) {
+				t.Fatalf("runs = %v, want the approved delete once", h.skill.runs())
 			}
 		})
 	}

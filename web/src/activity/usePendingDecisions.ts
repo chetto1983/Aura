@@ -17,8 +17,8 @@ export type PendingDecision =
 
 export function usePendingDecisions(): {
   readonly items: readonly PendingDecision[];
-  /** The tokens of the tool calls among them, which are answered in their row. */
-  readonly waitingCalls: readonly string[];
+  /** The tool calls among them, which are answered in their row. */
+  readonly waitingCalls: readonly Approval[];
   readonly count: number;
   readonly isError: boolean;
   /** When the follow-ups were last read. */
@@ -42,7 +42,7 @@ export function usePendingDecisions(): {
     [approvals.data, drafts.data, follows.data],
   );
   const waitingCalls = useMemo(
-    () => (approvals.data ?? []).filter(isWaitingCall).map(({ token }) => token),
+    () => (approvals.data ?? []).filter(isWaitingCall),
     [approvals.data],
   );
   return {

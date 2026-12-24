@@ -19,6 +19,9 @@ interface PendingRowProps {
   readonly conversationTitle: string;
   readonly open: boolean;
   readonly onToggle: () => void;
+  /** An answer left, and came back refused or lost. */
+  readonly onAnswering: (token: string) => void;
+  readonly onFailed: (token: string) => void;
   readonly onAnswered: (approval: Approval, action: ResolveAction) => void;
 }
 
@@ -29,18 +32,27 @@ export function PendingRow({
   conversationTitle,
   open,
   onToggle,
+  onAnswering,
+  onFailed,
   onAnswered,
 }: PendingRowProps) {
   const { t } = useTranslation();
   const panelId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
-  const { onResolved, ...lifecycle } = useLifecycleOf(approval.conversation_id);
+  const thread = useLifecycleOf(approval.conversation_id);
   const given = useCorrectedAnswer({
-    ...lifecycle,
     approval,
+    onResolutionStarted: (attempt) => {
+      onAnswering(approval.token);
+      return thread.onResolutionStarted(attempt);
+    },
+    onResolutionFailed: (attempt) => {
+      onFailed(approval.token);
+      return thread.onResolutionFailed(attempt);
+    },
     onResolved: (resolution) => {
       onAnswered(resolution.approval, resolution.action);
-      return onResolved(resolution);
+      return thread.onResolved(resolution);
     },
   });
   const { answer, corrected } = given;
@@ -86,7 +98,7 @@ export function PendingRow({
         </Button>
         <Link
           to={`/c/${encodeURIComponent(approval.conversation_id)}`}
-          className="flex min-h-[28px] items-center text-[0.8125rem] wrap-anywhere text-text-muted underline-offset-2 hover:underline pointer-coarse:min-h-[44px]"
+          className="flex min-h-[1.75rem] items-center text-[0.8125rem] wrap-anywhere text-text-muted underline-offset-2 hover:underline pointer-coarse:min-h-[2.75rem]"
         >
           {conversationTitle}
         </Link>
@@ -119,7 +131,7 @@ function OpenRow({
     // The Save bar of its fields sits on the panel's edge, which has no padding below.
     <div className="flex flex-col gap-2 rounded-lg bg-surface-2 p-2 [--message-bar-bottom:0px]">
       <OpenApproval
-        approval={approval}
+        approval={answer.sent ?? approval}
         given={given}
         panelId={panelId}
         waiting={answer.outcome === undefined}

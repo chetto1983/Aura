@@ -105,7 +105,7 @@ func (r *Runner) SubmitAnswer(ctx context.Context, token string, resp ResponseIn
 	if err := validatePendingResumeDecision(pending, resp); err != nil {
 		return ResolveDirective{}, fmt.Errorf("submit answer: %w", err)
 	}
-	unlock, err := r.lockParkRound(ctx, pending.ConversationID, pending)
+	ctx, unlock, err := r.lockParkRound(ctx, pending.ConversationID, pending)
 	if err != nil {
 		return ResolveDirective{}, fmt.Errorf("submit answer: %w", err)
 	}
@@ -131,11 +131,7 @@ func (r *Runner) SubmitAnswer(ctx context.Context, token string, resp ResponseIn
 	r.recordToolApprovalGrants(ctx, claim)
 	r.hearAnswer(pending, resp)
 	r.releaseAfterClaims(ctx, pending.ConversationID, claim)
-	remaining, err := r.remainingPending(ctx, pending.ConversationID)
-	if err != nil {
-		return ResolveDirective{}, err
-	}
-	return classifyResolve(pending, resp.Action, remaining), nil
+	return r.directiveAfter(ctx, pending, resp.Action)
 }
 
 // SubmitAnswers resolves MANY pending pauses in ONE cross-store tx (D-04/LOOP-02): it
@@ -155,7 +151,7 @@ func (r *Runner) SubmitAnswers(ctx context.Context, answers map[string]ResponseI
 	if err != nil {
 		return 0, fmt.Errorf("submit answers: %w", err)
 	}
-	unlock, err := r.lockParkRound(ctx, convID, slices.Collect(maps.Values(pendings))...)
+	ctx, unlock, err := r.lockParkRound(ctx, convID, slices.Collect(maps.Values(pendings))...)
 	if err != nil {
 		return 0, fmt.Errorf("submit answers: %w", err)
 	}

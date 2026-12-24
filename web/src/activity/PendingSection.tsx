@@ -52,14 +52,17 @@ function conversationOf(item: CardDecision): string {
   return item.kind === 'approval' ? item.approval.conversation_id : item.draft.conversation_id;
 }
 
+const holds = (rows: readonly Approval[], token: string) =>
+  rows.some((approval) => approval.token === token);
+
 /** After an answer here, once its row has left the list: the focus went with it, and goes to the row
- *  that took its place, or to the panel after the last one. */
-function useFocusAfterAnswer(waiting: readonly string[]) {
+ *  that took its place, or to the panel after the last one. The list can come before the reply. */
+function useFocusAfterAnswer(waiting: readonly Approval[]) {
   const list = useRef<HTMLUListElement>(null);
   const answered = useRef<{ token: string; at: number; panel: HTMLElement | null }>(undefined);
   useLayoutEffect(() => {
     const last = answered.current;
-    if (last === undefined || waiting.includes(last.token)) return;
+    if (last === undefined || holds(waiting, last.token)) return;
     answered.current = undefined;
     // A second click on the button, disabled by then, gives it to the panel.
     if (!focusIsLost() && document.activeElement !== last.panel) return;
@@ -68,22 +71,29 @@ function useFocusAfterAnswer(waiting: readonly string[]) {
   }, [waiting]);
   const follow = (token: string) => {
     const panel = list.current?.closest<HTMLElement>('[role="tabpanel"]') ?? null;
-    answered.current = { token, at: waiting.indexOf(token), panel };
+    const at = waiting.findIndex((approval) => approval.token === token);
+    answered.current = { token, at, panel };
   };
-  return { list, follow };
+  const unfollow = (token: string) => {
+    if (answered.current?.token === token) answered.current = undefined;
+  };
+  return { list, follow, unfollow };
 }
 
 export function PendingSection() {
   const { t } = useTranslation();
   const { items, waitingCalls, isError, followsReadAt } = usePendingDecisions();
-  const { list, follow } = useFocusAfterAnswer(waitingCalls);
+  const { list, follow, unfollow } = useFocusAfterAnswer(waitingCalls);
   const [open, setOpen] = useState<Approval>();
   const [said, setSaid] = useState({ text: '', onScreen: false });
-  const lost = useLostEdit(open === undefined ? [] : [open.token]);
-  if (open !== undefined && !waitingCalls.includes(open.token)) {
-    setOpen(undefined);
+  const [seen, setSeen] = useState(waitingCalls);
+  const lost = useLostEdit(seen.map(({ token }) => token));
+  if (seen !== waitingCalls) {
+    setSeen(waitingCalls);
+    if (open !== undefined && !holds(waitingCalls, open.token)) setOpen(undefined);
     // Nothing else would tell the person that the text they were changing may have left as it was.
-    if (lost !== undefined) setSaid({ text: goneWords(open, t), onScreen: true });
+    const written = seen.find(({ token }) => token === lost && !holds(waitingCalls, token));
+    if (written !== undefined) setSaid({ text: goneWords(written, t), onScreen: true });
   }
   const answered = (approval: Approval, action: ResolveAction) => {
     const [state, words] =
@@ -91,7 +101,6 @@ export function PendingSection() {
         ? (['approved', 'approval.card.answered'] as const)
         : (['declined', 'approval.card.declined'] as const);
     setSaid({ text: t(decidedWords(approval, state, words)), onScreen: false });
-    follow(approval.token);
   };
   const titleOf = useCachedConversationTitles();
   const nothing = items.length === 0 && !isError;
@@ -156,6 +165,8 @@ export function PendingSection() {
                         setSaid({ text: '', onScreen: false });
                         setOpen(isOpen ? undefined : approval);
                       }}
+                      onAnswering={follow}
+                      onFailed={unfollow}
                       onAnswered={answered}
                     />
                   );
