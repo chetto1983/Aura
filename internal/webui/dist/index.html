@@ -6,8 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F8FAFB" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101214" />
+    <meta name="theme-color" content="#101214" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -17,8 +16,13 @@
         try {
           var r = document.documentElement;
           var theme = localStorage.getItem('aura.theme') || 'dark';
-          if (theme !== 'light' && theme !== 'dark') theme = 'dark';
+          if (localStorage.getItem('aura.theme.follow') === 'device')
+            theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          theme = theme === 'light' ? 'light' : 'dark';
           r.setAttribute('data-theme', theme);
+          document
+            .querySelector('meta[name="theme-color"]')
+            .setAttribute('content', theme === 'light' ? '#F8FAFB' : '#101214');
           r.setAttribute('data-density', localStorage.getItem('aura.density') || 'operator');
         } catch (e) {
           document.documentElement.setAttribute('data-theme', 'dark');
@@ -26,7 +30,7 @@
         }
       })();
     </script>
-    <script type="module" crossorigin src="/assets/index-Bn-Rv8n2.js"></script>
+    <script type="module" crossorigin src="/assets/index-DwgckAVj.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-EGe-iR-J.js">
     <link rel="modulepreload" crossorigin href="/assets/assistant-stream-BmKJNnut.js">
     <link rel="modulepreload" crossorigin href="/assets/assistant-rendering-GlA1nO_B.js">
@@ -35,11 +39,11 @@
     <link rel="modulepreload" crossorigin href="/assets/useTranslation-Di1q0mHu.js">
     <link rel="modulepreload" crossorigin href="/assets/useWideView-DWZYtMbn.js">
     <link rel="modulepreload" crossorigin href="/assets/resources.toolnames-O6d05ivd.js">
-    <link rel="modulepreload" crossorigin href="/assets/i18n-l9JndYOx.js">
+    <link rel="modulepreload" crossorigin href="/assets/i18n-D2bN_kqC.js">
     <link rel="modulepreload" crossorigin href="/assets/sessionValue-AMlCKG6H.js">
     <link rel="modulepreload" crossorigin href="/assets/utils-BNYqjuG1.js">
-    <link rel="modulepreload" crossorigin href="/assets/web-CeOykl_v.js">
-    <link rel="stylesheet" crossorigin href="/assets/web-DJ3GRk8B.css">
+    <link rel="modulepreload" crossorigin href="/assets/web-CgvAeIqQ.js">
+    <link rel="stylesheet" crossorigin href="/assets/web-BMzWVEtJ.css">
     <link rel="manifest" href="/manifest.webmanifest">
     <script id="aura-pwa:register-sw" src="/registerSW.js"></script>
   </head>
