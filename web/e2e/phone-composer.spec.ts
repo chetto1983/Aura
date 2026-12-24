@@ -78,10 +78,15 @@ for (const size of [PHONE, NARROW]) {
   test(`writes in one row of 48px (at ${String(size.width)})`, async ({ page }) => {
     await open(page);
     await page.setViewportSize(size);
+    // The card at the new page's bottom: until then its parts are measured in two layouts.
+    await expect
+      .poll(async () => {
+        const box = await boxOf(card(page));
+        return Math.abs(size.height - (box.y + box.height));
+      })
+      .toBeLessThan(1);
     expect(await heightOf(card(page))).toBeCloseTo(48, 0);
     await expectRow(page, ['Add or adjust', 'Dictate']);
-    const box = await boxOf(card(page));
-    expect(size.height - (box.y + box.height)).toBeLessThan(1);
 
     await composer(page).fill('Hello');
     await expectRow(page, ['Add or adjust', 'Dictate', 'Send message']);
