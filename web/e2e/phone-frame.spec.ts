@@ -140,6 +140,8 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('contentinfo')).toHaveCount(0);
     expect(await heightOf(page.locator('.shell-bottom-dock'))).toBe(0);
     expect(await fontSizeOf(composer(page))).toBe(coarse ? '16px' : '15.5px');
+    const menuIcon = await boxOf(bar(page).getByRole('button', { name: /^Menu/ }).locator('svg'));
+    expect(menuIcon.width, 'the menu icon, as large as the arrow back').toBeGreaterThan(22);
   });
 
   test('gives the thread the room', async ({ page }, testInfo) => {

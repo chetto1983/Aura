@@ -487,8 +487,9 @@ export function Composer({
               }}
               className={cn(
                 'max-h-40 min-h-[44px] w-full resize-none bg-transparent px-3 py-2 text-[1.0625rem] leading-relaxed text-text outline-none placeholder:text-text-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-                // Two fifths of the page as it is now, keyboard included.
-                phone && 'max-h-[40dvh] min-w-0 px-2',
+                // Two fifths of the page as it is now, keyboard included. One line stands in the
+                // middle of its 44px, level with the buttons beside it.
+                phone && 'max-h-[40dvh] min-w-0 px-2 py-[calc((44px-1lh)/2)]',
               )}
             />
             {phone ? (

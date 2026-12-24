@@ -50,7 +50,7 @@ export function PhoneBar({
           onClick={onMenu}
           className={EDGE_BUTTON}
         >
-          <Menu aria-hidden="true" />
+          <Menu aria-hidden="true" className="size-6" />
           {updateWaiting ? (
             <span
               aria-hidden="true"

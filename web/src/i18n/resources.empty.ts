@@ -1,7 +1,7 @@
 export const chatEmptyEn = {
   thread: {
     heading: 'Ask Aura',
-    body: 'Type a prompt below to start this run.',
+    body: 'Write below, or start from an idea.',
     starters: {
       research: {
         label: 'Research a topic',
@@ -27,7 +27,7 @@ export const chatEmptyEn = {
 export const chatEmptyIt = {
   thread: {
     heading: 'Chiedi ad Aura',
-    body: 'Scrivi un prompt qui sotto per avviare questa esecuzione.',
+    body: "Scrivi qui sotto, o parti da un'idea.",
     starters: {
       research: {
         label: 'Cerca un argomento',

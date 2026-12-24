@@ -99,6 +99,9 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
 7. **A proactive Feed** (item 13), in this order: the silent run, the check before the model, the Feed
    surface, the follow-up review. To spec. Two requirements from the Muse study of 2026-12-23: every
    item says why it was sent, and one free-text instruction box steers the Feed instead of settings.
+   Asked by the operator on 2026-12-24: the empty chat ("Chiedi ad Aura") is where it shows, in place of
+   the four fixed starters: what waits today, with why, and one tap to begin. First a look at Muse's own
+   home and feed, then a drawing for them to choose.
 8. **Goals, offers and one library** (item 14). To spec with item 13.
 9. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are. To spec. It retires the
    Relaticle image, its patch and the per-recipe CRM risk code. Its run on the lab VM covers what the

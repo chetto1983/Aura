@@ -91,7 +91,7 @@ describe('ExternalStoreChat (CHAT-01)', () => {
       vi.fn(() => Promise.resolve(messagesSnapshotResponse([]))),
     );
     renderChat(<ExternalStoreChat threadId="conv-1" />);
-    expect(screen.getByText('Type a prompt below to start this run.')).toBeTruthy();
+    expect(screen.getByText('Write below, or start from an idea.')).toBeTruthy();
     expect(screen.getByPlaceholderText('Ask Aura')).toBeTruthy();
   });
 
