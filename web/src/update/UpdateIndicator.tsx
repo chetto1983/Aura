@@ -26,7 +26,8 @@ export function UpdateIndicator({ onOpen }: { readonly onOpen?: () => void }) {
       className="update-indicator relative rounded-full text-text-muted hover:text-text"
     >
       <CircleArrowUp aria-hidden="true" />
-      <span className="hidden xl:inline">{label}</span>
+      {/* Narrower, the words take the room of the last pages' names in the header. */}
+      <span className="hidden min-[100rem]:inline">{label}</span>
       <span className="update-indicator__dot" aria-hidden="true" />
     </Button>
   );

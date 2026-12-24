@@ -430,4 +430,34 @@ test.describe('from 1024 px', () => {
       await expect(page.locator('.aura-shell')).toHaveAttribute('data-surface', 'settings');
     });
   }
+
+  for (const width of [1280, 1360, 1600]) {
+    test(`a waiting update covers no page name at ${String(width)} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openThread(page, [], async () => {
+        await page.route('**/api/system/update', (route) =>
+          route.fulfill(
+            json({
+              managed: true,
+              state: 'pending',
+              running_rev: '1111111',
+              available_rev: '2222222',
+              // Put off: the header keeps the way back, and no dialog covers it.
+              deferred_until: new Date(Date.now() + 86_400_000).toISOString(),
+              can_decide: true,
+              error: '',
+              live_runs: 0,
+            }),
+          ),
+        );
+      });
+      const header = page.locator('.shell-header');
+      await header.getByRole('button', { name: 'Italiano' }).click();
+      await expect(header.getByRole('button', { name: 'Aggiornamento disponibile' })).toBeVisible();
+      const hidden = await header
+        .getByRole('navigation', { name: 'Principale' })
+        .evaluate((nav) => nav.scrollWidth - nav.clientWidth);
+      expect(hidden).toBeLessThanOrEqual(0);
+    });
+  }
 });
