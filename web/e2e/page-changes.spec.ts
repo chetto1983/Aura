@@ -165,11 +165,13 @@ test.describe('on a phone', () => {
     await expect(pageBox(page)).toHaveCount(0);
 
     await page.setViewportSize(KEYBOARD_OPEN);
-    const card = await boxOf(asked);
-    expect(card.y + card.height).toBeLessThanOrEqual(KEYBOARD_OPEN.height);
-    // The part is still in sight over it.
-    const heading = await boxOf(inPage(page).getByRole('heading'));
-    expect(heading.y + heading.height).toBeLessThanOrEqual(card.y);
+    await expect(async () => {
+      const card = await boxOf(asked);
+      expect(card.y + card.height).toBeLessThanOrEqual(KEYBOARD_OPEN.height);
+      // The part is still in sight over it.
+      const heading = await boxOf(inPage(page).getByRole('heading'));
+      expect(heading.y + heading.height).toBeLessThanOrEqual(card.y);
+    }).toPass({ timeout: 5_000 });
     for (const button of await asked.getByRole('button').all()) {
       const { width, height } = await boxOf(button);
       expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
