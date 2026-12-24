@@ -81,6 +81,22 @@ describe('openMicrophone', () => {
     expect(media.trackStop).toHaveBeenCalledTimes(1);
   });
 
+  it('stops hearing and hears again without reopening the stream', async () => {
+    stubMediaRecorder();
+    media = stubGetUserMedia();
+    const mic = await openMicrophone();
+    expect(media.hears()).toBe(true);
+
+    mic.listen(false);
+    expect(media.hears()).toBe(false);
+    mic.listen(true);
+    expect(media.hears()).toBe(true);
+
+    expect(media.getUserMedia).toHaveBeenCalledTimes(1);
+    expect(media.trackStop).not.toHaveBeenCalled();
+    mic.close();
+  });
+
   it('a cancelled clip resolves empty — abandoned audio is never transcribed', async () => {
     stubMediaRecorder();
     media = stubGetUserMedia();

@@ -85,7 +85,7 @@ function stubVoiceFetch(transcript: string, options: { sttStatus?: number } = {}
   return fetchMock;
 }
 
-/** An AudioContext whose analyser always reports a loud frame — drives barge-in. */
+/** An AudioContext whose analyser always reports a loud frame — a room that never goes quiet. */
 function stubLoudAudioContext(): void {
   class FakeAudioContext {
     createAnalyser() {
@@ -193,16 +193,19 @@ describe('VoiceOverlay', () => {
     expect(h.setText).toHaveBeenCalledTimes(1);
   });
 
-  it('talking over the answer interrupts it and reopens the mic (barge-in)', async () => {
+  it('hears nothing while Aura thinks and answers, until the answer is interrupted', async () => {
     stubLoudAudioContext();
     stubVoiceFetch('dimmi qualcosa');
     const { rerender } = render(<VoiceOverlay />);
     await waitFor(() => screen.getByRole('button', { name: 'Send now' }));
+    expect(media?.hears()).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Interrupt' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Send now' }));
     await waitFor(() => {
       expect(h.send).toHaveBeenCalledTimes(1);
     });
+    expect(media?.hears()).toBe(false);
 
     settleReply('Una risposta molto lunga che nessuno lascia finire.');
     rerender(<VoiceOverlay />);
@@ -210,14 +213,21 @@ describe('VoiceOverlay', () => {
       expect(audio?.last()?.play).toHaveBeenCalledTimes(1);
     });
 
-    // The mic never stopped metering, and it is loud: the reply is cut off. The barge-in is
-    // dispatched from the meter's interval, so React commits "Listening…" first and runs the
-    // speaking effect's cleanup — the pause — in a later task: both are awaited together, or
-    // the assertion races the cleanup (CI, 2026-09-27) and the listening effect lands after
-    // teardown has unstubbed MediaRecorder.
+    // The room is loud all along, Aura's own voice included. Several samples of it later the
+    // answer still plays: only the button stops it.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.getByTestId('voice-status').textContent).toBe('Answering…');
+    expect(audio?.last()?.pause).not.toHaveBeenCalled();
+    expect(media?.hears()).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Interrupt' }));
+    // "Listening…" commits first and the effects run in a later task: awaited together, or one
+    // lands after teardown has unstubbed MediaRecorder.
     await waitFor(() => {
       expect(screen.getByTestId('voice-status').textContent).toBe('Listening…');
       expect(audio?.last()?.pause).toHaveBeenCalled();
+      expect(media?.hears()).toBe(true);
+      expect(FakeMediaRecorder.instances).toHaveLength(2);
     });
   });
 

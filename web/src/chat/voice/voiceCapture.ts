@@ -2,10 +2,9 @@
 // session. One getUserMedia, one audio graph, N recorded clips.
 //
 // Why the mic stays open instead of being reopened per utterance: the level meter is
-// what ends an utterance (silence endpointing) and what detects barge-in WHILE the
-// assistant is speaking, so the signal has to keep flowing between clips. Reopening
-// also re-runs the browser's gain ramp, which swallows the first syllable of every
-// turn — measurable as transcripts that start mid-word.
+// what ends an utterance (silence endpointing), and reopening re-runs the browser's gain
+// ramp, which swallows the first syllable of every turn — measurable as transcripts that
+// start mid-word. Between utterances the track is switched off instead (listen).
 //
 // The meter degrades to silence rather than failing: jsdom (and any browser that
 // refuses an AudioContext) simply produces no level samples, so the overlay's manual
@@ -23,6 +22,8 @@ export interface VoiceRecording {
 export interface Microphone {
   /** Subscribe to the 0..1 RMS level. Returns the unsubscribe. */
   readonly onLevel: (listener: (level: number) => void) => () => void;
+  /** Whether the open stream hears anything. Off, it is silence: the browser sends zeros. */
+  readonly listen: (on: boolean) => void;
   /** Record one clip from the open stream. */
   readonly record: () => VoiceRecording;
   /** Release the stream, the meter and the audio graph. Idempotent. */
@@ -54,10 +55,7 @@ export async function openMicrophone(): Promise<Microphone> {
   const mediaDevices = (navigator as Partial<Pick<Navigator, 'mediaDevices'>>).mediaDevices;
   if (mediaDevices === undefined) throw new Error('no mediaDevices');
   if (typeof MediaRecorder === 'undefined') throw new Error('no MediaRecorder');
-  // Echo cancellation is what makes barge-in mean anything: the mic keeps metering
-  // while the assistant speaks, and without it the reply's own audio coming back
-  // through the speakers reads as the person talking and cuts the answer off at once.
-  // Chromium enables all three by default — stated here because the loop depends on
+  // Chromium enables all three by default — stated here because the silence rule depends on
   // them, not because it is a change of behaviour.
   const stream = await mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -73,6 +71,9 @@ export async function openMicrophone(): Promise<Microphone> {
     onLevel: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    listen: (on) => {
+      for (const track of stream.getTracks()) track.enabled = on;
     },
     record: () => recordClip(stream, () => closed),
     close: () => {

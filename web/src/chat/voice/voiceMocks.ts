@@ -175,12 +175,15 @@ export function stubMediaRecorder(mimeType = 'audio/webm'): typeof FakeMediaReco
 export interface GetUserMediaStub {
   readonly getUserMedia: Mock<(constraints?: MediaStreamConstraints) => Promise<MediaStream>>;
   readonly trackStop: Mock<() => void>;
+  /** Whether the microphone hears anything: the track's own switch. */
+  readonly hears: () => boolean;
   restore: () => void;
 }
 
 export function stubGetUserMedia(): GetUserMediaStub {
   const trackStop = vi.fn<() => void>();
-  const stream = { getTracks: () => [{ stop: trackStop }] } as unknown as MediaStream;
+  const track = { stop: trackStop, enabled: true };
+  const stream = { getTracks: () => [track] } as unknown as MediaStream;
   const getUserMedia = vi.fn<(constraints?: MediaStreamConstraints) => Promise<MediaStream>>(() =>
     Promise.resolve(stream),
   );
@@ -192,6 +195,7 @@ export function stubGetUserMedia(): GetUserMediaStub {
   return {
     getUserMedia,
     trackStop,
+    hears: () => track.enabled,
     restore: () => {
       if (descriptor === undefined) {
         Reflect.deleteProperty(navigator, 'mediaDevices');

@@ -374,9 +374,9 @@ test.describe('cockpit voice lane — speaker + dictation + hands-free + degrade
     await context.grantPermissions(['microphone']);
 
     // Two init scripts make the loop deterministic headless:
-    //  - no AudioContext ⇒ no microphone levels ⇒ no silence endpointing and no barge-in,
+    //  - no AudioContext ⇒ no microphone levels ⇒ no silence endpointing,
     //    so the utterance ends when (and only when) the overlay's own button is pressed.
-    //    Level-driven endpointing and barge-in are Manual-Only (a fake media device emits a
+    //    Level-driven endpointing is Manual-Only (a fake media device emits a
     //    synthetic tone, which is neither speech nor silence).
     //  - a fake Audio that never fires onended, so the speaking state holds for assertion.
     await page.addInitScript(() => {

@@ -49,16 +49,16 @@ describe('voiceSessionReducer', () => {
     expect(voiceSessionReducer(thinking, { type: 'reply', text: '' }).phase).toBe('listening');
   });
 
-  it('barge-in reopens the mic only while speaking', () => {
+  it('an interruption reopens the mic only while speaking', () => {
     const speaking = drive([
       { type: 'start' },
       { type: 'endpoint' },
       { type: 'transcript', text: 'ciao' },
       { type: 'reply', text: 'buongiorno' },
     ]);
-    expect(voiceSessionReducer(speaking, { type: 'bargeIn' }).phase).toBe('listening');
-    expect(voiceSessionReducer(LISTENING, { type: 'bargeIn' }).phase).toBe('listening');
-    expect(voiceSessionReducer(initialVoiceSessionState, { type: 'bargeIn' }).phase).toBe('idle');
+    expect(voiceSessionReducer(speaking, { type: 'interrupt' }).phase).toBe('listening');
+    expect(voiceSessionReducer(LISTENING, { type: 'interrupt' }).phase).toBe('listening');
+    expect(voiceSessionReducer(initialVoiceSessionState, { type: 'interrupt' }).phase).toBe('idle');
   });
 
   it('ignores events that do not belong to the current phase', () => {

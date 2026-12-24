@@ -98,6 +98,12 @@ export function VoiceOverlay() {
               {t('chat.voice.send')}
             </Button>
           ) : null}
+          {session.phase === 'speaking' ? (
+            <Button type="button" variant="secondary" onClick={session.interrupt}>
+              <Square data-icon aria-hidden="true" className="size-3.5 fill-current" />
+              {t('chat.voice.interrupt')}
+            </Button>
+          ) : null}
           {session.phase === 'error' ? (
             <Button type="button" onClick={session.retry}>
               {t('chat.voice.retry')}

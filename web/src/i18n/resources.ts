@@ -148,9 +148,10 @@ export const resources = {
           title: 'Voice mode',
           you: 'You:',
           send: 'Send now',
+          interrupt: 'Interrupt',
           retry: 'Try again',
           close: 'Close',
-          hint: 'Speak, then pause — what you said is sent as text. Talk over the answer to interrupt it.',
+          hint: 'Speak, then pause — what you said is sent as text. The microphone is off while Aura answers.',
           phase: {
             opening: 'Opening the microphone…',
             listening: 'Listening…',
@@ -388,9 +389,10 @@ export const resources = {
           title: 'Modalità vocale',
           you: 'Tu:',
           send: 'Invia ora',
+          interrupt: 'Interrompi',
           retry: 'Riprova',
           close: 'Chiudi',
-          hint: 'Parla, poi fai una pausa: quello che dici viene inviato come testo. Parla sopra la risposta per interromperla.',
+          hint: 'Parla, poi fai una pausa: quello che dici viene inviato come testo. Mentre Aura risponde il microfono è spento.',
           phase: {
             opening: 'Apertura del microfono…',
             listening: 'In ascolto…',

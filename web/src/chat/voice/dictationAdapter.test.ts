@@ -144,6 +144,7 @@ describe('createDictationAdapter', () => {
     media = {
       getUserMedia,
       trackStop,
+      hears: () => true,
       restore: () => {
         if (descriptor === undefined) Reflect.deleteProperty(navigator, 'mediaDevices');
         else Object.defineProperty(navigator, 'mediaDevices', descriptor);

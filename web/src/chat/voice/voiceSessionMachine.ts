@@ -6,11 +6,11 @@
 //     ▲                  ▲                        │                          │
 //     │                  └────── empty clip ──────┘                        reply
 //   close                ▲                                                   │
-//     │                  └──── speakEnd / bargeIn ──── speaking ◀────────────┘
+//     │                  └──── speakEnd / interrupt ── speaking ◀────────────┘
 //
 // The loop closing back onto `listening` is the whole point of hands-free: a reply
-// finishes speaking and the mic is live again without a click. `bargeIn` is the same
-// edge reached early, when the person starts talking over the answer.
+// finishes speaking and the mic is live again without a click. `interrupt` is the same
+// edge reached early, from the button: nothing is heard while the answer plays.
 //
 // An empty transcript returns to `listening` rather than erroring: a clip with no
 // speech in it is a normal event in a room with a door, not a failure to report.
@@ -35,7 +35,7 @@ export type VoiceEvent =
   | { readonly type: 'transcript'; readonly text: string }
   | { readonly type: 'reply'; readonly text: string }
   | { readonly type: 'speakEnd' }
-  | { readonly type: 'bargeIn' }
+  | { readonly type: 'interrupt' }
   | { readonly type: 'fail'; readonly key: VoiceErrorKey }
   | { readonly type: 'close' };
 
@@ -76,7 +76,7 @@ export function voiceSessionReducer(
     }
     case 'speakEnd':
       return state.phase === 'speaking' ? listening(state) : state;
-    case 'bargeIn':
+    case 'interrupt':
       return state.phase === 'speaking' ? listening(state) : state;
     case 'fail':
       return { ...state, phase: 'error', errorKey: event.key };
@@ -85,7 +85,7 @@ export function voiceSessionReducer(
   }
 }
 
-/** Whether the microphone should be recording a clip in this phase. */
+/** Whether the microphone hears, and records a clip, in this phase. */
 export function isCapturing(phase: VoicePhase): boolean {
   return phase === 'listening';
 }

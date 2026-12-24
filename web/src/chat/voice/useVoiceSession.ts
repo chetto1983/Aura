@@ -21,15 +21,13 @@ import {
 // appended to a private `_voiceMessages` display list and never reach onNew, so a voice
 // turn built on it would render beautifully and arrive nowhere.
 
-/** Consecutive above-threshold samples that count as the person talking over the reply. */
-const BARGE_IN_SAMPLES = 3;
-const BARGE_IN_LEVEL = 0.18;
-
 export interface VoiceSession extends VoiceSessionState {
   /** 0..1 microphone level, for the voice stage's halo. Always 0 where no AudioContext exists. */
   readonly level: number;
   /** End the current utterance now (the overlay's stop button). */
   readonly endUtterance: () => void;
+  /** Stop the answer being spoken and listen again. */
+  readonly interrupt: () => void;
   /** Re-arm after an error. */
   readonly retry: () => void;
 }
@@ -120,6 +118,14 @@ export function useVoiceSession(active: boolean): VoiceSession {
     if (!active || mic === undefined || state.phase === 'idle') return;
     return mic.onLevel(setLevel);
   }, [active, state.phase]);
+
+  // ── the microphone hears only the person's turn ──────────────────────────────
+  //
+  // While the answer plays it would hear the answer (operator, 2026-12-24: Aura cut herself
+  // off mid-sentence), so interrupting is a button. Before the effects that record and play.
+  useEffect(() => {
+    micRef.current?.listen(isCapturing(state.phase));
+  }, [state.phase]);
 
   // ── listening: record a clip, end it on silence ──────────────────────────────
   useEffect(() => {
@@ -218,23 +224,15 @@ export function useVoiceSession(active: boolean): VoiceSession {
     };
   }, [state.phase, state.reply, stopPlayback]);
 
-  // ── barge-in: talking over the answer reopens the mic ────────────────────────
-  useEffect(() => {
-    const mic = micRef.current;
-    if (state.phase !== 'speaking' || mic === undefined) return;
-    let loud = 0;
-    return mic.onLevel((sample) => {
-      loud = sample >= BARGE_IN_LEVEL ? loud + 1 : 0;
-      if (loud >= BARGE_IN_SAMPLES) dispatch({ type: 'bargeIn' });
-    });
-  }, [state.phase]);
-
   const endUtterance = useCallback(() => {
     dispatch({ type: 'endpoint' });
+  }, []);
+  const interrupt = useCallback(() => {
+    dispatch({ type: 'interrupt' });
   }, []);
   const retry = useCallback(() => {
     dispatch({ type: 'start' });
   }, []);
 
-  return { ...state, level, endUtterance, retry };
+  return { ...state, level, endUtterance, interrupt, retry };
 }
