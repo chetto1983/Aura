@@ -28,9 +28,12 @@ import (
 //     half-applied fs_write / shell_exec must not run twice).
 //   - "Transient" is decided by TYPE (net.Error.Timeout / context.DeadlineExceeded),
 //     never by string-matching an opaque error message ([[feedback_no_regex_for_nlp]]).
+//   - tool_poll is never retried: it hands a call's end over once, and that end can be a timeout.
 //   - A tripped parent ctx (cancel or the per-call total-timeout) stops retrying
 //     immediately: the whole call is over, not a per-tool blip.
 const maxToolRetries = 2 // up to 3 total attempts for a non-mutating transient failure
+
+var toolPollName = (&tools.ToolPoll{}).Spec().Name
 
 // operationBookkeepingTimeout bounds the terminal write that closes an acquired operation
 // claim. It runs on a context detached from the caller's, so it needs a deadline of its own.
@@ -229,9 +232,10 @@ func (a *LlmAgent) executeToolWithRetries(ctx context.Context, tool tools.Tool, 
 			}
 		}()
 	}
+	once := mutating || tool.Spec().Name == toolPollName
 	for attempt := 0; ; attempt++ {
 		res, err, promoted = a.executeTool(ctx, tool, args, complete)
-		if promoted || err == nil || mutating || attempt >= maxToolRetries || ctx.Err() != nil || !isTransientToolErr(err) {
+		if promoted || err == nil || once || attempt >= maxToolRetries || ctx.Err() != nil || !isTransientToolErr(err) {
 			return res, err
 		}
 		select {

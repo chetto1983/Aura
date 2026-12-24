@@ -328,7 +328,7 @@ func TestSecondCardAfterTheWindowStillRunsTheFirst(t *testing.T) {
 
 // A later round landed after the parked turn: the conversation moved on, so its call does not run
 // and no model runs either.
-func TestParkedTurnNoLongerTheTailDoesNotRun(t *testing.T) {
+func TestParkedTurnWithALaterRoundDoesNotRun(t *testing.T) {
 	c := newContinuation(t, migratedRunnerPool(t), nil, []llm.ToolCall{callG}, agenttest.TextChunks("stop", "ok"))
 	tokens := c.park()
 	c.answer(c.r, tokens["G"], askuser.ActionAccept)

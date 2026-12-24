@@ -18,7 +18,7 @@ import (
 type DisplayTurn struct {
 	Seq, ParentSeq int
 	// MovedFrom is the turn the message was rebuilt from when the repair moved it into another
-	// turn's place (outOfBandReorder), 0 when it sits at its own. SourceSeq reads both.
+	// turn's place (toolGroupResults), 0 when it sits at its own. SourceSeq reads both.
 	MovedFrom int
 	Message   llm.Message
 }
@@ -69,6 +69,7 @@ var displayPairs = toolPairs[DisplayTurn]{
 	recovered: func(assistant DisplayTurn, call llm.ToolCall) DisplayTurn {
 		return DisplayTurn{ParentSeq: assistant.Seq, Message: recoveredToolResult(assistant.Message, call)}
 	},
+	follows: func(before, item DisplayTurn) bool { return item.ParentSeq == before.Seq },
 	// A moved message keeps the slot's place in the tree, so a reorder leaves the thread one
 	// chain instead of hanging the result before its own parent. It remembers its own turn, so a
 	// mark read by seq still lands on it and not on whatever now sits at its old place.

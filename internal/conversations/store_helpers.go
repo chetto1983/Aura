@@ -243,6 +243,9 @@ type toolPairs[T any] struct {
 	pointer func(T) T
 	// inSlot puts the message of item at the position of slot, when a reorder moves turns.
 	inSlot func(slot, item T) T
+	// follows reports that item continues before, the turn stored ahead of it. A turn of another branch
+	// does not, and the search for a group's results stops there. Nil means that all are of one path.
+	follows func(before, item T) bool
 	// open reports a call of assistant whose result is still to come. Nil means none is.
 	open func(assistant T, call llm.ToolCall) bool
 }
@@ -303,12 +306,21 @@ func (p toolPairs[T]) keepPointer(out []T, item T, m llm.Message) []T {
 	return append(out, p.pointer(item))
 }
 
+// pathEnd is where the turns that follow one another from start on end.
+func (p toolPairs[T]) pathEnd(in []T, start int) int {
+	end := start + 1
+	for end < len(in) && (p.follows == nil || p.follows(in[end-1], in[end])) {
+		end++
+	}
+	return end
+}
+
 // appendToolResultGroup emits an assistant's calls, each with its result or the stand-in of one it
 // never got, then the turns that landed among them. An open call's result is appended after the
 // loaded history, so a group that has one ends it: what landed goes ahead of the assistant instead.
 func appendToolResultGroup[T any](out, in []T, msgs []llm.Message, assistantIdx int, p toolPairs[T]) ([]T, int) {
 	assistant, calls := in[assistantIdx], msgs[assistantIdx].ToolCalls
-	results, landed, end := outOfBandReorder(msgs, assistantIdx)
+	results, landed, end := toolGroupResults(msgs[:p.pathEnd(in, assistantIdx)], assistantIdx)
 	isOpen := func(call llm.ToolCall) bool {
 		_, answered := results[call.ID]
 		return !answered && p.open != nil && p.open(assistant, call)
@@ -390,14 +402,14 @@ func managedToolPointerTurn(t Turn) Turn {
 	return Turn{Seq: t.Seq, ParentSeq: t.ParentSeq, Role: llm.RoleAssistant, Content: t.Content}
 }
 
-// outOfBandReorder finds an assistant's results when turns written outside the turn loop landed
+// toolGroupResults finds an assistant's results when turns written outside the turn loop landed
 // among them. It returns each answered call's result, the turns that landed before the last of
 // them, and where the group ends. A scheduled run's or a delegated worker's record is appended
 // with the next seq, so it can land while the turn still waits on a tool or on a person's answer,
 // even between two results of one parallel batch: measured on the lab VM on 2026-11-28 (turns
 // #129–#131), where reload then dropped the real result as an orphan. The search stops at a turn
 // with calls, because call ids repeat across rounds.
-func outOfBandReorder(in []llm.Message, assistantIdx int) (results map[string]int, landed []int, end int) {
+func toolGroupResults(in []llm.Message, assistantIdx int) (results map[string]int, landed []int, end int) {
 	calls := in[assistantIdx].ToolCalls
 	results = make(map[string]int, len(calls))
 	end = assistantIdx + 1

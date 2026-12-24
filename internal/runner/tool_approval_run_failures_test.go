@@ -285,7 +285,7 @@ func TestAMessageThatCannotReadItsHeadStops(t *testing.T) {
 	}
 }
 
-// A result that answers a call of another turn means the parked turn is no longer its path's tail.
+// A result that answers a call of another turn means the conversation went on past the parked one.
 func TestAForeignResultAfterTheParkedTurnRunsNothing(t *testing.T) {
 	h := newOpenHarness(t)
 	h.record("rec-1", "G", toolapprovals.StatusAccepted, time.Now())

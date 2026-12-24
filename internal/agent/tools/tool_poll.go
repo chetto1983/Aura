@@ -33,7 +33,7 @@ func (p *ToolPoll) Spec() Spec {
   "type": "object",
   "properties": {
     "task_id": {"type": "string", "description": "The task_id the backgrounded call's result or its notification named."},
-    "cancel": {"type": "boolean", "description": "Stop the call instead of reading it. Only a running call can be stopped."}
+    "cancel": {"type": "boolean", "description": "Stop the call if it still runs, and read how it ended."}
   },
   "required": ["task_id"]
 }`),

@@ -94,3 +94,27 @@ func TestCancellingACallInTheBackground(t *testing.T) {
 		})
 	}
 }
+
+// tool_poll reads a result once: a call that ended in a timeout is not read again, or the model would
+// learn "unknown task_id" in place of how it ended.
+func TestTheEndOfACallIsReadOnce(t *testing.T) {
+	withFastBackoff(t)
+	calls := tools.NewBackgroundCalls()
+	defer stopBackground(t, calls)
+	settled := make(chan tools.BackgroundCallCompletion, 1)
+	calls.SetCompletionHook(func(c tools.BackgroundCallCompletion) { settled <- c })
+	release := make(chan struct{})
+	mail := &mailTool{spec: fixtureSpec("mail__send_message", true), log: &execLog{}, err: timeoutErr{}, hold: release}
+	declareMail(&mail.spec)
+	ctx := tools.WithToolCallContext(ownerCtx(), "s", "c", t.TempDir(), 4096)
+	ctx = context.WithValue(ctx, backgroundLimitsKey{}, backgroundLimits{window: 5 * time.Millisecond, ceiling: time.Minute})
+	a := &LlmAgent{background: calls}
+	if res, err := a.executeToolWithRetries(ctx, mail, true, json.RawMessage(`{"to":"anna@example.com"}`), true, false); err != nil || !strings.Contains(res.Preview, "in_progress") {
+		t.Fatalf("a slow send = %+v, %v; want it moved to the background", res, err)
+	}
+	close(release)
+	args, _ := json.Marshal(map[string]string{"task_id": (<-settled).TaskID})
+	if _, err := a.executeToolWithRetries(ctx, &tools.ToolPoll{Calls: calls}, false, args, true, false); !tools.IsUnconfirmed(err) {
+		t.Fatalf("tool_poll read %v, want that nothing confirms the send", err)
+	}
+}

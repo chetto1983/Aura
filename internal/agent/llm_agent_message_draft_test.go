@@ -106,10 +106,10 @@ func TestExecuteReviewedMessageDispatchesApprovedEdits(t *testing.T) {
 	}
 }
 
-// No Runner reads a reviewed send's events: the scheduled fire dispatches outside a turn. Measured on the lab VM on 2026-11-12: all six of
-// the day's reviewed sends kept their `start` row with no `end`, and the reconciler stamped the
-// delivered ones "crash-orphaned" errors. The gateway closes the row only for an unobserved
-// dispatch.
+// No Runner reads a reviewed send's events: the scheduled fire dispatches outside a turn. Measured
+// on the lab VM on 2026-11-12: all six of the day's reviewed sends kept their `start` row with no
+// `end`, and the reconciler stamped the delivered ones "crash-orphaned" errors. The gateway closes
+// the row only for an unobserved dispatch.
 func TestAReviewedSendIsAnUnobservedDispatch(t *testing.T) {
 	claim, tool := reviewedWhatsAppClaim(t)
 	if _, err := ExecuteReviewedMessage(identityctx.WithIdentityID(t.Context(), reviewOwner), tool, nil, claim, "", 0); err != nil {

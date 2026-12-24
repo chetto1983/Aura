@@ -142,3 +142,27 @@ func TestInterruptedByIndex_FollowsTheMovedNoticeAndOnlyAnAssistant(t *testing.T
 		t.Fatalf("interruptedByIndex = %v, want %v (the notice's index alone)", got, want)
 	}
 }
+
+// An edit of an earlier message lands between a turn's calls and the answer to one of them: it opens
+// a branch, so it keeps its own place and its own parent, whatever is answered after it.
+func TestRepairDisplayTurns_LeavesAnotherBranchWhereItIs(t *testing.T) {
+	t.Parallel()
+	calls := []llm.ToolCall{{ID: "D1", Type: "function"}, {ID: "D2", Type: "function"}}
+	in := []DisplayTurn{
+		displayTurn(1, 0, llm.Message{Role: llm.RoleUser, Content: "U1"}),
+		displayTurn(2, 1, llm.Message{Role: llm.RoleAssistant, ToolCalls: calls}),
+		displayTurn(3, 0, llm.Message{Role: llm.RoleUser, Content: "U1 edited"}),
+		displayTurn(4, 3, llm.Message{Role: llm.RoleAssistant, Content: "A1"}),
+		displayTurn(5, 2, llm.Message{Role: llm.RoleTool, ToolCallID: "D1", Content: "sent"}),
+		displayTurn(6, 5, llm.Message{Role: llm.RoleTool, ToolCallID: "D2", Content: "sent"}),
+	}
+	for name, turns := range map[string][]DisplayTurn{"one answered": in[:5], "both answered": in} {
+		kept := make(map[int]DisplayTurn)
+		for _, turn := range repairDisplayTurns(turns) {
+			kept[turn.Seq] = turn
+		}
+		if !reflect.DeepEqual(kept[3], in[2]) || !reflect.DeepEqual(kept[4], in[3]) {
+			t.Errorf("%s: the edited branch = %+v, %+v; want it untouched", name, kept[3], kept[4])
+		}
+	}
+}
