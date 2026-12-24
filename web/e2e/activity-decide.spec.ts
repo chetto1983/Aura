@@ -68,13 +68,16 @@ async function openPanel(page: Page, theme: CalmPrismTheme, isMobile: boolean) {
   });
   await openCalmPrism(page);
   await expect(page.getByText('release_evidence_check')).toBeAttached({ timeout: 15_000 });
-  const tab = page.getByRole('tab', { name: /^Approvazioni/ });
-  if (isMobile) await page.getByRole('button', { name: 'Attività' }).click();
-  await tab.click();
+  if (isMobile) await page.getByRole('button', { name: /^Attività/ }).click();
+  else await page.getByRole('tab', { name: /^Approvazioni/ }).click();
   return { posts, runs };
 }
 
-const panel = (page: Page) => page.getByRole('tabpanel', { name: /^Approvazioni/ });
+// A phone's panel is a sheet without tabs.
+const panel = (page: Page) =>
+  page
+    .getByRole('tabpanel', { name: /^Approvazioni/ })
+    .or(page.getByRole('dialog', { name: 'Attività' }));
 const row = (page: Page, name: string) => panel(page).getByRole('button', { name });
 const answer = (page: Page, name: string) => panel(page).getByRole('button', { name, exact: true });
 
