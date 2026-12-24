@@ -166,8 +166,11 @@ Items 3 to 5 come from the Muse study of 2026-12-23. The operator set the order 
   - No iPhone and no phone longer than 768 px was looked at.
 - **The settings on one list, part 1.** [What was checked](verification/2026-12-23-settings-redesign.md). Left:
   - The row "Quali mail contano" in Posta e calendario says "Attivi", which does not agree with its words. With 2a.
-  - The way to the mail accounts opens Posta without Aura's bar. With 2b.
   - No iPhone, and no member's account on a real server, was looked at.
+- **A mail notification opens inside Aura.** [What was checked](verification/2026-12-24-mail-notification-inside-aura.md). Left:
+  - With Posta never opened, the tap loads Aura again: the conversation on screen and a text not sent yet are gone
+    from it. Gofer's worker could ask the open cockpit first, as Aura's own notifications do.
+  - Adding a Google or Microsoft account from the framed page was not tried on a phone.
 - **Security scan, issue #398.** The findings left after the sandbox image was cleaned.
 - **A scheduled result appears in an open chat only after a reload.** The conversation polls only while
   a run is live.

@@ -4549,6 +4549,17 @@ the first thing on its page. Three measurements changed the design:
 *Not proven:* an iPhone, a member's account on a real server (tests and invented data only), and two Backs in
 the same instant, which lose unsaved text (`docs/superpowers/verification/2026-12-23-settings-redesign.md`).
 
+**2026-12-24: a page of the mail client opens inside Aura, never on its own.** The operator tapped a mail notification
+and met Gofer as a whole page, with no way back: the notification is Gofer's own, and the installed app shows any address
+of its origin. The cockpit has an address for a mail page, `/mail/...`, which shows Posta with the frame on that page.
+Caddy sends there what a browser opens on its own (`Sec-Fetch-Dest: document`) among the pages Gofer's notifications
+name. The other pages of its settings stay out, because a provider's sign-in comes back to them. When Posta is loaded
+behind another page, Gofer's worker moves the frame and posts `gofer:notification`, and the cockpit shows it. Measured on
+the operator's phone (`docs/superpowers/verification/2026-12-24-mail-notification-inside-aura.md`).
+
+*Not proven:* an iPhone, a real mail's notification, and adding an account from the framed page on a phone. With Posta
+never opened the tap loads Aura again, without the conversation that was on screen.
+
 **2026-12-24: a message is corrected in its approval card, and an approval is answered in the panel.**
 Measured on the lab VM on 2026-12-23 and 2026-12-24, in the operator's cockpit
 (`docs/superpowers/verification/2026-12-23-edit-before-sending.md`):
