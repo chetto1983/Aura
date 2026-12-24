@@ -87,11 +87,13 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    small plans. The first, [strumenti-1](plans/2026-12-24-strumenti-1.md), goes before settings-redesign-2b;
    the other three have no plan yet. Approved by the operator on 2026-12-24, drawing and text.
 5. **The end of a spoken turn.** The voice mode does not close when the operator has
-   finished. It waits for 1.1 s under a fixed level (`web/src/chat/voice/silenceGate.ts`), so a noisy room
-   holds it for 30 s and a soft voice is never heard. To spec, after Strumenti: a level that follows the
-   room, a longer wait when the sentence is not finished, and a microphone that closes when nobody speaks.
+   finished. It waits for 1.1 s under a fixed level (`web/src/chat/voice/silenceGate.ts`). Measured on
+   their phone on 2026-12-24 ([numbers](verification/2026-12-24-voice-microphone.md)): in a quiet room the
+   level falls to 0 between phrases, so the fixed level is not what keeps it open, and their pauses last 2 to
+   9 s, so a silence rule alone cuts one thought into several turns. To spec, after Strumenti: when a
+   sentence is finished, a level that follows a noisy room, and a microphone that closes when nobody speaks.
    The dictation in the message box (`dictationAdapter.ts`) has no automatic end at all: the spec takes both.
-   First the levels are measured on their phone. Asked by the operator on 2026-12-24.
+   Still to measure: a noisy room. Asked by the operator on 2026-12-24.
 6. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
    into. Small. Done together with 4.
 7. **A proactive Feed** (item 13), in this order: the silent run, the check before the model, the Feed

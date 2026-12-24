@@ -4644,6 +4644,14 @@ one the old form showed, and a change saved from the page was in `aura.settings`
 
 The voice mode shows the same 3D figure as the chat, with a loop for each of its four phases.
 
+**2026-12-24, the voice mode's microphone is off while Aura thinks and answers.** Three loud samples in a sixth of a
+second counted as the person talking over her, and she stopped in the middle of an answer. On the operator's phone, with
+the speaker at its loudest, her own voice reached the microphone at 0.02 to 0.10 against the limit of 0.18: her echo alone
+does not explain every cut, a sound in the room or the person's own voice does. The operator chose the simple rule. The
+track of the open microphone is switched off outside the person's turn, an answer is stopped with a button, and after a
+refused permission "Riprova" asks for the microphone again. *Not proven:* a noisy room, an iPhone
+(`docs/superpowers/verification/2026-12-24-voice-microphone.md`).
+
 *Not proven:* an iPhone, a member on a real server, a new embedding route applied from the page, a local speech service
 starting (`docs/superpowers/verification/2026-12-24-settings-redesign-2a.md`).
 
