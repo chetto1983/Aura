@@ -153,7 +153,7 @@ Items 3 to 5 come from the Muse study of 2026-12-23. The operator set the order 
   - A phone turned upright with a dialog open over the CRM's record: the first Back takes the record.
   - Posta: Back over Gofer's open folder menu leaves the page. The fix is Gofer's, as an upstream PR.
   - Authula answers an unknown address in 1 ms and a wrong password in 118 ms, so the time tells which
-    addresses exist. Reporting it upstream is the operator's call.
+    addresses exist. Reported to its authors by mail on 2026-12-24, as they ask. Wait for the answer.
   - Components built before `obs.InitRuntime` log at INFO, whatever the level set.
   - `shell.spec` runs on Chromium only: no WebKit in CI.
 - **The cockpit's frame on a phone.** [What was checked](verification/2026-12-23-cockpit-phone-frame.md). Left:
