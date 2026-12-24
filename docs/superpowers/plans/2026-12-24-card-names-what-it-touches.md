@@ -106,5 +106,5 @@
 
 - [ ] Final whole-branch review (`opus`) over Aura and the fork, its findings fixed in one wave.
 - [ ] `prd.md` §5 and the cockpit's section: dated paragraphs with what the runs measured, the number of second cards included, and what they do not prove.
-- [ ] The split of `delete_messages` offered to Gofer upstream as a pull request, without the fork's names.
+- [ ] Pull requests to Gofer upstream, one per concern, each after its task's live check (operator, 2026-12-24): the split of `delete_messages` with the bulk delete that only moves; the sender named in a send; the names in the other deletions; and the data race in the test helper of `TestMCPTokenLimitedToTheOwnMailbox`. Without the fork's names.
 - [ ] Push, CI green; the verification file; the plan's row and file go from the roadmap and `plans/`.
