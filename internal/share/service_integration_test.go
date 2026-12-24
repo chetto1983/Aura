@@ -139,6 +139,9 @@ func TestShareSnapshotFrozen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
+	if res.Link.CreatedAt.IsZero() || res.Link.UpdatedAt.IsZero() {
+		t.Fatalf("a new link says it was made on %v, changed on %v", res.Link.CreatedAt, res.Link.UpdatedAt)
+	}
 
 	appendTurn(t, deps.convStore, owner, conv, llm.RoleUser, "turn added AFTER mint — must never leak")
 
