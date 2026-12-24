@@ -8,7 +8,7 @@ const servers = ['memory', 'whatsapp'] as const;
 
 async function openGovernance(page: Page) {
   await openTools(page);
-  await expect(page.getByRole('list', { name: 'MCP servers' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Connectors' })).toBeVisible();
 }
 
 async function closeServerDetailIfOverlay(page: Page) {
@@ -34,7 +34,7 @@ test('runs the built-in MCP servers on credentials Aura issues itself', async ({
   await expect(page.locator('.aura-shell')).toBeVisible();
   await openGovernance(page);
 
-  const serverList = page.getByRole('list', { name: 'MCP servers' });
+  const serverList = page.getByRole('list', { name: 'Connectors' });
 
   for (const server of servers) {
     await serverList.getByRole('button').filter({ hasText: server }).first().click();
@@ -48,9 +48,9 @@ test('runs the built-in MCP servers on credentials Aura issues itself', async ({
     await closeServerDetailIfOverlay(page);
   }
 
+  // A reload keeps the page, and on a phone its bar has the arrow where the menu was.
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await openGovernance(page);
-  const refreshedList = page.getByRole('list', { name: 'MCP servers' });
+  const refreshedList = page.getByRole('list', { name: 'Connectors' });
   for (const server of servers) {
     const row = refreshedList.getByRole('button').filter({ hasText: server }).first();
     await row.click();

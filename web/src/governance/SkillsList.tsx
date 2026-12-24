@@ -91,7 +91,7 @@ export function SkillsList({
                 // overflow its box, and draws the badges straight over the text.
                 className={`h-auto min-h-[52px] min-w-0 flex-1 flex-col items-stretch justify-start gap-1 whitespace-normal rounded-r-sm px-3 py-2 text-left ${
                   isSelected ? 'text-on-accent' : 'bg-transparent text-text hover:bg-surface-2'
-                } ${isArchived && !isSelected ? 'opacity-70' : ''}`}
+                }`}
               >
                 <span className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="min-w-0 break-words text-[15.5px] font-semibold">

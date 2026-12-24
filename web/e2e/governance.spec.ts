@@ -134,8 +134,15 @@ async function installGovernanceRoutes(page: Page) {
   );
 }
 
-/** The list's rows, by their names. */
-const PAGES = ['Connectors', 'Skills', 'Packages', 'Scheduled tasks', 'Activity log'];
+/** The list's rows, by their names, each with what its page says once it has read what it shows. */
+const SETTLED: readonly [string, string][] = [
+  ['Connectors', 'github'],
+  ['Skills', 'golang-testing'],
+  ['Packages', 'No plugins installed'],
+  ['Scheduled tasks', 'Every day at 09:00'],
+  ['Activity log', 'No recorded activity for this identity yet.'],
+];
+const PAGES = SETTLED.map(([name]) => name);
 
 const arrow = (page: Page) => page.getByRole('button', { name: 'Back', exact: true });
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
@@ -143,7 +150,10 @@ const region = (page: Page, name: string) => page.getByRole('region', { name, ex
 async function installPageRoutes(page: Page) {
   await installGovernanceRoutes(page);
   await page.route('**/api/governance/plugins', (route) => route.fulfill(json({ plugins: [] })));
-  await page.route('**/api/admin/identities', (route) => route.fulfill(json({ identities: [] })));
+  await page.route('**/api/admin/identities', (route) =>
+    route.fulfill(json({ identities: [{ id: TASK_ID, name: 'Ada' }] })),
+  );
+  await page.route('**/api/admin/audit?*', (route) => route.fulfill(json({ events: [] })));
 }
 
 async function openGovernance(page: Page, name?: string) {
@@ -368,11 +378,12 @@ for (const width of [320, 360, 1280]) {
       await page.reload();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await openPage(page, 'Tools');
-      for (const name of PAGES) {
+      for (const [name, settled] of SETTLED) {
         const where = `${name}, ${theme}`;
         await toolsRow(page, name).click();
-        await expect(region(page, name), where).toBeVisible();
-        await expect(page.locator('.shell-main .skeleton-block')).toHaveCount(0);
+        await expect(region(page, name).getByText(settled).first(), where).toBeVisible({
+          timeout: 15_000,
+        });
         await expect(page.getByRole('heading', { level: 1, name })).toHaveCount(1);
         await expectNoSidewaysScroll(page, where);
         await expectAxeClean(page, where);
