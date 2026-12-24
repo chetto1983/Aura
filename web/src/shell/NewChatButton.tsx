@@ -19,7 +19,7 @@ export function NewChatButton({ creating, onNew, className }: NewChatButtonProps
       aria-busy={creating}
       onClick={onNew}
       className={cn(
-        'h-11 min-h-11 rounded-lg bg-surface-2 px-3 text-[14px] font-semibold text-text hover:bg-surface-3',
+        'h-[44px] min-h-[44px] rounded-lg bg-surface-2 px-3 text-[14px] font-semibold text-text hover:bg-surface-3',
         className,
       )}
     >

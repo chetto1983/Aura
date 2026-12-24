@@ -60,7 +60,7 @@ describe('Dialog', () => {
     expect(screen.getByText('Stage a skill for approval.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
     // The built-in ✕ keeps the 44px touch floor.
-    expect(screen.getByRole('button', { name: 'Close' }).className).toContain('h-11');
+    expect(screen.getByRole('button', { name: 'Close' }).className).toContain('h-[44px]');
   });
 
   it('omits the built-in close button when showCloseButton is false', () => {
