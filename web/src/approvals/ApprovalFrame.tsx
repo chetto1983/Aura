@@ -75,6 +75,7 @@ export function CancelRun({ answer, isStreaming, disabled = false, className }: 
 const RECEIPT_TONES: Readonly<Record<AnswerOutcome, ReceiptTone>> = {
   answered: 'success',
   held: 'success',
+  stopping: 'success',
   declined: 'neutral',
   cancelled: 'danger',
 };

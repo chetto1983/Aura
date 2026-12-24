@@ -12,7 +12,7 @@ import {
   type ThreadApprovalGroup,
 } from './approvalGroup';
 import { approvalHeading } from './approvalQuestion';
-import { isDestructiveApproval, outcomeWords } from './approvalState';
+import { isDestructiveApproval, outcomeWords, type AnswerOutcome } from './approvalState';
 import { dropRead, useMessageEdit } from './messageEdits';
 import { OpenApproval } from './OpenApproval';
 import { useOpeningPause } from './openingPause';
@@ -56,6 +56,7 @@ function GroupCard({
   onResolutionStarted,
   onResolutionFailed,
   onResolved,
+  isStopping,
 }: ApprovalGroupCardProps & { readonly first: ApprovalLine }) {
   const { t } = useTranslation();
   const { lines, open, opened, shown, held } = group;
@@ -105,15 +106,17 @@ function GroupCard({
     },
     onResolved: (resolution) => {
       setAnswering((count) => count - 1);
-      const { approval, action } = resolution;
-      const outcome = outcomeOf(resolution.outcome, action);
+      const { approval } = resolution;
+      const outcome = outcomeOf(resolution);
       if (outcome === 'cancelled') onCancelled(approval.token);
       else {
-        const state = outcome === 'declined' ? 'declined' : 'approved';
+        const state =
+          outcome === 'declined' || outcome === 'stopping' ? outcome : ('approved' as const);
         onDecided(approval, state, resolution.outcome === 'pending');
       }
       return onResolved?.(resolution);
     },
+    isStopping,
   };
 
   const grouped = lines.length > 1;
@@ -256,7 +259,11 @@ function GroupLine({
             onFieldsClosed={onFieldsClosed}
           />
           {grouped && !waiting ? null : (
-            <AnswerReceipt approval={approval} outcome={answer.outcome} given={answer.given} />
+            <AnswerReceipt
+              approval={approval}
+              outcome={answer.outcome && (STOP_OUTCOMES[state] ?? answer.outcome)}
+              given={answer.given}
+            />
           )}
         </div>
       ) : waiting ? (
@@ -266,12 +273,21 @@ function GroupLine({
   );
 }
 
+/** What Stop has made of an answer since it was given. */
+const STOP_OUTCOMES: Partial<Record<ApprovalLine['state'], AnswerOutcome>> = {
+  stopping: 'stopping',
+  unsettled: 'stopping',
+  cancelled: 'cancelled',
+};
+
 const STATES: Record<
   ApprovalLine['state'],
   { readonly icon: LucideIcon; readonly tone: string; readonly label?: string }
 > = {
   waiting: { icon: Clock, tone: 'text-warning' },
   approved: { icon: Check, tone: 'text-success', label: 'approval.group.approved' },
+  stopping: { icon: Check, tone: 'text-success', label: 'approval.group.approved' },
+  unsettled: { icon: Check, tone: 'text-success', label: 'approval.group.approved' },
   declined: { icon: X, tone: 'text-text-muted', label: 'approval.group.declined' },
   gone: { icon: Minus, tone: 'text-text-muted', label: 'approval.group.gone' },
   cancelled: { icon: Minus, tone: 'text-text-muted', label: 'approval.group.cancelled' },

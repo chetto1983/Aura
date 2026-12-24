@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, type Dispatch, type SetStateActio
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { useApprovalGroup, waits } from '../approvals/approvalGroup';
 import { leadCardId } from '../approvals/leadCard';
-import { usePublishOpenThread, type ThreadLifecycle } from '../approvals/openThread';
+import { usePublishOpenThread } from '../approvals/openThread';
 import type { Approval } from '../approvals/useApprovals';
 import { useThreadApprovals } from '../approvals/useThreadApprovals';
 import { useThreadMessageDrafts } from '../approvals/useThreadMessageDrafts';
@@ -55,7 +55,7 @@ export function useThreadAnswers({
     historySettled ? threadApprovals.approvals : NO_APPROVALS,
     toolCallIdsInOrder(messages),
   );
-  const answers: ThreadLifecycle = follow({
+  const answers = follow({
     onResolutionStarted: threadApprovals.onResolutionStarted,
     onResolutionFailed: threadApprovals.onResolutionFailed,
     onResolved: (resolution) =>

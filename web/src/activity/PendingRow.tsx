@@ -57,9 +57,10 @@ export function PendingRow({
       return thread.onResolutionFailed(attempt);
     },
     onResolved: (resolution) => {
-      onAnswered(resolution.approval, outcomeOf(resolution.outcome, resolution.action));
+      onAnswered(resolution.approval, outcomeOf(resolution));
       return thread.onResolved(resolution);
     },
+    isStopping: thread.isStopping,
   });
   const { answer, corrected } = given;
   const { error } = answer;

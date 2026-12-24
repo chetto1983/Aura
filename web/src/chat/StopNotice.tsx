@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 // the thread would look stopped while Aura goes on.
 
 const ACTION =
-  'underline underline-offset-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+  'inline-flex min-h-[44px] items-center underline underline-offset-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
 interface StopNoticeProps {
   readonly failed: boolean;
@@ -18,7 +18,7 @@ export function StopNotice({ failed, onAgain, onDismiss }: StopNoticeProps) {
   return (
     <p
       role="alert"
-      className="flex flex-wrap items-center gap-2 px-3 py-1 text-[0.75rem] text-warning sm:px-4"
+      className="flex flex-wrap items-center gap-x-3 px-3 text-[0.75rem] text-warning sm:px-4"
     >
       {t('chat.stop.failed')}
       <button type="button" onClick={onAgain} className={ACTION}>

@@ -435,7 +435,7 @@ describe('ExternalStoreChat (CHAT-01)', () => {
 
     expect(
       await screen.findByText(
-        'The response stopped unexpectedly. Retry the last message or check the runtime status.',
+        'The response stopped unexpectedly. See above what was already done before you retry the last message.',
       ),
     ).toBeTruthy();
     const runId = usageEvents(onUsage).find((event) => event.phase === 'running')?.runId;

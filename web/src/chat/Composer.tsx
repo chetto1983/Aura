@@ -340,6 +340,7 @@ export function Composer({
   const anchor = phone ? '' : 'ml-auto ';
   const steerButton = steering ? (
     <SteerButton
+      disabled={approvalLocked}
       className={`${anchor}rounded-full text-accent-text hover:text-accent-text`}
       onClick={submitSteer}
     />

@@ -197,6 +197,21 @@ export function assistantErrorMessage(text: string): ThreadMessageLike {
   };
 }
 
+/** The turn a lost connection cut, with its work: a call that began may have acted, and the words
+ *  under the turn go by its calls (turnWorked). None when no call had begun. */
+export function cutTurn(turn: ThreadMessageLike, text: string): ThreadMessageLike | undefined {
+  if (typeof turn.content === 'string') return undefined;
+  const acted = turn.content.some(
+    (part) =>
+      part.type === 'tool-call' &&
+      !('refused' in part && part.refused === true) &&
+      !('held' in part && part.held === true),
+  );
+  if (!acted) return undefined;
+  const content = [...turn.content, { type: 'text' as const, text }];
+  return { ...turn, content, status: { type: 'incomplete', reason: 'error' } };
+}
+
 /** Whether the thread's last turn is an assistant turn that ended in an error. */
 export function endsInError(messages: readonly ThreadMessageLike[]): boolean {
   const last = messages.at(-1);

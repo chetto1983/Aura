@@ -14,6 +14,7 @@ import { useLostEdit } from './messageEdits';
 import { outcomeOf } from './useApprovalAnswer';
 import type { Approval } from './useApprovals';
 import type { ApprovalResolution, ApprovalResolutionAttempt } from './useThreadApprovals';
+import type { StopRequest } from './approvalState';
 import type { ThreadMessageDrafts } from './useThreadMessageDrafts';
 
 interface Announcement {
@@ -36,6 +37,9 @@ export interface ThreadApprovalCardsProps {
   /** The card the thread holds in view (leadCardId). */
   readonly leadCard?: string | undefined;
   readonly isStreaming?: boolean;
+  /** Where the Stop of this thread is. */
+  readonly stop?: StopRequest;
+  readonly isStopping?: (conversationId: string) => boolean;
   readonly onResolutionStarted?: (attempt: ApprovalResolutionAttempt) => boolean | undefined;
   readonly onResolutionFailed?: (attempt: ApprovalResolutionAttempt) => void | Promise<void>;
   readonly onResolved?: (resolution: ApprovalResolution) => void | Promise<void>;
@@ -48,9 +52,11 @@ export function ThreadApprovalCards({
   elicitations = [],
   leadCard,
   isStreaming,
+  stop = 'none',
   onResolutionStarted,
   onResolutionFailed,
   onResolved,
+  isStopping,
 }: ThreadApprovalCardsProps) {
   const { t } = useTranslation();
   const [announcement, setAnnouncement] = useState<Announcement>({ id: 0, text: '' });
@@ -72,12 +78,22 @@ export function ThreadApprovalCards({
     }
   }
 
+  const [stopSeen, setStopSeen] = useState(stop);
+  if (stopSeen !== stop) {
+    setStopSeen(stop);
+    // What was said of an answer before the Stop is not true any more, or not known to be.
+    if (stop === 'asking') setAnnouncement(({ id }) => ({ id, text: '' }));
+    if (stop === 'stopped' && stopSeen === 'asking') {
+      const text = t('approval.card.cancelled');
+      setAnnouncement((last) => ({ id: last.id + 1, text }));
+    }
+  }
+
   function handleResolved(resolution: ApprovalResolution) {
-    const words = outcomeWords(
-      resolution.approval,
-      outcomeOf(resolution.outcome, resolution.action),
-    );
-    setAnnouncement((last) => ({ id: last.id + 1, text: t(words) }));
+    if (resolution.stopping !== true || resolution.action !== 'accept') {
+      const words = outcomeWords(resolution.approval, outcomeOf(resolution));
+      setAnnouncement((last) => ({ id: last.id + 1, text: t(words) }));
+    }
     void onResolved?.(resolution);
   }
 
@@ -85,6 +101,7 @@ export function ThreadApprovalCards({
     ...streaming,
     ...(onResolutionStarted !== undefined ? { onResolutionStarted } : {}),
     ...(onResolutionFailed !== undefined ? { onResolutionFailed } : {}),
+    ...(isStopping !== undefined ? { isStopping } : {}),
     onResolved: handleResolved,
   };
   const requests: ReactElement[] = [];

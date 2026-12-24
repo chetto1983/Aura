@@ -2,12 +2,7 @@ import { useId, useRef, useState } from 'react';
 import type { AnswerOutcome } from './approvalState';
 import type { Texts } from './messageEdits';
 import type { ApprovalResolution, ApprovalResolutionAttempt } from './useThreadApprovals';
-import {
-  useResolveApproval,
-  type Approval,
-  type ResolveAction,
-  type ResolveOutcome,
-} from './useApprovals';
+import { useResolveApproval, type Approval, type ResolveAction } from './useApprovals';
 
 export interface ApprovalAnswerProps {
   readonly approval: Approval;
@@ -22,6 +17,9 @@ export interface ApprovalAnswerProps {
   /** Release a matching lifecycle attempt if its resolve request fails. */
   readonly onResolutionFailed?:
     ((attempt: ApprovalResolutionAttempt) => void | Promise<void>) | undefined;
+  /** Whether Stop was pressed on a conversation. Asked when the reply arrives: the answer keeps the
+   *  callbacks of the render it was given in, which comes before the Stop. */
+  readonly isStopping?: ((conversationId: string) => boolean) | undefined;
 }
 
 export interface ApprovalAnswer {
@@ -43,12 +41,13 @@ export interface ApprovalAnswer {
  * worker-owned approval reports approved/rejected regardless of which button produced it: the
  * worker continues on its own — and the action is only the fallback for the in-session verdicts
  * ('continue'/'pending'), where the receipt reflects what the operator just did: an accept that
- * leaves the turn 'pending' is held.
+ * leaves the turn 'pending' is held, and one that the person stopped meanwhile is not sent yet.
  */
-export function outcomeOf(
-  verdict: ResolveOutcome | undefined,
-  action: ResolveAction,
-): AnswerOutcome {
+export function outcomeOf({
+  outcome: verdict,
+  action,
+  stopping = false,
+}: Pick<ApprovalResolution, 'outcome' | 'action' | 'stopping'>): AnswerOutcome {
   if (verdict === 'pending' && action === 'accept') return 'held';
   switch (verdict) {
     case 'approved':
@@ -58,6 +57,7 @@ export function outcomeOf(
     case 'terminated':
       return 'cancelled';
     default:
+      if (action === 'accept' && stopping) return 'stopping';
       return action === 'accept' ? 'answered' : action === 'decline' ? 'declined' : 'cancelled';
   }
 }
@@ -69,6 +69,7 @@ export function useApprovalAnswer({
   onResolved,
   onResolutionStarted,
   onResolutionFailed,
+  isStopping,
 }: ApprovalAnswerProps): ApprovalAnswer {
   const resolve = useResolveApproval();
   const [outcome, setOutcome] = useState<AnswerOutcome>();
@@ -99,11 +100,15 @@ export function useApprovalAnswer({
     // a poll can take it away before the answer comes back. The run would then never resume.
     resolve.mutateAsync(answer).then(
       (directive) => {
+        const stopping = isStopping?.(attempt.approval.conversation_id) === true && {
+          stopping: true,
+        };
+        const resolution = { ...attempt, outcome: directive.outcome, ...stopping };
         setGiven(shown);
-        setOutcome(outcomeOf(directive.outcome, action));
+        setOutcome(outcomeOf(resolution));
         // The verdict rides along so the thread gate re-drives the turn only when the model
         // actually has more work ('continue'); a scheduled gate is already complete.
-        void onResolved?.({ ...attempt, outcome: directive.outcome });
+        void onResolved?.(resolution);
       },
       () => {
         answered.current = false;

@@ -107,7 +107,7 @@ export const resources = {
         ...chatTurnNoticesEn,
         error: {
           stream:
-            'The response stopped unexpectedly. Retry the last message or check the runtime status.',
+            'The response stopped unexpectedly. See above what was already done before you retry the last message.',
           connectionLost:
             'Connection lost mid-response. Showing the saved state of this conversation.',
           createConversation:
@@ -347,7 +347,7 @@ export const resources = {
         ...chatTurnNoticesIt,
         error: {
           stream:
-            "La risposta si è interrotta inaspettatamente. Riprova l'ultimo messaggio o controlla lo stato del runtime.",
+            'La risposta si è interrotta inaspettatamente. Guarda qui sopra che cosa è già stato fatto prima di rimandare l’ultimo messaggio.',
           connectionLost:
             'Connessione persa durante la risposta. Viene mostrato lo stato salvato della conversazione.',
           createConversation:

@@ -198,8 +198,12 @@ export function useLiveRunAttach({
   useEffect(() => {
     if (threadId.length === 0 || liveRunId === undefined || liveRunId.length === 0) return;
     if (historyReadiness.threadId !== threadId || historyReadiness.status !== 'ready') return;
-    if (isRunningRef.current || stopping) return;
     const key = `${threadId}:${liveRunId}`;
+    if (stopping) {
+      attachedRunsRef.current.delete(key);
+      return;
+    }
+    if (isRunningRef.current) return;
     if (attachedRunsRef.current.has(key)) return;
     attachedRunsRef.current.add(key);
     void fetchConversation(threadId)

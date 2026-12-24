@@ -160,6 +160,69 @@ export function ExternalStoreChat({
     onCoordinatorRun: invalidateRuntimeReads,
   });
 
+  useEffect(
+    () => () => {
+      const controller = abortRef.current;
+      abortRef.current = null;
+      controller?.abort();
+    },
+    [],
+  );
+
+  const history = useThreadHistory({
+    threadId,
+    runtimeRef,
+    usageThreadRef,
+    isRunningRef,
+    abortRef,
+    activeRunIdRef,
+    historyRequestRef,
+    historyAbortRef,
+    setIsRunning,
+    setMessages,
+    usageLifecycle,
+    loadErrorText: t('chat.error.loadHistory'),
+  });
+
+  // Attachment-chip actions live in ./ExternalStoreChat_assets (600-LOC split).
+  const { handleAssetRetry, handleAssetPromote } = useAssetActions(setMessages);
+
+  const { foldReRun, foldAppendedStream, foldResumeRun } = useStreamFolds({
+    threadId,
+    historyRequestRef,
+    runGenerationRef,
+    historyAbortRef,
+    abortRef,
+    isRunningRef,
+    activeRunIdRef,
+    goesOnRef,
+    usageThreadRef,
+    setIsRunning,
+    setRunThreadId,
+    setMessages,
+    usageLifecycle,
+    prepareUsageBaseline,
+    invalidateRuntimeReads,
+    onArtifact,
+    onElicitation: elicitations.onSignal,
+    streamErrorText: t('chat.error.stream'),
+    connectionLostText: t('chat.error.connectionLost'),
+  });
+
+  const stop = useStop({
+    threadId,
+    abortRef,
+    activeRunIdRef,
+    goesOnRef,
+    usageThreadRef,
+    setMessages,
+    foldResumeRun,
+    afterAnswer: history.afterAnswer,
+    invalidateRuntimeReads,
+  });
+  const stopping = stop.state.request === 'asking';
+  const forgetStop = stop.dismiss;
+
   const onNew = useCallback(
     async (message: AppendMessage) => {
       historyRequestRef.current += 1;
@@ -193,6 +256,7 @@ export function ExternalStoreChat({
       // The run continues the branch on screen, whichever it is (spec 2026-10-27, D2).
       const parentSeq = leafSeqOf(messagesRef.current.find((m) => m.id === message.parentId));
       const user = userMessage(text, readyAttachments);
+      forgetStop();
       let assistantIndex = -1;
       setMessages((prev) => {
         assistantIndex = prev.length + 1;
@@ -277,70 +341,10 @@ export function ExternalStoreChat({
       prepareUsageBaseline,
       compaction,
       steer,
+      forgetStop,
     ],
   );
 
-  useEffect(
-    () => () => {
-      const controller = abortRef.current;
-      abortRef.current = null;
-      controller?.abort();
-    },
-    [],
-  );
-
-  const history = useThreadHistory({
-    threadId,
-    runtimeRef,
-    usageThreadRef,
-    isRunningRef,
-    abortRef,
-    activeRunIdRef,
-    historyRequestRef,
-    historyAbortRef,
-    setIsRunning,
-    setMessages,
-    usageLifecycle,
-    loadErrorText: t('chat.error.loadHistory'),
-  });
-
-  // Attachment-chip actions live in ./ExternalStoreChat_assets (600-LOC split).
-  const { handleAssetRetry, handleAssetPromote } = useAssetActions(setMessages);
-
-  const { foldReRun, foldAppendedStream, foldResumeRun } = useStreamFolds({
-    threadId,
-    historyRequestRef,
-    runGenerationRef,
-    historyAbortRef,
-    abortRef,
-    isRunningRef,
-    activeRunIdRef,
-    goesOnRef,
-    usageThreadRef,
-    setIsRunning,
-    setRunThreadId,
-    setMessages,
-    usageLifecycle,
-    prepareUsageBaseline,
-    invalidateRuntimeReads,
-    onArtifact,
-    onElicitation: elicitations.onSignal,
-    streamErrorText: t('chat.error.stream'),
-  });
-
-  const stop = useStop({
-    threadId,
-    abortRef,
-    activeRunIdRef,
-    goesOnRef,
-    usageThreadRef,
-    setMessages,
-    foldResumeRun,
-    afterAnswer: history.afterAnswer,
-    invalidateRuntimeReads,
-  });
-
-  const stopping = stop.state.request === 'asking';
   useLiveRunAttach({
     threadId,
     liveRunId,
@@ -378,7 +382,7 @@ export function ExternalStoreChat({
     stop,
   });
   const pressStop = () => {
-    stop.press(approvalGroup.stopped);
+    stop.press(approvalGroup);
   };
   const holdsAnswer = stop.state.going > 0 || (stop.state.held && approvalPending);
   usePublishChatActivity({
@@ -501,6 +505,7 @@ export function ExternalStoreChat({
                     elicitations={elicitations.items}
                     leadCard={leadCard}
                     isStreaming={isRunning}
+                    stop={stop.state.request}
                     {...answers}
                   />
                 ) : null}

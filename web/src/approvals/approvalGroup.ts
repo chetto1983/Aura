@@ -1,13 +1,18 @@
 import { useState } from 'react';
 import type { Approval } from './useApprovals';
+import { outcomeOf } from './useApprovalAnswer';
+import type { ApprovalResolution } from './useThreadApprovals';
 
 // The approvals of a turn share one card and are decided one at a time (spec 2026-12-22). This is
 // what that card remembers and the server's list does not: the order, the open line, and the
 // lines already closed, until nothing waits any more.
 
-// 'gone' is closed elsewhere, as far as the last list says; the last three are closed here.
-type LineState = 'waiting' | 'gone' | 'approved' | 'declined' | 'cancelled';
-type Decision = 'approved' | 'declined';
+// 'gone' is closed elsewhere, as far as the last list says; the others are closed here. 'stopping'
+// is approved with Stop pressed on it, and 'unsettled' is what it stays when Stop did not go
+// through: it may have run since, so a later Stop does not make it cancelled.
+type LineState =
+  'waiting' | 'gone' | 'approved' | 'stopping' | 'unsettled' | 'declined' | 'cancelled';
+type Decision = 'approved' | 'stopping' | 'declined';
 
 export interface ApprovalLine {
   readonly approval: Approval;
@@ -45,8 +50,10 @@ export type GroupEvent =
       readonly outside?: boolean;
     }
   | { readonly type: 'cancelled'; readonly token: string }
-  /** The person stopped the conversation: what was approved and held is taken back. */
-  | { readonly type: 'stopped'; readonly conversationId: string }
+  /** Stop was pressed before anything went on from these approvals. */
+  | { readonly type: 'stopping'; readonly tokens: ReadonlySet<string> }
+  /** The Stop of a conversation is over; taken says whether it went through. */
+  | { readonly type: 'stopped'; readonly conversationId: string; readonly taken: boolean }
   | { readonly type: 'toggled'; readonly token: string };
 
 export const NO_GROUP: ApprovalGroup = {
@@ -70,8 +77,10 @@ export function approvalGroup(group: ApprovalGroup, event: GroupEvent): Approval
       return decided(group, event);
     case 'cancelled':
       return cancelled(group, event.token);
+    case 'stopping':
+      return stopping(group, ({ approval }) => event.tokens.has(approval.token));
     case 'stopped':
-      return stopped(group, event.conversationId);
+      return stopped(group, event);
     case 'toggled':
       return group.open === event.token
         ? { ...group, open: undefined }
@@ -144,10 +153,12 @@ function decided(
 ): ApprovalGroup {
   const line = group.lines.find((other) => other.approval.token === approval.token);
   if (line === undefined || (!waits(line) && line.state !== 'gone')) return group;
+  // The last answer lets go of what was held, and Stop holds all of it.
+  const before = state === 'stopping' && !held && group.held ? lettingGo(group) : group;
   const next = {
     ...group,
     held,
-    lines: group.lines.map((other) => (other === line ? { approval, state } : other)),
+    lines: before.lines.map((other) => (other === line ? { approval, state } : other)),
   };
   // A line the person opened by hand meanwhile is under their pointer: it stays.
   const reading = next.lines.some((other) => waits(other) && other.approval.token === group.open);
@@ -165,15 +176,37 @@ function cancelled(group: ApprovalGroup, token: string): ApprovalGroup {
   };
 }
 
-function stopped(group: ApprovalGroup, conversationId: string): ApprovalGroup {
-  const over = ({ approval, state }: ApprovalLine) =>
-    group.held && state === 'approved' && approval.conversation_id === conversationId;
-  if (!group.lines.some(over)) return group;
-  return {
-    ...group,
-    held: false,
-    lines: group.lines.map((line) => (over(line) ? { ...line, state: 'cancelled' } : line)),
-  };
+/** The group with the lines that match moved on to a state, or itself when none does. */
+function moved(
+  group: ApprovalGroup,
+  matches: (line: ApprovalLine) => boolean,
+  state: LineState,
+): ApprovalGroup {
+  if (!group.lines.some(matches)) return group;
+  const lines = group.lines.map((line) => (matches(line) ? { ...line, state } : line));
+  return { ...group, lines };
+}
+
+const lettingGo = (group: ApprovalGroup) =>
+  moved(group, (line) => line.state === 'approved', 'stopping');
+
+/** One held for another card goes on saying so: it is true until that card is answered. */
+function stopping(group: ApprovalGroup, matches: (line: ApprovalLine) => boolean): ApprovalGroup {
+  if (group.held) return group;
+  return moved(group, (line) => line.state === 'approved' && matches(line), 'stopping');
+}
+
+function stopped(
+  group: ApprovalGroup,
+  { conversationId, taken }: Extract<GroupEvent, { type: 'stopped' }>,
+): ApprovalGroup {
+  const its = ({ approval }: ApprovalLine) => approval.conversation_id === conversationId;
+  const wasStopping = (line: ApprovalLine) => line.state === 'stopping' && its(line);
+  if (!taken) return moved(group, wasStopping, 'unsettled');
+  const over = (line: ApprovalLine) =>
+    wasStopping(line) || (group.held && line.state === 'approved' && its(line));
+  const next = moved(group, over, 'cancelled');
+  return next === group ? group : { ...next, held: false };
 }
 
 function openNext(group: ApprovalGroup): ApprovalGroup {
@@ -187,14 +220,21 @@ function openNext(group: ApprovalGroup): ApprovalGroup {
   };
 }
 
+/** What an answer makes of its line. */
+export function decisionOf(resolution: ApprovalResolution): Decision {
+  if (resolution.action !== 'accept') return 'declined';
+  return outcomeOf(resolution) === 'stopping' ? 'stopping' : 'approved';
+}
+
 export interface ThreadApprovalGroup {
   readonly group: ApprovalGroup;
   readonly decided: (approval: Approval, state: Decision, held: boolean) => void;
   readonly decidedOutside: (approval: Approval, state: Decision, held: boolean) => void;
   /** The run was cancelled through this line. */
   readonly cancelled: (token: string) => void;
-  /** The conversation was stopped: the lines that wait stay open. */
-  readonly stopped: (conversationId: string) => void;
+  readonly stopping: (tokens: ReadonlySet<string>) => void;
+  /** The lines that wait stay open. */
+  readonly stopped: (conversationId: string, taken: boolean) => void;
   readonly toggle: (token: string) => void;
 }
 
@@ -232,8 +272,11 @@ export function useApprovalGroup(
     cancelled: (token) => {
       send({ type: 'cancelled', token });
     },
-    stopped: (conversationId) => {
-      send({ type: 'stopped', conversationId });
+    stopping: (tokens) => {
+      send({ type: 'stopping', tokens });
+    },
+    stopped: (conversationId, taken) => {
+      send({ type: 'stopped', conversationId, taken });
     },
     toggle: (token) => {
       send({ type: 'toggled', token });

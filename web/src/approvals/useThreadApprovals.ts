@@ -12,6 +12,8 @@ export interface ApprovalResolution {
    * re-drive: a scheduled gate's resume transaction has already done the work.
    */
   readonly outcome?: ResolveOutcome;
+  /** Stop was pressed on the conversation before the reply came: nothing here goes on from it. */
+  readonly stopping?: boolean;
 }
 
 /** isTerminalOutcome reports whether a verdict leaves this page no model work to re-drive. */

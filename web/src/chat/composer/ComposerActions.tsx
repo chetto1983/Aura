@@ -59,11 +59,12 @@ export function DictationButton({ busy, disabled, onStart, onStop }: DictationBu
 }
 
 interface SteerButtonProps {
+  readonly disabled: boolean;
   readonly className: string;
   readonly onClick: () => void;
 }
 
-export function SteerButton({ className, onClick }: SteerButtonProps) {
+export function SteerButton({ disabled, className, onClick }: SteerButtonProps) {
   const { t } = useTranslation();
   return (
     <Button
@@ -71,6 +72,7 @@ export function SteerButton({ className, onClick }: SteerButtonProps) {
       size="icon"
       variant="ghost"
       aria-label={t('chat.steer.sendAria')}
+      disabled={disabled}
       onClick={onClick}
       className={className}
     >

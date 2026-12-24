@@ -94,7 +94,9 @@ export function PendingSection() {
     if (written !== undefined) setSaid({ text: goneWords(written, t), onScreen: true });
   }
   const answered = (approval: Approval, outcome: AnswerOutcome) => {
-    setSaid({ text: t(outcomeWords(approval, outcome)), onScreen: false });
+    // The thread says what became of one that the person stopped.
+    const text = outcome === 'stopping' ? '' : t(outcomeWords(approval, outcome));
+    setSaid({ text, onScreen: false });
   };
   const titleOf = useCachedConversationTitles();
   const nothing = items.length === 0 && !isError;

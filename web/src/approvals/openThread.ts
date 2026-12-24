@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import type { ThreadApprovalGroup } from './approvalGroup';
+import { decisionOf, type ThreadApprovalGroup } from './approvalGroup';
 import type { ApprovalAnswerProps } from './useApprovalAnswer';
 
 // The thread on screen, as a card outside it needs it: an approval of that thread answered from the
@@ -8,9 +8,9 @@ import type { ApprovalAnswerProps } from './useApprovalAnswer';
 
 /** What a card tells the thread it belongs to about its answer. */
 export type ThreadLifecycle = {
-  readonly [Event in 'onResolutionStarted' | 'onResolutionFailed' | 'onResolved']-?: NonNullable<
-    ApprovalAnswerProps[Event]
-  >;
+  readonly [
+    Event in 'onResolutionStarted' | 'onResolutionFailed' | 'onResolved' | 'isStopping'
+  ]-?: NonNullable<ApprovalAnswerProps[Event]>;
 };
 
 interface OpenThread {
@@ -22,6 +22,7 @@ const NOBODY: ThreadLifecycle = {
   onResolutionStarted: () => false,
   onResolutionFailed: () => undefined,
   onResolved: () => undefined,
+  isStopping: () => false,
 };
 
 let open: OpenThread | undefined;
@@ -57,11 +58,11 @@ export function usePublishOpenThread(
         onResolutionStarted: (attempt) => latest.current.lifecycle.onResolutionStarted(attempt),
         onResolutionFailed: (attempt) => latest.current.lifecycle.onResolutionFailed(attempt),
         onResolved: (resolution) => {
-          const { approval, action, outcome } = resolution;
-          const state = action === 'accept' ? 'approved' : 'declined';
-          latest.current.decided(approval, state, outcome === 'pending');
+          const { approval, outcome } = resolution;
+          latest.current.decided(approval, decisionOf(resolution), outcome === 'pending');
           return latest.current.lifecycle.onResolved(resolution);
         },
+        isStopping: (id) => latest.current.lifecycle.isStopping(id),
       },
     };
     put(thread);

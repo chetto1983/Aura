@@ -1,6 +1,12 @@
 import { useCallback, type RefObject } from 'react';
 import type { ThreadMessageLike } from '@assistant-ui/react';
-import { assistantErrorMessage, isAbortError } from './ExternalStoreChat_folds';
+import {
+  assistantErrorMessage,
+  cutTurn,
+  hasAnswerText,
+  isAbortError,
+} from './ExternalStoreChat_folds';
+import { messageInterruptedReason } from './interruptedRound';
 import { placeTurn } from './ExternalStoreChat_tree';
 import { streamPost, type TurnUsage } from './sseAdapter';
 import type { ElicitationSignal } from './sseAdapter_elicitation';
@@ -50,7 +56,17 @@ export interface StreamFoldDeps {
   readonly onElicitation?: ((signal: ElicitationSignal) => void) | undefined;
   /** The message shown in place of the assistant turn when the stream fails. */
   readonly streamErrorText: string;
+  /** The same for a run that had begun a call: there is nothing to send again. */
+  readonly connectionLostText: string;
 }
+
+/** How long a cut run waits for the history that says how it went. */
+const HISTORY_READ_MS = 10_000;
+
+const replaceLast = (messages: ThreadMessageLike[], message: ThreadMessageLike) => [
+  ...messages.slice(0, -1),
+  message,
+];
 
 export interface StreamFolds {
   /** Re-run from a point: the whole visible list is replaced by `base` + the fresh turn.
@@ -94,6 +110,7 @@ export function useStreamFolds(deps: StreamFoldDeps): StreamFolds {
     onArtifact,
     onElicitation,
     streamErrorText,
+    connectionLostText,
   } = deps;
 
   /** Take the run: drop the history load in flight, claim the abort slot, start the clock. */
@@ -175,30 +192,53 @@ export function useStreamFolds(deps: StreamFoldDeps): StreamFolds {
     ],
   );
 
+  /** Puts the thread's saved state in place of what is on screen. Unread, or with another thread on
+   *  screen, what the thread said stays. unanswered is said after a turn that has no ending yet. */
+  const readAgain = useCallback(
+    async (runThreadId: string, signal: AbortSignal, unanswered?: string) => {
+      const history = await fetchThreadHistory(runThreadId, signal).catch(() => undefined);
+      if (history === undefined || signal.aborted) return;
+      const last = history.at(-1);
+      const ended =
+        last?.role === 'assistant' &&
+        (hasAnswerText(last) || messageInterruptedReason(last) !== undefined);
+      const said = ended || unanswered === undefined ? [] : [assistantErrorMessage(unanswered)];
+      setMessages((prev) => [...withHistory(prev, history), ...said]);
+    },
+    [setMessages],
+  );
+
   const foldAppendedStream = useCallback<StreamFolds['foldAppendedStream']>(
     async (runThreadId, run) => {
       const controller = beginRun(runThreadId);
       goesOnRef.current = controller;
-      let appended = false;
+      let turn: ThreadMessageLike | undefined;
       const usageRunId = usageLifecycle.start();
       try {
         if (!(await prepareUsageBaseline(runThreadId, usageRunId, controller.signal))) return;
         await run(controller, (assistant, usage) => {
           usageLifecycle.update(usageRunId, usage);
-          setMessages((prev) => {
-            if (!appended) {
-              appended = true;
-              return [...prev, assistant];
-            }
-            const next = prev.slice();
-            next[next.length - 1] = assistant;
-            return next;
-          });
+          const first = turn === undefined;
+          turn = assistant;
+          setMessages((prev) => (first ? [...prev, assistant] : replaceLast(prev, assistant)));
         });
       } catch (error) {
         if (!isAbortError(error)) {
-          const message = assistantErrorMessage(streamErrorText);
-          setMessages((prev) => (appended ? [...prev.slice(0, -1), message] : [...prev, message]));
+          const cut = turn === undefined ? undefined : cutTurn(turn, connectionLostText);
+          const message = cut ?? assistantErrorMessage(streamErrorText);
+          setMessages((prev) =>
+            turn === undefined ? [...prev, message] : replaceLast(prev, message),
+          );
+          // Before the run is let go: a live one is attached again on top of what is read.
+          const late = setTimeout(() => {
+            controller.abort();
+          }, HISTORY_READ_MS);
+          await readAgain(
+            runThreadId,
+            controller.signal,
+            cut === undefined ? streamErrorText : undefined,
+          );
+          clearTimeout(late);
         }
       } finally {
         endRun(controller, runThreadId, usageRunId);
@@ -206,9 +246,11 @@ export function useStreamFolds(deps: StreamFoldDeps): StreamFolds {
     },
     [
       beginRun,
+      connectionLostText,
       endRun,
       goesOnRef,
       prepareUsageBaseline,
+      readAgain,
       setMessages,
       streamErrorText,
       usageLifecycle,
@@ -227,16 +269,11 @@ export function useStreamFolds(deps: StreamFoldDeps): StreamFolds {
           onUpdate,
           onNoRun: async () => {
             setMessages((prev) => prev.slice(0, -1));
-            const history = await fetchThreadHistory(resumeThreadId, controller.signal).catch(
-              () => undefined,
-            );
-            // Unread, or another thread is on screen: what the answer said stays.
-            if (history === undefined || controller.signal.aborted) return;
-            setMessages((prev) => withHistory(prev, history));
+            await readAgain(resumeThreadId, controller.signal);
           },
         }),
       ),
-    [foldAppendedStream, onArtifact, onElicitation, setMessages],
+    [foldAppendedStream, onArtifact, onElicitation, readAgain, setMessages],
   );
 
   return { foldReRun, foldAppendedStream, foldResumeRun };

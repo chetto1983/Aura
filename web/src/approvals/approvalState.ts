@@ -35,12 +35,17 @@ export function isDestructiveApproval(
 }
 
 /** How an answer left its request. 'held' is approved while the turn still waits for another card:
- *  nothing runs before the last one is answered. */
-export type AnswerOutcome = 'answered' | 'held' | 'declined' | 'cancelled';
+ *  nothing runs before the last one is answered. 'stopping' is approved with Stop pressed on it:
+ *  whether it runs is for the server to say. */
+export type AnswerOutcome = 'answered' | 'held' | 'stopping' | 'declined' | 'cancelled';
+
+/** The person's Stop on a conversation, as its cards follow it. */
+export type StopRequest = 'none' | 'asking' | 'stopped' | 'failed';
 
 const WORDS: Readonly<Record<AnswerOutcome, string>> = {
   answered: 'approval.card.answered',
   held: 'approval.card.answered',
+  stopping: 'approval.card.answered',
   declined: 'approval.card.declined',
   cancelled: 'approval.card.cancelled',
 };
@@ -48,6 +53,7 @@ const WORDS: Readonly<Record<AnswerOutcome, string>> = {
 const MESSAGE_WORDS: Readonly<Record<AnswerOutcome, string>> = {
   answered: 'approval.message.sent',
   held: 'approval.message.held',
+  stopping: 'approval.group.approved',
   declined: 'approval.message.notSent',
   cancelled: 'approval.card.cancelled',
 };

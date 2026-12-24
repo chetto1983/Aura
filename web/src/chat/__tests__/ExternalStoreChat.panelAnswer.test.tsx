@@ -7,6 +7,7 @@ import { mail } from '../../approvals/__tests__/approvalCardHarness';
 import type { Approval } from '../../approvals/useApprovals';
 import { ExternalStoreChat } from '../ExternalStoreChat';
 import { approvalsFetch, renderChat } from './approvalChatHarness';
+import { deferred, STOP, stopButton, stopped } from './stopChatHarness';
 
 // The side panel beside an open chat (c-1): whose approval is answered there decides who goes on,
 // the thread or the server, and never both.
@@ -104,6 +105,34 @@ describe('an approval answered in the panel beside a chat', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(runs).toHaveLength(0);
     expect(screen.getByTestId('panel')).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it('of that chat, stopped before the reply: the panel does not call it sent', async () => {
+    const { runs } = open([here('m-1', 'Offerta')]);
+    const server = fetch;
+    const reply = deferred<undefined>();
+    const stops: string[] = [];
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/resolve')) await reply.promise;
+      if (!url.endsWith('/stop')) return server(url, init);
+      stops.push(url);
+      return stopped();
+    });
+    await chat().findByRole('form');
+    fireEvent.click(await panel().findByRole('button', { name: /Offerta/ }));
+    const send = await panel().findByRole<HTMLButtonElement>('button', { name: 'Send' });
+    await waitFor(() => {
+      expect(send.disabled).toBe(false);
+    });
+    fireEvent.click(send);
+    fireEvent.click(await stopButton());
+    reply.settle(undefined);
+    await waitFor(() => {
+      expect(stops).toEqual([STOP]);
+      expect(panel().queryByRole('button', { name: /Offerta/ })).toBeNull();
+    });
+    expect(screen.queryAllByText('Sent')).toEqual([]);
+    expect(runs).toHaveLength(0);
   });
 
   it('of another: the server is asked to go on, and this chat does not move', async () => {
