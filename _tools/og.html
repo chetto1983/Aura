@@ -2,21 +2,19 @@
 @font-face{font-family:F;src:url("../assets/fonts/fraunces-latin.woff2");font-weight:300 900}
 @font-face{font-family:A;src:url("../assets/fonts/atkinson-hyperlegible-next-variable.woff2");font-weight:200 800}
 html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#F8FAFB;font-family:A}
-.band{position:absolute;top:-20%;right:-14%;width:62%;height:140%;transform:skewX(-14deg);background:linear-gradient(120deg,#07346F,#0B57D0 32%,#8AB4F8 62%,#F0E9DE 86%)}
-h1{position:absolute;left:64px;top:118px;width:560px;margin:0;font-family:F;font-weight:620;font-size:76px;line-height:1.02;letter-spacing:-.024em;color:#172026}
-.brand{position:absolute;left:64px;top:44px;display:flex;gap:12px;align-items:center;font-family:F;font-weight:700;font-size:30px;color:#172026}
-.logo{width:40px;height:40px;border-radius:8px;background:#D7E7FF;display:flex;align-items:center;justify-content:center}
-.logo svg{width:24px}.logo polygon{fill:#07346F}
-p{position:absolute;left:64px;top:452px;width:440px;margin:0;font-size:25px;line-height:1.35;color:#3F4B55}
-.card{position:absolute;left:630px;top:330px;border-radius:16px;overflow:hidden;border:1px solid #DEE3E8;background:#F4F6F8;box-shadow:0 18px 40px -12px rgb(7 20 40/.35)}
-.card img{display:block}
-.disc{position:absolute;left:880px;top:40px;width:260px;height:260px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 8px #F8FAFB,0 20px 44px -14px rgb(7 20 40/.5)}
-.disc img{width:100%;height:100%}
-</style></head><body>
-<div class="band"></div>
-<div class="brand"><span class="logo"><svg viewBox="0 0 256 256"><polygon points="16,219 128,25.01 240,219 192.002,219 169.48,180 104.99,180 120.001,154 154.47,154 137.236,124.149 147.38,106.58 138.14,90.58 63.998,219"/></svg></span>Aura</div>
-<h1>Mail e scadenze sotto controllo, dati in azienda.</h1>
-<p>Il collega AI on-premise per le PMI. Le azioni che contano aspettano la vostra approvazione.</p>
-<div class="card"><img src="../assets/ui/approval-light.webp" width="458" height="221"></div>
+.band{position:absolute;inset:0;background:linear-gradient(135deg,#0B3E91,#1D63D8 55%,#8FB6F2);clip-path:polygon(58% 0,100% 0,100% 100%,46% 100%)}
+.brand{position:absolute;left:64px;top:44px;display:flex;align-items:center;gap:14px;font:700 30px F;color:#14202B}
+.brand span{width:40px;height:40px;border-radius:10px;background:#DCE8FB;display:flex;align-items:center;justify-content:center}
+h1{position:absolute;left:64px;top:118px;width:560px;margin:0;font:700 64px/1.04 F;letter-spacing:-.03em;color:#14202B}
+p{position:absolute;left:64px;top:470px;width:470px;margin:0;font:400 25px/1.4 A;color:#3E4A55}
+.disc{position:absolute;right:56px;top:34px;width:250px;height:250px;border-radius:50%;overflow:hidden;background:#F0E9DE;box-shadow:0 0 0 7px #fff,0 20px 44px -14px rgb(7 20 40/.45)}
+.disc img{width:100%;height:100%;object-fit:cover}
+.card{position:absolute;left:640px;top:250px;width:400px;border-radius:16px;overflow:hidden;box-shadow:0 18px 40px -12px rgb(7 20 40/.4)}
+.card img{display:block;width:100%}
+</style></head><body><div class="band"></div>
+<div class="brand"><span><svg width="26" viewBox="0 0 256 256"><polygon fill="#0B3E91" points="16,219 128,25.01 240,219 192.002,219 169.48,180 104.99,180 120.001,154 154.47,154 137.236,124.149 147.38,106.58 138.14,90.58 63.998,219"/></svg></span>Aura</div>
+<h1>Aura sbriga il lavoro d’ufficio. Voi decidete cosa parte.</h1>
+<p>L’assistente AI che gira in azienda. Invii e cancellazioni aspettano il vostro sì.</p>
 <div class="disc"><img src="../assets/aura/awaiting-approval.webp"></div>
+<div class="card"><img src="../assets/ui/approval-light.webp"></div>
 </body></html>

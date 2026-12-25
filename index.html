@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Aura — Il collega AI on-premise per le PMI</title>
-<meta name="description" content="Aura è l'agente AI on-premise per PMI: digest di mail e scadenze, documenti con citazioni, memoria aziendale e azioni sensibili solo con la vostra approvazione.">
+<title>Aura — L’assistente AI che lavora in azienda, per le PMI</title>
+<meta name="description" content="Aura legge la posta, risponde dai documenti citando la fonte, tiene CRM e bacheca e prepara le bozze. Gira sui vostri computer e chiede il vostro sì prima di inviare o cancellare.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="author" content="Davide Marchetto">
 <!-- Pubblicazione GitHub Pages (branch gh-pages): questa pagina è la radice
@@ -20,42 +20,43 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Aura">
 <meta property="og:url" content="https://chetto1983.github.io/Aura/">
-<meta property="og:title" content="Aura — Il collega AI on-premise: dati sotto il vostro controllo, uscite dichiarate una per una">
-<meta property="og:description" content="Digest, documenti con citazioni e azioni approvate da voi. Aura gira on-premise; eccezione dichiarata: col modello cloud (Anthropic, OpenRouter, piano ChatGPT) il contesto va a quel provider.">
+<meta property="og:title" content="Aura sbriga il lavoro d’ufficio. Voi decidete cosa parte.">
+<meta property="og:description" content="Posta, documenti, memoria, CRM e file d’ufficio in un assistente che gira in azienda. Con un modello cloud il contesto va a quel fornitore, ed è dichiarato.">
 <meta property="og:image" content="https://chetto1983.github.io/Aura/assets/og-aura.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Aura, il personaggio 3D a forma di A, accanto a una richiesta di approvazione del cockpit">
+<meta property="og:image:alt" content="Aura, il personaggio 3D a forma di A, accanto a una card di approvazione del cockpit">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:locale" content="it_IT">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Aura — Il collega AI on-premise: dati sotto il vostro controllo, uscite dichiarate una per una">
-<meta name="twitter:description" content="Digest, documenti con citazioni e azioni approvate da voi. Aura gira on-premise; eccezione dichiarata: col modello cloud (Anthropic, OpenRouter, piano ChatGPT) il contesto va a quel provider.">
+<meta name="twitter:title" content="Aura sbriga il lavoro d’ufficio. Voi decidete cosa parte.">
+<meta name="twitter:description" content="Posta, documenti, memoria, CRM e file d’ufficio in un assistente che gira in azienda. Con un modello cloud il contesto va a quel fornitore, ed è dichiarato.">
 <meta name="twitter:image" content="https://chetto1983.github.io/Aura/assets/og-aura.jpg">
-<meta name="twitter:image:alt" content="Aura, il personaggio 3D a forma di A, accanto a una richiesta di approvazione del cockpit">
+<meta name="twitter:image:alt" content="Aura, il personaggio 3D a forma di A, accanto a una card di approvazione del cockpit">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F8FAFB">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101214">
 <script>
 /* Tema effettivo prima del rendering: scelta manuale salvata vince sul sistema.
    Preload della card digest in hero: una sola variante, quella del tema effettivo (override salvato
    incluso), mai quella del solo prefers-color-scheme. Senza JS resta il
-   <picture>, che segue il sistema; <noscript> qui sotto precarica la stessa variante. */
+   <picture>, che segue il sistema; <noscript> qui sotto precarica la stessa variante.
+   Sotto i 701 px il digest è testo, non immagine: niente preload. */
 (function(){var t=null;try{t=window.localStorage.getItem("aura-theme");}catch(e){}
 if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);
 var dark=t==="dark"||(t!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);
 var v=dark?"dark":"light";
 var l=document.createElement("link");l.rel="preload";l.as="image";l.fetchPriority="high";
-l.href="assets/ui/digest-"+v+".webp";
+l.href="assets/ui/digest-"+v+".webp";l.media="(min-width: 701px)";
 document.head.appendChild(l);})();
 </script>
-<noscript><link rel="preload" as="image" fetchpriority="high" media="not all and (prefers-color-scheme: dark)" href="assets/ui/digest-light.webp"><link rel="preload" as="image" fetchpriority="high" media="(prefers-color-scheme: dark)" href="assets/ui/digest-dark.webp"></noscript>
+<noscript><link rel="preload" as="image" fetchpriority="high" media="(min-width: 701px) and (not (prefers-color-scheme: dark))" href="assets/ui/digest-light.webp"><link rel="preload" as="image" fetchpriority="high" media="(min-width: 701px) and (prefers-color-scheme: dark)" href="assets/ui/digest-dark.webp"></noscript>
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/fraunces-latin.woff2" crossorigin>
 <link rel="icon" href="assets/icons/favicon.ico" sizes="32x32">
 <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="manifest" href="site.webmanifest">
-<script type="application/ld+json" id="ld-json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://chetto1983.github.io/Aura/#website","url":"https://chetto1983.github.io/Aura/","name":"Aura","inLanguage":["it","en"],"author":{"@type":"Person","name":"Davide Marchetto","email":"dvdmarchetto@gmail.com"}},{"@type":"WebPage","@id":"https://chetto1983.github.io/Aura/#webpage","url":"https://chetto1983.github.io/Aura/","name":"Aura — Il collega AI on-premise per le PMI","inLanguage":"it","isPartOf":{"@id":"https://chetto1983.github.io/Aura/#website"},"about":{"@id":"https://chetto1983.github.io/Aura/#aura"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://chetto1983.github.io/Aura/assets/og-aura.jpg","width":1200,"height":630},"dateModified":"2026-12-20T11:00:00+01:00"},{"@type":"SoftwareApplication","@id":"https://chetto1983.github.io/Aura/#aura","name":"Aura","url":"https://chetto1983.github.io/Aura/","applicationCategory":"BusinessApplication","operatingSystem":"Linux, Docker","license":"https://opensource.org/licenses/MIT","sameAs":["https://github.com/chetto1983/Aura"],"inLanguage":["it","en"],"author":{"@type":"Person","name":"Davide Marchetto","email":"dvdmarchetto@gmail.com"},"audience":{"@type":"BusinessAudience","audienceType":"Small and medium-sized businesses"},"screenshot":"https://chetto1983.github.io/Aura/assets/hero-tight-light.webp","description":"Agente AI open source on-premise per piccole e medie imprese: digest di mail e scadenze, documenti con citazioni, memoria aziendale, identità isolate per dipendente o reparto e approvazione esplicita per le azioni sensibili. Installazione e supporto tramite pilota assistito di Davide Marchetto; il prezzo si concorda in sopralluogo.","featureList":["Digest di mail urgenti e scadenze","Documenti aziendali con citazioni","Memoria aziendale a grafo con provenienza","CRM e pipeline","Approval card per le azioni sensibili","Identità isolate per persona o reparto","Modello locale llama.cpp/Ollama o cloud a scelta (Anthropic, OpenRouter, piano ChatGPT)"]},{"@type":"FAQPage","@id":"https://chetto1983.github.io/Aura/#faq-schema","inLanguage":"it","mainEntity":[{"@type":"Question","name":"Quanto costa?","acceptedAnswer":{"@type":"Answer","text":"Lo definiamo in sopralluogo, in base a reparto, hardware, integrazioni e supporto. Scrivete a dvdmarchetto@gmail.com indicando reparto, utenti e provider di posta."}},{"@type":"Question","name":"I dati restano in azienda? E il GDPR?","acceptedAnswer":{"@type":"Answer","text":"Memoria e documenti restano da voi. Eccezione dichiarata: col modello cloud (Anthropic, OpenRouter, piano ChatGPT) il contesto va a quel provider; in locale, nulla esce per l'inferenza. Uscite elencate sopra."}},{"@type":"Question","name":"E se l'agente fa qualcosa di sbagliato?","acceptedAnswer":{"@type":"Answer","text":"Le azioni sensibili restano sospese sulla approval card finché una persona non approva; audit di chi chiede e chi approva."}}]}]}</script>
+<script type="application/ld+json" id="ld-json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://chetto1983.github.io/Aura/#website","url":"https://chetto1983.github.io/Aura/","name":"Aura","inLanguage":["it","en"],"author":{"@type":"Person","name":"Davide Marchetto","email":"dvdmarchetto@gmail.com"}},{"@type":"WebPage","@id":"https://chetto1983.github.io/Aura/#webpage","url":"https://chetto1983.github.io/Aura/","name":"Aura — L’assistente AI che lavora in azienda, per le PMI","inLanguage":"it","isPartOf":{"@id":"https://chetto1983.github.io/Aura/#website"},"about":{"@id":"https://chetto1983.github.io/Aura/#aura"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://chetto1983.github.io/Aura/assets/og-aura.jpg","width":1200,"height":630},"dateModified":"2026-12-25T12:00:00+01:00"},{"@type":"SoftwareApplication","@id":"https://chetto1983.github.io/Aura/#aura","name":"Aura","url":"https://chetto1983.github.io/Aura/","applicationCategory":"BusinessApplication","operatingSystem":"Linux, Docker","license":"https://opensource.org/licenses/MIT","sameAs":["https://github.com/chetto1983/Aura"],"inLanguage":["it","en"],"author":{"@type":"Person","name":"Davide Marchetto","email":"dvdmarchetto@gmail.com"},"audience":{"@type":"BusinessAudience","audienceType":"Small and medium-sized businesses"},"screenshot":"https://chetto1983.github.io/Aura/assets/chat-light-1200.webp","description":"Assistente AI open source che gira sui computer dell’azienda: posta, documenti con citazioni, memoria aziendale, CRM, bacheca e file d’ufficio, con approvazione esplicita prima di inviare o cancellare. Installazione e supporto tramite pilota assistito di Davide Marchetto; il prezzo si concorda in sopralluogo.","featureList":["Posta, agenda e contatti (Gmail, Outlook, iCloud, IMAP)","Riepilogo del mattino e lavori programmati","Documenti con citazione della fonte","Memoria aziendale a grafo con provenienza","CRM e bacheca","Fogli, documenti Word, presentazioni e PDF","Telegram e app per telefono","Approvazione esplicita per invii e cancellazioni definitive","Spazi separati per persona","Modello locale llama.cpp/Ollama o cloud a scelta (Anthropic, OpenRouter, piano ChatGPT)"]},{"@type":"FAQPage","@id":"https://chetto1983.github.io/Aura/#faq-schema","inLanguage":"it","mainEntity":[{"@type":"Question","name":"Quanto costa?","acceptedAnswer":{"@type":"Answer","text":"Lo definiamo in sopralluogo, in base a reparto, hardware, integrazioni e supporto. Scrivete a dvdmarchetto@gmail.com indicando reparto, utenti e provider di posta."}},{"@type":"Question","name":"I dati restano in azienda? E il GDPR?","acceptedAnswer":{"@type":"Answer","text":"Memoria e documenti restano da voi. L’eccezione è dichiarata: con un modello cloud (Anthropic, OpenRouter, piano ChatGPT) il contesto della risposta va a quel fornitore; con un modello locale non esce nulla. Tutte le uscite sono elencate sopra."}},{"@type":"Question","name":"E se Aura sbaglia?","acceptedAnswer":{"@type":"Answer","text":"Invii, cancellazioni definitive e disiscrizioni aspettano la card di approvazione, che mostra tutto il contenuto. Resta registrato chi ha chiesto cosa e chi ha approvato. Una mail spostata nel cestino si recupera."}},{"@type":"Question","name":"Funziona senza cloud?","acceptedAnswer":{"@type":"Answer","text":"Sì: con un modello locale (llama.cpp, Ollama) le domande non escono dall’azienda. La rete serve comunque per la posta e per gli aggiornamenti: una modalità del tutto offline non c’è."}},{"@type":"Question","name":"Che computer serve?","acceptedAnswer":{"@type":"Answer","text":"Un mini PC o un server con almeno 4 core, 16 GB di RAM e 20 GB liberi, con Docker. Un modello locale chiede di più: lo dimensioniamo nel sopralluogo."}},{"@type":"Question","name":"Chi c’è dietro?","acceptedAnswer":{"@type":"Answer","text":"Un solo sviluppatore, Davide Marchetto, che segue anche installazione e pilota. Il codice è aperto (licenza MIT): chiunque può leggerlo, e resta vostro."}}]}]}</script>
 <style>
 /* Token = colori reali Aura (web/src/styles/theme.css): fondo freddo #F8FAFB/#101214,
    blu istituzionale #07346F/#1F3760, testo #172026/#EEF2F6. Tipo = gli stessi font del
@@ -143,10 +144,11 @@ button{font:inherit;cursor:pointer;min-height:44px}
 .hero{position:relative;overflow:clip;border-bottom:1px solid var(--color-border)}
 .hero .wrap{padding:56px 20px 40px}
 .hero-grid{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:40px;align-items:center}
-.band{position:absolute;z-index:0;top:-30%;right:-18%;width:68%;height:150%;transform:skewX(-14deg);
+.band{position:absolute;z-index:0;top:-30%;right:-18%;width:68%;height:150%;transform:skewX(-14deg)}
+.band,.stage::before{
   background:linear-gradient(120deg,var(--band-1) 0%,var(--band-2) 28%,var(--band-3) 52%,var(--band-4) 70%,var(--band-2) 100%);
   background-size:260% 260%;animation:band-drift 22s ease-in-out infinite alternate}
-.motion-off .band{animation-play-state:paused}
+.motion-off .band,.motion-off .stage::before{animation-play-state:paused}
 @keyframes band-drift{from{background-position:0% 40%}to{background-position:100% 60%}}
 .hero-copy,.hero-tail{position:relative;z-index:1}
 html[lang="en"] .hero h1{font-size:clamp(2.4rem,4.7vw,3.8rem)}
@@ -164,14 +166,15 @@ html[lang="en"] .hero h1{font-size:clamp(2.4rem,4.7vw,3.8rem)}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
 .stage{position:relative;z-index:1;margin:0}
-.stage-set{position:relative;height:452px}
+.stage-set{position:relative;height:590px}
 .stage button.zoom{position:absolute;inset:0;width:100%;padding:0;border:0;background:none;cursor:zoom-in;min-height:0;text-align:left}
 .card{position:absolute;display:block;border-radius:16px;overflow:hidden;border:1px solid var(--color-border);
   box-shadow:0 1px 2px rgb(7 20 40/.08),0 18px 40px -12px rgb(7 20 40/.28);transition:opacity .5s ease,transform .5s ease}
 .card img{display:block;max-width:none;height:auto}
-.card-digest{top:18px;left:0;width:640px;background:light-dark(#F8FAFB,#101213);padding:14px 0 6px 14px}
-.card-approval{top:196px;left:-36px;width:458px;background:light-dark(#F4F6F8,#242A31)}
-.presence{position:absolute;z-index:2;top:206px;left:440px;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
+.digest-text,.cap-phone{display:none}
+.card-digest{top:18px;left:0;width:640px;background:light-dark(#F8FAFB,#101213);padding:4px 0 2px 6px}
+.card-approval{top:240px;left:-36px;width:420px;background:light-dark(#F4F6F8,#242A31)}
+.presence{position:absolute;z-index:2;top:290px;left:420px;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
 .disc{position:relative;width:208px;height:208px;border-radius:50%;overflow:hidden;background:#F0E9DE;
   box-shadow:0 0 0 6px var(--color-bg),0 20px 44px -14px rgb(7 20 40/.45)}
 .disc video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .25s linear}
@@ -196,10 +199,14 @@ html[lang="en"] .hero h1{font-size:clamp(2.4rem,4.7vw,3.8rem)}
 @media(max-width:1239px){
   .hero .wrap{padding-top:34px}
   .hero-grid{grid-template-columns:minmax(0,1fr);gap:28px}
-  .band{top:auto;bottom:-6%;right:-30%;width:130%;height:62%;transform:skewY(-9deg)}
-  .stage-set{height:380px}
+  /* Una colonna: la fascia sta dietro le card, non dietro il testo. Misurata
+     sull'altezza dell'apertura finiva sotto le righe finali del testo, che su
+     blu non si leggevano (telefono, 2026-12-25). */
+  .band{display:none}
+  .stage::before{content:"";position:absolute;z-index:-1;inset:6px -60% -40px;transform:skewY(-9deg)}
+  .stage-set{height:580px}
   .card-digest{left:0;top:8px}
-  .card-approval{left:40px;top:150px}
+  .card-approval{left:40px;top:230px}
   .presence{top:auto;bottom:0;left:auto;right:0}
   .disc{width:150px;height:150px}
 }
@@ -210,7 +217,16 @@ html[lang="en"] .hero h1{font-size:clamp(2.4rem,4.7vw,3.8rem)}
   .stage button.zoom{position:static;display:flex;flex-direction:column}
   .card{position:relative;top:auto;left:auto}
   .card img{width:100%}
-  .card-digest{width:100%;padding:8px 0 4px 8px}
+  /* Telefono: il ritaglio del digest ridotto al 48% dava testo di 5 px. Qui il digest
+     è lo stesso testo, alla dimensione del cockpit; l'immagine non si scarica. */
+  .card-digest,.cap-wide{display:none}
+  .cap-phone{display:inline}
+  .digest-text{display:block;width:100%;background:light-dark(#F8FAFB,#101213);color:var(--color-text);padding:14px 16px 12px;font-size:.94rem;line-height:1.5}
+  .digest-text span{display:block}
+  .digest-text .li{position:relative;padding-left:16px;margin-top:6px}
+  .digest-text .li::before{content:"";position:absolute;left:3px;top:.62em;width:5px;height:5px;border-radius:50%;background:currentColor}
+  .digest-text .hd{margin-top:8px}
+  .digest-text .src{margin-top:8px;color:var(--color-text-muted);font-size:.86rem}
   .card-approval{width:84%;margin-top:-10px;margin-left:4%}
   .presence{bottom:0;right:-4px;gap:6px}
   .disc{width:118px;height:118px;box-shadow:0 0 0 4px var(--color-bg),0 14px 30px -12px rgb(7 20 40/.45)}
@@ -218,7 +234,8 @@ html[lang="en"] .hero h1{font-size:clamp(2.4rem,4.7vw,3.8rem)}
   .callouts{gap:8px}.callouts li{font-size:.8rem;padding-top:8px}.callouts b{font-size:.86rem;gap:6px}.callouts b i{width:20px;height:20px}
   .hero .cta-row .btn-ghost{display:none}.hero .cta-row .btn-primary{flex:1}
 }
-@media(max-width:359px){.callouts{grid-template-columns:1fr}}
+/* Tre colonne non reggono «Approvazione» sotto i 480 px (sbordava fino a 29 px a 360). */
+@media(max-width:479px){.callouts{grid-template-columns:1fr}}
 .shot{margin:0}
 .shot picture{display:block}
 .shot button.zoom{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;min-height:0}
@@ -241,12 +258,15 @@ section.alt{background:var(--color-surface);border-top:1px solid var(--color-bor
 
 /* Cosa fa */
 .does{display:grid;grid-template-columns:1fr 1fr;gap:26px 44px;list-style:none;padding:0;margin:0}
-.does li{border-top:2px solid var(--color-border-strong);padding-top:16px;display:grid;grid-template-columns:auto 1fr;gap:0 14px;align-items:start}
+.does li{border-top:2px solid var(--color-border-strong);padding-top:16px;display:grid;grid-template-columns:auto 1fr;gap:0 14px;align-items:start;align-content:start}
 .does .ico{grid-row:span 2;width:40px;height:40px;border-radius:var(--radius-sm);background:var(--color-accent);color:var(--color-on-accent);display:flex;align-items:center;justify-content:center}
 .does .ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .does h3{font-size:1.28rem;margin:0 0 8px}
 .does p{color:var(--color-text-muted);margin:0;font-size:.97rem}
 @media(max-width:640px){.does{grid-template-columns:1fr}}
+.does.many{grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 36px}.does.many h3{font-size:1.14rem}
+@media(max-width:1000px){.does.many{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.does.many{grid-template-columns:1fr}}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 0;padding:0;list-style:none}
 .chips li{background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:var(--radius-sm);padding:7px 14px;font-size:.9rem;font-weight:600;color:var(--color-text-muted)}
 
@@ -268,7 +288,14 @@ section.alt{background:var(--color-surface);border-top:1px solid var(--color-bor
 .gallery img{width:100%;height:auto}
 .gallery figcaption{font-size:.95rem;color:var(--color-text-muted);margin-top:10px}
 .gallery figcaption b{color:var(--color-text)}
-@media(max-width:720px){.gallery{grid-template-columns:1fr}}
+.phones-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:22px 48px;align-items:center;margin-top:52px}
+.phones{display:flex;gap:22px}
+.phones figure{margin:0;width:250px}
+.phones button.zoom{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+.phones img{display:block;width:100%;height:auto;border-radius:26px;border:1px solid var(--color-border-strong);background:var(--color-surface)}
+.phones figcaption{font-size:.92rem;color:var(--color-text-muted);margin-top:10px}
+@media(max-width:900px){.phones-row{grid-template-columns:1fr}.phones figure{width:auto;flex:1 1 0;min-width:0}}
+@media(max-width:720px){.gallery{grid-template-columns:1fr}.gallery figure.wide{grid-column:auto}}
 
 /* Governance */
 .req{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:13px}
@@ -375,7 +402,7 @@ button.zoom{cursor:default}
       Aura
     </a>
     <nav class="topnav" aria-label="Navigazione principale" data-it-aria="Navigazione principale" data-en-aria="Main navigation">
-      <a href="#cosa-fa" data-it="Cosa fa" data-en="What it does">Cosa fa</a>
+      <a href="#cosa-fa" data-it="Cosa sa fare" data-en="What it can do">Cosa sa fare</a>
       <a href="#cockpit">Cockpit</a>
       <a href="#dati" data-it="Dati e governance" data-en="Data and governance">Dati e governance</a>
       <a href="#confronto" data-it="Confronto" data-en="Comparison">Confronto</a>
@@ -396,7 +423,7 @@ button.zoom{cursor:default}
     </div>
   </div>
   <nav class="mobile-menu" id="mobile-menu" aria-label="Menu mobile" data-it-aria="Menu mobile" data-en-aria="Mobile menu">
-    <a href="#cosa-fa" data-it="Cosa fa" data-en="What it does">Cosa fa</a>
+    <a href="#cosa-fa" data-it="Cosa sa fare" data-en="What it can do">Cosa sa fare</a>
     <a href="#cockpit">Cockpit</a>
     <a href="#dati" data-it="Dati e governance" data-en="Data and governance">Dati e governance</a>
     <a href="#confronto" data-it="Confronto" data-en="Comparison">Confronto</a>
@@ -411,33 +438,38 @@ button.zoom{cursor:default}
   <div class="band" aria-hidden="true"></div>
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <h1 data-it="Mail e scadenze sotto controllo, dati in azienda." data-en="Mail and deadlines under control, data in-house.">Mail e scadenze sotto controllo, dati in azienda.</h1>
-      <p class="lede" data-it="Ogni mattina il <strong>riepilogo</strong> (digest) di mail urgenti e scadenze, risposte dai vostri documenti <strong>con le fonti</strong>, i lavori ripetitivi portati avanti. Quando un'azione conta, <strong>si ferma e chiede la vostra approvazione</strong>. Gira su un mini PC o un server aziendale: installazione e formazione le facciamo noi."
-         data-en="Every morning a <strong>summary</strong> (digest) of urgent mail and deadlines, answers from your documents <strong>with their sources</strong>, repetitive work carried forward. When an action matters, <strong>it stops and asks for your approval</strong>. It runs on a mini PC or company server: we handle installation and training.">Ogni mattina il <strong>riepilogo</strong> (digest) di mail urgenti e scadenze, risposte dai vostri documenti <strong>con le fonti</strong>, i lavori ripetitivi portati avanti. Quando un'azione conta, <strong>si ferma e chiede la vostra approvazione</strong>. Gira su un mini PC o un server aziendale: installazione e formazione le facciamo noi.</p>
+      <h1 data-it="Aura sbriga il lavoro d’ufficio. Voi decidete cosa parte." data-en="Aura handles the office work. You decide what goes out.">Aura sbriga il lavoro d’ufficio. Voi decidete cosa parte.</h1>
+      <p class="lede" data-it="Legge la posta, risponde dai vostri documenti, tiene aggiornati clienti e bacheca, prepara le bozze. Prima di inviare una mail o cancellare qualcosa per sempre &lt;strong&gt;vi mostra tutto e aspetta il vostro sì&lt;/strong&gt;. Gira su un computer in azienda: lo installiamo noi." data-en="It reads the mail, answers from your documents, keeps customers and the board up to date, drafts the replies. Before it sends an email or deletes something for good, &lt;strong&gt;it shows you everything and waits for your yes&lt;/strong&gt;. It runs on a computer in your office: we install it.">Legge la posta, risponde dai vostri documenti, tiene aggiornati clienti e bacheca, prepara le bozze. Prima di inviare una mail o cancellare qualcosa per sempre <strong>vi mostra tutto e aspetta il vostro sì</strong>. Gira su un computer in azienda: lo installiamo noi.</p>
       <div class="cta-row">
         <a class="btn btn-primary js-mail" href="mailto:dvdmarchetto@gmail.com?subject=Pilota%20assistito%20Aura%20%E2%80%94%20richiesta&amp;body=Buongiorno%20Davide%2C%0A%0Avorremmo%20valutare%20un%20pilota%20assistito%20Aura.%0A%0A-%20Reparto%20pilota%3A%0A-%20Numero%20di%20utenti%3A%0A-%20Provider%20posta%2Fcalendario%20(Google%2C%20Microsoft%20365%2C%20IMAP%2C%20altro)%3A%0A-%20Hardware%20disponibile%20(mini%20PC%2Fserver)%3A%0A-%20Lavoro%20ripetitivo%20da%20affidare%20ad%20Aura%3A%0A%0AGrazie." data-it="Richiedete il pilota assistito" data-en="Request the assisted pilot">Richiedete il pilota assistito</a>
-        <a class="btn btn-ghost" href="#cockpit" data-it="Guardate le schermate" data-en="See the screens">Guardate le schermate</a>
+        <a class="btn btn-ghost" href="#cosa-fa" data-it="Scoprite cosa sa fare" data-en="See what it can do">Scoprite cosa sa fare</a>
       </div>
-      <p class="hero-note"><span data-it="Apre un'email precompilata per" data-en="Opens a prefilled email to">Apre un'email precompilata per</span> <a href="mailto:dvdmarchetto@gmail.com">dvdmarchetto@gmail.com</a><span data-it=": la inviate voi, quando volete." data-en=": you send it, when you choose.">: la inviate voi, quando volete.</span></p>
-      <p class="hero-facts" data-it="Per le PMI, gira in azienda, open source MIT." data-en="For SMBs, runs in-house, open source MIT.">Per le PMI, gira in azienda, open source MIT.</p>
+      <p class="hero-note"><span data-it="Apre un’email precompilata per" data-en="Opens a prefilled email to">Apre un’email precompilata per</span> <a href="mailto:dvdmarchetto@gmail.com">dvdmarchetto@gmail.com</a><span data-it=": la inviate voi, quando volete." data-en=": you send it, when you choose.">: la inviate voi, quando volete.</span></p>
+      <p class="hero-facts" data-it="Per le PMI · gira sui vostri computer · open source (MIT)" data-en="For SMBs · runs on your own hardware · open source (MIT)">Per le PMI · gira sui vostri computer · open source (MIT)</p>
     </div>
     <figure class="stage" id="hero-stage">
       <div class="stage-set">
         <button type="button" class="zoom" data-full-light="assets/chat-light-1200.webp" data-full-dark="assets/chat-dark-1200.webp"
-                aria-label="Ingrandisci lo screenshot: digest e approvazione in attesa" data-it-aria="Ingrandisci lo screenshot: digest e approvazione in attesa" data-en-aria="Enlarge the screenshot: digest and approval awaiting decision">
+                aria-label="Ingrandisci la schermata: riepilogo del mattino e risposta in attesa del vostro sì" data-it-aria="Ingrandisci la schermata: riepilogo del mattino e risposta in attesa del vostro sì" data-en-aria="Enlarge the screen: morning summary and a reply waiting for your yes">
           <picture class="card card-digest">
+            <source media="(max-width: 700px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
             <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="assets/ui/digest-dark.webp">
-            <img src="assets/ui/digest-light.webp" width="640" height="130" fetchpriority="high" decoding="async"
-                 alt="Digest reale di Aura: una mail urgente, tre scadenze, un'approvazione in attesa, con la fonte letta alle 08:30 (dati dimostrativi)"
-                 data-it-alt="Digest reale di Aura: una mail urgente, tre scadenze, un'approvazione in attesa, con la fonte letta alle 08:30 (dati dimostrativi)"
-                 data-en-alt="Aura's real digest: one urgent mail, three deadlines, one approval pending, with the source read at 08:30 (demo data)">
+            <img src="assets/ui/digest-light.webp" width="634" height="200" fetchpriority="high" decoding="async"
+                 alt="Riepilogo del mattino nel cockpit: la priorità della settimana e quattro mail da leggere (dati dimostrativi)" data-it-alt="Riepilogo del mattino nel cockpit: la priorità della settimana e quattro mail da leggere (dati dimostrativi)" data-en-alt="Morning summary in the cockpit: this week&#x27;s priority and four emails to read (demo data)">
           </picture>
+          <span class="card digest-text">
+            <span data-it="Buongiorno Giulia. Oggi è festa e il calendario è vuoto fino a fine anno. La priorità della settimana è &lt;b&gt;Rossi Impianti&lt;/b&gt;: Elena ha risposto al sollecito e aspetta da te una conferma sul rinnovo." data-en="Good morning Giulia. Today is a holiday and the calendar is empty until year end. This week&#x27;s priority is &lt;b&gt;Rossi Impianti&lt;/b&gt;: Elena answered the reminder and is waiting for your confirmation on the renewal.">Buongiorno Giulia. Oggi è festa e il calendario è vuoto fino a fine anno. La priorità della settimana è <b>Rossi Impianti</b>: Elena ha risposto al sollecito e aspetta da te una conferma sul rinnovo.</span>
+            <span class="hd" data-it="&lt;b&gt;Mail da leggere (4)&lt;/b&gt;" data-en="&lt;b&gt;Mail to read (4)&lt;/b&gt;"><b>Mail da leggere (4)</b></span>
+            <span class="li" data-it="Elena Rossi: &lt;i&gt;Fattura 2026/118: pagamento in settimana&lt;/i&gt; (chiede di confermare il rinnovo della manutenzione)" data-en="Elena Rossi: &lt;i&gt;Invoice 2026/118: payment this week&lt;/i&gt; (asks to confirm the maintenance renewal)">Elena Rossi: <i>Fattura 2026/118: pagamento in settimana</i> (chiede di confermare il rinnovo della manutenzione)</span>
+            <span class="li" data-it="Marco Bellini: &lt;i&gt;Tavole linea 2 e richiesta di sopralluogo&lt;/i&gt; (propone lunedì 29 pomeriggio)" data-en="Marco Bellini: &lt;i&gt;Line 2 drawings and site visit request&lt;/i&gt; (suggests Monday 29, afternoon)">Marco Bellini: <i>Tavole linea 2 e richiesta di sopralluogo</i> (propone lunedì 29 pomeriggio)</span>
+            <span class="li" data-it="Sara Colombo: &lt;i&gt;Misure telai: ci serve una conferma&lt;/i&gt;" data-en="Sara Colombo: &lt;i&gt;Frame measurements: we need a confirmation&lt;/i&gt;">Sara Colombo: <i>Misure telai: ci serve una conferma</i></span>
+            <span class="li" data-it="Assicurazioni Brixia: &lt;i&gt;polizza capannone in scadenza il 31/01&lt;/i&gt;" data-en="Assicurazioni Brixia: &lt;i&gt;warehouse policy expiring on 31/01&lt;/i&gt;">Assicurazioni Brixia: <i>polizza capannone in scadenza il 31/01</i></span>
+            <span class="src" data-it="Dati dimostrativi: Officine Ferri è un’azienda inventata." data-en="Demo data: Officine Ferri is a made-up company.">Dati dimostrativi: Officine Ferri è un’azienda inventata.</span>
+          </span>
           <picture class="card card-approval">
             <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="assets/ui/approval-dark.webp">
-            <img src="assets/ui/approval-light.webp" width="458" height="221" decoding="async"
-                 alt="Approval card reale: inviare la bozza di risposta al cliente? Approva e invia, modifica prima, rifiuta"
-                 data-it-alt="Approval card reale: inviare la bozza di risposta al cliente? Approva e invia, modifica prima, rifiuta"
-                 data-en-alt="A real approval card: send the draft reply to the customer? Approve and send, edit first, decline">
+            <img src="assets/ui/approval-light.webp" width="420" height="333" decoding="async"
+                 alt="Card di approvazione reale: la risposta a Elena Rossi con testo e destinatario, e i pulsanti Modifica, Non inviare, Invia" data-it-alt="Card di approvazione reale: la risposta a Elena Rossi con testo e destinatario, e i pulsanti Modifica, Non inviare, Invia" data-en-alt="A real approval card: the reply to Elena Rossi with its text and recipient, and the Edit, Don&#x27;t send and Send buttons">
           </picture>
         </button>
         <div class="presence">
@@ -451,11 +483,11 @@ button.zoom{cursor:default}
       </div>
       <div class="stage-legend">
       <ol class="callouts">
-        <li><b><i>1</i><span>Digest</span></b><span data-it="Priorità del giorno." data-en="The day's priorities.">Priorità del giorno.</span></li>
-        <li><b><i>2</i><span data-it="Citazione" data-en="Citation">Citazione</span></b><span data-it="Fonte e ora: 08:30." data-en="Source and time: 08:30.">Fonte e ora: 08:30.</span></li>
-        <li><b><i>3</i><span data-it="Approvazione" data-en="Approval">Approvazione</span></b><span data-it="Decidete voi." data-en="You decide.">Decidete voi.</span></li>
+        <li><b><i>1</i><span data-it="Riepilogo" data-en="Summary">Riepilogo</span></b><span data-it="Mail e priorità del giorno." data-en="Today&#x27;s mail and priorities.">Mail e priorità del giorno.</span></li>
+        <li><b><i>2</i><span data-it="Bozza" data-en="Draft">Bozza</span></b><span data-it="La risposta è già scritta." data-en="The reply is already written.">La risposta è già scritta.</span></li>
+        <li><b><i>3</i><span data-it="Il vostro sì" data-en="Your yes">Il vostro sì</span></b><span data-it="Parte solo con Invia." data-en="Sent only when you press Send.">Parte solo con Invia.</span></li>
       </ol>
-      <figcaption data-it="Schermata reale, dati dimostrativi. Toccate per ingrandirla." data-en="Real screen, demo data (screenshots in Italian). Tap to enlarge.">Schermata reale, dati dimostrativi. Toccate per ingrandirla.</figcaption>
+      <figcaption><span class="cap-wide" data-it="Schermate reali del cockpit, dati inventati. Toccate per vedere tutto." data-en="Real cockpit screens, made-up data (screens in Italian). Tap to see it all.">Schermate reali del cockpit, dati inventati. Toccate per vedere tutto.</span><span class="cap-phone" data-it="Riepilogo trascritto dal cockpit, card reale, dati inventati. Toccate per la schermata intera." data-en="Summary transcribed from the cockpit, real card, made-up data. Tap for the full screen (in Italian).">Riepilogo trascritto dal cockpit, card reale, dati inventati. Toccate per la schermata intera.</span></figcaption>
       </div>
     </figure>
     <script>/* Il tema scelto a mano vince sul sistema: forza la variante delle immagini
@@ -466,8 +498,8 @@ button.zoom{cursor:default}
   <div class="wrap hero-tail">
     <details class="lang-summary">
       <summary data-it="Aura in breve: i fatti chiave" data-en="Aura in short: the key facts">Aura in breve: i fatti chiave</summary>
-      <p lang="it">Aura è un agente AI on-premise per PMI, installato e supportato da Davide Marchetto con un pilota assistito: digest di mail e scadenze, documenti con citazioni, memoria aziendale e CRM, azioni sensibili sospese finché una persona non approva. Modello locale (llama.cpp, Ollama) o cloud a scelta (Anthropic, OpenRouter, piano ChatGPT); ogni uscita dati è dichiarata sotto. Limiti: niente connettore ERP nativo né SSO SAML/OIDC, PEC/SDI a valore legale non incluse, WhatsApp non ufficiale. Prezzo concordato in sopralluogo. Contatto: <a href="mailto:dvdmarchetto@gmail.com">dvdmarchetto@gmail.com</a>.</p>
-      <p lang="en">Aura is an on-premise AI agent for SMBs, installed and supported by Davide Marchetto through an assisted pilot: mail and deadline digest, documents with citations, company memory and CRM, sensitive actions withheld until a person approves. Local model (llama.cpp, Ollama) or cloud of your choice (Anthropic, OpenRouter, ChatGPT plan); every data exit is declared below. Limits: no native ERP connector or SAML/OIDC SSO, certified mail/e-invoicing (PEC/SDI) with legal value not included, unofficial WhatsApp. Pricing agreed during the assessment. Contact: <a href="mailto:dvdmarchetto@gmail.com">dvdmarchetto@gmail.com</a>.</p>
+      <p lang="it">Aura è un assistente AI open source (licenza MIT) che gira sui computer dell’azienda. Legge posta, agenda e contatti, risponde dai documenti citando la fonte, ricorda clienti e accordi, tiene CRM e bacheca, crea fogli, documenti e presentazioni, e risponde anche su Telegram. Prima di inviare o cancellare per sempre chiede l’approvazione di una persona. Modello locale (llama.cpp, Ollama) o cloud a scelta (Anthropic, OpenRouter, piano ChatGPT); ogni uscita dei dati è dichiarata più sotto. Limiti: nessun connettore ERP, niente SSO SAML/OIDC, PEC/SDI a valore legale non incluse, WhatsApp non ufficiale e solo in uscita. Installazione e supporto di Davide Marchetto con un pilota assistito; il prezzo si concorda in sopralluogo. Contatto: <a href="mailto:dvdmarchetto@gmail.com">dvdmarchetto@gmail.com</a>.</p>
+      <p lang="en">Aura is an open-source AI assistant (MIT license) that runs on the company's own computers. It reads mail, calendar and contacts, answers from documents citing the source, remembers customers and agreements, keeps a CRM and a board, creates spreadsheets, documents and slides, and also answers on Telegram. Before it sends or deletes something for good, a person approves. Local model (llama.cpp, Ollama) or cloud of your choice (Anthropic, OpenRouter, ChatGPT plan); every data exit is declared below. Limits: no ERP connector, no SAML/OIDC SSO, certified mail and e-invoicing (PEC/SDI) not included, WhatsApp unofficial and outbound only. Installed and supported by Davide Marchetto through an assisted pilot; pricing agreed during the assessment. Contact: <a href="mailto:dvdmarchetto@gmail.com">dvdmarchetto@gmail.com</a>.</p>
     </details>
   </div>
 </div>
@@ -475,17 +507,34 @@ button.zoom{cursor:default}
 <section id="cosa-fa" aria-labelledby="h-cosa-fa">
   <div class="wrap">
     <div class="sec-head">
-      <h2 id="h-cosa-fa" data-it="Cosa fa, in quattro punti" data-en="What it does, in four points">Cosa fa, in quattro punti</h2>
+      <h2 id="h-cosa-fa" data-it="Cosa sa fare" data-en="What it can do">Cosa sa fare</h2>
+      <p data-it="Un solo assistente per il lavoro che oggi vi porta via le giornate. Glielo chiedete in chat, da Telegram o a voce." data-en="One assistant for the work that eats up your days. Ask in the chat, on Telegram or by voice.">Un solo assistente per il lavoro che oggi vi porta via le giornate. Glielo chiedete in chat, da Telegram o a voce.</p>
     </div>
-    <ol class="does">
-      <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><h3 data-it="Riepilogo del mattino (digest) e scadenze" data-en="Morning summary (digest) and deadlines">Riepilogo del mattino (digest) e scadenze</h3>
-        <p data-it="Priorità, alert, promemoria." data-en="Priorities, alerts, reminders.">Priorità, alert, promemoria.</p></li>
-      <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></svg></span><h3 data-it="Documenti con le prove" data-en="Documents with evidence">Documenti con le prove</h3>
-        <p data-it="Ogni risposta cita fonte e data." data-en="Every answer cites source and date.">Ogni risposta cita fonte e data.</p></li>
-      <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></span><h3 data-it="Memoria aziendale" data-en="Company memory">Memoria aziendale</h3>
-        <p data-it="Grafo con provenienza, CRM incluso." data-en="Graph with provenance, CRM included.">Grafo con provenienza, CRM incluso.</p></li>
-      <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span><h3 data-it="Azioni governate" data-en="Governed actions">Azioni governate</h3>
-        <p data-it="Identità isolate, approval card, audit." data-en="Isolated identities, approval cards, audit.">Identità isolate, approval card, audit.</p></li>
+    <ol class="does many">
+      <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span><h3 data-it="Posta, agenda e contatti" data-en="Mail, calendar and contacts">Posta, agenda e contatti</h3>
+        <p data-it="Gmail, Outlook, iCloud e qualsiasi casella IMAP in un posto solo. Riassume, cerca, prepara le risposte e vi avvisa quando arriva qualcosa di importante." data-en="Gmail, Outlook, iCloud and any IMAP mailbox in one place. It summarises, searches, drafts replies and tells you when something important arrives.">Gmail, Outlook, iCloud e qualsiasi casella IMAP in un posto solo. Riassume, cerca, prepara le risposte e vi avvisa quando arriva qualcosa di importante.</p></li>
+      <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><h3 data-it="Il riepilogo del mattino" data-en="The morning summary">Il riepilogo del mattino</h3>
+        <p data-it="Mail da leggere, scadenze e attività del giorno, all’ora che scegliete. Promemoria e lavori ricorrenti partono da soli." data-en="Mail to read, deadlines and the day&#x27;s tasks, at the time you choose. Reminders and recurring jobs run on their own.">Mail da leggere, scadenze e attività del giorno, all’ora che scegliete. Promemoria e lavori ricorrenti partono da soli.</p></li>
+      <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></svg></span><h3 data-it="Documenti con la fonte" data-en="Documents with sources">Documenti con la fonte</h3>
+        <p data-it="Caricate contratti, listini e offerte: Aura li legge, li etichetta e risponde citando il file e il punto esatto. Trova anche i doppioni." data-en="Upload contracts, price lists and quotes: Aura reads them, labels them and answers citing the file and the exact passage. It spots duplicates too.">Caricate contratti, listini e offerte: Aura li legge, li etichetta e risponde citando il file e il punto esatto. Trova anche i doppioni.</p></li>
+      <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/></svg></span><h3 data-it="Una memoria che si spiega" data-en="Memory that explains itself">Una memoria che si spiega</h3>
+        <p data-it="Ricorda clienti, referenti e accordi, con la fonte e da quando valgono. Sul grafo vedete chi è collegato a chi; se qualcosa è sbagliato, basta dirglielo." data-en="It remembers customers, contacts and agreements, with their source and since when they hold. The graph shows who is linked to whom; if something is wrong, just tell it.">Ricorda clienti, referenti e accordi, con la fonte e da quando valgono. Sul grafo vedete chi è collegato a chi; se qualcosa è sbagliato, basta dirglielo.</p></li>
+      <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 7v7M12 7v4M16 7v9"/></svg></span><h3 data-it="CRM e bacheca" data-en="CRM and board">CRM e bacheca</h3>
+        <p data-it="Aziende, contatti, trattative e attività, più una bacheca a colonne per il lavoro del team. Aura li aggiorna mentre ne parlate." data-en="Companies, contacts, deals and tasks, plus a column board for the team&#x27;s work. Aura updates them as you talk.">Aziende, contatti, trattative e attività, più una bacheca a colonne per il lavoro del team. Aura li aggiorna mentre ne parlate.</p></li>
+      <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg></span><h3 data-it="Fogli, documenti, presentazioni" data-en="Spreadsheets, documents, slides">Fogli, documenti, presentazioni</h3>
+        <p data-it="Crea e modifica fogli di calcolo, documenti Word, presentazioni e PDF; ritocca le foto e monta i video." data-en="Creates and edits spreadsheets, Word documents, slides and PDFs; touches up photos and edits videos.">Crea e modifica fogli di calcolo, documenti Word, presentazioni e PDF; ritocca le foto e monta i video.</p></li>
+      <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></svg></span><h3 data-it="Ricerche sul web" data-en="Web research">Ricerche sul web</h3>
+        <p data-it="Cerca sul web, legge le pagine e usa un browser che potete seguire in diretta (in anteprima)." data-en="Searches the web, reads pages and drives a browser you can watch live (preview).">Cerca sul web, legge le pagine e usa un browser che potete seguire in diretta (in anteprima).</p></li>
+      <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></svg></span><h3 data-it="Immagini e video su richiesta" data-en="Images and video on demand">Immagini e video su richiesta</h3>
+        <p data-it="Nello Studio genera immagini e video. È a consumo e passa da OpenRouter, con la vostra chiave." data-en="The Studio generates images and video. It is pay-per-use and goes through OpenRouter, with your own key.">Nello Studio genera immagini e video. È a consumo e passa da OpenRouter, con la vostra chiave.</p></li>
+      <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg></span><h3 data-it="Telegram e telefono" data-en="Telegram and phone">Telegram e telefono</h3>
+        <p data-it="Scrivetegli da Telegram, anche con un vocale. Il cockpit si installa sul telefono come un’app, con le notifiche. WhatsApp solo per inviare, con un client non ufficiale." data-en="Message it on Telegram, voice notes included. The cockpit installs on your phone like an app, with notifications. WhatsApp for sending only, through an unofficial client.">Scrivetegli da Telegram, anche con un vocale. Il cockpit si installa sul telefono come un’app, con le notifiche. WhatsApp solo per inviare, con un client non ufficiale.</p></li>
+      <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><h3 data-it="Ognuno il suo spazio" data-en="Everyone gets their own space">Ognuno il suo spazio</h3>
+        <p data-it="Ogni persona ha memoria, file e strumenti separati dagli altri: più utenti sulla stessa macchina, senza mescolare nulla." data-en="Each person has their own memory, files and tools, kept apart: several users on one machine, nothing mixed up.">Ogni persona ha memoria, file e strumenti separati dagli altri: più utenti sulla stessa macchina, senza mescolare nulla.</p></li>
+      <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg></span><h3 data-it="Cresce con voi" data-en="It grows with you">Cresce con voi</h3>
+        <p data-it="Si collega ad altri programmi con i connettori MCP e impara nuove competenze. Ogni strumento dichiara quanto è rischioso e ogni uso resta registrato." data-en="It connects to other software through MCP connectors and learns new skills. Every tool declares how risky it is, and every use is logged.">Si collega ad altri programmi con i connettori MCP e impara nuove competenze. Ogni strumento dichiara quanto è rischioso e ogni uso resta registrato.</p></li>
+      <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span><h3 data-it="Chiede solo quando serve" data-en="Asks only when it matters">Chiede solo quando serve</h3>
+        <p data-it="Invii, cancellazioni definitive e disiscrizioni aspettano il vostro sì, con tutto il contenuto in vista. Il resto lo fa senza disturbarvi." data-en="Sends, permanent deletions and unsubscribes wait for your yes, with the full content in view. Everything else it just does.">Invii, cancellazioni definitive e disiscrizioni aspettano il vostro sì, con tutto il contenuto in vista. Il resto lo fa senza disturbarvi.</p></li>
     </ol>
   </div>
 </section>
@@ -493,8 +542,8 @@ button.zoom{cursor:default}
 <section id="stati" aria-labelledby="h-stati">
   <div class="wrap">
     <div class="sec-head">
-      <h2 id="h-stati" data-it="Cosa sta facendo Aura, a colpo d'occhio" data-en="What Aura is doing, at a glance">Cosa sta facendo Aura, a colpo d'occhio</h2>
-      <p data-it="Accanto alla chat Aura vi dice sempre a che punto è: al lavoro, in attesa della vostra approvazione o di una risposta, finito, bloccato." data-en="Next to the chat Aura always tells you where it stands: at work, waiting for your approval or an answer, done, stuck.">Accanto alla chat Aura vi dice sempre a che punto è: al lavoro, in attesa della vostra approvazione o di una risposta, finito, bloccato.</p>
+      <h2 id="h-stati" data-it="Sempre chiaro cosa sta facendo" data-en="Always clear what it is doing">Sempre chiaro cosa sta facendo</h2>
+      <p data-it="Accanto alla chat Aura vi dice a che punto è: al lavoro, in attesa del vostro sì o di una risposta, finito, bloccato." data-en="Next to the chat Aura tells you where it stands: at work, waiting for your yes or an answer, done, stuck.">Accanto alla chat Aura vi dice a che punto è: al lavoro, in attesa del vostro sì o di una risposta, finito, bloccato.</p>
     </div>
     <div class="states">
       <figure class="state state-lead">
@@ -528,7 +577,7 @@ button.zoom{cursor:default}
       </figure>
       </div>
     </div>
-    <p class="states-note"><button type="button" class="icon-btn motion-btn" aria-pressed="false" aria-label="Ferma le animazioni" data-it-aria="Ferma le animazioni" data-en-aria="Pause the animations"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg></button><span data-it="Anteprima del personaggio 3D: oggi il cockpit mostra gli stessi stati con l'avatar 2D." data-en="A preview of the 3D character: today the cockpit shows the same states with the 2D avatar.">Anteprima del personaggio 3D: oggi il cockpit mostra gli stessi stati con l'avatar 2D.</span></p>
+    <p class="states-note"><button type="button" class="icon-btn motion-btn" aria-pressed="false" aria-label="Ferma le animazioni" data-it-aria="Ferma le animazioni" data-en-aria="Pause the animations"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg></button><span data-it="Anteprima del personaggio 3D: oggi il cockpit mostra gli stessi stati con l’avatar 2D." data-en="A preview of the 3D character: today the cockpit shows the same states with the 2D avatar.">Anteprima del personaggio 3D: oggi il cockpit mostra gli stessi stati con l’avatar 2D.</span></p>
   </div>
 </section>
 
@@ -536,41 +585,134 @@ button.zoom{cursor:default}
   <div class="wrap">
     <div class="sec-head">
       <h2 id="h-cockpit" data-it="Dentro il cockpit" data-en="Inside the cockpit">Dentro il cockpit</h2>
-      <p data-it="Quattro schermate reali, <strong>dati dimostrativi</strong>: toccate per ingrandire e zoomare." data-en="Four real screens, <strong>demo data</strong> (screenshots in Italian): tap to enlarge and zoom.">Quattro schermate reali, <strong>dati dimostrativi</strong>: toccate per ingrandire e zoomare.</p>
+      <p data-it="Schermate reali dell’ultima versione, con i dati di un’azienda inventata. Seguono il tema chiaro o scuro scelto in alto. Toccate per ingrandire." data-en="Real screens from the latest version, with the data of a made-up company (screens in Italian). They follow the light or dark theme chosen above. Tap to enlarge.">Schermate reali dell’ultima versione, con i dati di un’azienda inventata. Seguono il tema chiaro o scuro scelto in alto. Toccate per ingrandire.</p>
     </div>
     <div class="gallery">
-      <figure class="shot">
-        <button type="button" class="zoom" data-full="assets/grafo-1200.webp"
-                aria-label="Ingrandisci la schermata Memoria a grafo" data-it-aria="Ingrandisci la schermata Memoria a grafo" data-en-aria="Enlarge the Graph memory screen">
-          <img src="assets/grafo-1200.webp" srcset="assets/grafo-720.webp 720w, assets/grafo-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px" width="1200" height="833" loading="lazy" decoding="async"
-               alt="Memoria a grafo: clienti, contratti e scadenze collegati da relazioni tipizzate" data-it-alt="Memoria a grafo: clienti, contratti e scadenze collegati da relazioni tipizzate" data-en-alt="Graph memory: customers, contracts and deadlines linked by typed relations">
+      <figure class="shot wide">
+        <button type="button" class="zoom" data-full-light="assets/posta-light-1200.webp" data-full-dark="assets/posta-dark-1200.webp"
+                aria-label="Ingrandisci: Posta" data-it-aria="Ingrandisci: Posta" data-en-aria="Enlarge: Mail">
+          <picture>
+            <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="assets/posta-dark-720.webp 720w, assets/posta-dark-1200.webp 1200w" sizes="(max-width:1160px) 100vw, 1100px">
+            <img src="assets/posta-light-1200.webp" srcset="assets/posta-light-720.webp 720w, assets/posta-light-1200.webp 1200w" sizes="(max-width:1160px) 100vw, 1100px" width="1200" height="750" loading="lazy" decoding="async"
+                 alt="Posta nel cockpit: posta in arrivo con le mail di clienti e fornitori, e una mail aperta a destra" data-it-alt="Posta nel cockpit: posta in arrivo con le mail di clienti e fornitori, e una mail aperta a destra" data-en-alt="Mail in the cockpit: an inbox with mail from customers and suppliers, and one email open on the right">
+          </picture>
         </button>
-        <figcaption><b data-it="Memoria a grafo." data-en="Graph memory.">Memoria a grafo.</b> <span data-it="Clienti, contratti e scadenze collegati." data-en="Customers, contracts and deadlines, linked.">Clienti, contratti e scadenze collegati.</span></figcaption>
+        <figcaption><b data-it="Posta." data-en="Mail.">Posta.</b> <span data-it="Le vostre caselle in un’unica posta in arrivo." data-en="Your mailboxes in one inbox.">Le vostre caselle in un’unica posta in arrivo.</span></figcaption>
       </figure>
       <figure class="shot">
-        <button type="button" class="zoom" data-full="assets/crm-1200.webp"
-                aria-label="Ingrandisci la schermata CRM" data-it-aria="Ingrandisci la schermata CRM" data-en-aria="Enlarge the CRM screen">
-          <img src="assets/crm-1200.webp" srcset="assets/crm-720.webp 720w, assets/crm-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px" width="1200" height="550" loading="lazy" decoding="async"
-               alt="CRM di Aura: pipeline per fase, valori e attività in scadenza" data-it-alt="CRM di Aura: pipeline per fase, valori e attività in scadenza" data-en-alt="Aura CRM: pipeline by stage, values and due activities">
+        <button type="button" class="zoom" data-full-light="assets/risposta-documenti-light-1200.webp" data-full-dark="assets/risposta-documenti-dark-1200.webp"
+                aria-label="Ingrandisci: Risposte con la fonte" data-it-aria="Ingrandisci: Risposte con la fonte" data-en-aria="Enlarge: Answers with the source">
+          <picture>
+            <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="assets/risposta-documenti-dark-720.webp 720w, assets/risposta-documenti-dark-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px">
+            <img src="assets/risposta-documenti-light-1200.webp" srcset="assets/risposta-documenti-light-720.webp 720w, assets/risposta-documenti-light-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px" width="1200" height="750" loading="lazy" decoding="async"
+                 alt="Chat: Aura risponde sulla disdetta del contratto di manutenzione e cita il file del contratto" data-it-alt="Chat: Aura risponde sulla disdetta del contratto di manutenzione e cita il file del contratto" data-en-alt="Chat: Aura answers about cancelling the maintenance contract and cites the contract file">
+          </picture>
         </button>
-        <figcaption><b>CRM.</b> <span data-it="Pipeline per fase, attività in scadenza." data-en="Pipeline by stage, activities coming due.">Pipeline per fase, attività in scadenza.</span></figcaption>
+        <figcaption><b data-it="Risposte con la fonte." data-en="Answers with the source.">Risposte con la fonte.</b> <span data-it="Entro quando si disdice? Aura risponde e cita il contratto." data-en="When is the notice deadline? Aura answers and cites the contract.">Entro quando si disdice? Aura risponde e cita il contratto.</span></figcaption>
       </figure>
       <figure class="shot">
-        <button type="button" class="zoom" data-full="assets/documenti-1200.webp"
-                aria-label="Ingrandisci la schermata Documenti" data-it-aria="Ingrandisci la schermata Documenti" data-en-aria="Enlarge the Documents screen">
-          <img src="assets/documenti-1200.webp" srcset="assets/documenti-720.webp 720w, assets/documenti-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px" width="1199" height="633" loading="lazy" decoding="async"
-               alt="Documenti di Aura: contratti, listini e offerte indicizzati con filtri e stato di revisione" data-it-alt="Documenti di Aura: contratti, listini e offerte indicizzati con filtri e stato di revisione" data-en-alt="Aura Documents: contracts, price lists and quotes indexed with filters and review status">
+        <button type="button" class="zoom" data-full-light="assets/documenti-light-1200.webp" data-full-dark="assets/documenti-dark-1200.webp"
+                aria-label="Ingrandisci: Documenti" data-it-aria="Ingrandisci: Documenti" data-en-aria="Enlarge: Documents">
+          <picture>
+            <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="assets/documenti-dark-720.webp 720w, assets/documenti-dark-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px">
+            <img src="assets/documenti-light-1200.webp" srcset="assets/documenti-light-720.webp 720w, assets/documenti-light-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px" width="1200" height="750" loading="lazy" decoding="async"
+                 alt="Elenco dei documenti: fatture, DDT, listini e contratti con tipo, controparte e tag suggeriti" data-it-alt="Elenco dei documenti: fatture, DDT, listini e contratti con tipo, controparte e tag suggeriti" data-en-alt="Document list: invoices, delivery notes, price lists and contracts with suggested type, counterparty and tags">
+          </picture>
         </button>
-        <figcaption><b data-it="Documenti." data-en="Documents.">Documenti.</b> <span data-it="Contratti e listini indicizzati, con revisione." data-en="Contracts and price lists indexed, with review status.">Contratti e listini indicizzati, con revisione.</span></figcaption>
+        <figcaption><b data-it="Documenti." data-en="Documents.">Documenti.</b> <span data-it="Tipo, controparte e tag proposti in automatico." data-en="Type, counterparty and tags suggested automatically.">Tipo, controparte e tag proposti in automatico.</span></figcaption>
       </figure>
       <figure class="shot">
-        <button type="button" class="zoom" data-full="assets/connettori-1200.webp"
-                aria-label="Ingrandisci la schermata Connettori MCP" data-it-aria="Ingrandisci la schermata Connettori MCP" data-en-aria="Enlarge the MCP connectors screen">
-          <img src="assets/connettori-1200.webp" srcset="assets/connettori-720.webp 720w, assets/connettori-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px" width="1199" height="583" loading="lazy" decoding="async"
-               alt="Connettori MCP in Governance: mail, calendar, whatsapp, memory e crm con stato e fiducia dichiarati" data-it-alt="Connettori MCP in Governance: mail, calendar, whatsapp, memory e crm con stato e fiducia dichiarati" data-en-alt="MCP connectors in Governance: mail, calendar, whatsapp, memory and crm with declared status and trust">
+        <button type="button" class="zoom" data-full-light="assets/bacheca-light-1200.webp" data-full-dark="assets/bacheca-dark-1200.webp"
+                aria-label="Ingrandisci: Bacheca" data-it-aria="Ingrandisci: Bacheca" data-en-aria="Enlarge: Board">
+          <picture>
+            <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="assets/bacheca-dark-720.webp 720w, assets/bacheca-dark-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px">
+            <img src="assets/bacheca-light-1200.webp" srcset="assets/bacheca-light-720.webp 720w, assets/bacheca-light-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px" width="1200" height="750" loading="lazy" decoding="async"
+                 alt="Bacheca a tre colonne, Da fare, In corso e Fatto, con schede di lavoro" data-it-alt="Bacheca a tre colonne, Da fare, In corso e Fatto, con schede di lavoro" data-en-alt="A three-column board, To do, In progress and Done, with work cards">
+          </picture>
         </button>
-        <figcaption><b data-it="Connettori MCP." data-en="MCP connectors.">Connettori MCP.</b> <span data-it="Stato e fiducia dichiarati per strumento." data-en="Declared status and trust per tool.">Stato e fiducia dichiarati per strumento.</span></figcaption>
+        <figcaption><b data-it="Bacheca." data-en="Board.">Bacheca.</b> <span data-it="Il lavoro del team a colonne, con priorità e scadenze." data-en="The team&#x27;s work in columns, with priorities and due dates.">Il lavoro del team a colonne, con priorità e scadenze.</span></figcaption>
       </figure>
+      <figure class="shot">
+        <button type="button" class="zoom" data-full-light="assets/crm-light-1200.webp" data-full-dark="assets/crm-dark-1200.webp"
+                aria-label="Ingrandisci: CRM" data-it-aria="Ingrandisci: CRM" data-en-aria="Enlarge: CRM">
+          <picture>
+            <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="assets/crm-dark-720.webp 720w, assets/crm-dark-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px">
+            <img src="assets/crm-light-1200.webp" srcset="assets/crm-light-720.webp 720w, assets/crm-light-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px" width="1200" height="750" loading="lazy" decoding="async"
+                 alt="CRM: trattative divise per fase, con valore, azienda e referente" data-it-alt="CRM: trattative divise per fase, con valore, azienda e referente" data-en-alt="CRM: deals split by stage, with value, company and contact">
+          </picture>
+        </button>
+        <figcaption><b data-it="CRM." data-en="CRM.">CRM.</b> <span data-it="Trattative per fase, con valori e referenti." data-en="Deals by stage, with values and contacts.">Trattative per fase, con valori e referenti.</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <button type="button" class="zoom" data-full-light="assets/memoria-light-1200.webp" data-full-dark="assets/memoria-dark-1200.webp"
+                aria-label="Ingrandisci: Memoria" data-it-aria="Ingrandisci: Memoria" data-en-aria="Enlarge: Memory">
+          <picture>
+            <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="assets/memoria-dark-720.webp 720w, assets/memoria-dark-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px">
+            <img src="assets/memoria-light-1200.webp" srcset="assets/memoria-light-720.webp 720w, assets/memoria-light-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px" width="1200" height="750" loading="lazy" decoding="async"
+                 alt="Chat: Aura memorizza che Rossi Impianti paga a 60 giorni e chi decide gli acquisti di Edil Garda" data-it-alt="Chat: Aura memorizza che Rossi Impianti paga a 60 giorni e chi decide gli acquisti di Edil Garda" data-en-alt="Chat: Aura stores that Rossi Impianti pays at 60 days and who decides purchases at Edil Garda">
+          </picture>
+        </button>
+        <figcaption><b data-it="Memoria." data-en="Memory.">Memoria.</b> <span data-it="Ditegli una cosa una volta: se la ricorda." data-en="Tell it once: it remembers.">Ditegli una cosa una volta: se la ricorda.</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <button type="button" class="zoom" data-full-light="assets/grafo-light-1200.webp" data-full-dark="assets/grafo-dark-1200.webp"
+                aria-label="Ingrandisci: Grafo" data-it-aria="Ingrandisci: Grafo" data-en-aria="Enlarge: Graph">
+          <picture>
+            <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="assets/grafo-dark-720.webp 720w, assets/grafo-dark-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px">
+            <img src="assets/grafo-light-1200.webp" srcset="assets/grafo-light-720.webp 720w, assets/grafo-light-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px" width="1200" height="750" loading="lazy" decoding="async"
+                 alt="Grafo della memoria: aziende e persone collegate da relazioni, con i dettagli di Rossi Impianti" data-it-alt="Grafo della memoria: aziende e persone collegate da relazioni, con i dettagli di Rossi Impianti" data-en-alt="Memory graph: companies and people linked by relations, with the details of Rossi Impianti">
+          </picture>
+        </button>
+        <figcaption><b data-it="Grafo." data-en="Graph.">Grafo.</b> <span data-it="Chi paga a 60 giorni, chi decide gli acquisti, chi è cliente di chi." data-en="Who pays at 60 days, who decides purchases, who is whose customer.">Chi paga a 60 giorni, chi decide gli acquisti, chi è cliente di chi.</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <button type="button" class="zoom" data-full-light="assets/governance-light-1200.webp" data-full-dark="assets/governance-dark-1200.webp"
+                aria-label="Ingrandisci: Connettori" data-it-aria="Ingrandisci: Connettori" data-en-aria="Enlarge: Connectors">
+          <picture>
+            <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="assets/governance-dark-720.webp 720w, assets/governance-dark-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px">
+            <img src="assets/governance-light-1200.webp" srcset="assets/governance-light-720.webp 720w, assets/governance-light-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px" width="1200" height="750" loading="lazy" decoding="async"
+                 alt="Governance: elenco dei connettori MCP con stato e numero di strumenti, e il dettaglio del connettore mail" data-it-alt="Governance: elenco dei connettori MCP con stato e numero di strumenti, e il dettaglio del connettore mail" data-en-alt="Governance: list of MCP connectors with status and tool count, and the details of the mail connector">
+          </picture>
+        </button>
+        <figcaption><b data-it="Connettori." data-en="Connectors.">Connettori.</b> <span data-it="Ogni connettore con i suoi strumenti, verificati." data-en="Each connector with its tools, checked.">Ogni connettore con i suoi strumenti, verificati.</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <button type="button" class="zoom" data-full-light="assets/permessi-light-1200.webp" data-full-dark="assets/permessi-dark-1200.webp"
+                aria-label="Ingrandisci: Permessi" data-it-aria="Ingrandisci: Permessi" data-en-aria="Enlarge: Permissions">
+          <picture>
+            <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="assets/permessi-dark-720.webp 720w, assets/permessi-dark-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px">
+            <img src="assets/permessi-light-1200.webp" srcset="assets/permessi-light-720.webp 720w, assets/permessi-light-1200.webp 1200w" sizes="(max-width:720px) 100vw, 540px" width="1200" height="750" loading="lazy" decoding="async"
+                 alt="Impostazioni, Permessi di Aura: azioni approvate per sempre e regole per strumento" data-it-alt="Impostazioni, Permessi di Aura: azioni approvate per sempre e regole per strumento" data-en-alt="Settings, Aura permissions: actions approved for good and per-tool rules">
+          </picture>
+        </button>
+        <figcaption><b data-it="Permessi." data-en="Permissions.">Permessi.</b> <span data-it="Per ogni strumento: chiedere ogni volta, o vietarlo." data-en="Per tool: ask every time, or forbid it.">Per ogni strumento: chiedere ogni volta, o vietarlo.</span></figcaption>
+      </figure>
+    </div>
+    <div class="phones-row">
+      <div class="phones-copy">
+        <h3 class="sub-h" data-it="Anche dal telefono" data-en="From your phone too">Anche dal telefono</h3>
+        <p class="sub-p" data-it="Il cockpit si adatta al telefono e si installa come un’app, con le notifiche: riepilogo e approvazioni a portata di pollice." data-en="The cockpit fits the phone and installs like an app, with notifications: summary and approvals within thumb reach.">Il cockpit si adatta al telefono e si installa come un’app, con le notifiche: riepilogo e approvazioni a portata di pollice.</p>
+      </div>
+      <div class="phones">
+      <figure>
+        <button type="button" class="zoom" data-full-light="assets/phone-briefing-light.webp" data-full-dark="assets/phone-briefing-dark.webp" aria-label="Ingrandisci: Il riepilogo del mattino." data-it-aria="Ingrandisci: Il riepilogo del mattino." data-en-aria="Enlarge: The morning summary.">
+          <picture>
+            <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="assets/phone-briefing-dark.webp">
+            <img src="assets/phone-briefing-light.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Il riepilogo del mattino sul telefono: priorità, mail da leggere e bacheca" data-it-alt="Il riepilogo del mattino sul telefono: priorità, mail da leggere e bacheca" data-en-alt="The morning summary on a phone: priorities, mail to read and the board">
+          </picture>
+        </button>
+        <figcaption data-it="Il riepilogo del mattino." data-en="The morning summary.">Il riepilogo del mattino.</figcaption>
+      </figure>
+      <figure>
+        <button type="button" class="zoom" data-full-light="assets/phone-approval-light.webp" data-full-dark="assets/phone-approval-dark.webp" aria-label="Ingrandisci: La risposta, pronta da approvare." data-it-aria="Ingrandisci: La risposta, pronta da approvare." data-en-aria="Enlarge: The reply, ready to approve.">
+          <picture>
+            <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="assets/phone-approval-dark.webp">
+            <img src="assets/phone-approval-light.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Sul telefono, la card di approvazione con il testo della risposta e il pulsante Invia" data-it-alt="Sul telefono, la card di approvazione con il testo della risposta e il pulsante Invia" data-en-alt="On a phone, the approval card with the reply text and the Send button">
+          </picture>
+        </button>
+        <figcaption data-it="La risposta, pronta da approvare." data-en="The reply, ready to approve.">La risposta, pronta da approvare.</figcaption>
+      </figure>
+      </div>
     </div>
   </div>
 </section>
@@ -579,27 +721,30 @@ button.zoom{cursor:default}
   <div class="wrap">
     <div class="split">
       <div>
-        <h2 id="h-dati" style="font-size:clamp(1.9rem,4.4vw,2.6rem)" data-it="Perché in casa vostra" data-en="Why it stays in-house">Perché in casa vostra</h2>
-        <p style="color:var(--color-text-muted);font-size:1.06rem;margin:13px 0 0" data-it="Memoria e documenti vivono da voi. Le azioni sensibili restano sospese sulla <strong>approval card</strong> finché una persona non decide: la scelta resta registrata." data-en="Memory and documents live in-house. Sensitive actions stay withheld on the <strong>approval card</strong> until a person decides: the choice is recorded.">Memoria e documenti vivono da voi. Le azioni sensibili restano sospese sulla <strong>approval card</strong> finché una persona non decide: la scelta resta registrata.</p>
+        <h2 id="h-dati" style="font-size:clamp(1.9rem,4.4vw,2.6rem)" data-it="I vostri dati restano da voi" data-en="Your data stays with you">I vostri dati restano da voi</h2>
+        <p style="color:var(--color-text-muted);font-size:1.06rem;margin:13px 0 0" data-it="Memoria, documenti e posta letta restano sul vostro computer. Quando Aura deve inviare o cancellare per sempre, si ferma e vi mostra cosa sta per fare: destinatario, oggetto, testo. La vostra decisione resta registrata." data-en="Memory, documents and the mail it reads stay on your computer. When Aura has to send or delete for good, it stops and shows you what it is about to do: recipient, subject, text. Your decision is recorded.">Memoria, documenti e posta letta restano sul vostro computer. Quando Aura deve inviare o cancellare per sempre, si ferma e vi mostra cosa sta per fare: destinatario, oggetto, testo. La vostra decisione resta registrata.</p>
         <ul class="req">
-          <li><span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span data-it="<strong>Identità isolate</strong>, rete controllata." data-en="<strong>Isolated identities</strong>, controlled egress."><strong>Identità isolate</strong>, rete controllata.</span></li>
-          <li><span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span data-it="<strong>Contenuti esterni non fidati</strong> (prompt injection)." data-en="<strong>External content untrusted</strong> (prompt injection)."><strong>Contenuti esterni non fidati</strong> (prompt injection).</span></li>
-          <li><span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span data-it="<strong>Accessi e audit:</strong> password + secondo fattore, chi ha fatto cosa." data-en="<strong>Access and audit:</strong> password + second factor, who did what."><strong>Accessi e audit:</strong> password + secondo fattore, chi ha fatto cosa.</span></li>
-          <li><span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span data-it="<strong>Scan settimanali</strong> Trivy/govulncheck, CodeQL." data-en="<strong>Weekly scans:</strong> Trivy/govulncheck, CodeQL."><strong>Scan settimanali</strong> Trivy/govulncheck, CodeQL.</span></li>
+          <li><span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span data-it="&lt;strong&gt;Ognuno separato:&lt;/strong&gt; memoria, file e strumenti isolati per persona." data-en="&lt;strong&gt;Everyone apart:&lt;/strong&gt; memory, files and tools isolated per person."><strong>Ognuno separato:</strong> memoria, file e strumenti isolati per persona.</span></li>
+          <li><span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span data-it="&lt;strong&gt;Diffidente per natura:&lt;/strong&gt; mail e pagine web sono contenuti da leggere, non ordini da eseguire." data-en="&lt;strong&gt;Suspicious by design:&lt;/strong&gt; mail and web pages are content to read, not orders to follow."><strong>Diffidente per natura:</strong> mail e pagine web sono contenuti da leggere, non ordini da eseguire.</span></li>
+          <li><span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span data-it="&lt;strong&gt;Accessi tracciati:&lt;/strong&gt; password e secondo fattore, registro di chi ha fatto cosa." data-en="&lt;strong&gt;Tracked access:&lt;/strong&gt; password and second factor, a log of who did what."><strong>Accessi tracciati:</strong> password e secondo fattore, registro di chi ha fatto cosa.</span></li>
+          <li><span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span data-it="&lt;strong&gt;Controlli ogni settimana&lt;/strong&gt; su codice e immagini (Trivy, govulncheck, CodeQL)." data-en="&lt;strong&gt;Weekly checks&lt;/strong&gt; on code and images (Trivy, govulncheck, CodeQL)."><strong>Controlli ogni settimana</strong> su codice e immagini (Trivy, govulncheck, CodeQL).</span></li>
         </ul>
       </div>
       <figure class="shot">
-        <button type="button" class="zoom" data-full="assets/approval-real-1200.webp"
-                aria-label="Ingrandisci la approval card" data-it-aria="Ingrandisci la approval card" data-en-aria="Enlarge the approval card">
-          <img src="assets/approval-real-1200.webp" srcset="assets/approval-real-720.webp 720w, assets/approval-real-1200.webp 1200w" sizes="(max-width:900px) 100vw, 520px" width="1200" height="938" loading="lazy" decoding="async" style="aspect-ratio:1200/938"
-               alt="Approval card reale: un'azione distruttiva è sospesa finché l'operatore non approva" data-it-alt="Approval card reale: un'azione distruttiva è sospesa finché l'operatore non approva" data-en-alt="Real approval card: a destructive action is withheld until the operator approves">
+        <button type="button" class="zoom" data-full-light="assets/approvazione-light-1200.webp" data-full-dark="assets/approvazione-dark-1200.webp"
+                aria-label="Ingrandisci: Card di approvazione" data-it-aria="Ingrandisci: Card di approvazione" data-en-aria="Enlarge: Approval card">
+          <picture>
+            <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="assets/approvazione-dark-720.webp 720w, assets/approvazione-dark-1200.webp 994w" sizes="(max-width:900px) 100vw, 480px">
+            <img src="assets/approvazione-light-1200.webp" srcset="assets/approvazione-light-720.webp 720w, assets/approvazione-light-1200.webp 994w" sizes="(max-width:900px) 100vw, 480px" width="994" height="789" loading="lazy" decoding="async"
+                 alt="Card di approvazione reale: la risposta a Elena Rossi resta in attesa finché non premete Invia o Non inviare" data-it-alt="Card di approvazione reale: la risposta a Elena Rossi resta in attesa finché non premete Invia o Non inviare" data-en-alt="A real approval card: the reply to Elena Rossi waits until you press Send or Don&#x27;t send">
+          </picture>
         </button>
-        <figcaption data-it="Approval card reale: l'azione è sospesa finché non accettate." data-en="A real approval card: the action is withheld until you accept.">Approval card reale: l'azione è sospesa finché non accettate.</figcaption>
+        <figcaption><b data-it="Card di approvazione." data-en="Approval card.">Card di approvazione.</b> <span data-it="La mail parte solo se premete Invia." data-en="The email goes out only when you press Send.">La mail parte solo se premete Invia.</span></figcaption>
       </figure>
     </div>
 
-    <h3 class="sub-h" data-it="Tutte le uscite dei dati, dichiarate" data-en="Every data exit, declared">Tutte le uscite dei dati, dichiarate</h3>
-    <p class="sub-p" data-it="Ciò che non collegate non riceve nulla. Con modello locale, per l'inferenza nulla lascia l'azienda." data-en="What you do not connect receives nothing. With a local model, nothing leaves the company for inference.">Ciò che non collegate non riceve nulla. Con modello locale, per l'inferenza nulla lascia l'azienda.</p>
+    <h3 class="sub-h" data-it="Ogni uscita dei dati, dichiarata" data-en="Every data exit, declared">Ogni uscita dei dati, dichiarata</h3>
+    <p class="sub-p" data-it="Quello che non collegate non riceve nulla. Con un modello locale, per rispondere non esce niente dall’azienda." data-en="What you do not connect receives nothing. With a local model, nothing leaves the company to produce an answer.">Quello che non collegate non riceve nulla. Con un modello locale, per rispondere non esce niente dall’azienda.</p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Uscite dei dati" data-it-aria="Uscite dei dati" data-en-aria="Data exits">
     <table>
       <caption data-it="Ogni destinazione, cosa riceve, quando." data-en="Every destination, what it receives, when.">Ogni destinazione, cosa riceve, quando.</caption>
@@ -624,6 +769,9 @@ button.zoom{cursor:default}
         <tr><th scope="row" data-it="Ricerca web" data-en="Web search">Ricerca web</th>
           <td data-label="Cosa riceve" data-it-label="Cosa riceve" data-en-label="What it receives" data-it="Le query (SearXNG locale)" data-en="Queries (local SearXNG)">Le query (SearXNG locale)</td>
           <td data-label="Quando" data-it-label="Quando" data-en-label="When" data-it="Quando Aura cerca sul web" data-en="When Aura searches the web">Quando Aura cerca sul web</td></tr>
+        <tr><th scope="row" data-it="Immagini e video (Studio)" data-en="Images and video (Studio)">Immagini e video (Studio)</th>
+          <td data-label="Cosa riceve" data-it-label="Cosa riceve" data-en-label="What it receives" data-it="La richiesta di generazione" data-en="The generation request">La richiesta di generazione</td>
+          <td data-label="Quando" data-it-label="Quando" data-en-label="When" data-it="Solo se usate lo Studio (OpenRouter)" data-en="Only if you use the Studio (OpenRouter)">Solo se usate lo Studio (OpenRouter)</td></tr>
         <tr><th scope="row" data-it="Tunnel Cloudflare" data-en="Cloudflare tunnel">Tunnel Cloudflare</th>
           <td data-label="Cosa riceve" data-it-label="Cosa riceve" data-en-label="What it receives" data-it="Traffico cockpit, accesso OTP" data-en="Cockpit traffic, OTP access">Traffico cockpit, accesso OTP</td>
           <td data-label="Quando" data-it-label="Quando" data-en-label="When" data-it="Solo se attivato; in LAN non serve" data-en="Only if enabled; not needed on the LAN">Solo se attivato; in LAN non serve</td></tr>
@@ -654,25 +802,28 @@ button.zoom{cursor:default}
       <article class="note">
         <h4 data-it="Incluse" data-en="Included">Incluse</h4>
         <ul>
-          <li data-it="Posta/calendario/contatti: Google, Microsoft 365, IMAP, ICS" data-en="Mail/calendar/contacts: Google, Microsoft 365, IMAP, ICS">Posta/calendario/contatti: Google, Microsoft 365, IMAP, ICS</li>
-          <li data-it="Telegram con voce, foto e documenti" data-en="Telegram with voice, photos and documents">Telegram con voce, foto e documenti</li>
-          <li data-it="CRM e documenti Office nel cockpit" data-en="CRM and Office documents in the cockpit">CRM e documenti Office nel cockpit</li>
-          <li data-it="Strumenti MCP per identità" data-en="MCP tools per identity">Strumenti MCP per identità</li>
+          <li data-it="Posta, agenda e contatti: Gmail, Microsoft 365/Outlook, iCloud, IMAP, JMAP, CalDAV/CardDAV" data-en="Mail, calendar and contacts: Gmail, Microsoft 365/Outlook, iCloud, IMAP, JMAP, CalDAV/CardDAV">Posta, agenda e contatti: Gmail, Microsoft 365/Outlook, iCloud, IMAP, JMAP, CalDAV/CardDAV</li>
+          <li data-it="Telegram, con vocali, foto e documenti" data-en="Telegram, with voice notes, photos and documents">Telegram, con vocali, foto e documenti</li>
+          <li data-it="CRM, bacheca e documenti nel cockpit" data-en="CRM, board and documents in the cockpit">CRM, bacheca e documenti nel cockpit</li>
+          <li data-it="Connettori MCP, plugin e competenze per persona" data-en="MCP connectors, plugins and skills per person">Connettori MCP, plugin e competenze per persona</li>
         </ul>
       </article>
       <article class="note">
         <h4 data-it="Da valutare" data-en="To assess">Da valutare</h4>
         <ul>
-          <li data-it="<strong>WhatsApp:</strong> client non ufficiale, rischio blocco account" data-en="<strong>WhatsApp:</strong> unofficial client, account-ban risk"><strong>WhatsApp:</strong> client non ufficiale, rischio blocco account</li>
-          <li data-it="<strong>Gestionale/ERP:</strong> nessun connettore nativo; solo via API/MCP da verificare" data-en="<strong>ERP/accounting:</strong> no native connector; only via APIs/MCP to verify"><strong>Gestionale/ERP:</strong> nessun connettore nativo; solo via API/MCP da verificare</li>
-          <li data-it="<strong>SSO SAML/OIDC:</strong> non incluso; password + secondo fattore" data-en="<strong>SAML/OIDC SSO:</strong> not included; password + second factor"><strong>SSO SAML/OIDC:</strong> non incluso; password + secondo fattore</li>
+          <li data-it="&lt;strong&gt;WhatsApp:&lt;/strong&gt; client non ufficiale, solo in uscita, rischio di blocco del numero" data-en="&lt;strong&gt;WhatsApp:&lt;/strong&gt; unofficial client, outbound only, risk of the number being banned"><strong>WhatsApp:</strong> client non ufficiale, solo in uscita, rischio di blocco del numero</li>
+          <li data-it="&lt;strong&gt;Gestionale/ERP:&lt;/strong&gt; nessun connettore pronto; solo via API o MCP, da verificare" data-en="&lt;strong&gt;ERP/accounting:&lt;/strong&gt; no ready connector; only through APIs or MCP, to verify"><strong>Gestionale/ERP:</strong> nessun connettore pronto; solo via API o MCP, da verificare</li>
+          <li data-it="&lt;strong&gt;SSO SAML/OIDC:&lt;/strong&gt; non incluso; password e secondo fattore" data-en="&lt;strong&gt;SAML/OIDC SSO:&lt;/strong&gt; not included; password and second factor"><strong>SSO SAML/OIDC:</strong> non incluso; password e secondo fattore</li>
+          <li data-it="&lt;strong&gt;Accesso da fuori ufficio:&lt;/strong&gt; serve un vostro dominio" data-en="&lt;strong&gt;Access from outside the office:&lt;/strong&gt; needs a domain of your own"><strong>Accesso da fuori ufficio:</strong> serve un vostro dominio</li>
         </ul>
       </article>
       <article class="note">
         <h4 data-it="Non incluse" data-en="Not included">Non incluse</h4>
         <ul>
-          <li data-it="<strong>PEC/SDI</strong> a valore legale: serve un progetto dedicato" data-en="<strong>PEC/SDI</strong> with legal value: needs a dedicated project"><strong>PEC/SDI</strong> a valore legale: serve un progetto dedicato</li>
-          <li data-it="Il CRM di Aura non sostituisce il gestionale contabile" data-en="Aura's CRM does not replace your accounting system">Il CRM di Aura non sostituisce il gestionale contabile</li>
+          <li data-it="&lt;strong&gt;PEC/SDI&lt;/strong&gt; a valore legale: serve un progetto dedicato" data-en="&lt;strong&gt;PEC/SDI&lt;/strong&gt; with legal value: needs a dedicated project"><strong>PEC/SDI</strong> a valore legale: serve un progetto dedicato</li>
+          <li data-it="Il CRM di Aura non sostituisce il gestionale contabile" data-en="Aura&#x27;s CRM does not replace your accounting system">Il CRM di Aura non sostituisce il gestionale contabile</li>
+          <li data-it="&lt;strong&gt;Copia fuori sede:&lt;/strong&gt; i backup restano sulla stessa macchina; la copia esterna si organizza a parte" data-en="&lt;strong&gt;Off-site copy:&lt;/strong&gt; backups stay on the same machine; an external copy is arranged separately"><strong>Copia fuori sede:</strong> i backup restano sulla stessa macchina; la copia esterna si organizza a parte</li>
+          <li data-it="&lt;strong&gt;Modalità del tutto offline:&lt;/strong&gt; non c’è ancora" data-en="&lt;strong&gt;Fully offline mode:&lt;/strong&gt; not available yet"><strong>Modalità del tutto offline:</strong> non c’è ancora</li>
         </ul>
       </article>
     </div>
@@ -700,13 +851,13 @@ button.zoom{cursor:default}
           <td data-label="Copilot / ChatGPT" data-it-label="Copilot / ChatGPT" data-en-label="Copilot / ChatGPT"><span class="verdict mid" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" style="fill:none;stroke:currentColor;stroke-width:2.2"/><path d="M12 2a10 10 0 0 0 0 20Z"/></svg></span><span class="sr-only" data-it="In parte: " data-en="Partly: ">In parte: </span><span data-it="Sui server del fornitore, sotto le sue policy" data-en="On the provider's servers, under its policies">Sui server del fornitore, sotto le sue policy</span></td>
           <td data-label="n8n / Gumloop" data-it-label="n8n / Gumloop" data-en-label="n8n / Gumloop"><span class="verdict mid" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" style="fill:none;stroke:currentColor;stroke-width:2.2"/><path d="M12 2a10 10 0 0 0 0 20Z"/></svg></span><span class="sr-only" data-it="In parte: " data-en="Partly: ">In parte: </span><span data-it="n8n anche da voi; Gumloop cloud (VPC enterprise non elencata per PMI alla data)" data-en="n8n can run in-house; Gumloop is cloud (enterprise VPC not listed for SMBs at this date)">n8n anche da voi; Gumloop cloud (VPC enterprise non elencata per PMI alla data)</span></td></tr>
         <tr><th scope="row" data-it="Azioni governate" data-en="Governed actions">Azioni governate</th>
-          <td data-label="Aura" data-it-label="Aura" data-en-label="Aura"><span class="verdict yes" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg></span><span class="sr-only" data-it="Sì: " data-en="Yes: ">Sì: </span><span data-it="Approval card, identità isolate, audit" data-en="Approval cards, isolated identities, audit">Approval card, identità isolate, audit</span></td>
+          <td data-label="Aura" data-it-label="Aura" data-en-label="Aura"><span class="verdict yes" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg></span><span class="sr-only" data-it="Sì: " data-en="Yes: ">Sì: </span><span data-it="Card di approvazione, spazi separati, registro" data-en="Approval cards, separate spaces, audit log">Card di approvazione, spazi separati, registro</span></td>
           <td data-label="Copilot / ChatGPT" data-it-label="Copilot / ChatGPT" data-en-label="Copilot / ChatGPT"><span class="verdict mid" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" style="fill:none;stroke:currentColor;stroke-width:2.2"/><path d="M12 2a10 10 0 0 0 0 20Z"/></svg></span><span class="sr-only" data-it="In parte: " data-en="Partly: ">In parte: </span><span data-it="Controlli del fornitore, variabili per piano" data-en="Vendor controls, varying by plan">Controlli del fornitore, variabili per piano</span></td>
           <td data-label="n8n / Gumloop" data-it-label="n8n / Gumloop" data-en-label="n8n / Gumloop"><span class="verdict mid" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" style="fill:none;stroke:currentColor;stroke-width:2.2"/><path d="M12 2a10 10 0 0 0 0 20Z"/></svg></span><span class="sr-only" data-it="In parte: " data-en="Partly: ">In parte: </span><span data-it="Approvazioni previste, da configurare per strumento/flusso" data-en="Approvals available, configured per tool/flow">Approvazioni previste, da configurare per strumento/flusso</span></td></tr>
         <tr><th scope="row" data-it="Memoria e lavoro d'ufficio" data-en="Memory and office work">Memoria e lavoro d'ufficio</th>
-          <td data-label="Aura" data-it-label="Aura" data-en-label="Aura"><span class="verdict yes" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg></span><span class="sr-only" data-it="Sì: " data-en="Yes: ">Sì: </span><span data-it="Memoria a grafo, digest, documenti con citazioni, CRM" data-en="Graph memory, digest, documents with citations, CRM">Memoria a grafo, digest, documenti con citazioni, CRM</span></td>
+          <td data-label="Aura" data-it-label="Aura" data-en-label="Aura"><span class="verdict yes" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg></span><span class="sr-only" data-it="Sì: " data-en="Yes: ">Sì: </span><span data-it="Memoria a grafo, riepilogo, documenti con la fonte, CRM, file d’ufficio" data-en="Graph memory, morning summary, documents with sources, CRM, office files">Memoria a grafo, riepilogo, documenti con la fonte, CRM, file d’ufficio</span></td>
           <td data-label="Copilot / ChatGPT" data-it-label="Copilot / ChatGPT" data-en-label="Copilot / ChatGPT"><span class="verdict mid" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" style="fill:none;stroke:currentColor;stroke-width:2.2"/><path d="M12 2a10 10 0 0 0 0 20Z"/></svg></span><span class="sr-only" data-it="In parte: " data-en="Partly: ">In parte: </span><span data-it="Memoria e integrazioni variabili per piano" data-en="Memory and integrations vary by plan">Memoria e integrazioni variabili per piano</span></td>
-          <td data-label="n8n / Gumloop" data-it-label="n8n / Gumloop" data-en-label="n8n / Gumloop"><span class="verdict mid" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" style="fill:none;stroke:currentColor;stroke-width:2.2"/><path d="M12 2a10 10 0 0 0 0 20Z"/></svg></span><span class="sr-only" data-it="In parte: " data-en="Partly: ">In parte: </span><span data-it="Memoria e digest non elencati come inclusi alla data: da costruire" data-en="Company memory and digest not listed as built in at this date: to build">Memoria e digest non elencati come inclusi alla data: da costruire</span></td></tr>
+          <td data-label="n8n / Gumloop" data-it-label="n8n / Gumloop" data-en-label="n8n / Gumloop"><span class="verdict mid" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" style="fill:none;stroke:currentColor;stroke-width:2.2"/><path d="M12 2a10 10 0 0 0 0 20Z"/></svg></span><span class="sr-only" data-it="In parte: " data-en="Partly: ">In parte: </span><span data-it="Memoria e riepilogo non elencati come inclusi alla data: da costruire" data-en="Company memory and summary not listed as built in at this date: to build">Memoria e riepilogo non elencati come inclusi alla data: da costruire</span></td></tr>
         <tr><th scope="row" data-it="Avvio" data-en="Getting started">Avvio</th>
           <td data-label="Aura" data-it-label="Aura" data-en-label="Aura"><span class="verdict mid" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" style="fill:none;stroke:currentColor;stroke-width:2.2"/><path d="M12 2a10 10 0 0 0 0 20Z"/></svg></span><span class="sr-only" data-it="In parte: " data-en="Partly: ">In parte: </span><span data-it="Richiede mini PC o server e installazione assistita" data-en="Needs a mini PC or server and assisted installation">Richiede mini PC o server e installazione assistita</span></td>
           <td data-label="Copilot / ChatGPT" data-it-label="Copilot / ChatGPT" data-en-label="Copilot / ChatGPT"><span class="verdict yes" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg></span><span class="sr-only" data-it="Sì: " data-en="Yes: ">Sì: </span><span data-it="Parte senza hardware in azienda" data-en="Starts with no in-house hardware">Parte senza hardware in azienda</span></td>
@@ -722,17 +873,17 @@ button.zoom{cursor:default}
   <div class="wrap">
     <div class="sec-head">
       <h2 id="h-pilota" data-it="Pilota assistito: installiamo noi, misurate voi" data-en="Assisted pilot: we install, you measure">Pilota assistito: installiamo noi, misurate voi</h2>
-      <p data-it="Un reparto, un lavoro ripetitivo, regole di approvazione scritte prima. Condizioni definite in sopralluogo." data-en="One department, one repetitive job, approval rules written first. Terms defined during the assessment.">Un reparto, un lavoro ripetitivo, regole di approvazione scritte prima. Condizioni definite in sopralluogo.</p>
+      <p data-it="Si parte da un reparto e da un lavoro ripetitivo, con le regole di approvazione scritte prima. Le condizioni si fissano in sopralluogo." data-en="We start with one department and one repetitive job, with the approval rules written first. Terms are set during the assessment.">Si parte da un reparto e da un lavoro ripetitivo, con le regole di approvazione scritte prima. Le condizioni si fissano in sopralluogo.</p>
     </div>
     <ol class="steps">
-      <li><div><h3 data-it="Sopralluogo e perimetro" data-en="Assessment and scope">Sopralluogo e perimetro</h3>
-        <p data-it="Perimetro e DPA concordati prima." data-en="Scope and DPA agreed first.">Perimetro e DPA concordati prima.</p></div></li>
-      <li><div><h3 data-it="Installazione e configurazione" data-en="Installation and configuration">Installazione e configurazione</h3>
-        <p data-it="Identità, posta, modello locale o cloud." data-en="Identities, mail, local or cloud model.">Identità, posta, modello locale o cloud.</p></div></li>
-      <li><div><h3 data-it="Formazione sul lavoro vero" data-en="Training on real work">Formazione sul lavoro vero</h3>
-        <p data-it="Sui casi reali del reparto." data-en="On the department's real cases.">Sui casi reali del reparto.</p></div></li>
+      <li><div><h3 data-it="Sopralluogo" data-en="Assessment">Sopralluogo</h3>
+        <p data-it="Scegliamo insieme reparto e lavoro; firmiamo il DPA." data-en="We pick the department and the job together; we sign the DPA.">Scegliamo insieme reparto e lavoro; firmiamo il DPA.</p></div></li>
+      <li><div><h3 data-it="Installazione" data-en="Installation">Installazione</h3>
+        <p data-it="Utenti, caselle di posta, modello locale o cloud." data-en="Users, mailboxes, local or cloud model.">Utenti, caselle di posta, modello locale o cloud.</p></div></li>
+      <li><div><h3 data-it="Formazione" data-en="Training">Formazione</h3>
+        <p data-it="Sui casi veri del reparto, non su esempi." data-en="On the department&#x27;s real cases, not on examples.">Sui casi veri del reparto, non su esempi.</p></div></li>
       <li><div><h3 data-it="Aggiornamenti e supporto" data-en="Updates and support">Aggiornamenti e supporto</h3>
-        <p data-it="Finestre concordate, piano di rientro, supporto diretto." data-en="Agreed windows, rollback plan, direct support.">Finestre concordate, piano di rientro, supporto diretto.</p></div></li>
+        <p data-it="In finestre concordate, con un piano per tornare indietro e un contatto diretto." data-en="In agreed windows, with a plan to roll back and a direct contact.">In finestre concordate, con un piano per tornare indietro e un contatto diretto.</p></div></li>
     </ol>
     <p class="contact-line" style="margin-top:28px"><a class="btn btn-primary js-mail" href="mailto:dvdmarchetto@gmail.com?subject=Pilota%20assistito%20Aura%20%E2%80%94%20richiesta&amp;body=Buongiorno%20Davide%2C%0A%0Avorremmo%20valutare%20un%20pilota%20assistito%20Aura.%0A%0A-%20Reparto%20pilota%3A%0A-%20Numero%20di%20utenti%3A%0A-%20Provider%20posta%2Fcalendario%20(Google%2C%20Microsoft%20365%2C%20IMAP%2C%20altro)%3A%0A-%20Hardware%20disponibile%20(mini%20PC%2Fserver)%3A%0A-%20Lavoro%20ripetitivo%20da%20affidare%20ad%20Aura%3A%0A%0AGrazie." data-it="Richiedete il pilota assistito" data-en="Request the assisted pilot">Richiedete il pilota assistito</a> <span data-it="oppure direttamente a" data-en="or directly at">oppure direttamente a</span> <a href="mailto:dvdmarchetto@gmail.com">dvdmarchetto@gmail.com</a></p>
     <div class="faq" style="margin-top:32px">
@@ -752,21 +903,24 @@ button.zoom{cursor:default}
     </div>
     <div class="faq">
       <details><summary data-it="Quanto costa?" data-en="What does it cost?">Quanto costa?</summary>
-        <p data-it="Lo definiamo in sopralluogo, in base a reparto, hardware, integrazioni e supporto. Scrivete a <a href=&quot;mailto:dvdmarchetto@gmail.com&quot;>dvdmarchetto@gmail.com</a> indicando reparto, utenti e provider di posta."
-           data-en="We define it during the assessment, based on department, hardware, integrations and support. Write to <a href=&quot;mailto:dvdmarchetto@gmail.com&quot;>dvdmarchetto@gmail.com</a> with your department, users and mail provider.">Lo definiamo in sopralluogo, in base a reparto, hardware, integrazioni e supporto. Scrivete a <a href="mailto:dvdmarchetto@gmail.com">dvdmarchetto@gmail.com</a> indicando reparto, utenti e provider di posta.</p></details>
+        <p data-it="Lo definiamo in sopralluogo, in base a reparto, hardware, integrazioni e supporto. Scrivete a &lt;a href=&quot;mailto:dvdmarchetto@gmail.com&quot;&gt;dvdmarchetto@gmail.com&lt;/a&gt; indicando reparto, utenti e provider di posta." data-en="We define it during the assessment, based on department, hardware, integrations and support. Write to &lt;a href=&quot;mailto:dvdmarchetto@gmail.com&quot;&gt;dvdmarchetto@gmail.com&lt;/a&gt; with your department, users and mail provider.">Lo definiamo in sopralluogo, in base a reparto, hardware, integrazioni e supporto. Scrivete a <a href="mailto:dvdmarchetto@gmail.com">dvdmarchetto@gmail.com</a> indicando reparto, utenti e provider di posta.</p></details>
       <details><summary data-it="I dati restano in azienda? E il GDPR?" data-en="Does data stay in-house? What about GDPR?">I dati restano in azienda? E il GDPR?</summary>
-        <p data-it="Memoria e documenti restano da voi. Eccezione dichiarata: col modello cloud (Anthropic, OpenRouter, piano ChatGPT) il contesto va a quel provider; in locale, nulla esce per l'inferenza. Uscite elencate sopra."
-           data-en="Memory and documents stay in-house. Declared exception: with a cloud model (Anthropic, OpenRouter, ChatGPT plan) context goes to that provider; locally, nothing leaves for inference. Exits listed above.">Memoria e documenti restano da voi. Eccezione dichiarata: col modello cloud (Anthropic, OpenRouter, piano ChatGPT) il contesto va a quel provider; in locale, nulla esce per l'inferenza. Uscite elencate sopra.</p></details>
-      <details><summary data-it="E se l'agente fa qualcosa di sbagliato?" data-en="What if the agent does something wrong?">E se l'agente fa qualcosa di sbagliato?</summary>
-        <p data-it="Le azioni sensibili restano sospese sulla approval card finché una persona non approva; audit di chi chiede e chi approva."
-           data-en="Sensitive actions stay withheld on the approval card until a person approves; audit of who asks and who approves.">Le azioni sensibili restano sospese sulla approval card finché una persona non approva; audit di chi chiede e chi approva.</p></details>
+        <p data-it="Memoria e documenti restano da voi. L’eccezione è dichiarata: con un modello cloud (Anthropic, OpenRouter, piano ChatGPT) il contesto della risposta va a quel fornitore; con un modello locale non esce nulla. Tutte le uscite sono elencate sopra." data-en="Memory and documents stay with you. The exception is declared: with a cloud model (Anthropic, OpenRouter, ChatGPT plan) the context of the answer goes to that provider; with a local model nothing leaves. Every exit is listed above.">Memoria e documenti restano da voi. L’eccezione è dichiarata: con un modello cloud (Anthropic, OpenRouter, piano ChatGPT) il contesto della risposta va a quel fornitore; con un modello locale non esce nulla. Tutte le uscite sono elencate sopra.</p></details>
+      <details><summary data-it="E se Aura sbaglia?" data-en="What if Aura gets it wrong?">E se Aura sbaglia?</summary>
+        <p data-it="Invii, cancellazioni definitive e disiscrizioni aspettano la card di approvazione, che mostra tutto il contenuto. Resta registrato chi ha chiesto cosa e chi ha approvato. Una mail spostata nel cestino si recupera." data-en="Sends, permanent deletions and unsubscribes wait on the approval card, which shows the full content. Who asked for what and who approved is recorded. A mail moved to the trash can be restored.">Invii, cancellazioni definitive e disiscrizioni aspettano la card di approvazione, che mostra tutto il contenuto. Resta registrato chi ha chiesto cosa e chi ha approvato. Una mail spostata nel cestino si recupera.</p></details>
+      <details><summary data-it="Funziona senza cloud?" data-en="Does it work without the cloud?">Funziona senza cloud?</summary>
+        <p data-it="Sì: con un modello locale (llama.cpp, Ollama) le domande non escono dall’azienda. La rete serve comunque per la posta e per gli aggiornamenti: una modalità del tutto offline non c’è." data-en="Yes: with a local model (llama.cpp, Ollama) your questions never leave the company. The network is still needed for mail and updates: there is no fully offline mode.">Sì: con un modello locale (llama.cpp, Ollama) le domande non escono dall’azienda. La rete serve comunque per la posta e per gli aggiornamenti: una modalità del tutto offline non c’è.</p></details>
+      <details><summary data-it="Che computer serve?" data-en="What computer does it need?">Che computer serve?</summary>
+        <p data-it="Un mini PC o un server con almeno 4 core, 16 GB di RAM e 20 GB liberi, con Docker. Un modello locale chiede di più: lo dimensioniamo nel sopralluogo." data-en="A mini PC or server with at least 4 cores, 16 GB of RAM and 20 GB free, with Docker. A local model needs more: we size it during the assessment.">Un mini PC o un server con almeno 4 core, 16 GB di RAM e 20 GB liberi, con Docker. Un modello locale chiede di più: lo dimensioniamo nel sopralluogo.</p></details>
+      <details><summary data-it="Chi c’è dietro?" data-en="Who is behind it?">Chi c’è dietro?</summary>
+        <p data-it="Un solo sviluppatore, Davide Marchetto, che segue anche installazione e pilota. Il codice è aperto (licenza MIT): chiunque può leggerlo, e resta vostro." data-en="A single developer, Davide Marchetto, who also handles installation and the pilot. The code is open (MIT license): anyone can read it, and it stays yours.">Un solo sviluppatore, Davide Marchetto, che segue anche installazione e pilota. Il codice è aperto (licenza MIT): chiunque può leggerlo, e resta vostro.</p></details>
     </div>
   </div>
 </section>
 
 <section class="final" id="contatto"><div class="wrap">
-  <h2 data-it="L'AI in azienda, senza consegnare l'azienda all'AI." data-en="AI in the company, without handing the company to AI.">L'AI in azienda, senza consegnare l'azienda all'AI.</h2>
-  <p class="intro" data-it="Un unico contatto, un pilota su un reparto, risultati misurati prima di estendere." data-en="One contact, a pilot in one department, measured results before expanding.">Un unico contatto, un pilota su un reparto, risultati misurati prima di estendere.</p>
+  <h2 data-it="L’AI in azienda, senza consegnare l’azienda all’AI." data-en="AI in the company, without handing the company to AI.">L’AI in azienda, senza consegnare l’azienda all’AI.</h2>
+  <p class="intro" data-it="Un solo contatto, un pilota su un reparto, risultati misurati prima di estendere." data-en="One contact, a pilot in one department, measured results before expanding.">Un solo contatto, un pilota su un reparto, risultati misurati prima di estendere.</p>
   <p style="margin-top:28px"><a class="btn btn-primary js-mail" href="mailto:dvdmarchetto@gmail.com?subject=Pilota%20assistito%20Aura%20%E2%80%94%20richiesta&amp;body=Buongiorno%20Davide%2C%0A%0Avorremmo%20valutare%20un%20pilota%20assistito%20Aura.%0A%0A-%20Reparto%20pilota%3A%0A-%20Numero%20di%20utenti%3A%0A-%20Provider%20posta%2Fcalendario%20(Google%2C%20Microsoft%20365%2C%20IMAP%2C%20altro)%3A%0A-%20Hardware%20disponibile%20(mini%20PC%2Fserver)%3A%0A-%20Lavoro%20ripetitivo%20da%20affidare%20ad%20Aura%3A%0A%0AGrazie." data-it="Richiedete il pilota assistito" data-en="Request the assisted pilot">Richiedete il pilota assistito</a></p>
   <p class="contact-line">Davide Marchetto · <a href="mailto:dvdmarchetto@gmail.com">dvdmarchetto@gmail.com</a></p>
 </div></section>
@@ -797,18 +951,18 @@ button.zoom{cursor:default}
 (function(){
   "use strict";
   var META = {
-    it:{title:"Aura — Il collega AI on-premise per le PMI",
-      desc:"Aura è l'agente AI on-premise per PMI: digest di mail e scadenze, documenti con citazioni, memoria aziendale e azioni sensibili solo con la vostra approvazione.",
-      ogTitle:"Aura — Il collega AI on-premise: dati sotto il vostro controllo, uscite dichiarate una per una",
-      ogDesc:"Digest, documenti con citazioni e azioni approvate da voi. Aura gira on-premise; eccezione dichiarata: col modello cloud (Anthropic, OpenRouter, piano ChatGPT) il contesto va a quel provider.",
-      twDesc:"Digest, documenti con citazioni e azioni approvate da voi. Aura gira on-premise; eccezione dichiarata: col modello cloud (Anthropic, OpenRouter, piano ChatGPT) il contesto va a quel provider.",
-      locale:"it_IT",imgAlt:"Aura, il personaggio 3D a forma di A, accanto a una richiesta di approvazione del cockpit"},
-    en:{title:"Aura — The on-premise AI colleague for SMBs",
-      desc:"Aura is the on-premise AI agent for SMBs: mail and deadline digest, documents with citations, company memory and sensitive actions only with your approval.",
-      ogTitle:"Aura — The on-premise AI colleague: data under your control, exits declared one by one",
-      ogDesc:"Digest, documents with citations and actions approved by you. Aura runs on-premise; declared exception: with a cloud model (Anthropic, OpenRouter, ChatGPT plan) context goes to that provider.",
-      twDesc:"Digest, documents with citations and actions approved by you. Aura runs on-premise; declared exception: with a cloud model (Anthropic, OpenRouter, ChatGPT plan) context goes to that provider.",
-      locale:"en_US",imgAlt:"Aura, the 3D A-shaped character, next to an approval request from the cockpit"}
+    it:{title:"Aura — L’assistente AI che lavora in azienda, per le PMI",
+      desc:"Aura legge la posta, risponde dai documenti citando la fonte, tiene CRM e bacheca e prepara le bozze. Gira sui vostri computer e chiede il vostro sì prima di inviare o cancellare.",
+      ogTitle:"Aura sbriga il lavoro d’ufficio. Voi decidete cosa parte.",
+      ogDesc:"Posta, documenti, memoria, CRM e file d’ufficio in un assistente che gira in azienda. Con un modello cloud il contesto va a quel fornitore, ed è dichiarato.",
+      twDesc:"Posta, documenti, memoria, CRM e file d’ufficio in un assistente che gira in azienda. Con un modello cloud il contesto va a quel fornitore, ed è dichiarato.",
+      locale:"it_IT",imgAlt:"Aura, il personaggio 3D a forma di A, accanto a una card di approvazione del cockpit"},
+    en:{title:"Aura — The AI assistant that works in-house, for SMBs",
+      desc:"Aura reads the mail, answers from documents citing the source, keeps a CRM and a board and drafts replies. It runs on your own computers and asks for your yes before it sends or deletes.",
+      ogTitle:"Aura handles the office work. You decide what goes out.",
+      ogDesc:"Mail, documents, memory, CRM and office files in one assistant that runs in-house. With a cloud model, context goes to that provider, and that is declared.",
+      twDesc:"Mail, documents, memory, CRM and office files in one assistant that runs in-house. With a cloud model, context goes to that provider, and that is declared.",
+      locale:"en_US",imgAlt:"Aura, the 3D A-shaped character, next to an approval card from the cockpit"}
   };
   /* Mail di qualificazione precompilata, nella lingua della pagina */
   var MAIL = {
@@ -900,7 +1054,7 @@ button.zoom{cursor:default}
     if(el)el.setAttribute("content",content);
   }
   var LD_IT=document.getElementById("ld-json").textContent;
-  var LD_EN='{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://chetto1983.github.io/Aura/#website","url":"https://chetto1983.github.io/Aura/","name":"Aura","inLanguage":["it","en"],"author":{"@type":"Person","name":"Davide Marchetto","email":"dvdmarchetto@gmail.com"}},{"@type":"WebPage","@id":"https://chetto1983.github.io/Aura/en/#webpage","url":"https://chetto1983.github.io/Aura/en/","name":"Aura — The on-premise AI colleague for SMBs","inLanguage":"en","isPartOf":{"@id":"https://chetto1983.github.io/Aura/#website"},"about":{"@id":"https://chetto1983.github.io/Aura/#aura"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://chetto1983.github.io/Aura/assets/og-aura.jpg","width":1200,"height":630},"dateModified":"2026-12-20T11:00:00+01:00"},{"@type":"SoftwareApplication","@id":"https://chetto1983.github.io/Aura/#aura","name":"Aura","url":"https://chetto1983.github.io/Aura/en/","applicationCategory":"BusinessApplication","operatingSystem":"Linux, Docker","license":"https://opensource.org/licenses/MIT","sameAs":["https://github.com/chetto1983/Aura"],"inLanguage":["it","en"],"author":{"@type":"Person","name":"Davide Marchetto","email":"dvdmarchetto@gmail.com"},"audience":{"@type":"BusinessAudience","audienceType":"Small and medium-sized businesses"},"screenshot":"https://chetto1983.github.io/Aura/assets/hero-tight-light.webp","description":"Open-source on-premise AI agent for SMBs: mail and deadline digest, documents with citations, company memory, isolated identities and explicit approval for sensitive actions. Assisted pilot by Davide Marchetto; pricing agreed during the assessment.","featureList":["Urgent mail and deadline digest","Company documents with citations","Graph company memory with provenance","CRM and pipeline","Approval cards for sensitive actions","Isolated identities per person or department","Local llama.cpp/Ollama or cloud model (Anthropic, OpenRouter, ChatGPT plan)"]},{"@type":"FAQPage","@id":"https://chetto1983.github.io/Aura/en/#faq-schema","inLanguage":"en","mainEntity":[{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"We define it during the assessment, based on department, hardware, integrations and support. Write to dvdmarchetto@gmail.com with your department, users and mail provider."}},{"@type":"Question","name":"Does data stay in-house? What about GDPR?","acceptedAnswer":{"@type":"Answer","text":"Memory and documents stay in-house. Declared exception: with a cloud model (Anthropic, OpenRouter, ChatGPT plan) context goes to that provider; locally, nothing leaves for inference. Exits listed above."}},{"@type":"Question","name":"What if the agent does something wrong?","acceptedAnswer":{"@type":"Answer","text":"Sensitive actions stay withheld on the approval card until a person approves; audit of who asks and who approves."}}]}]}';
+  var LD_EN='{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://chetto1983.github.io/Aura/#website","url":"https://chetto1983.github.io/Aura/","name":"Aura","inLanguage":["it","en"],"author":{"@type":"Person","name":"Davide Marchetto","email":"dvdmarchetto@gmail.com"}},{"@type":"WebPage","@id":"https://chetto1983.github.io/Aura/en/#webpage","url":"https://chetto1983.github.io/Aura/en/","name":"Aura — The AI assistant that works in-house, for SMBs","inLanguage":"en","isPartOf":{"@id":"https://chetto1983.github.io/Aura/#website"},"about":{"@id":"https://chetto1983.github.io/Aura/#aura"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://chetto1983.github.io/Aura/assets/og-aura.jpg","width":1200,"height":630},"dateModified":"2026-12-25T12:00:00+01:00"},{"@type":"SoftwareApplication","@id":"https://chetto1983.github.io/Aura/#aura","name":"Aura","url":"https://chetto1983.github.io/Aura/en/","applicationCategory":"BusinessApplication","operatingSystem":"Linux, Docker","license":"https://opensource.org/licenses/MIT","sameAs":["https://github.com/chetto1983/Aura"],"inLanguage":["it","en"],"author":{"@type":"Person","name":"Davide Marchetto","email":"dvdmarchetto@gmail.com"},"audience":{"@type":"BusinessAudience","audienceType":"Small and medium-sized businesses"},"screenshot":"https://chetto1983.github.io/Aura/assets/chat-light-1200.webp","description":"Open-source AI assistant that runs on the company\'s own computers: mail, documents with citations, company memory, CRM, board and office files, with explicit approval before it sends or deletes. Assisted pilot by Davide Marchetto; pricing agreed during the assessment.","featureList":["Mail, calendar and contacts (Gmail, Outlook, iCloud, IMAP)","Morning summary and scheduled jobs","Documents with source citations","Graph company memory with provenance","CRM and board","Spreadsheets, Word documents, slides and PDFs","Telegram and phone app","Explicit approval for sends and permanent deletions","Separate spaces per person","Local llama.cpp/Ollama or cloud model of your choice (Anthropic, OpenRouter, ChatGPT plan)"]},{"@type":"FAQPage","@id":"https://chetto1983.github.io/Aura/en/#faq-schema","inLanguage":"en","mainEntity":[{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"We define it during the assessment, based on department, hardware, integrations and support. Write to dvdmarchetto@gmail.com with your department, users and mail provider."}},{"@type":"Question","name":"Does data stay in-house? What about GDPR?","acceptedAnswer":{"@type":"Answer","text":"Memory and documents stay with you. The exception is declared: with a cloud model (Anthropic, OpenRouter, ChatGPT plan) the context of the answer goes to that provider; with a local model nothing leaves. Every exit is listed above."}},{"@type":"Question","name":"What if Aura gets it wrong?","acceptedAnswer":{"@type":"Answer","text":"Sends, permanent deletions and unsubscribes wait on the approval card, which shows the full content. Who asked for what and who approved is recorded. A mail moved to the trash can be restored."}},{"@type":"Question","name":"Does it work without the cloud?","acceptedAnswer":{"@type":"Answer","text":"Yes: with a local model (llama.cpp, Ollama) your questions never leave the company. The network is still needed for mail and updates: there is no fully offline mode."}},{"@type":"Question","name":"What computer does it need?","acceptedAnswer":{"@type":"Answer","text":"A mini PC or server with at least 4 cores, 16 GB of RAM and 20 GB free, with Docker. A local model needs more: we size it during the assessment."}},{"@type":"Question","name":"Who is behind it?","acceptedAnswer":{"@type":"Answer","text":"A single developer, Davide Marchetto, who also handles installation and the pilot. The code is open (MIT license): anyone can read it, and it stays yours."}}]}]}';
   function applyLang(next){
     lang=next;
     document.documentElement.lang=lang;
