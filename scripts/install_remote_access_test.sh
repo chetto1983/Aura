@@ -15,6 +15,16 @@ case "$*" in
   'compose ps -aq aura-llama-embed') echo fixture-embed ;;
   'exec aura curl -fsS --max-time 3 http://127.0.0.1:9080/readyz') ;;
   run\ --rm\ --volumes-from\ fixture-embed\ *) echo abc456 ;;
+  'compose create aura-stt') ;;
+  'compose ps -aq aura-stt') echo fixture-stt ;;
+  run\ --rm\ --volumes-from\ fixture-stt\ alpine\ sh\ -c\ mkdir\ *) ;;
+  # The speech model is already in its volume: each file hashes to its pin.
+  run\ --rm\ --volumes-from\ fixture-stt\ alpine\ sh\ -c\ sha256sum\ *)
+    file="${*#*sha256sum \'}"; file="$(basename "${file%%\'*}")"
+    for artifact in model config preprocessor tokenizer vocabulary; do
+      show="$("$FIXTURE_REPO/scripts/fetch_stt_model.sh" --artifact "$artifact" --show)"
+      if grep -qx "file *$file" <<<"$show"; then awk '$1 == "sha256" {print $2}' <<<"$show"; fi
+    done ;;
   compose\ exec\ -T\ grafana\ *) echo '{"value":[0,"1"]}' ;;
   *) echo "Unexpected Docker operation: $*" >&2; exit 1 ;;
 esac
