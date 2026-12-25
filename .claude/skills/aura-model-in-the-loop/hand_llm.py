@@ -37,7 +37,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.rstrip("/").endswith("/props"):
             return self.json(200, {"default_generation_settings": {"n_ctx": 131072}, "model_alias": MODEL})
         if self.path.rstrip("/").endswith("/models"):
-            return self.json(200, {"object": "list", "data": [{"id": MODEL, "object": "model"}]})
+            return self.json(200, {"object": "list", "data": [{"id": MODEL, "object": "model", "meta": {"n_ctx": 131072}}]})
         return self.json(200, {"status": "ok"})
 
     def do_POST(self):
