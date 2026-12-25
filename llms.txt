@@ -1,0 +1,21 @@
+# Aura
+
+> Aura is an open-source (MIT) on-premise AI agent for small and medium-sized businesses, written in Go. It prepares a daily digest of urgent mail and deadlines, answers from company documents citing its sources, keeps a graph company memory with provenance and a CRM, and withholds sensitive actions (sends, irreversible deletes) on an approval card until a person approves. It runs on a mini PC or company server with a local model (llama.cpp, Ollama) or a cloud model of your choice (Anthropic, OpenRouter, ChatGPT plan); with a cloud model the context goes to that provider.
+
+Installation and support come through an assisted pilot by Davide Marchetto; pricing is agreed during the on-site assessment.
+
+## Pages
+
+- [Aura (English)](https://chetto1983.github.io/Aura/en/): what it does, the cockpit, data exits and governance, comparison, assisted pilot, FAQ
+- [Aura (italiano)](https://chetto1983.github.io/Aura/it/): la stessa pagina in italiano
+
+## Source
+
+- [Source code on GitHub](https://github.com/chetto1983/Aura)
+- [MIT license](https://github.com/chetto1983/Aura/blob/master/LICENSE)
+
+## Limits
+
+- No native ERP connector; no SAML/OIDC SSO (password + second factor)
+- Certified mail and e-invoicing with legal value (PEC/SDI) not included
+- WhatsApp goes through an unofficial client
