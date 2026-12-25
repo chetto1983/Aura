@@ -84,7 +84,9 @@ func (x expireRig) scheduledDraft(t *testing.T, taskID string, sendAt time.Time)
 		Target:             messagedrafts.Target{Recipe: "recipe:whatsapp", Tool: "send_message"},
 		RegisteredToolName: "whatsapp__send_message",
 		OriginalArgs:       json.RawMessage(`{"recipient":"10000000000","message":"hello"}`),
-		ExpiresAt:          time.Now().Add(time.Hour), ScheduledTaskID: taskID, SendAt: sendAt,
+		// From sendAt, not a second time.Now(): Postgres keeps microseconds, so two calls in the
+		// same one stored equal times and broke message_drafts_send_at_chk (expires_at > send_at).
+		ExpiresAt: sendAt.Add(time.Hour), ScheduledTaskID: taskID, SendAt: sendAt,
 	})
 	if err != nil {
 		t.Fatalf("create draft: %v", err)
