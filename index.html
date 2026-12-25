@@ -40,16 +40,17 @@
 /* Tema effettivo prima del rendering: scelta manuale salvata vince sul sistema.
    Preload della card digest in hero: una sola variante, quella del tema effettivo (override salvato
    incluso), mai quella del solo prefers-color-scheme. Senza JS resta il
-   <picture>, che segue il sistema; <noscript> qui sotto precarica la stessa variante. */
+   <picture>, che segue il sistema; <noscript> qui sotto precarica la stessa variante.
+   Sotto i 701 px il digest è testo, non immagine: niente preload. */
 (function(){var t=null;try{t=window.localStorage.getItem("aura-theme");}catch(e){}
 if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);
 var dark=t==="dark"||(t!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);
 var v=dark?"dark":"light";
 var l=document.createElement("link");l.rel="preload";l.as="image";l.fetchPriority="high";
-l.href="assets/ui/digest-"+v+".webp";
+l.href="assets/ui/digest-"+v+".webp";l.media="(min-width: 701px)";
 document.head.appendChild(l);})();
 </script>
-<noscript><link rel="preload" as="image" fetchpriority="high" media="not all and (prefers-color-scheme: dark)" href="assets/ui/digest-light.webp"><link rel="preload" as="image" fetchpriority="high" media="(prefers-color-scheme: dark)" href="assets/ui/digest-dark.webp"></noscript>
+<noscript><link rel="preload" as="image" fetchpriority="high" media="(min-width: 701px) and (not (prefers-color-scheme: dark))" href="assets/ui/digest-light.webp"><link rel="preload" as="image" fetchpriority="high" media="(min-width: 701px) and (prefers-color-scheme: dark)" href="assets/ui/digest-dark.webp"></noscript>
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/fraunces-latin.woff2" crossorigin>
 <link rel="icon" href="assets/icons/favicon.ico" sizes="32x32">
 <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
@@ -170,6 +171,7 @@ html[lang="en"] .hero h1{font-size:clamp(2.4rem,4.7vw,3.8rem)}
 .card{position:absolute;display:block;border-radius:16px;overflow:hidden;border:1px solid var(--color-border);
   box-shadow:0 1px 2px rgb(7 20 40/.08),0 18px 40px -12px rgb(7 20 40/.28);transition:opacity .5s ease,transform .5s ease}
 .card img{display:block;max-width:none;height:auto}
+.digest-text,.cap-phone{display:none}
 .card-digest{top:18px;left:0;width:640px;background:light-dark(#F8FAFB,#101213);padding:14px 0 6px 14px}
 .card-approval{top:196px;left:-36px;width:458px;background:light-dark(#F4F6F8,#242A31)}
 .presence{position:absolute;z-index:2;top:206px;left:440px;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
@@ -215,7 +217,15 @@ html[lang="en"] .hero h1{font-size:clamp(2.4rem,4.7vw,3.8rem)}
   .stage button.zoom{position:static;display:flex;flex-direction:column}
   .card{position:relative;top:auto;left:auto}
   .card img{width:100%}
-  .card-digest{width:100%;padding:8px 0 4px 8px}
+  /* Telefono: il ritaglio del digest ridotto al 48% dava testo di 5 px. Qui il digest
+     è lo stesso testo, alla dimensione del cockpit; l'immagine non si scarica. */
+  .card-digest,.cap-wide{display:none}
+  .cap-phone{display:inline}
+  .digest-text{display:block;width:100%;background:light-dark(#F8FAFB,#101213);color:var(--color-text);padding:14px 16px 12px;font-size:.94rem;line-height:1.5}
+  .digest-text span{display:block}
+  .digest-text .li{position:relative;padding-left:16px;margin-top:6px}
+  .digest-text .li::before{content:"";position:absolute;left:3px;top:.62em;width:5px;height:5px;border-radius:50%;background:currentColor}
+  .digest-text .src{margin-top:8px;color:var(--color-text-muted);font-size:.86rem}
   .card-approval{width:84%;margin-top:-10px;margin-left:4%}
   .presence{bottom:0;right:-4px;gap:6px}
   .disc{width:118px;height:118px;box-shadow:0 0 0 4px var(--color-bg),0 14px 30px -12px rgb(7 20 40/.45)}
@@ -223,7 +233,8 @@ html[lang="en"] .hero h1{font-size:clamp(2.4rem,4.7vw,3.8rem)}
   .callouts{gap:8px}.callouts li{font-size:.8rem;padding-top:8px}.callouts b{font-size:.86rem;gap:6px}.callouts b i{width:20px;height:20px}
   .hero .cta-row .btn-ghost{display:none}.hero .cta-row .btn-primary{flex:1}
 }
-@media(max-width:359px){.callouts{grid-template-columns:1fr}}
+/* Tre colonne non reggono «Approvazione» sotto i 480 px (sbordava fino a 29 px a 360). */
+@media(max-width:479px){.callouts{grid-template-columns:1fr}}
 .shot{margin:0}
 .shot picture{display:block}
 .shot button.zoom{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;min-height:0}
@@ -431,12 +442,20 @@ button.zoom{cursor:default}
         <button type="button" class="zoom" data-full-light="assets/chat-light-1200.webp" data-full-dark="assets/chat-dark-1200.webp"
                 aria-label="Ingrandisci lo screenshot: digest e approvazione in attesa" data-it-aria="Ingrandisci lo screenshot: digest e approvazione in attesa" data-en-aria="Enlarge the screenshot: digest and approval awaiting decision">
           <picture class="card card-digest">
+            <source media="(max-width: 700px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
             <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="assets/ui/digest-dark.webp">
             <img src="assets/ui/digest-light.webp" width="640" height="130" fetchpriority="high" decoding="async"
                  alt="Digest reale di Aura: una mail urgente, tre scadenze, un'approvazione in attesa, con la fonte letta alle 08:30 (dati dimostrativi)"
                  data-it-alt="Digest reale di Aura: una mail urgente, tre scadenze, un'approvazione in attesa, con la fonte letta alle 08:30 (dati dimostrativi)"
                  data-en-alt="Aura's real digest: one urgent mail, three deadlines, one approval pending, with the source read at 08:30 (demo data)">
           </picture>
+          <span class="card digest-text">
+            <span data-it="Ecco il quadro di stamattina per l'azienda:" data-en="Here is this morning's picture for the company:">Ecco il quadro di stamattina per l'azienda:</span>
+            <span class="li" data-it="<b>1 mail urgente</b>: il fornitore conferma la consegna di venerdì, ma chiede conferma dell'ordine entro oggi." data-en="<b>1 urgent email</b>: the supplier confirms Friday's delivery but asks for the order to be confirmed today."><b>1 mail urgente</b>: il fornitore conferma la consegna di venerdì, ma chiede conferma dell'ordine entro oggi.</span>
+            <span class="li" data-it="<b>3 scadenze</b>: rinnovo contratto cliente (domani), fattura in scadenza (venerdì), revisione listino (lunedì)." data-en="<b>3 deadlines</b>: customer contract renewal (tomorrow), invoice due (Friday), price list review (Monday)."><b>3 scadenze</b>: rinnovo contratto cliente (domani), fattura in scadenza (venerdì), revisione listino (lunedì).</span>
+            <span class="li" data-it="<b>1 approvazione in attesa</b>: bozza di risposta al cliente pronta qui sotto, non parte nulla senza il tuo ok." data-en="<b>1 approval pending</b>: draft reply to the customer ready below, nothing goes out without your OK."><b>1 approvazione in attesa</b>: bozza di risposta al cliente pronta qui sotto, non parte nulla senza il tuo ok.</span>
+            <span class="src" data-it="Fonte: posta aziendale e calendario, letti alle 08:30. Ogni affermazione è collegata al messaggio originale." data-en="Source: company mail and calendar, read at 08:30. Every statement links to the original message.">Fonte: posta aziendale e calendario, letti alle 08:30. Ogni affermazione è collegata al messaggio originale.</span>
+          </span>
           <picture class="card card-approval">
             <source class="dark-src" media="(prefers-color-scheme: dark)" srcset="assets/ui/approval-dark.webp">
             <img src="assets/ui/approval-light.webp" width="458" height="221" decoding="async"
@@ -460,7 +479,7 @@ button.zoom{cursor:default}
         <li><b><i>2</i><span data-it="Citazione" data-en="Citation">Citazione</span></b><span data-it="Fonte e ora: 08:30." data-en="Source and time: 08:30.">Fonte e ora: 08:30.</span></li>
         <li><b><i>3</i><span data-it="Approvazione" data-en="Approval">Approvazione</span></b><span data-it="Decidete voi." data-en="You decide.">Decidete voi.</span></li>
       </ol>
-      <figcaption data-it="Schermata reale, dati dimostrativi. Toccate per ingrandirla." data-en="Real screen, demo data (screenshots in Italian). Tap to enlarge.">Schermata reale, dati dimostrativi. Toccate per ingrandirla.</figcaption>
+      <figcaption><span class="cap-wide" data-it="Schermata reale, dati dimostrativi. Toccate per ingrandirla." data-en="Real screen, demo data (screenshots in Italian). Tap to enlarge.">Schermata reale, dati dimostrativi. Toccate per ingrandirla.</span><span class="cap-phone" data-it="Digest trascritto dal cockpit, approval card reale, dati dimostrativi. Toccate per la schermata intera." data-en="Digest transcribed from the cockpit, real approval card, demo data. Tap for the full screen (in Italian).">Digest trascritto dal cockpit, approval card reale, dati dimostrativi. Toccate per la schermata intera.</span></figcaption>
       </div>
     </figure>
     <script>/* Il tema scelto a mano vince sul sistema: forza la variante delle immagini
