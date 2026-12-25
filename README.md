@@ -44,8 +44,9 @@ model, nothing leaves the machine to produce an answer.
 > **Hardware:** a mini PC with 16 GB of RAM is enough. On a 4-core, 16 GB host the
 > default stack, Gofer and the CRM included, used 4.4 GiB idle and at most 5.4 GiB while
 > it chatted, transcribed, spoke and indexed a document; the host's own use peaked at
-> 6.0 GB. Speech-to-text and text-to-speech are about 3 to 4 GiB of that. A person's
-> agent browser adds about 0.45 GiB (2026-12-25,
+> 6.0 GB. Speech-to-text and text-to-speech are about 3 to 4 GiB of that: with speech and
+> embeddings routed to the cloud, the stack held 1.1 GiB idle and stayed under 1.7 GiB while
+> working. A person's agent browser adds about 0.4 GiB (2026-12-25,
 > [measurement](docs/superpowers/verification/2026-12-25-default-stack-ram.md)). No local
 > LLM runs by default: inference goes to the provider you choose.
 

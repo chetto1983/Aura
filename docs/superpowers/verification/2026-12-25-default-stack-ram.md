@@ -78,15 +78,63 @@ Per-container peaks over all phases, in MiB:
 - **Each extra person who uses shell and browser** adds a box and a browser, about
   0.45 GiB at the peak seen here.
 
-## Bring-up finding
+## Cloud only: speech and embeddings off the host
+
+The same host and stack, with a second configuration:
+- **Speech:** STT and TTS routed to cloud models (`AURA_STT_CLOUD_MODEL`, `AURA_TTS_MODEL`).
+- **Embeddings:** routed through `POST /api/settings/embedding-route` to an OpenAI-compatible
+  endpoint off the stack, after its preview. The endpoint was a stand-in on the host that
+  answers 768-wide vectors in OpenRouter's catalogue shape; its RAM is not counted, as a
+  provider's would not be.
+- **Model:** the off-stack endpoint, as above.
+
+What happened to the local containers:
+- **Speech: Aura stopped `aura-stt` and `aura-tts` itself, but only after a restart.** The
+  loop wants a sidecar while the boot route OR the saved route uses it
+  (`cmd/aura/serve_sidecars.go`). With the rows saved and Aura still running, both stayed up.
+  After `docker restart aura` both were stopped within a second of boot.
+- **Embeddings: nothing stops `aura-llama-embed`.** `internal/localsidecars` manages only STT
+  and TTS. With the cloud route applied it kept running, healthy and unused. It was stopped
+  by hand for this measurement.
+- **The cloud route was really used.** The stand-in endpoint logged requests from ingestion
+  (a PDF uploaded and indexed), from Aura (`document_search`, `memory_recall`) and from the
+  memory sidecar, all with `aura-llama-embed` stopped.
+
+| Phase | Containers, median | Containers, max | Host used, max |
+|---|---|---|---|
+| Idle, 120 s | 1,130 MiB | 1,141 MiB | 2,087 MiB |
+| Load, 300 s | 1,498 MiB | 1,716 MiB | 2,620 MiB |
+
+**What the load ran:**
+- A cockpit turn with `memory_recall`, `document_search`, `shell_exec` (an 80 MB hash in the
+  box), the browser tools (Chromium started, navigation refused by the proxy's certificate),
+  and a refused `memory_upsert_fact` (wrong arguments, nothing written).
+- A second PDF uploaded and indexed during the turn.
+
+**Peaks under load,** in MiB:
+- The agent browser 375, ingestion 233, the CRM scheduler 208, Aura 191, ArcadeDB 160.
+- The CRM worker and the CRM 138 and 122, WhatsApp 117, Postgres 94, Gofer 57, the box 33.
+- Everything else under 20.
+
+**Reading:** with speech and embeddings in the cloud, the stack holds about 1.1 GiB idle and
+stayed under 1.7 GiB while working, the agent browser included. That is about a third of the
+default stack's figure. The host's own use, dockerd and this session's processes included,
+stayed under 2.7 GB.
+
+## Bring-up finding, fixed
 
 `aura-stt` could not start here: faster-whisper downloads its model from the Hugging Face hub
-on first start, and the container did not trust this host's TLS-inspecting proxy. The model
-was fetched once into the `aura-stt-models` volume with the proxy's CA mounted, and the
-service then started healthy.
+on first start, and the container did not trust this host's TLS-inspecting proxy. For the
+first measurement, the model was fetched once into the `aura-stt-models` volume with the
+proxy's CA mounted.
 
-On a network that inspects TLS, the appliance's speech-to-text would hit the same wall. Its
-first start also needs the hub to be reachable.
+The installer now places the model itself (`ensure_stt_model`, `scripts/fetch_stt_model.sh`),
+fetched with the host's curl and pinned by commit, size and SHA-256. It was checked on this
+host:
+1. The volume was removed.
+2. `ensure_stt_model` placed the five files in 30 s.
+3. `aura-stt` started healthy, with no restart and no CA added.
+4. It transcribed the synthesized clip correctly.
 
 ## What this does not prove
 
@@ -99,10 +147,10 @@ first start also needs the hub to be reachable.
 - **The integrations were idle.**
   - Gofer synced no real account and WhatsApp was not paired.
   - cloudflared ran idle, with no tunnel enabled.
-  - Studio and cloud speech were not used. They run off-host and would add no local RAM.
+  - Studio was not used. It runs off-host and would add no local RAM.
 - **Not the lab VM and not a mini PC.** The results come from one host, a 5 s sampling
   interval (a shorter spike can be missed) and one identity.
 - **Local LLM and OCR-VL** profiles were off. A local model needs its own sizing.
-- **Cloud speech does not free the local sidecars.** A setup that routes speech to
-  OpenRouter still starts `aura-stt` and `aura-tts` in the default stack, so the 3 GiB stays
-  unless they are stopped. That stop was not measured.
+- **No real cloud speech or embedding provider.** The speech models were never called, and
+  the embedding stand-in's vectors carry no meaning. What is measured is the local side of a
+  cloud setup, not the provider's latency or a retrieval's quality.

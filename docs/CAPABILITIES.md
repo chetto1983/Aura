@@ -70,7 +70,7 @@ Release evidence is governed by [Release readiness](release-readiness.md).
 | Capability | Current behavior | Limit |
 |---|---|---|
 | Model configuration | Primary route on OpenRouter, a local llama.cpp server, Ollama, or a ChatGPT plan through per-identity OAuth; settings apply through the runtime/settings path | A model's advertised capabilities determine usable features |
-| Local services | Embeddings, ingestion, speech and optional local model/media services | The default stack peaked at 5.4 GiB of container memory on a 16 GB host, speech about 4.2 GiB of it ([measurement](superpowers/verification/2026-12-25-default-stack-ram.md)); cloud routes remain external |
+| Local services | Embeddings, ingestion, speech and optional local model/media services | The default stack peaked at 5.4 GiB of container memory on a 16 GB host, speech about 4.2 GiB of it; with speech and embeddings in the cloud, 1.7 GiB ([measurement](superpowers/verification/2026-12-25-default-stack-ram.md)). Aura stops the speech sidecars after a restart onto a cloud route; nothing stops the embedder |
 | Observability | Structured logs, metrics, traces, health/readiness and operator boards | A healthy process alone does not prove every dependency or exporter works |
 | Postgres backup | Nightly dump, atomic completed-file promotion, 14-day retention | Include the resulting files in an off-host policy |
 | ArcadeDB backup | Native per-database automatic ZIP backups every 60 minutes | A separate volume is still on the same host by default |
