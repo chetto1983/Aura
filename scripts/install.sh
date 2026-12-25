@@ -527,6 +527,7 @@ download_file scripts/appliance_posture.sh scripts/appliance_posture.sh
 download_file scripts/fetch_embedding_model.sh scripts/fetch_embedding_model.sh
 download_file scripts/lib/pinned_fetch.sh scripts/lib/pinned_fetch.sh
 download_file scripts/fetch_decide_model.sh scripts/fetch_decide_model.sh
+download_file scripts/fetch_stt_model.sh scripts/fetch_stt_model.sh
 download_file scripts/observability_sidecar_check.sh scripts/observability_sidecar_check.sh
 download_file observability/grafana/provisioning/alerting/aura.yml observability/grafana/provisioning/alerting/aura.yml
 download_file observability/grafana/provisioning/dashboards/aura.yml observability/grafana/provisioning/dashboards/aura.yml
@@ -541,7 +542,7 @@ download_file observability/prometheus/rules/aura-alerts.yml observability/prome
 download_file observability/prometheus/rules/aura-recording.yml observability/prometheus/rules/aura-recording.yml
 download_file observability/prometheus/tests/aura-rules.test.yml observability/prometheus/tests/aura-rules.test.yml
 download_file observability/tempo/tempo.yml observability/tempo/tempo.yml
-chmod +x scripts/garage_bootstrap.sh scripts/fetch_embedding_model.sh scripts/fetch_decide_model.sh scripts/observability_sidecar_check.sh deploy/aura-image-update.sh
+chmod +x scripts/garage_bootstrap.sh scripts/fetch_embedding_model.sh scripts/fetch_decide_model.sh scripts/fetch_stt_model.sh scripts/observability_sidecar_check.sh deploy/aura-image-update.sh
 
 # shellcheck source=scripts/install_env.sh
 source scripts/install_env.sh
@@ -561,8 +562,9 @@ fi
 
 step "Downloading the sandbox images"
 ensure_sandbox_image
-step "Downloading the embedding model"
+step "Downloading the models"
 ensure_embed_model
+ensure_stt_model
 ensure_decide_model
 step "Starting the stack (this waits for every service to report healthy, then for Aura to be ready)"
 docker compose pull aura-cloudflared

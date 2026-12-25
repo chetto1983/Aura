@@ -1362,7 +1362,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 120s                       # first-boot turbo model download (~1.6GB)
+      start_period: 120s                       # loading turbo; a bare `compose up` downloads it (~1.6GB) first
 
   # aura-tts — Kokoro-82M (voice if_sara) → opus voice note. TTS_BASE_URL=
   # http://aura-tts:8880/v1, POST /audio/speech response_format=opus.

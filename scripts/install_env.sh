@@ -147,6 +147,48 @@ ensure_embed_model() {
   restart_sidecar_if_replaced aura-llama-embed
 }
 
+# For a model pinned file by file: read_pin reads $fetch_script's pin for $artifact_name.
+read_pin() {
+  pin="$("$fetch_script" --artifact "$artifact_name" --show)"
+  artifact_file="$(printf '%s\n' "$pin" | awk '$1 == "file" { print $2 }')"
+  artifact_sha="$(printf '%s\n' "$pin" | awk '$1 == "sha256" { print $2 }')"
+  artifact_url="$(printf '%s\n' "$pin" | awk '$1 == "url" { print $2 }')"
+}
+
+fetch_pinned_artifact() {
+  "$fetch_script" --artifact "$artifact_name" "$1"
+}
+
+# ensure_stt_model places aura-stt's default model in its volume, in the hub-cache layout it reads.
+# Fetching it itself, the sidecar refused a TLS-inspecting proxy and restart-looped (2026-12-25);
+# the host's curl trusts what the host trusts, and a cached snapshot loads with the hub unreachable.
+STT_MODEL_DIR="/var/lib/whisper/models--mobiuslabsgmbh--faster-whisper-large-v3-turbo"
+
+ensure_stt_model() {
+  case "$(env_value STT_MODEL)" in
+    "" | large-v3-turbo) ;;
+    *) echo "STT_MODEL is the operator's own: aura-stt downloads it itself on its first start"; return 0 ;;
+  esac
+
+  sidecar_container_id aura-stt
+  fetch_script=scripts/fetch_stt_model.sh
+  commit=""
+  for artifact_name in model config preprocessor tokenizer vocabulary; do
+    read_pin
+    if [ -z "$commit" ]; then
+      commit="$(basename "$(dirname "$artifact_url")")"
+      docker run --rm --volumes-from "$sidecar_cid" alpine sh -c \
+        "mkdir -p '${STT_MODEL_DIR}/snapshots/${commit}' '${STT_MODEL_DIR}/refs' && printf %s '${commit}' > '${STT_MODEL_DIR}/refs/main'" || {
+        echo "FAIL: could not prepare the speech-to-text model directory in the aura-stt volume" >&2
+        exit 1
+      }
+    fi
+    place_in_sidecar_volume "${STT_MODEL_DIR}/snapshots/${commit}/${artifact_file}" "$artifact_sha" \
+      "speech-to-text ${artifact_file}" "its pin — refetching" fetch_pinned_artifact
+  done
+  restart_sidecar_if_replaced aura-stt
+}
+
 # ensure_decide_model installs the optional local decision sidecar, and only when the operator
 # asked for it with AURA_DECIDE_LOCAL=1. It places Liquid AI's d1-3B GGUF and its LICENSE in
 # the aura-llama-decide volume (fetch_decide_model.sh pins both), enables the localdecide
@@ -154,25 +196,18 @@ ensure_embed_model() {
 # Every compose call names the profile, because it is enabled in .env only at the end.
 DECIDE_VOLUME_DIR="/root/.cache/llama.cpp"
 
-fetch_decide_artifact() {
-  scripts/fetch_decide_model.sh --artifact "$artifact_name" "$1"
-}
-
 ensure_decide_model() {
   if [ "${AURA_DECIDE_LOCAL:-}" != "1" ]; then
     return 0
   fi
 
   sidecar_container_id aura-llama-decide localdecide
+  fetch_script=scripts/fetch_decide_model.sh
   for artifact_name in model license; do
-    pin="$(scripts/fetch_decide_model.sh --artifact "$artifact_name" --show)"
-    artifact_file="$(printf '%s\n' "$pin" | awk '$1 == "file" { print $2 }')"
-    artifact_sha="$(printf '%s\n' "$pin" | awk '$1 == "sha256" { print $2 }')"
+    read_pin
     place_in_sidecar_volume "${DECIDE_VOLUME_DIR}/${artifact_file}" "$artifact_sha" "$artifact_file" \
-      "its pin — refetching" fetch_decide_artifact
-    if [ "$artifact_name" = license ]; then
-      license_url="$(printf '%s\n' "$pin" | awk '$1 == "url" { print $2 }')"
-    fi
+      "its pin — refetching" fetch_pinned_artifact
+    if [ "$artifact_name" = license ]; then license_url="$artifact_url"; fi
   done
   restart_sidecar_if_replaced aura-llama-decide localdecide
 

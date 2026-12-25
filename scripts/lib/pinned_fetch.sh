@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The body shared by the scripts that fetch ONE pinned artifact of a model repository
-# (fetch_llm_model.sh, fetch_decide_model.sh): refuse anything that is not the published
+# (fetch_llm_model.sh, fetch_decide_model.sh, fetch_stt_model.sh): refuse anything that is not the published
 # byte size and SHA-256 of one upstream commit, loudly, leaving no partial file in place.
 # Sourced, never executed, so it is installed without an executable bit.
 #
