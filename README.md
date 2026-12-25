@@ -41,9 +41,13 @@ plan, the bundled llama.cpp server, or Ollama. Keeping the data local does not k
 cloud model offline: a cloud provider receives the context Aura sends it. With a local
 model, nothing leaves the machine to produce an answer.
 
-> **Hardware:** a mini PC with 16 GB of RAM is enough. The default stack measured
-> 7 GB with speech-to-text and text-to-speech running on a 16 GB mini PC
-> (2026-09-02), before Gofer and the CRM joined it. No local LLM runs by default: inference goes to the provider you choose.
+> **Hardware:** a mini PC with 16 GB of RAM is enough. On a 4-core, 16 GB host the
+> default stack, Gofer and the CRM included, used 4.4 GiB idle and at most 5.4 GiB while
+> it chatted, transcribed, spoke and indexed a document; the host's own use peaked at
+> 6.0 GB. Speech-to-text and text-to-speech are about 3 to 4 GiB of that. A person's
+> agent browser adds about 0.45 GiB (2026-12-25,
+> [measurement](docs/superpowers/verification/2026-12-25-default-stack-ram.md)). No local
+> LLM runs by default: inference goes to the provider you choose.
 
 <div align="center">
 
@@ -64,7 +68,7 @@ What the people using it see:
 - **A morning summary.** Mail to read, deadlines and the day's tasks, at the hour you choose. Reminders and recurring jobs run on their own through one `task` tool (`at | every | cron`), and each result goes back to the conversation that asked for it.
 - **Documents with their source.** Uploaded contracts, price lists and quotes are indexed; answers cite the file and the passage. The library suggests type, counterparty and labels, finds duplicates, and has a trash you can empty. `document_open` hands the whole file to the agent for sums and conversions.
 - **Memory.** Facts about customers, contacts and agreements, each with its source and the time it holds from, in a graph you can browse. A wrong fact is corrected by saying so.
-- **CRM and board.** Companies, people, deals and tasks in a CRM (Relaticle), and a column board for the team's work. Aura updates both while you talk.
+- **CRM and board.** Companies, people, deals and tasks in a CRM (Relaticle), and a column board for each person's work. Aura updates both while you talk.
 - **Office files, photos and video.** The agent creates and edits spreadsheets, Word documents, decks, PDFs, photos and video through the Craft apps, inside the person's sandbox. Pages and files it makes open beside the chat; point at a part to ask for a change, or share a page by link.
 - **The web.** Search through a bundled 4get, page reading, and a browser you can watch live (preview).
 - **Studio.** Image and video generation over OpenRouter, paid per use with your own key ([docs/STUDIO.md](docs/STUDIO.md)).

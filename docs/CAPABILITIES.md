@@ -1,7 +1,7 @@
 # Aura — Capabilities
 
 Reviewed against the current source on 2026-09-07; rows for capabilities added since were
-checked against the source on 2026-10-03. **Implemented** means a production
+checked against the source on 2026-10-03, and the office-work rows below on 2026-12-25. **Implemented** means a production
 path exists, not that every configuration has been independently accepted for launch.
 Release evidence is governed by [Release readiness](release-readiness.md).
 
@@ -16,10 +16,23 @@ Release evidence is governed by [Release readiness](release-readiness.md).
 | Deferred discovery | Load large tool schemas through `tool_search` | A deferred tool remains discoverable; it is not a hidden/removed operation |
 | Delegation | Bounded foreground/background workers, status and durable outcomes | Results belong to their originating conversation; external delivery is explicit |
 | Scheduler | Reminders, agent jobs and maintenance; operator inspection and control | Job approval and notification behavior depend on the job and owning route |
-| Voice | Spoken input and spoken replies in the web cockpit; Telegram voice notes | Local faster-whisper STT and Kokoro TTS sidecars by default; a configured OpenRouter speech model replaces either |
+| Voice | Spoken input and spoken replies in the web cockpit, and a voice mode with the 3D Aura; Telegram voice notes | Local faster-whisper STT and Kokoro TTS sidecars by default; a configured OpenRouter speech model replaces either |
 | Studio | Image and video generation over OpenRouter media models, saving to the per-identity library | Generation is billed by the provider |
 | Documents, photos and video | Spreadsheets, Word documents, decks, PDFs, photos and video sequences edited by the agent through the GridCraft, WordCraft, DeckCraft, PdfCraft, PhotoCraft and FilmCraft MCP servers, and by hand in the cockpit through the same apps' web builds | The servers run in the identity's box, write only in its workspace (landrun), and the result reaches the library through `send_file`. In the cockpit, a spreadsheet or deck opens in its app and a PDF, document, photo or clip has Edit; a save lands in the library only from the file manager and the Documenti detail |
-| Cockpit | Chat, Studio, documents, memory graph, scheduler, settings, approvals, integrations and skills | Administrative actions require the corresponding capabilities |
+| Cockpit | Chat, mail, Studio, documents, CRM, board, memory graph, scheduler, settings, approvals, integrations and skills; installable on a phone, with Web Push notifications | Administrative actions require the corresponding capabilities; a notification needs the person to turn it on in that browser |
+
+## Office work
+
+| Capability | Current behavior | Boundary |
+|---|---|---|
+| Mail, calendar and contacts | Gofer's mail client in the cockpit, and the agent's tools on the `mail` mount; important-mail alerts judged from the last two days of the inbox (`internal/mailalert`) | Sends, invitations and RSVPs wait for a card; one Gofer per install, accounts per identity |
+| Daily briefing | The built-in `briefing-aura` skill, run as a scheduled agent job: today's calendar, the board's overdue and due cards, the CRM tasks due, and the unread mail that asks for something | Every line comes from a tool result of the run, and a failing source is named; its baseline is `scripts/briefing_baseline.py` |
+| Board | One board per identity with columns, cards and saved views, kept by the operator and the deferred `board` tool | Per identity: there is no shared team board |
+| CRM | Relaticle, the team CRM, with Aura's identities signed in through Aura's MCP token; the agent's tools on the `crm` mount | A PHP app until the planned Go rewrite; Dependabot ignores its image and Trivy still scans it |
+| Document library | Labels, custom fields, suggested type and counterparty, duplicates and similar files, and a trash with multi-select and empty (`internal/docfields`) | Emptying the trash is a permanent delete |
+| Live browser | The agent drives a browser in the identity's box through the `browser` mount; the operator watches it live and can take it over (`internal/browsercontrol`) | Preview; the browser runs inside the box's egress floor |
+| Generated pages | Pages and files the agent makes open beside the chat; pointing at a part sends a change request; a page can be shared by link | A shared page is served whole from its own sealed route |
+| Confirmation before acting | Sends, permanent deletions and unsubscribes pause on a card that shows every argument's value; a `writeOnly` value shows as `••••`. Stop halts a run and says what became of a message it held | Reads, edits of the identity's own data, moves to the trash and memory changes run without asking |
 
 ## Knowledge and memory
 
@@ -47,7 +60,7 @@ Release evidence is governed by [Release readiness](release-readiness.md).
 | Skills | Owned/shared skills, grants, install, use, archive and restore; builtins have a protected lifecycle |
 | MCP | Managed registry in Postgres, HTTP and stdio connections, preparation and per-identity authorization |
 | MCP views | Mounted servers can expose UI resources rendered through the cockpit |
-| Integrations | Per-identity mail/calendar/contacts (Google, Microsoft 365, Outlook.com, IMAP, ICS) and WhatsApp through MCP sidecars; private 4get web search |
+| Integrations | Per-identity mail, calendar and contacts through Gofer (Gmail, Microsoft 365/Outlook, iCloud, IMAP/SMTP, JMAP, CalDAV/CardDAV), WhatsApp sends through an unofficial client, the Relaticle CRM, and private 4get web search |
 | Share links | Conversation snapshot links with expiry, revocation and audit; the public tier is off by default |
 | Recovery access | Audited operator recovery paths and controlled deprovisioning |
 | Sandbox | Per-identity execution boxes and deployment-dependent egress/isolation controls |
@@ -57,7 +70,7 @@ Release evidence is governed by [Release readiness](release-readiness.md).
 | Capability | Current behavior | Limit |
 |---|---|---|
 | Model configuration | Primary route on OpenRouter, a local llama.cpp server, Ollama, or a ChatGPT plan through per-identity OAuth; settings apply through the runtime/settings path | A model's advertised capabilities determine usable features |
-| Local services | Embeddings, ingestion and optional local model/media services | Hardware and Compose profiles matter; cloud routes remain external |
+| Local services | Embeddings, ingestion, speech and optional local model/media services | The default stack peaked at 5.4 GiB of container memory on a 16 GB host, speech about 4.2 GiB of it ([measurement](superpowers/verification/2026-12-25-default-stack-ram.md)); cloud routes remain external |
 | Observability | Structured logs, metrics, traces, health/readiness and operator boards | A healthy process alone does not prove every dependency or exporter works |
 | Postgres backup | Nightly dump, atomic completed-file promotion, 14-day retention | Include the resulting files in an off-host policy |
 | ArcadeDB backup | Native per-database automatic ZIP backups every 60 minutes | A separate volume is still on the same host by default |
