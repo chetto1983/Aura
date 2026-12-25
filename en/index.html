@@ -142,10 +142,11 @@ button{font:inherit;cursor:pointer;min-height:44px}
 .hero{position:relative;overflow:clip;border-bottom:1px solid var(--color-border)}
 .hero .wrap{padding:56px 20px 40px}
 .hero-grid{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:40px;align-items:center}
-.band{position:absolute;z-index:0;top:-30%;right:-18%;width:68%;height:150%;transform:skewX(-14deg);
+.band{position:absolute;z-index:0;top:-30%;right:-18%;width:68%;height:150%;transform:skewX(-14deg)}
+.band,.stage::before{
   background:linear-gradient(120deg,var(--band-1) 0%,var(--band-2) 28%,var(--band-3) 52%,var(--band-4) 70%,var(--band-2) 100%);
   background-size:260% 260%;animation:band-drift 22s ease-in-out infinite alternate}
-.motion-off .band{animation-play-state:paused}
+.motion-off .band,.motion-off .stage::before{animation-play-state:paused}
 @keyframes band-drift{from{background-position:0% 40%}to{background-position:100% 60%}}
 .hero-copy,.hero-tail{position:relative;z-index:1}
 html[lang="en"] .hero h1{font-size:clamp(2.4rem,4.7vw,3.8rem)}
@@ -195,7 +196,11 @@ html[lang="en"] .hero h1{font-size:clamp(2.4rem,4.7vw,3.8rem)}
 @media(max-width:1239px){
   .hero .wrap{padding-top:34px}
   .hero-grid{grid-template-columns:minmax(0,1fr);gap:28px}
-  .band{top:auto;bottom:-6%;right:-30%;width:130%;height:62%;transform:skewY(-9deg)}
+  /* Una colonna: la fascia sta dietro le card, non dietro il testo. Misurata
+     sull'altezza dell'apertura finiva sotto le righe finali del testo, che su
+     blu non si leggevano (telefono, 2026-12-25). */
+  .band{display:none}
+  .stage::before{content:"";position:absolute;z-index:-1;inset:6px -60% -40px;transform:skewY(-9deg)}
   .stage-set{height:380px}
   .card-digest{left:0;top:8px}
   .card-approval{left:40px;top:150px}
