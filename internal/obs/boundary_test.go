@@ -10,7 +10,6 @@ import (
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
-	"go.opentelemetry.io/otel/trace"
 )
 
 func TestBoundaryRecordsSuccessErrorCancelAndPanicExactlyOnce(t *testing.T) {
@@ -192,14 +191,17 @@ func TestAChildOnlyBoundaryTracesOnlyInsideATrace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBoundary: %v", err)
 	}
-	ctx, end := boundary.Start(context.Background())
-	if trace.SpanContextFromContext(ctx).IsValid() {
-		t.Fatal("a boundary outside a trace started one")
+	type callerKey struct{}
+	caller := context.WithValue(context.Background(), callerKey{}, "caller")
+	ctx, end := boundary.Start(caller)
+	if ctx != caller {
+		t.Fatal("a boundary outside a trace replaced its caller's context")
 	}
 	end.End(nil)
 	if spans := recorder.Ended(); len(spans) != 0 {
 		t.Fatalf("ended spans outside a trace = %d, want 0", len(spans))
 	}
+	assertMetricPoint(t, collectBoundaryMetrics(t, reader), "aura.boundary.in_flight", 0, "", "")
 	parentCtx, parent := tracerProvider.Tracer("aura.test").Start(context.Background(), "scheduler_job")
 	_, end = boundary.Start(parentCtx)
 	end.End(nil)

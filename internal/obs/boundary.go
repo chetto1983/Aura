@@ -23,8 +23,8 @@ type BoundaryConfig struct {
 	State     string
 	Count     InstrumentID
 	Duration  InstrumentID
-	// ChildOnly records a span only inside a trace another boundary started. A poll that
-	// finds nothing still counts in the metrics, but sends no trace of its own.
+	// ChildOnly records a span only under a valid parent span. A poll that finds nothing still
+	// counts in the metrics, but sends no trace of its own.
 	ChildOnly bool
 }
 
