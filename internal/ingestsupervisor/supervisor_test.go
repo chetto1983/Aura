@@ -202,9 +202,6 @@ func TestProcessSpecEnvironmentContainsOnlyItsIdentityBinding(t *testing.T) {
 			t.Errorf("%s = %q, want %q", key, got, want)
 		}
 	}
-	if got := environmentValue(env, "AURA_INGEST_LIVE"); got != "false" {
-		t.Errorf("AURA_INGEST_LIVE = %q, want a one-shot run", got)
-	}
 	if got := environmentCount(env, "AURA_INGEST_IDENTITY_ID"); got != 1 {
 		t.Errorf("identity env count = %d, want one override", got)
 	}

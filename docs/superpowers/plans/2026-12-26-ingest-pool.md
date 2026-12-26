@@ -172,11 +172,13 @@
 
 ### Task 3: K from the host, and the live mode deleted
 
-- [ ] The default K is `min(cores, available memory / 512 MiB, 8)`, at least 1, logged at start.
-- [ ] Delete the live mode and all its readers (decision above). Add a PRD amendment in the
-      ingestion section, dated and citing both verification files.
-- [ ] E2E: a supervisor restart with 17 identities, and the time until every identity is
-      covered.
+- [x] The default K is `min(cores, available memory / 512 MiB, 8)`, at least 1, logged at start.
+- [x] Delete the live mode and all its readers (decision above). Add a PRD amendment in the
+      ingestion section, dated and citing both verification files. The live-only orphan removal
+      moved into the full pass instead of going with it.
+- [x] E2E: a supervisor restart with 17 identities, and the time until every identity is
+      covered. Run with 41: 0 runs with positions saved, 18.5 s cold.
+      `docs/superpowers/verification/2026-12-26-ingest-pool-host-sized.md`.
 
 ### Task 4: acceptance
 

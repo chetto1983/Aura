@@ -267,8 +267,8 @@ def expected_keys(config: S3Config) -> set[str]:
             # empty prefix shows up in a listing. The walker never offers one to the
             # pipeline, so expecting a row for it manufactures precisely the discrepancy
             # this function exists to avoid. MEASURED 2026-08-16: a single "test/" marker
-            # made every catch-up run exit 1 and, once the audit also ran per live cycle,
-            # printed a MISSING line that could never clear -- teaching a reader to skip
+            # made every catch-up run exit 1, with a
+            # MISSING line that could never clear -- teaching a reader to skip
             # the one line that would have named a real loss.
             #
             # The test is the trailing slash, NOT the zero size: an empty file a person

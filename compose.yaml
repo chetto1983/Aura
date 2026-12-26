@@ -1169,20 +1169,17 @@ services:
       # (internal/ingestsupervisor/route.go).
       AURA_EMBED_BASE_URL: http://aura-llama-embed:8081
       AURA_EMBED_DIMENSIONS: "768"
-      # Catch-up mode does NOT fail closed, whatever this comment used to
-      # claim: measured 2026-08-09, a per-file failure is caught by CocoIndex, printed as
-      # "component build failed", and the pass carries on to exit 0 — in catch-up mode
-      # exactly as in live. Two documents were lost that way on a 130-file corpus with a
-      # clean-looking log. app.py compares the bucket against IndexedDocument after a
-      # catch-up pass and across consecutive live cycles, naming every persistent loss.
-      AURA_INGEST_LIVE: ${AURA_INGEST_LIVE:-true}
-      # Between full passes the ingest applies the changes Aura records in aura.object_changes,
-      # within seconds; the pass finds what was written to the bucket from outside Aura.
+      # A per-file failure is caught by CocoIndex and the pass carries on (measured 2026-08-09:
+      # two documents lost on a 130-file corpus under a clean-looking log), so every full pass
+      # ends with app.py's audit of the bucket against IndexedDocument, naming every loss.
+      # Between full passes an identity's run applies only the changes Aura records in
+      # aura.object_changes, within seconds; the pass finds what was written to the bucket from
+      # outside Aura.
       AURA_INGEST_FULL_PASS_SEC: ${AURA_INGEST_FULL_PASS_SEC:-1800}
       AURA_INGEST_S3_PREFIX: ${AURA_INGEST_S3_PREFIX:-}
       AURA_INGEST_SUPERVISOR_INTERVAL: ${AURA_INGEST_SUPERVISOR_INTERVAL:-15s}
-      # How many identities ingest at once. Each run is one catch-up pass that exits, so the
-      # memory follows this number, not the number of people (4 when empty).
+      # How many identities ingest at once. Each run exits, so the memory follows this number,
+      # not the number of people. Empty: min(cores, available memory / 512 MiB, 8).
       AURA_INGEST_WORKERS: ${AURA_INGEST_WORKERS:-}
       AURA_INGEST_STATE_ROOT: /state
       # On a ChatGPT route the media indexer reads images with the document owner's account,

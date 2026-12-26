@@ -32,8 +32,8 @@ def test_the_embedded_payload_fits_the_ceiling_including_the_task_prefix():
     # theoretical. Measured live 2026-08-08 against 25 legal PDFs: the prefix tokenizes
     # to 7 tokens (the server's own /tokenize), and six chunks reached it at 2050-2056
     # tokens against a 2048 ceiling, each answered HTTP 500 and each passage therefore
-    # never indexed. Production runs AURA_INGEST_LIVE=true, where that exception is
-    # swallowed into the next cycle -- so the loss is silent, which is why the invariant
+    # never indexed. Production runs one-shot runs from
+    # aura-ingest-supervisor, where CocoIndex swallows that exception -- so the loss is silent, which is why the invariant
     # has to be asserted here rather than trusted to surface.
     #
     # add_special=True is not decoration and this assertion was WRONG without it. It

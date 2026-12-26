@@ -403,62 +403,6 @@ assert n == 0, f"beta.txt's passages survived deletion ({n} rows) -- no delete w
 print("ok: deleted object's passages are gone, no delete worker of ours")
 PY
 
-echo "== Assertion (d): live mode really performs a second cycle =="
-container_id="$(docker run -d --network "$net" \
-  -e ARCADEDB_PASSWORD="$arcade_pw" -e ARCADE_HTTP="http://aura-arcadedb:2480" \
-  -e ARCADE_BOLT="bolt://aura-arcadedb:7687" \
-  -e AURA_DB_URL="$settings_db_url" \
-  -e AURA_LLM_PROVIDER -e AURA_LLM_MODEL \
-  -e AURA_LLM_BASE_URL -e OPENROUTER_API_KEY \
-  -e MULTIMODAL_BASE_URL="http://aura-ocr-vl:8082/v1" \
-  -e MULTIMODAL_MODEL="${MULTIMODAL_MODEL:-glm-ocr}" \
-  -e MULTIMODAL_TIMEOUT_SEC="${MULTIMODAL_TIMEOUT_SEC:-120}" \
-  -e AURA_INGEST_IDENTITY_ID="$identity_id" \
-  -e AURA_INGEST_S3_ENDPOINT="http://aura-garage:3900" -e AURA_INGEST_S3_BUCKET="$bucket" \
-  -e AURA_INGEST_S3_ACCESS_KEY_ID="$access_key" -e AURA_INGEST_S3_SECRET_ACCESS_KEY="$secret_key" \
-  -e AURA_INGEST_LIVE=1 -e AURA_INGEST_FULL_PASS_SEC=60 \
-  --env-file "$embed_env" \
-  -v "$volume:/state" --entrypoint python "$img" -m ingest.app)"
-sleep 3
-run_py <<'PY'
-import asyncio, os
-from aiobotocore.session import get_session
-
-async def main():
-    session = get_session()
-    async with session.create_client(
-        "s3", endpoint_url=os.environ["S3_ENDPOINT"], aws_access_key_id=os.environ["S3_ACCESS_KEY"],
-        aws_secret_access_key=os.environ["S3_SECRET_KEY"], region_name="garage") as c:
-        await c.put_object(Bucket=os.environ["S3_BUCKET"], Key="delta.txt",
-                            Body=b"Delta document added while the app was already running, "
-                                 b"filler filler filler filler.")
-
-asyncio.run(main())
-PY
-# delta.txt goes straight into the bucket, past the change rows Aura records, so only the next
-# full pass finds it: one AURA_INGEST_FULL_PASS_SEC, whose floor is 60 s, then the extraction.
-run_py <<'PY'
-import os, time
-from ingest.arcade import _post
-from ingest.identity import search_document_id
-
-delta_id = search_document_id(os.environ["IDENTITY_ID"], "s3", "delta.txt")
-deadline = time.monotonic() + 120
-while True:
-    rows = _post("http://aura-arcadedb:2480", f"/api/v1/query/{os.environ['ARCADE_DB']}",
-                 {"language": "sql", "command": f"SELECT count(*) as n FROM Passage WHERE search_document_id = '{delta_id}'"},
-                 ("root", os.environ["ARCADEDB_PASSWORD"]), 30.0)["result"]
-    n = rows[0]["n"]
-    if n or time.monotonic() > deadline:
-        break
-    time.sleep(3)
-assert n == 1, f"delta.txt has {n} Passage rows 120 s after it was added: the live full pass is not re-scanning"
-print("ok: object added after the live process started was reconciled by the next full pass, no restart")
-PY
-delta_lines="$(docker logs "$container_id" 2>&1 | grep -c '^\[extract\] delta.txt' || true)"
-docker stop "$container_id" >/dev/null; docker rm "$container_id" >/dev/null; container_id=""
-[ "$delta_lines" -ge 1 ] || { echo "FAIL: delta.txt was indexed but the live process never logged its extraction" >&2; exit 1; }
-
 echo "== Identity B: separate bucket, state and ArcadeDB database =="
 key_output_b="$(docker exec aura-garage /garage key create "$key_name_b" 2>&1)"
 access_key_b="$(printf '%s\n' "$key_output_b" | grep -oP '(?<=Key ID:)\s*\K\S+')"
@@ -514,7 +458,7 @@ PY
 
 if [ "$scope" = reconcile ]; then
   echo
-  echo "ok: reconciliation only -- add, rerun-unchanged, modify, delete, live second cycle"
+  echo "ok: reconciliation only -- add, rerun-unchanged, modify, delete"
   echo "    and two-identity isolation all passed."
   echo "NOT RUN in this scope: the migration round-trip, the real-agent document E2E and"
   echo "    the scored 23-file retrieval eval. They need a real LLM key; run the script"

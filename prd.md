@@ -2307,9 +2307,9 @@ acceptance. Extraction is unchanged. Evidence:
 `docs/superpowers/verification/2026-10-21-paperless-document-file-types.md`.
 
 Identity-bound originals live in Garage. The ingestion supervisor resolves existing
-provisioning bindings and manages CocoIndex workers. Live refresh follows the changes Aura
-records for each write (`aura.object_changes`) and rescans the whole bucket only on the full
-pass, every 30 minutes (2026-12-17 below). Add/modify/delete reconciles cards and passages; source identity and scope
+provisioning bindings and runs one-shot CocoIndex runs, a few at a time. Between full passes a
+run applies only the changes Aura records for each write (`aura.object_changes`); the whole
+bucket is listed only on the full pass, every 30 minutes (2026-12-26 below). Add/modify/delete reconciles cards and passages; source identity and scope
 agree between Python writers and Go readers.
 
 Measured 2026-10-21 with the deployed Craft CLIs: isolated native processes rendered
@@ -3503,6 +3503,48 @@ What this does not establish: the behaviour at 160,000 objects; concurrent uploa
 pass's cost under load (about two minutes near 100 % for the ingest and ArcadeDB, unchanged, now
 every 30 minutes instead of every minute); ArcadeDB's idle CPU under 5 %, which the run measured
 above it and did not trace to its cause.
+
+**Ingestion as a pool of one-shot runs, 2026-12-26.** The resident process per identity is gone
+(plan `docs/superpowers/plans/2026-12-26-ingest-pool.md`). `aura-ingest-supervisor` starts a run
+for an identity whose change rows moved past the position its last good run covered, whose full
+pass is due or whose spec changed, at most K at a time:
+- **K.** `AURA_INGEST_WORKERS`, or by default `min(cores, available memory / 512 MiB, 8)`, at
+  least 1.
+- **Run kinds.**
+  - Between full passes a run applies only the rows in `(covered, latest]`
+    (`AURA_INGEST_RUN=changes`), with no listing and no audit.
+  - A full pass also runs first, after a failed changes run, and every
+    `AURA_INGEST_FULL_PASS_SEC`. Each full pass ends with the audit and the orphan removal.
+- **The position.** It is saved in `<state>/<identity>/position.json` after every run that
+  completes. A run that completes with objects that failed to index exits 3: its position is
+  covered and the next full pass retries them.
+- **The live mode is deleted**, with `AURA_INGEST_LIVE`.
+
+Measured on 2026-12-26 on a single-host stack in a cloud container with 4 cores and 16 GB, with
+EmbeddingGemma on CPU:
+- **Ingestion memory.** 520 MiB at peak with 16 people writing at once, and 21 MiB idle, against
+  2.0 GiB for 17 resident processes. Four runs at once peaked at 778–786 MiB.
+- **A note written by the agent** is listed 1.1–1.4 s after its change row, and the agent finds
+  it. With 16 people writing at the same moment the p95 is 23 s.
+- **Where the 23 s go.** About 3.7 CPU-s a note: 1.26 for the ingest run, 1.97 for the embedder,
+  0.45 for ArcadeDB. That is a hardware cost on these 4 cores, not the listing, which the changes
+  run removes.
+- **A restart with every position saved** runs nothing. A cold restart of 41 identities covered
+  all of them in 18.5 s with K=4 from the host.
+- **A broken PDF** no longer turns every later run into a failing full pass.
+- **An orphan left by a lost CocoIndex state** is removed at the second full pass.
+
+Evidence:
+- `docs/superpowers/verification/2026-12-26-ingest-pool.md`;
+- `2026-12-26-ingest-pool-changes-runs.md`;
+- `2026-12-26-ingest-pool-host-sized.md`.
+
+What this does not establish:
+- the lab VM, which this session cannot reach;
+- buckets of 10,000 objects or more;
+- embeddings on a GPU or a cloud route;
+- a host with a memory cgroup, where the pool size comes from the cgroup branch, covered by unit
+  tests only.
 
 ## 12. Workspace, shell and web
 

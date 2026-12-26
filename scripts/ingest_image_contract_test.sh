@@ -5,10 +5,9 @@
 # of them fails QUIETLY rather than loudly when absent:
 #
 #   - the change feed's three imports: cocoindex's LiveMapView and connectorkits
-#     (the feed is a LiveMapView; amazon_s3 has no live mode, so `cocoindex update -L`
-#     on the bare connector prints "Watching for changes" and exits 0 while watching
-#     nothing) and asyncpg (the feed reads aura.object_changes with it; without it
-#     ingest.changes fails to import only when a live ingest starts).
+#     (the feed is a LiveMapView, the only way a run applies recorded changes without
+#     listing the bucket) and asyncpg (a changes run reads aura.object_changes with it;
+#     without it ingest.changes fails to import only when the first changes run starts).
 #   - cocoindex.connectors.amazon_s3 actually importable. A bare `cocoindex==1.0.19`
 #     pin raises ImportError ("aiobotocore is required ... install cocoindex[amazon_s3]")
 #     with no earlier symptom -- the image builds clean, and the failure only

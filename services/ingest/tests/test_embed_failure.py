@@ -97,8 +97,8 @@ def test_an_overflow_is_cut_BEFORE_the_request_not_after_it_fails(monkeypatch):
     """The failure that loses a document is the one worth recovering from.
 
     CocoIndex catches a component failure, prints "component build failed" and carries on,
-    so a chunk that cannot embed takes the WHOLE FILE out of the index -- and live mode
-    never runs audit_pass() to notice. Embedding the head is the small loss; losing the
+    so a chunk that cannot embed takes the WHOLE FILE out of the index -- and a changes
+    run has no audit_pass() to notice. Embedding the head is the small loss; losing the
     document is the large one.
 
     The mechanism changed on 2026-09-21 and the guarantee did not. It used to send the chunk,

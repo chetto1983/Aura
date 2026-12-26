@@ -447,7 +447,6 @@ func TestIngestSupervisorUsesExistingIdentityGarageBindings(t *testing.T) {
 		"AURA_AUTHULA_SECRET:",
 		"AURA_OBJECTSTORE_ENDPOINT:",
 		"AURA_OBJECTSTORE_BUCKET:",
-		"AURA_INGEST_LIVE: ${AURA_INGEST_LIVE:-true}",
 		"AURA_INGEST_STATE_ROOT: /state",
 		"healthcheck:",
 	} {

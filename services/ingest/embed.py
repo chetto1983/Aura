@@ -106,7 +106,7 @@ def _fit_for_embedding(text: str) -> tuple[str, int]:
         return text, cost
     # Losing the vector loses the WHOLE FILE: CocoIndex catches the component failure,
     # prints "component build failed" and carries on, so the document simply never reaches
-    # the index -- and in live mode audit_pass() never runs to notice. Against that,
+    # the index -- and a changes run has no audit_pass() to notice. Against that,
     # embedding the head of an over-long chunk is a small, honest degradation: the Passage
     # keeps its full text, so document_open and the card are unaffected, and only the vector
     # is computed from less than the whole.

@@ -22,10 +22,7 @@ import (
 const (
 	defaultPollInterval = 15 * time.Second
 	defaultStateRoot    = "/state"
-	// 4 runs at a time ingested 17 identities in 6.0 s and 567 MiB on a 4-core host
-	// (docs/superpowers/verification/2026-12-26-ingestion-pool-and-queues.md).
-	defaultWorkers  = 4
-	defaultFullPass = 30 * time.Minute
+	defaultFullPass     = 30 * time.Minute
 	// wakeBuffer holds notifications between two turns of Run's loop; one past it is dropped.
 	wakeBuffer = 1024
 )
@@ -69,7 +66,7 @@ type Options struct {
 	StateRoot    string
 	S3Endpoint   string
 	S3Region     string
-	// Workers is how many runs go at once (AURA_INGEST_WORKERS), 4 when unset.
+	// Workers is how many runs go at once (AURA_INGEST_WORKERS); SizeHost's when unset.
 	Workers int
 	// FullPass is how long after its last good full pass an identity gets another, so what
 	// was written from outside Aura is found (AURA_INGEST_FULL_PASS_SEC). Between full
@@ -104,8 +101,6 @@ type ChangeRange struct {
 // Existing values for the owned keys are replaced rather than duplicated.
 func (s ProcessSpec) Environment(base []string) []string {
 	overrides := append([]string{
-		// One pass, then exit: the supervisor decides when an identity runs again.
-		"AURA_INGEST_LIVE=false",
 		"AURA_INGEST_IDENTITY_ID=" + s.IdentityID,
 		"AURA_INGEST_S3_ENDPOINT=" + s.S3Endpoint,
 		"AURA_INGEST_S3_BUCKET=" + s.Bucket,
@@ -177,14 +172,19 @@ func New(
 	if strings.TrimSpace(options.S3Region) == "" {
 		options.S3Region = "garage"
 	}
-	if options.Workers <= 0 {
-		options.Workers = defaultWorkers
-	}
 	if options.FullPass <= 0 {
 		options.FullPass = defaultFullPass
 	}
 	if options.Logger == nil {
 		options.Logger = slog.Default()
+	}
+	if options.Workers <= 0 {
+		size := SizeHost("/")
+		options.Workers = size.Workers
+		options.Logger.Info("ingest pool sized from the host", "workers", size.Workers, "cores", size.Cores,
+			"available_mib", size.Available>>20, "memory_measured", size.Measured)
+	} else {
+		options.Logger.Info("ingest pool sized by AURA_INGEST_WORKERS", "workers", options.Workers)
 	}
 	return &Supervisor{
 		lister: lister, resolver: resolver, routes: routes, changes: changes, launcher: launcher,

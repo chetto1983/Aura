@@ -9,6 +9,7 @@ answer is parsed.
 """
 
 import asyncio
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -78,6 +79,16 @@ def test_indexed_source_keys_reads_the_rows(monkeypatch):
     assert arcade.DOCUMENT_TYPE in captured["payload"]["command"]
 
 
+@pytest.mark.parametrize("body", [{}, {"result": []}, {"result": [{"source_key": None}]}])
+def test_indexed_source_keys_treats_an_empty_index_as_empty_not_as_success(monkeypatch, body):
+    # An empty answer must read as "nothing is indexed", never as "nothing is missing".
+    # Returning a full set here would make the audit pass loudest exactly when the whole
+    # pass has failed.
+    monkeypatch.setattr("ingest.arcade._post", lambda *a, **k: body)
+
+    assert arcade.indexed_source_keys("http://x", "mem_x", ("root", "pw"), 1.0) == set()
+
+
 def test_remove_document_deletes_the_passages_before_the_document_row(monkeypatch):
     # The document row is what the audit reads: removed first, a failure before the
     # passages would leave passages no audit can find.
@@ -95,16 +106,6 @@ def test_remove_document_deletes_the_passages_before_the_document_row(monkeypatc
     assert all(payload["params"] == {"key": "chat/gone.md"} for _, payload in calls), (
         "the key is bound, never spliced into the statement"
     )
-
-
-@pytest.mark.parametrize("body", [{}, {"result": []}, {"result": [{"source_key": None}]}])
-def test_indexed_source_keys_treats_an_empty_index_as_empty_not_as_success(monkeypatch, body):
-    # An empty answer must read as "nothing is indexed", never as "nothing is missing".
-    # Returning a full set here would make the audit pass loudest exactly when the whole
-    # pass has failed.
-    monkeypatch.setattr("ingest.arcade._post", lambda *a, **k: body)
-
-    assert arcade.indexed_source_keys("http://x", "mem_x", ("root", "pw"), 1.0) == set()
 
 
 def snapshot(num_errors: int | None):
@@ -135,8 +136,7 @@ def catch_up(monkeypatch, last_snapshot, expected: set[str], indexed: set[str],
     (0, {"a.pdf"}, "", []),
 ])
 def test_only_a_clean_catch_up_with_a_database_prunes_the_change_rows(monkeypatch, errors, indexed, db_url, want):
-    # The supervisor runs catch-ups now (2026-12-26), and only the live mode pruned: the rows
-    # of every identity would grow by one per write for ever.
+    # Nothing else prunes: without this the rows of every identity grow by one per write for ever.
     pruned: list[str] = []
     catch_up(monkeypatch, snapshot(errors), {"a.pdf"}, indexed, pruned, db_url)
     assert pruned == want
@@ -211,3 +211,54 @@ def test_the_audit_line_prints_the_error_count(monkeypatch, capsys):
         f"[audit] 2 objects in {app._S3_CONFIG.bucket}, 1 indexed, 1 missing, 19 errors"
         in capsys.readouterr().out
     )
+
+
+def removing(monkeypatch, fails=()):
+    removed = []
+
+    def remove(base_url, database, auth, key, timeout_s):
+        if key in fails:
+            raise OSError("arcadedb down")
+        removed.append(key)
+
+    monkeypatch.setattr(app.arcade, "remove_document", remove)
+    return removed
+
+
+def test_an_orphan_is_removed_only_when_two_full_passes_found_it(monkeypatch, tmp_path):
+    removed, path = removing(monkeypatch), tmp_path / "orphans.json"
+
+    app._remove_orphans({"gone.md", "late.md"}, path)
+    assert removed == [] and sorted(json.loads(path.read_text())) == ["gone.md", "late.md"]
+
+    # late.md's delete row was applied by a changes run in between: CocoIndex owned it.
+    app._remove_orphans({"gone.md", "new.md"}, path)
+    assert removed == ["gone.md"] and json.loads(path.read_text()) == ["new.md"]
+
+
+def test_an_orphan_that_could_not_be_removed_is_tried_at_the_next_pass(monkeypatch, tmp_path, capsys):
+    path = tmp_path / "orphans.json"
+    path.write_text('["gone.md"]')
+    removed = removing(monkeypatch, fails={"gone.md"})
+
+    app._remove_orphans({"gone.md"}, path)
+
+    assert removed == [] and json.loads(path.read_text()) == ["gone.md"]
+    assert "ORPHAN gone.md not removed" in capsys.readouterr().err
+
+
+def test_no_orphan_is_removed_without_a_state_or_a_readable_last_pass(monkeypatch, tmp_path, capsys):
+    removed, path = removing(monkeypatch), tmp_path / "orphans.json"
+    app._remove_orphans({"gone.md"}, None)
+    path.write_text("{not json")
+    app._remove_orphans({"gone.md"}, path)
+
+    assert removed == [] and json.loads(path.read_text()) == ["gone.md"]
+    assert "orphans of the last pass unreadable: JSONDecodeError" in capsys.readouterr().err
+
+
+def test_the_orphans_file_sits_beside_cocoindex_state(monkeypatch, tmp_path):
+    monkeypatch.setenv("COCOINDEX_DB", str(tmp_path / "coco.db"))
+    assert app._orphans_file() == tmp_path / "orphans.json"
+    monkeypatch.delenv("COCOINDEX_DB")
+    assert app._orphans_file() is None

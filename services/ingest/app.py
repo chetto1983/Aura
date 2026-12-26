@@ -4,10 +4,9 @@ CocoIndex reconciles one identity's Garage bucket into ArcadeDB (FINDINGS.md's "
 incrementale" already proved add/modify/delete with zero code of ours). This file wires
 that proven behaviour to OUR extractor, chunker and passage identity.
 
-amazon_s3 has no live mode, so the bucket is mounted through live_source.ChangeFeed: a full
-pass at start and every AURA_INGEST_FULL_PASS_SEC, and between passes the changes Aura
-recorded in aura.object_changes (changes.py). In catch-up mode the feed makes that first pass
-and nothing else, and its mark_ready ends the run; a changes run applies its rows instead.
+The bucket is mounted through live_source.ChangeFeed, and one process makes one run: a full
+pass over the listing, or (AURA_INGEST_RUN=changes) only the changes Aura recorded in
+aura.object_changes (changes.py). The feed's mark_ready ends the run.
 """
 
 import asyncio
@@ -50,11 +49,9 @@ _S3_CONFIG = source.config_from_env()
 # Derived contracts shared with Aura's Go retriever; neither accepts an environment override.
 ARCADE_DB = identity.database_for(_S3_CONFIG.identity_id)
 SCHEMA_VERSION = arcade.schema_version(embed.DIMENSIONS)
-_LIVE = os.environ.get("AURA_INGEST_LIVE", "").strip().lower() in {"1", "true", "yes", "on"}
-_FULL_PASS_S = live_source.full_pass_seconds(os.environ.get("AURA_INGEST_FULL_PASS_SEC"))
-_CHANGES = live_source.changes_run(os.environ, _LIVE)
+_CHANGES = live_source.changes_run(os.environ)
 # The daemon's aura_app DSN, inherited from the supervisor's environment. Read with .get: a
-# catch-up run reads no change rows and needs none; __main__ refuses live mode without it.
+# catch-up run reads no change rows and needs none; __main__ refuses a changes run without it.
 _DB_URL = os.environ.get("AURA_DB_URL", "")
 
 KG_DB = coco.ContextKey[neo4j.ConnectionFactory]("kg_db")
@@ -347,27 +344,6 @@ async def index_object(
     ))
 
 
-async def _after_full_pass(change_rows: changes.ChangeRows) -> None:
-    """The audit, then the pruning of old change rows; the feed runs it in live mode only.
-
-    Catch-up runs the audit once from __main__, where its count becomes the exit code; live
-    never returns, so without this the only thing that can tell a lost document from an empty
-    one never executes at all — which is how two documents went missing on 2026-08-09 under
-    a clean-looking log. update_all() has returned, so the pass's work is done and nothing in
-    flight can be mistaken for something lost. In a thread: the audit's listing and its reads
-    of every indexed key block, and would otherwise hold the event loop CocoIndex runs on.
-
-    The status row is written again first, whatever the counts, so a row that was recreated
-    or restored comes back within one pass. On the loop, like every publish: from a thread it
-    could land after a newer publish and put the older counts back.
-    """
-    _republish_status()
-    await asyncio.to_thread(audit_cycle)
-    pruned = await change_rows.prune()
-    if pruned:
-        print(f"[changes] {change_rows.identity_id}: {pruned} pruned", flush=True)
-
-
 async def mount_targets() -> tuple[neo4j.TableTarget[Passage], neo4j.TableTarget[IndexedDocument]]:
     """The two record targets; arcade.ensure_schema owns their DDL and they only reconcile rows.
 
@@ -395,7 +371,7 @@ _FILES_PATH = coco.component_subpath(coco.Symbol("reconcile"), coco.Symbol("proc
 
 
 @coco.fn
-async def app_main(identity_id: str, full_pass_s: float) -> None:
+async def app_main(identity_id: str) -> None:
     table, documents = await mount_targets()
     client = coco.use_context(S3)
     change_rows = changes.ChangeRows(_DB_URL, identity_id, _S3_CONFIG.bucket)
@@ -403,14 +379,14 @@ async def app_main(identity_id: str, full_pass_s: float) -> None:
         source.walk(client, _S3_CONFIG), change_rows,
         functools.partial(source.head_file, client, _S3_CONFIG),
         functools.partial(source.included_key, _S3_CONFIG),
-        full_pass_s, functools.partial(_after_full_pass, change_rows), live=_LIVE, changes=_CHANGES,
+        _CHANGES,
     )
     await coco.mount_each(_FILES_PATH, process_file, feed, identity_id, table, documents)
 
 
 app = coco.App(
     coco.AppConfig(name=f"aura-ingest/{_S3_CONFIG.identity_id}"),
-    app_main, _S3_CONFIG.identity_id, _FULL_PASS_S,
+    app_main, _S3_CONFIG.identity_id,
 )
 
 def audit_pass(errors: int) -> int:
@@ -420,14 +396,16 @@ def audit_pass(errors: int) -> int:
     on 2026-08-09 two separate defects did exactly that on the same corpus, and both were
     found by running this comparison BY HAND. CocoIndex catches a component failure, prints
     "component build failed" and carries on, so a lost document looks identical to a
-    document with nothing to say -- in catch-up mode as well as live, whatever compose.yaml
-    claims. Reconciliation is the only thing that can tell them apart, so it ships.
+    document with nothing to say. Reconciliation is the only thing that can tell them apart,
+    so it ships.
 
     `errors` is CocoIndex's own failure count for the run, printed beside the comparison
     because a complete index does not make a run clean: on 2026-10-17 an upgrade reported
     19 errors while the audit counted every object indexed.
 
-    Returns the number of missing objects; the caller decides what that is worth.
+    Rows whose object left the bucket go too, once two full passes in a row found them
+    (_remove_orphans). Returns the number of missing objects; the caller decides what that is
+    worth.
     """
     expected, indexed = _bucket_versus_index()
     missing = sorted(expected - indexed)
@@ -435,65 +413,59 @@ def audit_pass(errors: int) -> int:
           f"{len(indexed)} indexed, {len(missing)} missing, {errors} errors", flush=True)
     for key in missing:
         print(f"[audit] MISSING {key}", flush=True)
+    _remove_orphans(indexed - expected, _orphans_file())
     return len(missing)
 
 
+def _orphans_file() -> pathlib.Path | None:
+    state = os.environ.get("COCOINDEX_DB", "").strip()
+    return pathlib.Path(state).parent / "orphans.json" if state else None
+
+
+def _remove_orphans(orphaned: set[str], path: pathlib.Path | None) -> None:
+    """Remove the rows of each key orphaned at this full pass and at the one before.
+
+    One pass is not evidence: an object deleted after the walker listed the bucket is still
+    CocoIndex's, and its delete row is applied by the next run. Removing it now would leave
+    CocoIndex believing the row written, so the same file uploaded again would be skipped as
+    unchanged. A row still orphaned a full pass later has no owner: on 2026-10-19 a wipe had
+    restored the index without CocoIndex's state, and Documenti listed nine files the bucket
+    no longer held. The set is kept between runs beside CocoIndex's state; without one (a run
+    outside the supervisor) nothing is removed. A failure is printed and the key is tried at
+    the next pass; nothing here fails the run.
+    """
+    if path is None:
+        return
+    try:
+        previous = set(json.loads(path.read_text()))
+    except FileNotFoundError:
+        previous = set()
+    except (OSError, ValueError, TypeError) as exc:
+        print(f"[audit] orphans of the last pass unreadable: {type(exc).__name__}", file=sys.stderr, flush=True)
+        previous = set()
+    left = set(orphaned)
+    for key in sorted(orphaned & previous):
+        try:
+            arcade.remove_document(ARCADE_HTTP, ARCADE_DB, ("root", ARCADE_PASSWORD), key, 60.0)
+        except Exception as exc:  # see the docstring: one stale row must not fail the pass
+            print(f"[audit] ORPHAN {key} not removed: {exc}", file=sys.stderr, flush=True)
+        else:
+            left.discard(key)
+            print(f"[audit] ORPHAN {key} removed", flush=True)
+    try:
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(sorted(left)))
+        temporary.replace(path)
+    except OSError as exc:
+        print(f"[audit] orphans not saved: {type(exc).__name__}", file=sys.stderr, flush=True)
+
+
 def _bucket_versus_index() -> tuple[set[str], set[str]]:
-    """The two sets every audit compares, in one place so the two callers cannot drift."""
+    """The two sets the audit compares."""
     return (
         source.expected_keys(_S3_CONFIG),
         arcade.indexed_source_keys(ARCADE_HTTP, ARCADE_DB, ("root", ARCADE_PASSWORD), 60.0),
     )
-
-
-_missing_previous_cycle: set[str] = set()
-_orphaned_previous_cycle: set[str] = set()
-
-
-def audit_cycle() -> None:
-    """Name what stayed missing across TWO consecutive live cycles, and remove what stayed orphaned.
-
-    A cycle is one full pass of the change feed, every AURA_INGEST_FULL_PASS_SEC. One cycle is
-    not evidence of loss. An object uploaded after this cycle's walker listed
-    the bucket has simply not been offered to the pipeline yet, and reporting it would train
-    a reader to ignore the line that matters. Two cycles is the cheapest bound that
-    distinguishes them, and it is measured in the pipeline's own cadence rather than in a
-    wall-clock threshold somebody would have to keep in step with the poll interval.
-
-    The same bound guards the converse: a row whose object left the bucket after the walker
-    listed it is still CocoIndex's, and CocoIndex deletes it on the next cycle. A row still
-    there a cycle later has no owner -- on 2026-10-19 a wipe had restored the index without
-    CocoIndex's state, and Documenti listed nine files the bucket no longer held.
-
-    Never raises. A live ingest that exits on a missing document or a stale row would take
-    the pipeline down for the one case where it still has work to do for every other file.
-    A comparison it cannot read skips the cycle and keeps the last one that read: nothing is
-    named or removed on half of it.
-    """
-    global _missing_previous_cycle, _orphaned_previous_cycle
-    try:
-        expected, indexed = _bucket_versus_index()
-    except Exception as exc:  # see the docstring
-        print(f"[audit] skipped: {exc}", file=sys.stderr, flush=True)
-        return
-    missing = expected - indexed
-    for key in sorted(missing & _missing_previous_cycle):
-        print(f"[audit] MISSING {key}", flush=True)
-    _missing_previous_cycle = missing
-    orphaned = indexed - expected
-    _remove_orphans(orphaned & _orphaned_previous_cycle)
-    _orphaned_previous_cycle = orphaned
-
-
-def _remove_orphans(keys: set[str]) -> None:
-    """Remove each key's rows; a failure is printed, and the key comes back next cycle."""
-    for key in sorted(keys):
-        try:
-            arcade.remove_document(ARCADE_HTTP, ARCADE_DB, ("root", ARCADE_PASSWORD), key, 60.0)
-        except Exception as exc:  # see audit_cycle: one stale row must not stop the cycle
-            print(f"[audit] ORPHAN {key} not removed: {exc}", file=sys.stderr, flush=True)
-        else:
-            print(f"[audit] ORPHAN {key} removed", flush=True)
 
 
 _status_gate = OnChange()
@@ -530,14 +502,6 @@ def _publish_status(snapshot: coco.UpdateSnapshot) -> None:
         print(f"ingest status not published: {exc}", file=sys.stderr, flush=True)
 
 
-def _republish_status() -> None:
-    """Write the last published status once more; a failure is reported and swallowed, as above."""
-    try:
-        _status_gate.again()
-    except Exception as exc:
-        print(f"ingest status not published: {exc}", file=sys.stderr, flush=True)
-
-
 async def _update_publishing_status() -> coco.UpdateSnapshot | None:
     """Run the update, publish every status it reports and return the last one seen.
 
@@ -548,12 +512,11 @@ async def _update_publishing_status() -> coco.UpdateSnapshot | None:
     yet" from "indexed and has nothing to say" -- and the control plane, which stopped
     writing lifecycle states when this pipeline took them over, had nothing to write.
 
-    In live mode watch() keeps yielding after the first READY, so the row tracks each
-    later cycle too rather than freezing on the catch-up. The last snapshot of a catch-up
+    The last snapshot of a run
     carries the run's final error count, which is what the exit code reads.
     """
     last = None
-    async for snapshot in app.update(live=_LIVE).watch():
+    async for snapshot in app.update().watch():
         _publish_status(snapshot)
         last = snapshot
     return last
@@ -592,9 +555,6 @@ def _apply_changes(run: live_source.ChangesRun) -> int:
 
 
 if __name__ == "__main__":
-    if (_LIVE or _CHANGES) and not _DB_URL:
+    if _CHANGES and not _DB_URL:
         sys.exit("ingest: following aura.object_changes needs AURA_DB_URL")
-    if _LIVE:
-        asyncio.run(_update_publishing_status())
-    else:
-        sys.exit(_apply_changes(_CHANGES) if _CHANGES else _catch_up())
+    sys.exit(_apply_changes(_CHANGES) if _CHANGES else _catch_up())

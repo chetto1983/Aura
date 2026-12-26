@@ -122,8 +122,9 @@ func pollInterval(raw string) time.Duration {
 	return 0
 }
 
-// minFullPass is the ingest's own floor (services/ingest/live_source.py, MIN_FULL_PASS_S).
-// maxFullPass is a week: change rows are pruned after one, and a longer value is a typo.
+// minFullPass keeps full passes from following each other back to back: below a minute the
+// listing would run on every tick. maxFullPass is a week: change rows are pruned after one,
+// and a longer value is a typo.
 const (
 	minFullPass = 60 * time.Second
 	maxFullPass = 7 * 24 * time.Hour
@@ -133,8 +134,9 @@ const (
 // 140-280 MiB (docs/superpowers/verification/2026-12-26-ingestion-pool-and-queues.md).
 const maxWorkers = 64
 
-// poolWorkers is AURA_INGEST_WORKERS, how many runs go at once: 0 (the default) when unset,
-// refused when it is not a whole number from 1 to maxWorkers.
+// poolWorkers is AURA_INGEST_WORKERS, how many runs go at once: 0 when unset, which sizes the
+// pool from the host (ingestsupervisor.SizeHost), refused when it is not a whole number from 1
+// to maxWorkers.
 func poolWorkers(raw string) (int, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
