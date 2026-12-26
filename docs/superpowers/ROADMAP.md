@@ -18,7 +18,9 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-None. Next is strumenti-1, under "Daily use".
+| Plan | What is left |
+|---|---|
+| [quiet-graph](plans/2026-12-26-quiet-graph.md) | Started 2026-12-26, three tasks: a replay writes only what differs, aura-ingest's audit without per-run schema, the gate. strumenti-1, under "Daily use", follows |
 
 ### Security and continuity
 
