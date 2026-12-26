@@ -138,9 +138,13 @@ func TestSandboxPreflightSkipsIsolationOff(t *testing.T) {
 func TestBootWatchesTheRunningBrowserBoxes(t *testing.T) {
 	boxes := []usersandbox.BoxHandle{{IdentityID: "a", Kind: usersandbox.Browser}, {IdentityID: "b", Kind: usersandbox.Browser}}
 	be := &fakePreflightBackend{browserBoxes: boxes}
+	logs := captureLog(t)
 	watchBrowserBoxes(context.Background(), preflightChatEnv(config.ProfileSingleUserHardened, true, be))
 	if be.listed != 1 || len(be.resolved) != 0 {
 		t.Fatalf("listed %d times and resolved %+v; want one listing and no box started", be.listed, be.resolved)
+	}
+	if !strings.Contains(logs.String(), `running browser boxes watched" count=2`) {
+		t.Fatalf("boot log = %q, want both boxes watched", logs.String())
 	}
 }
 

@@ -20,6 +20,8 @@ type chromeBackend struct {
 	chrome    bool
 	execErr   error
 	probes    int
+	onProbe   func()
+	stopErr   error
 	stops     []BoxHandle
 	running   []BoxHandle
 	resolveMu sync.Mutex
@@ -32,11 +34,18 @@ func (b *chromeBackend) Resolve(ctx context.Context, spec SandboxSpec) (BoxHandl
 }
 
 func (b *chromeBackend) Exec(_ context.Context, _ BoxHandle, req ExecRequest) (ExecResult, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
 	if req.Command != chromeProbe {
 		return ExecResult{}, nil
 	}
+	b.mu.Lock()
+	hook := b.onProbe
+	b.onProbe = nil
+	b.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	b.probes++
 	if b.execErr != nil {
 		return ExecResult{}, b.execErr
@@ -50,6 +59,9 @@ func (b *chromeBackend) Exec(_ context.Context, _ BoxHandle, req ExecRequest) (E
 func (b *chromeBackend) Suspend(_ context.Context, h BoxHandle) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if b.stopErr != nil {
+		return b.stopErr
+	}
 	b.stops = append(b.stops, h)
 	return nil
 }
@@ -156,6 +168,63 @@ func TestABrowserBoxThatCannotBeLookedIntoIsLeftRunning(t *testing.T) {
 	waitFor(t, "the watch to end", func() bool { return !r.watching("a") })
 	if stops, probes := b.state(); len(stops) != 0 || probes != 1 {
 		t.Fatalf("stops %d probes %d, want one failed look and no stop", len(stops), probes)
+	}
+}
+
+func TestACallDuringTheLookKeepsItsBox(t *testing.T) {
+	r, b, ctx := newChromeRouter(t)
+	b.mu.Lock()
+	b.onProbe = func() { r.TouchBrowser("a") }
+	b.mu.Unlock()
+	if _, err := r.RouteBrowser(ctx); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the stop after the second look", func() bool { stops, _ := b.state(); return len(stops) == 1 })
+	if _, probes := b.state(); probes != 2 {
+		t.Fatalf("the box stopped after %d looks, want 2: the call during the first look kept it", probes)
+	}
+}
+
+func TestABrowserBoxWhoseStopFailsIsResolvedAgainOnItsNextCall(t *testing.T) {
+	r, b, ctx := newChromeRouter(t)
+	b.stopErr = errors.New("container stop timed out")
+	if _, err := r.RouteBrowser(ctx); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the watch to end", func() bool { return !r.watching("a") })
+	r.mu.Lock()
+	_, held := r.handles[trackingKey("a", Browser)]
+	r.mu.Unlock()
+	if !held {
+		t.Fatal("a box whose stop failed was dropped by the router")
+	}
+	before := len(b.resolved)
+	if _, err := r.RouteBrowser(ctx); err != nil || len(b.resolved) != before+1 || !r.watching("a") {
+		t.Fatalf("next call: %v, resolved %d more; want the box resolved again, which relaunches its egress, and watched", err, len(b.resolved)-before)
+	}
+}
+
+func (b *chromeBackend) PurgeBrowserCredentials(context.Context, string) error { return nil }
+
+func TestTeardownStopsTheBrowserTimer(t *testing.T) {
+	for name, teardown := range map[string]func(*SandboxRouter, context.Context) error{
+		"destroy": func(r *SandboxRouter, ctx context.Context) error { return r.Destroy(ctx, "a") },
+		"purge":   func(r *SandboxRouter, ctx context.Context) error { return r.PurgeBrowserCredentials(ctx, "a") },
+	} {
+		r, b, ctx := newChromeRouter(t)
+		r.browserIdleAfter = time.Hour
+		if _, err := r.RouteBrowser(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := teardown(r, ctx); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if r.watching("a") {
+			t.Fatalf("%s left the browser box's timer armed", name)
+		}
+		if _, probes := b.state(); probes != 0 {
+			t.Fatalf("%s: probes = %d, want 0", name, probes)
+		}
 	}
 }
 

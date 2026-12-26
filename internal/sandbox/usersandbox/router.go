@@ -31,9 +31,9 @@ const nanoCPUsPerCPU = 1_000_000_000
 var errBackendUnavailable = errors.New("sandbox backend unavailable")
 
 // SandboxRouter is the per-identity routing seam EVERY tool call passes through (SBX-01). It
-// holds the box Backend, the AURA_SANDBOX_* config specFor sources each spec from, and a
-// mutex-guarded lastUsed map the idle reaper reads, and the browser boxes' stop timers. A nil *SandboxRouter and a router with a
-// nil backend behave identically: every Route denies (see Route).
+// holds the box Backend, the AURA_SANDBOX_* config specFor sources each spec from, the
+// mutex-guarded lastUsed map the idle reaper reads, and the browser boxes' stop timers. A nil
+// *SandboxRouter and a router with a nil backend behave identically: every Route denies.
 type SandboxRouter struct {
 	backend Backend
 	cfg     config.SandboxConfig

@@ -30,13 +30,14 @@ func (r *SandboxRouter) TouchBrowser(identityID string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if watch, ok := r.browserWatch[identityID]; ok {
-		watch.used = r.clock()
+		watch.used = time.Now()
 	}
 }
 
 // watchBrowser arms, or rearms, identityID's stop timer from now. Called with r.mu held.
 func (r *SandboxRouter) watchBrowser(identityID string) {
-	now := r.clock()
+	// time.Now, not r.clock: the timer runs on the monotonic clock, and so does its idle time.
+	now := time.Now()
 	if watch, ok := r.browserWatch[identityID]; ok {
 		watch.used = now
 		return
@@ -65,34 +66,26 @@ func (r *SandboxRouter) browserIdle() time.Duration {
 // Chrome is closed. A box still in use, or whose Chrome is open, waits another period; one whose
 // look or stop fails is left running and forgotten, so its next route watches it again. A box
 // the router no longer holds, as after its identity's teardown, is forgotten.
+//
+// The look runs without the identity's lock, so a hung exec holds up no call; the stop takes
+// the lock and checks again, so a call that came during the look keeps its box.
 func (r *SandboxRouter) closeIdleBrowser(identityID string) {
-	defer r.identities.Lock(identityID)()
-	r.mu.Lock()
-	watch, ok := r.browserWatch[identityID]
-	h, held := r.handles[trackingKey(identityID, Browser)]
-	if ok && !held {
-		r.forgetBrowser(identityID)
-	}
-	if !ok || !held {
-		r.mu.Unlock()
+	h, idle := r.idleBrowser(identityID)
+	if !idle {
 		return
 	}
-	if left := r.browserIdle() - r.clock().Sub(watch.used); left > 0 {
-		watch.timer.Reset(left)
-		r.mu.Unlock()
-		return
-	}
-	r.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), browserStopTimeout)
 	defer cancel()
 	open, err := r.chromeOpen(ctx, h)
 	if err == nil && open {
-		r.mu.Lock()
-		watch.timer.Reset(r.browserIdle())
-		r.mu.Unlock()
+		r.rearmBrowser(identityID)
 		return
 	}
+	defer r.identities.Lock(identityID)()
 	if err == nil {
+		if h, idle = r.idleBrowser(identityID); !idle {
+			return
+		}
 		err = r.backend.Suspend(ctx, h)
 	}
 	r.mu.Lock()
@@ -106,6 +99,34 @@ func (r *SandboxRouter) closeIdleBrowser(identityID string) {
 		return
 	}
 	slog.Info("sandbox: browser box stopped after its Chrome closed", "identity", identityID)
+}
+
+// idleBrowser returns identityID's browser box when it has had no call for browserIdle. A box
+// used since has its timer reset to the rest of its period; a watch whose box the router no
+// longer holds is forgotten.
+func (r *SandboxRouter) idleBrowser(identityID string) (BoxHandle, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	watch, ok := r.browserWatch[identityID]
+	h, held := r.handles[trackingKey(identityID, Browser)]
+	if !ok || !held {
+		r.forgetBrowser(identityID)
+		return BoxHandle{}, false
+	}
+	if left := r.browserIdle() - time.Since(watch.used); left > 0 {
+		watch.timer.Reset(left)
+		return BoxHandle{}, false
+	}
+	return h, true
+}
+
+// rearmBrowser gives identityID's box another period, if it is still watched.
+func (r *SandboxRouter) rearmBrowser(identityID string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if watch, ok := r.browserWatch[identityID]; ok {
+		watch.timer.Reset(r.browserIdle())
+	}
 }
 
 func (r *SandboxRouter) chromeOpen(ctx context.Context, h BoxHandle) (bool, error) {

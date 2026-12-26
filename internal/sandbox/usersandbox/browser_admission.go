@@ -43,12 +43,12 @@ func browserResources(r Resources) Resources {
 // RunningBrowserBoxes lists every identity's running browser box, so boot watches the ones a
 // previous process left up.
 func (b *DockerBackend) RunningBrowserBoxes(ctx context.Context) ([]BoxHandle, error) {
-	return b.listBrowserBoxes(ctx, false)
+	return b.listBrowserBoxes(ctx)
 }
 
 // listBrowserBoxes reads the daemon, not a cache, so a box from a prior Aura lifetime counts.
-func (b *DockerBackend) listBrowserBoxes(ctx context.Context, all bool) ([]BoxHandle, error) {
-	result, err := b.cli.ContainerList(ctx, client.ContainerListOptions{All: all, Filters: make(client.Filters).Add("name", "^/aura-browser-")})
+func (b *DockerBackend) listBrowserBoxes(ctx context.Context) ([]BoxHandle, error) {
+	result, err := b.cli.ContainerList(ctx, client.ContainerListOptions{Filters: make(client.Filters).Add("name", "^/aura-browser-")})
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +77,7 @@ func (r *SandboxRouter) AdmitBrowser(ctx context.Context) error {
 }
 
 // AdmitBrowser lets identityID's browser call through when the host has room for its Chrome.
-// A slot is a Chrome, not a box: an always-on box without one holds about 4 MiB (operator,
+// A slot is a Chrome, not a box: a running box without one holds about 4 MiB (operator,
 // 2026-10-15). A browser called within browserIdleClose, or found running in its box, holds a
 // slot, so a Chrome left open across an Aura restart still counts.
 func (b *DockerBackend) AdmitBrowser(ctx context.Context, identityID string) error {
@@ -117,7 +117,7 @@ func (b *DockerBackend) openBrowsers(ctx context.Context, now time.Time) (map[st
 			delete(b.browserCalls, id)
 		}
 	}
-	boxes, err := b.listBrowserBoxes(ctx, false)
+	boxes, err := b.listBrowserBoxes(ctx)
 	if err != nil {
 		return nil, err
 	}
