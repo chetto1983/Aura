@@ -11,7 +11,7 @@ const dbMeterScope = "github.com/chetto1983/aura/internal/db"
 
 // The database boundaries trace only under a valid parent span: at idle the per-second
 // loops sent about 22,000 root spans a minute of a lone transaction or query
-// (plan 2026-12-26-idle-cost, Task 3). Their metrics still count every call.
+// (prd.md §16, 2026-12-26). Their metrics still count every call.
 var dbTransactionBoundary = obs.NewGlobalBoundary(dbMeterScope, obs.BoundaryConfig{
 	Operation: "db_transaction", Count: obs.DBCallsID, Duration: obs.DBDurationID, ChildOnly: true,
 })

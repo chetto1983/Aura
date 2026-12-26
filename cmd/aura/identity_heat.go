@@ -14,7 +14,7 @@ import (
 // was down.
 const identitySweepInterval = time.Minute
 
-// identityHeat says which identities a per-second pass reads (plan 2026-12-26-idle-cost, Task 2).
+// identityHeat says which identities a per-second pass reads (prd.md §11, 2026-12-26).
 // An identity is warm for the next pass when its last pass did work, and until a wake's window
 // ends; every active identity is read at the first pass and then once per sweep interval.
 type identityHeat struct {

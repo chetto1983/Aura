@@ -11,7 +11,7 @@ import (
 )
 
 // TestDatabaseBoundariesTraceOnlyUnderAParentSpan: a query or transaction with no parent span
-// sends no span, so the idle loops send no trace (plan 2026-12-26-idle-cost, Task 3), and one
+// sends no span, so the idle loops send no trace (prd.md §16, 2026-12-26), and one
 // under a parent span is its child.
 func TestDatabaseBoundariesTraceOnlyUnderAParentSpan(t *testing.T) {
 	recorder := tracetest.NewSpanRecorder()

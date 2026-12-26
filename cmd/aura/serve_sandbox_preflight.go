@@ -63,7 +63,7 @@ func sweepLegacyBrowserHomes(ctx context.Context, chat *chatEnv) {
 }
 
 // watchBrowserBoxes watches every running browser box at boot, so the ones a previous process
-// left up stop once their Chrome is closed (plan 2026-12-26-idle-cost, Task 4). It starts none:
+// left up stop once their Chrome is closed (prd.md §12, 2026-12-26). It starts none:
 // a browser call starts its box.
 func watchBrowserBoxes(ctx context.Context, chat *chatEnv) {
 	if !sandboxBootEnabled(chat) {

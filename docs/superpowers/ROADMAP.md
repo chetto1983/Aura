@@ -18,9 +18,7 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-| Plan | What is left |
-|---|---|
-| [idle-cost](plans/2026-12-26-idle-cost.md) (item 12) | Started 2026-12-26, five tasks: the projection replays only what moved, the document workers wake on work, no span for an empty poll, the browser box stops with its Chrome, the gate. strumenti-1, under "Daily use", follows |
+None since idle-cost closed on 2026-12-26. strumenti-1, under "Daily use", is next.
 
 ### Security and continuity
 
@@ -130,12 +128,27 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     acceptance run. Postgres stays the only queue; Redis is not added. Three questions in the spec are the
     operator's first. The first plan, ingest-pool, closed on 2026-12-26
     ([acceptance](verification/2026-12-26-ingest-pool-acceptance.md)). Of the other three, limits sized
-    from the host come first, split in two: idle-cost removes the work an idle installation does
-    ([measurement](verification/2026-12-26-idle-cost.md)), then host-sized-limits sizes what is left.
+    from the host come first, split in two: idle-cost removed the work an idle installation does and
+    closed on 2026-12-26 ([measurement](verification/2026-12-26-idle-cost.md)), then
+    host-sized-limits sizes what is left.
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
 ## Owed by closed plans
+
+- **Idle cost** (closed 2026-12-26, [measurement](verification/2026-12-26-idle-cost.md)). Idle CPU of
+  Aura, ArcadeDB and Postgres went from 137 % of a core to 12.5 %, and a reply reaches the graph in
+  0.11 s at the median. Left:
+  - The E2E of its five tasks on the lab VM, which the session could not reach.
+  - The delegation loops still read every identity every second, about 1 % of a core: the claim
+    loop could wake on `aura_ingestion_jobs` as the document workers do.
+  - One idle minute in ten reached 23.8 %, untraced; a whole 30-minute cycle of the spread full
+    replays was not measured.
+  - The bridge logs `mcp session closed` at WARN each time a browser box stops. It cannot tell that
+    stop from a crash, and a crash deserves the WARN.
+  - Accepted at the final review: a browser call that lands during the ~2 s stop of its box fails
+    once and redials; a warm identity whose pass fails waits for the minute read, as one whose
+    sweep fails does, so that a lasting failure does not bring back the per-second reads.
 
 - **Ingest pool** (closed 2026-12-26, [acceptance](verification/2026-12-26-ingest-pool-acceptance.md)).
   Left:
