@@ -129,3 +129,22 @@ class ChangeRows:
     def _on_notify(self, _conn: object, _pid: int, _channel: str, payload: str) -> None:
         if payload == self.identity_id:
             self._notified.set()
+
+
+async def prune_covered(dsn: str, identity_id: str, bucket: str) -> None:
+    """Drop the identity's change rows older than a week, after a clean catch-up pass.
+
+    The pass listed the whole bucket, so it covered every row older than itself; the live mode
+    prunes the same way after each full pass (app._after_full_pass). A prune that fails leaves
+    the rows to the next clean pass and does not change the run's result.
+    """
+    rows = ChangeRows(dsn, identity_id, bucket)
+    try:
+        pruned = await rows.prune()
+    except Exception as exc:  # see the docstring
+        print(f"[changes] {identity_id}: not pruned: {type(exc).__name__}", file=sys.stderr, flush=True)
+        return
+    finally:
+        await rows.close()
+    if pruned:
+        print(f"[changes] {identity_id}: {pruned} pruned", flush=True)

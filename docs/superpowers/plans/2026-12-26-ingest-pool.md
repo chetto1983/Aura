@@ -115,12 +115,12 @@
 
 ### Task 1: the supervisor runs a pool of catch-up runs
 
-- [ ] **Change source.** `PgChangeLog.MaxSeq(ctx, identityID)` reads
+- [x] **Change source.** `PgChangeLog.MaxSeq(ctx, identityID)` reads
       `coalesce(max(seq), 0)` under the identity's RLS. `Listen(ctx, wake)` holds one pool
       connection on `LISTEN aura_object_changes` and calls `wake(payload)`. Tests:
       `db_integration` against the disposable database, for a row's seq, RLS (another identity
       reads 0), and a notification after `Record` commits.
-- [ ] **Pool.** For each desired identity, the pool keeps:
+- [x] **Pool.** For each desired identity, the pool keeps:
       - the spec fingerprint of its last good run;
       - the position that run covered;
       - when it last succeeded and when it last failed;
@@ -128,7 +128,7 @@
 
       `due()` is the rule above. `dispatch()` launches due identities, at most K at a time, the
       longest-waiting first. The position is the `MaxSeq` read before launch.
-- [ ] **Unit tests with a fake launcher and a fake change source:**
+- [x] **Unit tests with a fake launcher and a fake change source:**
       - at most K runs at a time;
       - never two runs for one identity;
       - a wake during a run starts one more run after it, not two;
@@ -138,12 +138,12 @@
       - shutdown stops every child;
       - the position read before launch is the one recorded, even when rows commit during the
         run.
-- [ ] **Child environment.** `ProcessSpec.Environment` sets `AURA_INGEST_LIVE=false`.
+- [x] **Child environment.** `ProcessSpec.Environment` sets `AURA_INGEST_LIVE=false`.
       `main.go` reads `AURA_INGEST_WORKERS` and `AURA_INGEST_FULL_PASS_SEC`. `compose.yaml`
       forwards `AURA_INGEST_WORKERS`, and `.env.example` documents it.
-- [ ] **Python.** After a catch-up pass with nothing missing, prune rows older than 7 days
+- [x] **Python.** After a catch-up pass with nothing missing, prune rows older than 7 days
       (`ChangeRows.prune`). Test in `test_audit.py` or a new test file.
-- [ ] **E2E.**
+- [x] **E2E.**
       1. Rebuild `aura-ingest` and recreate it.
       2. Check that no `ingest.app` process stays resident.
       3. The agent writes a document in a turn, and `document_search` finds it. Measure from

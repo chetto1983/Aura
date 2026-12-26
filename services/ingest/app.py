@@ -569,9 +569,12 @@ def _exit_code(missing: int, errors: int) -> int:
 
 
 def _catch_up() -> int:
-    """One catch-up run, as the exit code the container reports."""
+    """One catch-up run, as the exit code the container or the supervisor reads."""
     errors = _error_count(asyncio.run(_update_publishing_status()))
-    return _exit_code(audit_pass(errors), errors)
+    code = _exit_code(audit_pass(errors), errors)
+    if code == 0 and _DB_URL:
+        asyncio.run(changes.prune_covered(_DB_URL, _S3_CONFIG.identity_id, _S3_CONFIG.bucket))
+    return code
 
 
 if __name__ == "__main__":

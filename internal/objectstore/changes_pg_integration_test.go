@@ -240,3 +240,66 @@ func TestObjectChangesGrantsAuraAppNoUpdate(t *testing.T) {
 		}
 	}
 }
+
+func TestPgChangeLogMaxSeqIsEachIdentitysOwn(t *testing.T) {
+	pool := migratedObjPool(t)
+	a, b, empty := seedIdentity(t, pool), seedIdentity(t, pool), seedIdentity(t, pool)
+	log := NewPgChangeLog(pool)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	for _, write := range []struct{ id, key string }{{a, "one"}, {b, "two"}, {a, "three"}} {
+		if err := log.Record(ctx, write.id, ObjectRef{Bucket: "bucket", Key: write.key}, EventPut); err != nil {
+			t.Fatalf("Record %s: %v", write.key, err)
+		}
+	}
+	for _, want := range []struct {
+		id   string
+		rows []objectChangeRow
+	}{{a, readObjectChanges(t, pool, a)}, {b, readObjectChanges(t, pool, b)}, {empty, nil}} {
+		got, err := log.MaxSeq(ctx, want.id)
+		if err != nil {
+			t.Fatalf("MaxSeq: %v", err)
+		}
+		var last int64
+		if n := len(want.rows); n > 0 {
+			last = want.rows[n-1].seq
+		}
+		if got != last {
+			t.Fatalf("MaxSeq(%s) = %d, want %d, its own last row", want.id, got, last)
+		}
+	}
+}
+
+func TestPgChangeLogListenWakesOnCommitAndStopsWithItsContext(t *testing.T) {
+	pool := migratedObjPool(t)
+	a := seedIdentity(t, pool)
+	log := NewPgChangeLog(pool)
+	ctx, cancel := context.WithCancel(context.Background())
+	woken := make(chan string, 16)
+	stopped := make(chan error, 1)
+	go func() { stopped <- log.Listen(ctx, func(id string) { woken <- id }) }()
+
+	deadline := time.After(10 * time.Second)
+	// Listen has no ready signal: a write before its LISTEN is not notified to it, so write
+	// until one is.
+	for got := ""; got != a; {
+		if err := log.Record(ctx, a, ObjectRef{Bucket: "bucket", Key: "k"}, EventPut); err != nil {
+			t.Fatalf("Record: %v", err)
+		}
+		select {
+		case got = <-woken:
+		case <-time.After(200 * time.Millisecond):
+		case <-deadline:
+			t.Fatal("no wake within 10 s of the writes")
+		}
+	}
+	cancel()
+	select {
+	case err := <-stopped:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("Listen returned %v, want context.Canceled", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Listen did not return after its context ended")
+	}
+}

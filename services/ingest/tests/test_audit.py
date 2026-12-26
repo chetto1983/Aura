@@ -8,6 +8,7 @@ the parts that can be wrong are pure: which keys count as expected, and how the 
 answer is parsed.
 """
 
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -111,13 +112,55 @@ def snapshot(num_errors: int | None):
     return SimpleNamespace(stats=SimpleNamespace(total=total))
 
 
-def catch_up(monkeypatch, last_snapshot, expected: set[str], indexed: set[str]) -> int:
+def catch_up(monkeypatch, last_snapshot, expected: set[str], indexed: set[str],
+             pruned: list[str] | None = None, db_url: str = "postgres://aura_app@db/aura") -> int:
     async def run():
         return last_snapshot
 
+    async def prune(*_):
+        if pruned is not None:
+            pruned.append("prune")
+
     monkeypatch.setattr(app, "_update_publishing_status", run)
     monkeypatch.setattr(app, "_bucket_versus_index", lambda: (expected, indexed))
+    monkeypatch.setattr(app.changes, "prune_covered", prune)
+    monkeypatch.setattr(app, "_DB_URL", db_url)
     return app._catch_up()
+
+
+@pytest.mark.parametrize(("errors", "indexed", "db_url", "want"), [
+    (0, {"a.pdf"}, "postgres://aura_app@db/aura", ["prune"]),
+    (0, set(), "postgres://aura_app@db/aura", []),
+    (2, {"a.pdf"}, "postgres://aura_app@db/aura", []),
+    (0, {"a.pdf"}, "", []),
+])
+def test_only_a_clean_catch_up_with_a_database_prunes_the_change_rows(monkeypatch, errors, indexed, db_url, want):
+    # The supervisor runs catch-ups now (2026-12-26), and only the live mode pruned: the rows
+    # of every identity would grow by one per write for ever.
+    pruned: list[str] = []
+    catch_up(monkeypatch, snapshot(errors), {"a.pdf"}, indexed, pruned, db_url)
+    assert pruned == want
+
+
+def test_a_prune_that_fails_leaves_the_rows_and_says_so(monkeypatch, capsys):
+    identity_id = "11111111-1111-1111-1111-111111111111"
+
+    class Rows:
+        closed = False
+
+        def __init__(self, *_):
+            pass
+
+        async def prune(self):
+            raise ConnectionRefusedError("db down")
+
+        async def close(self):
+            Rows.closed = True
+
+    monkeypatch.setattr(app.changes, "ChangeRows", Rows)
+    asyncio.run(app.changes.prune_covered("postgres://aura_app@db/aura", identity_id, "aura-x"))
+    assert Rows.closed
+    assert f"[changes] {identity_id}: not pruned: ConnectionRefusedError" in capsys.readouterr().err
 
 
 def test_a_catch_up_with_cocoindex_errors_exits_one(monkeypatch):

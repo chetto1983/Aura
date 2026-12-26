@@ -1,5 +1,5 @@
-// Package ingestsupervisor keeps one identity-scoped CocoIndex worker running for
-// every active user that already owns a provisioned Garage credential.
+// Package ingestsupervisor runs the identity-scoped CocoIndex ingest, as one-shot catch-up
+// runs, for every active user that already owns a provisioned Garage credential.
 package ingestsupervisor
 
 import (
@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
@@ -21,6 +20,12 @@ import (
 const (
 	defaultPollInterval = 15 * time.Second
 	defaultStateRoot    = "/state"
+	// 4 runs at a time ingested 17 identities in 6.0 s and 567 MiB on a 4-core host
+	// (docs/superpowers/verification/2026-12-26-ingestion-pool-and-queues.md).
+	defaultWorkers  = 4
+	defaultFullPass = 30 * time.Minute
+	// wakeBuffer holds notifications between two turns of Run's loop; one past it is dropped.
+	wakeBuffer = 1024
 )
 
 // IdentityLister is the existing identity-store surface used to discover active users.
@@ -31,6 +36,13 @@ type IdentityLister interface {
 // CredentialResolver is the existing RLS-scoped Garage credential resolver.
 type CredentialResolver interface {
 	Resolve(context.Context) (objectstore.Credentials, error)
+}
+
+// ChangeSource says which identities have recorded changes: their highest seq, read under
+// their RLS, and a hint each time a change commits (objectstore.PgChangeLog).
+type ChangeSource interface {
+	MaxSeq(ctx context.Context, identityID string) (int64, error)
+	Listen(ctx context.Context, wake func(identityID string)) error
 }
 
 // Process is one running identity-scoped CocoIndex child.
@@ -49,13 +61,18 @@ type RouteSource interface {
 	Resolve(context.Context) (EmbedRoute, error)
 }
 
-// Options configure discovery cadence and the non-secret shared S3 route.
+// Options configure discovery cadence, the pool and the non-secret shared S3 route.
 type Options struct {
 	PollInterval time.Duration
 	StateRoot    string
 	S3Endpoint   string
 	S3Region     string
-	Logger       *slog.Logger
+	// Workers is how many runs go at once (AURA_INGEST_WORKERS), 4 when unset.
+	Workers int
+	// FullPass is how long after its last good run an identity runs again with no change
+	// recorded, so what was written from outside Aura is found (AURA_INGEST_FULL_PASS_SEC).
+	FullPass time.Duration
+	Logger   *slog.Logger
 }
 
 // ProcessSpec is the complete private binding for one CocoIndex child.
@@ -76,6 +93,8 @@ type ProcessSpec struct {
 // Existing values for the owned keys are replaced rather than duplicated.
 func (s ProcessSpec) Environment(base []string) []string {
 	overrides := append([]string{
+		// One pass, then exit: the supervisor decides when an identity runs again.
+		"AURA_INGEST_LIVE=false",
 		"AURA_INGEST_IDENTITY_ID=" + s.IdentityID,
 		"AURA_INGEST_S3_ENDPOINT=" + s.S3Endpoint,
 		"AURA_INGEST_S3_BUCKET=" + s.Bucket,
@@ -102,31 +121,34 @@ func (s ProcessSpec) fingerprint() [sha256.Size]byte {
 	return sha256.Sum256([]byte(strings.Join(append(fields, s.Embed.Environment()...), "\x00")))
 }
 
-type managedProcess struct {
-	process     Process
-	fingerprint [sha256.Size]byte
-}
-
-// Supervisor owns the desired active-user process set.
+// Supervisor keeps the desired identities' specs and runs their ingest as one-shot runs, at
+// most Options.Workers at a time (pool.go).
 type Supervisor struct {
 	lister   IdentityLister
 	resolver CredentialResolver
 	routes   RouteSource
+	changes  ChangeSource
 	launcher Launcher
 	options  Options
-	active   map[string]managedProcess
 	unbound  map[string]string
 	// route is the last embedding route that resolved, routed whether one ever has, and
 	// routeErr the failure last logged, so a failure that persists is logged once.
 	route    EmbedRoute
 	routed   bool
 	routeErr string
+
+	identities  map[string]*identityState
+	running     int
+	results     chan runResult
+	positionErr map[string]string
+	now         func() time.Time
 }
 
-// New constructs a supervisor over Aura's existing identity and object-store seams and the
-// embedding route every child embeds with.
+// New constructs a supervisor over Aura's existing identity and object-store seams, the
+// embedding route every run embeds with and the change rows that say who has work.
 func New(
-	lister IdentityLister, resolver CredentialResolver, routes RouteSource, launcher Launcher, options Options,
+	lister IdentityLister, resolver CredentialResolver, routes RouteSource, changes ChangeSource,
+	launcher Launcher, options Options,
 ) *Supervisor {
 	if options.PollInterval <= 0 {
 		options.PollInterval = defaultPollInterval
@@ -137,20 +159,47 @@ func New(
 	if strings.TrimSpace(options.S3Region) == "" {
 		options.S3Region = "garage"
 	}
+	if options.Workers <= 0 {
+		options.Workers = defaultWorkers
+	}
+	if options.FullPass <= 0 {
+		options.FullPass = defaultFullPass
+	}
 	if options.Logger == nil {
 		options.Logger = slog.Default()
 	}
 	return &Supervisor{
-		lister: lister, resolver: resolver, routes: routes, launcher: launcher,
-		options: options, active: make(map[string]managedProcess), unbound: make(map[string]string),
+		lister: lister, resolver: resolver, routes: routes, changes: changes, launcher: launcher,
+		options: options, unbound: make(map[string]string),
+		identities: make(map[string]*identityState), positionErr: make(map[string]string),
+		// One slot per worker: a run's result is always received, even during shutdown.
+		results: make(chan runResult, options.Workers), now: time.Now,
 	}
 }
 
-// Run reconciles immediately and then on the configured bounded interval until shutdown.
+// Run reconciles immediately, then on every tick, on every change notification and after
+// every run, until shutdown stops the runs still going.
 func (s *Supervisor) Run(ctx context.Context) error {
-	if s.lister == nil || s.resolver == nil || s.routes == nil || s.launcher == nil {
-		return errors.New("ingest supervisor requires identity, credential, embedding route, and process dependencies")
+	if s.lister == nil || s.resolver == nil || s.routes == nil || s.changes == nil || s.launcher == nil {
+		return errors.New("ingest supervisor requires identity, credential, embedding route, change, and process dependencies")
 	}
+	listenCtx, stopListening := context.WithCancel(ctx)
+	wakes := make(chan string, wakeBuffer)
+	listened := make(chan struct{})
+	go func() {
+		defer close(listened)
+		// A full buffer drops the wake: the tick's MaxSeq poll finds the same rows.
+		_ = s.changes.Listen(listenCtx, func(identityID string) {
+			select {
+			case wakes <- identityID:
+			default:
+			}
+		})
+	}()
+	defer func() {
+		stopListening()
+		<-listened
+	}()
 	if err := s.Reconcile(ctx); err != nil {
 		s.options.Logger.Error("initial ingest reconciliation failed", "error", err)
 	}
@@ -159,27 +208,53 @@ func (s *Supervisor) Run(ctx context.Context) error {
 	for {
 		select {
 		case <-ctx.Done():
-			shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			defer cancel()
-			return errors.Join(ctx.Err(), s.stopAll(shutdownCtx))
+			return errors.Join(ctx.Err(), s.stopAll(ctx))
 		case <-ticker.C:
 			if err := s.Reconcile(ctx); err != nil {
 				s.options.Logger.Error("ingest reconciliation failed", "error", err)
 			}
+		case identityID := <-wakes:
+			s.wake(identityID)
+			s.dispatch(ctx)
+		case result := <-s.results:
+			s.finish(result)
+			s.dispatch(ctx)
 		}
 	}
 }
 
-// Reconcile converges the running children on provisioned, active user identities.
+// Reconcile refreshes the desired identities, their specs and their change positions, stops
+// the runs of identities no longer desired, and starts the runs that are due.
 func (s *Supervisor) Reconcile(ctx context.Context) error {
-	s.reapExited()
 	route, routed := s.embedRoute(ctx)
 	if !routed {
 		return nil
 	}
+	desired, err := s.desiredSpecs(ctx, route)
+	if err != nil {
+		return err
+	}
+	stopErr := s.forgetUndesired(ctx, desired)
+	for identityID, spec := range desired {
+		state := s.identities[identityID]
+		if state == nil {
+			state = &identityState{waitingSince: s.now()}
+			s.identities[identityID] = state
+		}
+		state.spec = spec
+		if latest, ok := s.readPosition(ctx, identityID); ok {
+			state.latest = latest
+		}
+	}
+	s.dispatch(ctx)
+	return stopErr
+}
+
+// desiredSpecs is one spec per provisioned, active user identity, on route.
+func (s *Supervisor) desiredSpecs(ctx context.Context, route EmbedRoute) (map[string]ProcessSpec, error) {
 	identities, err := s.lister.ListIdentities(ctx)
 	if err != nil {
-		return fmt.Errorf("list identities: %w", err)
+		return nil, fmt.Errorf("list identities: %w", err)
 	}
 	desired := make(map[string]ProcessSpec)
 	seenUsers := make(map[string]struct{})
@@ -211,49 +286,33 @@ func (s *Supervisor) Reconcile(ctx context.Context) error {
 			delete(s.unbound, identityID)
 		}
 	}
-
-	var reconcileErr error
-	for identityID, running := range s.active {
-		spec, wanted := desired[identityID]
-		if wanted && running.fingerprint == spec.fingerprint() {
-			continue
-		}
-		if stopErr := running.process.Stop(ctx); stopErr != nil {
-			reconcileErr = errors.Join(reconcileErr, fmt.Errorf("stop ingest for %s: %w", identityID, stopErr))
-		}
-		delete(s.active, identityID)
-	}
-
-	ids := make([]string, 0, len(desired))
-	for identityID := range desired {
-		ids = append(ids, identityID)
-	}
-	sort.Strings(ids)
-	for _, identityID := range ids {
-		if _, running := s.active[identityID]; running {
-			continue
-		}
-		spec := desired[identityID]
-		process, startErr := s.launcher.Start(ctx, spec)
-		if startErr != nil {
-			reconcileErr = errors.Join(reconcileErr, fmt.Errorf("start ingest for %s: %w", identityID, startErr))
-			continue
-		}
-		s.active[identityID] = managedProcess{process: process, fingerprint: spec.fingerprint()}
-		s.options.Logger.Info("identity ingest started", "identity", identityID, "bucket", spec.Bucket)
-	}
-	return reconcileErr
+	return desired, nil
 }
 
-// embedRoute is the route this tick's children embed with. A route that does not resolve
-// keeps the last one that did: running children keep their specs, and an identity that
-// starts meanwhile joins them. Before any route has resolved there is nothing to start.
-// Each change of failure is logged once, as an unbound identity is.
+// readPosition is the identity's highest change seq. A failure is logged once per change of
+// failure and leaves the last value read in place.
+func (s *Supervisor) readPosition(ctx context.Context, identityID string) (int64, bool) {
+	latest, err := s.changes.MaxSeq(ctx, identityID)
+	if err != nil {
+		if s.positionErr[identityID] != err.Error() {
+			s.options.Logger.Warn("identity change position unread", "identity", identityID, "error", err)
+			s.positionErr[identityID] = err.Error()
+		}
+		return 0, false
+	}
+	delete(s.positionErr, identityID)
+	return latest, true
+}
+
+// embedRoute is the route this tick's runs embed with. A route that does not resolve keeps
+// the last one that did, so identities keep their specs and runs go on with it. Before any
+// route has resolved there is nothing to run. Each change of failure is logged once, as an
+// unbound identity is.
 func (s *Supervisor) embedRoute(ctx context.Context) (EmbedRoute, bool) {
 	route, err := s.routes.Resolve(ctx)
 	if err != nil {
 		if s.routeErr != err.Error() {
-			s.options.Logger.Warn("embedding route unresolved; running children keep theirs", "error", err)
+			s.options.Logger.Warn("embedding route unresolved; runs keep the last one resolved", "error", err)
 			s.routeErr = err.Error()
 		}
 		return s.route, s.routed
@@ -263,28 +322,6 @@ func (s *Supervisor) embedRoute(ctx context.Context) (EmbedRoute, bool) {
 	}
 	s.route, s.routed, s.routeErr = route, true, ""
 	return route, true
-}
-
-func (s *Supervisor) reapExited() {
-	for identityID, running := range s.active {
-		select {
-		case err := <-running.process.Done():
-			delete(s.active, identityID)
-			s.options.Logger.Warn("identity ingest exited", "identity", identityID, "error", err)
-		default:
-		}
-	}
-}
-
-func (s *Supervisor) stopAll(ctx context.Context) error {
-	var stopErr error
-	for identityID, running := range s.active {
-		if err := running.process.Stop(ctx); err != nil {
-			stopErr = errors.Join(stopErr, fmt.Errorf("stop ingest for %s: %w", identityID, err))
-		}
-		delete(s.active, identityID)
-	}
-	return stopErr
 }
 
 func environmentKey(entry string) string {

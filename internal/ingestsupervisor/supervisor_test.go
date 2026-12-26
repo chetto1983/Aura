@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,7 +25,7 @@ type fakeLister struct {
 func TestReconcileDoesNotRepeatUnprovisionedWarningEveryPoll(t *testing.T) {
 	identityID := "5ebd218c-d85e-4593-bf05-925b776d43bf"
 	var logs bytes.Buffer
-	supervisor := New(
+	supervisor := newTestSupervisor(t,
 		&fakeLister{items: []identity.Identity{{ID: identityID, Kind: "user"}}},
 		&fakeResolver{credentials: map[string]objectstore.Credentials{}},
 		&fakeRoutes{route: testRoute},
@@ -81,20 +82,38 @@ func newFakeProcess() *fakeProcess {
 
 func (p *fakeProcess) Done() <-chan error { return p.done }
 
+// Stop delivers the kill's exit, as the real process's Wait does.
 func (p *fakeProcess) Stop(context.Context) error {
 	p.stopped = true
+	select {
+	case p.done <- errors.New("signal: killed"):
+	default:
+	}
 	return nil
 }
 
+// fakeLauncher records every start. Run calls Start from its own goroutine, so a test that
+// drives Run reads the starts through started, which is nil otherwise.
 type fakeLauncher struct {
+	mu        sync.Mutex
 	specs     []ProcessSpec
 	processes []*fakeProcess
+	started   chan *fakeProcess
+	err       error
 }
 
 func (f *fakeLauncher) Start(_ context.Context, spec ProcessSpec) (Process, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return nil, f.err
+	}
 	process := newFakeProcess()
 	f.specs = append(f.specs, spec)
 	f.processes = append(f.processes, process)
+	if f.started != nil {
+		f.started <- process
+	}
 	return process, nil
 }
 
@@ -110,7 +129,7 @@ func TestReconcileStartsOnlyProvisionedActiveUsersWithIsolatedState(t *testing.T
 		activeID: {Bucket: "aura-active", AccessKey: "active-key", SecretKey: "active-secret"},
 	}}
 	launcher := &fakeLauncher{}
-	supervisor := New(lister, resolver, &fakeRoutes{route: testRoute}, launcher, Options{
+	supervisor := newTestSupervisor(t, lister, resolver, &fakeRoutes{route: testRoute}, launcher, Options{
 		PollInterval: time.Second,
 		StateRoot:    "/state",
 		S3Endpoint:   "http://garage:3900",
@@ -121,7 +140,7 @@ func TestReconcileStartsOnlyProvisionedActiveUsersWithIsolatedState(t *testing.T
 		t.Fatalf("Reconcile: %v", err)
 	}
 	if len(launcher.specs) != 1 {
-		t.Fatalf("started %d processes, want one provisioned active user", len(launcher.specs))
+		t.Fatalf("started %d runs, want one provisioned active user", len(launcher.specs))
 	}
 	spec := launcher.specs[0]
 	if spec.IdentityID != activeID || spec.Bucket != "aura-active" {
@@ -138,36 +157,6 @@ func TestReconcileStartsOnlyProvisionedActiveUsersWithIsolatedState(t *testing.T
 	}
 	if spec.Embed != testRoute {
 		t.Fatalf("Embed = %+v, want the resolved route %+v", spec.Embed, testRoute)
-	}
-}
-
-func TestReconcileStopsRemovedIdentityAndRestartsExitedChild(t *testing.T) {
-	identityID := "a696df2b-b7bc-4ee7-870b-15d2cced1839"
-	lister := &fakeLister{items: []identity.Identity{{ID: identityID, Kind: "user"}}}
-	resolver := &fakeResolver{credentials: map[string]objectstore.Credentials{
-		identityID: {Bucket: "aura-user", AccessKey: "key", SecretKey: "secret"},
-	}}
-	launcher := &fakeLauncher{}
-	supervisor := New(lister, resolver, &fakeRoutes{route: testRoute}, launcher,
-		Options{PollInterval: time.Second, StateRoot: "/state"})
-
-	if err := supervisor.Reconcile(t.Context()); err != nil {
-		t.Fatalf("first Reconcile: %v", err)
-	}
-	launcher.processes[0].done <- errors.New("crashed")
-	if err := supervisor.Reconcile(t.Context()); err != nil {
-		t.Fatalf("restart Reconcile: %v", err)
-	}
-	if len(launcher.processes) != 2 {
-		t.Fatalf("process starts = %d, want restart after exit", len(launcher.processes))
-	}
-
-	lister.items = nil
-	if err := supervisor.Reconcile(t.Context()); err != nil {
-		t.Fatalf("removal Reconcile: %v", err)
-	}
-	if !launcher.processes[1].stopped {
-		t.Fatal("active child was not stopped after its identity disappeared")
 	}
 }
 
@@ -213,6 +202,9 @@ func TestProcessSpecEnvironmentContainsOnlyItsIdentityBinding(t *testing.T) {
 			t.Errorf("%s = %q, want %q", key, got, want)
 		}
 	}
+	if got := environmentValue(env, "AURA_INGEST_LIVE"); got != "false" {
+		t.Errorf("AURA_INGEST_LIVE = %q, want a one-shot run", got)
+	}
 	if got := environmentCount(env, "AURA_INGEST_IDENTITY_ID"); got != 1 {
 		t.Errorf("identity env count = %d, want one override", got)
 	}
@@ -225,38 +217,11 @@ func TestProcessSpecEnvironmentContainsOnlyItsIdentityBinding(t *testing.T) {
 }
 
 func TestSupervisorRunRejectsMissingDependencies(t *testing.T) {
-	supervisor := New(nil, nil, nil, nil, Options{})
+	supervisor := New(nil, nil, nil, nil, nil, Options{})
 
 	err := supervisor.Run(t.Context())
-	if err == nil || !strings.Contains(err.Error(), "requires identity, credential, embedding route, and process dependencies") {
+	if err == nil || !strings.Contains(err.Error(), "requires identity, credential, embedding route, change, and process dependencies") {
 		t.Fatalf("Run error = %v, want missing-dependency refusal", err)
-	}
-}
-
-func TestSupervisorRunStopsChildrenOnCancellation(t *testing.T) {
-	identityID := "a696df2b-b7bc-4ee7-870b-15d2cced1839"
-	launcher := &fakeLauncher{}
-	supervisor := New(
-		&fakeLister{items: []identity.Identity{{ID: identityID, Kind: "user"}}},
-		&fakeResolver{credentials: map[string]objectstore.Credentials{
-			identityID: {Bucket: "aura-user", AccessKey: "key", SecretKey: "secret"},
-		}},
-		&fakeRoutes{route: testRoute},
-		launcher,
-		Options{PollInterval: time.Hour, StateRoot: t.TempDir()},
-	)
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-
-	err := supervisor.Run(ctx)
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("Run error = %v, want context cancellation", err)
-	}
-	if len(launcher.processes) != 1 || !launcher.processes[0].stopped {
-		t.Fatal("Run did not stop its active identity child during shutdown")
-	}
-	if len(supervisor.active) != 0 {
-		t.Fatalf("active children after shutdown = %d, want zero", len(supervisor.active))
 	}
 }
 
@@ -352,97 +317,31 @@ func twoProvisionedUsers() (*fakeLister, *fakeResolver, []string) {
 		}}, ids
 }
 
-func TestReconcileRestartsEveryChildWhenTheRouteChanges(t *testing.T) {
-	lister, resolver, _ := twoProvisionedUsers()
-	routes := &fakeRoutes{route: testRoute}
-	launcher := &fakeLauncher{}
-	supervisor := New(lister, resolver, routes, launcher, Options{PollInterval: time.Second, StateRoot: "/state"})
-	if err := supervisor.Reconcile(t.Context()); err != nil {
-		t.Fatalf("first Reconcile: %v", err)
-	}
-
-	routes.route.Space = "es1-fedcba9876543210"
-	if err := supervisor.Reconcile(t.Context()); err != nil {
-		t.Fatalf("Reconcile after the route change: %v", err)
-	}
-	if !launcher.processes[0].stopped || !launcher.processes[1].stopped {
-		t.Fatal("a child kept embedding with the old route after one poll")
-	}
-	if len(launcher.specs) != 4 {
-		t.Fatalf("starts = %d, want both children restarted once", len(launcher.specs))
-	}
-	for _, spec := range launcher.specs[2:] {
-		if spec.Embed.Space != "es1-fedcba9876543210" {
-			t.Fatalf("restarted child space = %q, want the new one", spec.Embed.Space)
-		}
-	}
-}
-
-func TestReconcileKeepsChildrenOnTheirRouteWhileItCannotBeRead(t *testing.T) {
-	lister, resolver, ids := twoProvisionedUsers()
-	lister.items = lister.items[:1]
-	routes := &fakeRoutes{route: testRoute}
-	launcher := &fakeLauncher{}
-	supervisor := New(lister, resolver, routes, launcher, Options{PollInterval: time.Second, StateRoot: "/state"})
-	if err := supervisor.Reconcile(t.Context()); err != nil {
-		t.Fatalf("first Reconcile: %v", err)
-	}
-
-	routes.route, routes.err = EmbedRoute{}, errors.New("attest local embedder: connection refused")
-	lister.items = append(lister.items, identity.Identity{ID: ids[1], Kind: "user"})
-	if err := supervisor.Reconcile(t.Context()); err != nil {
-		t.Fatalf("Reconcile while the route is unreadable: %v", err)
-	}
-	if launcher.processes[0].stopped {
-		t.Fatal("a running child was stopped because the route could not be read")
-	}
-	if len(launcher.specs) != 2 || launcher.specs[1].Embed != testRoute {
-		t.Fatalf("specs = %+v, want the new identity started on the last route that resolved", launcher.specs)
-	}
-
-	routes.route, routes.err = testRoute, nil
-	if err := supervisor.Reconcile(t.Context()); err != nil {
-		t.Fatalf("Reconcile after the route came back: %v", err)
-	}
-	if len(launcher.specs) != 2 || launcher.processes[0].stopped || launcher.processes[1].stopped {
-		t.Fatal("the same route coming back restarted children: a sidecar blip would be a restart storm")
-	}
-
-	lister.items = lister.items[1:]
-	routes.route, routes.err = EmbedRoute{}, errors.New("settings database unreachable")
-	if err := supervisor.Reconcile(t.Context()); err != nil {
-		t.Fatalf("Reconcile removing an identity: %v", err)
-	}
-	if !launcher.processes[0].stopped {
-		t.Fatal("a removed identity kept its child because the route could not be read")
-	}
-}
-
 func TestReconcileStartsNothingBeforeARouteResolves(t *testing.T) {
 	lister, resolver, _ := twoProvisionedUsers()
 	routes := &fakeRoutes{err: embeddings.ErrNoCredential}
 	launcher := &fakeLauncher{}
-	supervisor := New(lister, resolver, routes, launcher, Options{PollInterval: time.Second, StateRoot: "/state"})
+	supervisor := newTestSupervisor(t, lister, resolver, routes, launcher, Options{PollInterval: time.Second, StateRoot: "/state"})
 
 	if err := supervisor.Reconcile(t.Context()); err != nil {
 		t.Fatalf("Reconcile without a route: %v", err)
 	}
 	if len(launcher.specs) != 0 {
-		t.Fatalf("started %d children with no route: they would embed with nothing", len(launcher.specs))
+		t.Fatalf("started %d runs with no route: they would embed with nothing", len(launcher.specs))
 	}
 	routes.route, routes.err = testRoute, nil
 	if err := supervisor.Reconcile(t.Context()); err != nil {
 		t.Fatalf("Reconcile once the route resolves: %v", err)
 	}
 	if len(launcher.specs) != 2 {
-		t.Fatalf("starts = %d, want both children once the route resolves", len(launcher.specs))
+		t.Fatalf("starts = %d, want both identities run once the route resolves", len(launcher.specs))
 	}
 }
 
 func TestReconcileLogsAnUnresolvedRouteOncePerChange(t *testing.T) {
 	lister, resolver, _ := twoProvisionedUsers()
 	var logs bytes.Buffer
-	supervisor := New(lister, resolver, &fakeRoutes{err: embeddings.ErrNoCredential}, &fakeLauncher{},
+	supervisor := newTestSupervisor(t, lister, resolver, &fakeRoutes{err: embeddings.ErrNoCredential}, &fakeLauncher{},
 		Options{PollInterval: time.Second, Logger: slog.New(slog.NewTextHandler(&logs, nil))})
 
 	for range 3 {
@@ -466,7 +365,7 @@ func TestProcessSpecFingerprintMovesWithTheRouteAndOnlyWithIt(t *testing.T) {
 	}
 	same := base
 	if same.fingerprint() != base.fingerprint() {
-		t.Fatal("an identical spec moved its fingerprint: every tick would restart the child")
+		t.Fatal("an identical spec moved its fingerprint: every tick would run the identity again")
 	}
 	for name, change := range map[string]func(*EmbedRoute){
 		"base":       func(r *EmbedRoute) { r.BaseURL = "http://other:8081" },
@@ -480,7 +379,7 @@ func TestProcessSpecFingerprintMovesWithTheRouteAndOnlyWithIt(t *testing.T) {
 		changed := base
 		change(&changed.Embed)
 		if changed.fingerprint() == base.fingerprint() {
-			t.Errorf("a %s change kept the fingerprint: the child would never learn it", name)
+			t.Errorf("a %s change kept the fingerprint: the identity would never run on it", name)
 		}
 	}
 }

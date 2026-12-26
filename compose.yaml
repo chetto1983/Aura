@@ -1181,6 +1181,9 @@ services:
       AURA_INGEST_FULL_PASS_SEC: ${AURA_INGEST_FULL_PASS_SEC:-1800}
       AURA_INGEST_S3_PREFIX: ${AURA_INGEST_S3_PREFIX:-}
       AURA_INGEST_SUPERVISOR_INTERVAL: ${AURA_INGEST_SUPERVISOR_INTERVAL:-15s}
+      # How many identities ingest at once. Each run is one catch-up pass that exits, so the
+      # memory follows this number, not the number of people (4 when empty).
+      AURA_INGEST_WORKERS: ${AURA_INGEST_WORKERS:-}
       AURA_INGEST_STATE_ROOT: /state
       # On a ChatGPT route the media indexer reads images with the document owner's account,
       # from the credentials store the daemon keeps beside its skills root

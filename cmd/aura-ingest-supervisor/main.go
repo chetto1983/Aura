@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -74,14 +75,24 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("ingest supervisor object store: %w", err)
 	}
+	workers, err := poolWorkers(os.Getenv("AURA_INGEST_WORKERS"))
+	if err != nil {
+		return err
+	}
+	fullPass, err := fullPassInterval(os.Getenv("AURA_INGEST_FULL_PASS_SEC"))
+	if err != nil {
+		return err
+	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	supervisor := ingestsupervisor.New(
-		identity.New(pool), resolver, routes, ingestsupervisor.NewExecLauncher(),
+		identity.New(pool), resolver, routes, objectstore.NewPgChangeLog(pool), ingestsupervisor.NewExecLauncher(),
 		ingestsupervisor.Options{
 			PollInterval: pollInterval(os.Getenv("AURA_INGEST_SUPERVISOR_INTERVAL")),
 			StateRoot:    os.Getenv("AURA_INGEST_STATE_ROOT"),
 			S3Endpoint:   os.Getenv("AURA_OBJECTSTORE_ENDPOINT"),
 			S3Region:     os.Getenv("AURA_OBJECTSTORE_REGION"),
+			Workers:      workers,
+			FullPass:     fullPass,
 			Logger:       logger,
 		},
 	)
@@ -109,4 +120,44 @@ func pollInterval(raw string) time.Duration {
 		return interval
 	}
 	return 0
+}
+
+// minFullPass is the ingest's own floor (services/ingest/live_source.py, MIN_FULL_PASS_S).
+// maxFullPass is a week: change rows are pruned after one, and a longer value is a typo.
+const (
+	minFullPass = 60 * time.Second
+	maxFullPass = 7 * 24 * time.Hour
+)
+
+// maxWorkers refuses a typo that would size the pool past any host: each run holds about
+// 140-280 MiB (docs/superpowers/verification/2026-12-26-ingestion-pool-and-queues.md).
+const maxWorkers = 64
+
+// poolWorkers is AURA_INGEST_WORKERS, how many runs go at once: 0 (the default) when unset,
+// refused when it is not a whole number from 1 to maxWorkers.
+func poolWorkers(raw string) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, nil
+	}
+	workers, err := strconv.Atoi(raw)
+	if err != nil || workers < 1 || workers > maxWorkers {
+		return 0, fmt.Errorf("AURA_INGEST_WORKERS must be a whole number of runs from 1 to %d: %q", maxWorkers, raw)
+	}
+	return workers, nil
+}
+
+// fullPassInterval is AURA_INGEST_FULL_PASS_SEC: 0 (the default) when unset, refused outside
+// minFullPass..maxFullPass rather than clamped, as the ingest itself refuses a low one.
+func fullPassInterval(raw string) (time.Duration, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, nil
+	}
+	seconds, err := strconv.ParseFloat(raw, 64)
+	if err != nil || !(seconds >= minFullPass.Seconds() && seconds <= maxFullPass.Seconds()) {
+		return 0, fmt.Errorf("AURA_INGEST_FULL_PASS_SEC must be a number of seconds from %g to %g: %q",
+			minFullPass.Seconds(), maxFullPass.Seconds(), raw)
+	}
+	return time.Duration(seconds * float64(time.Second)), nil
 }
