@@ -37,8 +37,8 @@ func TestAGUIConfigDefaultsAndOverrides(t *testing.T) {
 	if cfg.AGUIRun.MaxWallclockSec != 3600 {
 		t.Errorf("AGUIRun.MaxWallclockSec default = %d, want 3600", cfg.AGUIRun.MaxWallclockSec)
 	}
-	if cfg.AGUIRun.MaxLive != 16 {
-		t.Errorf("AGUIRun.MaxLive default = %d, want 16", cfg.AGUIRun.MaxLive)
+	if cfg.AGUIRun.MaxLive != 0 {
+		t.Errorf("AGUIRun.MaxLive default = %d, want 0 (sized from memory by serve)", cfg.AGUIRun.MaxLive)
 	}
 
 	t.Setenv("AURA_AGUI_BIND", "127.0.0.1:9999")

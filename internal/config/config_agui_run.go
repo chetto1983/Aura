@@ -26,7 +26,7 @@ type AGUIRunConfig struct {
 	BufferEvents    int  // AURA_AGUI_RUN_BUFFER_EVENTS — per-run replay ring capacity in events (default 2048 ≈ 1 MiB/run worst-case)
 	LingerSec       int  // AURA_AGUI_RUN_LINGER_SEC — terminal-session replay window before reaper eviction (default 180)
 	MaxWallclockSec int  // AURA_AGUI_RUN_MAX_WALLCLOCK_SEC — outer detached-ctx bound over the agent Budget (default 3600)
-	MaxLive         int  // AURA_AGUI_RUN_MAX_LIVE — live-run registry cap; Start past it answers 503 (default 16)
+	MaxLive         int  // AURA_AGUI_RUN_MAX_LIVE — live-run registry cap; Start past it answers 503 (unset: 0, and serve sizes it from Aura's memory)
 }
 
 // loadAGUIRunConfig reads the AURA_AGUI_RUN_* surface with non-fatal fallbacks,
@@ -37,6 +37,6 @@ func loadAGUIRunConfig() AGUIRunConfig {
 		BufferEvents:    envutil.IntDefault("AURA_AGUI_RUN_BUFFER_EVENTS", 2048),
 		LingerSec:       envutil.IntDefault("AURA_AGUI_RUN_LINGER_SEC", 180),
 		MaxWallclockSec: envutil.IntDefault("AURA_AGUI_RUN_MAX_WALLCLOCK_SEC", 3600),
-		MaxLive:         envutil.IntDefault("AURA_AGUI_RUN_MAX_LIVE", 16),
+		MaxLive:         envutil.IntDefault("AURA_AGUI_RUN_MAX_LIVE", 0),
 	}
 }

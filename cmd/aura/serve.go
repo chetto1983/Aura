@@ -238,6 +238,7 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 		return nil, err
 	}
 	chat.bootMountFailures = bootMountFailures
+	applyHostLimits(chat.cfg)
 	// Web and Telegram turns are billed to the identity that owns them, never to the services
 	// key; `aura chat` keeps the process-wide client because it never comes through here.
 	chat.run.SetIdentityLLM(identityLLMResolver(chat))

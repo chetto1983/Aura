@@ -32,6 +32,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/chetto1983/aura/internal/passwordqueue"
+
 	authula "github.com/Authula/authula"
 	authulaconfig "github.com/Authula/authula/config"
 	authulamodels "github.com/Authula/authula/models"
@@ -292,9 +294,10 @@ func buildPlugins(session *sessionplugin.SessionPlugin, rateLimitAttempts int) [
 	}
 }
 
-// Handler returns Authula's mounted HTTP handler (all /auth/* credential routes).
+// Handler returns Authula's mounted HTTP handler (all /auth/* credential routes), its POST
+// requests behind the password queue.
 func (p *Provider) Handler() http.Handler {
-	return p.auth.Handler()
+	return passwordqueue.Middleware(p.auth.Handler())
 }
 
 // ConfigureMCPOAuth attaches the MCP authorization server to the authenticated

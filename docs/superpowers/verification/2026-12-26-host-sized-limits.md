@@ -81,3 +81,31 @@ A cockpit turn of persona21, "DELEGA hsl21", with the stand-in model at 0.5 s a 
 
 **Not proven:** a worker's pause answered from the cockpit (the resume observer's wake is covered
 by the trigger's `db_integration` test only), a fan-out of several workers, the lab VM.
+
+## Task 3: Aura's memory under a sign-in burst
+
+Aura built from the Task 3 tree (`aura:hsl-t3`, pprof overlay) under today's appliance caps,
+1 CPU and 768 MiB, no override: `AURA_AGUI_RUN_MAX_LIVE` and `GOMEMLIMIT` unset. At boot:
+`limits sized from memory memory_bytes=805306368 container_limit=true
+go_memory_limit_bytes=724775731 password_slots=1 max_live_runs=32`.
+
+| | Before (3 CPUs, 3 GiB, Task 1) | After (1 CPU, 768 MiB) |
+|---|---|---|
+| 16 sign-ins at once, Aura's RSS at most | 1,187 MiB, 3.0 s each | 249 MiB, p50 1.18 s, max 1.58 s |
+| 25 people active, 180 s, Aura's RSS at most | not tried (killed at 16 under 768 MiB) | 302 MiB, p95 229, p50 124 |
+| 25 people: turns, failed, 503 | | 147 steady and 25 warm-up, 0 failed, 0 refused |
+| 25 people: turn p50 / p95 | | 33.7 s / 42.2 s (three 10 s rounds) |
+| 25 people: Aura's CPU over the run | | 0.17 of a core |
+| restarts, OOM | | 0, false |
+
+- One hash at a time made each sign-in faster: 16 hashes in parallel on 1 CPU contended for it.
+- The browser was refused past the third open one ("the 3 browsers this host admits"), 191 times
+  in the run: those turns did less work, so 25 people with a browser each is Task 4's run.
+- A first 25-person run, started within a minute of the 16 sign-ins, met Authula's rate limit
+  (30 credential attempts a minute from one address, `AURA_AUTHULA_RATE_LIMIT_MAX`): 11 sign-ins
+  got 429. An office behind one address that signs 30 people in within a minute meets it too.
+- Decision 4: 25 people fit today's 1 CPU and 768 MiB, so the installer keeps writing no
+  `AURA_CPUS` or `AURA_MEM_LIMIT`.
+
+**Not proven:** a real model, whose turns are longer and whose replies are larger; 25 browsers;
+the lab VM; a host with cgroup v2 (this one is v1; v2 is covered by unit tests only).

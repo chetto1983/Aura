@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/chetto1983/aura/internal/passwordqueue"
 	"github.com/chetto1983/aura/internal/secret"
 	"golang.org/x/crypto/argon2"
 	"golang.org/x/text/cases"
@@ -101,7 +102,7 @@ func hashArgon2id(secret string) (string, error) {
 	if _, err := rand.Read(salt[:]); err != nil {
 		return "", err
 	}
-	hash := argon2.IDKey([]byte(secret), salt[:], 1, 64*1024, 4, 32)
+	hash := queuedIDKey([]byte(secret), salt[:])
 	return fmt.Sprintf("$aura$argon2id$v=19$m=65536,t=1,p=4$%s$%s",
 		base64.RawStdEncoding.EncodeToString(salt[:]),
 		base64.RawStdEncoding.EncodeToString(hash)), nil
@@ -112,8 +113,15 @@ func verifyArgon2id(secret, encoded string) bool {
 	if err != nil {
 		return false
 	}
-	got := argon2.IDKey([]byte(secret), salt, 1, 64*1024, 4, 32)
+	got := queuedIDKey([]byte(secret), salt)
 	return subtle.ConstantTimeCompare(got, want) == 1
+}
+
+// queuedIDKey is argon2id at Aura's parameters, behind the password queue that bounds the 64 MiB
+// each hash holds.
+func queuedIDKey(secret, salt []byte) []byte {
+	defer passwordqueue.Acquire()()
+	return argon2.IDKey(secret, salt, 1, 64*1024, 4, 32)
 }
 
 func parseArgon2id(encoded string) ([]byte, []byte, error) {

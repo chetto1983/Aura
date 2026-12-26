@@ -8202,6 +8202,16 @@ At idle the stack spent 10.9 % of a core over a whole half hour; the minutes abo
 memory embedding backfill, a sweep of every ArcadeDB database every 5 minutes. Not proven: more
 than 16 live runs, a real model, the backfill at 100 identities.
 
+**Aura sizes its limits from its memory, measured 2026-12-26** (`verification/2026-12-26-host-sized-limits.md`).
+At boot Aura reads its cgroup's memory limit and sets the Go runtime's soft limit to 90 % of it
+(unless `GOMEMLIMIT` is set), lets one password hash run for every 4 CPUs and 512 MiB, at least
+one, and, when `AURA_AGUI_RUN_MAX_LIVE` is unset, caps live runs at (memory − 256 MiB) / 16 MiB,
+never below 16: 32 under 768 MiB. Argon2id keeps its parameters; the hashes wait their turn, in
+front of Authula's POST routes and around Aura's own. Under 1 CPU and 768 MiB, 16 sign-ins at once
+held Aura at 249 MiB instead of 1,187, each in 1.6 s at most, and 25 people active held it at
+302 MiB with no turn refused and no restart. Without a container limit the defaults stay. Not
+proven: a real model, 25 browsers, cgroup v2 on a running host.
+
 ## 18. Engineering and acceptance
 
 Measure dependency behavior on a disposable live stack before changing architecture.

@@ -107,17 +107,17 @@ measured to cost, so that 100 registered people and 25 active at once fit one ho
 
 ## Task 3: Aura's memory under a sign-in burst
 
-- [ ] At most K password hashes at once (the operator, 2026-12-26: argon2 stays as it is): a queue
+- [x] At most K password hashes at once (the operator, 2026-12-26: argon2 stays as it is): a queue
       in front of Authula's POST routes and around Aura's own argon2id, K from Aura's CPU and
       memory.
-- [ ] Aura reads its cgroup's memory limit at boot and sets the Go runtime's soft limit to 90 % of
+- [x] Aura reads its cgroup's memory limit at boot and sets the Go runtime's soft limit to 90 % of
       it, unless `GOMEMLIMIT` is set.
-- [ ] The live-run cap is derived from the memory when `AURA_AGUI_RUN_MAX_LIVE` is unset, never
+- [x] The live-run cap is derived from the memory when `AURA_AGUI_RUN_MAX_LIVE` is unset, never
       below today's 16; `compose.yaml` forwards `AURA_SANDBOX_BROWSER_MAX_ACTIVE`.
-- [ ] E2E: 16 sign-ins at once under today's 768 MiB, Aura's peak; 25 people active at once,
+- [x] E2E: 16 sign-ins at once under today's 768 MiB, Aura's peak; 25 people active at once,
       none refused with 503, no OOM.
-- [ ] The installer writes `AURA_CPUS` and `AURA_MEM_LIMIT` from the host only if the 25-person run
-      does not fit today's 1 CPU and 768 MiB (Decision 4).
+- [x] The installer writes `AURA_CPUS` and `AURA_MEM_LIMIT` from the host only if the 25-person run
+      does not fit today's 1 CPU and 768 MiB (Decision 4): it fits, so the installer is unchanged.
 
 ## Task 4: browser admission and the Postgres pool
 
