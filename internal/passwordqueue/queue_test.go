@@ -47,7 +47,7 @@ func TestNoMoreHashesRunThanTheSlots(t *testing.T) {
 
 func TestAReadIsNotQueued(t *testing.T) {
 	Size(1)
-	release, err := Hold(context.Background())
+	release, err := hold(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestAReadIsNotQueued(t *testing.T) {
 
 func TestARequestThatGivesUpWaitingIsAnsweredBusy(t *testing.T) {
 	Size(1)
-	release, err := Hold(context.Background())
+	release, err := hold(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

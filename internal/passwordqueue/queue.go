@@ -31,8 +31,8 @@ func Size(n int) {
 // Slots is the number of hashes that may run at once.
 func Slots() int { return cap(*slots.Load()) }
 
-// Hold waits for a slot and returns its release, or ctx's error if ctx ends first.
-func Hold(ctx context.Context) (func(), error) {
+// hold waits for a slot and returns its release, or ctx's error if ctx ends first.
+func hold(ctx context.Context) (func(), error) {
 	q := *slots.Load()
 	select {
 	case q <- struct{}{}:
@@ -61,7 +61,7 @@ func Middleware(next http.Handler) http.Handler {
 			http.Error(w, "request body unreadable", http.StatusBadRequest)
 			return
 		}
-		release, err := Hold(r.Context())
+		release, err := hold(r.Context())
 		if err != nil {
 			w.Header().Set("Retry-After", "1")
 			http.Error(w, "sign-in is busy, try again", http.StatusServiceUnavailable)

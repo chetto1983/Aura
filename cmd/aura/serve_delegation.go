@@ -388,7 +388,6 @@ func newRuntimeDelegationWorker(chat *chatEnv, delivery *swarm.DelegationDeliver
 		retainWorkers:  true,
 		// A retry falls due its backoff after its status change, and a slot frees just after its
 		// job's last write: neither notifies, so a wake keeps the identity warm past both.
-		// A retry falls due its backoff after its status change, which tells nothing then.
 		heat: newIdentityHeat(swarm.DelegationRetryBackoff + pollInterval),
 		worker: func(identityID, workerID string) runtimeIngestionProcessor {
 			loop := swarm.NewDelegationClaimLoop(store, delivery, pauseParker, identityID, workerTemplate, leaseDuration)

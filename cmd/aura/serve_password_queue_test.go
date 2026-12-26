@@ -16,11 +16,15 @@ import (
 func TestTheRoutesThatHashWaitForThePasswordQueue(t *testing.T) {
 	const localID = "00000000-0000-0000-0000-000000000001"
 	passwordqueue.Size(1)
-	release, err := passwordqueue.Hold(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer release()
+	// The only slot is held by a request that waits until the test ends.
+	held, done := make(chan struct{}), make(chan struct{})
+	holder := passwordqueue.Middleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		close(held)
+		<-done
+	}))
+	go holder.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/auth/x", nil))
+	<-held
+	defer close(done)
 	handler, err := newServeHandler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Error("a hashing route ran past the held slot")
 	}), authulaTestDeps(localID, adminIdentities{id: localID}), &fakeAuthulaProvider{}, "")

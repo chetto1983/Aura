@@ -155,10 +155,12 @@ for 180 s, each browser box's RSS plus shared memory (cgroup `total_rss + total_
 600 MiB holds for these pages, one tab each, three minutes. Not measured: webmail, office suites,
 several tabs, a long session.
 
-**Found, not fixed here:** after the browser boxes were removed by hand (`docker rm`), 26 opens failed
+**Found, and fixed in `50a3facd3`:** after the browser boxes were removed by hand (`docker rm`), 26 opens failed
 with `launch egress sidecar: joining network namespace of container: No such container`, a recreate
 of Aura included: the identity's egress sidecar still pointed at the removed box. Nothing in Aura
-removes a box that way, but a box lost another way would leave its owner without a browser.
+removes a box that way, but a box lost another way would leave its owner without a browser. Resolve
+now replaces a sidecar that shares another box's namespace; `TestEgress_ASidecarLeftByAGoneBoxIsReplaced`
+(docker_integration, live dockerd) fails without the fix. Not run again on the stack.
 
 ## Task 5: the gate
 

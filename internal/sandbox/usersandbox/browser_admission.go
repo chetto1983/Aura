@@ -26,11 +26,9 @@ const chromeProbe = `grep -qs -- '--remote-debugging-por[t]' /proc/[0-9]*/cmdlin
 // memory cap, which only stops a runaway browser. Webmail and office suites were not measured.
 const browserPeakMemory = 600 << 20
 
+// browserCapacity takes perBox from browserResources, which never leaves it unset.
 func browserCapacity(totalMemory, perBox int64) int {
-	if perBox <= 0 || perBox > browserPeakMemory {
-		perBox = browserPeakMemory
-	}
-	return max(1, int(totalMemory/2/perBox))
+	return max(1, int(totalMemory/2/min(perBox, browserPeakMemory)))
 }
 
 func browserResources(r Resources) Resources {

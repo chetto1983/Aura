@@ -16,7 +16,10 @@ import (
 
 // The costs Aura's limits are sized from, measured 2026-12-26 with a stand-in model
 // (prd.md §17): Aura idles at 62 MiB of RSS, a live run costs about 6 MiB plus its replay ring of
-// up to 1 MiB, and a password hash holds 64 MiB, which the garbage collector lets double.
+// up to 1 MiB, and a password hash holds 64 MiB, which the garbage collector lets double. Each
+// constant is about twice its measured cost or more, for a real model's larger replies and for
+// the heap the collector lets grow: 256 MiB for Aura at rest, 16 MiB a run, and 512 MiB a slot,
+// four hashes' worth doubled.
 const (
 	baseMemory         = 256 << 20
 	liveRunMemory      = 16 << 20

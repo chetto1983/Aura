@@ -114,7 +114,7 @@ func TestBrowserAdmissionDerivation(t *testing.T) {
 		want         int
 	}{
 		// A browser counts the 600 MiB it was measured to hold, not its 2 GiB cap.
-		{16 << 30, 2 << 30, 13}, {15 << 30, 2 << 30, 12}, {1 << 30, 2 << 30, 1}, {0, 0, 1},
+		{16 << 30, 2 << 30, 13}, {15 << 30, 2 << 30, 12}, {1 << 30, 2 << 30, 1}, {0, 2 << 30, 1},
 		// A cap under the measured peak is what a browser can hold.
 		{16 << 30, 512 << 20, 16},
 	} {

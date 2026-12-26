@@ -8205,10 +8205,10 @@ than 16 live runs, a real model, the backfill at 100 identities.
 **Aura sizes its limits from its memory, measured 2026-12-26** (`verification/2026-12-26-host-sized-limits.md`).
 At boot Aura reads its cgroup's memory limit and sets the Go runtime's soft limit to 90 % of it
 (unless `GOMEMLIMIT` is set), lets one password hash run for every 4 CPUs and 512 MiB, at least
-one, and, when `AURA_AGUI_RUN_MAX_LIVE` is unset, caps live runs at (memory − 256 MiB) / 16 MiB,
+one, and, when `AURA_AGUI_RUN_MAX_LIVE` is unset, caps live runs at (memory − 256 MiB) / 16 MiB (each figure about twice its measured cost),
 never below 16: 32 under 768 MiB. Argon2id keeps its parameters; the hashes wait their turn, in
-front of Authula's POST routes and around Aura's own. Under 1 CPU and 768 MiB, 16 sign-ins at once
-held Aura at 249 MiB instead of 1,187, each in 1.6 s at most, and 25 people active held it at
+front of every route that hashes, its body read first. Under 1 CPU and 768 MiB, 16 sign-ins at once
+held Aura at 249 MiB (1,187 MiB unqueued, measured under 3 CPUs and 3 GiB), each in 1.6 s at most, and 25 people active held it at
 302 MiB with no turn refused and no restart. Without a container limit the defaults stay. Not
 proven: a real model, 25 browsers, cgroup v2 on a running host.
 
@@ -8220,7 +8220,7 @@ average and 553 at most (RSS and shared memory). Aura's Postgres pool of 10 wait
 people (12 to 22 connections, at most one active), so its size stays. Not proven: webmail, office
 suites or several tabs, a host where the rest of the stack holds more memory.
 
-**At 25 people the host's CPU is the limit, not Aura, measured 2026-12-26** (same file). Under 1 CPU
+**At 25 people, with the CPU embedder, the host's CPU is the limit, not Aura, measured 2026-12-26** (same file). Under 1 CPU
 and 768 MiB, 25 people active had no failed turn, no 503 and no restart, but a turn's p95 was 12.6 s
 above one person's (54.2 s against 41.6, with 30 s of model time). The CPU embedder held 1.6 of the
 host's 4 cores on average and 2.9 at most, the browsers 0.6, ArcadeDB 0.55, the CRM scheduler 0.46
