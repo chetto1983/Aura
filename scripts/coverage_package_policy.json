@@ -78,7 +78,7 @@
     "github.com/chetto1983/aura/internal/multimodal": {"mode": "target"},
     "github.com/chetto1983/aura/internal/netguard": {"mode": "target"},
     "github.com/chetto1983/aura/internal/objectbackup": {"mode": "target"},
-    "github.com/chetto1983/aura/internal/objectstore": {"mode": "baseline", "covered_statements": 482, "total_statements": 606},
+    "github.com/chetto1983/aura/internal/objectstore": {"mode": "baseline", "covered_statements": 513, "total_statements": 639},
     "github.com/chetto1983/aura/internal/objectstore/garageadmin": {"mode": "baseline", "covered_statements": 125, "total_statements": 153},
     "github.com/chetto1983/aura/internal/obs": {"mode": "target"},
     "github.com/chetto1983/aura/internal/onboarding": {"mode": "target"},

@@ -1,6 +1,6 @@
 # ingest-pool, Task 4: acceptance with 40 people (2026-12-26)
 
-Plan: `docs/superpowers/plans/2026-12-26-ingest-pool.md`, Task 4, the plan's last.
+Plan: `docs/superpowers/plans/2026-12-26-ingest-pool.md`, Task 4, the plan's last, deleted at its close (`git show 151087ad7:docs/superpowers/plans/2026-12-26-ingest-pool.md`).
 
 **What changed in this task.** The first acceptance run found a defect in the pool's order. After
 a cold start, every identity's full pass falls due in the same minute, one interval later. The
@@ -13,6 +13,15 @@ a cold start, every identity's full pass falls due in the same minute, one inter
 - **Waiting rows come first.** When an identity's interval is over and change rows are waiting,
   it first gets a changes run over those rows, then its full pass. An identity written to without
   pause still gets its full pass once two intervals have gone by.
+
+The whole-branch review that followed added three fixes:
+- **The audit.** It counts an object as missing only if it was in the bucket before and after the
+  pass, and as orphaned only if it was in neither. An upload that lands during a full pass no
+  longer reads MISSING and keeps the change rows from being pruned.
+- **A change position below the covered one** asks for a full pass. That happens after a
+  database restored from an older backup, or after every row was pruned.
+- **A wake held back by the scheduled cap** is consumed, so its identity is not read again on
+  every tick.
 
 One test changed meaning and is renamed. `TestPoolRunsAFullPassWhenItsIntervalIsOverEvenWithChangesWaiting`
 became `TestPoolAppliesWaitingChangesBeforeTheFullPassItsIntervalCalledFor`, and
@@ -91,5 +100,7 @@ about 4 s without one.
   That is arithmetic, not a measurement.
 - **A cold start, or a downtime longer than two intervals.** Every full pass is then urgent and
   may hold every worker, as before this change, for about 20 s with 41 identities.
+- **Reproducibility from the tree.** The load harness and the scripted model are in the
+  session's scratchpad (`e2e_accept.py`, `e2e_llm.py`), not in the repository.
 - **Aura's own limit.** The 503s, 0 to 50 per run in the table, come from the 16 live runs Aura allows at
   once. They belong to the host-sized-limits plan.

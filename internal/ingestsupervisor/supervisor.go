@@ -265,6 +265,10 @@ func (s *Supervisor) Reconcile(ctx context.Context) error {
 		state.spec = spec
 		if latest, ok := s.readPosition(ctx, identityID); ok {
 			state.latest = latest
+			// Below what was covered: the database came back from an older backup, whose
+			// sequence hands out seqs a changes run would skip, or every row was pruned. Only a
+			// full pass covers the bucket again from there.
+			state.needFull = state.needFull || latest < state.covered
 		}
 	}
 	s.dispatch(ctx)

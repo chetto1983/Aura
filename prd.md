@@ -3505,7 +3505,8 @@ every 30 minutes instead of every minute); ArcadeDB's idle CPU under 5 %, which 
 above it and did not trace to its cause.
 
 **Ingestion as a pool of one-shot runs, 2026-12-26.** The resident process per identity is gone
-(plan `docs/superpowers/plans/2026-12-26-ingest-pool.md`). `aura-ingest-supervisor` starts a run
+(plan `docs/superpowers/plans/2026-12-26-ingest-pool.md`, deleted at its close: `git show
+151087ad7:docs/superpowers/plans/2026-12-26-ingest-pool.md`). `aura-ingest-supervisor` starts a run
 for an identity whose change rows moved past the position its last good run covered, whose full
 pass is due or whose spec changed, at most K at a time:
 - **K.** `AURA_INGEST_WORKERS`, or by default `min(cores, available memory / 512 MiB, 8)`, at

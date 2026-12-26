@@ -510,8 +510,8 @@ echo "==> seed documents uploaded: A token=${TOKEN_A} B token=${TOKEN_B}"
 # ============================================================================================
 # section 8: wait for the async multi-tenant ingest sweep. compose.yaml's aura-ingest service
 # runs a supervisor (AURA_INGEST_SUPERVISOR_INTERVAL=15s) that discovers per-identity
-# databases and a per-tenant ingest. Aura records each write in aura.object_changes and the
-# tenant's change feed applies it; a full pass of the bucket runs every AURA_INGEST_FULL_PASS_SEC
+# databases and starts one-shot ingest runs. Aura records each write in aura.object_changes and
+# a changes run applies it; a full pass of the bucket runs every AURA_INGEST_FULL_PASS_SEC
 # (default 1800 s) and catches whatever no row named. There is no HTTP
 # readiness signal for "this identity's upload is now searchable", so this wait is a measured
 # accommodation of that real latency, not a proof of a bounded ingest SLA. The actual elapsed

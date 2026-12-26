@@ -27,7 +27,8 @@ type identityState struct {
 	// lastFull is when the last good full pass started, zero before one. Only a good full pass
 	// vouches for the rows up to covered, so a changes run needs one first.
 	lastFull time.Time
-	// needFull follows a failed changes run: its rows are for a full pass to find again.
+	// needFull follows a failed changes run, whose rows are for a full pass to find again, and
+	// a change position read below covered (Reconcile).
 	needFull bool
 	// failedAt, failedPosition and failedFingerprint are the last failed run's, zero after a
 	// good one: during the backoff only what is past them runs the identity again.
@@ -169,7 +170,8 @@ func (s *Supervisor) launch(ctx context.Context, identityID string, state *ident
 	now := s.now()
 	scheduled := s.intervalOnly(state, now, position)
 	if scheduled && s.scheduledRunning >= s.scheduledSlots() {
-		return // its turn comes when a scheduled pass ends; the notification stays
+		state.woken = false // its rows are covered: the wake asked for nothing its turn will not do
+		return
 	}
 	fingerprint, spec := state.spec.fingerprint(), state.spec
 	state.woken, state.latest = false, max(state.latest, position)

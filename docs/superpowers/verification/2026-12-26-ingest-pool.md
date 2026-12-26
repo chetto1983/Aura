@@ -1,6 +1,6 @@
 # ingest-pool, Task 1: the supervisor runs a pool of catch-up runs (2026-12-26)
 
-Plan: `docs/superpowers/plans/2026-12-26-ingest-pool.md`, Task 1.
+Plan: `docs/superpowers/plans/2026-12-26-ingest-pool.md`, Task 1, deleted at its close (`git show 151087ad7:docs/superpowers/plans/2026-12-26-ingest-pool.md`).
 
 **What changed.**
 - The supervisor no longer keeps one resident `ingest.app` per identity.

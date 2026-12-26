@@ -389,7 +389,7 @@ app = coco.App(
     app_main, _S3_CONFIG.identity_id,
 )
 
-def audit_pass(errors: int) -> int:
+def audit_pass(errors: int, before: set[str]) -> int:
     """Compare the bucket against the index and name every object that produced no row.
 
     This exists because an ingest that loses documents and exits 0 is not a hypothetical:
@@ -403,17 +403,22 @@ def audit_pass(errors: int) -> int:
     because a complete index does not make a run clean: on 2026-10-17 an upgrade reported
     19 errors while the audit counted every object indexed.
 
+    `before` is the bucket as listed when the pass started. An object is missing only if it was
+    there before and after the pass, and orphaned only if it was in neither: one written or
+    deleted while the pass ran has a change row of its own, and with 40 people writing it would
+    otherwise read MISSING and keep the change rows from being pruned.
+
     Rows whose object left the bucket go too, once two full passes in a row found them
     (_remove_orphans). Returns the number of missing objects; the caller decides what that is
     worth.
     """
-    expected, indexed = _bucket_versus_index()
-    missing = sorted(expected - indexed)
-    print(f"[audit] {len(expected)} objects in {_S3_CONFIG.bucket}, "
+    after, indexed = _bucket_versus_index()
+    missing = sorted((before & after) - indexed)
+    print(f"[audit] {len(after)} objects in {_S3_CONFIG.bucket}, "
           f"{len(indexed)} indexed, {len(missing)} missing, {errors} errors", flush=True)
     for key in missing:
         print(f"[audit] MISSING {key}", flush=True)
-    _remove_orphans(indexed - expected, _orphans_file())
+    _remove_orphans(indexed - (before | after), _orphans_file())
     return len(missing)
 
 
@@ -463,9 +468,13 @@ def _remove_orphans(orphaned: set[str], path: pathlib.Path | None) -> None:
 def _bucket_versus_index() -> tuple[set[str], set[str]]:
     """The two sets the audit compares."""
     return (
-        source.expected_keys(_S3_CONFIG),
+        _bucket_keys(),
         arcade.indexed_source_keys(ARCADE_HTTP, ARCADE_DB, ("root", ARCADE_PASSWORD), 60.0),
     )
+
+
+def _bucket_keys() -> set[str]:
+    return source.expected_keys(_S3_CONFIG)
 
 
 _status_gate = OnChange()
@@ -539,8 +548,9 @@ def _exit_code(missing: int, errors: int) -> int:
 
 def _catch_up() -> int:
     """One catch-up run, as the exit code the container or the supervisor reads."""
+    before = _bucket_keys()
     errors = _error_count(asyncio.run(_update_publishing_status()))
-    code = _exit_code(audit_pass(errors), errors)
+    code = _exit_code(audit_pass(errors, before), errors)
     if code == 0 and _DB_URL:
         asyncio.run(changes.prune_covered(_DB_URL, _S3_CONFIG.identity_id, _S3_CONFIG.bucket))
     return code

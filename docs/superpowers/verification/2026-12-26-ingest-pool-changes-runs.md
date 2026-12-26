@@ -1,6 +1,6 @@
 # ingest-pool, Task 2: changes runs and a saved position (2026-12-26)
 
-Plan: `docs/superpowers/plans/2026-12-26-ingest-pool.md`, Task 2.
+Plan: `docs/superpowers/plans/2026-12-26-ingest-pool.md`, Task 2, deleted at its close (`git show 151087ad7:docs/superpowers/plans/2026-12-26-ingest-pool.md`).
 
 **What changed.**
 - Between full passes, an identity's run applies only the change rows recorded since its last

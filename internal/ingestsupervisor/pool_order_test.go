@@ -121,3 +121,41 @@ func TestAFullPassAWholeIntervalLateIsNotHeldByTheScheduledCap(t *testing.T) {
 		t.Fatalf("scheduledRunning = %d, want only the on-time pass counted", p.s.scheduledRunning)
 	}
 }
+
+func TestAChangePositionBelowTheCoveredOneRunsAFullPass(t *testing.T) {
+	p := newPool(t, 1, 1)
+	id := p.ids[0]
+	p.changes.set(id, 9)
+	p.reconcile()
+	p.complete(0, nil)
+	p.changes.set(id, 4) // restored from an older backup: the next upload gets seq 5
+	p.reconcile()
+	if p.starts() != 2 || p.changesOf(1) != nil {
+		t.Fatalf("starts = %d, want a full pass once the position fell below the covered one", p.starts())
+	}
+	p.complete(1, nil)
+	p.changes.set(id, 5)
+	p.reconcile()
+	wantRange(t, p.changesOf(2), 4, 5)
+}
+
+func TestAWakeHeldByTheScheduledCapIsNotReadAgainEveryTick(t *testing.T) {
+	p := newPool(t, 2, 2)
+	fullPassesDone(p)
+	p.reconcile()
+	if p.s.scheduledRunning != 1 {
+		t.Fatalf("scheduledRunning = %d, want 1 of 2 workers", p.s.scheduledRunning)
+	}
+	var waiting string
+	for _, id := range p.ids {
+		if p.s.identities[id].run == nil {
+			waiting = id
+		}
+	}
+	p.s.identities[waiting].woken = true // a notification for a row its last run covered
+	p.s.dispatch(t.Context())
+	if p.runningNow() != 1 || p.s.identities[waiting].woken {
+		t.Fatalf("running = %d, woken = %v: want the wake consumed and no second scheduled pass",
+			p.runningNow(), p.s.identities[waiting].woken)
+	}
+}

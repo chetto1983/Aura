@@ -150,7 +150,7 @@ func poolWorkers(raw string) (int, error) {
 }
 
 // fullPassInterval is AURA_INGEST_FULL_PASS_SEC: 0 (the default) when unset, refused outside
-// minFullPass..maxFullPass rather than clamped, as the ingest itself refuses a low one.
+// minFullPass..maxFullPass rather than clamped.
 func fullPassInterval(raw string) (time.Duration, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {

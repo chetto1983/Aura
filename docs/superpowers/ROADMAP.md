@@ -127,8 +127,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     `aura.object_changes`, limits sized from the host, onboarding without Telegram, and a 100-person
     acceptance run. Postgres stays the only queue; Redis is not added. Three questions in the spec are the
     operator's first. The first plan, ingest-pool, closed on 2026-12-26
-    ([acceptance](verification/2026-12-26-ingest-pool-acceptance.md)). Limits sized from the host come
-    next.
+    ([acceptance](verification/2026-12-26-ingest-pool-acceptance.md)). Of the other three, limits sized
+    from the host come first.
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 

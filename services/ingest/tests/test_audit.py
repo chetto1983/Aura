@@ -114,7 +114,8 @@ def snapshot(num_errors: int | None):
 
 
 def catch_up(monkeypatch, last_snapshot, expected: set[str], indexed: set[str],
-             pruned: list[str] | None = None, db_url: str = "postgres://aura_app@db/aura") -> int:
+             pruned: list[str] | None = None, db_url: str = "postgres://aura_app@db/aura",
+             before: set[str] | None = None) -> int:
     async def run():
         return last_snapshot
 
@@ -123,6 +124,7 @@ def catch_up(monkeypatch, last_snapshot, expected: set[str], indexed: set[str],
             pruned.append("prune")
 
     monkeypatch.setattr(app, "_update_publishing_status", run)
+    monkeypatch.setattr(app, "_bucket_keys", lambda: expected if before is None else before)
     monkeypatch.setattr(app, "_bucket_versus_index", lambda: (expected, indexed))
     monkeypatch.setattr(app.changes, "prune_covered", prune)
     monkeypatch.setattr(app, "_DB_URL", db_url)
@@ -191,6 +193,17 @@ def test_a_catch_up_with_a_missing_object_exits_with_document_errors(monkeypatch
     assert catch_up(monkeypatch, snapshot(0), {"a.pdf"}, set()) == app.EXIT_DOCUMENT_ERRORS
 
 
+def test_an_object_written_or_deleted_during_the_pass_is_not_missing(monkeypatch, tmp_path):
+    monkeypatch.setenv("COCOINDEX_DB", str(tmp_path / "coco.db"))
+    removed = removing(monkeypatch)
+    # new.md landed after the walker listed the bucket, gone.md left while the pass ran
+    assert catch_up(monkeypatch, snapshot(0), {"a.pdf", "new.md"}, {"a.pdf", "gone.md"},
+                    before={"a.pdf", "gone.md"}) == 0
+    assert catch_up(monkeypatch, snapshot(0), {"a.pdf", "new.md"}, {"a.pdf", "new.md", "gone.md"},
+                    before={"a.pdf", "gone.md"}) == 0
+    assert removed == []
+
+
 @pytest.mark.parametrize("last", [None, snapshot(None)])
 def test_no_snapshot_or_no_error_count_counts_as_none(monkeypatch, last):
     assert catch_up(monkeypatch, last, {"a.pdf"}, {"a.pdf"}) == 0
@@ -205,7 +218,7 @@ def test_a_snapshot_without_stats_fails_loudly_instead_of_reading_clean(monkeypa
 def test_the_audit_line_prints_the_error_count(monkeypatch, capsys):
     monkeypatch.setattr(app, "_bucket_versus_index", lambda: ({"a.pdf", "b.pdf"}, {"a.pdf"}))
 
-    app.audit_pass(19)
+    app.audit_pass(19, {"a.pdf", "b.pdf"})
 
     assert (
         f"[audit] 2 objects in {app._S3_CONFIG.bucket}, 1 indexed, 1 missing, 19 errors"

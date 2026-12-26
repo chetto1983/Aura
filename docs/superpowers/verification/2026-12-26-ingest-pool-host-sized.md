@@ -1,6 +1,6 @@
 # ingest-pool, Task 3: the pool sized from the host, and the live mode deleted (2026-12-26)
 
-Plan: `docs/superpowers/plans/2026-12-26-ingest-pool.md`, Task 3.
+Plan: `docs/superpowers/plans/2026-12-26-ingest-pool.md`, Task 3, deleted at its close (`git show 151087ad7:docs/superpowers/plans/2026-12-26-ingest-pool.md`).
 
 **What changed.**
 - With `AURA_INGEST_WORKERS` unset, the supervisor sizes the pool as
