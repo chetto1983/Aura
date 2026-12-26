@@ -446,8 +446,10 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0196 adds the install's push keys, the devices that turned the notifications on, and the
 	// function that moves a browser between people.
 	// 0197 adds the queue of what a person's devices are still to be told.
-	if head != 197 {
-		t.Fatalf("MigrationHead=%d, want embedded head 197", head)
+	// 0198 notifies aura_ingestion_jobs from triggers: a job created, a job's status changed, a
+	// worker's pause answered.
+	if head != 198 {
+		t.Fatalf("MigrationHead=%d, want embedded head 198", head)
 	}
 }
 

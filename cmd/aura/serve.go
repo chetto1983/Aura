@@ -514,6 +514,9 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 		backgroundCompletions.hostWakes(aguiServer)
 	}
 	delegationWorker := newRuntimeDelegationWorker(chat, delegationDelivery, runRegistry)
+	// One LISTEN connection for the process warms both sets' heats. It runs with the asset
+	// workers, which start before the delegation workers and stop before them (serve_drain.go).
+	assetProcessingWorker.listen = wakeListener(chat.pool, assetProcessingWorker.wakes, delegationWorker.wakes)
 
 	// Crash-orphan reconciler (D-01d): closes a start∧¬end reservation left by a crash
 	// between reserve and Execute by APPENDING a terminal indeterminate `end` fact — it

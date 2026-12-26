@@ -95,7 +95,7 @@ func newRuntimeAssetProcessingWorker(
 	workers := []*runtimeIngestionWorker{
 		newRuntimeIngestionWorker("asset processing worker", ingestion, runtimeIngestionPollInterval),
 	}
-	wakes := map[string]*identityHeat{documents.IngestionJobsChannel: ingestion.heat}
+	wakes := map[string][]*identityHeat{documents.IngestionJobsChannel: {ingestion.heat}}
 	if fields := newRuntimeDocumentFields(cfg, "document fields pass"); fields != nil {
 		pass := &runtimeTenantIngestionProcessor{
 			identities:     identity.New(pool),
@@ -107,23 +107,43 @@ func newRuntimeAssetProcessingWorker(
 			},
 		}
 		workers = append(workers, newRuntimeIngestionWorker("document fields pass", pass, runtimeIngestionPollInterval))
-		wakes[objectstore.ChangesChannel] = pass.heat
+		wakes[objectstore.ChangesChannel] = []*identityHeat{pass.heat}
 	}
-	return &runtimeProcessingWorkers{workers: workers, listen: wakeListener(pool, wakes)}
+	return &runtimeProcessingWorkers{workers: workers, wakes: wakes}
 }
 
-// wakeListener warms each heat on its channel's notifications, on one connection, and makes each
-// sweep whenever it starts listening, for the notifications sent while it was not.
-func wakeListener(pool *pgxpool.Pool, wakes map[string]*identityHeat) func(context.Context) {
-	channels := slices.Sorted(maps.Keys(wakes))
-	listening := func() {
-		for _, heat := range wakes {
-			heat.resweep()
+// wakeListener runs the process's one LISTEN connection for the heats of every set, or is nil when
+// there is no heat to warm.
+func wakeListener(pool *pgxpool.Pool, sets ...map[string][]*identityHeat) func(context.Context) {
+	channels, listening, wake := wakeDispatch(sets...)
+	if len(channels) == 0 {
+		return nil
+	}
+	return func(ctx context.Context) { _ = db.Listen(ctx, pool, channels, listening, wake) }
+}
+
+// wakeDispatch warms every heat of a channel on its notifications, and makes every heat sweep
+// whenever the listener starts listening, for the notifications sent while it was not.
+func wakeDispatch(sets ...map[string][]*identityHeat) (channels []string, listening func(), wake func(channel, identityID string)) {
+	wakes := make(map[string][]*identityHeat)
+	for _, set := range sets {
+		for channel, heats := range set {
+			wakes[channel] = append(wakes[channel], heats...)
 		}
 	}
-	return func(ctx context.Context) {
-		_ = db.Listen(ctx, pool, channels, listening, func(channel, identityID string) { wakes[channel].Wake(identityID) })
+	listening = func() {
+		for _, heats := range wakes {
+			for _, heat := range heats {
+				heat.resweep()
+			}
+		}
 	}
+	wake = func(channel, identityID string) {
+		for _, heat := range wakes[channel] {
+			heat.Wake(identityID)
+		}
+	}
+	return slices.Sorted(maps.Keys(wakes)), listening, wake
 }
 
 // runtimeProcessingWorkers drives independent polling loops so a long-running pass in
@@ -131,7 +151,10 @@ func wakeListener(pool *pgxpool.Pool, wakes map[string]*identityHeat) func(conte
 // bound is one worker's timeout rather than their sum.
 type runtimeProcessingWorkers struct {
 	workers []*runtimeIngestionWorker
-	// listen, when set, runs until its context ends and warms the workers' heat.
+	// wakes are the heats the workers read, by channel, for the process's listener to warm.
+	wakes map[string][]*identityHeat
+	// listen, when set, runs until its context ends and warms heats: serve gives it to the set
+	// that starts first and stops first.
 	listen    func(context.Context)
 	listening sync.WaitGroup
 	cancel    context.CancelFunc

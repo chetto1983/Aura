@@ -58,10 +58,15 @@ measured to cost, so that 100 registered people and 25 active at once fit one ho
 1. **The measurement is its own task.** The spec puts "first, a heap profile per active person";
    the formulas of Tasks 3-4 take its numbers, and the 30-minute cycle needs the stack idle for
    half an hour, which no other task's E2E gives.
-2. **The claim loop and the fan-out wake listen on `aura_ingestion_jobs`.** A delegation job is an
-   `ingestion_jobs` row created through `CreateBatch`, which already notifies with the identity.
-   The resume observer and the nudge read state that sends nothing; Task 2 measures whether they
-   are worth a notification or stay on the minute sweep.
+2. **The delegation loops listen on `aura_ingestion_jobs`, sent by triggers.** Profiled at idle
+   (2026-12-26, 60 s): the claim loop 0.21 CPU-s a minute, the fan-out wake 0.21, the resume
+   observer 0.17; the nudge is one global query, not per identity. Their work starts at three kinds
+   of write: a job created (claim), a job's status changed (a retry or unpark for the claim, a
+   child's end for the fan-out wake), a worker's pause answered (`paused_states.resumed_at`, for
+   the resume observer). These are written from a dozen store methods, so a trigger on each table
+   sends the notification and none is missed; `CreateBatch`'s own `pg_notify` goes. Postgres sends
+   identical notifications of one transaction once (NOTIFY, "Notes"), and a heartbeat, which does
+   not change the status, sends none.
 3. **The live-run cap is derived from memory** (Aura's limit over the measured cost of a live run),
    not from CPU: a live run waits on the model most of the time.
 
@@ -86,10 +91,12 @@ measured to cost, so that 100 registered people and 25 active at once fit one ho
 
 ## Task 2: the delegation loops wake on work
 
-- [ ] The wake listener takes several heats on one channel; the delegation claim loop and the
-      fan-out wake get a heat on `aura_ingestion_jobs`.
-- [ ] The resume observer and the nudge: measured, then woken or left on the minute sweep.
-- [ ] Tests: a job created wakes the claim loop at once; a lost wake is taken by the minute sweep;
+- [x] A migration: triggers on `ingestion_jobs` (insert, status change) and `paused_states` (a
+      worker pause answered) notify `aura_ingestion_jobs` with the identity; `CreateBatch` stops
+      notifying itself.
+- [x] One listener for the process takes several heats per channel; the claim loop, the fan-out
+      wake and the resume observer get one each. The nudge stays as it is.
+- [x] Tests: a job created wakes the claim loop at once; a lost wake is taken by the minute sweep;
       an idle pass reads no identity.
 - [ ] E2E: a turn that delegates a background worker (stand-in model, `swarm_spawn`), claimed
       within 2 s; the delegation loops' CPU-s at idle before and after.

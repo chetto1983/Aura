@@ -41,6 +41,14 @@ const runtimeDelegationWorkerIDPrefix = "aura-swarm-delegation"
 // claim loop's per-identity worker width is.
 const runtimeDelegationNudgeBatchSize = 20
 
+// runtimeDelegationRetryBackoff is how long a failed delegation waits before its next attempt.
+const runtimeDelegationRetryBackoff = 15 * time.Second
+
+// runtimeDelegationCoordinatorWindow is how long a job's change keeps its identity's fan-out wake
+// warm: a child can end while its parent's turn still holds the thread, which tells nothing when
+// it lets go.
+const runtimeDelegationCoordinatorWindow = 10 * time.Second
+
 // var _ asserts at the composition root that *channels.Registry satisfies the
 // swarm-local conversation-scoped ChannelDeliverer seam —
 // the assertion lives in cmd/aura, NOT in swarm (swarm must not import channels).
@@ -326,12 +334,14 @@ func newDelegationDelivery(chat *chatEnv, store *cron.Store, reg *channels.Regis
 // the absent-operator nudge sweep on the SAME runtimeProcessingWorkers
 // container (same context, same shutdown — no second scheduler), reusing
 // runtimeTenantIngestionProcessor's identity-enumeration wrapper VERBATIM
-// (asset_processing_worker.go) so the SAME "one poll, every active identity"
-// shape drains the delegation queue instead of a single hardcoded identity —
-// this daemon may be multi-tenant (Authula). worker is the static per-daemon
-// RunConfig template (client/LLM/registry/gateway/Cfg) runChild needs; ConvID
-// and Depth are overridden per claimed job from its payload
-// (DelegationClaimLoop.runWithHeartbeat).
+// (asset_processing_worker.go) so the SAME per-identity shape drains the
+// delegation queue instead of a single hardcoded identity — this daemon may be
+// multi-tenant (Authula). The claim loop, the resume observer and the fan-out
+// wake read only the identities their heat warms between sweeps; the returned
+// wakes are those heats, for the process's listener (serve.go). worker is the
+// static per-daemon RunConfig template (client/LLM/registry/gateway/Cfg)
+// runChild needs; ConvID and Depth are overridden per claimed job from its
+// payload (DelegationClaimLoop.runWithHeartbeat).
 //
 // delivery carries the conversation record, present-operator steer push, and
 // absent-operator channel nudge (plan 51-10, newDelegationDelivery). A nil
@@ -384,10 +394,14 @@ func newRuntimeDelegationWorker(chat *chatEnv, delivery *swarm.DelegationDeliver
 		width:          1,
 		workerIDPrefix: runtimeDelegationWorkerIDPrefix,
 		retainWorkers:  true,
+		// A retry falls due its backoff after its status change, and a slot frees just after its
+		// job's last write: neither notifies, so a wake keeps the identity warm past both.
+		heat: newIdentityHeat(runtimeDelegationRetryBackoff + pollInterval),
 		worker: func(identityID, workerID string) runtimeIngestionProcessor {
 			loop := swarm.NewDelegationClaimLoop(store, delivery, pauseParker, identityID, workerTemplate, leaseDuration)
 			loop.WorkerID = workerID
 			loop.BatchSize = max(chat.cfg.MaxSwarmConcurrent, 1)
+			loop.RetryBackoff = runtimeDelegationRetryBackoff
 			return loop
 		},
 	}
@@ -401,6 +415,7 @@ func newRuntimeDelegationWorker(chat *chatEnv, delivery *swarm.DelegationDeliver
 		identities:     identity.New(chat.pool),
 		width:          1,
 		workerIDPrefix: runtimeDelegationWorkerIDPrefix + "-resume",
+		heat:           newIdentityHeat(0),
 		worker: func(identityID, workerID string) runtimeIngestionProcessor {
 			observer := swarm.NewDelegationResumeObserver(store)
 			observer.Rejector = delegationAnsweredRejector{store: store}
@@ -433,19 +448,26 @@ func newRuntimeDelegationWorker(chat *chatEnv, delivery *swarm.DelegationDeliver
 			}
 		},
 	}
-	return &runtimeProcessingWorkers{workers: []*runtimeIngestionWorker{
-		newRuntimeIngestionWorker("delegation claim loop", claimLoop, pollInterval),
-		newRuntimeIngestionWorker("delegation resume observer", resumeObserver, pollInterval),
-		newRuntimeIngestionWorker("delegation coordinator", &runtimeTenantIngestionProcessor{
-			identities: identity.New(chat.pool), width: 1,
-			workerIDPrefix: runtimeDelegationWorkerIDPrefix + "-coordinator",
-			worker: func(owner, _ string) runtimeIngestionProcessor {
-				return delegationWakeProcessor{delivery: delivery, identityID: owner}
-			},
-		}, pollInterval),
-		newRuntimeIngestionWorker("delegation nudge", &delegationNudgeProcessor{delivery: delivery}, pollInterval),
-		newRuntimeIngestionWorker("worker pause sweep", pauseSweep, approvalExpiryInterval(pauseTTL)),
-	}}
+	coordinator := &runtimeTenantIngestionProcessor{
+		identities: identity.New(chat.pool), width: 1,
+		workerIDPrefix: runtimeDelegationWorkerIDPrefix + "-coordinator",
+		heat:           newIdentityHeat(runtimeDelegationCoordinatorWindow),
+		worker: func(owner, _ string) runtimeIngestionProcessor {
+			return delegationWakeProcessor{delivery: delivery, identityID: owner}
+		},
+	}
+	return &runtimeProcessingWorkers{
+		workers: []*runtimeIngestionWorker{
+			newRuntimeIngestionWorker("delegation claim loop", claimLoop, pollInterval),
+			newRuntimeIngestionWorker("delegation resume observer", resumeObserver, pollInterval),
+			newRuntimeIngestionWorker("delegation coordinator", coordinator, pollInterval),
+			newRuntimeIngestionWorker("delegation nudge", &delegationNudgeProcessor{delivery: delivery}, pollInterval),
+			newRuntimeIngestionWorker("worker pause sweep", pauseSweep, approvalExpiryInterval(pauseTTL)),
+		},
+		wakes: map[string][]*identityHeat{
+			documents.IngestionJobsChannel: {claimLoop.heat, resumeObserver.heat, coordinator.heat},
+		},
+	}
 }
 
 // runtimeWorkerPauseSweepBatchSize bounds one ExpireWorkerPauses pass per identity
