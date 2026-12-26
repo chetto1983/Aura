@@ -29,6 +29,10 @@ func (emptyProjectionSource) ListConversationProjectionTurns(
 	return nil, conversations.ProjectionCursor{}, nil
 }
 
+func (emptyProjectionSource) ListProjectionHeads(context.Context, string) (map[string]int, error) {
+	return nil, nil
+}
+
 type emptyProjectionSink struct{}
 
 func (emptyProjectionSink) ApplyConversationProjection(context.Context, arcadedb.ConversationProjection) error {

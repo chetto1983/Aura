@@ -49,6 +49,18 @@ func pageProjectionTurns(
 	return out, next
 }
 
+// projectionHeads answers what the store's grouped query does: each conversation's highest
+// seq among the turns a read would return.
+func projectionHeads(turns []conversations.ProjectionTurn, identityID string) map[string]int {
+	heads := make(map[string]int)
+	for _, turn := range turns {
+		if turn.IdentityID == identityID {
+			heads[turn.ConversationID] = max(heads[turn.ConversationID], turn.Seq)
+		}
+	}
+	return heads
+}
+
 func testProjectionTurn(seq int, content string) conversations.ProjectionTurn {
 	sum := sha256.Sum256([]byte(content))
 	return conversations.ProjectionTurn{
@@ -83,9 +95,14 @@ func (s tracerProjectionSource) ListConversationProjectionTurns(
 	return turns, next, nil
 }
 
+func (s tracerProjectionSource) ListProjectionHeads(_ context.Context, identityID string) (map[string]int, error) {
+	return projectionHeads(s.turns, identityID), nil
+}
+
 type reconciliationProjectionSource struct {
 	mu    sync.Mutex
 	turns []conversations.ProjectionTurn
+	heads int
 }
 
 func (s *reconciliationProjectionSource) ListProjectionTurns(
@@ -114,6 +131,13 @@ func (s *reconciliationProjectionSource) list(
 	defer s.mu.Unlock()
 	turns, next := pageProjectionTurns(s.turns, identityID, conversationID, after, limit)
 	return turns, next, nil
+}
+
+func (s *reconciliationProjectionSource) ListProjectionHeads(_ context.Context, identityID string) (map[string]int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.heads++
+	return projectionHeads(s.turns, identityID), nil
 }
 
 func (s *reconciliationProjectionSource) add(turn conversations.ProjectionTurn) {
@@ -285,6 +309,15 @@ func (s *postCommitProjectionSource) list(
 	turns, next := pageProjectionTurns(s.turns, identityID, conversationID, after, limit)
 	s.replaying[conversationID] = next != after
 	return turns, next, nil
+}
+
+func (s *postCommitProjectionSource) ListProjectionHeads(_ context.Context, identityID string) (map[string]int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.err != nil {
+		return nil, s.err
+	}
+	return projectionHeads(s.turns, identityID), nil
 }
 
 func (s *postCommitProjectionSource) offers() int {

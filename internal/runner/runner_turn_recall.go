@@ -163,6 +163,7 @@ func (r *Runner) recordTurnDecision(ctx context.Context, tr *turnTracker) {
 			"conv", redact.Line(tr.convID), "seq", tr.userTurnSeq, "err", redact.Line(err.Error()))
 		return
 	}
+	r.offerRewrittenTurn(ctx, tr.convID, tr.userTurnSeq)
 	if tr.decision != nil && tr.decision.AskTeacher {
 		r.maybeTeachTurn(ctx, tr)
 	}
@@ -210,5 +211,24 @@ func (r *Runner) persistTeacherLabel(turnCtx context.Context, convID string, seq
 	if err := r.turnDecisions.RecordTeacherLabel(ctx, convID, seq, string(requested)); err != nil {
 		slog.Warn("adaptive reasoning: teacher label write failed",
 			"conv", redact.Line(convID), "seq", seq, "err", redact.Line(err.Error()))
+		return
+	}
+	r.offerRewrittenTurn(ctx, convID, seq)
+}
+
+// offerRewrittenTurn re-projects a conversation whose row seq was rewritten in place, from
+// that row: the decision and the teacher label land after the turn's own offer, and the
+// minute reconcile replays only conversations whose turns moved or that carry this mark.
+func (r *Runner) offerRewrittenTurn(ctx context.Context, convID string, seq int) {
+	if r == nil || r.conversationProjector == nil {
+		return
+	}
+	identityID := identityctx.IdentityID(ctx)
+	if identityID == "" {
+		slog.Warn("conversation projection rewrite missing authenticated identity; the full replay will repair it")
+		return
+	}
+	if !r.conversationProjector.OfferRewrite(identityID, convID, seq) {
+		slog.Warn("conversation projection queue unavailable; the minute reconcile will replay the rewrite")
 	}
 }

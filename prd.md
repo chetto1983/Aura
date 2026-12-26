@@ -2006,6 +2006,25 @@ conversation measured about 2.8 ms per turn on the dev host's ArcadeDB 26.12.1 (
 first replay after a boot of a conversation of thousands of turns, and write conflicts with
 ArcadeDB writers other than the projector.
 
+**The minute reconcile replays only what moved, 2026-12-26.** With 41 identities, 24,709 stored
+turns and nobody active, the reconcile that replayed every turn every minute kept 0.85 of
+ArcadeDB's cores and 0.43 of Aura's busy (`docs/superpowers/verification/2026-12-26-idle-cost.md`).
+Each identity's whole replay now runs at boot and then every 30 minutes, failed or not, so one
+conversation that always fails cannot bring it back every minute. The minute pass in between
+reads each live conversation's highest projected `seq` in one grouped query (8.9 ms for the
+2,439 turns of the largest identity) and replays, from its last user turn, only a conversation
+whose head is past what the projector read; then it prunes against those heads, whatever failed.
+A row rewritten in place, the decision and the teacher label, offers its conversation from that
+row and leaves a mark the minute pass replays if the offer is lost. A page read before another
+never overwrites the conversation that later read wrote; its rows are marked to be read again.
+Measured on the same stack: ArcadeDB 9.4 % of a core and Aura 10.6 % at idle; a reply in
+`ConversationTurn` 0.11 s after its run at the median of 10, and `memory_recall` found 10 of 10
+from another chat; a turn inserted with no offer reached the graph in 15.1 s, and
+the 20 user rows of a second run carried PostgreSQL's decision in the graph, 5 teacher labels
+among them. A content rewritten in place waited 21 minutes, for the next full replay; the 41
+full replays, all due together before they were spread, took about 65 s at the old cost. Not
+shown: the lab VM, a graph restored from a backup, and 100 identities.
+
 Tool-only reasoning traces and the ArcadeDB floor, 2026-10-06 (`8fa74c3ba`..`e0a0d62fb`).
 The first valid terminal tool event opens a reasoning trace, so a turn that exposes no
 reasoning still records the tools it ran. An empty provider summary is accepted only
@@ -2051,8 +2070,9 @@ Turn recall memory, 2026-10-07 (plan 2, `ac607281f`..`76afff719`).
 - **What counts as a label.** Only `user` and `teacher` decisions are reusable labels. A turn
   decided by `memory`, `seeds`, `greeting` or `fallback` copies or guesses, and never teaches.
 - **Teacher labels.** The background teacher upgrades a recorded `seeds` or `fallback`
-  decision to `teacher` through a conditional write. Its periodic reconciliation replays from
-  the start, so the upgrade reaches `ConversationTurn` without a new projection path.
+  decision to `teacher` through a conditional write. Since 2026-12-26 the write offers its
+  conversation from the labelled row, because the minute reconcile no longer replays every turn
+  (§10, "The minute reconcile replays only what moved").
 
 Measured on VM 192.168.101.158 (`docs/verification/turn-recall-vm-e2e-2026-10-07.md`):
 - **Labels reached the graph:** 15 s and 55 s after the teacher answered.

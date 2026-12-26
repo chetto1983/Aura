@@ -85,27 +85,30 @@ func (s *Store) ListConversationProjectionTurns(
 		projectionTurnsSelect+projectionConversationBound+projectionTurnsOrder, conversationUUID)
 }
 
-// The two reads share one statement body. The conversation bound is a statement of its
+// The reads share one statement body. The trim takes the ASCII whitespace strings.TrimSpace
+// takes, so a row of "\n" is not read only for Go to drop it, which would leave a head above
+// where a read ends (2026-12-26). The conversation bound is a statement of its
 // own, not a NULL-able parameter: under a generic plan `($5 IS NULL OR id = $5)` scanned
 // every turn in the table, measured with EXPLAIN (GENERIC_PLAN) on PostgreSQL 18
 // (prd.md §10, 2026-12-11), while `id = $5 AND seq > $3` is a primary-key range.
 const (
+	projectionTurnsRows = `
+  FROM aura.conversation_turns AS t
+  JOIN aura.conversations AS c ON c.id = t.conversation_id
+ WHERE c.identity_id = $1
+   AND c.status <> 'deleted'
+   AND t.role IN ('user', 'assistant')
+   AND t.tool_call_id IS NULL
+   AND t.tool_calls IS NULL
+   AND (NULLIF(BTRIM(t.content, E' \t\n\r\f' || chr(11)), '') IS NOT NULL OR t.content_sidecar_path IS NOT NULL)`
 	projectionTurnsSelect = `
 SELECT c.identity_id::text, t.conversation_id::text, t.seq, t.role,
        COALESCE(t.content, ''), COALESCE(t.content_sidecar_path, ''), t.created_at,
        t.recall_context_key, t.reasoning_effort, t.reasoning_effort_requested,
        t.reasoning_effort_source, t.reasoning_effort_route_key,
-       t.reasoning_effort_policy_version, t.reasoning_effort_origin_ref
-  FROM aura.conversation_turns AS t
-  JOIN aura.conversations AS c ON c.id = t.conversation_id
- WHERE c.identity_id = $1
-   AND c.status <> 'deleted'
+       t.reasoning_effort_policy_version, t.reasoning_effort_origin_ref` + projectionTurnsRows + `
    AND (t.conversation_id::text > $2 OR
-        (t.conversation_id::text = $2 AND t.seq > $3))
-   AND t.role IN ('user', 'assistant')
-   AND t.tool_call_id IS NULL
-   AND t.tool_calls IS NULL
-   AND (NULLIF(BTRIM(t.content), '') IS NOT NULL OR t.content_sidecar_path IS NOT NULL)`
+        (t.conversation_id::text = $2 AND t.seq > $3))`
 	projectionConversationBound = `
    AND t.conversation_id = $5 AND t.seq > $3`
 	projectionTurnsOrder = `
@@ -177,6 +180,44 @@ func (s *Store) listProjectionTurns(
 		return nil, after, err
 	}
 	return out, next, nil
+}
+
+// ListProjectionHeads answers, for each of the identity's live conversations, the highest seq
+// among the rows the projection reads. A conversation with none of them is absent. The minute
+// reconcile compares it with what the projector read, so a conversation nobody wrote to costs
+// this row and nothing else: 8.9 ms for the 2,439 turns of the largest identity on the
+// 2026-12-26 stack (`docs/superpowers/verification/2026-12-26-idle-cost.md`).
+func (s *Store) ListProjectionHeads(ctx context.Context, identityID string) (map[string]int, error) {
+	identityUUID, err := db.ParseUUID("identity_id", identityID)
+	if err != nil {
+		return nil, fmt.Errorf("list projection heads: %w", err)
+	}
+	if s == nil || s.pool == nil {
+		return nil, fmt.Errorf("list projection heads: store is not initialized")
+	}
+	heads := make(map[string]int)
+	err = db.WithIdentityTxRaw(ctx, s.pool, identityID, func(tx pgx.Tx) error {
+		rows, queryErr := tx.Query(ctx,
+			"SELECT t.conversation_id::text, max(t.seq)"+projectionTurnsRows+" GROUP BY t.conversation_id",
+			identityUUID)
+		if queryErr != nil {
+			return fmt.Errorf("query projection heads: %w", queryErr)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var conversationID string
+			var head int
+			if scanErr := rows.Scan(&conversationID, &head); scanErr != nil {
+				return fmt.Errorf("scan projection head: %w", scanErr)
+			}
+			heads[conversationID] = head
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return nil, err
+	}
+	return heads, nil
 }
 
 // ListProjectionTombstones reads deleted conversations in stable ID order.

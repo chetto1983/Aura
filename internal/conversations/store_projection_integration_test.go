@@ -137,3 +137,48 @@ func projectionSeqs(turns []ProjectionTurn) []int {
 	}
 	return seqs
 }
+
+// The heads are what the reads would end on: a tool turn after the last answer, a deleted
+// conversation and one with nothing to project do not move or add a head.
+func TestListProjectionHeadsEndWhereTheReadsEnd(t *testing.T) {
+	pool := migratedPool(t)
+	s := newStore(t, pool)
+	answered := newConversation(t, s)
+	for _, p := range []AppendTurnParams{
+		{Role: llm.RoleUser, Content: "first question"},
+		{Role: llm.RoleAssistant, Content: "the answer"},
+		{Role: llm.RoleAssistant, Content: "calling a tool", ToolCalls: []byte(`[{"id":"call-1","type":"function","function":{"name":"web_fetch","arguments":"{}"}}]`)},
+		{Role: llm.RoleTool, Content: "tool output", ToolCallID: "call-1"},
+		{Role: llm.RoleAssistant, Content: " \n\t "},
+	} {
+		p.ConversationID = answered
+		appendProjectionTurn(t, s, p)
+	}
+	toolOnly := newConversation(t, s)
+	appendProjectionTurn(t, s, AppendTurnParams{ConversationID: toolOnly, Role: llm.RoleTool, Content: "tool output", ToolCallID: "call-1"})
+	deleted := newConversation(t, s)
+	appendProjectionTurn(t, s, AppendTurnParams{ConversationID: deleted, Role: llm.RoleUser, Content: "deleted question"})
+	if _, err := pool.Exec(ownerCtx(), "UPDATE aura.conversations SET status = 'deleted' WHERE id = $1", deleted); err != nil {
+		t.Fatalf("soft-delete: %v", err)
+	}
+	empty := newConversation(t, s)
+
+	heads, err := s.ListProjectionHeads(ownerCtx(), localID)
+	if err != nil {
+		t.Fatalf("ListProjectionHeads: %v", err)
+	}
+	if heads[answered] != 2 {
+		t.Fatalf("head of the answered conversation = %d, want 2, the last turn its read returns", heads[answered])
+	}
+	if last := listConversationProjection(t, s, answered, 10); last[len(last)-1].Seq != heads[answered] {
+		t.Fatalf("the read ends on seq %d, the head says %d", last[len(last)-1].Seq, heads[answered])
+	}
+	for name, id := range map[string]string{"tool-only": toolOnly, "deleted": deleted, "empty": empty} {
+		if head, ok := heads[id]; ok {
+			t.Errorf("%s conversation has head %d, want none", name, head)
+		}
+	}
+	if _, err := s.ListProjectionHeads(ownerCtx(), "not-a-uuid"); err == nil {
+		t.Error("an identity that is not a uuid was read without an error")
+	}
+}

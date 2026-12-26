@@ -293,3 +293,50 @@ func TestTeacherWithoutAWrittenLabelLeavesTheDecision(t *testing.T) {
 		})
 	}
 }
+
+// The teacher answers after the turn's own offer, so its label reaches the graph only if the
+// write offers the conversation again; a label that was not written offers nothing.
+func TestATeacherLabelOffersItsConversationOnceWritten(t *testing.T) {
+	r, _, source, _, ctx := newPostCommitProjectionHarness(t)
+	decisions := &recordingDecisionStore{}
+	r.turnDecisions = decisions
+	r.persistTeacherLabel(ctx, "conversation-1", 1, llm.ReasoningEffortLow)
+	flush := func() {
+		flushCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := r.conversationProjector.Flush(flushCtx); err != nil {
+			t.Fatalf("flush projection: %v", err)
+		}
+	}
+	flush()
+	if offers := source.offers(); offers != 1 {
+		t.Fatalf("offers after a written label = %d, want 1", offers)
+	}
+	decisions.labelErr = context.DeadlineExceeded
+	r.persistTeacherLabel(ctx, "conversation-1", 1, llm.ReasoningEffortLow)
+	flush()
+	if offers := source.offers(); offers != 1 {
+		t.Fatalf("offers after a failed label write = %d, want still 1", offers)
+	}
+}
+
+// A round that parks on a card writes its decision and has no answer after it to offer the
+// conversation, so the decision's own write offers it, from the decided row.
+func TestARecordedDecisionOffersItsRow(t *testing.T) {
+	r, _, source, _, ctx := newPostCommitProjectionHarness(t)
+	r.turnDecisions = &recordingDecisionStore{}
+	r.recordTurnDecision(ctx, &turnTracker{convID: "conversation-1", userTurnSeq: 3, contextKey: "context-a"})
+	flushCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := r.conversationProjector.Flush(flushCtx); err != nil {
+		t.Fatalf("flush projection: %v", err)
+	}
+	if offers := source.offers(); offers != 1 {
+		t.Fatalf("offers after a recorded decision = %d, want 1", offers)
+	}
+	r.conversationProjector.write.Lock()
+	defer r.conversationProjector.write.Unlock()
+	if mark := r.conversationProjector.replays[conversationProjectionOffer{identityID: "identity-a", conversationID: "conversation-1"}].dirtyFrom; mark != 0 {
+		t.Fatalf("mark from %d left after the offer's replay succeeded", mark)
+	}
+}

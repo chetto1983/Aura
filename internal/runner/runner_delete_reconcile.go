@@ -116,7 +116,7 @@ func (r *DeleteReconciler) ReconcileConversationProjection(ctx context.Context) 
 	}
 	clean, failures := normalizeProjectionIdentities(identityIDs)
 	for _, identityID := range clean {
-		if err := r.projector.Reconcile(ctx, identityID); err != nil {
+		if err := r.projector.ReconcileDue(ctx, identityID); err != nil {
 			failures = append(failures, fmt.Errorf("conversation projection identity %s: %w", identityID, err))
 		}
 	}

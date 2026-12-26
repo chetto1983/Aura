@@ -31,6 +31,23 @@ func (r *projectionIdentityRoster) IdentityIDs(context.Context) ([]string, error
 	return append([]string(nil), r.ids...), r.err
 }
 
+type projectionClock struct {
+	mu sync.Mutex
+	at time.Time
+}
+
+func (c *projectionClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.at
+}
+
+func (c *projectionClock) advance(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.at = c.at.Add(d)
+}
+
 func projectionSinkTurn(sink *reconciliationProjectionSink) (arcadedb.ConversationTurnProjection, bool) {
 	sink.mu.Lock()
 	defer sink.mu.Unlock()
@@ -124,6 +141,8 @@ func TestConversationProjectionPeriodicReconcile(t *testing.T) {
 	sink := newReconciliationProjectionSink()
 	projector := NewConversationProjector(source, sink, 1)
 	t.Cleanup(func() { _ = projector.Close(context.Background()) })
+	clock := &projectionClock{at: time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)}
+	projector.now = clock.Now
 	roster := &projectionIdentityRoster{ids: []string{"identity-a"}, called: make(chan struct{})}
 	reconciler := NewDeleteReconciler(&Runner{Conv: store}, 10*time.Millisecond)
 	reconciler.SetConversationProjection(projector, roster)
@@ -142,7 +161,9 @@ func TestConversationProjectionPeriodicReconcile(t *testing.T) {
 		turn, ok := projectionSinkTurn(sink)
 		return ok && turn.Content == "periodic original"
 	})
+	// A rewrite in place moves no head, so it waits for the next full replay.
 	source.replace("periodic edited")
+	clock.advance(conversationProjectionFullReplayInterval)
 	waitForProjection(t, time.Second, func() bool {
 		turn, ok := projectionSinkTurn(sink)
 		return ok && turn.Content == "periodic edited"
