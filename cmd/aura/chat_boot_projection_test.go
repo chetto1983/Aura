@@ -41,9 +41,6 @@ func (emptyProjectionSink) ApplyConversationProjection(context.Context, arcadedb
 func (emptyProjectionSink) DeleteConversationProjection(context.Context, string, string) error {
 	return nil
 }
-func (emptyProjectionSink) DeleteIdentityConversationProjections(context.Context, string) error {
-	return nil
-}
 func (emptyProjectionSink) PruneConversationProjections(context.Context, string, []string) error {
 	return nil
 }

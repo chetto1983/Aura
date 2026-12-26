@@ -376,23 +376,6 @@ func (c *Client) DeleteConversationProjection(ctx context.Context, identityID, c
 	return nil
 }
 
-// DeleteIdentityConversationProjections removes the complete derived conversation tier.
-func (c *Client) DeleteIdentityConversationProjections(ctx context.Context, identityID string) error {
-	if strings.TrimSpace(identityID) == "" {
-		return fmt.Errorf("arcadedb: delete identity conversation projections requires identity")
-	}
-	params := map[string]any{"identity_id": identityID}
-	if _, err := c.Command(ctx,
-		"DELETE FROM "+conversationTurnType+" WHERE identity_id = :identity_id", params); err != nil {
-		return fmt.Errorf("arcadedb: delete identity conversation turns: %w", err)
-	}
-	if _, err := c.Command(ctx,
-		"DELETE FROM "+conversationVertexType+" WHERE identity_id = :identity_id", params); err != nil {
-		return fmt.Errorf("arcadedb: delete identity conversations: %w", err)
-	}
-	return nil
-}
-
 // PruneConversationProjections removes graph conversations absent from the source replay.
 func (c *Client) PruneConversationProjections(ctx context.Context, identityID string, liveConversationIDs []string) error {
 	if strings.TrimSpace(identityID) == "" {

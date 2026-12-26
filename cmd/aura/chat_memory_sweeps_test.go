@@ -35,9 +35,6 @@ func TestMemoryMaintenanceNeverCreatesADatabase(t *testing.T) {
 	if err := projection.DeleteConversationProjection(ctx, testMemoryIdentityID, "c1"); err != nil {
 		t.Errorf("DeleteConversationProjection: %v", err)
 	}
-	if err := projection.DeleteIdentityConversationProjections(ctx, testMemoryIdentityID); err != nil {
-		t.Errorf("DeleteIdentityConversationProjections: %v", err)
-	}
 	if commands := fake.recordedCommands(); len(commands) != 0 {
 		t.Fatalf("maintenance on an identity with no memory sent %q", commands)
 	}

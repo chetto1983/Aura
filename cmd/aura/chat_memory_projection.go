@@ -59,17 +59,6 @@ func (s tenantConversationProjectionSink) DeleteConversationProjection(
 	return client.DeleteConversationProjection(ctx, identityID, conversationID)
 }
 
-func (s tenantConversationProjectionSink) DeleteIdentityConversationProjections(
-	ctx context.Context,
-	identityID string,
-) error {
-	client, ok, err := s.clients.Existing(ctx, identityID)
-	if err != nil || !ok {
-		return err
-	}
-	return client.DeleteIdentityConversationProjections(ctx, identityID)
-}
-
 func (s tenantConversationProjectionSink) PruneConversationProjections(
 	ctx context.Context,
 	identityID string,

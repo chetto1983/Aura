@@ -153,7 +153,4 @@ func TestConversationProjectionLive_DeleteConvergesAndIsIdentityScoped(t *testin
 	if foreign := recall("identity-b", "foreignsilver"); len(foreign.Evidence) != 1 {
 		t.Fatalf("foreign identity was altered by another delete: %+v", foreign.Evidence)
 	}
-	if err := client.DeleteIdentityConversationProjections(context.Background(), "identity-b"); err != nil {
-		t.Fatalf("DeleteIdentityConversationProjections: %v", err)
-	}
 }

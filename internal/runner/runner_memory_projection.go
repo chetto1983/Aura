@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -46,7 +45,6 @@ type ConversationProjectionSink interface {
 	ApplyConversationProjection(context.Context, arcadedb.ConversationProjection) error
 	ProjectedThroughSeq(ctx context.Context, identityID, conversationID string) (int, error)
 	DeleteConversationProjection(context.Context, string, string) error
-	DeleteIdentityConversationProjections(context.Context, string) error
 	PruneConversationProjections(context.Context, string, []string) error
 }
 
@@ -433,20 +431,6 @@ func (p *ConversationProjector) DeleteConversation(ctx context.Context, identity
 	defer p.write.Unlock()
 	delete(p.replays, conversationProjectionOffer{identityID: identityID, conversationID: conversationID})
 	return p.sink.DeleteConversationProjection(ctx, identityID, conversationID)
-}
-
-// DeleteIdentity removes every derived conversation for an identity.
-func (p *ConversationProjector) DeleteIdentity(ctx context.Context, identityID string) error {
-	if err := p.validate(identityID); err != nil {
-		return err
-	}
-	p.write.Lock()
-	defer p.write.Unlock()
-	maps.DeleteFunc(p.replays, func(key conversationProjectionOffer, _ conversationReplay) bool {
-		return key.identityID == identityID
-	})
-	delete(p.fullAt, identityID)
-	return p.sink.DeleteIdentityConversationProjections(ctx, identityID)
 }
 
 // Close drains accepted work and joins the ordered worker.

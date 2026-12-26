@@ -217,17 +217,6 @@ func (s *reconciliationProjectionSink) DeleteConversationProjection(_ context.Co
 	return nil
 }
 
-func (s *reconciliationProjectionSink) DeleteIdentityConversationProjections(_ context.Context, identityID string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for key, turn := range s.turns {
-		if turn.IdentityID == identityID {
-			delete(s.turns, key)
-		}
-	}
-	return nil
-}
-
 func (s *reconciliationProjectionSink) PruneConversationProjections(_ context.Context, identityID string, live []string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

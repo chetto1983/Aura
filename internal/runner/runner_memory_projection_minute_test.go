@@ -138,21 +138,6 @@ func TestAMinutePassReportsAConversationItCouldNotWriteAndStillPrunes(t *testing
 	requireProjected(t, sink, "conversation-1", 1, 2)
 }
 
-func TestDeletingAnIdentityForgetsItsFullReplay(t *testing.T) {
-	projector, source, _, _ := newMinuteHarness(t, testProjectionTurn(1, "question"))
-	reconcileDue(t, projector)
-	if err := projector.DeleteIdentity(context.Background(), "identity-a"); err != nil {
-		t.Fatalf("DeleteIdentity: %v", err)
-	}
-	reconcileDue(t, projector)
-	source.mu.Lock()
-	heads := source.heads
-	source.mu.Unlock()
-	if heads != 0 {
-		t.Fatalf("heads read %d times, want a deleted identity's next pass to be a full replay", heads)
-	}
-}
-
 // heldFullReadSource holds the full replay's first page after reading it, so an offer can
 // read and write the same conversation in between.
 type heldFullReadSource struct {
