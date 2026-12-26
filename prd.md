@@ -3383,6 +3383,27 @@ What this does not establish:
 - how much of ArcadeDB's idle CPU the scan caused: that share is inferred from the threads. The VM
   run of this change measures it.
 
+**2026-12-26: the document workers read only the identities that have work.** With the signature
+gate the fields pass still read every identity every second, three ArcadeDB reads each, and the
+asset worker claimed for every identity every second, two claims and two queue-depth reads each in
+their own transaction. With 41 identities and nobody active the two took 2.99 of Aura's 5.29 CPU-s
+a minute (`docs/superpowers/verification/2026-12-26-idle-cost.md`). Both now read every active
+identity at boot and then once a minute, which catches a retry whose backoff ended, a lease that
+expired and a notification lost while the listener was down. Between those reads a tick reads only
+an identity whose last pass had work, or one a notification woke:
+- a new `ingestion_jobs` row notifies `aura_ingestion_jobs` at commit, from any process, and wakes
+  the asset worker for one tick;
+- an object change already notifies `aura_object_changes`; it keeps the fields pass reading that
+  identity every second for 10 minutes, because the ingest indexes the file later and tells Aura
+  nothing when it is done. A library still completing keeps its pass warm too.
+Measured on the same stack: Aura 3.8 %, Postgres 3.3 % and ArcadeDB 5.4 % of a core at idle, and
+Aura's profile 1.73 CPU-s a minute. Five people uploading a PDF together: the asset job done 0.19
+to 0.27 s after its creation, the document listed after 2.9 to 5.5 s, its fields pass within 0.8 s
+after that, and the search finding all five.
+What this does not establish: the lab VM; a document indexed more than 10 minutes after its last
+change, which waits for the minute read; and a retry, which now waits up to a minute past its
+backoff, covered by the unit tests only.
+
 **2026-12-14: a content search keeps its exact phrase, and a common phrase stays slow until
 ArcadeDB stores word positions.** ArcadeDB 26.12.1 checks a phrase by re-reading every passage that
 holds all its words, because its full-text postings store no positions. Measured on 100,000

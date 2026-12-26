@@ -5,12 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/chetto1983/aura/internal/config"
+	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/identity"
+	"github.com/chetto1983/aura/internal/objectstore"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -40,8 +44,11 @@ type runtimeTenantIngestionProcessor struct {
 	width          int
 	workerIDPrefix string
 	retainWorkers  bool
-	workerMu       sync.Mutex
-	retained       map[runtimeWorkerKey]runtimeIngestionProcessor
+	// heat, when set, limits a pass to the warm identities between sweeps (identity_heat.go);
+	// without it every pass reads every active identity.
+	heat     *identityHeat
+	workerMu sync.Mutex
+	retained map[runtimeWorkerKey]runtimeIngestionProcessor
 }
 
 type runtimeIngestionWorker struct {
@@ -68,6 +75,7 @@ func newRuntimeAssetProcessingWorker(
 	ingestion := &runtimeTenantIngestionProcessor{
 		identities: identity.New(pool),
 		width:      batchSize,
+		heat:       newIdentityHeat(0),
 		worker: func(identityID, workerID string) runtimeIngestionProcessor {
 			return newRuntimeProcessingJobWorker(
 				store, accepted, identityID, workerID, cfg.AssetProcessingLeaseDuration,
@@ -87,11 +95,35 @@ func newRuntimeAssetProcessingWorker(
 	workers := []*runtimeIngestionWorker{
 		newRuntimeIngestionWorker("asset processing worker", ingestion, runtimeIngestionPollInterval),
 	}
+	wakes := map[string]*identityHeat{documents.IngestionJobsChannel: ingestion.heat}
 	if fields := newRuntimeDocumentFields(cfg, "document fields pass"); fields != nil {
-		workers = append(workers, newRuntimeIngestionWorker("document fields pass",
-			documentFieldsPass{identities: identity.New(pool), fields: fields}, runtimeIngestionPollInterval))
+		pass := &runtimeTenantIngestionProcessor{
+			identities:     identity.New(pool),
+			width:          1,
+			workerIDPrefix: "aura-document-fields",
+			heat:           newIdentityHeat(documentFieldsWindow),
+			worker: func(identityID, _ string) runtimeIngestionProcessor {
+				return documentFieldsPass{identityID: identityID, fields: fields}
+			},
+		}
+		workers = append(workers, newRuntimeIngestionWorker("document fields pass", pass, runtimeIngestionPollInterval))
+		wakes[objectstore.ChangesChannel] = pass.heat
 	}
-	return &runtimeProcessingWorkers{workers: workers}
+	return &runtimeProcessingWorkers{workers: workers, listen: wakeListener(pool, wakes)}
+}
+
+// wakeListener warms each heat on its channel's notifications, on one connection, and makes each
+// sweep whenever it starts listening, for the notifications sent while it was not.
+func wakeListener(pool *pgxpool.Pool, wakes map[string]*identityHeat) func(context.Context) {
+	channels := slices.Sorted(maps.Keys(wakes))
+	listening := func() {
+		for _, heat := range wakes {
+			heat.resweep()
+		}
+	}
+	return func(ctx context.Context) {
+		_ = db.Listen(ctx, pool, channels, listening, func(channel, identityID string) { wakes[channel].Wake(identityID) })
+	}
 }
 
 // runtimeProcessingWorkers drives independent polling loops so a long-running pass in
@@ -99,11 +131,20 @@ func newRuntimeAssetProcessingWorker(
 // bound is one worker's timeout rather than their sum.
 type runtimeProcessingWorkers struct {
 	workers []*runtimeIngestionWorker
+	// listen, when set, runs until its context ends and warms the workers' heat.
+	listen    func(context.Context)
+	listening sync.WaitGroup
+	cancel    context.CancelFunc
 }
 
 func (w *runtimeProcessingWorkers) Start(ctx context.Context) {
 	if w == nil {
 		return
+	}
+	if w.listen != nil && w.cancel == nil {
+		var listenCtx context.Context
+		listenCtx, w.cancel = context.WithCancel(ctx)
+		w.listening.Go(func() { w.listen(listenCtx) })
 	}
 	for _, worker := range w.workers {
 		worker.Start(ctx)
@@ -113,6 +154,10 @@ func (w *runtimeProcessingWorkers) Start(ctx context.Context) {
 func (w *runtimeProcessingWorkers) Stop() {
 	if w == nil {
 		return
+	}
+	if w.cancel != nil {
+		w.cancel()
+		w.listening.Wait()
 	}
 	var stopping sync.WaitGroup
 	for _, worker := range w.workers {
@@ -155,18 +200,31 @@ func (p *runtimeTenantIngestionProcessor) ProcessOnce(ctx context.Context) (int,
 	if p == nil || p.identities == nil || p.worker == nil {
 		return 0, fmt.Errorf("tenant ingestion processor is not configured")
 	}
+	warm, sweep := p.heat.due()
+	if !sweep {
+		return p.processIdentities(ctx, warm)
+	}
 	identities, err := p.identities.ListIdentities(ctx)
 	if err != nil {
 		return 0, err
 	}
 	active := make([]identity.Identity, 0, len(identities))
+	ids := make([]string, 0, len(identities))
 	for _, candidate := range identities {
 		if !candidate.Deactivated && candidate.ID != "" {
 			active = append(active, candidate)
+			ids = append(ids, candidate.ID)
 		}
 	}
 	p.pruneRetainedWorkers(active)
-	if len(active) == 0 {
+	p.heat.swept(active)
+	return p.processIdentities(ctx, ids)
+}
+
+// processIdentities runs width rounds over ids on width workers, and keeps warm for the next pass
+// each identity that had work.
+func (p *runtimeTenantIngestionProcessor) processIdentities(ctx context.Context, ids []string) (int, error) {
+	if len(ids) == 0 {
 		return 0, nil
 	}
 	width := p.width
@@ -192,6 +250,9 @@ func (p *runtimeTenantIngestionProcessor) ProcessOnce(ctx context.Context) (int,
 			for identityID := range tasks {
 				processed, processErr := p.processorFor(identityID, workerID).ProcessOnce(ctx)
 				count += processed
+				if processed > 0 {
+					p.heat.worked(identityID)
+				}
 				if processErr != nil {
 					errs = append(errs, fmt.Errorf("identity %s: %w", identityID, processErr))
 				}
@@ -200,8 +261,8 @@ func (p *runtimeTenantIngestionProcessor) ProcessOnce(ctx context.Context) (int,
 		})
 	}
 	for round := 0; round < width; round++ {
-		for _, candidate := range active {
-			tasks <- candidate.ID
+		for _, identityID := range ids {
+			tasks <- identityID
 		}
 	}
 	close(tasks)

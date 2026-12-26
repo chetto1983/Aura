@@ -3,7 +3,6 @@ package objectstore
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/chetto1983/aura/internal/db"
@@ -12,11 +11,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// changesChannel is the NOTIFY channel Record signals on, with the identity id as payload.
-const changesChannel = "aura_object_changes"
-
-// listenRetry is how long Listen waits before it opens its connection again.
-const listenRetry = 5 * time.Second
+// ChangesChannel is the NOTIFY channel Record signals on, with the identity id as payload.
+const ChangesChannel = "aura_object_changes"
 
 // PgChangeLog appends each change to aura.object_changes under the identity's RLS, and
 // notifies aura_object_changes in the same transaction, so a listener wakes only on commit.
@@ -51,7 +47,7 @@ func (l *PgChangeLog) Record(ctx context.Context, identityID string, ref ObjectR
 			identityID, uuid.NewString(), eventName, ref.Bucket+"/"+ref.Key, time.Now().UnixMilli()); err != nil {
 			return fmt.Errorf("record object change: %w", err)
 		}
-		if _, err := tx.Exec(ctx, `SELECT pg_notify($1, $2)`, changesChannel, identityID); err != nil {
+		if _, err := tx.Exec(ctx, `SELECT pg_notify($1, $2)`, ChangesChannel, identityID); err != nil {
 			return fmt.Errorf("notify object change: %w", err)
 		}
 		return nil
@@ -73,49 +69,8 @@ func (l *PgChangeLog) MaxSeq(ctx context.Context, identityID string) (int64, err
 }
 
 // Listen calls wake with the identity id of each change notification until ctx ends, and then
-// returns ctx's error. A notification is a hint, not a delivery: while the connection is down
-// the ones sent are lost, so the caller polls MaxSeq as well. A dropped connection is opened
-// again after listenRetry, and each change of failure is logged once.
+// returns ctx's error. A notification is a hint, not a delivery (db.Listen), so the caller polls
+// MaxSeq as well.
 func (l *PgChangeLog) Listen(ctx context.Context, wake func(identityID string)) error {
-	var logged string
-	for {
-		err := l.listenOnce(ctx, wake, func() { logged = "" })
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		if err.Error() != logged {
-			slog.Warn("object change listener dropped; polling until it is back", "err", err)
-			logged = err.Error()
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(listenRetry):
-		}
-	}
-}
-
-func (l *PgChangeLog) listenOnce(ctx context.Context, wake func(string), listening func()) error {
-	pooled, err := l.pool.Acquire(ctx)
-	if err != nil {
-		return fmt.Errorf("acquire listener connection: %w", err)
-	}
-	// A connection that has run LISTEN keeps it for its whole life, so it never goes back.
-	conn := pooled.Hijack()
-	defer func() {
-		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), listenRetry)
-		defer cancel()
-		_ = conn.Close(closeCtx)
-	}()
-	if _, err := conn.Exec(ctx, "LISTEN "+changesChannel); err != nil {
-		return fmt.Errorf("listen for object changes: %w", err)
-	}
-	listening()
-	for {
-		n, err := conn.WaitForNotification(ctx)
-		if err != nil {
-			return fmt.Errorf("wait for object changes: %w", err)
-		}
-		wake(n.Payload)
-	}
+	return db.Listen(ctx, l.pool, []string{ChangesChannel}, nil, func(_, identityID string) { wake(identityID) })
 }

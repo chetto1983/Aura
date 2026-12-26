@@ -4,7 +4,9 @@ package documents
 
 import (
 	"context"
+	"errors"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/google/uuid"
@@ -76,5 +78,55 @@ func TestCreateBatchIsSuccessfulAndIdempotent(t *testing.T) {
 	}
 	if got := countBatchTestRows(t, ctx, store, identityID, keyPrefix); got != len(reqs) {
 		t.Fatalf("rows after idempotent retry = %d, want %d", got, len(reqs))
+	}
+}
+
+// A batch notifies its identity on commit, once, and a batch that rolls back notifies nothing.
+func TestCreateBatchNotifiesItsIdentityOnCommit(t *testing.T) {
+	pool := pipelineDisposablePool(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	identityID := seedDocumentTestIdentity(t, ctx, pool)
+	store := NewPostgresIngestionJobStore(pool)
+	woken := make(chan string, 8)
+	ready := make(chan struct{})
+	listenCtx, stop := context.WithCancel(ctx)
+	stopped := make(chan error, 1)
+	go func() {
+		stopped <- db.Listen(listenCtx, pool, []string{IngestionJobsChannel}, func() { close(ready) }, func(channel, payload string) {
+			if channel == IngestionJobsChannel {
+				woken <- payload
+			}
+		})
+	}()
+	select {
+	case <-ready:
+	case <-ctx.Done():
+		t.Fatal("the listener never listened")
+	}
+	failing := batchTestRequests(identityID, "notify-rollback-"+uuid.NewString())
+	failing[1].Status = "invalid-status"
+	if _, err := store.CreateBatch(ctx, failing); err == nil {
+		t.Fatal("CreateBatch with an invalid row committed")
+	}
+	if _, err := store.CreateBatch(ctx, batchTestRequests(identityID, "notify-"+uuid.NewString())); err != nil {
+		t.Fatalf("CreateBatch: %v", err)
+	}
+	select {
+	case got := <-woken:
+		if got != identityID {
+			t.Fatalf("notified %q, want the batch's identity %q", got, identityID)
+		}
+	case <-ctx.Done():
+		t.Fatal("no notification within the deadline")
+	}
+	select {
+	case extra := <-woken:
+		t.Fatalf("a three-row batch notified twice, or the rolled-back one notified: %q", extra)
+	case <-time.After(500 * time.Millisecond):
+	}
+	stop()
+	if err := <-stopped; !errors.Is(err, context.Canceled) {
+		t.Fatalf("Listen returned %v, want context.Canceled", err)
 	}
 }

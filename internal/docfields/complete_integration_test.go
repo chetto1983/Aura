@@ -98,8 +98,12 @@ func TestFirstRequestDoesNotWaitForCompletion(t *testing.T) {
 			break
 		}
 		before := *calls
-		if _, err := s.RunPass(ctx, id); err != nil {
+		pass, err := s.RunPass(ctx, id)
+		if err != nil {
 			t.Fatal(err)
+		}
+		if done, _ := s.stored(ctx, id, c); pass.Completing == done {
+			t.Fatalf("pass %d: Completing %v with the library stored %v", passes, pass.Completing, done)
 		}
 		if ran := *calls - before; ran > completeBatchesPerTick {
 			t.Fatalf("pass %d ran %d batches, want at most %d", passes, ran, completeBatchesPerTick)
@@ -126,8 +130,8 @@ func TestFirstRequestDoesNotWaitForCompletion(t *testing.T) {
 		t.Fatalf("log: want one completion line naming the identity and the version, got %d:\n%s", lines, logged)
 	}
 	ran := *calls
-	if _, err := s.RunPass(ctx, id); err != nil || *calls != ran {
-		t.Fatalf("a pass on a complete library: %v, %d batches; want none", err, *calls-ran)
+	if pass, err := s.RunPass(ctx, id); err != nil || *calls != ran || pass.Completing {
+		t.Fatalf("a pass on a complete library: %v, %d batches, completing %v; want none", err, *calls-ran, pass.Completing)
 	}
 	// A new process finds the mark: it reads it once and runs no batch.
 	restarted := New(s.tenants)

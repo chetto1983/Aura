@@ -120,6 +120,10 @@ func NewPostgresIngestionJobStore(pool *pgxpool.Pool) *PostgresIngestionJobStore
 	return &PostgresIngestionJobStore{pool: pool}
 }
 
+// IngestionJobsChannel is the NOTIFY channel CreateBatch signals on at commit, with the identity
+// id as payload, so a worker that listens claims a new job without polling every identity.
+const IngestionJobsChannel = "aura_ingestion_jobs"
+
 // Create inserts or returns a durable ingestion job by stable identity-scoped key.
 func (s *PostgresIngestionJobStore) Create(ctx context.Context, req CreateIngestionJobRequest) (IngestionJob, error) {
 	jobs, err := s.CreateBatch(ctx, []CreateIngestionJobRequest{req})
@@ -148,7 +152,8 @@ func (s *PostgresIngestionJobStore) CreateBatch(ctx context.Context, reqs []Crea
 	}
 
 	jobs := make([]IngestionJob, 0, len(params))
-	err := s.withIdentity(ctx, identityID, func(q *sqlc.Queries) error {
+	err := s.withIdentityRaw(ctx, identityID, func(tx pgx.Tx) error {
+		q := sqlc.New(tx)
 		for i, p := range params {
 			row, queryErr := q.CreateIngestionJob(ctx, p)
 			if queryErr != nil {
@@ -159,6 +164,9 @@ func (s *PostgresIngestionJobStore) CreateBatch(ctx context.Context, reqs []Crea
 				return fmt.Errorf("decode ingestion job batch request %d: %w", i, convertErr)
 			}
 			jobs = append(jobs, job)
+		}
+		if _, err := tx.Exec(ctx, `SELECT pg_notify($1, $2)`, IngestionJobsChannel, identityID); err != nil {
+			return fmt.Errorf("notify ingestion jobs: %w", err)
 		}
 		return nil
 	})
@@ -404,13 +412,17 @@ func delegationJobRowFromSQL(r sqlc.ListDelegationJobsForConversationRow) (Deleg
 }
 
 func (s *PostgresIngestionJobStore) withIdentity(ctx context.Context, identityID string, fn func(*sqlc.Queries) error) error {
+	return s.withIdentityRaw(ctx, identityID, func(tx pgx.Tx) error { return fn(sqlc.New(tx)) })
+}
+
+func (s *PostgresIngestionJobStore) withIdentityRaw(ctx context.Context, identityID string, fn func(pgx.Tx) error) error {
 	if s == nil || s.pool == nil {
 		return fmt.Errorf("ingestion job store is not configured")
 	}
 	if identityID == "" {
 		return fmt.Errorf("ingestion job identity id is required")
 	}
-	return db.WithIdentityTx(ctx, s.pool, identityID, fn)
+	return db.WithIdentityTxRaw(ctx, s.pool, identityID, fn)
 }
 
 func createIngestionJobParams(req CreateIngestionJobRequest) (sqlc.CreateIngestionJobParams, error) {

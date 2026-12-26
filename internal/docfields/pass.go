@@ -43,6 +43,9 @@ type DocumentText struct {
 type PassResult struct {
 	Documents int `json:"documents"`
 	Suggested int `json:"suggested"`
+	// Completing is true while the library's completion has batches left (complete.go), so the
+	// caller runs the next pass at its own pace instead of waiting for a wake.
+	Completing bool `json:"-"`
 }
 
 type rule struct {
@@ -168,6 +171,7 @@ func (s *Store) RunPass(ctx context.Context, identityID string) (PassResult, err
 	}
 	completeErr := s.completeLibrary(ctx, identityID)
 	result, err := s.suggestDue(ctx, identityID, c)
+	result.Completing = s.state(identityID) != schemaComplete
 	return result, errors.Join(err, completeErr)
 }
 

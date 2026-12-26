@@ -2,8 +2,7 @@ package main
 
 import (
 	"context"
-	"errors"
-	"fmt"
+	"time"
 
 	"github.com/chetto1983/aura/internal/docfields"
 )
@@ -13,33 +12,29 @@ type documentFieldsRunner interface {
 	RunPass(ctx context.Context, identityID string) (docfields.PassResult, error)
 }
 
-// documentFieldsPass suggests document fields for what each active identity indexed since its last
-// pass (spec decision 3 of docs/superpowers/specs/2026-10-18-document-fields-design.md), on the
-// asset worker's cadence with no interval of its own. An identity with nothing new costs a schema
-// read and the library's two signature reads, the due-documents query only every 5 minutes
-// (internal/docfields/pass_gate.go), plus, until its library is complete, a mark read and up to two
-// completion batches.
+// documentFieldsPass suggests document fields for what one identity indexed since its last pass
+// (spec decision 3 of docs/superpowers/specs/2026-10-18-document-fields-design.md). It runs under
+// a runtimeTenantIngestionProcessor whose heat a change to the identity's objects warms: an
+// identity with nothing new costs a schema read and the library's two signature reads, the
+// due-documents query only every 5 minutes (internal/docfields/pass_gate.go), plus, until its
+// library is complete, a mark read and up to two completion batches.
 type documentFieldsPass struct {
-	identities runtimeIdentityLister
+	identityID string
 	fields     documentFieldsRunner
 }
 
+// documentFieldsWindow is how long a change to an identity's objects keeps its fields pass warm:
+// the ingest indexes the file later, in another process that tells Aura nothing when it is done.
+const documentFieldsWindow = 10 * time.Minute
+
+// ProcessOnce counts the documents read and, while the library is completing without error, one
+// more, so the processor keeps the identity warm for the next pass. A completion that fails waits
+// for the sweep instead of failing every second.
 func (p documentFieldsPass) ProcessOnce(ctx context.Context) (int, error) {
-	identities, err := p.identities.ListIdentities(ctx)
-	if err != nil {
-		return 0, err
+	result, err := p.fields.RunPass(ctx, p.identityID)
+	processed := result.Documents
+	if result.Completing && err == nil {
+		processed++
 	}
-	processed := 0
-	var errs []error
-	for _, candidate := range identities {
-		if candidate.Deactivated || candidate.ID == "" {
-			continue
-		}
-		result, err := p.fields.RunPass(ctx, candidate.ID)
-		processed += result.Documents
-		if err != nil {
-			errs = append(errs, fmt.Errorf("identity %s: %w", candidate.ID, err))
-		}
-	}
-	return processed, errors.Join(errs...)
+	return processed, err
 }
