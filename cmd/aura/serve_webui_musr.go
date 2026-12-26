@@ -23,6 +23,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/identity"
+	"github.com/chetto1983/aura/internal/passwordqueue"
 )
 
 const (
@@ -50,7 +51,7 @@ const (
 // catch-all; the "/api/" fallback exclusion already returns them as backend routes.
 func registerMUSRRoutes(mux *http.ServeMux, aguiHandler http.Handler, auth agui.AuthDeps) {
 	mux.Handle(meRoute, aguiHandler)
-	mux.Handle(mePasswordRoute, aguiHandler)
+	mux.Handle(mePasswordRoute, passwordqueue.Middleware(aguiHandler))
 	for _, route := range []string{
 		adminIdentitiesRoute, adminGrantRoute, adminRevokeRoute, adminAuditRoute,
 		adminCreditGetRoute, adminCreditSetRoute, adminOpenRouterReconcileRoute,

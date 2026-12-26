@@ -62,7 +62,7 @@ func (h *parkedHTTP) wantModelCalls(want int) {
 func (h *parkedHTTP) fillRuns() (free func()) {
 	h.t.Helper()
 	var held []*RunSession
-	for i := range defaultRunMaxLive {
+	for i := range DefaultRunMaxLive {
 		sess, err := h.server.runs.Start(runParams{
 			runID: "run-held-" + strconv.Itoa(i), threadID: "held-" + strconv.Itoa(i), identityID: localIdentityID, cancel: func() {},
 		})

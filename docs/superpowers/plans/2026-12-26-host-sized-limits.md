@@ -78,10 +78,12 @@ measured to cost, so that 100 registered people and 25 active at once fit one ho
 
 - `cmd/aura/serve_delegation.go`, `cmd/aura/asset_processing_worker.go` (the wake listener takes
   several heats per channel), `cmd/aura/identity_heat.go`: Task 2.
-- `scripts/install.sh`, `scripts/install_preflight_test.sh`, `compose.yaml`, `.env.example`: Task 3.
-- `internal/agui/runregistry.go`, `internal/config/`, `internal/db/db.go`,
-  `internal/sandbox/usersandbox/browser_admission.go`, a new `internal/config/host_limits.go`
-  (the cgroup read): Tasks 3-4.
+- `compose.yaml`, `.env.example`, `internal/config/config_agui_run.go`, new packages
+  `internal/hostlimits` (the cgroup read; its own package rather than `internal/config/host_limits.go`,
+  since only serve reads it) and `internal/passwordqueue`, `cmd/aura/serve_host_limits.go`,
+  `cmd/aura/serve_webui.go`: Task 3. The installer stays as it is (Decision 4).
+- `internal/sandbox/usersandbox/browser_admission.go`: Task 4. `internal/db/db.go` stays: the
+  pool was measured idle under 25 people.
 
 ## Task 1: what an active person and an idle half hour cost
 
@@ -121,10 +123,11 @@ measured to cost, so that 100 registered people and 25 active at once fit one ho
 
 ## Task 4: browser admission and the Postgres pool
 
-- [ ] Browser admission counts the memory a browser was measured to use, not its 2 GiB cap.
-- [ ] `AURA_DB_MAX_CONNS`, and a default derived from the live-run cap and the scheduled runs.
-- [ ] E2E: browsers opened up to the derived limit; the pool's waits (`pgxpool.Stat`) under the 25
-      active people of Task 3.
+- [x] Browser admission counts the memory a browser was measured to use, not its 2 GiB cap.
+- [x] ~~`AURA_DB_MAX_CONNS`, and a default derived from the live-run cap and the scheduled runs.~~
+      Not built: under 25 active people Aura's connections sat at 12-22, at most one active at a
+      time (`pg_stat_activity`, every 2 s for a minute), so the pool of 10 waits for nothing.
+- [x] E2E: browsers opened up to the derived limit; the pool under the 25 active people of Task 3.
 
 ## Task 5: the gate and the close
 
@@ -143,3 +146,13 @@ measured to cost, so that 100 registered people and 25 active at once fit one ho
   minute later (prd.md §15); a failed pass waits for the minute sweep, as idle-cost decided; the
   single shared listener has no unit test, and the Task 2 E2E (a claim in 1.4 s) is what fails
   without it.
+- **Task 3 review (opus): approved, no Critical or Important.** Fixed after it: the queue now sits
+  at the HTTP edge of every route that hashes (Authula's POSTs, bootstrap, the four reset routes,
+  the onboarding provision, the password change), so a request that gives up leaves the queue and
+  Aura's own calls to Authula's password service are covered; argon2id in `recovery_hash.go` is
+  back as it was. The dead `memory` field, the wrong doc comment and the second copy of 16
+  (`agui.DefaultRunMaxLive`) are gone; `applyHostLimits` reads an `fs.FS` and has its own test;
+  `internal/passwordqueue` checks for leaked goroutines. Accepted: sign-out and the TOTP routes
+  wait in the queue too, up to about 1.6 s during a burst of 16; a cgroup v2 limit outside the
+  container's own namespace (a systemd unit, `cgroupns: host`) is not read and the defaults stay;
+  an unreadable `memory.max` counts as no limit.

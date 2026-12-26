@@ -109,3 +109,28 @@ go_memory_limit_bytes=724775731 password_slots=1 max_live_runs=32`.
 
 **Not proven:** a real model, whose turns are longer and whose replies are larger; 25 browsers;
 the lab VM; a host with cgroup v2 (this one is v1; v2 is covered by unit tests only).
+
+## Task 4: browser admission and the Postgres pool
+
+Aura built from the Task 4 tree (`aura:hsl-t4`), same 1 CPU and 768 MiB. Browser admission at
+boot: `max_active=13` on this 15.7 GiB host (half of it over 600 MiB), where it was 3 (over the
+2 GiB cap).
+
+| 25 people active, 180 s, each turn opening the browser | Task 3 (3 browsers) | Task 4 (13 browsers) |
+|---|---|---|
+| steady turns, failed | 147, 0 | 113, 0 |
+| turn p50 / p95 | 33.7 s / 42.2 s | 43.7 s / 55.8 s |
+| browser refused | 191 | 68 |
+| Aura's RSS at most / p50 | 302 / 124 MiB | 308 / 123 MiB |
+| host memory used (`free`), at most | | 9.1 GB, from 4.3 GB before the run |
+| restarts, OOM | 0 | 0 |
+
+- 13 browsers open at once added about 4.8 GB to the host, about 370 MiB each with what they made
+  Aura and the boxes do: inside the 600 MiB admission counts.
+- The turns are longer because a browser now opens a page in most of them.
+- The Postgres pool, sampled every 2 s for a minute during Task 3's run: Aura's `aura_app`
+  connections at 12 to 22, all idle but for one active in two samples. `AURA_DB_MAX_CONNS` is not
+  built.
+
+**Not proven:** 25 browsers at once (the host admits 13); a real model; the lab VM; a host where
+the rest of the stack holds more than this one's 4.3 GB.

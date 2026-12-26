@@ -8212,6 +8212,13 @@ held Aura at 249 MiB instead of 1,187, each in 1.6 s at most, and 25 people acti
 302 MiB with no turn refused and no restart. Without a container limit the defaults stay. Not
 proven: a real model, 25 browsers, cgroup v2 on a running host.
 
+**Browser admission counts what a browser holds, measured 2026-12-26** (`verification/2026-12-26-host-sized-limits.md`).
+Unset, `AURA_SANDBOX_BROWSER_MAX_ACTIVE` is half the host's memory over 600 MiB, the most a browser
+box was measured to hold, not over its 2 GiB cap: 13 browsers on a 15.7 GiB host instead of 3.
+With 25 people active and 13 browsers open, the host went from 4.3 to 9.1 GB used and no turn
+failed. Aura's Postgres pool of 10 waited for nothing at 25 people (12 to 22 connections, at most
+one active), so its size stays. Not proven: a host where the rest of the stack holds more memory.
+
 ## 18. Engineering and acceptance
 
 Measure dependency behavior on a disposable live stack before changing architecture.

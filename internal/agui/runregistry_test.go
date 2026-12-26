@@ -50,7 +50,7 @@ func TestNewRunRegistryFromServerConfig(t *testing.T) {
 	zero := NewRunRegistry(ServerConfig{})
 	defer zero.Close()
 	if zero.cfg.ringCap != defaultRunBufferEvents || zero.cfg.subBuffer != fanoutBuffer ||
-		zero.cfg.maxLive != defaultRunMaxLive || zero.cfg.linger != defaultRunLinger ||
+		zero.cfg.maxLive != DefaultRunMaxLive || zero.cfg.linger != defaultRunLinger ||
 		zero.cfg.maxWallclock != defaultRunMaxWallclock {
 		t.Fatalf("zero ServerConfig must resolve to the design defaults, got %+v", zero.cfg)
 	}
@@ -67,8 +67,8 @@ func TestRunRegistryDefaults(t *testing.T) {
 	if r.cfg.subBuffer != fanoutBuffer {
 		t.Errorf("subBuffer default = %d, want %d", r.cfg.subBuffer, fanoutBuffer)
 	}
-	if r.cfg.maxLive != defaultRunMaxLive {
-		t.Errorf("maxLive default = %d, want %d", r.cfg.maxLive, defaultRunMaxLive)
+	if r.cfg.maxLive != DefaultRunMaxLive {
+		t.Errorf("maxLive default = %d, want %d", r.cfg.maxLive, DefaultRunMaxLive)
 	}
 	if r.cfg.linger != defaultRunLinger {
 		t.Errorf("linger default = %v, want %v", r.cfg.linger, defaultRunLinger)

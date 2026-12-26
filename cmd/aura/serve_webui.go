@@ -36,6 +36,7 @@ import (
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/llm"
+	"github.com/chetto1983/aura/internal/passwordqueue"
 	"github.com/chetto1983/aura/internal/staticapp"
 	"github.com/chetto1983/aura/internal/webui"
 )
@@ -79,11 +80,14 @@ func newServeHandler(aguiHandler http.Handler, auth agui.AuthDeps, authulaProvid
 		bootstrapProvider = candidate
 	}
 	mux.HandleFunc("GET "+authConfigRoute, newAuthConfigHandler(bootstrapProvider))
-	mux.Handle(bootstrapOperatorRoute, aguiHandler)
-	mux.Handle(passwordResetStartRoute, aguiHandler)
-	mux.Handle(passwordResetQuestionRoute, aguiHandler)
-	mux.Handle(passwordResetVerifyRoute, aguiHandler)
-	mux.Handle(passwordResetCompleteRoute, aguiHandler)
+	// Each of these hashes a password or an answer with argon2id, 64 MiB a hash: they wait for
+	// the password queue, as Authula's own routes do.
+	hashing := passwordqueue.Middleware(aguiHandler)
+	mux.Handle(bootstrapOperatorRoute, hashing)
+	mux.Handle(passwordResetStartRoute, hashing)
+	mux.Handle(passwordResetQuestionRoute, hashing)
+	mux.Handle(passwordResetVerifyRoute, hashing)
+	mux.Handle(passwordResetCompleteRoute, hashing)
 	// The mutating route is interposed with the capability gate FIRST: "POST /agent/run"
 	// is a more specific pattern than the bare "/agent/run" the prefix loop registers, so
 	// Go 1.22 longest-pattern precedence routes the POST through RequireCapability →
@@ -275,7 +279,7 @@ func newServeHandler(aguiHandler http.Handler, auth agui.AuthDeps, authulaProvid
 	mux.Handle(onboardingStatusRoute, aguiHandler)
 	mux.Handle(onboardingProfileSubmitRoute, aguiHandler)
 	mux.Handle(onboardingStartRoute, agui.RequireCapability(aguiHandler, auth, identityCreateCapability))
-	mux.Handle(onboardingProvisionRoute, agui.RequireCapability(aguiHandler, auth, identityCreateCapability))
+	mux.Handle(onboardingProvisionRoute, agui.RequireCapability(hashing, auth, identityCreateCapability))
 	mux.Handle(onboardingTgStatusRoute, aguiHandler)
 	// The profile editor: what onboarding wrote once, the operator can revise forever.
 	mux.Handle(profileGetRoute, aguiHandler)

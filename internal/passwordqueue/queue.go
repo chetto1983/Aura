@@ -38,13 +38,6 @@ func Hold(ctx context.Context) (func(), error) {
 	}
 }
 
-// Acquire waits for a slot and returns its release, for a hash with no request to give up.
-func Acquire() func() {
-	q := *slots.Load()
-	q <- struct{}{}
-	return func() { <-q }
-}
-
 // Middleware queues the POST requests of an authentication handler, the ones that hash or
 // verify a password; any other method passes at once.
 func Middleware(next http.Handler) http.Handler {

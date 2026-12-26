@@ -22,7 +22,7 @@ import (
 const (
 	defaultRunLinger       = 180 * time.Second
 	defaultRunMaxWallclock = 3600 * time.Second
-	defaultRunMaxLive      = 16
+	DefaultRunMaxLive      = 16
 )
 
 // errRunRegistryFull refuses Start past the live-run cap BEFORE the thread lock is
@@ -94,7 +94,7 @@ func newRunRegistry(cfg runRegistryConfig) *RunRegistry {
 		cfg.subBuffer = fanoutBuffer
 	}
 	if cfg.maxLive <= 0 {
-		cfg.maxLive = defaultRunMaxLive
+		cfg.maxLive = DefaultRunMaxLive
 	}
 	if cfg.linger <= 0 {
 		cfg.linger = defaultRunLinger

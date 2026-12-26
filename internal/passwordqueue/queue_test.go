@@ -81,20 +81,3 @@ func TestSizeKeepsAtLeastOneSlot(t *testing.T) {
 		t.Fatalf("Slots() = %d after Size(0), want 1", Slots())
 	}
 }
-
-func TestAcquireWaitsForTheSlot(t *testing.T) {
-	Size(1)
-	release := Acquire()
-	got := make(chan struct{})
-	go func() {
-		defer Acquire()()
-		close(got)
-	}()
-	select {
-	case <-got:
-		t.Fatal("a second Acquire ran while the only slot was held")
-	case <-time.After(20 * time.Millisecond):
-	}
-	release()
-	<-got
-}

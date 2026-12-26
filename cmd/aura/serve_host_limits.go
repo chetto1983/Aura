@@ -1,12 +1,13 @@
 package main
 
 import (
-	"cmp"
+	"io/fs"
 	"log/slog"
 	"os"
 	"runtime"
 	"runtime/debug"
 
+	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/hostlimits"
 	"github.com/chetto1983/aura/internal/passwordqueue"
@@ -19,7 +20,6 @@ const (
 	baseMemory         = 256 << 20
 	liveRunMemory      = 16 << 20
 	passwordSlotMemory = 512 << 20
-	minLiveRuns        = 16
 	// argon2id spreads one hash over four threads.
 	threadsPerPassword = 4
 	// The Go runtime's soft limit stays under the container's, for what is not Go heap.
@@ -27,39 +27,36 @@ const (
 )
 
 type hostLimits struct {
-	memory        hostlimits.Memory
 	softLimit     int64
 	passwordSlots int
 	liveRuns      int
 }
 
-// deriveHostLimits sizes the password queue and the live-run cap from the memory Aura may use
-// and its CPUs. liveRuns is AURA_AGUI_RUN_MAX_LIVE, 0 when unset; a set value is kept. The
-// password slots follow the CPUs whatever the memory.
+// deriveHostLimits sizes the password queue from the CPUs and the memory Aura may use, and the
+// live-run cap from that memory. liveRuns is AURA_AGUI_RUN_MAX_LIVE, 0 when unset; a set value is
+// kept. Without a container limit Aura shares the host with the rest of the stack, so the cap is
+// left to the run registry's default and no soft limit is set.
 func deriveHostLimits(memory hostlimits.Memory, procs, liveRuns int) hostLimits {
 	limits := hostLimits{
-		memory:        memory,
 		passwordSlots: max(1, min(procs/threadsPerPassword, int(memory.Bytes/passwordSlotMemory))),
 		liveRuns:      liveRuns,
 	}
 	if !memory.Limited {
-		// Without a container limit Aura shares the host with the rest of the stack, so it keeps
-		// the defaults.
-		limits.liveRuns = cmp.Or(max(liveRuns, 0), minLiveRuns)
 		return limits
 	}
 	if limits.liveRuns <= 0 {
-		limits.liveRuns = max(minLiveRuns, int((memory.Bytes-baseMemory)/liveRunMemory))
+		limits.liveRuns = max(agui.DefaultRunMaxLive, int((memory.Bytes-baseMemory)/liveRunMemory))
 	}
 	limits.softLimit = int64(float64(memory.Bytes) * softLimitShare)
 	return limits
 }
 
-// applyHostLimits sizes, at boot, what follows from Aura's memory: the Go runtime's soft limit
-// (unless GOMEMLIMIT is set), the password queue and, when AURA_AGUI_RUN_MAX_LIVE is unset, the
-// live-run cap. A memory that cannot be read leaves every limit at its default.
-func applyHostLimits(cfg *config.Config) {
-	memory, err := hostlimits.ReadMemory(os.DirFS("/"))
+// applyHostLimits sizes, at boot, what follows from Aura's memory under root (os.DirFS("/")): the
+// Go runtime's soft limit (unless GOMEMLIMIT is set), the password queue and, when
+// AURA_AGUI_RUN_MAX_LIVE is unset, the live-run cap. A memory that cannot be read leaves every
+// limit at its default.
+func applyHostLimits(cfg *config.Config, root fs.FS) {
+	memory, err := hostlimits.ReadMemory(root)
 	if err != nil {
 		slog.Warn("aura serve: memory limit unknown, limits left at their defaults", "err", err)
 		return

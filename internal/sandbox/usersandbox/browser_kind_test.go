@@ -113,7 +113,10 @@ func TestBrowserAdmissionDerivation(t *testing.T) {
 		total, limit int64
 		want         int
 	}{
-		{16 << 30, 2 << 30, 4}, {15 << 30, 2 << 30, 3}, {1 << 30, 2 << 30, 1}, {0, 0, 1},
+		// A browser counts the 600 MiB it was measured to hold, not its 2 GiB cap.
+		{16 << 30, 2 << 30, 13}, {15 << 30, 2 << 30, 12}, {1 << 30, 2 << 30, 1}, {0, 0, 1},
+		// A cap under the measured peak is what a browser can hold.
+		{16 << 30, 512 << 20, 16},
 	} {
 		if got := browserCapacity(tc.total, tc.limit); got != tc.want {
 			t.Errorf("capacity(%d,%d) = %d, want %d", tc.total, tc.limit, got, tc.want)

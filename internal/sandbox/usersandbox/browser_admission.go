@@ -20,9 +20,14 @@ const browserIdleClose = 180 * time.Second
 // runs it, from matching their own command lines.
 const chromeProbe = `grep -qs -- '--remote-debugging-por[t]' /proc/[0-9]*/cmdline`
 
+// browserPeakMemory is the most an agent browser's box was measured to hold, 600 MiB, against
+// 200-330 MiB on average (verification/2026-12-26-concurrent-people.md). Admission counts it, not
+// the box's memory cap, which only stops a runaway browser.
+const browserPeakMemory = 600 << 20
+
 func browserCapacity(totalMemory, perBox int64) int {
-	if perBox <= 0 {
-		perBox = 2 << 30
+	if perBox <= 0 || perBox > browserPeakMemory {
+		perBox = browserPeakMemory
 	}
 	return max(1, int(totalMemory/2/perBox))
 }
@@ -148,7 +153,8 @@ func (b *DockerBackend) openBrowsers(ctx context.Context, now time.Time) (map[st
 }
 
 // browserLimit is AURA_SANDBOX_BROWSER_MAX_ACTIVE or, when that is unset, half the host's
-// memory over the browser memory cap, read from the daemon once and kept in browserMaxActive.
+// memory over what a browser holds at most, read from the daemon once and kept in
+// browserMaxActive.
 func (b *DockerBackend) browserLimit(ctx context.Context) (int, error) {
 	if b.browserMaxActive > 0 {
 		return b.browserMaxActive, nil
@@ -157,8 +163,7 @@ func (b *DockerBackend) browserLimit(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("browser admission memory: %w", err)
 	}
-	perBrowser := browserResources(b.browserLimits).MemoryBytes
-	b.browserMaxActive = browserCapacity(info.Info.MemTotal, perBrowser)
-	slog.Info("sandbox: derived browser admission limit", "max_active", b.browserMaxActive, "host_memory_bytes", info.Info.MemTotal, "browser_memory_bytes", perBrowser)
+	b.browserMaxActive = browserCapacity(info.Info.MemTotal, browserResources(b.browserLimits).MemoryBytes)
+	slog.Info("sandbox: derived browser admission limit", "max_active", b.browserMaxActive, "host_memory_bytes", info.Info.MemTotal)
 	return b.browserMaxActive, nil
 }

@@ -19,7 +19,7 @@ import (
 // passwordWrites runs one password write at a time, by reset or by change. Two writes racing on
 // one account would each act on the password they read and the later would win while both
 // answered success; serialized, the second meets the first's password (a change is then told its
-// current password is wrong). It also keeps the argon2id work (64 MiB a hash) to one at a time.
+// current password is wrong).
 // The lock is per process, which holds because a deployment runs one `aura serve`; a second
 // replica would need a database lock instead.
 var passwordWrites sync.Mutex
