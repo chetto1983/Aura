@@ -154,3 +154,40 @@ func TestConversationProjectionLive_DeleteConvergesAndIsIdentityScoped(t *testin
 		t.Fatalf("foreign identity was altered by another delete: %+v", foreign.Evidence)
 	}
 }
+
+// A replay skips the turns the graph holds as written, so it must still see what the graph lost:
+// here a turn's HAS_TURN, and a field changed under it.
+func TestConversationProjectionLive_AReplayRepairsWhatTheGraphLost(t *testing.T) {
+	ctx := context.Background()
+	client := conversationProjectionLiveClient(t)
+	projection := liveConversationProjection("identity-a", "conversation-lost", 1, "lostedgeblue")
+	if err := client.ApplyConversationProjection(ctx, projection); err != nil {
+		t.Fatalf("ApplyConversationProjection: %v", err)
+	}
+	params := map[string]any{"identity_id": "identity-a", "conversation_id": "conversation-lost"}
+	if _, err := client.Command(ctx, "DELETE FROM "+hasTurnEdgeType, nil); err != nil {
+		t.Fatalf("remove the edge: %v", err)
+	}
+	if _, err := client.Command(ctx, "UPDATE "+conversationTurnType+" SET source_ref = 'stale'"+
+		" WHERE identity_id = :identity_id AND conversation_id = :conversation_id", params); err != nil {
+		t.Fatalf("change a field: %v", err)
+	}
+	states, err := client.storedTurnStates(ctx, projection)
+	if err != nil {
+		t.Fatalf("storedTurnStates: %v", err)
+	}
+	if got := states.turns[1]; got.linked || got.hash != turnProjectionHash(projection.Turns[0]) {
+		t.Fatalf("the state query read %+v; want the hash it wrote and no HAS_TURN", got)
+	}
+	if err := client.ApplyConversationProjection(ctx, projection); err != nil {
+		t.Fatalf("ApplyConversationProjection(replay): %v", err)
+	}
+	rows, err := client.Query(ctx, "SELECT source_ref, in('"+hasTurnEdgeType+"').size() AS linked FROM "+
+		conversationTurnType+" WHERE identity_id = :identity_id AND conversation_id = :conversation_id", params)
+	if err != nil {
+		t.Fatalf("read the turn: %v", err)
+	}
+	if len(rows) != 1 || rowInt(rows[0], "linked") != 1 || rowString(rows[0], "source_ref") != projection.Turns[0].SourceRef {
+		t.Fatalf("the replay did not repair the turn: %+v", rows)
+	}
+}

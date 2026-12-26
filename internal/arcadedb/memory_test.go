@@ -108,6 +108,7 @@ func TestEnsureMemorySchemaRegistersConversationSchema(t *testing.T) {
 		"CREATE PROPERTY ConversationTurn.role IF NOT EXISTS STRING",
 		"CREATE PROPERTY ConversationTurn.content IF NOT EXISTS STRING",
 		"CREATE PROPERTY ConversationTurn.content_hash IF NOT EXISTS STRING",
+		"CREATE PROPERTY ConversationTurn.projection_hash IF NOT EXISTS STRING",
 		"CREATE PROPERTY ConversationTurn.occurred_at IF NOT EXISTS DATETIME",
 		"CREATE PROPERTY ConversationTurn.source_ref IF NOT EXISTS STRING",
 		"CREATE PROPERTY ConversationTurn.deleted_at IF NOT EXISTS DATETIME",

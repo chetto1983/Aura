@@ -101,6 +101,7 @@ func conversationSchemaStatements() []string {
 		"CREATE PROPERTY " + conversationTurnType + ".role IF NOT EXISTS STRING",
 		"CREATE PROPERTY " + conversationTurnType + ".content IF NOT EXISTS STRING",
 		"CREATE PROPERTY " + conversationTurnType + ".content_hash IF NOT EXISTS STRING",
+		"CREATE PROPERTY " + conversationTurnType + ".projection_hash IF NOT EXISTS STRING",
 		"CREATE PROPERTY " + conversationTurnType + ".occurred_at IF NOT EXISTS DATETIME",
 		"CREATE PROPERTY " + conversationTurnType + ".source_ref IF NOT EXISTS STRING",
 		"CREATE PROPERTY " + conversationTurnType + ".deleted_at IF NOT EXISTS DATETIME",
@@ -144,7 +145,7 @@ const raiseConversationWatermarkStatement = "UPDATE " + conversationVertexType +
 const upsertConversationTurnStatement = "UPDATE " + conversationTurnType +
 	" SET identity_id = :identity_id, conversation_id = :conversation_id," +
 	" turn_seq = :turn_seq, role = :role, content = :content," +
-	" content_hash = :content_hash, occurred_at = :occurred_at," +
+	" content_hash = :content_hash, projection_hash = :projection_hash, occurred_at = :occurred_at," +
 	" source_ref = :source_ref, deleted_at = NULL," +
 	" recall_context_key = :recall_context_key, effort = :effort, effort_requested = :effort_requested," +
 	" effort_source = :effort_source, effort_route_key = :effort_route_key," +
@@ -160,6 +161,12 @@ const upsertConversationTurnWhere = " UPSERT RETURN AFTER WHERE identity_id = :i
 const storedTurnVectorsStatement = "SELECT turn_seq, content_hash FROM " + conversationTurnType +
 	" WHERE identity_id = :identity_id AND conversation_id = :conversation_id" +
 	" AND (embedding IS NOT NULL OR embed_space IS NOT NULL)"
+
+// storedTurnStateStatement reads what a replay compares each turn with: the hash of the fields
+// it was written with, its two incoming edges, and its deletion mark.
+const storedTurnStateStatement = "SELECT turn_seq, projection_hash, in('" + hasTurnEdgeType + "').size() AS linked," +
+	" in('" + nextTurnEdgeType + "').size() AS ordered, deleted_at FROM " + conversationTurnType +
+	" WHERE identity_id = :identity_id AND conversation_id = :conversation_id"
 
 const createHasTurnStatement = "CREATE EDGE " + hasTurnEdgeType +
 	" FROM (SELECT FROM " + conversationVertexType +
@@ -194,18 +201,35 @@ func (c *Client) ApplyConversationProjection(ctx context.Context, projection Con
 	if err != nil {
 		return err
 	}
-	// The reconciler replays every turn once a minute: a turn whose content is already
+	// The reconciler replays every turn every 30 minutes: a turn whose content is already
 	// answered keeps its answer, so the embedder sees only what changed, all in one request.
 	vectors := c.embedChangedTurns(ctx, projection.Turns, answered)
+	stored, err := c.storedTurnStates(ctx, projection)
+	if err != nil {
+		return err
+	}
+	previousWritten := false
 	for index, turn := range projection.Turns {
 		turnParams := map[string]any{
 			"identity_id": turn.IdentityID, "conversation_id": turn.ConversationID,
 			"turn_seq": turn.Seq, "role": turn.Role, "content": turn.Content,
-			"content_hash": turn.ContentHash,
-			"occurred_at":  turn.OccurredAt.UTC().Format(time.RFC3339Nano),
-			"source_ref":   turn.SourceRef,
+			"content_hash": turn.ContentHash, "projection_hash": turnProjectionHash(turn),
+			"occurred_at": turn.OccurredAt.UTC().Format(time.RFC3339Nano),
+			"source_ref":  turn.SourceRef,
 		}
 		turn.Decision.bind(turnParams)
+		_, needsVector := vectors[index]
+		if !needsVector && stored.current(turn, turnParams["projection_hash"].(string)) {
+			// The rewrite before it may have placed a new turn ahead of this one.
+			if previousWritten {
+				if _, err := c.Command(ctx, createNextTurnStatement, turnParams); err != nil {
+					return fmt.Errorf("arcadedb: order conversation turn %d: %w", turn.Seq, err)
+				}
+			}
+			previousWritten = false
+			continue
+		}
+		previousWritten = true
 		statement := upsertConversationTurnStatement
 		if vector, changed := vectors[index]; changed {
 			statement += vector.replaceClause(turnParams)
