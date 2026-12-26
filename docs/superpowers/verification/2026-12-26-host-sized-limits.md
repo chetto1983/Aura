@@ -126,7 +126,9 @@ boot: `max_active=13` on this 15.7 GiB host (half of it over 600 MiB), where it 
 | restarts, OOM | 0 | 0 |
 
 - 13 browsers open at once added about 4.8 GB to the host, about 370 MiB each with what they made
-  Aura and the boxes do: inside the 600 MiB admission counts.
+  Aura and the boxes do. **But no page loaded in this run**: every navigation failed on this
+  network's TLS proxy (`ERR_CERT_AUTHORITY_INVALID`), so these are Chromes started on an error
+  page. The Task 4 review found it; the measurement with pages that load is below.
 - The turns are longer because a browser now opens a page in most of them.
 - The Postgres pool, sampled every 2 s for a minute during Task 3's run: Aura's `aura_app`
   connections at 12 to 22, all idle but for one active in two samples. `AURA_DB_MAX_CONNS` is not
@@ -134,3 +136,58 @@ boot: `max_active=13` on this 15.7 GiB host (half of it over 600 MiB), where it 
 
 **Not proven:** 25 browsers at once (the host admits 13); a real model; the lab VM; a host where
 the rest of the stack holds more than this one's 4.3 GB.
+
+### Browsers rendering real pages
+
+A measurement-only sandbox image (`FROM aura-sandbox:edge`, `ENV AGENT_BROWSER_IGNORE_HTTPS_ERRORS=1`,
+never pushed) let the browsers through this network's TLS proxy, and the stand-in model opened
+Wikipedia ("Italy"), BBC News, GitHub Trending, la Repubblica and the Guardian in turn. 25 people
+for 180 s, each browser box's RSS plus shared memory (cgroup `total_rss + total_shmem`) every 3 s:
+
+| | |
+|---|---|
+| pages loaded | 41 (64 refused past the 13th browser; 26 failed to start, below) |
+| browser boxes seen | 8 at once at most |
+| per box, at most | mean 452 MiB, p50 486, max 553 |
+| host memory used | 4.25 GB before, 8.2 GB at most |
+| turns | 106 steady, 0 failed, p50 46.7 s, p95 54.2 s |
+
+600 MiB holds for these pages, one tab each, three minutes. Not measured: webmail, office suites,
+several tabs, a long session.
+
+**Found, not fixed here:** after the browser boxes were removed by hand (`docker rm`), 26 opens failed
+with `launch egress sidecar: joining network namespace of container: No such container`, a recreate
+of Aura included: the identity's egress sidecar still pointed at the removed box. Nothing in Aura
+removes a box that way, but a box lost another way would leave its owner without a browser.
+
+## Task 5: the gate
+
+Aura built from the tree after the Task 4 review (`aura:hsl-t5`), 1 CPU and 768 MiB.
+
+| | 1 person | 25 people, the browser failing on the proxy | 25 people, real pages |
+|---|---|---|---|
+| steady turns, failed | 5, 0 | 78, 0 | 106, 0 |
+| turn p50 / p95 | 36.2 / 41.6 s | 74.3 / 92.8 s | 46.7 / 54.2 s |
+| Aura's RSS at most | 183 MiB | 304 MiB | |
+| 503, restarts, OOM | 0 | 0 | 0 |
+
+- **No OOM, no 503, no failed turn: met.**
+- **Aura's overhead under 2 s at p95: not met.** Model time is 30 s a turn (three 10 s rounds). At
+  25 people the turn's p95 is 12.6 s above one person's. Per container during the real-pages run
+  (`docker stats`, every 3 s, share of one core):
+
+  | container | mean | max |
+  |---|---|---|
+  | aura-llama-embed | 156 % | 293 % |
+  | browsers, together | 64 % | 233 % |
+  | aura-arcadedb | 55 % | 143 % |
+  | aura-crm-scheduler | 46 % | 62 % |
+  | boxes, together | 25 % | 222 % |
+  | aura | 18 % | 95 % |
+
+  On the gate's 25-person run the tools' p50 were document_search 18.0 s, memory_recall 10.4 s,
+  shell_exec 18.6 s, browser_open 0.4 s. Both searches embed their query on the CPU embedder, which
+  held 1.6 of the host's 4 cores on average. The time is the host's CPU spent on embedding and
+  browsers, not Aura's process, which stayed under a fifth of a core. The first 25-person run, with
+  13 browsers spinning on the proxy's error page, was slower still.
+- The CRM's scheduler holds half a core with nobody using the CRM.

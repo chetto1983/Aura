@@ -8,9 +8,13 @@
 package passwordqueue
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"io"
 	"net/http"
 	"sync/atomic"
+	"time"
 )
 
 var slots atomic.Pointer[chan struct{}]
@@ -38,12 +42,23 @@ func Hold(ctx context.Context) (func(), error) {
 	}
 }
 
+// A request's body is read before it takes a slot, so a client that sends its body slowly, or
+// never, holds no slot: the server sets no read timeout of its own.
+const (
+	maxBodyBytes    = 1 << 20
+	bodyReadTimeout = 10 * time.Second
+)
+
 // Middleware queues the POST requests of an authentication handler, the ones that hash or
 // verify a password; any other method passes at once.
 func Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			next.ServeHTTP(w, r)
+			return
+		}
+		if err := readBody(w, r); err != nil {
+			http.Error(w, "request body unreadable", http.StatusBadRequest)
 			return
 		}
 		release, err := Hold(r.Context())
@@ -55,4 +70,22 @@ func Middleware(next http.Handler) http.Handler {
 		defer release()
 		next.ServeHTTP(w, r)
 	})
+}
+
+// readBody reads r's body, at most maxBodyBytes within bodyReadTimeout, and puts it back for the
+// handler.
+func readBody(w http.ResponseWriter, r *http.Request) error {
+	rc := http.NewResponseController(w)
+	if err := rc.SetReadDeadline(time.Now().Add(bodyReadTimeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return err
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	if err != nil {
+		return err
+	}
+	if err := rc.SetReadDeadline(time.Time{}); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return err
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	return nil
 }

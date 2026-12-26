@@ -8213,11 +8213,19 @@ held Aura at 249 MiB instead of 1,187, each in 1.6 s at most, and 25 people acti
 proven: a real model, 25 browsers, cgroup v2 on a running host.
 
 **Browser admission counts what a browser holds, measured 2026-12-26** (`verification/2026-12-26-host-sized-limits.md`).
-Unset, `AURA_SANDBOX_BROWSER_MAX_ACTIVE` is half the host's memory over 600 MiB, the most a browser
-box was measured to hold, not over its 2 GiB cap: 13 browsers on a 15.7 GiB host instead of 3.
-With 25 people active and 13 browsers open, the host went from 4.3 to 9.1 GB used and no turn
-failed. Aura's Postgres pool of 10 waited for nothing at 25 people (12 to 22 connections, at most
-one active), so its size stays. Not proven: a host where the rest of the stack holds more memory.
+Unset, `AURA_SANDBOX_BROWSER_MAX_ACTIVE` is half the host's memory over 600 MiB, about the most
+a browser box was measured to hold, not over its 2 GiB cap: 13 browsers on a 15.7 GiB host instead
+of 3. Rendering Wikipedia, BBC News, GitHub, la Repubblica and the Guardian, a box held 452 MiB on
+average and 553 at most (RSS and shared memory). Aura's Postgres pool of 10 waited for nothing at 25
+people (12 to 22 connections, at most one active), so its size stays. Not proven: webmail, office
+suites or several tabs, a host where the rest of the stack holds more memory.
+
+**At 25 people the host's CPU is the limit, not Aura, measured 2026-12-26** (same file). Under 1 CPU
+and 768 MiB, 25 people active had no failed turn, no 503 and no restart, but a turn's p95 was 12.6 s
+above one person's (54.2 s against 41.6, with 30 s of model time). The CPU embedder held 1.6 of the
+host's 4 cores on average and 2.9 at most, the browsers 0.6, ArcadeDB 0.55, the CRM scheduler 0.46
+with nobody using the CRM, Aura 0.18: the document and memory searches wait for the embedder. Not
+proven: a GPU or a remote embedder, a real model, the lab VM.
 
 ## 18. Engineering and acceptance
 

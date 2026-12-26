@@ -156,3 +156,17 @@ measured to cost, so that 100 registered people and 25 active at once fit one ho
   wait in the queue too, up to about 1.6 s during a burst of 16; a cgroup v2 limit outside the
   container's own namespace (a systemd unit, `cgroupns: host`) is not read and the defaults stay;
   an unreadable `memory.max` counts as no limit.
+- **Task 4 review (opus): two Important, fixed.**
+  - A POST whose body never arrives held the only password slot, and every sign-in waited behind
+    it. The queue now reads the body first (1 MiB, 10 s) and only then takes a slot.
+  - The 600 MiB browser peak had been measured on Chromes that loaded no page (the network's TLS
+    proxy). It was measured again with real pages: 553 MiB at most, 452 on average. The figure
+    stands, with its limits written down.
+  - The minors, fixed:
+    - a test ties the seven Aura routes that hash to the queue;
+    - the boot log shows the queue's real size and the live-run cap the registry applies;
+    - the OpenRouter mint, which the provision route waits on while it holds a slot, has a 30 s
+      timeout;
+    - the `.env.example` text names the browser memory limit.
+  - Accepted: the provision, reset-start and password-change routes hold their slot for their
+    whole handler, Telegram send and database writes included, bounded by those calls.

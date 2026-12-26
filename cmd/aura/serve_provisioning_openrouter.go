@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/identityctx"
@@ -22,6 +23,8 @@ import (
 // was 579 lines before this addition; C-05's split-before-growth rule applies here the
 // same way plan 01-01 already anticipated for this file, mirroring
 // serve_provisioning_objectstore.go's own refactor-on-touch precedent).
+
+const openRouterMintTimeout = 30 * time.Second
 
 var (
 	_ agui.OpenRouterMinting     = openRouterMintingAdapter{}
@@ -274,7 +277,9 @@ func resolveOpenRouterKeyConfig(chat *chatEnv) (openRouterKeyConfig, bool) {
 	}
 	bootKey := chat.cfg.OpenRouterManagementKey
 	return openRouterKeyConfig{
-		client:  http.DefaultClient,
+		// A provision waits for the mint; a stalled OpenRouter must not hold it, and the password
+		// queue slot the provision route takes, forever.
+		client:  &http.Client{Timeout: openRouterMintTimeout},
 		baseURL: openrouterprovision.DefaultBaseURL,
 		store:   keys,
 		managementKey: func(ctx context.Context) (string, error) {

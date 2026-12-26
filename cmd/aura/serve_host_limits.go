@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -70,5 +71,5 @@ func applyHostLimits(cfg *config.Config, root fs.FS) {
 	slog.Info("aura serve: limits sized from memory",
 		"memory_bytes", memory.Bytes, "container_limit", memory.Limited,
 		"go_memory_limit_bytes", debug.SetMemoryLimit(-1),
-		"password_slots", limits.passwordSlots, "max_live_runs", limits.liveRuns)
+		"password_slots", passwordqueue.Slots(), "max_live_runs", cmp.Or(limits.liveRuns, agui.DefaultRunMaxLive))
 }
