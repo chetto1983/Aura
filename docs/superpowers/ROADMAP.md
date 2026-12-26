@@ -18,7 +18,9 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-None since idle-cost closed on 2026-12-26. strumenti-1, under "Daily use", is next.
+| Plan | What is left |
+|---|---|
+| [host-sized-limits](plans/2026-12-26-host-sized-limits.md) | Started 2026-12-26, five tasks: what an active person costs, the delegation loops woken on work, Aura's CPU and memory from the host, browser admission and the Postgres pool, the gate. strumenti-1, under "Daily use", follows |
 
 ### Security and continuity
 

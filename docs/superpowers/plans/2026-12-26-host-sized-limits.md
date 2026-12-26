@@ -1,0 +1,121 @@
+# Limits sized from the host — Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Aura's own limits follow the machine it runs on, sized from what an active person was
+measured to cost, so that 100 registered people and 25 active at once fit one host.
+- Today Aura runs under 1 CPU and 768 MiB whatever the host (`compose.yaml`), was full at 8
+  active people and killed at 16 (`verification/2026-12-26-concurrent-people.md`). The cap of 16
+  live chat runs answered 503 under the 40-person load, and browser admission counts each browser
+  at its 2 GiB cap while one was measured at 0.2–0.6 GiB.
+- What idle-cost left (`verification/2026-12-26-idle-cost.md`, ROADMAP "Owed by closed plans"):
+  the delegation loops still read every identity every second, one idle minute in ten reached
+  23.8 % untraced, and a whole 30-minute cycle of the spread full replays was not measured.
+
+**Architecture:** measure first, then derive each limit from the measurement.
+- An active person's cost in Aura's heap and CPU, and an idle installation over a whole
+  30-minute cycle, are measured before any limit moves.
+- The delegation loops wake on work, as the document workers do since idle-cost.
+- The installer writes Aura's CPU and memory from the host. Aura derives its live-run cap, its
+  browser admission and its Postgres pool from its own memory and CPU, so a limit has one source.
+
+**Tech Stack:** Go (`cmd/aura`, `internal/agui`, `internal/db`, `internal/sandbox/usersandbox`,
+`internal/config`), bash (`scripts/install.sh`), compose.
+
+**Spec:** `docs/superpowers/specs/2026-12-26-hundred-people-design.md`, plan 2, decision 4. Decision
+5 (a browser box stops when its Chrome closes) closed with idle-cost.
+
+## Global Constraints
+
+- **One source per limit.** A derived value can still be set by its existing env var
+  (`AURA_AGUI_RUN_MAX_LIVE`, `AURA_SANDBOX_BROWSER_MAX_ACTIVE`). A new knob is added only where
+  none exists (the Postgres pool), and it goes in `.env.example` and the knob catalog.
+- **Derived from Aura's own limits, not the host's.** Aura reads its cgroup's CPU and memory, which
+  the installer sized; a run outside a container falls back to the host's.
+- **Files stay under 600 lines.** Tests: `go test -race -count=1 -run '<names>' ./<package>/`;
+  `bash scripts/install_preflight_test.sh` for the installer. A changed test is named in the commit
+  body with its reason.
+- **E2E of each task** on the appliance stack in this session's container (`/home/user/aura-stack`,
+  41 identities), with Aura rebuilt from the task's commit and the agent driven through the
+  cockpit with the stand-in model. The lab VM cannot be reached from this session: its run is owed
+  and listed in the verification file.
+- **Push** once, after the last task and the final review.
+- **Models:** opus for Task 2 (concurrency with the listener) and its review, and for the final
+  review; sonnet otherwise.
+- **Commits:** one per task, by pathspec, without AI attribution.
+
+## Review Focus
+
+1. **A delegation job that waits a minute** because its wake was lost or landed during a sweep: the
+   minute sweep must still take it, as for the document jobs.
+2. **A derived limit worse than today's** on the smallest host the installer accepts (4 cores,
+   14 GiB): every derived value must be at least today's default there.
+3. **A limit read once and wrong after a change**: the cgroup read at boot is the only read; a
+   recreate with new limits is a restart.
+
+## Decisions taken while writing this plan
+
+1. **The measurement is its own task.** The spec puts "first, a heap profile per active person";
+   the formulas of Tasks 3-4 take its numbers, and the 30-minute cycle needs the stack idle for
+   half an hour, which no other task's E2E gives.
+2. **The claim loop and the fan-out wake listen on `aura_ingestion_jobs`.** A delegation job is an
+   `ingestion_jobs` row created through `CreateBatch`, which already notifies with the identity.
+   The resume observer and the nudge read state that sends nothing; Task 2 measures whether they
+   are worth a notification or stay on the minute sweep.
+3. **The live-run cap is derived from memory** (Aura's limit over the measured cost of a live run),
+   not from CPU: a live run waits on the model most of the time.
+
+## File structure
+
+- `cmd/aura/serve_delegation.go`, `cmd/aura/asset_processing_worker.go` (the wake listener takes
+  several heats per channel), `cmd/aura/identity_heat.go`: Task 2.
+- `scripts/install.sh`, `scripts/install_preflight_test.sh`, `compose.yaml`, `.env.example`: Task 3.
+- `internal/agui/runregistry.go`, `internal/config/`, `internal/db/db.go`,
+  `internal/sandbox/usersandbox/browser_admission.go`, a new `internal/config/host_limits.go`
+  (the cgroup read): Tasks 3-4.
+
+## Task 1: what an active person and an idle half hour cost
+
+- [ ] Heap and CPU profile of Aura with 1, 8 and 16 people active at once (stand-in model, one
+      cockpit turn each, 10 s a round), under raised caps so nothing is refused: in-use heap and
+      RSS per live run, CPU-s per turn.
+- [ ] 30 minutes idle on the stack, per minute from the cgroups: Aura, ArcadeDB, Postgres. Each
+      minute above 15 % is traced: Aura's spans in Tempo and ArcadeDB's query log for that minute.
+- [ ] Verification file `verification/2026-12-26-host-sized-limits.md`, section Task 1; prd.md §16
+      records the cost of a live run and what the measurement does not prove.
+
+## Task 2: the delegation loops wake on work
+
+- [ ] The wake listener takes several heats on one channel; the delegation claim loop and the
+      fan-out wake get a heat on `aura_ingestion_jobs`.
+- [ ] The resume observer and the nudge: measured, then woken or left on the minute sweep.
+- [ ] Tests: a job created wakes the claim loop at once; a lost wake is taken by the minute sweep;
+      an idle pass reads no identity.
+- [ ] E2E: a turn that delegates a background worker (stand-in model, `swarm_spawn`), claimed
+      within 2 s; the delegation loops' CPU-s at idle before and after.
+
+## Task 3: Aura's CPU and memory from the host
+
+- [ ] The installer writes `AURA_CPUS` and `AURA_MEM_LIMIT` into `.env` from the host's cores and
+      memory, by the formula Task 1 measures, never below today's 1 CPU and 768 MiB.
+- [ ] `compose.yaml` forwards `AURA_SANDBOX_BROWSER_MAX_ACTIVE`.
+- [ ] Aura reads its cgroup's CPU and memory at boot and logs them; the live-run cap is derived
+      from the memory when `AURA_AGUI_RUN_MAX_LIVE` is unset.
+- [ ] E2E: the installer's sizing on this host; Aura recreated with it; 25 people active at once,
+      none refused with 503, no OOM.
+
+## Task 4: browser admission and the Postgres pool
+
+- [ ] Browser admission counts the memory a browser was measured to use, not its 2 GiB cap.
+- [ ] `AURA_DB_MAX_CONNS`, and a default derived from the live-run cap and the scheduled runs.
+- [ ] E2E: browsers opened up to the derived limit; the pool's waits (`pgxpool.Stat`) under the 25
+      active people of Task 3.
+
+## Task 5: the gate and the close
+
+- [ ] Gate on the stack: 25 active people with the derived limits, no OOM, no 503, Aura's overhead
+      under 2 s at p95; idle under 0.15 cores over a whole 30-minute cycle.
+- [ ] Final whole-branch review (opus); the minors swept.
+- [ ] The verification file closed, the ROADMAP updated, the plan deleted, the push, CI green.
+
+### Ledger
