@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 )
 
 func TestBoundaryRecordsSuccessErrorCancelAndPanicExactlyOnce(t *testing.T) {
@@ -172,4 +173,43 @@ func hasAttribute(attrs []attribute.KeyValue, key AttributeKey, value string) bo
 		}
 	}
 	return false
+}
+
+// A child-only boundary counts every call, records a span only inside a trace, and never ends
+// the caller's span.
+func TestAChildOnlyBoundaryTracesOnlyInsideATrace(t *testing.T) {
+	reader := sdkmetric.NewManualReader()
+	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
+	recorder := tracetest.NewSpanRecorder()
+	tracerProvider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	t.Cleanup(func() {
+		_ = provider.Shutdown(context.Background())
+		_ = tracerProvider.Shutdown(context.Background())
+	})
+	boundary, err := NewBoundary(provider.Meter("aura.test"), tracerProvider.Tracer("aura.test"), BoundaryConfig{
+		Operation: "db_query", Count: DBCallsID, Duration: DBDurationID, ChildOnly: true,
+	})
+	if err != nil {
+		t.Fatalf("NewBoundary: %v", err)
+	}
+	ctx, end := boundary.Start(context.Background())
+	if trace.SpanContextFromContext(ctx).IsValid() {
+		t.Fatal("a boundary outside a trace started one")
+	}
+	end.End(nil)
+	if spans := recorder.Ended(); len(spans) != 0 {
+		t.Fatalf("ended spans outside a trace = %d, want 0", len(spans))
+	}
+	parentCtx, parent := tracerProvider.Tracer("aura.test").Start(context.Background(), "scheduler_job")
+	_, end = boundary.Start(parentCtx)
+	end.End(nil)
+	spans := recorder.Ended()
+	if len(spans) != 1 || spans[0].Name() != "db_query" || spans[0].Parent().SpanID() != parent.SpanContext().SpanID() {
+		t.Fatalf("ended spans inside a trace = %v, want one db_query child", spans)
+	}
+	if !parent.IsRecording() {
+		t.Fatal("the child-only boundary ended its caller's span")
+	}
+	parent.End()
+	assertMetricPoint(t, collectBoundaryMetrics(t, reader), "aura.db.call", 2, "success", "none")
 }

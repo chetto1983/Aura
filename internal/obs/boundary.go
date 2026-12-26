@@ -23,6 +23,9 @@ type BoundaryConfig struct {
 	State     string
 	Count     InstrumentID
 	Duration  InstrumentID
+	// ChildOnly records a span only inside a trace another boundary started. A poll that
+	// finds nothing still counts in the metrics, but sends no trace of its own.
+	ChildOnly bool
 }
 
 // Boundary records one runtime boundary through metrics and a same-context span.
@@ -36,6 +39,7 @@ type Boundary struct {
 	spanName  string
 	countDesc Descriptor
 	durDesc   Descriptor
+	childOnly bool
 }
 
 // BoundaryEnd owns one started boundary and makes every terminal path exactly once.
@@ -90,7 +94,7 @@ func NewBoundary(meter metric.Meter, tracer trace.Tracer, cfg BoundaryConfig) (*
 			AttributeState:     NormalizeAttribute(AttributeState, cfg.State),
 		},
 		count: count, duration: duration, inFlight: inFlight, tracer: tracer,
-		spanName: operation, countDesc: countDesc, durDesc: durDesc,
+		spanName: operation, countDesc: countDesc, durDesc: durDesc, childOnly: cfg.ChildOnly,
 	}, nil
 }
 
@@ -105,6 +109,9 @@ func NewGlobalBoundary(scope string, cfg BoundaryConfig) *Boundary {
 	return boundary
 }
 
+// noSpan is the span a ChildOnly boundary ends outside a trace: a no-op, never the caller's.
+var noSpan = trace.SpanFromContext(context.Background())
+
 // Start increments the in-flight series and returns a same-context span/end handle.
 func (b *Boundary) Start(ctx context.Context) (context.Context, *BoundaryEnd) {
 	if ctx == nil {
@@ -112,6 +119,9 @@ func (b *Boundary) Start(ctx context.Context) (context.Context, *BoundaryEnd) {
 	}
 	baseAttrs := b.attributes(MustDescriptor(BoundaryInFlightID), nil)
 	b.inFlight.Add(ctx, 1, metric.WithAttributes(baseAttrs...))
+	if b.childOnly && !trace.SpanContextFromContext(ctx).IsValid() {
+		return ctx, &BoundaryEnd{boundary: b, ctx: ctx, span: noSpan, started: time.Now()}
+	}
 	tracer := b.tracer
 	if b.scope != "" {
 		tracer = otel.Tracer(b.scope)

@@ -7499,6 +7499,17 @@ removed (`docs/superpowers/verification/2026-11-29-searxng-update-and-duckduckgo
 
 This does not measure latency on another network, or the updater applying the pin.
 
+**A database call outside a trace sends no span, 2026-12-26.** The per-second loops' lone
+transactions and queries each began a trace of their own: about 22,000 spans a minute reached Tempo
+with nobody active, and Tempo sat at 861 MiB of its 1 GiB cap
+(`docs/superpowers/verification/2026-12-26-idle-cost.md`). The `db_transaction` and `db_query`
+boundaries now record a span only inside another boundary's trace, and still count every call in
+`aura_db_call_total` and its duration. Measured on the stack: 78 spans a minute at idle, nearly all
+the Docker API client's container reads; Tempo at 0.6 % of a core and 349 MiB 16 minutes after
+Aura's restart. A turn that recalls memory carries the same 9 `db_query` and 2 `db_transaction`
+children as before. What this does not establish: Tempo's memory after a day, and the lab VM. A
+slow query in a loop with no boundary of its own shows only in the duration histogram.
+
 ## 17. Deployment, backup and recovery
 
 The appliance is Docker Compose. Installation validates target prerequisites, prepares
