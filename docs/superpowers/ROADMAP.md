@@ -18,7 +18,9 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-None since ingest-pool closed on 2026-12-26. strumenti-1, under "Daily use", starts next.
+| Plan | What is left |
+|---|---|
+| [idle-cost](plans/2026-12-26-idle-cost.md) (item 12) | Started 2026-12-26, five tasks: the projection replays only what moved, the document workers wake on work, no span for an empty poll, the browser box stops with its Chrome, the gate. strumenti-1, under "Daily use", follows |
 
 ### Security and continuity
 
@@ -128,7 +130,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     acceptance run. Postgres stays the only queue; Redis is not added. Three questions in the spec are the
     operator's first. The first plan, ingest-pool, closed on 2026-12-26
     ([acceptance](verification/2026-12-26-ingest-pool-acceptance.md)). Of the other three, limits sized
-    from the host come first.
+    from the host come first, split in two: idle-cost removes the work an idle installation does
+    ([measurement](verification/2026-12-26-idle-cost.md)), then host-sized-limits sizes what is left.
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 

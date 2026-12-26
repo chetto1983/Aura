@@ -138,6 +138,9 @@ before the next starts.
    - Memory gate: ingestion stays under 1 GiB with 100 identities.
    - The audit still finds nothing missing.
 2. **host-sized-limits** (decisions 4 and 5).
+   - Split on 2026-12-26 after an idle measurement (`verification/2026-12-26-idle-cost.md`): the
+     plan idle-cost first removes the idle work and takes decision 5, then this one sizes the
+     limits on what is left.
    - Aura's CPU per turn, profiled on 2026-12-26 (`verification/2026-12-26-aura-cpu-profile.md`):
      it does not grow with the people at once (0.08 cores of background plus 0.18 CPU-s a turn).
      The earlier 1.1 and 2.2 CPU-s were `docker stats` peaks of 16 sign-ins at once. What grows
