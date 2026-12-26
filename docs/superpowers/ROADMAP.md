@@ -18,9 +18,7 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-| Plan | What is left |
-|---|---|
-| [host-sized-limits](plans/2026-12-26-host-sized-limits.md) | Started 2026-12-26, five tasks: what an active person costs, the delegation loops woken on work, Aura's CPU and memory from the host, browser admission and the Postgres pool, the gate. strumenti-1, under "Daily use", follows |
+None. Next is strumenti-1, under "Daily use".
 
 ### Security and continuity
 
@@ -132,7 +130,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     ([acceptance](verification/2026-12-26-ingest-pool-acceptance.md)). Of the other three, limits sized
     from the host come first, split in two: idle-cost removed the work an idle installation does and
     closed on 2026-12-26 ([measurement](verification/2026-12-26-idle-cost.md)), then
-    host-sized-limits sizes what is left.
+    host-sized-limits sized what was left and closed the same day
+    ([measurement](verification/2026-12-26-host-sized-limits.md)).
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
@@ -142,15 +141,26 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
   Aura, ArcadeDB and Postgres went from 137 % of a core to 12.5 %, and a reply reaches the graph in
   0.11 s at the median. Left:
   - The E2E of its five tasks on the lab VM, which the session could not reach.
-  - The delegation loops still read every identity every second, about 1 % of a core: the claim
-    loop could wake on `aura_ingestion_jobs` as the document workers do.
-  - One idle minute in ten reached 23.8 %, untraced; a whole 30-minute cycle of the spread full
-    replays was not measured.
+  - The delegation loops and the 30-minute idle cycle were taken up by host-sized-limits: the loops
+    wake on work, and a whole cycle measured 9.1 % of a core (below).
   - The bridge logs `mcp session closed` at WARN each time a browser box stops. It cannot tell that
     stop from a crash, and a crash deserves the WARN.
   - Accepted at the final review: a browser call that lands during the ~2 s stop of its box fails
     once and redials; a warm identity whose pass fails waits for the minute read, as one whose
     sweep fails does, so that a lasting failure does not bring back the per-second reads.
+
+- **Host-sized limits** (closed 2026-12-26, [measurement](verification/2026-12-26-host-sized-limits.md)).
+  Aura sizes its Go memory limit, password slots and live runs from its container, the sign-in
+  queue keeps argon2id as it is, browsers are admitted by what they hold, and the delegation loops
+  wake on work. 25 people under 1 CPU and 768 MiB: Aura at 349 MiB at most, no turn failed, the
+  turn p95 as one person's once embeddings are left out. Idle: 9.1 % of a core over 30 minutes.
+  Left:
+  - The E2E of Tasks 2 to 4 on the lab VM, which the session could not reach, and a cgroup v2 host.
+  - One 25-person run froze the host: its memory went from 10 to 13.5 GB of 16 in about 10 s, and
+    17 turns timed out. The browsers held 5 GB throughout; the cause was not caught. Only browsers
+    are admitted against the host's memory, not boxes or Aura.
+  - The CRM's scheduler holds half a core with nobody using the CRM.
+  - ArcadeDB led every idle minute over 15 % (three in thirty, 21.7 % at most), untraced.
 
 - **Ingest pool** (closed 2026-12-26, [acceptance](verification/2026-12-26-ingest-pool-acceptance.md)).
   Left:

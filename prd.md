@@ -8227,6 +8227,14 @@ host's 4 cores on average and 2.9 at most, the browsers 0.6, ArcadeDB 0.55, the 
 with nobody using the CRM, Aura 0.18: the document and memory searches wait for the embedder. Not
 proven: a GPU or a remote embedder, a real model, the lab VM.
 
+**Without the embedding calls, 25 people cost a turn nothing at p95, measured 2026-12-26** (same file).
+With document and memory search left out, as a GPU embedder would make them cheap, 25 people held a
+turn's p95 at 45.1 s against one person's 45.4, with no failed turn and Aura at 349 MiB at most. One
+run of two froze the host: its memory rose from 10 to 13.5 GB of 16 in about 10 s, 17 turns timed
+out, and the cause was not caught. Browsers are the only thing admitted against the host's memory.
+An idle cycle of 30 minutes cost Aura, ArcadeDB and Postgres 9.1 % of a core together. Not proven:
+a GPU embedder itself, what took the 3.5 GB, a real model, the lab VM.
+
 ## 18. Engineering and acceptance
 
 Measure dependency behavior on a disposable live stack before changing architecture.

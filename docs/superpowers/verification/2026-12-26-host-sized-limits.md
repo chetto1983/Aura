@@ -1,6 +1,6 @@
 # Limits sized from the host (2026-12-26)
 
-**Plan:** `docs/superpowers/plans/2026-12-26-host-sized-limits.md`.
+**Plan:** `docs/superpowers/plans/2026-12-26-host-sized-limits.md`, deleted at the close; read it from git (ROADMAP, "Closed plans").
 
 **Stack:** the appliance stack in this session's container (`/home/user/aura-stack`), 4 cores and
 15 GiB, 41 identities. Aura built from `e87f09b16` with a pprof listener added by an overlay
@@ -160,7 +160,9 @@ with `launch egress sidecar: joining network namespace of container: No such con
 of Aura included: the identity's egress sidecar still pointed at the removed box. Nothing in Aura
 removes a box that way, but a box lost another way would leave its owner without a browser. Resolve
 now replaces a sidecar that shares another box's namespace; `TestEgress_ASidecarLeftByAGoneBoxIsReplaced`
-(docker_integration, live dockerd) fails without the fix. Not run again on the stack.
+(docker_integration, live dockerd) fails without the fix. On the stack, with the stale sidecars
+still there: 48 opens failed that way on `aura:hsl-t6` between 20:00 and 21:00 UTC, none on the fixed
+`aura:hsl-t7`, which opened 137 pages from 21:09 on.
 
 ## Task 5: the gate
 
@@ -193,3 +195,63 @@ Aura built from the tree after the Task 4 review (`aura:hsl-t5`), 1 CPU and 768 
   browsers, not Aura's process, which stayed under a fifth of a core. The first 25-person run, with
   13 browsers spinning on the proxy's error page, was slower still.
 - The CRM's scheduler holds half a core with nobody using the CRM.
+
+### The gate without the embedding cost
+
+Embeddings are to run on a GPU (operator, 2026-12-26), so the gate ran again with a stand-in model
+that skips the two calls that embed (document_search and memory_recall). Each turn is still
+three 10 s rounds: shell_exec and tool_search, browser_open on a real page, the answer. Aura built
+from `50a3facd3` (`aura:hsl-t7`), 1 CPU and 768 MiB, the measurement-only sandbox image that
+ignores the proxy's certificate.
+
+| | 1 person | 25 people, run a | 25 people, run b |
+|---|---|---|---|
+| steady turns, failed | 6, 0 | 100, 17 | 126, 0 |
+| turn p50 / p95 | 32.5 / 45.4 s | | 38.5 / 45.1 s |
+| Aura's RSS at most | 186 MiB | 284 MiB | 349 MiB |
+| 503, restarts, OOM | 0 | 0 | 0 |
+| host memory used at most | | 13.5 GB, then no sample | 10.9 GB |
+
+- **Run b meets the gate.** The 25-person turn p95 is 0.3 s under one person's, and no turn failed.
+  The p50 is 6 s higher. The tools account for some of it: at 25, shell_exec p50/p95 were 0.9/1.7 s
+  (0.4/0.6 s alone) and browser_open 1.5/13.6 s (0.4/3.1 s alone), with 13 Chromes sharing 4 cores.
+  The rest is not attributed. The single-person baseline is 6 turns, so its p95 is its slowest turn.
+- **Run a froze the host.** Host memory went from 10 to 13.5 GB of 16 in about 10 s, the
+  sampler stopped, and for 4.5 minutes no request reached the stand-in model. 17 turns ran out
+  their 300 s stream deadline. Aura was not killed, and no container was OOM-killed. The 13 browsers
+  held about 5 GB throughout, so they did not cause the jump. The sampler took no reading during
+  the freeze, so the cause is not known. Run b sampled every container's memory every 2 s
+  and peaked at 10.9 GB: browsers 6.25 GB, ArcadeDB 1.0 GB, everything else under 0.45 GB each.
+  It did not reproduce the jump.
+- Aura's CPU was 0.25 cores on average in run a (`docker stats`), against 1.0 for the browsers
+  together and 0.9 for the embedder still serving turn recall.
+
+Not proven: what took the 3.5 GB in run a. Boxes, browsers and Aura share the host with no
+admission across all three, and only browsers are counted; a host this small can be pushed past
+its memory. Also not proven: a real model, cgroup v2, the lab VM.
+
+### Idle, a whole 30-minute cycle
+
+`aura:hsl-t8` (built from `16baac4de`), the normal sandbox image, no load and no browser open,
+measured from two minutes after the deploy, 21:38 to 22:08 UTC, per minute from each container's
+cgroup CPU counter.
+
+| | Aura | ArcadeDB | Postgres | together |
+|---|---|---|---|---|
+| mean over 30 minutes, share of one core | 2.3 % | 5.3 % | 1.6 % | 9.1 % |
+| highest minute | 5.4 % | 14.5 % | 2.0 % | 21.7 % |
+
+- **Idle under 0.15 cores over a whole cycle: met**, at 0.09. The cycle includes the spread full
+  replays idle-cost did not measure.
+- Three minutes in thirty passed 15 % (15.3, 20.2 and 21.7 %). ArcadeDB led each, at more than
+  twice Aura's share. No minute was traced; which reads they
+  were is not known.
+
+## Close
+
+The gate is met on run b and the idle cycle. Run a froze the host and is not explained.
+
+Owed: the E2E of Tasks 2 to 4 on the lab VM, which this session could not reach; a cgroup v2
+host; an admission that counts boxes and Aura with the browsers, should run a's freeze come back;
+the CRM's scheduler, half a core with nobody using the CRM; ArcadeDB's idle minutes.
+
