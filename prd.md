@@ -8181,6 +8181,15 @@ sidecar o aura deve ripartire da sola" (`docs/superpowers/specs/2026-12-04-self-
   - **Not proven:** the 7-server worst case (about 270 s on the VM, computed rather than run),
     and a hung remote bearer server.
 
+**What an active person costs Aura, measured 2026-12-26** (`verification/2026-12-26-host-sized-limits.md`).
+A live run costs about 6 MiB of RSS and 20 goroutines: with a stand-in model at 10 s a round, Aura
+held 153 MiB with 16 people active and spent 0.37 CPU-s a turn. The peak is the sign-in: Authula
+verifies a password with argon2id at 64 MiB, so 16 sign-ins at once took Aura from 140 to 1,187 MiB
+and, with the turns behind them, to 1,964 MiB, which is what killed it at 16 people under 768 MiB.
+At idle the stack spent 10.9 % of a core over a whole half hour; the minutes above 12 % are the
+memory embedding backfill, a sweep of every ArcadeDB database every 5 minutes. Not proven: more
+than 16 live runs, a real model, the backfill at 100 identities.
+
 ## 18. Engineering and acceptance
 
 Measure dependency behavior on a disposable live stack before changing architecture.

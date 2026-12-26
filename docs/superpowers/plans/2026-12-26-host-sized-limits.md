@@ -70,6 +70,10 @@ measured to cost, so that 100 registered people and 25 active at once fit one ho
 3. **The live-run cap is derived from memory** (Aura's limit over the measured cost of a live run),
    not from CPU: a live run waits on the model most of the time.
 
+4. **The installer's sizing waits for the measurement** (Task 1): a live run costs about 6 MiB, so
+   once the sign-in burst is bounded, 25 people may fit today's 768 MiB and 1 CPU. The installer
+   changes only if the 25-person run of Task 3 does not fit.
+
 ## File structure
 
 - `cmd/aura/serve_delegation.go`, `cmd/aura/asset_processing_worker.go` (the wake listener takes
@@ -81,12 +85,12 @@ measured to cost, so that 100 registered people and 25 active at once fit one ho
 
 ## Task 1: what an active person and an idle half hour cost
 
-- [ ] Heap and CPU profile of Aura with 1, 8 and 16 people active at once (stand-in model, one
+- [x] Heap and CPU profile of Aura with 1, 8 and 16 people active at once (stand-in model, one
       cockpit turn each, 10 s a round), under raised caps so nothing is refused: in-use heap and
       RSS per live run, CPU-s per turn.
-- [ ] 30 minutes idle on the stack, per minute from the cgroups: Aura, ArcadeDB, Postgres. Each
+- [x] 30 minutes idle on the stack, per minute from the cgroups: Aura, ArcadeDB, Postgres. Each
       minute above 15 % is traced: Aura's spans in Tempo and ArcadeDB's query log for that minute.
-- [ ] Verification file `verification/2026-12-26-host-sized-limits.md`, section Task 1; prd.md §16
+- [x] Verification file `verification/2026-12-26-host-sized-limits.md`, section Task 1; prd.md §17
       records the cost of a live run and what the measurement does not prove.
 
 ## Task 2: the delegation loops wake on work
@@ -101,15 +105,19 @@ measured to cost, so that 100 registered people and 25 active at once fit one ho
 - [ ] E2E: a turn that delegates a background worker (stand-in model, `swarm_spawn`), claimed
       within 2 s; the delegation loops' CPU-s at idle before and after.
 
-## Task 3: Aura's CPU and memory from the host
+## Task 3: Aura's memory under a sign-in burst
 
-- [ ] The installer writes `AURA_CPUS` and `AURA_MEM_LIMIT` into `.env` from the host's cores and
-      memory, by the formula Task 1 measures, never below today's 1 CPU and 768 MiB.
-- [ ] `compose.yaml` forwards `AURA_SANDBOX_BROWSER_MAX_ACTIVE`.
-- [ ] Aura reads its cgroup's CPU and memory at boot and logs them; the live-run cap is derived
-      from the memory when `AURA_AGUI_RUN_MAX_LIVE` is unset.
-- [ ] E2E: the installer's sizing on this host; Aura recreated with it; 25 people active at once,
+- [ ] At most K password hashes at once (the operator, 2026-12-26: argon2 stays as it is): a queue
+      in front of Authula's POST routes and around Aura's own argon2id, K from Aura's CPU and
+      memory.
+- [ ] Aura reads its cgroup's memory limit at boot and sets the Go runtime's soft limit to 90 % of
+      it, unless `GOMEMLIMIT` is set.
+- [ ] The live-run cap is derived from the memory when `AURA_AGUI_RUN_MAX_LIVE` is unset, never
+      below today's 16; `compose.yaml` forwards `AURA_SANDBOX_BROWSER_MAX_ACTIVE`.
+- [ ] E2E: 16 sign-ins at once under today's 768 MiB, Aura's peak; 25 people active at once,
       none refused with 503, no OOM.
+- [ ] The installer writes `AURA_CPUS` and `AURA_MEM_LIMIT` from the host only if the 25-person run
+      does not fit today's 1 CPU and 768 MiB (Decision 4).
 
 ## Task 4: browser admission and the Postgres pool
 
