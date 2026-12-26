@@ -18,7 +18,11 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-strumenti-1, under "Daily use", starts next.
+| Plan | What is left |
+|---|---|
+| [ingest-pool](plans/2026-12-26-ingest-pool.md) | Started on 2026-12-26, the operator's go-ahead for item 12 of "Next": four tasks, from the supervisor's pool to the 40-identity acceptance |
+
+strumenti-1, under "Daily use", starts after it.
 
 ### Security and continuity
 
@@ -123,7 +127,7 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     VM before any plan: its site with Aura's sign-in and two people, the address it needs per artifact, its
     memory, Italian, and what it would replace. The operator chose on 2026-12-24 to study it, not to adopt it.
 12. **One installation for 100 people** ([spec](specs/2026-12-26-hundred-people-design.md)), asked by the
-    operator on 2026-12-26. It takes four plans: ingestion as a pool of one-shot runs fed by
+    operator on 2026-12-26; the first plan, [ingest-pool](plans/2026-12-26-ingest-pool.md), is in progress. It takes four plans: ingestion as a pool of one-shot runs fed by
     `aura.object_changes`, limits sized from the host, onboarding without Telegram, and a 100-person
     acceptance run. Postgres stays the only queue; Redis is not added. Three questions in the spec are the
     operator's first.
