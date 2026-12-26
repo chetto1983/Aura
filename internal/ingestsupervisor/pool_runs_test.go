@@ -64,7 +64,7 @@ func TestPoolRunsAFullPassAfterAFailedChangesRun(t *testing.T) {
 	wantRange(t, p.changesOf(3), 4, 6)
 }
 
-func TestPoolRunsAFullPassWhenItsIntervalIsOverEvenWithChangesWaiting(t *testing.T) {
+func TestPoolAppliesWaitingChangesBeforeTheFullPassItsIntervalCalledFor(t *testing.T) {
 	p := newPool(t, 1, 1)
 	id := p.ids[0]
 	p.reconcile()
@@ -72,8 +72,23 @@ func TestPoolRunsAFullPassWhenItsIntervalIsOverEvenWithChangesWaiting(t *testing
 	p.clock.at = p.clock.at.Add(30 * time.Minute)
 	p.changes.set(id, 3)
 	p.reconcile()
+	wantRange(t, p.changesOf(1), 0, 3)
+	p.complete(1, nil)
+	if p.starts() != 3 || p.changesOf(2) != nil {
+		t.Fatalf("starts = %d, want the scheduled full pass right after the changes run", p.starts())
+	}
+}
+
+func TestPoolRunsAFullPassAWholeIntervalLateEvenWithChangesWaiting(t *testing.T) {
+	p := newPool(t, 1, 1)
+	id := p.ids[0]
+	p.reconcile()
+	p.complete(0, nil)
+	p.clock.at = p.clock.at.Add(60 * time.Minute)
+	p.changes.set(id, 3)
+	p.reconcile()
 	if p.starts() != 2 || p.changesOf(1) != nil {
-		t.Fatal("a change waiting when the full pass was due ran as a changes run")
+		t.Fatal("an identity written to without pause never got its full pass")
 	}
 }
 

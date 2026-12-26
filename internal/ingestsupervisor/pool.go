@@ -49,7 +49,9 @@ type run struct {
 	fingerprint [sha256.Size]byte
 	started     time.Time
 	changes     bool
-	stopping    bool
+	// scheduled is a full pass run only because its interval was over (Supervisor.intervalOnly).
+	scheduled bool
+	stopping  bool
 }
 
 type runResult struct {
@@ -88,20 +90,59 @@ func (s *Supervisor) fullDue(state *identityState, now time.Time) bool {
 		now.Sub(state.lastFull) >= s.options.FullPass
 }
 
-// dispatch launches the due identities, the longest waiting first, while a worker is free.
-// Before any route has resolved there is nothing to launch.
+// runsFull says whether a launch at position lists the whole bucket. A full pass that is due
+// only for its interval gives way to a changes run when rows are waiting, so an upload is not
+// held behind a listing, unless it is a whole interval late: an identity written to without
+// pause still gets its full pass.
+func (s *Supervisor) runsFull(state *identityState, now time.Time, position int64) bool {
+	if state.lastFull.IsZero() || state.needFull || state.goodFingerprint != state.spec.fingerprint() {
+		return true
+	}
+	since := now.Sub(state.lastFull)
+	return since >= 2*s.options.FullPass || (since >= s.options.FullPass && position <= state.covered)
+}
+
+// intervalOnly says whether the full pass that a launch at position would run is due only for
+// its interval: no row past covered, no failure, no new spec, and not yet a whole interval late,
+// after which it is as urgent as an upload.
+func (s *Supervisor) intervalOnly(state *identityState, now time.Time, position int64) bool {
+	since := now.Sub(state.lastFull)
+	return position <= state.covered && state.failedAt.IsZero() && !state.needFull &&
+		!state.lastFull.IsZero() && state.goodFingerprint == state.spec.fingerprint() &&
+		since >= s.options.FullPass && since < 2*s.options.FullPass
+}
+
+// scheduledSlots is how many workers scheduled full passes may hold at once: all but one, so an
+// upload does not wait for a worker behind them, unless the pool has a single worker, which it
+// then shares by order alone. Measured 2026-12-26 on 4 cores with CPU embeddings, 40 people and
+// full passes every 300 s: with all four workers, notes written in a wave took up to 41 s to
+// list; with three, the p95 was 16.9 s; with one, the wave lasted three times as long and the
+// p95 was 24.3 s, since a changes run beside a full pass is slower whatever the count.
+func (s *Supervisor) scheduledSlots() int {
+	return max(1, s.options.Workers-1)
+}
+
+// dispatch launches the due identities while a worker is free: those with something waiting
+// first, then the scheduled full passes, each group the longest waiting first. The order reads
+// the position of the last tick; launch decides on the one it reads. Before any route has
+// resolved there is nothing to launch.
 func (s *Supervisor) dispatch(ctx context.Context) {
 	if !s.routed || ctx.Err() != nil {
 		return
 	}
 	now := s.now()
 	var due []string
+	scheduled := make(map[string]bool)
 	for identityID, state := range s.identities {
 		if s.due(state, now) {
 			due = append(due, identityID)
+			scheduled[identityID] = !state.woken && s.intervalOnly(state, now, state.latest)
 		}
 	}
 	sort.Slice(due, func(i, j int) bool {
+		if scheduled[due[i]] != scheduled[due[j]] {
+			return !scheduled[due[i]]
+		}
 		a, b := s.identities[due[i]], s.identities[due[j]]
 		if !a.waitingSince.Equal(b.waitingSince) {
 			return a.waitingSince.Before(b.waitingSince)
@@ -111,6 +152,9 @@ func (s *Supervisor) dispatch(ctx context.Context) {
 	for _, identityID := range due {
 		if s.running >= s.options.Workers {
 			return
+		}
+		if scheduled[identityID] && s.scheduledRunning >= s.scheduledSlots() {
+			return // the rest are scheduled too, and each would read its position for nothing
 		}
 		s.launch(ctx, identityID, s.identities[identityID])
 	}
@@ -122,9 +166,14 @@ func (s *Supervisor) launch(ctx context.Context, identityID string, state *ident
 	if !ok {
 		return
 	}
+	now := s.now()
+	scheduled := s.intervalOnly(state, now, position)
+	if scheduled && s.scheduledRunning >= s.scheduledSlots() {
+		return // its turn comes when a scheduled pass ends; the notification stays
+	}
 	fingerprint, spec := state.spec.fingerprint(), state.spec
 	state.woken, state.latest = false, max(state.latest, position)
-	changes := !s.fullDue(state, s.now())
+	changes := !s.runsFull(state, now, position)
 	if changes {
 		if position <= state.covered {
 			return // a notification its last run already covered
@@ -137,9 +186,13 @@ func (s *Supervisor) launch(ctx context.Context, identityID string, state *ident
 		s.options.Logger.Warn("identity ingest did not start", "identity", identityID, "error", err)
 		return
 	}
-	started := &run{process: process, position: position, fingerprint: fingerprint, started: s.now(), changes: changes}
+	started := &run{process: process, position: position, fingerprint: fingerprint, started: s.now(),
+		changes: changes, scheduled: scheduled}
 	state.run = started
 	s.running++
+	if scheduled {
+		s.scheduledRunning++
+	}
 	go func() {
 		s.results <- runResult{identityID: identityID, run: started, err: <-process.Done()}
 	}()
@@ -151,6 +204,9 @@ func (s *Supervisor) launch(ctx context.Context, identityID string, state *ident
 // a full pass.
 func (s *Supervisor) finish(result runResult) {
 	s.running--
+	if result.run.scheduled {
+		s.scheduledRunning--
+	}
 	state := s.identities[result.identityID]
 	if state == nil || state.run != result.run {
 		return

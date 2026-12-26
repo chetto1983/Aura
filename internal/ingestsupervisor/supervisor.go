@@ -150,11 +150,13 @@ type Supervisor struct {
 	routed   bool
 	routeErr string
 
-	identities  map[string]*identityState
-	running     int
-	results     chan runResult
-	positionErr map[string]string
-	now         func() time.Time
+	identities map[string]*identityState
+	running    int
+	// scheduledRunning counts the runs going that are scheduled full passes (pool.go).
+	scheduledRunning int
+	results          chan runResult
+	positionErr      map[string]string
+	now              func() time.Time
 }
 
 // New constructs a supervisor over Aura's existing identity and object-store seams, the

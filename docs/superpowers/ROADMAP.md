@@ -18,11 +18,7 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-| Plan | What is left |
-|---|---|
-| [ingest-pool](plans/2026-12-26-ingest-pool.md) | Started on 2026-12-26, the operator's go-ahead for item 12 of "Next": four tasks, from the supervisor's pool to the 40-identity acceptance |
-
-strumenti-1, under "Daily use", starts after it.
+None since ingest-pool closed on 2026-12-26. strumenti-1, under "Daily use", starts next.
 
 ### Security and continuity
 
@@ -127,14 +123,29 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     VM before any plan: its site with Aura's sign-in and two people, the address it needs per artifact, its
     memory, Italian, and what it would replace. The operator chose on 2026-12-24 to study it, not to adopt it.
 12. **One installation for 100 people** ([spec](specs/2026-12-26-hundred-people-design.md)), asked by the
-    operator on 2026-12-26; the first plan, [ingest-pool](plans/2026-12-26-ingest-pool.md), is in progress. It takes four plans: ingestion as a pool of one-shot runs fed by
+    operator on 2026-12-26. It takes four plans: ingestion as a pool of one-shot runs fed by
     `aura.object_changes`, limits sized from the host, onboarding without Telegram, and a 100-person
     acceptance run. Postgres stays the only queue; Redis is not added. Three questions in the spec are the
-    operator's first.
+    operator's first. The first plan, ingest-pool, closed on 2026-12-26
+    ([acceptance](verification/2026-12-26-ingest-pool-acceptance.md)). Limits sized from the host come
+    next.
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
 ## Owed by closed plans
+
+- **Ingest pool** (closed 2026-12-26, [acceptance](verification/2026-12-26-ingest-pool-acceptance.md)).
+  Left:
+  - The E2E of its four tasks on the lab VM, which the session could not reach.
+  - A note is listed within 10 s at p95 only up to about 0.2 notes/s on 4 cores with CPU embeddings.
+    Past that, or with 16 people writing at the same moment (23 s), the CPU is the limit: hardware,
+    as the operator ruled.
+  - A changes run beside a scheduled full pass takes several times longer, and the cause is not traced
+    (ArcadeDB, Garage or process start).
+  - After a cold start, or a downtime longer than two full-pass intervals, every full pass is urgent
+    and may hold every worker for about 20 s with 41 identities.
+  - Aura's own cap of 16 live chat runs answered 503 under the 40-person load: it belongs to
+    limits sized from the host.
 
 - **Mail alerts (item 4).** The live week ends around 2026-12-26. Then the prd.md §15 amendment with
   its numbers, which also says that `AURA_SCHEDULER_QUIET_HOURS` is gone.

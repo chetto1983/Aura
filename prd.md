@@ -3519,6 +3519,9 @@ pass is due or whose spec changed, at most K at a time:
   completes. A run that completes with objects that failed to index exits 3: its position is
   covered and the next full pass retries them.
 - **The live mode is deleted**, with `AURA_INGEST_LIVE`.
+- **The order.** Identities with something waiting run first. A full pass due only for its
+  interval runs last and holds at most `max(1, K − 1)` workers. When rows are waiting, it gives
+  way to a changes run, unless two intervals have passed.
 
 Measured on 2026-12-26 on a single-host stack in a cloud container with 4 cores and 16 GB, with
 EmbeddingGemma on CPU:
@@ -3533,14 +3536,25 @@ EmbeddingGemma on CPU:
   all of them in 18.5 s with K=4 from the host.
 - **A broken PDF** no longer turns every later run into a failing full pass.
 - **An orphan left by a lost CocoIndex state** is removed at the second full pass.
+- **The acceptance, 40 people chatting.**
+  - At 0.21 notes/s a note is listed in 7.86 s at p95, and the agent finds 125 of 125. The
+    ingest peaks at 814 MiB.
+  - At 0.39 notes/s the p95 is 11.9 s, with 3.4 of the 4 cores busy and the embedder taking 2.2.
+  - Inside a wave of scheduled full passes the p95 is 16.9 s. A changes run beside a full pass is
+    slower whatever their count, and the cause is not traced.
+  - After the order above, a cold start no longer makes every full pass fall due in the same
+    minute 30 minutes later. Before it, notes then took up to 41 s.
+  - A restart with runs going leaves no run behind and no position short.
 
 Evidence:
 - `docs/superpowers/verification/2026-12-26-ingest-pool.md`;
 - `2026-12-26-ingest-pool-changes-runs.md`;
-- `2026-12-26-ingest-pool-host-sized.md`.
+- `2026-12-26-ingest-pool-host-sized.md`;
+- `2026-12-26-ingest-pool-acceptance.md`.
 
 What this does not establish:
 - the lab VM, which this session cannot reach;
+- 100 identities, a real model, and the p95 over an hour at the default interval;
 - buckets of 10,000 objects or more;
 - embeddings on a GPU or a cloud route;
 - a host with a memory cgroup, where the pool size comes from the cgroup branch, covered by unit
