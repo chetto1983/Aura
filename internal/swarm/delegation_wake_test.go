@@ -36,8 +36,8 @@ func TestWakeCompletedFanoutsGroupsAndDefersUnfinishedWork(t *testing.T) {
 		t.Fatalf("wake=%d called=%v err=%v", n, called, err)
 	}
 	delivery.Resume = func(context.Context, string, string) (bool, error) { return false, nil }
-	if n, err := delivery.WakeCompletedFanouts(context.Background(), 20); err != nil || n != 0 {
-		t.Fatalf("busy parent must defer: n=%d err=%v", n, err)
+	if n, err := delivery.WakeCompletedFanouts(context.Background(), 20); err != nil || n != 1 {
+		t.Fatalf("a busy parent's complete fan-out must still count, so its identity stays warm: n=%d err=%v", n, err)
 	}
 }
 

@@ -41,14 +41,6 @@ const runtimeDelegationWorkerIDPrefix = "aura-swarm-delegation"
 // claim loop's per-identity worker width is.
 const runtimeDelegationNudgeBatchSize = 20
 
-// runtimeDelegationRetryBackoff is how long a failed delegation waits before its next attempt.
-const runtimeDelegationRetryBackoff = 15 * time.Second
-
-// runtimeDelegationCoordinatorWindow is how long a job's change keeps its identity's fan-out wake
-// warm: a child can end while its parent's turn still holds the thread, which tells nothing when
-// it lets go.
-const runtimeDelegationCoordinatorWindow = 10 * time.Second
-
 // var _ asserts at the composition root that *channels.Registry satisfies the
 // swarm-local conversation-scoped ChannelDeliverer seam —
 // the assertion lives in cmd/aura, NOT in swarm (swarm must not import channels).
@@ -396,12 +388,12 @@ func newRuntimeDelegationWorker(chat *chatEnv, delivery *swarm.DelegationDeliver
 		retainWorkers:  true,
 		// A retry falls due its backoff after its status change, and a slot frees just after its
 		// job's last write: neither notifies, so a wake keeps the identity warm past both.
-		heat: newIdentityHeat(runtimeDelegationRetryBackoff + pollInterval),
+		// A retry falls due its backoff after its status change, which tells nothing then.
+		heat: newIdentityHeat(swarm.DelegationRetryBackoff + pollInterval),
 		worker: func(identityID, workerID string) runtimeIngestionProcessor {
 			loop := swarm.NewDelegationClaimLoop(store, delivery, pauseParker, identityID, workerTemplate, leaseDuration)
 			loop.WorkerID = workerID
 			loop.BatchSize = max(chat.cfg.MaxSwarmConcurrent, 1)
-			loop.RetryBackoff = runtimeDelegationRetryBackoff
 			return loop
 		},
 	}
@@ -451,7 +443,7 @@ func newRuntimeDelegationWorker(chat *chatEnv, delivery *swarm.DelegationDeliver
 	coordinator := &runtimeTenantIngestionProcessor{
 		identities: identity.New(chat.pool), width: 1,
 		workerIDPrefix: runtimeDelegationWorkerIDPrefix + "-coordinator",
-		heat:           newIdentityHeat(runtimeDelegationCoordinatorWindow),
+		heat:           newIdentityHeat(0),
 		worker: func(owner, _ string) runtimeIngestionProcessor {
 			return delegationWakeProcessor{delivery: delivery, identityID: owner}
 		},

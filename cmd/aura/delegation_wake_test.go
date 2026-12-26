@@ -9,6 +9,7 @@ import (
 	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/objectstore"
+	"github.com/chetto1983/aura/internal/swarm"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -145,12 +146,12 @@ func TestTheIdleDelegationLoopsReadNoIdentityAndTheSweepTakesALostWake(t *testin
 }
 
 // A wake outlasts what follows it and tells nothing: a retry due its backoff after its status
-// change, and a parent's turn letting go of the thread after its child ended.
+// change. The coordinator needs no window: a complete fan-out whose parent is busy counts as
+// work, so its identity stays warm until the parent takes it (swarm.WakeCompletedFanouts).
 func TestADelegationWakeOutlastsTheWorkThatFollowsItSilently(t *testing.T) {
 	_, delegationWorkers := daemonWorkers(t)
 	for name, due := range map[string]time.Duration{
-		"delegation claim loop":  runtimeDelegationRetryBackoff,
-		"delegation coordinator": runtimeDelegationCoordinatorWindow - 2*time.Second,
+		"delegation claim loop": swarm.DelegationRetryBackoff,
 	} {
 		clock := newTestClock()
 		loop := heatedLoops(t, clock, delegationWorkers, name)[0]

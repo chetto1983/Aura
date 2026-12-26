@@ -33,8 +33,8 @@ func TestDelegationClaimLoopResolversFallBackToBuiltins(t *testing.T) {
 	if got := zero.batchSize(); got != defaultDelegationBatchSize {
 		t.Errorf("batchSize() = %d, want %d", got, defaultDelegationBatchSize)
 	}
-	if got := zero.retryBackoff(); got != defaultDelegationRetryBackoff {
-		t.Errorf("retryBackoff() = %v, want %v", got, defaultDelegationRetryBackoff)
+	if got := zero.retryBackoff(); got != DelegationRetryBackoff {
+		t.Errorf("retryBackoff() = %v, want %v", got, DelegationRetryBackoff)
 	}
 
 	set := &DelegationClaimLoop{

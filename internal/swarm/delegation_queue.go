@@ -33,11 +33,14 @@ const JobTypeSwarmDelegation = "swarm_delegation"
 // not a cheap pipeline stage, so the retry budget is deliberately smaller than
 // document ingestion's default of 5.
 const (
-	defaultDelegationMaxAttempts  = 3
-	defaultDelegationWorkerID     = "aura-swarm-delegation-worker"
-	defaultDelegationBatchSize    = 4
-	defaultDelegationRetryBackoff = 15 * time.Second
+	defaultDelegationMaxAttempts = 3
+	defaultDelegationWorkerID    = "aura-swarm-delegation-worker"
+	defaultDelegationBatchSize   = 4
 )
+
+// DelegationRetryBackoff is how long a failed delegation waits before its next attempt, unless
+// the claim loop sets its own.
+const DelegationRetryBackoff = 15 * time.Second
 
 // DelegationPayload is the aura.ingestion_jobs.payload shape for a
 // job_type=swarm_delegation row. Context is carried for forward-compat with
@@ -484,7 +487,7 @@ func (l *DelegationClaimLoop) retryBackoff() time.Duration {
 	if l.RetryBackoff > 0 {
 		return l.RetryBackoff
 	}
-	return defaultDelegationRetryBackoff
+	return DelegationRetryBackoff
 }
 
 // defaultDelegationLeaseSec is the fallback lease when a caller builds a

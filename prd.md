@@ -7339,7 +7339,8 @@ answered) send `aura_ingestion_jobs` with the identity; a heartbeat sends nothin
 transaction's identical notifications arrive once. One LISTEN connection serves every loop. At idle
 the three loops went from 0.68 to about 0.01 CPU-s a minute, and Aura from 2.32 to 0.73. A turn's
 `swarm_spawn` was claimed and its worker asked the model about 1.4 s after the job was written; the
-parent resumed about 2 s after the report. A lost notification waits for the minute sweep. Not
+parent resumed about 2 s after the report. A lost notification waits for the minute sweep, and
+so does a lease that expires, after a restart, since its expiry is time and sends nothing. Not
 proven: a pause answered from the cockpit, a fan-out of several workers, the lab VM.
 
 ## 16. Observability and operator experience

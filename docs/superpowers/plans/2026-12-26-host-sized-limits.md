@@ -134,3 +134,12 @@ measured to cost, so that 100 registered people and 25 active at once fit one ho
 - [ ] The verification file closed, the ROADMAP updated, the plan deleted, the push, CI green.
 
 ### Ledger
+
+- **Task 2 review (opus): approved, no Critical or Important.** Fixed after it: a complete fan-out
+  whose parent is busy (its thread, a review, the live-run cap) counts as work, so its identity
+  stays warm until the parent takes it, and the guessed 10 s window goes; the 15 s retry backoff
+  has one source (`swarm.DelegationRetryBackoff`); a test ties the migration's channel to
+  `documents.IngestionJobsChannel`. Accepted: an expired lease, after a restart, is taken up to a
+  minute later (prd.md §15); a failed pass waits for the minute sweep, as idle-cost decided; the
+  single shared listener has no unit test, and the Task 2 E2E (a claim in 1.4 s) is what fails
+  without it.
