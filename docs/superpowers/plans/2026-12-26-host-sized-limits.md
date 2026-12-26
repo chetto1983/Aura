@@ -102,7 +102,7 @@ measured to cost, so that 100 registered people and 25 active at once fit one ho
       wake and the resume observer get one each. The nudge stays as it is.
 - [x] Tests: a job created wakes the claim loop at once; a lost wake is taken by the minute sweep;
       an idle pass reads no identity.
-- [ ] E2E: a turn that delegates a background worker (stand-in model, `swarm_spawn`), claimed
+- [x] E2E: a turn that delegates a background worker (stand-in model, `swarm_spawn`), claimed
       within 2 s; the delegation loops' CPU-s at idle before and after.
 
 ## Task 3: Aura's memory under a sign-in burst

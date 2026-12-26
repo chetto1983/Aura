@@ -7331,6 +7331,17 @@ What this does not establish:
 - the notice of a message draft, of a scheduled run or of a Telegram-born conversation: tests only;
 - mail notices, reminders, task results and the list of devices, which are part 2.
 
+**The delegation loops wake on work, measured 2026-12-26** (`verification/2026-12-26-host-sized-limits.md`).
+The claim loop, the fan-out wake and the resume observer read an identity only when it was warmed,
+and every active identity once a minute, as the document workers do (§11). Triggers on
+`ingestion_jobs` (a job created, a status changed) and on `paused_states` (a worker's pause
+answered) send `aura_ingestion_jobs` with the identity; a heartbeat sends nothing, and one
+transaction's identical notifications arrive once. One LISTEN connection serves every loop. At idle
+the three loops went from 0.68 to about 0.01 CPU-s a minute, and Aura from 2.32 to 0.73. A turn's
+`swarm_spawn` was claimed and its worker asked the model about 1.4 s after the job was written; the
+parent resumed about 2 s after the report. A lost notification waits for the minute sweep. Not
+proven: a pause answered from the cockpit, a fan-out of several workers, the lab VM.
+
 ## 16. Observability and operator experience
 
 Expose structured logs, traces, metrics, health and readiness. Process health does not

@@ -59,3 +59,25 @@ collector lets the heap double before it runs. This is what killed Aura at 16 pe
 **Not proven:** more than 16 live runs; a real model, whose answers are longer; sign-ins spread
 over time, as people arrive in an office; the cost of the embedding backfill at 100 identities,
 which grows with them.
+
+## Task 2: the delegation loops wake on work
+
+Aura built from `6aa8de4fd` (`aura:hsl-t2`, pprof overlay), migration 0198 applied by
+`aura-migrate`, same caps.
+
+| | Before (`e87f09b16`) | After (`6aa8de4fd`) |
+|---|---|---|
+| Aura, 60 s CPU profile at idle | 2.32 CPU-s | 0.73 CPU-s |
+| the claim loop | 0.26 | 0.01 |
+| the fan-out wake | 0.21 | 0 (not sampled) |
+| the resume observer | 0.21 | 0 (not sampled) |
+| the per-identity passes, all loops | 0.81 | 0.05 |
+
+A cockpit turn of persona21, "DELEGA hsl21", with the stand-in model at 0.5 s a completion:
+- the job written at 19:38:40.285; the worker's first completion answered at about 19:38:42.2,
+  so it was claimed and asked the model about 1.4 s after it was written, its setup included;
+- the job `succeeded` at 19:38:42.363 and the report was in the conversation at 19:38:42.357;
+- the parent's continuation, "Sotto-compito fatto.", at 19:38:44.367, about 2 s after the report.
+
+**Not proven:** a worker's pause answered from the cockpit (the resume observer's wake is covered
+by the trigger's `db_integration` test only), a fan-out of several workers, the lab VM.
