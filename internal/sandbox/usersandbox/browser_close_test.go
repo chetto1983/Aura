@@ -84,7 +84,8 @@ func (b *chromeBackend) state() (stops []BoxHandle, probes int) {
 
 func newChromeRouter(t *testing.T) (*SandboxRouter, *chromeBackend, context.Context) {
 	t.Helper()
-	b := &chromeBackend{fakeBackend: fakeBackend{t: t}}
+	b := &chromeBackend{}
+	b.t = t
 	r := NewSandboxRouter(b, unitSandboxConfig())
 	r.browserIdleAfter = 30 * time.Millisecond
 	return r, b, identityctx.WithIdentityID(context.Background(), "a")
