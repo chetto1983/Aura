@@ -188,3 +188,52 @@ func TestConversationProjectionPeriodicReconcile(t *testing.T) {
 		t.Fatal("authoritative paging failure was not observable")
 	}
 }
+
+// deadlineProjectionSource records the deadline each identity's full replay runs under, and
+// takes a while to answer, as a large identity does.
+type deadlineProjectionSource struct {
+	*reconciliationProjectionSource
+	mu        sync.Mutex
+	deadlines map[string]time.Time
+}
+
+func (s *deadlineProjectionSource) ListProjectionTurns(
+	ctx context.Context,
+	identityID string,
+	after conversations.ProjectionCursor,
+	limit int,
+) ([]conversations.ProjectionTurn, conversations.ProjectionCursor, error) {
+	deadline, _ := ctx.Deadline()
+	s.mu.Lock()
+	if _, seen := s.deadlines[identityID]; !seen {
+		s.deadlines[identityID] = deadline
+	}
+	s.mu.Unlock()
+	time.Sleep(30 * time.Millisecond)
+	return s.reconciliationProjectionSource.ListProjectionTurns(ctx, identityID, after, limit)
+}
+
+// TestEachIdentityReplaysUnderItsOwnDeadline: the boot's full replays take about 1.6 s an
+// identity, so under one deadline shared by all of them the last identities would get none.
+func TestEachIdentityReplaysUnderItsOwnDeadline(t *testing.T) {
+	second := testProjectionTurn(1, "question")
+	second.IdentityID = "identity-b"
+	source := &deadlineProjectionSource{
+		reconciliationProjectionSource: &reconciliationProjectionSource{turns: []conversations.ProjectionTurn{testProjectionTurn(1, "question"), second}},
+		deadlines:                      map[string]time.Time{},
+	}
+	projector := NewConversationProjector(source, newReconciliationProjectionSink(), 10)
+	t.Cleanup(func() { _ = projector.Close(context.Background()) })
+	reconciler := NewDeleteReconciler(nil, time.Hour)
+	reconciler.SetConversationProjection(projector, &projectionIdentityRoster{ids: []string{"identity-a", "identity-b"}})
+
+	reconciler.reconcile(context.Background())
+
+	a, b := source.deadlines["identity-a"], source.deadlines["identity-b"]
+	if a.IsZero() || b.IsZero() {
+		t.Fatalf("deadlines %v and %v, want both replays bounded", a, b)
+	}
+	if b.Sub(a) < 25*time.Millisecond {
+		t.Fatalf("identity-b's deadline is %v after identity-a's, want its own, set when its replay began", b.Sub(a))
+	}
+}

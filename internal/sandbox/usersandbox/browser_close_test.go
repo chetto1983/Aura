@@ -199,6 +199,13 @@ func TestABrowserBoxWhoseStopFailsIsResolvedAgainOnItsNextCall(t *testing.T) {
 	if !held {
 		t.Fatal("a box whose stop failed was dropped by the router")
 	}
+	r.TouchBrowser("a")
+	if !r.watching("a") {
+		t.Fatal("a call over the open MCP session left the box unwatched")
+	}
+	r.mu.Lock()
+	r.forgetBrowser("a")
+	r.mu.Unlock()
 	before := len(b.resolved)
 	if _, err := r.RouteBrowser(ctx); err != nil || len(b.resolved) != before+1 || !r.watching("a") {
 		t.Fatalf("next call: %v, resolved %d more; want the box resolved again, which relaunches its egress, and watched", err, len(b.resolved)-before)

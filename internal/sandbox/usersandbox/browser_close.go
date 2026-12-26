@@ -21,16 +21,18 @@ type browserWatch struct {
 }
 
 // TouchBrowser records a browser tool call on identityID's box, which pushes its stop back. A
-// box the router does not hold, because it was stopped or never routed, stays as it is: the
-// next route resumes and watches it.
+// box the router holds but no longer watches, after a look or a stop that failed, is watched
+// again, so a long-lived MCP session cannot keep it up for good. A box the router does not
+// hold, because it was stopped or never routed, stays as it is: the next route resumes and
+// watches it.
 func (r *SandboxRouter) TouchBrowser(identityID string) {
 	if r == nil {
 		return
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if watch, ok := r.browserWatch[identityID]; ok {
-		watch.used = time.Now()
+	if _, held := r.handles[trackingKey(identityID, Browser)]; held {
+		r.watchBrowser(identityID)
 	}
 }
 

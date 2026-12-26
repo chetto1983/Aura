@@ -4836,7 +4836,7 @@ the running ones. On the test stack, the 18 boxes left up by the previous proces
 34 s after boot, with their proxies. A browser turn's box stopped 3 min 35 s after its call,
 with its proxy. The next browser call resumed both in 0.13 s, and the call took 1.47 s with the
 new MCP session. The shims fell to 24, holding 287 MiB. A failed look or stop leaves the box
-running and forgotten until its next call. Not shown: the lab VM; a live view held open past
+running, and its next call watches it again. Not shown: the lab VM; a live view held open past
 three minutes with no input; the first browser call after a reboot, which now pays the box's start.
 
 ## 13. MCP integrations

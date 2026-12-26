@@ -110,17 +110,28 @@ func (r *DeleteReconciler) ReconcileConversationProjection(ctx context.Context) 
 	if r == nil || r.projector == nil || r.projectionIdentities == nil {
 		return nil
 	}
-	identityIDs, err := r.projectionIdentities.IdentityIDs(ctx)
+	listCtx, cancel := context.WithTimeout(ctx, conversationDeleteFinalizeTimeout)
+	identityIDs, err := r.projectionIdentities.IdentityIDs(listCtx)
+	cancel()
 	if err != nil {
 		return fmt.Errorf("conversation projection: list authoritative identities: %w", err)
 	}
 	clean, failures := normalizeProjectionIdentities(identityIDs)
 	for _, identityID := range clean {
-		if err := r.projector.ReconcileDue(ctx, identityID); err != nil {
+		if err := r.reconcileIdentityProjection(ctx, identityID); err != nil {
 			failures = append(failures, fmt.Errorf("conversation projection identity %s: %w", identityID, err))
 		}
 	}
 	return errors.Join(failures...)
+}
+
+// reconcileIdentityProjection gives each identity its own deadline. Under one shared deadline
+// the boot's full replays, about 1.6 s an identity (41 in 65 s, 2026-12-26), would leave the
+// identities past the 75th or so without a replay, the same ones at every boot.
+func (r *DeleteReconciler) reconcileIdentityProjection(ctx context.Context, identityID string) error {
+	ctx, cancel := context.WithTimeout(ctx, conversationDeleteFinalizeTimeout)
+	defer cancel()
+	return r.projector.ReconcileDue(ctx, identityID)
 }
 
 func normalizeProjectionIdentities(identityIDs []string) ([]string, []error) {
@@ -213,6 +224,18 @@ func (r *DeleteReconciler) Stop() {
 func (r *DeleteReconciler) reconcile(parent context.Context) {
 	ctx, cancel := context.WithTimeout(parent, conversationDeleteFinalizeTimeout)
 	defer cancel()
+	r.reconcileDeletes(ctx)
+	if err := r.ReconcileConversationProjection(parent); err != nil {
+		slog.Warn("conversation projection reconciliation failed", "err", collapseJoined(err))
+	}
+	retention, cancelRetention := context.WithTimeout(parent, conversationDeleteFinalizeTimeout)
+	defer cancelRetention()
+	if err := r.ReconcileReasoningRetention(retention, time.Now().UTC()); err != nil {
+		slog.Warn("reasoning retention reconciliation failed", "err", collapseJoined(err))
+	}
+}
+
+func (r *DeleteReconciler) reconcileDeletes(ctx context.Context) {
 	if r.runner != nil {
 		if _, ok := r.runner.Conv.(reservedDeleteRecoveryStore); ok {
 			if _, err := r.runner.reconcileReservedConversationDeletesWithProjection(
@@ -221,12 +244,6 @@ func (r *DeleteReconciler) reconcile(parent context.Context) {
 				slog.Warn("delete recovery: reconcile reserved conversations", "err", err)
 			}
 		}
-	}
-	if err := r.ReconcileConversationProjection(ctx); err != nil {
-		slog.Warn("conversation projection reconciliation failed", "err", collapseJoined(err))
-	}
-	if err := r.ReconcileReasoningRetention(ctx, time.Now().UTC()); err != nil {
-		slog.Warn("reasoning retention reconciliation failed", "err", collapseJoined(err))
 	}
 }
 
