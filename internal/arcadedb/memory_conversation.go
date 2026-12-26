@@ -162,12 +162,6 @@ const storedTurnVectorsStatement = "SELECT turn_seq, content_hash FROM " + conve
 	" WHERE identity_id = :identity_id AND conversation_id = :conversation_id" +
 	" AND (embedding IS NOT NULL OR embed_space IS NOT NULL)"
 
-// storedTurnStateStatement reads what a replay compares each turn with: the hash of the fields
-// it was written with, its two incoming edges, and its deletion mark.
-const storedTurnStateStatement = "SELECT turn_seq, projection_hash, in('" + hasTurnEdgeType + "').size() AS linked," +
-	" in('" + nextTurnEdgeType + "').size() AS ordered, deleted_at FROM " + conversationTurnType +
-	" WHERE identity_id = :identity_id AND conversation_id = :conversation_id"
-
 const createHasTurnStatement = "CREATE EDGE " + hasTurnEdgeType +
 	" FROM (SELECT FROM " + conversationVertexType +
 	" WHERE identity_id = :identity_id AND conversation_id = :conversation_id)" +
@@ -208,7 +202,7 @@ func (c *Client) ApplyConversationProjection(ctx context.Context, projection Con
 	if err != nil {
 		return err
 	}
-	previousWritten := false
+	unlinked := c.unlinkedTraces(ctx, projection)
 	for index, turn := range projection.Turns {
 		turnParams := map[string]any{
 			"identity_id": turn.IdentityID, "conversation_id": turn.ConversationID,
@@ -218,31 +212,26 @@ func (c *Client) ApplyConversationProjection(ctx context.Context, projection Con
 			"source_ref":  turn.SourceRef,
 		}
 		turn.Decision.bind(turnParams)
-		_, needsVector := vectors[index]
-		if !needsVector && stored.current(turn, turnParams["projection_hash"].(string)) {
-			// The rewrite before it may have placed a new turn ahead of this one.
-			if previousWritten {
-				if _, err := c.Command(ctx, createNextTurnStatement, turnParams); err != nil {
-					return fmt.Errorf("arcadedb: order conversation turn %d: %w", turn.Seq, err)
-				}
+		vector, needsVector := vectors[index]
+		write := needsVector || !stored.current(turn, turnParams["projection_hash"].(string))
+		if write {
+			statement := upsertConversationTurnStatement
+			if needsVector {
+				statement += vector.replaceClause(turnParams)
 			}
-			previousWritten = false
+			statement += upsertConversationTurnWhere
+			if _, err := c.Command(ctx, statement, turnParams); err != nil {
+				return fmt.Errorf("arcadedb: upsert conversation turn %d: %w", turn.Seq, err)
+			}
+			if _, err := c.Command(ctx, createHasTurnStatement, turnParams); err != nil {
+				return fmt.Errorf("arcadedb: link conversation turn %d: %w", turn.Seq, err)
+			}
+			if _, err := c.Command(ctx, createNextTurnStatement, turnParams); err != nil {
+				return fmt.Errorf("arcadedb: order conversation turn %d: %w", turn.Seq, err)
+			}
+		}
+		if !write && !unlinked[turn.Seq] {
 			continue
-		}
-		previousWritten = true
-		statement := upsertConversationTurnStatement
-		if vector, changed := vectors[index]; changed {
-			statement += vector.replaceClause(turnParams)
-		}
-		statement += upsertConversationTurnWhere
-		if _, err := c.Command(ctx, statement, turnParams); err != nil {
-			return fmt.Errorf("arcadedb: upsert conversation turn %d: %w", turn.Seq, err)
-		}
-		if _, err := c.Command(ctx, createHasTurnStatement, turnParams); err != nil {
-			return fmt.Errorf("arcadedb: link conversation turn %d: %w", turn.Seq, err)
-		}
-		if _, err := c.Command(ctx, createNextTurnStatement, turnParams); err != nil {
-			return fmt.Errorf("arcadedb: order conversation turn %d: %w", turn.Seq, err)
 		}
 		// Close the reasoning link from this side. The trace for this turn was written
 		// before the vertex existed, so its own attempt created nothing; this is the half

@@ -19,21 +19,25 @@ deleted, or still needs a vector. The fields a turn carries are summed into one
 ## Global Constraints
 
 - PostgreSQL stays authoritative. The graph is rebuildable, and a full replay still repairs a
-  graph that lost a turn, an edge, or a field.
+  graph that lost a turn or an edge, its reasoning link included. A field changed in the graph
+  under an intact hash is not seen: only Apply writes these turns.
 - Measured on the stack in this session's container; the lab VM run is owed.
 
 ## Review Focus
 
 - A turn skipped by the replay must be exactly what the graph would hold after writing it:
   the same fields, both edges, not deleted, its vector answered.
-- The NEXT_TURN edge of a skipped turn whose predecessor was just written.
+- The NEXT_TURN into a skipped turn must come from the seq just below it.
+- A trace whose INITIATED_BY is missing is linked even when its turn is skipped (final review
+  of Task 1: the projector's attempt is the edge's only retry).
 
 ## Decisions taken while writing this plan
 
 1. One stored hash over every written field rather than a field-by-field compare: ArcadeDB
    answers a DATETIME at millisecond precision, and Go writes nanoseconds.
-2. `in('HAS_TURN').size()` and `in('NEXT_TURN').size()` read the edges in the same query
-   (checked on ArcadeDB 26.12.1, 2026-12-26).
+2. `in('HAS_TURN').size()` and `in('NEXT_TURN').turn_seq` read the edges in the same query, and
+   `out('INITIATED_BY').size() = 0` finds the unlinked traces (checked on ArcadeDB 26.12.1,
+   2026-12-26).
 3. A turn written before this change has no hash, so its first replay rewrites it once.
 
 ## File structure

@@ -156,7 +156,8 @@ func TestConversationProjectionLive_DeleteConvergesAndIsIdentityScoped(t *testin
 }
 
 // A replay skips the turns the graph holds as written, so it must still see what the graph lost:
-// here a turn's HAS_TURN, and a field changed under it.
+// here a turn's HAS_TURN. A field changed under an intact hash is not compared: only Apply
+// writes these turns.
 func TestConversationProjectionLive_AReplayRepairsWhatTheGraphLost(t *testing.T) {
 	ctx := context.Background()
 	client := conversationProjectionLiveClient(t)
@@ -168,10 +169,6 @@ func TestConversationProjectionLive_AReplayRepairsWhatTheGraphLost(t *testing.T)
 	if _, err := client.Command(ctx, "DELETE FROM "+hasTurnEdgeType, nil); err != nil {
 		t.Fatalf("remove the edge: %v", err)
 	}
-	if _, err := client.Command(ctx, "UPDATE "+conversationTurnType+" SET source_ref = 'stale'"+
-		" WHERE identity_id = :identity_id AND conversation_id = :conversation_id", params); err != nil {
-		t.Fatalf("change a field: %v", err)
-	}
 	states, err := client.storedTurnStates(ctx, projection)
 	if err != nil {
 		t.Fatalf("storedTurnStates: %v", err)
@@ -182,12 +179,12 @@ func TestConversationProjectionLive_AReplayRepairsWhatTheGraphLost(t *testing.T)
 	if err := client.ApplyConversationProjection(ctx, projection); err != nil {
 		t.Fatalf("ApplyConversationProjection(replay): %v", err)
 	}
-	rows, err := client.Query(ctx, "SELECT source_ref, in('"+hasTurnEdgeType+"').size() AS linked FROM "+
+	rows, err := client.Query(ctx, "SELECT in('"+hasTurnEdgeType+"').size() AS linked FROM "+
 		conversationTurnType+" WHERE identity_id = :identity_id AND conversation_id = :conversation_id", params)
 	if err != nil {
 		t.Fatalf("read the turn: %v", err)
 	}
-	if len(rows) != 1 || rowInt(rows[0], "linked") != 1 || rowString(rows[0], "source_ref") != projection.Turns[0].SourceRef {
+	if len(rows) != 1 || rowInt(rows[0], "linked") != 1 {
 		t.Fatalf("the replay did not repair the turn: %+v", rows)
 	}
 }

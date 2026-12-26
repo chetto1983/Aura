@@ -516,3 +516,45 @@ func TestSpaceReportLive_OnlyRefusedTextCountsAsRejected(t *testing.T) {
 		}
 	}
 }
+
+// A replay skips a current turn, so a trace whose INITIATED_BY was lost still has to be linked:
+// the projector's attempt from the turn's side is the only retry the edge gets.
+func TestReasoningGraphLive_AReplayLinksATraceWhoseEdgeWasLost(t *testing.T) {
+	ctx := context.Background()
+	// With an embedder every turn is answered, so the replay finds them all current.
+	client := reasoningLiveClient(t).WithEmbedder(constantEmbedder{value: 1})
+	now := time.Now().UTC()
+	trace := storeLiveReasoningTrace(t, client, "identity-owner", "trace-relink", "conversation-relink",
+		ReasoningStatusSucceeded, now)
+	projection := ConversationProjection{IdentityID: trace.IdentityID, ConversationID: trace.ConversationID}
+	for seq := 1; seq <= trace.TurnSeq; seq++ {
+		content := fmt.Sprintf("turn %d", seq)
+		projection.Turns = append(projection.Turns, ConversationTurnProjection{
+			IdentityID: trace.IdentityID, ConversationID: trace.ConversationID, Seq: seq, Role: "user",
+			Content: content, ContentHash: conversationContentHash(content),
+			OccurredAt: now.Add(time.Duration(seq) * time.Second), SourceRef: fmt.Sprintf("%s/%d", trace.SourceRef, seq),
+		})
+	}
+	linked := func() int64 {
+		rows, err := client.Query(ctx, "SELECT count(*) AS n FROM INITIATED_BY", nil)
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("count INITIATED_BY: %+v %v", rows, err)
+		}
+		return rowInt(rows[0], "n")
+	}
+	if err := client.ApplyConversationProjection(ctx, projection); err != nil {
+		t.Fatalf("ApplyConversationProjection: %v", err)
+	}
+	if got := linked(); got != 1 {
+		t.Fatalf("INITIATED_BY after the first apply = %d, want 1", got)
+	}
+	if _, err := client.Command(ctx, "DELETE FROM INITIATED_BY", nil); err != nil {
+		t.Fatalf("remove the edge: %v", err)
+	}
+	if err := client.ApplyConversationProjection(ctx, projection); err != nil {
+		t.Fatalf("ApplyConversationProjection(replay): %v", err)
+	}
+	if got := linked(); got != 1 {
+		t.Fatalf("INITIATED_BY after the replay = %d, want 1", got)
+	}
+}

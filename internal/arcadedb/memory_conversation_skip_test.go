@@ -15,9 +15,10 @@ import (
 
 // storedTurn is how the fake graph holds one turn: what the state query reads back.
 type storedTurn struct {
-	hash              string
-	linked, ordered   int
-	deleted, noVector bool
+	hash                        string
+	linked                      int
+	predecessors                []int
+	deleted, noVector, untraced bool
 }
 
 func skipProjection() ConversationProjection {
@@ -38,7 +39,10 @@ func skipProjection() ConversationProjection {
 func currentGraph(p ConversationProjection) map[int]*storedTurn {
 	graph := make(map[int]*storedTurn)
 	for _, turn := range p.Turns {
-		graph[turn.Seq] = &storedTurn{hash: turnProjectionHash(turn), linked: 1, ordered: min(1, turn.Seq-1)}
+		graph[turn.Seq] = &storedTurn{hash: turnProjectionHash(turn), linked: 1}
+		if turn.Seq > 1 {
+			graph[turn.Seq].predecessors = []int{turn.Seq - 1}
+		}
 	}
 	return graph
 }
@@ -77,7 +81,11 @@ func applyAgainst(t *testing.T, p ConversationProjection, graph map[int]*storedT
 					deleted = "2026-12-26 12:00:00.000"
 				}
 				rows = append(rows, map[string]any{"turn_seq": turn.Seq, "projection_hash": stored.hash,
-					"linked": stored.linked, "ordered": stored.ordered, "deleted_at": deleted})
+					"linked": stored.linked, "predecessors": stored.predecessors, "deleted_at": deleted})
+			case unlinkedTracesStatement:
+				if stored.untraced {
+					rows = append(rows, map[string]any{"turn_seq": turn.Seq})
+				}
 			case storedTurnVectorsStatement:
 				if !stored.noVector {
 					rows = append(rows, map[string]any{"turn_seq": turn.Seq, "content_hash": turn.ContentHash})
@@ -127,31 +135,47 @@ func TestAReplayOfAnUnchangedConversationWritesNoTurn(t *testing.T) {
 }
 
 func TestAReplayWritesEachTurnTheGraphHoldsDifferently(t *testing.T) {
-	for name, tc := range map[string]struct {
-		change      func(map[int]*storedTurn)
-		want, order []int
+	for name, change := range map[string]struct {
+		apply func(map[int]*storedTurn)
+		want  []int
 	}{
-		// The turn after a rewritten one gets its NEXT_TURN again, in case the rewrite moved it.
-		"missing turn":               {func(g map[int]*storedTurn) { delete(g, 2) }, []int{2}, []int{2, 3}},
-		"edited turn":                {func(g map[int]*storedTurn) { g[2].hash = "older" }, []int{2}, []int{2, 3}},
-		"turn written before hashes": {func(g map[int]*storedTurn) { g[2].hash = "" }, []int{2}, []int{2, 3}},
-		"lost HAS_TURN":              {func(g map[int]*storedTurn) { g[3].linked = 0 }, []int{3}, []int{3}},
-		"lost NEXT_TURN":             {func(g map[int]*storedTurn) { g[2].ordered = 0 }, []int{2}, []int{2, 3}},
-		"deleted turn":               {func(g map[int]*storedTurn) { g[3].deleted = true }, []int{3}, []int{3}},
-		"turn without a vector":      {func(g map[int]*storedTurn) { g[1].noVector = true }, []int{1}, []int{1, 2}},
+		"missing turn":               {func(g map[int]*storedTurn) { delete(g, 2) }, []int{2}},
+		"edited turn":                {func(g map[int]*storedTurn) { g[2].hash = "older" }, []int{2}},
+		"turn written before hashes": {func(g map[int]*storedTurn) { g[2].hash = "" }, []int{2}},
+		"lost HAS_TURN":              {func(g map[int]*storedTurn) { g[3].linked = 0 }, []int{3}},
+		"lost NEXT_TURN":             {func(g map[int]*storedTurn) { g[2].predecessors = nil }, []int{2}},
+		"NEXT_TURN skips a turn":     {func(g map[int]*storedTurn) { g[3].predecessors = []int{1} }, []int{3}},
+		"deleted turn":               {func(g map[int]*storedTurn) { g[3].deleted = true }, []int{3}},
+		"turn without a vector":      {func(g map[int]*storedTurn) { g[1].noVector = true }, []int{1}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := skipProjection()
 			graph := currentGraph(p)
-			tc.change(graph)
+			change.apply(graph)
 			statements := applyAgainst(t, p, graph)
-			if got := seqsOf(statements, isTurnUpsert); !slices.Equal(got, tc.want) {
-				t.Fatalf("turns written = %v, want %v", got, tc.want)
+			if got := seqsOf(statements, isTurnUpsert); !slices.Equal(got, change.want) {
+				t.Fatalf("turns written = %v, want %v", got, change.want)
 			}
 			ordered := seqsOf(statements, func(c string) bool { return c == createNextTurnStatement })
-			if !slices.Equal(ordered, tc.order) {
-				t.Fatalf("NEXT_TURN written for %v, want %v", ordered, tc.order)
+			if !slices.Equal(ordered, change.want) {
+				t.Fatalf("NEXT_TURN written for %v, want %v", ordered, change.want)
 			}
 		})
+	}
+}
+
+// A trace that landed before its turn, and whose link from the turn's side failed, is linked by
+// the next replay even though its turn is current.
+func TestAReplayLinksATraceItsTurnLeftUnlinked(t *testing.T) {
+	p := skipProjection()
+	graph := currentGraph(p)
+	graph[2].untraced = true
+	statements := applyAgainst(t, p, graph)
+	if got := seqsOf(statements, isTurnUpsert); len(got) != 0 {
+		t.Fatalf("turns written = %v, want none", got)
+	}
+	linked := seqsOf(statements, func(c string) bool { return c == linkReasoningInitiatorFromTurnStatement })
+	if !slices.Equal(linked, []int{2}) {
+		t.Fatalf("reasoning link sent for %v, want [2]", linked)
 	}
 }

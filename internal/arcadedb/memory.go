@@ -547,7 +547,11 @@ func countUpdated(rows []map[string]any) int {
 // rowInt tolerates JSON's float64 as well as the integer types a future decoder
 // might hand over.
 func rowInt(row map[string]any, key string) int64 {
-	switch typed := row[key].(type) {
+	return anyInt(row[key])
+}
+
+func anyInt(value any) int64 {
+	switch typed := value.(type) {
 	case float64:
 		return int64(typed)
 	case int64:
