@@ -156,9 +156,10 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
   turn p95 as one person's once embeddings are left out. Idle: 9.1 % of a core over 30 minutes.
   Left:
   - The E2E of Tasks 2 to 4 on the lab VM, which the session could not reach, and a cgroup v2 host.
-  - One 25-person run froze the host: its memory went from 10 to 13.5 GB of 16 in about 10 s, and
-    17 turns timed out. The browsers held 5 GB throughout; the cause was not caught. Only browsers
-    are admitted against the host's memory, not boxes or Aura.
+  - One 25-person run froze the host. The session's own Go build and lint ran on the same machine
+    at that moment, and a cold-stack rerun did not freeze. Shell boxes held 63 MiB together at 25
+    people, so only browsers are admitted against the host's memory, and an admission across
+    boxes is not built until a real model's commands are measured to need it.
   - The CRM's scheduler holds half a core with nobody using the CRM.
   - ArcadeDB led every idle minute over 15 % (three in thirty, 21.7 % at most), untraced.
 

@@ -219,16 +219,37 @@ ignores the proxy's certificate.
 - **Run a froze the host.** Host memory went from 10 to 13.5 GB of 16 in about 10 s, the
   sampler stopped, and for 4.5 minutes no request reached the stand-in model. 17 turns ran out
   their 300 s stream deadline. Aura was not killed, and no container was OOM-killed. The 13 browsers
-  held about 5 GB throughout, so they did not cause the jump. The sampler took no reading during
-  the freeze, so the cause is not known. Run b sampled every container's memory every 2 s
-  and peaked at 10.9 GB: browsers 6.25 GB, ArcadeDB 1.0 GB, everything else under 0.45 GB each.
-  It did not reproduce the jump.
+  held about 5 GB throughout, so they did not cause the jump. Run b sampled every container's
+  memory every 2 s and peaked at 10.9 GB: browsers 6.25 GB, ArcadeDB 1.0 GB, everything else
+  under 0.45 GB each. It did not reproduce the jump.
+- **Run a's freeze was not the stack's.** The session's final review was compiling and running
+  `go test -race` and golangci-lint on the same machine. Go's build cache got 180, 132 and 202
+  files written in the minutes 21:14, 21:15 and 21:16, and golangci-lint's cache 229 at 21:16.
+  Neither got a file until 21:21, when the host came back. The containers' memory did not add up
+  to the jump: the 2.7 GB the host gained between 21:16:24 and 21:16:36 was outside the browsers.
 - Aura's CPU was 0.25 cores on average in run a (`docker stats`), against 1.0 for the browsers
   together and 0.9 for the embedder still serving turn recall.
 
-Not proven: what took the 3.5 GB in run a. Boxes, browsers and Aura share the host with no
-admission across all three, and only browsers are counted; a host this small can be pushed past
-its memory. Also not proven: a real model, cgroup v2, the lab VM.
+**Reproduced from a cold stack, 22:15 to 22:27 UTC.** dockerd and every container restarted,
+133 stopped boxes, browsers and sidecars left from earlier runs, `aura:hsl-t8`, the same stand-in
+model and load. Every 2 s, written and synced before the next, `/proc/meminfo`, every container's
+memory by kind, and the top host processes by RSS:
+
+| | 25 people, cold stack |
+|---|---|
+| steady turns, failed | 118, 0 |
+| turn p50 / p95 | 43.6 / 55.1 s |
+| Aura's RSS at most | 265 MiB |
+| host memory available at least | 5.1 GB of 16 |
+| 13 browsers, at most | 6.4 GB |
+| 26 shell boxes together, at most | 63 MiB |
+
+At the lowest point the host's anonymous memory was 9.1 GB, about what the containers held
+together: nothing outside them. An admission that counted shell boxes would count 63 MiB.
+
+Not proven: run a's cause, beyond timing. The sampler stopped with the freeze, so the Go
+processes' memory was never read. Also not proven: a real model, whose shell commands may hold more
+than a hash of 40 MB; cgroup v2; the lab VM.
 
 ### Idle, a whole 30-minute cycle
 
@@ -249,9 +270,10 @@ cgroup CPU counter.
 
 ## Close
 
-The gate is met on run b and the idle cycle. Run a froze the host and is not explained.
+The gate is met on run b, the cold-stack run and the idle cycle. Run a froze when the session's
+own Go build and lint ran on the stack's machine.
 
 Owed: the E2E of Tasks 2 to 4 on the lab VM, which this session could not reach; a cgroup v2
-host; an admission that counts boxes and Aura with the browsers, should run a's freeze come back;
+host;
 the CRM's scheduler, half a core with nobody using the CRM; ArcadeDB's idle minutes.
 
