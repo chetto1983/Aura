@@ -32,7 +32,7 @@ var errBackendUnavailable = errors.New("sandbox backend unavailable")
 
 // SandboxRouter is the per-identity routing seam EVERY tool call passes through (SBX-01). It
 // holds the box Backend, the AURA_SANDBOX_* config specFor sources each spec from, and a
-// mutex-guarded lastUsed map the idle reaper reads. A nil *SandboxRouter and a router with a
+// mutex-guarded lastUsed map the idle reaper reads, and the browser boxes' stop timers. A nil *SandboxRouter and a router with a
 // nil backend behave identically: every Route denies (see Route).
 type SandboxRouter struct {
 	backend Backend
@@ -44,6 +44,10 @@ type SandboxRouter struct {
 	mu         sync.Mutex
 	lastUsed   map[string]time.Time
 	handles    map[string]BoxHandle
+	// browserWatch holds each routed browser box's stop timer (browser_close.go);
+	// browserIdleAfter replaces its period in tests.
+	browserWatch     map[string]*browserWatch
+	browserIdleAfter time.Duration
 
 	// now is the injectable clock for tests; nil → time.Now().UTC() via clock().
 	now func() time.Time
@@ -53,10 +57,11 @@ type SandboxRouter struct {
 // specFor maps into each spec.
 func NewSandboxRouter(backend Backend, cfg config.SandboxConfig) *SandboxRouter {
 	return &SandboxRouter{
-		backend:  backend,
-		cfg:      cfg,
-		lastUsed: make(map[string]time.Time),
-		handles:  make(map[string]BoxHandle),
+		backend:      backend,
+		cfg:          cfg,
+		lastUsed:     make(map[string]time.Time),
+		handles:      make(map[string]BoxHandle),
+		browserWatch: make(map[string]*browserWatch),
 	}
 }
 
@@ -173,6 +178,9 @@ func (r *SandboxRouter) Destroy(ctx context.Context, identityID string) error {
 		r.mu.Lock()
 		delete(r.handles, key)
 		delete(r.lastUsed, key)
+		if kind == Browser {
+			r.forgetBrowser(identityID)
+		}
 		r.mu.Unlock()
 	}
 	return result

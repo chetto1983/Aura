@@ -51,9 +51,12 @@ func (r *SandboxRouter) resolveKindAndTrack(ctx context.Context, id string, kind
 	r.mu.Lock()
 	key := trackingKey(id, kind)
 	r.handles[key] = h
-	// Only a shell box idles out; a browser box is never put on the reaper's clock.
+	// A shell box idles out on the reaper's clock; a browser box stops once its Chrome has
+	// closed (browser_close.go).
 	if kind == Shell {
 		r.lastUsed[key] = r.clock()
+	} else {
+		r.watchBrowser(id)
 	}
 	r.mu.Unlock()
 	return h, nil

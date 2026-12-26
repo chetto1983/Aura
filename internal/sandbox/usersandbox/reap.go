@@ -8,8 +8,7 @@ import (
 )
 
 // SuspendIdle stops shell boxes idle past their TTL and keeps their volumes. Browser boxes are
-// never tracked here: they stay running so the browser MCP server answers at once (operator,
-// 2026-10-12), and a box without a Chrome open holds about 4 MiB.
+// not tracked here: each stops once its Chrome has closed (browser_close.go).
 //
 // Each stop takes about 2.2 s and holds only its own identity's lock, so other identities' calls
 // go on meanwhile (final review of the browser sidecar, Important 3, 2026-10-15).

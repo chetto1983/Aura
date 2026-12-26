@@ -260,7 +260,7 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 	}
 	sweepLegacyBrowserHomes(ctx, chat)
 	sweepSignInBrowsers(ctx, chat)
-	startBrowserBoxes(ctx, chat)
+	watchBrowserBoxes(ctx, chat)
 	logMultiUserAvailability(chat.cfg)
 	memoryProvisioner := buildArcadeMemoryProvisioner(chat.cfg)
 	if err := reconcileArcadeMemoryTenants(ctx, chat.identity, memoryProvisioner); err != nil {

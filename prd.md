@@ -4823,6 +4823,22 @@ This does not establish:
 - a call already begun, which is never taken back;
 - `/stop` and `/cancel` on Telegram right after an approval: neither changed nor tried.
 
+**A browser box stops once its Chrome has closed, measured 2026-12-26.** Since 2026-10-12 a
+browser box was never stopped, so its MCP server would answer at once, and boot started every one.
+On the 100-people test host that left 17 browser boxes and their 17 egress proxies up for hours
+after the load ran. Each held about 0.5 MiB in its cgroup, and the 56 `containerd-shim`
+processes held 671 MiB. Now the router arms a timer for each browser box when it routes it, and
+each browser tool call pushes the timer back. When the timer fires 210 s after the last call
+(agent-browser's 180 s idle close plus 30 s), the router looks for Chrome in the box. If Chrome is
+open, as under the live view, the box waits another period. If it is closed, the box and its
+egress proxy stop, and the next browser call resumes them. Boot starts no browser box: it watches
+the running ones. On the test stack, the 18 boxes left up by the previous process stopped 3 min
+34 s after boot, with their proxies. A browser turn's box stopped 3 min 35 s after its call,
+with its proxy. The next browser call resumed both in 0.13 s, and the call took 1.47 s with the
+new MCP session. The shims fell to 24, holding 287 MiB. A failed look or stop leaves the box
+running and forgotten until its next call. Not shown: the lab VM; a live view held open past
+three minutes with no input; the first browser call after a reboot, which now pays the box's start.
+
 ## 13. MCP integrations
 
 The bridge uses the official MCP SDK and namespaced registration. Curation of Aura-owned

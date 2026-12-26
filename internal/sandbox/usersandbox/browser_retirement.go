@@ -26,6 +26,7 @@ func (r *SandboxRouter) PurgeBrowserCredentials(ctx context.Context, id string) 
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.handles, trackingKey(id, Browser))
+	r.forgetBrowser(id)
 	return nil
 }
 

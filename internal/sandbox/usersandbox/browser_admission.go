@@ -40,10 +40,10 @@ func browserResources(r Resources) Resources {
 	return r
 }
 
-// BrowserBoxes lists every identity's browser box, stopped ones included, so the boot start
-// finds a box the daemon stopped.
-func (b *DockerBackend) BrowserBoxes(ctx context.Context) ([]BoxHandle, error) {
-	return b.listBrowserBoxes(ctx, true)
+// RunningBrowserBoxes lists every identity's running browser box, so boot watches the ones a
+// previous process left up.
+func (b *DockerBackend) RunningBrowserBoxes(ctx context.Context) ([]BoxHandle, error) {
+	return b.listBrowserBoxes(ctx, false)
 }
 
 // listBrowserBoxes reads the daemon, not a cache, so a box from a prior Aura lifetime counts.

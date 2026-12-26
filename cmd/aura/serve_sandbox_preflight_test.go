@@ -26,6 +26,7 @@ type fakePreflightBackend struct {
 	browserBoxes     []usersandbox.BoxHandle
 	resolved         []usersandbox.SandboxSpec
 	sweeps           int
+	listed           int
 }
 
 func (f *fakePreflightBackend) SweepLegacyBrowserHomes(context.Context) (int, error) {
@@ -38,7 +39,8 @@ func (f *fakePreflightBackend) Resolve(_ context.Context, spec usersandbox.Sandb
 	return usersandbox.BoxHandle{IdentityID: spec.IdentityID, Kind: spec.Kind}, nil
 }
 
-func (f *fakePreflightBackend) BrowserBoxes(context.Context) ([]usersandbox.BoxHandle, error) {
+func (f *fakePreflightBackend) RunningBrowserBoxes(context.Context) ([]usersandbox.BoxHandle, error) {
+	f.listed++
 	return f.browserBoxes, nil
 }
 func (f *fakePreflightBackend) Exec(context.Context, usersandbox.BoxHandle, usersandbox.ExecRequest) (usersandbox.ExecResult, error) {
@@ -131,34 +133,29 @@ func TestSandboxPreflightSkipsIsolationOff(t *testing.T) {
 	}
 }
 
-// TestStartBrowserBoxesAtBoot proves a strict, isolated deployment starts every existing browser
-// box at boot.
-func TestStartBrowserBoxesAtBoot(t *testing.T) {
+// TestBootWatchesTheRunningBrowserBoxes proves a strict, isolated deployment lists the running
+// browser boxes at boot, to stop each once its Chrome is closed, and starts none of them.
+func TestBootWatchesTheRunningBrowserBoxes(t *testing.T) {
 	boxes := []usersandbox.BoxHandle{{IdentityID: "a", Kind: usersandbox.Browser}, {IdentityID: "b", Kind: usersandbox.Browser}}
 	be := &fakePreflightBackend{browserBoxes: boxes}
-	startBrowserBoxes(context.Background(), preflightChatEnv(config.ProfileSingleUserHardened, true, be))
-	if len(be.resolved) != 2 {
-		t.Fatalf("resolved %+v, want both browser boxes", be.resolved)
-	}
-	for i, spec := range be.resolved {
-		if spec.Kind != usersandbox.Browser || spec.IdentityID != boxes[i].IdentityID {
-			t.Fatalf("resolved %+v, want the browser box of %s", spec, boxes[i].IdentityID)
-		}
+	watchBrowserBoxes(context.Background(), preflightChatEnv(config.ProfileSingleUserHardened, true, be))
+	if be.listed != 1 || len(be.resolved) != 0 {
+		t.Fatalf("listed %d times and resolved %+v; want one listing and no box started", be.listed, be.resolved)
 	}
 }
 
-// TestStartBrowserBoxesSkipsWithoutIsolation proves boot leaves browser boxes alone wherever no
-// tool runs in a box.
-func TestStartBrowserBoxesSkipsWithoutIsolation(t *testing.T) {
+// TestBootLeavesBrowserBoxesAloneWithoutIsolation proves boot does not look at browser boxes
+// wherever no tool runs in a box.
+func TestBootLeavesBrowserBoxesAloneWithoutIsolation(t *testing.T) {
 	boxes := []usersandbox.BoxHandle{{IdentityID: "a", Kind: usersandbox.Browser}}
 	for _, tc := range []struct {
 		profile   config.RuntimeProfile
 		isolation bool
 	}{{config.ProfileDev, true}, {config.ProfileDev, false}, {config.ProfileSingleUserHardened, false}} {
 		be := &fakePreflightBackend{browserBoxes: boxes}
-		startBrowserBoxes(context.Background(), preflightChatEnv(tc.profile, tc.isolation, be))
-		if len(be.resolved) != 0 {
-			t.Errorf("profile=%s isolation=%v: resolved %+v, want nothing", tc.profile, tc.isolation, be.resolved)
+		watchBrowserBoxes(context.Background(), preflightChatEnv(tc.profile, tc.isolation, be))
+		if be.listed != 0 || len(be.resolved) != 0 {
+			t.Errorf("profile=%s isolation=%v: listed %d, resolved %+v; want nothing", tc.profile, tc.isolation, be.listed, be.resolved)
 		}
 	}
 }

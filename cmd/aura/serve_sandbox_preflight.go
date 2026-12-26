@@ -30,8 +30,8 @@ import (
 // registry cannot wedge daemon boot forever.
 const sandboxImageBootTimeout = 5 * time.Minute
 
-// browserBoxBootTimeout bounds starting the browser boxes at boot: an existing box starts in a
-// few seconds, and a stuck daemon must not hold the listeners closed.
+// browserBoxBootTimeout bounds listing the running browser boxes at boot: a stuck daemon must
+// not hold the listeners closed.
 const browserBoxBootTimeout = 2 * time.Minute
 
 // legacyHomeSweepTimeout bounds the boot sweep of legacy browser homes: one helper per shell
@@ -62,21 +62,21 @@ func sweepLegacyBrowserHomes(ctx context.Context, chat *chatEnv) {
 	slog.Info("aura serve: legacy browser homes removed from the shell volumes", "volumes", swept)
 }
 
-// startBrowserBoxes starts every identity's existing browser box at boot, so the browser MCP
-// server answers the first call and the board's probe (operator, 2026-10-12). A box that does
-// not start is logged and boot goes on; its next browser call starts it.
-func startBrowserBoxes(ctx context.Context, chat *chatEnv) {
+// watchBrowserBoxes watches every running browser box at boot, so the ones a previous process
+// left up stop once their Chrome is closed (plan 2026-12-26-idle-cost, Task 4). It starts none:
+// a browser call starts its box.
+func watchBrowserBoxes(ctx context.Context, chat *chatEnv) {
 	if !sandboxBootEnabled(chat) {
 		return
 	}
 	bctx, cancel := context.WithTimeout(ctx, browserBoxBootTimeout)
 	defer cancel()
-	started, err := chat.sandboxRouter.StartBrowserBoxes(bctx)
+	watched, err := chat.sandboxRouter.WatchBrowserBoxes(bctx)
 	if err != nil {
-		slog.Warn("aura serve: a browser box did not start at boot; its next browser call starts it", "started", started, "err", err)
+		slog.Warn("aura serve: the running browser boxes could not be listed; each stops after its next call", "err", err)
 		return
 	}
-	slog.Info("aura serve: browser boxes started", "count", started)
+	slog.Info("aura serve: running browser boxes watched", "count", watched)
 }
 
 // sandboxImagePreflight refuses to boot a strict, isolation-on `aura serve` whose box image is

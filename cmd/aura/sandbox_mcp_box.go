@@ -57,10 +57,9 @@ func (b sandboxMCPBox) startStdio(ctx context.Context, start mcp.BoxStart, stdin
 	if err != nil {
 		return nil, err
 	}
-	// The browser box is never suspended for idleness, so its calls keep no clock.
-	touch := func() {}
-	if !browser {
-		touch = func() { b.router.Touch(h.IdentityID) }
+	touch := func() { b.router.Touch(h.IdentityID) }
+	if browser {
+		touch = func() { b.router.TouchBrowser(h.IdentityID) }
 	}
 	return boxStdioProcess{ExecStreamHandle: job, touch: touch}, nil
 }

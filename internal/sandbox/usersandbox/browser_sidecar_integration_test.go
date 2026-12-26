@@ -188,23 +188,44 @@ func TestBrowserSidecarKeepsRunningWhenTheShellIdles(t *testing.T) {
 	}
 }
 
-// TestBrowserSidecarInventorySeesAStoppedBox lists through the real daemon. It does not call
-// StartBrowserBoxes, which would start every browser box on the host, a live stack's included.
-func TestBrowserSidecarInventorySeesAStoppedBox(t *testing.T) {
-	_, backend, router, ctx, id := browserSidecarFixture(t, 32)
+// TestBrowserSidecarStopsOnceItsChromeCloses: a browser box keeps running while a Chrome is open
+// in it, stops once it closes, and the next browser call resumes the same box. Boot's listing of
+// running boxes no longer sees the stopped one. The fixture has no egress proxy; Suspend stops
+// it with the box, as for a shell box.
+func TestBrowserSidecarStopsOnceItsChromeCloses(t *testing.T) {
+	cli, backend, router, ctx, id := browserSidecarFixture(t, 32)
+	router.browserIdleAfter = time.Second
 	browser, err := router.RouteBrowser(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := backend.Suspend(ctx, browser); err != nil {
-		t.Fatal(err)
+	// The same stand-in for Chrome's main process as the admission test below.
+	requireSidecarCommand(t, cli, browser, `sh -c 'sleep 600; :' --remote-debugging-port=0 >/dev/null 2>&1 & echo $! >/tmp/fake-chrome.pid`)
+	time.Sleep(4 * time.Second)
+	if !containerRunning(t, cli, browser.ContainerID) {
+		t.Fatal("the browser box stopped with its Chrome open")
 	}
-	boxes, err := backend.BrowserBoxes(ctx)
+	requireSidecarCommand(t, cli, browser, `kill "$(cat /tmp/fake-chrome.pid)"`)
+	deadline := time.Now().Add(30 * time.Second)
+	for containerRunning(t, cli, browser.ContainerID) {
+		if time.Now().After(deadline) {
+			t.Fatal("the browser box still runs 30 s after its Chrome closed")
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	running, err := backend.RunningBrowserBoxes(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(boxes, func(h BoxHandle) bool { return h.IdentityID == id && h.ContainerID == browser.ContainerID }) {
-		t.Fatalf("BrowserBoxes = %+v, want the stopped box of %s", boxes, id)
+	if slices.ContainsFunc(running, func(h BoxHandle) bool { return h.IdentityID == id }) {
+		t.Fatalf("RunningBrowserBoxes = %+v, still lists the stopped box of %s", running, id)
+	}
+	resumed, err := router.RouteBrowser(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resumed.ContainerID != browser.ContainerID || !containerRunning(t, cli, resumed.ContainerID) {
+		t.Fatal("the next browser call did not resume the same box")
 	}
 }
 
