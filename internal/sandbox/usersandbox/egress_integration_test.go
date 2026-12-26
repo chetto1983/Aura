@@ -179,3 +179,32 @@ func hasCap(caps []string, want string) bool {
 	}
 	return false
 }
+
+// A box removed outside Aura leaves its sidecar pointing at a netns that is gone: the next
+// Resolve replaces the sidecar instead of failing on it for good.
+func TestEgress_ASidecarLeftByAGoneBoxIsReplaced(t *testing.T) {
+	testenv.Dockerd(t)
+	cli := newTestDockerClient(t)
+	backend := NewDockerBackend(cli, testBoxImage(), testLimits(), WithEgress(egressTestImage()))
+	ctx := context.Background()
+	spec := SandboxSpec{IdentityID: uniqueIdentity(t, "egress-orphan")}
+	first, err := backend.Resolve(ctx, spec)
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if _, err := cli.ContainerRemove(ctx, first.ContainerID, client.ContainerRemoveOptions{Force: true}); err != nil {
+		t.Fatalf("remove the box by hand: %v", err)
+	}
+	second, err := backend.Resolve(ctx, spec)
+	if err != nil {
+		t.Fatalf("resolve after the box was removed: %v", err)
+	}
+	t.Cleanup(func() { _ = backend.Stop(context.Background(), second) })
+	sins, err := cli.ContainerInspect(ctx, egressName(spec.IdentityID), client.ContainerInspectOptions{})
+	if err != nil {
+		t.Fatalf("inspect sidecar: %v", err)
+	}
+	if got := string(sins.Container.HostConfig.NetworkMode); got != "container:"+second.ContainerID {
+		t.Fatalf("sidecar shares %s, want the new box's netns container:%s", got, second.ContainerID)
+	}
+}

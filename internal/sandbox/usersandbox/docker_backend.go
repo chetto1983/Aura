@@ -237,19 +237,31 @@ func (b *DockerBackend) findEgress(ctx context.Context, identityID string) (stri
 // box netns via NetworkMode "container:<boxID>" with CAP_NET_ADMIN on the SIDECAR ONLY. It is
 // a no-op when egress is disabled. An already-existing sidecar (across a suspend/resume) is
 // simply (re)started against the retained box netns; a fresh box gets a fresh sidecar with
-// the always-on floor. Called by Resolve AFTER the box is live so the netns target exists.
+// the always-on floor. A sidecar left by a box that is gone, removed outside Aura, points at a
+// netns that no longer exists and can never start again, so it is replaced. Called by Resolve
+// AFTER the box is live so the netns target exists.
 func (b *DockerBackend) launchEgress(ctx context.Context, spec SandboxSpec, h BoxHandle) error {
 	if b.egressImage == "" {
 		return nil
 	}
 	id := sidecarIdentity(spec.IdentityID, spec.Kind)
 	name := egressName(id)
-	if existing, err := b.findEgress(ctx, id); err != nil {
+	existing, err := b.findEgress(ctx, id)
+	if err != nil {
 		return err
-	} else if existing != "" {
-		return b.ensureEgressRunning(ctx, existing)
 	}
-
+	if existing != "" {
+		ins, err := b.cli.ContainerInspect(ctx, existing, client.ContainerInspectOptions{})
+		if err != nil {
+			return fmt.Errorf("inspect egress sidecar %q: %w", name, err)
+		}
+		if ins.Container.HostConfig != nil && string(ins.Container.HostConfig.NetworkMode) == "container:"+h.ContainerID {
+			return b.ensureEgressRunning(ctx, existing)
+		}
+		if err := b.teardownEgress(ctx, id); err != nil {
+			return err
+		}
+	}
 	return b.startEgress(ctx, name, h.ContainerID, nil)
 }
 

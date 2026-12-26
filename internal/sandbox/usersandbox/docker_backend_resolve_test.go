@@ -65,7 +65,7 @@ func TestResolveFailureStopsOnlyABoxItStarted(t *testing.T) {
 				case strings.HasSuffix(p, "/containers/box/json"):
 					return dockerJSONResponse(http.StatusOK, currentShellBox(t, id, tc.running)), nil
 				case strings.HasSuffix(p, "/containers/egress/json"):
-					return dockerJSONResponse(http.StatusOK, `{"Id":"egress","State":{"Running":false}}`), nil
+					return dockerJSONResponse(http.StatusOK, `{"Id":"egress","State":{"Running":false},"HostConfig":{"NetworkMode":"container:box"}}`), nil
 				case strings.HasSuffix(p, "/containers/egress/start"):
 					if tc.cancelDuringEgress {
 						cancel()
