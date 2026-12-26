@@ -75,7 +75,7 @@ dropped):
 | Containers per person | a box and its egress proxy; while the browser is used, a browser box and its egress proxy. 35 egress proxies ran for 18 boxes and 17 browser boxes |
 | Browser boxes after use | 17 were still running 18 minutes after the load ended, at 72 MiB each (1,225 MiB). Chrome closes after 180 s idle (`browserIdleClose`, `internal/sandbox/usersandbox/browser_admission.go`), but its box keeps running |
 | ArcadeDB | 480–634 MiB with 17 identities, under a 3 GiB limit. Each identity has two databases, memory and documents. 200 databases were not measured |
-| Aura CPU per turn, from peak samples | about 1.1 CPU-seconds at 8 people and about 2.2 at 16. It grows faster than the number of people, and no profile was taken |
+| Aura CPU per turn, from peak samples | about 1.1 CPU-seconds at 8 people and about 2.2 at 16. No profile was taken. **Corrected the same day** by `2026-12-26-aura-cpu-profile.md`: the peaks were 16 sign-ins at once, and the cost per turn is flat |
 | Postgres pool | `defaultMaxConns = 10` (`internal/db/db.go`); no env knob sets it |
 
 ## What this does not prove

@@ -138,8 +138,11 @@ before the next starts.
    - Memory gate: ingestion stays under 1 GiB with 100 identities.
    - The audit still finds nothing missing.
 2. **host-sized-limits** (decisions 4 and 5).
-   - First, a profile of Aura's CPU per turn: 1.1 CPU-s at 8 people, 2.2 at 16, which grows
-     faster than linearly.
+   - Aura's CPU per turn, profiled on 2026-12-26 (`verification/2026-12-26-aura-cpu-profile.md`):
+     it does not grow with the people at once (0.08 cores of background plus 0.18 CPU-s a turn).
+     The earlier 1.1 and 2.2 CPU-s were `docker stats` peaks of 16 sign-ins at once. What grows
+     is the projection replay of every stored turn every minute: it becomes incremental, and the
+     request budget stops recounting every token with tiktoken on every round.
    - First, a heap profile per active person.
    - Then the installer's sizing, the forwarded knobs, the browser box stop and the pool size.
 3. **onboarding-recovery** (decision 6), plus Aura's trust of the host's CA bundle for the calls
