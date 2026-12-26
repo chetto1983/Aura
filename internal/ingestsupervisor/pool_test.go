@@ -102,7 +102,7 @@ func newPool(t *testing.T, identities, workers int) *poolUnderTest {
 	logs := &bytes.Buffer{}
 	clock := &fakeClock{at: time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC)}
 	s := New(lister, resolver, &fakeRoutes{route: testRoute}, changes, launcher, Options{
-		PollInterval: 15 * time.Second, StateRoot: "/state", Workers: workers, FullPass: 30 * time.Minute,
+		PollInterval: 15 * time.Second, StateRoot: t.TempDir(), Workers: workers, FullPass: 30 * time.Minute,
 		Logger: slog.New(slog.NewTextHandler(logs, nil)),
 	})
 	s.now = clock.now
@@ -229,7 +229,7 @@ func TestPoolRetriesAFailedRunAfterTheBackoffWithoutHoldingOthers(t *testing.T) 
 	if p.starts() != 2 {
 		t.Fatal("a failed identity ran again before its backoff")
 	}
-	if got := p.s.identities[failed].covered; got != 0 || !p.s.identities[failed].lastGood.IsZero() {
+	if got := p.s.identities[failed].covered; got != 0 || !p.s.identities[failed].lastFull.IsZero() {
 		t.Fatalf("a failed run moved the position to %d", got)
 	}
 	p.clock.at = p.clock.at.Add(retryTicks * 15 * time.Second)

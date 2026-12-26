@@ -58,10 +58,7 @@ Plan: `docs/superpowers/plans/2026-12-26-ingest-pool.md`, Task 1.
   27 objects, 27 indexed, 0 missing. The operator's 10 documents took 72 s to embed on CPU.
 - **No log** of a run failing, a run not starting, or the position not being read.
 - **The run time.** 34 runs during the 16-person EmbeddingGemma run: p50 1.75 s, max 7.46 s.
-- **Why the p95 is 23 s with the real embedder.** Each run is a whole catch-up that lists the
-  bucket, and 16 people on 4 workers queue for about four rounds. Task 2's changes-only runs are
-  what shortens a run: in the prototype, 0.32 s for a put and 0.15 s for a delete
-  (`2026-12-26-ingestion-pool-and-queues.md`).
+- **Why the p95 is 23 s with the real embedder.** Not the listing, as this file first assumed. Task 2's changes runs list nothing, and the p95 was 23.14 s again. The cause is CPU: about 3.7 CPU-s per note, on the 4 cores that also serve the turns (`2026-12-26-ingest-pool-changes-runs.md`, measured on 2026-12-26).
 - **The gate.** The plan's 10 s p95 gate belongs to Task 4, with 40 or more identities. Task 1
   does not meet it with the real embedder.
 

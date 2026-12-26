@@ -110,7 +110,7 @@ class Clock:
 
 
 def run_feed(answers, *, files=None, waits=1, full_pass_s=1800.0, head_file=None, live=True,
-             processing=processed_at_once, on_end=None, table=None, max_seqs=None):
+             processing=processed_at_once, on_end=None, table=None, max_seqs=None, changes=None):
     """Watch until the `waits`-th wait; the calls every fake saw, in order, and the rows.
 
     `on_end` runs once the watch has ended and the tasks it cancelled have had their turn."""
@@ -128,7 +128,8 @@ def run_feed(answers, *, files=None, waits=1, full_pass_s=1800.0, head_file=None
     feed = live_source.ChangeFeed(
         walker=None, rows=rows, head_file=head_file or head,
         included_key=functools.partial(source.included_key, fake_s3.config()),
-        full_pass_s=full_pass_s, after_full_pass=after_full_pass, live=live, clock=clock,
+        full_pass_s=full_pass_s, after_full_pass=after_full_pass, live=live, changes=changes,
+        clock=clock,
     )
 
     async def watch():
@@ -140,7 +141,7 @@ def run_feed(answers, *, files=None, waits=1, full_pass_s=1800.0, head_file=None
                 on_end()
 
     # The real mark_ready ends a catch-up run by cancelling it; the fake one returns.
-    with pytest.raises(Stop) if live else contextlib.nullcontext():
+    with pytest.raises(Stop) if live and changes is None else contextlib.nullcontext():
         asyncio.run(watch())
     return calls, rows
 

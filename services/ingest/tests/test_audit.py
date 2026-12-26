@@ -163,19 +163,32 @@ def test_a_prune_that_fails_leaves_the_rows_and_says_so(monkeypatch, capsys):
     assert f"[changes] {identity_id}: not pruned: ConnectionRefusedError" in capsys.readouterr().err
 
 
-def test_a_catch_up_with_cocoindex_errors_exits_one(monkeypatch):
+@pytest.mark.parametrize(("errors", "want"), [(0, 0), (2, app.EXIT_DOCUMENT_ERRORS)])
+def test_a_changes_run_with_cocoindex_errors_exits_with_document_errors(monkeypatch, errors, want):
+    async def run():
+        return snapshot(errors)
+
+    def no_audit():
+        raise AssertionError("a changes run lists nothing, so it cannot audit")
+
+    monkeypatch.setattr(app, "_update_publishing_status", run)
+    monkeypatch.setattr(app, "_bucket_versus_index", no_audit)
+    assert app._apply_changes(app.live_source.ChangesRun(0, 3, applied=3)) == want
+
+
+def test_a_catch_up_with_cocoindex_errors_exits_with_document_errors(monkeypatch):
     # MEASURED 2026-10-17: CocoIndex published errors=19 for an upgrade, the audit counted
     # 33 objects, 33 indexed, 0 missing, and the process exited 0. The index being
     # complete does not make the run clean.
-    assert catch_up(monkeypatch, snapshot(2), {"a.pdf"}, {"a.pdf"}) == 1
+    assert catch_up(monkeypatch, snapshot(2), {"a.pdf"}, {"a.pdf"}) == app.EXIT_DOCUMENT_ERRORS
 
 
 def test_a_clean_catch_up_exits_zero(monkeypatch):
     assert catch_up(monkeypatch, snapshot(0), {"a.pdf"}, {"a.pdf"}) == 0
 
 
-def test_a_catch_up_with_a_missing_object_still_exits_one(monkeypatch):
-    assert catch_up(monkeypatch, snapshot(0), {"a.pdf"}, set()) == 1
+def test_a_catch_up_with_a_missing_object_exits_with_document_errors(monkeypatch):
+    assert catch_up(monkeypatch, snapshot(0), {"a.pdf"}, set()) == app.EXIT_DOCUMENT_ERRORS
 
 
 @pytest.mark.parametrize("last", [None, snapshot(None)])

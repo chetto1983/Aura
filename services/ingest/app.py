@@ -7,7 +7,7 @@ that proven behaviour to OUR extractor, chunker and passage identity.
 amazon_s3 has no live mode, so the bucket is mounted through live_source.ChangeFeed: a full
 pass at start and every AURA_INGEST_FULL_PASS_SEC, and between passes the changes Aura
 recorded in aura.object_changes (changes.py). In catch-up mode the feed makes that first pass
-and nothing else, and its mark_ready ends the run.
+and nothing else, and its mark_ready ends the run; a changes run applies its rows instead.
 """
 
 import asyncio
@@ -52,6 +52,7 @@ ARCADE_DB = identity.database_for(_S3_CONFIG.identity_id)
 SCHEMA_VERSION = arcade.schema_version(embed.DIMENSIONS)
 _LIVE = os.environ.get("AURA_INGEST_LIVE", "").strip().lower() in {"1", "true", "yes", "on"}
 _FULL_PASS_S = live_source.full_pass_seconds(os.environ.get("AURA_INGEST_FULL_PASS_SEC"))
+_CHANGES = live_source.changes_run(os.environ, _LIVE)
 # The daemon's aura_app DSN, inherited from the supervisor's environment. Read with .get: a
 # catch-up run reads no change rows and needs none; __main__ refuses live mode without it.
 _DB_URL = os.environ.get("AURA_DB_URL", "")
@@ -402,7 +403,7 @@ async def app_main(identity_id: str, full_pass_s: float) -> None:
         source.walk(client, _S3_CONFIG), change_rows,
         functools.partial(source.head_file, client, _S3_CONFIG),
         functools.partial(source.included_key, _S3_CONFIG),
-        full_pass_s, functools.partial(_after_full_pass, change_rows), live=_LIVE,
+        full_pass_s, functools.partial(_after_full_pass, change_rows), live=_LIVE, changes=_CHANGES,
     )
     await coco.mount_each(_FILES_PATH, process_file, feed, identity_id, table, documents)
 
@@ -564,8 +565,13 @@ def _error_count(snapshot: coco.UpdateSnapshot | None) -> int:
     return getattr(snapshot.stats.total, "num_errors", 0)
 
 
+# Completed with objects that failed or are missing: the supervisor keeps the position and the
+# next full pass retries them, so one file that always fails cannot make every run a full pass.
+EXIT_DOCUMENT_ERRORS = 3
+
+
 def _exit_code(missing: int, errors: int) -> int:
-    return 1 if missing or errors else 0
+    return EXIT_DOCUMENT_ERRORS if missing or errors else 0
 
 
 def _catch_up() -> int:
@@ -577,11 +583,18 @@ def _catch_up() -> int:
     return code
 
 
+def _apply_changes(run: live_source.ChangesRun) -> int:
+    """One changes run: its rows only, no listing, no audit. A failed object shows in CocoIndex's
+    error count, since its handle still resolves (measured 2026-12-26, a broken PDF)."""
+    errors = _error_count(asyncio.run(_update_publishing_status()))
+    print(f"[changes] {_S3_CONFIG.identity_id}: {run.applied} applied, {errors} errors", flush=True)
+    return _exit_code(0, errors)
+
+
 if __name__ == "__main__":
-    # Live never returns, so there is no pass to audit and no exit code to carry one.
+    if (_LIVE or _CHANGES) and not _DB_URL:
+        sys.exit("ingest: following aura.object_changes needs AURA_DB_URL")
     if _LIVE:
-        if not _DB_URL:
-            sys.exit("ingest: live mode follows aura.object_changes and needs AURA_DB_URL")
         asyncio.run(_update_publishing_status())
     else:
-        sys.exit(_catch_up())
+        sys.exit(_apply_changes(_CHANGES) if _CHANGES else _catch_up())

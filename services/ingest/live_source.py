@@ -12,15 +12,20 @@ pass completes: a change made during the pass is applied again after it, which t
 harmless; the pass covers everything up to the cursor, so a row that cannot be applied stops
 blocking the rows behind it at the next pass; a restart runs the pass again, which covers
 whatever changed while the ingest was down.
+
+A changes run (AURA_INGEST_RUN=changes) is the supervisor's short run: it applies the rows in
+(after, until] the way the live loop does, waits for every one, and lists nothing. The
+supervisor sends one only after a clean full pass, which covered every row up to `after`.
 """
 
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import functools
 import sys
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from typing import Any
 
 from cocoindex.connectorkits import SingleWatcherGuard
@@ -37,6 +42,35 @@ _MAX_PENDING = 1024
 _MAX_TRIES = 4
 # Below this a pass would follow the last one at once: the interval is refused, not clamped.
 MIN_FULL_PASS_S = 60.0
+
+
+@dataclasses.dataclass(slots=True)
+class ChangesRun:
+    """The rows one changes run applies, (after, until], and how many it dispatched."""
+
+    after: int
+    until: int
+    applied: int = 0
+
+
+def changes_run(environ: Mapping[str, str], live: bool) -> ChangesRun | None:
+    """AURA_INGEST_RUN: a full pass when unset, empty or "full"; "changes" applies the rows in
+    (AURA_INGEST_CHANGES_AFTER, AURA_INGEST_CHANGES_UNTIL] and nothing else."""
+    kind = environ.get("AURA_INGEST_RUN", "").strip()
+    if kind in ("", "full"):
+        return None
+    if kind != "changes":
+        raise RuntimeError(f"AURA_INGEST_RUN must be full or changes: {kind!r}")
+    if live:
+        raise RuntimeError("AURA_INGEST_RUN=changes is a one-shot run: AURA_INGEST_LIVE must be false")
+    try:
+        after = int(environ.get("AURA_INGEST_CHANGES_AFTER", ""))
+        until = int(environ.get("AURA_INGEST_CHANGES_UNTIL", ""))
+    except ValueError:
+        after = until = -1
+    if not 0 <= after < until:
+        raise RuntimeError("a changes run needs 0 <= AURA_INGEST_CHANGES_AFTER < AURA_INGEST_CHANGES_UNTIL")
+    return ChangesRun(after, until)
 
 
 def full_pass_seconds(raw: str | None) -> float:
@@ -64,6 +98,7 @@ class ChangeFeed:
         after_full_pass: Callable[[], Awaitable[None]],
         *,
         live: bool,
+        changes: ChangesRun | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._walker = walker
@@ -73,6 +108,7 @@ class ChangeFeed:
         self._full_pass_s = full_pass_s
         self._after_full_pass = after_full_pass
         self._live = live
+        self._changes = changes
         self._clock = clock
         self._guard = SingleWatcherGuard("ingest change feed")
         self._cursor = 0
@@ -102,6 +138,10 @@ class ChangeFeed:
                 await self._rows.close()
 
     async def _watch(self, subscriber: Any) -> None:
+        if self._changes is not None:
+            await self._apply_range(subscriber, self._changes)
+            await subscriber.mark_ready()
+            return
         if not self._live:
             await subscriber.update_all()
             await subscriber.mark_ready()
@@ -173,6 +213,24 @@ class ChangeFeed:
                 break
         if applied:
             print(f"[changes] {self._rows.identity_id}: {applied} applied", flush=True)
+
+    async def _apply_range(self, subscriber: Any, run: ChangesRun) -> None:
+        """Dispatch every row in (run.after, run.until], then wait for all of them.
+
+        A row that cannot be read raises, and the run fails: the supervisor sends a full pass
+        next. A key changed twice is dispatched twice, and the engine keeps them in seq order.
+        """
+        cursor = run.after
+        while True:
+            page = await self._rows.after(cursor, _BATCH)
+            batch = [change for change in page if change.seq <= run.until]
+            for change in batch:
+                run.applied += await self._apply(subscriber, change)
+                cursor = change.seq
+            if len(page) < _BATCH or len(batch) < len(page):
+                break
+        if self._pending:
+            await asyncio.wait(set(self._pending))
 
     async def _apply(self, subscriber: Any, change: Change) -> bool:
         relative = self._included_key(change.key)

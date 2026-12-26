@@ -2,6 +2,7 @@ package ingestsupervisor
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -10,6 +11,13 @@ import (
 
 	"github.com/chetto1983/aura/internal/procgroup"
 )
+
+// exitDocumentErrors is services/ingest/app.py's EXIT_DOCUMENT_ERRORS.
+const exitDocumentErrors = 3
+
+// ErrDocumentErrors is a run that completed while some objects failed to index or are missing.
+// It covers its position like a good run: the next full pass tries those objects again.
+var ErrDocumentErrors = errors.New("ingest run completed with objects that failed to index")
 
 // ExecLauncher starts the production Python CocoIndex application.
 type ExecLauncher struct {
@@ -53,10 +61,18 @@ func (l *ExecLauncher) Start(ctx context.Context, spec ProcessSpec) (Process, er
 	}
 	process := &execProcess{cmd: cmd, cancel: cancel, done: make(chan error, 1)}
 	go func() {
-		process.done <- cmd.Wait()
+		process.done <- runError(cmd.Wait())
 		close(process.done)
 	}()
 	return process, nil
+}
+
+func runError(err error) error {
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == exitDocumentErrors {
+		return fmt.Errorf("%w: %w", ErrDocumentErrors, err)
+	}
+	return err
 }
 
 type execProcess struct {

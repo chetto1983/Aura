@@ -16,14 +16,19 @@ const retryTicks = 4
 // stopTimeout bounds stopping a run, so a child that will not die cannot hold the loop.
 const stopTimeout = 15 * time.Second
 
-// identityState is what the pool knows of one desired identity between its runs.
+// identityState is what the pool knows of one desired identity between its runs. covered,
+// lastFull and goodFingerprint outlive a restart in position.json (position.go).
 type identityState struct {
 	spec ProcessSpec
 	// latest is the highest change seq last read; covered the one the last good run covered.
 	latest, covered int64
 	// goodFingerprint is the spec the last good run ran with, zero before one.
 	goodFingerprint [sha256.Size]byte
-	lastGood        time.Time
+	// lastFull is when the last good full pass started, zero before one. Only a good full pass
+	// vouches for the rows up to covered, so a changes run needs one first.
+	lastFull time.Time
+	// needFull follows a failed changes run: its rows are for a full pass to find again.
+	needFull bool
 	// failedAt, failedPosition and failedFingerprint are the last failed run's, zero after a
 	// good one: during the backoff only what is past them runs the identity again.
 	failedAt          time.Time
@@ -36,13 +41,14 @@ type identityState struct {
 	run          *run
 }
 
-// run is one launched catch-up: the position it covers, read before its launch, so a change
+// run is one launched run: the position it covers, read before its launch, so a change
 // committed while it lists the bucket is past it and the next run applies it.
 type run struct {
 	process     Process
 	position    int64
 	fingerprint [sha256.Size]byte
 	started     time.Time
+	changes     bool
 	stopping    bool
 }
 
@@ -58,10 +64,10 @@ func (s *Supervisor) wake(identityID string) {
 	}
 }
 
-// due says whether an identity has work: it has not run yet, its spec changed, a change was
-// recorded or notified past what its last good run covered, or its full pass is due. After a
-// failed run it waits retryTicks unless a change or a spec is newer than that run's: a file that
-// always fails must not hold the identity's next uploads, nor turn every tick into a run.
+// due says whether an identity has work: a full pass is due, or a change was recorded or
+// notified past what its last good run covered. After a failed run it waits retryTicks unless
+// a change or a spec is newer than that run's: a file that always fails must not hold the
+// identity's next uploads, nor turn every tick into a run.
 func (s *Supervisor) due(state *identityState, now time.Time) bool {
 	if state.run != nil {
 		return false
@@ -70,10 +76,16 @@ func (s *Supervisor) due(state *identityState, now time.Time) bool {
 		return state.woken || state.latest > state.failedPosition ||
 			state.spec.fingerprint() != state.failedFingerprint
 	}
-	return state.lastGood.IsZero() ||
+	return s.fullDue(state, now) || state.woken || state.latest > state.covered
+}
+
+// fullDue says whether the identity's next run lists its whole bucket: it never had a good
+// full pass, its spec changed since its last good run, its last changes run failed, or its
+// full pass interval is over.
+func (s *Supervisor) fullDue(state *identityState, now time.Time) bool {
+	return state.lastFull.IsZero() || state.needFull ||
 		state.goodFingerprint != state.spec.fingerprint() ||
-		state.woken || state.latest > state.covered ||
-		now.Sub(state.lastGood) >= s.options.FullPass
+		now.Sub(state.lastFull) >= s.options.FullPass
 }
 
 // dispatch launches the due identities, the longest waiting first, while a worker is free.
@@ -110,15 +122,22 @@ func (s *Supervisor) launch(ctx context.Context, identityID string, state *ident
 	if !ok {
 		return
 	}
-	fingerprint := state.spec.fingerprint()
+	fingerprint, spec := state.spec.fingerprint(), state.spec
 	state.woken, state.latest = false, max(state.latest, position)
-	process, err := s.launcher.Start(ctx, state.spec)
+	changes := !s.fullDue(state, s.now())
+	if changes {
+		if position <= state.covered {
+			return // a notification its last run already covered
+		}
+		spec.Changes = &ChangeRange{After: state.covered, Until: position}
+	}
+	process, err := s.launcher.Start(ctx, spec)
 	if err != nil {
 		state.failed(s.now(), position, fingerprint)
 		s.options.Logger.Warn("identity ingest did not start", "identity", identityID, "error", err)
 		return
 	}
-	started := &run{process: process, position: position, fingerprint: fingerprint, started: s.now()}
+	started := &run{process: process, position: position, fingerprint: fingerprint, started: s.now(), changes: changes}
 	state.run = started
 	s.running++
 	go func() {
@@ -127,7 +146,9 @@ func (s *Supervisor) launch(ctx context.Context, identityID string, state *ident
 }
 
 // finish records a run's result. A good run moves the identity's position to the one read
-// before its launch; a failed one moves nothing and holds the identity for retryTicks.
+// before its launch and saves it, and so does one with document errors; a failed one moves
+// nothing and holds the identity for retryTicks, and after a failed changes run the next run is
+// a full pass.
 func (s *Supervisor) finish(result runResult) {
 	s.running--
 	state := s.identities[result.identityID]
@@ -141,17 +162,38 @@ func (s *Supervisor) finish(result runResult) {
 		return
 	}
 	elapsed := now.Sub(result.run.started).Round(time.Millisecond)
-	if result.err != nil {
+	kind := runKind(result.run)
+	if result.err != nil && !errors.Is(result.err, ErrDocumentErrors) {
 		state.failed(now, result.run.position, result.run.fingerprint)
-		s.options.Logger.Warn("identity ingest run failed", "identity", result.identityID,
+		state.needFull = state.needFull || result.run.changes
+		s.options.Logger.Warn("identity ingest run failed", "identity", result.identityID, "run", kind,
 			"elapsed", elapsed.String(), "error", result.err)
 		return
 	}
 	state.covered = max(state.covered, result.run.position)
-	state.goodFingerprint, state.lastGood = result.run.fingerprint, now
+	state.goodFingerprint = result.run.fingerprint
+	if !result.run.changes {
+		// A full pass vouches for exactly what it read: after a database restored from an
+		// older backup, the position comes down to the sequence that exists.
+		state.covered = result.run.position
+		state.lastFull, state.needFull = result.run.started, false
+	}
 	state.failed(time.Time{}, 0, [sha256.Size]byte{})
-	s.options.Logger.Info("identity ingest ran", "identity", result.identityID,
+	s.savePosition(result.identityID, state)
+	if result.err != nil {
+		s.options.Logger.Warn("identity ingest ran; some objects failed to index", "identity", result.identityID,
+			"run", kind, "elapsed", elapsed.String(), "position", result.run.position)
+		return
+	}
+	s.options.Logger.Info("identity ingest ran", "identity", result.identityID, "run", kind,
 		"elapsed", elapsed.String(), "position", result.run.position)
+}
+
+func runKind(r *run) string {
+	if r.changes {
+		return "changes"
+	}
+	return "full"
 }
 
 func (state *identityState) failed(at time.Time, position int64, fingerprint [sha256.Size]byte) {

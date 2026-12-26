@@ -1,5 +1,6 @@
-// Package ingestsupervisor runs the identity-scoped CocoIndex ingest, as one-shot catch-up
-// runs, for every active user that already owns a provisioned Garage credential.
+// Package ingestsupervisor runs the identity-scoped CocoIndex ingest, as one-shot runs, for
+// every active user that already owns a provisioned Garage credential: a full pass over the
+// bucket now and then, and between full passes a changes run over the rows Aura recorded.
 package ingestsupervisor
 
 import (
@@ -9,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -69,8 +71,9 @@ type Options struct {
 	S3Region     string
 	// Workers is how many runs go at once (AURA_INGEST_WORKERS), 4 when unset.
 	Workers int
-	// FullPass is how long after its last good run an identity runs again with no change
-	// recorded, so what was written from outside Aura is found (AURA_INGEST_FULL_PASS_SEC).
+	// FullPass is how long after its last good full pass an identity gets another, so what
+	// was written from outside Aura is found (AURA_INGEST_FULL_PASS_SEC). Between full
+	// passes, recorded changes run as changes runs.
 	FullPass time.Duration
 	Logger   *slog.Logger
 }
@@ -87,6 +90,14 @@ type ProcessSpec struct {
 	// Embed is the embedding route. It is part of the fingerprint, so a route change
 	// restarts the child and CocoIndex re-embeds under the new space.
 	Embed EmbedRoute
+	// Changes, set on one launch, makes it a changes run over those rows. It is not part of
+	// the fingerprint: it says what one run does, not what the identity is bound to.
+	Changes *ChangeRange
+}
+
+// ChangeRange is the change rows a changes run applies: seq in (After, Until].
+type ChangeRange struct {
+	After, Until int64
 }
 
 // Environment overlays a child binding onto inherited deployment configuration.
@@ -103,6 +114,13 @@ func (s ProcessSpec) Environment(base []string) []string {
 		"AURA_INGEST_S3_REGION=" + s.S3Region,
 		"COCOINDEX_DB=" + s.StateDB,
 	}, s.Embed.Environment()...)
+	if s.Changes == nil {
+		overrides = append(overrides, "AURA_INGEST_RUN=full")
+	} else {
+		overrides = append(overrides, "AURA_INGEST_RUN=changes",
+			"AURA_INGEST_CHANGES_AFTER="+strconv.FormatInt(s.Changes.After, 10),
+			"AURA_INGEST_CHANGES_UNTIL="+strconv.FormatInt(s.Changes.Until, 10))
+	}
 	owned := make(map[string]struct{}, len(overrides))
 	for _, entry := range overrides {
 		owned[environmentKey(entry)] = struct{}{}
@@ -238,8 +256,9 @@ func (s *Supervisor) Reconcile(ctx context.Context) error {
 	for identityID, spec := range desired {
 		state := s.identities[identityID]
 		if state == nil {
-			state = &identityState{waitingSince: s.now()}
+			state = &identityState{spec: spec, waitingSince: s.now()}
 			s.identities[identityID] = state
+			s.loadPosition(identityID, state)
 		}
 		state.spec = spec
 		if latest, ok := s.readPosition(ctx, identityID); ok {

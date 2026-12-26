@@ -37,9 +37,11 @@
     (`ProcessSpec`), as today.
   - No run reads another identity's rows: every query sets `app.current_identity`.
 - **Nothing is lost.**
-  - The position moves only after a run exits 0.
+  - The position moves only after a run completes: exit 0, or exit 3 when some objects failed
+    to index, which the next full pass retries (2026-12-26, the Task 2 review).
   - A change committed during a run is applied by the next run.
-  - After a supervisor restart, every identity runs once.
+  - After a supervisor restart, every identity runs once, until Task 2 saves the position. From
+    then on, only identities whose rows moved run (2026-12-26: 0 runs out of 17).
 - **No new table and no Redis.** The position is memory in Task 1 and a file in the identity's
   state directory in Task 2, owned by the supervisor.
 - **Files stay under 600 lines.** `supervisor.go` (293 lines) is split by concern on touch: specs
@@ -154,17 +156,19 @@
 
 ### Task 2: a run triggered by rows applies only those rows
 
-- [ ] `AURA_INGEST_RUN=changes` with `AURA_INGEST_CHANGES_AFTER` and `AURA_INGEST_CHANGES_UNTIL`.
+- [x] `AURA_INGEST_RUN=changes` with `AURA_INGEST_CHANGES_AFTER` and `AURA_INGEST_CHANGES_UNTIL`.
       Rows in `(after, until]` are dispatched as the live loop does, every handle is awaited,
       then `mark_ready`, with no `update_all` and no audit. The run exits 1 if any handle failed.
-- [ ] The supervisor sends a changes run when the last good run was a full pass within the
+      Measured: a failed handle still resolves, so a failure shows in CocoIndex's error count,
+      and a run that completes with one exits 3, not 1.
+- [x] The supervisor sends a changes run when the last good run was a full pass within the
       interval, with the same fingerprint. After a failed changes run, the next run is a full
       pass.
-- [ ] The position and the time of the last full pass are written to
+- [x] The position and the time of the last full pass are written to
       `<state>/<identity>/position.json` after exit 0, atomically (temp file and rename), so a
       restart does not run 100 full passes.
-- [ ] E2E: a bucket of 1,000 small documents. Measure a changes run against a full pass, and a
-      document's latency.
+- [x] E2E: a bucket of 1,000 small documents. Measure a changes run against a full pass, and a
+      document's latency. `docs/superpowers/verification/2026-12-26-ingest-pool-changes-runs.md`.
 
 ### Task 3: K from the host, and the live mode deleted
 
