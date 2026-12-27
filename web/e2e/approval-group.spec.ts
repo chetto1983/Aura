@@ -45,7 +45,7 @@ async function openThread(page: Page, lines: number, delay = 5): Promise<Server>
   await installCalmPrismFixture(page, 'dark');
   let waiting = ['carla', 'anna', 'bruno'].map((name) => mail(name, lines));
   const posts: string[] = [];
-  await page.route('**/threads/*/messages', (route) =>
+  await page.route('**/threads/*/messages*', (route) =>
     route.fulfill({
       json: {
         type: 'MESSAGES_SNAPSHOT',

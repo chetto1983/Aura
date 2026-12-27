@@ -235,11 +235,16 @@ export interface SnapshotMessage {
   /** Migration 0116: the asset ids this USER turn was sent with. Absent on turns that
    *  predate the column, which is the only case the positional fold still covers. */
   readonly attachmentIds?: unknown;
+  /** When the turn was stored, RFC 3339. Only on a read that names its part. */
+  readonly createdAt?: unknown;
 }
 
 export interface MessagesSnapshotFrame {
   readonly type?: unknown;
   readonly messages?: unknown;
+  /** The first turn of the part read, and whether the chat has turns before it. */
+  readonly firstSeq?: unknown;
+  readonly earlier?: unknown;
 }
 
 // ---------------------------------------------------------------------------

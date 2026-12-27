@@ -57,7 +57,7 @@ function server(input: RequestInfo | URL, init?: RequestInit) {
     if (made !== undefined) rows = [...rows, made];
     return stream('made');
   }
-  if (url === '/threads/made/messages') {
+  if (url === '/threads/made/messages?from=1') {
     return json({
       type: 'MESSAGES_SNAPSHOT',
       messages: [
@@ -66,7 +66,7 @@ function server(input: RequestInfo | URL, init?: RequestInit) {
       ],
     });
   }
-  if (url === '/threads/main-1/messages') {
+  if (url === '/threads/main-1/messages?turns=60') {
     return json({
       type: 'MESSAGES_SNAPSHOT',
       messages: [{ id: 'm-0', role: 'user', content: 'main history' }],

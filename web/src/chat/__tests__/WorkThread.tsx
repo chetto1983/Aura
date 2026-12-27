@@ -24,7 +24,7 @@ export function WorkThread({ messages, running = false }: Thread) {
       <ThreadPrimitive.Root>
         <ThreadPrimitive.Messages>
           {({ message }) =>
-            message.role === 'user' ? null : <AssistantMessage conversationId="c" />
+            message.role === 'user' ? null : <AssistantMessage conversationId="c" oneLine={false} />
           }
         </ThreadPrimitive.Messages>
       </ThreadPrimitive.Root>

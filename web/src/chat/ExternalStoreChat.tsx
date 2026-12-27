@@ -6,10 +6,10 @@ import {
   AuiIf,
   ThreadPrimitive,
   useExternalStoreRuntime,
-  type AppendMessage,
   type ThreadMessageLike,
 } from '@assistant-ui/react';
 import { ACTIVITY_KEY } from '../activity/activityApi';
+import { ChatWait } from '../shell/MainChatWait';
 import { useConversationTitle } from '../conversations/useConversationTitle';
 import {
   CONVERSATION_KEY,
@@ -20,11 +20,11 @@ import { ThreadApprovalCards } from '../approvals/ThreadApprovalCards';
 import { ToolCallReceiptsProvider } from '../questions/ToolCallReceipts';
 import { useThreadElicitations } from '../questions/useThreadElicitations';
 import { Composer } from './Composer';
+import { EarlierMessages } from './EarlierMessages';
+import { MomentLine } from './MomentLine';
 import { EmptyChat } from './proposals/Proposals';
 import { createAuraAttachmentAdapter } from './attachments/auraAttachmentAdapter';
 import { useComposerSkills } from './composer/useComposerSkills';
-import { resolveGarageMentions } from './composer/garageMentions';
-import { resolveSlashSubmission } from './composer/skillTrigger';
 import { CompactionMarker } from './compaction/CompactionMarker';
 import { CompactionStatus } from './compaction/CompactionStatus';
 import { useThreadCompaction } from './compaction/useThreadCompaction';
@@ -34,33 +34,23 @@ import { CollectedJobsContext } from './generation/collectedJobsContext';
 import { collectedJobIds } from './generation/generationState';
 import { AssistantMessage, UserMessage } from './ExternalStoreChat_messages';
 import { usePublishChatActivity } from './presence/chatActivity';
-import {
-  appendMessageText,
-  assistantErrorMessage,
-  endsInError,
-  endsParked,
-  isAbortError,
-  placeAssistant,
-  userMessage,
-} from './ExternalStoreChat_folds';
+import { endsInError, endsParked } from './ExternalStoreChat_folds';
 import { useThreadAnswers } from './ExternalStoreChat_answers';
 import { useAssetActions } from './ExternalStoreChat_assets';
 import { useStreamFolds } from './ExternalStoreChat_streams';
 import { useBranchEdits } from './ExternalStoreChat_branches';
 import { useThreadHistory } from './ExternalStoreChat_history';
+import { useEarlierHistory } from './useEarlierHistory';
 import { useThreadWorkOpen, WorkOpenContext } from './workOpen';
-import { hostMessages, placeTurn } from './ExternalStoreChat_tree';
-import { leafSeqOf } from './messageSeq';
+import { hostMessages } from './ExternalStoreChat_tree';
 import { useLiveRunAttach } from './ExternalStoreChat_liveRun';
+import { useSend } from './ExternalStoreChat_send';
 import { useSteerSend } from './ExternalStoreChat_steer';
 import { useStop } from './ExternalStoreChat_stop';
 import { ThreadViewport } from './ExternalStoreChat_viewport';
 import { SteerNotice } from './SteerNotice';
 import { StopNotice } from './StopNotice';
 import { NotifyOffer } from './NotifyOffer';
-import { createFirstSend } from './firstSend';
-import { sendOrGiveBack } from './sendOrGiveBack';
-import { giveBackUnsent } from './unsentText';
 import { useRunUsageLifecycle } from './runUsage';
 import { useRunUsageBaseline } from './useRunUsageBaseline';
 import type { ExternalStoreChatProps } from './ExternalStoreChat_props';
@@ -75,6 +65,7 @@ const ignoreDraftPrompt = () => undefined;
 
 export function ExternalStoreChat({
   threadId,
+  mainChat = false,
   onEnsureThread,
   onUsage,
   onUsageBaseline,
@@ -86,6 +77,8 @@ export function ExternalStoreChat({
   openAt,
 }: ExternalStoreChatProps) {
   const { t } = useTranslation();
+  /** The main chat has no branches: no edit, no other answer, no arrows. */
+  const oneLine = mainChat !== false;
   const queryClient = useQueryClient();
   const [messages, setMessages] = useState<ThreadMessageLike[]>([]);
   // onNew reads the branch on screen to continue it; the runtime is created after the effects
@@ -176,6 +169,7 @@ export function ExternalStoreChat({
 
   const history = useThreadHistory({
     threadId,
+    mainChat,
     runtimeRef,
     usageThreadRef,
     madeThreadRef,
@@ -227,129 +221,39 @@ export function ExternalStoreChat({
     invalidateRuntimeReads,
   });
   const stopping = stop.state.request === 'asking';
-  const forgetStop = stop.dismiss;
 
-  const onNew = useCallback(
-    async (message: AppendMessage) => {
-      historyRequestRef.current += 1;
-      historyAbortRef.current?.abort();
-      historyAbortRef.current = null;
-      // The '/'-command is part of the message the operator typed, so the skill is read
-      // back out of it here rather than held in a separate pinned-chip state.
-      const { skill, command, text } = resolveSlashSubmission(appendMessageText(message), skills);
-      const documentScope = resolveGarageMentions(text);
-      // A command is not a message: a '/compact' typed out past a dismissed menu must run, not
-      // reach the agent as a question.
-      if (command !== null) {
-        compaction.runCommand(command);
-        return;
-      }
-      // D-10: with a live run this submit redirects it instead of starting one. Only without
-      // attachments: the steer route is text-only (internal/steer.Push), so a file goes on.
-      if ((message.attachments?.length ?? 0) === 0 && (await steer.trySend(text))) return;
-      // The runtime only hands over attachments it has sent, so none is still uploading; the ASSET
-      // id the run needs comes from the adapter's map, not from the attachment's client id.
-      const readyAttachments = (message.attachments ?? []).flatMap((a) => {
-        const asset = attachments.assetFor(a.id);
-        return asset === undefined ? [] : [asset];
-      });
-      const readyAttachmentIds = readyAttachments.map((asset) => asset.id);
-      // The run continues the branch on screen, whichever it is (spec 2026-10-27, D2).
-      const parentSeq = leafSeqOf(messagesRef.current.find((m) => m.id === message.parentId));
-      const user = userMessage(text, readyAttachments);
-      forgetStop();
-      let assistantIndex = -1;
-      setMessages((prev) => {
-        assistantIndex = prev.length + 1;
-        return [...prev, user];
-      });
-      const first = createFirstSend(threadId.length === 0, queryClient);
-      isRunningRef.current = true;
-      runGenerationRef.current += 1;
-      setIsRunning(true);
-
-      const controller = new AbortController();
-      abortRef.current = controller;
-      let runThreadId = threadId;
-      usageThreadRef.current = runThreadId;
-      setRunThreadId(runThreadId);
-      const usageRunId = usageLifecycle.start();
-      try {
-        if (runThreadId.length === 0 && onEnsureThread !== undefined) {
-          runThreadId = await onEnsureThread(text, effortRef.current);
-          if (!controller.signal.aborted) madeThreadRef.current = runThreadId;
-          usageThreadRef.current = runThreadId;
-          setRunThreadId(runThreadId);
-        }
-        if (runThreadId.length === 0) {
-          const failure = assistantErrorMessage(t('chat.error.createConversation'));
-          setMessages((prev) => placeAssistant(prev, assistantIndex, failure));
-          return;
-        }
-        const { signal } = controller;
-        if (signal.aborted || !(await prepareUsageBaseline(runThreadId, usageRunId, signal))) {
-          giveBackUnsent(runThreadId, text);
-          return;
-        }
-        await sendOrGiveBack({
-          threadId: runThreadId,
-          userText: text,
-          attachmentIds: readyAttachmentIds,
-          ...(skill !== null ? { skill } : {}),
-          ...(documentScope.length > 0 ? { documentScope } : {}),
-          effort: effortRef.current,
-          ...(parentSeq !== undefined ? { parentSeq } : {}),
-          signal: controller.signal,
-          connectionLostNote: t('chat.error.connectionLost'),
-          onRunId: (runId) => {
-            activeRunIdRef.current = runId;
-          },
-          onSnapshotReplace: setMessages,
-          ...(onArtifact !== undefined ? { onArtifact } : {}),
-          onSteer: steer.onFrame,
-          onElicitation: (signal) => {
-            if (!controller.signal.aborted && elicitationRef.current.threadId === runThreadId)
-              elicitationRef.current.onSignal(signal);
-          },
-          onUpdate: (assistant, usage) => {
-            first.answered(assistant.content);
-            usageLifecycle.update(usageRunId, usage);
-            setMessages((prev) => placeTurn(prev, assistantIndex, assistant, true));
-          },
-        });
-      } catch (err) {
-        if (!isAbortError(err)) {
-          const failure = assistantErrorMessage(t('chat.error.stream'));
-          setMessages((prev) => placeAssistant(prev, assistantIndex, failure));
-        }
-      } finally {
-        usageLifecycle.settle(usageRunId);
-        first.list();
-        if (abortRef.current === controller) {
-          isRunningRef.current = false;
-          setIsRunning(false);
-          abortRef.current = null;
-          activeRunIdRef.current = null;
-        }
-        invalidateRuntimeReads(runThreadId);
-      }
-    },
-    [
-      threadId,
-      queryClient,
-      onEnsureThread,
-      usageLifecycle,
-      onArtifact,
-      invalidateRuntimeReads,
-      t,
-      attachments,
-      skills,
-      prepareUsageBaseline,
-      compaction,
-      steer,
-      forgetStop,
-    ],
-  );
+  const onNew = useSend({
+    threadId,
+    oneLine,
+    historyRequestRef,
+    historyAbortRef,
+    runGenerationRef,
+    madeThreadRef,
+    messagesRef,
+    effortRef,
+    elicitationRef,
+    abortRef,
+    isRunningRef,
+    activeRunIdRef,
+    usageThreadRef,
+    setIsRunning,
+    setRunThreadId,
+    setMessages,
+    usageLifecycle,
+    prepareUsageBaseline,
+    invalidateRuntimeReads,
+    queryClient,
+    onEnsureThread,
+    onArtifact,
+    attachments,
+    skills,
+    runCommand: compaction.runCommand,
+    steer,
+    forgetStop: stop.dismiss,
+    streamErrorText: t('chat.error.stream'),
+    connectionLostText: t('chat.error.connectionLost'),
+    createErrorText: t('chat.error.createConversation'),
+  });
 
   useLiveRunAttach({
     threadId,
@@ -387,6 +291,13 @@ export function ExternalStoreChat({
     elicitations: elicitations.items,
     composerInput,
     stop,
+  });
+  const hit = openAt?.threadId === threadId ? openAt : undefined;
+  const earlier = useEarlierHistory({
+    threadId,
+    ready: historySettled,
+    openAtSeq: hit?.seq,
+    setMessages,
   });
   useWrittenElsewhere({
     threadId,
@@ -438,8 +349,7 @@ export function ExternalStoreChat({
       setMessages(hostMessages(imported));
     },
     onNew,
-    onEdit,
-    onReload,
+    ...(oneLine ? {} : { onEdit, onReload }),
     onCancel: () => {
       pressStop();
       return Promise.resolve();
@@ -466,34 +376,42 @@ export function ExternalStoreChat({
                 lifting the composer off the bottom (lab VM, 2026-11-27). */}
               <ThreadViewport
                 className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4 md:px-[max(1rem,calc(50%-21.25rem))] [&>*+*]:mt-4"
-                openAt={openAt?.threadId === threadId ? openAt : undefined}
+                openAt={hit}
                 messages={messages}
-                historyReady={historyReady}
+                historyReady={historyReady && !earlier.reaching}
                 leadCard={leadCard}
               >
                 <AuiIf condition={(s) => s.thread.isEmpty}>
-                  <EmptyChat
-                    threadId={threadId}
-                    // The runtime's isEmpty lags the history by a commit, and a mount counts.
-                    historyReady={historyReady && messages.length === 0}
-                    onStart={(words) => {
-                      runtime.thread.append(words);
-                    }}
-                    onRequestDraftPrompt={onRequestDraftPrompt}
-                    onNoneLeft={() => composerInputRef.current?.focus()}
-                  />
+                  {oneLine && !historySettled ? (
+                    <ChatWait />
+                  ) : (
+                    <EmptyChat
+                      threadId={threadId}
+                      // The runtime's isEmpty lags the history by a commit, and a mount counts.
+                      historyReady={historyReady && messages.length === 0}
+                      onStart={(words) => {
+                        runtime.thread.append(words);
+                      }}
+                      onRequestDraftPrompt={onRequestDraftPrompt}
+                      onNoneLeft={() => composerInputRef.current?.focus()}
+                    />
+                  )}
                 </AuiIf>
+
+                <EarlierMessages {...earlier} />
 
                 <ThreadPrimitive.Messages>
                   {({ message }) => (
                     <>
+                      <MomentLine />
                       {message.role === 'user' ? (
                         <UserMessage
+                          oneLine={oneLine}
                           onAssetRetry={handleAssetRetry}
                           onAssetPromote={handleAssetPromote}
                         />
                       ) : (
-                        <AssistantMessage conversationId={threadId} />
+                        <AssistantMessage conversationId={threadId} oneLine={oneLine} />
                       )}
                       {/* The marker belongs BETWEEN two turns, so it is drawn after the last
                       message the summary speaks for rather than as a message of its own —

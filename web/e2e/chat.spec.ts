@@ -280,7 +280,7 @@ async function installGoldenRoutes(
     });
   });
 
-  await page.route('**/threads/*/messages', (route) =>
+  await page.route('**/threads/*/messages*', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -356,7 +356,7 @@ async function installTimelineRoutes(page: Page, g: GoldenFrames) {
     });
   });
 
-  await page.route('**/threads/*/messages', (route) =>
+  await page.route('**/threads/*/messages*', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',

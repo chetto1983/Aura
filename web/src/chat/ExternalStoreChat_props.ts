@@ -1,10 +1,13 @@
 import type { ComposerDraftPrompt } from './Composer';
+import type { MainChat } from './ExternalStoreChat_history';
 import type { RunUsageEvent } from './runUsage';
 import type { RunSessionBaselineListener } from './useRunUsageBaseline';
 
 export interface ExternalStoreChatProps {
   /** Conversation/thread id the run is POSTed against. */
   readonly threadId: string;
+  /** The chat that never ends: read in parts, and one line. Any other when left out. */
+  readonly mainChat?: MainChat;
   /** Create/select a conversation before the first send when no thread is active. */
   readonly onEnsureThread?: (initialPrompt: string, effort: string) => Promise<string>;
   readonly onUsage?: (event: RunUsageEvent) => void;

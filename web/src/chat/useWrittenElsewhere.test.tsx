@@ -71,7 +71,7 @@ function held() {
 }
 
 function server(url: string, init?: RequestInit): Promise<Response> {
-  const thread = /^\/threads\/([^/]+)\/messages$/.exec(url)?.[1];
+  const thread = /^\/threads\/([^/]+)\/messages\?from=1$/.exec(url)?.[1];
   if (thread !== undefined) {
     histories.push(thread);
     return answers.shift()?.(init?.signal) ?? Promise.resolve(history(thread));

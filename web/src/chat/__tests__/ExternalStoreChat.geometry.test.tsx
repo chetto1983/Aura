@@ -274,7 +274,7 @@ describe('ExternalStoreChat message geometry', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: unknown) => {
-        if (url === '/threads/conv-1/messages') {
+        if (url === '/threads/conv-1/messages?from=1') {
           // The agent file rides its send_file call's display (migration 0126), the only
           // place a reopened thread renders it.
           const messages = [
@@ -337,7 +337,7 @@ describe('ExternalStoreChat message geometry', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: unknown) => {
-        if (url === '/threads/conv-1/messages') {
+        if (url === '/threads/conv-1/messages?from=1') {
           return Promise.resolve(
             messagesSnapshotResponse([
               {

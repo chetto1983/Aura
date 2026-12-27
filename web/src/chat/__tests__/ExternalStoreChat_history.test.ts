@@ -5,6 +5,7 @@ import { useThreadHistory, type ThreadHistoryArgs } from '../ExternalStoreChat_h
 function args(): ThreadHistoryArgs {
   return {
     threadId: '',
+    mainChat: false,
     runtimeRef: { current: null },
     usageThreadRef: { current: null },
     madeThreadRef: { current: null },

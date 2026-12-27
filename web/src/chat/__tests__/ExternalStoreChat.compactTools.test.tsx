@@ -17,7 +17,7 @@ function renderChat(ui: ReactElement) {
 
 function snapshotFetchMock(messages: unknown[]): (url: unknown) => Promise<Response> {
   return (url: unknown) => {
-    if (url === '/threads/conv-1/messages') {
+    if (url === '/threads/conv-1/messages?from=1') {
       return Promise.resolve(
         new Response(JSON.stringify({ type: 'MESSAGES_SNAPSHOT', messages }), {
           status: 200,

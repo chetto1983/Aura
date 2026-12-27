@@ -5,12 +5,22 @@ import { giveBackUnsent } from './unsentText';
  * (no signal, a refusal, Aura restarting) the text goes back to its conversation. */
 export async function sendOrGiveBack(opts: Parameters<typeof streamRunResilient>[0]) {
   let taken: boolean | undefined;
+  const { onBusy } = opts;
   try {
     return await streamRunResilient({
       ...opts,
       onUnreached: () => {
         taken = false;
       },
+      ...(onBusy === undefined
+        ? {}
+        : {
+            onBusy: async () => {
+              const joined = await onBusy();
+              if (joined) taken = true;
+              return joined;
+            },
+          }),
       onRunId: (runId) => {
         taken = true;
         opts.onRunId?.(runId);

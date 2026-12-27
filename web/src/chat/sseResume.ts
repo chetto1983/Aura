@@ -37,6 +37,10 @@ import { fetchThreadHistory } from './threadHistory';
 const DEFAULT_MAX_RETRIES = 5;
 const DEFAULT_BACKOFF_BASE_MS = 500;
 const BACKOFF_CAP_MS = 10_000;
+/** How often a message goes to a chat that says it is busy with a run no one can find: one that
+ *  has not begun yet, or is just over. */
+const BUSY_TRIES = 3;
+const BUSY_PAUSE_MS = 500;
 
 export interface ResilientRunOptions extends StreamRunOptions {
   /** Bounded reconnect budget (design §4.1); also caps pre-byte POST retries. */
@@ -45,6 +49,9 @@ export interface ResilientRunOptions extends StreamRunOptions {
   readonly backoffBaseMs?: number;
   /** A POST attempt met no server (a pre-byte network failure); another may follow. */
   readonly onUnreached?: () => void;
+  /** The chat has a run already (409). True when that run took the message; the message is sent
+   *  again otherwise. */
+  readonly onBusy?: () => Promise<boolean>;
   /** Fires once when RUN_STARTED reveals the runId — the Stop→cancel key (§4.4). */
   readonly onRunId?: (runId: string) => void;
   /** i18n'd note shown on the incomplete message when resume is impossible (§4.3). */
@@ -378,7 +385,13 @@ export async function streamRunResilient(
   opts.onUpdate(toThreadMessage(state), state.usage);
   const eng = makeEngine(state, opts);
 
-  const res = await postRun(id, opts, eng);
+  let res = await postRun(id, opts, eng);
+  for (let tries = 1; res?.status === 409 && opts.onBusy !== undefined; tries += 1) {
+    if (await opts.onBusy()) return undefined;
+    if (tries === BUSY_TRIES) break;
+    await sleep(BUSY_PAUSE_MS, opts.signal);
+    res = await postRun(id, opts, eng);
+  }
   if (res === null) return eng.state.usage; // recovered via §5.2 attach/snapshot
   if (!res.ok || res.body === null) return surfaceHTTPError(eng, res);
 

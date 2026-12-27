@@ -48,7 +48,7 @@ function stubThread(messages: readonly Record<string, unknown>[]): void {
     'fetch',
     vi.fn((url: unknown) =>
       Promise.resolve(
-        url === '/threads/conv-1/messages'
+        url === '/threads/conv-1/messages?from=1'
           ? messagesSnapshotResponse(messages)
           : new Response('[]', { status: 200 }),
       ),

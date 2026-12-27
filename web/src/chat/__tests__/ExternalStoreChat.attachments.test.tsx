@@ -112,7 +112,7 @@ describe('ExternalStoreChat attachments', () => {
   it('loads thread assets during replay and renders them beside user messages', async () => {
     const visiblePrompt = 'persisted prompt';
     const fetchMock = vi.fn((url: unknown) => {
-      if (url === '/threads/conv-1/messages') {
+      if (url === '/threads/conv-1/messages?from=1') {
         return Promise.resolve(
           new Response(
             JSON.stringify({

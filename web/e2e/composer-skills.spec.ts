@@ -153,7 +153,7 @@ async function installComposerRoutes(page: Page) {
   await page.route('**/api/approvals', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   );
-  await page.route('**/threads/*/messages', (route) =>
+  await page.route('**/threads/*/messages*', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -271,7 +271,7 @@ test.describe('cockpit composer / menu — open→filter→select→send carries
     // A two-turn transcript, so the marker has a message to sit under: the snapshot ids
     // (msg-1, msg-2) are what the client reads back as backendSeq, and the mocked POST
     // answers made_at_seq=2 — the second turn, the last one when it was made.
-    await page.route('**/threads/*/messages', (route) =>
+    await page.route('**/threads/*/messages*', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',

@@ -53,7 +53,7 @@ const conversationRow = {
 async function stubShellRoutes(page: Page) {
   await page.route('**/api/conversations/*/rot-events', (r) => r.fulfill(json([])));
   await page.route('**/api/approvals', (r) => r.fulfill(json([])));
-  await page.route('**/threads/*/messages', (r) =>
+  await page.route('**/threads/*/messages*', (r) =>
     r.fulfill(json({ type: 'MESSAGES_SNAPSHOT', messages: [] })),
   );
 }

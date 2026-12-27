@@ -54,7 +54,7 @@ for (const theme of ['dark', 'light'] as const) {
     await open(page, theme);
     let waiting = [text, file];
     const posts: unknown[] = [];
-    await page.route('**/threads/*/messages', (route) =>
+    await page.route('**/threads/*/messages*', (route) =>
       route.fulfill({
         json: {
           type: 'MESSAGES_SNAPSHOT',

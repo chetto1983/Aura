@@ -121,11 +121,14 @@ function chat(options: {
         ran += 1;
         return Promise.resolve(run());
       }
-      if (input === '/threads/c-1/messages' && reads.length > 0) {
+      if (input === '/threads/c-1/messages?from=1' && reads.length > 0) {
         read += 1;
         return (reads[read - 1] ?? reads.at(-1))?.();
       }
-      if (input === '/threads/c-1/messages' && posted.some((url) => url.endsWith('/resolve')))
+      if (
+        input === '/threads/c-1/messages?from=1' &&
+        posted.some((url) => url.endsWith('/resolve'))
+      )
         return Promise.reject(new TypeError('offline'));
       if (draft !== undefined && input.startsWith('/api/message-drafts')) {
         if (input.endsWith('/resolve'))

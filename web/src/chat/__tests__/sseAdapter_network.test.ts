@@ -7,7 +7,7 @@ import type { ThreadMessageLike } from '@assistant-ui/react';
 // by the SAME captured golden fixture (internal/agui/testdata/golden-events.json).
 import goldenEvents from '../../../../internal/agui/testdata/golden-events.json';
 import {
-  fetchThreadTree,
+  fetchThreadPart,
   messageParts,
   snapshotToThreadMessages,
   streamRun,
@@ -93,23 +93,25 @@ describe('sseAdapter — persisted MESSAGES_SNAPSHOT rehydration', () => {
     expect(messageParts(finalAssistant)).toEqual([{ type: 'text', text: 'It is sunny.' }]);
   });
 
-  it('fetchThreadTree throws the sanitized backend detail on a non-OK status (replay error path)', async () => {
+  it('fetchThreadPart throws the sanitized backend detail on a non-OK status (replay error path)', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.resolve(new Response('conversation not found', { status: 404 }))),
     );
-    await expect(fetchThreadTree('missing-thread')).rejects.toThrow('conversation not found');
+    await expect(fetchThreadPart('missing-thread', 'from=1')).rejects.toThrow(
+      'conversation not found',
+    );
   });
 
-  it('fetchThreadTree falls back to HTTP <status> when the error body is empty', async () => {
+  it('fetchThreadPart falls back to HTTP <status> when the error body is empty', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.resolve(new Response('', { status: 500 }))),
     );
-    await expect(fetchThreadTree('t')).rejects.toThrow('HTTP 500');
+    await expect(fetchThreadPart('t', 'from=1')).rejects.toThrow('HTTP 500');
   });
 
-  it('fetchThreadTree GETs the snapshot endpoint with same-origin credentials', async () => {
+  it('fetchThreadPart GETs the snapshot endpoint with same-origin credentials', async () => {
     const fetchMock = vi.fn(() =>
       Promise.resolve(
         new Response(
@@ -124,11 +126,11 @@ describe('sseAdapter — persisted MESSAGES_SNAPSHOT rehydration', () => {
     vi.stubGlobal('fetch', fetchMock);
     const signal = new AbortController().signal;
 
-    const tree = await fetchThreadTree('thread/with slash', signal);
+    const tree = await fetchThreadPart('thread/with slash', 'from=1', signal);
 
     const call = fetchMock.mock.calls[0] as [string, RequestInit] | undefined;
     if (call === undefined) throw new Error('expected fetch call');
-    expect(call[0]).toBe('/threads/thread%2Fwith%20slash/messages');
+    expect(call[0]).toBe('/threads/thread%2Fwith%20slash/messages?from=1');
     expect(call[1]).toMatchObject({
       method: 'GET',
       credentials: 'same-origin',

@@ -23,7 +23,7 @@ import { useCapabilities } from './admin/useAdmin';
 import { ShellOnboarding } from './onboarding/ShellOnboarding';
 import { useFirstRunGate } from './onboarding/useFirstRunGate';
 import { useRunUsageOwner } from './chat/useRunUsageOwner';
-import { useMainChat } from './conversations/useConversations';
+import { useMainChatQuery } from './conversations/useConversations';
 import { MainChatWait } from './shell/MainChatWait';
 import { SidePanelDrawer } from './shell/ChatSidePanel';
 import { DesktopChatLayout } from './shell/DesktopChatLayout';
@@ -84,7 +84,8 @@ export function AppShell() {
     acceptUsageBaseline,
     resetUsage,
   } = useRunUsageOwner();
-  const mainId = useMainChat()?.ID;
+  const main = useMainChatQuery();
+  const mainId = main.chat?.ID;
   const {
     openId: activeThreadId,
     awaitingMain,
@@ -332,6 +333,9 @@ export function AppShell() {
             <ComposerDraftKeyContext.Provider value={composerKey(activeThreadId, identityId)}>
               <ExternalStoreChat
                 threadId={activeThreadId}
+                mainChat={
+                  mainId === undefined && !main.failed ? 'unknown' : activeThreadId === mainId
+                }
                 onEnsureThread={ensureThread}
                 onUsage={acceptUsage}
                 onUsageBaseline={acceptUsageBaseline}

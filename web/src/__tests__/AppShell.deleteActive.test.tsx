@@ -51,12 +51,12 @@ function shellWithDeletableRows(rows: Row[]) {
       if (index >= 0) rows.splice(index, 1);
       return Promise.resolve(new Response(null, { status: 204 }));
     }
-    if (url === `/threads/${MAIN_CHAT.ID}/messages`) {
+    if (url === `/threads/${MAIN_CHAT.ID}/messages?turns=60`) {
       return Promise.resolve(
         new Response(JSON.stringify({ type: 'MESSAGES_SNAPSHOT', messages: [] }), { status: 200 }),
       );
     }
-    if (url.includes('/threads/') && url.endsWith('/messages')) {
+    if (url.includes('/threads/') && url.endsWith('/messages?from=1')) {
       return Promise.resolve(
         new Response(
           JSON.stringify({

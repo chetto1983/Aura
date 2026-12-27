@@ -77,7 +77,7 @@ describe('ExternalStoreChat rehydration + onArtifact', () => {
   // turn delivered rendered under the greeting.
   it('renders an agent file once, on the call that delivered it', async () => {
     const fetchMock = vi.fn((url: unknown) => {
-      if (url === '/threads/conv-1/messages') {
+      if (url === '/threads/conv-1/messages?from=1') {
         return Promise.resolve(
           new Response(
             JSON.stringify({
@@ -152,7 +152,7 @@ describe('ExternalStoreChat rehydration + onArtifact', () => {
 
   it('forwards onArtifact into streamRun so an aura.artifact frame fires the signal', async () => {
     const fetchMock = vi.fn((url: unknown) => {
-      if (url === '/threads/conv-1/messages') {
+      if (url === '/threads/conv-1/messages?from=1') {
         return Promise.resolve(
           new Response(JSON.stringify({ type: 'MESSAGES_SNAPSHOT', messages: [] }), {
             status: 200,

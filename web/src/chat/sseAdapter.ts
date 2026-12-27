@@ -577,7 +577,7 @@ export {
   toThreadMessage,
   type AssistantTurnState,
 } from './sseAdapter_parts';
-export { fetchThreadTree, snapshotToThreadMessages } from './sseAdapter_snapshot';
+export { fetchThreadPart, snapshotToThreadMessages } from './sseAdapter_snapshot';
 export {
   budgetLimitFromStateDelta,
   cacheHitRatio,

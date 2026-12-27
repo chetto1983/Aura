@@ -66,7 +66,7 @@ async function installBaseRoutes(page: Page, snapshot: string) {
   await page.route('**/api/approvals', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   );
-  await page.route('**/threads/*/messages', (route) =>
+  await page.route('**/threads/*/messages*', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: snapshot }),
   );
   // The image-proxy: a tiny PNG so the web_result thumbnail loads through the proxy

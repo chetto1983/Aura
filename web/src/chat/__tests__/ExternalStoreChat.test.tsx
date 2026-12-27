@@ -110,7 +110,7 @@ describe('ExternalStoreChat (CHAT-01)', () => {
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
-        '/threads/conv-1/messages',
+        '/threads/conv-1/messages?from=1',
         expect.objectContaining({ method: 'GET', credentials: 'same-origin' }),
       );
     });

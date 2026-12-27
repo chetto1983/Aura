@@ -75,7 +75,7 @@ describe('empty-thread starter history readiness', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const url = requestURL(input);
-        if (url === '/threads/conv-1/messages') return history.promise;
+        if (url === '/threads/conv-1/messages?from=1') return history.promise;
         if (url.startsWith('/api/assets')) return Promise.resolve(json([]));
         return Promise.resolve(json({}));
       }),
@@ -98,7 +98,7 @@ describe('empty-thread starter history readiness', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const url = requestURL(input);
-        if (url === '/threads/conv-1/messages') return history.promise;
+        if (url === '/threads/conv-1/messages?from=1') return history.promise;
         if (url.startsWith('/api/assets')) return Promise.resolve(json([]));
         return Promise.resolve(json({}));
       }),
@@ -119,7 +119,7 @@ describe('empty-thread starter history readiness', () => {
   it('never counts an opening for a chat that has messages', async () => {
     const fetcher = vi.fn((input: RequestInfo | URL) => {
       const url = requestURL(input);
-      if (url === '/threads/conv-1/messages') return Promise.resolve(populatedSnapshot());
+      if (url === '/threads/conv-1/messages?from=1') return Promise.resolve(populatedSnapshot());
       if (url.startsWith('/api/assets')) return Promise.resolve(json([]));
       return Promise.resolve(json({}));
     });
@@ -136,7 +136,7 @@ describe('empty-thread starter history readiness', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
-        if (requestURL(input) === '/threads/conv-1/messages') return history.promise;
+        if (requestURL(input) === '/threads/conv-1/messages?from=1') return history.promise;
         return Promise.resolve(json({}));
       }),
     );
@@ -176,8 +176,8 @@ describe('empty-thread starter history readiness', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const url = requestURL(input);
-        if (url === '/threads/conv-a/messages') return first.promise;
-        if (url === '/threads/conv-b/messages') return second.promise;
+        if (url === '/threads/conv-a/messages?from=1') return first.promise;
+        if (url === '/threads/conv-b/messages?from=1') return second.promise;
         if (url.startsWith('/api/assets')) return Promise.resolve(json([]));
         return Promise.resolve(json({}));
       }),

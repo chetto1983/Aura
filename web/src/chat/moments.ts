@@ -1,0 +1,31 @@
+import type { ThreadMessageLike } from '@assistant-ui/react';
+
+const PAUSE_MS = 30 * 60_000;
+
+type Dated = Pick<ThreadMessageLike, 'metadata'>;
+
+function time(message: Dated | undefined, name: 'at' | 'until'): number | undefined {
+  const value = message?.metadata?.custom?.[name];
+  return typeof value === 'number' ? value : undefined;
+}
+
+const dayOf = (ms: number) => new Date(ms).toDateString();
+
+/** The time to write above a message: when it is the first after a pause or on another day.
+ *  An answer that still streams has no time, so nothing comes between it and its question. */
+export function momentAbove(messages: readonly Dated[], index: number): number | undefined {
+  const at = time(messages[index], 'at');
+  const before = time(messages[index - 1], 'until') ?? time(messages[index - 1], 'at');
+  if (at === undefined || before === undefined) return undefined;
+  return at - before >= PAUSE_MS || dayOf(at) !== dayOf(before) ? at : undefined;
+}
+
+export function momentText(at: number, language: string, now = Date.now()) {
+  const day = dayOf(at) === dayOf(now) ? {} : ({ day: 'numeric', month: 'short' } as const);
+  const write = (style: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(language, style).format(at);
+  return {
+    short: write({ ...day, hour: 'numeric', minute: '2-digit' }),
+    full: write({ dateStyle: 'full', timeStyle: 'short' }),
+  };
+}

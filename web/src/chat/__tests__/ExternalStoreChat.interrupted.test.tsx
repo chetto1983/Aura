@@ -41,7 +41,7 @@ function serveThread(assistant: Record<string, unknown>, calls: Rows = [], befor
     'fetch',
     vi.fn((url: unknown) =>
       Promise.resolve(
-        url === '/threads/conv-1/messages'
+        url === '/threads/conv-1/messages?from=1'
           ? messagesSnapshotResponse([
               ...before,
               { id: 'msg-1', role: 'user', content: 'riassumi il rapporto' },

@@ -59,7 +59,7 @@ describe('ExternalStoreChat shared approval card', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: string, init?: RequestInit) =>
-        input === '/threads/c-1/messages'
+        input === '/threads/c-1/messages?from=1'
           ? Promise.resolve(new Response('down', { status: 500 }))
           : (answers as unknown as typeof fetch)(input, init),
       ),
@@ -114,7 +114,9 @@ describe('ExternalStoreChat shared approval card', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     expect(screen.getByLabelText('La tua risposta')).toBe(field);
     expect(field.value).toBe('The blue one');
-    expect(answers.mock.calls.filter(([url]) => url === '/threads/c-1/messages')).toHaveLength(1);
+    expect(
+      answers.mock.calls.filter(([url]) => url === '/threads/c-1/messages?from=1'),
+    ).toHaveLength(1);
   });
 
   /** Holds every resolve's reply until it is let go. */
@@ -196,7 +198,7 @@ describe('ExternalStoreChat shared approval card', () => {
         [says('msg-1', 'From the first'), ...history],
       ) as unknown as typeof fetch;
       const answers = vi.fn((input: string, init?: RequestInit) =>
-        input === '/threads/c-2/messages'
+        input === '/threads/c-2/messages?from=1'
           ? Promise.resolve(
               historyResponse([
                 says('msg-1', 'From the second'),
@@ -215,7 +217,9 @@ describe('ExternalStoreChat shared approval card', () => {
       expect(screen.getByText('From the second')).toBeTruthy();
       expect(screen.queryByText('From the first')).toBeNull();
       expect(screen.queryByText('Refused')).toBeNull();
-      expect(answers.mock.calls.filter(([url]) => url === '/threads/c-1/messages')).toHaveLength(1);
+      expect(
+        answers.mock.calls.filter(([url]) => url === '/threads/c-1/messages?from=1'),
+      ).toHaveLength(1);
     },
   );
 
@@ -229,7 +233,7 @@ describe('ExternalStoreChat shared approval card', () => {
       oneCall,
     ) as unknown as typeof fetch;
     const answers = vi.fn((input: string, init?: RequestInit) =>
-      input === '/threads/c-2/messages'
+      input === '/threads/c-2/messages?from=1'
         ? Promise.resolve(historyResponse(oneCall))
         : base(input, init),
     );
@@ -239,7 +243,7 @@ describe('ExternalStoreChat shared approval card', () => {
     open('c-2');
     expect(screen.queryByText('Approve it?')).toBeNull();
     await waitFor(() => {
-      expect(answers).toHaveBeenCalledWith('/threads/c-2/messages', expect.anything());
+      expect(answers).toHaveBeenCalledWith('/threads/c-2/messages?from=1', expect.anything());
     });
     expect(await screen.findByTestId('tool-row')).toBeTruthy();
     const polls = () => answers.mock.calls.filter(([url]) => url === '/api/approvals').length;

@@ -165,10 +165,6 @@ export function useMainChatQuery() {
   };
 }
 
-export function useMainChat(): Conversation | undefined {
-  return useMainChatQuery().chat;
-}
-
 /**
  * GET /api/conversations/search?q= — FTS snippet hits (D-08). Disabled (no fetch)
  * for an empty/whitespace query so the panel shows its idle state, not a 400.

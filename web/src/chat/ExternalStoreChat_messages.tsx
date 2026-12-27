@@ -43,6 +43,8 @@ import { backendSeqOf } from './messageSeq';
 // seam (ToolFallback → DisplayRouter) lives here.
 
 interface UserMessageProps {
+  /** The chat has no branches: nothing here makes one or moves between them. */
+  readonly oneLine: boolean;
   readonly onAssetRetry: (assetID: string) => void;
   readonly onAssetPromote: (assetID: string) => void;
 }
@@ -65,7 +67,7 @@ function pageChanges(message: ThreadMessageLike) {
   return only?.type === 'text' ? readPageChanges(only.text) : null;
 }
 
-export function UserMessage({ onAssetRetry, onAssetPromote }: UserMessageProps) {
+export function UserMessage({ oneLine, onAssetRetry, onAssetPromote }: UserMessageProps) {
   const { t } = useTranslation();
   const message = useAuiState((s) => s.message) as ThreadMessageLike;
   const attachments = messageAttachments(message);
@@ -128,7 +130,7 @@ export function UserMessage({ onAssetRetry, onAssetPromote }: UserMessageProps) 
               edit composer has already closed and dropped the text by then (spec 2026-10-27,
               D15), so it is not offered. The changes to a page are text for the agent, with a
               selector for each part: not offered either. */}
-          {backendSeqOf(message) !== undefined && changes === null ? (
+          {!oneLine && backendSeqOf(message) !== undefined && changes === null ? (
             <ActionBarPrimitive.Edit
               aria-label={t('chat.action.edit')}
               data-required-touch-target
@@ -144,7 +146,7 @@ export function UserMessage({ onAssetRetry, onAssetPromote }: UserMessageProps) 
           >
             {t('chat.action.copy')}
           </ActionBarPrimitive.Copy>
-          <BranchPicker />
+          {oneLine ? null : <BranchPicker />}
         </ActionBarPrimitive.Root>
       </AuiIf>
     </MessagePrimitive.Root>
@@ -167,7 +169,10 @@ function isCreditExhausted(message: ThreadMessageLike): boolean {
   );
 }
 
-export function AssistantMessage({ conversationId }: { readonly conversationId: string }) {
+export function AssistantMessage({
+  conversationId,
+  oneLine,
+}: Pick<UserMessageProps, 'oneLine'> & { readonly conversationId: string }) {
   const { t } = useTranslation();
   const message = useAuiState((s) => s.message) as ThreadMessageLike;
   // Only the latest turn shows its browser card, under its last message: the server keeps one
@@ -224,7 +229,7 @@ export function AssistantMessage({ conversationId }: { readonly conversationId: 
           reasoning-only turns show no Copy/Regenerate/TTS (operator directive —
           the machinery rows are not copyable answers). An interrupted round has no answer
           to copy or read aloud, but keeps Regenerate, as any other turn. */}
-      {answered || interrupted !== undefined ? (
+      {answered || (interrupted !== undefined && !oneLine) ? (
         <ActionBarPrimitive.Root data-message-actions className={MESSAGE_ACTION_ROW_CLASS}>
           {answered ? (
             <ActionBarPrimitive.Copy
@@ -236,7 +241,7 @@ export function AssistantMessage({ conversationId }: { readonly conversationId: 
             </ActionBarPrimitive.Copy>
           ) : null}
           {/* A regenerate forks at this turn's seq too, and without one it does nothing (D15). */}
-          {backendSeqOf(message) !== undefined ? (
+          {!oneLine && backendSeqOf(message) !== undefined ? (
             <ActionBarPrimitive.Reload
               aria-label={t('chat.action.reload')}
               data-required-touch-target
@@ -246,7 +251,7 @@ export function AssistantMessage({ conversationId }: { readonly conversationId: 
             </ActionBarPrimitive.Reload>
           ) : null}
           {answered ? <AssistantSpeakerControl /> : null}
-          <BranchPicker />
+          {oneLine ? null : <BranchPicker />}
         </ActionBarPrimitive.Root>
       ) : null}
     </MessagePrimitive.Root>

@@ -29,7 +29,7 @@ async function openThread(page: Page, theme: CalmPrismTheme, rows: typeof MIXED,
   }, language);
   let waiting = rows;
   const posts: string[] = [];
-  await page.route('**/threads/*/messages', (route) =>
+  await page.route('**/threads/*/messages*', (route) =>
     route.fulfill({
       json: {
         type: 'MESSAGES_SNAPSHOT',
