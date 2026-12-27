@@ -180,9 +180,9 @@ jobs:
           cache-from: type=gha,scope=aura-crm-edge
           cache-to: type=gha,mode=max,scope=aura-crm-edge
 
-      # aura-sandbox and aura-egress are NOT compose services — the daemon
-      # creates them per identity through usersandbox — which is exactly why
-      # they were missed: nothing in compose, the Makefile or install.sh ever
+      # aura-sandbox is NOT a compose service, and aura-egress was not one until
+      # 2026-12-27 — the daemon creates them per identity through usersandbox —
+      # which is exactly why they were missed: nothing in compose, the Makefile or install.sh ever
       # named them, so the only build of aura-sandbox in the whole repo lived in
       # scripts/production_load_chaos.py and aura-egress's in one ci.yml job.
       # The effect on a fresh appliance is total: ensureImage cannot find the

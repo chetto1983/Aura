@@ -127,18 +127,50 @@ export async function restartAppliance(service: 'aura' | 'aura-cloudflared') {
 
 export async function verifyTunnelNetwork() {
   const base = ['compose', '--project-directory', required('AURA_E2E_APPLIANCE_DIR')];
-  const { stdout: id } = await execute('docker', [...base, 'ps', '-q', 'aura-cloudflared']);
-  if (!id.trim()) throw new Error('Dedicated cloudflared container absent');
+  const { stdout: tunnelId } = await execute('docker', [...base, 'ps', '-q', 'aura-cloudflared']);
+  if (!tunnelId.trim()) throw new Error('Dedicated cloudflared container absent');
+  const { stdout: floorId } = await execute('docker', [...base, 'ps', '-q', 'aura-tunnel-floor']);
+  const floor = floorId.trim();
+  if (!floor) throw new Error('Dedicated tunnel floor container absent');
+  const { stdout: mode } = await execute('docker', [
+    'inspect',
+    '--format',
+    '{{.HostConfig.NetworkMode}}',
+    tunnelId.trim(),
+  ]);
+  expect(mode.trim()).toBe(`container:${floor}`);
   const { stdout: inspected } = await execute('docker', [
     'inspect',
     '--format',
     '{{json .NetworkSettings.Networks}}',
-    id.trim(),
+    floor,
   ]);
-  const networks = Object.keys(JSON.parse(inspected) as Record<string, unknown>);
+  const attachments = JSON.parse(inspected) as Record<string, { Gateway: string }>;
+  const networks = Object.keys(attachments);
   expect(networks).toHaveLength(1);
   const network = networks[0];
   if (!network?.endsWith('aura-tunnel')) throw new Error('Unexpected tunnel network');
+  // Caddy publishes its HTTPS port on every address of the host, so the host answers there at the
+  // network's gateway and at its address on the local network. Two rules close the two.
+  const { stdout: published } = await execute('docker', [...base, 'port', 'caddy', '443']);
+  const { stdout: route } = await execute('docker', [
+    'run',
+    '--rm',
+    '--network',
+    'host',
+    'alpine:3.24',
+    'ip',
+    '-4',
+    'route',
+    'get',
+    '1.1.1.1',
+  ]);
+  const httpsPort = published.trim().split(':').pop() ?? '';
+  const hostTargets = [attachments[network]?.Gateway, / src (\S+)/.exec(route)?.[1]].map(
+    (address) => `${address ?? ''}:${httpsPort}`,
+  );
+  for (const target of hostTargets)
+    if (!/^\d+\.\d+\.\d+\.\d+:\d+$/.test(target)) throw new Error('Host probe target missing');
   const privateTargets: string[] = [];
   for (const [service, port] of [
     ['postgres', '5432'],
@@ -162,23 +194,21 @@ export async function verifyTunnelNetwork() {
       privateTargets.push(`${address.IPAddress}:${port}`);
     }
   }
-  // This is a disposable diagnostic container on the dedicated appliance, never a production
-  // tunnel or private route. Failure to start/pull the probe is a failure, not isolation proof.
-  const { stdout } = await execute(
-    'docker',
-    [
-      'run',
-      '--rm',
-      '--network',
-      network,
-      'alpine:3.24',
-      'sh',
-      '-ec',
-      'nc -z -w 5 caddy 8080; for pair in "$@"; do host=${pair%:*}; port=${pair#*:}; if nc -z -w 2 "$host" "$port"; then exit 1; fi; done; echo isolated',
-      'probe',
-      ...privateTargets,
-    ],
-    { timeout: 120_000 },
+  // Disposable diagnostic containers on the dedicated appliance, never a production tunnel or
+  // private route. Failure to start/pull the probe is a failure, not isolation proof.
+  const probe = (on: string, script: string, ...targets: string[]) =>
+    execute(
+      'docker',
+      ['run', '--rm', '--network', on, 'alpine:3.24', 'sh', '-ec', script, 'probe', ...targets],
+      { timeout: 120_000 },
+    );
+  // The same probe reaches the host without the floor, so a closed answer behind it is the floor's.
+  await probe(network, 'for t in "$@"; do nc -z -w 5 "${t%:*}" "${t#*:}"; done', ...hostTargets);
+  const { stdout } = await probe(
+    `container:${floor}`,
+    'nc -z -w 5 caddy 8080; nc -z -w 5 region1.v2.argotunnel.com 7844; for pair in "$@"; do host=${pair%:*}; port=${pair#*:}; if nc -z -w 2 "$host" "$port"; then exit 1; fi; done; echo isolated',
+    ...hostTargets,
+    ...privateTargets,
   );
   expect(stdout.trim()).toBe('isolated');
 }

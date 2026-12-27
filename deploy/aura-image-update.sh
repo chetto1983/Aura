@@ -229,6 +229,7 @@ ensure_edge_sidecar_env() {
   [[ "$(env_value AURA_IMAGE)" == *:edge ]] || return 0
   local pair key value
   for pair in "AURA_CLOUDFLARED_IMAGE=${IMAGE_HOME}/aura-cloudflared:edge" AURA_CLOUDFLARED_PULL_POLICY=always \
+    "AURA_SANDBOX_EGRESS_IMAGE=${IMAGE_HOME}/aura-egress:edge" \
     "AURA_CRM_IMAGE=${IMAGE_HOME}/aura-crm:edge" AURA_CRM_PULL_POLICY=always; do
     key="${pair%%=*}" value="${pair#*=}"
     [[ -z "$(env_value "$key")" ]] || continue

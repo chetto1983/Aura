@@ -77,12 +77,15 @@ permission for this; a new one needs none.
 
 ## Network boundaries
 
-No LAN, Docker, Postgres, Garage-admin, MCP or CIDR route is published. Cloudflared joins only
-the dedicated egress-capable tunnel network, with Caddy bridging to the application network.
-That network is not a data-plane barrier: Docker's rules for ports published in `compose.yaml`
-admit traffic from any bridge, and those ports were reachable from it when measured on Docker
-Desktop (finding F-1 of the
-[2026-09-21 review](superpowers/verification/2026-09-21-cloudflare-remote-access-review.md)).
+No LAN, Docker, Postgres, Garage-admin, MCP or CIDR route is published. Cloudflared runs inside the
+network of `aura-tunnel-floor`, a small container that lets through Caddy's port 8080 and the
+internet and drops the server itself and every private address. A route added in the Cloudflare
+account to the server's SSH, or to a machine beside it, reaches nothing
+([measured on 2026-12-27](superpowers/verification/2026-12-27-f1-tunnel-reach-vm.md)).
+Restart the tunnel with `docker compose restart aura-cloudflared`, never `aura-tunnel-floor` alone
+with `--no-deps`: the tunnel would stay without a network until it is restarted too.
+A private DNS server set in Docker's `daemon.json` is out of its reach, so the tunnel cannot connect;
+one set in the server's own `/etc/resolv.conf` works.
 Garage browser PUT/download paths still pass through Caddy on the same public hostname.
 The private Caddy listener explicitly forwards HTTPS as the browser scheme even though the
 connector-to-Caddy hop is HTTP; this prevents HTTP presigned upload URLs.
@@ -146,7 +149,7 @@ the updater does not switch their sidecar to edge.
 | Token lacks Cloudflare Tunnel Edit | Add it to the token on Cloudflare and press **Retry**: an edited token keeps its value. |
 | Cloudflare refuses Access | Switch on Zero Trust for the account (Free plan), or add the two Access permissions to the token, then press **Retry**. Seen as HTTP 403, code 9999, on an account without Zero Trust. |
 | Permission/token refused | Replace the scoped API token, then retry; verification alone cannot prove write privileges. |
-| Connector disconnected | Outbound 7844/DNS, `docker compose ps aura-cloudflared`, sanitized sidecar logs; Aura remains available directly. |
+| Connector disconnected | Outbound 7844/DNS, no private DNS server in Docker's `daemon.json`, `docker compose ps aura-tunnel-floor aura-cloudflared`, sanitized sidecar logs; Aura remains available directly. |
 | Domain active in another account | Use a domain of this account, or the account that holds it; the old address keeps serving meanwhile. |
 | Access loop | Correct hostname, active Aura email, OTP mailbox and browser cookies. |
 | Connecting after login | Confirm from the public cockpit after both logins; do not spoof the ingress marker from a direct client. If the tunnel is not ready yet, wait a few seconds and confirm again. |

@@ -8,7 +8,7 @@
 # swap in (compose.cpu.yaml and compose.vulkan.yaml beside it): the lab VM, CI and the mini PC
 # run those, not the CUDA default. Aura's own builds appear at the `:edge` tags that
 # publish-aura-edge.yml and publish-arcadedb-mcp.yml move. The two box images, which the daemon
-# starts and compose does not list, are added. An image left on a local default stops the list
+# starts, are added whether or not compose lists them. An image left on a local default stops the list
 # rather than leaving the scan. Two images of one repository, such as llama.cpp's server and
 # server-cuda, are named by repository and variant, so each keeps its own code-scanning category.
 set -euo pipefail
@@ -32,6 +32,7 @@ export AURA_CADDY_IMAGE="$registry/aura-caddy:edge"
 export AURA_CLOUDFLARED_IMAGE="$registry/aura-cloudflared:edge"
 export AURA_INGEST_IMAGE="$registry/aura-ingest:edge"
 export AURA_CRM_IMAGE="$registry/aura-crm:edge"
+export AURA_SANDBOX_EGRESS_IMAGE="$registry/aura-egress:edge"
 export AURA_ARCADEDB_MCP_IMAGE="$registry/aura-arcadedb-mcp:edge"
 
 # --env-file /dev/null: a developer's .env must not change what the scan reads.

@@ -1,7 +1,8 @@
 # F-1, what the tunnel sidecar can reach: implementation plan
 
-**Status:** v1, 2026-11-26. V1's steps 1 to 4 ran on 2026-12-27
-([measured](../verification/2026-12-27-f1-tunnel-reach-vm.md)). The remedy (Task D) is the operator's choice.
+**Status:** v2, 2026-12-27. V1 [measured](../verification/2026-12-27-f1-tunnel-reach-vm.md). The operator chose option (b).
+T3 with T2 is built and
+ran live on the VM. Left: V4, the release.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans, task by task. V1 and V4
 > run on the lab VM; T1-T3 run in Aura on `master`. Steps use checkbox syntax.
@@ -19,14 +20,12 @@ proves it unweakened.
   the tunnel bridge's gateway, at any port published on all host addresses. On the appliance that is
   `caddy`'s `0.0.0.0:443`, `postgres` when `POSTGRES_HOST` is not loopback, and any host service listening on
   all addresses, which the host's `INPUT` chain decides and Docker does not.
-- **The direct path is the engine's,** so the installer and the updater refuse an engine without the
-  protection (T1).
-- **The host path needs a rule Aura owns** (T3, after D).
+- **Both paths are closed in the tunnel's own network namespace** (T3). A small container owns it, filters it and stays up;
+  `aura-cloudflared` joins it.
 - **The live check probes both paths** (T2).
 
-**Tech Stack:** bash (`scripts/install.sh`, `deploy/aura-image-update.sh` and their `*_test.sh`), Compose
-(`compose.yaml`), TypeScript Playwright (`web/e2e/support/remoteAccessLive.ts`), Docker Engine 29.x with the
-iptables backend.
+**Tech Stack:** Compose (`compose.yaml`), `nft` from the `docker/aura-egress` image, bash
+(`deploy/aura-image-update.sh`), TypeScript Playwright (`web/e2e/support/remoteAccessLive.ts`).
 
 **Spec:** `docs/superpowers/specs/2026-10-27-remote-access-from-phone-design.md` (decision 8, acceptance 7).
 Finding: `docs/superpowers/verification/2026-09-21-cloudflare-remote-access-review.md` §F-1. Docker:
@@ -55,75 +54,60 @@ https://docs.docker.com/engine/network/firewall-nftables/ (experimental in 29.x,
    unless something reinstalls it. Acceptance 7 restarts both.
 3. **An interface name that moves.** A bridge is named `br-<network id>` and the id changes when the network is
    recreated. A rule that names the interface must name one Aura fixes.
-4. **The engine check.** An older engine without the `raw` drop must fail the install and the update, not warn.
+4. **The filter restarted without the tunnel.** The tunnel must follow, or be left closed and never open.
+5. **An appliance installed before this.** Its updater must know the image, or `up` fails for the whole stack.
 
 ## File structure
 
 | File | Responsibility |
 |---|---|
-| `scripts/install.sh`, `scripts/install_preflight_test.sh` | the engine floor at install |
-| `deploy/aura-image-update.sh`, `scripts/aura_image_update_test.sh` | the engine floor before an update applies |
+| `deploy/aura-image-update.sh` | the image key, for an appliance that lacks it |
 | `web/e2e/support/remoteAccessLive.ts` | `verifyTunnelNetwork()`: the gateway probes and the positive ones |
-| `compose.yaml` | `aura-tunnel`'s fixed bridge name, or the sidecar's floor (Task D) |
+| `compose.yaml` | `aura-tunnel-floor`, and `aura-cloudflared` joined to it |
 | `docs/superpowers/verification/<date>-f1-*.md` | V1 and V4 |
 
 ---
 
 ### Task V1: Measure on the lab VM
 
-- [ ] **Step 1: The engine.** `docker version`, `docker info` (`Firewall Backend`), `/etc/docker/daemon.json`.
-- [ ] **Step 2: The direct path.** The review's probe block, from a throwaway container on the appliance's
+- [x] **Step 1: The engine.** `docker version`, `docker info` (`Firewall Backend`), `/etc/docker/daemon.json`.
+- [x] **Step 2: The direct path.** The review's probe block, from a throwaway container on the appliance's
   `aura-tunnel`, against the container IP of every published service (`docker compose ps`, then
   `docker inspect`). Read `iptables -t raw -S PREROUTING` for each of those IPs.
-- [ ] **Step 3: The host path.** From the same network: its gateway at every published port
+- [x] **Step 3: The host path.** From the same network: its gateway at every published port
   (`docker compose port`), and at every port the host listens on (`ss -ltn`).
-- [ ] **Step 4: What the sidecar needs.** `caddy:8080`, a name through `127.0.0.11`, and the tunnel's edge
+- [x] **Step 4: What the sidecar needs.** `caddy:8080`, a name through `127.0.0.11`, and the tunnel's edge
   (`nc -z -w 5` to the address `cloudflared` logs on connect).
-- [ ] **Step 5: Persistence.** Repeat steps 2-4 after `systemctl restart docker` and after a reboot.
-- [ ] **Step 6: Record** `docs/superpowers/verification/<date>-f1-tunnel-reach-vm.md`: counts and
+- [x] **Step 5: Persistence.** Repeat steps 2-4 after `systemctl restart docker` and after a reboot.
+- [x] **Step 6: Record** `docs/superpowers/verification/<date>-f1-tunnel-reach-vm.md`: counts and
   reachable/blocked, no address beyond the appliance's private ones, and what it does not show.
 
-### Task D: The operator chooses the remedy for the host path
+### Task D: The remedy
 
-Decided after V1 and recorded in the spec with V1's file as evidence. The options, each to be measured before
-it is chosen:
+**Option (b), chosen by the operator on 2026-12-27:** a filter in the tunnel's own network namespace. The two left out: (a) a
+rule in the host's firewall, which is host state outside Compose and needs a second rule for the local network; (c) nothing,
+which V1 ruled out.
 
-- **(a) A host rule.** A drop in the host's `INPUT` chain for packets from the tunnel bridge, except replies,
-  with `aura-tunnel` given a fixed bridge name (`com.docker.network.bridge.name`) so the rule can name it.
-  Installed by `install.sh` and reinstalled at boot. Host state outside Compose.
-- **(b) A floor in the sidecar's own namespace.** An nft ruleset applied inside the cloudflared container's
-  network namespace by a short-lived helper that shares it, dropping private, link-local and gateway
-  addresses except `caddy:8080` and the resolver. It is the pattern `docker/aura-egress` already applies to
-  the user boxes (`internal/sandbox/usersandbox/egress.go`), so it is reuse, not a new mechanism. It lives in
-  Compose and is rebuilt with the container, so a reboot cannot lose it.
-  A restart of cloudflared alone gives it a new namespace, so the helper has to be the one that owns it and stays up,
-  with cloudflared joined to it, as a user's box joins its egress container. V1 also found the local network open,
-  which (a) closes only with a second rule in `FORWARD`.
-- **(c) Nothing on the host path,** if V1 finds no host service and no published port reachable from the
-  tunnel. Then T3 is dropped and the plan closes on T1, T2 and V4.
+### Task T1: The engine floor: dropped
 
-### Task T1: The engine floor
+It refused a Docker Engine without the `raw` drop that closes the direct path (28.2.0, moby/moby#49829). The filter drops every
+private address inside the tunnel's namespace, before a packet reaches the host's tables, so it closes the direct path on any
+engine. A check for harm that is already contained is not built (CLAUDE.md, "Threat before defence").
 
-- [ ] **Step 1: Read Docker's release notes** for the first Engine release that drops direct-routed traffic to
-  a container in the `raw` table, and cite it. Do not take the version from this plan.
-- [ ] **Step 2: Failing tests** in `install_preflight_test.sh` and `aura_image_update_test.sh`: an engine
-  below the floor fails with a message naming the floor; one at it passes.
-- [ ] **Step 3: Implement** in `install.sh`'s preflight (`docker_ready` today checks only that `docker compose`
-  exists) and before `aura-image-update.sh` applies an update.
-- [ ] **Step 4: Run** both test scripts. **Commit.**
+### Task T3, with T2: The filter, and the live check that proves it
 
-### Task T2: The live check probes both paths
+**Threat.** Whoever gets into the Cloudflare account adds a route to the host's SSH or to a machine beside it. Nothing else
+contains it: the container's own limits do not say where it connects.
 
-- [ ] **Step 1:** `verifyTunnelNetwork()` gains, from the throwaway probe on `aura-tunnel`: the network's
-  gateway at every published port and at the ports Task D names; and three positive probes, `caddy:8080`, a
-  name through the resolver, and the edge.
-- [ ] **Step 2:** Run it against an appliance directory (`AURA_E2E_APPLIANCE_DIR`, which the function
-  requires), and see the gateway probe fail on `443` before T3, or pass if Task D chose (c).
-- [ ] **Step 3: Commit.**
-
-### Task T3: The remedy Task D chose
-
-Written as its own task list once D is decided; not before.
+- [x] **Step 1: Compose.** `aura-tunnel-floor` on `aura-tunnel`, `NET_ADMIN` alone, with the rules V1 tried and the network's own
+  addresses read from `/proc/net/route`. `aura-cloudflared` gets `network_mode: service:aura-tunnel-floor` and `depends_on` with
+  `restart: true`.
+- [x] **Step 2: The operator's page,** `docs/cloudflare-remote-access.md`.
+- [x] **Step 3: Tests.** The rules in order, the capabilities and the one network (`cmd/aura/cloudflared_artifacts_test.go`), the
+  service catalog, the updater's new key.
+- [x] **Step 4: `verifyTunnelNetwork()`.** The tunnel shares the floor's namespace. The host, at the gateway and at its local
+  address, answers a probe outside the floor and not behind it. `caddy:8080` and the edge answer behind it.
+- [x] **Step 5: Live on the VM,** and the review.
 
 ### Task V4: Close on the VM
 
@@ -138,9 +122,13 @@ Written as its own task list once D is decided; not before.
 1. **The plan starts from a measurement, not from the review's remedies.** The review's remedy (b), a
    `DOCKER-USER` drop between bridges, answers the direct path; on the 2026-11-26 engine that path is already
    closed, and `DOCKER-USER` never sees the host path, which goes through `INPUT`.
-2. **The engine check is part of the fix.** The direct path's closure is Docker's; without a floor, an older
-   engine on a new appliance reopens it silently.
-3. **Option (b) of Task D is the recommendation, not the decision:** it is reuse, it lives in Compose and it
-   survives a reboot by construction. It is the operator's call.
-4. **The nftables backend is out of scope** while Docker calls it experimental; T1's check reads the backend
-   and fails on anything but iptables until it is measured.
+2. **The addresses are read, not written.** Docker assigns the tunnel's network, and a fixed one could collide with the local
+   network of an appliance. So the floor reads its own when it starts.
+3. **The script is in `compose.yaml`, not in the image** (the review, 2026-12-27). An operator may pin the egress image by digest, as
+   `compose.yaml` recommends for the boxes. A filter that needed a newer one would fail `up` for the whole stack, tunnel in use
+   or not.
+4. **The floor is not in the updater's `SIDECARS`.** Replacing it alone cuts the tunnel's network. Its image gives it `nft` and
+   a shell, and a new one is taken at the next payload or boot, together with the tunnel.
+5. **`aura-cloudflared` is not labelled for autoheal.** Compose and Docker restart the two together. The case left, a person
+   restarting the floor alone, is closed, and a restart of the tunnel ends it.
+6. **The nftables backend of Docker is out of scope** while Docker calls it experimental. The filter does not depend on it.

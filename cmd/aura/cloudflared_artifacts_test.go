@@ -1,21 +1,68 @@
 package main
 
 import (
+	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/goccy/go-yaml"
 )
+
+// The tunnel's routes live in the Cloudflare account, so what the sidecar can reach is decided
+// here and not by them (F-1). The gateway goes first: it is inside the network whose port 8080 the
+// next rule accepts, and it is the host.
+func TestTunnelFloorLeavesOnlyCaddyAndTheInternet(t *testing.T) {
+	var document struct {
+		Services map[string]struct {
+			CapDrop  []string `yaml:"cap_drop"`
+			CapAdd   []string `yaml:"cap_add"`
+			Networks any      `yaml:"networks"`
+			Ports    []string `yaml:"ports"`
+			Volumes  []string `yaml:"volumes"`
+			Command  any      `yaml:"command"`
+		} `yaml:"services"`
+	}
+	if err := yaml.Unmarshal([]byte(readProjectFile(t, repoRootForTest(t), "compose.yaml")), &document); err != nil {
+		t.Fatalf("parse compose.yaml: %v", err)
+	}
+	floor := document.Services["aura-tunnel-floor"]
+	if !slices.Equal(floor.CapDrop, []string{"ALL"}) || !slices.Equal(floor.CapAdd, []string{"NET_ADMIN"}) {
+		t.Errorf("floor capabilities: drop %v, add %v; want ALL and NET_ADMIN", floor.CapDrop, floor.CapAdd)
+	}
+	if networks := fmt.Sprint(floor.Networks); networks != "[aura-tunnel]" || len(floor.Ports)+len(floor.Volumes) != 0 {
+		t.Errorf("floor networks %v, ports %v, volumes %v; want aura-tunnel alone", networks, floor.Ports, floor.Volumes)
+	}
+	_, applied, _ := strings.Cut(fmt.Sprint(floor.Command), "nft -f - <<RULES\n")
+	rules, _, _ := strings.Cut(applied, "RULES\n")
+	want := `table inet aura_tunnel {
+  chain output {
+    type filter hook output priority 0; policy accept;
+    oifname "lo" accept
+    ct state established,related accept
+    ip daddr $$gateway counter drop
+    ip daddr & $$netmask == $$network tcp dport 8080 accept
+    ip daddr { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } counter drop
+    ip6 daddr { fc00::/7, fe80::/10 } counter drop
+  }
+}
+`
+	if rules != want {
+		t.Errorf("floor rules:\n%s\nwant:\n%s", rules, want)
+	}
+}
 
 func TestCloudflaredPackagingBoundary(t *testing.T) {
 	root := repoRootForTest(t)
 	compose := readProjectFile(t, root, "compose.yaml")
 	service := composeServiceBlock(t, compose, "aura-cloudflared")
-	for _, required := range []string{"user: \"65532:65532\"", "read_only: true", "cap_drop: [ALL]", "no-new-privileges:true", "aura-cloudflared-state:/state:ro", "- aura-tunnel", "healthcheck", "mem_limit:", "pids_limit:", "cpus:"} {
+	for _, required := range []string{"user: \"65532:65532\"", "read_only: true", "cap_drop: [ALL]", "no-new-privileges:true", "aura-cloudflared-state:/state:ro", "network_mode: \"service:aura-tunnel-floor\"", "restart: true", "healthcheck", "mem_limit:", "pids_limit:", "cpus:"} {
 		if !strings.Contains(service, required) {
 			t.Errorf("sidecar lacks %s", required)
 		}
 	}
-	for _, forbidden := range []string{"ports:", "environment:", "docker.sock", "- default", "network_mode:", "privileged:", "POSTGRES", "AURA_DB_"} {
+	for _, forbidden := range []string{"ports:", "environment:", "docker.sock", "networks:", "cap_add", "privileged:", "POSTGRES", "AURA_DB_"} {
 		if strings.Contains(service, forbidden) {
 			t.Errorf("sidecar contains %s", forbidden)
 		}

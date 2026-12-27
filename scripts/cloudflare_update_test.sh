@@ -82,6 +82,7 @@ grep -qx 'compose ps -q' "$fixture/calls"
 [[ ! -e "$INSTALL_DIR/payload_changes.pending" ]]
 cmp "$INSTALL_DIR/payload_manifest.txt" "$INSTALL_DIR/payload_manifest.applied"
 [[ "$(stat -c '%a:%u:%g' "$INSTALL_DIR/.env")" == "$env_metadata" ]]
+grep -qx 'AURA_SANDBOX_EGRESS_IMAGE=ghcr.io/chetto1983/aura-egress:edge' "$INSTALL_DIR/.env"
 grep -qx 'POSTGRES_PASSWORD=synthetic-preserve' "$INSTALL_DIR/.env"
 ! grep -q 'synthetic-preserve' "$fixture/output"
 [[ "$(cat "$fixture/postgres-volume")" == 'persisted PostgreSQL settings' ]]
@@ -91,7 +92,7 @@ bash "$repo_root/deploy/aura-image-update.sh" >"$fixture/rerun-output"
 cmp "$INSTALL_DIR/.env" "$fixture/first.env"
 # Exercise the migration itself on custom and pinned installs without advancing their stack.
 source "$repo_root/deploy/aura-image-update.sh"
-printf 'AURA_IMAGE=ghcr.io/example/aura:edge\nAURA_CLOUDFLARED_IMAGE=custom/image:pinned\nAURA_CLOUDFLARED_PULL_POLICY=missing\nAURA_CRM_IMAGE=custom/crm:pinned\nAURA_CRM_PULL_POLICY=missing\n' >"$INSTALL_DIR/.env"
+printf 'AURA_IMAGE=ghcr.io/example/aura:edge\nAURA_CLOUDFLARED_IMAGE=custom/image:pinned\nAURA_CLOUDFLARED_PULL_POLICY=missing\nAURA_SANDBOX_EGRESS_IMAGE=custom/egress:pinned\nAURA_CRM_IMAGE=custom/crm:pinned\nAURA_CRM_PULL_POLICY=missing\n' >"$INSTALL_DIR/.env"
 cp "$INSTALL_DIR/.env" "$fixture/custom.env"
 ensure_edge_sidecar_env
 cmp "$INSTALL_DIR/.env" "$fixture/custom.env"

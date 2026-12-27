@@ -540,6 +540,62 @@ services:
       # a connect() to a socket, so the restart POST would still go through.
       - /var/run/docker.sock:/var/run/docker.sock
 
+  # The network the tunnel lives in, and its filter: caddy:8080 and the internet, nothing on the
+  # host or its local network. The tunnel's routes live in the Cloudflare account, so whoever gets
+  # into it could otherwise point one at the host's SSH (F-1, prd.md §17, 2026-12-27).
+  # Never restart it alone: the tunnel would keep a namespace with no network. `up` and
+  # `restart` bring aura-cloudflared along, through restart: true below.
+  aura-tunnel-floor:
+    build:
+      context: .
+      dockerfile: docker/aura-egress/Dockerfile
+    # Only nft and a shell are taken from it, never its entrypoint: a filter that needed a newer
+    # image than the one a host has pinned would fail `up` for the whole stack.
+    image: ${AURA_SANDBOX_EGRESS_IMAGE:-aura-egress:latest}
+    pull_policy: ${AURA_CLOUDFLARED_PULL_POLICY:-never}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    security_opt: [no-new-privileges:true]
+    # Measured on the lab VM on 2026-12-27: 0.6 MiB.
+    mem_limit: 32m
+    pids_limit: 16
+    # sleep, as PID 1, ignores SIGTERM: without this every stop waits out the ten seconds.
+    init: true
+    networks:
+      - aura-tunnel
+    # Docker assigns the network, and /proc/net/route names it in little-endian hex. With no route
+    # to read, -u stops the script, and the tunnel has nothing to join.
+    entrypoint: ["sh", "-euc"]
+    command:
+      - |
+        dotted() {
+          set -- $$(printf %s "$$1" | sed 's/../0x& /g')
+          printf %d.%d.%d.%d "$$4" "$$3" "$$2" "$$1"
+        }
+        while read -r _ destination via _ _ _ _ mask _; do
+          case "$$destination $$via" in
+            "00000000 "*) gateway=$$(dotted "$$via") ;;
+            *" 00000000") network=$$(dotted "$$destination") netmask=$$(dotted "$$mask") ;;
+          esac
+        done </proc/net/route
+        nft -f - <<RULES
+        table inet aura_tunnel {
+          chain output {
+            type filter hook output priority 0; policy accept;
+            oifname "lo" accept
+            ct state established,related accept
+            ip daddr $$gateway counter drop
+            ip daddr & $$netmask == $$network tcp dport 8080 accept
+            ip daddr { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } counter drop
+            ip6 daddr { fc00::/7, fe80::/10 } counter drop
+          }
+        }
+        RULES
+        echo "aura-tunnel-floor: caddy:8080 and the internet, nothing else"
+        exec sleep infinity
+
   aura-cloudflared:
     build:
       context: .
@@ -555,8 +611,11 @@ services:
     cpus: ${AURA_CLOUDFLARED_CPUS:-0.50}
     pids_limit: 64
     stop_grace_period: 30s
-    networks:
-      - aura-tunnel
+    network_mode: "service:aura-tunnel-floor"
+    depends_on:
+      aura-tunnel-floor:
+        condition: service_started
+        restart: true
     volumes:
       - aura-cloudflared-state:/state:ro
     tmpfs:

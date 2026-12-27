@@ -322,8 +322,8 @@ ensure_edge_channel_env() {
       ensure_env_default AURA_ARCADEDB_MCP_PULL_POLICY always
       ensure_env_default AURA_CRM_IMAGE ghcr.io/chetto1983/aura-crm:edge
       ensure_env_default AURA_CRM_PULL_POLICY always
-      # The per-identity box and its egress sidecar are repo-built too, but they
-      # are NOT compose services -- the daemon creates them per identity -- so
+      # The per-identity box and its egress sidecar are repo-built too, but the daemon
+      # creates them per identity (compose names only the tunnel's use of the second), so
       # they escaped the pin above and defaulted to the bare local names
       # aura-sandbox:latest / aura-egress:latest, which no appliance has ever
       # built and no registry serves. The daemon's ensureImage then cannot find

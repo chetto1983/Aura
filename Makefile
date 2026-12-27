@@ -324,9 +324,9 @@ memory-up-core:
 	$(call wait_compose_healthy,aura-llama-embed)
 	@echo "ok"
 
-# The per-identity box and its egress sidecar. They are NOT compose services --
-# the daemon builds one box per identity through usersandbox -- so nothing in
-# `docker compose up` ever produces them, and until 2026-08-31 the ONLY build of
+# The per-identity box and its egress sidecar. The daemon builds one box per identity
+# through usersandbox, and compose names only the egress image, for the tunnel's filter, so
+# nothing in `docker compose up` ever produced the two, and until 2026-08-31 the ONLY build of
 # aura-sandbox in the repo lived in scripts/production_load_chaos.py. The gap is
 # not cosmetic: ensureImage cannot find the image, Resolve fails, Route denies,
 # and every box-capable tool (shell_exec, read_file, write_file, patch,
