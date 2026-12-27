@@ -14,12 +14,14 @@ const inDays = (days: number) => new Date(NOW + days * DAY_MS).toISOString();
 let capabilities: string[];
 let asked: string[];
 let module: ModuleStatus;
+let others: ModuleStatus[];
 
 beforeEach(async () => {
   await i18n.changeLanguage('it');
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
   capabilities = ['agent.run', 'identity.create'];
   asked = [];
+  others = [];
   module = {
     name: 'crm',
     on: true,
@@ -35,7 +37,7 @@ beforeEach(async () => {
       const body =
         url === '/api/me'
           ? { identity_id: 'me', capabilities, modules: ['crm'] }
-          : { installation: 'code', customer: '', modules: [module] };
+          : { installation: 'code', customer: '', modules: [module, ...others] };
       return Promise.resolve(new Response(JSON.stringify(body)));
     }),
   );
@@ -79,14 +81,15 @@ it.each([
   ['earlier than the last week', { until: inDays(7) }],
   ['for a module that is off', { on: false }],
   ['for a licence without an end', forever],
+  ['for a module that is not installed here', { state: 'missing' }],
 ])('says nothing %s', async (_when, change) => {
+  others = [{ ...module, reason: 'grace' }];
   module = { ...module, ...change } as ModuleStatus;
   draw();
-  await waitFor(() => {
-    expect(asked).toContain('/api/admin/modules');
-  });
-  await Promise.resolve();
-  expect(screen.queryByRole('status')).toBeNull();
+  // The other module's sentence is there, and alone.
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    /^CRM: la licenza è scaduta\. [^:]+ Apri Moduli$/,
+  );
 });
 
 it('asks and says nothing to a member', async () => {

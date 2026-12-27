@@ -22,9 +22,10 @@ interface EndingModule {
 }
 
 function endsSoon(module: ModuleStatus): module is ModuleStatus & EndingModule {
-  const { on, reason, until } = module;
+  const { on, reason, state, until } = module;
   return (
     on &&
+    state !== 'missing' &&
     until !== undefined &&
     ENDS.includes(reason) &&
     Date.parse(until) - Date.now() < WARNING_MS

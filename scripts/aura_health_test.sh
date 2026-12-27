@@ -103,6 +103,7 @@ echo "ok: a timeout that is not whole seconds is refused without polling"
     case "$*" in
       'compose ps -q crm') [[ "$state" != running* ]] || echo crm-id ;;
       'compose ps -aq crm') [[ "$state" == absent ]] || echo crm-id ;;
+      'compose up --no-start '*) [[ -z "${REFUSES:-}" ]] ;;
       'compose ps crm' | 'compose pull crm' | 'compose up '*) ;;
       'inspect --format {{.State.Status}} {{.HostConfig.RestartPolicy.Name}} crm-id') echo "${state%%:*} ${POLICY}" ;;
       'inspect --format {{.State.Status}} crm-id') echo "${state%%:*}" ;;
@@ -130,6 +131,10 @@ echo "ok: a timeout that is not whole seconds is refused without polling"
     fail "a stopped module was not moved to its current image: $(cat "$calls")"
   ! grep -q 'compose up -d' "$calls" || fail "the updater started a module that is off"
   echo "ok: a stopped module gets its current image and is not started"
+
+  REFUSES=1 sidecar_case unless-stopped exited
+  ((status == 0)) || fail "a stopped module whose image is not here failed the apply: $(cat "$fixture/out")"
+  echo "ok: a stopped module whose image cannot be had is left for the next apply"
 
   sidecar_case unless-stopped absent
   ((status == 0)) && ! grep -q 'compose up' "$calls" || fail "a service with no container was created: $(cat "$calls")"

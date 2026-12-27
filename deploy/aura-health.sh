@@ -34,7 +34,11 @@ refresh_stopped() {
     echo "$1: not running here; skipped."
     return 0
   fi
-  docker compose up --no-start --no-deps --pull missing "$1"
+  # As a pull that fails: whatever the registry does, the apply goes on and the next one retries.
+  docker compose up --no-start --no-deps --pull missing "$1" || {
+    echo "$1: stopped, and its current image is not here yet; skipped."
+    return 0
+  }
   echo "$1: stopped, and stays so; its container is on the current image."
 }
 

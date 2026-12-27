@@ -225,19 +225,25 @@ func TestModuleSwitchFollowsTheRow(t *testing.T) {
 	}
 }
 
-// stoppedByHand is a Docker daemon in which somebody stopped every container.
-type stoppedByHand struct{ started chan string }
+// stoppedByHand is a Docker daemon in which a container runs once it is started, until somebody
+// stops it before the loop's second look.
+type stoppedByHand struct{ running map[string]bool }
 
-func (stoppedByHand) Observe(context.Context, string) (localsidecars.Observed, error) {
-	return localsidecars.Observed{Exists: true}, nil
+func (e stoppedByHand) Observe(_ context.Context, name string) (localsidecars.Observed, error) {
+	obs := localsidecars.Observed{Exists: true, Running: e.running[name]}
+	e.running[name] = false
+	return obs, nil
 }
-func (e stoppedByHand) Start(_ context.Context, name string) error { e.started <- name; return nil }
-func (stoppedByHand) Stop(context.Context, string) error           { return nil }
+func (e stoppedByHand) Start(_ context.Context, name string) error {
+	e.running[name] = true
+	return nil
+}
+func (stoppedByHand) Stop(context.Context, string) error { return nil }
 
 // A container the loop started once and that stopped again is not "starting" for ever.
 func TestModuleWhoseContainerStoppedAgainDidNotStart(t *testing.T) {
 	row := withModulesOff(t)
-	engine := stoppedByHand{started: make(chan string, 8)}
+	engine := stoppedByHand{running: map[string]bool{}}
 	loop := localsidecars.NewLoop(engine, withModulesWanted(func(context.Context) map[localsidecars.Backend]bool {
 		return map[localsidecars.Backend]bool{}
 	}), managedSidecars())
@@ -246,12 +252,19 @@ func TestModuleWhoseContainerStoppedAgainDidNotStart(t *testing.T) {
 	go func() { loop.Run(ctx); close(done) }()
 	t.Cleanup(func() { cancel(); <-done })
 	sw := newModuleSwitch(t.Context(), row, newTestLiveMount(), loop)
-	<-engine.started
+	states := []string{}
 	eventually(t, func() bool {
 		loop.Nudge()
 		page, err := sw.Installation(t.Context())
-		return err == nil && page.Modules[0].State == localsidecars.StateStartFailed
+		if err != nil {
+			return false
+		}
+		states = append(states, page.Modules[0].State)
+		return page.Modules[0].State == localsidecars.StateStartFailed
 	}, "a container stopped again never read as not started")
+	if slices.Contains(states, localsidecars.StateStopped) {
+		t.Fatalf("the page said the module was stopped, which it reads as starting: %v", states)
+	}
 }
 
 func TestModuleServersNamesEveryRowOfTheRecipe(t *testing.T) {
