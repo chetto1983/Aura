@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8zckrb5gqw0kcr9g2ag\",\"title\":\"<b>Grassetto</b> Srl\",\"snippet\":\"<b>Grassetto</b> Srl\",\"subtitle\":\"\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs8w190acq2jj925rga4r\",\"title\":\"<b>Grassetto</b> Srl\",\"snippet\":\"<b>Grassetto</b> Srl\",\"subtitle\":\"\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
      "subtitle": "",
      "title": "<b>Grassetto</b> Srl",
      "type": "company",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8zckrb5gqw0kcr9g2ag"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs8w190acq2jj925rga4r"
     }
    ],
    "truncated": {

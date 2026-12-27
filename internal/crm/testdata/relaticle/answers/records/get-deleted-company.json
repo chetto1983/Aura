@@ -3,13 +3,13 @@
  "role": "member",
  "call": "get-company-tool",
  "arguments": {
-  "id": "01mawbj93cexqz0tbmq1czdbb9"
+  "id": "01mawjs96t546rvq1encrtg8n4"
  },
  "is_error": true,
  "answer": {
   "content": [
    {
-    "text": "Company with ID [01mawbj93cexqz0tbmq1czdbb9] not found.",
+    "text": "Company with ID [01mawjs96t546rvq1encrtg8n4] not found.",
     "type": "text"
    }
   ]

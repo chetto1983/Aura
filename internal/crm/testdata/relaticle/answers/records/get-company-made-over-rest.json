@@ -3,7 +3,7 @@
  "role": "member",
  "call": "get-company-tool",
  "arguments": {
-  "id": "01mawbj97pj3s9xjv64a344aaw",
+  "id": "01mawjs9hyz7wx31f74cq4rje6",
   "include": [
    "creator",
    "people"
@@ -13,7 +13,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"data\":{\"id\":\"01mawbj97pj3s9xjv64a344aaw\",\"type\":\"companies\",\"attributes\":{\"name\":\"Zeta Ferramenta\",\"account_owner_id\":null,\"creation_source\":\"api\",\"created_at\":\"2026-12-03T10:49:04.000000Z\",\"updated_at\":\"2026-12-03T10:49:04.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"zeta.example\",\"label\":\"zeta.example\"}],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]},\"people_count\":1},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj97pj3s9xjv64a344aaw\",\"creator\":{\"id\":\"01mawbj3y999bj4xxzx4kct1qb\",\"name\":\"Bruno Prova\",\"email\":\"bruno@aura-misura.test\"},\"people\":[{\"id\":\"01mawbjn4qjh6x5nt7vwa3pq02\",\"name\":\"Importata Esempio\",\"company_id\":\"01mawbj97pj3s9xjv64a344aaw\",\"creation_source\":\"api\",\"created_at\":\"2026-11-16T17:06:40.000000Z\",\"updated_at\":\"2026-12-07T05:42:22.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"importata@esempio.example\",\"label\":\"importata@esempio.example\"},{\"id\":\"seconda@esempio.example\",\"label\":\"seconda@esempio.example\"}],\"phone_number\":[],\"job_title\":\"Direttore\",\"linkedin\":[],\"compleanno\":null}}]},\"relationship_meta\":{\"people\":{\"returned\":1,\"total\":1,\"truncated\":false}}}",
+    "text": "{\"data\":{\"id\":\"01mawjs9hyz7wx31f74cq4rje6\",\"type\":\"companies\",\"attributes\":{\"name\":\"Zeta Ferramenta\",\"account_owner_id\":null,\"creation_source\":\"api\",\"created_at\":\"2026-12-03T12:55:32.000000Z\",\"updated_at\":\"2026-12-03T12:55:32.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"zeta.example\",\"label\":\"zeta.example\"}],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]},\"people_count\":1},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs9hyz7wx31f74cq4rje6\",\"creator\":{\"id\":\"01mawjry8v5xfzqepa3dr6q2js\",\"name\":\"Bruno Prova\",\"email\":\"bruno@aura-misura.test\"},\"people\":[{\"id\":\"01mawjt73y5dfpt178q8gb84a3\",\"name\":\"Importata Esempio\",\"company_id\":\"01mawjs9hyz7wx31f74cq4rje6\",\"creation_source\":\"api\",\"created_at\":\"2026-11-16T19:13:08.000000Z\",\"updated_at\":\"2026-12-07T07:48:50.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"importata@esempio.example\",\"label\":\"importata@esempio.example\"},{\"id\":\"seconda@esempio.example\",\"label\":\"seconda@esempio.example\"}],\"phone_number\":[],\"job_title\":\"Direttore\",\"linkedin\":[],\"compleanno\":null}}]},\"relationship_meta\":{\"people\":{\"returned\":1,\"total\":1,\"truncated\":false}}}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
    "data": {
     "attributes": {
      "account_owner_id": null,
-     "created_at": "2026-12-03T10:49:04.000000Z",
+     "created_at": "2026-12-03T12:55:32.000000Z",
      "creation_source": "api",
      "custom_fields": {
       "centralino": [],
@@ -54,18 +54,18 @@
      },
      "name": "Zeta Ferramenta",
      "people_count": 1,
-     "updated_at": "2026-12-03T10:49:04.000000Z"
+     "updated_at": "2026-12-03T12:55:32.000000Z"
     },
     "creator": {
      "email": "bruno@aura-misura.test",
-     "id": "01mawbj3y999bj4xxzx4kct1qb",
+     "id": "01mawjry8v5xfzqepa3dr6q2js",
      "name": "Bruno Prova"
     },
-    "id": "01mawbj97pj3s9xjv64a344aaw",
+    "id": "01mawjs9hyz7wx31f74cq4rje6",
     "people": [
      {
-      "company_id": "01mawbj97pj3s9xjv64a344aaw",
-      "created_at": "2026-11-16T17:06:40.000000Z",
+      "company_id": "01mawjs9hyz7wx31f74cq4rje6",
+      "created_at": "2026-11-16T19:13:08.000000Z",
       "creation_source": "api",
       "custom_fields": {
        "compleanno": null,
@@ -83,13 +83,13 @@
        "linkedin": [],
        "phone_number": []
       },
-      "id": "01mawbjn4qjh6x5nt7vwa3pq02",
+      "id": "01mawjt73y5dfpt178q8gb84a3",
       "name": "Importata Esempio",
-      "updated_at": "2026-12-07T05:42:22.000000Z"
+      "updated_at": "2026-12-07T07:48:50.000000Z"
      }
     ],
     "type": "companies",
-    "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj97pj3s9xjv64a344aaw"
+    "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs9hyz7wx31f74cq4rje6"
    },
    "relationship_meta": {
     "people": {

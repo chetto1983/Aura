@@ -10,7 +10,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjc60n48egts3sk324byz\",\"title\":\"Trattativa 00 (rinnovo)\",\"snippet\":\"Trattativa 00 (rinnovo)\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjc9fkhby4mss4836h4vw\",\"title\":\"Trattativa 01\",\"snippet\":\"Trattativa 01\",\"subtitle\":\"D'Amico Impianti\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjcd39wha75sqgeft48nr\",\"title\":\"Trattativa 02\",\"snippet\":\"Trattativa 02\",\"subtitle\":\"Acme Nord\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjcgegyjcbcncy9wqg6hm\",\"title\":\"Trattativa 03\",\"snippet\":\"Trattativa 03\",\"subtitle\":\"Rossi Srl\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjckpmr34ex8svxvgbz3x\",\"title\":\"Trattativa 04\",\"snippet\":\"Trattativa 04\",\"subtitle\":\"100%_ok\\\\\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjcpzxfz8w3jkm3qj5tr6\",\"title\":\"Trattativa 05\",\"snippet\":\"Trattativa 05\",\"subtitle\":\"Vuota Spa\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjcta27zv72cwqk1n92a1\",\"title\":\"Trattativa 06\",\"snippet\":\"Trattativa 06\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjcxfpsmzrgsv3sc3803n\",\"title\":\"Trattativa 07\",\"snippet\":\"Trattativa 07\",\"subtitle\":\"D'Amico Impianti\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjd0pbtrmv9g8rvxpq817\",\"title\":\"Trattativa 08\",\"snippet\":\"Trattativa 08\",\"subtitle\":\"Acme Nord\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjd3sp2nd2s9h6v6kt38r\",\"title\":\"Trattativa 09\",\"snippet\":\"Trattativa 09\",\"subtitle\":\"Rossi Srl\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjd712gbg8tmfmx1gmc28\",\"title\":\"Trattativa 10\",\"snippet\":\"Trattativa 10\",\"subtitle\":\"100%_ok\\\\\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjdanc9c61pq8vsh1m822\",\"title\":\"Trattativa 11\",\"snippet\":\"Trattativa 11\",\"subtitle\":\"Vuota Spa\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjde4nd1k3d3mn5hzqhz3\",\"title\":\"Trattativa 12\",\"snippet\":\"Trattativa 12\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjdhjn1m9jsyxby9m7f6d\",\"title\":\"Trattativa 13\",\"snippet\":\"Trattativa 13\",\"subtitle\":\"D'Amico Impianti\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjdnd739hgc3j5mksfpdf\",\"title\":\"Trattativa 14\",\"snippet\":\"Trattativa 14\",\"subtitle\":\"Acme Nord\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjdrqh6f3hg0qgbwnq41v\",\"title\":\"Trattativa 15\",\"snippet\":\"Trattativa 15\",\"subtitle\":\"Rossi Srl\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjdvxa24nmv9ggyk7430n\",\"title\":\"Trattativa 16\",\"snippet\":\"Trattativa 16\",\"subtitle\":\"100%_ok\\\\\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjdzhxjthvg0j01jvpjvs\",\"title\":\"Trattativa 17\",\"snippet\":\"Trattativa 17\",\"subtitle\":\"Vuota Spa\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbje2rfq9xhkehaje0t41s\",\"title\":\"Trattativa 18\",\"snippet\":\"Trattativa 18\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjed7vnyghemsrp00wf3e\",\"title\":\"Trattativa 21\",\"snippet\":\"Trattativa 21\",\"subtitle\":\"Rossi Srl\"}],\"count\":20,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":true,\"task\":false,\"note\":false}}",
+    "text": "{\"results\":[{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsf8v8b0fkxa9jter9r3n\",\"title\":\"Trattativa 00 (rinnovo)\",\"snippet\":\"Trattativa 00 (rinnovo)\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsfpj3h90vw2ssnygbmpk\",\"title\":\"Trattativa 01\",\"snippet\":\"Trattativa 01\",\"subtitle\":\"D'Amico Impianti\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsg3kkeeqa299y5qrharr\",\"title\":\"Trattativa 02\",\"snippet\":\"Trattativa 02\",\"subtitle\":\"Acme Nord\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsge3d75qswy6nxrvw94k\",\"title\":\"Trattativa 03\",\"snippet\":\"Trattativa 03\",\"subtitle\":\"Rossi Srl\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsgn6123jzhj6ggt82fay\",\"title\":\"Trattativa 04\",\"snippet\":\"Trattativa 04\",\"subtitle\":\"100%_ok\\\\\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsgw56mfe20w4fjxr4gzy\",\"title\":\"Trattativa 05\",\"snippet\":\"Trattativa 05\",\"subtitle\":\"Vuota Spa\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsh4nb9d2jyd68y49cfvb\",\"title\":\"Trattativa 06\",\"snippet\":\"Trattativa 06\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjshefc2anw4221m6jb95g\",\"title\":\"Trattativa 07\",\"snippet\":\"Trattativa 07\",\"subtitle\":\"D'Amico Impianti\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjshqy6qvf5fqf3fn5425b\",\"title\":\"Trattativa 08\",\"snippet\":\"Trattativa 08\",\"subtitle\":\"Acme Nord\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsj3g028rdgm5pmbh4pjs\",\"title\":\"Trattativa 09\",\"snippet\":\"Trattativa 09\",\"subtitle\":\"Rossi Srl\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsjbvxz8p4gzawnn0j1mb\",\"title\":\"Trattativa 10\",\"snippet\":\"Trattativa 10\",\"subtitle\":\"100%_ok\\\\\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsjm5fg3pnsxhfkwjce46\",\"title\":\"Trattativa 11\",\"snippet\":\"Trattativa 11\",\"subtitle\":\"Vuota Spa\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsjx20mvswgz8fy08szka\",\"title\":\"Trattativa 12\",\"snippet\":\"Trattativa 12\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsk4yepth2rnhfhhjhj8h\",\"title\":\"Trattativa 13\",\"snippet\":\"Trattativa 13\",\"subtitle\":\"D'Amico Impianti\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjskc3yggdy1y2bd14w0e6\",\"title\":\"Trattativa 14\",\"snippet\":\"Trattativa 14\",\"subtitle\":\"Acme Nord\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjskk2knvszqh1m9mfsza2\",\"title\":\"Trattativa 15\",\"snippet\":\"Trattativa 15\",\"subtitle\":\"Rossi Srl\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjskx4a597hgxke7acytpp\",\"title\":\"Trattativa 16\",\"snippet\":\"Trattativa 16\",\"subtitle\":\"100%_ok\\\\\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsm483213dw8j2ptdzwg0\",\"title\":\"Trattativa 17\",\"snippet\":\"Trattativa 17\",\"subtitle\":\"Vuota Spa\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsmb48737tmet0xrsbw67\",\"title\":\"Trattativa 18\",\"snippet\":\"Trattativa 18\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsn3yvjg3wvbfskvy0sd9\",\"title\":\"Trattativa 21\",\"snippet\":\"Trattativa 21\",\"subtitle\":\"Rossi Srl\"}],\"count\":20,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":true,\"task\":false,\"note\":false}}",
     "type": "text"
    }
   ],
@@ -22,140 +22,140 @@
      "subtitle": "Società Àgorà & Figli",
      "title": "Trattativa 00 (rinnovo)",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjc60n48egts3sk324byz"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsf8v8b0fkxa9jter9r3n"
     },
     {
      "snippet": "Trattativa 01",
      "subtitle": "D'Amico Impianti",
      "title": "Trattativa 01",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjc9fkhby4mss4836h4vw"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsfpj3h90vw2ssnygbmpk"
     },
     {
      "snippet": "Trattativa 02",
      "subtitle": "Acme Nord",
      "title": "Trattativa 02",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjcd39wha75sqgeft48nr"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsg3kkeeqa299y5qrharr"
     },
     {
      "snippet": "Trattativa 03",
      "subtitle": "Rossi Srl",
      "title": "Trattativa 03",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjcgegyjcbcncy9wqg6hm"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsge3d75qswy6nxrvw94k"
     },
     {
      "snippet": "Trattativa 04",
      "subtitle": "100%_ok\\",
      "title": "Trattativa 04",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjckpmr34ex8svxvgbz3x"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsgn6123jzhj6ggt82fay"
     },
     {
      "snippet": "Trattativa 05",
      "subtitle": "Vuota Spa",
      "title": "Trattativa 05",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjcpzxfz8w3jkm3qj5tr6"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsgw56mfe20w4fjxr4gzy"
     },
     {
      "snippet": "Trattativa 06",
      "subtitle": "Società Àgorà & Figli",
      "title": "Trattativa 06",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjcta27zv72cwqk1n92a1"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsh4nb9d2jyd68y49cfvb"
     },
     {
      "snippet": "Trattativa 07",
      "subtitle": "D'Amico Impianti",
      "title": "Trattativa 07",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjcxfpsmzrgsv3sc3803n"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjshefc2anw4221m6jb95g"
     },
     {
      "snippet": "Trattativa 08",
      "subtitle": "Acme Nord",
      "title": "Trattativa 08",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjd0pbtrmv9g8rvxpq817"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjshqy6qvf5fqf3fn5425b"
     },
     {
      "snippet": "Trattativa 09",
      "subtitle": "Rossi Srl",
      "title": "Trattativa 09",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjd3sp2nd2s9h6v6kt38r"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsj3g028rdgm5pmbh4pjs"
     },
     {
      "snippet": "Trattativa 10",
      "subtitle": "100%_ok\\",
      "title": "Trattativa 10",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjd712gbg8tmfmx1gmc28"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsjbvxz8p4gzawnn0j1mb"
     },
     {
      "snippet": "Trattativa 11",
      "subtitle": "Vuota Spa",
      "title": "Trattativa 11",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjdanc9c61pq8vsh1m822"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsjm5fg3pnsxhfkwjce46"
     },
     {
      "snippet": "Trattativa 12",
      "subtitle": "Società Àgorà & Figli",
      "title": "Trattativa 12",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjde4nd1k3d3mn5hzqhz3"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsjx20mvswgz8fy08szka"
     },
     {
      "snippet": "Trattativa 13",
      "subtitle": "D'Amico Impianti",
      "title": "Trattativa 13",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjdhjn1m9jsyxby9m7f6d"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsk4yepth2rnhfhhjhj8h"
     },
     {
      "snippet": "Trattativa 14",
      "subtitle": "Acme Nord",
      "title": "Trattativa 14",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjdnd739hgc3j5mksfpdf"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjskc3yggdy1y2bd14w0e6"
     },
     {
      "snippet": "Trattativa 15",
      "subtitle": "Rossi Srl",
      "title": "Trattativa 15",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjdrqh6f3hg0qgbwnq41v"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjskk2knvszqh1m9mfsza2"
     },
     {
      "snippet": "Trattativa 16",
      "subtitle": "100%_ok\\",
      "title": "Trattativa 16",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjdvxa24nmv9ggyk7430n"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjskx4a597hgxke7acytpp"
     },
     {
      "snippet": "Trattativa 17",
      "subtitle": "Vuota Spa",
      "title": "Trattativa 17",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjdzhxjthvg0j01jvpjvs"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsm483213dw8j2ptdzwg0"
     },
     {
      "snippet": "Trattativa 18",
      "subtitle": "Società Àgorà & Figli",
      "title": "Trattativa 18",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbje2rfq9xhkehaje0t41s"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsmb48737tmet0xrsbw67"
     },
     {
      "snippet": "Trattativa 21",
      "subtitle": "Rossi Srl",
      "title": "Trattativa 21",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjed7vnyghemsrp00wf3e"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsn3yvjg3wvbfskvy0sd9"
     }
    ],
    "truncated": {

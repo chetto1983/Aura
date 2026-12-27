@@ -1,5 +1,5 @@
 {
- "person": "carla@aura-misura.test",
+ "person": "bruno@aura-misura.test",
  "role": "member",
  "call": "list-people-tool",
  "arguments": {
@@ -14,7 +14,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawbjn4qjh6x5nt7vwa3pq02\",\"type\":\"people\",\"attributes\":{\"name\":\"Importata Esempio\",\"company_id\":\"01mawbj97pj3s9xjv64a344aaw\",\"creation_source\":\"api\",\"created_at\":\"2026-11-16T17:06:40.000000Z\",\"updated_at\":\"2026-12-07T05:42:22.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"importata@esempio.example\",\"label\":\"importata@esempio.example\"},{\"id\":\"seconda@esempio.example\",\"label\":\"seconda@esempio.example\"}],\"phone_number\":[],\"job_title\":\"Direttore\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbjn4qjh6x5nt7vwa3pq02\"}],\"page\":1,\"per_page\":3,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01mawjt73y5dfpt178q8gb84a3\",\"type\":\"people\",\"attributes\":{\"name\":\"Importata Esempio\",\"company_id\":\"01mawjs9hyz7wx31f74cq4rje6\",\"creation_source\":\"api\",\"created_at\":\"2026-11-16T19:13:08.000000Z\",\"updated_at\":\"2026-12-07T07:48:50.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"importata@esempio.example\",\"label\":\"importata@esempio.example\"},{\"id\":\"seconda@esempio.example\",\"label\":\"seconda@esempio.example\"}],\"phone_number\":[],\"job_title\":\"Direttore\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjt73y5dfpt178q8gb84a3\"}],\"page\":1,\"per_page\":3,\"total\":1,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -23,8 +23,8 @@
    "items": [
     {
      "attributes": {
-      "company_id": "01mawbj97pj3s9xjv64a344aaw",
-      "created_at": "2026-11-16T17:06:40.000000Z",
+      "company_id": "01mawjs9hyz7wx31f74cq4rje6",
+      "created_at": "2026-11-16T19:13:08.000000Z",
       "creation_source": "api",
       "custom_fields": {
        "compleanno": null,
@@ -43,11 +43,11 @@
        "phone_number": []
       },
       "name": "Importata Esempio",
-      "updated_at": "2026-12-07T05:42:22.000000Z"
+      "updated_at": "2026-12-07T07:48:50.000000Z"
      },
-     "id": "01mawbjn4qjh6x5nt7vwa3pq02",
+     "id": "01mawjt73y5dfpt178q8gb84a3",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawbjn4qjh6x5nt7vwa3pq02"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawjt73y5dfpt178q8gb84a3"
     }
    ],
    "next_page": null,

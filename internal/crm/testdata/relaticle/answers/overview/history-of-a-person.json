@@ -1,18 +1,18 @@
 {
- "person": "bruno@aura-misura.test",
- "role": "member",
+ "person": "anna@aura-misura.test",
+ "role": "admin",
  "call": "list-activity-tool",
  "arguments": {
   "days": 30,
   "page": 1,
-  "record_id": "01mawbj9qrn4dkn0mdjd8wjqea",
+  "record_id": "01mawjsaqd2bev29x0jgwh6mtj",
   "record_type": "people"
  },
  "is_error": false,
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"at\":\"2026-12-03T20:40:20+01:00\",\"by\":\"Elena Prova\",\"source\":\"mcp\",\"event\":\"updated\",\"record\":{\"type\":\"people\",\"id\":\"01mawbj9qrn4dkn0mdjd8wjqea\",\"name\":\"Łukasz Esempio-Prova\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9qrn4dkn0mdjd8wjqea\"},\"changes\":[{\"field\":\"Name\",\"old\":\"Łukasz Esempio\",\"new\":\"Łukasz Esempio-Prova\"},{\"field\":\"Qualifica\",\"old\":\"Magazzino\",\"new\":\"Capo magazzino\"},{\"field\":\"Azienda\",\"old\":\"100%_ok\\\\\",\"new\":\"Acme Nord\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"at\":\"2026-12-03T22:46:48+01:00\",\"by\":\"Elena Prova\",\"source\":\"mcp\",\"event\":\"updated\",\"record\":{\"type\":\"people\",\"id\":\"01mawjsaqd2bev29x0jgwh6mtj\",\"name\":\"Łukasz Esempio-Prova\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsaqd2bev29x0jgwh6mtj\"},\"changes\":[{\"field\":\"Name\",\"old\":\"Łukasz Esempio\",\"new\":\"Łukasz Esempio-Prova\"},{\"field\":\"Qualifica\",\"old\":\"Magazzino\",\"new\":\"Capo magazzino\"},{\"field\":\"Azienda\",\"old\":\"100%_ok\\\\\",\"new\":\"Acme Nord\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
    "has_more": false,
    "items": [
     {
-     "at": "2026-12-03T20:40:20+01:00",
+     "at": "2026-12-03T22:46:48+01:00",
      "aura": {
       "actor": "parent",
       "run": "turn-0a11ce00-0000-4000-8000-000000000001"
@@ -46,10 +46,10 @@
      ],
      "event": "updated",
      "record": {
-      "id": "01mawbj9qrn4dkn0mdjd8wjqea",
+      "id": "01mawjsaqd2bev29x0jgwh6mtj",
       "name": "Łukasz Esempio-Prova",
       "type": "people",
-      "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9qrn4dkn0mdjd8wjqea"
+      "url": "http://127.0.0.1:8089/app/aura/people/01mawjsaqd2bev29x0jgwh6mtj"
      },
      "source": "mcp"
     }

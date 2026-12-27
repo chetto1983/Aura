@@ -1,6 +1,6 @@
 {
- "person": "dario@aura-misura.test",
- "role": "admin",
+ "person": "carla@aura-misura.test",
+ "role": "member",
  "call": "list-opportunities-tool",
  "arguments": {
   "filter": {
@@ -14,7 +14,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawbjeq85beb3zsena30pywv\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 24\",\"company_id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"contact_id\":\"01mawbj9qrn4dkn0mdjd8wjqea\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-05T02:08:04.000000Z\",\"updated_at\":\"2026-11-05T02:08:04.000000Z\",\"custom_fields\":{\"amount\":2400.25,\"close_date\":\"2027-01-28T00:00:00.000000Z\",\"stage\":null,\"probabilita\":72,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjeq85beb3zsena30pywv\"},{\"id\":\"01mawbjcd39wha75sqgeft48nr\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 02\",\"company_id\":\"01mawbj8vb990f87mrkpt3ny4r\",\"contact_id\":\"01mawbj9hw3rgrvvshtqqc2v0a\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-01T00:57:04.000000Z\",\"updated_at\":\"2026-11-01T00:57:04.000000Z\",\"custom_fields\":{\"amount\":0.3,\"close_date\":\"2026-11-23T00:00:00.000000Z\",\"stage\":{\"id\":\"01mawbhyb57b86tcs5fwsb5ymg\",\"label\":\"Analisi delle esigenze\"},\"probabilita\":6,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjcd39wha75sqgeft48nr\"},{\"id\":\"01mawbje9qgjxg18n7madx6z3z\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Àncora & D'Amico 50%\",\"company_id\":\"01mawbj93cexqz0tbmq1czdbb9\",\"contact_id\":\"01mawbj9btsahyq5p85hdkrbzp\",\"creation_source\":\"mcp\",\"created_at\":\"2026-10-23T22:35:04.000000Z\",\"updated_at\":\"2026-10-23T22:35:04.000000Z\",\"custom_fields\":{\"amount\":2000.25,\"close_date\":\"2027-01-16T00:00:00.000000Z\",\"stage\":{\"id\":\"01mawbhyb49bf36pqzj6y0qfdm\",\"label\":\"Prospezione\"},\"probabilita\":60,\"costo\":12.5}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbje9qgjxg18n7madx6z3z\"}],\"page\":1,\"per_page\":3,\"total\":16,\"has_more\":true,\"next_page\":2}",
+    "text": "{\"items\":[{\"id\":\"01mawjsnvxktymxvpvtbxsxjtk\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 24\",\"company_id\":\"01mawjs5p1tk7hxmxb6em55jy2\",\"contact_id\":\"01mawjsaqd2bev29x0jgwh6mtj\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-05T04:14:32.000000Z\",\"updated_at\":\"2026-11-05T04:14:32.000000Z\",\"custom_fields\":{\"amount\":2400.25,\"close_date\":\"2027-01-28T00:00:00.000000Z\",\"stage\":null,\"probabilita\":72,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsnvxktymxvpvtbxsxjtk\"},{\"id\":\"01mawjsg3kkeeqa299y5qrharr\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 02\",\"company_id\":\"01mawjs8hv5z87349avvwrjj0p\",\"contact_id\":\"01mawjsaa4p7d6vatqvvg8nemk\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-01T03:03:32.000000Z\",\"updated_at\":\"2026-11-01T03:03:32.000000Z\",\"custom_fields\":{\"amount\":0.3,\"close_date\":\"2026-11-23T00:00:00.000000Z\",\"stage\":{\"id\":\"01mawjrncnp9n2bw4998jaf792\",\"label\":\"Analisi delle esigenze\"},\"probabilita\":6,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsg3kkeeqa299y5qrharr\"},{\"id\":\"01mawjsmttampp8t1qmvfhvtcw\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Àncora & D'Amico 50%\",\"company_id\":\"01mawjs96t546rvq1encrtg8n4\",\"contact_id\":\"01mawjs9v05cr313e62n2rxcb8\",\"creation_source\":\"mcp\",\"created_at\":\"2026-10-24T00:41:32.000000Z\",\"updated_at\":\"2026-10-24T00:41:32.000000Z\",\"custom_fields\":{\"amount\":2000.25,\"close_date\":\"2027-01-16T00:00:00.000000Z\",\"stage\":{\"id\":\"01mawjrncnp9n2bw4998jaf790\",\"label\":\"Prospezione\"},\"probabilita\":60,\"costo\":12.5}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsmttampp8t1qmvfhvtcw\"}],\"page\":1,\"per_page\":3,\"total\":16,\"has_more\":true,\"next_page\":2}",
     "type": "text"
    }
   ],
@@ -23,9 +23,9 @@
    "items": [
     {
      "attributes": {
-      "company_id": "01mawbj7kd7r48q3rb9g4md1gh",
-      "contact_id": "01mawbj9qrn4dkn0mdjd8wjqea",
-      "created_at": "2026-11-05T02:08:04.000000Z",
+      "company_id": "01mawjs5p1tk7hxmxb6em55jy2",
+      "contact_id": "01mawjsaqd2bev29x0jgwh6mtj",
+      "created_at": "2026-11-05T04:14:32.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "amount": 2400.25,
@@ -35,17 +35,17 @@
        "stage": null
       },
       "name": "Trattativa 24",
-      "updated_at": "2026-11-05T02:08:04.000000Z"
+      "updated_at": "2026-11-05T04:14:32.000000Z"
      },
-     "id": "01mawbjeq85beb3zsena30pywv",
+     "id": "01mawjsnvxktymxvpvtbxsxjtk",
      "type": "opportunities",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjeq85beb3zsena30pywv"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsnvxktymxvpvtbxsxjtk"
     },
     {
      "attributes": {
-      "company_id": "01mawbj8vb990f87mrkpt3ny4r",
-      "contact_id": "01mawbj9hw3rgrvvshtqqc2v0a",
-      "created_at": "2026-11-01T00:57:04.000000Z",
+      "company_id": "01mawjs8hv5z87349avvwrjj0p",
+      "contact_id": "01mawjsaa4p7d6vatqvvg8nemk",
+      "created_at": "2026-11-01T03:03:32.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "amount": 0.3,
@@ -53,22 +53,22 @@
        "costo": null,
        "probabilita": 6,
        "stage": {
-        "id": "01mawbhyb57b86tcs5fwsb5ymg",
+        "id": "01mawjrncnp9n2bw4998jaf792",
         "label": "Analisi delle esigenze"
        }
       },
       "name": "Trattativa 02",
-      "updated_at": "2026-11-01T00:57:04.000000Z"
+      "updated_at": "2026-11-01T03:03:32.000000Z"
      },
-     "id": "01mawbjcd39wha75sqgeft48nr",
+     "id": "01mawjsg3kkeeqa299y5qrharr",
      "type": "opportunities",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjcd39wha75sqgeft48nr"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsg3kkeeqa299y5qrharr"
     },
     {
      "attributes": {
-      "company_id": "01mawbj93cexqz0tbmq1czdbb9",
-      "contact_id": "01mawbj9btsahyq5p85hdkrbzp",
-      "created_at": "2026-10-23T22:35:04.000000Z",
+      "company_id": "01mawjs96t546rvq1encrtg8n4",
+      "contact_id": "01mawjs9v05cr313e62n2rxcb8",
+      "created_at": "2026-10-24T00:41:32.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "amount": 2000.25,
@@ -76,16 +76,16 @@
        "costo": 12.5,
        "probabilita": 60,
        "stage": {
-        "id": "01mawbhyb49bf36pqzj6y0qfdm",
+        "id": "01mawjrncnp9n2bw4998jaf790",
         "label": "Prospezione"
        }
       },
       "name": "Àncora & D'Amico 50%",
-      "updated_at": "2026-10-23T22:35:04.000000Z"
+      "updated_at": "2026-10-24T00:41:32.000000Z"
      },
-     "id": "01mawbje9qgjxg18n7madx6z3z",
+     "id": "01mawjsmttampp8t1qmvfhvtcw",
      "type": "opportunities",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbje9qgjxg18n7madx6z3z"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsmttampp8t1qmvfhvtcw"
     }
    ],
    "next_page": 2,

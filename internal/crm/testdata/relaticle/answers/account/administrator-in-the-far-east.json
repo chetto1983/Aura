@@ -7,7 +7,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"user\":{\"id\":\"01mawbj4dq4n8tgbncz939p3s7\",\"name\":\"Dario D'Oltremare\",\"email\":\"dario@aura-misura.test\",\"timezone\":\"Pacific/Kiritimati\"},\"workspace\":{\"id\":\"01mawbhy8ydfcry697qmt1d2c8\",\"name\":\"Aura\",\"role\":\"Amministratore\",\"capabilities\":[\"records.view\",\"records.create\",\"records.update\",\"records.delete\",\"records.force_delete\",\"data.import\",\"data.export\",\"members.manage\",\"fields.manage\",\"email.manage\",\"email.agent_send\",\"activity.view\"]},\"workspace_members\":[{\"id\":\"01mawbj3hbjjdmr3265hra95ga\",\"name\":\"Anna Prova\",\"email\":\"anna@aura-misura.test\"},{\"id\":\"01mawbj3y999bj4xxzx4kct1qb\",\"name\":\"Bruno Prova\",\"email\":\"bruno@aura-misura.test\"},{\"id\":\"01mawbj468vy8w5nj9qbm0szvg\",\"name\":\"Carla Prova\",\"email\":\"carla@aura-misura.test\"},{\"id\":\"01mawbj4dq4n8tgbncz939p3s7\",\"name\":\"Dario D'Oltremare\",\"email\":\"dario@aura-misura.test\"},{\"id\":\"01mawbj4nw9b3e5j35c901p1py\",\"name\":\"Elena Prova\",\"email\":\"elena@aura-misura.test\"},{\"id\":\"01mawbhy7w84mjz6wxeh2s7fpd\",\"name\":\"Aura\",\"email\":\"owner@aura-crm.invalid\"}],\"token_abilities\":[\"read\",\"create\",\"update\",\"delete\"]}",
+    "text": "{\"user\":{\"id\":\"01mawjrz0yz2b4wpwx6m4z9608\",\"name\":\"Dario D'Oltremare\",\"email\":\"dario@aura-misura.test\",\"timezone\":\"Pacific/Kiritimati\"},\"workspace\":{\"id\":\"01mawjrn35wehzcsfyqg5g4ptd\",\"name\":\"Aura\",\"role\":\"Amministratore\",\"capabilities\":[\"records.view\",\"records.create\",\"records.update\",\"records.delete\",\"records.force_delete\",\"data.import\",\"data.export\",\"members.manage\",\"fields.manage\",\"email.manage\",\"email.agent_send\",\"activity.view\"]},\"workspace_members\":[{\"id\":\"01mawjrxkj1eeb3rd2xrhk3prs\",\"name\":\"Anna Prova\",\"email\":\"anna@aura-misura.test\"},{\"id\":\"01mawjry8v5xfzqepa3dr6q2js\",\"name\":\"Bruno Prova\",\"email\":\"bruno@aura-misura.test\"},{\"id\":\"01mawjrymx7f9191bheg98thh1\",\"name\":\"Carla Prova\",\"email\":\"carla@aura-misura.test\"},{\"id\":\"01mawjrz0yz2b4wpwx6m4z9608\",\"name\":\"Dario D'Oltremare\",\"email\":\"dario@aura-misura.test\"},{\"id\":\"01mawjrzdwa0mnnmdppp4r13rv\",\"name\":\"Elena Prova\",\"email\":\"elena@aura-misura.test\"},{\"id\":\"01mawjrn0r3jsr6hznd2e9vw8k\",\"name\":\"Aura\",\"email\":\"owner@aura-crm.invalid\"}],\"token_abilities\":[\"read\",\"create\",\"update\",\"delete\"]}",
     "type": "text"
    }
   ],
@@ -20,7 +20,7 @@
    ],
    "user": {
     "email": "dario@aura-misura.test",
-    "id": "01mawbj4dq4n8tgbncz939p3s7",
+    "id": "01mawjrz0yz2b4wpwx6m4z9608",
     "name": "Dario D'Oltremare",
     "timezone": "Pacific/Kiritimati"
    },
@@ -39,39 +39,39 @@
      "email.agent_send",
      "activity.view"
     ],
-    "id": "01mawbhy8ydfcry697qmt1d2c8",
+    "id": "01mawjrn35wehzcsfyqg5g4ptd",
     "name": "Aura",
     "role": "Amministratore"
    },
    "workspace_members": [
     {
      "email": "anna@aura-misura.test",
-     "id": "01mawbj3hbjjdmr3265hra95ga",
+     "id": "01mawjrxkj1eeb3rd2xrhk3prs",
      "name": "Anna Prova"
     },
     {
      "email": "bruno@aura-misura.test",
-     "id": "01mawbj3y999bj4xxzx4kct1qb",
+     "id": "01mawjry8v5xfzqepa3dr6q2js",
      "name": "Bruno Prova"
     },
     {
      "email": "carla@aura-misura.test",
-     "id": "01mawbj468vy8w5nj9qbm0szvg",
+     "id": "01mawjrymx7f9191bheg98thh1",
      "name": "Carla Prova"
     },
     {
      "email": "dario@aura-misura.test",
-     "id": "01mawbj4dq4n8tgbncz939p3s7",
+     "id": "01mawjrz0yz2b4wpwx6m4z9608",
      "name": "Dario D'Oltremare"
     },
     {
      "email": "elena@aura-misura.test",
-     "id": "01mawbj4nw9b3e5j35c901p1py",
+     "id": "01mawjrzdwa0mnnmdppp4r13rv",
      "name": "Elena Prova"
     },
     {
      "email": "owner@aura-crm.invalid",
-     "id": "01mawbhy7w84mjz6wxeh2s7fpd",
+     "id": "01mawjrn0r3jsr6hznd2e9vw8k",
      "name": "Aura"
     }
    ]

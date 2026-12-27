@@ -6,8 +6,8 @@
   "filter": {
    "assignees": {
     "$in": [
-     "01mawbj4dq4n8tgbncz939p3s7",
-     "01mawbj468vy8w5nj9qbm0szvg"
+     "01mawjrz0yz2b4wpwx6m4z9608",
+     "01mawjrymx7f9191bheg98thh1"
     ]
    }
   }
@@ -16,7 +16,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawbjh76czcrbxr83w6ckt02\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Fra due mesi\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-21T02:27:43.000000Z\",\"updated_at\":\"2026-12-21T02:27:43.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539r\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2027-02-25T09:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjh76czcrbxr83w6ckt02\"},{\"id\":\"01mawbjfjprhr414e56ee7rqkw\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Scaduta ieri alle 21 e mezza\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-11T08:07:37.000000Z\",\"updated_at\":\"2026-11-11T08:07:37.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539r\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-26T21:30:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjfjprhr414e56ee7rqkw\"}],\"page\":1,\"per_page\":15,\"total\":2,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01mawjsxm0nt6nx46dd8ez4vj7\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Fra due mesi\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-21T04:34:11.000000Z\",\"updated_at\":\"2026-12-21T04:34:11.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawjrnctx61ggk36x5pt11jq\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2027-02-25T09:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawjsxm0nt6nx46dd8ez4vj7\"},{\"id\":\"01mawjsr366hrgahdage6dhgew\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Scaduta ieri alle 21 e mezza\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-11T10:14:05.000000Z\",\"updated_at\":\"2026-11-11T10:14:05.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawjrnctx61ggk36x5pt11jq\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-26T21:30:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawjsr366hrgahdage6dhgew\"}],\"page\":1,\"per_page\":15,\"total\":2,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -25,43 +25,43 @@
    "items": [
     {
      "attributes": {
-      "created_at": "2026-12-21T02:27:43.000000Z",
+      "created_at": "2026-12-21T04:34:11.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "description": null,
        "due_date": "2027-02-25T09:00:00.000000Z",
        "priority": null,
        "status": {
-        "id": "01mawbhyb7xw230e5pmrdm539r",
+        "id": "01mawjrnctx61ggk36x5pt11jq",
         "label": "Da fare"
        }
       },
       "title": "Fra due mesi",
-      "updated_at": "2026-12-21T02:27:43.000000Z"
+      "updated_at": "2026-12-21T04:34:11.000000Z"
      },
-     "id": "01mawbjh76czcrbxr83w6ckt02",
+     "id": "01mawjsxm0nt6nx46dd8ez4vj7",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjh76czcrbxr83w6ckt02"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawjsxm0nt6nx46dd8ez4vj7"
     },
     {
      "attributes": {
-      "created_at": "2026-11-11T08:07:37.000000Z",
+      "created_at": "2026-11-11T10:14:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "description": null,
        "due_date": "2026-12-26T21:30:00.000000Z",
        "priority": null,
        "status": {
-        "id": "01mawbhyb7xw230e5pmrdm539r",
+        "id": "01mawjrnctx61ggk36x5pt11jq",
         "label": "Da fare"
        }
       },
       "title": "Scaduta ieri alle 21 e mezza",
-      "updated_at": "2026-11-11T08:07:37.000000Z"
+      "updated_at": "2026-11-11T10:14:05.000000Z"
      },
-     "id": "01mawbjfjprhr414e56ee7rqkw",
+     "id": "01mawjsr366hrgahdage6dhgew",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjfjprhr414e56ee7rqkw"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawjsr366hrgahdage6dhgew"
     }
    ],
    "next_page": null,

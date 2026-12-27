@@ -1,6 +1,6 @@
 {
- "person": "bruno@aura-misura.test",
- "role": "member",
+ "person": "anna@aura-misura.test",
+ "role": "admin",
  "call": "list-people-tool",
  "arguments": {
   "filter": {
@@ -14,7 +14,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawbj9btsahyq5p85hdkrbzp\",\"type\":\"people\",\"attributes\":{\"name\":\"Ada Esempio\",\"company_id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T17:31:04.000000Z\",\"updated_at\":\"2026-12-27T17:31:04.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"Ada.Esempio@Agora.example\",\"label\":\"Ada.Esempio@Agora.example\"},{\"id\":\"ada@posta.example\",\"label\":\"ada@posta.example\"}],\"phone_number\":[{\"id\":\"+3902123456\",\"label\":\"+3902123456\"}],\"job_title\":\"Ufficio acquisti\",\"linkedin\":[{\"id\":\"https://www.linkedin.example/in/Ada\",\"label\":\"https://www.linkedin.example/in/Ada\"}],\"compleanno\":\"1980-02-29T00:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9btsahyq5p85hdkrbzp\"},{\"id\":\"01mawbja5c88b6fk85yk2c5bj2\",\"type\":\"people\",\"attributes\":{\"name\":\"Quinto Prova\",\"company_id\":\"01mawbj7tcm79e1chqqm5extyw\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-26T00:30:03.000000Z\",\"updated_at\":\"2026-12-26T00:30:03.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona09@esempio.example\",\"label\":\"persona09@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460109\",\"label\":\"+442079460109\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbja5c88b6fk85yk2c5bj2\"},{\"id\":\"01mawbjb08kmmmn4vt9pg4zyy2\",\"type\":\"people\",\"attributes\":{\"name\":\"Zeno Prova\",\"company_id\":\"01mawbj8vb990f87mrkpt3ny4r\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-24T07:29:02.000000Z\",\"updated_at\":\"2026-12-24T07:29:02.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona18@esempio.example\",\"label\":\"persona18@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460118\",\"label\":\"+442079460118\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbjb08kmmmn4vt9pg4zyy2\"}],\"page\":1,\"per_page\":3,\"total\":14,\"has_more\":true,\"next_page\":2}",
+    "text": "{\"items\":[{\"id\":\"01mawjs9v05cr313e62n2rxcb8\",\"type\":\"people\",\"attributes\":{\"name\":\"Ada Esempio\",\"company_id\":\"01mawjs5p1tk7hxmxb6em55jy2\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T19:37:32.000000Z\",\"updated_at\":\"2026-12-27T19:37:32.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"Ada.Esempio@Agora.example\",\"label\":\"Ada.Esempio@Agora.example\"},{\"id\":\"ada@posta.example\",\"label\":\"ada@posta.example\"}],\"phone_number\":[{\"id\":\"+3902123456\",\"label\":\"+3902123456\"}],\"job_title\":\"Ufficio acquisti\",\"linkedin\":[{\"id\":\"https://www.linkedin.example/in/Ada\",\"label\":\"https://www.linkedin.example/in/Ada\"}],\"compleanno\":\"1980-02-29T00:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjs9v05cr313e62n2rxcb8\"},{\"id\":\"01mawjsbja611eka92q4gtd1qp\",\"type\":\"people\",\"attributes\":{\"name\":\"Quinto Prova\",\"company_id\":\"01mawjs664a1m65jspjvqdzfw2\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-26T02:36:31.000000Z\",\"updated_at\":\"2026-12-26T02:36:31.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona09@esempio.example\",\"label\":\"persona09@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460958\",\"label\":\"+442079460958\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsbja611eka92q4gtd1qp\"},{\"id\":\"01mawjscy3qhn3k0gwh0xn4yp8\",\"type\":\"people\",\"attributes\":{\"name\":\"Zeno Prova\",\"company_id\":\"01mawjs8hv5z87349avvwrjj0p\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-24T09:35:30.000000Z\",\"updated_at\":\"2026-12-24T09:35:30.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona18@esempio.example\",\"label\":\"persona18@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460118\",\"label\":\"+442079460118\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjscy3qhn3k0gwh0xn4yp8\"}],\"page\":1,\"per_page\":3,\"total\":14,\"has_more\":true,\"next_page\":2}",
     "type": "text"
    }
   ],
@@ -23,8 +23,8 @@
    "items": [
     {
      "attributes": {
-      "company_id": "01mawbj7kd7r48q3rb9g4md1gh",
-      "created_at": "2026-12-27T17:31:04.000000Z",
+      "company_id": "01mawjs5p1tk7hxmxb6em55jy2",
+      "created_at": "2026-12-27T19:37:32.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": "1980-02-29T00:00:00.000000Z",
@@ -53,16 +53,16 @@
        ]
       },
       "name": "Ada Esempio",
-      "updated_at": "2026-12-27T17:31:04.000000Z"
+      "updated_at": "2026-12-27T19:37:32.000000Z"
      },
-     "id": "01mawbj9btsahyq5p85hdkrbzp",
+     "id": "01mawjs9v05cr313e62n2rxcb8",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9btsahyq5p85hdkrbzp"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawjs9v05cr313e62n2rxcb8"
     },
     {
      "attributes": {
-      "company_id": "01mawbj7tcm79e1chqqm5extyw",
-      "created_at": "2026-12-26T00:30:03.000000Z",
+      "company_id": "01mawjs664a1m65jspjvqdzfw2",
+      "created_at": "2026-12-26T02:36:31.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": null,
@@ -76,22 +76,22 @@
        "linkedin": [],
        "phone_number": [
         {
-         "id": "+442079460109",
-         "label": "+442079460109"
+         "id": "+442079460958",
+         "label": "+442079460958"
         }
        ]
       },
       "name": "Quinto Prova",
-      "updated_at": "2026-12-26T00:30:03.000000Z"
+      "updated_at": "2026-12-26T02:36:31.000000Z"
      },
-     "id": "01mawbja5c88b6fk85yk2c5bj2",
+     "id": "01mawjsbja611eka92q4gtd1qp",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawbja5c88b6fk85yk2c5bj2"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsbja611eka92q4gtd1qp"
     },
     {
      "attributes": {
-      "company_id": "01mawbj8vb990f87mrkpt3ny4r",
-      "created_at": "2026-12-24T07:29:02.000000Z",
+      "company_id": "01mawjs8hv5z87349avvwrjj0p",
+      "created_at": "2026-12-24T09:35:30.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": null,
@@ -111,11 +111,11 @@
        ]
       },
       "name": "Zeno Prova",
-      "updated_at": "2026-12-24T07:29:02.000000Z"
+      "updated_at": "2026-12-24T09:35:30.000000Z"
      },
-     "id": "01mawbjb08kmmmn4vt9pg4zyy2",
+     "id": "01mawjscy3qhn3k0gwh0xn4yp8",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawbjb08kmmmn4vt9pg4zyy2"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawjscy3qhn3k0gwh0xn4yp8"
     }
    ],
    "next_page": 2,

@@ -1,6 +1,6 @@
 {
- "person": "elena@aura-misura.test",
- "role": "member",
+ "person": "dario@aura-misura.test",
+ "role": "admin",
  "call": "list-people-tool",
  "arguments": {
   "filter": {
@@ -14,7 +14,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawbjbjdj1jxye4cjsmcgysd\",\"type\":\"people\",\"attributes\":{\"name\":\"Fosca Prova\",\"company_id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-05T12:17:51.000000Z\",\"updated_at\":\"2026-12-05T12:17:51.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona24@esempio.example\",\"label\":\"persona24@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460124\",\"label\":\"+442079460124\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbjbjdj1jxye4cjsmcgysd\"},{\"id\":\"01mawbj9hw3rgrvvshtqqc2v0a\",\"type\":\"people\",\"attributes\":{\"name\":\"Carlo D'Amico\",\"company_id\":\"01mawbj8vb990f87mrkpt3ny4r\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-03T19:16:50.000000Z\",\"updated_at\":\"2026-12-03T19:16:50.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"carlo@damico.example\",\"label\":\"carlo@damico.example\"}],\"phone_number\":[{\"id\":\"+442079460018\",\"label\":\"+442079460018\"}],\"job_title\":\"Città & Co: 100%_ok\\\\\",\"linkedin\":[{\"id\":\"linkedin.example/in/carlo\",\"label\":\"linkedin.example/in/carlo\"}],\"compleanno\":\"1990-12-31T00:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9hw3rgrvvshtqqc2v0a\"},{\"id\":\"01mawbjab3dm9vz8cjgd4tqa2m\",\"type\":\"people\",\"attributes\":{\"name\":\"Sandro Esempio\",\"company_id\":\"01mawbj8d2bk6rmj0mhkbat5wc\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-02T02:15:49.000000Z\",\"updated_at\":\"2026-12-02T02:15:49.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona11@esempio.example\",\"label\":\"persona11@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460111\",\"label\":\"+442079460111\"}],\"job_title\":\"Titolare\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbjab3dm9vz8cjgd4tqa2m\"}],\"page\":1,\"per_page\":3,\"total\":16,\"has_more\":true,\"next_page\":2}",
+    "text": "{\"items\":[{\"id\":\"01mawjsaa4p7d6vatqvvg8nemk\",\"type\":\"people\",\"attributes\":{\"name\":\"Carlo D'Amico\",\"company_id\":\"01mawjs8hv5z87349avvwrjj0p\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-03T21:23:18.000000Z\",\"updated_at\":\"2026-12-03T21:23:18.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"carlo@damico.example\",\"label\":\"carlo@damico.example\"}],\"phone_number\":[{\"id\":\"+442079460018\",\"label\":\"+442079460018\"}],\"job_title\":\"Città & Co: 100%_ok\\\\\",\"linkedin\":[{\"id\":\"linkedin.example/in/carlo\",\"label\":\"linkedin.example/in/carlo\"}],\"compleanno\":\"1990-12-31T00:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsaa4p7d6vatqvvg8nemk\"},{\"id\":\"01mawjsbwjv0jgbyabemk5fp2z\",\"type\":\"people\",\"attributes\":{\"name\":\"Sandro Esempio\",\"company_id\":\"01mawjs7g7sb80bm909hb5grp8\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-02T04:22:17.000000Z\",\"updated_at\":\"2026-12-02T04:22:17.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona11@esempio.example\",\"label\":\"persona11@esempio.example\"}],\"phone_number\":[{\"id\":\"+33123456789\",\"label\":\"+33123456789\"}],\"job_title\":\"Titolare\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsbwjv0jgbyabemk5fp2z\"},{\"id\":\"01mawjsd82tdyfw9g58wec2ksk\",\"type\":\"people\",\"attributes\":{\"name\":\"Berto Esempio\",\"company_id\":\"01mawjs6hcz7bm3mae4a0pnkk8\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-30T11:21:16.000000Z\",\"updated_at\":\"2026-11-30T11:21:16.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona20@esempio.example\",\"label\":\"persona20@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460120\",\"label\":\"+442079460120\"}],\"job_title\":\"Titolare\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsd82tdyfw9g58wec2ksk\"}],\"page\":1,\"per_page\":3,\"total\":15,\"has_more\":true,\"next_page\":2}",
     "type": "text"
    }
   ],
@@ -23,37 +23,8 @@
    "items": [
     {
      "attributes": {
-      "company_id": "01mawbj7kd7r48q3rb9g4md1gh",
-      "created_at": "2026-12-05T12:17:51.000000Z",
-      "creation_source": "mcp",
-      "custom_fields": {
-       "compleanno": null,
-       "emails": [
-        {
-         "id": "persona24@esempio.example",
-         "label": "persona24@esempio.example"
-        }
-       ],
-       "job_title": "Tecnico",
-       "linkedin": [],
-       "phone_number": [
-        {
-         "id": "+442079460124",
-         "label": "+442079460124"
-        }
-       ]
-      },
-      "name": "Fosca Prova",
-      "updated_at": "2026-12-05T12:17:51.000000Z"
-     },
-     "id": "01mawbjbjdj1jxye4cjsmcgysd",
-     "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawbjbjdj1jxye4cjsmcgysd"
-    },
-    {
-     "attributes": {
-      "company_id": "01mawbj8vb990f87mrkpt3ny4r",
-      "created_at": "2026-12-03T19:16:50.000000Z",
+      "company_id": "01mawjs8hv5z87349avvwrjj0p",
+      "created_at": "2026-12-03T21:23:18.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": "1990-12-31T00:00:00.000000Z",
@@ -78,16 +49,16 @@
        ]
       },
       "name": "Carlo D'Amico",
-      "updated_at": "2026-12-03T19:16:50.000000Z"
+      "updated_at": "2026-12-03T21:23:18.000000Z"
      },
-     "id": "01mawbj9hw3rgrvvshtqqc2v0a",
+     "id": "01mawjsaa4p7d6vatqvvg8nemk",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9hw3rgrvvshtqqc2v0a"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsaa4p7d6vatqvvg8nemk"
     },
     {
      "attributes": {
-      "company_id": "01mawbj8d2bk6rmj0mhkbat5wc",
-      "created_at": "2026-12-02T02:15:49.000000Z",
+      "company_id": "01mawjs7g7sb80bm909hb5grp8",
+      "created_at": "2026-12-02T04:22:17.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": null,
@@ -101,23 +72,52 @@
        "linkedin": [],
        "phone_number": [
         {
-         "id": "+442079460111",
-         "label": "+442079460111"
+         "id": "+33123456789",
+         "label": "+33123456789"
         }
        ]
       },
       "name": "Sandro Esempio",
-      "updated_at": "2026-12-02T02:15:49.000000Z"
+      "updated_at": "2026-12-02T04:22:17.000000Z"
      },
-     "id": "01mawbjab3dm9vz8cjgd4tqa2m",
+     "id": "01mawjsbwjv0jgbyabemk5fp2z",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawbjab3dm9vz8cjgd4tqa2m"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsbwjv0jgbyabemk5fp2z"
+    },
+    {
+     "attributes": {
+      "company_id": "01mawjs6hcz7bm3mae4a0pnkk8",
+      "created_at": "2026-11-30T11:21:16.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona20@esempio.example",
+         "label": "persona20@esempio.example"
+        }
+       ],
+       "job_title": "Titolare",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460120",
+         "label": "+442079460120"
+        }
+       ]
+      },
+      "name": "Berto Esempio",
+      "updated_at": "2026-11-30T11:21:16.000000Z"
+     },
+     "id": "01mawjsd82tdyfw9g58wec2ksk",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsd82tdyfw9g58wec2ksk"
     }
    ],
    "next_page": 2,
    "page": 1,
    "per_page": 3,
-   "total": 16
+   "total": 15
   }
  }
 }

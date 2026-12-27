@@ -1,0 +1,34 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "pagamento": {
+     "$is_empty": false
+    }
+   },
+   "name": {
+    "$eq": "Rossi Srl"
+   }
+  }
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[],\"page\":1,\"per_page\":15,\"total\":0,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [],
+   "next_page": null,
+   "page": 1,
+   "per_page": 15,
+   "total": 0
+  }
+ }
+}

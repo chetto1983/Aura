@@ -3,13 +3,13 @@
  "role": "admin",
  "call": "get-company-tool",
  "arguments": {
-  "id": "01mawbj887dwy83w0t5td7hdrs"
+  "id": "01mawjs7530a0bwkzt6c8vc6rs"
  },
  "is_error": false,
  "answer": {
   "content": [
    {
-    "text": "{\"data\":{\"id\":\"01mawbj887dwy83w0t5td7hdrs\",\"type\":\"companies\",\"attributes\":{\"name\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-19T15:17:04.000000Z\",\"updated_at\":\"2026-12-19T15:17:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":1200,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj887dwy83w0t5td7hdrs\"}}",
+    "text": "{\"data\":{\"id\":\"01mawjs7530a0bwkzt6c8vc6rs\",\"type\":\"companies\",\"attributes\":{\"name\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-19T17:23:32.000000Z\",\"updated_at\":\"2026-12-19T17:23:32.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[{\"id\":\"via.example\",\"label\":\"via.example\"}],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":1200,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[{\"id\":\"https://lunga.example/a\",\"label\":\"https://lunga.example/a\"}],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs7530a0bwkzt6c8vc6rs\"}}",
     "type": "text"
    }
   ],
@@ -17,7 +17,7 @@
    "data": {
     "attributes": {
      "account_owner_id": null,
-     "created_at": "2026-12-19T15:17:04.000000Z",
+     "created_at": "2026-12-19T17:23:32.000000Z",
      "creation_source": "mcp",
      "custom_fields": {
       "centralino": [],
@@ -27,7 +27,12 @@
       "contratto_firmato": null,
       "dimensione": null,
       "dipendenti": 1200,
-      "domains": [],
+      "domains": [
+       {
+        "id": "via.example",
+        "label": "via.example"
+       }
+      ],
       "email_amministrazione": [],
       "etichette": [],
       "fatturato": null,
@@ -39,16 +44,21 @@
       "pagamento": null,
       "profilo": null,
       "settore": null,
-      "sito": [],
+      "sito": [
+       {
+        "id": "https://lunga.example/a",
+        "label": "https://lunga.example/a"
+       }
+      ],
       "ultima_visita": null,
       "zona": null
      },
      "name": "Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1",
-     "updated_at": "2026-12-19T15:17:04.000000Z"
+     "updated_at": "2026-12-19T17:23:32.000000Z"
     },
-    "id": "01mawbj887dwy83w0t5td7hdrs",
+    "id": "01mawjs7530a0bwkzt6c8vc6rs",
     "type": "companies",
-    "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj887dwy83w0t5td7hdrs"
+    "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs7530a0bwkzt6c8vc6rs"
    }
   }
  }

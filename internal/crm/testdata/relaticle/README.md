@@ -39,6 +39,7 @@ sorted.
 - `created_at`, `updated_at` and `deleted_at` of the records and of their history, spread over four months.
 - `users.timezone` of three people. Nothing in Aura sets one, so in use everybody is read as UTC.
 - One stage deleted while a deal is on it ("Trattativa 26"). Relaticle refuses that over its API.
+- One choice left as an empty text (the payment of "Rossi Srl"), which no call of Aura's leaves.
 - `users.password`, emptied.
 
 ## Where the Go service is to differ on purpose

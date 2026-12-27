@@ -622,7 +622,7 @@
       "active": true,
       "code": "emails",
       "currency": null,
-      "id": "01mawbhyb57b86tcs5fwsb5yms",
+      "id": "01mawjrncp0en322d8tk7svz2d",
       "name": "Email",
       "system": true,
       "type": "email"
@@ -631,7 +631,7 @@
       "active": true,
       "code": "phone_number",
       "currency": null,
-      "id": "01mawbhyb57b86tcs5fwsb5ymt",
+      "id": "01mawjrncq6yca1gnympcz3q04",
       "name": "Telefono",
       "system": false,
       "type": "phone"
@@ -640,7 +640,7 @@
       "active": true,
       "code": "job_title",
       "currency": null,
-      "id": "01mawbhyb57b86tcs5fwsb5ymv",
+      "id": "01mawjrncq6yca1gnympcz3q05",
       "name": "Qualifica",
       "system": false,
       "type": "text"
@@ -649,7 +649,7 @@
       "active": true,
       "code": "linkedin",
       "currency": null,
-      "id": "01mawbhyb69hhhw848kbxek59t",
+      "id": "01mawjrncq6yca1gnympcz3q06",
       "name": "LinkedIn",
       "system": false,
       "type": "link"
@@ -658,7 +658,7 @@
       "active": true,
       "code": "compleanno",
       "currency": null,
-      "id": "01mawbj6cwacq1xtr35x73pwba",
+      "id": "01mawjs3456tj4g6hzfhs6beh1",
       "name": "Compleanno",
       "system": false,
       "type": "date"
@@ -667,7 +667,7 @@
       "active": false,
       "code": "soprannome",
       "currency": null,
-      "id": "01mawbj6f386wch2k52f3ejjc4",
+      "id": "01mawjs38c91m4mnysq6d3gvrr",
       "name": "Soprannome",
       "system": false,
       "type": "text"
