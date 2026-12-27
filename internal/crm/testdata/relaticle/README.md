@@ -58,9 +58,11 @@ a ruling of the plan (R) or a row of the spec's section 8.
 | `new/*` | Ids are made at each installation: that one stands where one stood is compared |
 | `records/schema-*`, `new/schema-*` | Its explanatory sentences are ours (R13, R16), and it offers no condition on a related record's fields (R14) |
 | `filters/left-out-*` | Such a condition is refused (R14) |
+| `*/*argument-nobody-declared` | An argument the tool does not declare is refused, not ignored (spec, Anti-goals) |
 | `records/sort-choice-that-was-moved` | A choice sorts in the order of its options (R10) |
 | `filters/search-apostrophe`, `filters/search-apostrophe-of-a-text` | A note says "Parlato con D'Amico" and a task "Chiedere di D'Amico". Relaticle stores the apostrophe as `&#039;` and finds neither; Go finds both (R11) |
 | `overview/pipeline-*` | Sums are exact to the cent (R7). Rows of one count go by label (R8) |
+| `overview/pipeline-*`, `overview/summary-*`, `records/*`, `filters/*` | No internal id for a person (R23): deals of stages that are gone are one row, "Fase eliminata", and a choice whose option is gone is called "Opzione eliminata" |
 | `overview/pipeline-of-a-day-in-rome`, `overview/pipeline-of-the-next-day-in-rome` | The days are the person's (R9); `TestPipelineDaysAreThePersons` says what Go answers |
 | `overview/history-of-thirty-one-days` | The history goes further back than 30 days (spec 8) |
 
