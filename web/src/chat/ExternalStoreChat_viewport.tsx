@@ -16,7 +16,8 @@ interface ThreadViewportProps {
   readonly messages: readonly ThreadMessageLike[];
   /** This thread's history has loaded. */
   readonly historyReady: boolean;
-  /** The card waiting on the operator: the run is parked, so nothing below it is followed. */
+  /** The card waiting on the operator: the run is parked, so nothing below it is followed. It is at
+   *  the end of the chat, so not on screen beside turns of the past. */
   readonly leadCard: string | undefined;
   /** The run on screen was going on before the reader came down to it: they stay where they are. */
   readonly cameToRun?: boolean;
@@ -52,11 +53,11 @@ export function ThreadViewport({
   const targetId = pending && historyReady ? messageIdAtSeq(messages, openAt.seq) : undefined;
   // A hit on a turn the thread does not draw has nothing to hold the view on.
   const holding = pending && (!historyReady || targetId !== undefined);
+  const atEnd = onBackToLatest === undefined;
   // An empty chat has no end to follow: what it offers is read from the top.
-  const toBottom =
-    !holding && leadCard === undefined && messages.length > 0 && onBackToLatest === undefined;
+  const toBottom = !holding && leadCard === undefined && messages.length > 0 && atEnd;
   const viewportKey = openAt?.nonce ?? 0;
-  useHeldCard({ viewportRef, viewportKey, leadCard, ready: historyReady && !holding });
+  useHeldCard({ viewportRef, viewportKey, leadCard, ready: historyReady && !holding && atEnd });
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -112,10 +113,8 @@ export function ThreadViewport({
         {children}
       </ThreadPrimitive.Viewport>
       {/* Not while a card waits: the button would lie over the card's answers. */}
-      {leadCard === undefined && onBackToLatest === undefined ? (
-        <ThreadScrollToEnd onPress={onToEnd} />
-      ) : null}
-      {onBackToLatest === undefined ? null : <BackToLatest onPress={onBackToLatest} />}
+      {atEnd && leadCard === undefined ? <ThreadScrollToEnd onPress={onToEnd} /> : null}
+      {atEnd ? null : <BackToLatest cardWaits={leadCard !== undefined} onPress={onBackToLatest} />}
     </div>
   );
 }

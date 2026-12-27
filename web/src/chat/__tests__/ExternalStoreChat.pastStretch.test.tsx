@@ -202,13 +202,15 @@ describe('an old message', () => {
     expect(server.asked).toHaveLength(3);
   });
 
-  it('draws no card that waits, and shows it at the end', async () => {
+  it('draws no card that waits, says that one does, and shows it at the end', async () => {
     server.approvals = [{ ...row('t-1', 'Send it?'), conversation_id: MAIN }];
     open(at(101));
     await opened(101);
     await settle();
     expect(screen.queryByText('Send it?')).toBeNull();
-    goBack();
+    // The box is locked until the card is answered.
+    const waits = i18n.t('chat.presence.awaitingApproval');
+    fireEvent.click(await screen.findByRole('button', { name: waits }));
     await screen.findByText('Send it?');
     expect(drawn()).toEqual(from(191, 200));
   });

@@ -28,8 +28,15 @@ export function ThreadScrollToEnd({
 }
 
 // The same way back from turns that do not reach the end: it says where it goes, since scrolling
-// down does not take the reader there.
-export function BackToLatest({ onPress }: { readonly onPress: () => void }): ReactNode {
+// down does not take the reader there. With a card waiting at the end it says that, since the box is
+// locked and the card is not on screen.
+export function BackToLatest({
+  cardWaits,
+  onPress,
+}: {
+  readonly cardWaits: boolean;
+  readonly onPress: () => void;
+}): ReactNode {
   const { t } = useTranslation();
   return (
     <button
@@ -38,7 +45,7 @@ export function BackToLatest({ onPress }: { readonly onPress: () => void }): Rea
       className="absolute bottom-3 left-1/2 inline-flex min-h-[44px] -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-surface px-4 text-sm text-text shadow-md"
     >
       <ArrowDown className="size-4" aria-hidden="true" />
-      {t('chat.backToLatest')}
+      {t(cardWaits ? 'chat.presence.awaitingApproval' : 'chat.backToLatest')}
     </button>
   );
 }

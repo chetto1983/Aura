@@ -395,7 +395,7 @@ export function ExternalStoreChat({
                 openAt={parts.openAt}
                 messages={onScreen}
                 historyReady={historyReady && !parts.reaching}
-                leadCard={atEnd ? leadCard : undefined}
+                leadCard={leadCard}
                 cameToRun={parts.cameToRun}
                 onToEnd={parts.toEnd}
                 onBackToLatest={atEnd ? undefined : parts.backToLatest}

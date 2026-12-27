@@ -100,7 +100,7 @@ const scrollTo = (page: Page, top: number) =>
   thread(page).evaluate((element, to) => {
     element.scrollTop = to;
   }, top);
-const said = (page: Page, seq: number) => page.getByText(`Turn ${String(seq)}.`);
+const said = (page: Page, seq: number) => thread(page).getByText(`Turn ${String(seq)}.`);
 
 for (const size of [PHONE, NARROW, { width: 1440, height: 800 }]) {
   test(`brings the part before without moving what is read, ${String(size.width)} px`, async ({
