@@ -85,7 +85,7 @@ account to the server's SSH, or to a machine beside it, reaches nothing
 Restart the tunnel with `docker compose restart aura-cloudflared`, never `aura-tunnel-floor` alone
 with `--no-deps`: the tunnel would stay without a network until it is restarted too.
 A private DNS server set in Docker's `daemon.json` is out of its reach, so the tunnel cannot connect;
-one set in the server's own `/etc/resolv.conf` works.
+one set in the server's own `/etc/resolv.conf` works, on Docker Engine 28 or later.
 Garage browser PUT/download paths still pass through Caddy on the same public hostname.
 The private Caddy listener explicitly forwards HTTPS as the browser scheme even though the
 connector-to-Caddy hop is HTTP; this prevents HTTP presigned upload URLs.
