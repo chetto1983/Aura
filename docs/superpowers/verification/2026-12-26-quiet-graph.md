@@ -100,3 +100,29 @@ passes. Over 60 minutes, the backup minute is the only one above 4 %.
 - Accepted: a turn with no vector and no refusal (no embedder, route down) is still written on
   every replay, as before, so that its vector is cleared or filled once the embedder answers.
 - Owed: the E2E on the lab VM.
+
+## Follow-up 2026-12-27: a current conversation is not written either
+
+After the close, every replay still upserted the conversation, with a new
+`projection_updated_at`, and raised its watermark: about 4,500 writes every 30 idle minutes.
+Because of them, four hourly backups in a row of each of three idle databases all had
+different content. `435cb03bc` reads the conversation's `source_ref` and watermark once. It
+upserts the conversation only when the vertex is missing or differs, or just before the first
+turn written, and raises the watermark only when the projection reaches past it.
+
+`aura:qg-t4` (built from `435cb03bc`), 09:15 to 09:50 UTC, idle, boot included:
+
+| over 35 minutes | count |
+|---|---|
+| projection applies (four reads each) | 2,378 |
+| conversation upserts, watermark raises, turn upserts, edges | 0 |
+
+- ArcadeDB averaged 1.46 % of a core (2.00 % after the close, 4.79 % before the plan) and peaked
+  at 3.50 %. Aura + ArcadeDB + Postgres averaged 3.47 %. No backup ran in the window.
+- Two backups of each of two idle databases, triggered 4 minutes apart with `trigger backup`, had
+  the same content byte for byte (815,404 and 912,054 bytes). The four archives were deleted
+  afterwards.
+- The operator kept the hourly backup (2026-12-27). Its cost is recorded in the roadmap.
+
+Not proven: the backup's content over a whole hour that includes a replay of the same identity.
+The 35 minutes with no writes stand in for it. The lab VM is still owed.

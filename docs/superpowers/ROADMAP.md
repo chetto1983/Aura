@@ -170,9 +170,12 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
   and its highest minute outside the backup from 16.66 % to 3.84 %. aura-ingest's schema at every
   run costs under 0.2 % and was not built. Left:
   - The E2E on the lab VM, which the session could not reach.
-  - ArcadeDB's hourly backup of every database, all at once, held 19.3 % of a core for a minute
-    with 44 databases of about 19 MB. It grows with people and memory, so it is the next idle
-    cost to size.
+  - ArcadeDB's hourly backup copies every database in full: 44 of about 19 MB took 6.7-10 s and
+    19.3 % of a core for one minute (0.3 % on average), and 399 MB of disk after a day. The
+    plugin has no incremental backup, no skip for an unchanged database and no stagger
+    (`how-to/operations/auto-backup`). The operator kept the hourly schedule (2026-12-27). The
+    cost grows with the memory held: at hundreds of identities, give each database its own
+    minute with `set backup config`, and the RPO stays the operator's decision.
 
 - **Ingest pool** (closed 2026-12-26, [acceptance](verification/2026-12-26-ingest-pool-acceptance.md)).
   Left:
