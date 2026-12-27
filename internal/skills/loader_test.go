@@ -218,3 +218,26 @@ func names(ss []Skill) []string {
 	}
 	return out
 }
+
+// A module switched off takes its skill out of the library at the next read, inside the
+// snapshot's TTL, and gives it back the same way.
+func TestLoaderHidesASkillWithoutAScan(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	writeSkill(t, root, "crm-aura", skillMD("crm-aura", "The CRM."))
+	writeSkill(t, root, "memory-aura", skillMD("memory-aura", "The memory."))
+	hidden := ""
+	l := NewLoader(Config{Roots: []string{root}, CacheTTL: time.Hour, Hidden: func(name string) bool { return name == hidden }})
+	for _, step := range []struct {
+		hidden string
+		want   int
+	}{{"", 2}, {"crm-aura", 1}, {"", 2}} {
+		hidden = step.hidden
+		if got := l.List(); len(got) != step.want {
+			t.Fatalf("hiding %q: List = %v, want %d", step.hidden, names(got), step.want)
+		}
+		if _, ok := l.Get("crm-aura"); ok != (step.hidden == "") {
+			t.Fatalf("hiding %q: Get found = %v", step.hidden, ok)
+		}
+	}
+}

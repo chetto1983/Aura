@@ -474,6 +474,16 @@ type AuraIngestionJobs struct {
 	LeaseGeneration   int64              `json:"lease_generation"`
 }
 
+type AuraInstallation struct {
+	Singleton  bool               `json:"singleton"`
+	ID         pgtype.UUID        `json:"id"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	Licence    string             `json:"licence"`
+	ModulesOff []string           `json:"modules_off"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+	UpdatedBy  pgtype.Text        `json:"updated_by"`
+}
+
 // Last base URL + model saved for each primary-LLM provider, so the cockpit restores a real route when the operator switches provider instead of a hard-coded placeholder. Not read at boot: aura.settings owns the active route.
 type AuraLlmProviderRoutes struct {
 	Provider  string             `json:"provider"`

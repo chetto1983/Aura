@@ -57,9 +57,26 @@ export function isAdminMode(mode: SurfaceIntent): boolean {
   return ADMIN_MODES.includes(mode as (typeof ADMIN_MODES)[number]);
 }
 
-// visibleModes filters the admin-only surfaces out of a mode list for a non-admin identity;
-// an admin sees the list unchanged. Generic over the element type so it composes with both
-// the desktop switcher and the mobile nav lists.
-export function visibleModes<T extends SurfaceIntent>(modes: readonly T[], isAdmin: boolean): T[] {
-  return isAdmin ? [...modes] : modes.filter((mode) => !isAdminMode(mode));
+// MODULE_MODES are the surfaces of the modules an installation may lack or turn off, each under
+// its module's name (internal/modules). GET /api/me names the modules that are on.
+export const MODULE_MODES = ['crm'] as const satisfies readonly SurfaceIntent[];
+
+function isModuleMode(mode: SurfaceIntent): boolean {
+  return MODULE_MODES.includes(mode as (typeof MODULE_MODES)[number]);
+}
+
+// visibleModes filters out of a mode list the admin-only surfaces, for a non-admin identity, and
+// for everyone the surface of a module that is off. `modules` is undefined until /api/me answers
+// and under a daemon that predates it: then no module is taken away. Generic over the element type
+// so it composes with both the desktop switcher and the mobile nav lists.
+export function visibleModes<T extends SurfaceIntent>(
+  modes: readonly T[],
+  isAdmin: boolean,
+  modules?: readonly string[],
+): T[] {
+  return modes.filter(
+    (mode) =>
+      (isAdmin || !isAdminMode(mode)) &&
+      (modules === undefined || !isModuleMode(mode) || modules.includes(mode)),
+  );
 }

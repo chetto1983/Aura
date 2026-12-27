@@ -346,3 +346,33 @@ func TestLoopLogsEveryActionButNotEveryTick(t *testing.T) {
 		t.Fatalf("logged %d unknown lines, want 1:\n%s", got, buf.String())
 	}
 }
+
+// Nudge spares a person the minute until the next tick.
+func TestLoopNudgeTicksNow(t *testing.T) {
+	ticks := make(chan struct{}, 4)
+	l := NewLoop(&fakeEngine{observed: map[string]Observed{}}, func(context.Context) map[Backend]bool {
+		ticks <- struct{}{}
+		return nil
+	}, stt)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { l.Run(ctx); close(done) }()
+	for _, what := range []string{"the first tick", "the nudged tick"} {
+		select {
+		case <-ticks:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s never came", what)
+		}
+		l.Nudge()
+	}
+	cancel()
+	<-done
+}
+
+func TestNilLoopHasNothingToSay(t *testing.T) {
+	var l *Loop
+	l.Nudge()
+	if got := l.Snapshot(); got != nil {
+		t.Fatalf("Snapshot = %v, want none", got)
+	}
+}

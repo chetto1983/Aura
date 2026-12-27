@@ -38,7 +38,9 @@
 - **Task 1 allows every module,** because there is no licence yet. Task 2 narrows it. Neither is pushed before both are done, so no installation sees the state between.
 - **The module's containers reuse `localsidecars`' loop** with the module's name as the `Backend`. The loop, its settling and its status stay as they are.
 - **A module turned on mounts through `scheduleLateMount`.** Its first attempt comes after 30 s, about what the container needs. Task 1 measures it.
-- **Task 3 starts after `strumenti-1` is on master:** that branch rebuilds the settings' list and pages. Tasks 1 and 2 touch neither.
+- **Task 3 builds on the settings' list of `strumenti-1`,** on master since the afternoon of 2026-12-27.
+- **The work is in a worktree,** `D:/tmp/aura-module` on the branch `module-switch`: two other sessions land from `D:/Aura` the same day. The migration is 0202 there, after the proposals' 0199 and the notifications' 0200 and 0201, and takes the next free number at landing.
+- **The lab VM is shared by those sessions:** its database is already at 0200, so this branch is deployed there only once both are on master and in it.
 
 ## File structure
 
@@ -56,19 +58,19 @@
 - `type Row struct { InstallationID string; CreatedAt time.Time; Licence string; Off []string }`.
 - `type Reader interface { Installation(ctx context.Context) (Row, error) }`; `Store` implements it, with `SetOff(ctx, name string, off bool, by string) error` (one `UPDATE`, so two administrators never lose each other's switch).
 - `func NewGate(r Reader) *Gate`; `(*Gate).On(ctx, name string) bool`; `(*Gate).Names(ctx) []string` (those on, never nil). An unknown name is off. A nil `*Gate` answers on.
-- `GET /api/admin/modules` → `{"modules":[{"name","on","allowed","state"}]}`, `state` as `localsidecars` reports the first container. `PUT /api/admin/modules/{name}` with `{"on":bool}` → 204; 404 unknown; 409 `module_not_allowed` (Task 2). Both behind `identity.create`.
+- `GET /api/admin/modules` → `{"modules":[{"name","on","state"}]}`, `state` as `localsidecars` reports the first container. `PUT /api/admin/modules/{name}` with `{"on":bool}` → 204; 404 unknown; 409 `module_not_allowed` (Task 2). Both behind `identity.create`.
 - `GET /api/me` gains `modules: string[]`, never omitted.
 
-- [ ] **Step 1: failing tests for the gate**, in `internal/modules/gate_test.go`:
+- [x] **Step 1: failing tests for the gate**, in `internal/modules/gate_test.go`:
   - `TestGateKeepsTheLastAnswerWhenTheReadFails`: off, then an error: still off; on, then an error: still on.
   - `TestGateIsOnBeforeAnyAnswer`, `TestNilGateIsOn`, `TestUnknownModuleIsOff`.
-- [ ] **Step 2: run them red**, implement `modules.go` and `gate.go`, run them green.
-- [ ] **Step 3: migration, queries, store.** `aura.installation (singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton), id uuid NOT NULL DEFAULT gen_random_uuid(), created_at timestamptz NOT NULL DEFAULT now(), licence text NOT NULL DEFAULT '', modules_off text[] NOT NULL DEFAULT '{}', updated_at timestamptz NOT NULL DEFAULT now(), updated_by uuid)`, the row inserted by the migration, the grants of its neighbours. `db_integration` test: the row exists after the migration, its id survives `SetOff`, turning off twice stores the name once, and two concurrent `SetOff` on two names keep both.
-- [ ] **Step 4: tools.** `mcpRuntimeSetContext` removes, from both maps, every server whose source is the recipe of a module that is off. Tests: `TestRuntimeSetDropsAModuleThatIsOff` with no row, and with an explicit enabled row under the name `crm` and under another name with the same source.
-- [ ] **Step 5: containers.** `serve_sidecars.go` appends the modules' containers to `DefaultSidecars()` and merges their wanted state. Test: a failing settings read and a failing installation read leave the modules wanted.
-- [ ] **Step 6: skill.** `skills.Config` gains `Hidden func(name string) bool`, applied in `List` and `Get`, not in `scan`, so a switch shows at once. Every loader built in `cmd/aura` passes it. Tests in `internal/skills` for both methods.
-- [ ] **Step 7: routes.** `modules_api.go`, the two admin routes in `registerMUSRRoutes`, `modules` in `meDTO`, and `crmRoute` answering 404 `{"error":"module_off"}` first. After the store accepts a switch, `cmd/aura/serve_modules.go` calls `live.Unmount` or `live.scheduleLateMount`. Tests: a member gets 403; `modules` is `[]` and not `null`; `/api/crm/summary` answers 404 when off.
-- [ ] **Step 8: cockpit.** `visibleModes(modes, isAdmin, modules)` drops `crm` unless `modules` holds it, and the phone's drawer goes through it. While `/api/me` has not answered, nothing is dropped (`PasswordChangeGate` waits for it already). `['me']` is read again after a switch. Tests: `modes` with and without the module; a stored surface `crm` opens the chat when it is off.
+- [x] **Step 2: run them red**, implement `modules.go` and `gate.go`, run them green.
+- [x] **Step 3: migration, queries, store.** `aura.installation (singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton), id uuid NOT NULL DEFAULT gen_random_uuid(), created_at timestamptz NOT NULL DEFAULT now(), licence text NOT NULL DEFAULT '', modules_off text[] NOT NULL DEFAULT '{}', updated_at timestamptz NOT NULL DEFAULT now(), updated_by uuid)`, the row inserted by the migration, the grants of its neighbours. `db_integration` test: the row exists after the migration, its id survives `SetOff`, turning off twice stores the name once, and two concurrent `SetOff` on two names keep both.
+- [x] **Step 4: tools.** `mcpRuntimeSetContext` removes, from both maps, every server whose source is the recipe of a module that is off. Tests: `TestRuntimeSetDropsAModuleThatIsOff` with no row, and with an explicit enabled row under the name `crm` and under another name with the same source.
+- [x] **Step 5: containers.** `serve_sidecars.go` appends the modules' containers to `DefaultSidecars()` and merges their wanted state. Test: a failing settings read and a failing installation read leave the modules wanted.
+- [x] **Step 6: skill.** `skills.Config` gains `Hidden func(name string) bool`, applied in `List` and `Get`, not in `scan`, so a switch shows at once. Every loader built in `cmd/aura` passes it. Tests in `internal/skills` for both methods.
+- [x] **Step 7: routes.** `modules_api.go`, the two admin routes in `registerMUSRRoutes`, `modules` in `meDTO`, and `crmRoute` answering 404 `{"error":"module_off"}` first. After the store accepts a switch, `cmd/aura/serve_modules.go` calls `live.Unmount` or `live.scheduleLateMount`. Tests: a member gets 403; `modules` is `[]` and not `null`; `/api/crm/summary` answers 404 when off.
+- [x] **Step 8: cockpit.** `visibleModes(modes, isAdmin, modules)` drops `crm` unless `modules` holds it, and the phone's drawer goes through it. While `/api/me` has not answered, nothing is dropped (`PasswordChangeGate` waits for it already). `['me']` is read again after a switch. Tests: `modes` with and without the module; a stored surface `crm` opens the chat when it is off.
 - [ ] **Step 9: commit**, then `bash scripts/lab_vm_deploy.sh aura` from WSL.
 - [ ] **Step 10: E2E on the lab VM**, in the operator's Chrome and through the real agent, written to `docs/superpowers/verification/2026-12-27-module-switch.md`:
   1. The CRM as it is: containers, tools, page, memory of the three containers.
@@ -99,7 +101,7 @@
 
 ### Task 3: The page "Moduli"
 
-**Starts when `strumenti-1` is on master.** **Consumes:** the routes of Tasks 1 and 2.
+**Consumes:** the routes of Tasks 1 and 2.
 
 - [ ] **Step 1: failing tests** for `ModulesPage`: one row per module with its switch and reason; the switch reads `starting` until the module runs; a module that is not allowed has its switch disabled with the reason beside it; a refused licence says why and keeps the text; the installation's code copies.
 - [ ] **Step 2: implement** the page as an admin page after `backends`, icon `Blocks`, Italian and English.

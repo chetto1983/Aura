@@ -62,6 +62,8 @@ export function useCapabilities({ retryEvery }: { readonly retryEvery?: number }
     capabilities,
     identityId: query.data?.identity_id ?? '',
     identityName: query.data?.name ?? '',
+    // The modules that are on; undefined until an answer, and from a daemon without modules.
+    modules: query.data?.modules,
     isAdmin: hasCapability(capabilities, IDENTITY_CREATE),
     answered: query.data !== undefined,
     // True from the first failure until an answer, through the requests in between. A read that

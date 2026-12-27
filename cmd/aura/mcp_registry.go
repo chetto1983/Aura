@@ -173,8 +173,8 @@ func profilesFor(doc mcp.ManagedConfig, name string) []string {
 }
 
 // mcpRuntimeSet resolves what this host will actually mount: the registry's servers plus
-// the catalog recipes that are on by default (D-08), split into runnable configs and the
-// policy map.
+// the catalog recipes that are on by default (D-08), without those of a module that is off,
+// split into runnable configs and the policy map.
 //
 // It is read live rather than snapshotted at boot. The snapshot is what broke: config.Load
 // took a copy of the registry at process start, the cockpit board served that copy, and
@@ -190,5 +190,12 @@ func mcpRuntimeSetContext(ctx context.Context) (map[string]mcp.ServerConfig, map
 	if err != nil {
 		return nil, nil, err
 	}
-	return mcpmanager.RuntimeSet(doc)
+	servers, policies, err := mcpmanager.RuntimeSet(doc)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, name := range dropModulesOff(ctx, policies) {
+		delete(servers, name)
+	}
+	return servers, policies, nil
 }

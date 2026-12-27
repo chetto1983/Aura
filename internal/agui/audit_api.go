@@ -119,7 +119,8 @@ func (s *Server) registerAuditRoutes(mux *http.ServeMux) {
 //
 // PoliciesEnforced and GrantsApplied are ServerConfig's, and TOTPEnabled and
 // PasswordChangeRequired are the AccountState's. None has omitempty: false is a value the
-// cockpit reads, and omitempty would drop exactly that one.
+// cockpit reads, and omitempty would drop exactly that one. Nor has Modules, the sellable modules
+// that are on: an empty list hides their pages, and a missing one is a daemon that predates them.
 type meDTO struct {
 	IdentityID             string   `json:"identity_id"`
 	Name                   string   `json:"name"`
@@ -129,6 +130,7 @@ type meDTO struct {
 	GrantsApplied          bool     `json:"grants_applied"`
 	TOTPEnabled            bool     `json:"totp_enabled"`
 	PasswordChangeRequired bool     `json:"password_change_required"`
+	Modules                []string `json:"modules"`
 }
 
 // handleMe returns the authenticated caller's own name + capability set. In production RequireAuth
@@ -175,6 +177,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		GrantsApplied:          s.cfg.GrantsApplied,
 		TOTPEnabled:            account.TOTPEnabled,
 		PasswordChangeRequired: account.PasswordChangeRequired,
+		Modules:                s.moduleNames(r.Context()),
 	})
 }
 

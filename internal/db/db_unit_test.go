@@ -450,8 +450,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// worker's pause answered.
 	// 0199 adds what Aura would start from today for a person, and the proposals task kind.
 	// 0200 keeps the name of a push device, how it answers, and a mark on one its person removed.
-	if head != 200 {
-		t.Fatalf("MigrationHead=%d, want embedded head 200", head)
+	// 0201 makes the installation's one row: its id, its licence, the modules turned off.
+	if head != 201 {
+		t.Fatalf("MigrationHead=%d, want embedded head 201", head)
 	}
 }
 

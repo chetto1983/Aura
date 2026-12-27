@@ -1,0 +1,205 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"sync"
+	"testing"
+
+	"github.com/chetto1983/aura/internal/agent/mcptools"
+	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/localsidecars"
+	"github.com/chetto1983/aura/internal/mcp"
+	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
+	"github.com/chetto1983/aura/internal/modules"
+)
+
+// moduleRow is an installation's row held in memory.
+type moduleRow struct {
+	mu  sync.Mutex
+	off []string
+	err error
+}
+
+func (r *moduleRow) Installation(context.Context) (modules.Row, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return modules.Row{Off: slices.Clone(r.off)}, r.err
+}
+
+func (r *moduleRow) setOff(_ context.Context, name string, off bool, _ string) error {
+	if _, ok := modules.ByName(name); !ok {
+		return modules.ErrUnknown
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.off = slices.DeleteFunc(r.off, func(n string) bool { return n == name })
+	if off {
+		r.off = append(r.off, name)
+	}
+	return nil
+}
+
+// withModulesOff puts a row of the test's own behind the process's gate.
+func withModulesOff(t *testing.T, names ...string) *moduleRow {
+	t.Helper()
+	row, prev := &moduleRow{off: names}, moduleGate
+	moduleGate = modules.NewGate(row)
+	t.Cleanup(func() { moduleGate = prev })
+	return row
+}
+
+func crmServer(t *testing.T) mcp.ManagedServer {
+	t.Helper()
+	recipe, ok := mcpmanager.LookupCatalog(mcpmanager.CRMServerName)
+	if !ok {
+		t.Fatal("no crm recipe")
+	}
+	return recipe.Server
+}
+
+// An operator's own row wins over a default, never over a module that is off: `aura mcp enable
+// crm` and the MCP board write exactly these rows.
+func TestRuntimeSetDropsAModuleThatIsOff(t *testing.T) {
+	enabled := crmServer(t)
+	yes := true
+	enabled.Enabled = &yes
+	for name, rows := range map[string]map[string]mcp.ManagedServer{
+		"default-on":                  {},
+		"an explicit row":             {"crm": enabled},
+		"the recipe under other name": {"clienti": enabled},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("AURA_IN_CONTAINER", "1")
+			withMemoryMCPRegistry(t)
+			seedMCPRegistry(t, mcp.ManagedConfig{Version: mcp.ManagedConfigVersion, MCPServers: rows})
+			row := withModulesOff(t)
+			crm := func() (found []string) {
+				servers, policies, err := mcpRuntimeSet()
+				if err != nil {
+					t.Fatal(err)
+				}
+				for name, server := range policies {
+					if server.Source == mcp.SourceRecipeCRM {
+						found = append(found, name)
+					}
+				}
+				if _, ok := servers["memory"]; !ok && len(policies) == 0 {
+					t.Fatal("the switch took every server away")
+				}
+				return found
+			}
+			if got := crm(); len(got) != 1 {
+				t.Fatalf("while on, crm servers = %v, want one", got)
+			}
+			_ = row.setOff(t.Context(), modules.CRM, true, "")
+			if got := crm(); len(got) != 0 {
+				t.Fatalf("while off, crm servers = %v", got)
+			}
+			board, err := governanceMCPBoardConfig()
+			if err != nil {
+				t.Fatal(err)
+			}
+			for name, server := range board.MCPServers {
+				if server.Source == mcp.SourceRecipeCRM {
+					t.Fatalf("the MCP board still lists %q, whose module is off", name)
+				}
+			}
+		})
+	}
+}
+
+// The board's Enable and a finished authorization hand the live mount a server directly.
+func TestLiveMountRefusesAModuleThatIsOff(t *testing.T) {
+	withModulesOff(t, modules.CRM)
+	live := newTestLiveMount()
+	t.Cleanup(func() { _ = live.Close() })
+	opened := 0
+	live.open = func(context.Context, context.Context, *tools.Registry, string, mcp.ManagedServer, mcptools.MountOptions) (func() error, []string, *mcptools.MountedServer, error) {
+		opened++
+		return func() error { return nil }, nil, nil, nil
+	}
+	live.MountNow(t.Context(), "crm", crmServer(t))
+	live.Mount(t.Context(), "crm", crmServer(t))
+	if opened != 0 {
+		t.Fatalf("a module that is off was opened %d times", opened)
+	}
+}
+
+func TestModuleContainersFollowTheSwitch(t *testing.T) {
+	row := withModulesOff(t)
+	speech := func(context.Context) map[localsidecars.Backend]bool {
+		return map[localsidecars.Backend]bool{localsidecars.STT: true}
+	}
+	wanted := withModulesWanted(speech)
+	if got := wanted(t.Context()); !got["crm"] || !got[localsidecars.STT] {
+		t.Fatalf("wanted = %v, want the module and the speech", got)
+	}
+	_ = row.setOff(t.Context(), modules.CRM, true, "")
+	if got := wanted(t.Context()); got["crm"] || !got[localsidecars.STT] {
+		t.Fatalf("with the module off, wanted = %v", got)
+	}
+	row.off, row.err = nil, errors.New("connection refused")
+	if wanted(t.Context())["crm"] {
+		t.Fatal("an unreadable row started a module that was off")
+	}
+}
+
+// Postgres restarting must not stop a customer's CRM.
+func TestModuleContainersStayWhenTheRowCannotBeRead(t *testing.T) {
+	row := withModulesOff(t)
+	row.err = errors.New("connection refused")
+	none := func(context.Context) map[localsidecars.Backend]bool { return map[localsidecars.Backend]bool{} }
+	if !withModulesWanted(none)(t.Context())["crm"] {
+		t.Fatal("an unreadable row stopped the module's containers")
+	}
+}
+
+func TestModuleSkillIsHiddenWhileOff(t *testing.T) {
+	withModulesOff(t, modules.CRM)
+	if !skillHidden("crm-aura") || skillHidden("memory-aura") {
+		t.Fatal("only the skill of the module that is off should be hidden")
+	}
+}
+
+// Off then on: the tools go at once, and what is applied at the end is what the row says.
+func TestModuleSwitchFollowsTheRow(t *testing.T) {
+	withMemoryMCPRegistry(t)
+	t.Setenv("AURA_IN_CONTAINER", "1")
+	row := withModulesOff(t)
+	live := newTestLiveMount()
+	t.Cleanup(func() { _ = live.Close() })
+	closed := 0
+	live.closers["crm"] = func() error { closed++; return nil }
+	sw := &moduleSwitch{setOff: row.setOff, live: live}
+
+	if err := sw.Switch(t.Context(), modules.CRM, false, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if closed != 1 || sw.On(t.Context(), modules.CRM) || len(sw.Names(t.Context())) != 0 {
+		t.Fatalf("after turning off: closed=%d, names=%v", closed, sw.Names(t.Context()))
+	}
+	if err := sw.Switch(t.Context(), modules.CRM, true, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	got := sw.Modules(t.Context())
+	if len(got) != 1 || got[0].Name != modules.CRM || !got[0].On || got[0].State != localsidecars.StateUnknown {
+		t.Fatalf("Modules = %+v", got)
+	}
+	if err := sw.Switch(t.Context(), "cmms", true, "admin"); !errors.Is(err, modules.ErrUnknown) {
+		t.Fatalf("switching no module = %v, want ErrUnknown", err)
+	}
+}
+
+func TestModuleServersNamesEveryRowOfTheRecipe(t *testing.T) {
+	withMemoryMCPRegistry(t)
+	seedMCPRegistry(t, mcp.ManagedConfig{Version: mcp.ManagedConfigVersion, MCPServers: map[string]mcp.ManagedServer{
+		"clienti": crmServer(t), "crm": crmServer(t),
+	}})
+	got := moduleServers(t.Context(), modules.CRM)
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"clienti", "crm"}) {
+		t.Fatalf("moduleServers = %v", got)
+	}
+}

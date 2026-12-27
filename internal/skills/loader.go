@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -53,6 +54,9 @@ type Config struct {
 	CacheTTL     time.Duration
 	BodyCapBytes int
 	Blocklist    []string
+	// Hidden, when set, is asked on every read, not at the scan: a skill whose module is turned
+	// off leaves the library at once and comes back the same way.
+	Hidden func(name string) bool
 }
 
 // Loader scans the configured roots for SKILL.md files and caches the parsed,
@@ -69,6 +73,7 @@ type Loader struct {
 	ttl       time.Duration
 	bodyCap   int
 	blocklist []string
+	hidden    func(string) bool
 
 	mu        sync.Mutex
 	snapshot  map[string]Skill
@@ -93,24 +98,30 @@ func NewLoader(cfg Config) *Loader {
 	copy(shared, cfg.SharedDirs)
 	blocklist := make([]string, len(cfg.Blocklist))
 	copy(blocklist, cfg.Blocklist)
-	return &Loader{roots: roots, shared: shared, ttl: ttl, bodyCap: cap, blocklist: blocklist}
+	return &Loader{roots: roots, shared: shared, ttl: ttl, bodyCap: cap, blocklist: blocklist, hidden: cfg.Hidden}
 }
 
 // List returns the loaded skills in stable (name-sorted) order, re-scanning if the
 // cache is stale. The returned slice is a fresh copy the caller may retain.
 func (l *Loader) List() []Skill {
 	l.mu.Lock()
-	defer l.mu.Unlock()
 	l.refreshLocked()
 	out := make([]Skill, 0, len(l.order))
 	for _, name := range l.order {
 		out = append(out, l.snapshot[name])
 	}
-	return out
+	l.mu.Unlock()
+	// Hidden may read the database, so it is asked without the lock.
+	return slices.DeleteFunc(out, func(s Skill) bool { return l.isHidden(s.Name) })
 }
+
+func (l *Loader) isHidden(name string) bool { return l.hidden != nil && l.hidden(name) }
 
 // Get returns the named skill, re-scanning if the cache is stale.
 func (l *Loader) Get(name string) (Skill, bool) {
+	if l.isHidden(name) {
+		return Skill{}, false
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.refreshLocked()

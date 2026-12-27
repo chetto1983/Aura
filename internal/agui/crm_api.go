@@ -14,6 +14,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mcp"
+	"github.com/chetto1983/aura/internal/modules"
 	"github.com/chetto1983/aura/internal/redact"
 )
 
@@ -77,6 +78,9 @@ var (
 // so a request without an authenticated principal is refused, never sent as the local identity.
 func (s *Server) crmRoute(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if s.moduleOff(w, r, modules.CRM) {
+			return
+		}
 		if s.crm == nil {
 			writeJSONStatus(w, http.StatusServiceUnavailable, map[string]string{"error": "crm_unavailable"})
 			return

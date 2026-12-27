@@ -230,6 +230,7 @@ type Server struct {
 	telegramLinks    TelegramAccountLinks   // nil until SetTelegramAccountLinks
 	restartTrigger   func()                 // nil until SetRestartTrigger (restart_api.go)
 	sidecars         func() []SidecarStatus // nil until SetSidecars (sidecars_api.go)
+	modules          ModuleSwitch           // nil until SetModules (modules_api.go)
 	onboarding       OnboardingService
 	onboardingStatus OnboardingStatusSource
 	// profiles is the operator profile read/write model (profile_api.go). The onboarding

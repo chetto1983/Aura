@@ -203,6 +203,7 @@ func (l *identityLoaders) install(identity string, shared []string, asked time.T
 		SharedDirs:   shared,
 		BodyCapBytes: l.cfg.SkillBodyCapBytes,
 		Blocklist:    l.cfg.SkillInjectionBlocklist,
+		Hidden:       skillHidden,
 	})
 	l.byID[identity] = &cachedLoader{loader: loader, shared: shared, asked: asked, resolved: resolved}
 	return loader

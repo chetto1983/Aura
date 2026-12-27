@@ -341,6 +341,7 @@ type Querier interface {
 	GetIdentityRecoveryByIdentity(ctx context.Context, identityID pgtype.UUID) (AuraIdentityRecovery, error)
 	// The turn path wants one string, not a row: the clock is rendered on every request.
 	GetIdentityTimezone(ctx context.Context, identityID pgtype.UUID) (string, error)
+	GetInstallation(ctx context.Context) (AuraInstallation, error)
 	GetMailAlertKnownAccounts(ctx context.Context, identityID pgtype.UUID) ([]string, error)
 	GetMailAlertSettings(ctx context.Context, identityID pgtype.UUID) (AuraMailAlertSettings, error)
 	GetMediaJobForIdentity(ctx context.Context, arg GetMediaJobForIdentityParams) (AuraMediaJob, error)
@@ -1015,6 +1016,7 @@ type Querier interface {
 	// The threshold the person's marks tuned, creating their settings row with its defaults if they
 	// never chose.
 	SetMailAlertThreshold(ctx context.Context, arg SetMailAlertThresholdParams) error
+	SetModuleOff(ctx context.Context, arg SetModuleOffParams) (int64, error)
 	// Move a live task's delivery: its route, the conversation it answers in and the Telegram users it
 	// pushes to. A NULL conversation lets the task open its own at its next run (task_home.go).
 	SetTaskDeliveryRow(ctx context.Context, arg SetTaskDeliveryRowParams) (int64, error)

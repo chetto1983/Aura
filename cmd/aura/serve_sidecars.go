@@ -1,7 +1,8 @@
 package main
 
 // serve_sidecars.go starts the loop that stops a local model sidecar while the cockpit routes
-// its backend to the cloud (internal/localsidecars), and hands its status to the cockpit.
+// its backend to the cloud, and a module's containers while the module is off
+// (internal/localsidecars), and hands its status to the cockpit.
 
 import (
 	"context"
@@ -17,22 +18,23 @@ import (
 
 // wireLocalSidecars runs only in the appliance (AURA_IN_CONTAINER=1): a native `aura serve`
 // shares its machine's Docker with whatever else runs there, and never stops those containers.
-// The loop ends with ctx, and never holds the boot.
-func wireLocalSidecars(ctx context.Context, server *agui.Server, wanted localsidecars.WantedFunc) {
+// The loop ends with ctx, and never holds the boot. It is nil when it does not run.
+func wireLocalSidecars(ctx context.Context, server *agui.Server, wanted localsidecars.WantedFunc, sidecars []localsidecars.Sidecar) *localsidecars.Loop {
 	if os.Getenv("AURA_IN_CONTAINER") != "1" {
-		return
+		return nil
 	}
 	cli, err := dockerClientFromEnv()
 	if err != nil {
 		slog.Error("aura: local model sidecars left as they are: no docker client", "err", err)
-		return
+		return nil
 	}
-	loop := localsidecars.NewLoop(localsidecars.NewDockerEngine(cli), wanted, localsidecars.DefaultSidecars())
+	loop := localsidecars.NewLoop(localsidecars.NewDockerEngine(cli), wanted, sidecars)
 	go func() {
 		loop.Run(ctx)
 		_ = cli.Close()
 	}()
 	server.SetSidecars(func() []agui.SidecarStatus { return sidecarStatuses(loop.Snapshot()) })
+	return loop
 }
 
 // sidecarsWanted routes a sidecar locally while the running daemon does (boot) or the saved

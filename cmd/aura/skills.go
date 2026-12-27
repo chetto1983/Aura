@@ -132,6 +132,7 @@ func cliSkillLoader(ctx context.Context, cfg *config.Config, identity string) *s
 	return skills.NewLoader(skills.Config{
 		Roots:        skillLoaderRoots(cfg, identity),
 		SharedDirs:   cliSharedDirs(ctx, cfg, identity),
+		Hidden:       skillHidden,
 		BodyCapBytes: cfg.SkillBodyCapBytes,
 		Blocklist:    cfg.SkillInjectionBlocklist,
 	})

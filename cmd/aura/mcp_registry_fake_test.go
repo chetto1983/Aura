@@ -28,6 +28,7 @@ func withMemoryMCPRegistry(t *testing.T) {
 	}
 	loadPrev, savePrev := loadManagedMCPConfigContext, saveManagedMCPConfig
 	t.Cleanup(func() { loadManagedMCPConfigContext, saveManagedMCPConfig = loadPrev, savePrev })
+	withModulesOff(t)
 	loadManagedMCPConfigContext = func(context.Context) (mcp.ManagedConfig, error) { return cloneManagedConfig(doc), nil }
 	saveManagedMCPConfig = func(ctx context.Context, pool *pgxpool.Pool, next mcp.ManagedConfig, in mcpmanager.MCPAuditInsert) error {
 		doc = cloneManagedConfig(next)

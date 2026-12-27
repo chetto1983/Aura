@@ -35,6 +35,8 @@ export interface MeResponse {
   readonly name?: string;
   readonly capabilities: readonly string[];
   readonly context_window?: number;
+  /** The sellable modules that are on, by name. Absent from a daemon that predates them. */
+  readonly modules?: readonly string[];
   /** The deployment profile's Strict(): false under dev and local_trusted, where the gateway
    * applies neither tool policies nor standing approvals. Absent from a daemon that predates it. */
   readonly policies_enforced?: boolean;

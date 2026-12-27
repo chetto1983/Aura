@@ -273,6 +273,12 @@ func (m *liveMCPMount) mountHeld(ctx context.Context, name string, server mcp.Ma
 		return errLiveMountClosed
 	}
 	m.unmountLocked(name)
+	// Enabling the server on the board, or authorizing it, mounts the row it was given without
+	// asking the runtime set.
+	if moduleGate.RecipeOff(ctx, server.Source) {
+		slog.Info("mcp live mount: its module is off", "server", redact.Line(name))
+		return errLateMountDisabled
+	}
 
 	handshakeCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

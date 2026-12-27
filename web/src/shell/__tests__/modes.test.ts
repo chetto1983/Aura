@@ -67,6 +67,22 @@ describe('admin-mode gating (MUSR-01 / D-03)', () => {
   });
 });
 
+describe('the surface of a module', () => {
+  it('leaves everyone’s list while its module is off, the administrator’s included', () => {
+    expect(visibleModes(MODES, true, ['crm'])).toContain('crm');
+    expect(visibleModes(MODES, false, ['crm'])).toContain('crm');
+    for (const isAdmin of [true, false]) {
+      const off = visibleModes(MODES, isAdmin, []);
+      expect(off).not.toContain('crm');
+      expect(off).toHaveLength(visibleModes(MODES, isAdmin).length - 1);
+    }
+  });
+
+  it('stays while the server has not said which modules are on', () => {
+    expect(visibleModes(MODES, false, undefined)).toContain('crm');
+  });
+});
+
 describe('the phone’s two lists of pages', () => {
   it('hold every surface once between the drawer and Altro', () => {
     const listed = [...PHONE_DRAWER_PAGES, ...MODES.filter(isMoreMode)];

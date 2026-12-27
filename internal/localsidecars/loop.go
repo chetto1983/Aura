@@ -72,6 +72,7 @@ type Loop struct {
 	// started and logged belong to the goroutine that ticks.
 	started map[string]bool
 	logged  map[string]string
+	wake    chan struct{}
 
 	mu     sync.Mutex
 	status []Status
@@ -79,7 +80,7 @@ type Loop struct {
 
 // NewLoop builds the loop over engine. Until its first tick every sidecar is unknown.
 func NewLoop(engine Engine, wanted WantedFunc, sidecars []Sidecar) *Loop {
-	l := &Loop{engine: engine, wanted: wanted, sidecars: sidecars, started: map[string]bool{}, logged: map[string]string{}}
+	l := &Loop{engine: engine, wanted: wanted, sidecars: sidecars, started: map[string]bool{}, logged: map[string]string{}, wake: make(chan struct{}, 1)}
 	for _, sc := range sidecars {
 		l.status = append(l.status, Status{Name: sc.Name, Backend: sc.Backend, State: StateUnknown, Health: HealthNone})
 	}
@@ -97,12 +98,28 @@ func (l *Loop) Run(ctx context.Context) {
 			return
 		case <-timer.C:
 			timer.Reset(l.tick(ctx))
+		case <-l.wake:
+			timer.Reset(l.tick(ctx))
 		}
 	}
 }
 
-// Snapshot is the status of every sidecar as of the last tick.
+// Nudge makes the loop tick now, for a change a person is waiting on. A nil loop has nothing to do.
+func (l *Loop) Nudge() {
+	if l == nil {
+		return
+	}
+	select {
+	case l.wake <- struct{}{}:
+	default: // a tick is already due
+	}
+}
+
+// Snapshot is the status of every sidecar as of the last tick; a nil loop has none.
 func (l *Loop) Snapshot() []Status {
+	if l == nil {
+		return nil
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return slices.Clone(l.status)

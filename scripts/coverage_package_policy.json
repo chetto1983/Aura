@@ -68,6 +68,7 @@
     "github.com/chetto1983/aura/internal/llm/chatgpt": {"mode": "target"},
     "github.com/chetto1983/aura/internal/llm/openai_compat": {"mode": "target"},
     "github.com/chetto1983/aura/internal/mailalert": {"mode": "target"},
+    "github.com/chetto1983/aura/internal/modules": {"mode": "target"},
     "github.com/chetto1983/aura/internal/mailfollow": {"mode": "target"},
     "github.com/chetto1983/aura/internal/mcp": {"mode": "target"},
     "github.com/chetto1983/aura/internal/mcp/manager": {"mode": "target"},

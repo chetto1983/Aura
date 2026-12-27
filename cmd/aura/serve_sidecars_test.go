@@ -80,7 +80,9 @@ func TestWireLocalSidecarsNativeLeavesThemAlone(t *testing.T) {
 	t.Setenv("AURA_IN_CONTAINER", "")
 	srv := agui.NewServer(nil, nil, agui.ServerConfig{})
 	cfg := &config.Config{STTCloudModel: "openai/whisper-large-v3"}
-	wireLocalSidecars(t.Context(), srv, sidecarsWanted(cfg, cfg, noSavedRows))
+	if loop := wireLocalSidecars(t.Context(), srv, sidecarsWanted(cfg, cfg, noSavedRows), localsidecars.DefaultSidecars()); loop != nil {
+		t.Fatal("a native aura serve started the loop")
+	}
 	if code, _ := getSidecars(t, srv); code != http.StatusServiceUnavailable {
 		t.Fatalf("GET /api/admin/sidecars = %d, want 503 with no loop", code)
 	}
@@ -126,7 +128,7 @@ func TestWireLocalSidecarsStopsCloudRoutedSpeech(t *testing.T) {
 		STTBaseURL: "http://aura-stt:9000/v1", STTCloudModel: "openai/whisper-large-v3",
 		TTSBaseURL: "http://aura-tts:8880/v1", TTSModel: "hexgrad/kokoro-82m",
 	}
-	wireLocalSidecars(ctx, srv, sidecarsWanted(cfg, cfg, noSavedRows))
+	wireLocalSidecars(ctx, srv, sidecarsWanted(cfg, cfg, noSavedRows), localsidecars.DefaultSidecars())
 
 	want := []agui.SidecarStatus{
 		{Name: "aura-stt", Backend: "stt", Wanted: false, State: "stopped", Health: "none"},

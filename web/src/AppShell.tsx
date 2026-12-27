@@ -75,8 +75,8 @@ export function AppShell() {
   // server-side by RequireCapability — but keeps a non-admin session from ever landing on a
   // control it cannot use. A non-admin asking for an admin-only page, from storage or from the
   // history, is shown the chat. PasswordChangeGate has read the capabilities before this mounts.
-  const { isAdmin, contextWindow, identityId } = useCapabilities();
-  const liveModes = visibleModes(MODES, isAdmin);
+  const { isAdmin, contextWindow, identityId, modules } = useCapabilities();
+  const liveModes = visibleModes(MODES, isAdmin, modules);
   const {
     usageState,
     sessionBaseline,

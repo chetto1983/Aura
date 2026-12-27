@@ -169,6 +169,7 @@ func governanceMCPBoardConfig() (mcp.ManagedConfig, error) {
 		}
 	}
 	addContainerRecipeRows(&doc)
+	dropModulesOff(context.Background(), doc.MCPServers)
 	return doc, nil
 }
 
