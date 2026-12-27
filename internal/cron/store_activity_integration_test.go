@@ -41,6 +41,7 @@ func TestListRunsForIdentityScopesAndFilters(t *testing.T) {
 	runAt(t, s, ctx, job, to)
 	runAt(t, s, ctx, ownedTask(t, s, ctx, a, KindMailAlert, "active"), inside)
 	runAt(t, s, ctx, ownedTask(t, s, ctx, a, KindMailFollow, "active"), inside)
+	runAt(t, s, ctx, ownedTask(t, s, ctx, a, KindProposals, "active"), inside)
 	runAt(t, s, ctx, ownedTask(t, s, ctx, a, KindRetentionSweep, "active"), inside)
 	runAt(t, s, ctx, ownedTask(t, s, ctx, b, KindAgentJob, "active"), inside)
 
@@ -72,6 +73,7 @@ func TestListUpcomingForIdentity(t *testing.T) {
 	}
 	ownedTask(t, s, ctx, a, KindRetentionSweep, "active")
 	ownedTask(t, s, ctx, a, KindMailFollow, "active")
+	ownedTask(t, s, ctx, a, KindProposals, "active")
 	ownedTask(t, s, ctx, b, KindReminder, "active")
 	// A fired one-shot waits for its deletion with no next fire: it will not fire again. A card
 	// awaiting its approval is listed whatever its fire time.

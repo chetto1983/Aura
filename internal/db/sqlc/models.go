@@ -711,6 +711,14 @@ type AuraPimProviderApp struct {
 	UpdatedBy              string             `json:"updated_by"`
 }
 
+type AuraProposals struct {
+	IdentityID pgtype.UUID        `json:"identity_id"`
+	LookedAt   pgtype.Timestamptz `json:"looked_at"`
+	SeenAt     pgtype.Timestamptz `json:"seen_at"`
+	Items      []byte             `json:"items"`
+	Gone       []byte             `json:"gone"`
+}
+
 // Resumable provisioning/de-provisioning saga journal (Phase 36, D-14/D-27). MUTABLE: step status transitions pending -> done/failed for forward recovery. identity_id has NO FK so a de-provision saga survives the identity deletion it is executing.
 type AuraProvisioningSaga struct {
 	SagaID     pgtype.UUID        `json:"saga_id"`

@@ -154,6 +154,7 @@ type Server struct {
 	memoryTidy  memoryTidyService
 	mailAlert   mailAlertService
 	quietHours  quietHoursService
+	proposals   proposalsService
 	// push turns the person's devices on and off (push_api.go); nil ⇒ its routes answer 503.
 	push pushService
 	// background holds what a request leaves running: a device's welcome (push_api.go) and the wait

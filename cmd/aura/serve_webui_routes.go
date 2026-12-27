@@ -142,6 +142,9 @@ const activityRoute = agui.ActivityRoute
 // mailFollowsRoute is the caller's own mail follow-ups, a read like activityRoute.
 const mailFollowsRoute = "GET /api/mail-follows"
 
+// proposalsRoute is what Aura would start for the caller, a read like activityRoute.
+const proposalsRoute = "GET /api/proposals"
+
 // The standing-approval grant routes (amendment #127). approvalsListRoute is an EXACT path,
 // so /api/approvals/grants does not inherit it — these are their own specific parent-mux
 // entries, siblings under the same "/api/" carve-out, never a bare "/api/approvals/" prefix

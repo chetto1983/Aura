@@ -23,11 +23,11 @@ type IdentityRun struct {
 }
 
 // ListUpcomingForIdentity returns up to limit of one identity's tasks that will still fire or
-// await their approval, soonest first. The sweep of the followed mail is left out: it is not a thing
-// the person scheduled, and the follow-ups are shown as their own rows.
+// await their approval, soonest first. The sweep of the followed mail and the proposals are left out:
+// the person scheduled neither, and what they find is shown on its own.
 func (s *Store) ListUpcomingForIdentity(ctx context.Context, identityID string, limit int) ([]Task, error) {
 	rows, err := s.q.ListUpcomingForIdentity(ctx, sqlc.ListUpcomingForIdentityParams{
-		IdentityID: identityID, Kinds: identityKindsWithout(KindMailFollow), RowLimit: int32(limit),
+		IdentityID: identityID, Kinds: identityKindsWithout(KindMailFollow, KindProposals), RowLimit: int32(limit),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list upcoming tasks of identity %q: %w", identityID, err)
@@ -41,11 +41,12 @@ func (s *Store) ListUpcomingForIdentity(ctx context.Context, identityID string, 
 
 // ListRunsForIdentity returns the runs of one identity's tasks that started in [from, to),
 // oldest first, those of a deleted one-shot included. The two mail sweeps are left out: a run of
-// theirs fires every few minutes and says nothing; the alerts' own facts are the panel's rows.
+// theirs fires every few minutes and says nothing; the alerts' own facts are the panel's rows. So are
+// the proposals, whose place is the empty chat.
 func (s *Store) ListRunsForIdentity(ctx context.Context, identityID string, from, to time.Time) ([]IdentityRun, error) {
 	rows, err := s.q.ListRunsForIdentity(ctx, sqlc.ListRunsForIdentityParams{
 		IdentityID: identityID,
-		Kinds:      identityKindsWithout(KindMailAlert, KindMailFollow),
+		Kinds:      identityKindsWithout(KindMailAlert, KindMailFollow, KindProposals),
 		FromTime:   pgtype.Timestamptz{Time: from, Valid: true},
 		ToTime:     pgtype.Timestamptz{Time: to, Valid: true},
 	})

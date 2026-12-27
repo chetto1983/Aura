@@ -28,7 +28,7 @@ type TaskThreadRestorer interface {
 
 // TaskConversationShelf keeps a conversation off the person's list until there is something to read
 // in it. The memory tidy's needs it: a run takes its conversation before it knows whether it has
-// anything to say.
+// anything to say. The proposals' stays there: a look never says anything.
 type TaskConversationShelf interface {
 	ShelveTaskConversation(ctx context.Context, conversationID, identityID string) error
 	ShowTaskConversation(ctx context.Context, conversationID, identityID string) error
@@ -41,10 +41,10 @@ type TaskOriginSetter interface {
 }
 
 // answersInItsOwnConversation is a kind that needs a conversation even when nobody scheduled it
-// from one: agent_job and the memory tidy for their ledger key, and the mail sweeps because their
+// from one: agent_job, the memory tidy and the proposals for their ledger key, and the mail sweeps because their
 // record is how the agent knows which mail "aprila" means.
 func answersInItsOwnConversation(kind TaskKind) bool {
-	return kind == KindAgentJob || kind == KindMemoryTidy || isMailSweep(kind)
+	return kind == KindAgentJob || isQuietJob(kind) || isMailSweep(kind)
 }
 
 // homeTask gives a task a conversation of its own when the one it answers in is gone or was
@@ -108,6 +108,10 @@ func keepsItsThread(task Task) bool {
 // isMailSweep is the kinds that read a person's mail every few minutes.
 func isMailSweep(kind TaskKind) bool { return kind == KindMailAlert || kind == KindMailFollow }
 
+// isQuietJob is the kinds that run the model for a person off their boards: their conversation waits
+// in the archive, and a failure never pauses them, because nobody would know.
+func isQuietJob(kind TaskKind) bool { return kind == KindMemoryTidy || kind == KindProposals }
+
 // The caller binds the new conversation to the task. Expiry binds it in the same
 // transaction as the origin notice, after the old conversation's pause has closed.
 func (d *Dispatch) openTaskConversation(ctx context.Context, task Task, moved string) (Task, error) {
@@ -128,10 +132,9 @@ func (d *Dispatch) openTaskConversation(ctx context.Context, task Task, moved st
 	return task, nil
 }
 
-// shelfOf is where a task's conversation waits while the task has nothing to say: the memory
-// tidy's alone.
+// shelfOf is where a task's conversation waits while the task has nothing to say: a quiet job's alone.
 func (d *Dispatch) shelfOf(task Task) TaskConversationShelf {
-	if task.Kind != KindMemoryTidy {
+	if !isQuietJob(task.Kind) {
 		return nil
 	}
 	shelf, _ := d.deps.TaskConversations.(TaskConversationShelf)

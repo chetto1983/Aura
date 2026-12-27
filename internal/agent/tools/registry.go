@@ -1,5 +1,7 @@
 package tools
 
+import "slices"
+
 // Without returns a FRESH registry holding every tool in parent EXCEPT those whose
 // Spec().Name is listed in names. The parent registry is never mutated (it is
 // immutable for the lifetime of a run — spec.go), so a derived registry that drops
@@ -9,18 +11,21 @@ package tools
 // Promoted out of internal/swarm so internal/cron can consume it without importing
 // internal/swarm (D-24 forbids that import; OQ2 carve-out).
 //
+// Its tool_search sees tools registered after Without returns too (workerRegistry re-adds
+// swarm_spawn when depth allows).
+func Without(parent *Registry, names ...string) *Registry {
+	return Only(parent, func(spec Spec) bool { return !slices.Contains(names, spec.Name) })
+}
+
+// Only is Without by a rule: a FRESH registry holding the tools of parent that keep accepts.
+//
 // The parent's tool_search is replaced by one bound to the derived registry: the copied
 // instance would keep searching the parent, offering schemas of tools this registry cannot
-// dispatch. Its index builds on first search, so it also sees tools registered after
-// Without returns (workerRegistry re-adds swarm_spawn when depth allows).
-func Without(parent *Registry, names ...string) *Registry {
-	drop := make(map[string]struct{}, len(names))
-	for _, n := range names {
-		drop[n] = struct{}{}
-	}
+// dispatch. Its index builds on first search.
+func Only(parent *Registry, keep func(Spec) bool) *Registry {
 	out := NewRegistry()
 	for _, t := range parent.All() {
-		if _, skip := drop[t.Spec().Name]; skip {
+		if !keep(t.Spec()) {
 			continue
 		}
 		if _, isSearch := t.(*ToolSearch); isSearch {

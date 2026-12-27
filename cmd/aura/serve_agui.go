@@ -157,6 +157,10 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	if follows := mailFollowAnswers(chat); follows != nil {
 		aguiServer.SetMailFollows(follows)
 	}
+	// What Aura would start from today, on the empty chat.
+	if page := newProposalsPage(chat); page != nil {
+		aguiServer.SetProposals(page)
+	}
 	// What Aura will run next and did on its own, for the Activity panel.
 	if reader, ok := newActivityReader(chat); ok {
 		aguiServer.SetActivityReader(reader)

@@ -81,6 +81,10 @@ type TaskKind string
 // (migration 0190). The first follow creates it and it is on no board and no task list: paused, it
 // would silently mute the follow-ups, which the person ends one by one. Its literal MUST equal
 // handlers.KindMailFollow.
+//
+// KindProposals is a person's looks for what Aura could start for them, one task per identity
+// (migration 0199). The first opening of the page creates it and it is on no board, no task list and
+// not in the Activity panel. Its literal MUST equal handlers.KindProposals.
 const (
 	KindReminder           TaskKind = "reminder"
 	KindAgentJob           TaskKind = "agent_job"
@@ -101,6 +105,7 @@ const (
 	KindMemoryTidy          TaskKind = "memory_tidy"
 	KindMailAlert           TaskKind = "mail_alert"
 	KindMailFollow          TaskKind = "mail_follow"
+	KindProposals           TaskKind = "proposals"
 )
 
 // Store wraps a pgx pool and the generated Queries — the identity-04-02 canonical

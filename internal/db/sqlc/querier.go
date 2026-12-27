@@ -357,6 +357,7 @@ type Querier interface {
 	// The message behind a waiting card, for the editor of its text. RLS scopes the table too; the
 	// identity filter is the explicit predicate on top.
 	GetPendingMessage(ctx context.Context, arg GetPendingMessageParams) (GetPendingMessageRow, error)
+	GetProposals(ctx context.Context, identityID pgtype.UUID) (AuraProposals, error)
 	GetPushKeys(ctx context.Context) (GetPushKeysRow, error)
 	GetRetentionOperationByToken(ctx context.Context, token string) (AuraRetentionOperations, error)
 	GetRun(ctx context.Context, id pgtype.UUID) (AuraAgentJobRuns, error)
@@ -641,6 +642,10 @@ type Querier interface {
 	// One page: before_id is the last row of the previous page; an id the owner does not hold
 	// compares as NULL and yields an empty page.
 	ListRecentAssets(ctx context.Context, arg ListRecentAssetsParams) ([]AuraAssets, error)
+	// The cockpit chats the person wrote in since then, with their last words and the last answer. A
+	// conversation a scheduled task opened holds no turn of theirs, and a Telegram thread's id is the
+	// account's UUIDv5.
+	ListRecentChats(ctx context.Context, arg ListRecentChatsParams) ([]ListRecentChatsRow, error)
 	ListRecentPausedStates(ctx context.Context, limit int32) ([]AuraPausedStates, error)
 	// A completed, undelivered job is recoverable only while BindMediaJobAssetDelivery could still
 	// bind its asset: once the clip is deleted no delivery can succeed, so waking the conversation
@@ -731,6 +736,8 @@ type Querier interface {
 	// Holds one identity's follows until the transaction ends, so the open-row cap is counted and
 	// filled by one writer at a time.
 	LockMailFollows(ctx context.Context, identityID string) error
+	// A look that ends while the person sets a proposal aside: each waits for the other's write.
+	LockProposals(ctx context.Context, identityID pgtype.UUID) (AuraProposals, error)
 	// Acquire this in a separate statement before the guarded insert. A lock inside
 	// that insert would retain a snapshot taken before waiting and race the cap.
 	// https://www.postgresql.org/docs/18/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS
@@ -800,6 +807,8 @@ type Querier interface {
 	// per-token loop (internal/askuser/store.go) call this SAME query — there is one fenced
 	// predicate to drift, not two independently-written ones.
 	MarkPausedStateResumedFenced(ctx context.Context, arg MarkPausedStateResumedFencedParams) (int64, error)
+	// A look that left nothing usable is over too, and the last proposals stay.
+	MarkProposalsLooked(ctx context.Context, arg MarkProposalsLookedParams) error
 	MarkPushNoticeTold(ctx context.Context, arg MarkPushNoticeToldParams) error
 	// WHERE ... AND expired_at IS NULL is the idempotency gate: a second sweep pass over an
 	// already-expired row affects 0 rows rather than re-writing a duplicate conversation
@@ -955,6 +964,7 @@ type Querier interface {
 	// affected so the caller distinguishes a hit from a non-active (pending/cancelled) task.
 	RunTaskNowRow(ctx context.Context, id pgtype.UUID) (int64, error)
 	SaveCloudflareRemoteAccessDesired(ctx context.Context, arg SaveCloudflareRemoteAccessDesiredParams) (AuraCloudflareRemoteAccess, error)
+	SaveProposals(ctx context.Context, arg SaveProposalsParams) error
 	ScanStaleRuns(ctx context.Context, secs float64) ([]ScanStaleRunsRow, error)
 	// Re-arm a task whose run failed on a transient model error before any tool ran (prd.md §15).
 	// The next fire becomes the earlier of its regular one and now plus the delay for this retry,
@@ -974,6 +984,8 @@ type Querier interface {
 	// shows its reason code translated, never its text, which is the model's English record. A turn
 	// that predates the column has NULL and stays searchable. The filters stay here, before the LIMIT.
 	SearchConversationTurns(ctx context.Context, arg SearchConversationTurnsParams) ([]SearchConversationTurnsRow, error)
+	// The page was opened: the person's row, made by their first opening.
+	SeeProposals(ctx context.Context, arg SeeProposalsParams) (AuraProposals, error)
 	// The settled rows among the given message ids; the caller keeps those of the right account. An
 	// unjudged mail is not settled: the next tick asks again.
 	SeenMailAlertRows(ctx context.Context, arg SeenMailAlertRowsParams) ([]SeenMailAlertRowsRow, error)

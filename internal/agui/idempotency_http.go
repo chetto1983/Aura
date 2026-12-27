@@ -92,6 +92,8 @@ var httpMutationRoutes = map[string]mutationRouteMeta{
 	// The cockpit's buttons on a followed mail (mail_follows_api.go): a replayed press answers its
 	// stored result instead of moving the deadline twice.
 	"POST /api/mail-follows/{id}/answer": httpMutationMeta("mail_follow_answer"),
+	// A proposal started or set aside (proposals_api.go): a replay answers its stored 204, not 404.
+	"POST /api/proposals/{id}/leave": httpMutationMeta("proposal_leave"),
 	// The person's "Non disturbare" (quiet_hours_api.go).
 	"PUT /api/quiet-hours": httpMutationMeta("quiet_hours_put"),
 	// A browser's notifications (push_api.go). A replayed save answers its stored 204 instead of

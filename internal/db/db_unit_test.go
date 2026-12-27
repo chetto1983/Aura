@@ -448,8 +448,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0197 adds the queue of what a person's devices are still to be told.
 	// 0198 notifies aura_ingestion_jobs from triggers: a job created, a job's status changed, a
 	// worker's pause answered.
-	if head != 198 {
-		t.Fatalf("MigrationHead=%d, want embedded head 198", head)
+	// 0199 adds what Aura would start from today for a person, and the proposals task kind.
+	if head != 199 {
+		t.Fatalf("MigrationHead=%d, want embedded head 199", head)
 	}
 }
 

@@ -249,6 +249,13 @@ func renderDue(out *strings.Builder, cards []board.Card, now time.Time) []board.
 	return due
 }
 
+// DueCards is the snapshot's first section alone, "" when no card is due.
+func DueCards(cards []board.Card, now time.Time) string {
+	var out strings.Builder
+	renderDue(&out, cards, now)
+	return out.String()
+}
+
 func countIn(cards []board.Card, only string) int {
 	if only == "" {
 		return len(cards)
