@@ -48,7 +48,28 @@ func (b brokenTasks) ListLiveTasksOfKind(context.Context, string, cron.TaskKind)
 }
 
 func pageOver(tasks proposalTasks, store *openedPage) *proposalsPage {
-	return &proposalsPage{tasks: tasks, store: store, locale: tidyLocale{lang: locale.LangIT, zone: "Europe/Rome"}}
+	return &proposalsPage{
+		tasks: tasks, store: store, locale: tidyLocale{lang: locale.LangIT, zone: "Europe/Rome"},
+		mayRun: func(context.Context, string) (bool, error) { return true, nil },
+	}
+}
+
+func TestThePageOfWhoMayNotRunAuraSchedulesNothing(t *testing.T) {
+	for name, mayRun := range map[string]func(context.Context, string) (bool, error){
+		"not granted":       func(_ context.Context, id string) (bool, error) { return id != alertOwner, nil },
+		"cannot be checked": func(context.Context, string) (bool, error) { return true, errors.New("connection refused") },
+	} {
+		for _, tasks := range []*fakeAlertTasks{{}, {tasks: []cron.Task{{ID: "p", Kind: cron.KindProposals, Status: "paused"}}}} {
+			page := pageOver(tasks, &openedPage{items: []proposals.Item{{ID: "a"}}})
+			page.mayRun = mayRun
+			if items, err := page.Read(context.Background(), alertOwner); err != nil || len(items) != 1 {
+				t.Errorf("%s: items = %+v, %v", name, items, err)
+			}
+			if len(tasks.created) != 0 || len(tasks.tasks) == 1 && tasks.tasks[0].Status != "paused" {
+				t.Errorf("%s: created %d, tasks %+v", name, len(tasks.created), tasks.tasks)
+			}
+		}
+	}
 }
 
 func TestTheFirstOpeningSchedulesTheLooks(t *testing.T) {
@@ -65,7 +86,7 @@ func TestTheFirstOpeningSchedulesTheLooks(t *testing.T) {
 	}
 	got := tasks.created[0]
 	if got.Kind != cron.KindProposals || got.IdentityID != alertOwner || got.NotifyRoute != "none" || got.OriginConversationID != "" ||
-		got.Spec.CronExpr != "30 7,12,17 * * *" || got.Spec.TZ != "Europe/Rome" || string(got.Payload) != `{"text":"Idee per oggi"}` {
+		got.Spec.CronExpr != "30 7,12,17 * * *" || got.Spec.TZ != "Europe/Rome" || string(got.Payload) != `{"text":"Proposals"}` {
 		t.Errorf("created %+v, payload %s", got, got.Payload)
 	}
 	// Due at once, and after the opening it answers: a look skips a page nobody has opened.

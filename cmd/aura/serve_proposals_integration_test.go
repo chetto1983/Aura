@@ -16,6 +16,7 @@ import (
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/cron/handlers"
 	"github.com/chetto1983/aura/internal/dbtest/pgtest"
+	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/mailfollow"
 	"github.com/chetto1983/aura/internal/proposals"
 )
@@ -29,6 +30,15 @@ func TestTwoFirstOpeningsScheduleOneTask(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM aura.scheduler_tasks WHERE identity_id = $1`, owner)
 	})
 	page := newProposalsPage(&chatEnv{pool: pool, cfg: &config.Config{Timezone: "Europe/Rome"}})
+	if _, err := page.Read(ctx, owner); err != nil {
+		t.Fatal(err)
+	}
+	if tasks, err := cron.New(pool).ListLiveTasksOfKind(ctx, owner, cron.KindProposals); err != nil || len(tasks) != 0 {
+		t.Fatalf("without agent.run: tasks = %+v, %v", tasks, err)
+	}
+	if err := identity.New(pool).GrantCapability(ctx, owner, identity.CapAgentRun); err != nil {
+		t.Fatal(err)
+	}
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(func() {

@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent"
@@ -25,7 +25,6 @@ const KindProposals TaskKind = "proposals"
 type ProposalStore interface {
 	Last(ctx context.Context, identityID string) (proposals.Page, error)
 	Replace(ctx context.Context, identityID string, items []proposals.Item, now time.Time) error
-	Looked(ctx context.Context, identityID string, now time.Time) error
 }
 
 // ProposalsHandler runs a look as an agent_job with a fixed goal and tools that only read. It never
@@ -45,16 +44,19 @@ func (h ProposalsHandler) Meta() HandlerMeta {
 	return meta
 }
 
-// Run starts the model only when the person has opened the page since the last look ended. A look
-// whose answer is no list keeps the last proposals and is over; one the scheduler fires again is not.
+// Run starts the model only when a look is due, and an answer with no list keeps the last proposals. A
+// run caught up at boot can come before the mail server does, so it alone waits for it.
 func (h ProposalsHandler) Run(ctx context.Context, job Job) (string, error) {
+	if !job.MissedSince.IsZero() && !serverMounted(h.Job.Deps.Registry, "mail") {
+		return "", notStarted(errors.New("the mail server is not mounted"))
+	}
 	identityID := identityctx.IdentityID(ctx)
 	page, err := h.Store.Last(ctx, identityID)
 	if err != nil {
 		return "", notStarted(err)
 	}
-	if !page.SeenAt.After(page.LookedAt) {
-		return "nobody has opened the page since the last look", nil
+	if !page.LookDue(time.Now(), h.Locale.Location(ctx, identityID)) {
+		return "no look is due", nil
 	}
 	facts, err := h.Facts(ctx, identityID, page)
 	if err != nil {
@@ -64,15 +66,12 @@ func (h ProposalsHandler) Run(ctx context.Context, job Job) (string, error) {
 	reader := h.Job
 	reader.Deps.Registry = readingRegistry(h.Job.Deps.Registry)
 	outcome, err := reader.runGoal(ctx, job, proposalsGoal(locale.Report(ctx, h.Locale), facts), nil)
-	var items []proposals.Item
-	if err == nil {
-		items, err = proposals.Parse(outcome.answer, time.Now())
-	}
-	if err != nil {
-		if _, retried := errors.AsType[retryableBeforeEffectsError](err); !retried {
-			h.over(ctx, identityID)
-		}
+	if refused, ok := errors.AsType[refusedCallsError](err); err != nil && (!ok || refused.cause != nil) {
 		return "", err
+	}
+	items, bad := proposals.Parse(outcome.answer, time.Now())
+	if bad != nil {
+		return "", errors.Join(err, bad)
 	}
 	if err := h.Store.Replace(ctx, identityID, items, time.Now()); err != nil {
 		return "", err
@@ -80,21 +79,12 @@ func (h ProposalsHandler) Run(ctx context.Context, job Job) (string, error) {
 	return fmt.Sprintf("proposals=%d", len(items)), nil
 }
 
-// over notes the end of a look that left nothing usable, on a context of its own: the run's may have
-// just expired.
-func (h ProposalsHandler) over(ctx context.Context, identityID string) {
-	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), refusalRecordTimeout)
-	defer cancel()
-	if err := h.Store.Looked(writeCtx, identityID, time.Now()); err != nil {
-		slog.Warn("proposals: the end of a look was not noted", "identity_id", identityID, "err", err)
-	}
-}
-
-// readingRegistry is the tools of parent that change nothing and do not reach the web. The browser's
-// reading ones go too: agent_browser_read opens an address, and a stranger's mail could name one.
+// readingRegistry is the tools of parent that change nothing, reach no web page and hand no file over.
+// The browser's reading ones go too: agent_browser_read opens an address, and a stranger's mail could
+// name one.
 func readingRegistry(parent *tools.Registry) *tools.Registry {
 	return tools.Only(parent, func(spec tools.Spec) bool {
-		return !spec.Mutating && spec.Name != "web_search" && spec.Name != "web_fetch" &&
+		return !spec.Mutating && !slices.Contains([]string{"web_search", "web_fetch", "send_file"}, spec.Name) &&
 			spec.TrustedRecipeSource != mcp.BrowserRecipeSource
 	})
 }

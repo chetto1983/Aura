@@ -95,7 +95,7 @@ func (h MemoryTidyHandler) Run(ctx context.Context, job Job) (string, error) {
 		job.Tell("", interrupted)
 		return tidyUnchanged, nil
 	}
-	if !memoryMounted(h.Job.Deps.Registry) {
+	if !serverMounted(h.Job.Deps.Registry, "memory") {
 		return "", notStarted(errors.New("the memory server is not mounted"))
 	}
 
@@ -200,10 +200,10 @@ func (e toldTidyError) Unwrap() error { return e.error }
 // FailureReport is the failure in the person's language, for the conversation record.
 func (e toldTidyError) FailureReport() string { return e.words }
 
-// memoryMounted reports whether the memory server's tools are registered. A server that was down at
-// boot joins the registry later.
-func memoryMounted(registry *tools.Registry) bool {
-	return registry != nil && slices.ContainsFunc(registry.All(), isMemoryTool)
+// serverMounted reports whether an MCP server's tools are registered. One that was down at boot joins
+// the registry later.
+func serverMounted(registry *tools.Registry, server string) bool {
+	return registry != nil && slices.ContainsFunc(registry.All(), func(tool tools.Tool) bool { return tool.Spec().MCPServer == server })
 }
 
 func isMemoryTool(tool tools.Tool) bool { return tool.Spec().MCPServer == "memory" }

@@ -25,11 +25,14 @@ type Store struct {
 	pool *pgxpool.Pool
 }
 
+// shownFor is how long after its look a proposal is still about the person's day.
+const shownFor = 24 * time.Hour
+
 // NewStore keeps the proposals in pool.
 func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
 
 // Read is the page as the person opens it at now, which it notes: the proposals that still make
-// sense.
+// sense, none when the last look is more than a day old.
 func (s *Store) Read(ctx context.Context, identityID string, now time.Time) (Page, error) {
 	var page Page
 	err := s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
@@ -43,7 +46,8 @@ func (s *Store) Read(ctx context.Context, identityID string, now time.Time) (Pag
 	if err != nil {
 		return Page{}, fmt.Errorf("read the proposals: %w", err)
 	}
-	page.Items = slices.DeleteFunc(page.Items, func(i Item) bool { return !i.current(now) })
+	stale := now.Sub(page.LookedAt) > shownFor
+	page.Items = slices.DeleteFunc(page.Items, func(i Item) bool { return stale || !i.current(now) })
 	return page, nil
 }
 
@@ -81,13 +85,6 @@ func (s *Store) Replace(ctx context.Context, identityID string, items []Item, no
 		return fmt.Errorf("replace the proposals: %w", err)
 	}
 	return nil
-}
-
-// Looked notes a look that ended at now and left nothing usable.
-func (s *Store) Looked(ctx context.Context, identityID string, now time.Time) error {
-	return s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {
-		return q.MarkProposalsLooked(ctx, sqlc.MarkProposalsLookedParams{IdentityID: id, LookedAt: timestamp(now)})
-	})
 }
 
 // Leave takes away a proposal the person started or set aside, and reports false when it was already
@@ -145,7 +142,7 @@ type Chat struct {
 	Title, Asked, Answered string
 }
 
-// Chats is the cockpit chats the person wrote in after since, the latest first.
+// Chats is the chats the person wrote in after since, the latest first.
 func (s *Store) Chats(ctx context.Context, identityID string, since time.Time) ([]Chat, error) {
 	var out []Chat
 	err := s.tx(ctx, identityID, func(q *sqlc.Queries, id pgtype.UUID) error {

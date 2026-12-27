@@ -98,11 +98,17 @@ func TestThePageRoundTrips(t *testing.T) {
 	}); err != nil || items != "[]" || gone != "[]" {
 		t.Errorf("empty lists are kept as %q and %q, %v", items, gone, err)
 	}
-	if err := s.Looked(ctx, owner, now.Add(time.Minute)); err != nil {
-		t.Fatal(err)
+}
+
+func TestOffersOlderThanADayAreNotShown(t *testing.T) {
+	s, _, owner := storeFor(t)
+	read(t, s, owner, now)
+	replace(t, s, owner, offer("a"))
+	if got := titles(read(t, s, owner, now.Add(24*time.Hour))); got != "a" {
+		t.Errorf("a day after the look: %q, want a", got)
 	}
-	if page := last(t, s, owner); !page.LookedAt.Equal(now.Add(time.Minute)) {
-		t.Errorf("looked at %v", page.LookedAt)
+	if got := read(t, s, owner, now.Add(24*time.Hour+time.Second)); len(got) != 0 {
+		t.Errorf("past a day: %+v, want none", got)
 	}
 }
 
@@ -221,11 +227,11 @@ func TestChatsAreTheOnesThePersonWroteIn(t *testing.T) {
 	addChat(t, pool, owner, v7(), "⏰ le notizie", "active", said{"assistant", "le notizie", hour})
 	addChat(t, pool, owner, v7(), "Vecchia", "active", said{"user", "tempo fa", 100 * hour}, said{"assistant", "un report", hour})
 	addChat(t, pool, owner, v7(), "Archiviata", "archived", said{"user", "x", hour})
-	addChat(t, pool, owner, uuid.NewSHA1(uuid.New(), []byte("42")).String(), "Telegram", "active", said{"user", "x", hour})
+	addChat(t, pool, owner, uuid.NewSHA1(uuid.New(), []byte("42")).String(), "Telegram", "active", said{"user", "dal telefono", 2 * hour})
 	addChat(t, pool, other, v7(), "Altrui", "active", said{"user", "x", hour})
 
 	got, err := s.Chats(context.Background(), owner, time.Now().Add(-72*hour))
-	want := []Chat{{Asked: "ciao"}, {Title: "Offerta", Asked: "e il prezzo?", Answered: "la chiudo domani"}}
+	want := []Chat{{Asked: "ciao"}, {Title: "Telegram", Asked: "dal telefono"}, {Title: "Offerta", Asked: "e il prezzo?", Answered: "la chiudo domani"}}
 	if err != nil || !slices.Equal(got, want) {
 		t.Fatalf("chats = %+v, %v, want %+v", got, err, want)
 	}

@@ -53,6 +53,19 @@ type Page struct {
 	SeenAt   time.Time
 }
 
+// awayAfter is how long after the last opening the looks stop.
+const awayAfter = 7 * 24 * time.Hour
+
+// LookDue reports whether a look at now is worth its cost for a person in loc: they opened the page in
+// the last seven days, and either after the last look, or the last look was not made today. So the
+// morning is always fresh, and midday and evening are for who has looked.
+func (p Page) LookDue(now time.Time, loc *time.Location) bool {
+	if p.SeenAt.IsZero() || now.Sub(p.SeenAt) > awayAfter {
+		return false
+	}
+	return p.SeenAt.After(p.LookedAt) || p.LookedAt.In(loc).Format(time.DateOnly) < now.In(loc).Format(time.DateOnly)
+}
+
 // itemID names a proposal by its title, so a page that still shows one can set it aside after a look
 // has offered it again.
 func itemID(title string) string {
@@ -61,20 +74,22 @@ func itemID(title string) string {
 }
 
 // Parse reads the first JSON list of objects in a look's answer: at most three whole entries that
-// still make sense at now, up to where a cut-off list breaks. An empty list is an answer; a list with
-// no usable entry is not.
+// still make sense at now, up to where a cut-off list breaks. With none, an empty list is an answer; a
+// list with no usable entry is not.
 func Parse(answer string, now time.Time) ([]Item, error) {
+	empty := false
 	for at, c := range answer {
 		if c != '[' {
 			continue
 		}
 		inside := strings.TrimLeft(answer[at+1:], " \t\r\n")
-		if strings.HasPrefix(inside, "]") {
-			return []Item{}, nil
-		}
 		if strings.HasPrefix(inside, "{") {
 			return parseList(answer[at:], now)
 		}
+		empty = empty || strings.HasPrefix(inside, "]")
+	}
+	if empty {
+		return []Item{}, nil
 	}
 	return nil, errors.New("the answer holds no list of proposals")
 }

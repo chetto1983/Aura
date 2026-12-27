@@ -642,9 +642,8 @@ type Querier interface {
 	// One page: before_id is the last row of the previous page; an id the owner does not hold
 	// compares as NULL and yields an empty page.
 	ListRecentAssets(ctx context.Context, arg ListRecentAssetsParams) ([]AuraAssets, error)
-	// The cockpit chats the person wrote in since then, with their last words and the last answer. A
-	// conversation a scheduled task opened holds no turn of theirs, and a Telegram thread's id is the
-	// account's UUIDv5.
+	// The chats the person wrote in since then, with their last words and the last answer. A conversation
+	// a scheduled task opened holds no turn of theirs.
 	ListRecentChats(ctx context.Context, arg ListRecentChatsParams) ([]ListRecentChatsRow, error)
 	ListRecentPausedStates(ctx context.Context, limit int32) ([]AuraPausedStates, error)
 	// A completed, undelivered job is recoverable only while BindMediaJobAssetDelivery could still
@@ -807,8 +806,6 @@ type Querier interface {
 	// per-token loop (internal/askuser/store.go) call this SAME query — there is one fenced
 	// predicate to drift, not two independently-written ones.
 	MarkPausedStateResumedFenced(ctx context.Context, arg MarkPausedStateResumedFencedParams) (int64, error)
-	// A look that left nothing usable is over too, and the last proposals stay.
-	MarkProposalsLooked(ctx context.Context, arg MarkProposalsLookedParams) error
 	MarkPushNoticeTold(ctx context.Context, arg MarkPushNoticeToldParams) error
 	// WHERE ... AND expired_at IS NULL is the idempotency gate: a second sweep pass over an
 	// already-expired row affects 0 rows rather than re-writing a duplicate conversation

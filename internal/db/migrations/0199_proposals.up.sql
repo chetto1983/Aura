@@ -15,8 +15,8 @@ CREATE UNIQUE INDEX scheduler_tasks_one_proposals
     WHERE kind = 'proposals' AND status IN ('active', 'paused');
 
 -- One row per person, written by the first opening of the page. seen_at is the last opening and
--- looked_at the end of the last look: with nobody there in between, the next look is skipped. gone is
--- the titles last started or set aside, which a look must not offer again.
+-- looked_at the end of the last look that left its proposals: the two say whether the next look is
+-- made. gone is the titles last started or set aside, which a look must not offer again.
 CREATE TABLE aura.proposals (
     identity_id uuid        PRIMARY KEY REFERENCES aura.identities (id) ON DELETE CASCADE,
     looked_at   timestamptz,

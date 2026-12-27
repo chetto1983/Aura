@@ -25,6 +25,7 @@ func TestParseKeepsWhatIsWhole(t *testing.T) {
 	for name, c := range map[string]struct{ answer, want string }{
 		"nothing to offer":           {"[]", ""},
 		"an empty list, spaced":      {"```json\n[\n]\n```", ""},
+		"a checkbox before it":       {"- [ ] posta\n- [] agenda\n[" + entry("a") + "]", "a"},
 		"one":                        {"[" + entry("a") + "]", "a"},
 		"four":                       {"[" + entry("a") + "," + entry("b") + "," + entry("c") + "," + entry("d") + "]", "a,b,c"},
 		"a fenced block":             {"```json\n[" + entry("a") + "]\n```", "a"},
@@ -109,5 +110,71 @@ func TestParseMakesEachTextOneShortLine(t *testing.T) {
 		if n := len([]rune(c.text)); n != c.runes || !strings.HasSuffix(c.text, "…") {
 			t.Errorf("%s is %d characters, want %d and the mark of a cut", name, n, c.runes)
 		}
+	}
+}
+
+// looks is the slots, out of those of days, at which a person who opens the page at each of opened
+// gets a look. A look ends two minutes after its slot.
+func looks(loc *time.Location, days int, opened ...time.Time) []string {
+	var page Page
+	var out []string
+	for day := range days {
+		for _, slot := range []time.Duration{7*time.Hour + 30*time.Minute, 12*time.Hour + 30*time.Minute, 17*time.Hour + 30*time.Minute} {
+			at := time.Date(2026, 12, 21+day, 0, 0, 0, 0, loc).Add(slot)
+			for _, seen := range opened {
+				if !seen.After(at) && seen.After(page.SeenAt) {
+					page.SeenAt = seen
+				}
+			}
+			if page.LookDue(at, loc) {
+				page.LookedAt = at.Add(2 * time.Minute)
+				out = append(out, at.Format("02 15:04"))
+			}
+		}
+	}
+	return out
+}
+
+func TestALookIsMadeEveryMorningAndAgainForWhoLooked(t *testing.T) {
+	t.Parallel()
+	for name, zone := range map[string]string{"Rome": "Europe/Rome", "ahead of UTC": "Pacific/Auckland", "behind UTC": "America/Los_Angeles"} {
+		loc, err := time.LoadLocation(zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		at := func(day, hour int) time.Time { return time.Date(2026, 12, day, hour, 0, 0, 0, loc) }
+		for habit, c := range map[string]struct {
+			days   int
+			opened []time.Time
+			want   string
+		}{
+			"never":             {2, nil, ""},
+			"once a day at 8":   {3, []time.Time{at(21, 8), at(22, 8), at(23, 8)}, "21 12:30,22 07:30,22 12:30,23 07:30,23 12:30"},
+			"a weekend away":    {4, []time.Time{at(21, 18)}, "22 07:30,23 07:30,24 07:30"},
+			"away for 8 days":   {9, []time.Time{at(21, 8)}, "21 12:30,22 07:30,23 07:30,24 07:30,25 07:30,26 07:30,27 07:30,28 07:30"},
+			"all day on the 21": {1, []time.Time{at(21, 7), at(21, 11), at(21, 16)}, "21 07:30,21 12:30,21 17:30"},
+		} {
+			if got := strings.Join(looks(loc, c.days, c.opened...), ","); got != c.want {
+				t.Errorf("%s, %s: looks at %s, want %s", name, habit, got, c.want)
+			}
+		}
+	}
+}
+
+// The same two instants are one day in one zone and two in the other.
+func TestTodayIsThePersonsDay(t *testing.T) {
+	t.Parallel()
+	page := Page{SeenAt: now.Add(-24 * time.Hour), LookedAt: time.Date(2026, 12, 27, 0, 30, 0, 0, time.UTC)}
+	at := time.Date(2026, 12, 27, 15, 30, 0, 0, time.UTC)
+	losAngeles, err := time.LoadLocation("America/Los_Angeles")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.LookDue(at, time.UTC) || !page.LookDue(at, losAngeles) {
+		t.Errorf("due in UTC %v, in Los Angeles %v, want only there", page.LookDue(at, time.UTC), page.LookDue(at, losAngeles))
+	}
+	week := Page{SeenAt: at.Add(-7 * 24 * time.Hour)}
+	if !week.LookDue(at, time.UTC) || week.LookDue(at.Add(time.Second), time.UTC) {
+		t.Error("seven days since the last opening are in, a second more is out")
 	}
 }

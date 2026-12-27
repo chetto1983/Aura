@@ -5,7 +5,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -17,6 +16,7 @@ import (
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/cron/handlers"
 	"github.com/chetto1983/aura/internal/db"
+	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/locale"
 	"github.com/chetto1983/aura/internal/mailfollow"
 	"github.com/chetto1983/aura/internal/proposals"
@@ -43,6 +43,7 @@ type proposalsPage struct {
 	tasks  proposalTasks
 	store  proposalRows
 	locale locale.Locale
+	mayRun func(ctx context.Context, identityID string) (bool, error)
 }
 
 // newProposalsPage returns nil without a database.
@@ -50,7 +51,13 @@ func newProposalsPage(chat *chatEnv) *proposalsPage {
 	if chat.pool == nil {
 		return nil
 	}
-	return &proposalsPage{tasks: cron.New(chat.pool), store: proposals.NewStore(chat.pool), locale: chat.locale()}
+	capabilities := identity.New(chat.pool)
+	return &proposalsPage{
+		tasks: cron.New(chat.pool), store: proposals.NewStore(chat.pool), locale: chat.locale(),
+		mayRun: func(ctx context.Context, id string) (bool, error) {
+			return capabilities.HasCapability(ctx, id, identity.CapAgentRun)
+		},
+	}
 }
 
 // Read notes the opening before it schedules the first look, which skips a page nobody has opened.
@@ -70,19 +77,20 @@ func (p *proposalsPage) Leave(ctx context.Context, identityID, id string) (bool,
 }
 
 // ensureTask creates the person's one task, its first look due at once, or resumes the one a
-// deactivation of their account paused. A task another opening created or resumed first is as good.
+// deactivation of their account paused. A task another opening created or resumed first is as good, and
+// who may not run Aura gets none.
 func (p *proposalsPage) ensureTask(ctx context.Context, identityID string) error {
 	live, err := p.tasks.ListLiveTasksOfKind(ctx, identityID, cron.KindProposals)
-	if err != nil {
+	if err != nil || len(live) > 0 && live[0].Status != "paused" {
+		return err
+	}
+	if allowed, err := p.mayRun(ctx, identityID); err != nil || !allowed {
 		return err
 	}
 	if len(live) == 0 {
 		if err := p.createTask(ctx, identityID); !db.IsUniqueViolation(err) {
 			return err
 		}
-		return nil
-	}
-	if live[0].Status != "paused" {
 		return nil
 	}
 	if _, err := p.tasks.ResumeTask(ctx, live[0].ID, time.Now().UTC()); !errors.Is(err, cron.ErrTaskNotFound) {
@@ -96,16 +104,8 @@ func (p *proposalsPage) createTask(ctx context.Context, identityID string) error
 	if err != nil {
 		return err
 	}
-	title := "Ideas for today"
-	if p.locale.Language(ctx, identityID) == locale.LangIT {
-		title = "Idee per oggi"
-	}
-	payload, err := json.Marshal(map[string]string{"text": title})
-	if err != nil {
-		return err
-	}
 	_, err = p.tasks.CreateTask(ctx, cron.CreateTaskParams{
-		Kind: cron.KindProposals, Spec: schedule, Payload: payload, NextRunAt: time.Now().UTC(),
+		Kind: cron.KindProposals, Spec: schedule, Payload: []byte(`{"text":"Proposals"}`), NextRunAt: time.Now().UTC(),
 		NotifyRoute: string(cron.RouteNone), IdentityID: identityID,
 	})
 	return err

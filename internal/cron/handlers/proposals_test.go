@@ -19,10 +19,10 @@ import (
 
 // proposalsPage is a person's row, and what the look wrote on it.
 type proposalsPage struct {
-	page               proposals.Page
-	lastErr, writeErr  error
-	replaced           [][]proposals.Item
-	replacedAt, looked []time.Time
+	page              proposals.Page
+	lastErr, writeErr error
+	replaced          [][]proposals.Item
+	replacedAt        []time.Time
 }
 
 func (p *proposalsPage) Last(context.Context, string) (proposals.Page, error) {
@@ -37,23 +37,16 @@ func (p *proposalsPage) Replace(_ context.Context, identityID string, items []pr
 	return p.writeErr
 }
 
-func (p *proposalsPage) Looked(ctx context.Context, _ string, now time.Time) error {
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	p.looked = append(p.looked, now)
-	return p.writeErr
-}
-
 func seenPage() *proposalsPage {
-	looked := time.Date(2026, 12, 27, 6, 31, 0, 0, time.UTC)
-	return &proposalsPage{page: proposals.Page{LookedAt: looked, SeenAt: looked.Add(time.Hour)}}
+	now := time.Now()
+	return &proposalsPage{page: proposals.Page{LookedAt: now.Add(-2 * time.Hour), SeenAt: now.Add(-time.Hour)}}
 }
 
 // lookTool is a tool the parent registry offers; it counts its calls.
 type lookTool struct {
 	spec  tools.Spec
 	calls *int
+	err   error
 }
 
 func (l lookTool) Spec() tools.Spec {
@@ -63,7 +56,7 @@ func (l lookTool) Spec() tools.Spec {
 
 func (l lookTool) Execute(context.Context, json.RawMessage) (tools.ToolResult, error) {
 	*l.calls++
-	return tools.ToolResult{Preview: "ok"}, nil
+	return tools.ToolResult{Preview: "ok"}, l.err
 }
 
 // lookRegistry is what a scheduled run finds: reading and writing tools of the mail and the memory,
@@ -80,6 +73,7 @@ func lookRegistry() (*tools.Registry, map[string]*int) {
 		{Name: "memory__memory_recall", MCPServer: "memory"},
 		{Name: "memory__memory_batch", MCPServer: "memory", Mutating: true},
 		{Name: "document_search"},
+		{Name: "send_file"},
 		{Name: "swarm_spawn", Mutating: true},
 		{Name: "web_search", Deferred: true},
 		{Name: "web_fetch", Deferred: true},
@@ -124,8 +118,8 @@ func TestALookLeavesItsProposals(t *testing.T) {
 	if err != nil || summary != "proposals=1" {
 		t.Fatalf("summary = %q, %v", summary, err)
 	}
-	if len(page.replaced) != 1 || len(page.replaced[0]) != 1 || page.replaced[0][0].Title != "Posso rispondere" || len(page.looked) != 0 {
-		t.Fatalf("replaced %+v, looked %v", page.replaced, page.looked)
+	if len(page.replaced) != 1 || len(page.replaced[0]) != 1 || page.replaced[0][0].Title != "Posso rispondere" {
+		t.Fatalf("replaced %+v", page.replaced)
 	}
 	if page.replacedAt[0].Before(before) {
 		t.Errorf("looked at %v, want the end of the look", page.replacedAt[0])
@@ -152,19 +146,19 @@ func TestAnEmptyListIsAnAnswer(t *testing.T) {
 
 func TestALookNobodyWouldSeeCostsNoModelCall(t *testing.T) {
 	t.Parallel()
-	at := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	now := time.Now()
 	for name, last := range map[string]proposals.Page{
-		"never opened":           {},
-		"not opened since":       {SeenAt: at.Add(-time.Minute), LookedAt: at},
-		"opened as it was ended": {SeenAt: at, LookedAt: at},
+		"never opened":        {},
+		"not opened since":    {SeenAt: now.Add(-time.Minute), LookedAt: now},
+		"away for eight days": {SeenAt: now.AddDate(0, 0, -8), LookedAt: now.AddDate(0, 0, -9)},
 	} {
 		page := &proposalsPage{page: last}
 		h, client := lookHandler(t, page, agenttest.TextChunks("stop", lookAnswer))
-		if _, err := look(t, h); err != nil || client.CallCount() != 0 || len(page.replaced)+len(page.looked) != 0 {
-			t.Errorf("%s: %v, %d model calls, wrote %d", name, err, client.CallCount(), len(page.replaced)+len(page.looked))
+		if _, err := look(t, h); err != nil || client.CallCount() != 0 || len(page.replaced) != 0 {
+			t.Errorf("%s: %v, %d model calls, replaced %v", name, err, client.CallCount(), page.replaced)
 		}
 	}
-	page := &proposalsPage{page: proposals.Page{SeenAt: at}}
+	page := &proposalsPage{page: proposals.Page{SeenAt: now}}
 	h, client := lookHandler(t, page, agenttest.TextChunks("stop", lookAnswer))
 	if _, err := look(t, h); err != nil || client.CallCount() != 1 {
 		t.Errorf("the first look: %v, %d model calls", err, client.CallCount())
@@ -176,17 +170,65 @@ func TestABadAnswerKeepsTheRow(t *testing.T) {
 	page := seenPage()
 	h, _ := lookHandler(t, page, agenttest.TextChunks("stop", "Oggi risponderei al signor Verdi."))
 	_, err := look(t, h)
-	if err == nil || isRetryableBeforeEffects(err) || strings.Contains(err.Error(), "Verdi") {
-		t.Fatalf("err = %v, want one that is not retried and quotes no mail", err)
-	}
-	if len(page.replaced) != 0 || len(page.looked) != 1 {
-		t.Fatalf("replaced %+v, looked %v, want the row kept and the look noted", page.replaced, page.looked)
+	if err == nil || isRetryableBeforeEffects(err) || strings.Contains(err.Error(), "Verdi") || len(page.replaced) != 0 {
+		t.Fatalf("err = %v, replaced %v, want one that is not retried and quotes no mail, and the row kept", err, page.replaced)
 	}
 }
 
-// A model that is down is asked again soon, so the look is not over; what cannot be read before it
-// costs no call.
-func TestALookThatCanBeRetriedIsNotOver(t *testing.T) {
+// One call the person's own policy refuses does not cost them the list; a list the model wrote before
+// it broke off is not its answer.
+func TestARefusedCallDoesNotSpoilAGoodList(t *testing.T) {
+	t.Parallel()
+	refused := agenttest.ToolCallTurn(agenttest.MakeToolCall("c1", "document_search", `{}`))
+	broken := agenttest.FakeTurn{Err: &openai_compat.HTTPError{StatusCode: 400}}
+	for name, c := range map[string]struct {
+		last     agenttest.FakeTurn
+		replaced int
+	}{
+		"a list":            {agenttest.TextChunks("stop", lookAnswer), 1},
+		"prose":             {agenttest.TextChunks("stop", "Non ho potuto cercare."), 0},
+		"the model is down": {broken, 0},
+	} {
+		page := seenPage()
+		h, _ := lookHandler(t, page, refused, c.last, c.last)
+		h.Job.Deps.Registry = tools.Only(h.Job.Deps.Registry, func(spec tools.Spec) bool { return spec.Name != "document_search" })
+		h.Job.Deps.Registry.Register(lookTool{spec: tools.Spec{Name: "document_search"}, calls: new(int),
+			err: &tools.OperatorRequiredError{Tool: "document_search"}})
+		if _, err := look(t, h); (err == nil) != (c.replaced == 1) || len(page.replaced) != c.replaced {
+			t.Errorf("%s: err = %v, replaced %v", name, err, page.replaced)
+		}
+	}
+}
+
+// A run caught up at boot can come before the mail server; an ordinary one looks with what there is.
+func TestACaughtUpLookWaitsForTheMail(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		missed time.Time
+		mail   bool
+		calls  int
+	}{
+		"caught up, no mail yet":   {time.Now().Add(-time.Hour), false, 0},
+		"caught up, with mail":     {time.Now().Add(-time.Hour), true, 1},
+		"an ordinary one, no mail": {time.Time{}, false, 1},
+	} {
+		page := seenPage()
+		if c.calls == 0 {
+			page.lastErr = errors.New("read before the mail was checked")
+		}
+		h, client := lookHandler(t, page, agenttest.TextChunks("stop", lookAnswer))
+		h.Job.Deps.Registry = tools.Only(h.Job.Deps.Registry, func(spec tools.Spec) bool { return c.mail || spec.MCPServer != "mail" })
+		job := tidyJob(&tidyTold{})
+		job.MissedSince = c.missed
+		_, err := h.Run(tidyCtx(), job)
+		if client.CallCount() != c.calls || isRetryableBeforeEffects(err) != (c.calls == 0) || c.calls == 0 && errors.Is(err, page.lastErr) {
+			t.Errorf("%s: %d model calls, err = %v", name, client.CallCount(), err)
+		}
+	}
+}
+
+// A model that is down is asked again soon; what cannot be read before it costs no call.
+func TestALookThatFailsBeforeItReadsIsRetried(t *testing.T) {
 	t.Parallel()
 	down := errors.New("connection refused")
 	for name, c := range map[string]struct {
@@ -206,22 +248,9 @@ func TestALookThatCanBeRetriedIsNotOver(t *testing.T) {
 		if _, err := look(t, h); err == nil || !isRetryableBeforeEffects(err) {
 			t.Errorf("%s: err = %v, want a retryable one", name, err)
 		}
-		if client.CallCount() != c.calls || len(page.replaced)+len(page.looked) != 0 {
-			t.Errorf("%s: %d model calls, replaced %v, looked %v", name, client.CallCount(), page.replaced, page.looked)
+		if client.CallCount() != c.calls || len(page.replaced) != 0 {
+			t.Errorf("%s: %d model calls, replaced %v", name, client.CallCount(), page.replaced)
 		}
-	}
-}
-
-// The time a look had may be what ended it.
-func TestTheEndOfALookIsNotedAfterItsTime(t *testing.T) {
-	t.Parallel()
-	page := seenPage()
-	h, _ := lookHandler(t, page)
-	ctx, cancel := context.WithCancel(tidyCtx())
-	cancel()
-	h.over(ctx, messageOwner)
-	if len(page.looked) != 1 {
-		t.Fatal("the end of a look that ran out of time was not noted")
 	}
 }
 

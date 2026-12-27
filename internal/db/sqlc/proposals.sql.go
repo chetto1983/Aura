@@ -45,7 +45,6 @@ LEFT JOIN LATERAL (
     ORDER BY t.seq DESC LIMIT 1
 ) answered ON true
 WHERE c.identity_id = $2 AND c.status = 'active' AND c.last_active_at > $1::timestamptz
-  AND substring(c.id::text FROM 15 FOR 1) <> '5'
 ORDER BY asked.created_at DESC
 LIMIT 10
 `
@@ -61,9 +60,8 @@ type ListRecentChatsRow struct {
 	Answered string `json:"answered"`
 }
 
-// The cockpit chats the person wrote in since then, with their last words and the last answer. A
-// conversation a scheduled task opened holds no turn of theirs, and a Telegram thread's id is the
-// account's UUIDv5.
+// The chats the person wrote in since then, with their last words and the last answer. A conversation
+// a scheduled task opened holds no turn of theirs.
 func (q *Queries) ListRecentChats(ctx context.Context, arg ListRecentChatsParams) ([]ListRecentChatsRow, error) {
 	rows, err := q.db.Query(ctx, listRecentChats, arg.Since, arg.IdentityID)
 	if err != nil {
@@ -100,21 +98,6 @@ func (q *Queries) LockProposals(ctx context.Context, identityID pgtype.UUID) (Au
 		&i.Gone,
 	)
 	return i, err
-}
-
-const markProposalsLooked = `-- name: MarkProposalsLooked :exec
-UPDATE aura.proposals SET looked_at = $1 WHERE identity_id = $2
-`
-
-type MarkProposalsLookedParams struct {
-	LookedAt   pgtype.Timestamptz `json:"looked_at"`
-	IdentityID pgtype.UUID        `json:"identity_id"`
-}
-
-// A look that left nothing usable is over too, and the last proposals stay.
-func (q *Queries) MarkProposalsLooked(ctx context.Context, arg MarkProposalsLookedParams) error {
-	_, err := q.db.Exec(ctx, markProposalsLooked, arg.LookedAt, arg.IdentityID)
-	return err
 }
 
 const saveProposals = `-- name: SaveProposals :exec
