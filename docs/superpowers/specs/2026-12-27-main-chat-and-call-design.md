@@ -23,9 +23,11 @@ and one line in the chat; a call that stays in the chat, and a held microphone f
 
 ## 1. The main chat
 
-1. **Each person has one.** It is called "Aura", stands first in the list, and is what Aura opens on. It cannot be renamed,
+1. **Each person has one.** The list names it "Chat principale", with how long ago it was last used (operator, on the live page: "Aura come chat principale non si
+   capisce, guarda Muse"); it stands first, and is what Aura opens on. It cannot be renamed,
    archived or deleted, and "delete all chats" leaves it. Clearing its content is not in this design.
-2. **The other chats stand under it**, as they are now. Those that exist stay, none is merged. `+` opens an empty page; the
+2. **The other chats stand under it**, as "Chat secondarie", one plain list with a `+` beside its name; between the two, "Canali" holds the person's Telegram chat when there is one.
+   The search and a "…" menu are above all of them, as in Muse. Those that exist stay, none is merged. `+` opens an empty page; the
    chat exists from its first message, so no empty "Senza titolo" is made any more, and those that exist and
    are empty are no longer listed.
 3. **What arrives in it:** results, reminders and notices with no chat of their own, or whose chat is gone. What was asked for in
@@ -83,7 +85,8 @@ Telegram keeps its own thread for now. Joining it to the main chat is a question
    sentence. The microphone goes off only while she speaks (operator, 2026-12-24), and a tap on her stops her and gives the turn back.
 5. **"Is this a voice"** is no longer one fixed level: it follows the room's own noise. Whether a level is enough or a small speech
    detector is needed is measured first, on the phone, in a quiet and in a noisy room; the detector is taken only if it wins.
-6. **A forgotten call closes itself:** after two minutes in which nobody speaks and she is not answering, with a line that says so. A job in the
+6. **A forgotten call closes itself:** after two minutes in which nobody speaks and she is not answering, with a line that says so. About
+   half a minute earlier she says aloud, once, that she is still there and that she will hang up (as Muse does). A job in the
    background does not keep it open: its result arrives in the chat, as always.
    The screen stays on during a call. Leaving the chat, hiding the page or locking the phone ends it. (Muse keeps the call across pages; not in this design.)
 7. **What arrives by itself during a call:** the result of a job is spoken when nobody is speaking; reminders and notices are only written.
