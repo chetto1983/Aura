@@ -1,6 +1,8 @@
 import { PhoneConversations } from '../conversations/PhoneConversations';
-import type { ConversationSidebarProps } from '../conversations/ConversationSidebar';
-import { ChatNavigation } from './ChatNavigation';
+import {
+  ConversationSidebar,
+  type ConversationSidebarProps,
+} from '../conversations/ConversationSidebar';
 import { Drawer } from './Drawer';
 import { MobileAppSidebar } from './MobileAppSidebar';
 import type { SurfaceIntent } from './modes';
@@ -45,7 +47,7 @@ export function NavigationDrawer({
       ) : (
         <MobileAppSidebar activeMode={surface} onModeSelect={onSelect} modes={modes}>
           <div className="flex h-full min-h-0 flex-col gap-2">
-            <ChatNavigation onNew={onNew} {...list} />
+            <ConversationSidebar onNew={onNew} {...list} />
           </div>
         </MobileAppSidebar>
       )}

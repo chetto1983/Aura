@@ -12,6 +12,7 @@ import {
 } from '../../shell/__tests__/closeWatcherStub';
 import { ConversationSidebar } from '../ConversationSidebar';
 import type { Conversation, SearchResult } from '../useConversations';
+import { pickFromListMenu } from '../../test/listMenu';
 
 function conv(over: Partial<Conversation> & Pick<Conversation, 'ID'>): Conversation {
   return {
@@ -107,6 +108,7 @@ function renderSidebar(props?: {
       activeId={props?.activeId ?? ''}
       onSelect={props?.onSelect ?? (() => undefined)}
       onOpenHit={props?.onOpenHit ?? (() => undefined)}
+      onNew={() => undefined}
     />
   );
   return render(props?.inside?.(sidebar) ?? sidebar, { wrapper: Wrapper });
@@ -209,7 +211,7 @@ describe('ConversationSidebar (CHAT-02 / D-07)', () => {
     ).toBeTruthy();
     expect(
       within(rowFor('Latest run')).getByRole('button', { name: 'Conversation actions' }).className,
-    ).toContain('h-[32px]');
+    ).toContain('size-[44px]');
     expect(within(rowFor('Latest run')).queryByRole('button', { name: 'Rename' })).toBeNull();
     // The store returns recent-first; the rendered order preserves it.
     const titles = screen.getAllByText(/run$/).map((el) => el.textContent);
@@ -227,9 +229,7 @@ describe('ConversationSidebar (CHAT-02 / D-07)', () => {
   it('shows archived rows after the include-archived toggle', async () => {
     renderSidebar();
     await screen.findByText('Latest run');
-    const checkbox = screen.getByRole('checkbox', { name: 'Show archived' });
-    expect(checkbox.getAttribute('data-slot')).toBe('checkbox');
-    fireEvent.click(checkbox);
+    pickFromListMenu('Show archived');
     await waitFor(() => {
       expect(screen.getByText('Archived run')).toBeTruthy();
     });
@@ -308,7 +308,7 @@ describe('ConversationSidebar (CHAT-02 / D-07)', () => {
   it('unarchives an archived row → POST /unarchive', async () => {
     renderSidebar();
     await screen.findByText('Latest run');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Show archived' }));
+    pickFromListMenu('Show archived');
     await screen.findByText('Archived run');
     fireEvent.click(
       within(openActions('Archived run')).getByRole('menuitem', { name: 'Unarchive' }),
@@ -417,15 +417,17 @@ describe('ConversationSidebar (CHAT-02 / D-07)', () => {
     consoleError.mockRestore();
   });
 
-  it('shows the empty state when there are no conversations', async () => {
+  it('shows only the heading when there are no conversations', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.resolve(new Response('[]', { status: 200 }))),
     );
     renderSidebar();
     await waitFor(() => {
-      expect(screen.getByText('Start a run')).toBeTruthy();
+      expect(screen.queryByRole('status')).toBeNull();
     });
+    expect(screen.getByRole('heading', { name: 'Secondary chats' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /run$/ })).toBeNull();
   });
 
   it('shows the error state when the list fails to load', async () => {
@@ -462,7 +464,7 @@ describe('ConversationSidebar search (the query filters the list)', () => {
   });
 
   function search(query: string) {
-    fireEvent.change(screen.getByPlaceholderText('Search conversations'), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search conversations' }), {
       target: { value: query },
     });
   }
@@ -477,7 +479,7 @@ describe('ConversationSidebar search (the query filters the list)', () => {
       .map((b) => b.getAttribute('aria-label'));
     expect(titles).toEqual(['Archived run', 'Older run']);
     expect(screen.queryByText('Latest run')).toBeNull();
-    expect(screen.queryByText('Older')).toBeNull();
+    expect(screen.queryByRole('heading')).toBeNull();
     expect(log.some((c) => c.url.includes('archived=true'))).toBe(true);
     // Each result is a normal row with its actions menu.
     expect(
@@ -533,7 +535,7 @@ describe('ConversationSidebar search (the query filters the list)', () => {
     renderSidebar();
     search('meteo');
     await screen.findByRole('button', { name: 'Older run' });
-    fireEvent.click(screen.getByRole('button', { name: 'Select conversations' }));
+    pickFromListMenu('Select conversations');
     expect(
       screen
         .getAllByRole('checkbox', { name: /^Select .* run$/ })
@@ -560,13 +562,13 @@ describe('ConversationSidebar search (the query filters the list)', () => {
     expect(screen.queryByText('No matches')).toBeNull();
   });
 
-  it('restores the grouped list when the query is cleared', async () => {
+  it('restores the list when the query is cleared', async () => {
     renderSidebar();
     search('meteo');
     await screen.findByRole('button', { name: 'Older run' });
     search('  ');
     await screen.findByText('Latest run');
-    expect(screen.getByText('Older')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Secondary chats' })).toBeTruthy();
     expect(screen.queryByText('Archived run')).toBeNull();
     expect(document.querySelector('mark')).toBeNull();
   });

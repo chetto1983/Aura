@@ -112,13 +112,16 @@ vi.mock('../conversations/ConversationSidebar', () => ({
     onSelect,
     onOpenHit,
     onDeleted,
+    onNew,
   }: {
+    readonly onNew: () => void;
     readonly activeId: string;
     readonly onSelect: (id: string) => void;
     readonly onOpenHit: (id: string, seq: number) => void;
     readonly onDeleted: (id: string) => void;
   }) => (
     <>
+      <button onClick={onNew}>New chat</button>
       <button
         onClick={() => {
           onSelect('conv-a');

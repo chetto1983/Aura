@@ -50,7 +50,7 @@ export function SearchPanel({ query, onQueryChange, inputRef }: SearchPanelProps
           onQueryChange(event.target.value);
         }}
         placeholder={t('conversations.search.placeholder')}
-        className="bg-surface-2 pl-9 text-sm"
+        className="h-[44px] bg-surface-2 pl-9 text-sm"
       />
     </div>
   );

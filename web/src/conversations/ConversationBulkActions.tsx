@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Archive, ListChecks, RotateCcw, Trash2, X } from 'lucide-react';
+import { Archive, RotateCcw, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { displayTitle, type Conversation } from './useConversations';
 import type { useConversationSelection } from './useConversationSelection';
@@ -11,12 +11,9 @@ import { Label } from '@/components/ui/label';
 export function ConversationBulkActions({
   selection,
   total,
-  startButton = true,
 }: {
   readonly selection: ReturnType<typeof useConversationSelection>;
   readonly total: number;
-  /** False where the selection is started from somewhere else. */
-  readonly startButton?: boolean;
 }) {
   const { t } = useTranslation();
   const selectAllId = useId();
@@ -87,16 +84,6 @@ export function ConversationBulkActions({
             </Button>
           </div>
         </div>
-      ) : startButton && total > 0 ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="self-start text-text-muted"
-          onClick={selection.start}
-        >
-          <ListChecks aria-hidden="true" />
-          {t('conversations.bulk.select')}
-        </Button>
       ) : null}
       {selection.pending ? (
         <p role="status" className="px-2 text-xs text-text-muted">

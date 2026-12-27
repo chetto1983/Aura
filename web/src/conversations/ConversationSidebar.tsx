@@ -1,25 +1,20 @@
-import { useId } from 'react';
+import { Ellipsis, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ConversationBulkActions } from './ConversationBulkActions';
 import { ConversationList } from './ConversationList';
+import { ConversationListMenu } from './ConversationListMenu';
+import { ListHeading } from './ListHeading';
 import { MainChatRow } from './MainChatRow';
 import { SearchPanel } from './SearchPanel';
 import { useConversationList } from './useConversationList';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
+import { useFolded } from './useFolded';
+import { Button } from '@/components/ui/button';
 
-// ConversationSidebar is the CHAT-02 conversation manager that replaces the
-// AppShell left-aside placeholder labels. It lists conversations recent-first
-// (the store orders them), marks the selected row aria-current, hides archived
-// rows behind an "include archived" toggle, supports inline rename, archives as
-// the reversible primary action (D-07), and routes "Delete permanently" through a
-// focus-trapped confirm dialog (T-25-14 — Store.Delete is never called blind).
+// The conversations of the rail and of a tablet's drawer: search and the list's menu, the main
+// chat, then the secondary chats, latest first. A search puts its hits in place of both.
 //
-// Titles render as React text nodes (auto-escaped) — never dangerouslySetInnerHTML
-// (T-25-15). The active conversation drives the chat lane's threadId (AppShell).
-//
-// A non-empty search query swaps the grouped list for the conversations with a hit, in
-// hit order, as the same rows: selection and bulk actions then cover only those.
+// Titles render as React text nodes (auto-escaped), never dangerouslySetInnerHTML (T-25-15).
+// "Delete permanently" asks first (T-25-14: Store.Delete is never called blind).
 
 export interface ConversationSidebarProps {
   /** The active conversation id (aria-current row); empty when none selected. */
@@ -34,22 +29,35 @@ export interface ConversationSidebarProps {
   readonly onDeleted?: (id: string) => void;
 }
 
+interface SidebarProps extends ConversationSidebarProps {
+  readonly onNew: () => void;
+}
+
 export function ConversationSidebar({
   activeId,
   onSelect,
   onOpenHit,
   onDeleted,
-}: ConversationSidebarProps) {
+  onNew,
+}: SidebarProps) {
   const { t } = useTranslation();
-  const archiveFilterId = useId();
   const list = useConversationList(onDeleted);
   const { selection } = list;
+  const [folded, fold] = useFolded('secondary');
+  const shown = !folded || list.searching || selection.selecting;
 
   // The search box sits outside the clipped list area so its focus ring is never cut.
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <SearchPanel query={list.query} onQueryChange={list.setQuery} />
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-3">
+      <div className="flex items-start gap-1">
+        <div className="min-w-0 flex-1">
+          <SearchPanel query={list.query} onQueryChange={list.setQuery} />
+        </div>
+        <ConversationListMenu list={list}>
+          <Ellipsis aria-hidden="true" className="size-4" />
+        </ConversationListMenu>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden p-0.5">
         {list.main ? (
           <ul>
             <MainChatRow
@@ -59,36 +67,33 @@ export function ConversationSidebar({
             />
           </ul>
         ) : null}
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[0.75rem] font-medium uppercase tracking-wider text-text-faint">
-            {t('conversations.others')}
-          </h2>
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id={archiveFilterId}
-              checked={list.includeArchived}
-              disabled={selection.pending}
-              onCheckedChange={(checked) => {
-                list.showArchived(checked === true);
-              }}
-            />
-            <Label
-              htmlFor={archiveFilterId}
-              className="cursor-pointer text-[0.75rem] font-normal text-text-muted"
+        {list.searching ? null : (
+          <div className="flex items-center justify-between gap-2">
+            <ListHeading label={t('conversations.secondary')} folded={folded} onToggle={fold} />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t('conversations.new')}
+              title={t('conversations.new')}
+              onClick={onNew}
+              className="size-[44px] text-text-muted hover:bg-surface-2 hover:text-text"
             >
-              {t('conversations.includeArchived')}
-            </Label>
+              <Plus aria-hidden="true" />
+            </Button>
           </div>
-        </div>
+        )}
 
         <ConversationBulkActions selection={selection} total={list.conversations.length} />
 
-        <ConversationList
-          list={list}
-          activeId={activeId}
-          onSelect={onSelect}
-          onOpenHit={onOpenHit}
-        />
+        {shown ? (
+          <ConversationList
+            list={list}
+            activeId={activeId}
+            onSelect={onSelect}
+            onOpenHit={onOpenHit}
+          />
+        ) : null}
       </div>
     </div>
   );

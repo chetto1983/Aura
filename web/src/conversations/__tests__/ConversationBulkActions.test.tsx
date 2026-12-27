@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
 import { ConversationSidebar } from '../ConversationSidebar';
 import type { Conversation } from '../useConversations';
+import { pickFromListMenu } from '../../test/listMenu';
 
 const row = (ID: string, Status = 'active'): Conversation => ({
   ID,
@@ -69,6 +70,7 @@ describe('bulk conversation actions', () => {
           onSelect={onSelect}
           onOpenHit={() => undefined}
           onDeleted={onDeleted}
+          onNew={() => undefined}
         />
       </QueryClientProvider>,
     );
@@ -76,7 +78,8 @@ describe('bulk conversation actions', () => {
   }
 
   async function selectMode() {
-    fireEvent.click(await screen.findByRole('button', { name: 'Select conversations' }));
+    await screen.findByRole('button', { name: 'First' });
+    pickFromListMenu('Select conversations');
   }
 
   function check(name: string) {
@@ -101,7 +104,7 @@ describe('bulk conversation actions', () => {
     await selectMode();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all listed conversations' }));
     expect(screen.getByText('2 selected')).toBeTruthy();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Show archived' }));
+    pickFromListMenu('Show archived');
     await screen.findByRole('button', { name: 'Hidden' });
     await selectMode();
     expect(screen.getByText('0 selected')).toBeTruthy();
@@ -111,8 +114,8 @@ describe('bulk conversation actions', () => {
 
   it('restores archived rows in a mixed selection and keeps the other selections', async () => {
     mount();
-    await screen.findByRole('button', { name: 'Select conversations' });
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Show archived' }));
+    await screen.findByRole('button', { name: 'First' });
+    pickFromListMenu('Show archived');
     await screen.findByRole('button', { name: 'Hidden' });
     await selectMode();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all listed conversations' }));
@@ -183,22 +186,30 @@ describe('bulk conversation actions', () => {
     render(
       <QueryClientProvider client={client}>
         <div data-testid="desktop">
-          <ConversationSidebar activeId="" onSelect={() => undefined} onOpenHit={() => undefined} />
+          <ConversationSidebar
+            activeId=""
+            onSelect={() => undefined}
+            onOpenHit={() => undefined}
+            onNew={() => undefined}
+          />
         </div>
         <div data-testid="mobile">
-          <ConversationSidebar activeId="" onSelect={() => undefined} onOpenHit={() => undefined} />
+          <ConversationSidebar
+            activeId=""
+            onSelect={() => undefined}
+            onOpenHit={() => undefined}
+            onNew={() => undefined}
+          />
         </div>
       </QueryClientProvider>,
     );
-    const buttons = await screen.findAllByRole('button', { name: 'Select conversations' });
-    buttons.forEach((button) => {
-      fireEvent.click(button);
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: 'First' })).toHaveLength(2);
     });
-    const filters = screen.getAllByRole('checkbox', { name: 'Show archived' });
-    expect(filters).toHaveLength(2);
-    expect(filters[0]?.id).not.toBe(filters[1]?.id);
     const desktop = within(screen.getByTestId('desktop'));
     const mobile = within(screen.getByTestId('mobile'));
+    pickFromListMenu('Select conversations', desktop);
+    pickFromListMenu('Select conversations', mobile);
     fireEvent.click(mobile.getByText('First'));
     expect(
       mobile.getByRole('checkbox', { name: 'Select First' }).getAttribute('aria-checked'),

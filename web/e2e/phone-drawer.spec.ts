@@ -259,7 +259,7 @@ test.describe('the drawer on a phone', () => {
     const drawer = await openDrawer(page);
     await page.setViewportSize(NARROW);
     const panel = await boxOf(drawer);
-    const long = list(page).locator('li li').filter({ hasText: LONG });
+    const long = list(page).locator('li').filter({ hasText: LONG });
     const inside = [
       long.getByRole('button', { name: 'Conversation actions' }),
       drawer.getByRole('button', { name: 'List options' }),
@@ -280,7 +280,7 @@ test.describe('the drawer on a phone', () => {
     const rowTop = (await boxOf(newChat)).y;
 
     // The pages and the conversations go up together; the row stays where it is.
-    await list(page).locator('li li').nth(3).scrollIntoViewIfNeeded();
+    await list(page).locator('li').nth(3).scrollIntoViewIfNeeded();
     await expect(pages(page).getByRole('button', { name: 'Chat' })).not.toBeInViewport();
     await expectLastRowInView(page);
     expect((await boxOf(newChat)).y).toBeCloseTo(rowTop, 0);
@@ -306,7 +306,7 @@ test.describe('the drawer on a phone', () => {
 
   test('keeps the last row with no conversation and with a search that fails', async ({ page }) => {
     const drawer = await openDrawer(page, [], 500);
-    await expect(drawer.getByText('Start a run')).toBeVisible();
+    await expect(drawer.getByRole('heading', { name: 'Secondary chats' })).toBeVisible();
     await drawer.getByRole('button', { name: 'Search conversations' }).click();
     await drawer.getByRole('searchbox').fill('anything');
     await expect(drawer.getByRole('alert')).toBeVisible();

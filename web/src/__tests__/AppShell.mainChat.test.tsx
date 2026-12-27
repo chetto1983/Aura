@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
 import { AppShell } from '../AppShell';
 import { writeUnsent } from '../chat/unsentText';
+import { pickFromListMenu } from '../test/listMenu';
 
 vi.mock('../activity/ActivityPanel', () => import('@/test/activityPanelStub'));
 vi.mock('../admin/useAdmin', () => ({
@@ -135,7 +136,7 @@ describe('AppShell — the main chat', () => {
     const { router } = cockpit('/');
     expect(await screen.findByText('main history', {}, WAIT)).toBeTruthy();
     expect(at(router)).toBe('/');
-    const main = screen.getByRole('button', { name: 'Aura' });
+    const main = screen.getByRole('button', { name: 'Main chat' });
     expect(main.getAttribute('aria-current')).toBe('true');
     expect(posts()).toBe(0);
   }, 20_000);
@@ -143,7 +144,9 @@ describe('AppShell — the main chat', () => {
   it('opens by its own address too', async () => {
     cockpit('/c/main-1');
     expect(await screen.findByText('main history', {}, WAIT)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Aura' }).getAttribute('aria-current')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Main chat' }).getAttribute('aria-current')).toBe(
+      'true',
+    );
   }, 20_000);
 
   it('gives an empty page at /new, which becomes a chat with its first message', async () => {
@@ -212,9 +215,10 @@ describe('AppShell — the main chat', () => {
   it('comes back after the open chat is deleted', async () => {
     const { router } = cockpit('/c/one');
     await field();
-    fireEvent.click(await screen.findByRole('button', { name: 'Select conversations' }, WAIT));
+    await screen.findByRole('button', { name: 'Offer' }, WAIT);
+    pickFromListMenu('Select conversations');
     // The main chat cannot be picked.
-    expect(screen.queryByRole('checkbox', { name: /Aura/ })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: /Main chat/ })).toBeNull();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all listed conversations' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     const dialog = await screen.findByRole('dialog', {}, WAIT);

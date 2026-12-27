@@ -203,8 +203,8 @@ export function ConversationRow({
               aria-label={label}
               aria-describedby={snippet ? snippetId : undefined}
               className={`${
-                snippet ? 'h-auto flex-col items-stretch gap-0.5' : 'h-9'
-              } min-h-9 min-w-0 justify-start rounded-md px-2 py-1.5 text-left text-[13px] font-medium text-text hover:bg-transparent`}
+                snippet ? 'h-auto flex-col items-stretch gap-0.5' : 'h-[44px]'
+              } min-h-[44px] min-w-0 justify-start rounded-md px-2 py-1.5 text-left text-[13px] font-medium text-text hover:bg-transparent`}
             >
               <span className="flex min-w-0 flex-1 items-center gap-2">
                 {archived ? (
@@ -239,7 +239,7 @@ export function ConversationRow({
                 );
                 setMenuOpen((open) => !open);
               }}
-              className="h-[32px] min-h-[32px] w-[32px] rounded-md text-text-faint opacity-100 hover:bg-surface-3 hover:text-text focus-visible:opacity-100 data-[open=true]:bg-surface-3 data-[open=true]:text-text md:opacity-0 md:group-hover:opacity-100"
+              className="size-[44px] min-h-[44px] rounded-md text-text-faint opacity-100 hover:bg-surface-3 hover:text-text focus-visible:opacity-100 data-[open=true]:bg-surface-3 data-[open=true]:text-text md:opacity-0 md:group-hover:opacity-100"
             >
               <MoreHorizontal data-icon="icon" aria-hidden="true" focusable="false" />
             </Button>

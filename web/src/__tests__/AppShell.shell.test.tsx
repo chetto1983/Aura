@@ -241,7 +241,7 @@ describe('AppShell', () => {
     expect(screen.getAllByText('Documenti').length).toBeGreaterThan(0);
     // The left aside now hosts the conversation manager (replaced the placeholder
     // section labels); its heading is localised.
-    expect(screen.getByText('Altre chat')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Chat secondarie' })).toBeTruthy();
     expect(await screen.findByRole('status', { name: 'Stato runtime: Pronto' })).toBeTruthy();
   });
 
@@ -361,7 +361,7 @@ describe('AppShell', () => {
   it('keeps the conversation navigation scoped to the chat surface', async () => {
     const { container } = renderShell();
 
-    expect(screen.getByText('Other chats')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Secondary chats' })).toBeTruthy();
 
     fireEvent.click(
       within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', {
@@ -372,8 +372,8 @@ describe('AppShell', () => {
     await waitFor(() => {
       expect(screen.getByTestId('graph-workspace')).toBeTruthy();
     });
-    expect(screen.queryByText('Other chats')).toBeNull();
-    expect(screen.queryByPlaceholderText('Search conversations')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Secondary chats' })).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
     expect(screen.queryByRole('separator', { name: 'Resize conversation sidebar' })).toBeNull();
     expect(container.querySelector('.shell-side-nav')).toBeNull();
     expect(container.querySelector('main')?.className).toContain('lg:grid-cols-[minmax(0,1fr)]');

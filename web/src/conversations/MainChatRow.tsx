@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
-import { displayTitle, type Conversation } from './useConversations';
+import { useTranslation } from 'react-i18next';
+import type { Conversation } from './useConversations';
 import { Button } from '@/components/ui/button';
 
 /** The main chat's row. It takes no rename, archive or delete, so it has no menu and no checkbox. */
@@ -16,7 +17,8 @@ export function MainChatRow({
   readonly snippet?: ReactNode;
 }) {
   const snippetId = useId();
-  const label = displayTitle(conv, 'Aura');
+  const { t } = useTranslation();
+  const label = t('conversations.main');
   return (
     <li>
       <Button
@@ -28,7 +30,7 @@ export function MainChatRow({
         aria-current={selected ? 'true' : undefined}
         aria-label={label}
         aria-describedby={snippet ? snippetId : undefined}
-        className={`h-auto min-h-[44px] w-full flex-col items-stretch justify-center gap-0.5 rounded-md px-2 py-1.5 text-left text-[0.8125rem] font-semibold ${
+        className={`h-auto min-h-[44px] w-full flex-col items-stretch justify-center gap-0.5 rounded-md px-2 py-1.5 text-left text-[0.8125rem] font-medium ${
           selected ? 'bg-surface-2 text-text' : 'text-text hover:bg-surface-2/70'
         }`}
       >

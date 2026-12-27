@@ -197,7 +197,7 @@ describe('AppShell on a phone', () => {
     const nav = within(drawer()).getByRole('navigation', { name: 'Modes' });
     expect(within(nav).getAllByRole('button')).toHaveLength(9);
     expect(within(drawer()).getByRole('button', { name: 'Close panel' })).toBeTruthy();
-    expect(within(drawer()).queryByRole('button', { name: 'List options' })).toBeNull();
+    expect(within(drawer()).queryByRole('button', { name: 'Search conversations' })).toBeNull();
   });
 
   it('chooses a conversation from the drawer: it closes and makes one entry', async () => {
@@ -216,7 +216,9 @@ describe('AppShell on a phone', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     await within(drawer()).findByRole('button', { name: 'Offerta quadri' });
     fireEvent.click(within(drawer()).getByRole('button', { name: 'Search conversations' }));
-    fireEvent.keyDown(screen.getByRole('button', { name: 'List options' }), { key: 'Enter' });
+    fireEvent.keyDown(within(drawer()).getByRole('button', { name: 'List options' }), {
+      key: 'Enter',
+    });
     fireEvent.click(screen.getByRole('menuitem', { name: 'Select conversations' }));
     expect(liveWatchers()).toHaveLength(3);
     act(() => {
@@ -224,7 +226,8 @@ describe('AppShell on a phone', () => {
     });
     // The drawer stays open with the wider window's content, and is all that Back holds.
     expect(liveWatchers()).toHaveLength(1);
-    expect(within(drawer()).getByRole('button', { name: 'Select conversations' })).toBeTruthy();
+    expect(within(drawer()).queryByRole('checkbox', { name: /Select all/ })).toBeNull();
+    expect(within(drawer()).getByRole('button', { name: 'List options' })).toBeTruthy();
     act(() => {
       media.set(true);
     });
@@ -241,7 +244,9 @@ describe('AppShell on a phone', () => {
     await titleButton();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     await within(drawer()).findByRole('button', { name: 'Offerta quadri' });
-    fireEvent.keyDown(screen.getByRole('button', { name: 'List options' }), { key: 'Enter' });
+    fireEvent.keyDown(within(drawer()).getByRole('button', { name: 'List options' }), {
+      key: 'Enter',
+    });
     fireEvent.click(screen.getByRole('menuitem', { name: 'Select conversations' }));
     fireEvent.click(within(drawer()).getByRole('button', { name: 'CRM' }));
     expect(await screen.findByText('crm page')).toBeTruthy();

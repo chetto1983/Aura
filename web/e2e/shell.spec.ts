@@ -556,8 +556,10 @@ test.describe('embedded operator shell', () => {
 
     await openPage(page, 'Graph');
     await expect(page.getByTestId('graph-workspace')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Other chats', exact: true })).toHaveCount(0);
-    await expect(page.getByPlaceholder('Search conversations')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Secondary chats', exact: true })).toHaveCount(
+      0,
+    );
+    await expect(page.getByRole('searchbox', { name: 'Search conversations' })).toHaveCount(0);
     await expect(page.locator('.shell-side-nav')).toHaveCount(0);
   });
 });

@@ -1,4 +1,4 @@
-import { AlertCircle, MessageSquareText } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ConversationRow } from './ConversationRow';
 import { MainChatRow } from './MainChatRow';
@@ -10,13 +10,6 @@ import { displayTitle, isMain, type Conversation, type SearchResult } from './us
 import { SkeletonBlock } from '@/components/skeleton';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty';
 
 interface ConversationListProps {
   readonly list: ReturnType<typeof useConversationList>;
@@ -120,31 +113,10 @@ export function ConversationList({ list, activeId, onSelect, onOpenHit }: Conver
       return <SearchNoMatches query={trimmed} />;
     }
     if (isPending) return <ConversationListSkeleton label={t('conversations.loading')} />;
-    if (conversations.length === 0) {
-      return (
-        <Empty className="flex-none border border-dashed border-border bg-surface-2/40 py-8">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <MessageSquareText data-icon aria-hidden="true" className="size-5" />
-            </EmptyMedia>
-            <EmptyTitle className="text-sm">{t('conversations.empty.heading')}</EmptyTitle>
-            <EmptyDescription className="text-[0.8125rem]">
-              {t('conversations.empty.body')}
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      );
-    }
+    if (conversations.length === 0) return null;
     return (
-      <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-        {groupByRecency(conversations).map((group) => (
-          <li key={group.key} className="flex flex-col gap-1">
-            <h3 className="px-2 text-[0.8125rem] font-semibold text-text-faint">
-              {t(`conversations.recency.${group.key}`)}
-            </h3>
-            <ul className="flex flex-col gap-1">{group.items.map((conv) => renderRow(conv))}</ul>
-          </li>
-        ))}
+      <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+        {conversations.map((conv) => renderRow(conv))}
       </ul>
     );
   }
@@ -184,38 +156,4 @@ function ConversationListSkeleton({ label }: { readonly label: string }) {
       ))}
     </div>
   );
-}
-
-type RecencyKey = 'today' | 'yesterday' | 'last7' | 'older';
-
-interface RecencyGroup {
-  readonly key: RecencyKey;
-  readonly items: Conversation[];
-}
-
-function groupByRecency(conversations: readonly Conversation[]): RecencyGroup[] {
-  const groups: Record<RecencyKey, Conversation[]> = {
-    today: [],
-    yesterday: [],
-    last7: [],
-    older: [],
-  };
-  const now = new Date();
-  const today = startOfDay(now).getTime();
-  for (const conv of conversations) {
-    const created = new Date(conv.CreatedAt);
-    const day = Number.isNaN(created.getTime()) ? 0 : startOfDay(created).getTime();
-    const ageDays = Math.floor((today - day) / 86_400_000);
-    if (ageDays <= 0) groups.today.push(conv);
-    else if (ageDays === 1) groups.yesterday.push(conv);
-    else if (ageDays <= 7) groups.last7.push(conv);
-    else groups.older.push(conv);
-  }
-  return (Object.keys(groups) as RecencyKey[])
-    .map((key) => ({ key, items: groups[key] }))
-    .filter((group) => group.items.length > 0);
-}
-
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }

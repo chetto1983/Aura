@@ -7,7 +7,7 @@ import { DocumentsPending } from './documents/DocumentsPhoneBar';
 import { BottomDock } from './shell/BottomDock';
 import { usePhoneShell } from './shell/breakpoints';
 import { useRuntimeLine } from './shell/useRuntimeLine';
-import { ChatNavigation } from './shell/ChatNavigation';
+import { ConversationSidebar } from './conversations/ConversationSidebar';
 import { PhoneShellBar } from './shell/PhoneShellBar';
 import { useShellSheet } from './shell/useShellSheet';
 import { NavigationDrawer } from './shell/NavigationDrawer';
@@ -277,7 +277,7 @@ export function AppShell() {
   };
   const navigation = (
     <div className="flex h-full min-h-0 flex-col gap-2 bg-surface px-3 py-3">
-      <ChatNavigation onNew={startChat} {...list} />
+      <ConversationSidebar onNew={startChat} {...list} />
     </div>
   );
 

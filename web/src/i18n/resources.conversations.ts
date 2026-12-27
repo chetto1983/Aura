@@ -26,7 +26,9 @@ export const conversationsEn = {
         'This permanently deletes the {{count}} selected conversations and their messages. This cannot be undone.',
       keep: 'Keep conversations',
     },
-    others: 'Other chats',
+    main: 'Main chat',
+    secondary: 'Secondary chats',
+    options: 'List options',
     retry: 'Retry',
     mainLoadError: "Couldn't load your chats.",
     loading: 'Loading conversations...',
@@ -35,16 +37,6 @@ export const conversationsEn = {
     includeArchived: 'Show archived',
     archivedTag: 'Archived',
     renameLabel: 'Conversation title',
-    empty: {
-      heading: 'Start a run',
-      body: 'Ask Aura a question to begin. Your conversations show up here.',
-    },
-    recency: {
-      today: 'Today',
-      yesterday: 'Yesterday',
-      last7: 'Last 7 days',
-      older: 'Older',
-    },
     actions: {
       more: 'Conversation actions',
       rename: 'Rename',
@@ -61,7 +53,7 @@ export const conversationsEn = {
     },
     search: {
       label: 'Search conversations',
-      placeholder: 'Search conversations',
+      placeholder: 'Search',
       searching: 'Searching...',
       error: "The search didn't run. Try again.",
       empty: {
@@ -100,7 +92,9 @@ export const conversationsIt = {
         'Le {{count}} conversazioni selezionate e i loro messaggi saranno eliminati definitivamente. Questa operazione non è reversibile.',
       keep: 'Conserva le conversazioni',
     },
-    others: 'Altre chat',
+    main: 'Chat principale',
+    secondary: 'Chat secondarie',
+    options: "Opzioni dell'elenco",
     retry: 'Riprova',
     mainLoadError: 'Non riesco a caricare le chat.',
     loading: 'Caricamento conversazioni...',
@@ -109,16 +103,6 @@ export const conversationsIt = {
     includeArchived: 'Mostra archiviate',
     archivedTag: 'Archiviata',
     renameLabel: 'Titolo conversazione',
-    empty: {
-      heading: 'Avvia una esecuzione',
-      body: 'Fai una domanda ad Aura per iniziare. Le tue conversazioni appariranno qui.',
-    },
-    recency: {
-      today: 'Oggi',
-      yesterday: 'Ieri',
-      last7: 'Ultimi 7 giorni',
-      older: 'Meno recenti',
-    },
     actions: {
       more: 'Azioni conversazione',
       rename: 'Rinomina',
@@ -135,7 +119,7 @@ export const conversationsIt = {
     },
     search: {
       label: 'Cerca nelle conversazioni',
-      placeholder: 'Cerca nelle conversazioni',
+      placeholder: 'Cerca',
       searching: 'Ricerca in corso...',
       error: 'La ricerca non è riuscita. Riprova.',
       empty: {

@@ -504,7 +504,7 @@ describe('AppShell conversation binding (CHAT-02 / 25-03 stub resolution)', () =
           </MemoryRouter>
         </QueryClientProvider>,
       );
-      fireEvent.change(screen.getByPlaceholderText('Search conversations'), {
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search conversations' }), {
         target: { value: 'meteo' },
       });
       const hit = await screen.findByRole('button', { name: /Pinned run/ });

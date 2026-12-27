@@ -199,7 +199,7 @@ describe('AppShell — deleting the active conversation resets the main pane', (
       });
       expect(await screen.findByText('Ask Aura', { selector: 'h2' })).toBeTruthy();
       // Sidebar shows its empty state (no rows left).
-      expect(await screen.findByText('Start a run')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Only run' })).toBeNull();
     },
     ASYNC_TIMEOUT_MS,
   );
