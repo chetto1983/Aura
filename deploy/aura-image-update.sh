@@ -340,13 +340,12 @@ restart_payload_readers() {
   echo "payload: restarted ${services[*]}, which mount a changed payload file."
 }
 
-# MCP sidecars ride the same timer. A service whose container does not exist is
-# skipped on purpose: `up -d` must never START a surface the operator has not
-# enabled, only refresh one that is already running.
+# MCP sidecars ride the same timer. `up -d` must never START a surface the operator
+# has not enabled, only refresh one that runs; refresh_stopped takes the others.
 update_sidecar() {
   local svc="$1" svc_before svc_after
   if [[ -z "$(docker compose ps -q "${svc}")" ]]; then
-    echo "${svc}: not running here; skipped."
+    refresh_stopped "${svc}"
     return 0
   fi
   svc_before="$(container_image_id "${svc}")"
@@ -357,14 +356,14 @@ update_sidecar() {
     return 0
   }
   docker compose up -d --no-deps --pull missing "${svc}"
-  wait_healthy "${svc}"
+  wait_healthy "${svc}" or-stopped
   svc_after="$(container_image_id "${svc}")"
   echo "${svc}: ${svc_before} -> ${svc_after}"
 }
 
 # Download only: a pulled tag leaves the running container on its old image until the apply.
 pull_sidecar() {
-  [[ -n "$(docker compose ps -q "$1")" ]] || return 0
+  [[ -n "$(docker compose ps -aq "$1")" ]] || return 0
   pull_retrying docker compose pull "$1" >/dev/null 2>&1 || echo "$1: pull failed (local-only pin or registry unreachable); skipped."
 }
 

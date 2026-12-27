@@ -89,3 +89,66 @@ for bad in '' 'abc' '-1' '5s' '1 2' '08' '00'; do
   grep -q 'must be whole seconds' "$fixture/err" || fail "timeout '$bad' was not refused by name: $(cat "$fixture/err")"
 done
 echo "ok: a timeout that is not whole seconds is refused without polling"
+
+# A module that is off: Aura stops its container, which `unless-stopped` never does by itself.
+(
+  source "$repo_root/deploy/aura-image-update.sh"
+  calls="$fixture/calls"
+  # STATES holds the container's state at each `docker inspect` of it; the last one repeats.
+  # `compose ps -q` lists it only while it runs, as Compose does.
+  docker() {
+    echo "$*" >>"$calls"
+    local state
+    state="$(head -1 "$fixture/states")"
+    case "$*" in
+      'compose ps -q crm') [[ "$state" != running* ]] || echo crm-id ;;
+      'compose ps -aq crm') [[ "$state" == absent ]] || echo crm-id ;;
+      'compose ps crm' | 'compose pull crm' | 'compose up '*) ;;
+      'inspect --format {{.State.Status}} {{.HostConfig.RestartPolicy.Name}} crm-id') echo "${state%%:*} ${POLICY}" ;;
+      'inspect --format {{.State.Status}} crm-id') echo "${state%%:*}" ;;
+      'inspect --format {{.Image}} crm-id') echo image ;;
+      'inspect --format {{if .State.Health}}'*) echo "${state##*:}" ;;
+      *) fail "unexpected docker $*" ;;
+    esac
+  }
+  sleep() {
+    SECONDS=$((SECONDS + $1))
+    (($(wc -l <"$fixture/states") == 1)) || sed -i 1d "$fixture/states"
+  }
+  # sidecar_case <policy> <state>...: runs update_sidecar over those states.
+  sidecar_case() {
+    POLICY="$1" HEALTH_TIMEOUT_SECONDS=20 SECONDS=0
+    shift
+    printf '%s\n' "$@" >"$fixture/states"
+    : >"$calls"
+    status=0
+    (update_sidecar crm) >"$fixture/out" 2>&1 || status=$?
+  }
+
+  sidecar_case unless-stopped exited
+  ((status == 0)) && grep -qx 'compose up --no-start --no-deps --pull missing crm' "$calls" ||
+    fail "a stopped module was not moved to its current image: $(cat "$calls")"
+  ! grep -q 'compose up -d' "$calls" || fail "the updater started a module that is off"
+  echo "ok: a stopped module gets its current image and is not started"
+
+  sidecar_case unless-stopped absent
+  ((status == 0)) && ! grep -q 'compose up' "$calls" || fail "a service with no container was created: $(cat "$calls")"
+  sidecar_case no exited
+  ((status == 0)) && ! grep -q 'compose up' "$calls" || fail "a one-shot service was recreated: $(cat "$calls")"
+  echo "ok: a service that is not here stays so"
+
+  sidecar_case unless-stopped running:starting running:starting exited
+  ((status == 0)) || fail "a module stopped while the updater waited for it failed the tick: $(cat "$fixture/out")"
+  echo "ok: a module stopped during the wait ends the wait"
+
+  sidecar_case unless-stopped running:unhealthy
+  ((status == 1)) && grep -q 'did not become healthy' "$fixture/out" || fail "an unhealthy sidecar passed: $(cat "$fixture/out")"
+  echo "ok: a sidecar that runs and never turns healthy still fails the tick"
+
+  : >"$calls"
+  echo exited >"$fixture/states"
+  (POLICY=unless-stopped HEALTH_TIMEOUT_SECONDS=4 wait_healthy crm) >/dev/null 2>&1 && fail "aura itself stopped would pass for healthy"
+  pull_sidecar crm
+  grep -qx 'compose pull crm' "$calls" || fail "a stopped module's image was not downloaded"
+  echo "ok: a stopped module's image is downloaded"
+)

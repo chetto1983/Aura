@@ -44,7 +44,7 @@ case "$*" in
     touch "$CF_FIXTURE/started" ;;
   'compose ps -q aura') echo aura-id ;;
   'compose ps -q aura-cloudflared') [[ ! -f "$CF_FIXTURE/started" ]] || echo cloudflared-id ;;
-  'compose ps -q '* ) ;;
+  'compose ps -q '* | 'compose ps -aq '* ) ;;
   'compose ps -q') ;;
   'compose pull aura-cloudflared'|'compose up -d --no-deps --pull missing aura-cloudflared') ;;
   inspect\ --format\ * )

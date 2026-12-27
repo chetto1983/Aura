@@ -17,10 +17,32 @@ service_is_healthy() {
   [[ "${state}" == 'running' && ("${health}" == 'healthy' || "${health}" == 'none') ]]
 }
 
-# Ends the updater's tick when the service is not healthy within HEALTH_TIMEOUT_SECONDS.
+# Succeeds for a container somebody stopped: Docker restarts one that ended by itself under
+# `unless-stopped`. Aura stops a module's containers while the module is off
+# (internal/localsidecars), and does so again a minute after any `up -d` started them.
+stopped_on_purpose() {
+  local container_id
+  container_id="$(docker compose ps -aq "$1")"
+  [[ -n "${container_id}" ]] || return 1
+  [[ "$(docker inspect --format '{{.State.Status}} {{.HostConfig.RestartPolicy.Name}}' "${container_id}")" =~ ^(exited|created)\ unless-stopped$ ]]
+}
+
+# Moves a stopped service to its current image without starting it, so a module turned on after
+# months does not start the version of the day it was turned off.
+refresh_stopped() {
+  if ! stopped_on_purpose "$1"; then
+    echo "$1: not running here; skipped."
+    return 0
+  fi
+  docker compose up --no-start --no-deps --pull missing "$1"
+  echo "$1: stopped, and stays so; its container is on the current image."
+}
+
+# Ends the updater's tick when the service is not healthy within HEALTH_TIMEOUT_SECONDS. With
+# or-stopped, one that is stopped on purpose meanwhile is waited for no longer.
 wait_healthy() {
   local svc="$1" deadline=$((SECONDS + HEALTH_TIMEOUT_SECONDS))
-  until service_is_healthy "${svc}"; do
+  until service_is_healthy "${svc}" || { [[ "${2:-}" == or-stopped ]] && stopped_on_purpose "${svc}"; }; do
     if ((SECONDS >= deadline)); then
       echo "${svc} did not become healthy within ${HEALTH_TIMEOUT_SECONDS}s" >&2
       docker compose ps "${svc}" >&2
