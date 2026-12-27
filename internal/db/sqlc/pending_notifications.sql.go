@@ -173,8 +173,9 @@ type SweepDueNotificationsRow struct {
 	OriginConversationID string             `json:"origin_conversation_id"`
 }
 
-// The task's current conversation comes first: dispatch re-homes a task after its run copied the
-// old one at claim. Once the task is gone, the run's copy (0184) still names where it was scheduled.
+// The conversation says which channel may push. The task's comes first: it is the one it was asked
+// for in, and a changed delivery (SetTaskDeliveryRow) moves it after a run. Once the task is gone,
+// the run's own (0184) stands in.
 func (q *Queries) SweepDueNotifications(ctx context.Context, arg SweepDueNotificationsParams) ([]SweepDueNotificationsRow, error) {
 	rows, err := q.db.Query(ctx, sweepDueNotifications, arg.Attempts, arg.Limit)
 	if err != nil {

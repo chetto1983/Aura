@@ -276,6 +276,7 @@ export async function installCalmPrismFixture(
   await page.route('**/api/conversations/*/title', (route) =>
     json(route, { title: 'Calm Prism review' }),
   );
+  await page.route('**/api/conversations/*/seen', (route) => route.fulfill({ status: 204 }));
   await stubNoCompaction(page);
   await page.route(/\/api\/assets\?thread_id=/, (route) =>
     json(route, empty ? [] : fixtureAssets()),

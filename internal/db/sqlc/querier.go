@@ -1021,8 +1021,9 @@ type Querier interface {
 	// (internal/agui/credit_ledger.go) reads this at full stored scale and rounds only at
 	// the display boundary.
 	SumIdentitySpendSince(ctx context.Context, arg SumIdentitySpendSinceParams) (any, error)
-	// The task's current conversation comes first: dispatch re-homes a task after its run copied the
-	// old one at claim. Once the task is gone, the run's copy (0184) still names where it was scheduled.
+	// The conversation says which channel may push. The task's comes first: it is the one it was asked
+	// for in, and a changed delivery (SetTaskDeliveryRow) moves it after a run. Once the task is gone,
+	// the run's own (0184) stands in.
 	SweepDueNotifications(ctx context.Context, arg SweepDueNotificationsParams) ([]SweepDueNotificationsRow, error)
 	TouchTelegramLastSeen(ctx context.Context, telegramUserID int64) error
 	// A compare-and-swap on the state. A NULL deadline or line_at leaves the column as it is.

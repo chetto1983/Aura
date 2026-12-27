@@ -11,8 +11,9 @@ RETURNING id, run_id, notify_route, body, notify_after, attempts, last_error,
     status, created_at, updated_at, identity_id, steer_queue_id, telegram_user_id, buttons;
 
 -- name: SweepDueNotifications :many
--- The task's current conversation comes first: dispatch re-homes a task after its run copied the
--- old one at claim. Once the task is gone, the run's copy (0184) still names where it was scheduled.
+-- The conversation says which channel may push. The task's comes first: it is the one it was asked
+-- for in, and a changed delivery (SetTaskDeliveryRow) moves it after a run. Once the task is gone,
+-- the run's own (0184) stands in.
 SELECT n.id, n.run_id, n.notify_route, n.body, n.notify_after, n.attempts, n.last_error,
     n.status, n.created_at, n.updated_at, n.identity_id, n.steer_queue_id, n.telegram_user_id,
     n.buttons, COALESCE(t.origin_conversation_id::text, r.origin_conversation_id::text,
