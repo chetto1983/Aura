@@ -41,6 +41,7 @@ strumenti-1, then proposals, both under "Daily use".
 | [strumenti-1](plans/2026-12-24-strumenti-1.md) | Tasks 1-3 done and seen live on a branch. Task 4, what Aura does alone and what it asks, then the landing. Before settings-redesign-2b |
 | [proposals](plans/2026-12-27-proposals.md) (item 13) | Not started, two tasks: Aura looks three times a day, and the empty chat shows what she would start from |
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After strumenti-1 |
+| [push-notifications-2](plans/2026-12-27-push-notifications-2.md) | Not started, three tasks: the devices that get notifications and how to remove one, a notice for reminders and finished work, no stale notice. Next for the session that closes Gofer's deletions |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
@@ -72,13 +73,10 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    list on a desktop, then a visual pass ([spec](specs/2026-12-21-cockpit-shell-muse-layout-design.md)).
    Two questions in the spec are the operator's first. The operator put the shell first on 2026-12-23, the
    phone before the desktop ([spec](specs/2026-12-23-cockpit-phone-frame-design.md)).
-2. **Phone notifications, part 2**: mail notices and their choice, alert buttons in the panel,
-   reminders and task results, the list of devices
-   ([spec](specs/2026-12-23-push-notifications-design.md)). Part 1 is live since 2026-12-23. From its
-   reviews and its phone run, part 2 also takes: the device list first, because a lost phone cannot be
-   turned off from another device; withdrawing a notice whose card was answered elsewhere; dropping a
-   device that never opens or always refuses; and a push service that hangs, which delays everyone by
-   ten seconds a notice.
+2. **Phone notifications, part 3**: mail notices and their choice, alert buttons in the panel, several of
+   a kind as one with the count, and the line that says no device was reached for three days
+   ([spec](specs/2026-12-23-push-notifications-design.md)). Part 1 is live since 2026-12-23; part 2 has its
+   plan, [push-notifications-2](plans/2026-12-27-push-notifications-2.md).
 3. **The scheduled task's card in the panel**, for members too: on/off, what it may do, run history,
    edit in chat, run now. Today the panel's upcoming rows open nothing, and only an admin gets the link
    to the full board. To spec.
