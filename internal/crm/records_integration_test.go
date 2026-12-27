@@ -193,8 +193,6 @@ func TestUnknownIncludeAndSortAreRefusedByName(t *testing.T) {
 		list("company", crm.ListQuery{Sort: crm.Sort{Field: "vecchio_codice"}}): `Non si può ordinare per "vecchio_codice". Campi ammessi: ` +
 			"name, created_at, updated_at, icp, settore, dipendenti, fatturato, cliente_dal, ultima_visita, fornitore, " +
 			"contratto_firmato, zona, pagamento, dimensione.",
-		list("company", crm.ListQuery{Filter: map[string]any{"name": map[string]any{"$eq": "Acme"}}}): "I filtri non sono ancora " +
-			"disponibili: ripeti la richiesta senza filter.",
 		list("company", crm.ListQuery{PerPage: 26}): "La pagina va da 1 a 1000000, con al massimo 25 record per pagina.",
 	} {
 		if said != want {

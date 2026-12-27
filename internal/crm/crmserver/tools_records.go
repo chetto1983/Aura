@@ -16,6 +16,28 @@ var plurals = map[string]string{
 	"company": "companies", "people": "people", "opportunity": "deals", "task": "tasks", "note": "notes",
 }
 
+// filterExamples are a filter of each kind that works on a new installation, with what it asks.
+var filterExamples = map[string][2]string{
+	"company": {"named Acme or with the site acme.com",
+		`{"$or":[{"name":{"$contains":"acme"}},{"custom_fields":{"domains":{"$has_any":["acme.com"]}}}]}`},
+	"people": {"by email address", `{"custom_fields":{"emails":{"$has_any":["anna@acme.com"]}}}`},
+	"opportunity": {"of 10000 or more, with no activity for 30 days",
+		`{"stale_days":{"$gte":30},"custom_fields":{"amount":{"$gte":10000}}}`},
+	"task": {"mine, due before October 2026",
+		`{"assigned_to_me":{"$eq":true},"custom_fields":{"due_date":{"$lt":"2026-10-01"}}}`},
+	"note": {"about one company, written since October 2026",
+		`{"companies":{"$in":["01j8z4y6t5q2m9n3b7k1w0x8vd"]},"created_at":{"$gte":"2026-10-01"}}`},
+}
+
+// filterProperty says what a filter on a kind of record is made of.
+func filterProperty(entity crm.Entity) *jsonschema.Schema {
+	example := filterExamples[entity.Type]
+	return property("object", "Conditions that must all hold: each name with an object of operators. Names: "+
+		strings.Join(entity.FilterNames(), ", ")+". Custom fields go under custom_fields by their code; $and and $or take a list "+
+		"of such objects, $not takes one. Linked records and colleagues are named by id. A day such as 2026-10-01 is a whole day. "+
+		"get-crm-schema-tool gives the custom fields and the operators of each. Example, "+example[0]+": "+example[1])
+}
+
 // object is the input schema a tool advertises; what is accepted is checked by its handler.
 func object(properties map[string]*jsonschema.Schema, required ...string) *jsonschema.Schema {
 	return &jsonschema.Schema{Type: "object", Properties: properties, Required: required}
@@ -45,9 +67,9 @@ func addListTool(server *mcp.Server, store *crm.Store, entity crm.Entity) {
 	addReadTool(server, &mcp.Tool{
 		Name: entity.List,
 		Description: "List the " + plurals[entity.Type] + " of the team CRM, newest first, one page at a time. " +
-			"get-crm-schema-tool says what can be asked of them.",
+			"To find some of them use filter; to look for a word anywhere in the CRM, search.",
 		InputSchema: object(map[string]*jsonschema.Schema{
-			"filter": property("object", "Conditions, as get-crm-schema-tool lists them in filterable_fields."),
+			"filter": filterProperty(entity),
 			"sort": {Type: "object", Description: "Order, such as {\"field\":\"created_at\",\"direction\":\"desc\"}.",
 				Required: []string{"field"}, Properties: map[string]*jsonschema.Schema{
 					"field": property("string", "A native or custom field."), "direction": property("string", "asc or desc."),

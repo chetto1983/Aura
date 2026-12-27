@@ -2,6 +2,14 @@
 
 package crmserver_test
 
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+)
+
 // difference is one way the service answers otherwise than Relaticle, on purpose.
 type difference struct {
 	// reason is why, with the section of the spec or the ruling that decided it.
@@ -16,33 +24,41 @@ type difference struct {
 
 // accepted is the one list of differences from Relaticle. Whatever is not here is a defect.
 var accepted = []difference{
-	{reason: "R13: the words of a refusal are ours", files: []string{"records/*"}, settle: ourRefusal},
+	{reason: "R13: the words of a refusal are ours", files: []string{"records/*", "filters/*"}, settle: ourRefusal},
 	{reason: "R13, R16: the explanatory texts of a schema are ours", files: []string{"records/schema-*"}, settle: ourSchemaTexts},
 	{reason: "R14: no conditions on a related record's fields", files: []string{"records/schema-*"}, settle: noRelatedConditions},
+	{reason: "R14: a condition on a related record's fields is refused", files: []string{"filters/left-out-*"}, settle: relatedConditionRefused},
+	{reason: "R10: a choice sorts in the order of its options", files: []string{"records/sort-choice-that-was-moved"}, settle: anyOrder},
+	{reason: "R11: a search finds what HTML stores escaped", files: []string{"filters/search-apostrophe", "filters/search-apostrophe-of-a-text"}, settle: foundEscaped},
 }
 
 // failureText is what a tool says when the fault is not the caller's.
 const failureText = "Il CRM non è riuscito a rispondere, riprova tra poco."
 
+// refusalText is what a refusal says, empty when the answer is none or the fault is not the caller's.
+func refusalText(a *answer) string {
+	object, _ := a.Value.(map[string]any)
+	blocks, _ := object["content"].([]any)
+	if !a.IsError || len(blocks) != 1 {
+		return ""
+	}
+	said, _ := blocks[0].(map[string]any)
+	text, _ := said["text"].(string)
+	if text == failureText {
+		return ""
+	}
+	return text
+}
+
 // ourRefusal leaves to compare that both refuse, as long as ours says something.
 func ourRefusal(want, got *answer) {
-	if !want.IsError || !got.IsError {
-		return
-	}
-	object, _ := got.Value.(map[string]any)
-	blocks, _ := object["content"].([]any)
-	if len(blocks) != 1 {
-		return
-	}
-	// The words of a failure of ours are not a refusal.
-	said, _ := blocks[0].(map[string]any)
-	if text, _ := said["text"].(string); text != "" && text != failureText {
+	if want.IsError && refusalText(got) != "" {
 		want.Value = got.Value
 	}
 }
 
-// schemas are the schema objects an answer holds: the structured one and the one in the text.
-func schemas(a *answer) []map[string]any {
+// answers are the objects a tool's answer holds: the structured one and the one in the text.
+func answers(a *answer) []map[string]any {
 	object, _ := a.Value.(map[string]any)
 	var found []map[string]any
 	if structured, ok := object["structuredContent"].(map[string]any); ok {
@@ -83,8 +99,8 @@ func sameText(want, got map[string]any, key string) {
 // ourSchemaTexts are the sentences of a schema. A description under options is a person's, and is
 // compared, as are the names of operators, types and fields.
 func ourSchemaTexts(want, got *answer) {
-	gotten := schemas(got)
-	for i, wanted := range schemas(want) {
+	gotten := answers(got)
+	for i, wanted := range answers(want) {
 		if i >= len(gotten) {
 			return
 		}
@@ -128,8 +144,8 @@ func sameTexts(want, got map[string]map[string]any, keys ...string) {
 // noRelatedConditions takes from a relation of filterable_fields the examples of conditions on the
 // related record, and the operand that describes them.
 func noRelatedConditions(want, got *answer) {
-	gotten := schemas(got)
-	for i, wanted := range schemas(want) {
+	gotten := answers(got)
+	for i, wanted := range answers(want) {
 		if i >= len(gotten) {
 			return
 		}
@@ -142,5 +158,41 @@ func noRelatedConditions(want, got *answer) {
 			delete(field, "nested_custom_field_example")
 			sameText(field, ours[name], "operand")
 		}
+	}
+}
+
+// relatedConditionRefused is our refusal of a filter Relaticle takes, when it is that one.
+func relatedConditionRefused(want, got *answer) {
+	if !want.IsError && strings.Contains(refusalText(got), "campi di un record collegato") {
+		*want = *got
+	}
+}
+
+// anyOrder leaves to compare that the same records are listed.
+func anyOrder(want, got *answer) {
+	for _, side := range []*answer{want, got} {
+		for _, page := range answers(side) {
+			items, _ := page["items"].([]any)
+			slices.SortFunc(items, func(a, b any) int {
+				one, _ := a.(map[string]any)
+				other, _ := b.(map[string]any)
+				return strings.Compare(fmt.Sprint(one["id"]), fmt.Sprint(other["id"]))
+			})
+		}
+	}
+}
+
+// foundEscaped takes from ours the two records whose text says D'Amico, stored D&#039;Amico.
+func foundEscaped(_, got *answer) {
+	for _, found := range answers(got) {
+		results, _ := found["results"].([]any)
+		found["results"] = slices.DeleteFunc(results, func(result any) bool {
+			hit, _ := result.(map[string]any)
+			escaped := hit["type"] == "note" && hit["title"] == "Cita un cliente" || hit["type"] == "task" && hit["title"] == "Chiamare Àgorà"
+			if count, _ := found["count"].(json.Number).Int64(); escaped {
+				found["count"] = json.Number(strconv.FormatInt(count-1, 10))
+			}
+			return escaped
+		})
 	}
 }

@@ -43,8 +43,9 @@ sorted.
 
 ## Where the Go service is to differ on purpose
 
-`left-out-*`, and `search-apostrophe-of-a-text`: a note says "Parlato con D'Amico", Relaticle stores the
-apostrophe as `&#039;` and does not find it.
+`left-out-*`, and the two searches `search-apostrophe-of-a-text` and `search-apostrophe`: a note says
+"Parlato con D'Amico" and a task "Chiedere di D'Amico", Relaticle stores the apostrophe as `&#039;` and finds
+neither.
 
 ## What a replay must not compare too closely
 

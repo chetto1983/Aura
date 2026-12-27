@@ -24,13 +24,15 @@ import (
 
 // replayed are the folders of the recording a test asks, notYet the ones whose reads are not served yet.
 var (
-	replayed = []string{"account", "records"}
-	notYet   = []string{"filters", "overview"}
+	replayed = []string{"account", "records", "filters"}
+	notYet   = []string{"overview"}
 )
 
 func TestReplayAccount(t *testing.T) { replay(t, "account") }
 
 func TestReplayRecords(t *testing.T) { replay(t, "records") }
+
+func TestReplayFilters(t *testing.T) { replay(t, "filters") }
 
 // A folder added to the recording must not go unasked without anybody noticing.
 func TestEveryRecordedFolderIsAccountedFor(t *testing.T) {

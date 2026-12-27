@@ -10,6 +10,7 @@ import (
 
 // ListQuery is what a list is asked.
 type ListQuery struct {
+	// Filter is as ParseFilter reads it.
 	Filter  map[string]any
 	Sort    Sort
 	Include []string
@@ -46,14 +47,19 @@ func (s *Store) List(ctx context.Context, c Caller, e Entity, q ListQuery) (Page
 	if page < 1 || page > MaxPage || perPage < 1 || perPage > MaxPerPage {
 		return Page{}, &InputError{fmt.Sprintf("La pagina va da 1 a %d, con al massimo %d record per pagina.", MaxPage, MaxPerPage)}
 	}
-	if len(q.Filter) > 0 {
-		return Page{}, &InputError{"I filtri non sono ancora disponibili: ripeti la richiesta senza filter."}
-	}
 	asked, err := e.listIncludes(q.Include)
 	if err != nil {
 		return Page{}, err
 	}
 	fields, err := s.fields(ctx, c.WorkspaceID)
+	if err != nil {
+		return Page{}, err
+	}
+	set, err := s.fieldSet(c, &e, fields)
+	if err != nil {
+		return Page{}, err
+	}
+	filter, err := ParseFilter(q.Filter, set)
 	if err != nil {
 		return Page{}, err
 	}
@@ -63,7 +69,7 @@ func (s *Store) List(ctx context.Context, c Caller, e Entity, q ListQuery) (Page
 		return Page{}, err
 	}
 	matched := "SELECT " + ownColumns(&e) + ", " + order.key + " FROM " + e.Table + " r" +
-		order.joins + " WHERE " + sql.live("r", e.Table, c.WorkspaceID)
+		order.joins + " WHERE " + sql.live("r", e.Table, c.WorkspaceID) + " AND " + filter.SQL(&sql.args)
 	// The total is joined to the page, not read from it, so that a page past the end still has it. The
 	// relations are counted outside, as `r`, for the rows of the page only.
 	paged := "WITH matched AS (" + matched + ") SELECT n.total, r.*" + sql.counts(c.WorkspaceID, asked) +

@@ -131,6 +131,15 @@ func EntityOf(morph string) (Entity, bool) {
 	return entities[i], true
 }
 
+// FilterNames are what a filter can name at its top, in the order a refusal gives them.
+func (e Entity) FilterNames() []string {
+	var names []string
+	for _, native := range nativeFilters(e) {
+		names = append(names, native.name)
+	}
+	return append(names, "custom_fields", "$and", "$or", "$not")
+}
+
 func entityOfTable(table string) *Entity {
 	return &entities[slices.IndexFunc(entities, func(e Entity) bool { return e.Table == table })]
 }

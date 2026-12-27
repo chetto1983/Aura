@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"log/slog"
 
@@ -69,6 +70,10 @@ func readArguments(raw json.RawMessage) (arguments, error) {
 	decoder.UseNumber()
 	if err := decoder.Decode(&args); err != nil {
 		return nil, &crm.InputError{Text: "Gli argomenti devono essere un oggetto JSON."}
+	}
+	// The decoder keeps the last of two equal names. In a filter the other would be a condition ignored.
+	if !jsontext.Value(raw).IsValid(jsontext.AllowInvalidUTF8(true)) {
+		return nil, &crm.InputError{Text: "Negli argomenti un nome compare due volte nello stesso oggetto: scrivilo una volta sola."}
 	}
 	return args, nil
 }

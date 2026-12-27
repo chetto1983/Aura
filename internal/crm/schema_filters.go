@@ -1,6 +1,6 @@
 package crm
 
-// What the schema says can be filtered. The list tools apply it from the plan's next task on.
+// What the schema says can be filtered, which is what ParseFilter accepts: both read this file.
 
 type filterField struct {
 	Type      string   `json:"type"`
@@ -87,22 +87,30 @@ func moments() filterField {
 	return filterField{Type: "date-time", Operators: orderOperators, Example: matchOne("$gte", "2026-01-01")}
 }
 
-// filterable lists what a filter on e can name: its own columns, the people and records it leads to,
-// the two computed conditions, then the custom fields with the operators of their types.
-func filterable(e Entity, fields []field) Object {
-	all := Object{
-		{e.name, filterField{Type: "text", Operators: textOperators, Example: matchOne("$contains", "Acme")}},
-		{"created_at", moments()},
-		{"updated_at", moments()},
-		{"creation_source", filterField{Type: "enum", Operators: oneOperators, Values: sources, Example: matchOne("$in", []string{"web"})}},
+// nativeFilter is what a filter can name at its top beside $and, $or, $not and custom_fields.
+type nativeFilter struct {
+	name string
+	says filterField
+	// relation is what it leads to, nil for a column and for what is computed.
+	relation *relation
+}
+
+// nativeFilters are the columns of e, the people and records it leads to and the two computed
+// conditions.
+func nativeFilters(e Entity) []nativeFilter {
+	natives := []nativeFilter{
+		{name: e.name, says: filterField{Type: "text", Operators: textOperators, Example: matchOne("$contains", "Acme")}},
+		{name: "created_at", says: moments()},
+		{name: "updated_at", says: moments()},
+		{name: "creation_source", says: filterField{Type: "enum", Operators: oneOperators, Values: sources, Example: matchOne("$in", []string{"web"})}},
 	}
 	for _, r := range e.relations {
 		switch {
 		case r.ofActivity():
 		case r.table == usersTable:
-			all = append(all, Pair{r.include, members()})
+			natives = append(natives, nativeFilter{name: r.include, says: members(), relation: &r})
 		default:
-			all = append(all, Pair{r.include, filterField{
+			natives = append(natives, nativeFilter{name: r.include, relation: &r, says: filterField{
 				Type: "relation", Entity: entityOfTable(r.table).Type, Operand: "ids of records, not conditions on their fields",
 				Operators: idOperators, Example: matchOne("$in", []string{exampleID}),
 			}})
@@ -110,15 +118,25 @@ func filterable(e Entity, fields []field) Object {
 	}
 	switch e.Type {
 	case "opportunity":
-		all = append(all, Pair{"stale_days", filterField{
-			Type: "computed", Operand: "whole days since anything was saved on the deal, from 1 to 3650",
+		natives = append(natives, nativeFilter{name: "stale_days", says: filterField{
+			Type: computedType, Operand: "whole days since anything was saved on the deal, from 1 to 3650",
 			Operators: []string{"$gte"}, Example: matchOne("$gte", 30),
 		}})
 	case "task":
-		all = append(all, Pair{"assigned_to_me", filterField{
-			Type: "computed", Operand: "only true: the tasks the person asking has to do",
+		natives = append(natives, nativeFilter{name: assignedToMe, says: filterField{
+			Type: computedType, Operand: "only true: the tasks the person asking has to do",
 			Operators: []string{"$eq"}, Example: matchOne("$eq", true),
 		}})
+	}
+	return natives
+}
+
+// filterable lists what a filter on e can name, then the custom fields with the operators of their
+// types.
+func filterable(e Entity, fields []field) Object {
+	all := Object{}
+	for _, native := range nativeFilters(e) {
+		all = append(all, Pair{native.name, native.says})
 	}
 	custom, types := Object{}, map[string]filterType{}
 	for _, f := range fields {

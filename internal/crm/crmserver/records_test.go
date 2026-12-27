@@ -114,7 +114,12 @@ func TestRecordToolsRefuseInItalian(t *testing.T) {
 		`{"sort":{"direction":"asc"}}`:               "manca field",
 		`{"sort":{"field":"name","direction":"up"}}`: "asc o desc",
 		`{"filter":"name"}`:                          "oggetto di condizioni",
-		`{"filter":{"name":{"$eq":"x"}}}`:            "non sono ancora disponibili",
+		`{"filter":{"nome":{"$eq":"x"}}}`:            "filter.nome: non è un campo",
+		`{"filter":[{"name":{"$eq":"x"}}]}`:          "oggetto di condizioni",
+		// The last of two equal names would win, and the other condition be ignored.
+		`{"filter":{"name":{"$eq":"x"},"name":{"$eq":"y"}}}`:        "due volte",
+		`{"filter":{"name":{"$contains":"x","$contains":"y"}}}`:     "due volte",
+		`{"filter":{"$and":[{"name":{"$eq":"x","\u0024eq":"y"}}]}}`: "due volte",
 	} {
 		if refused, said := s.call(t, person, "list-companies-tool", arguments); !refused || !strings.Contains(said, want) {
 			t.Errorf("%s: refused %t, %q, want %q in it", arguments, refused, said, want)
@@ -136,6 +141,47 @@ func TestRecordToolsRefuseInItalian(t *testing.T) {
 		if refused, said := s.call(t, person, call[0], call[1]); !refused || !strings.Contains(said, want) {
 			t.Errorf("%v: refused %t, %q, want %q in it", call, refused, said, want)
 		}
+	}
+}
+
+// The examples in the tools' descriptions are what a model starts from: each works as it is written.
+func TestTheExamplesOfTheToolsWork(t *testing.T) {
+	s, recording := recordedService(t)
+	person := recording.People[0].Email
+	_, body, err := s.send(http.MethodPost, "/mcp", []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`), person, "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := readToolAnswer(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, _ := listed.Value.(map[string]any)
+	tools, _ := result["tools"].([]any)
+	tried := 0
+	for _, tool := range tools {
+		tool, _ := tool.(map[string]any)
+		name, _ := tool["name"].(string)
+		said, _ := tool["description"].(string)
+		arguments := ""
+		if name == "search" {
+			_, arguments, _ = strings.Cut(said, "Example: ")
+		} else if strings.HasPrefix(name, "list-") {
+			filter := members(tool["inputSchema"].(map[string]any), "properties")["filter"]
+			text, _ := filter["description"].(string)
+			_, example, _ := strings.Cut(text, "Example, ")
+			_, example, _ = strings.Cut(example, ": ")
+			arguments = `{"filter":` + example + `}`
+		} else {
+			continue
+		}
+		tried++
+		if refused, answered := s.call(t, person, name, arguments); refused {
+			t.Errorf("%s with its own example %s: %s", name, arguments, answered)
+		}
+	}
+	if tried != 6 {
+		t.Errorf("%d examples tried, want 6", tried)
 	}
 }
 

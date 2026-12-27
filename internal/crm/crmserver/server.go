@@ -32,6 +32,7 @@ func New(store *crm.Store, cfg mcpresource.Config, verify auth.TokenVerifier) ht
 	server := mcp.NewServer(&mcp.Implementation{Name: "aura-crm", Title: "CRM", Version: "1.0.0"}, nil)
 	addOverviewTools(server, store)
 	addRecordTools(server, store)
+	addSearchTool(server, store)
 	return mcpresource.Mux(cfg, verify, maxBodyBytes, server, signedIn(store))
 }
 
