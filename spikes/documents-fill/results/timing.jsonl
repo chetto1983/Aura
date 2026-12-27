@@ -1,0 +1,13 @@
+{"where": "GPU, 4 GB, 10 documents", "question": "type, names only", "median_ms": 110, "max_ms": 120}
+{"where": "GPU, 4 GB, 10 documents", "question": "sender, piece", "median_ms": 176, "max_ms": 212}
+{"where": "GPU, 4 GB, 10 documents", "question": "sender, among all known", "median_ms": 228, "max_ms": 242}
+{"where": "GPU, 4 GB, 10 documents", "question": "date", "median_ms": 199, "max_ms": 214}
+{"where": "GPU, 4 GB, 10 documents", "question": "one tag", "median_ms": 147, "max_ms": 165}
+{"where": "CPU, 4 threads, 4 documents, machine shared", "question": "type, names only", "median_ms": 4824, "max_ms": 5860}
+{"where": "CPU, 4 threads, 4 documents, machine shared", "question": "sender, piece", "median_ms": 8963, "max_ms": 14469}
+{"where": "CPU, 4 threads, 4 documents, machine shared", "question": "sender, among all known", "median_ms": 7190, "max_ms": 8033}
+{"where": "CPU, 4 threads, 4 documents, machine shared", "question": "date", "median_ms": 5373, "max_ms": 6927}
+{"where": "CPU, 4 threads, 4 documents, machine shared", "question": "one tag", "median_ms": 6749, "max_ms": 9305}
+{"where": "4 CPUs, 29 documents", "question": "training: MLP", "median_ms": 461}
+{"where": "4 CPUs, 29 documents", "question": "training: logistic regression", "median_ms": 188}
+{"where": "4 CPUs, 29 documents", "question": "training: naive Bayes", "median_ms": 2}
