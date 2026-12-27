@@ -106,7 +106,7 @@ export async function openThread(
   return sent;
 }
 
-export const bar = (page: Page) => page.locator('.aura-shell > header');
+export const bar = (page: Page) => page.locator('.aura-shell > div > header');
 export const thread = (page: Page) => page.locator('[data-thread-viewport]');
 export const composer = (page: Page) => page.getByPlaceholder('Ask Aura');
 export const jump = (page: Page) => page.getByRole('button', { name: 'Go to the last message' });

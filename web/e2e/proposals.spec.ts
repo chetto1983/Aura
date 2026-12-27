@@ -102,7 +102,7 @@ test('Not now by keyboard hands the focus on, and by finger opens no keyboard', 
   await expect(notNow).toHaveCount(0);
   await expect(box).toBeFocused();
 
-  await page.reload();
+  await enterShell(page, '/');
   await notNow.first().click();
   await expect(notNow).toHaveCount(1);
   // The second click of a quick double tap is ignored.

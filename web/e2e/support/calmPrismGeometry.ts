@@ -26,7 +26,8 @@ export async function expectInsideViewport(locator: Locator, page: Page, label =
 }
 
 /** What sits over the thread: the chat's controls row, or a phone's bar. */
-export const CHAT_TOP = '[data-chat-workspace-controls], .aura-shell > header:not(.shell-header)';
+export const CHAT_TOP =
+  '[data-chat-workspace-controls], .aura-shell > div > header:not(.shell-header)';
 
 export function intersects(a: BoundingBox, b: BoundingBox) {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
