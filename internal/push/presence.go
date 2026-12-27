@@ -9,8 +9,9 @@ import (
 // inUseFor is how long a ping of the cockpit counts.
 const inUseFor = 2 * time.Minute
 
-// Presence is who is using the cockpit now. It is kept in memory: after a restart nobody is, until
-// their page pings again, and a notice too many is the worst that comes of it.
+// Presence is who is using the cockpit now, whose devices are not told of a task that finished or
+// failed. It is kept in memory: after a restart nobody is, until their page pings again, and a notice
+// too many is the worst that comes of it.
 type Presence struct {
 	mu     sync.Mutex
 	pinged map[string]time.Time

@@ -18,7 +18,8 @@ import (
 // (docs/superpowers/specs/2026-12-23-push-notifications-design.md): GET the key it subscribes with,
 // PUT its subscription, DELETE it, and GET the list of the person's devices. A device's id is the
 // browser's own. POST in-use is the page in front of the person saying that they touch it, DELETE
-// in-use that it is no longer in front.
+// in-use that it is no longer in front: meanwhile their devices are told of no task that finished or
+// failed, and of reminders and cards all the same.
 
 // pushDeviceBodyMaxBytes bounds a subscription: an endpoint of at most 2 KB and two short keys.
 const pushDeviceBodyMaxBytes = 4 << 10

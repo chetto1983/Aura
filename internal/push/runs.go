@@ -59,8 +59,10 @@ func (s *Store) QueueRun(ctx context.Context, identityID, runID string) error {
 	return nil
 }
 
-// tellRun tells a run, unless its person is at the cockpit, where they see it. A finished task waits
-// for the end of the quiet hours; a reminder and a failure do not.
+// tellRun tells a run. A reminder is told always, like an alarm clock: whoever is at the cockpit may
+// have another page of it open. A finished or failed task is not told while its person uses the
+// cockpit, where its result waits. A finished one waits for the end of the quiet hours; a reminder
+// and a failure do not.
 func (w sweeper) tellRun(ctx context.Context, notice sqlc.ClaimPushNoticeRow) (quietUntil time.Time, err error) {
 	owed, err := w.owed(ctx, notice)
 	if err != nil || len(owed) == 0 {
@@ -68,8 +70,11 @@ func (w sweeper) tellRun(ctx context.Context, notice sqlc.ClaimPushNoticeRow) (q
 	}
 	person := notice.IdentityID.String()
 	run, err := w.runs.Run(ctx, person, notice.Ref.String())
-	if err != nil || run.ConversationID == "" || w.InUse(person) {
+	if err != nil || run.ConversationID == "" {
 		return time.Time{}, err
+	}
+	if run.Kind != RunReminder && w.InUse(person) {
+		return time.Time{}, nil
 	}
 	if run.Kind != RunReminder && run.Kind != RunFailed {
 		if until, quiet := w.quietEnd(ctx, person); quiet {

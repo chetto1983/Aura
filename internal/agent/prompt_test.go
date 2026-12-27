@@ -100,15 +100,17 @@ func TestPrompt_NoLeakedDeliberation(t *testing.T) {
 	}
 }
 
-// Measured 2026-12-27: after making two reminders she wrote the id of each beside its text.
+// Measured 2026-12-27: after making two reminders she wrote the id of each beside its text. The
+// number of an invoice or of a followed mail is another thing: people ask with it.
 func TestPrompt_IDsAreForTools(t *testing.T) {
 	for _, needle := range []string{
-		"Ids are for tools.",
+		"technical ids your tools return",
 		"unless they ask for one",
 		"by its title, its text or its time",
+		"Numbers people use",
 	} {
 		if !strings.Contains(SystemPrompt, needle) {
-			t.Errorf("system prompt is missing %q: the operator reads technical ids again", needle)
+			t.Errorf("system prompt is missing %q: the operator reads technical ids, or loses the numbers they use", needle)
 		}
 	}
 }

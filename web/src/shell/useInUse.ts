@@ -14,10 +14,11 @@ export function leaveInUse(): void {
   window.dispatchEvent(new Event(LEAVE));
 }
 
-/** Tells the server that its person is using this page, so that their phone is not told of what they
- * can see here: at the first touch, then at most once a minute. A touch within that minute is told at
- * its end. A page nobody touches, or that is not in front, tells nothing. One that is hidden or closed
- * says so at once: a reminder due a moment later belongs on the phone. */
+/** Tells the server that its person is using this page, so that their phone is not told of a task that
+ * finished or failed; a reminder always is. It tells it at the first touch, then at most once a
+ * minute. A touch within that minute is told at its end. A page nobody touches, or that is not in
+ * front, tells nothing. One that is hidden or closed says so at once: a task that ends a moment later
+ * belongs on the phone. */
 export function useInUse() {
   useEffect(() => {
     let pingedAt = -Infinity;

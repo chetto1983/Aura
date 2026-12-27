@@ -142,8 +142,8 @@ func TestSweepTellsARunOnce(t *testing.T) {
 	s.tells("before the 20 seconds are over", 3)
 }
 
-// Who is at the cockpit sees the result there. A card that waits is told all the same, and so is a
-// run once nobody has touched the page for two minutes.
+// Who is at the cockpit finds the result there. A reminder is an alarm clock: it rings all the same,
+// like a card that waits, and so does any run once nobody has touched the page for two minutes.
 func TestSweepIsSilentOnARunWhileTheCockpitIsInUse(t *testing.T) {
 	s := newStreet(t)
 	s.device("phone")
@@ -152,37 +152,43 @@ func TestSweepIsSilentOnARunWhileTheCockpitIsInUse(t *testing.T) {
 	s.tells("with somebody else at the cockpit", 1)
 
 	s.store.Ping(s.person)
-	for _, kind := range []RunKind{RunFinished, RunReminder, RunFailed} {
+	for _, kind := range []RunKind{RunFinished, RunFailed} {
 		run := s.finished(s.runOf(kind))
 		s.tells("in use", 1)
 		s.gone(run)
 	}
+	reminder := s.finished(s.runOf(RunReminder))
+	s.tells("in use, of a reminder", 2)
+	s.gone(reminder)
 	// In the quiet hours too: nothing is kept for the morning.
 	s.quiet = time.Now().Add(time.Hour)
 	seen := s.finished(s.runOf(RunFinished))
-	s.tells("in use, in the quiet hours", 1)
+	s.tells("in use, in the quiet hours", 2)
 	s.gone(seen)
+	reminder = s.finished(s.runOf(RunReminder))
+	s.tells("in use, of a reminder in the quiet hours", 3)
+	s.gone(reminder)
 	s.quiet = time.Time{}
 	s.pause()
-	s.tells("in use, with a card that waits", 2)
+	s.tells("in use, with a card that waits", 4)
 
 	s.store.mu.Lock()
 	s.store.pinged[s.person] = time.Now().Add(-2 * time.Minute)
 	s.store.mu.Unlock()
 	s.finished(s.runOf(RunFinished))
-	s.tells("with the page left open", 3)
+	s.tells("with the page left open", 5)
 }
 
-// "Ricordamelo tra un minuto", and the phone is locked: the last ping is seconds old.
-func TestAReminderIsToldAsSoonAsThePageGoes(t *testing.T) {
+// The phone is locked while a run works: the last ping is seconds old.
+func TestARunIsToldAsSoonAsThePageGoes(t *testing.T) {
 	s := newStreet(t)
 	s.device("phone")
 	s.store.Ping(s.person)
 	s.store.Away(s.person)
-	s.finished(s.runOf(RunReminder))
+	s.finished(s.runOf(RunFailed))
 	s.tells("with the page gone", 1)
 	s.store.Ping(s.person)
-	s.finished(s.runOf(RunReminder))
+	s.finished(s.runOf(RunFailed))
 	s.tells("with the person back", 1)
 }
 
