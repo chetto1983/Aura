@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode"
 
 	"golang.org/x/net/html"
@@ -132,7 +133,10 @@ func checkHostile(t *testing.T, given string) {
 	for _, checklists := range []bool{false, true} {
 		kept, err := storedRichText(given, checklists)
 		if err != nil {
-			if kept != "" || !errors.Is(err, errUnstorable) || !strings.Contains(given, "\x00") {
+			unstorable := errors.Is(err, errUnstorable) && strings.Contains(given, "\x00")
+			// A hundred characters are enough for quotes a hundred deep.
+			tangled := errors.Is(err, errTangled) && len(given) >= 100
+			if kept != "" || !unstorable && !tangled {
 				t.Errorf("%q: %q, %v", given, kept, err)
 			}
 			continue
@@ -166,9 +170,9 @@ func FuzzStoredRichText(f *testing.F) {
 
 // A long text is kept, and one knotted on purpose is refused before it takes minutes.
 func TestLongRichText(t *testing.T) {
-	const size = 1 << 17
+	const size, megabyte = 1 << 17, 1 << 20
 	kept := map[string]string{
-		"plain":                     strings.Repeat("Parola di una nota. ", size/20),
+		"plain":                     strings.Repeat("Parola di una nota. ", megabyte/20),
 		"paragraphs":                strings.Repeat("**a** [b](https://a.example)\n\n", size/30),
 		"bullets":                   strings.Repeat("- a\n", size/4),
 		"quotes":                    strings.Repeat(strings.Repeat(">", 90)+"a\n", size/92),
@@ -178,6 +182,7 @@ func TestLongRichText(t *testing.T) {
 		"entities":                  strings.Repeat("&#", size/2),
 		"a table":                   strings.Repeat("|", size/2) + "\n" + strings.Repeat("|-", size/4),
 		"blanks":                    strings.Repeat(" ", size),
+		"a megabyte of HTML":        strings.Repeat("<p>Parlato con <b>Mario</b> del quadro nuovo.</p>\n", megabyte/49),
 		"HTML":                      strings.Repeat("<p>a <b>b</b></p>", size/17),
 		"a thousand unknown tags":   strings.Repeat("<div>", 1000) + "a",
 		"links never closed":        "<p>" + strings.Repeat("<a href=x>", size/10),
@@ -193,6 +198,7 @@ func TestLongRichText(t *testing.T) {
 		"quotes in quotes":     strings.Repeat(">", size),
 		"bullets in bullets":   strings.Repeat("+ ", size/2),
 		"numbers in numbers":   strings.Repeat("1. ", size/3),
+		"lines without number": strings.Repeat("+ a\n", megabyte/4),
 		"brackets":             strings.Repeat("[", size),
 		"links in links":       strings.Repeat("[a](", size/4),
 		"images in images":     strings.Repeat("![a](", size/5),
@@ -201,7 +207,9 @@ func TestLongRichText(t *testing.T) {
 		"names of links":       strings.Repeat("[a]: b\n", size/7),
 	}
 	for name, given := range kept {
+		started := time.Now()
 		stored, err := storedRichText(given, true)
+		t.Logf("%s: %d bytes, %v", name, len(given), time.Since(started))
 		if found := harm(stored, true); err != nil || found != "" {
 			t.Errorf("%s: %s is kept, %v", name, found, err)
 		}

@@ -56,6 +56,7 @@ func TestStoredPhone(t *testing.T) {
 		{"+36 (06)1 234 5678", "+3612345678"},
 		{"+378 (0)549 882000", "+3780549882000"},
 		{"+1 (0)202 555 0199", "+12025550199"},
+		{"+34 (0)91 123 45 67", "+34911234567"},
 		{"+39 02\u00a07654321", "+39027654321"},
 		// The library would read letters as the keys of a telephone: Rosa is 7672.
 		{"+49 30 123 Rosa", ""},
@@ -80,9 +81,11 @@ func TestStoredPhone(t *testing.T) {
 		if again, err := storedPhone(kept); again != kept || err != nil {
 			t.Errorf("%q stored again: %q, %v", kept, again, err)
 		}
-		// W9: a number is found however it was written.
-		if asked, err := phone(test.written); asked != kept && !errors.Is(err, errNotAPhone) {
-			t.Errorf("%q is looked for as %q and stored as %q", test.written, asked, kept)
+		// W9: a number is found however it was written. Only one too long for its country with the zero
+		// in brackets is refused by a filter, because Relaticle was recorded refusing the Spanish one.
+		refused := strings.HasPrefix(test.written, "+1 (0)") || strings.HasPrefix(test.written, "+34 (0)")
+		if asked, err := phone(test.written); refused != errors.Is(err, errNotAPhone) || !refused && asked != kept {
+			t.Errorf("%q is looked for as %q, %v, and stored as %q", test.written, asked, err, kept)
 		}
 	}
 }

@@ -22,8 +22,12 @@ func newMarkdown(more ...goldmark.Extender) goldmark.Markdown {
 }
 
 // The reader of Markdown takes a time that grows with the square of the marks in one paragraph: a
-// megabyte of "*a_" is minutes. It stops at 5,000 of them in one, or as much work in several.
-const mostMarkdownWork = 5000 * 5000
+// megabyte of "*a_" is minutes. It stops at 5,000 of them in one, or as much work in several, and at
+// more lines than anybody writes.
+const (
+	mostMarkdownWork = 5000 * 5000
+	mostLines        = 100_000
+)
 
 var (
 	emptyLine = regexp.MustCompile(`\n[ \t\r]*\n`)
@@ -37,7 +41,7 @@ func isKnotted(markdown string) bool {
 		marks := strings.Count(paragraph, "*") + strings.Count(paragraph, "_") + strings.Count(paragraph, "[")
 		work += marks * marks
 	}
-	return work > mostMarkdownWork || tooDeep.MatchString(markdown)
+	return work > mostMarkdownWork || strings.Count(markdown, "\n") > mostLines || tooDeep.MatchString(markdown)
 }
 
 // tagsAsText writes the HTML inside a Markdown text as it was typed. goldmark leaves it out.
