@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-EGe-iR-J.js";var t;function n(){return(n=e((()=>{t=`pointer-coarse:text-[length:max(1rem,16px)]!`})))()}export{n,t};

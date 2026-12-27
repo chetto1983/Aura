@@ -1,1 +1,0 @@
-import{t as e}from"./web-D3sqQ36n.js";e();
