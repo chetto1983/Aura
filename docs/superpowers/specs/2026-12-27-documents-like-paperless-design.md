@@ -204,13 +204,13 @@ Three plans, each tried on the lab VM before the next.
 ## How we know it works
 
 1. **The numbers of the spike hold on the lab VM,** within three papers for each field and with no more than two wrong values for each, on the 59
-   invented papers that are not photographs (the three photographs with the third plan), loaded through the cockpit into an empty library of a test identity. Aura reads the text of a paper in her own way, and the
+   invented papers that are not photographs (the three photographs with the third plan), loaded through the cockpit into the operator's own library on the lab VM, as good as empty. Aura reads the text of a paper in her own way, and the
    spike read Paperless's: this is where that shows. If a field misses, it is measured again before the second plan.
 2. **The agent, asked twenty questions of the "which documents" kind** ("le fatture di Valdorsa di aprile"), names the right set, with fewer
    calls than on the same library with the fields empty.
 3. **A new person,** with the decision model on, loads five of their own papers and finds them filled in, having written only their firm in the profile.
 4. On the phone every control is at least 44 px and the paper is on the first screen.
-5. A second identity sees nothing of the first.
+5. A second identity sees nothing of the first: by the tests on a real database, and live with a synthetic one deleted after.
 
 What it will not prove: real papers, until the operator puts theirs in. The invented ones are short and clean, and always carry the sender's
 name in letters.

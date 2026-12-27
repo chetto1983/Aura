@@ -20,6 +20,7 @@
 - **One identity's documents never reach another's question.**
 - **No new env var, no new dependency, no per-server code.** No Postgres migration is expected; if one is needed it is numbered at landing and "Piani superpower e roadmap" is told before it reaches the lab VM's database.
 - **ArcadeDB:** no trigger changes and `documentFieldsProjection` stays as it is, so no library is completed again and an older Aura put back on the same database works on: it writes the columns it knows and leaves the new ones. Read the ArcadeDB SQL page of what is used before writing it.
+- **The live runs use the operator's own account on the lab VM** (their word, 2026-12-27: "usa la mia"), whose library held one file. The invented papers and every label they made are deleted at the end, that file is not touched, and the invented names stand beside theirs in Azienda only while the runs last: the field is put back as it was.
 - **The lab VM is shared.** Its turn is agreed with "Riscrittura CRM" and "Piani superpower e roadmap" before every deploy; the published image is back, and they are told, when the turn ends, and never later than 02:00.
 - **Tests:** Go in WSL, from a native clone, `go test -race -count=1 -run '<names>' ./<touched package>/`; the ArcadeDB tier (`arcadedb_integration`) on a disposable database, never the live one. Web on Windows, vitest on the touched files, then typecheck, lint, `npm run deadcode`. `internal/docfields` keeps its 85% on the live profile, `internal/docfill` 85% on unit tests.
 - **Files stay under 600 lines.** Both languages in step.
@@ -87,7 +88,7 @@
 - [ ] **Step 5: Run** them. Expected: FAIL.
 - [ ] **Step 6: Implement.** The questions are the spike's, word for word. A type of the starting list becomes a label when a paper first takes it (`adoptProposals` already does this for a name). The pass logs `documents filled` with counts, milliseconds and the error class.
 - [ ] **Step 7: Run** the four groups, both dead-code gates. Expected: PASS. **Commit** "Fill a document's type and date when it arrives".
-- [ ] **Step 8: Live, lab VM.** Ten of the invented papers loaded through the cockpit into a test identity's empty library: type and date on the page without a tap, the list and the open document, one confirmed, one corrected, one guess taken. The agent asked in chat "quali fatture di aprile ho?" names them. Then the model turned off in Servizi and two more loaded. Recorded with times.
+- [ ] **Step 8: Live, lab VM.** Ten of the invented papers loaded through the cockpit into the library: type and date on the page without a tap, the list and the open document, one confirmed, one corrected, one guess taken. The agent asked in chat "quali fatture di aprile ho?" names them. Then the model turned off in Servizi and two more loaded. Recorded with times.
 
 ### Task 2: Who it is from
 
@@ -103,7 +104,7 @@ Known limit, measured: a letter from the employer that names nobody can be left 
 - [ ] **Step 4: Run.** Expected: FAIL.
 - [ ] **Step 5: Implement.** The order in `pass.go` becomes rules, then header pairs (spec, section 2.1): the changed tests are named in the commit body.
 - [ ] **Step 6: Run,** then **commit** "Say who a document is from".
-- [ ] **Step 7: Live, lab VM.** The test identity's Azienda set to two firms; the invented papers of both kinds; the same correspondent spelled two ways stays one.
+- [ ] **Step 7: Live, lab VM.** Azienda with the two invented firms; the invented papers of both kinds; the same correspondent spelled two ways stays one.
 
 ### Task 3: What stays empty is asked to the chat model
 
@@ -138,15 +139,15 @@ The operator, 2026-12-27: "e se facessimo fallback sull'LLM?". Measured the same
 - [ ] **Step 1: Failing tests, Go.** "Da controllare" holds the papers filled and not confirmed: a note, a log, code, a picture and a file Aura wrote (`aura.assets.source_kind = 'agent'`) are skipped, are in "Tutti" and are not in it. The papers "from before" (Task 1's mark) are counted, not filled and not waiting; `POST …/before` makes them due, newest first. A second identity sees its own two facts.
 - [ ] **Step 2: Failing tests, web.** The two lines, each with its button, none when there is nothing to say; the company one can be dismissed; no line on a page that is not Documenti.
 - [ ] **Step 3: Run,** implement, **run,** **commit** "Keep notes and old papers out of what waits to be checked".
-- [ ] **Step 4: Live, lab VM.** The operator's own library: its one file is a note and leaves "Da controllare"; the lines for the test identity; a file made by Aura in chat does not wait.
+- [ ] **Step 4: Live, lab VM.** The operator's own library: its one file is a note and leaves "Da controllare"; the line of the papers from before; a file made by Aura in chat does not wait.
 
 ### Task 6: The agent finds by them, and the numbers hold
 
 **Files:** `docs/superpowers/verification/<date>-documents-1-filled-in.md`, `prd.md` (§11 and the decision model's paragraph), `docs/superpowers/ROADMAP.md`, `CAPABILITIES.md` if it names the fields. Code only for what the run finds.
 
-- [ ] **Step 1: The library.** The 59 invented papers that are not photographs, loaded through the cockpit into a fresh test identity whose profile has its firm. The fields read from the database against `manifest.json`. **Gate:** each field within three papers of the spike's and at most two wrong values each. A miss is measured on batch A, repaired, and run again before going on. A second identity, looked at the same day, has none of the papers, names or tags, on the page, in the counts and in chat.
+- [ ] **Step 1: The library.** The 59 invented papers that are not photographs, loaded through the cockpit, with their firm in the profile. The fields read from the database against `manifest.json`. **Gate:** each field within three papers of the spike's and at most two wrong values each. A miss is measured on batch A, repaired, and run again before going on. A second, synthetic identity (operator, 2026-12-27: "basta che ne crei uno te sintetico"), made on the server with no password and deleted after, has none of the papers, names or tags.
 - [ ] **Step 2: Twenty questions,** written down with their answer sets before the run ("le fatture di Valdorsa di aprile", "che contratti ho con Tornabuoni", "la polizza del furgone"), each asked to the real agent in a new chat, on the library with its fields and on a copy with them empty. **Gate:** the right set in at least 18 of 20, and fewer tool calls than on the empty one.
 - [ ] **Step 3: The person's hand.** From an empty library to five papers confirmed on the phone, counted in taps.
 - [ ] **Step 4: What `workbook-row-passages` owes the lab VM** (its Task 10): the workbook question through the agent on this library. Its roadmap row says what is then left.
 - [ ] **Step 5: Final review** (opus) of the whole branch, one fix wave, the rebuilt cockpit, the payload manifest if `compose.yaml` changed, the push, the CI green on its SHA.
-- [ ] **Step 6: Clean.** The test identity and its papers are removed; the plan's row leaves the roadmap with what it owes, and the plan file goes.
+- [ ] **Step 6: Clean.** The papers, their labels and the invented names in the profile are removed; the plan's row leaves the roadmap with what it owes, and the plan file goes.
