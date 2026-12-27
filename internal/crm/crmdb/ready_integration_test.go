@@ -105,6 +105,27 @@ func TestReadyTakesARelaticleAsItIs(t *testing.T) {
 	ready.Close()
 }
 
+// The address may size the pool, and the migration reads the same address: Postgres knows no such
+// parameter and refuses a connection that sends it.
+func TestReadyWithAPoolSizeInTheAddress(t *testing.T) {
+	address, err := url.Parse(crmtest.RecordedDatabase(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := address.Query()
+	query.Set("pool_max_conns", "3")
+	address.RawQuery = query.Encode()
+
+	pool, err := crmdb.Ready(t.Context(), address.String())
+	if err != nil {
+		t.Fatalf("Ready = %v", err)
+	}
+	defer pool.Close()
+	if got := pool.Config().MaxConns; got != 3 {
+		t.Errorf("the pool holds %d connections, want the 3 of its address", got)
+	}
+}
+
 // The first thing asked of the database is now its columns, and a refusal there goes to the log.
 func TestReadyNeverShowsThePassword(t *testing.T) {
 	address, err := url.Parse(crmtest.EmptyDatabase(t))
