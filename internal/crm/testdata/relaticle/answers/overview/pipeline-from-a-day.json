@@ -1,6 +1,6 @@
 {
- "person": "elena@aura-misura.test",
- "role": "member",
+ "person": "anna@aura-misura.test",
+ "role": "admin",
  "call": "aggregate-opportunities-tool",
  "arguments": {
   "date_from": "2026-11-12",
@@ -10,7 +10,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"group_by\":\"stage\",\"rows\":[{\"label\":\"Proposta di valore\",\"count\":3,\"total_amount\":2308.7},{\"label\":\"Analisi delle esigenze\",\"count\":2,\"total_amount\":2272.65},{\"label\":\"Analisi della percezione\",\"count\":1,\"total_amount\":1000},{\"label\":\"Chiusa vinta\",\"count\":1,\"total_amount\":1800.25},{\"label\":\"Chiusa persa\",\"count\":1,\"total_amount\":250},{\"label\":\"Unknown stage (01maw91f2km9kfftampk9nwgbk)\",\"count\":1,\"total_amount\":2600.25},{\"label\":\"Qualificazione\",\"count\":1,\"total_amount\":0.2},{\"label\":\"Unspecified\",\"count\":1,\"total_amount\":0},{\"label\":\"Identificazione dei decisori\",\"count\":1,\"total_amount\":640}],\"total_count\":12,\"total_amount\":10872.05,\"truncated\":false}",
+    "text": "{\"group_by\":\"stage\",\"rows\":[{\"label\":\"Proposta di valore\",\"count\":3,\"total_amount\":2308.7},{\"label\":\"Chiusa vinta\",\"count\":2,\"total_amount\":4600.5},{\"label\":\"Identificazione dei decisori\",\"count\":1,\"total_amount\":640},{\"label\":\"Analisi della percezione\",\"count\":1,\"total_amount\":1000},{\"label\":\"Proposta/Preventivo\",\"count\":1,\"total_amount\":0},{\"label\":\"Chiusa persa\",\"count\":1,\"total_amount\":250},{\"label\":\"Unknown stage (01mawa9jqrmgkt8g7ws75c4gwx)\",\"count\":1,\"total_amount\":2600.25},{\"label\":\"Qualificazione\",\"count\":1,\"total_amount\":0.2},{\"label\":\"Unspecified\",\"count\":1,\"total_amount\":0},{\"label\":\"Analisi delle esigenze\",\"count\":1,\"total_amount\":72.4}],\"total_count\":13,\"total_amount\":11472.05,\"truncated\":false}",
     "type": "text"
    }
   ],
@@ -24,8 +24,13 @@
     },
     {
      "count": 2,
-     "label": "Analisi delle esigenze",
-     "total_amount": 2272.65
+     "label": "Chiusa vinta",
+     "total_amount": 4600.5
+    },
+    {
+     "count": 1,
+     "label": "Identificazione dei decisori",
+     "total_amount": 640
     },
     {
      "count": 1,
@@ -34,8 +39,8 @@
     },
     {
      "count": 1,
-     "label": "Chiusa vinta",
-     "total_amount": 1800.25
+     "label": "Proposta/Preventivo",
+     "total_amount": 0
     },
     {
      "count": 1,
@@ -44,7 +49,7 @@
     },
     {
      "count": 1,
-     "label": "Unknown stage (01maw91f2km9kfftampk9nwgbk)",
+     "label": "Unknown stage (01mawa9jqrmgkt8g7ws75c4gwx)",
      "total_amount": 2600.25
     },
     {
@@ -59,12 +64,12 @@
     },
     {
      "count": 1,
-     "label": "Identificazione dei decisori",
-     "total_amount": 640
+     "label": "Analisi delle esigenze",
+     "total_amount": 72.4
     }
    ],
-   "total_amount": 10872.05,
-   "total_count": 12,
+   "total_amount": 11472.05,
+   "total_count": 13,
    "truncated": false
   }
  }

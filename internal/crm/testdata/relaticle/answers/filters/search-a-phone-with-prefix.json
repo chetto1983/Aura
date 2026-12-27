@@ -1,6 +1,6 @@
 {
- "person": "anna@aura-misura.test",
- "role": "admin",
+ "person": "bruno@aura-misura.test",
+ "role": "member",
  "call": "search",
  "arguments": {
   "query": "+39 02 123456"
@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91fcetybbxz9qay00fpb1\",\"title\":\"Società Àgorà & Figli\",\"snippet\":\"Società Àgorà & Figli\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maw91h8j8kqjvkq1vm4c6xv5\",\"title\":\"Ada Esempio\",\"snippet\":\"Ada Esempio\",\"subtitle\":\"Società Àgorà & Figli\"}],\"count\":2,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9jz7d1p00z27a4a4y8cy\",\"title\":\"Società Àgorà & Figli\",\"snippet\":\"Società Àgorà & Figli\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9n4btct8bwtx4zspq34v\",\"title\":\"Ada Esempio\",\"snippet\":\"Ada Esempio\",\"subtitle\":\"Società Àgorà & Figli\"}],\"count\":2,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
     "type": "text"
    }
   ],
@@ -21,14 +21,14 @@
      "subtitle": "",
      "title": "Società Àgorà & Figli",
      "type": "company",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01maw91fcetybbxz9qay00fpb1"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9jz7d1p00z27a4a4y8cy"
     },
     {
      "snippet": "Ada Esempio",
      "subtitle": "Società Àgorà & Figli",
      "title": "Ada Esempio",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01maw91h8j8kqjvkq1vm4c6xv5"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9n4btct8bwtx4zspq34v"
     }
    ],
    "truncated": {

@@ -1,0 +1,15 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "get-people-tool",
+ "arguments": {},
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo id è obbligatorio.",
+    "type": "text"
+   }
+  ]
+ }
+}

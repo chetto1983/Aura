@@ -16,7 +16,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01maw91n9yrtz19jt2dvrp4tnh\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 14\",\"company_id\":\"01maw91gqmd2d3rpkv9k264z9r\",\"contact_id\":\"01maw91jfe77p1s64ve3b1gct3\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-25T07:18:57.000000Z\",\"updated_at\":\"2026-11-25T07:18:57.000000Z\",\"custom_fields\":{\"amount\":640,\"close_date\":\"2026-12-29T00:00:00.000000Z\",\"stage\":{\"id\":\"01maw9146vvjs92a2p6842rn2n\",\"label\":\"Identificazione dei decisori\"},\"probabilita\":42,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maw91n9yrtz19jt2dvrp4tnh\"},{\"id\":\"01maw91nfewmf1r1hr15hypjbe\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 15\",\"company_id\":\"01maw91g6h2p7p5x2v15n4zehh\",\"contact_id\":\"01maw91jkpwj16gm30sy4mf799\",\"creation_source\":\"mcp\",\"created_at\":\"2026-10-27T23:01:57.000000Z\",\"updated_at\":\"2026-10-27T23:01:57.000000Z\",\"custom_fields\":{\"amount\":120000,\"close_date\":\"2027-01-01T00:00:00.000000Z\",\"stage\":{\"id\":\"01maw9146vvjs92a2p6842rn2p\",\"label\":\"Analisi della percezione\"},\"probabilita\":45,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maw91nfewmf1r1hr15hypjbe\"},{\"id\":\"01maw91my36t2kcj5q5e16ha4r\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 10\",\"company_id\":\"01maw91fsxh3qt8yg2ay1vj7s8\",\"contact_id\":\"01maw91j4gb7481yq3xpqjr9hg\",\"creation_source\":\"mcp\",\"created_at\":\"2026-10-13T09:00:00.000000Z\",\"updated_at\":\"2026-12-25T09:01:00.000000Z\",\"custom_fields\":{\"amount\":4999.99,\"close_date\":\"2026-12-17T00:00:00.000000Z\",\"stage\":{\"id\":\"01maw9146vvjs92a2p6842rn2h\",\"label\":\"Prospezione\"},\"probabilita\":30,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maw91my36t2kcj5q5e16ha4r\"},{\"id\":\"01maw91njfxccwje199yxbd1jp\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 16\",\"company_id\":\"01maw91fsxh3qt8yg2ay1vj7s8\",\"contact_id\":\"01maw91jphqjfn2980vccf0s80\",\"creation_source\":\"mcp\",\"created_at\":\"2026-09-29T14:44:57.000000Z\",\"updated_at\":\"2026-09-29T14:44:57.000000Z\",\"custom_fields\":{\"amount\":1.05,\"close_date\":\"2027-01-04T00:00:00.000000Z\",\"stage\":{\"id\":\"01maw9146vvjs92a2p6842rn2q\",\"label\":\"Proposta/Preventivo\"},\"probabilita\":48,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maw91njfxccwje199yxbd1jp\"},{\"id\":\"01maw91nnb2qy163p06k9h9zxq\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 17\",\"company_id\":\"01maw91gehdhryd2jqkk4dqvgt\",\"contact_id\":\"01maw91js7fdedmywrjgpzg99r\",\"creation_source\":\"mcp\",\"created_at\":\"2026-09-01T06:27:57.000000Z\",\"updated_at\":\"2026-09-01T06:27:57.000000Z\",\"custom_fields\":{\"amount\":1700.25,\"close_date\":\"2027-01-07T00:00:00.000000Z\",\"stage\":{\"id\":\"01maw9146vvjs92a2p6842rn2r\",\"label\":\"Negoziazione/Revisione\"},\"probabilita\":51,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maw91nnb2qy163p06k9h9zxq\"}],\"page\":1,\"per_page\":15,\"total\":5,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01mawa9tsedvk0jz7s0kbjqn2x\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 15\",\"company_id\":\"01mawa9kvrwd415852z4pmqbw9\",\"contact_id\":\"01mawa9pvgja0da86yqs8k61f9\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-09T02:56:59.000000Z\",\"updated_at\":\"2026-11-09T02:56:59.000000Z\",\"custom_fields\":{\"amount\":120000,\"close_date\":\"2027-01-01T00:00:00.000000Z\",\"stage\":{\"id\":\"01mawa984vsz7htpwmq1v343pt\",\"label\":\"Analisi della percezione\"},\"probabilita\":45,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawa9tsedvk0jz7s0kbjqn2x\"},{\"id\":\"01mawa9t6kv89j8kbgz3e8an5c\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 10\",\"company_id\":\"01mawa9kdqazhx7csrtyqwbng0\",\"contact_id\":\"01mawa9pbh5krkxnz1vtshg1wt\",\"creation_source\":\"mcp\",\"created_at\":\"2026-10-13T09:00:00.000000Z\",\"updated_at\":\"2026-12-25T09:01:00.000000Z\",\"custom_fields\":{\"amount\":4999.99,\"close_date\":\"2026-12-17T00:00:00.000000Z\",\"stage\":{\"id\":\"01mawa984vsz7htpwmq1v343pn\",\"label\":\"Prospezione\"},\"probabilita\":30,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawa9t6kv89j8kbgz3e8an5c\"},{\"id\":\"01mawa9tx16w7cfbpzjrseaqnn\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 16\",\"company_id\":\"01mawa9kdqazhx7csrtyqwbng0\",\"contact_id\":\"01mawa9q11fq7spmn0f0qjdk20\",\"creation_source\":\"mcp\",\"created_at\":\"2026-10-11T18:39:59.000000Z\",\"updated_at\":\"2026-10-11T18:39:59.000000Z\",\"custom_fields\":{\"amount\":1.05,\"close_date\":\"2027-01-04T00:00:00.000000Z\",\"stage\":{\"id\":\"01mawa984vsz7htpwmq1v343pv\",\"label\":\"Proposta/Preventivo\"},\"probabilita\":48,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawa9tx16w7cfbpzjrseaqnn\"},{\"id\":\"01mawa9v0zt73hr3kcw2yxnrat\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 17\",\"company_id\":\"01mawa9m6zs5cb15m3f7a7yrxr\",\"contact_id\":\"01mawa9q48y27nnxf973fjrfmw\",\"creation_source\":\"mcp\",\"created_at\":\"2026-09-13T10:22:59.000000Z\",\"updated_at\":\"2026-09-13T10:22:59.000000Z\",\"custom_fields\":{\"amount\":1700.25,\"close_date\":\"2027-01-07T00:00:00.000000Z\",\"stage\":{\"id\":\"01mawa984vsz7htpwmq1v343pw\",\"label\":\"Negoziazione/Revisione\"},\"probabilita\":51,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawa9v0zt73hr3kcw2yxnrat\"}],\"page\":1,\"per_page\":15,\"total\":4,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -25,32 +25,9 @@
    "items": [
     {
      "attributes": {
-      "company_id": "01maw91gqmd2d3rpkv9k264z9r",
-      "contact_id": "01maw91jfe77p1s64ve3b1gct3",
-      "created_at": "2026-11-25T07:18:57.000000Z",
-      "creation_source": "mcp",
-      "custom_fields": {
-       "amount": 640,
-       "close_date": "2026-12-29T00:00:00.000000Z",
-       "costo": null,
-       "probabilita": 42,
-       "stage": {
-        "id": "01maw9146vvjs92a2p6842rn2n",
-        "label": "Identificazione dei decisori"
-       }
-      },
-      "name": "Trattativa 14",
-      "updated_at": "2026-11-25T07:18:57.000000Z"
-     },
-     "id": "01maw91n9yrtz19jt2dvrp4tnh",
-     "type": "opportunities",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01maw91n9yrtz19jt2dvrp4tnh"
-    },
-    {
-     "attributes": {
-      "company_id": "01maw91g6h2p7p5x2v15n4zehh",
-      "contact_id": "01maw91jkpwj16gm30sy4mf799",
-      "created_at": "2026-10-27T23:01:57.000000Z",
+      "company_id": "01mawa9kvrwd415852z4pmqbw9",
+      "contact_id": "01mawa9pvgja0da86yqs8k61f9",
+      "created_at": "2026-11-09T02:56:59.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "amount": 120000,
@@ -58,21 +35,21 @@
        "costo": null,
        "probabilita": 45,
        "stage": {
-        "id": "01maw9146vvjs92a2p6842rn2p",
+        "id": "01mawa984vsz7htpwmq1v343pt",
         "label": "Analisi della percezione"
        }
       },
       "name": "Trattativa 15",
-      "updated_at": "2026-10-27T23:01:57.000000Z"
+      "updated_at": "2026-11-09T02:56:59.000000Z"
      },
-     "id": "01maw91nfewmf1r1hr15hypjbe",
+     "id": "01mawa9tsedvk0jz7s0kbjqn2x",
      "type": "opportunities",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01maw91nfewmf1r1hr15hypjbe"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawa9tsedvk0jz7s0kbjqn2x"
     },
     {
      "attributes": {
-      "company_id": "01maw91fsxh3qt8yg2ay1vj7s8",
-      "contact_id": "01maw91j4gb7481yq3xpqjr9hg",
+      "company_id": "01mawa9kdqazhx7csrtyqwbng0",
+      "contact_id": "01mawa9pbh5krkxnz1vtshg1wt",
       "created_at": "2026-10-13T09:00:00.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
@@ -81,22 +58,22 @@
        "costo": null,
        "probabilita": 30,
        "stage": {
-        "id": "01maw9146vvjs92a2p6842rn2h",
+        "id": "01mawa984vsz7htpwmq1v343pn",
         "label": "Prospezione"
        }
       },
       "name": "Trattativa 10",
       "updated_at": "2026-12-25T09:01:00.000000Z"
      },
-     "id": "01maw91my36t2kcj5q5e16ha4r",
+     "id": "01mawa9t6kv89j8kbgz3e8an5c",
      "type": "opportunities",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01maw91my36t2kcj5q5e16ha4r"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawa9t6kv89j8kbgz3e8an5c"
     },
     {
      "attributes": {
-      "company_id": "01maw91fsxh3qt8yg2ay1vj7s8",
-      "contact_id": "01maw91jphqjfn2980vccf0s80",
-      "created_at": "2026-09-29T14:44:57.000000Z",
+      "company_id": "01mawa9kdqazhx7csrtyqwbng0",
+      "contact_id": "01mawa9q11fq7spmn0f0qjdk20",
+      "created_at": "2026-10-11T18:39:59.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "amount": 1.05,
@@ -104,22 +81,22 @@
        "costo": null,
        "probabilita": 48,
        "stage": {
-        "id": "01maw9146vvjs92a2p6842rn2q",
+        "id": "01mawa984vsz7htpwmq1v343pv",
         "label": "Proposta/Preventivo"
        }
       },
       "name": "Trattativa 16",
-      "updated_at": "2026-09-29T14:44:57.000000Z"
+      "updated_at": "2026-10-11T18:39:59.000000Z"
      },
-     "id": "01maw91njfxccwje199yxbd1jp",
+     "id": "01mawa9tx16w7cfbpzjrseaqnn",
      "type": "opportunities",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01maw91njfxccwje199yxbd1jp"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawa9tx16w7cfbpzjrseaqnn"
     },
     {
      "attributes": {
-      "company_id": "01maw91gehdhryd2jqkk4dqvgt",
-      "contact_id": "01maw91js7fdedmywrjgpzg99r",
-      "created_at": "2026-09-01T06:27:57.000000Z",
+      "company_id": "01mawa9m6zs5cb15m3f7a7yrxr",
+      "contact_id": "01mawa9q48y27nnxf973fjrfmw",
+      "created_at": "2026-09-13T10:22:59.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "amount": 1700.25,
@@ -127,22 +104,22 @@
        "costo": null,
        "probabilita": 51,
        "stage": {
-        "id": "01maw9146vvjs92a2p6842rn2r",
+        "id": "01mawa984vsz7htpwmq1v343pw",
         "label": "Negoziazione/Revisione"
        }
       },
       "name": "Trattativa 17",
-      "updated_at": "2026-09-01T06:27:57.000000Z"
+      "updated_at": "2026-09-13T10:22:59.000000Z"
      },
-     "id": "01maw91nnb2qy163p06k9h9zxq",
+     "id": "01mawa9v0zt73hr3kcw2yxnrat",
      "type": "opportunities",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01maw91nnb2qy163p06k9h9zxq"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawa9v0zt73hr3kcw2yxnrat"
     }
    ],
    "next_page": null,
    "page": 1,
    "per_page": 15,
-   "total": 5
+   "total": 4
   }
  }
 }

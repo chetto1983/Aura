@@ -1,12 +1,12 @@
 {
- "person": "anna@aura-misura.test",
- "role": "admin",
+ "person": "bruno@aura-misura.test",
+ "role": "member",
  "call": "list-notes-tool",
  "arguments": {
   "filter": {
    "people": {
     "$in": [
-     "01maw91kfjcqmb31qeermbx90a"
+     "01mawa9r1f9779wvzhtprmqmkn"
     ]
    }
   }

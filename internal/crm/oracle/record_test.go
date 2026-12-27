@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -65,7 +66,8 @@ func TestRecord(t *testing.T) {
 		"structure.json": readStructure(t, db),
 		"recorded.json":  recorded{At: time.Now().UTC().Format(time.RFC3339), Image: image, BaseURL: base, Issuer: issuerURL, People: askers},
 	}
-	for _, q := range allQuestions(d) {
+	asked, schemas, summaries := allQuestions(d), map[string]any{}, []any{}
+	for _, q := range asked {
 		file := filepath.Join("answers", q.folder, q.name+".json")
 		if files[file] != nil {
 			t.Fatalf("two questions are called %s", file)
@@ -77,9 +79,21 @@ func TestRecord(t *testing.T) {
 		if got := outcomeOf(answered); got != q.want {
 			t.Errorf("%s: %s %v answered %s, want %s: %.600v", file, q.call, q.args, got, q.want, answered.Answer)
 		}
-		t.Logf("%-10s total=%v %s", q.want, at(answered.Answer, "structuredContent.total"), file)
+		total := at(answered.Answer, "structuredContent.total")
+		if q.fewerThan > 0 && total == json.Number(strconv.Itoa(q.fewerThan)) {
+			t.Errorf("%s: %v finds all of the %d records", file, q.args, q.fewerThan)
+		}
+		if entity, _ := q.args["entity_type"].(string); q.call == schemaTool && !answered.IsError {
+			schemas[entity] = answered.Answer
+		}
+		if q.call == summary && len(q.args) == 0 {
+			summaries = append(summaries, at(answered.Answer, "structuredContent.tasks"))
+		}
+		t.Logf("%-10s total=%v %s", q.want, total, file)
 		files[file] = saved{Person: q.by.Email, Role: q.by.Role, Call: q.call, Arguments: q.args, IsError: answered.IsError, Answer: answered.Answer}
 	}
+	checkEveryFilterAsked(t, asked, schemas)
+	checkTimeZonesDiffer(t, summaries)
 	if readRows(t, db) != rows {
 		t.Error("the questions changed the rows they were asked about")
 	}
@@ -91,15 +105,36 @@ func TestRecord(t *testing.T) {
 	t.Logf("%d questions, %s", len(files)-2, time.Since(started).Round(time.Second))
 }
 
-// checkOneDay holds the recording to one day of UTC and of Rome: the answers speak of today, and the
-// replay has one clock.
+// checkTimeZonesDiffer takes the summaries of the three time zones: a count that is the same in two of
+// them would not show a day taken in the wrong one.
+func checkTimeZonesDiffer(t *testing.T, summaries []any) {
+	t.Helper()
+	for _, count := range []string{"overdue", "due_this_week"} {
+		seen := map[any]bool{}
+		for _, tasks := range summaries {
+			seen[at(tasks, count)] = true
+		}
+		if len(summaries) != 3 || len(seen) != 3 {
+			t.Errorf("%s in the summaries of the three time zones: %v", count, summaries)
+		}
+	}
+}
+
+// checkOneDay holds the recording to one day everywhere somebody in it lives: the answers speak of
+// today, and the replay has one clock.
 func checkOneDay(t *testing.T, started time.Time) {
 	t.Helper()
 	now := time.Now()
 	if now.Sub(started) > time.Hour {
 		t.Errorf("the recording took %s", now.Sub(started))
 	}
-	for _, zone := range []string{"UTC", "Europe/Rome"} {
+	zones := []string{"UTC"}
+	for _, p := range askers {
+		if p.Timezone != "" && !slices.Contains(zones, p.Timezone) {
+			zones = append(zones, p.Timezone)
+		}
+	}
+	for _, zone := range zones {
 		location, err := time.LoadLocation(zone)
 		if err != nil {
 			t.Fatal(err)

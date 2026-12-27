@@ -622,7 +622,7 @@
       "active": true,
       "code": "amount",
       "currency": "EUR",
-      "id": "01maw9146ttkyp3ms21wf0k46b",
+      "id": "01mawa984txpcyrh5hhj70tdh5",
       "name": "Importo",
       "system": true,
       "type": "currency"
@@ -631,7 +631,7 @@
       "active": true,
       "code": "close_date",
       "currency": null,
-      "id": "01maw9146ttkyp3ms21wf0k46c",
+      "id": "01mawa984txpcyrh5hhj70tdh6",
       "name": "Data di chiusura",
       "system": true,
       "type": "date"
@@ -640,7 +640,7 @@
       "active": true,
       "code": "stage",
       "currency": null,
-      "id": "01maw9146ttkyp3ms21wf0k46d",
+      "id": "01mawa984txpcyrh5hhj70tdh7",
       "name": "Fase",
       "system": true,
       "type": "select"
@@ -649,7 +649,7 @@
       "active": true,
       "code": "probabilita",
       "currency": null,
-      "id": "01maw91e35pw68sxdwqjhqyrhq",
+      "id": "01mawa9htggzkeg9exabwg3x8j",
       "name": "Probabilità",
       "system": false,
       "type": "number"
@@ -658,7 +658,7 @@
       "active": true,
       "code": "costo",
       "currency": "USD",
-      "id": "01maw91e7h6w0rcwhzfqw8bdp2",
+      "id": "01mawa9hwz6pqmak6nkn21q1xp",
       "name": "Costo",
       "system": false,
       "type": "currency"
@@ -667,7 +667,7 @@
       "active": false,
       "code": "origine",
       "currency": null,
-      "id": "01maw91e9j31f4t08erqvzhmh3",
+      "id": "01mawa9hzey7y86dvr8nsrqdtt",
       "name": "Origine",
       "system": false,
       "type": "select"

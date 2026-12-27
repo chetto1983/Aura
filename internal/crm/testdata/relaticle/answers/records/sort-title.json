@@ -13,7 +13,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01maw91sn9wqz3dy97gg0awx6q\",\"type\":\"notes\",\"attributes\":{\"title\":\"Di un'azienda cancellata\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-19T20:42:13.000000Z\",\"updated_at\":\"2026-12-19T20:42:13.000000Z\",\"custom_fields\":{\"body\":\"<p>Testo</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sn9wqz3dy97gg0awx6q\"},{\"id\":\"01maw91sjffr7wb36t1qj13wpq\",\"type\":\"notes\",\"attributes\":{\"title\":\"Di una persona cancellata\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-18T12:23:17.000000Z\",\"updated_at\":\"2026-11-18T12:23:17.000000Z\",\"custom_fields\":{\"body\":\"<p>Testo</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sjffr7wb36t1qj13wpq\"},{\"id\":\"01maw91sb0fxd9h42eaes4en0b\",\"type\":\"notes\",\"attributes\":{\"title\":\"HTML ostile\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-17T21:41:02.000000Z\",\"updated_at\":\"2026-12-17T21:41:02.000000Z\",\"custom_fields\":{\"body\":\"<p>Testo <strong>forte</strong><img src=\\\"x\\\">link <a href=\\\"https://esempio.example/a?b=1&amp;c=2\\\">buono</a></p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sb0fxd9h42eaes4en0b\"},{\"id\":\"01maw91sqy76k6m9ezcgh0xcm1\",\"type\":\"notes\",\"attributes\":{\"title\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-10T01:36:18.000000Z\",\"updated_at\":\"2026-12-10T01:36:18.000000Z\",\"custom_fields\":{\"body\":\"<p>Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sqy76k6m9ezcgh0xcm1\"},{\"id\":\"01maw91sdjb1yy73n8q2c61r1x\",\"type\":\"notes\",\"attributes\":{\"title\":\"Nota senza testo\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-08T02:35:07.000000Z\",\"updated_at\":\"2026-12-08T02:35:07.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sdjb1yy73n8q2c61r1x\"}],\"page\":1,\"per_page\":5,\"total\":20,\"has_more\":true,\"next_page\":2}",
+    "text": "{\"items\":[{\"id\":\"01mawaa5xv66phd8vyy4eg587c\",\"type\":\"notes\",\"attributes\":{\"title\":\"Appunto via API\",\"creation_source\":\"api\",\"created_at\":\"2026-11-28T08:50:03.000000Z\",\"updated_at\":\"2026-11-28T08:50:03.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa5xv66phd8vyy4eg587c\"},{\"id\":\"01mawaa0fwrp0arb77cee3pyqk\",\"type\":\"notes\",\"attributes\":{\"title\":\"Cita un cliente\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-18T13:03:04.000000Z\",\"updated_at\":\"2026-12-18T13:03:04.000000Z\",\"custom_fields\":{\"body\":\"<p>Parlato con D'Amico di quadri</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa0fwrp0arb77cee3pyqk\"},{\"id\":\"01mawaa0negpbk5yb3dkkkhsfp\",\"type\":\"notes\",\"attributes\":{\"title\":\"Di un'azienda cancellata\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-22T20:46:30.000000Z\",\"updated_at\":\"2026-11-22T20:46:30.000000Z\",\"custom_fields\":{\"body\":\"<p>Testo</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa0negpbk5yb3dkkkhsfp\"},{\"id\":\"01mawaa0jkzpydrqtwetdzc622\",\"type\":\"notes\",\"attributes\":{\"title\":\"Di una persona cancellata\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-05T16:54:47.000000Z\",\"updated_at\":\"2026-12-05T16:54:47.000000Z\",\"custom_fields\":{\"body\":\"<p>Testo</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa0jkzpydrqtwetdzc622\"},{\"id\":\"01mawaa05za5m4yk9t45w48j9q\",\"type\":\"notes\",\"attributes\":{\"title\":\"HTML ostile\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-14T21:00:42.000000Z\",\"updated_at\":\"2026-12-14T21:00:42.000000Z\",\"custom_fields\":{\"body\":\"<p>Testo <strong>forte</strong><img src=\\\"x\\\">link <a href=\\\"https://esempio.example/a?b=1&amp;c=2\\\">buono</a></p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa05za5m4yk9t45w48j9q\"}],\"page\":1,\"per_page\":5,\"total\":22,\"has_more\":true,\"next_page\":2}",
     "type": "text"
    }
   ],
@@ -22,77 +22,77 @@
    "items": [
     {
      "attributes": {
-      "created_at": "2026-12-19T20:42:13.000000Z",
+      "created_at": "2026-11-28T08:50:03.000000Z",
+      "creation_source": "api",
+      "custom_fields": {},
+      "title": "Appunto via API",
+      "updated_at": "2026-11-28T08:50:03.000000Z"
+     },
+     "id": "01mawaa5xv66phd8vyy4eg587c",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa5xv66phd8vyy4eg587c"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-18T13:03:04.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Parlato con D'Amico di quadri</p>"
+      },
+      "title": "Cita un cliente",
+      "updated_at": "2026-12-18T13:03:04.000000Z"
+     },
+     "id": "01mawaa0fwrp0arb77cee3pyqk",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa0fwrp0arb77cee3pyqk"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-11-22T20:46:30.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "body": "<p>Testo</p>"
       },
       "title": "Di un'azienda cancellata",
-      "updated_at": "2026-12-19T20:42:13.000000Z"
+      "updated_at": "2026-11-22T20:46:30.000000Z"
      },
-     "id": "01maw91sn9wqz3dy97gg0awx6q",
+     "id": "01mawaa0negpbk5yb3dkkkhsfp",
      "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sn9wqz3dy97gg0awx6q"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa0negpbk5yb3dkkkhsfp"
     },
     {
      "attributes": {
-      "created_at": "2026-11-18T12:23:17.000000Z",
+      "created_at": "2026-12-05T16:54:47.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "body": "<p>Testo</p>"
       },
       "title": "Di una persona cancellata",
-      "updated_at": "2026-11-18T12:23:17.000000Z"
+      "updated_at": "2026-12-05T16:54:47.000000Z"
      },
-     "id": "01maw91sjffr7wb36t1qj13wpq",
+     "id": "01mawaa0jkzpydrqtwetdzc622",
      "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sjffr7wb36t1qj13wpq"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa0jkzpydrqtwetdzc622"
     },
     {
      "attributes": {
-      "created_at": "2026-12-17T21:41:02.000000Z",
+      "created_at": "2026-12-14T21:00:42.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "body": "<p>Testo <strong>forte</strong><img src=\"x\">link <a href=\"https://esempio.example/a?b=1&amp;c=2\">buono</a></p>"
       },
       "title": "HTML ostile",
-      "updated_at": "2026-12-17T21:41:02.000000Z"
+      "updated_at": "2026-12-14T21:00:42.000000Z"
      },
-     "id": "01maw91sb0fxd9h42eaes4en0b",
+     "id": "01mawaa05za5m4yk9t45w48j9q",
      "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sb0fxd9h42eaes4en0b"
-    },
-    {
-     "attributes": {
-      "created_at": "2026-12-10T01:36:18.000000Z",
-      "creation_source": "mcp",
-      "custom_fields": {
-       "body": "<p>Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀</p>"
-      },
-      "title": "Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1",
-      "updated_at": "2026-12-10T01:36:18.000000Z"
-     },
-     "id": "01maw91sqy76k6m9ezcgh0xcm1",
-     "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sqy76k6m9ezcgh0xcm1"
-    },
-    {
-     "attributes": {
-      "created_at": "2026-12-08T02:35:07.000000Z",
-      "creation_source": "mcp",
-      "custom_fields": {},
-      "title": "Nota senza testo",
-      "updated_at": "2026-12-08T02:35:07.000000Z"
-     },
-     "id": "01maw91sdjb1yy73n8q2c61r1x",
-     "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sdjb1yy73n8q2c61r1x"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa05za5m4yk9t45w48j9q"
     }
    ],
    "next_page": 2,
    "page": 1,
    "per_page": 5,
-   "total": 20
+   "total": 22
   }
  }
 }

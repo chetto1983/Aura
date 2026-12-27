@@ -1,18 +1,18 @@
 {
- "person": "carla@aura-misura.test",
+ "person": "elena@aura-misura.test",
  "role": "member",
  "call": "list-activity-tool",
  "arguments": {
   "days": 30,
   "page": 1,
-  "record_id": "01maw91gznm87zhcmebc78r77d",
+  "record_id": "01mawa9mrapp33b9acnvbdj6g6",
   "record_type": "company"
  },
  "is_error": true,
  "answer": {
   "content": [
    {
-    "text": "Record [01maw91gznm87zhcmebc78r77d] was not found or is not visible.",
+    "text": "Record [01mawa9mrapp33b9acnvbdj6g6] was not found or is not visible.",
     "type": "text"
    }
   ]

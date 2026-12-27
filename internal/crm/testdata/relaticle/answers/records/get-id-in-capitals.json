@@ -1,15 +1,15 @@
 {
- "person": "dario@aura-misura.test",
- "role": "admin",
+ "person": "carla@aura-misura.test",
+ "role": "member",
  "call": "get-company-tool",
  "arguments": {
-  "id": "01MAW91FCETYBBXZ9QAY00FPB1"
+  "id": "01MAWA9JZ7D1P00Z27A4A4Y8CY"
  },
  "is_error": true,
  "answer": {
   "content": [
    {
-    "text": "Company with ID [01MAW91FCETYBBXZ9QAY00FPB1] not found.",
+    "text": "Company with ID [01MAWA9JZ7D1P00Z27A4A4Y8CY] not found.",
     "type": "text"
    }
   ]

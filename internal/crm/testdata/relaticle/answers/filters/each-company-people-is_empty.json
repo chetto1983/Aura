@@ -1,0 +1,144 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "people": {
+    "$is_empty": true
+   }
+  },
+  "per_page": 3
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01mawa9m2gagva2srbhmjwtt16\",\"type\":\"companies\",\"attributes\":{\"name\":\"rossi srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T13:47:59.000000Z\",\"updated_at\":\"2026-12-15T13:47:59.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":16,\"fatturato\":99.5,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9m2gagva2srbhmjwtt16\"},{\"id\":\"01mawa9m9xd2a995cg1fpm89y4\",\"type\":\"companies\",\"attributes\":{\"name\":\"Solo Codice Vecchio Srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-11T12:40:59.000000Z\",\"updated_at\":\"2026-12-11T12:40:59.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9m9xd2a995cg1fpm89y4\"},{\"id\":\"01mawa9mkjrjv001gnj9acpx5c\",\"type\":\"companies\",\"attributes\":{\"name\":\"<b>Grassetto</b> Srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-07T11:33:59.000000Z\",\"updated_at\":\"2026-12-07T11:33:59.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":\"<i>Via</i> Corsivo\",\"profilo\":null,\"dipendenti\":3,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[{\"id\":\"https://esempio.example/a_b%20c\",\"label\":\"https://esempio.example/a_b%20c\"}],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9mkjrjv001gnj9acpx5c\"}],\"page\":1,\"per_page\":3,\"total\":4,\"has_more\":true,\"next_page\":2}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": true,
+   "items": [
+    {
+     "attributes": {
+      "account_owner_id": null,
+      "created_at": "2026-12-15T13:47:59.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "centralino": [],
+       "certificazioni": [],
+       "cliente_dal": null,
+       "colore": null,
+       "contratto_firmato": null,
+       "dimensione": null,
+       "dipendenti": 16,
+       "domains": [],
+       "email_amministrazione": [],
+       "etichette": [],
+       "fatturato": 99.5,
+       "fornitore": null,
+       "icp": null,
+       "indirizzo": null,
+       "interessi": [],
+       "linkedin": [],
+       "pagamento": null,
+       "profilo": null,
+       "settore": null,
+       "sito": [],
+       "ultima_visita": null,
+       "zona": null
+      },
+      "name": "rossi srl",
+      "updated_at": "2026-12-15T13:47:59.000000Z"
+     },
+     "id": "01mawa9m2gagva2srbhmjwtt16",
+     "type": "companies",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9m2gagva2srbhmjwtt16"
+    },
+    {
+     "attributes": {
+      "account_owner_id": null,
+      "created_at": "2026-12-11T12:40:59.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "centralino": [],
+       "certificazioni": [],
+       "cliente_dal": null,
+       "colore": null,
+       "contratto_firmato": null,
+       "dimensione": null,
+       "dipendenti": null,
+       "domains": [],
+       "email_amministrazione": [],
+       "etichette": [],
+       "fatturato": null,
+       "fornitore": null,
+       "icp": null,
+       "indirizzo": null,
+       "interessi": [],
+       "linkedin": [],
+       "pagamento": null,
+       "profilo": null,
+       "settore": null,
+       "sito": [],
+       "ultima_visita": null,
+       "zona": null
+      },
+      "name": "Solo Codice Vecchio Srl",
+      "updated_at": "2026-12-11T12:40:59.000000Z"
+     },
+     "id": "01mawa9m9xd2a995cg1fpm89y4",
+     "type": "companies",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9m9xd2a995cg1fpm89y4"
+    },
+    {
+     "attributes": {
+      "account_owner_id": null,
+      "created_at": "2026-12-07T11:33:59.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "centralino": [],
+       "certificazioni": [],
+       "cliente_dal": null,
+       "colore": null,
+       "contratto_firmato": null,
+       "dimensione": null,
+       "dipendenti": 3,
+       "domains": [],
+       "email_amministrazione": [],
+       "etichette": [],
+       "fatturato": null,
+       "fornitore": null,
+       "icp": null,
+       "indirizzo": "<i>Via</i> Corsivo",
+       "interessi": [],
+       "linkedin": [],
+       "pagamento": null,
+       "profilo": null,
+       "settore": null,
+       "sito": [
+        {
+         "id": "https://esempio.example/a_b%20c",
+         "label": "https://esempio.example/a_b%20c"
+        }
+       ],
+       "ultima_visita": null,
+       "zona": null
+      },
+      "name": "<b>Grassetto</b> Srl",
+      "updated_at": "2026-12-07T11:33:59.000000Z"
+     },
+     "id": "01mawa9mkjrjv001gnj9acpx5c",
+     "type": "companies",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9mkjrjv001gnj9acpx5c"
+    }
+   ],
+   "next_page": 2,
+   "page": 1,
+   "per_page": 3,
+   "total": 4
+  }
+ }
+}

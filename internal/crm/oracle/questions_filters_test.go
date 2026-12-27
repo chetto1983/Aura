@@ -23,6 +23,7 @@ func (q *questions) filters() {
 	q.dateFilters()
 	q.choiceFilters()
 	q.listValueFilters()
+	q.literalCharacters()
 	q.relationFilters()
 	q.logicFilters()
 	q.filterErrors()
@@ -179,6 +180,26 @@ func (q *questions) listValueFilters() {
 	q.ask("tag-is-not-empty", companies, where(custom("etichette", m{"$is_empty": false})))
 }
 
+// literalCharacters asks the three partial operators for the characters LIKE gives a meaning to. A
+// value holds a % and a _ among the emails and the links, none does among phones and domains.
+func (q *questions) literalCharacters() {
+	for _, field := range []struct {
+		name, list, code string
+		held             bool
+	}{{"email", people, "emails", true}, {"link", companies, "sito", true}, {"phone", people, "phone_number", false}, {"domain", companies, "domains", false}} {
+		for _, character := range []struct{ name, text string }{{"percent", "%"}, {"underscore", "_"}, {"backslash", `\`}} {
+			for _, operator := range []string{"contains", "starts-with", "ends-with"} {
+				want := none
+				if field.held && operator == "contains" && character.name != "backslash" {
+					want = some
+				}
+				test := m{"$" + strings.ReplaceAll(operator, "-", "_"): character.text}
+				q.add(want, field.name+"-"+operator+"-"+character.name, field.list, where(custom(field.code, test)), nil)
+			}
+		}
+	}
+}
+
 func (q *questions) relationFilters() {
 	d := q.d
 	in := func(ids ...any) m { return m{"$in": append(l{}, ids...)} }
@@ -210,13 +231,10 @@ func (q *questions) relationFilters() {
 	q.refuse("relation-to-an-id-of-another-shape", people, where(m{"company": in("Àgorà")}))
 	q.refuse("relation-to-no-id", people, where(m{"company": in()}))
 	q.refuse("relation-to-one-id-and-no-list", people, where(m{"company": m{"$eq": agora}}))
+	q.none("relation-to-an-id-of-another-kind", people, where(m{"company": in(d.id("people", "0"))}))
 	q.none("writer-by-an-id-nobody-has", companies, where(m{"creator": in("01zzzzzzzzzzzzzzzzzzzzzzzz")}))
-	// Left out of the Go service (the spec's section 4), one for each relation.
+	// Left out of the Go service. everyFilter asks one for each relation.
 	q.ask("left-out-people-by-their-companys-field", people, where(m{"company": custom("zona", m{"$eq": "Sud"})}))
-	q.ask("left-out-deals-by-their-contacts-name", deals, where(m{"contact": m{"name": m{"$contains": "Müller"}}}))
-	q.ask("left-out-notes-by-their-companys-name", notes, where(m{"companies": m{"name": m{"$contains": "amico"}}}))
-	q.ask("left-out-tasks-by-their-deals-name", tasks, where(m{"opportunities": m{"name": m{"$contains": "Trattativa"}}}))
-	q.ask("left-out-companies-by-their-peoples-name", companies, where(m{"people": m{"name": m{"$contains": "Ada"}}}))
 }
 
 func (q *questions) logicFilters() {
@@ -311,6 +329,9 @@ func (q *questions) searches() {
 	q.ask("search-backslash", "search", search(`\`))
 	q.ask("search-percent-underscore-backslash", "search", search(`100%_ok\`))
 	q.ask("search-apostrophe", "search", search("D'Amico"))
+	q.none("search-apostrophe-of-a-text", "search", search("Parlato con D'Amico"))
+	q.ask("search-words-before-the-apostrophe-of-a-text", "search", search("Parlato con D"))
+	q.ask("search-argument-nobody-declared", "search", m{"query": "prova", "entity": "people"})
 	q.ask("search-accents-in-other-case", "search", search("SOCIETÀ ÀGORÀ"))
 	q.none("search-without-accents", "search", search("societa"))
 	q.ask("search-cyrillic-in-other-case", "search", search("ПРОВА"))

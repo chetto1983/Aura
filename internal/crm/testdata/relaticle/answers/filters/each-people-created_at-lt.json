@@ -1,0 +1,118 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "list-people-tool",
+ "arguments": {
+  "filter": {
+   "created_at": {
+    "$lt": "2026-12-03"
+   }
+  },
+  "per_page": 3
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01mawa9pemc4219ceqmz2c2q73\",\"type\":\"people\",\"attributes\":{\"name\":\"Sandro Esempio\",\"company_id\":\"01mawa9kvrwd415852z4pmqbw9\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-02T01:53:44.000000Z\",\"updated_at\":\"2026-12-02T01:53:44.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona11@esempio.example\",\"label\":\"persona11@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460111\",\"label\":\"+442079460111\"}],\"job_title\":\"Titolare\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9pemc4219ceqmz2c2q73\"},{\"id\":\"01mawa9qefvpk24qpbs43wj8zp\",\"type\":\"people\",\"attributes\":{\"name\":\"Berto Esempio\",\"company_id\":\"01mawa9kdqazhx7csrtyqwbng0\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-30T08:52:43.000000Z\",\"updated_at\":\"2026-11-30T08:52:43.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona20@esempio.example\",\"label\":\"persona20@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460120\",\"label\":\"+442079460120\"}],\"job_title\":\"Titolare\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9qefvpk24qpbs43wj8zp\"},{\"id\":\"01mawa9rp8n65qb5z4pbwbtzvz\",\"type\":\"people\",\"attributes\":{\"name\":\"Mino Campione\",\"company_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-28T15:51:42.000000Z\",\"updated_at\":\"2026-11-28T15:51:42.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona29@esempio.example\",\"label\":\"persona29@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460129\",\"label\":\"+442079460129\"}],\"job_title\":\"Titolare\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9rp8n65qb5z4pbwbtzvz\"}],\"page\":1,\"per_page\":3,\"total\":15,\"has_more\":true,\"next_page\":2}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": true,
+   "items": [
+    {
+     "attributes": {
+      "company_id": "01mawa9kvrwd415852z4pmqbw9",
+      "created_at": "2026-12-02T01:53:44.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona11@esempio.example",
+         "label": "persona11@esempio.example"
+        }
+       ],
+       "job_title": "Titolare",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460111",
+         "label": "+442079460111"
+        }
+       ]
+      },
+      "name": "Sandro Esempio",
+      "updated_at": "2026-12-02T01:53:44.000000Z"
+     },
+     "id": "01mawa9pemc4219ceqmz2c2q73",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9pemc4219ceqmz2c2q73"
+    },
+    {
+     "attributes": {
+      "company_id": "01mawa9kdqazhx7csrtyqwbng0",
+      "created_at": "2026-11-30T08:52:43.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona20@esempio.example",
+         "label": "persona20@esempio.example"
+        }
+       ],
+       "job_title": "Titolare",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460120",
+         "label": "+442079460120"
+        }
+       ]
+      },
+      "name": "Berto Esempio",
+      "updated_at": "2026-11-30T08:52:43.000000Z"
+     },
+     "id": "01mawa9qefvpk24qpbs43wj8zp",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9qefvpk24qpbs43wj8zp"
+    },
+    {
+     "attributes": {
+      "company_id": null,
+      "created_at": "2026-11-28T15:51:42.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona29@esempio.example",
+         "label": "persona29@esempio.example"
+        }
+       ],
+       "job_title": "Titolare",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460129",
+         "label": "+442079460129"
+        }
+       ]
+      },
+      "name": "Mino Campione",
+      "updated_at": "2026-11-28T15:51:42.000000Z"
+     },
+     "id": "01mawa9rp8n65qb5z4pbwbtzvz",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9rp8n65qb5z4pbwbtzvz"
+    }
+   ],
+   "next_page": 2,
+   "page": 1,
+   "per_page": 3,
+   "total": 15
+  }
+ }
+}

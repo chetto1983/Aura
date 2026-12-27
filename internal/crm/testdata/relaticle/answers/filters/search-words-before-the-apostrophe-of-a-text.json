@@ -1,0 +1,36 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "search",
+ "arguments": {
+  "query": "Parlato con D"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"results\":[{\"type\":\"note\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa0fwrp0arb77cee3pyqk\",\"title\":\"Cita un cliente\",\"snippet\":\"Cita un cliente\",\"subtitle\":\"\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "count": 1,
+   "results": [
+    {
+     "snippet": "Cita un cliente",
+     "subtitle": "",
+     "title": "Cita un cliente",
+     "type": "note",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa0fwrp0arb77cee3pyqk"
+    }
+   ],
+   "truncated": {
+    "company": false,
+    "note": false,
+    "opportunity": false,
+    "person": false,
+    "task": false
+   }
+  }
+ }
+}

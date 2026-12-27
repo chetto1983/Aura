@@ -14,7 +14,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01maw91gehdhryd2jqkk4dqvgt\",\"type\":\"companies\",\"attributes\":{\"name\":\"Vuota Spa\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-17T05:36:57.000000Z\",\"updated_at\":\"2026-11-17T05:36:57.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91gehdhryd2jqkk4dqvgt\"},{\"id\":\"01maw91ggneabnk70n8yq0rs9b\",\"type\":\"companies\",\"attributes\":{\"name\":\"Solo Codice Vecchio Srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-11T12:18:57.000000Z\",\"updated_at\":\"2026-12-11T12:18:57.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91ggneabnk70n8yq0rs9b\"},{\"id\":\"01maw91h4c0hswr0gh1jkwjdf7\",\"type\":\"companies\",\"attributes\":{\"name\":\"Zeta Ferramenta\",\"account_owner_id\":null,\"creation_source\":\"api\",\"created_at\":\"2026-12-03T10:04:57.000000Z\",\"updated_at\":\"2026-12-03T10:04:57.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"zeta.example\",\"label\":\"zeta.example\"}],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91h4c0hswr0gh1jkwjdf7\"}],\"page\":4,\"per_page\":3,\"total\":12,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01mawa9m6zs5cb15m3f7a7yrxr\",\"type\":\"companies\",\"attributes\":{\"name\":\"Vuota Spa\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-17T05:58:59.000000Z\",\"updated_at\":\"2026-11-17T05:58:59.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9m6zs5cb15m3f7a7yrxr\"},{\"id\":\"01mawa9m9xd2a995cg1fpm89y4\",\"type\":\"companies\",\"attributes\":{\"name\":\"Solo Codice Vecchio Srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-11T12:40:59.000000Z\",\"updated_at\":\"2026-12-11T12:40:59.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9m9xd2a995cg1fpm89y4\"},{\"id\":\"01mawa9mxc45c0rde85ptegm22\",\"type\":\"companies\",\"attributes\":{\"name\":\"Zeta Ferramenta\",\"account_owner_id\":null,\"creation_source\":\"api\",\"created_at\":\"2026-12-03T10:26:59.000000Z\",\"updated_at\":\"2026-12-03T10:26:59.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"zeta.example\",\"label\":\"zeta.example\"}],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9mxc45c0rde85ptegm22\"}],\"page\":4,\"per_page\":3,\"total\":12,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -24,20 +24,20 @@
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-11-17T05:36:57.000000Z",
+      "created_at": "2026-11-17T05:58:59.000000Z",
       "creation_source": "mcp",
       "custom_fields": {},
       "name": "Vuota Spa",
-      "updated_at": "2026-11-17T05:36:57.000000Z"
+      "updated_at": "2026-11-17T05:58:59.000000Z"
      },
-     "id": "01maw91gehdhryd2jqkk4dqvgt",
+     "id": "01mawa9m6zs5cb15m3f7a7yrxr",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01maw91gehdhryd2jqkk4dqvgt"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9m6zs5cb15m3f7a7yrxr"
     },
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-11T12:18:57.000000Z",
+      "created_at": "2026-12-11T12:40:59.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -64,16 +64,16 @@
        "zona": null
       },
       "name": "Solo Codice Vecchio Srl",
-      "updated_at": "2026-12-11T12:18:57.000000Z"
+      "updated_at": "2026-12-11T12:40:59.000000Z"
      },
-     "id": "01maw91ggneabnk70n8yq0rs9b",
+     "id": "01mawa9m9xd2a995cg1fpm89y4",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01maw91ggneabnk70n8yq0rs9b"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9m9xd2a995cg1fpm89y4"
     },
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-03T10:04:57.000000Z",
+      "created_at": "2026-12-03T10:26:59.000000Z",
       "creation_source": "api",
       "custom_fields": {
        "centralino": [],
@@ -105,11 +105,11 @@
        "zona": null
       },
       "name": "Zeta Ferramenta",
-      "updated_at": "2026-12-03T10:04:57.000000Z"
+      "updated_at": "2026-12-03T10:26:59.000000Z"
      },
-     "id": "01maw91h4c0hswr0gh1jkwjdf7",
+     "id": "01mawa9mxc45c0rde85ptegm22",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01maw91h4c0hswr0gh1jkwjdf7"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9mxc45c0rde85ptegm22"
     }
    ],
    "next_page": null,

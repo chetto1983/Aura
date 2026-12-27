@@ -1,7 +1,7 @@
 {
  "person": "anna@aura-misura.test",
  "role": "admin",
- "call": "GET /api/v1/aura/fields/opportunity/01maw9146ttkyp3ms21wf0k46d/options",
+ "call": "GET /api/v1/aura/fields/opportunity/01mawa984txpcyrh5hhj70tdh7/options",
  "arguments": {},
  "is_error": false,
  "answer": {
@@ -13,70 +13,70 @@
      {
       "color": "#9b69ff",
       "description": null,
-      "id": "01maw9146vvjs92a2p6842rn2h",
+      "id": "01mawa984vsz7htpwmq1v343pn",
       "name": "Prospezione",
       "records": 2
      },
      {
       "color": "#266df0",
       "description": "Ha un bisogno e un budget",
-      "id": "01maw9146vvjs92a2p6842rn2j",
+      "id": "01mawa984vsz7htpwmq1v343pp",
       "name": "Qualificazione",
       "records": 3
      },
      {
       "color": "#db4beb",
       "description": null,
-      "id": "01maw9146vvjs92a2p6842rn2k",
+      "id": "01mawa984vsz7htpwmq1v343pq",
       "name": "Analisi delle esigenze",
       "records": 3
      },
      {
       "color": "#db4beb",
       "description": null,
-      "id": "01maw9146vvjs92a2p6842rn2n",
+      "id": "01mawa984vsz7htpwmq1v343ps",
       "name": "Identificazione dei decisori",
       "records": 2
      },
      {
       "color": "#cfb701",
       "description": null,
-      "id": "01maw9146vvjs92a2p6842rn2m",
+      "id": "01mawa984vsz7htpwmq1v343pr",
       "name": "Proposta di valore",
       "records": 4
      },
      {
       "color": "#f5a300",
       "description": null,
-      "id": "01maw9146vvjs92a2p6842rn2p",
+      "id": "01mawa984vsz7htpwmq1v343pt",
       "name": "Analisi della percezione",
       "records": 2
      },
      {
       "color": "#fa4b94",
       "description": null,
-      "id": "01maw9146vvjs92a2p6842rn2q",
+      "id": "01mawa984vsz7htpwmq1v343pv",
       "name": "Proposta/Preventivo",
       "records": 2
      },
      {
       "color": "#f87614",
       "description": null,
-      "id": "01maw9146vvjs92a2p6842rn2r",
+      "id": "01mawa984vsz7htpwmq1v343pw",
       "name": "Negoziazione/Revisione",
       "records": 2
      },
      {
       "color": "#05d17e",
       "description": null,
-      "id": "01maw9146vvjs92a2p6842rn2s",
+      "id": "01mawa984vsz7htpwmq1v343px",
       "name": "Chiusa vinta",
       "records": 3
      },
      {
       "color": "#a2a4a7",
       "description": null,
-      "id": "01maw9146vvjs92a2p6842rn2t",
+      "id": "01mawa984vsz7htpwmq1v343py",
       "name": "Chiusa persa",
       "records": 2
      }

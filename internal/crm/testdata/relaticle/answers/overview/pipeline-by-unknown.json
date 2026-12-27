@@ -1,6 +1,6 @@
 {
- "person": "dario@aura-misura.test",
- "role": "admin",
+ "person": "bruno@aura-misura.test",
+ "role": "member",
  "call": "aggregate-opportunities-tool",
  "arguments": {
   "group_by": "contact"

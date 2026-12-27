@@ -1,18 +1,18 @@
 {
- "person": "elena@aura-misura.test",
+ "person": "bruno@aura-misura.test",
  "role": "member",
  "call": "list-activity-tool",
  "arguments": {
   "days": 30,
   "page": 1,
-  "record_id": "01maw91qytqwmyfrajg0p3emhx",
+  "record_id": "01mawa9yhcd7h3gvx2rphgf7b3",
   "record_type": "task"
  },
  "is_error": false,
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"at\":\"2026-12-18T21:05:59+00:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"task\",\"id\":\"01maw91qytqwmyfrajg0p3emhx\",\"name\":\"Fra tre giorni\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maw91qytqwmyfrajg0p3emhx\"},\"changes\":[{\"field\":\"Assegnatari\",\"old\":\"Dario D'Oltremare\",\"new\":null},{\"field\":\"Aziende\",\"old\":\"D'Amico Impianti\",\"new\":null},{\"field\":\"Priorità\",\"old\":null,\"new\":\"Alta\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-10T00:38:01+00:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"task\",\"id\":\"01maw91qytqwmyfrajg0p3emhx\",\"name\":\"Fra tre giorni\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maw91qytqwmyfrajg0p3emhx\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Fra tre giorni\"},{\"field\":\"Assegnatari\",\"old\":null,\"new\":\"Dario D'Oltremare\"},{\"field\":\"Assegnatari\",\"old\":null,\"new\":\"Bruno Prova\"},{\"field\":\"Assegnatari\",\"old\":null,\"new\":\"Anna Prova\"},{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 01\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Ada Esempio\"},{\"field\":\"Aziende\",\"old\":null,\"new\":\"D'Amico Impianti\"},{\"field\":\"Aziende\",\"old\":null,\"new\":\"Società Àgorà & Figli\"},{\"field\":\"Scadenza\",\"old\":null,\"new\":\"2026-12-30 10:00:00\"},{\"field\":\"Stato\",\"old\":null,\"new\":\"Da fare\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}}],\"days\":30,\"page\":1,\"total\":2,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"at\":\"2026-12-25T13:31:22+01:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"task\",\"id\":\"01mawa9yhcd7h3gvx2rphgf7b3\",\"name\":\"Fra tre giorni\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawa9yhcd7h3gvx2rphgf7b3\"},\"changes\":[{\"field\":\"Assegnatari\",\"old\":\"Dario D'Oltremare\",\"new\":null},{\"field\":\"Aziende\",\"old\":\"D'Amico Impianti\",\"new\":null},{\"field\":\"Priorità\",\"old\":null,\"new\":\"Alta\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-23T08:06:45+01:00\",\"by\":\"Dario D'Oltremare\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"task\",\"id\":\"01mawa9yhcd7h3gvx2rphgf7b3\",\"name\":\"Fra tre giorni\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawa9yhcd7h3gvx2rphgf7b3\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Fra tre giorni\"},{\"field\":\"Assegnatari\",\"old\":null,\"new\":\"Dario D'Oltremare\"},{\"field\":\"Assegnatari\",\"old\":null,\"new\":\"Bruno Prova\"},{\"field\":\"Assegnatari\",\"old\":null,\"new\":\"Anna Prova\"},{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 01\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Ada Esempio\"},{\"field\":\"Aziende\",\"old\":null,\"new\":\"D'Amico Impianti\"},{\"field\":\"Aziende\",\"old\":null,\"new\":\"Società Àgorà & Figli\"},{\"field\":\"Scadenza\",\"old\":null,\"new\":\"2026-12-30 10:00:00\"},{\"field\":\"Stato\",\"old\":null,\"new\":\"Da fare\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":2,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
    "has_more": false,
    "items": [
     {
-     "at": "2026-12-18T21:05:59+00:00",
+     "at": "2026-12-25T13:31:22+01:00",
      "aura": {
       "actor": "parent",
       "run": "turn-0a11ce00-0000-4000-8000-000000000001"
@@ -46,20 +46,17 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01maw91qytqwmyfrajg0p3emhx",
+      "id": "01mawa9yhcd7h3gvx2rphgf7b3",
       "name": "Fra tre giorni",
       "type": "task",
-      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maw91qytqwmyfrajg0p3emhx"
+      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawa9yhcd7h3gvx2rphgf7b3"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-10T00:38:01+00:00",
-     "aura": {
-      "actor": "parent",
-      "run": "turn-0a11ce00-0000-4000-8000-000000000001"
-     },
-     "by": "Carla Prova",
+     "at": "2026-12-23T08:06:45+01:00",
+     "aura": null,
+     "by": "Dario D'Oltremare",
      "changes": [
       {
        "field": "Title",
@@ -114,10 +111,10 @@
      ],
      "event": "created",
      "record": {
-      "id": "01maw91qytqwmyfrajg0p3emhx",
+      "id": "01mawa9yhcd7h3gvx2rphgf7b3",
       "name": "Fra tre giorni",
       "type": "task",
-      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maw91qytqwmyfrajg0p3emhx"
+      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawa9yhcd7h3gvx2rphgf7b3"
      },
      "source": "mcp"
     }

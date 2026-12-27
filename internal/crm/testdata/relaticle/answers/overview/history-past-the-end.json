@@ -10,7 +10,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[],\"days\":30,\"page\":50,\"total\":84,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[],\"days\":30,\"page\":50,\"total\":87,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -20,7 +20,7 @@
    "items": [],
    "next_page": null,
    "page": 50,
-   "total": 84
+   "total": 87
   }
  }
 }

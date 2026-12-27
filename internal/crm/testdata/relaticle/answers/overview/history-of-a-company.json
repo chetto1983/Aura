@@ -5,14 +5,14 @@
  "arguments": {
   "days": 30,
   "page": 1,
-  "record_id": "01maw91fcetybbxz9qay00fpb1",
+  "record_id": "01mawa9jz7d1p00z27a4a4y8cy",
   "record_type": "company"
  },
  "is_error": false,
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"at\":\"2026-12-27T18:10:27+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01maw91fcetybbxz9qay00fpb1\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91fcetybbxz9qay00fpb1\"},\"changes\":[{\"field\":\"Fatturato\",\"old\":null,\"new\":\"1234567.89\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000002\",\"actor\":\"worker\"}},{\"at\":\"2026-12-27T18:04:34+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01maw91fcetybbxz9qay00fpb1\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91fcetybbxz9qay00fpb1\"},\"changes\":[{\"field\":\"Contratto firmato\",\"old\":\"No\",\"new\":\"Sì\"},{\"field\":\"Fatturato\",\"old\":\"1234567.89\",\"new\":null},{\"field\":\"ICP\",\"old\":\"No\",\"new\":\"Sì\"},{\"field\":\"Responsabile\",\"old\":\"Anna Prova\",\"new\":\"Bruno Prova\"}],\"aura\":null},{\"at\":\"2026-12-27T17:58:42+01:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01maw91fcetybbxz9qay00fpb1\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91fcetybbxz9qay00fpb1\"},\"changes\":[{\"field\":\"Interessi\",\"old\":\"Quadri, Luci\",\"new\":\"Luci\"},{\"field\":\"Zona\",\"old\":\"Nord\",\"new\":\"Centro\"},{\"field\":\"Etichette\",\"old\":\"Cliente, vip\",\"new\":\"Cliente, vip, 2026\"},{\"field\":\"Contratto firmato\",\"old\":\"Sì\",\"new\":\"No\"},{\"field\":\"Ultima visita\",\"old\":\"2026-12-24 09:30:00\",\"new\":\"2026-12-25 08:15:00\"},{\"field\":\"Cliente dal\",\"old\":\"2025-11-22\",\"new\":\"2025-11-23\"},{\"field\":\"Profilo\",\"old\":\"Chi sono quadri cavi Lavorano bene in città\",\"new\":\"Nuovo testo\"},{\"field\":\"Domini\",\"old\":\"agora.example, agora-figli.example\",\"new\":\"agora.example\"},{\"field\":\"ICP\",\"old\":\"Sì\",\"new\":\"No\"},{\"field\":\"Responsabile\",\"old\":\"Bruno Prova\",\"new\":\"Anna Prova\"}],\"aura\":null},{\"at\":\"2026-12-27T17:52:49+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01maw91fcetybbxz9qay00fpb1\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91fcetybbxz9qay00fpb1\"},\"changes\":[{\"field\":\"Dipendenti\",\"old\":\"42\",\"new\":\"43\"},{\"field\":\"Settore\",\"old\":\"Impianti elettrici\",\"new\":\"Quadri elettrici\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-27T17:46:57+01:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"company\",\"id\":\"01maw91fcetybbxz9qay00fpb1\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91fcetybbxz9qay00fpb1\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Società Àgorà & Figli\"},{\"field\":\"Vecchio codice\",\"old\":null,\"new\":\"C-0001\"},{\"field\":\"Certificazioni\",\"old\":null,\"new\":\"ISO 9001, ISO 14001\"},{\"field\":\"Interessi\",\"old\":null,\"new\":\"Quadri, Luci\"},{\"field\":\"Dimensione\",\"old\":null,\"new\":\"Media\"},{\"field\":\"Pagamento\",\"old\":null,\"new\":\"Bonifico\"},{\"field\":\"Zona\",\"old\":null,\"new\":\"Nord\"},{\"field\":\"Etichette\",\"old\":null,\"new\":\"Cliente, vip\"},{\"field\":\"Sito\",\"old\":null,\"new\":\"agora.example/Prodotti\"},{\"field\":\"Centralino\",\"old\":null,\"new\":\"+3902123456\"},{\"field\":\"Email amministrazione\",\"old\":null,\"new\":\"Conti@Agora.example\"},{\"field\":\"Colore\",\"old\":null,\"new\":\"#0A80EA\"},{\"field\":\"Contratto firmato\",\"old\":null,\"new\":\"Sì\"},{\"field\":\"Fornitore\",\"old\":null,\"new\":\"No\"},{\"field\":\"Ultima visita\",\"old\":null,\"new\":\"2026-12-24 09:30:00\"},{\"field\":\"Cliente dal\",\"old\":null,\"new\":\"2025-11-22\"},{\"field\":\"Fatturato\",\"old\":null,\"new\":\"1234567.89\"},{\"field\":\"Dipendenti\",\"old\":null,\"new\":\"42\"},{\"field\":\"Profilo\",\"old\":null,\"new\":\"Chi sono quadri cavi Lavorano bene in città\"},{\"field\":\"Indirizzo\",\"old\":null,\"new\":\"Via Prova 1 20100 Milano\"},{\"field\":\"Settore\",\"old\":null,\"new\":\"Impianti elettrici\"},{\"field\":\"LinkedIn\",\"old\":null,\"new\":\"https://linkedin.example/company/Agora\"},{\"field\":\"Domini\",\"old\":null,\"new\":\"agora.example, agora-figli.example\"},{\"field\":\"ICP\",\"old\":null,\"new\":\"Sì\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":5,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"at\":\"2026-12-27T18:32:29+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01mawa9jz7d1p00z27a4a4y8cy\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9jz7d1p00z27a4a4y8cy\"},\"changes\":[{\"field\":\"Fatturato\",\"old\":null,\"new\":\"1234567.89\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000002\",\"actor\":\"worker\"}},{\"at\":\"2026-12-27T18:26:36+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01mawa9jz7d1p00z27a4a4y8cy\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9jz7d1p00z27a4a4y8cy\"},\"changes\":[{\"field\":\"Contratto firmato\",\"old\":\"No\",\"new\":\"Sì\"},{\"field\":\"Fatturato\",\"old\":\"1234567.89\",\"new\":null},{\"field\":\"ICP\",\"old\":\"No\",\"new\":\"Sì\"},{\"field\":\"Responsabile\",\"old\":\"Anna Prova\",\"new\":\"Bruno Prova\"}],\"aura\":null},{\"at\":\"2026-12-27T18:20:44+01:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01mawa9jz7d1p00z27a4a4y8cy\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9jz7d1p00z27a4a4y8cy\"},\"changes\":[{\"field\":\"Interessi\",\"old\":\"Quadri, Luci\",\"new\":\"Luci\"},{\"field\":\"Zona\",\"old\":\"Nord\",\"new\":\"Centro\"},{\"field\":\"Etichette\",\"old\":\"Cliente, vip\",\"new\":\"Cliente, vip, 2026\"},{\"field\":\"Contratto firmato\",\"old\":\"Sì\",\"new\":\"No\"},{\"field\":\"Ultima visita\",\"old\":\"2026-12-24 09:30:00\",\"new\":\"2026-12-25 08:15:00\"},{\"field\":\"Cliente dal\",\"old\":\"2025-11-22\",\"new\":\"2025-11-23\"},{\"field\":\"Profilo\",\"old\":\"Chi sono quadri cavi Lavorano bene in città\",\"new\":\"Nuovo testo\"},{\"field\":\"Domini\",\"old\":\"agora.example, agora-figli.example\",\"new\":\"agora.example\"},{\"field\":\"ICP\",\"old\":\"Sì\",\"new\":\"No\"},{\"field\":\"Responsabile\",\"old\":\"Bruno Prova\",\"new\":\"Anna Prova\"}],\"aura\":null},{\"at\":\"2026-12-27T18:14:51+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01mawa9jz7d1p00z27a4a4y8cy\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9jz7d1p00z27a4a4y8cy\"},\"changes\":[{\"field\":\"Dipendenti\",\"old\":\"42\",\"new\":\"43\"},{\"field\":\"Settore\",\"old\":\"Impianti elettrici\",\"new\":\"Quadri elettrici\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-27T18:08:59+01:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"company\",\"id\":\"01mawa9jz7d1p00z27a4a4y8cy\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9jz7d1p00z27a4a4y8cy\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Società Àgorà & Figli\"},{\"field\":\"Vecchio codice\",\"old\":null,\"new\":\"C-0001\"},{\"field\":\"Certificazioni\",\"old\":null,\"new\":\"ISO 9001, ISO 14001\"},{\"field\":\"Interessi\",\"old\":null,\"new\":\"Quadri, Luci\"},{\"field\":\"Dimensione\",\"old\":null,\"new\":\"Media\"},{\"field\":\"Pagamento\",\"old\":null,\"new\":\"Bonifico\"},{\"field\":\"Zona\",\"old\":null,\"new\":\"Nord\"},{\"field\":\"Etichette\",\"old\":null,\"new\":\"Cliente, vip\"},{\"field\":\"Sito\",\"old\":null,\"new\":\"agora.example/Prodotti\"},{\"field\":\"Centralino\",\"old\":null,\"new\":\"+3902123456\"},{\"field\":\"Email amministrazione\",\"old\":null,\"new\":\"Conti@Agora.example\"},{\"field\":\"Colore\",\"old\":null,\"new\":\"#0A80EA\"},{\"field\":\"Contratto firmato\",\"old\":null,\"new\":\"Sì\"},{\"field\":\"Fornitore\",\"old\":null,\"new\":\"No\"},{\"field\":\"Ultima visita\",\"old\":null,\"new\":\"2026-12-24 09:30:00\"},{\"field\":\"Cliente dal\",\"old\":null,\"new\":\"2025-11-22\"},{\"field\":\"Fatturato\",\"old\":null,\"new\":\"1234567.89\"},{\"field\":\"Dipendenti\",\"old\":null,\"new\":\"42\"},{\"field\":\"Profilo\",\"old\":null,\"new\":\"Chi sono quadri cavi Lavorano bene in città\"},{\"field\":\"Indirizzo\",\"old\":null,\"new\":\"Via Prova 1 20100 Milano\"},{\"field\":\"Settore\",\"old\":null,\"new\":\"Impianti elettrici\"},{\"field\":\"LinkedIn\",\"old\":null,\"new\":\"https://linkedin.example/company/Agora\"},{\"field\":\"Domini\",\"old\":null,\"new\":\"agora.example, agora-figli.example\"},{\"field\":\"ICP\",\"old\":null,\"new\":\"Sì\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":5,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
    "has_more": false,
    "items": [
     {
-     "at": "2026-12-27T18:10:27+01:00",
+     "at": "2026-12-27T18:32:29+01:00",
      "aura": {
       "actor": "worker",
       "run": "turn-0a11ce00-0000-4000-8000-000000000002"
@@ -36,15 +36,15 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01maw91fcetybbxz9qay00fpb1",
+      "id": "01mawa9jz7d1p00z27a4a4y8cy",
       "name": "Società Àgorà & Figli",
       "type": "company",
-      "url": "http://127.0.0.1:8089/app/aura/companies/01maw91fcetybbxz9qay00fpb1"
+      "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9jz7d1p00z27a4a4y8cy"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T18:04:34+01:00",
+     "at": "2026-12-27T18:26:36+01:00",
      "aura": null,
      "by": "Carla Prova",
      "changes": [
@@ -71,15 +71,15 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01maw91fcetybbxz9qay00fpb1",
+      "id": "01mawa9jz7d1p00z27a4a4y8cy",
       "name": "Società Àgorà & Figli",
       "type": "company",
-      "url": "http://127.0.0.1:8089/app/aura/companies/01maw91fcetybbxz9qay00fpb1"
+      "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9jz7d1p00z27a4a4y8cy"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T17:58:42+01:00",
+     "at": "2026-12-27T18:20:44+01:00",
      "aura": null,
      "by": "Anna Prova",
      "changes": [
@@ -136,15 +136,15 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01maw91fcetybbxz9qay00fpb1",
+      "id": "01mawa9jz7d1p00z27a4a4y8cy",
       "name": "Società Àgorà & Figli",
       "type": "company",
-      "url": "http://127.0.0.1:8089/app/aura/companies/01maw91fcetybbxz9qay00fpb1"
+      "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9jz7d1p00z27a4a4y8cy"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T17:52:49+01:00",
+     "at": "2026-12-27T18:14:51+01:00",
      "aura": {
       "actor": "parent",
       "run": "turn-0a11ce00-0000-4000-8000-000000000001"
@@ -164,15 +164,15 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01maw91fcetybbxz9qay00fpb1",
+      "id": "01mawa9jz7d1p00z27a4a4y8cy",
       "name": "Società Àgorà & Figli",
       "type": "company",
-      "url": "http://127.0.0.1:8089/app/aura/companies/01maw91fcetybbxz9qay00fpb1"
+      "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9jz7d1p00z27a4a4y8cy"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T17:46:57+01:00",
+     "at": "2026-12-27T18:08:59+01:00",
      "aura": null,
      "by": "Anna Prova",
      "changes": [
@@ -299,10 +299,10 @@
      ],
      "event": "created",
      "record": {
-      "id": "01maw91fcetybbxz9qay00fpb1",
+      "id": "01mawa9jz7d1p00z27a4a4y8cy",
       "name": "Società Àgorà & Figli",
       "type": "company",
-      "url": "http://127.0.0.1:8089/app/aura/companies/01maw91fcetybbxz9qay00fpb1"
+      "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9jz7d1p00z27a4a4y8cy"
      },
      "source": "mcp"
     }

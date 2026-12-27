@@ -15,7 +15,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01maw91g6h2p7p5x2v15n4zehh\",\"type\":\"companies\",\"attributes\":{\"name\":\"Rossi Srl\",\"account_owner_id\":\"01maw91b6rsne979jbvd1c4nxf\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T06:43:57.000000Z\",\"updated_at\":\"2026-11-21T06:43:57.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[{\"id\":\"rossi.example\",\"label\":\"rossi.example\"}],\"linkedin\":[],\"settore\":\"\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":15,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91g6h2p7p5x2v15n4zehh\"}],\"page\":1,\"per_page\":15,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01mawa9kvrwd415852z4pmqbw9\",\"type\":\"companies\",\"attributes\":{\"name\":\"Rossi Srl\",\"account_owner_id\":\"01mawa9e6b6e84163sax04dkk5\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T07:05:59.000000Z\",\"updated_at\":\"2026-11-21T07:05:59.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[{\"id\":\"rossi.example\",\"label\":\"rossi.example\"}],\"linkedin\":[],\"settore\":\"\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":15,\"fatturato\":null,\"cliente_dal\":\"2026-12-17T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-18T10:00:00.000000Z\",\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9kvrwd415852z4pmqbw9\"}],\"page\":1,\"per_page\":15,\"total\":1,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -24,13 +24,13 @@
    "items": [
     {
      "attributes": {
-      "account_owner_id": "01maw91b6rsne979jbvd1c4nxf",
-      "created_at": "2026-11-21T06:43:57.000000Z",
+      "account_owner_id": "01mawa9e6b6e84163sax04dkk5",
+      "created_at": "2026-11-21T07:05:59.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
        "certificazioni": [],
-       "cliente_dal": null,
+       "cliente_dal": "2026-12-17T00:00:00.000000Z",
        "colore": null,
        "contratto_firmato": null,
        "dimensione": null,
@@ -53,15 +53,15 @@
        "profilo": null,
        "settore": "",
        "sito": [],
-       "ultima_visita": null,
+       "ultima_visita": "2026-12-18T10:00:00.000000Z",
        "zona": null
       },
       "name": "Rossi Srl",
-      "updated_at": "2026-11-21T06:43:57.000000Z"
+      "updated_at": "2026-11-21T07:05:59.000000Z"
      },
-     "id": "01maw91g6h2p7p5x2v15n4zehh",
+     "id": "01mawa9kvrwd415852z4pmqbw9",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01maw91g6h2p7p5x2v15n4zehh"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9kvrwd415852z4pmqbw9"
     }
    ],
    "next_page": null,

@@ -1,0 +1,166 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "fatturato": {
+     "$gt": 0.1
+    }
+   }
+  },
+  "per_page": 3
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01mawa9jz7d1p00z27a4a4y8cy\",\"type\":\"companies\",\"attributes\":{\"name\":\"Società Àgorà & Figli\",\"account_owner_id\":\"01mawa9e6b6e84163sax04dkk5\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T17:08:59.000000Z\",\"updated_at\":\"2026-12-27T17:32:29.000000Z\",\"custom_fields\":{\"domains\":[{\"id\":\"agora.example\",\"label\":\"agora.example\"}],\"linkedin\":[{\"id\":\"https://linkedin.example/company/Agora\",\"label\":\"https://linkedin.example/company/Agora\"}],\"indirizzo\":\"Via Prova 1\\n20100 Milano\",\"fornitore\":false,\"colore\":\"#0A80EA\",\"email_amministrazione\":[{\"id\":\"Conti@Agora.example\",\"label\":\"Conti@Agora.example\"}],\"centralino\":[{\"id\":\"+3902123456\",\"label\":\"+3902123456\"}],\"sito\":[{\"id\":\"agora.example/Prodotti\",\"label\":\"agora.example/Prodotti\"}],\"pagamento\":{\"id\":\"01mawa9h1xh5g8g02yd7yc6732\",\"label\":\"Bonifico\"},\"dimensione\":{\"id\":\"01mawa9h52ts1rfh1q63e17ppa\",\"label\":\"Media\"},\"certificazioni\":[{\"id\":\"01mawa9hb8fq20y9wjwj5j5c2b\",\"label\":\"ISO 9001\"},{\"id\":\"01mawa9hbh1c10nrrs5hq5ap4b\",\"label\":\"ISO 14001\"}],\"icp\":true,\"fatturato\":1234567.89,\"settore\":\"Quadri elettrici\",\"dipendenti\":43,\"profilo\":\"<p>Nuovo <em>testo</em></p>\",\"cliente_dal\":\"2025-11-23T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-25T08:15:00.000000Z\",\"etichette\":[{\"id\":\"Cliente\",\"label\":\"Cliente\"},{\"id\":\"vip\",\"label\":\"vip\"},{\"id\":\"2026\",\"label\":\"2026\"}],\"zona\":{\"id\":\"01mawa9gytt18yfj0ayyk8thr3\",\"label\":\"Centro\"},\"interessi\":[{\"id\":\"01mawa9h8e8wyzekzp9535zw6w\",\"label\":\"Luci\"}],\"contratto_firmato\":true}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9jz7d1p00z27a4a4y8cy\"},{\"id\":\"01mawa9m2gagva2srbhmjwtt16\",\"type\":\"companies\",\"attributes\":{\"name\":\"rossi srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T13:47:59.000000Z\",\"updated_at\":\"2026-12-15T13:47:59.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":16,\"fatturato\":99.5,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9m2gagva2srbhmjwtt16\"}],\"page\":1,\"per_page\":3,\"total\":2,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [
+    {
+     "attributes": {
+      "account_owner_id": "01mawa9e6b6e84163sax04dkk5",
+      "created_at": "2026-12-27T17:08:59.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "centralino": [
+        {
+         "id": "+3902123456",
+         "label": "+3902123456"
+        }
+       ],
+       "certificazioni": [
+        {
+         "id": "01mawa9hb8fq20y9wjwj5j5c2b",
+         "label": "ISO 9001"
+        },
+        {
+         "id": "01mawa9hbh1c10nrrs5hq5ap4b",
+         "label": "ISO 14001"
+        }
+       ],
+       "cliente_dal": "2025-11-23T00:00:00.000000Z",
+       "colore": "#0A80EA",
+       "contratto_firmato": true,
+       "dimensione": {
+        "id": "01mawa9h52ts1rfh1q63e17ppa",
+        "label": "Media"
+       },
+       "dipendenti": 43,
+       "domains": [
+        {
+         "id": "agora.example",
+         "label": "agora.example"
+        }
+       ],
+       "email_amministrazione": [
+        {
+         "id": "Conti@Agora.example",
+         "label": "Conti@Agora.example"
+        }
+       ],
+       "etichette": [
+        {
+         "id": "Cliente",
+         "label": "Cliente"
+        },
+        {
+         "id": "vip",
+         "label": "vip"
+        },
+        {
+         "id": "2026",
+         "label": "2026"
+        }
+       ],
+       "fatturato": 1234567.89,
+       "fornitore": false,
+       "icp": true,
+       "indirizzo": "Via Prova 1\n20100 Milano",
+       "interessi": [
+        {
+         "id": "01mawa9h8e8wyzekzp9535zw6w",
+         "label": "Luci"
+        }
+       ],
+       "linkedin": [
+        {
+         "id": "https://linkedin.example/company/Agora",
+         "label": "https://linkedin.example/company/Agora"
+        }
+       ],
+       "pagamento": {
+        "id": "01mawa9h1xh5g8g02yd7yc6732",
+        "label": "Bonifico"
+       },
+       "profilo": "<p>Nuovo <em>testo</em></p>",
+       "settore": "Quadri elettrici",
+       "sito": [
+        {
+         "id": "agora.example/Prodotti",
+         "label": "agora.example/Prodotti"
+        }
+       ],
+       "ultima_visita": "2026-12-25T08:15:00.000000Z",
+       "zona": {
+        "id": "01mawa9gytt18yfj0ayyk8thr3",
+        "label": "Centro"
+       }
+      },
+      "name": "Società Àgorà & Figli",
+      "updated_at": "2026-12-27T17:32:29.000000Z"
+     },
+     "id": "01mawa9jz7d1p00z27a4a4y8cy",
+     "type": "companies",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9jz7d1p00z27a4a4y8cy"
+    },
+    {
+     "attributes": {
+      "account_owner_id": null,
+      "created_at": "2026-12-15T13:47:59.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "centralino": [],
+       "certificazioni": [],
+       "cliente_dal": null,
+       "colore": null,
+       "contratto_firmato": null,
+       "dimensione": null,
+       "dipendenti": 16,
+       "domains": [],
+       "email_amministrazione": [],
+       "etichette": [],
+       "fatturato": 99.5,
+       "fornitore": null,
+       "icp": null,
+       "indirizzo": null,
+       "interessi": [],
+       "linkedin": [],
+       "pagamento": null,
+       "profilo": null,
+       "settore": null,
+       "sito": [],
+       "ultima_visita": null,
+       "zona": null
+      },
+      "name": "rossi srl",
+      "updated_at": "2026-12-15T13:47:59.000000Z"
+     },
+     "id": "01mawa9m2gagva2srbhmjwtt16",
+     "type": "companies",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9m2gagva2srbhmjwtt16"
+    }
+   ],
+   "next_page": null,
+   "page": 1,
+   "per_page": 3,
+   "total": 2
+  }
+ }
+}

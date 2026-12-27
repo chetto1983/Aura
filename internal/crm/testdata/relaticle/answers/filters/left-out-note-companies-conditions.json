@@ -1,0 +1,73 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-notes-tool",
+ "arguments": {
+  "filter": {
+   "companies": {
+    "name": {
+     "$contains": "Àgorà"
+    }
+   }
+  },
+  "per_page": 3
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01mawaa016eg5q8h77g9a1afz9\",\"type\":\"notes\",\"attributes\":{\"title\":\"Riunione con Àgorà\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T17:08:59.000000Z\",\"updated_at\":\"2026-12-27T17:08:59.000000Z\",\"custom_fields\":{\"body\":\"<h2>Riunione</h2><p>Parlato con <strong>Ada</strong> di <code>100%_ok\\\\</code></p><ul><li>uno</li><li>due</li></ul><p>Città: Forlì</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa016eg5q8h77g9a1afz9\"},{\"id\":\"01mawaa13h2f24w7whx9tyv6v5\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 00\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-25T21:07:48.000000Z\",\"updated_at\":\"2026-12-26T19:31:53.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 1 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa13h2f24w7whx9tyv6v5\"},{\"id\":\"01mawaa0av92vk900xh362hesd\",\"type\":\"notes\",\"attributes\":{\"title\":\"Nota senza testo\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-02T00:52:25.000000Z\",\"updated_at\":\"2026-12-02T00:52:25.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa0av92vk900xh362hesd\"}],\"page\":1,\"per_page\":3,\"total\":6,\"has_more\":true,\"next_page\":2}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": true,
+   "items": [
+    {
+     "attributes": {
+      "created_at": "2026-12-27T17:08:59.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<h2>Riunione</h2><p>Parlato con <strong>Ada</strong> di <code>100%_ok\\</code></p><ul><li>uno</li><li>due</li></ul><p>Città: Forlì</p>"
+      },
+      "title": "Riunione con Àgorà",
+      "updated_at": "2026-12-27T17:08:59.000000Z"
+     },
+     "id": "01mawaa016eg5q8h77g9a1afz9",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa016eg5q8h77g9a1afz9"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-25T21:07:48.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Richiamare fra 1 giorni</p>"
+      },
+      "title": "Telefonata 00",
+      "updated_at": "2026-12-26T19:31:53.000000Z"
+     },
+     "id": "01mawaa13h2f24w7whx9tyv6v5",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa13h2f24w7whx9tyv6v5"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-02T00:52:25.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {},
+      "title": "Nota senza testo",
+      "updated_at": "2026-12-02T00:52:25.000000Z"
+     },
+     "id": "01mawaa0av92vk900xh362hesd",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa0av92vk900xh362hesd"
+    }
+   ],
+   "next_page": 2,
+   "page": 1,
+   "per_page": 3,
+   "total": 6
+  }
+ }
+}

@@ -1,6 +1,6 @@
 {
- "person": "dario@aura-misura.test",
- "role": "admin",
+ "person": "elena@aura-misura.test",
+ "role": "member",
  "call": "aggregate-opportunities-tool",
  "arguments": {
   "group_by": "company"
@@ -9,13 +9,18 @@
  "answer": {
   "content": [
    {
-    "text": "{\"group_by\":\"company\",\"rows\":[{\"label\":\"100%_ok\\\\\",\"count\":5,\"total_amount\":11236.099999999999},{\"label\":\"Vuota Spa\",\"count\":5,\"total_amount\":22900.75},{\"label\":\"Società Àgorà & Figli\",\"count\":5,\"total_amount\":4273.299999999999},{\"label\":\"Acme Nord\",\"count\":4,\"total_amount\":3273.88},{\"label\":\"D'Amico Impianti\",\"count\":4,\"total_amount\":2508.5},{\"label\":\"Rossi Srl\",\"count\":4,\"total_amount\":122370.24},{\"label\":\"No Company\",\"count\":2,\"total_amount\":2000.25}],\"total_count\":29,\"total_amount\":168563.02,\"truncated\":false}",
+    "text": "{\"group_by\":\"company\",\"rows\":[{\"label\":\"Società Àgorà & Figli\",\"count\":5,\"total_amount\":4273.299999999999},{\"label\":\"100%_ok\\\\\",\"count\":5,\"total_amount\":11236.099999999999},{\"label\":\"Vuota Spa\",\"count\":5,\"total_amount\":22900.75},{\"label\":\"Acme Nord\",\"count\":4,\"total_amount\":3273.88},{\"label\":\"Rossi Srl\",\"count\":4,\"total_amount\":122370.24},{\"label\":\"D'Amico Impianti\",\"count\":4,\"total_amount\":2508.5},{\"label\":\"No Company\",\"count\":3,\"total_amount\":2000.25}],\"total_count\":30,\"total_amount\":168563.02,\"truncated\":false}",
     "type": "text"
    }
   ],
   "structuredContent": {
    "group_by": "company",
    "rows": [
+    {
+     "count": 5,
+     "label": "Società Àgorà & Figli",
+     "total_amount": 4273.299999999999
+    },
     {
      "count": 5,
      "label": "100%_ok\\",
@@ -27,19 +32,9 @@
      "total_amount": 22900.75
     },
     {
-     "count": 5,
-     "label": "Società Àgorà & Figli",
-     "total_amount": 4273.299999999999
-    },
-    {
      "count": 4,
      "label": "Acme Nord",
      "total_amount": 3273.88
-    },
-    {
-     "count": 4,
-     "label": "D'Amico Impianti",
-     "total_amount": 2508.5
     },
     {
      "count": 4,
@@ -47,13 +42,18 @@
      "total_amount": 122370.24
     },
     {
-     "count": 2,
+     "count": 4,
+     "label": "D'Amico Impianti",
+     "total_amount": 2508.5
+    },
+    {
+     "count": 3,
      "label": "No Company",
      "total_amount": 2000.25
     }
    ],
    "total_amount": 168563.02,
-   "total_count": 29,
+   "total_count": 30,
    "truncated": false
   }
  }

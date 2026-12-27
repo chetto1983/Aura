@@ -1,6 +1,6 @@
 {
- "person": "bruno@aura-misura.test",
- "role": "member",
+ "person": "dario@aura-misura.test",
+ "role": "admin",
  "call": "list-companies-tool",
  "arguments": {
   "filter": {

@@ -1,6 +1,6 @@
 {
- "person": "anna@aura-misura.test",
- "role": "admin",
+ "person": "carla@aura-misura.test",
+ "role": "member",
  "call": "list-activity-tool",
  "arguments": {
   "record_type": "deal"

@@ -3,13 +3,13 @@
  "role": "member",
  "call": "get-note-tool",
  "arguments": {
-  "id": "01maw91sy6zc4ycw0356grhqhv"
+  "id": "01mawaa0y313jq4zdj3p1tt82h"
  },
  "is_error": true,
  "answer": {
   "content": [
    {
-    "text": "Note with ID [01maw91sy6zc4ycw0356grhqhv] not found.",
+    "text": "Note with ID [01mawaa0y313jq4zdj3p1tt82h] not found.",
     "type": "text"
    }
   ]

@@ -1,0 +1,18 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "aggregate-opportunities-tool",
+ "arguments": {
+  "date_from": "2026-02-30",
+  "group_by": "stage"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo date from deve corrispondere al formato Y-m-d.",
+    "type": "text"
+   }
+  ]
+ }
+}

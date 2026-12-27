@@ -3,13 +3,13 @@
  "role": "admin",
  "call": "get-task-tool",
  "arguments": {
-  "id": "01maw91s2mzfbbcwr1282569b9"
+  "id": "01mawa9zxphdedszancnan1xpt"
  },
  "is_error": true,
  "answer": {
   "content": [
    {
-    "text": "Task with ID [01maw91s2mzfbbcwr1282569b9] not found.",
+    "text": "Task with ID [01mawa9zxphdedszancnan1xpt] not found.",
     "type": "text"
    }
   ]

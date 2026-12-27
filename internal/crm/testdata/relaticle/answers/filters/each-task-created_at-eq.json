@@ -1,0 +1,51 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-tasks-tool",
+ "arguments": {
+  "filter": {
+   "created_at": {
+    "$eq": "2026-12-01"
+   }
+  },
+  "per_page": 3
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01mawa9z585a36gkarnyzzrqft\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Fra sette giorni, a mezzogiorno\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-01T04:55:35.000000Z\",\"updated_at\":\"2026-12-01T04:55:35.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawa984yh8vjfpx8t3w62fzd\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2027-01-03T12:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawa9z585a36gkarnyzzrqft\"}],\"page\":1,\"per_page\":3,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [
+    {
+     "attributes": {
+      "created_at": "2026-12-01T04:55:35.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "description": null,
+       "due_date": "2027-01-03T12:00:00.000000Z",
+       "priority": null,
+       "status": {
+        "id": "01mawa984yh8vjfpx8t3w62fzd",
+        "label": "Da fare"
+       }
+      },
+      "title": "Fra sette giorni, a mezzogiorno",
+      "updated_at": "2026-12-01T04:55:35.000000Z"
+     },
+     "id": "01mawa9z585a36gkarnyzzrqft",
+     "type": "tasks",
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawa9z585a36gkarnyzzrqft"
+    }
+   ],
+   "next_page": null,
+   "page": 1,
+   "per_page": 3,
+   "total": 1
+  }
+ }
+}

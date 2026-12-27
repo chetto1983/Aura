@@ -32,6 +32,10 @@ func (d *dataset) makeRecords() {
 	d.makeDeals()
 	d.makeTasks()
 	d.makeNotes()
+	// Relaticle's own REST, which Aura uses for its imports alone: a deal, a task and a note of source `api`.
+	d.keep("opportunity", "api", at(d.rest(carla, http.MethodPost, "opportunities", m{"name": "Contratto via API"}, http.StatusCreated), "data.id"))
+	d.keep("task", "api", at(d.rest(bruno, http.MethodPost, "tasks", m{"title": "Attività via API"}, http.StatusCreated), "data.id"))
+	d.keep("note", "api", at(d.rest(elena, http.MethodPost, "notes", m{"title": "Appunto via API"}, http.StatusCreated), "data.id"))
 }
 
 func (d *dataset) makeCompanies() {
@@ -58,12 +62,12 @@ func (d *dataset) makeCompanies() {
 	d.create("company", "percento", m{"name": `100%_ok\`, "custom_fields": m{"dipendenti": 0, "fatturato": 0, "settore": `sconto 50%_netto\`, "zona": "Nord"}})
 	d.create("company", "emoji", m{"name": "🚀 Razzo & Co 😀", "custom_fields": m{"dipendenti": -5, "settore": "Spazio 🛰️", "etichette": l{"🚀", "vip"}}})
 	d.create("company", "lunga", m{"name": longName, "custom_fields": m{"dipendenti": 1200}})
-	d.create("company", "rossi", m{"name": "Rossi Srl", "account_owner_id": d.user(bruno), "custom_fields": m{"domains": l{"rossi.example"}, "dipendenti": 15, "settore": ""}})
+	d.create("company", "rossi", m{"name": "Rossi Srl", "account_owner_id": d.user(bruno), "custom_fields": m{"domains": l{"rossi.example"}, "dipendenti": 15, "settore": "", "cliente_dal": d.day(-10), "ultima_visita": d.moment(-9, "10:00")}})
 	d.create("company", "rossi-minuscola", m{"name": "rossi srl", "custom_fields": m{"dipendenti": 16, "fatturato": 99.5}})
 	d.create("company", "vuota", m{"name": "Vuota Spa"})
 	d.create("company", "nascosta", m{"name": "Solo Codice Vecchio Srl", "custom_fields": m{"vecchio_codice": "C-0009"}})
 	d.create("company", "nord", m{"name": "Acme Nord", "account_owner_id": d.user(carla), "custom_fields": m{"icp": true, "domains": l{"acme-nord.example"}, "dipendenti": 250}})
-	d.create("company", "html", m{"name": "<b>Grassetto</b> Srl", "custom_fields": m{"dipendenti": 3, "indirizzo": "<i>Via</i> Corsivo"}})
+	d.create("company", "html", m{"name": "<b>Grassetto</b> Srl", "custom_fields": m{"dipendenti": 3, "indirizzo": "<i>Via</i> Corsivo", "sito": l{"https://esempio.example/a_b%20c"}}})
 	d.create("company", "cancellata", m{"name": "Cancellata Srl", "custom_fields": m{"domains": l{"cancellata.example"}, "dipendenti": 1}})
 	d.keep("company", "zeta", at(d.rest(bruno, http.MethodPost, "companies/upsert", m{
 		"match": m{"field": "domains", "value": "zeta.example"}, "merge": true, "name": "Zeta Ferramenta", "custom_fields": m{"icp": false},
@@ -85,11 +89,12 @@ func (d *dataset) makePeople() {
 			"emails": l{"Ada.Esempio@Agora.example", "ada@posta.example"}, "phone_number": l{"+39 02 123456"}, "job_title": "Ufficio acquisti",
 			"linkedin": l{"https://www.linkedin.example/in/Ada"}, "compleanno": "1980-02-29", "soprannome": "Adina",
 		},
-		1: {"emails": l{"bruna@damico.example"}, "phone_number": l{"+1 202-555-0101 ext. 12"}, "job_title": "Direttrice"},
-		2: {"emails": l{"carlo@damico.example"}, "job_title": "Città & Co: 100%_ok\\", "phone_number": l{"+44 20 7946 0018"}, "linkedin": l{"linkedin.example/in/carlo"}},
+		1: {"emails": l{"bruna@damico.example"}, "phone_number": l{"+1 202-555-0101 ext. 12"}, "job_title": "Direttrice", "compleanno": "1975-05-10"},
+		2: {"emails": l{"carlo@damico.example"}, "job_title": "Città & Co: 100%_ok\\", "phone_number": l{"+44 20 7946 0018"}, "linkedin": l{"linkedin.example/in/carlo"}, "compleanno": "1990-12-31"},
 		3: {"emails": l{"zoe1@acme-nord.example", "zoe2@acme-nord.example", "zoe3@acme-nord.example", "zoe4@acme-nord.example", "zoe5@acme-nord.example"}},
 		4: {"job_title": "Magazzino", "soprannome": "Luca"},
 		5: {"job_title": ""},
+		8: {"emails": l{"sconto_50%@esempio.example"}},
 		// 6 has no custom value at all.
 		6: nil,
 	}
@@ -132,6 +137,8 @@ func (d *dataset) makeDeals() {
 		case 21:
 			args["contact_id"] = d.id("people", "25")
 			custom["costo"], custom["origine"] = 7, "Passaparola"
+		case 22:
+			custom["costo"] = 20
 		case 24, 25:
 			delete(custom, "stage")
 		case 26:
@@ -159,6 +166,7 @@ func (d *dataset) makeTasks() {
 	}{
 		{"scaduta", "Chiamare Àgorà", d.moment(-10, "09:00"), "Da fare", l{me}, m{"priority": "Alta", "description": "Chiedere di **D'Amico**\n- [ ] prezzo\n- [x] sconto 50%"}, m{"company_ids": d.idsOf("company", "agora")}},
 		{"scaduta-ieri", "Scaduta ieri sera", d.moment(-1, "23:30"), "In corso", l{me, mate}, nil, nil},
+		{"scaduta-ieri-23", "Scaduta ieri alle 23 e un quarto", d.moment(-1, "23:15"), "Da fare", nil, nil, nil},
 		{"scaduta-ieri-22", "Scaduta ieri alle 22", d.moment(-1, "22:30"), "Da fare", l{far}, nil, nil},
 		{"scaduta-vecchia", "Scaduta da molto", d.moment(-45, "12:00"), "Da fare", nil, m{"priority": "Bassa"}, m{"people_ids": d.idsOf("people", "25", "0")}},
 		{"scaduta-senza-stato", "Scaduta senza stato", d.moment(-2, "08:00"), "", l{mate}, nil, nil},
@@ -170,6 +178,9 @@ func (d *dataset) makeTasks() {
 		{"tre-giorni", "Fra tre giorni", d.moment(3, "10:00"), "Da fare", l{me, mate, far}, nil, m{"company_ids": d.idsOf("company", "agora", "damico"), "people_ids": d.idsOf("people", "0"), "opportunity_ids": d.idsOf("opportunity", "1")}},
 		{"sei-giorni", "Fra sei giorni, di sera", d.moment(6, "23:30"), "Da fare", l{me}, nil, nil},
 		{"sette-giorni", "Fra sette giorni, a mezzanotte", d.moment(7, "00:00"), "Da fare", l{me}, nil, nil},
+		// Still in the week of a person whose day is ahead of UTC's, no longer in that of the others.
+		{"sette-giorni-alba", "Fra sette giorni, all'alba", d.moment(7, "05:00"), "Da fare", nil, nil, nil},
+		{"sette-giorni-mattina", "Fra sette giorni, di mattina", d.moment(7, "06:00"), "Da fare", nil, nil, nil},
 		{"sette-giorni-giorno", "Fra sette giorni, a mezzogiorno", d.moment(7, "12:00"), "Da fare", nil, nil, nil},
 		{"otto-giorni", "Fra otto giorni", d.moment(8, "09:00"), "Da fare", l{mate}, nil, nil},
 		{"lontana", "Fra due mesi", d.moment(60, "09:00"), "Da fare", l{d.user(carla)}, nil, nil},
@@ -217,6 +228,7 @@ func (d *dataset) makeNotes() {
 		{"ostile", "HTML ostile", hostileHTML, m{"company_ids": d.idsOf("company", "html")}},
 		{"senza-testo", "Nota senza testo", "", m{"company_ids": d.idsOf("company", "agora")}},
 		{"sola", "Nota sola", "Non è legata a niente", nil},
+		{"apostrofo", "Cita un cliente", "Parlato con D'Amico di quadri", nil},
 		{"persona-cancellata", "Di una persona cancellata", "Testo", m{"people_ids": d.idsOf("people", "25")}},
 		{"azienda-cancellata", "Di un'azienda cancellata", "Testo", m{"company_ids": d.idsOf("company", "cancellata", "nord")}},
 		{"lunga", longName, strings.Repeat("Parola àè 😀 ", 40), m{"opportunity_ids": d.idsOf("opportunity", "2")}},

@@ -1,0 +1,54 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "list-tasks-tool",
+ "arguments": {
+  "filter": {
+   "title": {
+    "$eq": "Oggi a mezzogiorno"
+   }
+  },
+  "per_page": 3
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01mawa9y67cepa3dw2kx65t3p1\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Oggi a mezzogiorno\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-14T11:02:17.000000Z\",\"updated_at\":\"2026-12-14T11:02:17.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawa984yh8vjfpx8t3w62fzd\",\"label\":\"Da fare\"},\"priority\":{\"id\":\"01mawa984yh8vjfpx8t3w62fzj\",\"label\":\"Media\"},\"description\":null,\"due_date\":\"2026-12-27T12:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawa9y67cepa3dw2kx65t3p1\"}],\"page\":1,\"per_page\":3,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [
+    {
+     "attributes": {
+      "created_at": "2026-12-14T11:02:17.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "description": null,
+       "due_date": "2026-12-27T12:00:00.000000Z",
+       "priority": {
+        "id": "01mawa984yh8vjfpx8t3w62fzj",
+        "label": "Media"
+       },
+       "status": {
+        "id": "01mawa984yh8vjfpx8t3w62fzd",
+        "label": "Da fare"
+       }
+      },
+      "title": "Oggi a mezzogiorno",
+      "updated_at": "2026-12-14T11:02:17.000000Z"
+     },
+     "id": "01mawa9y67cepa3dw2kx65t3p1",
+     "type": "tasks",
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawa9y67cepa3dw2kx65t3p1"
+    }
+   ],
+   "next_page": null,
+   "page": 1,
+   "per_page": 3,
+   "total": 1
+  }
+ }
+}

@@ -21,10 +21,11 @@ func (q *questions) records() {
 	q.oneRecord()
 	q.recordErrors()
 	for _, entity := range []string{"company", "people", "opportunity", "task", "note"} {
-		q.ask("schema-"+entity, "get-crm-schema-tool", m{"entity_type": entity})
+		q.ask("schema-"+entity, schemaTool, m{"entity_type": entity})
 	}
-	q.refuse("schema-of-nothing", "get-crm-schema-tool", nil)
-	q.refuse("schema-of-unknown-kind", "get-crm-schema-tool", m{"entity_type": "deal"})
+	q.ask("schema-argument-nobody-declared", schemaTool, m{"entity_type": "note", "verbose": true})
+	q.refuse("schema-of-nothing", schemaTool, nil)
+	q.refuse("schema-of-unknown-kind", schemaTool, m{"entity_type": "deal"})
 }
 
 func (q *questions) lists() {
@@ -163,7 +164,9 @@ func (q *questions) recordErrors() {
 	}
 	q.refuse("get-id-nobody-has", "get-company-tool", m{"id": nobody})
 	q.refuse("get-id-of-another-shape", "get-people-tool", m{"id": "42"})
-	q.refuse("get-without-id", "get-task-tool", nil)
+	for _, kind := range kinds {
+		q.refuse("get-"+kind.entity+"-without-id", "get-"+kind.entity+"-tool", nil)
+	}
 	q.refuse("get-id-as-a-number", "get-note-tool", m{"id": 42})
 	q.refuse("get-id-in-capitals", "get-company-tool", m{"id": strings.ToUpper(d.id("company", "agora"))})
 	// What a list refuses, the record of one ignores.

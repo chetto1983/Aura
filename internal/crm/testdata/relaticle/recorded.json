@@ -1,5 +1,5 @@
 {
- "at": "2026-12-27T17:33:58Z",
+ "at": "2026-12-27T17:56:01Z",
  "image": "ghcr.io/relaticle/relaticle:3.17.0@sha256:e7cc1b9ceef9e8d53a7dc09b6015badcafc098e4757d8a44499ddef3f8c82e44 with docker/aura-crm at tree ede8f471d85ad066da505ae75283ca434f64dfcd",
  "base_url": "http://127.0.0.1:8089",
  "issuer": "http://127.0.0.1:9089",

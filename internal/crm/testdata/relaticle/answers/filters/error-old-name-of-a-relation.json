@@ -1,11 +1,11 @@
 {
- "person": "dario@aura-misura.test",
- "role": "admin",
+ "person": "bruno@aura-misura.test",
+ "role": "member",
  "call": "list-companies-tool",
  "arguments": {
   "filter": {
    "company_id": {
-    "$eq": "01maw91fcetybbxz9qay00fpb1"
+    "$eq": "01mawa9jz7d1p00z27a4a4y8cy"
    }
   }
  },

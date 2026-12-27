@@ -26,6 +26,8 @@ type question struct {
 	args               m
 	by                 person
 	want               outcome
+	// fewerThan is how many records there are, when an answer with all of them says nothing; 0 when it may.
+	fewerThan int
 }
 
 // questions gathers them. One that names nobody goes to the next of the five in turn.
@@ -59,7 +61,7 @@ func allQuestions(d *dataset) []question {
 	for _, part := range []struct {
 		folder string
 		put    func()
-	}{{"account", q.account}, {"records", q.records}, {"filters", q.filters}, {"overview", q.overview}} {
+	}{{"account", q.account}, {"records", q.records}, {"filters", q.filters}, {"filters", q.everyFilter}, {"overview", q.overview}} {
 		q.folder = part.folder
 		part.put()
 	}
@@ -79,7 +81,7 @@ func outcomeOf(answered reply) outcome {
 	if answered.IsError {
 		return refused
 	}
-	for _, list := range []string{"structuredContent.items", "structuredContent.results"} {
+	for _, list := range []string{"structuredContent.items", "structuredContent.results", "structuredContent.rows"} {
 		if records, ok := at(answered.Answer, list).(l); ok && len(records) == 0 {
 			return none
 		}

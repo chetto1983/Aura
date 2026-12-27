@@ -11,7 +11,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"group_by\":\"stage\",\"rows\":[{\"label\":\"Proposta di valore\",\"count\":1,\"total_amount\":8.05},{\"label\":\"Analisi della percezione\",\"count\":1,\"total_amount\":1000}],\"total_count\":2,\"total_amount\":1008.05,\"truncated\":false}",
+    "text": "{\"group_by\":\"stage\",\"rows\":[{\"label\":\"Proposta di valore\",\"count\":1,\"total_amount\":8.05},{\"label\":\"Identificazione dei decisori\",\"count\":1,\"total_amount\":640}],\"total_count\":2,\"total_amount\":648.05,\"truncated\":false}",
     "type": "text"
    }
   ],
@@ -25,11 +25,11 @@
     },
     {
      "count": 1,
-     "label": "Analisi della percezione",
-     "total_amount": 1000
+     "label": "Identificazione dei decisori",
+     "total_amount": 640
     }
    ],
-   "total_amount": 1008.05,
+   "total_amount": 648.05,
    "total_count": 2,
    "truncated": false
   }

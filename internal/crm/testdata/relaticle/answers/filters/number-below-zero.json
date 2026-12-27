@@ -15,7 +15,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01maw91fy1jtkeccb1z2rwkzgw\",\"type\":\"companies\",\"attributes\":{\"name\":\"🚀 Razzo & Co 😀\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-25T07:50:57.000000Z\",\"updated_at\":\"2026-11-25T07:50:57.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"Spazio 🛰️\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":-5,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[{\"id\":\"🚀\",\"label\":\"🚀\"},{\"id\":\"vip\",\"label\":\"vip\"}],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91fy1jtkeccb1z2rwkzgw\"}],\"page\":1,\"per_page\":15,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01mawa9kjcn7x663mebe65e37t\",\"type\":\"companies\",\"attributes\":{\"name\":\"🚀 Razzo & Co 😀\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-25T08:12:59.000000Z\",\"updated_at\":\"2026-11-25T08:12:59.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"Spazio 🛰️\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":-5,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[{\"id\":\"🚀\",\"label\":\"🚀\"},{\"id\":\"vip\",\"label\":\"vip\"}],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9kjcn7x663mebe65e37t\"}],\"page\":1,\"per_page\":15,\"total\":1,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -25,7 +25,7 @@
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-11-25T07:50:57.000000Z",
+      "created_at": "2026-11-25T08:12:59.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -61,11 +61,11 @@
        "zona": null
       },
       "name": "🚀 Razzo & Co 😀",
-      "updated_at": "2026-11-25T07:50:57.000000Z"
+      "updated_at": "2026-11-25T08:12:59.000000Z"
      },
-     "id": "01maw91fy1jtkeccb1z2rwkzgw",
+     "id": "01mawa9kjcn7x663mebe65e37t",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01maw91fy1jtkeccb1z2rwkzgw"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9kjcn7x663mebe65e37t"
     }
    ],
    "next_page": null,

@@ -1,12 +1,12 @@
 {
- "person": "carla@aura-misura.test",
- "role": "member",
+ "person": "dario@aura-misura.test",
+ "role": "admin",
  "call": "list-people-tool",
  "arguments": {
   "filter": {
    "company": {
     "$in": [
-     "01maw91gznm87zhcmebc78r77d"
+     "01mawa9mrapp33b9acnvbdj6g6"
     ]
    }
   }

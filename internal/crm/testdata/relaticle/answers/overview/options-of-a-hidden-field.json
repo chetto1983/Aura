@@ -1,7 +1,7 @@
 {
  "person": "dario@aura-misura.test",
  "role": "admin",
- "call": "GET /api/v1/aura/fields/opportunity/01maw91e9j31f4t08erqvzhmh3/options",
+ "call": "GET /api/v1/aura/fields/opportunity/01mawa9hzey7y86dvr8nsrqdtt/options",
  "arguments": {},
  "is_error": false,
  "answer": {
@@ -13,14 +13,14 @@
      {
       "color": null,
       "description": null,
-      "id": "01maw91e9rg6bzw0cctd06xv7k",
+      "id": "01mawa9hznpd49shg67mjtqqn9",
       "name": "Fiera",
       "records": 1
      },
      {
       "color": null,
       "description": null,
-      "id": "01maw91e9z7h858r6ggpwsd4qh",
+      "id": "01mawa9j04nj8g8km5pg23bb42",
       "name": "Passaparola",
       "records": 1
      }

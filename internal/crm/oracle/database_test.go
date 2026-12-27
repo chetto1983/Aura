@@ -96,7 +96,8 @@ func keysOf(t *testing.T, db database, table, kind string) []uniqueStructure {
 
 // readRows writes the 18 tables as INSERT statements: no psql command and no session setting, both of
 // which pg_dump 18 puts in a plain dump, so pool.Exec(ctx, file) loads it. The sequences follow, or
-// the first row written after loading would collide with a loaded one.
+// the first row written after loading would collide with a loaded one. The last id comes first: a list
+// that forgets to put equal records in the order of their ids shows it.
 func readRows(t *testing.T, db database) string {
 	t.Helper()
 	var file, sequences strings.Builder
@@ -111,7 +112,7 @@ func readRows(t *testing.T, db database) string {
 				fmt.Fprintf(&sequences, "SELECT setval(pg_get_serial_sequence('%s', '%s'), %d, %t);\n", table, column.Name, max(last, 1), last > 0)
 			}
 		}
-		rows := scalars[string](t, db, "SELECT '(' || concat_ws(', ', "+strings.Join(values, ", ")+") || ')' FROM "+table+" ORDER BY id")
+		rows := scalars[string](t, db, "SELECT '(' || concat_ws(', ', "+strings.Join(values, ", ")+") || ')' FROM "+table+" ORDER BY id DESC")
 		if len(rows) > 0 {
 			fmt.Fprintf(&file, "INSERT INTO %s (%s) VALUES\n%s;\n\n", table, strings.Join(names, ", "), strings.Join(rows, ",\n"))
 		}

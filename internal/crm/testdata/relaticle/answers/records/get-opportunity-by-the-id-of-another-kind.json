@@ -3,13 +3,13 @@
  "role": "member",
  "call": "get-opportunity-tool",
  "arguments": {
-  "id": "01maw91qn6m9nerssezygr52pq"
+  "id": "01mawa9y67cepa3dw2kx65t3p1"
  },
  "is_error": true,
  "answer": {
   "content": [
    {
-    "text": "Opportunity with ID [01maw91qn6m9nerssezygr52pq] not found.",
+    "text": "Opportunity with ID [01mawa9y67cepa3dw2kx65t3p1] not found.",
     "type": "text"
    }
   ]

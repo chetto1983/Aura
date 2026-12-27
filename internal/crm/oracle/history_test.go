@@ -73,7 +73,7 @@ var entities = []struct {
 	{"people", "people", 41*time.Hour + 61*time.Second},
 	{"opportunities", "opportunity", 4*24*time.Hour + 71*time.Minute},
 	{"tasks", "task", 53*time.Hour + 67*time.Second},
-	{"notes", "note", 47*time.Hour + 71*time.Second},
+	{"notes", "note", 44*time.Hour + 71*time.Second},
 }
 
 // setDates spreads the records over the months before now, in an order that is neither the ids' nor
@@ -109,6 +109,9 @@ func (d *dataset) setDates() {
 	// Created on one day in UTC and on the next in Rome.
 	late := d.today.AddDate(0, 0, -20).Add(23*time.Hour + 30*time.Minute)
 	d.dateDeal("13", late, late, late)
+	// The deal on the stage that finishByHand deletes, whose history is asked within its thirty days.
+	stranded := d.today.AddDate(0, 0, -9).Add(14 * time.Hour)
+	d.dateDeal("26", stranded, stranded, stranded)
 	for _, entity := range entities {
 		for _, column := range []string{"created_at", "updated_at"} {
 			if n := one[int64](d.t, d.db, "SELECT count(*) - count(DISTINCT "+column+") FROM "+entity.table); n != 0 {

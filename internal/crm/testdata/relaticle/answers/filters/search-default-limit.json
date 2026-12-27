@@ -1,5 +1,5 @@
 {
- "person": "elena@aura-misura.test",
+ "person": "carla@aura-misura.test",
  "role": "member",
  "call": "search",
  "arguments": {
@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91fcetybbxz9qay00fpb1\",\"title\":\"Società Àgorà & Figli\",\"snippet\":\"Società Àgorà & Figli\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maw91hbd54ncqyx785zmj6dm\",\"title\":\"Bruna Prova\",\"snippet\":\"Bruna Prova\",\"subtitle\":\"D'Amico Impianti\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maw91k431z2cbqt37c1wj9qe\",\"title\":\"Clara 😀 Prova\",\"snippet\":\"Clara 😀 Prova\",\"subtitle\":\"🚀 Razzo & Co 😀\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maw91kcenzhdagdehx6b3fct\",\"title\":\"Fosca Prova\",\"snippet\":\"Fosca Prova\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maw91krekrpvh0nzbarpykas\",\"title\":\"Lia Prova\",\"snippet\":\"Lia Prova\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maw91hq4gzf55aa3mn6h1nzz\",\"title\":\"Nicolò Prova\",\"snippet\":\"Nicolò Prova\",\"subtitle\":\"🚀 Razzo & Co 😀\"}],\"count\":6,\"truncated\":{\"company\":false,\"person\":true,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9jz7d1p00z27a4a4y8cy\",\"title\":\"Società Àgorà & Figli\",\"snippet\":\"Società Àgorà & Figli\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9n7me7x6v5aqkacp7d46\",\"title\":\"Bruna Prova\",\"snippet\":\"Bruna Prova\",\"subtitle\":\"D'Amico Impianti\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9qhxv942n4z9kr4vjdhq\",\"title\":\"Clara 😀 Prova\",\"snippet\":\"Clara 😀 Prova\",\"subtitle\":\"🚀 Razzo & Co 😀\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9qx49g07rdsrs996jh77\",\"title\":\"Fosca Prova\",\"snippet\":\"Fosca Prova\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9rhfmtbnnrjn1qtyjc8p\",\"title\":\"Lia Prova\",\"snippet\":\"Lia Prova\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9nt271emwqkzh868abvv\",\"title\":\"Nicolò Prova\",\"snippet\":\"Nicolò Prova\",\"subtitle\":\"🚀 Razzo & Co 😀\"}],\"count\":6,\"truncated\":{\"company\":false,\"person\":true,\"opportunity\":false,\"task\":false,\"note\":false}}",
     "type": "text"
    }
   ],
@@ -21,42 +21,42 @@
      "subtitle": "",
      "title": "Società Àgorà & Figli",
      "type": "company",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01maw91fcetybbxz9qay00fpb1"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9jz7d1p00z27a4a4y8cy"
     },
     {
      "snippet": "Bruna Prova",
      "subtitle": "D'Amico Impianti",
      "title": "Bruna Prova",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01maw91hbd54ncqyx785zmj6dm"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9n7me7x6v5aqkacp7d46"
     },
     {
      "snippet": "Clara 😀 Prova",
      "subtitle": "🚀 Razzo & Co 😀",
      "title": "Clara 😀 Prova",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01maw91k431z2cbqt37c1wj9qe"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9qhxv942n4z9kr4vjdhq"
     },
     {
      "snippet": "Fosca Prova",
      "subtitle": "Società Àgorà & Figli",
      "title": "Fosca Prova",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01maw91kcenzhdagdehx6b3fct"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9qx49g07rdsrs996jh77"
     },
     {
      "snippet": "Lia Prova",
      "subtitle": "",
      "title": "Lia Prova",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01maw91krekrpvh0nzbarpykas"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9rhfmtbnnrjn1qtyjc8p"
     },
     {
      "snippet": "Nicolò Prova",
      "subtitle": "🚀 Razzo & Co 😀",
      "title": "Nicolò Prova",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01maw91hq4gzf55aa3mn6h1nzz"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9nt271emwqkzh868abvv"
     }
    ],
    "truncated": {

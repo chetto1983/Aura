@@ -1,0 +1,73 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-notes-tool",
+ "arguments": {
+  "filter": {
+   "updated_at": {
+    "$lte": "2026-12-09"
+   }
+  },
+  "per_page": 3
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01mawaa0v8dbmen09nemy497w7\",\"type\":\"notes\",\"attributes\":{\"title\":\"Tabella ed elenco\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-09T08:57:09.000000Z\",\"updated_at\":\"2026-12-09T08:57:09.000000Z\",\"custom_fields\":{\"body\":\"<table><tbody><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></tbody></table><ol><li>primo</li><li>secondo</li></ol><blockquote><p>citazione</p></blockquote><p><a href=\\\"https://esempio.example\\\">sito</a></p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa0v8dbmen09nemy497w7\"},{\"id\":\"01mawaa1y6z26yz7fmzpn1t27j\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 08\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-07T12:55:58.000000Z\",\"updated_at\":\"2026-12-07T12:55:58.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 9 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa1y6z26yz7fmzpn1t27j\"},{\"id\":\"01mawaa0jkzpydrqtwetdzc622\",\"type\":\"notes\",\"attributes\":{\"title\":\"Di una persona cancellata\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-05T16:54:47.000000Z\",\"updated_at\":\"2026-12-05T16:54:47.000000Z\",\"custom_fields\":{\"body\":\"<p>Testo</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa0jkzpydrqtwetdzc622\"}],\"page\":1,\"per_page\":3,\"total\":12,\"has_more\":true,\"next_page\":2}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": true,
+   "items": [
+    {
+     "attributes": {
+      "created_at": "2026-12-09T08:57:09.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<table><tbody><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></tbody></table><ol><li>primo</li><li>secondo</li></ol><blockquote><p>citazione</p></blockquote><p><a href=\"https://esempio.example\">sito</a></p>"
+      },
+      "title": "Tabella ed elenco",
+      "updated_at": "2026-12-09T08:57:09.000000Z"
+     },
+     "id": "01mawaa0v8dbmen09nemy497w7",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa0v8dbmen09nemy497w7"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-07T12:55:58.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Richiamare fra 9 giorni</p>"
+      },
+      "title": "Telefonata 08",
+      "updated_at": "2026-12-07T12:55:58.000000Z"
+     },
+     "id": "01mawaa1y6z26yz7fmzpn1t27j",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa1y6z26yz7fmzpn1t27j"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-05T16:54:47.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Testo</p>"
+      },
+      "title": "Di una persona cancellata",
+      "updated_at": "2026-12-05T16:54:47.000000Z"
+     },
+     "id": "01mawaa0jkzpydrqtwetdzc622",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa0jkzpydrqtwetdzc622"
+    }
+   ],
+   "next_page": 2,
+   "page": 1,
+   "per_page": 3,
+   "total": 12
+  }
+ }
+}
