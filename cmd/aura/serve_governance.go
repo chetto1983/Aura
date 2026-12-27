@@ -324,9 +324,9 @@ func (a skillsBoardAdapter) AuditLog(ctx context.Context, filter skills.AuditFil
 	return a.audit.List(ctx, filter)
 }
 
-// buildGovernanceProviders assembles the three read-only board providers best-effort over
-// the daemon's existing seams. The MCP board reads the managed config (a load failure
-// leaves the MCP board nil → 503, never fatal); the skills board reuses the SAME loader
+// buildGovernanceProviders assembles what Strumenti's pages read, best-effort over the
+// daemon's existing seams. The connectors read the managed config (a load failure
+// leaves their provider nil → 503, never fatal); the skills board reuses the SAME loader
 // roots + archive dir the CLI and model path use (newSkillWriter), with the
 // audit store over the shared pool; the scheduler board is the cron Store directly (it
 // already satisfies the interface). A nil pool leaves the pool-backed boards unset. None

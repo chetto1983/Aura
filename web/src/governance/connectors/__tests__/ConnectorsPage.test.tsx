@@ -97,6 +97,28 @@ describe('the connectors’ list', () => {
     expect(state.closest('[data-slot^="item-"]')?.getAttribute('data-slot')).toBe(slot);
   });
 
+  // After a restart Aura takes a while to have them all, and tells nobody when she does.
+  it('looks again at the ones that are starting, and at no other', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let state = 'starting';
+      probeMcpServer.mockImplementation((name: string) =>
+        Promise.resolve(answer(name, name === 'mail' ? state : 'ready')),
+      );
+      draws();
+      const mail = { name: 'Mail, calendar and contacts' };
+      expect(await screen.findByRole('button', { ...mail, description: 'Starting' })).toBeTruthy();
+      probeMcpServer.mockClear();
+      state = 'ready';
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(screen.getByRole('button', { ...mail, description: 'Ready' })).toBeTruthy();
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(probeMcpServer.mock.calls).toEqual([['mail']]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps a look that fails, or hangs, to its own row', async () => {
     probeMcpServer.mockImplementation((name: string) => {
       if (name === 'mail') return Promise.reject(new Error('HTTP 504'));

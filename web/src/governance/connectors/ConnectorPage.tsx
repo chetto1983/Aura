@@ -5,6 +5,7 @@ import { McpAuthorizationPanel } from '../McpAuthorizationPanel';
 import { WhatsAppConnect } from '../WhatsAppConnect';
 import { BoardStateView, boardStatus } from '../governanceView';
 import { isWhatsAppServer, setMcpServerEnabled, type McpServerRow } from '../mcpApi';
+import { headerNameOf } from '../remoteHeaders';
 import { ConnectorDetails } from './ConnectorDetails';
 import { ConnectorTools } from './ConnectorTools';
 import { connectorView, isOff, stateLabelKey, STATE_LABEL_KEYS } from './connectorView';
@@ -123,7 +124,10 @@ function Connector({
   const refused = !checking && wanted;
   const working = probe.data?.state === 'ready' || probe.data?.state === 'connected';
   const whatsapp = isWhatsAppServer(server);
-  const keyRefused = refused && !whatsapp && account.data?.supported === false;
+  // A server that is sent a key in a header may take an account too, and does not say which of the
+  // two it wanted.
+  const keyed = server.envKeys.some(({ key }) => headerNameOf(key) !== null);
+  const keyRefused = refused && !whatsapp && (keyed || account.data?.supported === false);
 
   const onAccountProblem = useCallback((reason: string) => {
     setAccountProblem(reason);

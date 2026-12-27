@@ -1,6 +1,6 @@
-// The `governance.*` i18n feature bundle (Phase 28 read-only governance boards — MCP /
-// Skills / Scheduler) — split out of resources.ts to keep that file under the 600-LOC cap
-// (CLAUDE.md "no god class"), the resources.graph.ts / resources.display.ts precedent.
+// The `governance.*` i18n feature bundle (Strumenti's pages) — split out of resources.ts to
+// keep that file under the 600-LOC cap (CLAUDE.md "no god class"), the resources.graph.ts /
+// resources.display.ts precedent.
 // Every key is from the 28-UI-SPEC §Copywriting Contract. resources.ts spreads
 // governanceEn/governanceIt into each language's `translation` object. Add every key to
 // BOTH en AND it — a missing key in either language is a defect.
@@ -13,7 +13,6 @@ import { signInEn, signInIt } from './resources.signIn';
 export const governanceEn = {
   signIn: signInEn,
   governance: {
-    readOnlyBanner: 'Read-only — viewing only. Changes arrive in a later phase.',
     loading: 'Loading…',
     retry: 'Retry',
     closeAria: 'Close',
@@ -216,8 +215,6 @@ export const governanceEn = {
 export const governanceIt = {
   signIn: signInIt,
   governance: {
-    readOnlyBanner:
-      'Sola lettura — solo visualizzazione. Le modifiche arriveranno in una fase successiva.',
     loading: 'Caricamento…',
     retry: 'Riprova',
     closeAria: 'Chiudi',

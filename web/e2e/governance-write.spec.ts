@@ -60,7 +60,7 @@ interface ServerState {
     envKeys: { key: string; redacted: boolean }[];
     removable: boolean;
   }[];
-  // `owned` mirrors the server row (governanceApi.SkillRow): the board offers Archive and
+  // `owned` mirrors the server row (skillsApi.SkillRow): the board offers Archive and
   // Delete only on a skill the caller may write to. These fixtures stand in for the
   // operator's OWN library, so they declare true — a stub that omitted it would exercise
   // the house-skill posture instead, which is a different test.

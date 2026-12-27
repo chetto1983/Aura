@@ -1,7 +1,7 @@
 import { getJSON, postJSON } from '../api/json';
 
 // onboardingApi.ts is the Phase-28 data layer over the onboarding REST routes. It mirrors
-// graphApi.ts / governanceApi.ts EXACTLY: ALWAYS credentials: 'same-origin' (the SPA is served by
+// graphApi.ts / mcpApi.ts EXACTLY: ALWAYS credentials: 'same-origin' (the SPA is served by
 // the same binary that exposes the routes, behind the Phase-24 RequireAuth whole-origin gate),
 // Accept: application/json, and a NON-200 — INCLUDING 401 AND 403 — THROWS `Error("HTTP <n>")`
 // rather than returning a discriminated union. The surfaces drive these through explicit try/catch

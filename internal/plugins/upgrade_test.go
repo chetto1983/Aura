@@ -251,7 +251,7 @@ func assertRolledBack(t *testing.T, w *world, b *Backend, before Record, cause s
 
 // Codex reinstalls a plugin whose installed copy is missing even at the same version
 // (loader.rs: no active_plugin_version). On the lab VM on 2026-10-25 the broker's connector was
-// removed from the MCP board while its record stayed: the upgrade at the same commit puts it back.
+// removed in Strumenti while its record stayed: the upgrade at the same commit puts it back.
 func TestUpgradeReinstallsAConnectorRemovedFromTheRegistry(t *testing.T) {
 	t.Parallel()
 	w, b := newWorld(t)

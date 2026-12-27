@@ -247,11 +247,6 @@ test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
   }, testInfo) => {
     await openGovernance(page);
 
-    // The obsolete read-only banner is gone now that governance has write-capable flows.
-    await expect(
-      page.getByText('Read-only — viewing only. Changes arrive in a later phase.'),
-    ).toHaveCount(0);
-
     await expect(connector(page, 'github')).toHaveAccessibleDescription('Ready', {
       timeout: 15000,
     });

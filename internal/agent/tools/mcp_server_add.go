@@ -38,7 +38,7 @@ func (t *MCPServerTool) add(ctx context.Context, a mcpServerArgs) (ToolResult, e
 		// Nothing was stored (amendment #211): a stdio server that needs its key to start gets it
 		// at install, which only the cockpit can take without the model seeing it.
 		return ToolResult{}, fmt.Errorf("mcp_server add %s: %w. If the server needs its key to start, "+
-			"install it from the cockpit (Strumenti → Connettori → install) with the key filled in", a.Name, err)
+			"add it from the cockpit (Strumenti → Connettori → \"Aggiungi\") with the key filled in", a.Name, err)
 	case err != nil:
 		return ToolResult{}, fmt.Errorf("mcp_server add %s: %w", a.Name, err)
 	}

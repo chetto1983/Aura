@@ -152,7 +152,7 @@ func (b *Backend) upgradable(name string) (Record, packs.Ref, error) {
 // registry. A record left in another phase is an upgrade or an install that stopped, which the
 // next upgrade finishes. A recorded connector gone from the registry is a missing installed
 // copy, which Codex reinstalls at the same version too (loader.rs, no active_plugin_version):
-// on the lab VM on 2026-10-25 the broker's connector was removed from the MCP board while its
+// on the lab VM on 2026-10-25 the broker's connector was removed in Strumenti while its
 // record stayed. A name another source now holds is not missing: the plugin cannot take it back.
 func (b *Backend) current(rec Record, head string) (bool, error) {
 	if rec.Commit != head || rec.Phase != PhaseInstalled {

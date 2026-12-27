@@ -70,7 +70,7 @@ const CHAT_SHELL_PANEL_IDS = ['chat-navigation', 'chat-workspace'];
 export function AppShell() {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
-  // MUSR-01 (D-03): hide the admin-only surfaces (Governance) from the nav when the signed-in
+  // MUSR-01 (D-03): hide the admin-only surfaces (Strumenti) from the nav when the signed-in
   // identity lacks identity.create. The filtering is cosmetic — the routes are gated
   // server-side by RequireCapability — but keeps a non-admin session from ever landing on a
   // control it cannot use. A non-admin asking for an admin-only page, from storage or from the

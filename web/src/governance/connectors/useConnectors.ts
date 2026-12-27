@@ -26,16 +26,15 @@ export function useConnectors(enabled = true, own = false) {
 
 const STARTING_LOOK_MS = 3000;
 
-/** One look at one connector, which starts no box. Only its own page asks again, and only while
- * the connector is starting: Aura mounts it after a consent is over, and says so to nobody. */
+/** One look at one connector, which starts no box. It is asked again only while the connector is
+ * starting: Aura mounts it after a restart, or once a consent is over, and says so to nobody. */
 export function useConnectorProbe(name: string, own = false) {
   return useQuery({
     queryKey: ['governance', 'mcp', 'probe', name],
     queryFn: () => probeMcpServer(name),
     retry: false,
     staleTime: 30_000,
-    refetchInterval: (query) =>
-      own && query.state.data?.state === 'starting' ? STARTING_LOOK_MS : false,
+    refetchInterval: (query) => (query.state.data?.state === 'starting' ? STARTING_LOOK_MS : false),
     ...(own ? { ...AGAIN, refetchOnMount: 'always' as const } : {}),
   });
 }

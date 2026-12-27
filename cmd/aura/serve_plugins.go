@@ -74,7 +74,7 @@ func buildPluginBackend(cfg *config.Config, pool *pgxpool.Pool, live *liveMCPMou
 	})
 }
 
-// pluginRegistry is the plugin backend's registry: its writes take turns with the MCP board's.
+// pluginRegistry is the plugin backend's registry: its writes take turns with the connectors'.
 type pluginRegistry struct {
 	pool *pgxpool.Pool
 }

@@ -4,7 +4,7 @@ import { focusManager } from '@tanstack/react-query';
 import { HttpError } from '../../../api/json';
 import { servePhone } from '../../../test/settingsServer';
 import type { McpProbeResult, McpServerRow } from '../../mcpApi';
-import { answer, draw, row, server } from './harness';
+import { answer, back, draw, row, server } from './harness';
 
 // The person's account on a connector's page, through Strumenti itself, over a mocked data layer.
 
@@ -166,7 +166,7 @@ describe('the account', () => {
       account.mockResolvedValue(linked);
       await openPage('linear');
       expect(await screen.findByText('Starting')).toBeTruthy();
-      let look = (_: McpProbeResult) => undefined as void;
+      let look: (found: McpProbeResult) => void = vi.fn();
       probeMcpServer.mockReturnValue(
         new Promise<McpProbeResult>((resolve) => {
           look = resolve;
@@ -196,6 +196,33 @@ describe('the account', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Change the key' }));
     expect(details(container).open).toBe(true);
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+  });
+
+  // Only the server knows which of the two it refused: the key it was sent, or the lack of an account.
+  it('offers the key beside the account where the connector is sent one in a header', async () => {
+    rows = [
+      SHEETS,
+      { ...LINEAR, envKeys: [{ key: 'MCP_HEADER_X_API_KEY', redacted: true }] },
+      server('open', {
+        runtime: 'remote_http',
+        envKeys: [{ key: 'MCP_OAUTH_SCOPES', redacted: false }],
+      }),
+    ];
+    states.linear = 'sign_in';
+    states.open = 'sign_in';
+    account.mockResolvedValue({ supported: true, authorized: false });
+    const { router } = await openPage('linear');
+    expect(await screen.findByText('The access key is missing or was refused.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Change the key' })).toBeTruthy();
+    expect(
+      within(await screen.findByRole('region', { name: 'Your account' })).getByRole('button', {
+        name: 'Connect',
+      }),
+    ).toBeTruthy();
+    await back(router);
+    fireEvent.click(await row('open'));
+    expect(await screen.findByRole('button', { name: 'Connect' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Change the key' })).toBeNull();
   });
 
   it('says it could not read an account the connector wants', async () => {

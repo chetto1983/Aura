@@ -105,7 +105,7 @@ type InstallRequest struct {
 
 // Step is the outcome of one skill or connector. A connector step needs the operator when its
 // outcome is attention: the server is saved and mounted but did not answer its probe, and its
-// authorization lives on the MCP board.
+// authorization lives on its page in Strumenti.
 type Step struct {
 	Name    string `json:"name"`
 	Outcome string `json:"outcome"`

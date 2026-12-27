@@ -300,7 +300,7 @@ func TestMCPServerAddStdioHandshakeFailed(t *testing.T) {
 	_, err := runMCPServer(t, &MCPServerTool{Backend: backend}, context.Background(), mcpOperator,
 		`{"action":"add","name":"x","runtime_hint":"npx","package":"p","env":["API_KEY"]}`)
 	if err == nil || !strings.Contains(err.Error(), "did not complete an MCP handshake") ||
-		!strings.Contains(err.Error(), "install it from the cockpit (Strumenti → Connettori → install) with the key filled in") {
+		!strings.Contains(err.Error(), `add it from the cockpit (Strumenti → Connettori → "Aggiungi") with the key filled in`) {
 		t.Fatalf("err = %v", err)
 	}
 }

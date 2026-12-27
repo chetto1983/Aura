@@ -1,5 +1,5 @@
 // api.ts — the composer skills client (WEBSKILL-01) and the DEGRADE-TO-NO-OP source
-// (D-09). It mirrors governanceApi.ts's same-origin getJSON pattern, but is deliberately
+// (D-09). It mirrors mcpApi.ts's same-origin getJSON pattern, but is deliberately
 // fail-soft: any failure (a throw — including a 401 from an expired session or the 503 the
 // backend returns when the skills provider is nil — or a body without a `skills` field)
 // resolves to [] so the '/' picker simply never opens instead of surfacing an error state.

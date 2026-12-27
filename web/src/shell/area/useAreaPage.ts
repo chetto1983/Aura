@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { usePhoneShell } from '../breakpoints';
 import {
   areaEntry,
   joinPage,
@@ -19,6 +20,7 @@ const ONE_PRESS_MS = 500;
  * Aura signs in may still be on their way.
  */
 export function useAreaPage<Id extends string>(area: Area<Id>, visible: readonly AreaPage<Id>[]) {
+  const phone = usePhoneShell();
   const location = useLocation();
   const navigate = useNavigate();
   const entry = stateKeys(location.state);
@@ -34,10 +36,13 @@ export function useAreaPage<Id extends string>(area: Area<Id>, visible: readonly
   function open(next: Id, nextItem?: string) {
     const to = joinPage(next, nextItem);
     if (to === full) return;
+    const parent = parentOf(area, to);
+    // A desktop draws the area's first page on an entry that names none.
+    const under = parent === full || (!phone && full === undefined && parent === area.first);
     void navigate(address, {
       // As in useRoutedSurface: a second tap is judged against the page this one opened.
       flushSync: true,
-      state: areaEntry(location.state, area.surface, to, parentOf(area, to) === full),
+      state: areaEntry(location.state, area.surface, to, under),
     });
   }
 

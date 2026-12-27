@@ -91,8 +91,8 @@ The operator can ask Aura to do the same (spec `2026-12-13-mcp-server-agent-tool
 their credentials, adds a server (an `https` URL, or an `npx`/`uvx` package run in the box)
 without asking, and removes one after the operator accepts its card. The model passes
 credential names only: they are stored empty, and the reply sends the operator to Strumenti →
-Connettori → name → "Modifica ambiente" to type the values. Only the operator may use it, and
-add and remove refuse in a run with nobody in it (scheduled, delegated).
+Connettori → name → "Dettagli tecnici" → "Modifica ambiente" to type the values. Only the
+operator may use it, and add and remove refuse in a run with nobody in it (scheduled, delegated).
 
 `aura mcp trust <name> --reason <text> [--class <class>]` records the class with who approved
 it and why. A server written without any class, such as one in an imported config, gets one
@@ -368,5 +368,5 @@ contains private account identifiers.
 | A server's tools are not in the per-turn manifest | Deferred: only memory's core holds an always-loaded slot | The model reaches them through `tool_search`; nothing to fix. |
 | A server's tools are missing entirely | Server disabled, blocked, outside the active profile, or its mount failed | Check `aura mcp status` and `aura mcp profile list`, then `aura mcp doctor <name>`. |
 | Mail/WhatsApp send tool unavailable | Bridge or account authorization | Check `aura mcp doctor --all`, then the cockpit's authorization for that server. |
-| Streamable HTTP auth fails | Missing bearer/header env | Set the header in Strumenti → Connettori → Modifica ambiente → Header HTTP, or `aura mcp add --header "Name: value"`; a Bearer token goes in the same panel. |
+| Streamable HTTP auth fails | Missing bearer/header env | Set the header in Strumenti → Connettori → name → "Dettagli tecnici" → "Modifica ambiente" → Header HTTP, or `aura mcp add --header "Name: value"`; a Bearer token goes in the same panel. |
 | A tool answers `{"status":"in_progress","task_id":...}` | The call outlived its window (60 s by default) and moved to the background | Nothing: Aura resumes the conversation when it finishes and the model reads the result with `tool_poll`. The window and the 30-minute ceiling are in the cockpit's turn-budget settings (prd.md §15). |

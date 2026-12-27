@@ -6,8 +6,8 @@ import { openTools } from './support/tools';
 // the default pass runs this spec against the live cockpit. No phone is paired there, so
 // WhatsApp says it needs the account, unless the stack has no bridge to ask.
 const servers = [
-  { name: 'memory', title: 'Memory', state: /^Ready$/ },
-  { name: 'whatsapp', title: 'WhatsApp', state: /^(Needs your account|Ready)$/ },
+  { title: 'Memory', state: /^Ready$/ },
+  { title: 'WhatsApp', state: /^(Needs your account|Ready)$/ },
 ] as const;
 
 async function openGovernance(page: Page) {
@@ -16,8 +16,8 @@ async function openGovernance(page: Page) {
 }
 
 // The shipped sidecars take no consent: Aura mints their tokens itself (8d2a011f6,
-// cmd/aura/mcp_oauth_provider.go selfIssuedReason), so the panel says why and offers no
-// Connect, and each server is healthy with no one having authorized anything.
+// cmd/aura/mcp_oauth_provider.go selfIssuedReason), so the technical details say why, nothing
+// offers to connect an account, and each server is healthy with no one having authorized anything.
 const selfIssuedReason =
   "Aura issues this sidecar's credential itself and renews it before it expires";
 
@@ -31,18 +31,18 @@ test('runs the built-in MCP servers on credentials Aura issues itself', async ({
   await expect(page.locator('.aura-shell')).toBeVisible();
   await openGovernance(page);
 
-  for (const { name, title, state } of servers) {
+  for (const { title, state } of servers) {
     const row = page.getByRole('button', { name: title, exact: true });
     await expect(row).toHaveAccessibleDescription(state, { timeout: 30_000 });
     await row.click();
-    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
 
-    const authorization = page
-      .getByRole('heading', { name: 'Your authorization', exact: true })
-      .locator('..');
-    await expect(authorization.getByText(selfIssuedReason)).toBeVisible({ timeout: 30_000 });
-    await expect(authorization.getByRole('button')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.locator('summary', { hasText: 'Technical details' }).click();
+    await expect(page.getByText(selfIssuedReason)).toBeVisible({ timeout: 30_000 });
+    for (const offer of ['Connect', 'Connect an account']) {
+      await expect(page.getByRole('button', { name: offer, exact: true })).toHaveCount(0);
+    }
+    await page.goBack();
   }
 
   // A reload keeps the list, and each connector still stands as it did.

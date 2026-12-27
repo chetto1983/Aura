@@ -205,6 +205,20 @@ describe.each([SETTINGS_CASE, TOOLS_CASE])('a page of $name', (of) => {
     expect(shown()).toBe(`${surface}/list`);
   });
 
+  // A desktop draws the first page on the entry of the list: a page of it left behind an entry of
+  // its own would make the Back after it do nothing one can see.
+  it('leaves nothing behind a page of the page a desktop opens on', async () => {
+    servePhone(false);
+    const { router, pushes } = await cockpit(of, [CHAT, LIST]);
+    await tap('child');
+    expect(shown()).toBe(`${surface}/${of.full}`);
+    await tap('back');
+    expect(router.state.location.state).toEqual(LIST);
+    expect(pushes()).toBe(1);
+    await go(router, -1);
+    expect(shown()).toBe('chat/list');
+  });
+
   it('takes the arrow of a lone page of a page to its parent, adding nothing', async () => {
     const { router, pushes } = await cockpit(of, [CHAT, at(of.full)]);
     expect(shown()).toBe(`${surface}/${of.full}`);
