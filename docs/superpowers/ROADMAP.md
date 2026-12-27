@@ -29,7 +29,6 @@ strumenti-1, then proposals, both under "Daily use".
 | [remote-access-wizard](plans/2026-10-27-remote-access-wizard.md) | Tasks 1-10 done. The attended live suite and acceptance 2, 3 and 5 |
 | [browser-sidecar](plans/2026-10-11-browser-sidecar.md) | Predicates 6 and 8 again, after the fix pass |
 | [nightly-appliance-update](plans/2026-10-24-nightly-appliance-update.md) | Task 4: a build that waits for 03:00, and one that waits for a job. Then the PRD |
-| [sidecar-update-tracking](plans/2026-11-30-sidecar-update-tracking.md) | One scan in which an acknowledged row stays clear |
 
 ### Daily use
 

@@ -1,7 +1,7 @@
 # Sidecar and image update tracking — design
 
 **Date:** 2026-11-30. **Status:** approved by the operator on 2026-11-30 (§Operator rulings).
-**Plan:** [2026-11-30-sidecar-update-tracking](../plans/2026-11-30-sidecar-update-tracking.md).
+**Plan:** closed on 2026-12-27 ([evidence](../verification/2026-12-01-sidecar-update-tracking.md)); its file is in git.
 
 ## Intent
 

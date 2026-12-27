@@ -114,11 +114,28 @@ The checks were read-only, over SSH by key as `aura`. `/opt/aura/.env` is not re
   - The fork's release path depended on a GitHub setting the plan had not foreseen. It was found and fixed the same day.
   - **What holds it at 9.8:** the acknowledge half of the loop has not run. A bumped `reviewed` value clearing its row on the next scheduled scan closes it: whatsmeow, once Aura pins the fork's 0.3.2.
 
+## 2026-12-27: an acknowledged row stays clear, and the plan closes
+
+Read from the "Upstreams reviewed" job of three scans. The row was bumped in between by `c7349d8e3`, `bd91a5720` and
+`4f6b0c92d`, on the evening of 2026-12-21.
+
+| Row | 2026-12-21 12:21 UTC, scheduled (50799499225) | 2026-12-21 21:07 UTC, by hand (50899341007) | 2026-12-23 09:47 UTC, by hand (51301640933) |
+|---|---|---|---|
+| llama.cpp | red | clear | clear |
+| pnpm | red | clear | clear |
+| ruff | red | clear | clear |
+| osv-scanner | red | clear | red again: v2.8.1 came out |
+| whatsmeow | red | clear | red again: upstream moved |
+
+- **The loop closes both ways.** A bumped `reviewed` clears its row, the row stays clear while upstream stands still, and it goes red
+  at the next move.
+- **What it does not prove:** the same on a scheduled run. The two later scans were started by hand, with the same job.
+- **Score: 9.9/10.** This closes the plan.
+
 ## What this does not prove
 
 - **Postgres and Garage majors held back.** No major was released in the window.
   - Postgres: only the ignore rule and `TestComposePinsDependabotCanMove`'s `18.N` shape assert it.
   - Garage: the ignore rule, and `TestGarageBootstrapCLIMatchesTheServerPin` turns any compose-only Garage PR red.
-- **That a `reviewed` bump clears its row on the next run.** No row has been bumped and re-scanned yet.
 - **The sidecar PRs themselves.** Each is measured as it merges: release notes first, then the container healthy and working on the VM.
 - **The cron's usual delay.** 11 h 32 min is one sample.
