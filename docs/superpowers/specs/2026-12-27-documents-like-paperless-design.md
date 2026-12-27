@@ -124,8 +124,8 @@ hosted one the text of each document's beginning leaves the installation**, and 
   for a fault of the service is tried again; one it was not sure of is not.
 - **It is not in every installation.** The sidecar comes only where it was asked for, and its licence has a limit on revenue, so the installer does
   not change. Where the model is off, the administrator reads it in one line on "Da controllare", with the way to Servizi.
-- **The thresholds belong to the model they were measured on,** the local d1-3B. The hosted one the lab VM uses is measured on the same invented papers
-  before the first plan closes, and has its own if they differ.
+- **One set of thresholds for every model** (operator, 2026-12-27: "sono tutti uguali"). They were measured on the local d1-3B; the acceptance run is on the
+  hosted model the lab VM uses, and says whether one has to move.
 - **What it costs.** One question for the type, one for a new correspondent, one for a date without a cue word, one for each tag in use, the
   thirty most used at most. About a second for a document with five tags on the operator's PC, about 40 seconds on four threads of a laptop's
   processor, most of it the tags, and always after the document can already be found. The questions of one document go in one request, which
