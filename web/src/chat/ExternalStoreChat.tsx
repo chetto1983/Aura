@@ -277,7 +277,7 @@ export function ExternalStoreChat({
       try {
         if (runThreadId.length === 0 && onEnsureThread !== undefined) {
           runThreadId = await onEnsureThread(text, effortRef.current);
-          madeThreadRef.current = runThreadId;
+          if (!controller.signal.aborted) madeThreadRef.current = runThreadId;
           usageThreadRef.current = runThreadId;
           setRunThreadId(runThreadId);
         }

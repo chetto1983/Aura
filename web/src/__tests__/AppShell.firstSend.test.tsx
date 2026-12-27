@@ -44,6 +44,8 @@ let runs: { thread: string; effort?: string; files?: string[] }[] = [];
 let posts = 0;
 let runStatus = 200;
 let createStatus = 201;
+/** The creation answers when this resolves. */
+let creation: Promise<void> | undefined;
 
 const json = (body: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(body), { status }));
@@ -67,6 +69,7 @@ function server(input: RequestInfo | URL, init?: RequestInit) {
   if (url === '/api/conversations' && init?.method === 'POST') {
     posts += 1;
     const made = { ...OTHER, ID: 'made', Title: '', ReasoningEffort: '' };
+    if (creation !== undefined) return creation.then(() => json(made, 201));
     return createStatus === 201 ? json(made, 201) : json({ error: 'no room' }, createStatus);
   }
   if (url === '/agent/run') {
@@ -84,7 +87,12 @@ function server(input: RequestInfo | URL, init?: RequestInit) {
   if (url === '/api/composer/reasoning-capabilities') {
     return json({ levels: ['auto', 'off', 'high'], default: 'auto', detected: true });
   }
-  if (url.startsWith('/threads/')) return json({ type: 'MESSAGES_SNAPSHOT', messages: [] });
+  if (url.startsWith('/threads/')) {
+    const messages = url.includes('/other/')
+      ? [{ id: 'm-1', role: 'assistant', content: 'The train is at nine.' }]
+      : [];
+    return json({ type: 'MESSAGES_SNAPSHOT', messages });
+  }
   if (url === '/api/conversations/other') return json(OTHER);
   if (/^\/api\/conversations(\?|$)/.test(url)) return json([MAIN_CHAT, OTHER]);
   if (url.startsWith('/api/conversations/')) return json({}, 404);
@@ -124,6 +132,7 @@ describe('AppShell — the first send of the empty page', () => {
     posts = 0;
     runStatus = 200;
     createStatus = 201;
+    creation = undefined;
     vi.stubGlobal('fetch', vi.fn(server));
   });
   afterEach(() => {
@@ -208,6 +217,30 @@ describe('AppShell — the first send of the empty page', () => {
     expect(router.state.location.pathname).toBe('/c/made');
     expect(runs.map((run) => run.thread)).toEqual(['made']);
   }, 40_000);
+
+  it('shows nothing of another chat in a chat made while the person moved there', async () => {
+    let made: () => void = () => undefined;
+    creation = new Promise<void>((resolve) => {
+      made = resolve;
+    });
+    const router = cockpit('/new');
+    await send('first');
+    await waitFor(() => {
+      expect(posts).toBe(1);
+    });
+    await act(() => router.navigate('/c/other'));
+    await screen.findByText('The train is at nine.', {}, WAIT);
+    await act(async () => {
+      made();
+      await creation;
+    });
+    await act(() => router.navigate('/c/made'));
+    await waitFor(() => {
+      expect(screen.queryByText('The train is at nine.')).toBeNull();
+    });
+    expect(runs).toEqual([]);
+    expect((await field()).value).toBe('first');
+  });
 
   it('keeps a refused send’s file on its turn, as any chat does', async () => {
     runStatus = 503;
