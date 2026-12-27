@@ -160,6 +160,10 @@ team of Aura's identities, and not on a measure of their quality.
 and sqlc, golang-migrate, the AWS S3 client, `x/net` and `x/text`. New are `oklog/ulid/v2`, for ids in
 Relaticle's form, and `nyaruka/phonenumbers` (MIT), Google's own numbering plans: the recording of the writes
 showed that a number is refused by the lengths and prefixes of its country, which no list of ours can follow.
+Rich text takes `microcosm-cc/bluemonday` (BSD-3), a sanitiser with ten years of attacks behind it, which no
+list of tags of ours has; `goldmark`, already here, reads the Markdown and `x/net/html` closes the tags. An
+earlier version of this page said that phone numbers and HTML need no new library: it was written before the
+measure.
 
 ## LibreChat / Hermes
 
