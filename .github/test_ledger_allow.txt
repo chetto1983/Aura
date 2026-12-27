@@ -27,6 +27,8 @@ go | internal/channels/telegram/integration_test.go | outward | telegram_integra
 go | internal/conversations/l1_measure_test.go | measure | measure: prints the L1 summary's weight and asserts nothing
 go | internal/conversations/toon_measure_test.go | measure | measure: prints TOON and optional-field weights and asserts nothing
 go | internal/cron/e2e_test.go | paid | cot_eval: the scheduler North-Star smoke drives DeepSeek-V4 over OpenRouter, operator-authorized
+go | internal/crm/crmserver TestTheWayBack | measure | crm_oracle: writes a person with the Go service, then scripts/crm_oracle.sh back asks Relaticle itself whether it still works on that database; run by hand at each part of the CRM rewrite, until Relaticle goes
+go | internal/crm/oracle TestRecord | measure | crm_oracle: records Relaticle's answers to a file (scripts/crm_oracle.sh record) and gates nothing; the replay tests CI runs read that file
 go | internal/documents/retrieval_coding_questions_bench_test.go | measure | retrieval_eval: scores coding questions over the real corpus
 go | internal/documents/retrieval_fusion_bench_test.go | measure | retrieval_eval: the fusion benchmark over the real corpus, and the test of its own scorer
 go | internal/documents/retrieval_recall_bench_test.go | measure | retrieval_eval: the shipped retrieval's recall over the real corpus, scored only in the full scope of scripts/ingest_reconcile_e2e.sh, which needs a real LLM key
