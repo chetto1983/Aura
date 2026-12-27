@@ -8364,7 +8364,8 @@ the Cloudflare account, so whoever gets into it could point one there.
 - **Released through the updater** on the same day, over an install with the old service: the same probes, the same answers.
 - **It fails closed.** Without the filter the tunnel does not start; with the filter restarted alone it has no network.
 - **A private DNS server set in Docker's `daemon.json` is out of the tunnel's reach.** The server's own resolver works.
-- **Not proved:** the restarts with the service as built (they ran outside Compose), UDP and IPv6, a crash of the Docker daemon,
+- **After a restart of Docker and a reboot with the released service** that evening: the same probes, the same answers.
+- **Not proved:** UDP and IPv6, a crash of the Docker daemon,
   and a host with a public address of its own, which to the filter is the internet.
 
 **2026-12-27, a module can be off, and a signed licence says which may be on.** Measured on the lab VM

@@ -29,8 +29,7 @@ removed, and a new version is cut. settings-redesign-2b and the rest of Next 4 c
 
 | Plan | What is left |
 |---|---|
-| [f1-tunnel-reach](plans/2026-11-26-f1-tunnel-reach.md) | The filter around the tunnel reached the lab VM through the updater and [closes what it should](verification/2026-12-27-f1-tunnel-reach-vm.md). Left: the same probes after a restart of Docker and a reboot with the released service. They wait until the published image knows every migration in that database |
-| [cloudflare-tunnel](plans/2026-09-20-cloudflare-tunnel.md) | Waits for f1-tunnel-reach, then the live public, token-refresh and restart journeys |
+| [cloudflare-tunnel](plans/2026-09-20-cloudflare-tunnel.md) | The live public, token-refresh and restart journeys, with the operator. `verifyTunnelNetwork()` runs inside that suite for the first time |
 | [remote-access-wizard](plans/2026-10-27-remote-access-wizard.md) | Tasks 1-10 done. The attended live suite and acceptance 2, 3 and 5 |
 
 ### Modules
@@ -145,7 +144,7 @@ Agreed by the four sessions on 2026-12-27, at the operator's request. It changes
 | Main chat | main-chat, Tasks 2-6 | Background work, then the call (Next 7 with 5) | settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
 | Idee di design | remove-mail-alerts; the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | The documents part (Next 2): its spec first, with workbook-row-passages and embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3), after main-chat's Task 5 |
 | CRM | crm-go-1-reads; module-switch's last check | crm-go, parts 2 to 5 | The CMMS, its first plan |
-| Plans and roadmap | f1-tunnel-reach; the weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |
+| Plans and roadmap | The weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |
 
 These wait for the operator, not for a session:
 
