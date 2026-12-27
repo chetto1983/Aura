@@ -27,8 +27,10 @@ import (
 // service is the CRM at an address, with an authorization server of the test's own that signs for
 // the people the test meets.
 type service struct {
-	url    string
-	issuer *issuertest.Issuer
+	url string
+	// handler is what url serves.
+	handler http.Handler
+	issuer  *issuertest.Issuer
 	// keys is where the service fetches the issuer's key.
 	keys   *httptest.Server
 	about  map[string]any
@@ -59,7 +61,8 @@ func serve(t *testing.T, store *crm.Store, recording crmtest.Recording) *service
 	s.keys = httptest.NewServer(s.issuer)
 	t.Cleanup(s.keys.Close)
 	cfg.Issuers = []mcpresource.Issuer{{Name: recording.Issuer, JWKSURL: s.keys.URL}}
-	server := httptest.NewServer(crmserver.New(store, cfg, mcpresource.NewVerifier(cfg, nil).Verify))
+	s.handler = crmserver.New(store, cfg, mcpresource.NewVerifier(cfg, nil).Verify)
+	server := httptest.NewServer(s.handler)
 	t.Cleanup(server.Close)
 	s.url = server.URL
 	for _, person := range recording.People {

@@ -31,6 +31,7 @@ var RequiredClaims = []string{emailClaim, nameClaim}
 func New(store *crm.Store, cfg mcpresource.Config, verify auth.TokenVerifier) http.Handler {
 	server := mcp.NewServer(&mcp.Implementation{Name: "aura-crm", Title: "CRM", Version: "1.0.0"}, nil)
 	addOverviewTools(server, store)
+	addRecordTools(server, store)
 	return mcpresource.Mux(cfg, verify, maxBodyBytes, server, signedIn(store))
 }
 
@@ -50,6 +51,10 @@ func signedIn(store *crm.Store) func(http.Handler) http.Handler {
 				return
 			}
 			if err != nil {
+				// A caller who hung up is not a failure of the CRM, and nobody reads the answer.
+				if r.Context().Err() != nil {
+					return
+				}
 				slog.Error("crm: nobody can be signed in", "subject", claims.Subject, "error", err)
 				w.Header().Set("Retry-After", "5")
 				http.Error(w, "Il CRM non è disponibile, riprova tra poco.", http.StatusServiceUnavailable)
@@ -70,22 +75,4 @@ func claimsOf(token *auth.TokenInfo) crm.Claims {
 		Issuer: text(mcpresource.IssuerClaim), Subject: text(mcpresource.SubjectClaim),
 		Name: text(nameClaim), Email: text(emailClaim),
 	}
-}
-
-// errInternal is all a caller learns of a failure that is not theirs. The log has the rest.
-var errInternal = errors.New("Il CRM non è riuscito a rispondere, riprova tra poco.") //nolint:staticcheck,revive // read by people, in the cockpit
-
-// addReadTool serves a tool that changes nothing, whose answer is JSON.
-func addReadTool[In, Out any](server *mcp.Server, tool *mcp.Tool, answer func(context.Context, crm.Caller, In) (Out, error)) {
-	closed := false
-	tool.Annotations = &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, DestructiveHint: &closed, OpenWorldHint: &closed}
-	mcp.AddTool(server, tool, func(ctx context.Context, _ *mcp.CallToolRequest, input In) (*mcp.CallToolResult, Out, error) {
-		caller, _ := ctx.Value(callerKey{}).(crm.Caller)
-		out, err := answer(ctx, caller, input)
-		if err != nil {
-			slog.Error("crm: a tool failed", "tool", tool.Name, "error", err)
-			return nil, out, errInternal
-		}
-		return nil, out, nil
-	})
 }

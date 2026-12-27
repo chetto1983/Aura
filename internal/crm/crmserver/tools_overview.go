@@ -14,7 +14,8 @@ func addOverviewTools(server *mcp.Server, store *crm.Store) {
 		Title: "Who am I in the CRM",
 		Description: "Who is signed in to the team CRM: name, email, time zone, role and what the role allows, " +
 			"with the id, name and email of every colleague. Use a colleague's id to assign a record or to filter by owner.",
-	}, func(ctx context.Context, caller crm.Caller, _ any) (crm.Account, error) {
+		InputSchema: object(nil),
+	}, func(ctx context.Context, caller crm.Caller, _ arguments) (any, error) {
 		return store.Account(ctx, caller)
 	})
 }
