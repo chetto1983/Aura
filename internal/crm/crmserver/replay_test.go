@@ -22,10 +22,12 @@ import (
 	"github.com/chetto1983/aura/internal/crm/crmtest"
 )
 
-// replayed are the folders of the recording a test asks, notYet the ones whose reads are not served yet.
+// replayed are the folders of the recording a test asks on the recorded rows, seeded those
+// asked of an installation just born, notYet the ones whose reads are not served yet.
 var (
 	replayed = []string{"account", "records", "filters", "overview"}
 	notYet   = []string{}
+	seeded   = []string{"new"}
 )
 
 func TestReplayAccount(t *testing.T) { replay(t, "account") }
@@ -43,7 +45,7 @@ func TestEveryRecordedFolderIsAccountedFor(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, entry := range entries {
-		if !slices.Contains(replayed, entry.Name()) && !slices.Contains(notYet, entry.Name()) {
+		if !slices.Contains(replayed, entry.Name()) && !slices.Contains(seeded, entry.Name()) && !slices.Contains(notYet, entry.Name()) {
 			t.Errorf("answers/%s is neither replayed nor in notYet", entry.Name())
 		}
 	}

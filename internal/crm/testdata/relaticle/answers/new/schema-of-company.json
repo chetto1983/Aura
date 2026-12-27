@@ -1,0 +1,300 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "get-crm-schema-tool",
+ "arguments": {
+  "entity_type": "company"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"entity\":\"company\",\"description\":\"Organizations and businesses tracked in the CRM.\",\"fields\":{\"name\":{\"type\":\"string\",\"required\":true},\"account_owner_id\":{\"type\":\"string\",\"required\":false,\"description\":\"Workspace member ID from whoami.\"}},\"custom_fields\":{\"icp\":{\"name\":\"ICP\",\"type\":\"toggle\",\"required\":false,\"input_format\":\"boolean\",\"example\":true},\"domains\":{\"name\":\"Domini\",\"type\":\"domain\",\"required\":false,\"input_format\":\"array of domain strings; a URL is reduced to its host\",\"example\":[\"example.com\"]},\"linkedin\":{\"name\":\"LinkedIn\",\"type\":\"link\",\"required\":false,\"input_format\":\"array of URL strings\",\"example\":[\"https://example.com\"]}},\"filterable_fields\":{\"name\":{\"type\":\"text\",\"operators\":[\"$eq\",\"$contains\",\"$starts_with\",\"$ends_with\",\"$is_empty\"],\"example\":{\"$contains\":\"Acme\"}},\"created_at\":{\"type\":\"date-time\",\"operators\":[\"$eq\",\"$gt\",\"$gte\",\"$lt\",\"$lte\",\"$is_empty\"],\"example\":{\"$gte\":\"2026-01-01\"}},\"updated_at\":{\"type\":\"date-time\",\"operators\":[\"$eq\",\"$gt\",\"$gte\",\"$lt\",\"$lte\",\"$is_empty\"],\"example\":{\"$gte\":\"2026-01-01\"}},\"creation_source\":{\"type\":\"enum\",\"operators\":[\"$eq\",\"$in\",\"$not_in\",\"$is_empty\"],\"values\":[\"web\",\"sample\",\"import\",\"api\",\"mcp\",\"chat\",\"mailbox\",\"system\"],\"example\":{\"$in\":[\"web\"]}},\"creator\":{\"type\":\"members\",\"operators\":[\"$in\",\"$not_in\",\"$is_empty\"],\"operand\":\"$in, $not_in or $is_empty on workspace member ids only, with no nested conditions\",\"example\":{\"$in\":[\"01J8Z4Y6T5Q2M9N3B7K1W0X8VD\"]}},\"accountOwner\":{\"type\":\"members\",\"operators\":[\"$in\",\"$not_in\",\"$is_empty\"],\"operand\":\"$in, $not_in or $is_empty on workspace member ids only, with no nested conditions\",\"example\":{\"$in\":[\"01J8Z4Y6T5Q2M9N3B7K1W0X8VD\"]}},\"people\":{\"type\":\"relation\",\"operators\":[\"$in\",\"$not_in\",\"$is_empty\"],\"entity\":\"people\",\"nested_example\":{\"name\":{\"$contains\":\"Acme\"}},\"nested_custom_field_example\":{\"custom_fields\":{\"emails\":{\"$has_any\":[\"user@example.com\"]}}},\"operand\":\"$in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids\",\"example\":{\"$in\":[\"01J8Z4Y6T5Q2M9N3B7K1W0X8VD\"]}},\"opportunities\":{\"type\":\"relation\",\"operators\":[\"$in\",\"$not_in\",\"$is_empty\"],\"entity\":\"opportunity\",\"nested_example\":{\"name\":{\"$contains\":\"Acme\"}},\"nested_custom_field_example\":{\"custom_fields\":{\"amount\":{\"$gte\":15000}}},\"operand\":\"$in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids\",\"example\":{\"$in\":[\"01J8Z4Y6T5Q2M9N3B7K1W0X8VD\"]}},\"types\":{\"toggle\":{\"operators\":[\"$eq\",\"$is_empty\"],\"example\":{\"$eq\":true}},\"domain\":{\"operators\":[\"$has_any\",\"$has_none\",\"$contains\",\"$starts_with\",\"$ends_with\",\"$is_empty\"],\"matching\":\"as a bare host or a full URL, with or without www\",\"partial_matching\":\"the bare host, without a scheme or www\",\"example\":{\"$has_any\":[\"example.com\"]}},\"link\":{\"operators\":[\"$has_any\",\"$has_none\",\"$contains\",\"$starts_with\",\"$ends_with\",\"$is_empty\"],\"matching\":\"in any letter case, with or without the scheme\",\"partial_matching\":\"the link as it was saved, which keeps a scheme only when one was typed\",\"sub_fields\":{\"domain\":{\"operators\":[\"$in\",\"$not_in\"],\"matches\":\"the host of each value\",\"example\":{\"domain\":{\"$in\":[\"acme.com\"]}}}},\"example\":{\"$has_any\":[\"https://example.com\"]}}},\"custom_fields\":{\"icp\":{\"name\":\"ICP\",\"type\":\"toggle\"},\"domains\":{\"name\":\"Domini\",\"type\":\"domain\"},\"linkedin\":{\"name\":\"LinkedIn\",\"type\":\"link\"}}},\"relationships\":[\"creator\",\"accountOwner\",\"people\",\"opportunities\",\"tasks\",\"notes\"],\"aggregate_includes\":{\"peopleCount\":\"Count of related people\",\"opportunitiesCount\":\"Count of related opportunities\",\"tasksCount\":\"Count of related tasks\",\"notesCount\":\"Count of related notes\"},\"usage\":\"Pass custom attribute (custom field) values in the \\\"custom_fields\\\" object using field codes as keys. Checkbox-list, radio, toggle-buttons, select and multi-select values take an option label or ID. Filter list tools with the \\\"filter\\\" param. Names, operands and options are listed in filterable_fields. custom_fields takes an object keyed by custom attribute (custom field) code, each value an operator object. Native fields and relations sit at the top level of filter. This schema lists those codes with their type and options under filterable_fields.custom_fields, and the operators, matching rule and example of each type under filterable_fields.types. A filter holds at most 20 conditions, 3 levels of $and, $or and $not, and 2 levels of relations. A list holds at most 100 values. $not_in and $has_none also match records where the field is empty. $is_empty takes true or false. A record field link to a deleted record counts as no link. $contains, $starts_with and $ends_with ignore letter case. On a field that holds several values they match when any value matches, compared as stored. Filter example: {\\\"name\\\":{\\\"$contains\\\":\\\"Acme\\\"},\\\"$or\\\":[{\\\"creation_source\\\":{\\\"$eq\\\":\\\"api\\\"}},{\\\"created_at\\\":{\\\"$gte\\\":\\\"2026-01-01\\\"}}]}. Write example: {\\\"name\\\": \\\"Acme\\\", \\\"custom_fields\\\": {\\\"icp\\\": true}}.\"}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "aggregate_includes": {
+    "notesCount": "Count of related notes",
+    "opportunitiesCount": "Count of related opportunities",
+    "peopleCount": "Count of related people",
+    "tasksCount": "Count of related tasks"
+   },
+   "custom_fields": {
+    "domains": {
+     "example": [
+      "example.com"
+     ],
+     "input_format": "array of domain strings; a URL is reduced to its host",
+     "name": "Domini",
+     "required": false,
+     "type": "domain"
+    },
+    "icp": {
+     "example": true,
+     "input_format": "boolean",
+     "name": "ICP",
+     "required": false,
+     "type": "toggle"
+    },
+    "linkedin": {
+     "example": [
+      "https://example.com"
+     ],
+     "input_format": "array of URL strings",
+     "name": "LinkedIn",
+     "required": false,
+     "type": "link"
+    }
+   },
+   "description": "Organizations and businesses tracked in the CRM.",
+   "entity": "company",
+   "fields": {
+    "account_owner_id": {
+     "description": "Workspace member ID from whoami.",
+     "required": false,
+     "type": "string"
+    },
+    "name": {
+     "required": true,
+     "type": "string"
+    }
+   },
+   "filterable_fields": {
+    "accountOwner": {
+     "example": {
+      "$in": [
+       "01J8Z4Y6T5Q2M9N3B7K1W0X8VD"
+      ]
+     },
+     "operand": "$in, $not_in or $is_empty on workspace member ids only, with no nested conditions",
+     "operators": [
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "members"
+    },
+    "created_at": {
+     "example": {
+      "$gte": "2026-01-01"
+     },
+     "operators": [
+      "$eq",
+      "$gt",
+      "$gte",
+      "$lt",
+      "$lte",
+      "$is_empty"
+     ],
+     "type": "date-time"
+    },
+    "creation_source": {
+     "example": {
+      "$in": [
+       "web"
+      ]
+     },
+     "operators": [
+      "$eq",
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "enum",
+     "values": [
+      "web",
+      "sample",
+      "import",
+      "api",
+      "mcp",
+      "chat",
+      "mailbox",
+      "system"
+     ]
+    },
+    "creator": {
+     "example": {
+      "$in": [
+       "01J8Z4Y6T5Q2M9N3B7K1W0X8VD"
+      ]
+     },
+     "operand": "$in, $not_in or $is_empty on workspace member ids only, with no nested conditions",
+     "operators": [
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "members"
+    },
+    "custom_fields": {
+     "domains": {
+      "name": "Domini",
+      "type": "domain"
+     },
+     "icp": {
+      "name": "ICP",
+      "type": "toggle"
+     },
+     "linkedin": {
+      "name": "LinkedIn",
+      "type": "link"
+     }
+    },
+    "name": {
+     "example": {
+      "$contains": "Acme"
+     },
+     "operators": [
+      "$eq",
+      "$contains",
+      "$starts_with",
+      "$ends_with",
+      "$is_empty"
+     ],
+     "type": "text"
+    },
+    "opportunities": {
+     "entity": "opportunity",
+     "example": {
+      "$in": [
+       "01J8Z4Y6T5Q2M9N3B7K1W0X8VD"
+      ]
+     },
+     "nested_custom_field_example": {
+      "custom_fields": {
+       "amount": {
+        "$gte": 15000
+       }
+      }
+     },
+     "nested_example": {
+      "name": {
+       "$contains": "Acme"
+      }
+     },
+     "operand": "$in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids",
+     "operators": [
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "relation"
+    },
+    "people": {
+     "entity": "people",
+     "example": {
+      "$in": [
+       "01J8Z4Y6T5Q2M9N3B7K1W0X8VD"
+      ]
+     },
+     "nested_custom_field_example": {
+      "custom_fields": {
+       "emails": {
+        "$has_any": [
+         "user@example.com"
+        ]
+       }
+      }
+     },
+     "nested_example": {
+      "name": {
+       "$contains": "Acme"
+      }
+     },
+     "operand": "$in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids",
+     "operators": [
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "relation"
+    },
+    "types": {
+     "domain": {
+      "example": {
+       "$has_any": [
+        "example.com"
+       ]
+      },
+      "matching": "as a bare host or a full URL, with or without www",
+      "operators": [
+       "$has_any",
+       "$has_none",
+       "$contains",
+       "$starts_with",
+       "$ends_with",
+       "$is_empty"
+      ],
+      "partial_matching": "the bare host, without a scheme or www"
+     },
+     "link": {
+      "example": {
+       "$has_any": [
+        "https://example.com"
+       ]
+      },
+      "matching": "in any letter case, with or without the scheme",
+      "operators": [
+       "$has_any",
+       "$has_none",
+       "$contains",
+       "$starts_with",
+       "$ends_with",
+       "$is_empty"
+      ],
+      "partial_matching": "the link as it was saved, which keeps a scheme only when one was typed",
+      "sub_fields": {
+       "domain": {
+        "example": {
+         "domain": {
+          "$in": [
+           "acme.com"
+          ]
+         }
+        },
+        "matches": "the host of each value",
+        "operators": [
+         "$in",
+         "$not_in"
+        ]
+       }
+      }
+     },
+     "toggle": {
+      "example": {
+       "$eq": true
+      },
+      "operators": [
+       "$eq",
+       "$is_empty"
+      ]
+     }
+    },
+    "updated_at": {
+     "example": {
+      "$gte": "2026-01-01"
+     },
+     "operators": [
+      "$eq",
+      "$gt",
+      "$gte",
+      "$lt",
+      "$lte",
+      "$is_empty"
+     ],
+     "type": "date-time"
+    }
+   },
+   "relationships": [
+    "creator",
+    "accountOwner",
+    "people",
+    "opportunities",
+    "tasks",
+    "notes"
+   ],
+   "usage": "Pass custom attribute (custom field) values in the \"custom_fields\" object using field codes as keys. Checkbox-list, radio, toggle-buttons, select and multi-select values take an option label or ID. Filter list tools with the \"filter\" param. Names, operands and options are listed in filterable_fields. custom_fields takes an object keyed by custom attribute (custom field) code, each value an operator object. Native fields and relations sit at the top level of filter. This schema lists those codes with their type and options under filterable_fields.custom_fields, and the operators, matching rule and example of each type under filterable_fields.types. A filter holds at most 20 conditions, 3 levels of $and, $or and $not, and 2 levels of relations. A list holds at most 100 values. $not_in and $has_none also match records where the field is empty. $is_empty takes true or false. A record field link to a deleted record counts as no link. $contains, $starts_with and $ends_with ignore letter case. On a field that holds several values they match when any value matches, compared as stored. Filter example: {\"name\":{\"$contains\":\"Acme\"},\"$or\":[{\"creation_source\":{\"$eq\":\"api\"}},{\"created_at\":{\"$gte\":\"2026-01-01\"}}]}. Write example: {\"name\": \"Acme\", \"custom_fields\": {\"icp\": true}}."
+  }
+ }
+}

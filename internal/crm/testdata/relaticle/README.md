@@ -12,6 +12,9 @@ or in Kiritimati (10:00 UTC):
 
     bash scripts/crm_oracle.sh record
 
+`bash scripts/crm_oracle.sh new` records only what an installation just born holds (`new.sql` and
+`answers/new`), and leaves the rest as it is. `record` records them too.
+
 The questions and the records are in `internal/crm/oracle/`. Everything here but this file is replaced
 together, and only when every question got the kind of answer it expects: records, an empty list or a
 refusal, when each operator that Relaticle declares for each field is asked alone, and when the summary
@@ -22,6 +25,8 @@ counts differ in the three time zones. Ids and times are new each time; the rest
 | | |
 |---|---|
 | `rows.sql` | The rows of the 18 tables Aura uses, as `INSERT` statements in the order of the foreign keys, then the sequences. Inside a table the last id comes first, because Relaticle puts equal records in the order of their ids: a list that forgets to shows it. `activity_log` is the exception, in no order at all (`md5` of the id). Of the saves of one moment Relaticle gives the last id first, and a query that forgets to can get that by luck from either order: from the last id first when it sorts, from the first id first when it reads the index on the moment backwards. No psql command and no session setting: `pool.Exec(ctx, string(file))` loads it into empty tables. Written by the recorder, which loads it back and compares, and not by `pg_dump`, whose version 18 puts `\restrict` and `set_config` in the file. `users.password` is empty |
+| `new.sql` | The same tables on an installation just born, before anybody signs in: the workspace's owner, the workspace, 15 fields and 16 options. It has no sections. The seed of a new installation is compared with it |
+| `answers/new` | What that installation answers an administrator: the schema of the five kinds, the stages and the fields. Asked of a database the Go service seeded |
 | `structure.json` | Columns, primary keys, unique rules, indexes and foreign keys of those tables |
 | `recorded.json` | `at`, when the questions started: the clock of a replay. The image, the address the record links start with, the issuer, and the five people with what their tokens say |
 | `answers/account` | Who the person is, for administrators and members, with and without a time zone |

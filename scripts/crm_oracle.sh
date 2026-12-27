@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# crm_oracle.sh record | back
+# crm_oracle.sh record | new | back
 #
 # record asks Relaticle, the team CRM in PHP, a fixed list of questions about a
 # synthetic database and saves its answers, with the rows they came from, in
 # internal/crm/testdata/relaticle/. The tests of the Go service that takes its place replay them
 # (docs/superpowers/specs/2026-12-27-crm-go-design.md, section 9).
+#
+# new records only what an installation just born holds and shows (new.sql, answers/new), which
+# record records too.
 #
 # back checks that an installation can return to Relaticle: on one database Relaticle, then the Go
 # service (docker/aura-crm-go), then Relaticle again must each know the people the others met
@@ -29,8 +32,8 @@ cd "$(git rev-parse --show-toplevel)"
 source scripts/lib/disposable_stack.sh
 
 mode="${1:-}"
-if [ "$#" -ne 1 ] || { [ "$mode" != record ] && [ "$mode" != back ]; }; then
-  echo "usage: $0 record|back" >&2
+if [ "$#" -ne 1 ] || { [ "$mode" != record ] && [ "$mode" != new ] && [ "$mode" != back ]; }; then
+  echo "usage: $0 record|new|back" >&2
   exit 2
 fi
 
@@ -107,9 +110,11 @@ if [ "$mode" = back ]; then
   exit 0
 fi
 
+tests='^TestRecord$'
+if [ "$mode" = new ]; then tests='^TestRecordNewInstallation$'; fi
 AURA_CRM_ORACLE_BASE_URL="$BASE_URL" AURA_CRM_ORACLE_ISSUER="$ISSUER" \
   AURA_CRM_ORACLE_LISTEN="0.0.0.0:$KEYS_PORT" AURA_CRM_ORACLE_OUT="$OUT" \
   AURA_CRM_ORACLE_IMAGE="$UPSTREAM with docker/aura-crm at tree $OURS" \
   AURA_CRM_ORACLE_DB_URL="postgres://aura_migrate:$PG_PASSWORD@127.0.0.1:$PG_PORT/$DB?sslmode=disable" \
-  go test -count=1 -timeout 70m -tags crm_oracle -run '^TestRecord$' -v ./internal/crm/oracle/ \
+  go test -count=1 -timeout 70m -tags crm_oracle -run "$tests" -v ./internal/crm/oracle/ \
   || { docker logs "$CRM" --tail 40 >&2; exit 1; }

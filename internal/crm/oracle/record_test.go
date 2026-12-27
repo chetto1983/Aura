@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -40,18 +41,26 @@ type recorded struct {
 	People  []person `json:"people"`
 }
 
-func TestRecord(t *testing.T) {
+// startRecording is what both recordings start from: Relaticle's address and database, and where
+// the files go. It asks Relaticle nothing.
+func startRecording(t *testing.T) (*client, *pgx.Conn, string) {
+	t.Helper()
 	base, issuerURL := testenv.Require(t, "AURA_CRM_ORACLE_BASE_URL"), testenv.Require(t, "AURA_CRM_ORACLE_ISSUER")
-	out := testenv.Require(t, "AURA_CRM_ORACLE_OUT")
-	image := testenv.Require(t, "AURA_CRM_ORACLE_IMAGE")
 	db, err := pgx.Connect(t.Context(), testenv.Require(t, "AURA_CRM_ORACLE_DB_URL"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close(context.Background()) })
-	started := time.Now()
 	c := newClient(base, startIssuer(t, issuerURL, testenv.Require(t, "AURA_CRM_ORACLE_LISTEN"), base+"/mcp"))
-	c.waitForKeys(t)
+	return c, db, testenv.Require(t, "AURA_CRM_ORACLE_OUT")
+}
+
+func TestRecord(t *testing.T) {
+	base, issuerURL := testenv.Require(t, "AURA_CRM_ORACLE_BASE_URL"), testenv.Require(t, "AURA_CRM_ORACLE_ISSUER")
+	image := testenv.Require(t, "AURA_CRM_ORACLE_IMAGE")
+	c, db, out := startRecording(t)
+	started := time.Now()
+	newborn := askNewInstallation(t, c, db)
 
 	d := fillDataset(t, c, db)
 	// Relaticle keeps its schema and its summary for a while: the questions meet none of what it kept
@@ -64,9 +73,11 @@ func TestRecord(t *testing.T) {
 	checkRowsLoad(t, db, rows)
 
 	files := map[string]any{
+		"rows.sql":       []byte(rows),
 		"structure.json": crmtest.ReadStructure(t, db),
 		"recorded.json":  recorded{At: time.Now().UTC().Format(time.RFC3339), Image: image, BaseURL: base, Issuer: issuerURL, People: askers},
 	}
+	maps.Copy(files, newborn)
 	asked, schemas, summaries := allQuestions(d), map[string]any{}, []any{}
 	for _, q := range asked {
 		file := filepath.Join("answers", q.folder, q.name+".json")
@@ -102,8 +113,8 @@ func TestRecord(t *testing.T) {
 	if t.Failed() {
 		t.Fatal("nothing saved")
 	}
-	save(t, out, rows, files)
-	t.Logf("%d questions, %s", len(files)-2, time.Since(started).Round(time.Second))
+	save(t, out, []string{"answers", "rows.sql", "new.sql", "structure.json", "recorded.json"}, files)
+	t.Logf("%d questions, %s", len(asked)+len(newborn)-1, time.Since(started).Round(time.Second))
 }
 
 // checkTimeZonesDiffer takes the summaries of the three time zones: a count that is the same in two of
@@ -146,25 +157,29 @@ func checkOneDay(t *testing.T, started time.Time) {
 	}
 }
 
-// save writes everything beside the old recording and then takes its place. What cannot take it, as a
-// folder that another program has open on a Windows drive, leaves the old recording where it was.
-func save(t *testing.T, out, rows string, files map[string]any) {
+// save writes the files beside the old recording, then puts each of the replaced files and folders in
+// its place. What cannot take it, as a folder that another program has open on a Windows drive, leaves
+// the old recording where it was. A value of bytes is written as it is, any other as JSON.
+func save(t *testing.T, out string, replaced []string, files map[string]any) {
 	t.Helper()
 	fresh, err := os.MkdirTemp(out, ".new-")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = os.RemoveAll(fresh) }()
-	write(t, filepath.Join(fresh, "rows.sql"), []byte(rows))
 	for name, value := range files {
-		write(t, filepath.Join(fresh, name), pretty(t, value))
+		content, raw := value.([]byte)
+		if !raw {
+			content = pretty(t, value)
+		}
+		write(t, filepath.Join(fresh, name), content)
 	}
 	old := filepath.Join(fresh, "old")
-	if err := os.Mkdir(old, 0o750); err != nil {
-		t.Fatal(err)
-	}
 	moves := [][2]string{}
-	for _, name := range []string{"answers", "rows.sql", "structure.json", "recorded.json"} {
+	for _, name := range replaced {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(old, name)), 0o750); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := os.Stat(filepath.Join(out, name)); err == nil {
 			moves = append(moves, [2]string{filepath.Join(out, name), filepath.Join(old, name)})
 		}
