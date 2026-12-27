@@ -8380,7 +8380,9 @@ the Cloudflare account, so whoever gets into it could point one there.
   A trial that ends takes its module away within a minute, with nobody touching anything.
 - **`docker compose up -d` starts the containers of a module that is off;** Aura stopped them again 67 s after its start. The updater
   moves a stopped module to its current image without starting it, and does not wait for a container stopped meanwhile.
-- **Not proved:** a whole update from a published image with a module off, a paid licence through its last day, a CRM with data in it.
+- **Later the same day:** with 220 records inside, off and on again leaves every one of them equal; a whole update with the CRM off, applied at the
+  boot, starts its containers for under a minute and leaves it off.
+- **Not proved:** a paid licence through its last day, and an update that changes the CRM's image while the module is off, seen in one run.
 
 ## 18. Engineering and acceptance
 
