@@ -151,7 +151,7 @@ func (q *statement) order(e *Entity, fields customFields, workspaceID string, so
 	allowed := natives
 	for _, f := range fields[e.Type] {
 		kind := fieldKinds[f.Type]
-		if !kind.sortable {
+		if !kind.sortable || f.Encrypted {
 			continue
 		}
 		allowed = append(allowed, f.Code)

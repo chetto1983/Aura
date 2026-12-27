@@ -62,6 +62,23 @@ func refused(t *testing.T, entity, text string) string {
 	return refusal.Text
 }
 
+// An option can be stored with blanks around its name, which nobody sees.
+func TestAnOptionIsChosenByItsNameWithoutBlanks(t *testing.T) {
+	set := inRome(t, "company")
+	for i, f := range set.custom {
+		if f.Type == "select" {
+			set.custom[i].Options = []option{{ID: strings.Repeat("a", 26), Name: "Nord "}, {ID: strings.Repeat("b", 26), Name: " Sud"}}
+		}
+	}
+	for _, name := range []string{"Nord", "nord ", "Sud", " SUD "} {
+		for _, asked := range []string{`{"$eq":"` + name + `"}`, `{"$in":["` + name + `"]}`} {
+			if _, err := ParseFilter(filterOf(t, `{"custom_fields":{"select":`+asked+`}}`), set); err != nil {
+				t.Errorf("%s: %v", asked, err)
+			}
+		}
+	}
+}
+
 func TestUnknownConditionIsRefused(t *testing.T) {
 	const natives = "Ammessi: name, created_at, updated_at, creation_source, creator, accountOwner, people, opportunities, custom_fields, $and, $or, $not."
 	twentyOne := `{"$or":[` + strings.TrimSuffix(strings.Repeat(`{"name":{"$eq":"a"}},`, 21), ",") + `]}`

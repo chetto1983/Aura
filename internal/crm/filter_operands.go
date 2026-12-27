@@ -185,7 +185,7 @@ func choices(at string, of asked, operator string, operand any) ([]string, error
 	for _, value := range values {
 		before := len(chosen)
 		for _, o := range options {
-			if o.ID == value || of.kind != "enum" && strings.EqualFold(o.Name, value) {
+			if o.ID == value || of.kind != "enum" && strings.EqualFold(strings.TrimSpace(o.Name), value) {
 				chosen = append(chosen, o.ID)
 			}
 		}

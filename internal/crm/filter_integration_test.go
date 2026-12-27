@@ -99,9 +99,13 @@ func TestNotKeepsWhatTheConditionLeavesOut(t *testing.T) {
 	}
 }
 
-// What a field keeps encrypted cannot be compared: a filter on it would find nobody, or everybody.
-func TestAnEncryptedFieldIsNotFiltered(t *testing.T) {
+// What a field keeps encrypted cannot be compared: a filter on it would find nobody, or everybody, a
+// search some letters of the ciphertext, and a sort would follow it.
+func TestAnEncryptedFieldIsNotCompared(t *testing.T) {
 	store, caller, pool, _ := recorded(t)
+	if hits := found(t, store, caller, "Cartiere"); len(hits) == 0 {
+		t.Fatal("nothing holds the text searched below")
+	}
 	if _, err := pool.Exec(t.Context(), `UPDATE custom_fields SET settings = (settings::jsonb || '{"encrypted":true}')::json
 		WHERE code = 'settore'`); err != nil {
 		t.Fatal(err)
@@ -113,6 +117,13 @@ func TestAnEncryptedFieldIsNotFiltered(t *testing.T) {
 		if said := refusal(t, err); !strings.HasPrefix(said, "filter.custom_fields.settore: è cifrato") {
 			t.Errorf("%s: %s", operator, said)
 		}
+	}
+	if hits := found(t, store, caller, "Cartiere"); len(hits) != 0 {
+		t.Errorf("a search finds %q", hits)
+	}
+	_, err := store.List(t.Context(), caller, kind(t, "company"), crm.ListQuery{Sort: crm.Sort{Field: "settore"}})
+	if said := refusal(t, err); !strings.HasPrefix(said, `Non si può ordinare per "settore".`) || strings.Contains(said, "settore,") {
+		t.Errorf("a sort: %s", said)
 	}
 	schema, err := store.Schema(t.Context(), caller, kind(t, "company"))
 	if err != nil {

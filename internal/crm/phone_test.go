@@ -16,21 +16,16 @@ func TestPhoneIsWrittenAsItIsKept(t *testing.T) {
 		{"+49 (0)30 123456", "+4930123456", nil},
 		{"+33 (0)1 23 45 67 89", "+33123456789", nil},
 		{"+41 (0)44 668 18 00", "+41446681800", nil},
-		{"+31 (0)20 794 0958", "+31207940958", nil},
-		{"+43 (0)1 234567", "+431234567", nil},
-		{"+46 (0)8 123 456 78", "+46812345678", nil},
-		{"+358 (0)9 123 4567", "+35891234567", nil},
-		{"+90 (0)212 123 45 67", "+902121234567", nil},
 		{"+39 (0)2 123456", "+3902123456", nil},
 		{"+39 02 123456", "+3902123456", nil},
-		{"+378 (0)549 882000", "+3780549882000", nil},
 		{"+1 202-555-0101 ext. 12", "+12025550101;ext=12", nil},
-		// It refused these two.
+		// It refused this one.
 		{"+34 (0)91 123 45 67", "", errUnknownZero},
+		// R22: of a country the recording does not show, the zero in brackets is refused and any other kept.
+		{"+31 (0)20 794 0958", "", errUnknownZero},
+		{"+31 020 794 0958", "+310207940958", nil},
+		{"+378 (0)549 882000", "", errUnknownZero},
 		{"+1 (0)202 555 0199", "", errUnknownZero},
-		// Never seen, or not a zero alone: it is told to the person, not guessed.
-		{"+32 (0)2 123 45 67", "", errUnknownZero},
-		{"+353 (0)1 234 5678", "", errUnknownZero},
 		{"+36 (06)1 234 5678", "", errUnknownZero},
 		{"+44\u00a020\u00a07946\u00a00958 ", "+442079460958", nil},
 		{"+34 91 123 45 67", "+34911234567", nil},

@@ -19,13 +19,12 @@ var (
 	homeZero = regexp.MustCompile(`\(0\d*\)`)
 )
 
-// Some countries dial a zero before their numbers at home that is no part of them abroad, and some
-// numbers keep it. These are the countries Relaticle was seen to do it for: of any other it is not
-// known.
-var (
-	dropsZero = strings.Fields("31 33 41 43 44 46 49 90 358")
-	keepsZero = []string{"39", "378"}
-)
+// Some countries dial a zero before their numbers at home that is no part of them abroad: these are
+// those the recording shows. Italy's is part of the number. Of any other country it is not known, and
+// a zero in brackets is refused.
+var dropsZero = []string{"33", "41", "44", "49"}
+
+const keepsZero = "39"
 
 var (
 	errNotAPhone   = errors.New("non è un numero di telefono con il prefisso internazionale, come +39 02 123456")
@@ -49,7 +48,7 @@ func phone(written string) (string, error) {
 	if i := slices.IndexFunc(dropsZero, begins); i >= 0 {
 		country := dropsZero[i]
 		number = country + strings.TrimPrefix(number[len(country):], "0")
-	} else if homeZero.MatchString(parts[1]) && !slices.ContainsFunc(keepsZero, begins) {
+	} else if homeZero.MatchString(parts[1]) && !begins(keepsZero) {
 		return "", errUnknownZero
 	}
 	if len(number) < 6 || len(number) > 15 {
