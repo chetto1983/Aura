@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -74,8 +75,8 @@ func cardName(key string) string {
 	return name
 }
 
-// cardValue prints one value: a string as it is, an array of strings as joinedStrings does, any
-// other value as compact JSON with its writeOnly members masked.
+// cardValue prints one value: a string as it is, an array of strings as joinedStrings does, one of
+// objects as listedObjects does, any other value as compact JSON with its writeOnly members masked.
 func cardValue(raw json.RawMessage, s secretSchema) (string, error) {
 	if s.secret {
 		return hiddenValue, nil
@@ -88,6 +89,9 @@ func cardValue(raw json.RawMessage, s secretSchema) (string, error) {
 	case '[':
 		if joined, ok := joinedStrings(raw, s); ok {
 			return joined, nil
+		}
+		if listed, ok, err := listedObjects(raw, s); ok || err != nil {
+			return listed, err
 		}
 	}
 	var b bytes.Buffer
@@ -127,6 +131,59 @@ func joinedStrings(raw json.RawMessage, s secretSchema) (string, bool) {
 		}
 	}
 	return strings.Join(texts, "\n"), true
+}
+
+// listedObjects is a non-empty array of non-empty objects, one member to a line under the number of
+// its item, which the only item of a list goes without. Each value is one line, so no text in it
+// reads as another member or another item.
+func listedObjects(raw json.RawMessage, s secretSchema) (string, bool, error) {
+	items, err := arrayItems(raw)
+	if err != nil || len(items) == 0 {
+		return "", false, err
+	}
+	var lines []string
+	for i, item := range items {
+		if item[0] != '{' {
+			return "", false, nil
+		}
+		members, err := objectMembers(item)
+		if err != nil || len(members) == 0 {
+			return "", false, err
+		}
+		lead := ""
+		if len(items) > 1 {
+			lead = strconv.Itoa(i+1) + ". "
+		}
+		for _, m := range members {
+			value, err := memberValue(m.value, s.item().property(m.key))
+			if err != nil {
+				return "", false, err
+			}
+			lines = append(lines, lead+cardName(m.key)+": "+value)
+			lead = strings.Repeat(" ", len(lead))
+		}
+	}
+	return strings.Join(lines, "\n"), true, nil
+}
+
+// memberValue prints a member of a listed object on one line, "" for a text that shows nothing.
+func memberValue(raw json.RawMessage, s secretSchema) (string, error) {
+	if s.secret {
+		return hiddenValue, nil
+	}
+	if raw[0] != '"' {
+		var b bytes.Buffer
+		err := writeMasked(&b, raw, s)
+		return b.String(), err
+	}
+	var text string
+	if err := json.Unmarshal(raw, &text); err != nil {
+		return "", err
+	}
+	if text = utf8cut.OneLine(text); text == "" {
+		return `""`, nil
+	}
+	return text, nil
 }
 
 // writeMasked writes raw as compact JSON in its own key order, numbers as written, with every

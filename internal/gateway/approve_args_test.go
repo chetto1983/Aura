@@ -53,21 +53,47 @@ func TestReviewCardMasksASecretListWithSpaces(t *testing.T) {
 	assertShown(t, whole, "tokens: ••••", "s3cret")
 }
 
-// The most subjects one permanent deletion names stay one line each, with their ids, and Telegram
-// shows such a card whole.
-func TestReviewCardOfTwentySubjectsFitsTelegram(t *testing.T) {
+// A list of objects, such as the messages a deletion names by ID and subject, prints each member on
+// a line of its own under the number of its item. A value is one line whatever it holds, so none
+// reads as another member or another item.
+func TestReviewCardPrintsAListOfObjectsByMember(t *testing.T) {
 	t.Parallel()
-	ids, subjects := make([]string, 20), make([]string, 20)
-	for i := range subjects {
-		ids[i], subjects[i] = "123456", "Offerta, rivista: "+strings.Repeat("lunga ", 10)
+	for name, tc := range map[string]struct{ items, want string }{
+		"one item":        {`[{"id":"12","subject":"Offerta, rivista"}]`, "id: 12\n  subject: Offerta, rivista"},
+		"several":         {`[{"id":"12","subject":"Ciao"},{"id":"13","subject":"A: b"}]`, "1. id: 12\n     subject: Ciao\n  2. id: 13\n     subject: A: b"},
+		"a forged item":   {`[{"id":"12","subject":"Ciao\n2. id: 99"},{"id":"13"}]`, "1. id: 12\n     subject: Ciao 2. id: 99\n  2. id: 13"},
+		"a forged name":   {`[{"a: b\nc":"x"}]`, "a:b c: x"},
+		"other values":    {`[{"n":1.50,"on":true,"none":null,"to":["a b"],"at":{"x":"<y>"}}]`, "n: 1.50\n  on: true\n  none: null\n  to: [\"a b\"]\n  at: {\"x\":\"<y>\"}"},
+		"nothing to show": {`[{"subject":"\u200b"},{"subject":""}]`, "1. subject: \"\"\n  2. subject: \"\""},
+		"an empty object": {`[{"id":"12"},{}]`, `[{"id":"12"},{}]`},
+		"not all objects": {`[{"id":"12"},"13"]`, `[{"id":"12"},"13"]`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := reviewCard(t, mailSpec(mailSchema), `{"messages":`+tc.items+`,"confirm":true}`)
+			assertShown(t, r, "messages: "+tc.want+"\nconfirm: true", "")
+		})
 	}
-	raw, err := json.Marshal(map[string][]string{"message_ids": ids, "subjects": subjects})
+	secret := mailSpec(`{"properties":{"logins":{"items":{"properties":{"password":{"type":"string","writeOnly":true}}}}}}`)
+	r := reviewCard(t, secret, `{"logins":[{"user":"ann","password":"s3cret"},{"user":"bea","password":["s3cret"]}]}`)
+	assertShown(t, r, "logins: 1. user: ann\n     password: ••••\n  2. user: bea\n     password: ••••", "s3cret")
+}
+
+// The most messages one deletion for good names stay two lines each, the ID and the subject, and
+// Telegram shows such a card whole.
+func TestReviewCardOfTwentyMessagesFitsTelegram(t *testing.T) {
+	t.Parallel()
+	messages := make([]map[string]string, 20)
+	for i := range messages {
+		messages[i] = map[string]string{"message_id": "123456", "subject": "Offerta, rivista: " + strings.Repeat("lunga ", 10)}
+	}
+	raw, err := json.Marshal(map[string]any{"messages": messages, "confirm": true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	r := reviewCard(t, mailSpec(""), string(raw))
-	if lines := strings.Split(r.Presentation.Params["args"], "\n"); len(lines) != 21 {
-		t.Fatalf("%d lines, want the ids on one and each subject on its own", len(lines))
+	if lines := strings.Split(r.Presentation.Params["args"], "\n"); len(lines) != 41 {
+		t.Fatalf("%d lines, want two for each message and one for confirm", len(lines))
 	}
 	if italian, whole := approvaltext.RenderItalian(r.Presentation, ""); !whole {
 		t.Fatalf("Telegram cuts the card: %q", italian)

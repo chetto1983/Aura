@@ -86,7 +86,7 @@ func TestReviewCardMasksWriteOnlyAtAnyDepth(t *testing.T) {
 			"inside an array of objects",
 			`{"properties":{"accounts":{"type":"array","items":{"properties":{"password":{"writeOnly":true}}}}}}`,
 			`{"accounts":[{"login":"a","password":"s3cret"},{"login":"b","password":"s3cret"}]}`,
-			`accounts: [{"login":"a","password":"••••"},{"login":"b","password":"••••"}]`,
+			"accounts: 1. login: a\n     password: ••••\n  2. login: b\n     password: ••••",
 		},
 		{
 			"an array of secret strings",
