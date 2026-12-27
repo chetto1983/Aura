@@ -91,7 +91,6 @@ function mount() {
         <PhoneDrawer
           active="chat"
           modes={MODES}
-          creating={false}
           onSelect={() => undefined}
           onMore={() => undefined}
           onNew={() => undefined}
@@ -320,5 +319,18 @@ describe('PhoneConversations', () => {
     expect(screen.queryByRole('menu')).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Aura' })).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('PhoneConversations — the main chat', () => {
+  it('stands first in the drawer, with no menu and no checkbox', async () => {
+    server.rows = [{ ...conv('m', 'Aura'), Kind: 'main' }, ...server.rows];
+    const { onSelect } = mount();
+    const main = await screen.findByRole('button', { name: 'Aura' });
+    const others = screen.getByRole('heading', { name: 'Other chats' });
+    expect(main.compareDocumentPosition(others) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(screen.getAllByRole('button', { name: 'Conversation actions' })).toHaveLength(2);
+    fireEvent.click(main);
+    expect(onSelect).toHaveBeenCalledWith('m');
   });
 });

@@ -112,7 +112,7 @@ test('a card raised by the first run of a new chat opens at its top', async ({ p
         .join(''),
     });
   });
-  await enterShell(page, '/');
+  await enterShell(page, '/new');
   const composer = page.getByPlaceholder('Ask Aura');
   await composer.fill('Send the mail');
   await composer.press('Enter');

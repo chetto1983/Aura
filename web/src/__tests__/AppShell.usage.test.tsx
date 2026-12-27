@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RunUsageEvent } from '../chat/runUsage';
 import { fetchOnboardingStatus } from '../onboarding/onboardingApi';
 import { AppShell } from '../AppShell';
+import { MAIN_CHAT } from '@/test/mainChat';
 
 const h = vi.hoisted(() => ({
   footerStates: [] as RunUsageEvent[],
@@ -109,10 +110,11 @@ function renderShell() {
   });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/']}>
+      <MemoryRouter initialEntries={['/new']}>
         <LocationProbe />
         <Routes>
           <Route path="/" element={<AppShell />} />
+          <Route path="/new" element={<AppShell />} />
           <Route path="/c/:id" element={<AppShell />} />
         </Routes>
       </MemoryRouter>
@@ -146,7 +148,8 @@ describe('AppShell run usage ownership', () => {
           );
         }
         if (url.includes('/api/conversations') || url.includes('/api/approvals')) {
-          return Promise.resolve(new Response('[]', { status: 200 }));
+          const rows = url.includes('/api/approvals') ? [] : [MAIN_CHAT];
+          return Promise.resolve(new Response(JSON.stringify(rows), { status: 200 }));
         }
         if (url.includes('/api/me')) {
           return Promise.resolve(

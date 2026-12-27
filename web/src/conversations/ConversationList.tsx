@@ -1,11 +1,12 @@
 import { AlertCircle, MessageSquareText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ConversationRow } from './ConversationRow';
+import { MainChatRow } from './MainChatRow';
 import { ConversationSelectionRow } from './ConversationBulkActions';
 import { DeleteConfirmDialog } from './DeleteConfirmDialog';
 import { SearchNoMatches, SearchPending, SearchSnippet } from './SearchPanel';
 import type { useConversationList } from './useConversationList';
-import { displayTitle, type Conversation, type SearchResult } from './useConversations';
+import { displayTitle, isMain, type Conversation, type SearchResult } from './useConversations';
 import { SkeletonBlock } from '@/components/skeleton';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
@@ -44,6 +45,23 @@ export function ConversationList({ list, activeId, onSelect, onOpenHit }: Conver
   } = list;
 
   function renderRow(conv: Conversation, hit?: SearchResult) {
+    if (isMain(conv)) {
+      return (
+        <MainChatRow
+          key={conv.ID}
+          conv={conv}
+          selected={conv.ID === activeId}
+          onSelect={
+            hit
+              ? () => {
+                  onOpenHit(conv.ID, hit.Seq);
+                }
+              : onSelect
+          }
+          snippet={hit ? <SearchSnippet content={hit.Content} query={trimmed} /> : undefined}
+        />
+      );
+    }
     if (selection.selecting) {
       return (
         <ConversationSelectionRow

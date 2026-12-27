@@ -56,6 +56,7 @@ const router = createBrowserRouter([
     children: [
       { path: '/login', element: <LoginPage /> },
       { path: '/', element: cockpit },
+      { path: '/new', element: cockpit },
       { path: '/c/:id', element: cockpit },
       { path: '/documents/*', element: cockpit },
       { path: '/mail/*', element: cockpit },

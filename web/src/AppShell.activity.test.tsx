@@ -31,7 +31,8 @@ vi.mock('./admin/useAdmin', () => ({
 vi.mock('./onboarding/onboardingApi', () => ({
   fetchOnboardingStatus: () => Promise.resolve({ required: false }),
 }));
-vi.mock('./conversations/useConversations', () => ({
+vi.mock('./conversations/useConversations', async () => ({
+  ...(await import('@/test/mainChat')).mainChatHooks,
   useCreateConversation: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('./approvals/ThreadApprovalCards', () => ({ ThreadApprovalCards: () => null }));

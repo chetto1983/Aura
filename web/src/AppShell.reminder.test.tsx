@@ -37,7 +37,8 @@ vi.mock('./admin/useAdmin', () => ({
 vi.mock('./onboarding/onboardingApi', () => ({
   fetchOnboardingStatus: () => Promise.resolve({ required: false }),
 }));
-vi.mock('./conversations/useConversations', () => ({
+vi.mock('./conversations/useConversations', async () => ({
+  ...(await import('@/test/mainChat')).mainChatHooks,
   CONVERSATIONS_KEY: 'conversations',
   useCreateConversation: () => ({ mutateAsync: createConversation, isPending: false }),
 }));
@@ -113,17 +114,15 @@ describe('AppShell — preparing a reminder from the Activity panel', () => {
     expect(fetchMock.mock.calls.map(([input]) => urlOf(input))).not.toContain('/agent/run');
   });
 
-  it('starts a conversation when the follow-up has none', async () => {
+  it('opens the empty page, and makes no chat, when the follow-up has none', async () => {
     follow(null);
     renderShell(true);
     await screen.findByTestId('chat');
     await pressPrepare(await screen.findByRole('complementary', { name: 'Attività' }));
     await waitFor(() => {
-      expect(screen.getByTestId('chat')).toHaveTextContent(
-        JSON.stringify(['conv-new', SENTENCE, true]),
-      );
+      expect(screen.getByTestId('chat')).toHaveTextContent(JSON.stringify(['', SENTENCE, true]));
     });
-    expect(createConversation).toHaveBeenCalledTimes(1);
+    expect(createConversation).not.toHaveBeenCalled();
   });
 
   it('closes the drawer below lg', async () => {

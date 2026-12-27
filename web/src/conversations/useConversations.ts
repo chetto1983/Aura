@@ -19,6 +19,8 @@ export interface Conversation {
   readonly IdentityID: string;
   readonly Status: string;
   readonly Model: string;
+  /** `main` for the one chat a person cannot remove, `chat` for the others. */
+  readonly Kind?: 'chat' | 'main';
   readonly TotalInputTokens: number;
   readonly TotalOutputTokens: number;
   readonly TotalCachedTokens: number;
@@ -75,6 +77,10 @@ export const CONVERSATION_STATUS_ARCHIVED = 'archived';
 /** Conversation status as the store reports it (active is the unarchived default). */
 export function isArchived(conv: Conversation): boolean {
   return conv.Status === CONVERSATION_STATUS_ARCHIVED;
+}
+
+export function isMain(conv: Conversation): boolean {
+  return conv.Kind === 'main';
 }
 
 // The store renders a NULL title as "(untitled …)" via DisplayTitle on the CLI/
@@ -143,6 +149,24 @@ export function useConversations(includeArchived: boolean) {
       ),
     retry: false,
   });
+}
+
+/** The list's main chat, undefined until the list has answered. `failed` is a list that has
+ *  answered without one, or not answered at all. */
+export function useMainChatQuery() {
+  const list = useConversations(false);
+  const chat = list.data?.find(isMain);
+  return {
+    chat,
+    failed: chat === undefined && (list.isError || list.isSuccess),
+    retry: () => {
+      void list.refetch();
+    },
+  };
+}
+
+export function useMainChat(): Conversation | undefined {
+  return useMainChatQuery().chat;
 }
 
 /**

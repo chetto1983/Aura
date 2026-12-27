@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import '../i18n/i18n';
 import { AppShell } from '../AppShell';
 import { readUnsent } from '../chat/unsentText';
+import { MAIN_CHAT } from '@/test/mainChat';
 
 // Operator, 2026-12-24: after Documenti, Chat came back as a new chat; and a tapped mail
 // notification that loads Aura again took away the conversation and the text not sent yet.
@@ -72,7 +73,7 @@ describe('AppShell — the open conversation', () => {
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = input instanceof Request ? input.url : String(input);
         if (url.endsWith('/api/conversations') && init?.method === 'POST') return created.current();
-        const body = url.includes('/api/conversations') ? '[]' : '{}';
+        const body = url.includes('/api/conversations') ? JSON.stringify([MAIN_CHAT]) : '{}';
         return Promise.resolve(new Response(body, { status: 200 }));
       }),
     );
@@ -117,7 +118,7 @@ describe('AppShell — the open conversation', () => {
     expect(router.state.location.pathname).toBe('/c/one');
   }, 20_000);
 
-  it('is a new chat once a new chat was opened, and for another identity', async () => {
+  it('is the chat left open, the empty page included, and the main one for another', async () => {
     cockpit('/c/one').close();
     me.identityId = 'bruno';
     const other = cockpit('/mail/');
@@ -127,6 +128,13 @@ describe('AppShell — the open conversation', () => {
     other.close();
 
     me.identityId = 'ada';
+    cockpit('/new').close();
+    const empty = cockpit('/mail/');
+    await waitFor(() => {
+      expect(empty.router.state.location.pathname).toBe('/new');
+    });
+    empty.close();
+
     cockpit('/').close();
     const { router } = cockpit('/mail/');
     await waitFor(() => {
@@ -134,17 +142,22 @@ describe('AppShell — the open conversation', () => {
     });
   });
 
-  it('takes the text typed in a new chat into the conversation "New chat" makes', async () => {
-    const { router } = cockpit('/');
+  it('keeps the text of the empty page under "New chat", and makes no chat for it', async () => {
+    const { router } = cockpit('/new');
     await type('half a message');
+    await act(() => router.navigate('/c/one'));
+    expect((await field()).value).toBe('');
     const [start] = screen.getAllByRole('button', { name: 'New chat' });
     if (start === undefined) throw new Error('no way to a new chat');
     fireEvent.click(start);
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/c/made');
+      expect(router.state.location.pathname).toBe('/new');
     });
     expect((await field()).value).toBe('half a message');
-    expect(readUnsent('new.ada')).toBe('');
+    expect(fetch).not.toHaveBeenCalledWith(
+      '/api/conversations',
+      expect.objectContaining({ method: 'POST' }),
+    );
   }, 20_000);
 
   it.each([
@@ -160,7 +173,7 @@ describe('AppShell — the open conversation', () => {
         new Promise((resolve) => {
           answer = resolve;
         });
-      const { router } = cockpit('/');
+      const { router } = cockpit('/new');
       await type('the first message');
       fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
       await type('and a second');
@@ -185,7 +198,7 @@ describe('AppShell — the open conversation', () => {
 
   it('gives back a first message whose conversation cannot be made', async () => {
     created.current = () => Promise.reject(new TypeError('offline'));
-    cockpit('/');
+    cockpit('/new');
     await type('the first message');
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
     await waitFor(async () => {

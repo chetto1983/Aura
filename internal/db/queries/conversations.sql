@@ -4,13 +4,13 @@ VALUES ($1, $2, $3, 'active', $4)
 RETURNING id, title, identity_id, created_at, last_active_at, status, model,
           total_input_tokens, total_output_tokens, total_cached_tokens,
           total_cost_usd, metadata, snapshot_version, delete_reservation,
-          delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns;
+          delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind;
 
 -- name: GetConversation :one
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
 FROM aura.conversations
 WHERE id = $1;
 
@@ -39,22 +39,25 @@ SELECT COALESCE((
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
 FROM aura.conversations
 WHERE status <> 'deleted'
   AND (sqlc.arg(include_archived)::boolean OR status = 'active')
 ORDER BY last_active_at DESC;
 
--- name: UpdateConversationStatus :exec
+-- name: UpdateConversationStatus :execrows
+-- The main chat takes no rename, archive or delete: every such statement excludes it.
 UPDATE aura.conversations
 SET status = $2,
     last_active_at = now()
-WHERE id = $1;
+WHERE id = $1
+  AND kind <> 'main';
 
--- name: RenameConversation :exec
+-- name: RenameConversation :execrows
 UPDATE aura.conversations
 SET title = $2
-WHERE id = $1;
+WHERE id = $1
+  AND kind <> 'main';
 
 -- name: SetConversationTitleIfNull :exec
 UPDATE aura.conversations
@@ -74,10 +77,11 @@ SET last_active_at = now(),
     unpriced_turns = unpriced_turns + sqlc.arg(unpriced_turns)
 WHERE id = sqlc.arg(id);
 
--- name: DeleteConversation :exec
+-- name: DeleteConversation :execrows
 DELETE FROM aura.conversations
 WHERE id = $1
-  AND delete_reservation IS NULL;
+  AND delete_reservation IS NULL
+  AND kind <> 'main';
 
 -- name: GetConversationForIdentity :one
 -- Owner-scoped single-conversation read (Phase 36 MUSR-01 / D-06): GetConversation with
@@ -86,7 +90,7 @@ WHERE id = $1
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
 FROM aura.conversations
 WHERE id = $1
   AND identity_id = $2;
@@ -97,12 +101,15 @@ WHERE id = $1
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
-FROM aura.conversations
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+FROM aura.conversations c
 WHERE identity_id = sqlc.arg(identity_id)
   AND status <> 'deleted'
   AND (sqlc.arg(include_archived)::boolean OR status = 'active')
-ORDER BY last_active_at DESC;
+  -- An empty chat is not listed unless it is the main one.
+  AND (kind = 'main' OR EXISTS (
+        SELECT 1 FROM aura.conversation_turns t WHERE t.conversation_id = c.id))
+ORDER BY kind = 'main' DESC, last_active_at DESC;
 
 -- name: ListConversationIDsForIdentityPurge :many
 SELECT id
@@ -125,7 +132,8 @@ WHERE identity_id = sqlc.arg(identity_id);
 DELETE FROM aura.conversations
 WHERE id = $1
   AND identity_id = $2
-  AND delete_reservation IS NULL;
+  AND delete_reservation IS NULL
+  AND kind <> 'main';
 
 -- name: GetConversationVersionForIdentity :one
 SELECT snapshot_version
@@ -143,7 +151,8 @@ SET delete_reservation = sqlc.arg(reservation),
 WHERE id = sqlc.arg(id)
   AND identity_id = sqlc.arg(identity_id)
   AND snapshot_version = sqlc.arg(expected_version)
-  AND (delete_reservation IS NULL OR delete_reservation = sqlc.arg(reservation));
+  AND (delete_reservation IS NULL OR delete_reservation = sqlc.arg(reservation))
+  AND kind <> 'main';
 
 -- name: ClaimConversationDeleteTeardown :execrows
 UPDATE aura.conversations
@@ -205,14 +214,16 @@ UPDATE aura.conversations
 SET status = sqlc.arg(status),
     last_active_at = now()
 WHERE id = sqlc.arg(id)
-  AND identity_id = sqlc.arg(identity_id);
+  AND identity_id = sqlc.arg(identity_id)
+  AND kind <> 'main';
 
 -- name: RenameConversationForIdentity :execrows
 -- Owner-scoped rename (Phase 36 MUSR-01 / D-06). rows-affected==0 drives the 403-vs-404 split.
 UPDATE aura.conversations
 SET title = sqlc.arg(title)
 WHERE id = sqlc.arg(id)
-  AND identity_id = sqlc.arg(identity_id);
+  AND identity_id = sqlc.arg(identity_id)
+  AND kind <> 'main';
 
 -- name: UpdateConversationReasoningEffortForIdentity :execrows
 -- Owner-scoped reasoning-effort persistence (Phase 37E WEBMODEL-01 / D-06): writes the
@@ -227,3 +238,22 @@ UPDATE aura.conversations
 SET metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{reasoning_effort}', to_jsonb(sqlc.arg(effort)::text), true)
 WHERE id = sqlc.arg(id)
   AND identity_id = sqlc.arg(identity_id);
+
+-- name: InsertMainConversation :exec
+-- Gives way to a second caller: ON CONFLICT leaves the transaction usable, where catching the
+-- unique violation would not. The title is set so the title generator leaves it alone.
+INSERT INTO aura.conversations (id, identity_id, title, kind)
+VALUES ($1, $2, 'Aura', 'main')
+ON CONFLICT (identity_id) WHERE kind = 'main' DO NOTHING;
+
+-- name: GetMainConversationForIdentity :one
+SELECT id, title, identity_id, created_at, last_active_at, status, model,
+       total_input_tokens, total_output_tokens, total_cached_tokens,
+       total_cost_usd, metadata, snapshot_version, delete_reservation,
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+FROM aura.conversations
+WHERE identity_id = $1
+  AND kind = 'main';
+
+-- name: IsMainConversation :one
+SELECT EXISTS (SELECT 1 FROM aura.conversations WHERE id = $1 AND kind = 'main') AS is_main;

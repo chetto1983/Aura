@@ -93,7 +93,7 @@ VALUES ($1, $2, $3, 'active', $4)
 RETURNING id, title, identity_id, created_at, last_active_at, status, model,
           total_input_tokens, total_output_tokens, total_cached_tokens,
           total_cost_usd, metadata, snapshot_version, delete_reservation,
-          delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
+          delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
 `
 
 type CreateConversationParams struct {
@@ -131,19 +131,24 @@ func (q *Queries) CreateConversation(ctx context.Context, arg CreateConversation
 		&i.DeleteWorker,
 		&i.DeleteLeaseExpiresAt,
 		&i.UnpricedTurns,
+		&i.Kind,
 	)
 	return i, err
 }
 
-const deleteConversation = `-- name: DeleteConversation :exec
+const deleteConversation = `-- name: DeleteConversation :execrows
 DELETE FROM aura.conversations
 WHERE id = $1
   AND delete_reservation IS NULL
+  AND kind <> 'main'
 `
 
-func (q *Queries) DeleteConversation(ctx context.Context, id pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, deleteConversation, id)
-	return err
+func (q *Queries) DeleteConversation(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteConversation, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteConversationForIdentity = `-- name: DeleteConversationForIdentity :execrows
@@ -151,6 +156,7 @@ DELETE FROM aura.conversations
 WHERE id = $1
   AND identity_id = $2
   AND delete_reservation IS NULL
+  AND kind <> 'main'
 `
 
 type DeleteConversationForIdentityParams struct {
@@ -214,7 +220,7 @@ const getConversation = `-- name: GetConversation :one
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
 FROM aura.conversations
 WHERE id = $1
 `
@@ -242,6 +248,7 @@ func (q *Queries) GetConversation(ctx context.Context, id pgtype.UUID) (AuraConv
 		&i.DeleteWorker,
 		&i.DeleteLeaseExpiresAt,
 		&i.UnpricedTurns,
+		&i.Kind,
 	)
 	return i, err
 }
@@ -250,7 +257,7 @@ const getConversationForIdentity = `-- name: GetConversationForIdentity :one
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
 FROM aura.conversations
 WHERE id = $1
   AND identity_id = $2
@@ -287,6 +294,7 @@ func (q *Queries) GetConversationForIdentity(ctx context.Context, arg GetConvers
 		&i.DeleteWorker,
 		&i.DeleteLeaseExpiresAt,
 		&i.UnpricedTurns,
+		&i.Kind,
 	)
 	return i, err
 }
@@ -339,6 +347,73 @@ func (q *Queries) GetConversationVersionForIdentity(ctx context.Context, arg Get
 	return snapshot_version, err
 }
 
+const getMainConversationForIdentity = `-- name: GetMainConversationForIdentity :one
+SELECT id, title, identity_id, created_at, last_active_at, status, model,
+       total_input_tokens, total_output_tokens, total_cached_tokens,
+       total_cost_usd, metadata, snapshot_version, delete_reservation,
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+FROM aura.conversations
+WHERE identity_id = $1
+  AND kind = 'main'
+`
+
+func (q *Queries) GetMainConversationForIdentity(ctx context.Context, identityID pgtype.UUID) (AuraConversations, error) {
+	row := q.db.QueryRow(ctx, getMainConversationForIdentity, identityID)
+	var i AuraConversations
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.IdentityID,
+		&i.CreatedAt,
+		&i.LastActiveAt,
+		&i.Status,
+		&i.Model,
+		&i.TotalInputTokens,
+		&i.TotalOutputTokens,
+		&i.TotalCachedTokens,
+		&i.TotalCostUsd,
+		&i.Metadata,
+		&i.SnapshotVersion,
+		&i.DeleteReservation,
+		&i.DeletePhase,
+		&i.DeleteReservedAt,
+		&i.DeleteWorker,
+		&i.DeleteLeaseExpiresAt,
+		&i.UnpricedTurns,
+		&i.Kind,
+	)
+	return i, err
+}
+
+const insertMainConversation = `-- name: InsertMainConversation :exec
+INSERT INTO aura.conversations (id, identity_id, title, kind)
+VALUES ($1, $2, 'Aura', 'main')
+ON CONFLICT (identity_id) WHERE kind = 'main' DO NOTHING
+`
+
+type InsertMainConversationParams struct {
+	ID         pgtype.UUID `json:"id"`
+	IdentityID pgtype.UUID `json:"identity_id"`
+}
+
+// Gives way to a second caller: ON CONFLICT leaves the transaction usable, where catching the
+// unique violation would not. The title is set so the title generator leaves it alone.
+func (q *Queries) InsertMainConversation(ctx context.Context, arg InsertMainConversationParams) error {
+	_, err := q.db.Exec(ctx, insertMainConversation, arg.ID, arg.IdentityID)
+	return err
+}
+
+const isMainConversation = `-- name: IsMainConversation :one
+SELECT EXISTS (SELECT 1 FROM aura.conversations WHERE id = $1 AND kind = 'main') AS is_main
+`
+
+func (q *Queries) IsMainConversation(ctx context.Context, id pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isMainConversation, id)
+	var is_main bool
+	err := row.Scan(&is_main)
+	return is_main, err
+}
+
 const listConversationIDsForIdentityPurge = `-- name: ListConversationIDsForIdentityPurge :many
 SELECT id
 FROM aura.conversations
@@ -370,7 +445,7 @@ const listConversations = `-- name: ListConversations :many
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
 FROM aura.conversations
 WHERE status <> 'deleted'
   AND ($1::boolean OR status = 'active')
@@ -406,6 +481,7 @@ func (q *Queries) ListConversations(ctx context.Context, includeArchived bool) (
 			&i.DeleteWorker,
 			&i.DeleteLeaseExpiresAt,
 			&i.UnpricedTurns,
+			&i.Kind,
 		); err != nil {
 			return nil, err
 		}
@@ -421,12 +497,15 @@ const listConversationsForIdentity = `-- name: ListConversationsForIdentity :man
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns
-FROM aura.conversations
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+FROM aura.conversations c
 WHERE identity_id = $1
   AND status <> 'deleted'
   AND ($2::boolean OR status = 'active')
-ORDER BY last_active_at DESC
+  -- An empty chat is not listed unless it is the main one.
+  AND (kind = 'main' OR EXISTS (
+        SELECT 1 FROM aura.conversation_turns t WHERE t.conversation_id = c.id))
+ORDER BY kind = 'main' DESC, last_active_at DESC
 `
 
 type ListConversationsForIdentityParams struct {
@@ -465,6 +544,7 @@ func (q *Queries) ListConversationsForIdentity(ctx context.Context, arg ListConv
 			&i.DeleteWorker,
 			&i.DeleteLeaseExpiresAt,
 			&i.UnpricedTurns,
+			&i.Kind,
 		); err != nil {
 			return nil, err
 		}
@@ -561,10 +641,11 @@ func (q *Queries) ReleaseConversationDeleteLease(ctx context.Context, arg Releas
 	return result.RowsAffected(), nil
 }
 
-const renameConversation = `-- name: RenameConversation :exec
+const renameConversation = `-- name: RenameConversation :execrows
 UPDATE aura.conversations
 SET title = $2
 WHERE id = $1
+  AND kind <> 'main'
 `
 
 type RenameConversationParams struct {
@@ -572,9 +653,12 @@ type RenameConversationParams struct {
 	Title pgtype.Text `json:"title"`
 }
 
-func (q *Queries) RenameConversation(ctx context.Context, arg RenameConversationParams) error {
-	_, err := q.db.Exec(ctx, renameConversation, arg.ID, arg.Title)
-	return err
+func (q *Queries) RenameConversation(ctx context.Context, arg RenameConversationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, renameConversation, arg.ID, arg.Title)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const renameConversationForIdentity = `-- name: RenameConversationForIdentity :execrows
@@ -582,6 +666,7 @@ UPDATE aura.conversations
 SET title = $1
 WHERE id = $2
   AND identity_id = $3
+  AND kind <> 'main'
 `
 
 type RenameConversationForIdentityParams struct {
@@ -608,6 +693,7 @@ WHERE id = $2
   AND identity_id = $3
   AND snapshot_version = $4
   AND (delete_reservation IS NULL OR delete_reservation = $1)
+  AND kind <> 'main'
 `
 
 type ReserveConversationDeleteForIdentityIfVersionParams struct {
@@ -712,11 +798,12 @@ func (q *Queries) UpdateConversationReasoningEffortForIdentity(ctx context.Conte
 	return result.RowsAffected(), nil
 }
 
-const updateConversationStatus = `-- name: UpdateConversationStatus :exec
+const updateConversationStatus = `-- name: UpdateConversationStatus :execrows
 UPDATE aura.conversations
 SET status = $2,
     last_active_at = now()
 WHERE id = $1
+  AND kind <> 'main'
 `
 
 type UpdateConversationStatusParams struct {
@@ -724,9 +811,13 @@ type UpdateConversationStatusParams struct {
 	Status string      `json:"status"`
 }
 
-func (q *Queries) UpdateConversationStatus(ctx context.Context, arg UpdateConversationStatusParams) error {
-	_, err := q.db.Exec(ctx, updateConversationStatus, arg.ID, arg.Status)
-	return err
+// The main chat takes no rename, archive or delete: every such statement excludes it.
+func (q *Queries) UpdateConversationStatus(ctx context.Context, arg UpdateConversationStatusParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateConversationStatus, arg.ID, arg.Status)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateConversationStatusForIdentity = `-- name: UpdateConversationStatusForIdentity :execrows
@@ -735,6 +826,7 @@ SET status = $1,
     last_active_at = now()
 WHERE id = $2
   AND identity_id = $3
+  AND kind <> 'main'
 `
 
 type UpdateConversationStatusForIdentityParams struct {

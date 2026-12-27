@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConversationBulkActions } from './ConversationBulkActions';
 import { ConversationList } from './ConversationList';
+import { MainChatRow } from './MainChatRow';
 import { SearchPanel } from './SearchPanel';
 import { useConversationList } from './useConversationList';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -49,9 +50,18 @@ export function ConversationSidebar({
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <SearchPanel query={list.query} onQueryChange={list.setQuery} />
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-3">
+        {list.main ? (
+          <ul>
+            <MainChatRow
+              conv={list.main}
+              selected={list.main.ID === activeId}
+              onSelect={onSelect}
+            />
+          </ul>
+        ) : null}
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[0.75rem] font-medium uppercase tracking-wider text-text-faint">
-            {t('conversations.heading')}
+            {t('conversations.others')}
           </h2>
           <div className="flex items-center gap-2">
             <Checkbox

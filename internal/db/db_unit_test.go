@@ -452,8 +452,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0200 keeps the name of a push device, how it answers, and a mark on one its person removed.
 	// 0201 makes the installation's one row: its id, its licence, the modules turned off.
 	// 0202 lets the push queue hold a scheduled run.
-	if head != 202 {
-		t.Fatalf("MigrationHead=%d, want embedded head 202", head)
+	// 0203 gives each person one main chat.
+	if head != 203 {
+		t.Fatalf("MigrationHead=%d, want embedded head 203", head)
 	}
 }
 

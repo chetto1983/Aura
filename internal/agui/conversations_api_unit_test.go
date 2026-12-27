@@ -354,3 +354,7 @@ func TestParseLimit(t *testing.T) {
 		}
 	}
 }
+
+func (e *errConvStore) EnsureMain(context.Context, string) (conversations.Conversation, error) {
+	return conversations.Conversation{}, e.err
+}

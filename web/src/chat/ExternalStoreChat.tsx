@@ -14,6 +14,7 @@ import { useConversationTitle } from '../conversations/useConversationTitle';
 import {
   CONVERSATION_KEY,
   CONVERSATION_ROT_EVENTS_KEY,
+  CONVERSATIONS_KEY,
   useConversation,
 } from '../conversations/useConversations';
 import { ThreadApprovalCards } from '../approvals/ThreadApprovalCards';
@@ -275,6 +276,13 @@ export function ExternalStoreChat({
       usageThreadRef.current = runThreadId;
       setRunThreadId(runThreadId);
       const usageRunId = usageLifecycle.start();
+      // A chat this send makes is listed once it has a turn: the list is asked again then.
+      let unlisted = threadId.length === 0;
+      const listIt = () => {
+        if (!unlisted) return;
+        unlisted = false;
+        void queryClient.invalidateQueries({ queryKey: [CONVERSATIONS_KEY] });
+      };
       try {
         if (runThreadId.length === 0 && onEnsureThread !== undefined) {
           runThreadId = await onEnsureThread(text);
@@ -312,6 +320,9 @@ export function ExternalStoreChat({
               elicitationRef.current.onSignal(signal);
           },
           onUpdate: (assistant, usage) => {
+            // An answer has begun, so the person's turn is stored. The turn starts as an empty text.
+            const parts = typeof assistant.content === 'string' ? [] : assistant.content;
+            if (parts.some((part) => part.type !== 'text' || part.text !== '')) listIt();
             usageLifecycle.update(usageRunId, usage);
             setMessages((prev) => placeTurn(prev, assistantIndex, assistant, true));
           },
@@ -323,6 +334,7 @@ export function ExternalStoreChat({
         }
       } finally {
         usageLifecycle.settle(usageRunId);
+        listIt();
         if (abortRef.current === controller) {
           isRunningRef.current = false;
           setIsRunning(false);
@@ -334,6 +346,7 @@ export function ExternalStoreChat({
     },
     [
       threadId,
+      queryClient,
       onEnsureThread,
       usageLifecycle,
       onArtifact,

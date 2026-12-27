@@ -507,3 +507,7 @@ func TestSteerEndToEndRedirectsNextRound(t *testing.T) {
 		}
 	})
 }
+
+func (f *steerE2EConvStore) EnsureMain(context.Context, string) (conversations.Conversation, error) {
+	return conversations.Conversation{Kind: conversations.KindMain}, nil
+}

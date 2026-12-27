@@ -5,6 +5,7 @@ import { useCloseRequest } from '../shell/useCloseRequest';
 import { usePhoneDrawer } from '../shell/phoneDrawerContext';
 import { ConversationBulkActions } from './ConversationBulkActions';
 import { ConversationList } from './ConversationList';
+import { MainChatRow } from './MainChatRow';
 import type { ConversationSidebarProps } from './ConversationSidebar';
 import { SearchPanel } from './SearchPanel';
 import { useConversationList } from './useConversationList';
@@ -76,9 +77,18 @@ export function PhoneConversations({
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col [@media(max-height:26rem)]:flex-none">
+        {list.main ? (
+          <ul className={`px-3 pt-1 ${THUMB_ROWS}`}>
+            <MainChatRow
+              conv={list.main}
+              selected={list.main.ID === activeId}
+              onSelect={onSelect}
+            />
+          </ul>
+        ) : null}
         <div className="flex items-center justify-between gap-2 pt-1 pr-2 pl-5">
           <h2 className="text-[0.75rem] font-medium uppercase tracking-wider text-text-faint">
-            {t('conversations.heading')}
+            {t('conversations.others')}
           </h2>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

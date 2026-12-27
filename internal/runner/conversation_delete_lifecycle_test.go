@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sync"
 	"testing"
@@ -445,5 +446,25 @@ func TestSetShareRevoker(t *testing.T) {
 
 	if r.shareRevoker != ShareRevoker(sr) {
 		t.Fatalf("shareRevoker after SetShareRevoker = %#v, want %#v", r.shareRevoker, sr)
+	}
+}
+
+// The main chat is refused at the owner gate: nothing running in it is torn down.
+func TestConversationDeleteLifecycleLeavesTheMainChat(t *testing.T) {
+	const owner = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+	r, rec, steps := wireLifecycleRecorder(t)
+	convID := newConvID(t)
+	seedOwnedConversation(t, r, owner, convID)
+	r.Conv.(*recordingConvStore).convs[convID].Kind = conversations.KindMain
+	canceled := false
+	ctx := identityctx.WithIdentityID(context.Background(), owner)
+	r.trackSession(ctx, convID, func() { canceled = true })
+
+	affected, err := r.DeleteConversationLifecycle(ctx, owner, convID)
+	if affected != 0 || !errors.Is(err, conversations.ErrMainConversation) {
+		t.Fatalf("lifecycle = %d, %v; want 0 and ErrMainConversation", affected, err)
+	}
+	if got := steps.snapshot(); len(got) != 0 || canceled || len(rec.evictedIDs()) != 0 {
+		t.Fatalf("teardown ran on the main chat: steps %v, canceled %v", got, canceled)
 	}
 }

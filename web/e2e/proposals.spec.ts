@@ -41,7 +41,7 @@ async function openEmptyChat(page: Page, items: readonly object[], leaves: numbe
   page.on('request', (request) => {
     if (request.url().endsWith('/agent/run')) calls.runs.push(request.postData() ?? '');
   });
-  await enterShell(page, '/');
+  await enterShell(page, '/new');
   return calls;
 }
 

@@ -55,7 +55,12 @@ func (s *Server) handleEditBranch(w http.ResponseWriter, r *http.Request) {
 	}
 	// Owner gate BEFORE the durable ForkBranch: a foreign identity must not fork+re-run
 	// another's thread (MUSR-01 / D-06 — 404 hides existence).
-	if _, err := s.conv.GetForIdentity(r.Context(), id, scopedIdentityID(r.Context())); err != nil {
+	conv, err := s.conv.GetForIdentity(r.Context(), id, scopedIdentityID(r.Context()))
+	if err == nil && conv.Kind == conversations.KindMain {
+		// Before the parked turn is closed: a refused edit changes nothing.
+		err = conversations.ErrMainConversation
+	}
+	if err != nil {
 		writeStoreErr(w, err)
 		return
 	}

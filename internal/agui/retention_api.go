@@ -142,6 +142,15 @@ func (s *Server) handleOwnerExportMode(w http.ResponseWriter, r *http.Request, d
 	}
 	var destination ExportDestination = NewMemoryExportDestination(defaultOwnerExportLimit)
 	if deleteAfter {
+		// Refused before the archive is made: the store would refuse the delete after it.
+		conv, err := s.conv.GetForIdentity(r.Context(), conversationID, ownerID)
+		if err == nil && conv.Kind == conversations.KindMain {
+			err = conversations.ErrMainConversation
+		}
+		if err != nil {
+			writeStoreErr(w, err)
+			return
+		}
 		destination = s.ownerExports
 		if destination == nil {
 			http.Error(w, "durable owner export unavailable", http.StatusServiceUnavailable)

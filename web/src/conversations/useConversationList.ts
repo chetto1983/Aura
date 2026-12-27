@@ -7,6 +7,7 @@ import {
   useDeleteConversation,
   useRenameConversation,
   useUnarchiveConversation,
+  isMain,
   type Conversation,
   type SearchResult,
 } from './useConversations';
@@ -29,7 +30,11 @@ export function useConversationList(onDeleted?: (id: string) => void) {
   const remove = useDeleteConversation();
 
   const matches = searching ? firstHitPerConversation(search.data ?? [], data ?? []) : [];
-  const conversations = searching ? matches.map((match) => match.conv) : (data ?? []);
+  // The main chat stands apart: it is not selected, renamed or deleted with the others.
+  const main = searching ? undefined : data?.find(isMain);
+  const conversations = (searching ? matches.map((match) => match.conv) : (data ?? [])).filter(
+    (conv) => !isMain(conv),
+  );
   const selection = useConversationSelection(conversations, onDeleted);
 
   return {
@@ -46,6 +51,7 @@ export function useConversationList(onDeleted?: (id: string) => void) {
     isError,
     search,
     matches,
+    main,
     conversations,
     selection,
     rename,

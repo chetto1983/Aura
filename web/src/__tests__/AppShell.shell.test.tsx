@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { AppShell } from '../AppShell';
 import i18n from '../i18n/i18n';
 import { fetchOnboardingStatus } from '../onboarding/onboardingApi';
+import { MAIN_CHAT } from '@/test/mainChat';
 
 vi.mock('../onboarding/onboardingApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../onboarding/onboardingApi')>();
@@ -123,7 +124,7 @@ function stubAuthulaSignOut(answer: () => Response): RequestInit[] {
         return Promise.resolve(answer());
       }
       if (url.includes('/api/conversations')) {
-        return Promise.resolve(new Response('[]', { status: 200 }));
+        return Promise.resolve(new Response(JSON.stringify([MAIN_CHAT]), { status: 200 }));
       }
       return Promise.resolve(new Response('{"ok":true,"ready":true,"deps":{}}', { status: 200 }));
     }),
@@ -179,7 +180,7 @@ describe('AppShell', () => {
         }
         // The conversation list / rot-events read as a JSON array; health as an object.
         if (url.includes('/api/conversations')) {
-          return Promise.resolve(new Response('[]', { status: 200 }));
+          return Promise.resolve(new Response(JSON.stringify([MAIN_CHAT]), { status: 200 }));
         }
         return Promise.resolve(new Response('{"ok":true,"ready":true,"deps":{}}', { status: 200 }));
       }),
@@ -240,7 +241,7 @@ describe('AppShell', () => {
     expect(screen.getAllByText('Documenti').length).toBeGreaterThan(0);
     // The left aside now hosts the conversation manager (replaced the placeholder
     // section labels); its heading is localised.
-    expect(screen.getByText('Conversazioni')).toBeTruthy();
+    expect(screen.getByText('Altre chat')).toBeTruthy();
     expect(await screen.findByRole('status', { name: 'Stato runtime: Pronto' })).toBeTruthy();
   });
 
@@ -330,7 +331,7 @@ describe('AppShell', () => {
           );
         }
         if (url.includes('/api/conversations')) {
-          return Promise.resolve(new Response('[]', { status: 200 }));
+          return Promise.resolve(new Response(JSON.stringify([MAIN_CHAT]), { status: 200 }));
         }
         return Promise.resolve(new Response('{"ok":true,"ready":true,"deps":{}}', { status: 200 }));
       }),
@@ -360,7 +361,7 @@ describe('AppShell', () => {
   it('keeps the conversation navigation scoped to the chat surface', async () => {
     const { container } = renderShell();
 
-    expect(screen.getByText('Conversations')).toBeTruthy();
+    expect(screen.getByText('Other chats')).toBeTruthy();
 
     fireEvent.click(
       within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', {
@@ -371,7 +372,7 @@ describe('AppShell', () => {
     await waitFor(() => {
       expect(screen.getByTestId('graph-workspace')).toBeTruthy();
     });
-    expect(screen.queryByText('Conversations')).toBeNull();
+    expect(screen.queryByText('Other chats')).toBeNull();
     expect(screen.queryByPlaceholderText('Search conversations')).toBeNull();
     expect(screen.queryByRole('separator', { name: 'Resize conversation sidebar' })).toBeNull();
     expect(container.querySelector('.shell-side-nav')).toBeNull();
@@ -466,7 +467,7 @@ describe('AppShell', () => {
           return Promise.resolve(new Response('auth unavailable', { status: 500 }));
         }
         if (url.includes('/api/conversations')) {
-          return Promise.resolve(new Response('[]', { status: 200 }));
+          return Promise.resolve(new Response(JSON.stringify([MAIN_CHAT]), { status: 200 }));
         }
         return Promise.resolve(new Response('{"ok":true,"ready":true,"deps":{}}', { status: 200 }));
       }),

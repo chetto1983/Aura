@@ -31,6 +31,7 @@ func conversationFromRow(r sqlc.AuraConversations) Conversation {
 		TotalCostUSD:      pgnumeric.FloatFromNumeric(r.TotalCostUsd),
 		UnpricedTurns:     int(r.UnpricedTurns),
 		SnapshotVersion:   r.SnapshotVersion,
+		Kind:              r.Kind,
 	}
 	if r.Title.Valid {
 		c.Title = r.Title.String

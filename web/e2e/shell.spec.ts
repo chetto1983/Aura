@@ -17,6 +17,15 @@ const MARKETING_HERO_BLOCKLIST = [
   'the future of',
 ];
 
+const MAIN_CHAT = {
+  ID: 'e2e-main-chat',
+  Title: 'Aura',
+  TitleSet: true,
+  Status: 'active',
+  Kind: 'main',
+  CreatedAt: '2026-07-01T10:00:00Z',
+};
+
 async function installShellUiRoutes(page: import('@playwright/test').Page) {
   await page.route('**/api/conversations*', (route) => {
     if (route.request().url().includes('/rot-events')) {
@@ -45,6 +54,7 @@ async function installShellUiRoutes(page: import('@playwright/test').Page) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify([
+        MAIN_CHAT,
         {
           ID: 'e2e-shell-chat',
           Title: 'E2E Shell Chat',
@@ -61,6 +71,17 @@ async function installShellUiRoutes(page: import('@playwright/test').Page) {
       ]),
     });
   });
+  // The main chat is what `/` opens, and its page reads it.
+  await page.route('**/api/conversations/e2e-main-chat', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(MAIN_CHAT),
+    }),
+  );
+  await page.route('**/api/conversations/e2e-main-chat/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+  );
   await page.route('**/api/approvals', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   );
@@ -535,7 +556,7 @@ test.describe('embedded operator shell', () => {
 
     await openPage(page, 'Graph');
     await expect(page.getByTestId('graph-workspace')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Conversations', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Other chats', exact: true })).toHaveCount(0);
     await expect(page.getByPlaceholder('Search conversations')).toHaveCount(0);
     await expect(page.locator('.shell-side-nav')).toHaveCount(0);
   });

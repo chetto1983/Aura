@@ -64,6 +64,8 @@ type ConversationStore interface {
 	// satisfies these implicitly.
 	GetForIdentity(ctx context.Context, conversationID, identityID string) (conversations.Conversation, error)
 	ListForIdentity(ctx context.Context, identityID string, includeArchived bool) ([]conversations.Conversation, error)
+	// EnsureMain is the identity's main chat, made the first time it is asked for.
+	EnsureMain(ctx context.Context, identityID string) (conversations.Conversation, error)
 	SearchConversationTurnsForIdentity(ctx context.Context, query, identityID string, limit int) ([]conversations.SearchResult, error)
 	DeleteForIdentity(ctx context.Context, conversationID, identityID string) (int64, error)
 	UpdateStatusForIdentity(ctx context.Context, conversationID, identityID, status string) (int64, error)

@@ -153,6 +153,13 @@ func (s *Store) ForkBranch(ctx context.Context, conversationID string, divergeSe
 	}
 	parent := 0
 	if err := s.scoped(ctx, func(q *sqlc.Queries) error {
+		main, mErr := q.IsMainConversation(ctx, id)
+		if mErr != nil {
+			return mErr
+		}
+		if main {
+			return ErrMainConversation
+		}
 		diverge, qErr := q.GetTurnPointers(ctx, sqlc.GetTurnPointersParams{ConversationID: id, Seq: int32(divergeSeq)})
 		if qErr != nil {
 			return qErr
