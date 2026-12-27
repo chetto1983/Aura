@@ -3,7 +3,7 @@
 export const decideRouteEn = {
   decideRoute: {
     heading: 'Decision model for documents',
-    body: 'Kept to sort your documents. Nothing uses it yet. The choice applies at once, with no restart.',
+    body: 'Reads the documents that arrive and fills in their fields, such as type and date. The choice applies at once, with no restart.',
     label: 'Decision model route',
     model: 'Decision model',
     off: 'Off',
@@ -15,14 +15,14 @@ export const decideRouteEn = {
     licence: 'Read the licence',
     useLocal: 'Use the local model',
     useOff: 'Turn the decision model off',
-    openrouterCaption: 'What the model reads of a document would go to OpenRouter.',
+    openrouterCaption: 'The beginning of each document is sent to OpenRouter.',
   },
 };
 
 export const decideRouteIt = {
   decideRoute: {
     heading: 'Modello di decisione per i documenti',
-    body: 'Resta per smistare i tuoi documenti. Per ora non lo usa nulla. La scelta vale subito, senza riavvio.',
+    body: 'Legge i documenti che arrivano e ne compila i campi, come il tipo e la data. La scelta vale subito, senza riavvio.',
     label: 'Percorso del modello di decisione',
     model: 'Modello di decisione',
     off: 'Spento',
@@ -34,6 +34,6 @@ export const decideRouteIt = {
     licence: 'Leggi la licenza',
     useLocal: 'Usa il modello locale',
     useOff: 'Spegni il modello di decisione',
-    openrouterCaption: 'Quello che il modello legge di un documento andrebbe a OpenRouter.',
+    openrouterCaption: "L'inizio di ogni documento viene mandato a OpenRouter.",
   },
 };

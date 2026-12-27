@@ -52,7 +52,7 @@ func indexDocument(t *testing.T, c *arcadedb.Client, key, at, text string, pairs
 		t.Fatal(err)
 	}
 	mergePassage(t, c, key+"#0", key)
-	if _, err := c.Command(context.Background(), "UPDATE Passage SET text = :text WHERE passage_key = :p",
+	if _, err := c.Command(context.Background(), "UPDATE Passage SET text = :text, ordinal = 0 WHERE passage_key = :p",
 		map[string]any{"text": text, "p": key + "#0"}); err != nil {
 		t.Fatal(err)
 	}

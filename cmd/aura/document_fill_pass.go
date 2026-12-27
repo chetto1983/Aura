@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -39,6 +41,11 @@ func (p *pause) failed(now time.Time) {
 
 // decisionModel is the installation's decision model as the fill pass asks it: one for every
 // identity, so one failure pauses it for all. The pass's single worker is its only user.
+//
+// A failure can be the service's or one paper's: OpenRouter answers 403 for a flagged text too, and
+// a dense paper may time out every time. So a paused service is tried again with docfill.Sample,
+// which is nobody's paper: while the sample fails the service is down, and a paper that fails again
+// once the sample was answered is at fault itself.
 type decisionModel struct {
 	route  func(context.Context) (decide.Route, error)
 	client decide.Client
@@ -46,18 +53,20 @@ type decisionModel struct {
 
 	service string
 	pause   pause
+	down    bool
+	failed  map[string]bool
 }
 
 // asker is the model to ask now, nil when it is off, has no key (decide.ErrNoCredential) or is
-// paused. The route is read each time, so a change in Servizi counts at once and ends the pause of
-// the service it leaves.
+// down. The route is read each time, so a change in Servizi counts at once and forgets the failures
+// of the service it leaves.
 func (m *decisionModel) asker(ctx context.Context) (docfill.Asker, error) {
 	route, err := m.route(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if service := route.BaseURL + " " + route.Model; service != m.service {
-		m.service, m.pause = service, pause{}
+		m.service, m.pause, m.down, m.failed = service, pause{}, false, map[string]bool{}
 	}
 	if route.Off() || m.now().Before(m.pause.until) {
 		return nil, nil
@@ -67,27 +76,53 @@ func (m *decisionModel) asker(ctx context.Context) (docfill.Asker, error) {
 			return nil, decide.ErrNoCredential
 		}
 	}
-	return routedAsker{model: m, route: route}, nil
+	asker := routedAsker{client: m.client, route: route}
+	if m.down {
+		err := docfill.TryService(ctx, asker)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if err != nil && !decide.RequestRefused(err) {
+			m.pause.failed(m.now())
+			return nil, nil
+		}
+		// The count of failures stays until a paper is answered.
+		m.down = false
+	}
+	return asker, nil
+}
+
+// heard keeps what came of asking about a paper, and reports whether that was the last time: it was
+// answered, or refused, or failed for a second time with the service working in between.
+func (m *decisionModel) heard(paper string, err error) (settled bool) {
+	if err == nil || decide.RequestRefused(err) || m.failed[paper] && !ofTheAccount(err) {
+		delete(m.failed, paper)
+		m.pause = pause{}
+		return true
+	}
+	m.failed[paper], m.down = true, true
+	m.pause.failed(m.now())
+	return false
+}
+
+// ofTheAccount is a failure no paper can cause: the key, the credits or the rate.
+func ofTheAccount(err error) bool {
+	switch decide.ErrorStatus(err) {
+	case http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusTooManyRequests:
+		return true
+	}
+	return false
 }
 
 type routedAsker struct {
-	model *decisionModel
-	route decide.Route
+	client decide.Client
+	route  decide.Route
 }
 
-// Ask puts the questions and keeps the pause: an answer, or a refusal of this one request, says the
-// service works.
 func (a routedAsker) Ask(ctx context.Context, state string, qs []decide.Question) ([]decide.Answer, error) {
-	limited, cancel := context.WithTimeout(ctx, decisionTimeout)
+	ctx, cancel := context.WithTimeout(ctx, decisionTimeout)
 	defer cancel()
-	answers, err := a.model.client.Ask(limited, a.route, state, qs)
-	switch {
-	case err == nil || decide.RequestRefused(err):
-		a.model.pause = pause{}
-	case ctx.Err() == nil:
-		a.model.pause.failed(a.model.now())
-	}
-	return answers, err
+	return a.client.Ask(ctx, a.route, state, qs)
 }
 
 // documentFiller is the store a documentFillPass fills: *docfields.Store in production.
@@ -130,18 +165,18 @@ func (p *documentFillPass) ProcessOnce(ctx context.Context) (int, error) {
 	}
 	doc, started := docs[0], time.Now()
 	result, askErr := docfill.Recognise(ctx, asker, docfill.Measured,
-		docfill.Paper{FileName: doc.FileName, Text: doc.Text, HeaderPairs: doc.HeaderPairs}, lists)
+		docfill.Paper{FileName: doc.FileName, Text: doc.Text, HeaderPairs: doc.HeaderPairs, Held: doc.Held}, lists)
 	if ctx.Err() != nil {
 		return 0, ctx.Err()
 	}
-	answered := asker != nil && (askErr == nil || decide.RequestRefused(askErr))
-	if err := p.fields.Fill(ctx, p.identityID, doc, valuesOf(result.Values), valuesOf(result.Guesses), answered); err != nil {
+	settled := asker != nil && p.model.heard(strings.Join([]string{p.identityID, doc.SourceKey, doc.IndexedAt}, "\x00"), askErr)
+	if err := p.fields.Fill(ctx, p.identityID, doc, valuesOf(result.Values), valuesOf(result.Guesses), settled); err != nil {
 		p.writes.failed(p.model.now())
 		return 0, err
 	}
 	p.writes = pause{}
 	slog.Info("documents filled", "identity", p.identityID, "documents", 1, "values", len(result.Values), "guesses", len(result.Guesses),
-		"model", answered, "ms", time.Since(started).Milliseconds(), "error", decide.ErrorClass(errors.Join(askErr, offErr)))
+		"model", settled, "ms", time.Since(started).Milliseconds(), "error", decide.ErrorClass(errors.Join(askErr, offErr)))
 	return 1, nil
 }
 

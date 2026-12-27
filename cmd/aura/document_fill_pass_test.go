@@ -15,6 +15,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/decide"
 	"github.com/chetto1983/aura/internal/docfields"
+	"github.com/chetto1983/aura/internal/docfill"
 	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/locale"
 )
@@ -25,6 +26,7 @@ type fakePaper struct {
 	filled, noModel bool
 	values, guesses []docfields.Value
 	fills           int
+	held            []string
 }
 
 // fakeFiller keeps the state docfields.Store keeps on the rows: a paper is due until it is filled, and
@@ -40,7 +42,7 @@ func (f *fakeFiller) FillDue(_ context.Context, _ string, limit int, model bool)
 	var out []docfields.DocumentText
 	for _, p := range slices.Backward(f.papers) {
 		if len(out) < limit && (!p.filled || model && p.noModel) {
-			out = append(out, docfields.DocumentText{SourceKey: p.key, FileName: p.key, Text: p.text})
+			out = append(out, docfields.DocumentText{SourceKey: p.key, FileName: p.key, Text: p.text, Held: p.held})
 		}
 	}
 	return out, nil
@@ -84,6 +86,16 @@ type fakeDecisions struct {
 	mu    sync.Mutex
 	n     int
 	reply func(w http.ResponseWriter) bool
+	// poison is a text whose paper is always answered with poisonCode, dose how often it was asked.
+	poison           string
+	poisonCode, dose int
+	samples          int
+}
+
+func (d *fakeDecisions) counts() (requests, dose, samples int) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.n, d.dose, d.samples
 }
 
 func (d *fakeDecisions) requests() int {
@@ -102,15 +114,24 @@ func (d *fakeDecisions) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.n++
-	if d.reply != nil && d.reply(w) {
-		return
-	}
 	var body struct {
+		State     string `json:"state"`
 		Questions map[string]struct {
 			Criteria map[string]*string `json:"criteria"`
 		} `json:"questions"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
+	if body.State == docfill.Sample {
+		d.samples++
+	}
+	if d.reply != nil && d.reply(w) {
+		return
+	}
+	if d.poison != "" && strings.Contains(body.State, d.poison) {
+		d.dose++
+		status(d.poisonCode)(w)
+		return
+	}
 	answers := map[string]any{}
 	for id, q := range body.Questions {
 		probabilities := map[string]float64{}
@@ -278,10 +299,96 @@ func TestAServiceThatIsDownIsAskedAtLongerAndLongerPauses(t *testing.T) {
 			before := b.model.requests()
 			b.clock = b.clock.Add(time.Hour)
 			b.run(t)
-			if b.store.count(complete) != 50 || b.model.requests()-before != 50 {
+			// One more than the papers: the sample that found the service back.
+			if b.store.count(complete) != 50 || b.model.requests()-before != 51 {
 				t.Fatalf("back: %d of 50 complete with %d requests", b.store.count(complete), b.model.requests()-before)
 			}
 		})
+	}
+}
+
+// other is a second identity asking the same model.
+func (b *fillBench) other(store *fakeFiller) *documentFillPass {
+	return &documentFillPass{identityID: "b", fields: store, model: b.pass.model, language: b.pass.language}
+}
+
+// sweep runs both passes until neither has work, then lets a minute go by, n times.
+func (b *fillBench) sweep(t *testing.T, minutes int, passes ...*documentFillPass) {
+	t.Helper()
+	for range minutes {
+		for worked := true; worked; {
+			worked = false
+			for _, pass := range passes {
+				n, err := pass.ProcessOnce(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+				worked = worked || n > 0
+			}
+		}
+		b.clock = b.clock.Add(time.Minute)
+	}
+}
+
+// OpenRouter answers 403 for a flagged text and 502 for a model's invalid answer, and a dense paper may
+// time out every time. One such paper, the newest and so the first asked, stops nobody else's.
+func TestOnePaperTheServiceAlwaysFailsOnStopsNobody(t *testing.T) {
+	for _, code := range []int{http.StatusForbidden, http.StatusInternalServerError, http.StatusBadGateway} {
+		t.Run(http.StatusText(code), func(t *testing.T) {
+			b := newFillBench(t, papers(4))
+			b.model.poison, b.model.poisonCode = "veleno", code
+			bad, theirs := b.store.papers[3], papers(4)
+			bad.text = "veleno\n" + bad.text
+			b.sweep(t, 3, b.pass, b.other(theirs))
+			if b.store.count(complete) != 3 || theirs.count(complete) != 4 {
+				t.Fatalf("%d of 3 and %d of 4 of the others complete", b.store.count(complete), theirs.count(complete))
+			}
+			if !bad.filled || bad.noModel || len(bad.values) != 1 || len(bad.guesses) != 1 {
+				t.Fatalf("the bad paper = %+v, want it settled by its text", bad)
+			}
+			b.sweep(t, 24*60, b.pass)
+			if n, dose, samples := b.model.counts(); n != 10 || dose != 2 || samples != 1 {
+				t.Fatalf("%d requests, the bad paper asked %d times, %d samples; want 10, 2 and 1", n, dose, samples)
+			}
+		})
+	}
+}
+
+// With no other paper to compare it with, the sample says that the service works.
+func TestAPaperTheServiceFailsOnAloneIsAskedTwice(t *testing.T) {
+	b := newFillBench(t, papers(1))
+	b.model.poison, b.model.poisonCode = "riservata", http.StatusForbidden
+	b.sweep(t, 24*60, b.pass)
+	if n, dose, _ := b.model.counts(); n != 3 || dose != 2 || b.store.papers[0].noModel {
+		t.Fatalf("%d requests, asked %d times, %+v", n, dose, b.store.papers[0])
+	}
+}
+
+// Credits, the key and the rate are never one paper's fault: it stays due, at longer and longer pauses.
+func TestAPaperIsNotBlamedForTheAccount(t *testing.T) {
+	for _, code := range []int{http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusTooManyRequests} {
+		b := newFillBench(t, papers(1))
+		b.model.poison, b.model.poisonCode = "riservata", code
+		b.sweep(t, 4*60, b.pass)
+		if _, dose, _ := b.model.counts(); dose != 7 || !b.store.papers[0].noModel {
+			t.Fatalf("%d: asked %d times in four hours, %+v; want 7 and still due", code, dose, b.store.papers[0])
+		}
+		b.model.poison = ""
+		b.clock = b.clock.Add(time.Hour)
+		b.sweep(t, 1, b.pass)
+		if b.store.count(complete) != 1 {
+			t.Fatalf("%d: the account in order again: %+v", code, b.store.papers[0])
+		}
+	}
+}
+
+func TestAPaperWithItsFieldsHeldAsksNothing(t *testing.T) {
+	store := papers(1)
+	store.papers[0].held = []string{docfields.FieldType, docfields.FieldDocumentDate}
+	b := newFillBench(t, store)
+	b.run(t)
+	if p := store.papers[0]; b.model.requests() != 0 || !p.filled || p.noModel || len(p.values)+len(p.guesses) != 0 {
+		t.Fatalf("%d requests, %+v", b.model.requests(), p)
 	}
 }
 

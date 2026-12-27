@@ -5,9 +5,11 @@ package docfill
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/chetto1983/aura/internal/decide"
+	"github.com/chetto1983/aura/internal/docfields"
 	"github.com/chetto1983/aura/internal/locale"
 )
 
@@ -27,6 +29,8 @@ type Paper struct {
 	FileName    string
 	Text        string
 	HeaderPairs []string
+	// Held are the fields that have a value already: nothing is asked or said about them.
+	Held []string
 }
 
 // Name is an entry of a person's list. Without an ID it is on no list yet.
@@ -82,10 +86,13 @@ func Recognise(ctx context.Context, asker Asker, th Thresholds, p Paper, l Lists
 	}
 	var out Result
 	var steps []step
-	if len(l.Types) > 0 {
+	if len(l.Types) > 0 && !slices.Contains(p.Held, docfields.FieldType) {
 		steps = append(steps, typeStep(state, l, th.Type))
 	}
-	dates := datesIn(p.Text, cut)
+	var dates []writtenDate
+	if !slices.Contains(p.Held, docfields.FieldDocumentDate) {
+		dates = datesIn(p.Text, cut)
+	}
 	if date, cued := cuedDate(dates); cued {
 		out.Values = append(out.Values, date.found())
 	} else if len(dates) > 0 {
@@ -103,6 +110,17 @@ func Recognise(ctx context.Context, asker Asker, th Thresholds, p Paper, l Lists
 		}
 	}
 	return out, err
+}
+
+// Sample is an invented paper that asks both questions, for trying a service again without anybody's.
+const Sample = "Falegnameria Brentasole S.r.l.\nDocumento di trasporto\nD.D.T. n. 31 del 22/04/2026\n\n" +
+	"Destinatario: Agriturismo Valle Fonda\n\nSedia in faggio pz 6\nTavolo in rovere pz 1"
+
+// TryService asks about Sample and returns the asker's error: only whether it answers matters.
+func TryService(ctx context.Context, asker Asker) error {
+	_, err := Recognise(ctx, asker, Measured, Paper{Text: Sample},
+		Lists{Types: Types(nil, nil, locale.LangIT), Language: locale.LangIT})
+	return err
 }
 
 // ask puts the steps' questions in one request. No answers and no error is a model that is off.

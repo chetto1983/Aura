@@ -35,8 +35,10 @@ type DocumentText struct {
 	FileName    string
 	Card        string
 	HeaderPairs []string
-	// Text is the document's passages, in order.
+	// Text is the document's passages, in order: all of them for the rules, the first for the fill.
 	Text string
+	// Held are the fields the document has a value for. FillDue alone reads them.
+	Held []string
 }
 
 // PassResult counts what a pass did.

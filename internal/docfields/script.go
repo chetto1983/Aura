@@ -129,6 +129,8 @@ func decodeFields(row map[string]any) Fields {
 	if at, err := time.Parse(timeLayout, str(row["reviewed_at"])); err == nil {
 		f.ReviewedAt = &at
 	}
+	// An older Aura leaves the guesses as they were when it writes the rest.
+	f.settleGuesses()
 	return f
 }
 

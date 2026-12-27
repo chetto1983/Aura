@@ -31,6 +31,13 @@ const (
 	markBeforeBatch = 500
 )
 
+// The fill reads the first 4,000 characters of a paper (docfill), four bytes each at most, and one
+// more to see whether they end inside a date.
+const (
+	fillTextBytes = 16 << 10
+	fillPassages  = 16
+)
+
 // fillDueWhere admits the papers the rules pass has read at their present indexed_at and nobody has
 // filled at it, nor confirmed. With a model, also those filled without one.
 func fillDueWhere(model bool) string {
@@ -57,7 +64,38 @@ func (s *Store) FillDue(ctx context.Context, identityID string, limit int, model
 	if err := s.markBefore(ctx, identityID); err != nil {
 		return nil, err
 	}
-	return readDocuments(ctx, c, fillDueWhere(model), map[string]any{}, "indexed_at DESC, source_key", limit)
+	docs, err = readDocumentRows(ctx, c, fillDueWhere(model), map[string]any{}, "indexed_at DESC, source_key", limit)
+	if err != nil {
+		return nil, err
+	}
+	for i := range docs {
+		if err := readToFill(ctx, c, &docs[i]); err != nil {
+			return nil, err
+		}
+	}
+	return docs, nil
+}
+
+// readToFill reads the beginning of a paper's text and the fields it holds.
+func readToFill(ctx context.Context, c *arcadedb.Client, doc *DocumentText) error {
+	var text strings.Builder
+	err := readLongPassages(ctx, c, doc.SourceKey, fillPassages, func() bool { return text.Len() > fillTextBytes }, func(rows []map[string]any) {
+		for _, row := range rows {
+			if text.Len() > 0 {
+				text.WriteByte('\n')
+			}
+			text.WriteString(str(row["text"]))
+		}
+	})
+	if err != nil {
+		return err
+	}
+	doc.Text = text.String()
+	f, _, err := byKey(ctx, c, doc.SourceKey)
+	for _, v := range f.Values {
+		doc.Held = append(doc.Held, v.Field)
+	}
+	return err
 }
 
 // FillTypes is what a paper's type is chosen from: the person's types, and the names they took off

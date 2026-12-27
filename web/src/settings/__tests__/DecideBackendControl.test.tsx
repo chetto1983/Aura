@@ -122,9 +122,7 @@ describe('DecideBackendControl', () => {
     expect(option('OpenRouter')).toBeChecked();
     fireEvent.click(screen.getByLabelText('Decision model'));
     expect(screen.getByRole('option', { name: /liquid\/d1\.2/ })).toBeTruthy();
-    expect(
-      screen.getByText('What the model reads of a document would go to OpenRouter.'),
-    ).toBeTruthy();
+    expect(screen.getByText('The beginning of each document is sent to OpenRouter.')).toBeTruthy();
   });
 
   it('writes a chosen model', () => {

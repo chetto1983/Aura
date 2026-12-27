@@ -68,26 +68,34 @@ func documentsFrom(ctx context.Context, c *arcadedb.Client, afterKey string, lim
 }
 
 func readDocuments(ctx context.Context, c *arcadedb.Client, where string, params map[string]any, order string, limit int) ([]DocumentText, error) {
+	docs, err := readDocumentRows(ctx, c, where, params, order, limit)
+	if err != nil || len(docs) == 0 {
+		return nil, err
+	}
+	byKey := make(map[string]int, len(docs))
+	for i, doc := range docs {
+		byKey[doc.SourceKey] = i
+	}
+	return docs, readPassages(ctx, c, docs, byKey)
+}
+
+// readDocumentRows reads the documents without their text.
+func readDocumentRows(ctx context.Context, c *arcadedb.Client, where string, params map[string]any, order string, limit int) ([]DocumentText, error) {
 	rows, err := c.Query(ctx, fmt.Sprintf("SELECT %s FROM %s WHERE %s ORDER BY %s LIMIT %d",
 		documentTextColumns, arcadedb.IndexedDocumentType, where, order, limit), params)
 	if err != nil {
 		return nil, fmt.Errorf("read indexed documents: %w", err)
 	}
 	docs := make([]DocumentText, 0, len(rows))
-	byKey := make(map[string]int, len(rows))
 	for _, row := range rows {
 		doc := DocumentText{SourceKey: str(row["source_key"]), FileName: str(row["file_name"]), Card: str(row["card"]),
 			IndexedAt: str(row["indexed_at"])}
 		for _, pair := range listOf(row["header_pairs"]) {
 			doc.HeaderPairs = append(doc.HeaderPairs, str(pair))
 		}
-		byKey[doc.SourceKey] = len(docs)
 		docs = append(docs, doc)
 	}
-	if len(docs) == 0 {
-		return nil, nil
-	}
-	return docs, readPassages(ctx, c, docs, byKey)
+	return docs, nil
 }
 
 // readPassages fills each document's text with its passages, in order. No response holds more
@@ -137,7 +145,7 @@ func readPassages(ctx context.Context, c *arcadedb.Client, docs []DocumentText, 
 			continue
 		}
 		if n > passagePage {
-			if err := readLongPassages(ctx, c, key, func() bool { return sizes[byKey[key]] >= maxPassText }, take); err != nil {
+			if err := readLongPassages(ctx, c, key, passagePage, func() bool { return sizes[byKey[key]] >= maxPassText }, take); err != nil {
 				return err
 			}
 			continue
@@ -172,18 +180,18 @@ func passageCounts(ctx context.Context, c *arcadedb.Client, keys []string) (map[
 	return counts, nil
 }
 
-// readLongPassages reads one document's passages a page at a time, by ordinal, until full says the
-// document has the text the pass matches or none is left.
-func readLongPassages(ctx context.Context, c *arcadedb.Client, key string, full func() bool, take func([]map[string]any)) error {
+// readLongPassages reads one document's passages, page of them at a time, by ordinal, until full says
+// the document has the text its pass reads or none is left.
+func readLongPassages(ctx context.Context, c *arcadedb.Client, key string, page int, full func() bool, take func([]map[string]any)) error {
 	after := any(-1)
 	for !full() {
 		rows, err := c.Query(ctx, fmt.Sprintf("SELECT source_key, ordinal, text FROM Passage WHERE source_key = :k AND ordinal > :from_ordinal "+
-			"ORDER BY ordinal LIMIT %d", passagePage), map[string]any{"k": key, "from_ordinal": after})
+			"ORDER BY ordinal LIMIT %d", page), map[string]any{"k": key, "from_ordinal": after})
 		if err != nil {
 			return fmt.Errorf("read the passages of a long document: %w", err)
 		}
 		take(rows)
-		if len(rows) < passagePage {
+		if len(rows) < page {
 			return nil
 		}
 		after = rows[len(rows)-1]["ordinal"]

@@ -192,8 +192,13 @@ func (f *Fields) takes(v Value) bool {
 		(!singleValued(v.Field) || f.value(v.Field).Field == "")
 }
 
-// settleGuesses drops the guesses a value, or the person's refusal, has answered.
+// settleGuesses drops the guesses a value, or the person's refusal, has answered, and all of a
+// confirmed document's.
 func (f *Fields) settleGuesses() {
+	if f.ReviewedAt != nil {
+		f.Guesses = nil
+		return
+	}
 	f.Guesses = slices.DeleteFunc(f.Guesses, func(g Value) bool { return !f.takes(g) })
 }
 
@@ -218,7 +223,8 @@ func (f *Fields) markReviewed(now time.Time) []Event {
 	for i := range f.Values {
 		f.Values[i].Accepted = true
 	}
-	f.ReviewedAt, f.Guesses = &now, nil
+	f.ReviewedAt = &now
+	f.settleGuesses()
 	return []Event{f.event(ValueRef{}, ActionReviewed, SetByOperator, nil, nil, now)}
 }
 

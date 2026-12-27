@@ -72,6 +72,24 @@ func TestAGuessStaysWhileItsFieldIsOpen(t *testing.T) {
 	}
 }
 
+// An older Aura writes the values and the review and leaves the guesses as they were.
+func TestGuessesAreSettledWhenTheRecordIsRead(t *testing.T) {
+	guess := func(field, key string) any {
+		return map[string]any{"field": field, "value_key": key, "set_by": SetByClassifier}
+	}
+	row := map[string]any{
+		"values":  []any{map[string]any{"field": FieldType, "value_key": "lbl-a", "set_by": SetByOperator}},
+		"guesses": []any{guess(FieldType, "lbl-b"), guess(FieldDocumentDate, "2026-02-10")},
+	}
+	if got := guessKeys(decodeFields(row)); !slices.Equal(got, []string{"2026-02-10"}) {
+		t.Fatalf("guesses = %v, want none under a filled field", got)
+	}
+	row["reviewed_at"] = "2026-12-27T10:00:00Z"
+	if got := guessKeys(decodeFields(row)); len(got) != 0 {
+		t.Fatalf("a confirmed document guesses %v", got)
+	}
+}
+
 func TestTheProjectionHoldsNoGuess(t *testing.T) {
 	f := Fields{Guesses: []Value{suggestion(FieldType, "lbl-a", SetByClassifier)}}
 	if p := f.projection(); p.Type != "" || p.NeedsReview {

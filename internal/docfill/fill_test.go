@@ -174,6 +174,49 @@ func TestWithoutTheModelTheTextAloneIsRead(t *testing.T) {
 	assert.Empty(t, got.Guesses)
 }
 
+// What a rule or the person has already given is not asked again.
+func TestAHeldFieldIsNotAsked(t *testing.T) {
+	text := "Fattura\nD.D.T. n. 31 del 22/04/2026"
+	for name, c := range map[string]struct {
+		text  string
+		held  []string
+		asked []string
+	}{
+		"the type":           {text, []string{docfields.FieldType}, []string{dateInstructions}},
+		"the date":           {text, []string{docfields.FieldDocumentDate, docfields.FieldTag}, []string{typeInstructions}},
+		"both":               {text, []string{docfields.FieldType, docfields.FieldDocumentDate}, nil},
+		"both, with its cue": {"Data: 22/04/2026", []string{docfields.FieldType, docfields.FieldDocumentDate}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			asker := &scripted{}
+
+			got, err := Recognise(t.Context(), asker, Measured, Paper{Text: c.text, Held: c.held}, italian())
+
+			require.NoError(t, err)
+			var asked []string
+			for _, q := range asker.asked {
+				asked = append(asked, q.Instructions)
+			}
+			assert.Equal(t, c.asked, asked)
+			for _, field := range c.held {
+				assert.Empty(t, of(append(got.Values, got.Guesses...), field))
+			}
+		})
+	}
+}
+
+// The sample stands for a paper when a service is tried again, so it asks what a paper asks.
+func TestTheSampleAsksBothQuestions(t *testing.T) {
+	asker := &scripted{}
+
+	require.NoError(t, TryService(t.Context(), asker))
+	assert.Len(t, asker.asked, 2)
+	assert.Equal(t, []string{Sample}, asker.states)
+
+	down := errors.New("down")
+	assert.ErrorIs(t, TryService(t.Context(), &scripted{err: down}), down)
+}
+
 func TestTypesAreTheStartingOnesAndThePersonsOwn(t *testing.T) {
 	assert.Equal(t, []string{"Fattura", "Ricevuta", "Preventivo", //nolint:misspell // Italian "preventivo" (quote), not "prevention".
 		"Documento di trasporto", "Contratto", "Busta paga",

@@ -491,6 +491,65 @@ func TestAGuessGoesWhenItsFieldIsSettled(t *testing.T) {
 	}
 }
 
+// A guess names a label the person then deletes: tapped, it would set an id that names nothing.
+func TestAGuessOfADeletedLabelIsNotShown(t *testing.T) {
+	s, ctx, id, c := indexedLibrary(t)
+	lettera, err := s.SaveLabel(ctx, id, Label{Kind: KindType, Name: "Lettera"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fill(t, s, ctx, id, duePaper(t, s, ctx, id, c, "chat/a.pdf"), nil, []Value{found(FieldType, lettera.ID), foundDate("2026-02-10")})
+	fill(t, s, ctx, id, duePaper(t, s, ctx, id, c, "chat/b.pdf"), nil, []Value{foundType("Polizza")})
+	shown := func(key string) []string {
+		t.Helper()
+		detail, err := s.Document(ctx, id, docID(key))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return guessKeys(Fields{Guesses: detail.Guesses})
+	}
+	if got := shown("chat/a.pdf"); !slices.Equal(got, []string{lettera.ID, "2026-02-10"}) {
+		t.Fatalf("guesses = %v", got)
+	}
+	if err := s.DeleteLabel(ctx, id, lettera.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := shown("chat/a.pdf"); !slices.Equal(got, []string{"2026-02-10"}) {
+		t.Fatalf("after the label went: %v", got)
+	}
+	listed, err := s.List(ctx, id, ListQuery{Sort: "file_name"})
+	if err != nil || len(listed.Rows[0].Guesses) != 1 || !slices.Equal(guessKeys(Fields{Guesses: listed.Rows[1].Guesses}), []string{"new:Polizza"}) {
+		t.Fatalf("the list = %+v, %v", listed.Rows, err)
+	}
+}
+
+// Two hundred pages are read for their beginning alone, whether a passage is long or short.
+func TestFillDueReadsTheBeginningOfAPaper(t *testing.T) {
+	s, ctx, id, c := indexedLibrary(t)
+	fattura, _ := officeLabels(t, s, ctx, id, c)
+	indexDocument(t, c, "chat/manuale.pdf", paperAt, "0000 Fattura")
+	var rows []map[string]any
+	for i := 1; i < 600; i++ {
+		rows = append(rows, map[string]any{"passage_key": fmt.Sprintf("m#%d", i), "source_key": "chat/manuale.pdf", "ordinal": i,
+			"text": fmt.Sprintf("%04d ", i) + strings.Repeat("è", 500)})
+	}
+	if _, err := c.Command(ctx, "INSERT INTO Passage CONTENT :rows", map[string]any{"rows": rows}); err != nil {
+		t.Fatal(err)
+	}
+	runPass(t, s, ctx, id)
+	docs, err := s.FillDue(ctx, id, 1, true)
+	if err != nil || len(docs) != 1 {
+		t.Fatalf("due = %d, %v", len(docs), err)
+	}
+	text := docs[0].Text
+	if runes := len([]rune(text)); runes <= 4000 || len(text) > 40_000 || !strings.HasPrefix(text, "0000 Fattura\n0001 è") || !strings.Contains(text, "0007 è") {
+		t.Fatalf("%d characters, %d bytes, starting %q", runes, len(text), text[:20])
+	}
+	if !slices.Equal(docs[0].Held, []string{FieldType}) {
+		t.Fatalf("held = %v, want the type the rule %s gave", docs[0].Held, fattura.ID)
+	}
+}
+
 func TestFillRefusesWhatIsNoFinding(t *testing.T) {
 	s, ctx := liveStore(t)
 	for name, v := range map[string]Value{
