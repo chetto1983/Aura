@@ -3,7 +3,7 @@
  "role": "member",
  "call": "get-people-tool",
  "arguments": {
-  "id": "01mawa9n7me7x6v5aqkacp7d46",
+  "id": "01mawbj9ex49vwk80rr2hcf8jx",
   "include": [
    "company",
    "creator",
@@ -17,15 +17,15 @@
  "answer": {
   "content": [
    {
-    "text": "{\"data\":{\"id\":\"01mawa9n7me7x6v5aqkacp7d46\",\"type\":\"people\",\"attributes\":{\"name\":\"Bruna Prova\",\"company_id\":\"01mawa9k8pfz6jry5qnb40184s\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T18:01:52.000000Z\",\"updated_at\":\"2026-12-15T18:01:52.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"bruna@damico.example\",\"label\":\"bruna@damico.example\"}],\"phone_number\":[{\"id\":\"+12025550101;ext=12\",\"label\":\"+12025550101;ext=12\"}],\"job_title\":\"Direttrice\",\"linkedin\":[],\"compleanno\":\"1975-05-10T00:00:00.000000Z\"},\"tasks_count\":1,\"notes_count\":2},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9n7me7x6v5aqkacp7d46\",\"company\":{\"id\":\"01mawa9k8pfz6jry5qnb40184s\",\"name\":\"D'Amico Impianti\",\"account_owner_id\":\"01mawa9dmd0vyhrga1265zat63\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-29T09:19:59.000000Z\",\"updated_at\":\"2026-11-29T09:19:59.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"damico.example\",\"label\":\"damico.example\"}],\"linkedin\":[],\"settore\":\"Cartiere\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":7,\"fatturato\":0.1,\"cliente_dal\":\"2026-11-27T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-26T23:30:00.000000Z\",\"fornitore\":true,\"contratto_firmato\":false,\"colore\":null,\"email_amministrazione\":[{\"id\":\"amministrazione@damico.example\",\"label\":\"amministrazione@damico.example\"}],\"centralino\":[{\"id\":\"+442079460001\",\"label\":\"+442079460001\"}],\"sito\":[{\"id\":\"https://www.damico.example\",\"label\":\"https://www.damico.example\"}],\"etichette\":[{\"id\":\"cliente\",\"label\":\"cliente\"}],\"zona\":{\"id\":\"01mawa9gz3v3m979p4mx8pn6rn\",\"label\":\"Sud\"},\"pagamento\":{\"id\":\"01mawa9h27pcez833pmrzvws7r\",\"label\":\"Carta\"},\"dimensione\":{\"id\":\"01mawa9h4tz6awaqwhy7jp721t\",\"label\":\"Piccola\"},\"interessi\":[{\"id\":\"01mawa9h85sc3mpdkeb1gr1by1\",\"label\":\"Cavi\"}],\"certificazioni\":[{\"id\":\"01mawa9hb8fq20y9wjwj5j5c2b\",\"label\":\"ISO 9001\"}]}},\"creator\":{\"id\":\"01mawa9essnagj36r9epd73zkw\",\"name\":\"Dario D'Oltremare\",\"email\":\"dario@aura-misura.test\"},\"tasks\":[{\"id\":\"01mawa9zrfxhhma0f5nhh3ebbw\",\"title\":\"Invito a tutti\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-18T21:04:31.000000Z\",\"updated_at\":\"2026-12-18T21:04:31.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawa984yh8vjfpx8t3w62fzd\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2027-01-26T09:00:00.000000Z\"}}],\"notes\":[{\"id\":\"01mawaa016eg5q8h77g9a1afz9\",\"title\":\"Riunione con Àgorà\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T17:08:59.000000Z\",\"updated_at\":\"2026-12-27T17:08:59.000000Z\",\"custom_fields\":{\"body\":\"<h2>Riunione</h2><p>Parlato con <strong>Ada</strong> di <code>100%_ok\\\\</code></p><ul><li>uno</li><li>due</li></ul><p>Città: Forlì</p>\"}},{\"id\":\"01mawaa16h3v50h2rqxdgdf348\",\"title\":\"Telefonata 01\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-13T00:59:31.000000Z\",\"updated_at\":\"2026-12-13T00:59:31.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 2 giorni</p>\"}}]},\"relationship_meta\":{\"tasks\":{\"returned\":1,\"total\":1,\"truncated\":false},\"notes\":{\"returned\":2,\"total\":2,\"truncated\":false}}}",
+    "text": "{\"data\":{\"id\":\"01mawbj9ex49vwk80rr2hcf8jx\",\"type\":\"people\",\"attributes\":{\"name\":\"Bruna Prova\",\"company_id\":\"01mawbj7tcm79e1chqqm5extyw\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T18:23:57.000000Z\",\"updated_at\":\"2026-12-15T18:23:57.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"bruna@damico.example\",\"label\":\"bruna@damico.example\"}],\"phone_number\":[{\"id\":\"+12025550101;ext=12\",\"label\":\"+12025550101;ext=12\"}],\"job_title\":\"Direttrice\",\"linkedin\":[],\"compleanno\":\"1975-05-10T00:00:00.000000Z\"},\"tasks_count\":1,\"notes_count\":2},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9ex49vwk80rr2hcf8jx\",\"company\":{\"id\":\"01mawbj7tcm79e1chqqm5extyw\",\"name\":\"D'Amico Impianti\",\"account_owner_id\":\"01mawbj3hbjjdmr3265hra95ga\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-29T09:42:04.000000Z\",\"updated_at\":\"2026-11-29T09:42:04.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"damico.example\",\"label\":\"damico.example\"}],\"linkedin\":[],\"settore\":\"Cartiere\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":7,\"fatturato\":0.1,\"cliente_dal\":\"2026-11-27T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-26T23:30:00.000000Z\",\"fornitore\":true,\"contratto_firmato\":false,\"colore\":null,\"email_amministrazione\":[{\"id\":\"amministrazione@damico.example\",\"label\":\"amministrazione@damico.example\"}],\"centralino\":[{\"id\":\"+442079460001\",\"label\":\"+442079460001\"}],\"sito\":[{\"id\":\"https://www.damico.example\",\"label\":\"https://www.damico.example\"}],\"etichette\":[{\"id\":\"cliente\",\"label\":\"cliente\"}],\"zona\":{\"id\":\"01mawbj5x0ra5ck95n382yjhm1\",\"label\":\"Sud\"},\"pagamento\":{\"id\":\"01mawbj5zkm44b2bwdnbzybrnc\",\"label\":\"Carta\"},\"dimensione\":{\"id\":\"01mawbj620xwmrppk4dtpvy1dj\",\"label\":\"Piccola\"},\"interessi\":[{\"id\":\"01mawbj6560b68x9c6byht54z8\",\"label\":\"Cavi\"}],\"certificazioni\":[{\"id\":\"01mawbj683vcccwnkh6f62491e\",\"label\":\"ISO 9001\"}]}},\"creator\":{\"id\":\"01mawbj4dq4n8tgbncz939p3s7\",\"name\":\"Dario D'Oltremare\",\"email\":\"dario@aura-misura.test\"},\"tasks\":[{\"id\":\"01mawbjhj9b3atg7td43xdsd67\",\"title\":\"Invito a tutti\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-16T16:25:29.000000Z\",\"updated_at\":\"2026-12-16T16:25:29.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539r\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2027-01-26T09:00:00.000000Z\"}}],\"notes\":[{\"id\":\"01mawbjht4yzd9hd0nfbpvzq9e\",\"title\":\"Riunione con Àgorà\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T17:31:04.000000Z\",\"updated_at\":\"2026-12-27T17:31:04.000000Z\",\"custom_fields\":{\"body\":\"<h2>Riunione</h2><p>Parlato con <strong>Ada</strong> di <code>100%_ok\\\\</code></p><ul><li>uno</li><li>due</li></ul><p>Città: Forlì</p>\"}},{\"id\":\"01mawbjjteaw5705kczspcj4mz\",\"title\":\"Telefonata 01\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-13T01:21:36.000000Z\",\"updated_at\":\"2026-12-13T01:21:36.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 2 giorni</p>\"}}]},\"relationship_meta\":{\"tasks\":{\"returned\":1,\"total\":1,\"truncated\":false},\"notes\":{\"returned\":2,\"total\":2,\"truncated\":false}}}",
     "type": "text"
    }
   ],
   "structuredContent": {
    "data": {
     "attributes": {
-     "company_id": "01mawa9k8pfz6jry5qnb40184s",
-     "created_at": "2026-12-15T18:01:52.000000Z",
+     "company_id": "01mawbj7tcm79e1chqqm5extyw",
+     "created_at": "2026-12-15T18:23:57.000000Z",
      "creation_source": "mcp",
      "custom_fields": {
       "compleanno": "1975-05-10T00:00:00.000000Z",
@@ -47,11 +47,11 @@
      "name": "Bruna Prova",
      "notes_count": 2,
      "tasks_count": 1,
-     "updated_at": "2026-12-15T18:01:52.000000Z"
+     "updated_at": "2026-12-15T18:23:57.000000Z"
     },
     "company": {
-     "account_owner_id": "01mawa9dmd0vyhrga1265zat63",
-     "created_at": "2026-11-29T09:19:59.000000Z",
+     "account_owner_id": "01mawbj3hbjjdmr3265hra95ga",
+     "created_at": "2026-11-29T09:42:04.000000Z",
      "creation_source": "mcp",
      "custom_fields": {
       "centralino": [
@@ -62,7 +62,7 @@
       ],
       "certificazioni": [
        {
-        "id": "01mawa9hb8fq20y9wjwj5j5c2b",
+        "id": "01mawbj683vcccwnkh6f62491e",
         "label": "ISO 9001"
        }
       ],
@@ -70,7 +70,7 @@
       "colore": null,
       "contratto_firmato": false,
       "dimensione": {
-       "id": "01mawa9h4tz6awaqwhy7jp721t",
+       "id": "01mawbj620xwmrppk4dtpvy1dj",
        "label": "Piccola"
       },
       "dipendenti": 7,
@@ -98,13 +98,13 @@
       "indirizzo": null,
       "interessi": [
        {
-        "id": "01mawa9h85sc3mpdkeb1gr1by1",
+        "id": "01mawbj6560b68x9c6byht54z8",
         "label": "Cavi"
        }
       ],
       "linkedin": [],
       "pagamento": {
-       "id": "01mawa9h27pcez833pmrzvws7r",
+       "id": "01mawbj5zkm44b2bwdnbzybrnc",
        "label": "Carta"
       },
       "profilo": null,
@@ -117,62 +117,62 @@
       ],
       "ultima_visita": "2026-12-26T23:30:00.000000Z",
       "zona": {
-       "id": "01mawa9gz3v3m979p4mx8pn6rn",
+       "id": "01mawbj5x0ra5ck95n382yjhm1",
        "label": "Sud"
       }
      },
-     "id": "01mawa9k8pfz6jry5qnb40184s",
+     "id": "01mawbj7tcm79e1chqqm5extyw",
      "name": "D'Amico Impianti",
-     "updated_at": "2026-11-29T09:19:59.000000Z"
+     "updated_at": "2026-11-29T09:42:04.000000Z"
     },
     "creator": {
      "email": "dario@aura-misura.test",
-     "id": "01mawa9essnagj36r9epd73zkw",
+     "id": "01mawbj4dq4n8tgbncz939p3s7",
      "name": "Dario D'Oltremare"
     },
-    "id": "01mawa9n7me7x6v5aqkacp7d46",
+    "id": "01mawbj9ex49vwk80rr2hcf8jx",
     "notes": [
      {
-      "created_at": "2026-12-27T17:08:59.000000Z",
+      "created_at": "2026-12-27T17:31:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "body": "<h2>Riunione</h2><p>Parlato con <strong>Ada</strong> di <code>100%_ok\\</code></p><ul><li>uno</li><li>due</li></ul><p>Città: Forlì</p>"
       },
-      "id": "01mawaa016eg5q8h77g9a1afz9",
+      "id": "01mawbjht4yzd9hd0nfbpvzq9e",
       "title": "Riunione con Àgorà",
-      "updated_at": "2026-12-27T17:08:59.000000Z"
+      "updated_at": "2026-12-27T17:31:04.000000Z"
      },
      {
-      "created_at": "2026-12-13T00:59:31.000000Z",
+      "created_at": "2026-12-13T01:21:36.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "body": "<p>Richiamare fra 2 giorni</p>"
       },
-      "id": "01mawaa16h3v50h2rqxdgdf348",
+      "id": "01mawbjjteaw5705kczspcj4mz",
       "title": "Telefonata 01",
-      "updated_at": "2026-12-13T00:59:31.000000Z"
+      "updated_at": "2026-12-13T01:21:36.000000Z"
      }
     ],
     "tasks": [
      {
-      "created_at": "2026-12-18T21:04:31.000000Z",
+      "created_at": "2026-12-16T16:25:29.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "description": null,
        "due_date": "2027-01-26T09:00:00.000000Z",
        "priority": null,
        "status": {
-        "id": "01mawa984yh8vjfpx8t3w62fzd",
+        "id": "01mawbhyb7xw230e5pmrdm539r",
         "label": "Da fare"
        }
       },
-      "id": "01mawa9zrfxhhma0f5nhh3ebbw",
+      "id": "01mawbjhj9b3atg7td43xdsd67",
       "title": "Invito a tutti",
-      "updated_at": "2026-12-18T21:04:31.000000Z"
+      "updated_at": "2026-12-16T16:25:29.000000Z"
      }
     ],
     "type": "people",
-    "url": "http://127.0.0.1:8089/app/aura/people/01mawa9n7me7x6v5aqkacp7d46"
+    "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9ex49vwk80rr2hcf8jx"
    },
    "relationship_meta": {
     "notes": {

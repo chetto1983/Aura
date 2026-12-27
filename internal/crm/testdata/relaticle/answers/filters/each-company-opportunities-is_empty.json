@@ -14,7 +14,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawa9kpxdf386w83g4r5pa89\",\"type\":\"companies\",\"attributes\":{\"name\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-19T14:54:59.000000Z\",\"updated_at\":\"2026-12-19T14:54:59.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":1200,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9kpxdf386w83g4r5pa89\"},{\"id\":\"01mawa9m2gagva2srbhmjwtt16\",\"type\":\"companies\",\"attributes\":{\"name\":\"rossi srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T13:47:59.000000Z\",\"updated_at\":\"2026-12-15T13:47:59.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":16,\"fatturato\":99.5,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9m2gagva2srbhmjwtt16\"},{\"id\":\"01mawa9m9xd2a995cg1fpm89y4\",\"type\":\"companies\",\"attributes\":{\"name\":\"Solo Codice Vecchio Srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-11T12:40:59.000000Z\",\"updated_at\":\"2026-12-11T12:40:59.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9m9xd2a995cg1fpm89y4\"}],\"page\":1,\"per_page\":3,\"total\":6,\"has_more\":true,\"next_page\":2}",
+    "text": "{\"items\":[{\"id\":\"01mawbj887dwy83w0t5td7hdrs\",\"type\":\"companies\",\"attributes\":{\"name\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-19T15:17:04.000000Z\",\"updated_at\":\"2026-12-19T15:17:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":1200,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj887dwy83w0t5td7hdrs\"},{\"id\":\"01mawbj8h3wvm0bpwdnaea45f5\",\"type\":\"companies\",\"attributes\":{\"name\":\"rossi srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T14:10:04.000000Z\",\"updated_at\":\"2026-12-15T14:10:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":16,\"fatturato\":99.5,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8h3wvm0bpwdnaea45f5\"},{\"id\":\"01mawbj8q17v20j44xf4pcqmm4\",\"type\":\"companies\",\"attributes\":{\"name\":\"Solo Codice Vecchio Srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-11T13:03:04.000000Z\",\"updated_at\":\"2026-12-11T13:03:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8q17v20j44xf4pcqmm4\"}],\"page\":1,\"per_page\":3,\"total\":6,\"has_more\":true,\"next_page\":2}",
     "type": "text"
    }
   ],
@@ -24,7 +24,7 @@
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-19T14:54:59.000000Z",
+      "created_at": "2026-12-19T15:17:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -51,16 +51,16 @@
        "zona": null
       },
       "name": "Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1",
-      "updated_at": "2026-12-19T14:54:59.000000Z"
+      "updated_at": "2026-12-19T15:17:04.000000Z"
      },
-     "id": "01mawa9kpxdf386w83g4r5pa89",
+     "id": "01mawbj887dwy83w0t5td7hdrs",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9kpxdf386w83g4r5pa89"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj887dwy83w0t5td7hdrs"
     },
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-15T13:47:59.000000Z",
+      "created_at": "2026-12-15T14:10:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -87,16 +87,16 @@
        "zona": null
       },
       "name": "rossi srl",
-      "updated_at": "2026-12-15T13:47:59.000000Z"
+      "updated_at": "2026-12-15T14:10:04.000000Z"
      },
-     "id": "01mawa9m2gagva2srbhmjwtt16",
+     "id": "01mawbj8h3wvm0bpwdnaea45f5",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9m2gagva2srbhmjwtt16"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8h3wvm0bpwdnaea45f5"
     },
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-11T12:40:59.000000Z",
+      "created_at": "2026-12-11T13:03:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -123,11 +123,11 @@
        "zona": null
       },
       "name": "Solo Codice Vecchio Srl",
-      "updated_at": "2026-12-11T12:40:59.000000Z"
+      "updated_at": "2026-12-11T13:03:04.000000Z"
      },
-     "id": "01mawa9m9xd2a995cg1fpm89y4",
+     "id": "01mawbj8q17v20j44xf4pcqmm4",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9m9xd2a995cg1fpm89y4"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8q17v20j44xf4pcqmm4"
     }
    ],
    "next_page": 2,

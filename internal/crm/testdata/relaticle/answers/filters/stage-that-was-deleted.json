@@ -6,7 +6,7 @@
   "filter": {
    "custom_fields": {
     "stage": {
-     "$eq": "01mawa9jqrmgkt8g7ws75c4gwx"
+     "$eq": "01mawbj7cckc8yngr61k8xtxcr"
     }
    }
   }
@@ -15,7 +15,7 @@
  "answer": {
   "content": [
    {
-    "text": "filter.custom_fields.stage.$eq: stage: l'opzione \"01mawa9jqrmgkt8g7ws75c4gwx\" non è tra queste: Prospezione, Qualificazione, Analisi delle esigenze, Identificazione dei decisori, Proposta di valore, Analisi della percezione, Proposta/Preventivo, Negoziazione/Revisione, Chiusa vinta, Chiusa persa.",
+    "text": "filter.custom_fields.stage.$eq: stage: l'opzione \"01mawbj7cckc8yngr61k8xtxcr\" non è tra queste: Prospezione, Qualificazione, Analisi delle esigenze, Identificazione dei decisori, Proposta di valore, Analisi della percezione, Proposta/Preventivo, Negoziazione/Revisione, Chiusa vinta, Chiusa persa.",
     "type": "text"
    }
   ]

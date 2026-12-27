@@ -1,6 +1,6 @@
 {
- "person": "anna@aura-misura.test",
- "role": "admin",
+ "person": "elena@aura-misura.test",
+ "role": "member",
  "call": "aggregate-opportunities-tool",
  "arguments": {},
  "is_error": true,

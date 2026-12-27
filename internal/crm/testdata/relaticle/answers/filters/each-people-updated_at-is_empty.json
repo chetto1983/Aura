@@ -1,6 +1,6 @@
 {
- "person": "carla@aura-misura.test",
- "role": "member",
+ "person": "anna@aura-misura.test",
+ "role": "admin",
  "call": "list-people-tool",
  "arguments": {
   "filter": {

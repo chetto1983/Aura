@@ -20,7 +20,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawa9kjcn7x663mebe65e37t\",\"type\":\"companies\",\"attributes\":{\"name\":\"🚀 Razzo & Co 😀\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-25T08:12:59.000000Z\",\"updated_at\":\"2026-11-25T08:12:59.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"Spazio 🛰️\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":-5,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[{\"id\":\"🚀\",\"label\":\"🚀\"},{\"id\":\"vip\",\"label\":\"vip\"}],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9kjcn7x663mebe65e37t\"},{\"id\":\"01mawa9kdqazhx7csrtyqwbng0\",\"type\":\"companies\",\"attributes\":{\"name\":\"100%_ok\\\\\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-23T16:01:59.000000Z\",\"updated_at\":\"2026-12-23T16:01:59.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"sconto 50%_netto\\\\\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":0,\"fatturato\":0,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":{\"id\":\"01mawa9gyccs7kcqqhqc70m0p4\",\"label\":\"Nord\"},\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9kdqazhx7csrtyqwbng0\"},{\"id\":\"01mawa9mkjrjv001gnj9acpx5c\",\"type\":\"companies\",\"attributes\":{\"name\":\"<b>Grassetto</b> Srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-07T11:33:59.000000Z\",\"updated_at\":\"2026-12-07T11:33:59.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":\"<i>Via</i> Corsivo\",\"profilo\":null,\"dipendenti\":3,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[{\"id\":\"https://esempio.example/a_b%20c\",\"label\":\"https://esempio.example/a_b%20c\"}],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9mkjrjv001gnj9acpx5c\"},{\"id\":\"01mawa9k8pfz6jry5qnb40184s\",\"type\":\"companies\",\"attributes\":{\"name\":\"D'Amico Impianti\",\"account_owner_id\":\"01mawa9dmd0vyhrga1265zat63\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-29T09:19:59.000000Z\",\"updated_at\":\"2026-11-29T09:19:59.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"damico.example\",\"label\":\"damico.example\"}],\"linkedin\":[],\"settore\":\"Cartiere\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":7,\"fatturato\":0.1,\"cliente_dal\":\"2026-11-27T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-26T23:30:00.000000Z\",\"fornitore\":true,\"contratto_firmato\":false,\"colore\":null,\"email_amministrazione\":[{\"id\":\"amministrazione@damico.example\",\"label\":\"amministrazione@damico.example\"}],\"centralino\":[{\"id\":\"+442079460001\",\"label\":\"+442079460001\"}],\"sito\":[{\"id\":\"https://www.damico.example\",\"label\":\"https://www.damico.example\"}],\"etichette\":[{\"id\":\"cliente\",\"label\":\"cliente\"}],\"zona\":{\"id\":\"01mawa9gz3v3m979p4mx8pn6rn\",\"label\":\"Sud\"},\"pagamento\":{\"id\":\"01mawa9h27pcez833pmrzvws7r\",\"label\":\"Carta\"},\"dimensione\":{\"id\":\"01mawa9h4tz6awaqwhy7jp721t\",\"label\":\"Piccola\"},\"interessi\":[{\"id\":\"01mawa9h85sc3mpdkeb1gr1by1\",\"label\":\"Cavi\"}],\"certificazioni\":[{\"id\":\"01mawa9hb8fq20y9wjwj5j5c2b\",\"label\":\"ISO 9001\"}]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9k8pfz6jry5qnb40184s\"},{\"id\":\"01mawa9kvrwd415852z4pmqbw9\",\"type\":\"companies\",\"attributes\":{\"name\":\"Rossi Srl\",\"account_owner_id\":\"01mawa9e6b6e84163sax04dkk5\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T07:05:59.000000Z\",\"updated_at\":\"2026-11-21T07:05:59.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[{\"id\":\"rossi.example\",\"label\":\"rossi.example\"}],\"linkedin\":[],\"settore\":\"\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":15,\"fatturato\":null,\"cliente_dal\":\"2026-12-17T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-18T10:00:00.000000Z\",\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9kvrwd415852z4pmqbw9\"}],\"page\":1,\"per_page\":5,\"total\":9,\"has_more\":true,\"next_page\":2}",
+    "text": "{\"items\":[{\"id\":\"01mawbj83nm70en75f74dezy29\",\"type\":\"companies\",\"attributes\":{\"name\":\"🚀 Razzo & Co 😀\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-25T08:35:04.000000Z\",\"updated_at\":\"2026-11-25T08:35:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"Spazio 🛰️\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":-5,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[{\"id\":\"🚀\",\"label\":\"🚀\"},{\"id\":\"vip\",\"label\":\"vip\"}],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj83nm70en75f74dezy29\"},{\"id\":\"01mawbj7z9gez62qk9r9cv1gkf\",\"type\":\"companies\",\"attributes\":{\"name\":\"100%_ok\\\\\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-23T16:24:04.000000Z\",\"updated_at\":\"2026-12-23T16:24:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"sconto 50%_netto\\\\\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":0,\"fatturato\":0,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":{\"id\":\"01mawbj5wjck1g60zre4w40m94\",\"label\":\"Nord\"},\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj7z9gez62qk9r9cv1gkf\"},{\"id\":\"01mawbj8zckrb5gqw0kcr9g2ag\",\"type\":\"companies\",\"attributes\":{\"name\":\"<b>Grassetto</b> Srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-07T11:56:04.000000Z\",\"updated_at\":\"2026-12-07T11:56:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":\"<i>Via</i> Corsivo\",\"profilo\":null,\"dipendenti\":3,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[{\"id\":\"https://esempio.example/a_b%20c\",\"label\":\"https://esempio.example/a_b%20c\"}],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8zckrb5gqw0kcr9g2ag\"},{\"id\":\"01mawbj7tcm79e1chqqm5extyw\",\"type\":\"companies\",\"attributes\":{\"name\":\"D'Amico Impianti\",\"account_owner_id\":\"01mawbj3hbjjdmr3265hra95ga\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-29T09:42:04.000000Z\",\"updated_at\":\"2026-11-29T09:42:04.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"damico.example\",\"label\":\"damico.example\"}],\"linkedin\":[],\"settore\":\"Cartiere\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":7,\"fatturato\":0.1,\"cliente_dal\":\"2026-11-27T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-26T23:30:00.000000Z\",\"fornitore\":true,\"contratto_firmato\":false,\"colore\":null,\"email_amministrazione\":[{\"id\":\"amministrazione@damico.example\",\"label\":\"amministrazione@damico.example\"}],\"centralino\":[{\"id\":\"+442079460001\",\"label\":\"+442079460001\"}],\"sito\":[{\"id\":\"https://www.damico.example\",\"label\":\"https://www.damico.example\"}],\"etichette\":[{\"id\":\"cliente\",\"label\":\"cliente\"}],\"zona\":{\"id\":\"01mawbj5x0ra5ck95n382yjhm1\",\"label\":\"Sud\"},\"pagamento\":{\"id\":\"01mawbj5zkm44b2bwdnbzybrnc\",\"label\":\"Carta\"},\"dimensione\":{\"id\":\"01mawbj620xwmrppk4dtpvy1dj\",\"label\":\"Piccola\"},\"interessi\":[{\"id\":\"01mawbj6560b68x9c6byht54z8\",\"label\":\"Cavi\"}],\"certificazioni\":[{\"id\":\"01mawbj683vcccwnkh6f62491e\",\"label\":\"ISO 9001\"}]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj7tcm79e1chqqm5extyw\"},{\"id\":\"01mawbj8d2bk6rmj0mhkbat5wc\",\"type\":\"companies\",\"attributes\":{\"name\":\"Rossi Srl\",\"account_owner_id\":\"01mawbj3y999bj4xxzx4kct1qb\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T07:28:04.000000Z\",\"updated_at\":\"2026-11-21T07:28:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[{\"id\":\"rossi.example\",\"label\":\"rossi.example\"}],\"linkedin\":[],\"settore\":\"\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":15,\"fatturato\":null,\"cliente_dal\":\"2026-12-17T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-18T10:00:00.000000Z\",\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8d2bk6rmj0mhkbat5wc\"}],\"page\":1,\"per_page\":5,\"total\":9,\"has_more\":true,\"next_page\":2}",
     "type": "text"
    }
   ],
@@ -30,7 +30,7 @@
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-11-25T08:12:59.000000Z",
+      "created_at": "2026-11-25T08:35:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -66,16 +66,16 @@
        "zona": null
       },
       "name": "🚀 Razzo & Co 😀",
-      "updated_at": "2026-11-25T08:12:59.000000Z"
+      "updated_at": "2026-11-25T08:35:04.000000Z"
      },
-     "id": "01mawa9kjcn7x663mebe65e37t",
+     "id": "01mawbj83nm70en75f74dezy29",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9kjcn7x663mebe65e37t"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj83nm70en75f74dezy29"
     },
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-23T16:01:59.000000Z",
+      "created_at": "2026-12-23T16:24:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -100,21 +100,21 @@
        "sito": [],
        "ultima_visita": null,
        "zona": {
-        "id": "01mawa9gyccs7kcqqhqc70m0p4",
+        "id": "01mawbj5wjck1g60zre4w40m94",
         "label": "Nord"
        }
       },
       "name": "100%_ok\\",
-      "updated_at": "2026-12-23T16:01:59.000000Z"
+      "updated_at": "2026-12-23T16:24:04.000000Z"
      },
-     "id": "01mawa9kdqazhx7csrtyqwbng0",
+     "id": "01mawbj7z9gez62qk9r9cv1gkf",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9kdqazhx7csrtyqwbng0"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj7z9gez62qk9r9cv1gkf"
     },
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-07T11:33:59.000000Z",
+      "created_at": "2026-12-07T11:56:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -146,16 +146,16 @@
        "zona": null
       },
       "name": "<b>Grassetto</b> Srl",
-      "updated_at": "2026-12-07T11:33:59.000000Z"
+      "updated_at": "2026-12-07T11:56:04.000000Z"
      },
-     "id": "01mawa9mkjrjv001gnj9acpx5c",
+     "id": "01mawbj8zckrb5gqw0kcr9g2ag",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9mkjrjv001gnj9acpx5c"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8zckrb5gqw0kcr9g2ag"
     },
     {
      "attributes": {
-      "account_owner_id": "01mawa9dmd0vyhrga1265zat63",
-      "created_at": "2026-11-29T09:19:59.000000Z",
+      "account_owner_id": "01mawbj3hbjjdmr3265hra95ga",
+      "created_at": "2026-11-29T09:42:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [
@@ -166,7 +166,7 @@
        ],
        "certificazioni": [
         {
-         "id": "01mawa9hb8fq20y9wjwj5j5c2b",
+         "id": "01mawbj683vcccwnkh6f62491e",
          "label": "ISO 9001"
         }
        ],
@@ -174,7 +174,7 @@
        "colore": null,
        "contratto_firmato": false,
        "dimensione": {
-        "id": "01mawa9h4tz6awaqwhy7jp721t",
+        "id": "01mawbj620xwmrppk4dtpvy1dj",
         "label": "Piccola"
        },
        "dipendenti": 7,
@@ -202,13 +202,13 @@
        "indirizzo": null,
        "interessi": [
         {
-         "id": "01mawa9h85sc3mpdkeb1gr1by1",
+         "id": "01mawbj6560b68x9c6byht54z8",
          "label": "Cavi"
         }
        ],
        "linkedin": [],
        "pagamento": {
-        "id": "01mawa9h27pcez833pmrzvws7r",
+        "id": "01mawbj5zkm44b2bwdnbzybrnc",
         "label": "Carta"
        },
        "profilo": null,
@@ -221,21 +221,21 @@
        ],
        "ultima_visita": "2026-12-26T23:30:00.000000Z",
        "zona": {
-        "id": "01mawa9gz3v3m979p4mx8pn6rn",
+        "id": "01mawbj5x0ra5ck95n382yjhm1",
         "label": "Sud"
        }
       },
       "name": "D'Amico Impianti",
-      "updated_at": "2026-11-29T09:19:59.000000Z"
+      "updated_at": "2026-11-29T09:42:04.000000Z"
      },
-     "id": "01mawa9k8pfz6jry5qnb40184s",
+     "id": "01mawbj7tcm79e1chqqm5extyw",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9k8pfz6jry5qnb40184s"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj7tcm79e1chqqm5extyw"
     },
     {
      "attributes": {
-      "account_owner_id": "01mawa9e6b6e84163sax04dkk5",
-      "created_at": "2026-11-21T07:05:59.000000Z",
+      "account_owner_id": "01mawbj3y999bj4xxzx4kct1qb",
+      "created_at": "2026-11-21T07:28:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -267,11 +267,11 @@
        "zona": null
       },
       "name": "Rossi Srl",
-      "updated_at": "2026-11-21T07:05:59.000000Z"
+      "updated_at": "2026-11-21T07:28:04.000000Z"
      },
-     "id": "01mawa9kvrwd415852z4pmqbw9",
+     "id": "01mawbj8d2bk6rmj0mhkbat5wc",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9kvrwd415852z4pmqbw9"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8d2bk6rmj0mhkbat5wc"
     }
    ],
    "next_page": 2,

@@ -1,6 +1,6 @@
 {
- "person": "anna@aura-misura.test",
- "role": "admin",
+ "person": "elena@aura-misura.test",
+ "role": "member",
  "call": "list-opportunities-tool",
  "arguments": {
   "filter": {
@@ -16,7 +16,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawa9wj7c0nqmgw23fwqw34e\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 27\",\"company_id\":null,\"contact_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T13:35:59.000000Z\",\"updated_at\":\"2026-12-15T13:35:59.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawa9wj7c0nqmgw23fwqw34e\"},{\"id\":\"01mawaa2chxcj3983v2y7zzqwp\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Contratto via API\",\"company_id\":null,\"contact_id\":null,\"creation_source\":\"api\",\"created_at\":\"2026-09-21T12:44:59.000000Z\",\"updated_at\":\"2026-09-21T12:44:59.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawaa2chxcj3983v2y7zzqwp\"}],\"page\":1,\"per_page\":3,\"total\":2,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01mawbjezy0gp1ymqpqjzx4evb\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 27\",\"company_id\":null,\"contact_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T13:58:04.000000Z\",\"updated_at\":\"2026-12-15T13:58:04.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjezy0gp1ymqpqjzx4evb\"},{\"id\":\"01mawbjkrt1yhmpzgfjwcnxvfy\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Contratto via API\",\"company_id\":null,\"contact_id\":null,\"creation_source\":\"api\",\"created_at\":\"2026-09-21T13:07:04.000000Z\",\"updated_at\":\"2026-09-21T13:07:04.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjkrt1yhmpzgfjwcnxvfy\"}],\"page\":1,\"per_page\":3,\"total\":2,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -27,29 +27,29 @@
      "attributes": {
       "company_id": null,
       "contact_id": null,
-      "created_at": "2026-12-15T13:35:59.000000Z",
+      "created_at": "2026-12-15T13:58:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {},
       "name": "Trattativa 27",
-      "updated_at": "2026-12-15T13:35:59.000000Z"
+      "updated_at": "2026-12-15T13:58:04.000000Z"
      },
-     "id": "01mawa9wj7c0nqmgw23fwqw34e",
+     "id": "01mawbjezy0gp1ymqpqjzx4evb",
      "type": "opportunities",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawa9wj7c0nqmgw23fwqw34e"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjezy0gp1ymqpqjzx4evb"
     },
     {
      "attributes": {
       "company_id": null,
       "contact_id": null,
-      "created_at": "2026-09-21T12:44:59.000000Z",
+      "created_at": "2026-09-21T13:07:04.000000Z",
       "creation_source": "api",
       "custom_fields": {},
       "name": "Contratto via API",
-      "updated_at": "2026-09-21T12:44:59.000000Z"
+      "updated_at": "2026-09-21T13:07:04.000000Z"
      },
-     "id": "01mawaa2chxcj3983v2y7zzqwp",
+     "id": "01mawbjkrt1yhmpzgfjwcnxvfy",
      "type": "opportunities",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawaa2chxcj3983v2y7zzqwp"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjkrt1yhmpzgfjwcnxvfy"
     }
    ],
    "next_page": null,

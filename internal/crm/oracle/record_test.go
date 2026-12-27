@@ -145,8 +145,8 @@ func checkOneDay(t *testing.T, started time.Time) {
 	}
 }
 
-// save writes everything beside the old recording and then takes its place, so what is on file is
-// always one recording, whole.
+// save writes everything beside the old recording and then takes its place. What cannot take it, as a
+// folder that another program has open on a Windows drive, leaves the old recording where it was.
 func save(t *testing.T, out, rows string, files map[string]any) {
 	t.Helper()
 	fresh, err := os.MkdirTemp(out, ".new-")
@@ -158,14 +158,28 @@ func save(t *testing.T, out, rows string, files map[string]any) {
 	for name, value := range files {
 		write(t, filepath.Join(fresh, name), pretty(t, value))
 	}
-	names := []string{"rows.sql", "structure.json", "recorded.json", "answers"}
-	for _, name := range slices.Backward(names) {
-		if err := os.RemoveAll(filepath.Join(out, name)); err != nil {
-			t.Fatal(err)
+	old := filepath.Join(fresh, "old")
+	if err := os.Mkdir(old, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	moves := [][2]string{}
+	for _, name := range []string{"answers", "rows.sql", "structure.json", "recorded.json"} {
+		if _, err := os.Stat(filepath.Join(out, name)); err == nil {
+			moves = append(moves, [2]string{filepath.Join(out, name), filepath.Join(old, name)})
 		}
-		if err := os.Rename(filepath.Join(fresh, name), filepath.Join(out, name)); err != nil {
-			t.Fatal(err)
+		moves = append(moves, [2]string{filepath.Join(fresh, name), filepath.Join(out, name)})
+	}
+	for i, move := range moves {
+		err := os.Rename(move[0], move[1])
+		if err == nil {
+			continue
 		}
+		for _, done := range slices.Backward(moves[:i]) {
+			if back := os.Rename(done[1], done[0]); back != nil {
+				t.Errorf("%s has to be taken from git: %v", done[0], back)
+			}
+		}
+		t.Fatalf("nothing saved: %v", err)
 	}
 }
 

@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9k8pfz6jry5qnb40184s\",\"title\":\"D'Amico Impianti\",\"snippet\":\"D'Amico Impianti\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9n7me7x6v5aqkacp7d46\",\"title\":\"Bruna Prova\",\"snippet\":\"Bruna Prova\",\"subtitle\":\"D'Amico Impianti\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9nbe6t0hbx5bwprg9j22\",\"title\":\"Carlo D'Amico\",\"snippet\":\"Carlo D'Amico\",\"subtitle\":\"Acme Nord\"}],\"count\":3,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj7tcm79e1chqqm5extyw\",\"title\":\"D'Amico Impianti\",\"snippet\":\"D'Amico Impianti\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9ex49vwk80rr2hcf8jx\",\"title\":\"Bruna Prova\",\"snippet\":\"Bruna Prova\",\"subtitle\":\"D'Amico Impianti\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9hw3rgrvvshtqqc2v0a\",\"title\":\"Carlo D'Amico\",\"snippet\":\"Carlo D'Amico\",\"subtitle\":\"Acme Nord\"}],\"count\":3,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
     "type": "text"
    }
   ],
@@ -21,21 +21,21 @@
      "subtitle": "",
      "title": "D'Amico Impianti",
      "type": "company",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9k8pfz6jry5qnb40184s"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj7tcm79e1chqqm5extyw"
     },
     {
      "snippet": "Bruna Prova",
      "subtitle": "D'Amico Impianti",
      "title": "Bruna Prova",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9n7me7x6v5aqkacp7d46"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9ex49vwk80rr2hcf8jx"
     },
     {
      "snippet": "Carlo D'Amico",
      "subtitle": "Acme Nord",
      "title": "Carlo D'Amico",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9nbe6t0hbx5bwprg9j22"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9hw3rgrvvshtqqc2v0a"
     }
    ],
    "truncated": {

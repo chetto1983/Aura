@@ -167,7 +167,8 @@ func (d *dataset) makeTasks() {
 		{"scaduta", "Chiamare Àgorà", d.moment(-10, "09:00"), "Da fare", l{me}, m{"priority": "Alta", "description": "Chiedere di **D'Amico**\n- [ ] prezzo\n- [x] sconto 50%"}, m{"company_ids": d.idsOf("company", "agora")}},
 		{"scaduta-ieri", "Scaduta ieri sera", d.moment(-1, "23:30"), "In corso", l{me, mate}, nil, nil},
 		{"scaduta-ieri-23", "Scaduta ieri alle 23 e un quarto", d.moment(-1, "23:15"), "Da fare", nil, nil, nil},
-		{"scaduta-ieri-22", "Scaduta ieri alle 22", d.moment(-1, "22:30"), "Da fare", l{far}, nil, nil},
+		// Before Rome's midnight in winter (23:00 UTC) and in summer (22:00).
+		{"scaduta-ieri-21", "Scaduta ieri alle 21 e mezza", d.moment(-1, "21:30"), "Da fare", l{far}, nil, nil},
 		{"scaduta-vecchia", "Scaduta da molto", d.moment(-45, "12:00"), "Da fare", nil, m{"priority": "Bassa"}, m{"people_ids": d.idsOf("people", "25", "0")}},
 		{"scaduta-senza-stato", "Scaduta senza stato", d.moment(-2, "08:00"), "", l{mate}, nil, nil},
 		{"fatta", "Fatta in ritardo", d.moment(-3, "10:00"), "Completata", l{me}, nil, m{"opportunity_ids": d.idsOf("opportunity", "0")}},
@@ -182,6 +183,8 @@ func (d *dataset) makeTasks() {
 		{"sette-giorni-alba", "Fra sette giorni, all'alba", d.moment(7, "05:00"), "Da fare", nil, nil, nil},
 		{"sette-giorni-mattina", "Fra sette giorni, di mattina", d.moment(7, "06:00"), "Da fare", nil, nil, nil},
 		{"sette-giorni-giorno", "Fra sette giorni, a mezzogiorno", d.moment(7, "12:00"), "Da fare", nil, nil, nil},
+		// Between Rome's midnight and UTC's, in the week of Rome and not in Kiritimati's.
+		{"sette-giorni-pomeriggio", "Fra sette giorni, di pomeriggio", d.moment(7, "15:00"), "Da fare", nil, nil, nil},
 		{"otto-giorni", "Fra otto giorni", d.moment(8, "09:00"), "Da fare", l{mate}, nil, nil},
 		{"lontana", "Fra due mesi", d.moment(60, "09:00"), "Da fare", l{d.user(carla)}, nil, nil},
 		{"senza-data", "Senza scadenza", "", "Da fare", l{me}, nil, nil},

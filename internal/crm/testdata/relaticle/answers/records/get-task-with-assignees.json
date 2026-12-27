@@ -3,7 +3,7 @@
  "role": "member",
  "call": "get-task-tool",
  "arguments": {
-  "id": "01mawa9x6nckv3xpvyj2n41b7f",
+  "id": "01mawbjfc3grv0e1qpqvzktmes",
   "include": [
    "assignees"
   ]
@@ -12,7 +12,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"data\":{\"id\":\"01mawa9x6nckv3xpvyj2n41b7f\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Scaduta ieri sera\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-12T06:01:10.000000Z\",\"updated_at\":\"2026-12-12T06:01:10.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawa984yh8vjfpx8t3w62fze\",\"label\":\"In corso\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-26T23:30:00.000000Z\"},\"assignees_count\":2},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawa9x6nckv3xpvyj2n41b7f\",\"assignees\":[{\"id\":\"01mawa9e6b6e84163sax04dkk5\",\"name\":\"Bruno Prova\",\"email\":\"bruno@aura-misura.test\"},{\"id\":\"01mawa9dmd0vyhrga1265zat63\",\"name\":\"Anna Prova\",\"email\":\"anna@aura-misura.test\"}]},\"relationship_meta\":{\"assignees\":{\"returned\":2,\"total\":2,\"truncated\":false}}}",
+    "text": "{\"data\":{\"id\":\"01mawbjfc3grv0e1qpqvzktmes\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Scaduta ieri sera\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-12T06:23:15.000000Z\",\"updated_at\":\"2026-12-12T06:23:15.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539s\",\"label\":\"In corso\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-26T23:30:00.000000Z\"},\"assignees_count\":2},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjfc3grv0e1qpqvzktmes\",\"assignees\":[{\"id\":\"01mawbj3y999bj4xxzx4kct1qb\",\"name\":\"Bruno Prova\",\"email\":\"bruno@aura-misura.test\"},{\"id\":\"01mawbj3hbjjdmr3265hra95ga\",\"name\":\"Anna Prova\",\"email\":\"anna@aura-misura.test\"}]},\"relationship_meta\":{\"assignees\":{\"returned\":2,\"total\":2,\"truncated\":false}}}",
     "type": "text"
    }
   ],
@@ -21,34 +21,34 @@
     "assignees": [
      {
       "email": "bruno@aura-misura.test",
-      "id": "01mawa9e6b6e84163sax04dkk5",
+      "id": "01mawbj3y999bj4xxzx4kct1qb",
       "name": "Bruno Prova"
      },
      {
       "email": "anna@aura-misura.test",
-      "id": "01mawa9dmd0vyhrga1265zat63",
+      "id": "01mawbj3hbjjdmr3265hra95ga",
       "name": "Anna Prova"
      }
     ],
     "attributes": {
      "assignees_count": 2,
-     "created_at": "2026-12-12T06:01:10.000000Z",
+     "created_at": "2026-12-12T06:23:15.000000Z",
      "creation_source": "mcp",
      "custom_fields": {
       "description": null,
       "due_date": "2026-12-26T23:30:00.000000Z",
       "priority": null,
       "status": {
-       "id": "01mawa984yh8vjfpx8t3w62fze",
+       "id": "01mawbhyb7xw230e5pmrdm539s",
        "label": "In corso"
       }
      },
      "title": "Scaduta ieri sera",
-     "updated_at": "2026-12-12T06:01:10.000000Z"
+     "updated_at": "2026-12-12T06:23:15.000000Z"
     },
-    "id": "01mawa9x6nckv3xpvyj2n41b7f",
+    "id": "01mawbjfc3grv0e1qpqvzktmes",
     "type": "tasks",
-    "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawa9x6nckv3xpvyj2n41b7f"
+    "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjfc3grv0e1qpqvzktmes"
    },
    "relationship_meta": {
     "assignees": {

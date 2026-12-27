@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9n4btct8bwtx4zspq34v\",\"title\":\"Ada Esempio\",\"snippet\":\"Ada Esempio\",\"subtitle\":\"Società Àgorà & Figli\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "text": "{\"results\":[{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9btsahyq5p85hdkrbzp\",\"title\":\"Ada Esempio\",\"snippet\":\"Ada Esempio\",\"subtitle\":\"Società Àgorà & Figli\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
      "subtitle": "Società Àgorà & Figli",
      "title": "Ada Esempio",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9n4btct8bwtx4zspq34v"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9btsahyq5p85hdkrbzp"
     }
    ],
    "truncated": {

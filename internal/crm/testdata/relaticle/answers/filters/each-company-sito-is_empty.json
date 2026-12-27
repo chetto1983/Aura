@@ -1,5 +1,5 @@
 {
- "person": "bruno@aura-misura.test",
+ "person": "elena@aura-misura.test",
  "role": "member",
  "call": "list-companies-tool",
  "arguments": {
@@ -16,7 +16,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawa9kdqazhx7csrtyqwbng0\",\"type\":\"companies\",\"attributes\":{\"name\":\"100%_ok\\\\\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-23T16:01:59.000000Z\",\"updated_at\":\"2026-12-23T16:01:59.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"sconto 50%_netto\\\\\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":0,\"fatturato\":0,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":{\"id\":\"01mawa9gyccs7kcqqhqc70m0p4\",\"label\":\"Nord\"},\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9kdqazhx7csrtyqwbng0\"},{\"id\":\"01mawa9kpxdf386w83g4r5pa89\",\"type\":\"companies\",\"attributes\":{\"name\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-19T14:54:59.000000Z\",\"updated_at\":\"2026-12-19T14:54:59.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":1200,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9kpxdf386w83g4r5pa89\"},{\"id\":\"01mawa9m2gagva2srbhmjwtt16\",\"type\":\"companies\",\"attributes\":{\"name\":\"rossi srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T13:47:59.000000Z\",\"updated_at\":\"2026-12-15T13:47:59.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":16,\"fatturato\":99.5,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9m2gagva2srbhmjwtt16\"}],\"page\":1,\"per_page\":3,\"total\":9,\"has_more\":true,\"next_page\":2}",
+    "text": "{\"items\":[{\"id\":\"01mawbj7z9gez62qk9r9cv1gkf\",\"type\":\"companies\",\"attributes\":{\"name\":\"100%_ok\\\\\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-23T16:24:04.000000Z\",\"updated_at\":\"2026-12-23T16:24:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"sconto 50%_netto\\\\\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":0,\"fatturato\":0,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":{\"id\":\"01mawbj5wjck1g60zre4w40m94\",\"label\":\"Nord\"},\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj7z9gez62qk9r9cv1gkf\"},{\"id\":\"01mawbj887dwy83w0t5td7hdrs\",\"type\":\"companies\",\"attributes\":{\"name\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-19T15:17:04.000000Z\",\"updated_at\":\"2026-12-19T15:17:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":1200,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj887dwy83w0t5td7hdrs\"},{\"id\":\"01mawbj8h3wvm0bpwdnaea45f5\",\"type\":\"companies\",\"attributes\":{\"name\":\"rossi srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T14:10:04.000000Z\",\"updated_at\":\"2026-12-15T14:10:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":16,\"fatturato\":99.5,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8h3wvm0bpwdnaea45f5\"}],\"page\":1,\"per_page\":3,\"total\":9,\"has_more\":true,\"next_page\":2}",
     "type": "text"
    }
   ],
@@ -26,7 +26,7 @@
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-23T16:01:59.000000Z",
+      "created_at": "2026-12-23T16:24:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -51,21 +51,21 @@
        "sito": [],
        "ultima_visita": null,
        "zona": {
-        "id": "01mawa9gyccs7kcqqhqc70m0p4",
+        "id": "01mawbj5wjck1g60zre4w40m94",
         "label": "Nord"
        }
       },
       "name": "100%_ok\\",
-      "updated_at": "2026-12-23T16:01:59.000000Z"
+      "updated_at": "2026-12-23T16:24:04.000000Z"
      },
-     "id": "01mawa9kdqazhx7csrtyqwbng0",
+     "id": "01mawbj7z9gez62qk9r9cv1gkf",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9kdqazhx7csrtyqwbng0"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj7z9gez62qk9r9cv1gkf"
     },
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-19T14:54:59.000000Z",
+      "created_at": "2026-12-19T15:17:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -92,16 +92,16 @@
        "zona": null
       },
       "name": "Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1",
-      "updated_at": "2026-12-19T14:54:59.000000Z"
+      "updated_at": "2026-12-19T15:17:04.000000Z"
      },
-     "id": "01mawa9kpxdf386w83g4r5pa89",
+     "id": "01mawbj887dwy83w0t5td7hdrs",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9kpxdf386w83g4r5pa89"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj887dwy83w0t5td7hdrs"
     },
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-15T13:47:59.000000Z",
+      "created_at": "2026-12-15T14:10:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -128,11 +128,11 @@
        "zona": null
       },
       "name": "rossi srl",
-      "updated_at": "2026-12-15T13:47:59.000000Z"
+      "updated_at": "2026-12-15T14:10:04.000000Z"
      },
-     "id": "01mawa9m2gagva2srbhmjwtt16",
+     "id": "01mawbj8h3wvm0bpwdnaea45f5",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9m2gagva2srbhmjwtt16"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8h3wvm0bpwdnaea45f5"
     }
    ],
    "next_page": 2,

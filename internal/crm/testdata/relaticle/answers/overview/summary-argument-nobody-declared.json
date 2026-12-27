@@ -1,5 +1,5 @@
 {
- "person": "carla@aura-misura.test",
+ "person": "bruno@aura-misura.test",
  "role": "member",
  "call": "get-crm-summary-tool",
  "arguments": {
@@ -9,14 +9,14 @@
  "answer": {
   "content": [
    {
-    "text": "{\"as_of\":{\"date\":\"2026-12-27\",\"timezone\":\"UTC\"},\"companies\":{\"total\":12},\"people\":{\"total\":30},\"opportunities\":{\"total\":30,\"by_stage\":{\"Unspecified\":{\"count\":4,\"total_amount\":4900.5},\"Proposta di valore\":{\"count\":4,\"total_amount\":2328.69},\"Analisi delle esigenze\":{\"count\":3,\"total_amount\":2272.95},\"Chiusa vinta\":{\"count\":3,\"total_amount\":4633.83},\"Qualificazione\":{\"count\":3,\"total_amount\":17100.45},\"Identificazione dei decisori\":{\"count\":2,\"total_amount\":1874.56},\"Chiusa persa\":{\"count\":2,\"total_amount\":3150.25},\"Prospezione\":{\"count\":2,\"total_amount\":7000.24},\"Proposta/Preventivo\":{\"count\":2,\"total_amount\":1.05},\"Negoziazione/Revisione\":{\"count\":2,\"total_amount\":1700.25},\"Analisi della percezione\":{\"count\":2,\"total_amount\":121000},\"Unknown stage (01mawa9jqrmgkt8g7ws75c4gwx)\":{\"count\":1,\"total_amount\":2600.25}},\"total_pipeline_value\":168563.02,\"truncated\":false},\"tasks\":{\"total\":24,\"overdue\":6,\"due_this_week\":5},\"notes\":{\"total\":22}}",
+    "text": "{\"as_of\":{\"date\":\"2026-12-27\",\"timezone\":\"Europe/Rome\"},\"companies\":{\"total\":12},\"people\":{\"total\":30},\"opportunities\":{\"total\":30,\"by_stage\":{\"Proposta di valore\":{\"count\":4,\"total_amount\":2328.69},\"Unspecified\":{\"count\":4,\"total_amount\":4900.5},\"Chiusa vinta\":{\"count\":3,\"total_amount\":4633.83},\"Analisi delle esigenze\":{\"count\":3,\"total_amount\":2272.95},\"Qualificazione\":{\"count\":3,\"total_amount\":17100.45},\"Identificazione dei decisori\":{\"count\":2,\"total_amount\":1874.56},\"Negoziazione/Revisione\":{\"count\":2,\"total_amount\":1700.25},\"Prospezione\":{\"count\":2,\"total_amount\":7000.24},\"Analisi della percezione\":{\"count\":2,\"total_amount\":121000},\"Chiusa persa\":{\"count\":2,\"total_amount\":3150.25},\"Proposta/Preventivo\":{\"count\":2,\"total_amount\":1.05},\"Unknown stage (01mawbj7cckc8yngr61k8xtxcr)\":{\"count\":1,\"total_amount\":2600.25}},\"total_pipeline_value\":168563.02,\"truncated\":false},\"tasks\":{\"total\":25,\"overdue\":4,\"due_this_week\":6},\"notes\":{\"total\":22}}",
     "type": "text"
    }
   ],
   "structuredContent": {
    "as_of": {
     "date": "2026-12-27",
-    "timezone": "UTC"
+    "timezone": "Europe/Rome"
    },
    "companies": {
     "total": 12
@@ -66,7 +66,7 @@
       "count": 3,
       "total_amount": 17100.45
      },
-     "Unknown stage (01mawa9jqrmgkt8g7ws75c4gwx)": {
+     "Unknown stage (01mawbj7cckc8yngr61k8xtxcr)": {
       "count": 1,
       "total_amount": 2600.25
      },
@@ -83,9 +83,9 @@
     "total": 30
    },
    "tasks": {
-    "due_this_week": 5,
-    "overdue": 6,
-    "total": 24
+    "due_this_week": 6,
+    "overdue": 4,
+    "total": 25
    }
   }
  }

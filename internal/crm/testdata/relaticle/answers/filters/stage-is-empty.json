@@ -21,7 +21,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawa9wj7c0nqmgw23fwqw34e\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 27\",\"company_id\":null,\"contact_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T13:35:59.000000Z\",\"updated_at\":\"2026-12-15T13:35:59.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawa9wj7c0nqmgw23fwqw34e\",\"company\":null,\"contact\":null},{\"id\":\"01mawa9w2xsavrw1vnh0srwq4k\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 24\",\"company_id\":\"01mawa9jz7d1p00z27a4a4y8cy\",\"contact_id\":\"01mawa9npp8grcky9vccwd03bh\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-05T01:45:59.000000Z\",\"updated_at\":\"2026-11-05T01:45:59.000000Z\",\"custom_fields\":{\"amount\":2400.25,\"close_date\":\"2027-01-28T00:00:00.000000Z\",\"stage\":null,\"probabilita\":72,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawa9w2xsavrw1vnh0srwq4k\",\"company\":{\"id\":\"01mawa9jz7d1p00z27a4a4y8cy\",\"name\":\"Società Àgorà & Figli\",\"account_owner_id\":\"01mawa9e6b6e84163sax04dkk5\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T17:08:59.000000Z\",\"updated_at\":\"2026-12-27T17:32:29.000000Z\",\"custom_fields\":{\"domains\":[{\"id\":\"agora.example\",\"label\":\"agora.example\"}],\"linkedin\":[{\"id\":\"https://linkedin.example/company/Agora\",\"label\":\"https://linkedin.example/company/Agora\"}],\"indirizzo\":\"Via Prova 1\\n20100 Milano\",\"fornitore\":false,\"colore\":\"#0A80EA\",\"email_amministrazione\":[{\"id\":\"Conti@Agora.example\",\"label\":\"Conti@Agora.example\"}],\"centralino\":[{\"id\":\"+3902123456\",\"label\":\"+3902123456\"}],\"sito\":[{\"id\":\"agora.example/Prodotti\",\"label\":\"agora.example/Prodotti\"}],\"pagamento\":{\"id\":\"01mawa9h1xh5g8g02yd7yc6732\",\"label\":\"Bonifico\"},\"dimensione\":{\"id\":\"01mawa9h52ts1rfh1q63e17ppa\",\"label\":\"Media\"},\"certificazioni\":[{\"id\":\"01mawa9hb8fq20y9wjwj5j5c2b\",\"label\":\"ISO 9001\"},{\"id\":\"01mawa9hbh1c10nrrs5hq5ap4b\",\"label\":\"ISO 14001\"}],\"icp\":true,\"fatturato\":1234567.89,\"settore\":\"Quadri elettrici\",\"dipendenti\":43,\"profilo\":\"<p>Nuovo <em>testo</em></p>\",\"cliente_dal\":\"2025-11-23T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-25T08:15:00.000000Z\",\"etichette\":[{\"id\":\"Cliente\",\"label\":\"Cliente\"},{\"id\":\"vip\",\"label\":\"vip\"},{\"id\":\"2026\",\"label\":\"2026\"}],\"zona\":{\"id\":\"01mawa9gytt18yfj0ayyk8thr3\",\"label\":\"Centro\"},\"interessi\":[{\"id\":\"01mawa9h8e8wyzekzp9535zw6w\",\"label\":\"Luci\"}],\"contratto_firmato\":true}},\"contact\":{\"id\":\"01mawa9npp8grcky9vccwd03bh\",\"name\":\"Łukasz Esempio-Prova\",\"company_id\":\"01mawa9mej0ax04myvh3t5xtsx\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-09T20:40:31.000000Z\",\"updated_at\":\"2026-12-03T19:18:15.000000Z\",\"custom_fields\":{\"emails\":[],\"phone_number\":[],\"linkedin\":[],\"compleanno\":null,\"job_title\":\"Capo magazzino\"}}},{\"id\":\"01mawa9wacs91t29m56z7phd51\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 25\",\"company_id\":\"01mawa9k8pfz6jry5qnb40184s\",\"contact_id\":\"01mawa9nt271emwqkzh868abvv\",\"creation_source\":\"mcp\",\"created_at\":\"2026-10-07T17:28:59.000000Z\",\"updated_at\":\"2026-10-07T17:28:59.000000Z\",\"custom_fields\":{\"amount\":2500.25,\"close_date\":\"2027-01-31T00:00:00.000000Z\",\"stage\":null,\"probabilita\":75,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawa9wacs91t29m56z7phd51\",\"company\":{\"id\":\"01mawa9k8pfz6jry5qnb40184s\",\"name\":\"D'Amico Impianti\",\"account_owner_id\":\"01mawa9dmd0vyhrga1265zat63\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-29T09:19:59.000000Z\",\"updated_at\":\"2026-11-29T09:19:59.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"damico.example\",\"label\":\"damico.example\"}],\"linkedin\":[],\"settore\":\"Cartiere\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":7,\"fatturato\":0.1,\"cliente_dal\":\"2026-11-27T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-26T23:30:00.000000Z\",\"fornitore\":true,\"contratto_firmato\":false,\"colore\":null,\"email_amministrazione\":[{\"id\":\"amministrazione@damico.example\",\"label\":\"amministrazione@damico.example\"}],\"centralino\":[{\"id\":\"+442079460001\",\"label\":\"+442079460001\"}],\"sito\":[{\"id\":\"https://www.damico.example\",\"label\":\"https://www.damico.example\"}],\"etichette\":[{\"id\":\"cliente\",\"label\":\"cliente\"}],\"zona\":{\"id\":\"01mawa9gz3v3m979p4mx8pn6rn\",\"label\":\"Sud\"},\"pagamento\":{\"id\":\"01mawa9h27pcez833pmrzvws7r\",\"label\":\"Carta\"},\"dimensione\":{\"id\":\"01mawa9h4tz6awaqwhy7jp721t\",\"label\":\"Piccola\"},\"interessi\":[{\"id\":\"01mawa9h85sc3mpdkeb1gr1by1\",\"label\":\"Cavi\"}],\"certificazioni\":[{\"id\":\"01mawa9hb8fq20y9wjwj5j5c2b\",\"label\":\"ISO 9001\"}]}},\"contact\":{\"id\":\"01mawa9nt271emwqkzh868abvv\",\"name\":\"Nicolò Prova\",\"company_id\":\"01mawa9kjcn7x663mebe65e37t\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-20T21:04:55.000000Z\",\"updated_at\":\"2026-12-20T21:04:55.000000Z\",\"custom_fields\":{\"emails\":[],\"phone_number\":[],\"job_title\":\"\",\"linkedin\":[],\"compleanno\":null}}},{\"id\":\"01mawaa2chxcj3983v2y7zzqwp\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Contratto via API\",\"company_id\":null,\"contact_id\":null,\"creation_source\":\"api\",\"created_at\":\"2026-09-21T12:44:59.000000Z\",\"updated_at\":\"2026-09-21T12:44:59.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawaa2chxcj3983v2y7zzqwp\",\"company\":null,\"contact\":null}],\"page\":1,\"per_page\":25,\"total\":4,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01mawbjezy0gp1ymqpqjzx4evb\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 27\",\"company_id\":null,\"contact_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T13:58:04.000000Z\",\"updated_at\":\"2026-12-15T13:58:04.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjezy0gp1ymqpqjzx4evb\",\"company\":null,\"contact\":null},{\"id\":\"01mawbjeq85beb3zsena30pywv\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 24\",\"company_id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"contact_id\":\"01mawbj9qrn4dkn0mdjd8wjqea\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-05T02:08:04.000000Z\",\"updated_at\":\"2026-11-05T02:08:04.000000Z\",\"custom_fields\":{\"amount\":2400.25,\"close_date\":\"2027-01-28T00:00:00.000000Z\",\"stage\":null,\"probabilita\":72,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjeq85beb3zsena30pywv\",\"company\":{\"id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"name\":\"Società Àgorà & Figli\",\"account_owner_id\":\"01mawbj3y999bj4xxzx4kct1qb\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T17:31:04.000000Z\",\"updated_at\":\"2026-12-27T17:54:34.000000Z\",\"custom_fields\":{\"domains\":[{\"id\":\"agora.example\",\"label\":\"agora.example\"}],\"linkedin\":[{\"id\":\"https://linkedin.example/company/Agora\",\"label\":\"https://linkedin.example/company/Agora\"}],\"indirizzo\":\"Via Prova 1\\n20100 Milano\",\"fornitore\":false,\"colore\":\"#0A80EA\",\"email_amministrazione\":[{\"id\":\"Conti@Agora.example\",\"label\":\"Conti@Agora.example\"}],\"centralino\":[{\"id\":\"+3902123456\",\"label\":\"+3902123456\"}],\"sito\":[{\"id\":\"agora.example/Prodotti\",\"label\":\"agora.example/Prodotti\"}],\"pagamento\":{\"id\":\"01mawbj5zcqp7kshh29svjaxf2\",\"label\":\"Bonifico\"},\"dimensione\":{\"id\":\"01mawbj6276t54kq9revjxba9h\",\"label\":\"Media\"},\"certificazioni\":[{\"id\":\"01mawbj683vcccwnkh6f62491e\",\"label\":\"ISO 9001\"},{\"id\":\"01mawbj68csc1nptpbat5tqfp9\",\"label\":\"ISO 14001\"}],\"icp\":true,\"fatturato\":1234567.89,\"settore\":\"Quadri elettrici\",\"dipendenti\":43,\"profilo\":\"<p>Nuovo <em>testo</em></p>\",\"cliente_dal\":\"2025-11-23T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-25T08:15:00.000000Z\",\"etichette\":[{\"id\":\"Cliente\",\"label\":\"Cliente\"},{\"id\":\"vip\",\"label\":\"vip\"},{\"id\":\"2026\",\"label\":\"2026\"}],\"zona\":{\"id\":\"01mawbj5wsxgkh7fqpw788jjna\",\"label\":\"Centro\"},\"interessi\":[{\"id\":\"01mawbj65de93q6ezwxdtdfnfr\",\"label\":\"Luci\"}],\"contratto_firmato\":true}},\"contact\":{\"id\":\"01mawbj9qrn4dkn0mdjd8wjqea\",\"name\":\"Łukasz Esempio-Prova\",\"company_id\":\"01mawbj8vb990f87mrkpt3ny4r\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-09T21:02:36.000000Z\",\"updated_at\":\"2026-12-03T19:40:20.000000Z\",\"custom_fields\":{\"emails\":[],\"phone_number\":[],\"linkedin\":[],\"compleanno\":null,\"job_title\":\"Capo magazzino\"}}},{\"id\":\"01mawbjetcat353n563tmsckdb\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 25\",\"company_id\":\"01mawbj7tcm79e1chqqm5extyw\",\"contact_id\":\"01mawbj9tkj14wraqdrph4nh23\",\"creation_source\":\"mcp\",\"created_at\":\"2026-10-07T17:51:04.000000Z\",\"updated_at\":\"2026-10-07T17:51:04.000000Z\",\"custom_fields\":{\"amount\":2500.25,\"close_date\":\"2027-01-31T00:00:00.000000Z\",\"stage\":null,\"probabilita\":75,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjetcat353n563tmsckdb\",\"company\":{\"id\":\"01mawbj7tcm79e1chqqm5extyw\",\"name\":\"D'Amico Impianti\",\"account_owner_id\":\"01mawbj3hbjjdmr3265hra95ga\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-29T09:42:04.000000Z\",\"updated_at\":\"2026-11-29T09:42:04.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"damico.example\",\"label\":\"damico.example\"}],\"linkedin\":[],\"settore\":\"Cartiere\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":7,\"fatturato\":0.1,\"cliente_dal\":\"2026-11-27T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-26T23:30:00.000000Z\",\"fornitore\":true,\"contratto_firmato\":false,\"colore\":null,\"email_amministrazione\":[{\"id\":\"amministrazione@damico.example\",\"label\":\"amministrazione@damico.example\"}],\"centralino\":[{\"id\":\"+442079460001\",\"label\":\"+442079460001\"}],\"sito\":[{\"id\":\"https://www.damico.example\",\"label\":\"https://www.damico.example\"}],\"etichette\":[{\"id\":\"cliente\",\"label\":\"cliente\"}],\"zona\":{\"id\":\"01mawbj5x0ra5ck95n382yjhm1\",\"label\":\"Sud\"},\"pagamento\":{\"id\":\"01mawbj5zkm44b2bwdnbzybrnc\",\"label\":\"Carta\"},\"dimensione\":{\"id\":\"01mawbj620xwmrppk4dtpvy1dj\",\"label\":\"Piccola\"},\"interessi\":[{\"id\":\"01mawbj6560b68x9c6byht54z8\",\"label\":\"Cavi\"}],\"certificazioni\":[{\"id\":\"01mawbj683vcccwnkh6f62491e\",\"label\":\"ISO 9001\"}]}},\"contact\":{\"id\":\"01mawbj9tkj14wraqdrph4nh23\",\"name\":\"Nicolò Prova\",\"company_id\":\"01mawbj83nm70en75f74dezy29\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-20T21:27:00.000000Z\",\"updated_at\":\"2026-12-20T21:27:00.000000Z\",\"custom_fields\":{\"emails\":[],\"phone_number\":[],\"job_title\":\"\",\"linkedin\":[],\"compleanno\":null}}},{\"id\":\"01mawbjkrt1yhmpzgfjwcnxvfy\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Contratto via API\",\"company_id\":null,\"contact_id\":null,\"creation_source\":\"api\",\"created_at\":\"2026-09-21T13:07:04.000000Z\",\"updated_at\":\"2026-09-21T13:07:04.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjkrt1yhmpzgfjwcnxvfy\",\"company\":null,\"contact\":null}],\"page\":1,\"per_page\":25,\"total\":4,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -32,23 +32,23 @@
      "attributes": {
       "company_id": null,
       "contact_id": null,
-      "created_at": "2026-12-15T13:35:59.000000Z",
+      "created_at": "2026-12-15T13:58:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {},
       "name": "Trattativa 27",
-      "updated_at": "2026-12-15T13:35:59.000000Z"
+      "updated_at": "2026-12-15T13:58:04.000000Z"
      },
      "company": null,
      "contact": null,
-     "id": "01mawa9wj7c0nqmgw23fwqw34e",
+     "id": "01mawbjezy0gp1ymqpqjzx4evb",
      "type": "opportunities",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawa9wj7c0nqmgw23fwqw34e"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjezy0gp1ymqpqjzx4evb"
     },
     {
      "attributes": {
-      "company_id": "01mawa9jz7d1p00z27a4a4y8cy",
-      "contact_id": "01mawa9npp8grcky9vccwd03bh",
-      "created_at": "2026-11-05T01:45:59.000000Z",
+      "company_id": "01mawbj7kd7r48q3rb9g4md1gh",
+      "contact_id": "01mawbj9qrn4dkn0mdjd8wjqea",
+      "created_at": "2026-11-05T02:08:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "amount": 2400.25,
@@ -58,11 +58,11 @@
        "stage": null
       },
       "name": "Trattativa 24",
-      "updated_at": "2026-11-05T01:45:59.000000Z"
+      "updated_at": "2026-11-05T02:08:04.000000Z"
      },
      "company": {
-      "account_owner_id": "01mawa9e6b6e84163sax04dkk5",
-      "created_at": "2026-12-27T17:08:59.000000Z",
+      "account_owner_id": "01mawbj3y999bj4xxzx4kct1qb",
+      "created_at": "2026-12-27T17:31:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [
@@ -73,11 +73,11 @@
        ],
        "certificazioni": [
         {
-         "id": "01mawa9hb8fq20y9wjwj5j5c2b",
+         "id": "01mawbj683vcccwnkh6f62491e",
          "label": "ISO 9001"
         },
         {
-         "id": "01mawa9hbh1c10nrrs5hq5ap4b",
+         "id": "01mawbj68csc1nptpbat5tqfp9",
          "label": "ISO 14001"
         }
        ],
@@ -85,7 +85,7 @@
        "colore": "#0A80EA",
        "contratto_firmato": true,
        "dimensione": {
-        "id": "01mawa9h52ts1rfh1q63e17ppa",
+        "id": "01mawbj6276t54kq9revjxba9h",
         "label": "Media"
        },
        "dipendenti": 43,
@@ -121,7 +121,7 @@
        "indirizzo": "Via Prova 1\n20100 Milano",
        "interessi": [
         {
-         "id": "01mawa9h8e8wyzekzp9535zw6w",
+         "id": "01mawbj65de93q6ezwxdtdfnfr",
          "label": "Luci"
         }
        ],
@@ -132,7 +132,7 @@
         }
        ],
        "pagamento": {
-        "id": "01mawa9h1xh5g8g02yd7yc6732",
+        "id": "01mawbj5zcqp7kshh29svjaxf2",
         "label": "Bonifico"
        },
        "profilo": "<p>Nuovo <em>testo</em></p>",
@@ -145,17 +145,17 @@
        ],
        "ultima_visita": "2026-12-25T08:15:00.000000Z",
        "zona": {
-        "id": "01mawa9gytt18yfj0ayyk8thr3",
+        "id": "01mawbj5wsxgkh7fqpw788jjna",
         "label": "Centro"
        }
       },
-      "id": "01mawa9jz7d1p00z27a4a4y8cy",
+      "id": "01mawbj7kd7r48q3rb9g4md1gh",
       "name": "Società Àgorà & Figli",
-      "updated_at": "2026-12-27T17:32:29.000000Z"
+      "updated_at": "2026-12-27T17:54:34.000000Z"
      },
      "contact": {
-      "company_id": "01mawa9mej0ax04myvh3t5xtsx",
-      "created_at": "2026-11-09T20:40:31.000000Z",
+      "company_id": "01mawbj8vb990f87mrkpt3ny4r",
+      "created_at": "2026-11-09T21:02:36.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": null,
@@ -164,19 +164,19 @@
        "linkedin": [],
        "phone_number": []
       },
-      "id": "01mawa9npp8grcky9vccwd03bh",
+      "id": "01mawbj9qrn4dkn0mdjd8wjqea",
       "name": "Łukasz Esempio-Prova",
-      "updated_at": "2026-12-03T19:18:15.000000Z"
+      "updated_at": "2026-12-03T19:40:20.000000Z"
      },
-     "id": "01mawa9w2xsavrw1vnh0srwq4k",
+     "id": "01mawbjeq85beb3zsena30pywv",
      "type": "opportunities",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawa9w2xsavrw1vnh0srwq4k"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjeq85beb3zsena30pywv"
     },
     {
      "attributes": {
-      "company_id": "01mawa9k8pfz6jry5qnb40184s",
-      "contact_id": "01mawa9nt271emwqkzh868abvv",
-      "created_at": "2026-10-07T17:28:59.000000Z",
+      "company_id": "01mawbj7tcm79e1chqqm5extyw",
+      "contact_id": "01mawbj9tkj14wraqdrph4nh23",
+      "created_at": "2026-10-07T17:51:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "amount": 2500.25,
@@ -186,11 +186,11 @@
        "stage": null
       },
       "name": "Trattativa 25",
-      "updated_at": "2026-10-07T17:28:59.000000Z"
+      "updated_at": "2026-10-07T17:51:04.000000Z"
      },
      "company": {
-      "account_owner_id": "01mawa9dmd0vyhrga1265zat63",
-      "created_at": "2026-11-29T09:19:59.000000Z",
+      "account_owner_id": "01mawbj3hbjjdmr3265hra95ga",
+      "created_at": "2026-11-29T09:42:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [
@@ -201,7 +201,7 @@
        ],
        "certificazioni": [
         {
-         "id": "01mawa9hb8fq20y9wjwj5j5c2b",
+         "id": "01mawbj683vcccwnkh6f62491e",
          "label": "ISO 9001"
         }
        ],
@@ -209,7 +209,7 @@
        "colore": null,
        "contratto_firmato": false,
        "dimensione": {
-        "id": "01mawa9h4tz6awaqwhy7jp721t",
+        "id": "01mawbj620xwmrppk4dtpvy1dj",
         "label": "Piccola"
        },
        "dipendenti": 7,
@@ -237,13 +237,13 @@
        "indirizzo": null,
        "interessi": [
         {
-         "id": "01mawa9h85sc3mpdkeb1gr1by1",
+         "id": "01mawbj6560b68x9c6byht54z8",
          "label": "Cavi"
         }
        ],
        "linkedin": [],
        "pagamento": {
-        "id": "01mawa9h27pcez833pmrzvws7r",
+        "id": "01mawbj5zkm44b2bwdnbzybrnc",
         "label": "Carta"
        },
        "profilo": null,
@@ -256,17 +256,17 @@
        ],
        "ultima_visita": "2026-12-26T23:30:00.000000Z",
        "zona": {
-        "id": "01mawa9gz3v3m979p4mx8pn6rn",
+        "id": "01mawbj5x0ra5ck95n382yjhm1",
         "label": "Sud"
        }
       },
-      "id": "01mawa9k8pfz6jry5qnb40184s",
+      "id": "01mawbj7tcm79e1chqqm5extyw",
       "name": "D'Amico Impianti",
-      "updated_at": "2026-11-29T09:19:59.000000Z"
+      "updated_at": "2026-11-29T09:42:04.000000Z"
      },
      "contact": {
-      "company_id": "01mawa9kjcn7x663mebe65e37t",
-      "created_at": "2026-12-20T21:04:55.000000Z",
+      "company_id": "01mawbj83nm70en75f74dezy29",
+      "created_at": "2026-12-20T21:27:00.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": null,
@@ -275,29 +275,29 @@
        "linkedin": [],
        "phone_number": []
       },
-      "id": "01mawa9nt271emwqkzh868abvv",
+      "id": "01mawbj9tkj14wraqdrph4nh23",
       "name": "Nicolò Prova",
-      "updated_at": "2026-12-20T21:04:55.000000Z"
+      "updated_at": "2026-12-20T21:27:00.000000Z"
      },
-     "id": "01mawa9wacs91t29m56z7phd51",
+     "id": "01mawbjetcat353n563tmsckdb",
      "type": "opportunities",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawa9wacs91t29m56z7phd51"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjetcat353n563tmsckdb"
     },
     {
      "attributes": {
       "company_id": null,
       "contact_id": null,
-      "created_at": "2026-09-21T12:44:59.000000Z",
+      "created_at": "2026-09-21T13:07:04.000000Z",
       "creation_source": "api",
       "custom_fields": {},
       "name": "Contratto via API",
-      "updated_at": "2026-09-21T12:44:59.000000Z"
+      "updated_at": "2026-09-21T13:07:04.000000Z"
      },
      "company": null,
      "contact": null,
-     "id": "01mawaa2chxcj3983v2y7zzqwp",
+     "id": "01mawbjkrt1yhmpzgfjwcnxvfy",
      "type": "opportunities",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawaa2chxcj3983v2y7zzqwp"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjkrt1yhmpzgfjwcnxvfy"
     }
    ],
    "next_page": null,

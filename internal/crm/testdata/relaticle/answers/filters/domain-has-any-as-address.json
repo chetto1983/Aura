@@ -17,7 +17,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawa9k8pfz6jry5qnb40184s\",\"type\":\"companies\",\"attributes\":{\"name\":\"D'Amico Impianti\",\"account_owner_id\":\"01mawa9dmd0vyhrga1265zat63\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-29T09:19:59.000000Z\",\"updated_at\":\"2026-11-29T09:19:59.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"damico.example\",\"label\":\"damico.example\"}],\"linkedin\":[],\"settore\":\"Cartiere\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":7,\"fatturato\":0.1,\"cliente_dal\":\"2026-11-27T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-26T23:30:00.000000Z\",\"fornitore\":true,\"contratto_firmato\":false,\"colore\":null,\"email_amministrazione\":[{\"id\":\"amministrazione@damico.example\",\"label\":\"amministrazione@damico.example\"}],\"centralino\":[{\"id\":\"+442079460001\",\"label\":\"+442079460001\"}],\"sito\":[{\"id\":\"https://www.damico.example\",\"label\":\"https://www.damico.example\"}],\"etichette\":[{\"id\":\"cliente\",\"label\":\"cliente\"}],\"zona\":{\"id\":\"01mawa9gz3v3m979p4mx8pn6rn\",\"label\":\"Sud\"},\"pagamento\":{\"id\":\"01mawa9h27pcez833pmrzvws7r\",\"label\":\"Carta\"},\"dimensione\":{\"id\":\"01mawa9h4tz6awaqwhy7jp721t\",\"label\":\"Piccola\"},\"interessi\":[{\"id\":\"01mawa9h85sc3mpdkeb1gr1by1\",\"label\":\"Cavi\"}],\"certificazioni\":[{\"id\":\"01mawa9hb8fq20y9wjwj5j5c2b\",\"label\":\"ISO 9001\"}]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9k8pfz6jry5qnb40184s\"}],\"page\":1,\"per_page\":15,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01mawbj7tcm79e1chqqm5extyw\",\"type\":\"companies\",\"attributes\":{\"name\":\"D'Amico Impianti\",\"account_owner_id\":\"01mawbj3hbjjdmr3265hra95ga\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-29T09:42:04.000000Z\",\"updated_at\":\"2026-11-29T09:42:04.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"damico.example\",\"label\":\"damico.example\"}],\"linkedin\":[],\"settore\":\"Cartiere\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":7,\"fatturato\":0.1,\"cliente_dal\":\"2026-11-27T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-26T23:30:00.000000Z\",\"fornitore\":true,\"contratto_firmato\":false,\"colore\":null,\"email_amministrazione\":[{\"id\":\"amministrazione@damico.example\",\"label\":\"amministrazione@damico.example\"}],\"centralino\":[{\"id\":\"+442079460001\",\"label\":\"+442079460001\"}],\"sito\":[{\"id\":\"https://www.damico.example\",\"label\":\"https://www.damico.example\"}],\"etichette\":[{\"id\":\"cliente\",\"label\":\"cliente\"}],\"zona\":{\"id\":\"01mawbj5x0ra5ck95n382yjhm1\",\"label\":\"Sud\"},\"pagamento\":{\"id\":\"01mawbj5zkm44b2bwdnbzybrnc\",\"label\":\"Carta\"},\"dimensione\":{\"id\":\"01mawbj620xwmrppk4dtpvy1dj\",\"label\":\"Piccola\"},\"interessi\":[{\"id\":\"01mawbj6560b68x9c6byht54z8\",\"label\":\"Cavi\"}],\"certificazioni\":[{\"id\":\"01mawbj683vcccwnkh6f62491e\",\"label\":\"ISO 9001\"}]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj7tcm79e1chqqm5extyw\"}],\"page\":1,\"per_page\":15,\"total\":1,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -26,8 +26,8 @@
    "items": [
     {
      "attributes": {
-      "account_owner_id": "01mawa9dmd0vyhrga1265zat63",
-      "created_at": "2026-11-29T09:19:59.000000Z",
+      "account_owner_id": "01mawbj3hbjjdmr3265hra95ga",
+      "created_at": "2026-11-29T09:42:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [
@@ -38,7 +38,7 @@
        ],
        "certificazioni": [
         {
-         "id": "01mawa9hb8fq20y9wjwj5j5c2b",
+         "id": "01mawbj683vcccwnkh6f62491e",
          "label": "ISO 9001"
         }
        ],
@@ -46,7 +46,7 @@
        "colore": null,
        "contratto_firmato": false,
        "dimensione": {
-        "id": "01mawa9h4tz6awaqwhy7jp721t",
+        "id": "01mawbj620xwmrppk4dtpvy1dj",
         "label": "Piccola"
        },
        "dipendenti": 7,
@@ -74,13 +74,13 @@
        "indirizzo": null,
        "interessi": [
         {
-         "id": "01mawa9h85sc3mpdkeb1gr1by1",
+         "id": "01mawbj6560b68x9c6byht54z8",
          "label": "Cavi"
         }
        ],
        "linkedin": [],
        "pagamento": {
-        "id": "01mawa9h27pcez833pmrzvws7r",
+        "id": "01mawbj5zkm44b2bwdnbzybrnc",
         "label": "Carta"
        },
        "profilo": null,
@@ -93,16 +93,16 @@
        ],
        "ultima_visita": "2026-12-26T23:30:00.000000Z",
        "zona": {
-        "id": "01mawa9gz3v3m979p4mx8pn6rn",
+        "id": "01mawbj5x0ra5ck95n382yjhm1",
         "label": "Sud"
        }
       },
       "name": "D'Amico Impianti",
-      "updated_at": "2026-11-29T09:19:59.000000Z"
+      "updated_at": "2026-11-29T09:42:04.000000Z"
      },
-     "id": "01mawa9k8pfz6jry5qnb40184s",
+     "id": "01mawbj7tcm79e1chqqm5extyw",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9k8pfz6jry5qnb40184s"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj7tcm79e1chqqm5extyw"
     }
    ],
    "next_page": null,

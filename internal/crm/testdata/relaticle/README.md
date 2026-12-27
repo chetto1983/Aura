@@ -21,7 +21,7 @@ counts differ in the three time zones. Ids and times are new each time; the rest
 
 | | |
 |---|---|
-| `rows.sql` | The rows of the 18 tables Aura uses, as `INSERT` statements in the order of the foreign keys, then the sequences. Inside a table the last id comes first, because Relaticle puts equal records in the order of their ids: a list that forgets to shows it. No psql command and no session setting: `pool.Exec(ctx, string(file))` loads it into empty tables. Written by the recorder, which loads it back and compares, and not by `pg_dump`, whose version 18 puts `\restrict` and `set_config` in the file. `users.password` is empty |
+| `rows.sql` | The rows of the 18 tables Aura uses, as `INSERT` statements in the order of the foreign keys, then the sequences. Inside a table the last id comes first, because Relaticle puts equal records in the order of their ids: a list that forgets to shows it. `activity_log` is the exception, in no order at all (`md5` of the id). Of the saves of one moment Relaticle gives the last id first, and a query that forgets to can get that by luck from either order: from the last id first when it sorts, from the first id first when it reads the index on the moment backwards No psql command and no session setting: `pool.Exec(ctx, string(file))` loads it into empty tables. Written by the recorder, which loads it back and compares, and not by `pg_dump`, whose version 18 puts `\restrict` and `set_config` in the file. `users.password` is empty |
 | `structure.json` | Columns, primary keys, unique rules, indexes and foreign keys of those tables |
 | `recorded.json` | `at`, when the questions started: the clock of a replay. The image, the address the record links start with, the issuer, and the five people with what their tokens say |
 | `answers/account` | Who the person is, for administrators and members, with and without a time zone |
@@ -50,8 +50,12 @@ apostrophe as `&#039;` and does not find it.
 
 The rows of `aggregate-opportunities-tool` come by falling count, and those of the same count in no order
 of their own. Its sums are of floating-point numbers in that same order, so the last digits
-(`4273.299999999999`) change from one recording to the next.
+(`4273.299999999999`) change from one recording to the next. The stages of `get-crm-summary-tool`, inside
+the text, are in the same case.
 
 The names of a record's `custom_fields`, inside the text, come in no fixed order either. Those of a
-schema do: it is the order the cockpit shows the fields in. Two recordings of the same questions,
-compared on 2026-12-27 with ids and times aside, differed in nothing else.
+schema do: it is the order the cockpit shows the fields in.
+
+Two recordings made one after the other on 2026-12-27 were compared, ids and times aside. Of 710 answers
+692 were equal. The other 18 differed only in what this section names: 4 pipelines, the stages of 4
+summaries, the `custom_fields` of 10 lists. The rows and the structure were equal.

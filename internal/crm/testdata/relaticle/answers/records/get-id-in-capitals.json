@@ -3,13 +3,13 @@
  "role": "member",
  "call": "get-company-tool",
  "arguments": {
-  "id": "01MAWA9JZ7D1P00Z27A4A4Y8CY"
+  "id": "01MAWBJ7KD7R48Q3RB9G4MD1GH"
  },
  "is_error": true,
  "answer": {
   "content": [
    {
-    "text": "Company with ID [01MAWA9JZ7D1P00Z27A4A4Y8CY] not found.",
+    "text": "Company with ID [01MAWBJ7KD7R48Q3RB9G4MD1GH] not found.",
     "type": "text"
    }
   ]

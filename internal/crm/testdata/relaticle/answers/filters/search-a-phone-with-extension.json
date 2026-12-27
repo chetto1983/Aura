@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9n7me7x6v5aqkacp7d46\",\"title\":\"Bruna Prova\",\"snippet\":\"Bruna Prova\",\"subtitle\":\"D'Amico Impianti\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "text": "{\"results\":[{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9ex49vwk80rr2hcf8jx\",\"title\":\"Bruna Prova\",\"snippet\":\"Bruna Prova\",\"subtitle\":\"D'Amico Impianti\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
      "subtitle": "D'Amico Impianti",
      "title": "Bruna Prova",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9n7me7x6v5aqkacp7d46"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9ex49vwk80rr2hcf8jx"
     }
    ],
    "truncated": {

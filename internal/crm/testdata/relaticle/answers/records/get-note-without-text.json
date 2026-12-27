@@ -3,28 +3,28 @@
  "role": "member",
  "call": "get-note-tool",
  "arguments": {
-  "id": "01mawaa0av92vk900xh362hesd"
+  "id": "01mawbjj1cdf984wb9tycj3q7g"
  },
  "is_error": false,
  "answer": {
   "content": [
    {
-    "text": "{\"data\":{\"id\":\"01mawaa0av92vk900xh362hesd\",\"type\":\"notes\",\"attributes\":{\"title\":\"Nota senza testo\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-02T00:52:25.000000Z\",\"updated_at\":\"2026-12-02T00:52:25.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa0av92vk900xh362hesd\"}}",
+    "text": "{\"data\":{\"id\":\"01mawbjj1cdf984wb9tycj3q7g\",\"type\":\"notes\",\"attributes\":{\"title\":\"Nota senza testo\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-02T01:14:30.000000Z\",\"updated_at\":\"2026-12-02T01:14:30.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjj1cdf984wb9tycj3q7g\"}}",
     "type": "text"
    }
   ],
   "structuredContent": {
    "data": {
     "attributes": {
-     "created_at": "2026-12-02T00:52:25.000000Z",
+     "created_at": "2026-12-02T01:14:30.000000Z",
      "creation_source": "mcp",
      "custom_fields": {},
      "title": "Nota senza testo",
-     "updated_at": "2026-12-02T00:52:25.000000Z"
+     "updated_at": "2026-12-02T01:14:30.000000Z"
     },
-    "id": "01mawaa0av92vk900xh362hesd",
+    "id": "01mawbjj1cdf984wb9tycj3q7g",
     "type": "notes",
-    "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa0av92vk900xh362hesd"
+    "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjj1cdf984wb9tycj3q7g"
    }
   }
  }

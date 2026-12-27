@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawa9yvf4n3tmz6fx8da74hh\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Fra sette giorni, a mezzanotte\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-22T08:51:07.000000Z\",\"updated_at\":\"2026-11-22T08:51:07.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawa984yh8vjfpx8t3w62fzd\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2027-01-03T00:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawa9yvf4n3tmz6fx8da74hh\"},{\"id\":\"01mawa9xwt43smk6cm2mdza2dg\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Fatta in ritardo\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-20T03:50:00.000000Z\",\"updated_at\":\"2026-11-20T03:50:00.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawa984yh8vjfpx8t3w62fzf\",\"label\":\"Completata\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-24T10:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawa9xwt43smk6cm2mdza2dg\"},{\"id\":\"01mawaa2erv8txkjy8naajsnhv\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Attività via API\",\"creation_source\":\"api\",\"created_at\":\"2026-11-17T22:48:53.000000Z\",\"updated_at\":\"2026-11-17T22:48:53.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawaa2erv8txkjy8naajsnhv\"},{\"id\":\"01mawa9z8g9zq6dxkvfsmy2hvw\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Fra otto giorni\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-15T17:47:46.000000Z\",\"updated_at\":\"2026-11-15T17:47:46.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawa984yh8vjfpx8t3w62fzd\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2027-01-04T09:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawa9z8g9zq6dxkvfsmy2hvw\"},{\"id\":\"01mawa9ydp1559ra3crqveja59\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Oggi, già fatta\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-13T12:46:39.000000Z\",\"updated_at\":\"2026-11-13T12:46:39.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawa984yh8vjfpx8t3w62fzf\",\"label\":\"Completata\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-27T15:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawa9ydp1559ra3crqveja59\"},{\"id\":\"01mawa9xe5nfjn45rd0qpkx8nf\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Scaduta ieri alle 22\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-11T07:45:32.000000Z\",\"updated_at\":\"2026-11-11T07:45:32.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawa984yh8vjfpx8t3w62fzd\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-26T22:30:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawa9xe5nfjn45rd0qpkx8nf\"},{\"id\":\"01mawa9zn3sgypd84t68m5p3xr\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Sconto 100%_ok\\\\ 😀\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-09T02:44:25.000000Z\",\"updated_at\":\"2026-11-09T02:44:25.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawa984yh8vjfpx8t3w62fzd\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2027-01-16T09:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawa9zn3sgypd84t68m5p3xr\"},{\"id\":\"01mawa9yyvaxzpn04b88cmnmtw\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Fra sette giorni, all'alba\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-06T21:43:18.000000Z\",\"updated_at\":\"2026-11-06T21:43:18.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawa984yh8vjfpx8t3w62fzd\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2027-01-03T05:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawa9yyvaxzpn04b88cmnmtw\"},{\"id\":\"01mawa9y257fg9n4tmjd13yht1\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Oggi a mezzanotte\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-04T16:42:11.000000Z\",\"updated_at\":\"2026-11-04T16:42:11.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawa984yh8vjfpx8t3w62fzd\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-27T00:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawa9y257fg9n4tmjd13yht1\"}],\"page\":2,\"per_page\":15,\"total\":24,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01mawbjfw8g61f1a3tskq33ydv\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Fatta in ritardo\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-22T09:13:12.000000Z\",\"updated_at\":\"2026-11-22T09:13:12.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539t\",\"label\":\"Completata\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-24T10:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjfw8g61f1a3tskq33ydv\"},{\"id\":\"01mawbjhd1jnmd13bxx4e14cbh\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Senza niente\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-20T04:12:05.000000Z\",\"updated_at\":\"2026-11-20T04:12:05.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjhd1jnmd13bxx4e14cbh\"},{\"id\":\"01mawbjga82trk9dkedypbwg33\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Oggi, già fatta\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-17T23:10:58.000000Z\",\"updated_at\":\"2026-11-17T23:10:58.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539t\",\"label\":\"Completata\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-27T15:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjga82trk9dkedypbwg33\"},{\"id\":\"01mawbjktxbzpyedj99zgptyjp\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Attività via API\",\"creation_source\":\"api\",\"created_at\":\"2026-11-15T18:09:51.000000Z\",\"updated_at\":\"2026-11-15T18:09:51.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjktxbzpyedj99zgptyjp\"},{\"id\":\"01mawbjgrg0r7fz0xnkka910j7\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Fra sette giorni, all'alba\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-13T13:08:44.000000Z\",\"updated_at\":\"2026-11-13T13:08:44.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539r\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2027-01-03T05:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjgrg0r7fz0xnkka910j7\"},{\"id\":\"01mawbjfjprhr414e56ee7rqkw\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Scaduta ieri alle 21 e mezza\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-11T08:07:37.000000Z\",\"updated_at\":\"2026-11-11T08:07:37.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539r\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-26T21:30:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjfjprhr414e56ee7rqkw\"},{\"id\":\"01mawbjh42fnx763a9zt3nvw2k\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Fra otto giorni\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-09T03:06:30.000000Z\",\"updated_at\":\"2026-11-09T03:06:30.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539r\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2027-01-04T09:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjh42fnx763a9zt3nvw2k\"},{\"id\":\"01mawbjfzpry9gp5zd04v2t9d2\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Oggi a mezzanotte\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-06T22:05:23.000000Z\",\"updated_at\":\"2026-11-06T22:05:23.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539r\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-27T00:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjfzpry9gp5zd04v2t9d2\"},{\"id\":\"01mawbjhfbcte2thahtzk0p0ja\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Sconto 100%_ok\\\\ 😀\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-04T17:04:16.000000Z\",\"updated_at\":\"2026-11-04T17:04:16.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539r\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2027-01-16T09:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjhfbcte2thahtzk0p0ja\"},{\"id\":\"01mawbjgdr2crebcthw2ehqqth\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Fra tre giorni\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-02T12:03:09.000000Z\",\"updated_at\":\"2026-11-30T03:10:36.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539r\",\"label\":\"Da fare\"},\"description\":null,\"due_date\":\"2026-12-30T10:00:00.000000Z\",\"priority\":{\"id\":\"01mawbhyb7xw230e5pmrdm539y\",\"label\":\"Alta\"}}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjgdr2crebcthw2ehqqth\"}],\"page\":2,\"per_page\":15,\"total\":25,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -18,181 +18,196 @@
    "items": [
     {
      "attributes": {
-      "created_at": "2026-11-22T08:51:07.000000Z",
-      "creation_source": "mcp",
-      "custom_fields": {
-       "description": null,
-       "due_date": "2027-01-03T00:00:00.000000Z",
-       "priority": null,
-       "status": {
-        "id": "01mawa984yh8vjfpx8t3w62fzd",
-        "label": "Da fare"
-       }
-      },
-      "title": "Fra sette giorni, a mezzanotte",
-      "updated_at": "2026-11-22T08:51:07.000000Z"
-     },
-     "id": "01mawa9yvf4n3tmz6fx8da74hh",
-     "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawa9yvf4n3tmz6fx8da74hh"
-    },
-    {
-     "attributes": {
-      "created_at": "2026-11-20T03:50:00.000000Z",
+      "created_at": "2026-11-22T09:13:12.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "description": null,
        "due_date": "2026-12-24T10:00:00.000000Z",
        "priority": null,
        "status": {
-        "id": "01mawa984yh8vjfpx8t3w62fzf",
+        "id": "01mawbhyb7xw230e5pmrdm539t",
         "label": "Completata"
        }
       },
       "title": "Fatta in ritardo",
-      "updated_at": "2026-11-20T03:50:00.000000Z"
+      "updated_at": "2026-11-22T09:13:12.000000Z"
      },
-     "id": "01mawa9xwt43smk6cm2mdza2dg",
+     "id": "01mawbjfw8g61f1a3tskq33ydv",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawa9xwt43smk6cm2mdza2dg"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjfw8g61f1a3tskq33ydv"
     },
     {
      "attributes": {
-      "created_at": "2026-11-17T22:48:53.000000Z",
-      "creation_source": "api",
-      "custom_fields": {},
-      "title": "Attività via API",
-      "updated_at": "2026-11-17T22:48:53.000000Z"
-     },
-     "id": "01mawaa2erv8txkjy8naajsnhv",
-     "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawaa2erv8txkjy8naajsnhv"
-    },
-    {
-     "attributes": {
-      "created_at": "2026-11-15T17:47:46.000000Z",
+      "created_at": "2026-11-20T04:12:05.000000Z",
       "creation_source": "mcp",
-      "custom_fields": {
-       "description": null,
-       "due_date": "2027-01-04T09:00:00.000000Z",
-       "priority": null,
-       "status": {
-        "id": "01mawa984yh8vjfpx8t3w62fzd",
-        "label": "Da fare"
-       }
-      },
-      "title": "Fra otto giorni",
-      "updated_at": "2026-11-15T17:47:46.000000Z"
+      "custom_fields": {},
+      "title": "Senza niente",
+      "updated_at": "2026-11-20T04:12:05.000000Z"
      },
-     "id": "01mawa9z8g9zq6dxkvfsmy2hvw",
+     "id": "01mawbjhd1jnmd13bxx4e14cbh",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawa9z8g9zq6dxkvfsmy2hvw"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjhd1jnmd13bxx4e14cbh"
     },
     {
      "attributes": {
-      "created_at": "2026-11-13T12:46:39.000000Z",
+      "created_at": "2026-11-17T23:10:58.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "description": null,
        "due_date": "2026-12-27T15:00:00.000000Z",
        "priority": null,
        "status": {
-        "id": "01mawa984yh8vjfpx8t3w62fzf",
+        "id": "01mawbhyb7xw230e5pmrdm539t",
         "label": "Completata"
        }
       },
       "title": "Oggi, già fatta",
-      "updated_at": "2026-11-13T12:46:39.000000Z"
+      "updated_at": "2026-11-17T23:10:58.000000Z"
      },
-     "id": "01mawa9ydp1559ra3crqveja59",
+     "id": "01mawbjga82trk9dkedypbwg33",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawa9ydp1559ra3crqveja59"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjga82trk9dkedypbwg33"
     },
     {
      "attributes": {
-      "created_at": "2026-11-11T07:45:32.000000Z",
-      "creation_source": "mcp",
-      "custom_fields": {
-       "description": null,
-       "due_date": "2026-12-26T22:30:00.000000Z",
-       "priority": null,
-       "status": {
-        "id": "01mawa984yh8vjfpx8t3w62fzd",
-        "label": "Da fare"
-       }
-      },
-      "title": "Scaduta ieri alle 22",
-      "updated_at": "2026-11-11T07:45:32.000000Z"
+      "created_at": "2026-11-15T18:09:51.000000Z",
+      "creation_source": "api",
+      "custom_fields": {},
+      "title": "Attività via API",
+      "updated_at": "2026-11-15T18:09:51.000000Z"
      },
-     "id": "01mawa9xe5nfjn45rd0qpkx8nf",
+     "id": "01mawbjktxbzpyedj99zgptyjp",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawa9xe5nfjn45rd0qpkx8nf"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjktxbzpyedj99zgptyjp"
     },
     {
      "attributes": {
-      "created_at": "2026-11-09T02:44:25.000000Z",
-      "creation_source": "mcp",
-      "custom_fields": {
-       "description": null,
-       "due_date": "2027-01-16T09:00:00.000000Z",
-       "priority": null,
-       "status": {
-        "id": "01mawa984yh8vjfpx8t3w62fzd",
-        "label": "Da fare"
-       }
-      },
-      "title": "Sconto 100%_ok\\ 😀",
-      "updated_at": "2026-11-09T02:44:25.000000Z"
-     },
-     "id": "01mawa9zn3sgypd84t68m5p3xr",
-     "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawa9zn3sgypd84t68m5p3xr"
-    },
-    {
-     "attributes": {
-      "created_at": "2026-11-06T21:43:18.000000Z",
+      "created_at": "2026-11-13T13:08:44.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "description": null,
        "due_date": "2027-01-03T05:00:00.000000Z",
        "priority": null,
        "status": {
-        "id": "01mawa984yh8vjfpx8t3w62fzd",
+        "id": "01mawbhyb7xw230e5pmrdm539r",
         "label": "Da fare"
        }
       },
       "title": "Fra sette giorni, all'alba",
-      "updated_at": "2026-11-06T21:43:18.000000Z"
+      "updated_at": "2026-11-13T13:08:44.000000Z"
      },
-     "id": "01mawa9yyvaxzpn04b88cmnmtw",
+     "id": "01mawbjgrg0r7fz0xnkka910j7",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawa9yyvaxzpn04b88cmnmtw"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjgrg0r7fz0xnkka910j7"
     },
     {
      "attributes": {
-      "created_at": "2026-11-04T16:42:11.000000Z",
+      "created_at": "2026-11-11T08:07:37.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "description": null,
+       "due_date": "2026-12-26T21:30:00.000000Z",
+       "priority": null,
+       "status": {
+        "id": "01mawbhyb7xw230e5pmrdm539r",
+        "label": "Da fare"
+       }
+      },
+      "title": "Scaduta ieri alle 21 e mezza",
+      "updated_at": "2026-11-11T08:07:37.000000Z"
+     },
+     "id": "01mawbjfjprhr414e56ee7rqkw",
+     "type": "tasks",
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjfjprhr414e56ee7rqkw"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-11-09T03:06:30.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "description": null,
+       "due_date": "2027-01-04T09:00:00.000000Z",
+       "priority": null,
+       "status": {
+        "id": "01mawbhyb7xw230e5pmrdm539r",
+        "label": "Da fare"
+       }
+      },
+      "title": "Fra otto giorni",
+      "updated_at": "2026-11-09T03:06:30.000000Z"
+     },
+     "id": "01mawbjh42fnx763a9zt3nvw2k",
+     "type": "tasks",
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjh42fnx763a9zt3nvw2k"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-11-06T22:05:23.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "description": null,
        "due_date": "2026-12-27T00:00:00.000000Z",
        "priority": null,
        "status": {
-        "id": "01mawa984yh8vjfpx8t3w62fzd",
+        "id": "01mawbhyb7xw230e5pmrdm539r",
         "label": "Da fare"
        }
       },
       "title": "Oggi a mezzanotte",
-      "updated_at": "2026-11-04T16:42:11.000000Z"
+      "updated_at": "2026-11-06T22:05:23.000000Z"
      },
-     "id": "01mawa9y257fg9n4tmjd13yht1",
+     "id": "01mawbjfzpry9gp5zd04v2t9d2",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawa9y257fg9n4tmjd13yht1"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjfzpry9gp5zd04v2t9d2"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-11-04T17:04:16.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "description": null,
+       "due_date": "2027-01-16T09:00:00.000000Z",
+       "priority": null,
+       "status": {
+        "id": "01mawbhyb7xw230e5pmrdm539r",
+        "label": "Da fare"
+       }
+      },
+      "title": "Sconto 100%_ok\\ 😀",
+      "updated_at": "2026-11-04T17:04:16.000000Z"
+     },
+     "id": "01mawbjhfbcte2thahtzk0p0ja",
+     "type": "tasks",
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjhfbcte2thahtzk0p0ja"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-11-02T12:03:09.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "description": null,
+       "due_date": "2026-12-30T10:00:00.000000Z",
+       "priority": {
+        "id": "01mawbhyb7xw230e5pmrdm539y",
+        "label": "Alta"
+       },
+       "status": {
+        "id": "01mawbhyb7xw230e5pmrdm539r",
+        "label": "Da fare"
+       }
+      },
+      "title": "Fra tre giorni",
+      "updated_at": "2026-11-30T03:10:36.000000Z"
+     },
+     "id": "01mawbjgdr2crebcthw2ehqqth",
+     "type": "tasks",
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjgdr2crebcthw2ehqqth"
     }
    ],
    "next_page": null,
    "page": 2,
    "per_page": 15,
-   "total": 24
+   "total": 25
   }
  }
 }

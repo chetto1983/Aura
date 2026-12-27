@@ -15,7 +15,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawa9nt271emwqkzh868abvv\",\"type\":\"people\",\"attributes\":{\"name\":\"Nicolò Prova\",\"company_id\":\"01mawa9kjcn7x663mebe65e37t\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-20T21:04:55.000000Z\",\"updated_at\":\"2026-12-20T21:04:55.000000Z\",\"custom_fields\":{\"emails\":[],\"phone_number\":[],\"job_title\":\"\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9nt271emwqkzh868abvv\"},{\"id\":\"01mawa9nzb1zk0h91d8nrwr6ey\",\"type\":\"people\",\"attributes\":{\"name\":\"Élodie Campione\",\"company_id\":\"01mawa9mej0ax04myvh3t5xtsx\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-08T21:57:48.000000Z\",\"updated_at\":\"2026-12-08T21:57:48.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9nzb1zk0h91d8nrwr6ey\"},{\"id\":\"01mawa9nj85f8pq8g23nq36a1b\",\"type\":\"people\",\"attributes\":{\"name\":\"Zoë Müller\",\"company_id\":\"01mawa9kvrwd415852z4pmqbw9\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T19:47:38.000000Z\",\"updated_at\":\"2026-11-21T19:47:38.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"zoe1@acme-nord.example\",\"label\":\"zoe1@acme-nord.example\"},{\"id\":\"zoe2@acme-nord.example\",\"label\":\"zoe2@acme-nord.example\"},{\"id\":\"zoe3@acme-nord.example\",\"label\":\"zoe3@acme-nord.example\"},{\"id\":\"zoe4@acme-nord.example\",\"label\":\"zoe4@acme-nord.example\"},{\"id\":\"zoe5@acme-nord.example\",\"label\":\"zoe5@acme-nord.example\"}],\"phone_number\":[],\"job_title\":null,\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9nj85f8pq8g23nq36a1b\"},{\"id\":\"01mawaa7nze0fare6v8a6fchye\",\"type\":\"people\",\"attributes\":{\"name\":\"Importata Esempio\",\"company_id\":\"01mawa9mxc45c0rde85ptegm22\",\"creation_source\":\"api\",\"created_at\":\"2026-11-16T16:44:35.000000Z\",\"updated_at\":\"2026-12-07T05:20:17.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"importata@esempio.example\",\"label\":\"importata@esempio.example\"},{\"id\":\"seconda@esempio.example\",\"label\":\"seconda@esempio.example\"}],\"phone_number\":[],\"job_title\":\"Direttore\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawaa7nze0fare6v8a6fchye\"},{\"id\":\"01mawa9p569bs6jp2rh53sxkdb\",\"type\":\"people\",\"attributes\":{\"name\":\"Piero Esempio\",\"company_id\":\"01mawa9jz7d1p00z27a4a4y8cy\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-14T23:43:34.000000Z\",\"updated_at\":\"2026-11-14T23:43:34.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"sconto_50%@esempio.example\",\"label\":\"sconto_50%@esempio.example\"}],\"phone_number\":[],\"job_title\":null,\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9p569bs6jp2rh53sxkdb\"},{\"id\":\"01mawa9npp8grcky9vccwd03bh\",\"type\":\"people\",\"attributes\":{\"name\":\"Łukasz Esempio-Prova\",\"company_id\":\"01mawa9mej0ax04myvh3t5xtsx\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-09T20:40:31.000000Z\",\"updated_at\":\"2026-12-03T19:18:15.000000Z\",\"custom_fields\":{\"emails\":[],\"phone_number\":[],\"linkedin\":[],\"compleanno\":null,\"job_title\":\"Capo magazzino\"}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9npp8grcky9vccwd03bh\"}],\"page\":1,\"per_page\":15,\"total\":6,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01mawbj9tkj14wraqdrph4nh23\",\"type\":\"people\",\"attributes\":{\"name\":\"Nicolò Prova\",\"company_id\":\"01mawbj83nm70en75f74dezy29\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-20T21:27:00.000000Z\",\"updated_at\":\"2026-12-20T21:27:00.000000Z\",\"custom_fields\":{\"emails\":[],\"phone_number\":[],\"job_title\":\"\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9tkj14wraqdrph4nh23\"},{\"id\":\"01mawbj9x5xv367e6j9mdz4qmn\",\"type\":\"people\",\"attributes\":{\"name\":\"Élodie Campione\",\"company_id\":\"01mawbj8vb990f87mrkpt3ny4r\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-08T22:19:53.000000Z\",\"updated_at\":\"2026-12-08T22:19:53.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9x5xv367e6j9mdz4qmn\"},{\"id\":\"01mawbj9n1yzyx6mfdyhz7fbme\",\"type\":\"people\",\"attributes\":{\"name\":\"Zoë Müller\",\"company_id\":\"01mawbj8d2bk6rmj0mhkbat5wc\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T20:09:43.000000Z\",\"updated_at\":\"2026-11-21T20:09:43.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"zoe1@acme-nord.example\",\"label\":\"zoe1@acme-nord.example\"},{\"id\":\"zoe2@acme-nord.example\",\"label\":\"zoe2@acme-nord.example\"},{\"id\":\"zoe3@acme-nord.example\",\"label\":\"zoe3@acme-nord.example\"},{\"id\":\"zoe4@acme-nord.example\",\"label\":\"zoe4@acme-nord.example\"},{\"id\":\"zoe5@acme-nord.example\",\"label\":\"zoe5@acme-nord.example\"}],\"phone_number\":[],\"job_title\":null,\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9n1yzyx6mfdyhz7fbme\"},{\"id\":\"01mawbjn4qjh6x5nt7vwa3pq02\",\"type\":\"people\",\"attributes\":{\"name\":\"Importata Esempio\",\"company_id\":\"01mawbj97pj3s9xjv64a344aaw\",\"creation_source\":\"api\",\"created_at\":\"2026-11-16T17:06:40.000000Z\",\"updated_at\":\"2026-12-07T05:42:22.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"importata@esempio.example\",\"label\":\"importata@esempio.example\"},{\"id\":\"seconda@esempio.example\",\"label\":\"seconda@esempio.example\"}],\"phone_number\":[],\"job_title\":\"Direttore\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbjn4qjh6x5nt7vwa3pq02\"},{\"id\":\"01mawbja2mntzpcp2jbpwbxaqj\",\"type\":\"people\",\"attributes\":{\"name\":\"Piero Esempio\",\"company_id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-15T00:05:39.000000Z\",\"updated_at\":\"2026-11-15T00:05:39.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"sconto_50%@esempio.example\",\"label\":\"sconto_50%@esempio.example\"}],\"phone_number\":[],\"job_title\":null,\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbja2mntzpcp2jbpwbxaqj\"},{\"id\":\"01mawbj9qrn4dkn0mdjd8wjqea\",\"type\":\"people\",\"attributes\":{\"name\":\"Łukasz Esempio-Prova\",\"company_id\":\"01mawbj8vb990f87mrkpt3ny4r\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-09T21:02:36.000000Z\",\"updated_at\":\"2026-12-03T19:40:20.000000Z\",\"custom_fields\":{\"emails\":[],\"phone_number\":[],\"linkedin\":[],\"compleanno\":null,\"job_title\":\"Capo magazzino\"}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9qrn4dkn0mdjd8wjqea\"}],\"page\":1,\"per_page\":15,\"total\":6,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -24,8 +24,8 @@
    "items": [
     {
      "attributes": {
-      "company_id": "01mawa9kjcn7x663mebe65e37t",
-      "created_at": "2026-12-20T21:04:55.000000Z",
+      "company_id": "01mawbj83nm70en75f74dezy29",
+      "created_at": "2026-12-20T21:27:00.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": null,
@@ -35,29 +35,29 @@
        "phone_number": []
       },
       "name": "Nicolò Prova",
-      "updated_at": "2026-12-20T21:04:55.000000Z"
+      "updated_at": "2026-12-20T21:27:00.000000Z"
      },
-     "id": "01mawa9nt271emwqkzh868abvv",
+     "id": "01mawbj9tkj14wraqdrph4nh23",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9nt271emwqkzh868abvv"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9tkj14wraqdrph4nh23"
     },
     {
      "attributes": {
-      "company_id": "01mawa9mej0ax04myvh3t5xtsx",
-      "created_at": "2026-12-08T21:57:48.000000Z",
+      "company_id": "01mawbj8vb990f87mrkpt3ny4r",
+      "created_at": "2026-12-08T22:19:53.000000Z",
       "creation_source": "mcp",
       "custom_fields": {},
       "name": "Élodie Campione",
-      "updated_at": "2026-12-08T21:57:48.000000Z"
+      "updated_at": "2026-12-08T22:19:53.000000Z"
      },
-     "id": "01mawa9nzb1zk0h91d8nrwr6ey",
+     "id": "01mawbj9x5xv367e6j9mdz4qmn",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9nzb1zk0h91d8nrwr6ey"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9x5xv367e6j9mdz4qmn"
     },
     {
      "attributes": {
-      "company_id": "01mawa9kvrwd415852z4pmqbw9",
-      "created_at": "2026-11-21T19:47:38.000000Z",
+      "company_id": "01mawbj8d2bk6rmj0mhkbat5wc",
+      "created_at": "2026-11-21T20:09:43.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": null,
@@ -88,16 +88,16 @@
        "phone_number": []
       },
       "name": "Zoë Müller",
-      "updated_at": "2026-11-21T19:47:38.000000Z"
+      "updated_at": "2026-11-21T20:09:43.000000Z"
      },
-     "id": "01mawa9nj85f8pq8g23nq36a1b",
+     "id": "01mawbj9n1yzyx6mfdyhz7fbme",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9nj85f8pq8g23nq36a1b"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9n1yzyx6mfdyhz7fbme"
     },
     {
      "attributes": {
-      "company_id": "01mawa9mxc45c0rde85ptegm22",
-      "created_at": "2026-11-16T16:44:35.000000Z",
+      "company_id": "01mawbj97pj3s9xjv64a344aaw",
+      "created_at": "2026-11-16T17:06:40.000000Z",
       "creation_source": "api",
       "custom_fields": {
        "compleanno": null,
@@ -116,16 +116,16 @@
        "phone_number": []
       },
       "name": "Importata Esempio",
-      "updated_at": "2026-12-07T05:20:17.000000Z"
+      "updated_at": "2026-12-07T05:42:22.000000Z"
      },
-     "id": "01mawaa7nze0fare6v8a6fchye",
+     "id": "01mawbjn4qjh6x5nt7vwa3pq02",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawaa7nze0fare6v8a6fchye"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbjn4qjh6x5nt7vwa3pq02"
     },
     {
      "attributes": {
-      "company_id": "01mawa9jz7d1p00z27a4a4y8cy",
-      "created_at": "2026-11-14T23:43:34.000000Z",
+      "company_id": "01mawbj7kd7r48q3rb9g4md1gh",
+      "created_at": "2026-11-15T00:05:39.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": null,
@@ -140,16 +140,16 @@
        "phone_number": []
       },
       "name": "Piero Esempio",
-      "updated_at": "2026-11-14T23:43:34.000000Z"
+      "updated_at": "2026-11-15T00:05:39.000000Z"
      },
-     "id": "01mawa9p569bs6jp2rh53sxkdb",
+     "id": "01mawbja2mntzpcp2jbpwbxaqj",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9p569bs6jp2rh53sxkdb"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbja2mntzpcp2jbpwbxaqj"
     },
     {
      "attributes": {
-      "company_id": "01mawa9mej0ax04myvh3t5xtsx",
-      "created_at": "2026-11-09T20:40:31.000000Z",
+      "company_id": "01mawbj8vb990f87mrkpt3ny4r",
+      "created_at": "2026-11-09T21:02:36.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": null,
@@ -159,11 +159,11 @@
        "phone_number": []
       },
       "name": "Łukasz Esempio-Prova",
-      "updated_at": "2026-12-03T19:18:15.000000Z"
+      "updated_at": "2026-12-03T19:40:20.000000Z"
      },
-     "id": "01mawa9npp8grcky9vccwd03bh",
+     "id": "01mawbj9qrn4dkn0mdjd8wjqea",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9npp8grcky9vccwd03bh"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9qrn4dkn0mdjd8wjqea"
     }
    ],
    "next_page": null,

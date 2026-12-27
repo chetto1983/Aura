@@ -3,13 +3,13 @@
  "role": "admin",
  "call": "get-company-tool",
  "arguments": {
-  "id": "01mawa9n4btct8bwtx4zspq34v"
+  "id": "01mawbj9btsahyq5p85hdkrbzp"
  },
  "is_error": true,
  "answer": {
   "content": [
    {
-    "text": "Company with ID [01mawa9n4btct8bwtx4zspq34v] not found.",
+    "text": "Company with ID [01mawbj9btsahyq5p85hdkrbzp] not found.",
     "type": "text"
    }
   ]

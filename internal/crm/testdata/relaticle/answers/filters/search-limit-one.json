@@ -10,7 +10,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9mkjrjv001gnj9acpx5c\",\"title\":\"<b>Grassetto</b> Srl\",\"snippet\":\"<b>Grassetto</b> Srl\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawa9n4btct8bwtx4zspq34v\",\"title\":\"Ada Esempio\",\"snippet\":\"Ada Esempio\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawaa2chxcj3983v2y7zzqwp\",\"title\":\"Contratto via API\",\"snippet\":\"Contratto via API\",\"subtitle\":\"\"},{\"type\":\"task\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawaa2erv8txkjy8naajsnhv\",\"title\":\"Attività via API\",\"snippet\":\"Attività via API\",\"subtitle\":\"\"},{\"type\":\"note\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa5xv66phd8vyy4eg587c\",\"title\":\"Appunto via API\",\"snippet\":\"Appunto via API\",\"subtitle\":\"\"}],\"count\":5,\"truncated\":{\"company\":true,\"person\":true,\"opportunity\":true,\"task\":true,\"note\":true}}",
+    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8zckrb5gqw0kcr9g2ag\",\"title\":\"<b>Grassetto</b> Srl\",\"snippet\":\"<b>Grassetto</b> Srl\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9btsahyq5p85hdkrbzp\",\"title\":\"Ada Esempio\",\"snippet\":\"Ada Esempio\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjkrt1yhmpzgfjwcnxvfy\",\"title\":\"Contratto via API\",\"snippet\":\"Contratto via API\",\"subtitle\":\"\"},{\"type\":\"task\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjktxbzpyedj99zgptyjp\",\"title\":\"Attività via API\",\"snippet\":\"Attività via API\",\"subtitle\":\"\"},{\"type\":\"note\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjkwzc8wkpkwqk02wg2wk\",\"title\":\"Appunto via API\",\"snippet\":\"Appunto via API\",\"subtitle\":\"\"}],\"count\":5,\"truncated\":{\"company\":true,\"person\":true,\"opportunity\":true,\"task\":true,\"note\":true}}",
     "type": "text"
    }
   ],
@@ -22,35 +22,35 @@
      "subtitle": "",
      "title": "<b>Grassetto</b> Srl",
      "type": "company",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9mkjrjv001gnj9acpx5c"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8zckrb5gqw0kcr9g2ag"
     },
     {
      "snippet": "Ada Esempio",
      "subtitle": "Società Àgorà & Figli",
      "title": "Ada Esempio",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawa9n4btct8bwtx4zspq34v"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9btsahyq5p85hdkrbzp"
     },
     {
      "snippet": "Contratto via API",
      "subtitle": "",
      "title": "Contratto via API",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawaa2chxcj3983v2y7zzqwp"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjkrt1yhmpzgfjwcnxvfy"
     },
     {
      "snippet": "Attività via API",
      "subtitle": "",
      "title": "Attività via API",
      "type": "task",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawaa2erv8txkjy8naajsnhv"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjktxbzpyedj99zgptyjp"
     },
     {
      "snippet": "Appunto via API",
      "subtitle": "",
      "title": "Appunto via API",
      "type": "note",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawaa5xv66phd8vyy4eg587c"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjkwzc8wkpkwqk02wg2wk"
     }
    ],
    "truncated": {

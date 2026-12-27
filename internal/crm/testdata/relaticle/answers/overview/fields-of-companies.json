@@ -622,7 +622,7 @@
       "active": true,
       "code": "icp",
       "currency": null,
-      "id": "01mawa984nda9k2d0sn7hmtxrt",
+      "id": "01mawbhyayeyngnpf9c6tr1rtk",
       "name": "ICP",
       "system": false,
       "type": "toggle"
@@ -631,7 +631,7 @@
       "active": true,
       "code": "domains",
       "currency": null,
-      "id": "01mawa984sv16sdkvcaex2gabv",
+      "id": "01mawbhyb365qz3ctm177mabmj",
       "name": "Domini",
       "system": true,
       "type": "domain"
@@ -640,7 +640,7 @@
       "active": true,
       "code": "linkedin",
       "currency": null,
-      "id": "01mawa984sv16sdkvcaex2gabw",
+      "id": "01mawbhyb365qz3ctm177mabmk",
       "name": "LinkedIn",
       "system": false,
       "type": "link"
@@ -649,7 +649,7 @@
       "active": true,
       "code": "settore",
       "currency": null,
-      "id": "01mawa9f9t7skd129pq6ykx08r",
+      "id": "01mawbj4t1049ga62a07s59aaa",
       "name": "Settore merceologico",
       "system": false,
       "type": "text"
@@ -658,7 +658,7 @@
       "active": true,
       "code": "indirizzo",
       "currency": null,
-      "id": "01mawa9ffnhtm9stfbdhd27d2q",
+      "id": "01mawbj4wcptvcmczwcnay2ct1",
       "name": "Indirizzo",
       "system": false,
       "type": "textarea"
@@ -667,7 +667,7 @@
       "active": true,
       "code": "profilo",
       "currency": null,
-      "id": "01mawa9fqx2xzbwqfaj1gndcsy",
+      "id": "01mawbj4yfe78ka2wrtp53rqrk",
       "name": "Profilo",
       "system": false,
       "type": "rich-editor"
@@ -676,7 +676,7 @@
       "active": true,
       "code": "dipendenti",
       "currency": null,
-      "id": "01mawa9fx4nkgnegq337zaz3cn",
+      "id": "01mawbj50j9nc3wjhb86rcbbyt",
       "name": "Dipendenti",
       "system": false,
       "type": "number"
@@ -685,7 +685,7 @@
       "active": true,
       "code": "fatturato",
       "currency": "EUR",
-      "id": "01mawa9g0hfk4mf9fjjyz21w4f",
+      "id": "01mawbj52se0r5aw9pkh5x9pes",
       "name": "Fatturato",
       "system": false,
       "type": "currency"
@@ -694,7 +694,7 @@
       "active": true,
       "code": "cliente_dal",
       "currency": null,
-      "id": "01mawa9g3201rcy8factma31w6",
+      "id": "01mawbj55gw4178evsgxay7vb9",
       "name": "Cliente dal",
       "system": false,
       "type": "date"
@@ -703,7 +703,7 @@
       "active": true,
       "code": "ultima_visita",
       "currency": null,
-      "id": "01mawa9g5c428e5078227mqe46",
+      "id": "01mawbj58hg2zw12hke2njs1g3",
       "name": "Ultima visita",
       "system": false,
       "type": "date-time"
@@ -712,7 +712,7 @@
       "active": true,
       "code": "fornitore",
       "currency": null,
-      "id": "01mawa9g7n4kefeetppgf20bvm",
+      "id": "01mawbj5b6bf4bbzkfx68742bc",
       "name": "Fornitore",
       "system": false,
       "type": "toggle"
@@ -721,7 +721,7 @@
       "active": true,
       "code": "contratto_firmato",
       "currency": null,
-      "id": "01mawa9g9vt4yz8h4wahxkg4cw",
+      "id": "01mawbj5dvxd24hrjnqjamgbyw",
       "name": "Contratto firmato",
       "system": false,
       "type": "checkbox"
@@ -730,7 +730,7 @@
       "active": true,
       "code": "colore",
       "currency": null,
-      "id": "01mawa9gej70qdehvdrrfzbpxc",
+      "id": "01mawbj5g6q491135f8eck3jqc",
       "name": "Colore",
       "system": false,
       "type": "color-picker"
@@ -739,7 +739,7 @@
       "active": true,
       "code": "email_amministrazione",
       "currency": null,
-      "id": "01mawa9ggta47ffryd09p0fyr4",
+      "id": "01mawbj5jqgtr703tce2kq203d",
       "name": "Email amministrazione",
       "system": false,
       "type": "email"
@@ -748,7 +748,7 @@
       "active": true,
       "code": "centralino",
       "currency": null,
-      "id": "01mawa9gk3cavcr09476hcwpak",
+      "id": "01mawbj5n9wh0pph4pttg8jwp9",
       "name": "Centralino",
       "system": false,
       "type": "phone"
@@ -757,7 +757,7 @@
       "active": true,
       "code": "sito",
       "currency": null,
-      "id": "01mawa9gne8vq2z0cs9x5fvsye",
+      "id": "01mawbj5qpym7brfmsf75sqm9t",
       "name": "Sito",
       "system": false,
       "type": "link"
@@ -766,7 +766,7 @@
       "active": true,
       "code": "etichette",
       "currency": null,
-      "id": "01mawa9grqvhmz1kc3wdee88aq",
+      "id": "01mawbj5t4tpm2dvfqy5fs4ybh",
       "name": "Etichette",
       "system": false,
       "type": "tags-input"
@@ -775,7 +775,7 @@
       "active": true,
       "code": "zona",
       "currency": null,
-      "id": "01mawa9gy4pmr5r37683t1tmc1",
+      "id": "01mawbj5wbvxrv39vw9pfr8ckg",
       "name": "Zona",
       "system": false,
       "type": "select"
@@ -784,7 +784,7 @@
       "active": true,
       "code": "pagamento",
       "currency": null,
-      "id": "01mawa9h1mmn0mjr27tmej2c30",
+      "id": "01mawbj5z5awy50162rqwrrch7",
       "name": "Pagamento",
       "system": false,
       "type": "radio"
@@ -793,7 +793,7 @@
       "active": true,
       "code": "dimensione",
       "currency": null,
-      "id": "01mawa9h4k1nw0rzrz83fbd168",
+      "id": "01mawbj61tj1350jpy1k3akzv2",
       "name": "Dimensione",
       "system": false,
       "type": "toggle-buttons"
@@ -802,7 +802,7 @@
       "active": true,
       "code": "interessi",
       "currency": null,
-      "id": "01mawa9h7n79jd8kx61c12qfzd",
+      "id": "01mawbj64qgym84zzbnnec4qt1",
       "name": "Interessi",
       "system": false,
       "type": "multi-select"
@@ -811,7 +811,7 @@
       "active": true,
       "code": "certificazioni",
       "currency": null,
-      "id": "01mawa9hb0jv9wh5dk4rckffeq",
+      "id": "01mawbj67v71x49eyezb4ejnn3",
       "name": "Certificazioni",
       "system": false,
       "type": "checkbox-list"
@@ -820,7 +820,7 @@
       "active": false,
       "code": "vecchio_codice",
       "currency": null,
-      "id": "01mawa9hf0jqr4mzwx6yq58yja",
+      "id": "01mawbj6answ3andszc0g529j1",
       "name": "Vecchio codice",
       "system": false,
       "type": "text"

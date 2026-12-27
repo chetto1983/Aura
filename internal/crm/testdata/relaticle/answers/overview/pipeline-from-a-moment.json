@@ -1,6 +1,6 @@
 {
- "person": "elena@aura-misura.test",
- "role": "member",
+ "person": "dario@aura-misura.test",
+ "role": "admin",
  "call": "aggregate-opportunities-tool",
  "arguments": {
   "date_from": "2026-12-07T10:00:00Z",

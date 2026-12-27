@@ -202,7 +202,9 @@ func (d *dataset) operand(entity string, field filterable) any {
 	return value
 }
 
-// askedAlone is every entity/field/operator that some question asked as its only condition.
+// askedAlone is every entity/field/operator that some question asked as its only condition and that
+// found records. An empty list counts only where nothing else can come: `$is_empty` on a field that every
+// record has.
 func askedAlone(asked []question) map[string]bool {
 	pairs := map[string]bool{}
 	for _, q := range asked {
@@ -211,7 +213,12 @@ func askedAlone(asked []question) map[string]bool {
 		if i < 0 || !ok || q.want == refused {
 			continue
 		}
-		if found := pairsIn(filter); len(found) == 1 {
+		found := pairsIn(filter)
+		if len(found) != 1 {
+			continue
+		}
+		field, operator, _ := strings.Cut(found[0], "/")
+		if q.want == some || operator == "$is_empty" && slices.Contains(neverEmpty, field) {
 			pairs[kinds[i].entity+"/"+found[0]] = true
 		}
 	}

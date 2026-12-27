@@ -1,6 +1,6 @@
 {
- "person": "dario@aura-misura.test",
- "role": "admin",
+ "person": "carla@aura-misura.test",
+ "role": "member",
  "call": "list-tasks-tool",
  "arguments": {
   "filter": {
@@ -16,7 +16,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawa9xnypf6vkfbbq717ym1p\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Scaduta senza stato\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-05T14:57:49.000000Z\",\"updated_at\":\"2026-12-05T14:57:49.000000Z\",\"custom_fields\":{\"status\":null,\"priority\":null,\"description\":null,\"due_date\":\"2026-12-25T08:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawa9xnypf6vkfbbq717ym1p\"},{\"id\":\"01mawa9zjpfykkx7946mmee385\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Senza niente\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-24T13:52:14.000000Z\",\"updated_at\":\"2026-11-24T13:52:14.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawa9zjpfykkx7946mmee385\"},{\"id\":\"01mawaa2erv8txkjy8naajsnhv\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Attività via API\",\"creation_source\":\"api\",\"created_at\":\"2026-11-17T22:48:53.000000Z\",\"updated_at\":\"2026-11-17T22:48:53.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawaa2erv8txkjy8naajsnhv\"}],\"page\":1,\"per_page\":3,\"total\":3,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01mawbjfs5vq77x2bm93vh8evp\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Scaduta senza stato\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-07T20:21:01.000000Z\",\"updated_at\":\"2026-12-07T20:21:01.000000Z\",\"custom_fields\":{\"status\":null,\"priority\":null,\"description\":null,\"due_date\":\"2026-12-25T08:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjfs5vq77x2bm93vh8evp\"},{\"id\":\"01mawbjhd1jnmd13bxx4e14cbh\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Senza niente\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-20T04:12:05.000000Z\",\"updated_at\":\"2026-11-20T04:12:05.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjhd1jnmd13bxx4e14cbh\"},{\"id\":\"01mawbjktxbzpyedj99zgptyjp\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Attività via API\",\"creation_source\":\"api\",\"created_at\":\"2026-11-15T18:09:51.000000Z\",\"updated_at\":\"2026-11-15T18:09:51.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjktxbzpyedj99zgptyjp\"}],\"page\":1,\"per_page\":3,\"total\":3,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -25,7 +25,7 @@
    "items": [
     {
      "attributes": {
-      "created_at": "2026-12-05T14:57:49.000000Z",
+      "created_at": "2026-12-07T20:21:01.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "description": null,
@@ -34,35 +34,35 @@
        "status": null
       },
       "title": "Scaduta senza stato",
-      "updated_at": "2026-12-05T14:57:49.000000Z"
+      "updated_at": "2026-12-07T20:21:01.000000Z"
      },
-     "id": "01mawa9xnypf6vkfbbq717ym1p",
+     "id": "01mawbjfs5vq77x2bm93vh8evp",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawa9xnypf6vkfbbq717ym1p"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjfs5vq77x2bm93vh8evp"
     },
     {
      "attributes": {
-      "created_at": "2026-11-24T13:52:14.000000Z",
+      "created_at": "2026-11-20T04:12:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {},
       "title": "Senza niente",
-      "updated_at": "2026-11-24T13:52:14.000000Z"
+      "updated_at": "2026-11-20T04:12:05.000000Z"
      },
-     "id": "01mawa9zjpfykkx7946mmee385",
+     "id": "01mawbjhd1jnmd13bxx4e14cbh",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawa9zjpfykkx7946mmee385"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjhd1jnmd13bxx4e14cbh"
     },
     {
      "attributes": {
-      "created_at": "2026-11-17T22:48:53.000000Z",
+      "created_at": "2026-11-15T18:09:51.000000Z",
       "creation_source": "api",
       "custom_fields": {},
       "title": "Attività via API",
-      "updated_at": "2026-11-17T22:48:53.000000Z"
+      "updated_at": "2026-11-15T18:09:51.000000Z"
      },
-     "id": "01mawaa2erv8txkjy8naajsnhv",
+     "id": "01mawbjktxbzpyedj99zgptyjp",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawaa2erv8txkjy8naajsnhv"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjktxbzpyedj99zgptyjp"
     }
    ],
    "next_page": null,

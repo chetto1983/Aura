@@ -1,18 +1,18 @@
 {
- "person": "anna@aura-misura.test",
- "role": "admin",
+ "person": "elena@aura-misura.test",
+ "role": "member",
  "call": "list-activity-tool",
  "arguments": {
   "days": 30,
   "page": 1,
-  "record_id": "01mawa9wex2byn2vm9k2wh9k1t",
+  "record_id": "01mawbjexf0wcgpwwaam2t7mq9",
   "record_type": "opportunity"
  },
  "is_error": false,
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"at\":\"2026-12-18T15:00:00+01:00\",\"by\":\"Dario D'Oltremare\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawa9wex2byn2vm9k2wh9k1t\",\"name\":\"Trattativa 26\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawa9wex2byn2vm9k2wh9k1t\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 26\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"78\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Da eliminare\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2027-02-03\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"2600.25\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"at\":\"2026-12-18T14:00:00+00:00\",\"by\":\"Dario D'Oltremare\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawbjexf0wcgpwwaam2t7mq9\",\"name\":\"Trattativa 26\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjexf0wcgpwwaam2t7mq9\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 26\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"78\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Da eliminare\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2027-02-03\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"2600.25\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
    "has_more": false,
    "items": [
     {
-     "at": "2026-12-18T15:00:00+01:00",
+     "at": "2026-12-18T14:00:00+00:00",
      "aura": null,
      "by": "Dario D'Oltremare",
      "changes": [
@@ -53,10 +53,10 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawa9wex2byn2vm9k2wh9k1t",
+      "id": "01mawbjexf0wcgpwwaam2t7mq9",
       "name": "Trattativa 26",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawa9wex2byn2vm9k2wh9k1t"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjexf0wcgpwwaam2t7mq9"
      },
      "source": "mcp"
     }

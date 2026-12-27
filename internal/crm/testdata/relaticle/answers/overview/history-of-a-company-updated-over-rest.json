@@ -1,18 +1,18 @@
 {
- "person": "bruno@aura-misura.test",
- "role": "member",
+ "person": "anna@aura-misura.test",
+ "role": "admin",
  "call": "list-activity-tool",
  "arguments": {
   "days": 30,
   "page": 1,
-  "record_id": "01mawa9mej0ax04myvh3t5xtsx",
+  "record_id": "01mawbj8vb990f87mrkpt3ny4r",
   "record_type": "company"
  },
  "is_error": false,
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"at\":\"2026-12-05T12:23:59+01:00\",\"by\":\"Bruno Prova\",\"source\":\"api\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01mawa9mej0ax04myvh3t5xtsx\",\"name\":\"Acme Nord\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawa9mej0ax04myvh3t5xtsx\"},\"changes\":[{\"field\":\"LinkedIn\",\"old\":null,\"new\":\"https://linkedin.example/nord\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"at\":\"2026-12-05T12:46:04+01:00\",\"by\":\"Bruno Prova\",\"source\":\"api\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01mawbj8vb990f87mrkpt3ny4r\",\"name\":\"Acme Nord\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8vb990f87mrkpt3ny4r\"},\"changes\":[{\"field\":\"LinkedIn\",\"old\":null,\"new\":\"https://linkedin.example/nord\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
    "has_more": false,
    "items": [
     {
-     "at": "2026-12-05T12:23:59+01:00",
+     "at": "2026-12-05T12:46:04+01:00",
      "aura": null,
      "by": "Bruno Prova",
      "changes": [
@@ -33,10 +33,10 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01mawa9mej0ax04myvh3t5xtsx",
+      "id": "01mawbj8vb990f87mrkpt3ny4r",
       "name": "Acme Nord",
       "type": "company",
-      "url": "http://127.0.0.1:8089/app/aura/companies/01mawa9mej0ax04myvh3t5xtsx"
+      "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8vb990f87mrkpt3ny4r"
      },
      "source": "api"
     }
