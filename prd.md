@@ -1052,6 +1052,20 @@ This does not establish: how often a model writes a wrong name over days of use;
 signature, an identity and a folder marked read, checked by tests only; an account that is not Gmail or
 Outlook.
 
+**A deletion for good starts from Trash, and a deleted mail is not sent, measured (2026-12-27).**
+Gofer `0.29.0-aura.1` on the lab VM
+(`docs/superpowers/verification/2026-12-27-gofer-0.29-deletions.md`). It changes two points of the
+paragraph above:
+- **`delete_messages_for_good` deletes only mail that is in Trash**, or in a mailbox that has none, and
+  needs `confirm`. It takes one list, `messages`, each with its ID and its subject; the card prints it one
+  message to a line. The answer names the folders that still have a copy. On Gmail the message goes from
+  every folder.
+- **A mail waiting to be sent can be deleted, and its send is called off** (upstream's own change, from our
+  pull request #300). The answer counts the sends canceled. `discard_draft` is no longer the only way.
+
+This does not establish: the refusal on a JMAP server that has one email in several folders, checked by
+tests only; a deletion on Outlook with this release.
+
 ## 6. Model runtime and hot settings
 
 Provider, endpoint, model, supported reasoning settings, limits, credentials, loop

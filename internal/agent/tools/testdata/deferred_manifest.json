@@ -162,8 +162,8 @@
   {
     "name": "mail__archive_messages",
     "deferred": true,
-    "summary": "Move messages to their account's Archive (or a shared mailbox's own), or back to the inbox with unarchive. Required args: message_ids.",
-    "description": "Move messages to their account's Archive (or a shared mailbox's own), or back to the inbox with unarchive.",
+    "summary": "Move messages to their account's Archive (or a shared mailbox's own), or back to the inbox with unarchive. A send still waiting on the message is kept. Required args: message_ids.",
+    "description": "Move messages to their account's Archive (or a shared mailbox's own), or back to the inbox with unarchive. A send still waiting on the message is kept.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
@@ -178,7 +178,7 @@
           ]
         },
         "thread": {
-          "description": "act on each message's conversation too: mark_messages on all of it, the other tools on its messages in the same folder",
+          "description": "act on each message's whole conversation",
           "type": "boolean"
         },
         "unarchive": {
@@ -384,8 +384,8 @@
   {
     "name": "mail__delete_folder",
     "deferred": true,
-    "summary": "Delete a folder and its subfolders: to Trash with their mail, or for good with permanent. When they go for good, name every one in subfolders. Needs confirm: true. Required args: folder_id, folder, account.",
-    "description": "Delete a folder and its subfolders: to Trash with their mail, or for good with permanent. When they go for good, name every one in subfolders. Needs confirm: true.",
+    "summary": "Delete a folder and its subfolders: to Trash with their mail, or for good with permanent. When they go for good, name every one in subfolders. It also calls off sends still waiting on that mail, counted in the result as delete_messages does. Needs confirm: true. Required args: folder_id, folder, account.",
+    "description": "Delete a folder and its subfolders: to Trash with their mail, or for good with permanent. When they go for good, name every one in subfolders. It also calls off sends still waiting on that mail, counted in the result as delete_messages does. Needs confirm: true.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
@@ -457,8 +457,8 @@
   {
     "name": "mail__delete_messages",
     "deferred": true,
-    "summary": "Move messages to Trash, from where they can be moved back. It refuses the whole call when a message you name, or one copy of it, is already in Trash, or its mailbox has no Trash; delete_messages_for_good deletes those. It also refuses a message waiting to be sent, which discard_draft cancels, or being sent. With thread it also takes the conversation's messages in the same folder as the one you name; those in other folders, such as Sent, stay. Required args: message_ids.",
-    "description": "Move messages to Trash, from where they can be moved back. It refuses the whole call when a message you name, or one copy of it, is already in Trash, or its mailbox has no Trash; delete_messages_for_good deletes those. It also refuses a message waiting to be sent, which discard_draft cancels, or being sent. With thread it also takes the conversation's messages in the same folder as the one you name; those in other folders, such as Sent, stay.",
+    "summary": "Move messages to Trash, all of them or none: it refuses when one is already in Trash or its mailbox has no Trash. Only delete_messages_for_good deletes those. Of a message in several folders only one copy moves, the Inbox's first. With thread, the conversation's messages in the same folder go too. It also calls off a send still waiting on the message, and the result says how many sends were canceled (sends_canceled), were already being sent and could not be called back (sends_sending), or were canceled but may have gone out earlier (sends_uncertain). Required args: message_ids.",
+    "description": "Move messages to Trash, all of them or none: it refuses when one is already in Trash or its mailbox has no Trash. Only delete_messages_for_good deletes those. Of a message in several folders only one copy moves, the Inbox's first. With thread, the conversation's messages in the same folder go too. It also calls off a send still waiting on the message, and the result says how many sends were canceled (sends_canceled), were already being sent and could not be called back (sends_sending), or were canceled but may have gone out earlier (sends_uncertain).",
     "parameters": {
       "additionalProperties": false,
       "properties": {
@@ -473,7 +473,7 @@
           ]
         },
         "thread": {
-          "description": "act on each message's conversation too: mark_messages on all of it, the other tools on its messages in the same folder",
+          "description": "act on each message's whole conversation",
           "type": "boolean"
         }
       },
@@ -486,25 +486,34 @@
   {
     "name": "mail__delete_messages_for_good",
     "deferred": true,
-    "summary": "Delete messages for good, from every folder of their mailbox that holds a copy, such as Sent and the Inbox for mail sent to oneself. It cannot be undone: use it only when the user asked for that, and delete_messages otherwise. Name each message by its subject. It refuses a message waiting to be sent, which discard_draft cancels, or being sent. A copy in a shared mailbox stays when the user's own mailbox has one too: still_in names, by message ID, the mailboxes that keep a copy, so tell the user. Required args: message_ids, subjects.",
-    "description": "Delete messages for good, from every folder of their mailbox that holds a copy, such as Sent and the Inbox for mail sent to oneself. It cannot be undone: use it only when the user asked for that, and delete_messages otherwise. Name each message by its subject. It refuses a message waiting to be sent, which discard_draft cancels, or being sent. A copy in a shared mailbox stays when the user's own mailbox has one too: still_in names, by message ID, the mailboxes that keep a copy, so tell the user.",
+    "summary": "Delete messages that are in Trash, or in a mailbox that has no Trash, for good; use delete_messages for any other. It cannot be undone and needs confirm: true once the user agreed. Give each message's subject with its ID: a wrong one refuses the whole call. Only the copy in Trash goes, except on Gmail, where the message goes from every folder: still_in in the result names the folders that still have the message, so tell the user. It calls off sends still waiting on the messages, counted in the result as delete_messages does. Required args: messages.",
+    "description": "Delete messages that are in Trash, or in a mailbox that has no Trash, for good; use delete_messages for any other. It cannot be undone and needs confirm: true once the user agreed. Give each message's subject with its ID: a wrong one refuses the whole call. Only the copy in Trash goes, except on Gmail, where the message goes from every folder: still_in in the result names the folders that still have the message, so tell the user. It calls off sends still waiting on the messages, counted in the result as delete_messages does.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
-        "message_ids": {
-          "description": "message IDs from list_messages or search_messages, at most 20",
-          "items": {
-            "type": "string"
-          },
-          "type": [
-            "null",
-            "array"
-          ]
+        "confirm": {
+          "description": "must be true, once the user agreed: it cannot be undone",
+          "type": "boolean"
         },
-        "subjects": {
-          "description": "the subject of each message, in the order of message_ids, as list_messages, search_messages or read_message shows it; (no subject) for a message without one. The call is refused if one differs",
+        "messages": {
+          "description": "the messages to delete for good",
           "items": {
-            "type": "string"
+            "additionalProperties": false,
+            "properties": {
+              "message_id": {
+                "description": "a message ID from list_messages or search_messages",
+                "type": "string"
+              },
+              "subject": {
+                "description": "that message's subject, as list_messages, search_messages or read_message shows it",
+                "type": "string"
+              }
+            },
+            "required": [
+              "message_id",
+              "subject"
+            ],
+            "type": "object"
           },
           "type": [
             "null",
@@ -513,8 +522,7 @@
         }
       },
       "required": [
-        "message_ids",
-        "subjects"
+        "messages"
       ],
       "type": "object"
     }
@@ -650,8 +658,8 @@
   {
     "name": "mail__empty_folder",
     "deferred": true,
-    "summary": "Empty a Trash or Spam folder: a Trash's messages are deleted for good, a Spam folder's are moved to Trash. Needs confirm: true. Required args: folder_id, folder, account.",
-    "description": "Empty a Trash or Spam folder: a Trash's messages are deleted for good, a Spam folder's are moved to Trash. Needs confirm: true.",
+    "summary": "Delete every message in a Trash folder for good, or move every message in a Spam folder to Trash. It also calls off sends still waiting on them, counted in the result as delete_messages does. Needs confirm: true. Required args: folder_id, folder, account.",
+    "description": "Delete every message in a Trash folder for good, or move every message in a Spam folder to Trash. It also calls off sends still waiting on them, counted in the result as delete_messages does. Needs confirm: true.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
@@ -963,8 +971,8 @@
   {
     "name": "mail__list_signatures",
     "deferred": true,
-    "summary": "The user's signatures.",
-    "description": "The user's signatures.",
+    "summary": "The user's signatures. A token limited to some mailboxes gets the ones those mailboxes use.",
+    "description": "The user's signatures. A token limited to some mailboxes gets the ones those mailboxes use.",
     "parameters": {
       "additionalProperties": false,
       "type": "object"
@@ -1041,7 +1049,7 @@
           ]
         },
         "thread": {
-          "description": "act on each message's conversation too: mark_messages on all of it, the other tools on its messages in the same folder",
+          "description": "act on each message's whole conversation",
           "type": "boolean"
         }
       },
@@ -1074,7 +1082,7 @@
           "type": "boolean"
         },
         "thread": {
-          "description": "act on each message's conversation too: mark_messages on all of it, the other tools on its messages in the same folder",
+          "description": "act on each message's whole conversation",
           "type": "boolean"
         }
       },
@@ -1109,8 +1117,8 @@
   {
     "name": "mail__move_messages",
     "deferred": true,
-    "summary": "Move messages to another folder, of the same account or another one. A message waiting to be sent is not moved to Trash: discard_draft cancels it. Required args: message_ids, folder_id.",
-    "description": "Move messages to another folder, of the same account or another one. A message waiting to be sent is not moved to Trash: discard_draft cancels it.",
+    "summary": "Move messages to another folder, of the same account or another one. Moving to Trash calls off a send still waiting on the message; archiving and moving anywhere else keep it. The result says how many sends were canceled (sends_canceled), were already being sent (sends_sending), or were canceled but may have gone out earlier (sends_uncertain). Required args: message_ids, folder_id.",
+    "description": "Move messages to another folder, of the same account or another one. Moving to Trash calls off a send still waiting on the message; archiving and moving anywhere else keep it. The result says how many sends were canceled (sends_canceled), were already being sent (sends_sending), or were canceled but may have gone out earlier (sends_uncertain).",
     "parameters": {
       "additionalProperties": false,
       "properties": {
@@ -1129,7 +1137,7 @@
           ]
         },
         "thread": {
-          "description": "act on each message's conversation too: mark_messages on all of it, the other tools on its messages in the same folder",
+          "description": "act on each message's whole conversation",
           "type": "boolean"
         }
       },
@@ -2311,7 +2319,7 @@
           "type": "string"
         },
         "thread": {
-          "description": "act on each message's conversation too: mark_messages on all of it, the other tools on its messages in the same folder",
+          "description": "act on each message's whole conversation",
           "type": "boolean"
         }
       },

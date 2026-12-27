@@ -219,9 +219,9 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
     during a run that fails shows only at the next turn; the thread's saved reasoning effort goes back to
     auto after an answer (read in the code, not reproduced).
 - **The card names what it touches.** [What was checked](verification/2026-12-24-card-names-what-it-touches.md). Left:
-  - Gofer upstream: the split of `delete_messages` waits for a yes on its issue #297, with the branch ready;
-    the sender on every mail and the names in the other deletions follow the same answer. Issue #299: a
-    scheduled mail deleted in the web client still leaves. PRs #295 and #298 wait for a merge.
+  - Gofer upstream: the split of `delete_messages` is PR #307 (2026-12-27), in the shape its author asked
+    for on #297 and [checked on the VM](verification/2026-12-27-gofer-0.29-deletions.md). Wait for the
+    review. The sender on every mail and the names in the other deletions each need an issue first.
   - Two cards can still read alike: a deletion for good does not say from which account, nor which of two
     identities, signatures or drafts of one name.
   - `send_message` with `draft_id` removes a draft that the card names by its id alone.
