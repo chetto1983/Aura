@@ -7264,6 +7264,20 @@ What this does not establish:
 mail-rules-on-Gofer work, rules Aura would learn and write into Gofer, is not built: alerts learn
 from the person's examples, and Aura writes no rules.
 
+**The important-mail alerts, live (prd.md §15, 2026-12-27).** Five days on the lab VM, on the operator's
+own mail (`docs/superpowers/verification/2026-12-27-mail-alerts-live-week.md`). Of 202 real mails, 155 were
+list mail and cost no model call, 45 were judged quiet and 2 were alerted, both about 5 minutes after they
+arrived. The operator marked one useful and one not, and missed no important mail. Of 623 runs, 3 failed.
+- **What it replaces.** The PIM watch's per-account `cloud_decide` consent is superseded by the one switch
+  of the alerts, off until the person turns it on.
+- **Quiet hours** come from the person's Profile. `AURA_SCHEDULER_QUIET_HOURS` is gone, so an appliance that
+  set it no longer has that window.
+- **A tick reads the last 48 hours.** A server off for longer leaves out what arrived first: one ordinary
+  mail after the lab VM's 62 hours off. The operator ruled that servers stay on, so nothing is built.
+
+What this does not establish: a live precision (two alerts are too few for a rate), a recall measured on
+marked mail (it rests on the operator's word), or another person's mail.
+
 ### Scheduled delivery: default channel, scheduled messages, approval where it is asked (2026-11-12, amendment #213)
 
 Spec `docs/superpowers/specs/2026-11-05-scheduled-delivery-defaults-and-messages-design.md`; plan

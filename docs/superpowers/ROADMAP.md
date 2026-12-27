@@ -187,8 +187,6 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
   - Aura's own cap of 16 live chat runs answered 503 under the 40-person load: it belongs to
     limits sized from the host.
 
-- **Mail alerts (item 4).** The live week ends around 2026-12-26. Then the prd.md §15 amendment with
-  its numbers, which also says that `AURA_SCHEDULER_QUIET_HOURS` is gone.
 - **4get and the answer's sources.** CI on `053f70456` was red on Web E2E alone. The fix, `d4c96eb35`,
   was pushed in `66f8e03dc`, and its specs pass on `a01b2e77c`. The live specs CI skipped after it must
   still run green once. A real update removing a running SearXNG is
@@ -303,7 +301,7 @@ Every numbered item of the [inventory](specs/2026-10-09-consolidation-best-of-de
 | 1 | Per-identity tool policy | Done, 2026-10-10 |
 | 2 | Browser takeover | Built; live acceptance open |
 | 3, 3a | Work board | Built; phone and a week of use open |
-| 4 | Inbox triage, now the mail alerts | Live; the week's numbers owed |
+| 4 | Inbox triage, now the mail alerts | Done, 2026-12-27 |
 | 5 | Daily briefing | Built; five days owed |
 | 6 | Command palette | To spec |
 | 7 | PII tokenization before every cloud model | [Spec proposed](specs/2026-10-13-pii-model-egress-design.md), spike measured, no code |

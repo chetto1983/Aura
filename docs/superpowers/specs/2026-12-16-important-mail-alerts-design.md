@@ -1,6 +1,7 @@
 # Important-mail alerts: a small watch on Gofer
 
-Status: live on the lab VM since 2026-12-19 (plan 2 closed; the live week runs from 2026-12-19).
+Status: live on the lab VM since 2026-12-19. The live week closed on 2026-12-27
+([numbers](../verification/2026-12-27-mail-alerts-live-week.md)).
 Designed 2026-12-16. Replaces the PIM watch (`pim_watch`, `pim_digest`), prd.md §15
 "Mail watch". Related: [2026-12-02-gofer-replaces-pim-design.md](2026-12-02-gofer-replaces-pim-design.md)
 (§8, the PIM retires), [2026-11-03-decision-model-labels-design.md](2026-11-03-decision-model-labels-design.md)
