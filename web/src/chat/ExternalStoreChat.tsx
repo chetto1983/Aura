@@ -248,10 +248,8 @@ export function ExternalStoreChat({
       // so a file attached while live still falls through to the normal (and still-locked) path
       // rather than silently dropping it.
       if ((message.attachments?.length ?? 0) === 0 && (await steer.trySend(text))) return;
-      // The runtime only hands over attachments it has already sent (adapter.send ran), so
-      // there is no separate "is anything still uploading" gate to consult here.
-      // The attachment id is the adapter's stable client id, so the ASSET id the run
-      // envelope needs comes from the adapter's map rather than from the attachment itself.
+      // The runtime only hands over attachments it has sent, so none is still uploading; the ASSET
+      // id the run needs comes from the adapter's map, not from the attachment's client id.
       const readyAttachments = (message.attachments ?? []).flatMap((a) => {
         const asset = attachments.assetFor(a.id);
         return asset === undefined ? [] : [asset];
@@ -475,7 +473,7 @@ export function ExternalStoreChat({
                 overflow-hidden wrapper, which the browser then scrolled when a card closed,
                 lifting the composer off the bottom (lab VM, 2026-11-27). */}
               <ThreadViewport
-                className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4 [&>*+*]:mt-4"
+                className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4 md:px-[max(1rem,calc(50%-21.25rem))] [&>*+*]:mt-4"
                 openAt={openAt?.threadId === threadId ? openAt : undefined}
                 messages={messages}
                 historyReady={historyReady}
@@ -534,60 +532,64 @@ export function ExternalStoreChat({
                 ) : null}
               </ThreadViewport>
 
-              <CompactionStatus
-                running={compaction.running}
-                failure={compaction.failure}
-                onDismiss={compaction.dismissFailure}
-              />
+              <div className="md:px-[max(0px,calc(50%-22.25rem))]">
+                <CompactionStatus
+                  running={compaction.running}
+                  failure={compaction.failure}
+                  onDismiss={compaction.dismissFailure}
+                />
 
-              {/* D-10: a live detached run no longer blocks Send — this hint just orients the
-              operator toward the redirect control Composer now renders. */}
-              {liveRunId !== undefined && liveRunId.length > 0 ? (
-                <p
-                  role="status"
-                  className="px-3 py-1 text-[0.75rem] text-text-muted max-md:sr-only sm:px-4"
-                >
-                  {t('chat.liveRun.hint')}
-                </p>
-              ) : null}
-              <StopNotice
-                failed={stop.state.request === 'failed'}
-                onAgain={pressStop}
-                onDismiss={stop.dismiss}
-              />
-              <SteerNotice notice={steer.notice} refusal={steer.refusal} />
-              <NotifyOffer
-                waiting={approvalPending || questionPending}
-                unsettled={
-                  isRunning ||
-                  !historySettled ||
-                  threadApprovals.isLoading ||
-                  messageDrafts.isLoading
-                }
-                onLeft={() => composerInputRef.current?.focus()}
-              />
+                {/* D-10: a live detached run no longer blocks Send — this hint just orients the
+                operator toward the redirect control Composer now renders. */}
+                {liveRunId !== undefined && liveRunId.length > 0 ? (
+                  <p
+                    role="status"
+                    className="px-3 py-1 text-[0.75rem] text-text-muted max-md:sr-only sm:px-4"
+                  >
+                    {t('chat.liveRun.hint')}
+                  </p>
+                ) : null}
+                <StopNotice
+                  failed={stop.state.request === 'failed'}
+                  onAgain={pressStop}
+                  onDismiss={stop.dismiss}
+                />
+                <SteerNotice notice={steer.notice} refusal={steer.refusal} />
+                <NotifyOffer
+                  waiting={approvalPending || questionPending}
+                  unsettled={
+                    isRunning ||
+                    !historySettled ||
+                    threadApprovals.isLoading ||
+                    messageDrafts.isLoading
+                  }
+                  onLeft={() => composerInputRef.current?.focus()}
+                />
 
-              <Composer
-                inputRef={composerInputRef}
-                onInputAvailable={setComposerInput}
-                approvalLocked={approvalPending}
-                sendBlocked={false} // D-10: a live run redirects (steerAvailable) instead of blocking.
-                steerAvailable
-                stop={stopping || holdsAnswer ? { busy: stopping, onPress: pressStop } : undefined}
-                onSteerSubmit={(steerText) =>
-                  void steer.trySend(steerText).then((steered) => {
-                    if (!steered) runtime.thread.append(steerText);
-                  })
-                }
-                returnedDraft={steer.refusal}
-                draftPrompt={draftPrompt}
-                onDraftPromptConsumed={onDraftPromptConsumed}
-                skills={skills}
-                onCommand={compaction.runCommand}
-                effort={effort}
-                effortLevels={reasoningCaps.levels}
-                onEffortChange={setEffort}
-              />
+                <Composer
+                  inputRef={composerInputRef}
+                  onInputAvailable={setComposerInput}
+                  approvalLocked={approvalPending}
+                  sendBlocked={false} // D-10: a live run redirects (steerAvailable) instead of blocking.
+                  steerAvailable
+                  stop={
+                    stopping || holdsAnswer ? { busy: stopping, onPress: pressStop } : undefined
+                  }
+                  onSteerSubmit={(steerText) =>
+                    void steer.trySend(steerText).then((steered) => {
+                      if (!steered) runtime.thread.append(steerText);
+                    })
+                  }
+                  returnedDraft={steer.refusal}
+                  draftPrompt={draftPrompt}
+                  onDraftPromptConsumed={onDraftPromptConsumed}
+                  skills={skills}
+                  onCommand={compaction.runCommand}
+                  effort={effort}
+                  effortLevels={reasoningCaps.levels}
+                  onEffortChange={setEffort}
+                />
+              </div>
             </ThreadPrimitive.Root>
           </ToolCallReceiptsProvider>
         </CollectedJobsContext.Provider>
