@@ -73,15 +73,12 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-function mount(shown = '') {
+function mount() {
   return renderHook(
-    (open: string) => {
-      useClearNotices(open);
+    () => {
+      useClearNotices();
     },
-    {
-      initialProps: shown,
-      wrapper,
-    },
+    { wrapper },
   );
 }
 
@@ -175,7 +172,7 @@ describe('useClearNotices', () => {
       () => {
         useApprovals();
         usePendingMessageDrafts();
-        useClearNotices('');
+        useClearNotices();
       },
       { wrapper },
     );
@@ -258,47 +255,9 @@ describe('useClearNotices', () => {
     });
   });
 
-  it('closes the run notices of a conversation opened on a page in front', async () => {
-    shows(`run-${A}`, `run-${A}-r1`, `run-${B}`);
-    const page = mount();
-    await settle();
-    expect(closed()).toEqual([]);
-    page.rerender(A);
-    await waitFor(() => {
-      expect(closed()).toEqual([`run-${A}`, `run-${A}-r1`]);
-    });
-  });
-
-  it('keeps them while the page is hidden, and closes them when it comes in front', async () => {
-    visibility = 'hidden';
-    shows(`run-${A}`, `run-${B}`);
-    const page = mount();
-    page.rerender(A);
-    await settle();
-    expect(closed()).toEqual([]);
-    turn('visible');
-    await waitFor(() => {
-      expect(closed()).toEqual([`run-${A}`]);
-    });
-  });
-
-  it('closes what arrived for the open conversation while Aura was behind', async () => {
-    shows();
-    mount(A);
-    await settle();
-    turn('hidden');
-    shows(`run-${A}-r1`);
-    await settle();
-    expect(closed()).toEqual([]);
-    turn('visible');
-    await waitFor(() => {
-      expect(closed()).toEqual([`run-${A}-r1`]);
-    });
-  });
-
   it('reads nothing in a browser with no workers', async () => {
     const fetched = server();
-    mount(A);
+    mount();
     await settle();
     expect(fetched).not.toHaveBeenCalled();
   });

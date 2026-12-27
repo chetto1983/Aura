@@ -291,8 +291,6 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
   - A refused steer, or a dictation that ends, lands in the conversation open by then.
   - The settings' cards still move sideways when their scroll bar comes or goes.
 - **Security scan, issue #398.** The findings left after the sandbox image was cleaned.
-- **A scheduled result appears in an open chat only after a reload.** The conversation polls only while
-  a run is live.
 - **Ended sign-in sessions** are deleted every hour since 2026-12-27, with no cap on a person's devices. Left: count
   the rows on the lab VM an hour after an update (593 on that day, 588 of them ended).
 - **A deferred tool loaded in an earlier run and never called** is accepted but not declared to the

@@ -57,24 +57,10 @@ async function readWaiting(
   );
 }
 
-/** When Aura comes in front, closes the notices of what waits no more. Closes those of the finished
- * work and reminders of `shown`, the conversation on screen ('' for none), while the page is in
- * front. */
-export function useClearNotices(shown: string) {
+/** When Aura comes in front, closes the notices of what waits no more. Those of finished work and
+ * reminders are closed by the chat that shows them (useWrittenElsewhere). */
+export function useClearNotices() {
   const client = useQueryClient();
-
-  useEffect(() => {
-    if (shown === '') return undefined;
-    // Only what the person can see is taken as read.
-    const clear = () => {
-      if (inFront()) clearRunNotices(shown).catch(leave);
-    };
-    clear();
-    document.addEventListener('visibilitychange', clear);
-    return () => {
-      document.removeEventListener('visibilitychange', clear);
-    };
-  }, [shown]);
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return undefined;

@@ -176,7 +176,7 @@ export function AppShell() {
   }, [setSurface, uncover]);
   usePushNotices(followNotice, followMailNotice);
   useInUse();
-  useClearNotices(surface === 'chat' ? activeThreadId : '');
+  useClearNotices();
   const mailPage = useMailPage(chatAddress, setSurface, uncover);
   const showList = useCallback(() => {
     openSide({ kind: 'list' });

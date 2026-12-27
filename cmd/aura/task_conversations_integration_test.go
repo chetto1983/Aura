@@ -104,3 +104,25 @@ func TestTheShelfArchivesAndBringsBackOnlyItsOwnersConversation(t *testing.T) {
 	}
 	status("deleted during the run", conversations.StatusDeleted)
 }
+
+// An open chat learns of a scheduled run's record from the seq of the turn written last, whichever
+// way the record is written (internal/cron/dispatch_record.go).
+func TestAScheduledRecordRaisesTheTurnWrittenLast(t *testing.T) {
+	homes, _, owner, convID := taskHomes(t)
+	ctx := identityctx.WithIdentityID(t.Context(), owner)
+	last := func(step string, want int) {
+		t.Helper()
+		if got, err := homes.store.LatestTurnSeq(ctx, convID); err != nil || got != want {
+			t.Errorf("%s: the turn written last = %d, %v, want %d", step, got, err, want)
+		}
+	}
+	last("nothing written", 0)
+	if err := homes.AppendAssistantTurn(ctx, convID, "a reminder"); err != nil {
+		t.Fatal(err)
+	}
+	last("a reminder", 1)
+	if err := homes.AppendReportTurn(ctx, convID, "[Scheduled task]", "a report", ""); err != nil {
+		t.Fatal(err)
+	}
+	last("a report", 2)
+}

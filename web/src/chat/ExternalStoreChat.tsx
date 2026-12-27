@@ -68,6 +68,7 @@ import { AutoSpeak } from './voice/AutoSpeak';
 import { VoiceOverlay } from './voice/VoiceOverlay';
 import { useVoiceRuntime } from './voice/useVoiceRuntime';
 import { useWorkerReportRefresh } from './workers/useWorkerReportRefresh';
+import { useWrittenElsewhere } from './useWrittenElsewhere';
 
 const ignoreDraftPrompt = () => undefined;
 
@@ -99,6 +100,7 @@ export function ExternalStoreChat({
   const abortRef = useRef<AbortController | null>(null);
   const historyAbortRef = useRef<AbortController | null>(null);
   const historyRequestRef = useRef(0);
+  const historySeqRef = useRef(0);
   const runGenerationRef = useRef(0);
   const isRunningRef = useRef(false);
   /** The live runId of the stream this tab drives/watches — the §4.4 cancel key. */
@@ -156,6 +158,7 @@ export function ExternalStoreChat({
     threadId,
     isRunning,
     historyRequestRef,
+    historySeqRef,
     setMessages,
     onCoordinatorRun: invalidateRuntimeReads,
   });
@@ -381,6 +384,15 @@ export function ExternalStoreChat({
     elicitations: elicitations.items,
     composerInput,
     stop,
+  });
+  useWrittenElsewhere({
+    threadId,
+    loaded: historySettled,
+    busy: isRunning || stop.state.going > 0,
+    messages,
+    historySeqRef,
+    historyRequestRef,
+    setMessages,
   });
   const pressStop = () => {
     stop.press(approvalGroup);

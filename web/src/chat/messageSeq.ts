@@ -37,6 +37,11 @@ export function leafSeqOf(message: ThreadMessageLike | undefined): number | unde
   return positiveSeq(custom?.leafSeq) ?? positiveSeq(custom?.backendSeq);
 }
 
+/** The last backend turn a list of messages holds, 0 when none is known. */
+export function lastSeqOf(messages: readonly ThreadMessageLike[]): number {
+  return Math.max(0, ...messages.map((message) => leafSeqOf(message) ?? 0));
+}
+
 /** Whether a visible message starts or ends at the backend turn seq. */
 export function showsSeq(messages: readonly ThreadMessageLike[], seq: number): boolean {
   return messages.some((message) => backendSeqOf(message) === seq || leafSeqOf(message) === seq);

@@ -184,6 +184,26 @@ func TestConversationsAPI_CreateUsesRunnerConversationLifecycle(t *testing.T) {
 	}
 }
 
+// An open chat reads the history again when last_seq grows (web/src/chat/useWrittenElsewhere.ts).
+func TestConversationsAPI_GetNamesTheTurnWrittenLast(t *testing.T) {
+	conv := &fakeConvStore{known: map[string]bool{goodID: true}, latestSeq: 7}
+	srv := convAPIServer(t, conv)
+
+	_, body := req(t, srv, http.MethodGet, "/api/conversations/"+goodID, "")
+	var got map[string]any
+	if err := json.Unmarshal([]byte(body), &got); err != nil {
+		t.Fatalf("decode conversation: %v (%s)", err, body)
+	}
+	if got["last_seq"] != float64(7) {
+		t.Fatalf("last_seq = %v, want 7: %s", got["last_seq"], body)
+	}
+
+	conv.latestErr = errors.New("read failed")
+	if code, body := req(t, srv, http.MethodGet, "/api/conversations/"+goodID, ""); code != http.StatusInternalServerError {
+		t.Fatalf("an unread last turn: status = %d, want 500: %s", code, body)
+	}
+}
+
 func TestNormalizeCreateTitle(t *testing.T) {
 	got := normalizeCreateTitle("  `First line\nsecond line?!`  ")
 	if got != "First line second line" {
