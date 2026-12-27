@@ -48,7 +48,7 @@ export const settingsEn = {
       body: 'Create operator identities, connect their setup channels, and grant or revoke what each one is allowed to do.',
     },
     standingApprovals: {
-      body: 'Aura does these without asking, also in scheduled work, until you revoke them here.',
+      body: 'Aura does these without asking until you revoke them here. Scheduled work follows what you approved when you set it up.',
       empty: 'Nothing approved for good. Aura asks before every destructive action.',
       error: 'Could not load what you always approve.',
       revoke: 'Revoke',
@@ -284,7 +284,7 @@ export const settingsIt = {
       body: 'Crea identità operatore, collega i loro canali di setup e concedi o revoca cosa ognuna può fare.',
     },
     standingApprovals: {
-      body: 'Aura fa queste cose senza chiedertelo, anche nei lavori programmati, finché non le revochi qui.',
+      body: 'Aura fa queste cose senza chiedertelo finché non le revochi qui. Nei lavori programmati vale quello che hai approvato quando li hai creati.',
       empty: 'Niente di approvato per sempre. Aura chiede prima di ogni azione distruttiva.',
       error: 'Non riesco a caricare ciò che approvi per sempre.',
       revoke: 'Revoca',
