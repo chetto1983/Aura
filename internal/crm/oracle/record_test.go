@@ -41,27 +41,23 @@ type recorded struct {
 	People  []person `json:"people"`
 }
 
-// startRecording is what both recordings start from: Relaticle's address and database, and where
-// the files go. It asks Relaticle nothing.
-func startRecording(t *testing.T) (*client, *pgx.Conn, string) {
-	t.Helper()
+func TestRecord(t *testing.T) {
 	base, issuerURL := testenv.Require(t, "AURA_CRM_ORACLE_BASE_URL"), testenv.Require(t, "AURA_CRM_ORACLE_ISSUER")
+	out := testenv.Require(t, "AURA_CRM_ORACLE_OUT")
+	image := testenv.Require(t, "AURA_CRM_ORACLE_IMAGE")
 	db, err := pgx.Connect(t.Context(), testenv.Require(t, "AURA_CRM_ORACLE_DB_URL"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close(context.Background()) })
-	c := newClient(base, startIssuer(t, issuerURL, testenv.Require(t, "AURA_CRM_ORACLE_LISTEN"), base+"/mcp"))
-	return c, db, testenv.Require(t, "AURA_CRM_ORACLE_OUT")
-}
-
-func TestRecord(t *testing.T) {
-	base, issuerURL := testenv.Require(t, "AURA_CRM_ORACLE_BASE_URL"), testenv.Require(t, "AURA_CRM_ORACLE_ISSUER")
-	image := testenv.Require(t, "AURA_CRM_ORACLE_IMAGE")
-	c, db, out := startRecording(t)
 	started := time.Now()
+	c := newClient(base, startIssuer(t, issuerURL, testenv.Require(t, "AURA_CRM_ORACLE_LISTEN"), base+"/mcp"))
 	newborn := askNewInstallation(t, c, db)
-
+	// scripts/crm_oracle.sh new: what an installation just born holds, and no more.
+	if os.Getenv("AURA_CRM_ORACLE_NEW") != "" {
+		save(t, out, []string{"answers/new", "new.sql"}, newborn)
+		return
+	}
 	d := fillDataset(t, c, db)
 	// Relaticle keeps its schema and its summary for a while: the questions meet none of what it kept
 	// before the last writes.

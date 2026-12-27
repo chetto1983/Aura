@@ -110,11 +110,11 @@ if [ "$mode" = back ]; then
   exit 0
 fi
 
-tests='^TestRecord$'
-if [ "$mode" = new ]; then tests='^TestRecordNewInstallation$'; fi
-AURA_CRM_ORACLE_BASE_URL="$BASE_URL" AURA_CRM_ORACLE_ISSUER="$ISSUER" \
+new=""
+if [ "$mode" = new ]; then new=1; fi
+AURA_CRM_ORACLE_NEW="$new" AURA_CRM_ORACLE_BASE_URL="$BASE_URL" AURA_CRM_ORACLE_ISSUER="$ISSUER" \
   AURA_CRM_ORACLE_LISTEN="0.0.0.0:$KEYS_PORT" AURA_CRM_ORACLE_OUT="$OUT" \
   AURA_CRM_ORACLE_IMAGE="$UPSTREAM with docker/aura-crm at tree $OURS" \
   AURA_CRM_ORACLE_DB_URL="postgres://aura_migrate:$PG_PASSWORD@127.0.0.1:$PG_PORT/$DB?sslmode=disable" \
-  go test -count=1 -timeout 70m -tags crm_oracle -run "$tests" -v ./internal/crm/oracle/ \
+  go test -count=1 -timeout 70m -tags crm_oracle -run '^TestRecord$' -v ./internal/crm/oracle/ \
   || { docker logs "$CRM" --tail 40 >&2; exit 1; }

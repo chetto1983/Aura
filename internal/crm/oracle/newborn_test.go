@@ -47,9 +47,3 @@ func askNewInstallation(t *testing.T, c *client, db *pgx.Conn) map[string]any {
 	exec(t, db, "DELETE FROM cache")
 	return files
 }
-
-// TestRecordNewInstallation records only new.sql and answers/new, and leaves the rest as it is.
-func TestRecordNewInstallation(t *testing.T) {
-	c, db, out := startRecording(t)
-	save(t, out, []string{"answers/new", "new.sql"}, askNewInstallation(t, c, db))
-}
