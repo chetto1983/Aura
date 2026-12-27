@@ -2,6 +2,7 @@
 
 Status: drawing and text approved by the operator on 2026-12-27 ("sì, approvo il progetto"). It covers ROADMAP Next 7 and takes Next 5
 (the end of a spoken turn) with it. Drawing: six frames, phone and desktop, kept outside the repository.
+The two voice buttons (section 3, point 1) were corrected by the operator the same evening, after trying Muse's.
 
 ## What it is, and why
 
@@ -10,7 +11,7 @@ chat, the offers of the day need an empty chat, long work fills the talk with it
 microphone in the box that does not close by itself and a dark page that covers the chat.
 
 The operator asked for Muse's shape: **one permanent chat, called Aura, where everything arrives; long work done elsewhere
-and one line in the chat; one voice, the call, that stays in the chat.** "La UI resta sempre pulita."
+and one line in the chat; a call that stays in the chat, and a held microphone for one message.** "La UI resta sempre pulita."
 
 ## Measured today (lab VM, 2026-12-27)
 
@@ -64,9 +65,13 @@ Telegram keeps its own thread for now. Joining it to the main chat is a question
 
 ## 3. The call
 
-1. **A handset takes the place of the microphone** in the box, in every chat, on the phone and on the desktop. The dictation, the
-   full-screen voice page, its button in the header and the automatic reading after a dictated message all go. "Leggi ad alta voce" on a
-   message stays. With no speech service configured the handset is not shown.
+1. **Two buttons, two uses, as in Muse** (operator, 2026-12-27 evening: "la cornetta è la telefonata live, il microfono fallo come muse").
+   - **The handset, in the chat's top bar,** on the phone and on the desktop, starts the call. It takes the place of today's voice mode button; the
+     full-screen voice page goes.
+   - **The microphone, in the message box,** is held: it records while it is pressed, and the message is sent on release. Sliding off it before
+     the release throws the words away. A short tap says "Tieni premuto per parlare". A mouse, and Space or Enter held on it, do the
+     same. The answer is written, not read aloud: the automatic reading after a dictated message goes. During a call it is not there.
+   "Leggi ad alta voce" on a message stays. With no speech service configured neither button is shown.
 2. **The chat stays.** Aura's figure leaves the bar and grows at the top; under it the messages, and the box still works. Three
    buttons: hang up, mute, enlarge (about 45% of a phone's height) or make smaller. On a desktop she grows in the side panel, or at the top when the panel is
    closed. She is drawn once.
@@ -118,7 +123,8 @@ Three plans, each live on the lab VM before the next: **main chat**, **backgroun
 4. A main chat with 2,000 stored turns opens on the phone as quickly as a chat of 50 does, and scrolls back to its first message.
 5. "Compare three suppliers and make me a sheet" shows one line; a question asked meanwhile gets its own answer first; the result
    arrives once, with its file, with no reload. "Stop" and a correction reach the job while it runs. A job that ends in a mail ends on one card, in the chat.
-6. A call of ten turns on the phone: each closes by itself, a thought with a 4 s pause gets one spoken answer, to the whole, she never cuts herself
+6. On the phone and with a mouse: held, spoken, released, and one message is sent with those words; slid off, nothing is sent; a tap sends nothing.
+   A call of ten turns on the phone: each closes by itself, a thought with a 4 s pause gets one spoken answer, to the whole, she never cuts herself
    off, mute and enlarge work, and the messages stay after hanging up. The same with a noisy room.
 7. Aura is drawn once in every state, at 320 px, on the phone and on a desktop, light and dark.
 8. Another person signed in sees none of it.
@@ -126,7 +132,7 @@ Three plans, each live on the lab VM before the next: **main chat**, **backgroun
 ## Muse
 
 Studied on the operator's phone and browser on 2026-12-24 and 2026-12-27. What it says of itself is data. **Taken:** the permanent main
-chat and the plain list under it; the empty secondary chat; the result back in the chat, once; steps outside the chat; the call inside it with three buttons; a second
+chat and the plain list under it; the held microphone beside the handset; the empty secondary chat; the result back in the chat, once; steps outside the chat; the call inside it with three buttons; a second
 message that joins the running work. **Left:** thirty ideas by theme, the Feed, a call that follows the person across pages,
 "Fissa" on secondary chats.
 
