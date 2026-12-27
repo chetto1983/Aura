@@ -19,6 +19,10 @@ import (
 // workspaceSlug names the one workspace every person of Aura joins.
 const workspaceSlug = "aura"
 
+// nameLength is how many characters users.name holds. A longer name is cut, so that whoever has one
+// still gets in.
+const nameLength = 255
+
 var (
 	// ErrEmailTaken means a new person's email belongs to an account that is not linked to them.
 	// Handing it over because the emails match is what the link exists to prevent.
@@ -60,6 +64,9 @@ type Caller struct {
 // of them only reads. An email another account holds is left as it was.
 func (s *Store) SignIn(ctx context.Context, claims Claims, role Role) (Caller, error) {
 	claims.Email = strings.ToLower(strings.TrimSpace(claims.Email))
+	if runes := []rune(claims.Name); len(runes) > nameLength {
+		claims.Name = string(runes[:nameLength])
+	}
 	person, err := findPerson(ctx, s.queries, claims)
 	if err != nil {
 		return Caller{}, err
@@ -143,7 +150,7 @@ func (s *Store) writeProfile(ctx context.Context, queries *sqlc.Queries, claims 
 	}
 	email := claims.Email
 	if held {
-		slog.Warn("crm: the person's new email belongs to another account, the old one stays", "subject", claims.Subject)
+		s.warnEmailHeld(claims)
 		email = person.Email.String
 	}
 	if person.Name.String == claims.Name && person.Email.String == email {
@@ -151,6 +158,15 @@ func (s *Store) writeProfile(ctx context.Context, queries *sqlc.Queries, claims 
 	}
 	person.Name.String, person.Email.String = claims.Name, email
 	return queries.UpdateProfile(ctx, sqlc.UpdateProfileParams{ID: person.UserID.String, Name: claims.Name, Email: email, Now: s.now()})
+}
+
+// warnEmailHeld says once for each email that a person has it and cannot be given it: every one of
+// their calls finds it held again.
+func (s *Store) warnEmailHeld(claims Claims) {
+	person := [2]string{claims.Issuer, claims.Subject}
+	if last, said := s.held.Swap(person, claims.Email); !said || last != claims.Email {
+		slog.Warn("crm: the person's new email belongs to another account, the old one stays", "subject", claims.Subject)
+	}
 }
 
 func (s *Store) insertPerson(ctx context.Context, queries *sqlc.Queries, claims Claims, person *sqlc.FindPersonRow) error {

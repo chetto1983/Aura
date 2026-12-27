@@ -14,6 +14,16 @@ import (
 // CheckColumns says which of the columns the service uses are missing or of another type. An
 // installation switched off since an older Relaticle would otherwise take writes in the wrong place.
 func CheckColumns(ctx context.Context, pool *pgxpool.Pool) error {
+	return checkColumns(ctx, pool, everyTable)
+}
+
+// Which tables checkColumns holds to their columns: all, or only those the database already has.
+const (
+	everyTable      = false
+	onlyTablesThere = true
+)
+
+func checkColumns(ctx context.Context, pool *pgxpool.Pool, thereOnly bool) error {
 	tables := make([]string, 0, len(usedColumns))
 	for _, used := range usedColumns {
 		tables = append(tables, used.table)
@@ -22,12 +32,16 @@ func CheckColumns(ctx context.Context, pool *pgxpool.Pool) error {
 	if err != nil {
 		return fmt.Errorf("read the CRM database's columns: %w", err)
 	}
-	kinds := make(map[string]string, len(found))
+	kinds, there := make(map[string]string, len(found)), map[string]bool{}
 	for _, column := range found {
+		there[column.TableName] = true
 		kinds[column.TableName+"."+column.ColumnName] = column.Kind
 	}
 	var wrong []string
 	for _, used := range usedColumns {
+		if thereOnly && !there[used.table] {
+			continue
+		}
 		for column := range strings.FieldsSeq(used.columns) {
 			name := used.table + "." + column
 			switch kind := kinds[name]; kind {

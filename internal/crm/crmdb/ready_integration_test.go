@@ -1,0 +1,88 @@
+//go:build db_integration
+
+package crmdb_test
+
+import (
+	"maps"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/chetto1983/aura/internal/crm/crmdb"
+	"github.com/chetto1983/aura/internal/crm/crmtest"
+)
+
+// relations is every relation of the database with its columns, and the rows of each table.
+func relations(t *testing.T, pool *pgxpool.Pool) map[string]string {
+	t.Helper()
+	rows, err := pool.Query(t.Context(), `
+		SELECT c.relname, c.relkind::text, coalesce(string_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod), ',' ORDER BY a.attnum), '')
+		  FROM pg_class c LEFT JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+		 WHERE c.relnamespace = 'public'::regnamespace GROUP BY c.oid, c.relname, c.relkind`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, tables := map[string]string{}, []string{}
+	var name, kind, columns string
+	if _, err := pgx.ForEachRow(rows, []any{&name, &kind, &columns}, func() error {
+		found[kind+" "+name] = columns
+		if kind == "r" {
+			tables = append(tables, name)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range tables {
+		var sum string
+		if err := pool.QueryRow(t.Context(), "SELECT count(*) || ' ' || coalesce(md5(string_agg(r.xmin || r::text, '|' ORDER BY r::text)), '') FROM "+
+			pgx.Identifier{table}.Sanitize()+" r").Scan(&sum); err != nil {
+			t.Fatal(err)
+		}
+		found["rows of "+table] = sum
+	}
+	return found
+}
+
+// An installation switched off since an older Relaticle has its tables and no aura_crm_migrations. It
+// must be refused before the migration makes anything beside its old tables.
+func TestReadyRefusesAnOlderRelaticleUntouched(t *testing.T) {
+	address := crmtest.RecordedDatabase(t)
+	pool := crmtest.Open(t, address)
+	exec(t, pool, "DROP TABLE aura_crm_migrations")
+	exec(t, pool, "DROP TABLE media")
+	exec(t, pool, "ALTER TABLE companies DROP COLUMN account_owner_id")
+	before := relations(t, pool)
+
+	made, err := crmdb.Ready(t.Context(), address)
+	if err == nil {
+		made.Close()
+		t.Fatal("a database with a column missing was taken")
+	}
+	if !strings.Contains(err.Error(), "companies.account_owner_id is missing") {
+		t.Errorf("Ready = %v, want the column named", err)
+	}
+	if after := relations(t, pool); !maps.Equal(after, before) {
+		t.Errorf("the refused database was changed:\n got %v\nwant %v", after, before)
+	}
+}
+
+// The service's own start cut short leaves some tables and not others, all of them right: it goes on.
+func TestReadyGoesOnFromSomeTables(t *testing.T) {
+	address := crmtest.EmptyDatabase(t)
+	migrate(t, address)
+	pool := crmtest.Open(t, address)
+	exec(t, pool, "DROP TABLE media")
+	exec(t, pool, "UPDATE aura_crm_migrations SET dirty = true")
+
+	ready, err := crmdb.Ready(t.Context(), address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ready.Close()
+	if len(crmtest.ReadStructure(t, pool)["media"].Columns) == 0 {
+		t.Fatal("the missing table was not made")
+	}
+}

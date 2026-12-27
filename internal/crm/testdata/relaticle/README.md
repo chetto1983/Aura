@@ -21,7 +21,7 @@ counts differ in the three time zones. Ids and times are new each time; the rest
 
 | | |
 |---|---|
-| `rows.sql` | The rows of the 18 tables Aura uses, as `INSERT` statements in the order of the foreign keys, then the sequences. Inside a table the last id comes first, because Relaticle puts equal records in the order of their ids: a list that forgets to shows it. `activity_log` is the exception, in no order at all (`md5` of the id). Of the saves of one moment Relaticle gives the last id first, and a query that forgets to can get that by luck from either order: from the last id first when it sorts, from the first id first when it reads the index on the moment backwards No psql command and no session setting: `pool.Exec(ctx, string(file))` loads it into empty tables. Written by the recorder, which loads it back and compares, and not by `pg_dump`, whose version 18 puts `\restrict` and `set_config` in the file. `users.password` is empty |
+| `rows.sql` | The rows of the 18 tables Aura uses, as `INSERT` statements in the order of the foreign keys, then the sequences. Inside a table the last id comes first, because Relaticle puts equal records in the order of their ids: a list that forgets to shows it. `activity_log` is the exception, in no order at all (`md5` of the id). Of the saves of one moment Relaticle gives the last id first, and a query that forgets to can get that by luck from either order: from the last id first when it sorts, from the first id first when it reads the index on the moment backwards. No psql command and no session setting: `pool.Exec(ctx, string(file))` loads it into empty tables. Written by the recorder, which loads it back and compares, and not by `pg_dump`, whose version 18 puts `\restrict` and `set_config` in the file. `users.password` is empty |
 | `structure.json` | Columns, primary keys, unique rules, indexes and foreign keys of those tables |
 | `recorded.json` | `at`, when the questions started: the clock of a replay. The image, the address the record links start with, the issuer, and the five people with what their tokens say |
 | `answers/account` | Who the person is, for administrators and members, with and without a time zone |
@@ -44,9 +44,19 @@ sorted.
 
 ## Where the Go service is to differ on purpose
 
-`left-out-*`, and the two searches `search-apostrophe-of-a-text` and `search-apostrophe`: a note says
-"Parlato con D'Amico" and a task "Chiedere di D'Amico", Relaticle stores the apostrophe as `&#039;` and finds
-neither.
+The one list is `accepted` in `internal/crm/crmserver/differences_test.go`, each entry with its reason:
+a ruling of the plan (R) or a row of the spec's section 8.
+
+| Answers | What differs |
+|---|---|
+| Every refusal | Its words are ours, in Italian; that both refuse is compared, and of a route the status (R13) |
+| `records/schema-*` | Its explanatory sentences are ours (R13, R16), and it offers no condition on a related record's fields (R14) |
+| `filters/left-out-*` | Such a condition is refused (R14) |
+| `records/sort-choice-that-was-moved` | A choice sorts in the order of its options (R10) |
+| `filters/search-apostrophe`, `filters/search-apostrophe-of-a-text` | A note says "Parlato con D'Amico" and a task "Chiedere di D'Amico". Relaticle stores the apostrophe as `&#039;` and finds neither; Go finds both (R11) |
+| `overview/pipeline-*` | Sums are exact to the cent (R7). Rows of one count go by label (R8) |
+| `overview/pipeline-of-a-day-in-rome`, `overview/pipeline-of-the-next-day-in-rome` | The days are the person's (R9); `TestPipelineDaysAreThePersons` says what Go answers |
+| `overview/history-of-thirty-one-days` | The history goes further back than 30 days (spec 8) |
 
 ## What a replay must not compare too closely
 

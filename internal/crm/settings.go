@@ -170,7 +170,7 @@ func (s *Store) choices(ctx context.Context, c Caller, e Entity, column, value s
 		" UNION ALL SELECT DISTINCT x.value, r.id" + holding + " CROSS JOIN LATERAL json_array_elements_text(" + asList("v.json_value") + ") x (value)" + of
 	found, err := s.pool.Query(ctx, "SELECT o.id, o.name, o.settings, count(h.id) FROM custom_field_options o LEFT JOIN ("+held+
 		") h ON h.option = o.id WHERE o.tenant_id = "+workspace+" AND o.custom_field_id = "+field+
-		" GROUP BY o.id ORDER BY o.sort_order, o.id DESC", q.args...)
+		" GROUP BY o.id ORDER BY o.sort_order, o.id", q.args...)
 	if err != nil {
 		return Choices{}, fmt.Errorf("read the options: %w", err)
 	}

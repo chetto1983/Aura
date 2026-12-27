@@ -29,17 +29,11 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	if err := crmdb.Migrate(ctx, cfg.databaseURL); err != nil {
-		return err
-	}
-	pool, err := crmdb.Open(ctx, cfg.databaseURL)
+	pool, err := crmdb.Ready(ctx, cfg.databaseURL)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
-	if err := crmdb.CheckColumns(ctx, pool); err != nil {
-		return err
-	}
 	store := crm.New(pool, crm.Options{BaseURL: cfg.baseURL, Timezone: cfg.timezone})
 	handler := crmserver.New(store, cfg.resource, mcpresource.NewVerifier(cfg.resource, nil).Verify)
 
