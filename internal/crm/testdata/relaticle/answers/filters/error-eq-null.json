@@ -1,0 +1,21 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "name": {
+    "$eq": null
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.name.$eq: name $eq deve essere una stringa non vuota, oppure usa $is_empty per i record senza valore.",
+    "type": "text"
+   }
+  ]
+ }
+}

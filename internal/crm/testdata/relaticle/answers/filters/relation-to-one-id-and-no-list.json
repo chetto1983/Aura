@@ -1,0 +1,21 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "list-people-tool",
+ "arguments": {
+  "filter": {
+   "company": {
+    "$eq": "01mawbj7kd7r48q3rb9g4md1gh"
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.company.$eq: company non supporta $eq. Usa $in, $not_in, $is_empty o condizioni sul record collegato.",
+    "type": "text"
+   }
+  ]
+ }
+}

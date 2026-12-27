@@ -1,0 +1,73 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-notes-tool",
+ "arguments": {
+  "filter": {
+   "created_at": {
+    "$lt": "2026-12-09"
+   }
+  },
+  "per_page": 3
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01mawbjkdpt4swgdsmkw4dwdnj\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 08\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-07T13:18:03.000000Z\",\"updated_at\":\"2026-12-07T13:18:03.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 9 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjkdpt4swgdsmkw4dwdnj\"},{\"id\":\"01mawbjj9bc4t0cpvvr2xa6h15\",\"type\":\"notes\",\"attributes\":{\"title\":\"Di una persona cancellata\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-05T17:16:52.000000Z\",\"updated_at\":\"2026-12-05T17:16:52.000000Z\",\"custom_fields\":{\"body\":\"<p>Testo</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjj9bc4t0cpvvr2xa6h15\"},{\"id\":\"01mawbjk5a3dxg9c4mzrt646zv\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 05\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-03T21:15:41.000000Z\",\"updated_at\":\"2026-12-03T21:15:41.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 6 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjk5a3dxg9c4mzrt646zv\"}],\"page\":1,\"per_page\":3,\"total\":11,\"has_more\":true,\"next_page\":2}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": true,
+   "items": [
+    {
+     "attributes": {
+      "created_at": "2026-12-07T13:18:03.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Richiamare fra 9 giorni</p>"
+      },
+      "title": "Telefonata 08",
+      "updated_at": "2026-12-07T13:18:03.000000Z"
+     },
+     "id": "01mawbjkdpt4swgdsmkw4dwdnj",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjkdpt4swgdsmkw4dwdnj"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-05T17:16:52.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Testo</p>"
+      },
+      "title": "Di una persona cancellata",
+      "updated_at": "2026-12-05T17:16:52.000000Z"
+     },
+     "id": "01mawbjj9bc4t0cpvvr2xa6h15",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjj9bc4t0cpvvr2xa6h15"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-03T21:15:41.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Richiamare fra 6 giorni</p>"
+      },
+      "title": "Telefonata 05",
+      "updated_at": "2026-12-03T21:15:41.000000Z"
+     },
+     "id": "01mawbjk5a3dxg9c4mzrt646zv",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjk5a3dxg9c4mzrt646zv"
+    }
+   ],
+   "next_page": 2,
+   "page": 1,
+   "per_page": 3,
+   "total": 11
+  }
+ }
+}

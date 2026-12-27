@@ -1,0 +1,18 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "list-activity-tool",
+ "arguments": {
+  "record_id": "01zzzzzzzzzzzzzzzzzzzzzzzz",
+  "record_type": "company"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Record [01zzzzzzzzzzzzzzzzzzzzzzzz] was not found or is not visible.",
+    "type": "text"
+   }
+  ]
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "aggregate-opportunities-tool",
+ "arguments": {
+  "date_from": "2020-01-01",
+  "date_to": "2020-12-31",
+  "group_by": "company"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"group_by\":\"company\",\"rows\":[],\"total_count\":0,\"total_amount\":0,\"truncated\":false}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "group_by": "company",
+   "rows": [],
+   "total_amount": 0,
+   "total_count": 0,
+   "truncated": false
+  }
+ }
+}

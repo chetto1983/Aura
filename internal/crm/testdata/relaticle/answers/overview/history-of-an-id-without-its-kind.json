@@ -1,0 +1,17 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "list-activity-tool",
+ "arguments": {
+  "record_id": "01mawbj7kd7r48q3rb9g4md1gh"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo record type è obbligatorio quando record id è presente.",
+    "type": "text"
+   }
+  ]
+ }
+}

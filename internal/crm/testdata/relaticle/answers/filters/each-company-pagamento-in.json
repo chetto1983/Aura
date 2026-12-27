@@ -1,0 +1,115 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "pagamento": {
+     "$in": [
+      "01mawbj5zkm44b2bwdnbzybrnc"
+     ]
+    }
+   }
+  },
+  "per_page": 3
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01mawbj7tcm79e1chqqm5extyw\",\"type\":\"companies\",\"attributes\":{\"name\":\"D'Amico Impianti\",\"account_owner_id\":\"01mawbj3hbjjdmr3265hra95ga\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-29T09:42:04.000000Z\",\"updated_at\":\"2026-11-29T09:42:04.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"damico.example\",\"label\":\"damico.example\"}],\"linkedin\":[],\"settore\":\"Cartiere\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":7,\"fatturato\":0.1,\"cliente_dal\":\"2026-11-27T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-26T23:30:00.000000Z\",\"fornitore\":true,\"contratto_firmato\":false,\"colore\":null,\"email_amministrazione\":[{\"id\":\"amministrazione@damico.example\",\"label\":\"amministrazione@damico.example\"}],\"centralino\":[{\"id\":\"+442079460001\",\"label\":\"+442079460001\"}],\"sito\":[{\"id\":\"https://www.damico.example\",\"label\":\"https://www.damico.example\"}],\"etichette\":[{\"id\":\"cliente\",\"label\":\"cliente\"}],\"zona\":{\"id\":\"01mawbj5x0ra5ck95n382yjhm1\",\"label\":\"Sud\"},\"pagamento\":{\"id\":\"01mawbj5zkm44b2bwdnbzybrnc\",\"label\":\"Carta\"},\"dimensione\":{\"id\":\"01mawbj620xwmrppk4dtpvy1dj\",\"label\":\"Piccola\"},\"interessi\":[{\"id\":\"01mawbj6560b68x9c6byht54z8\",\"label\":\"Cavi\"}],\"certificazioni\":[{\"id\":\"01mawbj683vcccwnkh6f62491e\",\"label\":\"ISO 9001\"}]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj7tcm79e1chqqm5extyw\"}],\"page\":1,\"per_page\":3,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [
+    {
+     "attributes": {
+      "account_owner_id": "01mawbj3hbjjdmr3265hra95ga",
+      "created_at": "2026-11-29T09:42:04.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "centralino": [
+        {
+         "id": "+442079460001",
+         "label": "+442079460001"
+        }
+       ],
+       "certificazioni": [
+        {
+         "id": "01mawbj683vcccwnkh6f62491e",
+         "label": "ISO 9001"
+        }
+       ],
+       "cliente_dal": "2026-11-27T00:00:00.000000Z",
+       "colore": null,
+       "contratto_firmato": false,
+       "dimensione": {
+        "id": "01mawbj620xwmrppk4dtpvy1dj",
+        "label": "Piccola"
+       },
+       "dipendenti": 7,
+       "domains": [
+        {
+         "id": "damico.example",
+         "label": "damico.example"
+        }
+       ],
+       "email_amministrazione": [
+        {
+         "id": "amministrazione@damico.example",
+         "label": "amministrazione@damico.example"
+        }
+       ],
+       "etichette": [
+        {
+         "id": "cliente",
+         "label": "cliente"
+        }
+       ],
+       "fatturato": 0.1,
+       "fornitore": true,
+       "icp": false,
+       "indirizzo": null,
+       "interessi": [
+        {
+         "id": "01mawbj6560b68x9c6byht54z8",
+         "label": "Cavi"
+        }
+       ],
+       "linkedin": [],
+       "pagamento": {
+        "id": "01mawbj5zkm44b2bwdnbzybrnc",
+        "label": "Carta"
+       },
+       "profilo": null,
+       "settore": "Cartiere",
+       "sito": [
+        {
+         "id": "https://www.damico.example",
+         "label": "https://www.damico.example"
+        }
+       ],
+       "ultima_visita": "2026-12-26T23:30:00.000000Z",
+       "zona": {
+        "id": "01mawbj5x0ra5ck95n382yjhm1",
+        "label": "Sud"
+       }
+      },
+      "name": "D'Amico Impianti",
+      "updated_at": "2026-11-29T09:42:04.000000Z"
+     },
+     "id": "01mawbj7tcm79e1chqqm5extyw",
+     "type": "companies",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj7tcm79e1chqqm5extyw"
+    }
+   ],
+   "next_page": null,
+   "page": 1,
+   "per_page": 3,
+   "total": 1
+  }
+ }
+}

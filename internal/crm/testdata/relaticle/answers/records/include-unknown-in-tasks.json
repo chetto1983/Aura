@@ -1,0 +1,19 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "list-tasks-tool",
+ "arguments": {
+  "include": [
+   "email"
+  ]
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Requested include(s) `email` are not allowed. Allowed include(s) are `creator, creatorCount, creatorExists, assignees, assigneesCount, assigneesExists, companies, companiesCount, companiesExists, people, peopleCount, peopleExists, opportunities, opportunitiesCount, opportunitiesExists`.",
+    "type": "text"
+   }
+  ]
+ }
+}

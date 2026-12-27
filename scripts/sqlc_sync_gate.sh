@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# internal/db/sqlc/ is generated FROM internal/db/migrations/ and internal/db/queries/. A
+# internal/db/sqlc/ is generated FROM internal/db/migrations/ and internal/db/queries/, and
+# internal/crm/crmdb/sqlc/ from the same two folders beside it. A
 # migration that drops a table leaves a struct behind for a table the schema no longer has,
 # and nothing fails to compile: a model with no query file is unreferenced Go, so vet, lint,
 # build and the whole test suite stay green while the two disagree.
@@ -29,18 +30,20 @@ if [ -z "$sqlc_bin" ]; then
   exit 0
 fi
 
+generated=(internal/db/sqlc/ internal/crm/crmdb/sqlc/)
+
 # A dirty generated tree before we start would be reported as OUR drift, which is a
 # confusing way to tell someone their working copy has uncommitted generated changes.
-if ! git diff --quiet -- internal/db/sqlc/; then
-  echo "sqlc-sync: internal/db/sqlc/ has uncommitted changes — commit or discard them first" >&2
+if ! git diff --quiet -- "${generated[@]}"; then
+  echo "sqlc-sync: ${generated[*]} has uncommitted changes — commit or discard them first" >&2
   exit 1
 fi
 
 "$sqlc_bin" generate
 
-if ! git diff --quiet -- internal/db/sqlc/; then
-  echo "sqlc-sync: internal/db/sqlc/ is out of date with migrations/queries. Run 'make sqlc' and commit the result:" >&2
-  git --no-pager diff --stat -- internal/db/sqlc/ >&2
+if ! git diff --quiet -- "${generated[@]}"; then
+  echo "sqlc-sync: ${generated[*]} is out of date with migrations/queries. Run 'make sqlc' and commit the result:" >&2
+  git --no-pager diff --stat -- "${generated[@]}" >&2
   exit 1
 fi
 

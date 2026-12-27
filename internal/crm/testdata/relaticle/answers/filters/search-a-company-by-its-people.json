@@ -1,0 +1,36 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "search",
+ "arguments": {
+  "query": "grassetto"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8zckrb5gqw0kcr9g2ag\",\"title\":\"<b>Grassetto</b> Srl\",\"snippet\":\"<b>Grassetto</b> Srl\",\"subtitle\":\"\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "count": 1,
+   "results": [
+    {
+     "snippet": "<b>Grassetto</b> Srl",
+     "subtitle": "",
+     "title": "<b>Grassetto</b> Srl",
+     "type": "company",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8zckrb5gqw0kcr9g2ag"
+    }
+   ],
+   "truncated": {
+    "company": false,
+    "note": false,
+    "opportunity": false,
+    "person": false,
+    "task": false
+   }
+  }
+ }
+}

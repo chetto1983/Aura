@@ -1,0 +1,17 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "get-people-tool",
+ "arguments": {
+  "id": "01mawbjbnjm21efnbdsbgn160x"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Person with ID [01mawbjbnjm21efnbdsbgn160x] not found.",
+    "type": "text"
+   }
+  ]
+ }
+}

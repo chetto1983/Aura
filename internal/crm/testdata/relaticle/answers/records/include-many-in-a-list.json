@@ -1,0 +1,19 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "include": [
+   "people"
+  ]
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "List tools do not expand to-many relationships [people]. Use a show tool for one record, or request the corresponding Count include.",
+    "type": "text"
+   }
+  ]
+ }
+}

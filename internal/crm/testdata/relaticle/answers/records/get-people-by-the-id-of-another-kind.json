@@ -1,0 +1,17 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "get-people-tool",
+ "arguments": {
+  "id": "01mawbj7kd7r48q3rb9g4md1gh"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Person with ID [01mawbj7kd7r48q3rb9g4md1gh] not found.",
+    "type": "text"
+   }
+  ]
+ }
+}

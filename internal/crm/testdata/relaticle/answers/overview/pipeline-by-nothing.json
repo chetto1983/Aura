@@ -1,0 +1,15 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "aggregate-opportunities-tool",
+ "arguments": {},
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo group by è obbligatorio.",
+    "type": "text"
+   }
+  ]
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "etichette": {
+     "$eq": "vip"
+    }
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.custom_fields.etichette.$eq: etichette non supporta $eq. Usa $has_any, $has_none, $is_empty.",
+    "type": "text"
+   }
+  ]
+ }
+}

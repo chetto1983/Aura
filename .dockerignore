@@ -7,6 +7,8 @@
 !cmd/aura/**
 !cmd/arcadedb-mcp/
 !cmd/arcadedb-mcp/**
+!cmd/aura-crm/
+!cmd/aura-crm/**
 !cmd/aura-cloudflared-supervisor/
 !cmd/aura-cloudflared-supervisor/**
 !internal/
@@ -18,6 +20,8 @@
 !docker/aura/**
 !docker/arcadedb-mcp/
 !docker/arcadedb-mcp/**
+!docker/aura-crm-go/
+!docker/aura-crm-go/**
 !docker/aura-crm/
 !docker/aura-crm/**
 !docker/caddy/

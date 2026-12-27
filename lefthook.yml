@@ -153,7 +153,9 @@ pre-push:
           # commit whose own tests passed. Self-guards on a missing sqlc binary — see the
           # script.
           - name: sqlc-sync
-            glob: "internal/db/**"
+            glob:
+              - "internal/db/**"
+              - "internal/crm/crmdb/**"
             run: bash scripts/pushed_tree.sh bash scripts/sqlc_sync_gate.sh
           # No inner quotes: lefthook mangles double quotes nested in the single-quoted
           # `bash -c '…'` string, which failed the gate closed at ~0.2s without ever

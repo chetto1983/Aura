@@ -1,0 +1,21 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "creation_source": {
+    "$eq": "telefono"
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.creation_source.$eq: creation_source $eq: telefono non è tra questi valori: web, sample, import, api, mcp, chat, mailbox, system.",
+    "type": "text"
+   }
+  ]
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "include": [
+   "creator",
+   "email"
+  ]
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Requested include(s) `email` are not allowed. Allowed include(s) are `creator, creatorCount, creatorExists, accountOwner, accountOwnerCount, accountOwnerExists, people, peopleCount, peopleExists, opportunities, opportunitiesCount, opportunitiesExists, tasksCount, notesCount`.",
+    "type": "text"
+   }
+  ]
+ }
+}

@@ -1,0 +1,230 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "get-crm-schema-tool",
+ "arguments": {
+  "entity_type": "note",
+  "verbose": true
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"entity\":\"note\",\"description\":\"Free-form notes attached to CRM records.\",\"fields\":{\"title\":{\"type\":\"string\",\"required\":true}},\"custom_fields\":{\"body\":{\"name\":\"Testo\",\"type\":\"rich-editor\",\"required\":false,\"input_format\":\"markdown, or HTML when the value starts with <; stored and returned as HTML\",\"example\":\"## Notes\\n- first call done\"}},\"filterable_fields\":{\"title\":{\"type\":\"text\",\"operators\":[\"$eq\",\"$contains\",\"$starts_with\",\"$ends_with\",\"$is_empty\"],\"example\":{\"$contains\":\"Acme\"}},\"created_at\":{\"type\":\"date-time\",\"operators\":[\"$eq\",\"$gt\",\"$gte\",\"$lt\",\"$lte\",\"$is_empty\"],\"example\":{\"$gte\":\"2026-01-01\"}},\"updated_at\":{\"type\":\"date-time\",\"operators\":[\"$eq\",\"$gt\",\"$gte\",\"$lt\",\"$lte\",\"$is_empty\"],\"example\":{\"$gte\":\"2026-01-01\"}},\"creation_source\":{\"type\":\"enum\",\"operators\":[\"$eq\",\"$in\",\"$not_in\",\"$is_empty\"],\"values\":[\"web\",\"sample\",\"import\",\"api\",\"mcp\",\"chat\",\"mailbox\",\"system\"],\"example\":{\"$in\":[\"web\"]}},\"creator\":{\"type\":\"members\",\"operators\":[\"$in\",\"$not_in\",\"$is_empty\"],\"operand\":\"$in, $not_in or $is_empty on workspace member ids only, with no nested conditions\",\"example\":{\"$in\":[\"01J8Z4Y6T5Q2M9N3B7K1W0X8VD\"]}},\"companies\":{\"type\":\"relation\",\"operators\":[\"$in\",\"$not_in\",\"$is_empty\"],\"entity\":\"company\",\"nested_example\":{\"name\":{\"$contains\":\"Acme\"}},\"nested_custom_field_example\":{\"custom_fields\":{\"icp\":{\"$eq\":true}}},\"operand\":\"$in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids\",\"example\":{\"$in\":[\"01J8Z4Y6T5Q2M9N3B7K1W0X8VD\"]}},\"people\":{\"type\":\"relation\",\"operators\":[\"$in\",\"$not_in\",\"$is_empty\"],\"entity\":\"people\",\"nested_example\":{\"name\":{\"$contains\":\"Acme\"}},\"nested_custom_field_example\":{\"custom_fields\":{\"emails\":{\"$has_any\":[\"user@example.com\"]}}},\"operand\":\"$in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids\",\"example\":{\"$in\":[\"01J8Z4Y6T5Q2M9N3B7K1W0X8VD\"]}},\"opportunities\":{\"type\":\"relation\",\"operators\":[\"$in\",\"$not_in\",\"$is_empty\"],\"entity\":\"opportunity\",\"nested_example\":{\"name\":{\"$contains\":\"Acme\"}},\"nested_custom_field_example\":{\"custom_fields\":{\"amount\":{\"$gte\":15000}}},\"operand\":\"$in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids\",\"example\":{\"$in\":[\"01J8Z4Y6T5Q2M9N3B7K1W0X8VD\"]}},\"types\":{},\"custom_fields\":{}},\"relationships\":[\"creator\",\"companies\",\"people\",\"opportunities\"],\"writable_relationships\":{\"company_ids\":{\"type\":\"array of string IDs\",\"description\":\"Link note to companies on create/update. Omit to leave unchanged, pass [] to remove all.\"},\"people_ids\":{\"type\":\"array of string IDs\",\"description\":\"Link note to people on create/update. Omit to leave unchanged, pass [] to remove all.\"},\"opportunity_ids\":{\"type\":\"array of string IDs\",\"description\":\"Link note to opportunities on create/update. Omit to leave unchanged, pass [] to remove all.\"}},\"tools_hint\":\"Use attach-note-to-entities and detach-note-from-entities tools for post-creation relationship management.\",\"aggregate_includes\":{\"companiesCount\":\"Count of related companies\",\"peopleCount\":\"Count of related people\",\"opportunitiesCount\":\"Count of related opportunities\"},\"usage\":\"Pass custom attribute (custom field) values in the \\\"custom_fields\\\" object using field codes as keys. Checkbox-list, radio, toggle-buttons, select and multi-select values take an option label or ID. Filter list tools with the \\\"filter\\\" param. Names, operands and options are listed in filterable_fields. custom_fields takes an object keyed by custom attribute (custom field) code, each value an operator object. Native fields and relations sit at the top level of filter. This schema lists those codes with their type and options under filterable_fields.custom_fields, and the operators, matching rule and example of each type under filterable_fields.types. A filter holds at most 20 conditions, 3 levels of $and, $or and $not, and 2 levels of relations. A list holds at most 100 values. $not_in and $has_none also match records where the field is empty. $is_empty takes true or false. A record field link to a deleted record counts as no link. $contains, $starts_with and $ends_with ignore letter case. On a field that holds several values they match when any value matches, compared as stored. Filter example: {\\\"title\\\":{\\\"$contains\\\":\\\"Acme\\\"},\\\"$or\\\":[{\\\"creation_source\\\":{\\\"$eq\\\":\\\"api\\\"}},{\\\"created_at\\\":{\\\"$gte\\\":\\\"2026-01-01\\\"}}]}.\"}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "aggregate_includes": {
+    "companiesCount": "Count of related companies",
+    "opportunitiesCount": "Count of related opportunities",
+    "peopleCount": "Count of related people"
+   },
+   "custom_fields": {
+    "body": {
+     "example": "## Notes\n- first call done",
+     "input_format": "markdown, or HTML when the value starts with <; stored and returned as HTML",
+     "name": "Testo",
+     "required": false,
+     "type": "rich-editor"
+    }
+   },
+   "description": "Free-form notes attached to CRM records.",
+   "entity": "note",
+   "fields": {
+    "title": {
+     "required": true,
+     "type": "string"
+    }
+   },
+   "filterable_fields": {
+    "companies": {
+     "entity": "company",
+     "example": {
+      "$in": [
+       "01J8Z4Y6T5Q2M9N3B7K1W0X8VD"
+      ]
+     },
+     "nested_custom_field_example": {
+      "custom_fields": {
+       "icp": {
+        "$eq": true
+       }
+      }
+     },
+     "nested_example": {
+      "name": {
+       "$contains": "Acme"
+      }
+     },
+     "operand": "$in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids",
+     "operators": [
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "relation"
+    },
+    "created_at": {
+     "example": {
+      "$gte": "2026-01-01"
+     },
+     "operators": [
+      "$eq",
+      "$gt",
+      "$gte",
+      "$lt",
+      "$lte",
+      "$is_empty"
+     ],
+     "type": "date-time"
+    },
+    "creation_source": {
+     "example": {
+      "$in": [
+       "web"
+      ]
+     },
+     "operators": [
+      "$eq",
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "enum",
+     "values": [
+      "web",
+      "sample",
+      "import",
+      "api",
+      "mcp",
+      "chat",
+      "mailbox",
+      "system"
+     ]
+    },
+    "creator": {
+     "example": {
+      "$in": [
+       "01J8Z4Y6T5Q2M9N3B7K1W0X8VD"
+      ]
+     },
+     "operand": "$in, $not_in or $is_empty on workspace member ids only, with no nested conditions",
+     "operators": [
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "members"
+    },
+    "custom_fields": {},
+    "opportunities": {
+     "entity": "opportunity",
+     "example": {
+      "$in": [
+       "01J8Z4Y6T5Q2M9N3B7K1W0X8VD"
+      ]
+     },
+     "nested_custom_field_example": {
+      "custom_fields": {
+       "amount": {
+        "$gte": 15000
+       }
+      }
+     },
+     "nested_example": {
+      "name": {
+       "$contains": "Acme"
+      }
+     },
+     "operand": "$in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids",
+     "operators": [
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "relation"
+    },
+    "people": {
+     "entity": "people",
+     "example": {
+      "$in": [
+       "01J8Z4Y6T5Q2M9N3B7K1W0X8VD"
+      ]
+     },
+     "nested_custom_field_example": {
+      "custom_fields": {
+       "emails": {
+        "$has_any": [
+         "user@example.com"
+        ]
+       }
+      }
+     },
+     "nested_example": {
+      "name": {
+       "$contains": "Acme"
+      }
+     },
+     "operand": "$in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids",
+     "operators": [
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "relation"
+    },
+    "title": {
+     "example": {
+      "$contains": "Acme"
+     },
+     "operators": [
+      "$eq",
+      "$contains",
+      "$starts_with",
+      "$ends_with",
+      "$is_empty"
+     ],
+     "type": "text"
+    },
+    "types": {},
+    "updated_at": {
+     "example": {
+      "$gte": "2026-01-01"
+     },
+     "operators": [
+      "$eq",
+      "$gt",
+      "$gte",
+      "$lt",
+      "$lte",
+      "$is_empty"
+     ],
+     "type": "date-time"
+    }
+   },
+   "relationships": [
+    "creator",
+    "companies",
+    "people",
+    "opportunities"
+   ],
+   "tools_hint": "Use attach-note-to-entities and detach-note-from-entities tools for post-creation relationship management.",
+   "usage": "Pass custom attribute (custom field) values in the \"custom_fields\" object using field codes as keys. Checkbox-list, radio, toggle-buttons, select and multi-select values take an option label or ID. Filter list tools with the \"filter\" param. Names, operands and options are listed in filterable_fields. custom_fields takes an object keyed by custom attribute (custom field) code, each value an operator object. Native fields and relations sit at the top level of filter. This schema lists those codes with their type and options under filterable_fields.custom_fields, and the operators, matching rule and example of each type under filterable_fields.types. A filter holds at most 20 conditions, 3 levels of $and, $or and $not, and 2 levels of relations. A list holds at most 100 values. $not_in and $has_none also match records where the field is empty. $is_empty takes true or false. A record field link to a deleted record counts as no link. $contains, $starts_with and $ends_with ignore letter case. On a field that holds several values they match when any value matches, compared as stored. Filter example: {\"title\":{\"$contains\":\"Acme\"},\"$or\":[{\"creation_source\":{\"$eq\":\"api\"}},{\"created_at\":{\"$gte\":\"2026-01-01\"}}]}.",
+   "writable_relationships": {
+    "company_ids": {
+     "description": "Link note to companies on create/update. Omit to leave unchanged, pass [] to remove all.",
+     "type": "array of string IDs"
+    },
+    "opportunity_ids": {
+     "description": "Link note to opportunities on create/update. Omit to leave unchanged, pass [] to remove all.",
+     "type": "array of string IDs"
+    },
+    "people_ids": {
+     "description": "Link note to people on create/update. Omit to leave unchanged, pass [] to remove all.",
+     "type": "array of string IDs"
+    }
+   }
+  }
+ }
+}

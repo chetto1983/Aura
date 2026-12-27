@@ -1,0 +1,20 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "list-people-tool",
+ "arguments": {
+  "sort": {
+   "direction": "up",
+   "field": "name"
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il valore selezionato per sort.direction non è valido.",
+    "type": "text"
+   }
+  ]
+ }
+}

@@ -1,0 +1,72 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "fatturato": {
+     "$lt": 0.1
+    }
+   }
+  },
+  "per_page": 3
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01mawbj7z9gez62qk9r9cv1gkf\",\"type\":\"companies\",\"attributes\":{\"name\":\"100%_ok\\\\\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-23T16:24:04.000000Z\",\"updated_at\":\"2026-12-23T16:24:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"sconto 50%_netto\\\\\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":0,\"fatturato\":0,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":{\"id\":\"01mawbj5wjck1g60zre4w40m94\",\"label\":\"Nord\"},\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj7z9gez62qk9r9cv1gkf\"}],\"page\":1,\"per_page\":3,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [
+    {
+     "attributes": {
+      "account_owner_id": null,
+      "created_at": "2026-12-23T16:24:04.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "centralino": [],
+       "certificazioni": [],
+       "cliente_dal": null,
+       "colore": null,
+       "contratto_firmato": null,
+       "dimensione": null,
+       "dipendenti": 0,
+       "domains": [],
+       "email_amministrazione": [],
+       "etichette": [],
+       "fatturato": 0,
+       "fornitore": null,
+       "icp": null,
+       "indirizzo": null,
+       "interessi": [],
+       "linkedin": [],
+       "pagamento": null,
+       "profilo": null,
+       "settore": "sconto 50%_netto\\",
+       "sito": [],
+       "ultima_visita": null,
+       "zona": {
+        "id": "01mawbj5wjck1g60zre4w40m94",
+        "label": "Nord"
+       }
+      },
+      "name": "100%_ok\\",
+      "updated_at": "2026-12-23T16:24:04.000000Z"
+     },
+     "id": "01mawbj7z9gez62qk9r9cv1gkf",
+     "type": "companies",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj7z9gez62qk9r9cv1gkf"
+    }
+   ],
+   "next_page": null,
+   "page": 1,
+   "per_page": 3,
+   "total": 1
+  }
+ }
+}

@@ -1,0 +1,247 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "get-opportunity-tool",
+ "arguments": {
+  "id": "01mawbjc60n48egts3sk324byz",
+  "include": [
+   "company",
+   "contact",
+   "creator",
+   "tasks",
+   "notes",
+   "tasksCount",
+   "notesCount"
+  ]
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"data\":{\"id\":\"01mawbjc60n48egts3sk324byz\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 00 (rinnovo)\",\"company_id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"contact_id\":\"01mawbj9ex49vwk80rr2hcf8jx\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T17:31:04.000000Z\",\"updated_at\":\"2026-12-27T17:54:34.000000Z\",\"custom_fields\":{\"amount\":0.4,\"close_date\":\"2026-11-17T00:00:00.000000Z\",\"stage\":{\"id\":\"01mawbhyb57b86tcs5fwsb5ymh\",\"label\":\"Proposta di valore\"},\"probabilita\":0,\"costo\":null},\"tasks_count\":2,\"notes_count\":2},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjc60n48egts3sk324byz\",\"company\":{\"id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"name\":\"Società Àgorà & Figli\",\"account_owner_id\":\"01mawbj3y999bj4xxzx4kct1qb\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T17:31:04.000000Z\",\"updated_at\":\"2026-12-27T17:54:34.000000Z\",\"custom_fields\":{\"domains\":[{\"id\":\"agora.example\",\"label\":\"agora.example\"}],\"linkedin\":[{\"id\":\"https://linkedin.example/company/Agora\",\"label\":\"https://linkedin.example/company/Agora\"}],\"indirizzo\":\"Via Prova 1\\n20100 Milano\",\"fornitore\":false,\"colore\":\"#0A80EA\",\"email_amministrazione\":[{\"id\":\"Conti@Agora.example\",\"label\":\"Conti@Agora.example\"}],\"centralino\":[{\"id\":\"+3902123456\",\"label\":\"+3902123456\"}],\"sito\":[{\"id\":\"agora.example/Prodotti\",\"label\":\"agora.example/Prodotti\"}],\"pagamento\":{\"id\":\"01mawbj5zcqp7kshh29svjaxf2\",\"label\":\"Bonifico\"},\"dimensione\":{\"id\":\"01mawbj6276t54kq9revjxba9h\",\"label\":\"Media\"},\"certificazioni\":[{\"id\":\"01mawbj683vcccwnkh6f62491e\",\"label\":\"ISO 9001\"},{\"id\":\"01mawbj68csc1nptpbat5tqfp9\",\"label\":\"ISO 14001\"}],\"icp\":true,\"fatturato\":1234567.89,\"settore\":\"Quadri elettrici\",\"dipendenti\":43,\"profilo\":\"<p>Nuovo <em>testo</em></p>\",\"cliente_dal\":\"2025-11-23T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-25T08:15:00.000000Z\",\"etichette\":[{\"id\":\"Cliente\",\"label\":\"Cliente\"},{\"id\":\"vip\",\"label\":\"vip\"},{\"id\":\"2026\",\"label\":\"2026\"}],\"zona\":{\"id\":\"01mawbj5wsxgkh7fqpw788jjna\",\"label\":\"Centro\"},\"interessi\":[{\"id\":\"01mawbj65de93q6ezwxdtdfnfr\",\"label\":\"Luci\"}],\"contratto_firmato\":true}},\"contact\":{\"id\":\"01mawbj9ex49vwk80rr2hcf8jx\",\"name\":\"Bruna Prova\",\"company_id\":\"01mawbj7tcm79e1chqqm5extyw\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T18:23:57.000000Z\",\"updated_at\":\"2026-12-15T18:23:57.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"bruna@damico.example\",\"label\":\"bruna@damico.example\"}],\"phone_number\":[{\"id\":\"+12025550101;ext=12\",\"label\":\"+12025550101;ext=12\"}],\"job_title\":\"Direttrice\",\"linkedin\":[],\"compleanno\":\"1975-05-10T00:00:00.000000Z\"}},\"creator\":{\"id\":\"01mawbj468vy8w5nj9qbm0szvg\",\"name\":\"Carla Prova\",\"email\":\"carla@aura-misura.test\"},\"tasks\":[{\"id\":\"01mawbjf8exfcd18e0q2jsda4c\",\"title\":\"Chiamare Àgorà\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T17:31:04.000000Z\",\"updated_at\":\"2026-12-27T17:54:34.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539r\",\"label\":\"Da fare\"},\"priority\":{\"id\":\"01mawbhyb7xw230e5pmrdm539y\",\"label\":\"Alta\"},\"description\":\"<p>Chiedere di <strong>D'Amico</strong></p><ul data-type=\\\"taskList\\\"><li data-checked=\\\"false\\\" data-type=\\\"taskItem\\\"><label><input type=\\\"checkbox\\\"><span></span></label><div><p>prezzo</p></div></li><li data-checked=\\\"true\\\" data-type=\\\"taskItem\\\"><label><input type=\\\"checkbox\\\" checked=\\\"checked\\\"><span></span></label><div><p>sconto 50%</p></div></li></ul>\",\"due_date\":\"2026-12-17T09:00:00.000000Z\"}},{\"id\":\"01mawbjfw8g61f1a3tskq33ydv\",\"title\":\"Fatta in ritardo\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-22T09:13:12.000000Z\",\"updated_at\":\"2026-11-22T09:13:12.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539t\",\"label\":\"Completata\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-24T10:00:00.000000Z\"}}],\"notes\":[{\"id\":\"01mawbjht4yzd9hd0nfbpvzq9e\",\"title\":\"Riunione con Àgorà\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T17:31:04.000000Z\",\"updated_at\":\"2026-12-27T17:31:04.000000Z\",\"custom_fields\":{\"body\":\"<h2>Riunione</h2><p>Parlato con <strong>Ada</strong> di <code>100%_ok\\\\</code></p><ul><li>uno</li><li>due</li></ul><p>Città: Forlì</p>\"}},{\"id\":\"01mawbjjqkff9xra19fye4gd8r\",\"title\":\"Telefonata 00\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-25T21:29:53.000000Z\",\"updated_at\":\"2026-12-26T19:53:58.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 1 giorni</p>\"}}]},\"relationship_meta\":{\"tasks\":{\"returned\":2,\"total\":2,\"truncated\":false},\"notes\":{\"returned\":2,\"total\":2,\"truncated\":false}}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "data": {
+    "attributes": {
+     "company_id": "01mawbj7kd7r48q3rb9g4md1gh",
+     "contact_id": "01mawbj9ex49vwk80rr2hcf8jx",
+     "created_at": "2026-12-27T17:31:04.000000Z",
+     "creation_source": "mcp",
+     "custom_fields": {
+      "amount": 0.4,
+      "close_date": "2026-11-17T00:00:00.000000Z",
+      "costo": null,
+      "probabilita": 0,
+      "stage": {
+       "id": "01mawbhyb57b86tcs5fwsb5ymh",
+       "label": "Proposta di valore"
+      }
+     },
+     "name": "Trattativa 00 (rinnovo)",
+     "notes_count": 2,
+     "tasks_count": 2,
+     "updated_at": "2026-12-27T17:54:34.000000Z"
+    },
+    "company": {
+     "account_owner_id": "01mawbj3y999bj4xxzx4kct1qb",
+     "created_at": "2026-12-27T17:31:04.000000Z",
+     "creation_source": "mcp",
+     "custom_fields": {
+      "centralino": [
+       {
+        "id": "+3902123456",
+        "label": "+3902123456"
+       }
+      ],
+      "certificazioni": [
+       {
+        "id": "01mawbj683vcccwnkh6f62491e",
+        "label": "ISO 9001"
+       },
+       {
+        "id": "01mawbj68csc1nptpbat5tqfp9",
+        "label": "ISO 14001"
+       }
+      ],
+      "cliente_dal": "2025-11-23T00:00:00.000000Z",
+      "colore": "#0A80EA",
+      "contratto_firmato": true,
+      "dimensione": {
+       "id": "01mawbj6276t54kq9revjxba9h",
+       "label": "Media"
+      },
+      "dipendenti": 43,
+      "domains": [
+       {
+        "id": "agora.example",
+        "label": "agora.example"
+       }
+      ],
+      "email_amministrazione": [
+       {
+        "id": "Conti@Agora.example",
+        "label": "Conti@Agora.example"
+       }
+      ],
+      "etichette": [
+       {
+        "id": "Cliente",
+        "label": "Cliente"
+       },
+       {
+        "id": "vip",
+        "label": "vip"
+       },
+       {
+        "id": "2026",
+        "label": "2026"
+       }
+      ],
+      "fatturato": 1234567.89,
+      "fornitore": false,
+      "icp": true,
+      "indirizzo": "Via Prova 1\n20100 Milano",
+      "interessi": [
+       {
+        "id": "01mawbj65de93q6ezwxdtdfnfr",
+        "label": "Luci"
+       }
+      ],
+      "linkedin": [
+       {
+        "id": "https://linkedin.example/company/Agora",
+        "label": "https://linkedin.example/company/Agora"
+       }
+      ],
+      "pagamento": {
+       "id": "01mawbj5zcqp7kshh29svjaxf2",
+       "label": "Bonifico"
+      },
+      "profilo": "<p>Nuovo <em>testo</em></p>",
+      "settore": "Quadri elettrici",
+      "sito": [
+       {
+        "id": "agora.example/Prodotti",
+        "label": "agora.example/Prodotti"
+       }
+      ],
+      "ultima_visita": "2026-12-25T08:15:00.000000Z",
+      "zona": {
+       "id": "01mawbj5wsxgkh7fqpw788jjna",
+       "label": "Centro"
+      }
+     },
+     "id": "01mawbj7kd7r48q3rb9g4md1gh",
+     "name": "Società Àgorà & Figli",
+     "updated_at": "2026-12-27T17:54:34.000000Z"
+    },
+    "contact": {
+     "company_id": "01mawbj7tcm79e1chqqm5extyw",
+     "created_at": "2026-12-15T18:23:57.000000Z",
+     "creation_source": "mcp",
+     "custom_fields": {
+      "compleanno": "1975-05-10T00:00:00.000000Z",
+      "emails": [
+       {
+        "id": "bruna@damico.example",
+        "label": "bruna@damico.example"
+       }
+      ],
+      "job_title": "Direttrice",
+      "linkedin": [],
+      "phone_number": [
+       {
+        "id": "+12025550101;ext=12",
+        "label": "+12025550101;ext=12"
+       }
+      ]
+     },
+     "id": "01mawbj9ex49vwk80rr2hcf8jx",
+     "name": "Bruna Prova",
+     "updated_at": "2026-12-15T18:23:57.000000Z"
+    },
+    "creator": {
+     "email": "carla@aura-misura.test",
+     "id": "01mawbj468vy8w5nj9qbm0szvg",
+     "name": "Carla Prova"
+    },
+    "id": "01mawbjc60n48egts3sk324byz",
+    "notes": [
+     {
+      "created_at": "2026-12-27T17:31:04.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<h2>Riunione</h2><p>Parlato con <strong>Ada</strong> di <code>100%_ok\\</code></p><ul><li>uno</li><li>due</li></ul><p>Città: Forlì</p>"
+      },
+      "id": "01mawbjht4yzd9hd0nfbpvzq9e",
+      "title": "Riunione con Àgorà",
+      "updated_at": "2026-12-27T17:31:04.000000Z"
+     },
+     {
+      "created_at": "2026-12-25T21:29:53.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Richiamare fra 1 giorni</p>"
+      },
+      "id": "01mawbjjqkff9xra19fye4gd8r",
+      "title": "Telefonata 00",
+      "updated_at": "2026-12-26T19:53:58.000000Z"
+     }
+    ],
+    "tasks": [
+     {
+      "created_at": "2026-12-27T17:31:04.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "description": "<p>Chiedere di <strong>D'Amico</strong></p><ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\"><span></span></label><div><p>prezzo</p></div></li><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"checked\"><span></span></label><div><p>sconto 50%</p></div></li></ul>",
+       "due_date": "2026-12-17T09:00:00.000000Z",
+       "priority": {
+        "id": "01mawbhyb7xw230e5pmrdm539y",
+        "label": "Alta"
+       },
+       "status": {
+        "id": "01mawbhyb7xw230e5pmrdm539r",
+        "label": "Da fare"
+       }
+      },
+      "id": "01mawbjf8exfcd18e0q2jsda4c",
+      "title": "Chiamare Àgorà",
+      "updated_at": "2026-12-27T17:54:34.000000Z"
+     },
+     {
+      "created_at": "2026-11-22T09:13:12.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "description": null,
+       "due_date": "2026-12-24T10:00:00.000000Z",
+       "priority": null,
+       "status": {
+        "id": "01mawbhyb7xw230e5pmrdm539t",
+        "label": "Completata"
+       }
+      },
+      "id": "01mawbjfw8g61f1a3tskq33ydv",
+      "title": "Fatta in ritardo",
+      "updated_at": "2026-11-22T09:13:12.000000Z"
+     }
+    ],
+    "type": "opportunities",
+    "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjc60n48egts3sk324byz"
+   },
+   "relationship_meta": {
+    "notes": {
+     "returned": 2,
+     "total": 2,
+     "truncated": false
+    },
+    "tasks": {
+     "returned": 2,
+     "total": 2,
+     "truncated": false
+    }
+   }
+  }
+ }
+}

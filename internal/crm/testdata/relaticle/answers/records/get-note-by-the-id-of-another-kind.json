@@ -1,0 +1,17 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "get-note-tool",
+ "arguments": {
+  "id": "01mawbjc60n48egts3sk324byz"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Note with ID [01mawbjc60n48egts3sk324byz] not found.",
+    "type": "text"
+   }
+  ]
+ }
+}

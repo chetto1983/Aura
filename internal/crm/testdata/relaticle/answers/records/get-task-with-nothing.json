@@ -1,0 +1,51 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "get-task-tool",
+ "arguments": {
+  "id": "01mawbjhd1jnmd13bxx4e14cbh",
+  "include": [
+   "assignees",
+   "companies"
+  ]
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"data\":{\"id\":\"01mawbjhd1jnmd13bxx4e14cbh\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Senza niente\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-20T04:12:05.000000Z\",\"updated_at\":\"2026-11-20T04:12:05.000000Z\",\"custom_fields\":{},\"assignees_count\":0,\"companies_count\":0},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjhd1jnmd13bxx4e14cbh\",\"assignees\":[],\"companies\":[]},\"relationship_meta\":{\"assignees\":{\"returned\":0,\"total\":0,\"truncated\":false},\"companies\":{\"returned\":0,\"total\":0,\"truncated\":false}}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "data": {
+    "assignees": [],
+    "attributes": {
+     "assignees_count": 0,
+     "companies_count": 0,
+     "created_at": "2026-11-20T04:12:05.000000Z",
+     "creation_source": "mcp",
+     "custom_fields": {},
+     "title": "Senza niente",
+     "updated_at": "2026-11-20T04:12:05.000000Z"
+    },
+    "companies": [],
+    "id": "01mawbjhd1jnmd13bxx4e14cbh",
+    "type": "tasks",
+    "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjhd1jnmd13bxx4e14cbh"
+   },
+   "relationship_meta": {
+    "assignees": {
+     "returned": 0,
+     "total": 0,
+     "truncated": false
+    },
+    "companies": {
+     "returned": 0,
+     "total": 0,
+     "truncated": false
+    }
+   }
+  }
+ }
+}

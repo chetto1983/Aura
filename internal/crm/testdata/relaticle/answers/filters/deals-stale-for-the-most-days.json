@@ -1,0 +1,29 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-opportunities-tool",
+ "arguments": {
+  "filter": {
+   "stale_days": {
+    "$gte": 3650
+   }
+  }
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[],\"page\":1,\"per_page\":15,\"total\":0,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [],
+   "next_page": null,
+   "page": 1,
+   "per_page": 15,
+   "total": 0
+  }
+ }
+}

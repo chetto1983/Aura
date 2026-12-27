@@ -1,0 +1,17 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-activity-tool",
+ "arguments": {
+  "record_type": "opportunity"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Your workspace role cannot read activity across records. Pass record_type and record_id to read one record's history.",
+    "type": "text"
+   }
+  ]
+ }
+}

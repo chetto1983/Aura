@@ -1,0 +1,326 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "get-crm-schema-tool",
+ "arguments": {
+  "entity_type": "people"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"entity\":\"people\",\"description\":\"Individual contacts associated with companies.\",\"fields\":{\"name\":{\"type\":\"string\",\"required\":true},\"company_id\":{\"type\":\"string\",\"required\":false,\"description\":\"Links to a company\"}},\"custom_fields\":{\"emails\":{\"name\":\"Email\",\"type\":\"email\",\"required\":false,\"input_format\":\"array of email strings\",\"example\":[\"user@example.com\"]},\"phone_number\":{\"name\":\"Telefono\",\"type\":\"phone\",\"required\":false,\"input_format\":\"array of phone strings\",\"example\":[\"+1234567890\"]},\"job_title\":{\"name\":\"Qualifica\",\"type\":\"text\",\"required\":false,\"input_format\":\"string\",\"example\":\"Acme renewal\"},\"linkedin\":{\"name\":\"LinkedIn\",\"type\":\"link\",\"required\":false,\"input_format\":\"array of URL strings\",\"example\":[\"https://example.com\"]},\"compleanno\":{\"name\":\"Compleanno\",\"type\":\"date\",\"required\":false,\"input_format\":\"ISO 8601 date\",\"example\":\"2026-09-10\"}},\"filterable_fields\":{\"name\":{\"type\":\"text\",\"operators\":[\"$eq\",\"$contains\",\"$starts_with\",\"$ends_with\",\"$is_empty\"],\"example\":{\"$contains\":\"Acme\"}},\"created_at\":{\"type\":\"date-time\",\"operators\":[\"$eq\",\"$gt\",\"$gte\",\"$lt\",\"$lte\",\"$is_empty\"],\"example\":{\"$gte\":\"2026-01-01\"}},\"updated_at\":{\"type\":\"date-time\",\"operators\":[\"$eq\",\"$gt\",\"$gte\",\"$lt\",\"$lte\",\"$is_empty\"],\"example\":{\"$gte\":\"2026-01-01\"}},\"creation_source\":{\"type\":\"enum\",\"operators\":[\"$eq\",\"$in\",\"$not_in\",\"$is_empty\"],\"values\":[\"web\",\"sample\",\"import\",\"api\",\"mcp\",\"chat\",\"mailbox\",\"system\"],\"example\":{\"$in\":[\"web\"]}},\"creator\":{\"type\":\"members\",\"operators\":[\"$in\",\"$not_in\",\"$is_empty\"],\"operand\":\"$in, $not_in or $is_empty on workspace member ids only, with no nested conditions\",\"example\":{\"$in\":[\"01J8Z4Y6T5Q2M9N3B7K1W0X8VD\"]}},\"company\":{\"type\":\"relation\",\"operators\":[\"$in\",\"$not_in\",\"$is_empty\"],\"entity\":\"company\",\"nested_example\":{\"name\":{\"$contains\":\"Acme\"}},\"nested_custom_field_example\":{\"custom_fields\":{\"icp\":{\"$eq\":true}}},\"operand\":\"$in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids\",\"example\":{\"$in\":[\"01J8Z4Y6T5Q2M9N3B7K1W0X8VD\"]}},\"types\":{\"email\":{\"operators\":[\"$has_any\",\"$has_none\",\"$contains\",\"$starts_with\",\"$ends_with\",\"$is_empty\"],\"matching\":\"in any letter case\",\"partial_matching\":\"the address as stored\",\"sub_fields\":{\"domain\":{\"operators\":[\"$in\",\"$not_in\"],\"matches\":\"the host of each value\",\"example\":{\"domain\":{\"$in\":[\"acme.com\"]}}}},\"example\":{\"$has_any\":[\"user@example.com\"]}},\"phone\":{\"operators\":[\"$has_any\",\"$has_none\",\"$contains\",\"$starts_with\",\"$ends_with\",\"$is_empty\"],\"matching\":\"in any format, and the operand needs a country code such as +1 415 555 0100\",\"partial_matching\":\"the stored number, such as +14155550100, with an extension as ;ext=12 and no spaces\",\"example\":{\"$has_any\":[\"+1234567890\"]}},\"text\":{\"operators\":[\"$eq\",\"$contains\",\"$starts_with\",\"$ends_with\",\"$is_empty\"],\"example\":{\"$contains\":\"Acme renewal\"}},\"link\":{\"operators\":[\"$has_any\",\"$has_none\",\"$contains\",\"$starts_with\",\"$ends_with\",\"$is_empty\"],\"matching\":\"in any letter case, with or without the scheme\",\"partial_matching\":\"the link as it was saved, which keeps a scheme only when one was typed\",\"sub_fields\":{\"domain\":{\"operators\":[\"$in\",\"$not_in\"],\"matches\":\"the host of each value\",\"example\":{\"domain\":{\"$in\":[\"acme.com\"]}}}},\"example\":{\"$has_any\":[\"https://example.com\"]}},\"date\":{\"operators\":[\"$eq\",\"$gt\",\"$gte\",\"$lt\",\"$lte\",\"$is_empty\"],\"example\":{\"$gte\":\"2026-09-10\"}}},\"custom_fields\":{\"emails\":{\"name\":\"Email\",\"type\":\"email\"},\"phone_number\":{\"name\":\"Telefono\",\"type\":\"phone\"},\"job_title\":{\"name\":\"Qualifica\",\"type\":\"text\"},\"linkedin\":{\"name\":\"LinkedIn\",\"type\":\"link\"},\"compleanno\":{\"name\":\"Compleanno\",\"type\":\"date\"}}},\"relationships\":[\"creator\",\"company\",\"tasks\",\"notes\"],\"aggregate_includes\":{\"tasksCount\":\"Count of related tasks\",\"notesCount\":\"Count of related notes\"},\"usage\":\"Pass custom attribute (custom field) values in the \\\"custom_fields\\\" object using field codes as keys. Checkbox-list, radio, toggle-buttons, select and multi-select values take an option label or ID. Filter list tools with the \\\"filter\\\" param. Names, operands and options are listed in filterable_fields. custom_fields takes an object keyed by custom attribute (custom field) code, each value an operator object. Native fields and relations sit at the top level of filter. This schema lists those codes with their type and options under filterable_fields.custom_fields, and the operators, matching rule and example of each type under filterable_fields.types. A filter holds at most 20 conditions, 3 levels of $and, $or and $not, and 2 levels of relations. A list holds at most 100 values. $not_in and $has_none also match records where the field is empty. $is_empty takes true or false. A record field link to a deleted record counts as no link. $contains, $starts_with and $ends_with ignore letter case. On a field that holds several values they match when any value matches, compared as stored. Filter example: {\\\"name\\\":{\\\"$contains\\\":\\\"Acme\\\"},\\\"$or\\\":[{\\\"creation_source\\\":{\\\"$eq\\\":\\\"api\\\"}},{\\\"created_at\\\":{\\\"$gte\\\":\\\"2026-01-01\\\"}}]}.\"}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "aggregate_includes": {
+    "notesCount": "Count of related notes",
+    "tasksCount": "Count of related tasks"
+   },
+   "custom_fields": {
+    "compleanno": {
+     "example": "2026-09-10",
+     "input_format": "ISO 8601 date",
+     "name": "Compleanno",
+     "required": false,
+     "type": "date"
+    },
+    "emails": {
+     "example": [
+      "user@example.com"
+     ],
+     "input_format": "array of email strings",
+     "name": "Email",
+     "required": false,
+     "type": "email"
+    },
+    "job_title": {
+     "example": "Acme renewal",
+     "input_format": "string",
+     "name": "Qualifica",
+     "required": false,
+     "type": "text"
+    },
+    "linkedin": {
+     "example": [
+      "https://example.com"
+     ],
+     "input_format": "array of URL strings",
+     "name": "LinkedIn",
+     "required": false,
+     "type": "link"
+    },
+    "phone_number": {
+     "example": [
+      "+1234567890"
+     ],
+     "input_format": "array of phone strings",
+     "name": "Telefono",
+     "required": false,
+     "type": "phone"
+    }
+   },
+   "description": "Individual contacts associated with companies.",
+   "entity": "people",
+   "fields": {
+    "company_id": {
+     "description": "Links to a company",
+     "required": false,
+     "type": "string"
+    },
+    "name": {
+     "required": true,
+     "type": "string"
+    }
+   },
+   "filterable_fields": {
+    "company": {
+     "entity": "company",
+     "example": {
+      "$in": [
+       "01J8Z4Y6T5Q2M9N3B7K1W0X8VD"
+      ]
+     },
+     "nested_custom_field_example": {
+      "custom_fields": {
+       "icp": {
+        "$eq": true
+       }
+      }
+     },
+     "nested_example": {
+      "name": {
+       "$contains": "Acme"
+      }
+     },
+     "operand": "$in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids",
+     "operators": [
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "relation"
+    },
+    "created_at": {
+     "example": {
+      "$gte": "2026-01-01"
+     },
+     "operators": [
+      "$eq",
+      "$gt",
+      "$gte",
+      "$lt",
+      "$lte",
+      "$is_empty"
+     ],
+     "type": "date-time"
+    },
+    "creation_source": {
+     "example": {
+      "$in": [
+       "web"
+      ]
+     },
+     "operators": [
+      "$eq",
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "enum",
+     "values": [
+      "web",
+      "sample",
+      "import",
+      "api",
+      "mcp",
+      "chat",
+      "mailbox",
+      "system"
+     ]
+    },
+    "creator": {
+     "example": {
+      "$in": [
+       "01J8Z4Y6T5Q2M9N3B7K1W0X8VD"
+      ]
+     },
+     "operand": "$in, $not_in or $is_empty on workspace member ids only, with no nested conditions",
+     "operators": [
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "members"
+    },
+    "custom_fields": {
+     "compleanno": {
+      "name": "Compleanno",
+      "type": "date"
+     },
+     "emails": {
+      "name": "Email",
+      "type": "email"
+     },
+     "job_title": {
+      "name": "Qualifica",
+      "type": "text"
+     },
+     "linkedin": {
+      "name": "LinkedIn",
+      "type": "link"
+     },
+     "phone_number": {
+      "name": "Telefono",
+      "type": "phone"
+     }
+    },
+    "name": {
+     "example": {
+      "$contains": "Acme"
+     },
+     "operators": [
+      "$eq",
+      "$contains",
+      "$starts_with",
+      "$ends_with",
+      "$is_empty"
+     ],
+     "type": "text"
+    },
+    "types": {
+     "date": {
+      "example": {
+       "$gte": "2026-09-10"
+      },
+      "operators": [
+       "$eq",
+       "$gt",
+       "$gte",
+       "$lt",
+       "$lte",
+       "$is_empty"
+      ]
+     },
+     "email": {
+      "example": {
+       "$has_any": [
+        "user@example.com"
+       ]
+      },
+      "matching": "in any letter case",
+      "operators": [
+       "$has_any",
+       "$has_none",
+       "$contains",
+       "$starts_with",
+       "$ends_with",
+       "$is_empty"
+      ],
+      "partial_matching": "the address as stored",
+      "sub_fields": {
+       "domain": {
+        "example": {
+         "domain": {
+          "$in": [
+           "acme.com"
+          ]
+         }
+        },
+        "matches": "the host of each value",
+        "operators": [
+         "$in",
+         "$not_in"
+        ]
+       }
+      }
+     },
+     "link": {
+      "example": {
+       "$has_any": [
+        "https://example.com"
+       ]
+      },
+      "matching": "in any letter case, with or without the scheme",
+      "operators": [
+       "$has_any",
+       "$has_none",
+       "$contains",
+       "$starts_with",
+       "$ends_with",
+       "$is_empty"
+      ],
+      "partial_matching": "the link as it was saved, which keeps a scheme only when one was typed",
+      "sub_fields": {
+       "domain": {
+        "example": {
+         "domain": {
+          "$in": [
+           "acme.com"
+          ]
+         }
+        },
+        "matches": "the host of each value",
+        "operators": [
+         "$in",
+         "$not_in"
+        ]
+       }
+      }
+     },
+     "phone": {
+      "example": {
+       "$has_any": [
+        "+1234567890"
+       ]
+      },
+      "matching": "in any format, and the operand needs a country code such as +1 415 555 0100",
+      "operators": [
+       "$has_any",
+       "$has_none",
+       "$contains",
+       "$starts_with",
+       "$ends_with",
+       "$is_empty"
+      ],
+      "partial_matching": "the stored number, such as +14155550100, with an extension as ;ext=12 and no spaces"
+     },
+     "text": {
+      "example": {
+       "$contains": "Acme renewal"
+      },
+      "operators": [
+       "$eq",
+       "$contains",
+       "$starts_with",
+       "$ends_with",
+       "$is_empty"
+      ]
+     }
+    },
+    "updated_at": {
+     "example": {
+      "$gte": "2026-01-01"
+     },
+     "operators": [
+      "$eq",
+      "$gt",
+      "$gte",
+      "$lt",
+      "$lte",
+      "$is_empty"
+     ],
+     "type": "date-time"
+    }
+   },
+   "relationships": [
+    "creator",
+    "company",
+    "tasks",
+    "notes"
+   ],
+   "usage": "Pass custom attribute (custom field) values in the \"custom_fields\" object using field codes as keys. Checkbox-list, radio, toggle-buttons, select and multi-select values take an option label or ID. Filter list tools with the \"filter\" param. Names, operands and options are listed in filterable_fields. custom_fields takes an object keyed by custom attribute (custom field) code, each value an operator object. Native fields and relations sit at the top level of filter. This schema lists those codes with their type and options under filterable_fields.custom_fields, and the operators, matching rule and example of each type under filterable_fields.types. A filter holds at most 20 conditions, 3 levels of $and, $or and $not, and 2 levels of relations. A list holds at most 100 values. $not_in and $has_none also match records where the field is empty. $is_empty takes true or false. A record field link to a deleted record counts as no link. $contains, $starts_with and $ends_with ignore letter case. On a field that holds several values they match when any value matches, compared as stored. Filter example: {\"name\":{\"$contains\":\"Acme\"},\"$or\":[{\"creation_source\":{\"$eq\":\"api\"}},{\"created_at\":{\"$gte\":\"2026-01-01\"}}]}."
+  }
+ }
+}

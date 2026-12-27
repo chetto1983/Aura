@@ -1,0 +1,23 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": [
+   {
+    "name": {
+     "$eq": "a"
+    }
+   }
+  ]
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "The filter field must be an object.",
+    "type": "text"
+   }
+  ]
+ }
+}

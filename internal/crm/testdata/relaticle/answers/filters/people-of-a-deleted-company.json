@@ -1,0 +1,31 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-people-tool",
+ "arguments": {
+  "filter": {
+   "company": {
+    "$in": [
+     "01mawbj93cexqz0tbmq1czdbb9"
+    ]
+   }
+  }
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[],\"page\":1,\"per_page\":15,\"total\":0,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [],
+   "next_page": null,
+   "page": 1,
+   "per_page": 15,
+   "total": 0
+  }
+ }
+}

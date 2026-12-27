@@ -1,0 +1,121 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-people-tool",
+ "arguments": {
+  "filter": {
+   "company": {
+    "custom_fields": {
+     "zona": {
+      "$eq": "Sud"
+     }
+    }
+   }
+  }
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01mawbja5c88b6fk85yk2c5bj2\",\"type\":\"people\",\"attributes\":{\"name\":\"Quinto Prova\",\"company_id\":\"01mawbj7tcm79e1chqqm5extyw\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-26T00:30:03.000000Z\",\"updated_at\":\"2026-12-26T00:30:03.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona09@esempio.example\",\"label\":\"persona09@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460109\",\"label\":\"+442079460109\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbja5c88b6fk85yk2c5bj2\"},{\"id\":\"01mawbj9ex49vwk80rr2hcf8jx\",\"type\":\"people\",\"attributes\":{\"name\":\"Bruna Prova\",\"company_id\":\"01mawbj7tcm79e1chqqm5extyw\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T18:23:57.000000Z\",\"updated_at\":\"2026-12-15T18:23:57.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"bruna@damico.example\",\"label\":\"bruna@damico.example\"}],\"phone_number\":[{\"id\":\"+12025550101;ext=12\",\"label\":\"+12025550101;ext=12\"}],\"job_title\":\"Direttrice\",\"linkedin\":[],\"compleanno\":\"1975-05-10T00:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9ex49vwk80rr2hcf8jx\"},{\"id\":\"01mawbjax4d0bsxfqgxk0q3zfg\",\"type\":\"people\",\"attributes\":{\"name\":\"Yuri Esempio\",\"company_id\":\"01mawbj7tcm79e1chqqm5extyw\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-13T07:04:38.000000Z\",\"updated_at\":\"2026-11-13T07:04:38.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona17@esempio.example\",\"label\":\"persona17@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460117\",\"label\":\"+442079460117\"}],\"job_title\":\"Titolare\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbjax4d0bsxfqgxk0q3zfg\"}],\"page\":1,\"per_page\":15,\"total\":3,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [
+    {
+     "attributes": {
+      "company_id": "01mawbj7tcm79e1chqqm5extyw",
+      "created_at": "2026-12-26T00:30:03.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona09@esempio.example",
+         "label": "persona09@esempio.example"
+        }
+       ],
+       "job_title": "Tecnico",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460109",
+         "label": "+442079460109"
+        }
+       ]
+      },
+      "name": "Quinto Prova",
+      "updated_at": "2026-12-26T00:30:03.000000Z"
+     },
+     "id": "01mawbja5c88b6fk85yk2c5bj2",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbja5c88b6fk85yk2c5bj2"
+    },
+    {
+     "attributes": {
+      "company_id": "01mawbj7tcm79e1chqqm5extyw",
+      "created_at": "2026-12-15T18:23:57.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": "1975-05-10T00:00:00.000000Z",
+       "emails": [
+        {
+         "id": "bruna@damico.example",
+         "label": "bruna@damico.example"
+        }
+       ],
+       "job_title": "Direttrice",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+12025550101;ext=12",
+         "label": "+12025550101;ext=12"
+        }
+       ]
+      },
+      "name": "Bruna Prova",
+      "updated_at": "2026-12-15T18:23:57.000000Z"
+     },
+     "id": "01mawbj9ex49vwk80rr2hcf8jx",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9ex49vwk80rr2hcf8jx"
+    },
+    {
+     "attributes": {
+      "company_id": "01mawbj7tcm79e1chqqm5extyw",
+      "created_at": "2026-11-13T07:04:38.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona17@esempio.example",
+         "label": "persona17@esempio.example"
+        }
+       ],
+       "job_title": "Titolare",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460117",
+         "label": "+442079460117"
+        }
+       ]
+      },
+      "name": "Yuri Esempio",
+      "updated_at": "2026-11-13T07:04:38.000000Z"
+     },
+     "id": "01mawbjax4d0bsxfqgxk0q3zfg",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbjax4d0bsxfqgxk0q3zfg"
+    }
+   ],
+   "next_page": null,
+   "page": 1,
+   "per_page": 15,
+   "total": 3
+  }
+ }
+}

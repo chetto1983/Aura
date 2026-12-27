@@ -1,0 +1,23 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "icp": {
+     "$eq": "forse"
+    }
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.custom_fields.icp.$eq: icp $eq deve essere un valore di tipo boolean.",
+    "type": "text"
+   }
+  ]
+ }
+}

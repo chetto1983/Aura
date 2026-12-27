@@ -2,8 +2,6 @@ package mcpresource
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -12,20 +10,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lestrrat-go/jwx/v4/jwa"
-	"github.com/lestrrat-go/jwx/v4/jwk"
-	"github.com/lestrrat-go/jwx/v4/jwt"
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
+
+	"github.com/chetto1983/aura/internal/mcpresource/issuertest"
 )
 
 const testScope = "mcp:tools"
 
 type authFixture struct {
-	issuer  string
-	private jwk.Key
-	server  *httptest.Server
-	calls   atomic.Int32
+	*issuertest.Issuer
+	issuer string
+	server *httptest.Server
+	calls  atomic.Int32
 }
 
 func newAuthFixture(t *testing.T) *authFixture {
@@ -38,36 +35,12 @@ func newAuthFixture(t *testing.T) *authFixture {
 // other's tokens.
 func newAuthFixtureFor(t *testing.T, issuer string) *authFixture {
 	t.Helper()
-	_, privateRaw, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	private, err := jwk.Import[jwk.Key](privateRaw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := private.Set(jwk.KeyIDKey, "test-key"); err != nil {
-		t.Fatal(err)
-	}
-	if err := private.Set(jwk.AlgorithmKey, jwa.EdDSA()); err != nil {
-		t.Fatal(err)
-	}
-	public, err := private.PublicKey()
-	if err != nil {
-		t.Fatal(err)
-	}
-	set := jwk.NewSet()
-	if err := set.AddKey(public); err != nil {
-		t.Fatal(err)
-	}
-	fixture := &authFixture{issuer: issuer, private: private}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	fixture := &authFixture{Issuer: issuertest.New(t), issuer: issuer}
+	fixture.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fixture.calls.Add(1)
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(set)
+		fixture.ServeHTTP(w, r)
 	}))
-	t.Cleanup(server.Close)
-	fixture.server = server
+	t.Cleanup(fixture.server.Close)
 	return fixture
 }
 
@@ -80,25 +53,10 @@ func (f *authFixture) token(t *testing.T, audience, identity, scope string, expi
 // is how a test forges the one thing the unverified issuer peek must not buy.
 func (f *authFixture) tokenIssuedAs(t *testing.T, issuer, audience, identity, scope string, expires time.Time) string {
 	t.Helper()
-	return f.sign(t, map[string]any{
+	return f.Sign(t, map[string]any{
 		"iss": issuer, "aud": audience, "sub": identity,
 		"scope": scope, "exp": expires,
 	})
-}
-
-func (f *authFixture) sign(t *testing.T, claims map[string]any) string {
-	t.Helper()
-	token := jwt.New()
-	for name, value := range claims {
-		if err := token.Set(name, value); err != nil {
-			t.Fatal(err)
-		}
-	}
-	signed, err := jwt.Sign(token, jwt.WithKey(jwa.EdDSA(), f.private))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(signed)
 }
 
 func TestOAuthMiddlewareRequiresAudienceBoundBearer(t *testing.T) {

@@ -1,0 +1,121 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "page": 4,
+  "per_page": 3,
+  "sort": {
+   "direction": "desc",
+   "field": "dipendenti"
+  }
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01mawbj8msq7na87hnz8xtktqc\",\"type\":\"companies\",\"attributes\":{\"name\":\"Vuota Spa\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-17T06:21:04.000000Z\",\"updated_at\":\"2026-11-17T06:21:04.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8msq7na87hnz8xtktqc\"},{\"id\":\"01mawbj8q17v20j44xf4pcqmm4\",\"type\":\"companies\",\"attributes\":{\"name\":\"Solo Codice Vecchio Srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-11T13:03:04.000000Z\",\"updated_at\":\"2026-12-11T13:03:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8q17v20j44xf4pcqmm4\"},{\"id\":\"01mawbj97pj3s9xjv64a344aaw\",\"type\":\"companies\",\"attributes\":{\"name\":\"Zeta Ferramenta\",\"account_owner_id\":null,\"creation_source\":\"api\",\"created_at\":\"2026-12-03T10:49:04.000000Z\",\"updated_at\":\"2026-12-03T10:49:04.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"zeta.example\",\"label\":\"zeta.example\"}],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj97pj3s9xjv64a344aaw\"}],\"page\":4,\"per_page\":3,\"total\":12,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [
+    {
+     "attributes": {
+      "account_owner_id": null,
+      "created_at": "2026-11-17T06:21:04.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {},
+      "name": "Vuota Spa",
+      "updated_at": "2026-11-17T06:21:04.000000Z"
+     },
+     "id": "01mawbj8msq7na87hnz8xtktqc",
+     "type": "companies",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8msq7na87hnz8xtktqc"
+    },
+    {
+     "attributes": {
+      "account_owner_id": null,
+      "created_at": "2026-12-11T13:03:04.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "centralino": [],
+       "certificazioni": [],
+       "cliente_dal": null,
+       "colore": null,
+       "contratto_firmato": null,
+       "dimensione": null,
+       "dipendenti": null,
+       "domains": [],
+       "email_amministrazione": [],
+       "etichette": [],
+       "fatturato": null,
+       "fornitore": null,
+       "icp": null,
+       "indirizzo": null,
+       "interessi": [],
+       "linkedin": [],
+       "pagamento": null,
+       "profilo": null,
+       "settore": null,
+       "sito": [],
+       "ultima_visita": null,
+       "zona": null
+      },
+      "name": "Solo Codice Vecchio Srl",
+      "updated_at": "2026-12-11T13:03:04.000000Z"
+     },
+     "id": "01mawbj8q17v20j44xf4pcqmm4",
+     "type": "companies",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8q17v20j44xf4pcqmm4"
+    },
+    {
+     "attributes": {
+      "account_owner_id": null,
+      "created_at": "2026-12-03T10:49:04.000000Z",
+      "creation_source": "api",
+      "custom_fields": {
+       "centralino": [],
+       "certificazioni": [],
+       "cliente_dal": null,
+       "colore": null,
+       "contratto_firmato": null,
+       "dimensione": null,
+       "dipendenti": null,
+       "domains": [
+        {
+         "id": "zeta.example",
+         "label": "zeta.example"
+        }
+       ],
+       "email_amministrazione": [],
+       "etichette": [],
+       "fatturato": null,
+       "fornitore": null,
+       "icp": false,
+       "indirizzo": null,
+       "interessi": [],
+       "linkedin": [],
+       "pagamento": null,
+       "profilo": null,
+       "settore": null,
+       "sito": [],
+       "ultima_visita": null,
+       "zona": null
+      },
+      "name": "Zeta Ferramenta",
+      "updated_at": "2026-12-03T10:49:04.000000Z"
+     },
+     "id": "01mawbj97pj3s9xjv64a344aaw",
+     "type": "companies",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj97pj3s9xjv64a344aaw"
+    }
+   ],
+   "next_page": null,
+   "page": 4,
+   "per_page": 3,
+   "total": 12
+  }
+ }
+}

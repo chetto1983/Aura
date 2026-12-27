@@ -2,11 +2,13 @@ package mcpresource
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -164,7 +166,7 @@ func TestMissingRequiredClaimIs401(t *testing.T) {
 		"email no text": {overrides: map[string]any{"email": 42}, status: http.StatusUnauthorized},
 	} {
 		t.Run(name, func(t *testing.T) {
-			rec := call(handler, "/mcp/", fixture.sign(t, personClaims(fixture, tc.overrides)), "{}")
+			rec := call(handler, "/mcp/", fixture.Sign(t, personClaims(fixture, tc.overrides)), "{}")
 			if rec.Code != tc.status {
 				t.Fatalf("status = %d, want %d; body=%s", rec.Code, tc.status, rec.Body)
 			}
@@ -179,7 +181,7 @@ func TestRequiredClaimsReachTheHandler(t *testing.T) {
 	handler := Handler(config, NewVerifier(config, fixture.server.Client()).Verify, testBodyCap,
 		http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { seen = auth.TokenInfoFromContext(r.Context()) }))
 
-	token := fixture.sign(t, personClaims(fixture, map[string]any{"name": " Anna ", "client_id": "claude-code"}))
+	token := fixture.Sign(t, personClaims(fixture, map[string]any{"name": " Anna ", "client_id": "claude-code"}))
 	if rec := call(handler, "/mcp/", token, "{}"); rec.Code != http.StatusOK {
 		t.Fatalf("status = %d; body=%s", rec.Code, rec.Body)
 	}
@@ -251,6 +253,60 @@ func TestMuxServesEveryAddress(t *testing.T) {
 		}
 		if rec := call(mux, path, token, oversized); rec.Code != http.StatusRequestEntityTooLarge {
 			t.Errorf("%s with an oversized body = %d, want 413", path, rec.Code)
+		}
+	}
+}
+
+// What stands between the check and the server sees the token's claims, may answer by itself, and
+// passes the tools what it finds out, on a stateless server too.
+func TestMuxPutsMiddlewareBetweenTheTokenAndTheTools(t *testing.T) {
+	fixture := newAuthFixture(t)
+	config := resourceConfig(fixture, "email")
+	type found struct{}
+	server := mcp.NewServer(&mcp.Implementation{Name: "between-test", Version: "1"}, nil)
+	mcp.AddTool(server, &mcp.Tool{Name: "who"}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
+		who, _ := ctx.Value(found{}).(string)
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: who}}}, nil, nil
+	})
+	var order []string
+	outer := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			order = append(order, "outer")
+			if r.Header.Get("X-Refuse") != "" {
+				http.Error(w, "refused", http.StatusTeapot)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+	inner := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			order = append(order, "inner")
+			email := auth.TokenInfoFromContext(r.Context()).Extra["email"]
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), found{}, email)))
+		})
+	}
+	mux := Mux(config, NewVerifier(config, fixture.server.Client()).Verify, testBodyCap, server, outer, inner)
+
+	const body = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"who","arguments":{}}}`
+	if rec := call(mux, "/mcp", "", body); rec.Code != http.StatusUnauthorized || order != nil {
+		t.Fatalf("without a token: %d, and the middleware ran: %v", rec.Code, order)
+	}
+	token := fixture.Sign(t, personClaims(fixture, nil))
+	for refuse, want := range map[string]int{"": http.StatusOK, "yes": http.StatusTeapot} {
+		order = nil
+		req := httptest.NewRequest(http.MethodPost, "http://memory.example/mcp", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Refuse", refuse)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Fatalf("X-Refuse %q: %d, want %d; %s", refuse, rec.Code, want, rec.Body)
+		}
+		if refuse == "" && (!strings.Contains(rec.Body.String(), "anna@example.test") || !slices.Equal(order, []string{"outer", "inner"})) {
+			t.Fatalf("order %v, answer %s", order, rec.Body)
 		}
 	}
 }

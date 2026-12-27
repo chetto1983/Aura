@@ -1,0 +1,17 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "get-note-tool",
+ "arguments": {
+  "id": 42
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo id deve essere una stringa.",
+    "type": "text"
+   }
+  ]
+ }
+}

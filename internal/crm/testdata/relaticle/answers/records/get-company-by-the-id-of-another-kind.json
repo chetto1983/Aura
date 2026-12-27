@@ -1,0 +1,17 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "get-company-tool",
+ "arguments": {
+  "id": "01mawbj9btsahyq5p85hdkrbzp"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Company with ID [01mawbj9btsahyq5p85hdkrbzp] not found.",
+    "type": "text"
+   }
+  ]
+ }
+}

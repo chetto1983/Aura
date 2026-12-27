@@ -20,3 +20,24 @@ Memory in use: 11 MiB just started, 16 MiB after these calls, against 13.5 MiB o
 
 **It does not prove** that a call which meets the 503 is repeated: Aura's client does not resend it, that call fails and the
 next one works. Nor a token from a second issuer, which only the tests cover.
+
+## Task 2: a person signed in by the Go service (2026-12-27, `757eebb13`)
+
+Relaticle's answers were recorded on the workstation: 710 questions, `internal/crm/testdata/relaticle/`. On the VM the Go
+service took the name, port and database of `aura-crm`; Aura `lab-c895c2b12`, restarted once each way.
+
+| What was done | What happened |
+|---|---|
+| `lab_vm_deploy.sh crm` | healthy, Aura healthy after its restart, 74 s in all; the other session's compose files the same |
+| "Chi sono nel CRM?" with a real model | name, email, "Amministratore" and the one colleague, right, in two steps |
+| the tables afterwards | 46 companies, 84 people, the 208 migrations of Laravel, their last change before the swap; one row in the service's own `aura_crm_migrations` |
+| `crm-back` | Relaticle healthy; the cockpit's account, summary and lists answer |
+
+| | Relaticle | Go service, `who-ami-tool` only |
+|---|---|---|
+| Memory | 137 MiB, one of three containers | 5.4 MiB |
+| Image | 1.97 GB | 38.4 MB |
+
+On the workstation, `crm_oracle.sh back`: a person whom the Go service met first signs in to Relaticle with the same id and name.
+
+**It does not prove** the sign-in of a person new to the CRM on the VM (both identities were known), nor memory under load.

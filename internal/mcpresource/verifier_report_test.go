@@ -1,6 +1,6 @@
 package mcpresource
 
-// auth_jwks_report_test.go covers what the sidecar SAYS when it cannot reach the
+// verifier_report_test.go covers what the sidecar SAYS when it cannot reach the
 // authorization server's JWKS. Measured 2026-09-06: with Aura running natively rather than
 // inside compose, the default jwks_url is a compose service name that does not resolve, so
 // every `initialize` answered "Internal Server Error" against a completely empty log. The

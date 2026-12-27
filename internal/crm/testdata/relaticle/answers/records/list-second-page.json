@@ -1,0 +1,162 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "list-people-tool",
+ "arguments": {
+  "page": 2,
+  "per_page": 25
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01mawbjax4d0bsxfqgxk0q3zfg\",\"type\":\"people\",\"attributes\":{\"name\":\"Yuri Esempio\",\"company_id\":\"01mawbj7tcm79e1chqqm5extyw\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-13T07:04:38.000000Z\",\"updated_at\":\"2026-11-13T07:04:38.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona17@esempio.example\",\"label\":\"persona17@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460117\",\"label\":\"+442079460117\"}],\"job_title\":\"Titolare\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbjax4d0bsxfqgxk0q3zfg\"},{\"id\":\"01mawbjbs3vzxdcps4s4fsva1p\",\"type\":\"people\",\"attributes\":{\"name\":\"Gina Campione\",\"company_id\":\"01mawbj93cexqz0tbmq1czdbb9\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-11T14:03:37.000000Z\",\"updated_at\":\"2026-11-11T14:03:37.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona26@esempio.example\",\"label\":\"persona26@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460126\",\"label\":\"+442079460126\"}],\"job_title\":\"Titolare\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbjbs3vzxdcps4s4fsva1p\"},{\"id\":\"01mawbj9qrn4dkn0mdjd8wjqea\",\"type\":\"people\",\"attributes\":{\"name\":\"Łukasz Esempio-Prova\",\"company_id\":\"01mawbj8vb990f87mrkpt3ny4r\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-09T21:02:36.000000Z\",\"updated_at\":\"2026-12-03T19:40:20.000000Z\",\"custom_fields\":{\"emails\":[],\"phone_number\":[],\"linkedin\":[],\"compleanno\":null,\"job_title\":\"Capo magazzino\"}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9qrn4dkn0mdjd8wjqea\"},{\"id\":\"01mawbjagx8jatw0rfa3q8c45e\",\"type\":\"people\",\"attributes\":{\"name\":\"Ugo Campione\",\"company_id\":\"01mawbj83nm70en75f74dezy29\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-08T04:01:35.000000Z\",\"updated_at\":\"2026-11-08T04:01:35.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona13@esempio.example\",\"label\":\"persona13@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460113\",\"label\":\"+442079460113\"}],\"job_title\":\"Acquisti\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbjagx8jatw0rfa3q8c45e\"},{\"id\":\"01mawbjbcj8e5jkb6z273t6bmk\",\"type\":\"people\",\"attributes\":{\"name\":\"Dina Campione\",\"company_id\":\"01mawbj8vb990f87mrkpt3ny4r\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-06T11:00:34.000000Z\",\"updated_at\":\"2026-11-06T11:00:34.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona22@esempio.example\",\"label\":\"persona22@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460122\",\"label\":\"+442079460122\"}],\"job_title\":\"Acquisti\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbjbcj8e5jkb6z273t6bmk\"}],\"page\":2,\"per_page\":25,\"total\":30,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [
+    {
+     "attributes": {
+      "company_id": "01mawbj7tcm79e1chqqm5extyw",
+      "created_at": "2026-11-13T07:04:38.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona17@esempio.example",
+         "label": "persona17@esempio.example"
+        }
+       ],
+       "job_title": "Titolare",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460117",
+         "label": "+442079460117"
+        }
+       ]
+      },
+      "name": "Yuri Esempio",
+      "updated_at": "2026-11-13T07:04:38.000000Z"
+     },
+     "id": "01mawbjax4d0bsxfqgxk0q3zfg",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbjax4d0bsxfqgxk0q3zfg"
+    },
+    {
+     "attributes": {
+      "company_id": "01mawbj93cexqz0tbmq1czdbb9",
+      "created_at": "2026-11-11T14:03:37.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona26@esempio.example",
+         "label": "persona26@esempio.example"
+        }
+       ],
+       "job_title": "Titolare",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460126",
+         "label": "+442079460126"
+        }
+       ]
+      },
+      "name": "Gina Campione",
+      "updated_at": "2026-11-11T14:03:37.000000Z"
+     },
+     "id": "01mawbjbs3vzxdcps4s4fsva1p",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbjbs3vzxdcps4s4fsva1p"
+    },
+    {
+     "attributes": {
+      "company_id": "01mawbj8vb990f87mrkpt3ny4r",
+      "created_at": "2026-11-09T21:02:36.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [],
+       "job_title": "Capo magazzino",
+       "linkedin": [],
+       "phone_number": []
+      },
+      "name": "Łukasz Esempio-Prova",
+      "updated_at": "2026-12-03T19:40:20.000000Z"
+     },
+     "id": "01mawbj9qrn4dkn0mdjd8wjqea",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9qrn4dkn0mdjd8wjqea"
+    },
+    {
+     "attributes": {
+      "company_id": "01mawbj83nm70en75f74dezy29",
+      "created_at": "2026-11-08T04:01:35.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona13@esempio.example",
+         "label": "persona13@esempio.example"
+        }
+       ],
+       "job_title": "Acquisti",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460113",
+         "label": "+442079460113"
+        }
+       ]
+      },
+      "name": "Ugo Campione",
+      "updated_at": "2026-11-08T04:01:35.000000Z"
+     },
+     "id": "01mawbjagx8jatw0rfa3q8c45e",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbjagx8jatw0rfa3q8c45e"
+    },
+    {
+     "attributes": {
+      "company_id": "01mawbj8vb990f87mrkpt3ny4r",
+      "created_at": "2026-11-06T11:00:34.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona22@esempio.example",
+         "label": "persona22@esempio.example"
+        }
+       ],
+       "job_title": "Acquisti",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460122",
+         "label": "+442079460122"
+        }
+       ]
+      },
+      "name": "Dina Campione",
+      "updated_at": "2026-11-06T11:00:34.000000Z"
+     },
+     "id": "01mawbjbcj8e5jkb6z273t6bmk",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbjbcj8e5jkb6z273t6bmk"
+    }
+   ],
+   "next_page": null,
+   "page": 2,
+   "per_page": 25,
+   "total": 30
+  }
+ }
+}

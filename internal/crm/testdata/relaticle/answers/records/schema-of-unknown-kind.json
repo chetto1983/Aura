@@ -1,0 +1,17 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "get-crm-schema-tool",
+ "arguments": {
+  "entity_type": "deal"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il valore selezionato per entity type non è valido.",
+    "type": "text"
+   }
+  ]
+ }
+}

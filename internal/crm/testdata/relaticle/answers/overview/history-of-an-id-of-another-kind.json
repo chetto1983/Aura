@@ -1,0 +1,18 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-activity-tool",
+ "arguments": {
+  "record_id": "01mawbj7kd7r48q3rb9g4md1gh",
+  "record_type": "people"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Record [01mawbj7kd7r48q3rb9g4md1gh] was not found or is not visible.",
+    "type": "text"
+   }
+  ]
+ }
+}

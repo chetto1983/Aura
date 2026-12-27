@@ -4,7 +4,7 @@
 # of the plan is done (operator, 2026-12-16).
 #
 #   bash scripts/lab_vm_deploy.sh aura|ingest|all [service...]   (run in WSL; not executable)
-#   bash scripts/lab_vm_deploy.sh memory|memory-back
+#   bash scripts/lab_vm_deploy.sh memory|memory-back|crm|crm-back
 #
 # service... are compose services the commit adds or changes: each is brought up from the
 # commit's compose.yaml, which every lab deploy uses in place of the installed one.
@@ -13,12 +13,16 @@
 # memory  rebuilds cmd/arcadedb-mcp and restarts the memory's sidecar alone. The swap is kept in
 #         /opt/aura/lab/compose.memory.yaml, which every later lab deploy reads.
 # memory-back  removes that file and brings the published sidecar back up.
+# crm     puts the CRM in Go (cmd/aura-crm) in Relaticle's place, on the same database, port and
+#         name, and restarts aura, which reads a server's tools when it mounts it. The swap is kept
+#         in /opt/aura/lab/compose.crm.yaml. Relaticle's worker and scheduler are left as they are.
+# crm-back     removes that file, brings Relaticle back up and restarts aura.
 #
-# memory and memory-back leave aura, aura-ingest and the lab's compose.yaml to the session that
-# put them there; compose.yaml is copied only when the lab has none.
+# memory, crm and the two ways back leave the images of aura and aura-ingest and the lab's
+# compose.yaml to the session that put them there; compose.yaml is copied only when the lab has none.
 #
-# Each image is a child of the image the VM runs, with only those files replaced, so the
-# Python dependencies and the rest of the payload stay the VM's. The cockpit inside the aura
+# Each image but the CRM's is a child of the image the VM runs, with only those files replaced, so
+# the Python dependencies and the rest of the payload stay the VM's. The cockpit inside the aura
 # binary is the committed internal/webui/dist: a warning says when web/src is newer.
 # A file deleted from services/ingest stays in the image; rebuild from the edge image for that.
 # The VM's updater replaces these images with the next edge image it pulls.
@@ -28,10 +32,10 @@
 set -euo pipefail
 
 target=${1:-}
-usage() { echo "usage: $0 aura|ingest|all [service...] | memory|memory-back" >&2; exit 2; }
+usage() { echo "usage: $0 aura|ingest|all [service...] | memory|memory-back|crm|crm-back" >&2; exit 2; }
 case "$target" in
 aura | ingest | all) shift ;;
-memory | memory-back) [ $# -eq 1 ] || usage; shift ;;
+memory | memory-back | crm | crm-back) [ $# -eq 1 ] || usage; shift ;;
 *) usage ;;
 esac
 services=$*
@@ -67,6 +71,29 @@ git -C "$repo" archive "$rev" | tar -x -C "$build/src"
   if [ "$target" = memory ]; then
     go build -trimpath -ldflags "-s -w" -o "$build/out/arcadedb-mcp" ./cmd/arcadedb-mcp
   fi
+  if [ "$target" = crm ]; then
+    go build -trimpath -ldflags "-s -w" -o "$build/out/aura-crm" ./cmd/aura-crm
+    # The image's last stage, with the binary taken from beside it instead of from the first one.
+    sed -n '/^FROM alpine/,$p' docker/aura-crm-go/Dockerfile | sed 's|--from=build \(.*\) /out/|\1 |' >"$build/out/Dockerfile.crm"
+    # What Relaticle needed is not merged with this: !override and !reset drop it.
+    cat >"$build/out/compose.crm.yaml" <<OVERLAY
+services:
+  aura-crm:
+    image: aura-crm-go:lab-$short
+    pull_policy: never
+    environment: !override
+      AURA_CRM_DB_URL: postgres://aura_crm@postgres:5432/aura_crm?sslmode=disable
+      AURA_CRM_DB_PASSWORD: \${AURA_CRM_DB_PASSWORD:-}
+      AURA_CRM_ISSUER: http://127.0.0.1:9080
+      AURA_CRM_JWKS_URL: http://aura:9080/oauth/jwks
+      AURA_CRM_AUDIENCES: http://aura-crm:8080/mcp,http://127.0.0.1:8098/mcp
+      AURA_CRM_BASE_URL: http://aura-crm:8080
+      AURA_CRM_TIMEZONE: Europe/Rome
+    volumes: !reset []
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "-T", "3", "http://127.0.0.1:8080/health"]
+OVERLAY
+  fi
 )
 
 cp "$build/src/compose.yaml" "$build/out/compose.yaml"
@@ -84,10 +111,13 @@ sshpass -e scp -q -r "${ssh_opts[@]}" "$build/out/." "$login:$remote_dir/"
     "$AURA_LAB_VM_PASSWORD" "$target" "$rev" "$short" "$remote_dir" "$services"
   cat <<'REMOTE'
 set -euo pipefail
+# Without it a failure inside $(child ...) goes on, and the tag of an image never built comes out.
+shopt -s inherit_errexit
 S() { printf '%s\n' "$PW" | sudo -S -p '' "$@"; }
 overlay=/opt/aura/lab/compose.lab.yaml
 stack=/opt/aura/lab/compose.yaml
 memory_overlay=/opt/aura/lab/compose.memory.yaml
+crm_overlay=/opt/aura/lab/compose.crm.yaml
 # A listing that fails stops the run: read as "absent", it would drop another session's file.
 lab_has() { # file name
   local files
@@ -145,6 +175,26 @@ deploy_memory() {
   fi
   wait_healthy aura-arcadedb-mcp || { S docker logs --tail 20 aura-arcadedb-mcp; exit 1; }
 }
+deploy_crm() {
+  S mkdir -p /opt/aura/lab
+  lab_has compose.yaml || S cp "$DIR/compose.yaml" "$stack"
+  if [ "$TARGET" = crm ]; then
+    S docker build -q -f "$DIR/Dockerfile.crm" -t "aura-crm-go:lab-$SHORT" \
+      --label aura.lab.base=alpine --label "org.opencontainers.image.revision=$REV" "$DIR" >/dev/null
+    # Read by Compose before it takes its place: every later lab deploy reads it too.
+    S docker compose -p aura --project-directory /opt/aura -f "$stack" -f /opt/aura/compose.cpu.yaml \
+      -f "$DIR/compose.crm.yaml" config -q
+    S cp "$DIR/compose.crm.yaml" "$crm_overlay"
+    compose up -d --no-deps --pull never aura-crm 2>&1 | tail -1
+  else
+    S rm -f "$crm_overlay"
+    compose up -d --no-deps --pull missing aura-crm 2>&1 | tail -1
+  fi
+  wait_healthy aura-crm || { S docker logs --tail 20 aura-crm; exit 1; }
+  # Restarted and not brought up: its image belongs to the session that put it there.
+  S docker restart aura >/dev/null
+  wait_healthy aura
+}
 deploy_aura_and_ingest() {
   aura_image=$(S docker inspect -f '{{.Config.Image}}' aura)
   ingest_image=$(S docker inspect -f '{{.Config.Image}}' aura-ingest)
@@ -182,6 +232,7 @@ COPY ingest /app/ingest")
 }
 case "$TARGET" in
 memory | memory-back) deploy_memory ;;
+crm | crm-back) deploy_crm ;;
 *) deploy_aura_and_ingest ;;
 esac
 # Every run leaves an image and its build cache behind: by 2026-12-18 they had filled the VM's

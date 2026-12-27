@@ -1,0 +1,19 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-people-tool",
+ "arguments": {
+  "include": [
+   "email"
+  ]
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Requested include(s) `email` are not allowed. Allowed include(s) are `creator, creatorCount, creatorExists, company, companyCount, companyExists, tasksCount, notesCount`.",
+    "type": "text"
+   }
+  ]
+ }
+}

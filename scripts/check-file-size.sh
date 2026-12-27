@@ -37,7 +37,7 @@ fi
 # to stop OUR files from growing into god classes.
 select_targets() {
   grep -E '\.(go|ts|tsx)$' \
-    | grep -v -E '^internal/db/sqlc/' \
+    | grep -v -E '^internal/(db|crm/crmdb)/sqlc/' \
     | grep -v -E '^third_party/' \
     | grep -v -E '^vendor/' \
     | grep -v -E '^web/src/components/model-selector(.aui)?.tsx$' \

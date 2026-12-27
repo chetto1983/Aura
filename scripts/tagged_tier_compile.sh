@@ -33,13 +33,14 @@ is_tier_tag() {
     [[ "$1" == live_* ]]
 }
 
-# is_harness_tag marks a MEASUREMENT harness: code that prints numbers instead of
-# asserting them, so it gates nothing and no CI job runs it. It is still compiled here
+# is_harness_tag marks a MEASUREMENT harness: code that prints numbers, or records another
+# program's answers (crm_oracle), instead of asserting them, so it gates nothing and no CI
+# job runs it. It is still compiled here
 # for the same reason every tier is — a tagged file nobody builds rots silently, which
 # is exactly the failure this gate exists to prevent. Keeping it a named class rather
 # than widening is_tier_tag stops a harness from ever being mistaken for a gate.
 is_harness_tag() {
-  [[ "$1" == "measure" ]]
+  [[ "$1" == "measure" || "$1" == "crm_oracle" ]]
 }
 
 declare -A tiers=()

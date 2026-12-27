@@ -1,0 +1,23 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-people-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "emails": {
+     "$eq": "bruna@damico.example"
+    }
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.custom_fields.emails.$eq: emails non supporta $eq. Usa $has_any, $has_none, $contains, $starts_with, $ends_with, domain, $is_empty.",
+    "type": "text"
+   }
+  ]
+ }
+}

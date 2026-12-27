@@ -1,0 +1,20 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-tasks-tool",
+ "arguments": {
+  "sort": {
+   "direction": "asc",
+   "field": "description"
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Requested sort(s) `description` is not allowed. Allowed sort(s) are `title, created_at, updated_at, status, priority, due_date`.",
+    "type": "text"
+   }
+  ]
+ }
+}

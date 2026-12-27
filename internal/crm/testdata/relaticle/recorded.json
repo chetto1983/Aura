@@ -1,0 +1,43 @@
+{
+ "at": "2026-12-27T18:18:04Z",
+ "image": "ghcr.io/relaticle/relaticle:3.17.0@sha256:e7cc1b9ceef9e8d53a7dc09b6015badcafc098e4757d8a44499ddef3f8c82e44 with docker/aura-crm at tree ede8f471d85ad066da505ae75283ca434f64dfcd",
+ "base_url": "http://127.0.0.1:8089",
+ "issuer": "http://127.0.0.1:9089",
+ "people": [
+  {
+   "subject": "a1000000-0000-4000-8000-000000000001",
+   "name": "Anna Prova",
+   "email": "anna@aura-misura.test",
+   "role": "admin",
+   "timezone": "Europe/Rome"
+  },
+  {
+   "subject": "b2000000-0000-4000-8000-000000000002",
+   "name": "Bruno Prova",
+   "email": "bruno@aura-misura.test",
+   "role": "member",
+   "timezone": "Europe/Rome"
+  },
+  {
+   "subject": "c3000000-0000-4000-8000-000000000003",
+   "name": "Carla Prova",
+   "email": "carla@aura-misura.test",
+   "role": "member",
+   "timezone": ""
+  },
+  {
+   "subject": "d4000000-0000-4000-8000-000000000004",
+   "name": "Dario D'Oltremare",
+   "email": "dario@aura-misura.test",
+   "role": "admin",
+   "timezone": "Pacific/Kiritimati"
+  },
+  {
+   "subject": "e5000000-0000-4000-8000-000000000005",
+   "name": "Elena Prova",
+   "email": "elena@aura-misura.test",
+   "role": "member",
+   "timezone": ""
+  }
+ ]
+}

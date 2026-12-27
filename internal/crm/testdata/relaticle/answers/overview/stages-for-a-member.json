@@ -1,0 +1,88 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "GET /api/v1/aura/stages",
+ "arguments": {},
+ "is_error": false,
+ "answer": {
+  "body": {
+   "data": {
+    "colors": true,
+    "encrypted": false,
+    "options": [
+     {
+      "color": "#9b69ff",
+      "description": null,
+      "id": "01mawbhyb49bf36pqzj6y0qfdm",
+      "name": "Prospezione",
+      "records": 2
+     },
+     {
+      "color": "#266df0",
+      "description": "Ha un bisogno e un budget",
+      "id": "01mawbhyb57b86tcs5fwsb5ymf",
+      "name": "Qualificazione",
+      "records": 3
+     },
+     {
+      "color": "#db4beb",
+      "description": null,
+      "id": "01mawbhyb57b86tcs5fwsb5ymg",
+      "name": "Analisi delle esigenze",
+      "records": 3
+     },
+     {
+      "color": "#db4beb",
+      "description": null,
+      "id": "01mawbhyb57b86tcs5fwsb5ymj",
+      "name": "Identificazione dei decisori",
+      "records": 2
+     },
+     {
+      "color": "#cfb701",
+      "description": null,
+      "id": "01mawbhyb57b86tcs5fwsb5ymh",
+      "name": "Proposta di valore",
+      "records": 4
+     },
+     {
+      "color": "#f5a300",
+      "description": null,
+      "id": "01mawbhyb57b86tcs5fwsb5ymk",
+      "name": "Analisi della percezione",
+      "records": 2
+     },
+     {
+      "color": "#fa4b94",
+      "description": null,
+      "id": "01mawbhyb57b86tcs5fwsb5ymm",
+      "name": "Proposta/Preventivo",
+      "records": 2
+     },
+     {
+      "color": "#f87614",
+      "description": null,
+      "id": "01mawbhyb57b86tcs5fwsb5ymn",
+      "name": "Negoziazione/Revisione",
+      "records": 2
+     },
+     {
+      "color": "#05d17e",
+      "description": null,
+      "id": "01mawbhyb57b86tcs5fwsb5ymp",
+      "name": "Chiusa vinta",
+      "records": 3
+     },
+     {
+      "color": "#a2a4a7",
+      "description": null,
+      "id": "01mawbhyb57b86tcs5fwsb5ymq",
+      "name": "Chiusa persa",
+      "records": 2
+     }
+    ]
+   }
+  },
+  "status": 200
+ }
+}

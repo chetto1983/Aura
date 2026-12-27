@@ -1,0 +1,17 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-people-tool",
+ "arguments": {
+  "sort": "-name"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo sort deve essere un array. Il campo sort deve contenere voci per: field.",
+    "type": "text"
+   }
+  ]
+ }
+}

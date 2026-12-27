@@ -1,0 +1,25 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "$not": [
+    {
+     "name": {
+      "$eq": "a"
+     }
+    }
+   ]
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.$not.0: Filtro 0 sconosciuto. Usa uno tra: name, created_at, updated_at, creation_source, creator, accountOwner, people, opportunities, custom_fields, $and, $or, $not.",
+    "type": "text"
+   }
+  ]
+ }
+}

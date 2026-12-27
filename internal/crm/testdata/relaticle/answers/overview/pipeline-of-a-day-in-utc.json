@@ -1,0 +1,37 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "aggregate-opportunities-tool",
+ "arguments": {
+  "date_from": "2026-12-07",
+  "date_to": "2026-12-07",
+  "group_by": "stage"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"group_by\":\"stage\",\"rows\":[{\"label\":\"Proposta di valore\",\"count\":1,\"total_amount\":8.05},{\"label\":\"Identificazione dei decisori\",\"count\":1,\"total_amount\":640}],\"total_count\":2,\"total_amount\":648.05,\"truncated\":false}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "group_by": "stage",
+   "rows": [
+    {
+     "count": 1,
+     "label": "Proposta di valore",
+     "total_amount": 8.05
+    },
+    {
+     "count": 1,
+     "label": "Identificazione dei decisori",
+     "total_amount": 640
+    }
+   ],
+   "total_amount": 648.05,
+   "total_count": 2,
+   "truncated": false
+  }
+ }
+}

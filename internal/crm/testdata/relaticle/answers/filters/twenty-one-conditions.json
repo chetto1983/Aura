@@ -1,0 +1,125 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-opportunities-tool",
+ "arguments": {
+  "filter": {
+   "$or": [
+    {
+     "name": {
+      "$contains": "Trattativa 00"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 01"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 02"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 03"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 04"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 05"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 06"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 07"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 08"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 09"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 10"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 11"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 12"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 13"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 14"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 15"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 16"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 17"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 18"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 19"
+     }
+    },
+    {
+     "name": {
+      "$contains": "Trattativa 20"
+     }
+    }
+   ]
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Un filtro può contenere al massimo 20 condizioni. Questo ne ha 21.",
+    "type": "text"
+   }
+  ]
+ }
+}

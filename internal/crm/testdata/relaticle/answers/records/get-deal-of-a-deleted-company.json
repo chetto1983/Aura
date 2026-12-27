@@ -1,0 +1,81 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "get-opportunity-tool",
+ "arguments": {
+  "id": "01mawbje9qgjxg18n7madx6z3z",
+  "include": [
+   "company",
+   "contact"
+  ]
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"data\":{\"id\":\"01mawbje9qgjxg18n7madx6z3z\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Àncora & D'Amico 50%\",\"company_id\":\"01mawbj93cexqz0tbmq1czdbb9\",\"contact_id\":\"01mawbj9btsahyq5p85hdkrbzp\",\"creation_source\":\"mcp\",\"created_at\":\"2026-10-23T22:35:04.000000Z\",\"updated_at\":\"2026-10-23T22:35:04.000000Z\",\"custom_fields\":{\"amount\":2000.25,\"close_date\":\"2027-01-16T00:00:00.000000Z\",\"stage\":{\"id\":\"01mawbhyb49bf36pqzj6y0qfdm\",\"label\":\"Prospezione\"},\"probabilita\":60,\"costo\":12.5}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbje9qgjxg18n7madx6z3z\",\"company\":null,\"contact\":{\"id\":\"01mawbj9btsahyq5p85hdkrbzp\",\"name\":\"Ada Esempio\",\"company_id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T17:31:04.000000Z\",\"updated_at\":\"2026-12-27T17:31:04.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"Ada.Esempio@Agora.example\",\"label\":\"Ada.Esempio@Agora.example\"},{\"id\":\"ada@posta.example\",\"label\":\"ada@posta.example\"}],\"phone_number\":[{\"id\":\"+3902123456\",\"label\":\"+3902123456\"}],\"job_title\":\"Ufficio acquisti\",\"linkedin\":[{\"id\":\"https://www.linkedin.example/in/Ada\",\"label\":\"https://www.linkedin.example/in/Ada\"}],\"compleanno\":\"1980-02-29T00:00:00.000000Z\"}}}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "data": {
+    "attributes": {
+     "company_id": "01mawbj93cexqz0tbmq1czdbb9",
+     "contact_id": "01mawbj9btsahyq5p85hdkrbzp",
+     "created_at": "2026-10-23T22:35:04.000000Z",
+     "creation_source": "mcp",
+     "custom_fields": {
+      "amount": 2000.25,
+      "close_date": "2027-01-16T00:00:00.000000Z",
+      "costo": 12.5,
+      "probabilita": 60,
+      "stage": {
+       "id": "01mawbhyb49bf36pqzj6y0qfdm",
+       "label": "Prospezione"
+      }
+     },
+     "name": "Àncora & D'Amico 50%",
+     "updated_at": "2026-10-23T22:35:04.000000Z"
+    },
+    "company": null,
+    "contact": {
+     "company_id": "01mawbj7kd7r48q3rb9g4md1gh",
+     "created_at": "2026-12-27T17:31:04.000000Z",
+     "creation_source": "mcp",
+     "custom_fields": {
+      "compleanno": "1980-02-29T00:00:00.000000Z",
+      "emails": [
+       {
+        "id": "Ada.Esempio@Agora.example",
+        "label": "Ada.Esempio@Agora.example"
+       },
+       {
+        "id": "ada@posta.example",
+        "label": "ada@posta.example"
+       }
+      ],
+      "job_title": "Ufficio acquisti",
+      "linkedin": [
+       {
+        "id": "https://www.linkedin.example/in/Ada",
+        "label": "https://www.linkedin.example/in/Ada"
+       }
+      ],
+      "phone_number": [
+       {
+        "id": "+3902123456",
+        "label": "+3902123456"
+       }
+      ]
+     },
+     "id": "01mawbj9btsahyq5p85hdkrbzp",
+     "name": "Ada Esempio",
+     "updated_at": "2026-12-27T17:31:04.000000Z"
+    },
+    "id": "01mawbje9qgjxg18n7madx6z3z",
+    "type": "opportunities",
+    "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbje9qgjxg18n7madx6z3z"
+   }
+  }
+ }
+}

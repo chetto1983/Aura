@@ -1,0 +1,17 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-people-tool",
+ "arguments": {
+  "per_page": 0
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo per page deve essere almeno 1.",
+    "type": "text"
+   }
+  ]
+ }
+}

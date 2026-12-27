@@ -1,0 +1,59 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-people-tool",
+ "arguments": {
+  "filter": {
+   "name": {
+    "$contains": "😀"
+   }
+  }
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01mawbjb9pajttave8qr4819zc\",\"type\":\"people\",\"attributes\":{\"name\":\"Clara 😀 Prova\",\"company_id\":\"01mawbj83nm70en75f74dezy29\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-18T10:07:41.000000Z\",\"updated_at\":\"2026-11-18T10:07:41.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona21@esempio.example\",\"label\":\"persona21@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460121\",\"label\":\"+442079460121\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbjb9pajttave8qr4819zc\"}],\"page\":1,\"per_page\":15,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [
+    {
+     "attributes": {
+      "company_id": "01mawbj83nm70en75f74dezy29",
+      "created_at": "2026-11-18T10:07:41.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona21@esempio.example",
+         "label": "persona21@esempio.example"
+        }
+       ],
+       "job_title": "Tecnico",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460121",
+         "label": "+442079460121"
+        }
+       ]
+      },
+      "name": "Clara 😀 Prova",
+      "updated_at": "2026-11-18T10:07:41.000000Z"
+     },
+     "id": "01mawbjb9pajttave8qr4819zc",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawbjb9pajttave8qr4819zc"
+    }
+   ],
+   "next_page": null,
+   "page": 1,
+   "per_page": 15,
+   "total": 1
+  }
+ }
+}

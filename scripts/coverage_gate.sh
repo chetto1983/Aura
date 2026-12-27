@@ -7,12 +7,13 @@
 #     by integration + smoke, not by line-unit tests; folding it into a statement
 #     floor measures the wrong thing (it sits ~20% by nature). Its tests still run as
 #     consumers so execution they drive inside internal/* is attributed correctly.
-#   - generated (internal/db/sqlc) and the pre-rewrite llm/client.go skeleton
+#   - generated (internal/db/sqlc, internal/crm/crmdb/sqlc) and the pre-rewrite llm/client.go skeleton
 #     (owned by Slice 1) are excluded until rewritten. (internal/sandbox was
 #     removed and internal/swarm is now measured — neither is filtered here.)
-#   - internal/agent/agenttest and internal/dbtest are test-support (shared Agent
-#     fakes/mocks, and the guard that stops a db_integration run migrating the live
-#     database); like sqlc they are not owned runtime surface, and their own
+#   - internal/agent/agenttest, internal/dbtest, internal/crm/crmtest and
+#     internal/mcpresource/issuertest are test-support (shared Agent fakes/mocks, the
+#     guard that stops a db_integration run migrating the live database, the recorded
+#     CRM, a token signer); like sqlc they are not owned runtime surface, and their own
 #     self-coverage dilutes the floor without measuring any (T-04).
 #
 # Integration tiers REQUIRE the container stack + env (AURA_DB_URL, AURA_DB_MIGRATE_URL).
@@ -84,7 +85,7 @@ fi
 # dropped from the floor.
 {
   head -1 "${PROFILE}"
-  grep -v '^mode:' "${PROFILE}" | grep -vE '/internal/db/sqlc/|/internal/agent/agenttest/|/internal/dbtest/|/internal/llm/client\.go:'
+  grep -v '^mode:' "${PROFILE}" | grep -vE '/internal/db/sqlc/|/internal/crm/crmdb/sqlc/|/internal/agent/agenttest/|/internal/dbtest/|/internal/crm/crmtest/|/internal/mcpresource/issuertest/|/internal/llm/client\.go:'
 } > "${PROFILE}.filtered"
 
 ROWS="$(grep -c -v '^mode:' "${PROFILE}.filtered" || true)"

@@ -1,0 +1,100 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-opportunities-tool",
+ "arguments": {
+  "filter": {
+   "stale_days": {
+    "$gte": 30
+   }
+  },
+  "per_page": 3
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01mawbjf27kgepz6ztfbk8d37y\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 28\",\"company_id\":\"01mawbj7z9gez62qk9r9cv1gkf\",\"contact_id\":\"01mawbja2mntzpcp2jbpwbxaqj\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-17T05:41:04.000000Z\",\"updated_at\":\"2026-11-17T05:41:04.000000Z\",\"custom_fields\":{\"amount\":2800.25,\"close_date\":\"2027-02-09T00:00:00.000000Z\",\"stage\":{\"id\":\"01mawbhyb57b86tcs5fwsb5ymp\",\"label\":\"Chiusa vinta\"},\"probabilita\":84,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjf27kgepz6ztfbk8d37y\"},{\"id\":\"01mawbjcta27zv72cwqk1n92a1\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 06\",\"company_id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"contact_id\":\"01mawbj9x5xv367e6j9mdz4qmn\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-13T04:30:04.000000Z\",\"updated_at\":\"2026-11-13T04:30:04.000000Z\",\"custom_fields\":{\"amount\":0,\"close_date\":\"2026-12-05T00:00:00.000000Z\",\"stage\":{\"id\":\"01mawbhyb57b86tcs5fwsb5ymm\",\"label\":\"Proposta/Preventivo\"},\"probabilita\":18,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjcta27zv72cwqk1n92a1\"},{\"id\":\"01mawbjdrqh6f3hg0qgbwnq41v\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 15\",\"company_id\":\"01mawbj8d2bk6rmj0mhkbat5wc\",\"contact_id\":\"01mawbjaq2tkwtztdp6hehnpy5\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-09T03:19:04.000000Z\",\"updated_at\":\"2026-11-09T03:19:04.000000Z\",\"custom_fields\":{\"amount\":120000,\"close_date\":\"2027-01-01T00:00:00.000000Z\",\"stage\":{\"id\":\"01mawbhyb57b86tcs5fwsb5ymk\",\"label\":\"Analisi della percezione\"},\"probabilita\":45,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjdrqh6f3hg0qgbwnq41v\"}],\"page\":1,\"per_page\":3,\"total\":18,\"has_more\":true,\"next_page\":2}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": true,
+   "items": [
+    {
+     "attributes": {
+      "company_id": "01mawbj7z9gez62qk9r9cv1gkf",
+      "contact_id": "01mawbja2mntzpcp2jbpwbxaqj",
+      "created_at": "2026-11-17T05:41:04.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "amount": 2800.25,
+       "close_date": "2027-02-09T00:00:00.000000Z",
+       "costo": null,
+       "probabilita": 84,
+       "stage": {
+        "id": "01mawbhyb57b86tcs5fwsb5ymp",
+        "label": "Chiusa vinta"
+       }
+      },
+      "name": "Trattativa 28",
+      "updated_at": "2026-11-17T05:41:04.000000Z"
+     },
+     "id": "01mawbjf27kgepz6ztfbk8d37y",
+     "type": "opportunities",
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjf27kgepz6ztfbk8d37y"
+    },
+    {
+     "attributes": {
+      "company_id": "01mawbj7kd7r48q3rb9g4md1gh",
+      "contact_id": "01mawbj9x5xv367e6j9mdz4qmn",
+      "created_at": "2026-11-13T04:30:04.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "amount": 0,
+       "close_date": "2026-12-05T00:00:00.000000Z",
+       "costo": null,
+       "probabilita": 18,
+       "stage": {
+        "id": "01mawbhyb57b86tcs5fwsb5ymm",
+        "label": "Proposta/Preventivo"
+       }
+      },
+      "name": "Trattativa 06",
+      "updated_at": "2026-11-13T04:30:04.000000Z"
+     },
+     "id": "01mawbjcta27zv72cwqk1n92a1",
+     "type": "opportunities",
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjcta27zv72cwqk1n92a1"
+    },
+    {
+     "attributes": {
+      "company_id": "01mawbj8d2bk6rmj0mhkbat5wc",
+      "contact_id": "01mawbjaq2tkwtztdp6hehnpy5",
+      "created_at": "2026-11-09T03:19:04.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "amount": 120000,
+       "close_date": "2027-01-01T00:00:00.000000Z",
+       "costo": null,
+       "probabilita": 45,
+       "stage": {
+        "id": "01mawbhyb57b86tcs5fwsb5ymk",
+        "label": "Analisi della percezione"
+       }
+      },
+      "name": "Trattativa 15",
+      "updated_at": "2026-11-09T03:19:04.000000Z"
+     },
+     "id": "01mawbjdrqh6f3hg0qgbwnq41v",
+     "type": "opportunities",
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjdrqh6f3hg0qgbwnq41v"
+    }
+   ],
+   "next_page": 2,
+   "page": 1,
+   "per_page": 3,
+   "total": 18
+  }
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-activity-tool",
+ "arguments": {
+  "days": 0
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo days deve essere almeno 1.",
+    "type": "text"
+   }
+  ]
+ }
+}

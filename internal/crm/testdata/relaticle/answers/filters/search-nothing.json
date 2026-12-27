@@ -1,0 +1,17 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "search",
+ "arguments": {
+  "query": ""
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo query è obbligatorio.",
+    "type": "text"
+   }
+  ]
+ }
+}

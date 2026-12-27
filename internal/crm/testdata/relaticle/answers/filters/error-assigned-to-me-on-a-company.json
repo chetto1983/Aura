@@ -1,0 +1,21 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "assigned_to_me": {
+    "$eq": true
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.assigned_to_me: Filtro assigned_to_me sconosciuto. Usa uno tra: name, created_at, updated_at, creation_source, creator, accountOwner, people, opportunities, custom_fields, $and, $or, $not.",
+    "type": "text"
+   }
+  ]
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "get-task-tool",
+ "arguments": {
+  "id": "01mawbjhpzz99m0dt11q5r9hm7"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Task with ID [01mawbjhpzz99m0dt11q5r9hm7] not found.",
+    "type": "text"
+   }
+  ]
+ }
+}

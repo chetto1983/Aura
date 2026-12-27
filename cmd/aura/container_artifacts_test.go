@@ -393,7 +393,7 @@ func TestMCPServicesOwnTheirNetworkLifecycleAndLoopbackPublishes(t *testing.T) {
 		// Every MCP sidecar verifies its bearer tokens against the daemon's JWKS, so each
 		// one needs the daemon to exist at all. Dropping this from arcadedb-mcp in 92c51c818
 		// made it answer 500 to `initialize` in any stack that did not start aura by other
-		// means -- cmd/arcadedb-mcp/auth.go keySet() recorded that exact failure on
+		// means -- internal/mcpresource/verifier.go keySet() records that exact failure on
 		// 2026-09-06, and CI reproduced it on 22e398950.
 		for _, want := range []string{"aura:\n        condition: service_started", "healthcheck:"} {
 			if !strings.Contains(service, want) {

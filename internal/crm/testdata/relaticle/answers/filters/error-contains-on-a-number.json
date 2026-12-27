@@ -1,0 +1,23 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "dipendenti": {
+     "$contains": "4"
+    }
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.custom_fields.dipendenti.$contains: dipendenti non supporta $contains. Usa $eq, $gt, $gte, $lt, $lte, $is_empty.",
+    "type": "text"
+   }
+  ]
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "name": {
+    "$is_empty": "forse"
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.name.$is_empty: name $is_empty deve essere true o false.",
+    "type": "text"
+   }
+  ]
+ }
+}

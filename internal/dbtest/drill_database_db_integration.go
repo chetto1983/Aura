@@ -24,9 +24,22 @@ import (
 // thrown away.
 func DrillDatabase(t testing.TB, adminURL, name string) {
 	t.Helper()
+	drillDatabase(t, adminURL, name, "")
+}
+
+// DrillDatabaseInByteOrder is DrillDatabase with text sorted by its bytes, whatever order the
+// server's locale gives. Upper and lower case stay the server's. Only template0 may be copied
+// under a new collation (Postgres, CREATE DATABASE).
+func DrillDatabaseInByteOrder(t testing.TB, adminURL, name string) {
+	t.Helper()
+	drillDatabase(t, adminURL, name, " TEMPLATE template0 LC_COLLATE 'C'")
+}
+
+func drillDatabase(t testing.TB, adminURL, name, options string) {
+	t.Helper()
 	ident := pgx.Identifier{name}.Sanitize()
 	exec(t, adminURL, "DROP DATABASE IF EXISTS "+ident+" WITH (FORCE)")
-	exec(t, adminURL, "CREATE DATABASE "+ident)
+	exec(t, adminURL, "CREATE DATABASE "+ident+options)
 	t.Cleanup(func() {
 		if err := execErr(adminURL, "DROP DATABASE IF EXISTS "+ident+" WITH (FORCE)"); err != nil {
 			t.Errorf("drop drill database %s: %v", name, err)

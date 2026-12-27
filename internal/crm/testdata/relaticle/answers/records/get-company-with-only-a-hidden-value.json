@@ -1,0 +1,55 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "get-company-tool",
+ "arguments": {
+  "id": "01mawbj8q17v20j44xf4pcqmm4"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"data\":{\"id\":\"01mawbj8q17v20j44xf4pcqmm4\",\"type\":\"companies\",\"attributes\":{\"name\":\"Solo Codice Vecchio Srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-11T13:03:04.000000Z\",\"updated_at\":\"2026-12-11T13:03:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8q17v20j44xf4pcqmm4\"}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "data": {
+    "attributes": {
+     "account_owner_id": null,
+     "created_at": "2026-12-11T13:03:04.000000Z",
+     "creation_source": "mcp",
+     "custom_fields": {
+      "centralino": [],
+      "certificazioni": [],
+      "cliente_dal": null,
+      "colore": null,
+      "contratto_firmato": null,
+      "dimensione": null,
+      "dipendenti": null,
+      "domains": [],
+      "email_amministrazione": [],
+      "etichette": [],
+      "fatturato": null,
+      "fornitore": null,
+      "icp": null,
+      "indirizzo": null,
+      "interessi": [],
+      "linkedin": [],
+      "pagamento": null,
+      "profilo": null,
+      "settore": null,
+      "sito": [],
+      "ultima_visita": null,
+      "zona": null
+     },
+     "name": "Solo Codice Vecchio Srl",
+     "updated_at": "2026-12-11T13:03:04.000000Z"
+    },
+    "id": "01mawbj8q17v20j44xf4pcqmm4",
+    "type": "companies",
+    "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8q17v20j44xf4pcqmm4"
+   }
+  }
+ }
+}

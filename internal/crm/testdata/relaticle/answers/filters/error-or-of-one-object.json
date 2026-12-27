@@ -1,0 +1,23 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "$or": {
+    "name": {
+     "$eq": "a"
+    }
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.$or: $or richiede un elenco non vuoto di oggetti condizione.",
+    "type": "text"
+   }
+  ]
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-notes-tool",
+ "arguments": {
+  "filter": {
+   "created_at": {
+    "$eq": "2026-12-09"
+   }
+  },
+  "per_page": 3
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01mawbjjj2j7kd13rjww3a47m9\",\"type\":\"notes\",\"attributes\":{\"title\":\"Tabella ed elenco\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-09T09:19:14.000000Z\",\"updated_at\":\"2026-12-09T09:19:14.000000Z\",\"custom_fields\":{\"body\":\"<table><tbody><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></tbody></table><ol><li>primo</li><li>secondo</li></ol><blockquote><p>citazione</p></blockquote><p><a href=\\\"https://esempio.example\\\">sito</a></p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjjj2j7kd13rjww3a47m9\"}],\"page\":1,\"per_page\":3,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [
+    {
+     "attributes": {
+      "created_at": "2026-12-09T09:19:14.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<table><tbody><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></tbody></table><ol><li>primo</li><li>secondo</li></ol><blockquote><p>citazione</p></blockquote><p><a href=\"https://esempio.example\">sito</a></p>"
+      },
+      "title": "Tabella ed elenco",
+      "updated_at": "2026-12-09T09:19:14.000000Z"
+     },
+     "id": "01mawbjjj2j7kd13rjww3a47m9",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjjj2j7kd13rjww3a47m9"
+    }
+   ],
+   "next_page": null,
+   "page": 1,
+   "per_page": 3,
+   "total": 1
+  }
+ }
+}

@@ -1,0 +1,346 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "get-company-tool",
+ "arguments": {
+  "id": "01mawbj7kd7r48q3rb9g4md1gh",
+  "include": [
+   "people",
+   "opportunities",
+   "creator",
+   "accountOwner"
+  ]
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"data\":{\"id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"type\":\"companies\",\"attributes\":{\"name\":\"Società Àgorà & Figli\",\"account_owner_id\":\"01mawbj3y999bj4xxzx4kct1qb\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T17:31:04.000000Z\",\"updated_at\":\"2026-12-27T17:54:34.000000Z\",\"custom_fields\":{\"domains\":[{\"id\":\"agora.example\",\"label\":\"agora.example\"}],\"linkedin\":[{\"id\":\"https://linkedin.example/company/Agora\",\"label\":\"https://linkedin.example/company/Agora\"}],\"indirizzo\":\"Via Prova 1\\n20100 Milano\",\"fornitore\":false,\"colore\":\"#0A80EA\",\"email_amministrazione\":[{\"id\":\"Conti@Agora.example\",\"label\":\"Conti@Agora.example\"}],\"centralino\":[{\"id\":\"+3902123456\",\"label\":\"+3902123456\"}],\"sito\":[{\"id\":\"agora.example/Prodotti\",\"label\":\"agora.example/Prodotti\"}],\"pagamento\":{\"id\":\"01mawbj5zcqp7kshh29svjaxf2\",\"label\":\"Bonifico\"},\"dimensione\":{\"id\":\"01mawbj6276t54kq9revjxba9h\",\"label\":\"Media\"},\"certificazioni\":[{\"id\":\"01mawbj683vcccwnkh6f62491e\",\"label\":\"ISO 9001\"},{\"id\":\"01mawbj68csc1nptpbat5tqfp9\",\"label\":\"ISO 14001\"}],\"icp\":true,\"fatturato\":1234567.89,\"settore\":\"Quadri elettrici\",\"dipendenti\":43,\"profilo\":\"<p>Nuovo <em>testo</em></p>\",\"cliente_dal\":\"2025-11-23T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-25T08:15:00.000000Z\",\"etichette\":[{\"id\":\"Cliente\",\"label\":\"Cliente\"},{\"id\":\"vip\",\"label\":\"vip\"},{\"id\":\"2026\",\"label\":\"2026\"}],\"zona\":{\"id\":\"01mawbj5wsxgkh7fqpw788jjna\",\"label\":\"Centro\"},\"interessi\":[{\"id\":\"01mawbj65de93q6ezwxdtdfnfr\",\"label\":\"Luci\"}],\"contratto_firmato\":true},\"people_count\":4,\"opportunities_count\":5},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj7kd7r48q3rb9g4md1gh\",\"people\":[{\"id\":\"01mawbj9btsahyq5p85hdkrbzp\",\"name\":\"Ada Esempio\",\"company_id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T17:31:04.000000Z\",\"updated_at\":\"2026-12-27T17:31:04.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"Ada.Esempio@Agora.example\",\"label\":\"Ada.Esempio@Agora.example\"},{\"id\":\"ada@posta.example\",\"label\":\"ada@posta.example\"}],\"phone_number\":[{\"id\":\"+3902123456\",\"label\":\"+3902123456\"}],\"job_title\":\"Ufficio acquisti\",\"linkedin\":[{\"id\":\"https://www.linkedin.example/in/Ada\",\"label\":\"https://www.linkedin.example/in/Ada\"}],\"compleanno\":\"1980-02-29T00:00:00.000000Z\"}},{\"id\":\"01mawbjbjdj1jxye4cjsmcgysd\",\"name\":\"Fosca Prova\",\"company_id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-05T12:17:51.000000Z\",\"updated_at\":\"2026-12-05T12:17:51.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona24@esempio.example\",\"label\":\"persona24@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460124\",\"label\":\"+442079460124\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},{\"id\":\"01mawbjat35px2b2hy0zmnp862\",\"name\":\"Xenia Campione\",\"company_id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-25T06:11:45.000000Z\",\"updated_at\":\"2026-11-25T06:11:45.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona16@esempio.example\",\"label\":\"persona16@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460116\",\"label\":\"+442079460116\"}],\"job_title\":\"Acquisti\",\"linkedin\":[],\"compleanno\":null}},{\"id\":\"01mawbja2mntzpcp2jbpwbxaqj\",\"name\":\"Piero Esempio\",\"company_id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-15T00:05:39.000000Z\",\"updated_at\":\"2026-11-15T00:05:39.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"sconto_50%@esempio.example\",\"label\":\"sconto_50%@esempio.example\"}],\"phone_number\":[],\"job_title\":null,\"linkedin\":[],\"compleanno\":null}}],\"opportunities\":[{\"id\":\"01mawbjc60n48egts3sk324byz\",\"name\":\"Trattativa 00 (rinnovo)\",\"company_id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"contact_id\":\"01mawbj9ex49vwk80rr2hcf8jx\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T17:31:04.000000Z\",\"updated_at\":\"2026-12-27T17:54:34.000000Z\",\"custom_fields\":{\"close_date\":\"2026-11-17T00:00:00.000000Z\",\"probabilita\":0,\"costo\":null,\"amount\":0.4,\"stage\":{\"id\":\"01mawbhyb57b86tcs5fwsb5ymh\",\"label\":\"Proposta di valore\"}}},{\"id\":\"01mawbjde4nd1k3d3mn5hzqhz3\",\"name\":\"Trattativa 12\",\"company_id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"contact_id\":\"01mawbjadv82xrw3kwb6h6pp6e\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-25T09:02:00.000000Z\",\"updated_at\":\"2026-12-25T09:02:00.000000Z\",\"custom_fields\":{\"amount\":72.4,\"close_date\":\"2026-12-23T00:00:00.000000Z\",\"stage\":{\"id\":\"01mawbhyb57b86tcs5fwsb5ymg\",\"label\":\"Analisi delle esigenze\"},\"probabilita\":36,\"costo\":null}},{\"id\":\"01mawbje2rfq9xhkehaje0t41s\",\"name\":\"Trattativa 18\",\"company_id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"contact_id\":\"01mawbjb08kmmmn4vt9pg4zyy2\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-19T15:09:04.000000Z\",\"updated_at\":\"2026-12-19T15:09:04.000000Z\",\"custom_fields\":{\"amount\":1800.25,\"close_date\":\"2027-01-10T00:00:00.000000Z\",\"stage\":{\"id\":\"01mawbhyb57b86tcs5fwsb5ymp\",\"label\":\"Chiusa vinta\"},\"probabilita\":54,\"costo\":null}},{\"id\":\"01mawbjcta27zv72cwqk1n92a1\",\"name\":\"Trattativa 06\",\"company_id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"contact_id\":\"01mawbj9x5xv367e6j9mdz4qmn\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-13T04:30:04.000000Z\",\"updated_at\":\"2026-11-13T04:30:04.000000Z\",\"custom_fields\":{\"amount\":0,\"close_date\":\"2026-12-05T00:00:00.000000Z\",\"stage\":{\"id\":\"01mawbhyb57b86tcs5fwsb5ymm\",\"label\":\"Proposta/Preventivo\"},\"probabilita\":18,\"costo\":null}},{\"id\":\"01mawbjeq85beb3zsena30pywv\",\"name\":\"Trattativa 24\",\"company_id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"contact_id\":\"01mawbj9qrn4dkn0mdjd8wjqea\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-05T02:08:04.000000Z\",\"updated_at\":\"2026-11-05T02:08:04.000000Z\",\"custom_fields\":{\"amount\":2400.25,\"close_date\":\"2027-01-28T00:00:00.000000Z\",\"stage\":null,\"probabilita\":72,\"costo\":null}}],\"creator\":{\"id\":\"01mawbj3hbjjdmr3265hra95ga\",\"name\":\"Anna Prova\",\"email\":\"anna@aura-misura.test\"},\"accountOwner\":{\"id\":\"01mawbj3y999bj4xxzx4kct1qb\",\"name\":\"Bruno Prova\",\"email\":\"bruno@aura-misura.test\"}},\"relationship_meta\":{\"people\":{\"returned\":4,\"total\":4,\"truncated\":false},\"opportunities\":{\"returned\":5,\"total\":5,\"truncated\":false}}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "data": {
+    "accountOwner": {
+     "email": "bruno@aura-misura.test",
+     "id": "01mawbj3y999bj4xxzx4kct1qb",
+     "name": "Bruno Prova"
+    },
+    "attributes": {
+     "account_owner_id": "01mawbj3y999bj4xxzx4kct1qb",
+     "created_at": "2026-12-27T17:31:04.000000Z",
+     "creation_source": "mcp",
+     "custom_fields": {
+      "centralino": [
+       {
+        "id": "+3902123456",
+        "label": "+3902123456"
+       }
+      ],
+      "certificazioni": [
+       {
+        "id": "01mawbj683vcccwnkh6f62491e",
+        "label": "ISO 9001"
+       },
+       {
+        "id": "01mawbj68csc1nptpbat5tqfp9",
+        "label": "ISO 14001"
+       }
+      ],
+      "cliente_dal": "2025-11-23T00:00:00.000000Z",
+      "colore": "#0A80EA",
+      "contratto_firmato": true,
+      "dimensione": {
+       "id": "01mawbj6276t54kq9revjxba9h",
+       "label": "Media"
+      },
+      "dipendenti": 43,
+      "domains": [
+       {
+        "id": "agora.example",
+        "label": "agora.example"
+       }
+      ],
+      "email_amministrazione": [
+       {
+        "id": "Conti@Agora.example",
+        "label": "Conti@Agora.example"
+       }
+      ],
+      "etichette": [
+       {
+        "id": "Cliente",
+        "label": "Cliente"
+       },
+       {
+        "id": "vip",
+        "label": "vip"
+       },
+       {
+        "id": "2026",
+        "label": "2026"
+       }
+      ],
+      "fatturato": 1234567.89,
+      "fornitore": false,
+      "icp": true,
+      "indirizzo": "Via Prova 1\n20100 Milano",
+      "interessi": [
+       {
+        "id": "01mawbj65de93q6ezwxdtdfnfr",
+        "label": "Luci"
+       }
+      ],
+      "linkedin": [
+       {
+        "id": "https://linkedin.example/company/Agora",
+        "label": "https://linkedin.example/company/Agora"
+       }
+      ],
+      "pagamento": {
+       "id": "01mawbj5zcqp7kshh29svjaxf2",
+       "label": "Bonifico"
+      },
+      "profilo": "<p>Nuovo <em>testo</em></p>",
+      "settore": "Quadri elettrici",
+      "sito": [
+       {
+        "id": "agora.example/Prodotti",
+        "label": "agora.example/Prodotti"
+       }
+      ],
+      "ultima_visita": "2026-12-25T08:15:00.000000Z",
+      "zona": {
+       "id": "01mawbj5wsxgkh7fqpw788jjna",
+       "label": "Centro"
+      }
+     },
+     "name": "Società Àgorà & Figli",
+     "opportunities_count": 5,
+     "people_count": 4,
+     "updated_at": "2026-12-27T17:54:34.000000Z"
+    },
+    "creator": {
+     "email": "anna@aura-misura.test",
+     "id": "01mawbj3hbjjdmr3265hra95ga",
+     "name": "Anna Prova"
+    },
+    "id": "01mawbj7kd7r48q3rb9g4md1gh",
+    "opportunities": [
+     {
+      "company_id": "01mawbj7kd7r48q3rb9g4md1gh",
+      "contact_id": "01mawbj9ex49vwk80rr2hcf8jx",
+      "created_at": "2026-12-27T17:31:04.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "amount": 0.4,
+       "close_date": "2026-11-17T00:00:00.000000Z",
+       "costo": null,
+       "probabilita": 0,
+       "stage": {
+        "id": "01mawbhyb57b86tcs5fwsb5ymh",
+        "label": "Proposta di valore"
+       }
+      },
+      "id": "01mawbjc60n48egts3sk324byz",
+      "name": "Trattativa 00 (rinnovo)",
+      "updated_at": "2026-12-27T17:54:34.000000Z"
+     },
+     {
+      "company_id": "01mawbj7kd7r48q3rb9g4md1gh",
+      "contact_id": "01mawbjadv82xrw3kwb6h6pp6e",
+      "created_at": "2026-12-25T09:02:00.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "amount": 72.4,
+       "close_date": "2026-12-23T00:00:00.000000Z",
+       "costo": null,
+       "probabilita": 36,
+       "stage": {
+        "id": "01mawbhyb57b86tcs5fwsb5ymg",
+        "label": "Analisi delle esigenze"
+       }
+      },
+      "id": "01mawbjde4nd1k3d3mn5hzqhz3",
+      "name": "Trattativa 12",
+      "updated_at": "2026-12-25T09:02:00.000000Z"
+     },
+     {
+      "company_id": "01mawbj7kd7r48q3rb9g4md1gh",
+      "contact_id": "01mawbjb08kmmmn4vt9pg4zyy2",
+      "created_at": "2026-12-19T15:09:04.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "amount": 1800.25,
+       "close_date": "2027-01-10T00:00:00.000000Z",
+       "costo": null,
+       "probabilita": 54,
+       "stage": {
+        "id": "01mawbhyb57b86tcs5fwsb5ymp",
+        "label": "Chiusa vinta"
+       }
+      },
+      "id": "01mawbje2rfq9xhkehaje0t41s",
+      "name": "Trattativa 18",
+      "updated_at": "2026-12-19T15:09:04.000000Z"
+     },
+     {
+      "company_id": "01mawbj7kd7r48q3rb9g4md1gh",
+      "contact_id": "01mawbj9x5xv367e6j9mdz4qmn",
+      "created_at": "2026-11-13T04:30:04.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "amount": 0,
+       "close_date": "2026-12-05T00:00:00.000000Z",
+       "costo": null,
+       "probabilita": 18,
+       "stage": {
+        "id": "01mawbhyb57b86tcs5fwsb5ymm",
+        "label": "Proposta/Preventivo"
+       }
+      },
+      "id": "01mawbjcta27zv72cwqk1n92a1",
+      "name": "Trattativa 06",
+      "updated_at": "2026-11-13T04:30:04.000000Z"
+     },
+     {
+      "company_id": "01mawbj7kd7r48q3rb9g4md1gh",
+      "contact_id": "01mawbj9qrn4dkn0mdjd8wjqea",
+      "created_at": "2026-11-05T02:08:04.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "amount": 2400.25,
+       "close_date": "2027-01-28T00:00:00.000000Z",
+       "costo": null,
+       "probabilita": 72,
+       "stage": null
+      },
+      "id": "01mawbjeq85beb3zsena30pywv",
+      "name": "Trattativa 24",
+      "updated_at": "2026-11-05T02:08:04.000000Z"
+     }
+    ],
+    "people": [
+     {
+      "company_id": "01mawbj7kd7r48q3rb9g4md1gh",
+      "created_at": "2026-12-27T17:31:04.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": "1980-02-29T00:00:00.000000Z",
+       "emails": [
+        {
+         "id": "Ada.Esempio@Agora.example",
+         "label": "Ada.Esempio@Agora.example"
+        },
+        {
+         "id": "ada@posta.example",
+         "label": "ada@posta.example"
+        }
+       ],
+       "job_title": "Ufficio acquisti",
+       "linkedin": [
+        {
+         "id": "https://www.linkedin.example/in/Ada",
+         "label": "https://www.linkedin.example/in/Ada"
+        }
+       ],
+       "phone_number": [
+        {
+         "id": "+3902123456",
+         "label": "+3902123456"
+        }
+       ]
+      },
+      "id": "01mawbj9btsahyq5p85hdkrbzp",
+      "name": "Ada Esempio",
+      "updated_at": "2026-12-27T17:31:04.000000Z"
+     },
+     {
+      "company_id": "01mawbj7kd7r48q3rb9g4md1gh",
+      "created_at": "2026-12-05T12:17:51.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona24@esempio.example",
+         "label": "persona24@esempio.example"
+        }
+       ],
+       "job_title": "Tecnico",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460124",
+         "label": "+442079460124"
+        }
+       ]
+      },
+      "id": "01mawbjbjdj1jxye4cjsmcgysd",
+      "name": "Fosca Prova",
+      "updated_at": "2026-12-05T12:17:51.000000Z"
+     },
+     {
+      "company_id": "01mawbj7kd7r48q3rb9g4md1gh",
+      "created_at": "2026-11-25T06:11:45.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona16@esempio.example",
+         "label": "persona16@esempio.example"
+        }
+       ],
+       "job_title": "Acquisti",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460116",
+         "label": "+442079460116"
+        }
+       ]
+      },
+      "id": "01mawbjat35px2b2hy0zmnp862",
+      "name": "Xenia Campione",
+      "updated_at": "2026-11-25T06:11:45.000000Z"
+     },
+     {
+      "company_id": "01mawbj7kd7r48q3rb9g4md1gh",
+      "created_at": "2026-11-15T00:05:39.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "sconto_50%@esempio.example",
+         "label": "sconto_50%@esempio.example"
+        }
+       ],
+       "job_title": null,
+       "linkedin": [],
+       "phone_number": []
+      },
+      "id": "01mawbja2mntzpcp2jbpwbxaqj",
+      "name": "Piero Esempio",
+      "updated_at": "2026-11-15T00:05:39.000000Z"
+     }
+    ],
+    "type": "companies",
+    "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj7kd7r48q3rb9g4md1gh"
+   },
+   "relationship_meta": {
+    "opportunities": {
+     "returned": 5,
+     "total": 5,
+     "truncated": false
+    },
+    "people": {
+     "returned": 4,
+     "total": 4,
+     "truncated": false
+    }
+   }
+  }
+ }
+}

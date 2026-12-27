@@ -1,0 +1,74 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "get-company-tool",
+ "arguments": {
+  "id": "01mawbj8vb990f87mrkpt3ny4r",
+  "include": [
+   "creator",
+   "email"
+  ]
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"data\":{\"id\":\"01mawbj8vb990f87mrkpt3ny4r\",\"type\":\"companies\",\"attributes\":{\"name\":\"Acme Nord\",\"account_owner_id\":\"01mawbj468vy8w5nj9qbm0szvg\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-13T05:14:04.000000Z\",\"updated_at\":\"2026-12-05T11:46:04.000000Z\",\"custom_fields\":{\"icp\":true,\"domains\":[{\"id\":\"acme-nord.example\",\"label\":\"acme-nord.example\"}],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":250,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[],\"linkedin\":[{\"id\":\"https://linkedin.example/nord\",\"label\":\"https://linkedin.example/nord\"}]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8vb990f87mrkpt3ny4r\",\"creator\":{\"id\":\"01mawbj4nw9b3e5j35c901p1py\",\"name\":\"Elena Prova\",\"email\":\"elena@aura-misura.test\"}}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "data": {
+    "attributes": {
+     "account_owner_id": "01mawbj468vy8w5nj9qbm0szvg",
+     "created_at": "2026-11-13T05:14:04.000000Z",
+     "creation_source": "mcp",
+     "custom_fields": {
+      "centralino": [],
+      "certificazioni": [],
+      "cliente_dal": null,
+      "colore": null,
+      "contratto_firmato": null,
+      "dimensione": null,
+      "dipendenti": 250,
+      "domains": [
+       {
+        "id": "acme-nord.example",
+        "label": "acme-nord.example"
+       }
+      ],
+      "email_amministrazione": [],
+      "etichette": [],
+      "fatturato": null,
+      "fornitore": null,
+      "icp": true,
+      "indirizzo": null,
+      "interessi": [],
+      "linkedin": [
+       {
+        "id": "https://linkedin.example/nord",
+        "label": "https://linkedin.example/nord"
+       }
+      ],
+      "pagamento": null,
+      "profilo": null,
+      "settore": null,
+      "sito": [],
+      "ultima_visita": null,
+      "zona": null
+     },
+     "name": "Acme Nord",
+     "updated_at": "2026-12-05T11:46:04.000000Z"
+    },
+    "creator": {
+     "email": "elena@aura-misura.test",
+     "id": "01mawbj4nw9b3e5j35c901p1py",
+     "name": "Elena Prova"
+    },
+    "id": "01mawbj8vb990f87mrkpt3ny4r",
+    "type": "companies",
+    "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8vb990f87mrkpt3ny4r"
+   }
+  }
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "search",
+ "arguments": {
+  "limit": 0,
+  "query": "a"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo limit deve essere almeno 1.",
+    "type": "text"
+   }
+  ]
+ }
+}
