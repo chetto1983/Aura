@@ -96,7 +96,7 @@ func (s *SendFile) Spec() Spec {
 			"Give the absolute path of the file under /workspace and an optional short caption; a path outside /workspace is refused, so copy such a file into /workspace first and deliver the copy. " +
 			"The file is read and queued for delivery; you do not need to know how the user's channel renders it. " +
 			"A file larger than the 50 MB upload limit, or a path that cannot be read, comes back as a small {error,message} object you should read and adapt to — it is not a tool failure. " +
-			"A delivered file is delivery-only and does NOT become searchable through document_search. " +
+			"Delivering a file also adds it to the user's document library (the Documenti page), where document_search finds it a few seconds later, so this is how you put a file in their documents. " +
 			"Example: {\"path\":\"/workspace/file.xlsx\",\"caption\":\"results\"}.",
 		Parameters: params,
 		Deferred:   false,

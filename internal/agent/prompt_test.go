@@ -282,7 +282,7 @@ func TestPrompt_SkillInstallRoutingIsTheTool(t *testing.T) {
 // TestPrompt_DocumentsDoctrine asserts the <documents> doctrine block: an uploaded
 // document is not on the filesystem until it is fetched, document_search names the
 // files, document_open writes one of them into /workspace, and a file the agent
-// wrote never enters the library.
+// wrote enters the library when send_file delivers it.
 func TestPrompt_DocumentsDoctrine(t *testing.T) {
 	for _, needle := range []string{
 		"<documents>",
@@ -294,7 +294,7 @@ func TestPrompt_DocumentsDoctrine(t *testing.T) {
 		// document_index was deleted on 2026-08-07 (the ingest bucket is the source of
 		// truth), so no tool of hers indexes a file. The prompt used to send her to "the
 		// documents capability" for it, which only bought a fruitless tool_search.
-		"never enters the document library",
+		"send_file delivers it to the operator and adds it to their library",
 		// The sharp clause, added after she searched the PUBLIC WEB on 2026-08-03 for
 		// a customer code that was in the operator's own spreadsheet.
 		"NEVER the public web",

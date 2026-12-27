@@ -38,6 +38,11 @@ func TestSendFileSpecIsDeferred(t *testing.T) {
 			t.Fatalf("send_file Parameters missing %q field: %s", needle, s.Parameters)
 		}
 	}
+	// The model told the operator it could not put a file in their documents right after
+	// send_file had put it there (lab VM, 2026-12-27): the description said it did not.
+	if !strings.Contains(s.Description, "adds it to the user's document library") {
+		t.Errorf("send_file must say that a delivered file enters the library: %s", s.Description)
+	}
 }
 
 // TestSendFileChannelAgnostic pins D-06: the substrate never names Telegram. The
