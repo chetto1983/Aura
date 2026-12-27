@@ -50,8 +50,8 @@ type Job struct {
 	// slipped fire. A handler (backup) uses it to decide whether to emit the SC#3
 	// missed-past-the-window alert; it is the zero value for a normal tick run.
 	MissedSince time.Time
-	// OriginConversationID is the conversation UUID the task answers in. An agent_job has one
-	// unless its own could not be opened (task_home.go). The adapter relays it to handlers.Job
+	// OriginConversationID is the conversation UUID the run works in. An agent_job has one
+	// unless there is no main chat to be had (task_home.go). The adapter relays it to handlers.Job
 	// so a headless agent_job's gateway decision-fact keys on a real conversation UUID, never
 	// the flat run session (Open Q1), which is not a UUID and fails every reservation.
 	OriginConversationID string
@@ -104,11 +104,10 @@ type RunOutcomeRecorder interface {
 
 var _ RunOutcomeRecorder = (*Store)(nil)
 
-// ConversationRecorder appends a finished run's outcome to the conversation the task
-// was scheduled from, so an operator who asked at their desk finds the answer where
-// they asked rather than only on whatever channel can push to them. A record is written once for
-// each deliveryKey, which also tells it from a turn of the conversation: a message sent before the
-// chat showed it still continues after it.
+// ConversationRecorder appends a finished run's outcome to the conversation it is told in
+// (task_home.go), so a person finds it in their chats rather than only on whatever channel can
+// push to them. A record is written once for each deliveryKey, which also tells it from a turn of
+// the conversation: a message sent before the chat showed it still continues after it.
 type ConversationRecorder interface {
 	AppendAssistantTurn(ctx context.Context, conversationID, deliveryKey, text string) error
 	// AppendReportTurn records generated text, an agent_job's report, under its author line.
@@ -223,9 +222,9 @@ func (d *Dispatch) Dispatch(ctx context.Context, task Task, c *Claim) (err error
 	}
 	runCtx, cancel := context.WithTimeout(ctx, maxDuration)
 	defer cancel()
-	task = d.homeTask(ctx, task)
+	task, workplace := d.homeTask(ctx, task, c.RunID)
 	var told toldText
-	job := Job{TaskID: task.ID, Payload: task.Payload, StepBudget: task.StepBudget, RunID: c.RunID, MissedSince: c.MissedSince, OriginConversationID: task.OriginConversationID, Tell: told.tell}
+	job := Job{TaskID: task.ID, Payload: task.Payload, StepBudget: task.StepBudget, RunID: c.RunID, MissedSince: c.MissedSince, OriginConversationID: workplace, Tell: told.tell}
 	if task.NotifyRoute != string(RouteStdout) {
 		job.Offer = told.offer
 	}

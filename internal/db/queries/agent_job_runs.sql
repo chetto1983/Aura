@@ -34,6 +34,10 @@ UPDATE aura.agent_job_runs
 SET status = $2, summary = $3, last_error = $4, completed_with_hash = $5, completed_at = now()
 WHERE id = $1;
 
+-- name: SetRunConversation :exec
+-- InsertRun copied the chat the task was asked for in; the run is told in this one.
+UPDATE aura.agent_job_runs SET origin_conversation_id = $2 WHERE id = $1;
+
 -- name: ScanStaleRuns :many
 SELECT id, task_id
 FROM aura.agent_job_runs

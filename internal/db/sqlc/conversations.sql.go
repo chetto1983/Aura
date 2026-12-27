@@ -93,7 +93,7 @@ VALUES ($1, $2, $3, 'active', $4)
 RETURNING id, title, identity_id, created_at, last_active_at, status, model,
           total_input_tokens, total_output_tokens, total_cached_tokens,
           total_cost_usd, metadata, snapshot_version, delete_reservation,
-          delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+          delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind, seen_seq
 `
 
 type CreateConversationParams struct {
@@ -132,6 +132,7 @@ func (q *Queries) CreateConversation(ctx context.Context, arg CreateConversation
 		&i.DeleteLeaseExpiresAt,
 		&i.UnpricedTurns,
 		&i.Kind,
+		&i.SeenSeq,
 	)
 	return i, err
 }
@@ -220,7 +221,8 @@ const getConversation = `-- name: GetConversation :one
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind,
+       seen_seq
 FROM aura.conversations
 WHERE id = $1
 `
@@ -249,6 +251,7 @@ func (q *Queries) GetConversation(ctx context.Context, id pgtype.UUID) (AuraConv
 		&i.DeleteLeaseExpiresAt,
 		&i.UnpricedTurns,
 		&i.Kind,
+		&i.SeenSeq,
 	)
 	return i, err
 }
@@ -257,7 +260,8 @@ const getConversationForIdentity = `-- name: GetConversationForIdentity :one
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind,
+       seen_seq
 FROM aura.conversations
 WHERE id = $1
   AND identity_id = $2
@@ -295,6 +299,7 @@ func (q *Queries) GetConversationForIdentity(ctx context.Context, arg GetConvers
 		&i.DeleteLeaseExpiresAt,
 		&i.UnpricedTurns,
 		&i.Kind,
+		&i.SeenSeq,
 	)
 	return i, err
 }
@@ -351,7 +356,8 @@ const getMainConversationForIdentity = `-- name: GetMainConversationForIdentity 
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind,
+       seen_seq
 FROM aura.conversations
 WHERE identity_id = $1
   AND kind = 'main'
@@ -381,6 +387,7 @@ func (q *Queries) GetMainConversationForIdentity(ctx context.Context, identityID
 		&i.DeleteLeaseExpiresAt,
 		&i.UnpricedTurns,
 		&i.Kind,
+		&i.SeenSeq,
 	)
 	return i, err
 }
@@ -445,7 +452,8 @@ const listConversations = `-- name: ListConversations :many
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind,
+       seen_seq
 FROM aura.conversations
 WHERE status <> 'deleted'
   AND ($1::boolean OR status = 'active')
@@ -482,6 +490,7 @@ func (q *Queries) ListConversations(ctx context.Context, includeArchived bool) (
 			&i.DeleteLeaseExpiresAt,
 			&i.UnpricedTurns,
 			&i.Kind,
+			&i.SeenSeq,
 		); err != nil {
 			return nil, err
 		}
@@ -494,10 +503,9 @@ func (q *Queries) ListConversations(ctx context.Context, includeArchived bool) (
 }
 
 const listConversationsForIdentity = `-- name: ListConversationsForIdentity :many
-SELECT id, title, identity_id, created_at, last_active_at, status, model,
-       total_input_tokens, total_output_tokens, total_cached_tokens,
-       total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+SELECT c.id, c.title, c.identity_id, c.created_at, c.last_active_at, c.status, c.model, c.total_input_tokens, c.total_output_tokens, c.total_cached_tokens, c.total_cost_usd, c.metadata, c.snapshot_version, c.delete_reservation, c.delete_phase, c.delete_reserved_at, c.delete_worker, c.delete_lease_expires_at, c.unpriced_turns, c.kind, c.seen_seq,
+       EXISTS (SELECT 1 FROM aura.conversation_turns t
+               WHERE t.conversation_id = c.id AND t.seq > c.seen_seq AND t.role = 'assistant') AS unread
 FROM aura.conversations c
 WHERE identity_id = $1
   AND status <> 'deleted'
@@ -513,38 +521,46 @@ type ListConversationsForIdentityParams struct {
 	IncludeArchived bool        `json:"include_archived"`
 }
 
+type ListConversationsForIdentityRow struct {
+	AuraConversations AuraConversations `json:"aura_conversations"`
+	Unread            bool              `json:"unread"`
+}
+
 // Owner-scoped conversation list (Phase 36 MUSR-01): ListConversations restricted to one
-// identity. identity_id is NOT NULL (0005) so every conversation is attributable.
-func (q *Queries) ListConversationsForIdentity(ctx context.Context, arg ListConversationsForIdentityParams) ([]AuraConversations, error) {
+// identity. identity_id is NOT NULL (0005) so every conversation is attributable. A chat is unread
+// when an answer stands after the last turn its person had on screen.
+func (q *Queries) ListConversationsForIdentity(ctx context.Context, arg ListConversationsForIdentityParams) ([]ListConversationsForIdentityRow, error) {
 	rows, err := q.db.Query(ctx, listConversationsForIdentity, arg.IdentityID, arg.IncludeArchived)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []AuraConversations{}
+	items := []ListConversationsForIdentityRow{}
 	for rows.Next() {
-		var i AuraConversations
+		var i ListConversationsForIdentityRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.Title,
-			&i.IdentityID,
-			&i.CreatedAt,
-			&i.LastActiveAt,
-			&i.Status,
-			&i.Model,
-			&i.TotalInputTokens,
-			&i.TotalOutputTokens,
-			&i.TotalCachedTokens,
-			&i.TotalCostUsd,
-			&i.Metadata,
-			&i.SnapshotVersion,
-			&i.DeleteReservation,
-			&i.DeletePhase,
-			&i.DeleteReservedAt,
-			&i.DeleteWorker,
-			&i.DeleteLeaseExpiresAt,
-			&i.UnpricedTurns,
-			&i.Kind,
+			&i.AuraConversations.ID,
+			&i.AuraConversations.Title,
+			&i.AuraConversations.IdentityID,
+			&i.AuraConversations.CreatedAt,
+			&i.AuraConversations.LastActiveAt,
+			&i.AuraConversations.Status,
+			&i.AuraConversations.Model,
+			&i.AuraConversations.TotalInputTokens,
+			&i.AuraConversations.TotalOutputTokens,
+			&i.AuraConversations.TotalCachedTokens,
+			&i.AuraConversations.TotalCostUsd,
+			&i.AuraConversations.Metadata,
+			&i.AuraConversations.SnapshotVersion,
+			&i.AuraConversations.DeleteReservation,
+			&i.AuraConversations.DeletePhase,
+			&i.AuraConversations.DeleteReservedAt,
+			&i.AuraConversations.DeleteWorker,
+			&i.AuraConversations.DeleteLeaseExpiresAt,
+			&i.AuraConversations.UnpricedTurns,
+			&i.AuraConversations.Kind,
+			&i.AuraConversations.SeenSeq,
+			&i.Unread,
 		); err != nil {
 			return nil, err
 		}
@@ -712,6 +728,29 @@ func (q *Queries) ReserveConversationDeleteForIdentityIfVersion(ctx context.Cont
 		arg.IdentityID,
 		arg.ExpectedVersion,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const seeConversationForIdentity = `-- name: SeeConversationForIdentity :execrows
+UPDATE aura.conversations c
+SET seen_seq = GREATEST(c.seen_seq, LEAST($1::int, (
+        SELECT COALESCE(MAX(t.seq), 0) FROM aura.conversation_turns t WHERE t.conversation_id = c.id)))
+WHERE c.id = $2
+  AND c.identity_id = $3
+`
+
+type SeeConversationForIdentityParams struct {
+	Seq        int32       `json:"seq"`
+	ID         pgtype.UUID `json:"id"`
+	IdentityID pgtype.UUID `json:"identity_id"`
+}
+
+// seen_seq alone: last_active_at would move the chat in the list and the version of its snapshot.
+func (q *Queries) SeeConversationForIdentity(ctx context.Context, arg SeeConversationForIdentityParams) (int64, error) {
+	result, err := q.db.Exec(ctx, seeConversationForIdentity, arg.Seq, arg.ID, arg.IdentityID)
 	if err != nil {
 		return 0, err
 	}

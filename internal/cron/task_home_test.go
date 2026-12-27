@@ -5,19 +5,24 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
-	"unicode/utf8"
 )
 
-// fakeTaskConversations answers whether a conversation still exists and opens new ones.
+// fakeTaskConversations is a person's chats: the main one, "main" unless mainErr, the channel
+// threads, which conversations still exist, and the one a quiet job opens.
 type fakeTaskConversations struct {
 	exists    map[string]bool
 	existsErr error
 	createID  string
 	createErr error
-	checked   []string
+	mainErr   error
+	threads   map[string]bool
+	threadErr error
 	created   []createdConversation
+	mains     []string
 }
 
 type createdConversation struct {
@@ -26,7 +31,6 @@ type createdConversation struct {
 }
 
 func (f *fakeTaskConversations) ConversationExists(_ context.Context, conversationID, _ string) (bool, error) {
-	f.checked = append(f.checked, conversationID)
 	if f.existsErr != nil {
 		return false, f.existsErr
 	}
@@ -38,368 +42,249 @@ func (f *fakeTaskConversations) CreateTaskConversation(_ context.Context, identi
 	return f.createID, f.createErr
 }
 
-// fakeTaskOrigins records the conversation a task was moved into.
+func (f *fakeTaskConversations) MainConversation(_ context.Context, identityID string) (string, error) {
+	f.mains = append(f.mains, identityID)
+	if f.mainErr != nil {
+		return "", f.mainErr
+	}
+	return "main", nil
+}
+
+func (f *fakeTaskConversations) KeepChannelThread(_ context.Context, conversationID, _ string) (bool, error) {
+	return f.threads[conversationID], f.threadErr
+}
+
+// fakeTaskOrigins records the conversation a quiet job keeps and the one a run is told in.
 type fakeTaskOrigins struct {
-	set map[string]string
-	err error
+	set, runs map[string]string
+	err       error
 }
 
 func (f *fakeTaskOrigins) SetTaskOrigin(_ context.Context, taskID, conversationID string) error {
+	return f.keep(&f.set, taskID, conversationID)
+}
+
+func (f *fakeTaskOrigins) SetRunConversation(_ context.Context, runID, conversationID string) error {
+	return f.keep(&f.runs, runID, conversationID)
+}
+
+func (f *fakeTaskOrigins) keep(in *map[string]string, id, conversationID string) error {
 	if f.err != nil {
 		return f.err
 	}
-	if f.set == nil {
-		f.set = map[string]string{}
+	if *in == nil {
+		*in = map[string]string{}
 	}
-	f.set[taskID] = conversationID
+	(*in)[id] = conversationID
 	return nil
 }
 
-func homeDispatch(handler *fakeHandler, convs *fakeTaskConversations, origins *fakeTaskOrigins, recorder *fakeConversationRecorder) *Dispatch {
-	return NewDispatch(map[TaskKind]Handler{KindAgentJob: handler, KindBackupPostgres: handler}, DispatchDeps{
-		Store:                &fakeCompleter{},
-		ConversationRecorder: recorder,
-		TaskConversations:    convs,
-		TaskOrigins:          origins,
+// homeRig runs one task over a person's chats.
+type homeRig struct {
+	convs    fakeTaskConversations
+	origins  fakeTaskOrigins
+	handler  fakeHandler
+	recorder fakeConversationRecorder
+	notifier captureNotifier
+}
+
+func (r *homeRig) run(t *testing.T, task Task) {
+	t.Helper()
+	d := NewDispatch(map[TaskKind]Handler{task.Kind: &r.handler}, DispatchDeps{
+		Store: &fakeCompleter{}, ConversationRecorder: &r.recorder, Notifier: &r.notifier,
+		TaskConversations: &r.convs, TaskOrigins: &r.origins,
 	})
-}
-
-const dailyGoal = `{"goal": "Cerca le notizie principali del giorno in italiano, riassumile in modo conciso e inviale all'utente su Telegram"}`
-
-// TestATaskWhoseConversationWasDeletedAnswersInOneOfItsOwn pins the defect measured on the
-// lab VM on 2026-10-14: the operator bulk-deleted their conversations, the daily goal's
-// origin among them, and its next run lost every tool-ledger row to the conversation foreign
-// key and its outcome to "conversation not found". A task outlives the conversation it was
-// scheduled from: it moves into one of its own, keeps it, and answers there.
-func TestATaskWhoseConversationWasDeletedAnswersInOneOfItsOwn(t *testing.T) {
-	t.Parallel()
-
-	handler := &fakeHandler{summary: "le notizie di oggi"}
-	convs := &fakeTaskConversations{exists: map[string]bool{}, createID: "conv-own"}
-	origins := &fakeTaskOrigins{}
-	recorder := &fakeConversationRecorder{}
-	d := homeDispatch(handler, convs, origins, recorder)
-
-	task := Task{ID: "task-1", Kind: KindAgentJob, NotifyRoute: "telegram", IdentityID: "id-1",
-		OriginConversationID: "conv-deleted", Payload: []byte(dailyGoal)}
-	if err := d.Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
+	if err := d.Dispatch(t.Context(), task, &Claim{RunID: "run-1"}); err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
-
-	if len(convs.created) != 1 || convs.created[0].identityID != "id-1" {
-		t.Fatalf("created %+v, want one conversation owned by the task's identity", convs.created)
-	}
-	if got := origins.set["task-1"]; got != "conv-own" {
-		t.Fatalf("the task now answers in %q, want it to keep conv-own for its next runs", got)
-	}
-	if got := handler.gotJob.OriginConversationID; got != "conv-own" {
-		t.Fatalf("the run keyed its tool ledger on %q, want conv-own", got)
-	}
-	if len(recorder.appended) != 1 || recorder.appended[0].conversationID != "conv-own" {
-		t.Fatalf("the outcome went to %+v, want conv-own", recorder.appended)
-	}
 }
 
-// TestATaskWhoseConversationExistsStaysThere keeps the 2026-08-26 rule: the outcome goes
-// where the operator asked for it, as long as that conversation is there.
-func TestATaskWhoseConversationExistsStaysThere(t *testing.T) {
+func (r *homeRig) toldIn() []string {
+	var in []string
+	for _, turn := range r.recorder.appended {
+		in = append(in, turn.conversationID)
+	}
+	return in
+}
+
+func askedIn(kind TaskKind, origin string) Task {
+	return Task{ID: "task-1", Kind: kind, NotifyRoute: string(RouteStdout), IdentityID: "id-1",
+		OriginConversationID: origin, Payload: []byte(`{"text":"bevi acqua"}`)}
+}
+
+// Whatever chat a task was asked for in, and whatever became of it, its result is in the person's
+// one main chat, and the run says so: the notice and the activity panel open what the run names. The
+// task keeps the chat it was asked for in, which a cancel asks about (tools.TaskTool.cancelTarget).
+func TestWhatAuraDoesOnHerOwnIsToldInTheMainChat(t *testing.T) {
 	t.Parallel()
-
-	handler := &fakeHandler{summary: "done"}
-	convs := &fakeTaskConversations{exists: map[string]bool{"conv-1": true}}
-	origins := &fakeTaskOrigins{}
-	d := homeDispatch(handler, convs, origins, &fakeConversationRecorder{})
-
-	task := Task{ID: "task-1", Kind: KindAgentJob, NotifyRoute: "stdout", IdentityID: "id-1",
-		OriginConversationID: "conv-1", Payload: []byte(dailyGoal)}
-	if err := d.Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
-		t.Fatalf("Dispatch: %v", err)
-	}
-	if len(convs.created) != 0 || len(origins.set) != 0 {
-		t.Fatalf("a task whose conversation exists was moved: created %+v, set %+v", convs.created, origins.set)
-	}
-	if got := handler.gotJob.OriginConversationID; got != "conv-1" {
-		t.Fatalf("the run answered in %q, want conv-1", got)
-	}
-}
-
-// TestAnAgentJobScheduledOutsideAConversationAnswersInOneOfItsOwn pins the defect measured on
-// 2026-10-31 (docs/superpowers/verification/2026-10-31-briefing-model-in-the-loop.md): an
-// agent_job from `aura task add` had no conversation, so its ledger key fell back to the
-// non-UUID session and a strict profile denied every tool it called. It opens one of its own,
-// keeps it for its next runs, and answers there, as a task whose conversation was deleted does.
-func TestAnAgentJobScheduledOutsideAConversationAnswersInOneOfItsOwn(t *testing.T) {
-	t.Parallel()
-
-	handler := &fakeHandler{summary: "il briefing"}
-	convs := &fakeTaskConversations{createID: "conv-own"}
-	origins := &fakeTaskOrigins{}
-	recorder := &fakeConversationRecorder{}
-	d := homeDispatch(handler, convs, origins, recorder)
-
-	task := Task{ID: "task-1", Kind: KindAgentJob, NotifyRoute: "stdout", IdentityID: "id-1", Payload: []byte(dailyGoal)}
-	if err := d.Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
-		t.Fatalf("Dispatch: %v", err)
-	}
-	if len(convs.checked) != 0 {
-		t.Errorf("checked %v for a task that names no conversation", convs.checked)
-	}
-	if len(convs.created) != 1 || convs.created[0].identityID != "id-1" || !strings.HasPrefix(convs.created[0].title, "⏰ Cerca") {
-		t.Fatalf("created %+v, want one conversation owned by id-1 and named after the goal", convs.created)
-	}
-	if got := origins.set["task-1"]; got != "conv-own" {
-		t.Fatalf("the task keeps %q, want conv-own for its next runs", got)
-	}
-	if got := handler.gotJob.OriginConversationID; got != "conv-own" {
-		t.Fatalf("the run keyed its tool ledger on %q, want conv-own", got)
-	}
-	if len(recorder.appended) != 1 || recorder.appended[0].conversationID != "conv-own" {
-		t.Fatalf("the outcome went to %+v, want conv-own", recorder.appended)
-	}
-}
-
-// fakeThreadRestorer is the composition root's conversation seam, which can also bring a channel
-// thread back under its own id.
-type fakeThreadRestorer struct {
-	fakeTaskConversations
-	restored   []string
-	restoreErr error
-}
-
-func (f *fakeThreadRestorer) RestoreTaskConversation(_ context.Context, conversationID, _ string) error {
-	f.restored = append(f.restored, conversationID)
-	return f.restoreErr
-}
-
-func watchDispatch(handler *fakeHandler, convs TaskConversations, origins *fakeTaskOrigins) *Dispatch {
-	return NewDispatch(map[TaskKind]Handler{KindMailFollow: handler}, DispatchDeps{
-		Store: &fakeCompleter{}, ConversationRecorder: &fakeConversationRecorder{},
-		TaskConversations: convs, TaskOrigins: origins,
-	})
-}
-
-// A watch on the cockpit route has no conversation until its first run opens one: the record is
-// how the agent knows which mail "aprila" means.
-func TestAWatchOutsideAConversationAnswersInOneOfItsOwn(t *testing.T) {
-	t.Parallel()
-
-	handler := &fakeHandler{}
-	convs := &fakeTaskConversations{createID: "conv-own"}
-	origins := &fakeTaskOrigins{}
-	task := Task{ID: "task-1", Kind: KindMailFollow, NotifyRoute: "stdout", IdentityID: "id-1", Payload: []byte(`{"text":"Mail watch: work"}`)}
-	if err := watchDispatch(handler, convs, origins).Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
-		t.Fatalf("Dispatch: %v", err)
-	}
-	if origins.set["task-1"] != "conv-own" || convs.created[0].title != "⏰ Mail watch: work" {
-		t.Fatalf("moved to %v, created %+v", origins.set, convs.created)
-	}
-}
-
-// /clear hard-deletes the Telegram thread. A new conversation would be one the person's next
-// message never reaches, so the thread comes back under its own id and the task stays on it.
-func TestAWatchOnTelegramKeepsItsThreadWhenClearDeletesIt(t *testing.T) {
-	t.Parallel()
-
-	handler := &fakeHandler{}
-	convs := &fakeThreadRestorer{exists: map[string]bool{}, createID: "conv-other"}
-	origins := &fakeTaskOrigins{}
-	task := Task{ID: "task-1", Kind: KindMailFollow, NotifyRoute: "telegram", IdentityID: "id-1", OriginConversationID: "thread"}
-	if err := watchDispatch(handler, convs, origins).Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
-		t.Fatalf("Dispatch: %v", err)
-	}
-	if len(convs.restored) != 1 || convs.restored[0] != "thread" {
-		t.Fatalf("restored %v", convs.restored)
-	}
-	if len(convs.created) != 0 || len(origins.set) != 0 || handler.gotJob.OriginConversationID != "thread" {
-		t.Fatalf("the task moved: created %+v, set %+v, job %+v", convs.created, origins.set, handler.gotJob)
-	}
-}
-
-func TestAThreadThatCannotComeBackStillRunsTheWatch(t *testing.T) {
-	t.Parallel()
-
-	handler := &fakeHandler{}
-	convs := &fakeThreadRestorer{exists: map[string]bool{}, restoreErr: errors.New("db down")}
-	origins := &fakeTaskOrigins{}
-	task := Task{ID: "task-1", Kind: KindMailFollow, NotifyRoute: "telegram", IdentityID: "id-1", OriginConversationID: "thread"}
-	if err := watchDispatch(handler, convs, origins).Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
-		t.Fatalf("Dispatch: %v", err)
-	}
-	if !handler.ran || len(convs.created) != 0 || len(origins.set) != 0 {
-		t.Fatalf("ran %v, created %+v, set %+v", handler.ran, convs.created, origins.set)
-	}
-}
-
-// A watch on the cockpit route has no channel thread to keep, and an agent_job on Telegram was
-// never tied to the thread: both move as before.
-func TestOnlyAWatchOnTelegramKeepsItsDeletedConversation(t *testing.T) {
-	t.Parallel()
-
-	for _, task := range []Task{
-		{ID: "task-1", Kind: KindMailFollow, NotifyRoute: "stdout", IdentityID: "id-1", OriginConversationID: "gone"},
-		{ID: "task-1", Kind: KindAgentJob, NotifyRoute: "telegram", IdentityID: "id-1", OriginConversationID: "gone"},
-	} {
-		convs := &fakeThreadRestorer{exists: map[string]bool{}, createID: "conv-own"}
-		origins := &fakeTaskOrigins{}
-		handlers := map[TaskKind]Handler{KindMailFollow: &fakeHandler{}, KindAgentJob: &fakeHandler{}}
-		d := NewDispatch(handlers, DispatchDeps{Store: &fakeCompleter{}, TaskConversations: convs, TaskOrigins: origins})
-		if err := d.Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
-			t.Fatalf("Dispatch: %v", err)
-		}
-		if len(convs.restored) != 0 || origins.set["task-1"] != "conv-own" {
-			t.Fatalf("%s on %s: restored %v, set %v", task.Kind, task.NotifyRoute, convs.restored, origins.set)
+	for _, kind := range []TaskKind{KindReminder, KindAgentJob, KindMailFollow} {
+		for name, origin := range map[string]string{
+			"asked for nowhere": "", "in another chat": "living", "in a deleted one": "deleted", "in one of its own": "clock",
+		} {
+			t.Run(string(kind)+" "+name, func(t *testing.T) {
+				t.Parallel()
+				rig := &homeRig{handler: fakeHandler{summary: "fatto"}, convs: fakeTaskConversations{exists: map[string]bool{"living": true, "clock": true}}}
+				rig.run(t, askedIn(kind, origin))
+				if got := rig.toldIn(); !slices.Equal(got, []string{"main"}) || !slices.Equal(rig.convs.mains, []string{"id-1"}) {
+					t.Errorf("told in %q, the main chat of %q asked for", got, rig.convs.mains)
+				}
+				if got := rig.handler.gotJob.OriginConversationID; got != "main" {
+					t.Errorf("the run keyed its tool ledger on %q", got)
+				}
+				if want := map[string]string{"run-1": "main"}; !maps.Equal(rig.origins.runs, want) || len(rig.origins.set) != 0 {
+					t.Errorf("the run names %v and the task moved to %v", rig.origins.runs, rig.origins.set)
+				}
+				if len(rig.convs.created) != 0 {
+					t.Errorf("opened %+v", rig.convs.created)
+				}
+			})
 		}
 	}
 }
 
-// TestASystemTaskIsNotGivenAConversation leaves the other kinds alone: none of them calls
-// tools through the gateway, so a conversation would be one nobody asked for.
-func TestASystemTaskIsNotGivenAConversation(t *testing.T) {
+func TestATaskAskedForInTheMainChatIsAlreadyHome(t *testing.T) {
 	t.Parallel()
-
-	convs := &fakeTaskConversations{createID: "conv-own"}
-	origins := &fakeTaskOrigins{}
-	d := homeDispatch(&fakeHandler{}, convs, origins, &fakeConversationRecorder{})
-
-	task := Task{ID: "task-1", Kind: KindBackupPostgres, NotifyRoute: "stdout", IdentityID: "id-1"}
-	if err := d.Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
-		t.Fatalf("Dispatch: %v", err)
-	}
-	if len(convs.checked) != 0 || len(convs.created) != 0 || len(origins.set) != 0 {
-		t.Fatalf("a system task was checked %v, given %+v and moved %+v", convs.checked, convs.created, origins.set)
+	rig := &homeRig{handler: fakeHandler{summary: "fatto"}}
+	rig.run(t, askedIn(KindReminder, "main"))
+	if got := rig.toldIn(); !slices.Equal(got, []string{"main"}) || len(rig.origins.runs) != 0 {
+		t.Errorf("told in %q, moved %v", got, rig.origins.runs)
 	}
 }
 
-// TestAnAgentJobWhoseConversationCannotOpenRunsAsBefore: a failed open is no reason to skip
-// the run; it goes ahead with no conversation, and nothing is recorded on the task.
-func TestAnAgentJobWhoseConversationCannotOpenRunsAsBefore(t *testing.T) {
+// What was asked for on Telegram is told there, on every route and with the thread cleared since:
+// KeepChannelThread brings it back under the only id the person's next message reaches.
+func TestATaskAskedForOnAChannelIsToldThere(t *testing.T) {
 	t.Parallel()
-
-	handler := &fakeHandler{}
-	convs := &fakeTaskConversations{createErr: errors.New("identity gone")}
-	origins := &fakeTaskOrigins{}
-	d := homeDispatch(handler, convs, origins, &fakeConversationRecorder{})
-
-	task := Task{ID: "task-1", Kind: KindAgentJob, NotifyRoute: "stdout", IdentityID: "id-1", Payload: []byte(dailyGoal)}
-	if err := d.Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
-		t.Fatalf("Dispatch: %v", err)
-	}
-	if !handler.ran || handler.gotJob.OriginConversationID != "" || len(origins.set) != 0 {
-		t.Fatalf("a failed open: ran=%v in %q, recorded %+v; want a run with no conversation and nothing recorded",
-			handler.ran, handler.gotJob.OriginConversationID, origins.set)
-	}
-}
-
-// TestAnUnansweredExistenceCheckMovesNothing: a database that cannot say whether the
-// conversation exists is no evidence that it was deleted.
-func TestAnUnansweredExistenceCheckMovesNothing(t *testing.T) {
-	t.Parallel()
-
-	handler := &fakeHandler{}
-	convs := &fakeTaskConversations{existsErr: errors.New("pool exhausted")}
-	origins := &fakeTaskOrigins{}
-	d := homeDispatch(handler, convs, origins, &fakeConversationRecorder{})
-
-	task := Task{ID: "task-1", Kind: KindAgentJob, NotifyRoute: "stdout", IdentityID: "id-1",
-		OriginConversationID: "conv-1", Payload: []byte(dailyGoal)}
-	if err := d.Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
-		t.Fatalf("Dispatch: %v", err)
-	}
-	if len(convs.created) != 0 || len(origins.set) != 0 || handler.gotJob.OriginConversationID != "conv-1" {
-		t.Fatalf("an unanswered check moved the task: created %+v, set %+v, ran in %q",
-			convs.created, origins.set, handler.gotJob.OriginConversationID)
-	}
-}
-
-// TestATaskConversationIsNamedAfterWhatTheTaskDoes: the sidebar is where the operator finds
-// it, so the title is the task's own goal or text, short enough for one line.
-func TestATaskConversationIsNamedAfterWhatTheTaskDoes(t *testing.T) {
-	t.Parallel()
-
-	for _, tc := range []struct {
-		name    string
-		task    Task
-		want    string
-		maxRune int
-	}{
-		{name: "goal", task: Task{Kind: KindAgentJob, Payload: []byte(dailyGoal)}, want: "⏰ Cerca le notizie principali del giorno", maxRune: taskTitleRunes},
-		{name: "reminder text", task: Task{Kind: KindReminder, Payload: []byte(`{"text": "bevi acqua"}`)}, want: "⏰ bevi acqua"},
-		{name: "no text", task: Task{Kind: KindReminder, Payload: []byte(`{}`)}, want: "⏰ reminder"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			got := taskConversationTitle(tc.task)
-			if !strings.HasPrefix(got, tc.want) {
-				t.Fatalf("title %q, want it to start with %q", got, tc.want)
+	for _, kind := range []TaskKind{KindReminder, KindAgentJob, KindMailFollow, KindMessage} {
+		for _, route := range []NotifyRoute{RouteStdout, RouteTelegram} {
+			rig := &homeRig{handler: fakeHandler{summary: "fatto"}, convs: fakeTaskConversations{threads: map[string]bool{"thread": true}}}
+			task := askedIn(kind, "thread")
+			task.NotifyRoute = string(route)
+			rig.run(t, task)
+			if got := rig.toldIn(); !slices.Equal(got, []string{"thread"}) || len(rig.convs.mains) != 0 || len(rig.origins.runs) != 0 {
+				t.Errorf("%s on %s: told in %q, moved %v", kind, route, got, rig.origins.runs)
 			}
-			if tc.maxRune > 0 && utf8.RuneCountInString(got) > tc.maxRune {
-				t.Fatalf("title %q has %d runes, want at most %d", got, utf8.RuneCountInString(got), tc.maxRune)
+		}
+	}
+}
+
+// A scheduled message is told where its card is, for as long as that chat is there.
+func TestAScheduledMessageStaysWithItsCard(t *testing.T) {
+	t.Parallel()
+	for origin, want := range map[string]string{"living": "living", "deleted": "main"} {
+		rig := &homeRig{handler: fakeHandler{summary: "inviato"}, convs: fakeTaskConversations{exists: map[string]bool{"living": true}}}
+		rig.run(t, askedIn(KindMessage, origin))
+		if got := rig.toldIn(); !slices.Equal(got, []string{want}) {
+			t.Errorf("with its chat %s the message is told in %q, want %s", origin, got, want)
+		}
+	}
+}
+
+// Enrolment hands the deployment's own sweeps to the first person, so the kind tells them, not the
+// owner. A backup somebody asked for in a chat is told like the rest.
+func TestTheInstallationsTasksAreToldToNobody(t *testing.T) {
+	t.Parallel()
+	nobodys, unowned := askedIn(KindReminder, ""), askedIn(KindReminder, "")
+	nobodys.IdentityID, unowned.IdentityID = "local", ""
+	for name, task := range map[string]Task{
+		"a sweep in a person's name": askedIn(KindSandboxReap, ""), "a backup": askedIn(KindBackupPostgres, ""),
+		"the installation's": nobodys, "with no owner": unowned,
+	} {
+		rig := &homeRig{handler: fakeHandler{summary: "fatto"}}
+		rig.run(t, task)
+		if got := rig.toldIn(); got != nil || len(rig.convs.mains) != 0 || len(rig.origins.runs) != 0 {
+			t.Errorf("%s: told in %q, moved %v", name, got, rig.origins.runs)
+		}
+	}
+	rig := &homeRig{handler: fakeHandler{summary: "fatto"}}
+	rig.run(t, askedIn(KindBackupPostgres, "living"))
+	if got := rig.toldIn(); !slices.Equal(got, []string{"main"}) {
+		t.Errorf("a backup asked for in a chat is told in %q", got)
+	}
+}
+
+// With no main chat to be had, or no way to tell a channel's thread, the run goes on and its push
+// goes; its record stays in the chat it was asked for in, when there was one.
+func TestARunGoesOnWithoutTheMainChat(t *testing.T) {
+	t.Parallel()
+	down := errors.New("pool exhausted")
+	for name, c := range map[string]struct {
+		origin string
+		convs  fakeTaskConversations
+		want   []string
+	}{
+		"no main chat, asked in another": {"living", fakeTaskConversations{mainErr: down}, []string{"living"}},
+		"no main chat, asked nowhere":    {"", fakeTaskConversations{mainErr: down}, nil},
+		"threads not read":               {"living", fakeTaskConversations{threadErr: down}, []string{"living"}},
+		"a thread that stays deleted":    {"living", fakeTaskConversations{threads: map[string]bool{"living": true}, threadErr: down}, []string{"living"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			rig := &homeRig{handler: fakeHandler{summary: "fatto"}, convs: c.convs}
+			task := askedIn(KindReminder, c.origin)
+			task.NotifyRoute = string(RouteWhatsApp)
+			rig.run(t, task)
+			if !rig.handler.ran || !slices.Equal(rig.notifier.texts, []string{"fatto"}) {
+				t.Errorf("ran %t, pushed %q", rig.handler.ran, rig.notifier.texts)
+			}
+			if got := rig.toldIn(); !slices.Equal(got, c.want) || len(rig.origins.runs) != 0 {
+				t.Errorf("told in %q, moved %v", got, rig.origins.runs)
 			}
 		})
 	}
 }
 
-// TestATaskTitleIsCutOnlyPastOneLine pins the bound itself: a title of exactly sixty runes is
-// kept whole, and one rune more is cut to sixty, the last of them the ellipsis.
-func TestATaskTitleIsCutOnlyPastOneLine(t *testing.T) {
+// A run whose new place cannot be written down is still told there.
+func TestAnUnrecordedMoveLosesNoResult(t *testing.T) {
 	t.Parallel()
-
-	reminder := func(runes int) Task {
-		return Task{Kind: KindReminder, Payload: []byte(`{"text": "` + strings.Repeat("a", runes-2) + `"}`)}
-	}
-	if got := taskConversationTitle(reminder(60)); got != "⏰ "+strings.Repeat("a", 58) {
-		t.Errorf("a 60-rune title became %q, want it whole", got)
-	}
-	if got := taskConversationTitle(reminder(61)); got != "⏰ "+strings.Repeat("a", 57)+"…" {
-		t.Errorf("a 61-rune title became %q, want 59 runes and an ellipsis", got)
+	rig := &homeRig{handler: fakeHandler{summary: "fatto"}, origins: fakeTaskOrigins{err: errors.New("db down")}}
+	rig.run(t, askedIn(KindReminder, "living"))
+	if got := rig.toldIn(); !slices.Equal(got, []string{"main"}) {
+		t.Errorf("told in %q", got)
 	}
 }
 
 // TestATaskStaysWhereItIsWithoutBothDependencies: either seam missing means the dispatch can
-// neither open nor record a conversation, so it moves nothing rather than half a move.
+// neither find nor record a conversation, so it moves nothing rather than half a move.
 func TestATaskStaysWhereItIsWithoutBothDependencies(t *testing.T) {
 	t.Parallel()
-
-	task := Task{ID: "task-1", Kind: KindAgentJob, NotifyRoute: "stdout", IdentityID: "id-1", Payload: []byte(dailyGoal)}
-	noConvs := NewDispatch(nil, DispatchDeps{Store: &fakeCompleter{}, TaskOrigins: &fakeTaskOrigins{}})
-	if got := noConvs.homeTask(context.Background(), task); got.OriginConversationID != "" {
-		t.Errorf("with no TaskConversations the task moved to %q", got.OriginConversationID)
-	}
 	convs := &fakeTaskConversations{createID: "conv-own"}
-	noOrigins := NewDispatch(nil, DispatchDeps{Store: &fakeCompleter{}, TaskConversations: convs})
-	if got := noOrigins.homeTask(context.Background(), task); got.OriginConversationID != "" || len(convs.created) != 0 {
-		t.Errorf("with no TaskOrigins the task moved to %q and opened %+v", got.OriginConversationID, convs.created)
+	for name, deps := range map[string]DispatchDeps{
+		"no conversations": {Store: &fakeCompleter{}, TaskOrigins: &fakeTaskOrigins{}},
+		"no origins":       {Store: &fakeCompleter{}, TaskConversations: convs},
+	} {
+		for _, kind := range []TaskKind{KindReminder, KindMemoryTidy} {
+			told, workplace := NewDispatch(nil, deps).homeTask(t.Context(), askedIn(kind, "conv-1"), "run-1")
+			if told.OriginConversationID != "conv-1" || workplace != "conv-1" {
+				t.Errorf("%s: a %s is told in %q and works in %q", name, kind, told.OriginConversationID, workplace)
+			}
+		}
+	}
+	if len(convs.mains) != 0 || len(convs.created) != 0 {
+		t.Errorf("asked for %v, opened %v", convs.mains, convs.created)
 	}
 }
 
-// TestEveryHomingOutcomeIsLogged: the log is the operator's only sign that a task moved, or
-// could not, so each outcome says which it was and names the task. No t.Parallel: the
-// capture swaps the process-wide default logger.
-func TestEveryHomingOutcomeIsLogged(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
+// The log is the operator's only sign that a result is not where it should be, so each failure names
+// the task and the cause. No t.Parallel: the capture swaps the process-wide default logger.
+func TestEveryFailedMoveIsLogged(t *testing.T) {
+	down := errors.New("pool exhausted")
+	for name, c := range map[string]struct {
+		kind    TaskKind
 		convs   *fakeTaskConversations
 		origins *fakeTaskOrigins
-		origin  string
-		want    []string
 	}{
-		{name: "unanswered check", convs: &fakeTaskConversations{existsErr: errors.New("pool exhausted")}, origins: &fakeTaskOrigins{},
-			origin: "conv-1", want: []string{"could not check the task's conversation", "conversation=conv-1", "pool exhausted"}},
-		{name: "failed open", convs: &fakeTaskConversations{createErr: errors.New("identity gone")}, origins: &fakeTaskOrigins{},
-			want: []string{"none could be opened", "identity gone"}},
-		{name: "unrecorded move", convs: &fakeTaskConversations{createID: "conv-own"}, origins: &fakeTaskOrigins{err: errors.New("db down")},
-			want: []string{"was not recorded", "conversation=conv-own", "db down"}},
-		{name: "deleted origin", convs: &fakeTaskConversations{exists: map[string]bool{}, createID: "conv-own"}, origins: &fakeTaskOrigins{},
-			origin: "conv-gone", want: []string{"conversation is gone", "previous=conv-gone", "conversation=conv-own"}},
-		{name: "no origin", convs: &fakeTaskConversations{createID: "conv-own"}, origins: &fakeTaskOrigins{},
-			want: []string{"scheduled outside a conversation", "conversation=conv-own"}},
+		"threads not read": {KindReminder, &fakeTaskConversations{threadErr: down}, &fakeTaskOrigins{}},
+		"card's chat":      {KindMessage, &fakeTaskConversations{existsErr: down}, &fakeTaskOrigins{}},
+		"no main chat":     {KindReminder, &fakeTaskConversations{mainErr: down}, &fakeTaskOrigins{}},
+		"unrecorded":       {KindReminder, &fakeTaskConversations{}, &fakeTaskOrigins{err: down}},
+		"no workplace":     {KindMemoryTidy, &fakeTaskConversations{createErr: down}, &fakeTaskOrigins{}},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		t.Run(name, func(t *testing.T) {
 			logs := captureSlog(t)
-			d := homeDispatch(&fakeHandler{}, tc.convs, tc.origins, &fakeConversationRecorder{})
-			task := Task{ID: "task-7", Kind: KindAgentJob, IdentityID: "id-1", OriginConversationID: tc.origin, Payload: []byte(dailyGoal)}
-			d.homeTask(context.Background(), task)
-			for _, want := range append(tc.want, "task=task-7") {
+			d := NewDispatch(nil, DispatchDeps{Store: &fakeCompleter{}, TaskConversations: c.convs, TaskOrigins: c.origins})
+			d.homeTask(t.Context(), askedIn(c.kind, "conv-1"), "run-1")
+			for _, want := range []string{"pool exhausted", "task=task-1", "level=WARN"} {
 				if !strings.Contains(logs.String(), want) {
 					t.Errorf("log %q lacks %q", logs.String(), want)
 				}

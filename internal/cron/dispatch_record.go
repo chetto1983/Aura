@@ -21,11 +21,10 @@ type RunNotifier interface {
 	QueueRun(ctx context.Context, identityID, runID string) error
 }
 
-// recordToOrigin writes the run's outcome into the conversation it was scheduled
-// from. It is deliberately NOT part of notify: a push tells an operator who is
-// elsewhere, a record answers the operator who asked here. Both are wanted, and the
-// live measurement that prompted this had the push succeed while the asking
-// conversation learned nothing.
+// recordToOrigin writes the run's outcome into the conversation homeTask chose. It is
+// deliberately NOT part of notify: a push tells a person who is elsewhere, a record is what
+// they find in their chats. Both are wanted, and the live measurement that prompted this had
+// the push succeed while no conversation learned anything.
 //
 // A push that failed is said so beside the outcome. Measured 2026-10-05: a WhatsApp
 // reminder that reached nobody appeared here as plain text, which read as delivered.
@@ -49,16 +48,10 @@ func (d *Dispatch) recordToOrigin(ctx context.Context, task Task, runID, summary
 	if text == "" {
 		return
 	}
-	if shelf := d.shelfOf(task); shelf != nil {
-		if err := shelf.ShowTaskConversation(ctx, task.OriginConversationID, task.IdentityID); err != nil {
-			slog.Warn("cron: the report is in a conversation that stays archived",
-				"task", task.ID, "conversation", task.OriginConversationID, "err", err)
-		}
-	}
 	note := undeliveredNote(task, undelivered)
 	err := d.record(ctx, task, runID, text, note)
 	if err != nil {
-		slog.Warn("cron: could not record the run outcome in its origin conversation",
+		slog.Warn("cron: could not record the run outcome in its conversation",
 			"kind", task.Kind, "conversation", task.OriginConversationID, "err", err)
 	}
 	d.steerToOrigin(task, scheduledRecordText(task, text+note))
@@ -113,7 +106,7 @@ func (d *Dispatch) steerToOrigin(task Task, text string) {
 		return
 	}
 	if err := d.deps.Steer.SteerReport(task.IdentityID, task.OriginConversationID, text); err != nil {
-		slog.Warn("cron: could not steer the run outcome to its origin conversation",
+		slog.Warn("cron: could not steer the run outcome to its conversation",
 			"kind", task.Kind, "conversation", task.OriginConversationID, "err", err)
 	}
 }
@@ -126,31 +119,15 @@ func scheduledRecordText(task Task, text string) string {
 	return scheduledAuthor(task) + "\n\n" + text
 }
 
-// scheduledAuthor is the line a record opens with. A memory tidy signs with its title, which the
-// person reads: the agent's task tool cannot reach a tidy by its id (operator, 2026-12-12, on the
-// first live report).
+// scheduledAuthor is the line a record opens with.
 func scheduledAuthor(task Task) string {
-	if title := taskWords(task); task.Kind == KindMemoryTidy && title != "" {
-		return title
-	}
 	return fmt.Sprintf("[Scheduled task %s %s]", task.Kind, task.ID)
 }
 
 // authorLine matches scheduledAuthor's line, and the two forms it had on 2026-11-28, still on stored
 // rows: one newline after it, and before that "report —" with the id's first eight characters.
-var authorLine = regexp.MustCompile(`\A\[Scheduled task (?:report — )?([a-z_]+) [0-9a-f]{8}(?:(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})?\]\n\n?`)
+var authorLine = regexp.MustCompile(`\A\[Scheduled task (?:report — )?[a-z_]+ [0-9a-f]{8}(?:(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})?\]\n\n?`)
 
-// RecordForPerson is a stored record without its author line, whose id serves the model alone
-// (operator, 2026-12-27). A reminder's bare text is hard to recognise in a chat, so it opens with
-// the clock instead.
-func RecordForPerson(record string) string {
-	line := authorLine.FindStringSubmatch(record)
-	if line == nil {
-		return record
-	}
-	text := record[len(line[0]):]
-	if TaskKind(line[1]) == KindReminder {
-		return scheduledMark + text
-	}
-	return text
-}
+// RecordForPerson is a stored record in its words alone: the author line serves the model
+// (operator, 2026-12-27).
+func RecordForPerson(record string) string { return authorLine.ReplaceAllString(record, "") }

@@ -550,8 +550,9 @@ type Querier interface {
 	ListConversationIDsForIdentityPurge(ctx context.Context, identityID pgtype.UUID) ([]pgtype.UUID, error)
 	ListConversations(ctx context.Context, includeArchived bool) ([]AuraConversations, error)
 	// Owner-scoped conversation list (Phase 36 MUSR-01): ListConversations restricted to one
-	// identity. identity_id is NOT NULL (0005) so every conversation is attributable.
-	ListConversationsForIdentity(ctx context.Context, arg ListConversationsForIdentityParams) ([]AuraConversations, error)
+	// identity. identity_id is NOT NULL (0005) so every conversation is attributable. A chat is unread
+	// when an answer stands after the last turn its person had on screen.
+	ListConversationsForIdentity(ctx context.Context, arg ListConversationsForIdentityParams) ([]ListConversationsForIdentityRow, error)
 	// The Activity panel's decided cards in [from, to). The columns are named: execute_args is the raw
 	// call, unmasked, and is never read here. What the panel shows of the arguments is the card's own
 	// rendering, writeOnly values masked, kept in the card's pause (resume_context); a pause purged by
@@ -978,6 +979,8 @@ type Querier interface {
 	// shows its reason code translated, never its text, which is the model's English record. A turn
 	// that predates the column has NULL and stays searchable. The filters stay here, before the LIMIT.
 	SearchConversationTurns(ctx context.Context, arg SearchConversationTurnsParams) ([]SearchConversationTurnsRow, error)
+	// seen_seq alone: last_active_at would move the chat in the list and the version of its snapshot.
+	SeeConversationForIdentity(ctx context.Context, arg SeeConversationForIdentityParams) (int64, error)
 	// The page was opened: the person's row, made by their first opening.
 	SeeProposals(ctx context.Context, arg SeeProposalsParams) (AuraProposals, error)
 	SetBoardCardPosition(ctx context.Context, arg SetBoardCardPositionParams) error
@@ -986,12 +989,13 @@ type Querier interface {
 	SetIdentityQuietHours(ctx context.Context, arg SetIdentityQuietHoursParams) error
 	SetInstallationLicence(ctx context.Context, arg SetInstallationLicenceParams) (int64, error)
 	SetModuleOff(ctx context.Context, arg SetModuleOffParams) (int64, error)
+	// InsertRun copied the chat the task was asked for in; the run is told in this one.
+	SetRunConversation(ctx context.Context, arg SetRunConversationParams) error
 	// Move a live task's delivery: its route, the conversation it answers in and the Telegram users it
-	// pushes to. A NULL conversation lets the task open its own at its next run (task_home.go).
+	// pushes to. A NULL conversation is a task told in the main chat (task_home.go).
 	SetTaskDeliveryRow(ctx context.Context, arg SetTaskDeliveryRowParams) (int64, error)
-	// Move a task into the conversation it answers in from now on, when the one it was
-	// scheduled from was deleted. A cancelled task's outbox already targets its origin.
-	// The run that moved it copied the old conversation when it opened, and answers in the new one too.
+	// Give a quiet job the conversation it works in from now on. A cancelled task's outbox already
+	// targets its origin. The run that opened it copied the old conversation, and names the new one too.
 	SetTaskOriginRow(ctx context.Context, arg SetTaskOriginRowParams) (int64, error)
 	// The scope that took effect for an accepted call: a session or always grant can record less
 	// than the operator chose (gateway.RecordGrant), and the call's reservation reports this one.
@@ -1075,8 +1079,7 @@ type Querier interface {
 	// payload, notify route, and the recomputed first fire. Guarded to active/pending/paused rows
 	// so a cancelled/completed task is not silently revived; a paused task stays paused. A delivery
 	// that names a conversation or recipients moves them with the route, and NULL keeps the task's
-	// own: the cockpit edit knows neither, and a task may have opened its conversation by itself
-	// (internal/cron/task_home.go). As with approval, a pending one-shot's deadline
+	// own: the cockpit edit knows neither. As with approval, a pending one-shot's deadline
 	// closes edits while it waits for the expiry scan.
 	UpdateTaskScheduleRow(ctx context.Context, arg UpdateTaskScheduleRowParams) (int64, error)
 	// A notice is owed while the task is still paused for its consent, the upgrade paused it, and no

@@ -19,6 +19,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/channels"
+	"github.com/chetto1983/aura/internal/channels/telegram"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/cron/handlers"
@@ -139,17 +140,14 @@ func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, run
 		LapsedPauseCloser: lapsedPauseCloser{runner: chat.run},
 		LapsedMessages:    lapsedMessages{drafts: messagedrafts.NewStore(chat.pool), tasks: store},
 		LapsedOrigin:      chat.conv,
-		// Write the outcome back where it was asked for. The push above finds an operator
-		// who is elsewhere; this answers the one who is still looking at the conversation
-		// they scheduled from. Both are wanted — measured 2026-08-26, a reminder scheduled
-		// in the cockpit was delivered to Telegram while the cockpit conversation ended at
-		// "scheduled ✅" and never learned the outcome.
+		// The push above finds a person who is elsewhere; this writes the outcome in their
+		// chats. Both are wanted — measured 2026-08-26, a reminder scheduled in the cockpit
+		// was delivered to Telegram while the cockpit never learned the outcome.
 		ConversationRecorder: conversationRecorder{store: chat.conv},
 		// What was written there is told to the person's devices, when they are not at the cockpit.
 		RunNotices: runNotices,
-		// A task outlives the conversation it was scheduled from: when the operator deletes
-		// that one, the task opens its own and answers there (measured 2026-10-14).
-		TaskConversations: conversationRecorder{store: chat.conv, runner: chat.run},
+		// Which chat that is: the person's main one, or the Telegram thread it was asked for in.
+		TaskConversations: conversationRecorder{store: chat.conv, runner: chat.run, telegram: telegram.New(chat.pool)},
 		// The record is read on the next turn; the steer copy reaches the turn already
 		// running there (measured 2026-11-28: a run_now job's turn polled and never saw it).
 		Steer: schedulerSteerOrNil(chat.steer, chat.run),

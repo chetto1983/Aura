@@ -11,17 +11,17 @@ import (
 	"github.com/google/uuid"
 )
 
-// The run says which conversation its result was written in, whatever became of the task's: gone,
-// never there, or left with a task cancelled while the run went. It says so once the task is gone,
-// and the runs before it keep their own.
+// The run says that its result is in the main chat, whatever became of the chat the task was asked for
+// in: there or not, never named, or left with a task cancelled while the run went. It says so once the
+// task is gone. The runs before it keep their own, and the task the chat it was asked for in.
 func TestARunNamesTheConversationItAnsweredIn(t *testing.T) {
-	s := New(migratedPool(t))
+	s, home := New(migratedPool(t)), uuid.NewString()
 	for name, c := range map[string]struct {
 		before func(t *testing.T, task string)
 		origin string
 	}{
-		"its conversation was deleted": {origin: uuid.NewString()},
-		"it never had one":             {},
+		"asked for in another chat": {origin: uuid.NewString()},
+		"it never had one":          {},
 		"cancelled while it ran": {origin: uuid.NewString(), before: func(t *testing.T, task string) {
 			if err := s.CancelTask(t.Context(), task); err != nil {
 				t.Fatal(err)
@@ -29,7 +29,7 @@ func TestARunNamesTheConversationItAnsweredIn(t *testing.T) {
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			owner, home := uuid.NewString(), uuid.NewString()
+			owner := uuid.NewString()
 			spec, _ := ParseSchedule("every", "", 5, time.Time{}, "Europe/Rome")
 			task, err := s.CreateTask(t.Context(), CreateTaskParams{
 				Kind: KindAgentJob, Spec: spec, Payload: []byte(`{"goal":"x"}`), NextRunAt: time.Now().Add(time.Hour),
@@ -49,10 +49,13 @@ func TestARunNamesTheConversationItAnsweredIn(t *testing.T) {
 			}
 			recorder := &fakeConversationRecorder{}
 			d, _ := newDispatchFor(t, &fakeHandler{summary: "done"}, KindAgentJob, DispatchDeps{
-				Store: s, ConversationRecorder: recorder, TaskConversations: &fakeTaskConversations{createID: home},
+				Store: s, ConversationRecorder: recorder, TaskConversations: &mainChat{home: home},
 			})
 			if err := d.Dispatch(t.Context(), task, &Claim{RunID: run.ID}); err != nil {
 				t.Fatal(err)
+			}
+			if kept, err := s.GetTask(t.Context(), task.ID); err != nil || kept.OriginConversationID != c.origin {
+				t.Errorf("the task was moved to %q, %v; want %q kept", kept.OriginConversationID, err, c.origin)
 			}
 			if _, err := s.pool.Exec(t.Context(), `DELETE FROM aura.scheduler_tasks WHERE id = $1`, task.ID); err != nil {
 				t.Fatal(err)
@@ -61,7 +64,7 @@ func TestARunNamesTheConversationItAnsweredIn(t *testing.T) {
 				_, _ = s.pool.Exec(context.Background(), `SELECT aura.prune_ended_runs($1, 'infinity')`, owner)
 			})
 			if len(recorder.appended) != 1 || recorder.appended[0].conversationID != home {
-				t.Fatalf("recorded %+v, want one result in the task's own conversation", recorder.appended)
+				t.Fatalf("recorded %+v, want one result in the main chat", recorder.appended)
 			}
 			got, err := s.GetIdentityRun(t.Context(), owner, run.ID)
 			if err != nil || got.OriginConversationID != home || got.Status != "completed" || got.TaskKind != KindAgentJob {
@@ -81,3 +84,11 @@ func TestARunNamesTheConversationItAnsweredIn(t *testing.T) {
 		t.Errorf("a run that is gone reads %v", err)
 	}
 }
+
+// mainChat is a person whose main chat has a real id.
+type mainChat struct {
+	fakeTaskConversations
+	home string
+}
+
+func (m *mainChat) MainConversation(context.Context, string) (string, error) { return m.home, nil }

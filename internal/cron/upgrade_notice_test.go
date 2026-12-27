@@ -112,18 +112,19 @@ func TestTheUpgradeNoticeNeverBlocksTheBoot(t *testing.T) {
 	}
 }
 
-// The notice also lands in the conversation the task answers in, as Aura's own text.
+// The notice also lands in the main chat, where the task's results do, as Aura's own text.
 func TestTheUpgradeNoticeIsRecordedWhereTheTaskAnswers(t *testing.T) {
 	t.Parallel()
 	task := upgradedTask("task-1", string(RouteStdout), "report settimanale")
 	task.OriginConversationID = "conv-1"
 	recorder := &fakeConversationRecorder{}
 	d := NewDispatch(nil, DispatchDeps{Store: &fakeCompleter{}, Notifier: &captureNotifier{}, ConversationRecorder: recorder,
+		TaskConversations: &fakeTaskConversations{}, TaskOrigins: &fakeTaskOrigins{},
 		UpgradeNotices: &fakeUpgradeNotices{tasks: []Task{task}, recorded: map[string]int{}}})
 	if notified, err := d.NotifyConsentUpgrade(context.Background()); notified != 1 || err != nil {
 		t.Fatalf("notify = %d, %v", notified, err)
 	}
-	if len(recorder.appended) != 1 || recorder.appended[0].conversationID != "conv-1" || recorder.appended[0].deliveryKey != "upgrade:task-1" ||
+	if len(recorder.appended) != 1 || recorder.appended[0].conversationID != "main" || recorder.appended[0].deliveryKey != "upgrade:task-1" ||
 		recorder.appended[0].text != "[Scheduled task agent_job task-1]\n\n"+upgradeNoticeText(task) {
 		t.Fatalf("recorded %+v", recorder.appended)
 	}

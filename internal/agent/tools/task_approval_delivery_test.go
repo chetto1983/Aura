@@ -34,3 +34,18 @@ func TestTheDescriptionSaysNotifyReachesOnlyTheOperator(t *testing.T) {
 		}
 	}
 }
+
+// Asked for in any chat, a task answers in the main one: the model says so, and does not promise the
+// result here.
+func TestTheSpecSaysWhereAResultIsWritten(t *testing.T) {
+	t.Parallel()
+	spec := (&TaskTool{}).Spec()
+	for text, want := range map[string]string{
+		spec.Description:        "What a task says is written in the operator's main chat, whichever chat asked for it (in the Telegram thread when it was asked for there)",
+		string(spec.Parameters): "stdout means the operator's main chat alone, with no channel beside it",
+	} {
+		if !strings.Contains(text, want) || strings.Contains(text, "or this conversation") || strings.Contains(text, "owning conversation") {
+			t.Errorf("%q lacks %q or names the old place", text, want)
+		}
+	}
+}

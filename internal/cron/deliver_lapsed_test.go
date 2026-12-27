@@ -140,7 +140,7 @@ func TestAPauseThatCannotBeClosedIsRetriedNextTick(t *testing.T) {
 
 func TestAnUnavailableHomeLeavesTheApprovalPauseForRetry(t *testing.T) {
 	d, rig := newLapsedRig(lapsedJob(), true)
-	d.deps.TaskConversations = &fakeTaskConversations{existsErr: errors.New("conversation store unavailable")}
+	d.deps.TaskConversations = &fakeTaskConversations{mainErr: errors.New("conversation store unavailable")}
 	d.deps.TaskOrigins = &fakeTaskOrigins{}
 	if err := d.ExpireLapsedApprovals(context.Background()); err != nil {
 		t.Fatal(err)

@@ -72,6 +72,8 @@ type ConversationStore interface {
 	DeleteForIdentity(ctx context.Context, conversationID, identityID string) (int64, error)
 	UpdateStatusForIdentity(ctx context.Context, conversationID, identityID, status string) (int64, error)
 	RenameForIdentity(ctx context.Context, conversationID, identityID, title string) (int64, error)
+	// SeeForIdentity records the last turn the person had on screen, which the list's Unread reads.
+	SeeForIdentity(ctx context.Context, conversationID, identityID string, seq int) (int64, error)
 	// Phase 37E (WEBMODEL-01 / D-06) owner-scoped effort persistence: handleRun (plan 06)
 	// calls this to persist the per-conversation reasoning-effort symbol into the metadata
 	// jsonb (no migration). rows-affected==0 = the caller does not own the id. On the read

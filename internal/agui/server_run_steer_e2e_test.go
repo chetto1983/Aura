@@ -170,6 +170,9 @@ func (f *steerE2EConvStore) Rename(context.Context, string, string) error { retu
 func (f *steerE2EConvStore) RenameForIdentity(context.Context, string, string, string) (int64, error) {
 	return 1, nil
 }
+func (f *steerE2EConvStore) SeeForIdentity(context.Context, string, string, int) (int64, error) {
+	return 1, nil
+}
 func (f *steerE2EConvStore) SetTitleIfNull(context.Context, string, string) error { return nil }
 func (f *steerE2EConvStore) Delete(context.Context, string) error                 { return nil }
 func (f *steerE2EConvStore) DeleteForIdentity(context.Context, string, string) (int64, error) {

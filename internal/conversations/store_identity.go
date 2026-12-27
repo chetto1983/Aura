@@ -78,7 +78,9 @@ func (s *Store) ListForIdentity(ctx context.Context, identityID string, includeA
 		}
 		out = make([]Conversation, 0, len(rows))
 		for _, r := range rows {
-			out = append(out, conversationFromRow(r))
+			conv := conversationFromRow(r.AuraConversations)
+			conv.Unread = r.Unread
+			out = append(out, conv)
 		}
 		return nil
 	})

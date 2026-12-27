@@ -1,161 +1,127 @@
 package cron
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"strings"
-	"unicode/utf8"
 )
 
-// taskTitleRunes bounds a task conversation's title to one sidebar line.
-const taskTitleRunes = 60
-
-// TaskConversations tells a task whether the conversation it answers in still exists and
-// opens one of its own when it does not. Consumer-declared like ConversationRecorder: the
-// composition root adapts *conversations.Store, so cron imports no conversation package.
+// TaskConversations is a person's chats, as the scheduler needs them. Consumer-declared like
+// ConversationRecorder: the composition root adapts *conversations.Store, so cron imports no
+// conversation package.
 type TaskConversations interface {
+	// MainConversation is the person's one main chat, made the first time it is asked for.
+	MainConversation(ctx context.Context, identityID string) (string, error)
+	// KeepChannelThread reports whether the conversation is the person's thread on a channel, and
+	// brings one that was cleared back under its own id: it is the only one their next message there
+	// reaches.
+	KeepChannelThread(ctx context.Context, conversationID, identityID string) (bool, error)
 	ConversationExists(ctx context.Context, conversationID, identityID string) (bool, error)
+	// CreateTaskConversation opens the chat a quiet job works in, in the archive.
 	CreateTaskConversation(ctx context.Context, identityID, title string) (string, error)
 }
 
-// TaskThreadRestorer brings back a conversation under its own id. A channel's thread has one
-// deterministic id per account, so a task reporting there must keep that id: any other
-// conversation is one the person's next message on the channel never reaches.
-type TaskThreadRestorer interface {
-	RestoreTaskConversation(ctx context.Context, conversationID, identityID string) error
-}
-
-// TaskConversationShelf keeps a conversation off the person's list until there is something to read
-// in it. The memory tidy's needs it: a run takes its conversation before it knows whether it has
-// anything to say. The proposals' stays there: a look never says anything.
-type TaskConversationShelf interface {
-	ShelveTaskConversation(ctx context.Context, conversationID, identityID string) error
-	ShowTaskConversation(ctx context.Context, conversationID, identityID string) error
-}
-
-// TaskOriginSetter records the conversation a task answers in from now on. *Store
-// satisfies it.
+// TaskOriginSetter records where a task works and where a run of it is told. *Store satisfies it.
 type TaskOriginSetter interface {
 	SetTaskOrigin(ctx context.Context, taskID, conversationID string) error
+	SetRunConversation(ctx context.Context, runID, conversationID string) error
 }
 
-// answersInItsOwnConversation is a kind that needs a conversation even when nobody scheduled it
-// from one: agent_job, the memory tidy and the proposals for their ledger key, and the followed mails because
-// their record is how the agent knows which mail "aprila" means.
-func answersInItsOwnConversation(kind TaskKind) bool {
-	return kind == KindAgentJob || isQuietJob(kind) || isMailSweep(kind)
-}
-
-// homeTask gives a task a conversation of its own when the one it answers in is gone or was
-// never there. On the lab VM, 2026-10-14, the operator bulk-deleted their conversations, a daily
-// goal's origin among them, and its next run lost every tool-ledger row to the conversation
-// foreign key and its outcome to "conversation not found". On 2026-10-31 an agent_job scheduled
-// with `aura task add` had no origin at all: its ledger key fell back to the job's non-UUID
-// session, and a strict profile denied every tool it called. Either task moves into a
-// conversation of its own and keeps it. While the origin exists nothing changes, a check that
-// cannot be answered moves nothing, and a kind with no use for a conversation is left alone.
-//
-// Followed mails reporting on Telegram are the exception to moving: /clear deletes their thread, and the
-// thread comes back under the same id, the only one the person's next message reaches.
-func (d *Dispatch) homeTask(ctx context.Context, task Task) Task {
-	home, err := d.resolveTaskHome(ctx, task)
-	if err == nil && home.OriginConversationID != task.OriginConversationID {
-		if err := d.deps.TaskOrigins.SetTaskOrigin(ctx, task.ID, home.OriginConversationID); err != nil {
-			slog.Warn("cron: the task's new conversation was not recorded; this run answers there",
-				"task", task.ID, "conversation", home.OriginConversationID, "err", err)
+// homeTask decides where a run is told, and where it works. told is the task with the conversation its
+// result goes in, written on the run for the notice and the activity panel. The task itself keeps the
+// chat it was asked for in: a cancel from there needs no card. workplace is the same conversation,
+// but for a quiet job.
+func (d *Dispatch) homeTask(ctx context.Context, task Task, runID string) (told Task, workplace string) {
+	task = d.quietWorkplace(ctx, task)
+	told, _ = d.resolveTaskHome(ctx, task)
+	workplace = told.OriginConversationID
+	if isQuietJob(task.Kind) {
+		workplace = task.OriginConversationID
+	}
+	if told.OriginConversationID != task.OriginConversationID {
+		if err := d.deps.TaskOrigins.SetRunConversation(ctx, runID, told.OriginConversationID); err != nil {
+			slog.Warn("cron: the run does not say which conversation it is told in", "task", task.ID, "run", runID,
+				"conversation", told.OriginConversationID, "err", err)
 		}
 	}
-	return home
+	return told, workplace
 }
 
+// resolveTaskHome gives a task the conversation its result goes in: the person's main chat, whichever
+// chat it was asked for in. What was asked for on a channel is told there, and a scheduled message
+// where its card is. On an error it is the one the task had.
 func (d *Dispatch) resolveTaskHome(ctx context.Context, task Task) (Task, error) {
 	convs := d.deps.TaskConversations
-	if convs == nil || d.deps.TaskOrigins == nil {
+	if convs == nil || d.deps.TaskOrigins == nil || !isSomebodys(task) {
 		return task, nil
 	}
-	if task.OriginConversationID == "" {
-		if !answersInItsOwnConversation(task.Kind) {
-			return task, nil
-		}
-		return d.openTaskConversation(ctx, task, "cron: the task was scheduled outside a conversation; it answers in one of its own")
-	}
-	exists, err := convs.ConversationExists(ctx, task.OriginConversationID, task.IdentityID)
-	if err != nil {
-		slog.Warn("cron: could not check the task's conversation; the run answers there anyway",
-			"task", task.ID, "conversation", task.OriginConversationID, "err", err)
-		return task, err
-	}
-	if exists {
-		return task, nil
-	}
-	if restorer, ok := convs.(TaskThreadRestorer); ok && keepsItsThread(task) {
-		// Best-effort: the push does not need the row, and only this run's record is lost.
-		if err := restorer.RestoreTaskConversation(ctx, task.OriginConversationID, task.IdentityID); err != nil {
-			slog.Warn("cron: the mail sweep's thread could not be restored; this run's record is lost",
-				"task", task.ID, "conversation", task.OriginConversationID, "err", err)
+	if task.OriginConversationID != "" {
+		if stays, err := d.staysWhereAsked(ctx, task); err != nil || stays {
 			return task, err
 		}
-		return task, nil
 	}
-	return d.openTaskConversation(ctx, task, "cron: the task's conversation is gone; it answers in a conversation of its own")
-}
-
-func keepsItsThread(task Task) bool {
-	return isMailSweep(task.Kind) && task.NotifyRoute == string(RouteTelegram)
-}
-
-// isMailSweep is the kind that reads a person's mail every few minutes.
-func isMailSweep(kind TaskKind) bool { return kind == KindMailFollow }
-
-// isQuietJob is the kinds that run the model for a person off their boards: their conversation waits
-// in the archive, and a failure never pauses them, because nobody would know.
-func isQuietJob(kind TaskKind) bool { return kind == KindMemoryTidy || kind == KindProposals }
-
-// The caller binds the new conversation to the task. Expiry binds it in the same
-// transaction as the origin notice, after the old conversation's pause has closed.
-func (d *Dispatch) openTaskConversation(ctx context.Context, task Task, moved string) (Task, error) {
-	id, err := d.deps.TaskConversations.CreateTaskConversation(ctx, task.IdentityID, taskConversationTitle(task))
+	id, err := convs.MainConversation(ctx, task.IdentityID)
 	if err != nil {
-		slog.Warn("cron: the task needs a conversation of its own and none could be opened",
-			"task", task.ID, "conversation", task.OriginConversationID, "err", err)
+		slog.Warn("cron: no main chat to tell the task's result in", "task", task.ID, "conversation", task.OriginConversationID, "err", err)
 		return task, err
 	}
-	slog.Info(moved, "task", task.ID, "previous", task.OriginConversationID, "conversation", id)
 	task.OriginConversationID = id
-	if shelf := d.shelfOf(task); shelf != nil {
-		if err := shelf.ShelveTaskConversation(ctx, id, task.IdentityID); err != nil {
-			slog.Warn("cron: the task's conversation stays in the chat list with nothing in it yet",
-				"task", task.ID, "conversation", id, "err", err)
-		}
-	}
 	return task, nil
 }
 
-// shelfOf is where a task's conversation waits while the task has nothing to say: a quiet job's alone.
-func (d *Dispatch) shelfOf(task Task) TaskConversationShelf {
-	if !isQuietJob(task.Kind) {
-		return nil
+func (d *Dispatch) staysWhereAsked(ctx context.Context, task Task) (bool, error) {
+	stays, err := d.deps.TaskConversations.KeepChannelThread(ctx, task.OriginConversationID, task.IdentityID)
+	if err == nil && !stays && task.Kind == KindMessage {
+		stays, err = d.deps.TaskConversations.ConversationExists(ctx, task.OriginConversationID, task.IdentityID)
 	}
-	shelf, _ := d.deps.TaskConversations.(TaskConversationShelf)
-	return shelf
+	if err != nil {
+		slog.Warn("cron: could not check the conversation the task was asked for in; its result goes there",
+			"task", task.ID, "conversation", task.OriginConversationID, "err", err)
+	}
+	return stays, err
 }
 
-// scheduledMark opens what a person reads of a schedule where nothing else says so.
-const scheduledMark = "⏰ "
+// isSomebodys is false for the installation's own work. The kind tells it, not the owner alone:
+// enrolment hands the sweeps to the first person. A backup asked for in a chat is that person's.
+func isSomebodys(task Task) bool {
+	return task.IdentityID != "" && task.IdentityID != "local" &&
+		(task.OriginConversationID != "" || slices.Contains(IdentityTaskKinds(), string(task.Kind)))
+}
 
-// taskConversationTitle names a task's own conversation after what the task does: an
-// agent_job's goal or a reminder's text, else its kind.
-func taskConversationTitle(task Task) string {
-	what := taskWords(task)
-	if what == "" {
-		what = string(task.Kind)
+// isQuietJob is the kinds that run the model for a person off their boards: they work in an archived
+// chat of their own, and a failure never pauses them, because nobody would know.
+func isQuietJob(kind TaskKind) bool { return kind == KindMemoryTidy || kind == KindProposals }
+
+// quietWorkplace gives a quiet job the chat it works in, whose id its tool ledger needs. It opens one
+// when the job has none left, and keeps it.
+func (d *Dispatch) quietWorkplace(ctx context.Context, task Task) Task {
+	convs := d.deps.TaskConversations
+	if convs == nil || d.deps.TaskOrigins == nil || !isQuietJob(task.Kind) {
+		return task
 	}
-	title := scheduledMark + what
-	if utf8.RuneCountInString(title) <= taskTitleRunes {
-		return title
+	if task.OriginConversationID != "" {
+		exists, err := convs.ConversationExists(ctx, task.OriginConversationID, task.IdentityID)
+		if err != nil {
+			slog.Warn("cron: could not check the conversation the job works in; it works there anyway",
+				"task", task.ID, "conversation", task.OriginConversationID, "err", err)
+		}
+		if exists || err != nil {
+			return task
+		}
 	}
-	return string([]rune(title)[:taskTitleRunes-1]) + "…"
+	id, err := convs.CreateTaskConversation(ctx, task.IdentityID, cmp.Or(taskWords(task), string(task.Kind)))
+	if err != nil {
+		slog.Warn("cron: the job has no conversation to work in", "task", task.ID, "err", err)
+		return task
+	}
+	if err := d.deps.TaskOrigins.SetTaskOrigin(ctx, task.ID, id); err != nil {
+		slog.Warn("cron: the job's conversation was not kept; its next run opens another", "task", task.ID, "conversation", id, "err", err)
+	}
+	task.OriginConversationID = id
+	return task
 }
 
 // taskWords is what the task was created to say or do, on one line.

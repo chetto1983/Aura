@@ -183,6 +183,8 @@ type Conversation struct {
 	CreatedAt     string // RFC3339; used by DisplayTitle for the untitled fallback
 	// LastActiveAt is when the chat was last written to, RFC3339.
 	LastActiveAt string `json:",omitempty"`
+	// Unread is an answer or a result the person has not had on screen. Only ListForIdentity reads it.
+	Unread bool `json:",omitempty"`
 }
 
 // Turn is the domain projection of one aura.conversation_turns row, ready to be

@@ -180,7 +180,7 @@ func TestSearchShowsAReminderWithoutItsTaskID(t *testing.T) {
 	be := &fakeSearch{results: []conversations.SearchResult{{Seq: 3, Content: record}}}
 	cmds := newTestCommands(commandDeps{Search: be, Cost: &fakeCost{}})
 
-	if _, reply := cmds.dispatch(context.Background(), 42, "/search meteo"); reply != "• [3] ⏰ meteo a Cuneo" {
+	if _, reply := cmds.dispatch(context.Background(), 42, "/search meteo"); reply != "• [3] meteo a Cuneo" {
 		t.Fatalf("reply = %q", reply)
 	}
 }

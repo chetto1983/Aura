@@ -218,8 +218,16 @@ func (replacementHome) ConversationExists(context.Context, string, string) (bool
 	return false, nil
 }
 
-func (h replacementHome) CreateTaskConversation(context.Context, string, string) (string, error) {
+func (h replacementHome) MainConversation(context.Context, string) (string, error) {
 	return string(h), nil
+}
+
+func (replacementHome) KeepChannelThread(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+
+func (replacementHome) CreateTaskConversation(context.Context, string, string) (string, error) {
+	return "", errors.New("an expiry opens no conversation")
 }
 
 // stdoutNotifier delivers every notice, as the stdout route does.
@@ -280,7 +288,8 @@ func requireExpiryRecovery(t *testing.T, replace bool) {
 	}
 	var notices int
 	for _, turn := range turns {
-		if turn.Message.Role == "assistant" && strings.Contains(turn.Message.Content, "was not approved in time and did not run") {
+		if turn.Message.Role == "assistant" && strings.HasPrefix(turn.Message.Content, "[Scheduled task message "+id+"]\n\nmessage for") &&
+			strings.Contains(turn.Message.Content, "was not approved in time and did not run") {
 			notices++
 		}
 	}

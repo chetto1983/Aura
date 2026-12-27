@@ -872,7 +872,7 @@ type SetTaskDeliveryRowParams struct {
 }
 
 // Move a live task's delivery: its route, the conversation it answers in and the Telegram users it
-// pushes to. A NULL conversation lets the task open its own at its next run (task_home.go).
+// pushes to. A NULL conversation is a task told in the main chat (task_home.go).
 func (q *Queries) SetTaskDeliveryRow(ctx context.Context, arg SetTaskDeliveryRowParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setTaskDeliveryRow,
 		arg.NotifyRoute,
@@ -901,9 +901,8 @@ type SetTaskOriginRowParams struct {
 	OriginConversationID pgtype.UUID `json:"origin_conversation_id"`
 }
 
-// Move a task into the conversation it answers in from now on, when the one it was
-// scheduled from was deleted. A cancelled task's outbox already targets its origin.
-// The run that moved it copied the old conversation when it opened, and answers in the new one too.
+// Give a quiet job the conversation it works in from now on. A cancelled task's outbox already
+// targets its origin. The run that opened it copied the old conversation, and names the new one too.
 func (q *Queries) SetTaskOriginRow(ctx context.Context, arg SetTaskOriginRowParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setTaskOriginRow, arg.ID, arg.OriginConversationID)
 	if err != nil {
@@ -964,8 +963,7 @@ type UpdateTaskScheduleRowParams struct {
 // payload, notify route, and the recomputed first fire. Guarded to active/pending/paused rows
 // so a cancelled/completed task is not silently revived; a paused task stays paused. A delivery
 // that names a conversation or recipients moves them with the route, and NULL keeps the task's
-// own: the cockpit edit knows neither, and a task may have opened its conversation by itself
-// (internal/cron/task_home.go). As with approval, a pending one-shot's deadline
+// own: the cockpit edit knows neither. As with approval, a pending one-shot's deadline
 // closes edits while it waits for the expiry scan.
 func (q *Queries) UpdateTaskScheduleRow(ctx context.Context, arg UpdateTaskScheduleRowParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateTaskScheduleRow,

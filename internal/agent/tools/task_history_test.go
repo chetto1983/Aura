@@ -92,7 +92,7 @@ func TestHistoryNoRuns(t *testing.T) {
 func TestRunNowSaysWhereTheReportGoes(t *testing.T) {
 	t.Parallel()
 	got, err := runHistory(t, &fakeTaskStore{}, `{"action":"run_now","task_id":"r1"}`)
-	want := "running task r1 now. When it finishes, its outcome is recorded in the conversation it was scheduled from, unless it notifies none; an agent_job's report also reaches this turn after a tool call if this turn is still running then. task action=history task_id=r1 reads it at any time. Do not sleep or poll to wait for it."
+	want := "running task r1 now. When it finishes, its outcome is written in the operator's main chat, or in the Telegram thread it was asked for in, unless it notifies none; an agent_job's report also reaches this turn after a tool call if this turn is still running there then. task action=history task_id=r1 reads it at any time. Do not sleep or poll to wait for it."
 	if err != nil || got != want {
 		t.Fatalf("run_now = %q, %v\nwant %q", got, err, want)
 	}

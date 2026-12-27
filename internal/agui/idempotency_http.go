@@ -140,6 +140,7 @@ var httpMutationRoutes = map[string]mutationRouteMeta{
 	"POST /api/conversations/{id}/edit":                      httpMutationMeta("conversation_edit"),
 	"POST /api/conversations/{id}/export-delete":             httpMutationMeta("conversation_export_delete"),
 	"POST /api/conversations/{id}/rename":                    httpMutationMeta("conversation_rename"),
+	"POST /api/conversations/{id}/seen":                      httpMutationMeta("conversation_seen"),
 	"POST /api/conversations/{id}/stop":                      httpMutationMeta("conversation_stop"),
 	"POST /api/conversations/{id}/unarchive":                 httpMutationMeta("conversation_unarchive"),
 	"POST /api/governance/mcp":                               httpMutationMeta("mcp_install"),

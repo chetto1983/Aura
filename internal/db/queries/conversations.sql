@@ -4,13 +4,14 @@ VALUES ($1, $2, $3, 'active', $4)
 RETURNING id, title, identity_id, created_at, last_active_at, status, model,
           total_input_tokens, total_output_tokens, total_cached_tokens,
           total_cost_usd, metadata, snapshot_version, delete_reservation,
-          delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind;
+          delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind, seen_seq;
 
 -- name: GetConversation :one
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind,
+       seen_seq
 FROM aura.conversations
 WHERE id = $1;
 
@@ -39,7 +40,8 @@ SELECT COALESCE((
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind,
+       seen_seq
 FROM aura.conversations
 WHERE status <> 'deleted'
   AND (sqlc.arg(include_archived)::boolean OR status = 'active')
@@ -90,18 +92,19 @@ WHERE id = $1
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind,
+       seen_seq
 FROM aura.conversations
 WHERE id = $1
   AND identity_id = $2;
 
 -- name: ListConversationsForIdentity :many
 -- Owner-scoped conversation list (Phase 36 MUSR-01): ListConversations restricted to one
--- identity. identity_id is NOT NULL (0005) so every conversation is attributable.
-SELECT id, title, identity_id, created_at, last_active_at, status, model,
-       total_input_tokens, total_output_tokens, total_cached_tokens,
-       total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+-- identity. identity_id is NOT NULL (0005) so every conversation is attributable. A chat is unread
+-- when an answer stands after the last turn its person had on screen.
+SELECT sqlc.embed(c),
+       EXISTS (SELECT 1 FROM aura.conversation_turns t
+               WHERE t.conversation_id = c.id AND t.seq > c.seen_seq AND t.role = 'assistant') AS unread
 FROM aura.conversations c
 WHERE identity_id = sqlc.arg(identity_id)
   AND status <> 'deleted'
@@ -110,6 +113,14 @@ WHERE identity_id = sqlc.arg(identity_id)
   AND (kind = 'main' OR EXISTS (
         SELECT 1 FROM aura.conversation_turns t WHERE t.conversation_id = c.id))
 ORDER BY kind = 'main' DESC, last_active_at DESC;
+
+-- name: SeeConversationForIdentity :execrows
+-- seen_seq alone: last_active_at would move the chat in the list and the version of its snapshot.
+UPDATE aura.conversations c
+SET seen_seq = GREATEST(c.seen_seq, LEAST(sqlc.arg(seq)::int, (
+        SELECT COALESCE(MAX(t.seq), 0) FROM aura.conversation_turns t WHERE t.conversation_id = c.id)))
+WHERE c.id = sqlc.arg(id)
+  AND c.identity_id = sqlc.arg(identity_id);
 
 -- name: ListConversationIDsForIdentityPurge :many
 SELECT id
@@ -250,7 +261,8 @@ ON CONFLICT (identity_id) WHERE kind = 'main' DO NOTHING;
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind,
+       seen_seq
 FROM aura.conversations
 WHERE identity_id = $1
   AND kind = 'main';

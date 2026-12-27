@@ -130,6 +130,10 @@ func (e *errConvStore) RenameForIdentity(context.Context, string, string, string
 	return 0, e.err
 }
 
+func (e *errConvStore) SeeForIdentity(context.Context, string, string, int) (int64, error) {
+	return 0, e.err
+}
+
 func (e *errConvStore) UpdateReasoningEffortForIdentity(context.Context, string, string, string) (int64, error) {
 	return 0, e.err
 }
@@ -327,6 +331,12 @@ func TestConversationsAPI_BadRequests(t *testing.T) {
 	code, body := req(t, srv, http.MethodPost, "/api/conversations/"+goodID+"/rename", `{not json`)
 	if code != http.StatusBadRequest {
 		t.Errorf("malformed rename body: status = %d, want 400: %s", code, body)
+	}
+
+	for _, bad := range []string{"", `{not json`, `{}`, `{"seq":0}`, `{"seq":-1}`, `{"seq":"2"}`, `{"seq":1e30}`} {
+		if code, body = req(t, srv, http.MethodPost, "/api/conversations/"+goodID+"/seen", bad); code != http.StatusBadRequest {
+			t.Errorf("seen %q: status = %d, want 400: %s", bad, code, body)
+		}
 	}
 
 	code, body = req(t, srv, http.MethodGet, "/api/conversations/search?q=", "")
