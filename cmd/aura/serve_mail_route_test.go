@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/gofermail"
 	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/mcp"
 )
 
 const taskOwner = "33333333-3333-3333-3333-333333333333"
@@ -150,5 +152,21 @@ func TestADeliveryThatCannotBeFoundSaysSo(t *testing.T) {
 	routes = mailRoute{accounts: stubAccounts{account: telegram.Account{TelegramUserID: 42}}, threads: &stubThreads{err: broken}}
 	if _, err := routes.DeliveryFor(context.Background(), "id-1"); !errors.Is(err, broken) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestJSONAnswerFallsBackToStructuredContent(t *testing.T) {
+	structured := json.RawMessage(`{"results":[1]}`)
+	for name, c := range map[string]struct {
+		in   mcp.ToolPayload
+		want string
+	}{
+		"text is the object": {mcp.ToolPayload{Text: `{"a":1}`, Structured: structured}, `{"a":1}`},
+		"text is prose":      {mcp.ToolPayload{Text: "Found 1 result", Structured: structured}, string(structured)},
+		"no structured":      {mcp.ToolPayload{Text: "plain"}, "plain"},
+	} {
+		if got := jsonAnswer(c.in); got != c.want {
+			t.Fatalf("%s: got %q, want %q", name, got, c.want)
+		}
 	}
 }

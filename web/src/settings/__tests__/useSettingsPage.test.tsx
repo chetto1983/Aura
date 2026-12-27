@@ -365,7 +365,7 @@ describe('the page of the settings', () => {
       expect(shown()).toBe('settings/list');
     });
 
-    it('opens the notifications for the page that is gone, by a link or an entry kept from before', async () => {
+    it('opens the notifications for a link to the page that is gone, and the list for an entry kept from before', async () => {
       const { router, pushes } = await cockpit(['/?settings=mail-alerts']);
       expect(shown()).toBe('settings/notifications');
       expect(pushes()).toBe(1);
