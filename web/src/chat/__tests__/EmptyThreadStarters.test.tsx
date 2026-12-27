@@ -7,13 +7,13 @@ const COPY = {
   en: [
     ['Research a topic', 'Research [topic] and compare the most reliable sources.'],
     ['Analyze a file', "Analyze the file I'll attach and summarize the key findings."],
-    ['Create an artifact', 'Create a [report/table/document] about [topic].'],
+    ['Create a document', 'Create a [report/table/document] about [topic].'],
     ['Automate a task', 'Help me plan and automate [repeatable task].'],
   ],
   it: [
     ['Cerca un argomento', 'Cerca [argomento] e confronta le fonti più affidabili.'],
     ['Analizza un file', 'Analizza il file che allegherò e riassumi i risultati principali.'],
-    ['Crea un artefatto', 'Crea un [rapporto/tabella/documento] su [argomento].'],
+    ['Crea un documento', 'Crea un [rapporto/tabella/documento] su [argomento].'],
     ["Automatizza un'attività", 'Aiutami a pianificare e automatizzare [attività ripetitiva].'],
   ],
 } as const;
@@ -40,16 +40,13 @@ describe('EmptyThreadStarters', () => {
       expect(buttons.map((button) => button.textContent)).toEqual(
         COPY[language].map(([label]) => label),
       );
-      expect(group.className).toContain('grid-cols-1');
-      expect(group.className).toContain('sm:grid-cols-2');
+      expect(group.className).toContain('flex-col');
 
       COPY[language].forEach(([label, body], index) => {
         const button = buttons[index];
         expect(button?.getAttribute('type')).toBe('button');
-        expect(button?.className).toContain('min-h-11');
-        expect(button?.className).toContain('min-w-0');
-        expect(button?.className).toContain('whitespace-normal');
-        expect(button?.className).toContain('text-start');
+        expect(button?.className).toContain('min-h-[52px]');
+        expect(button?.querySelector('svg')).not.toBeNull();
         fireEvent.click(screen.getByRole('button', { name: label }));
         expect(requestDraft).toHaveBeenLastCalledWith(body);
       });

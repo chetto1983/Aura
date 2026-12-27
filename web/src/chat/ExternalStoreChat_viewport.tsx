@@ -43,7 +43,8 @@ export function ThreadViewport({
   const targetId = pending && historyReady ? messageIdAtSeq(messages, openAt.seq) : undefined;
   // A hit on a turn the thread does not draw has nothing to hold the view on.
   const holding = pending && (!historyReady || targetId !== undefined);
-  const toBottom = !holding && leadCard === undefined;
+  // An empty chat has no end to follow: what it offers is read from the top.
+  const toBottom = !holding && leadCard === undefined && messages.length > 0;
   const viewportKey = openAt?.nonce ?? 0;
   useHeldCard({ viewportRef, viewportKey, leadCard, ready: historyReady && !holding });
 

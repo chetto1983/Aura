@@ -178,7 +178,7 @@ test.describe('Calm Prism Chrome contracts', () => {
     for (const label of [
       'Research a topic',
       'Analyze a file',
-      'Create an artifact',
+      'Create a document',
       'Automate a task',
     ]) {
       await expect(starters.getByRole('button', { name: label })).toBeVisible();

@@ -1,7 +1,13 @@
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/button';
+import { Clock, File, Search, SquareCheck } from 'lucide-react';
+import { Item, ItemContent, ItemMedia, ItemTitle } from '@/components/ui/item';
 
-const STARTERS = ['research', 'file', 'artifact', 'automation'] as const;
+const STARTERS = [
+  ['research', Search],
+  ['file', File],
+  ['artifact', SquareCheck],
+  ['automation', Clock],
+] as const;
 
 export function EmptyThreadStarters({
   onRequestDraftPrompt,
@@ -14,20 +20,24 @@ export function EmptyThreadStarters({
     <div
       role="group"
       aria-label={t('chat.empty.suggestionsLabel')}
-      className="grid w-full max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2"
+      className="mt-2 flex w-full max-w-[42.5rem] flex-col gap-0.5"
     >
-      {STARTERS.map((starter) => (
-        <Button
-          key={starter}
-          type="button"
-          variant="outline"
-          className="h-auto min-h-11 min-w-0 justify-start whitespace-normal px-3 py-2 text-start"
-          onClick={() => {
-            onRequestDraftPrompt(t(`chat.empty.thread.starters.${starter}.body`));
-          }}
-        >
-          {t(`chat.empty.thread.starters.${starter}.label`)}
-        </Button>
+      {STARTERS.map(([starter, Icon]) => (
+        <Item key={starter} asChild className="min-h-[52px] rounded-xl px-1.5 hover:bg-surface-2">
+          <button
+            type="button"
+            onClick={() => {
+              onRequestDraftPrompt(t(`chat.empty.thread.starters.${starter}.body`));
+            }}
+          >
+            <ItemMedia className="text-text-faint">
+              <Icon aria-hidden="true" />
+            </ItemMedia>
+            <ItemContent>
+              <ItemTitle>{t(`chat.empty.thread.starters.${starter}.label`)}</ItemTitle>
+            </ItemContent>
+          </button>
+        </Item>
       ))}
     </div>
   );

@@ -20,7 +20,7 @@ import { ThreadApprovalCards } from '../approvals/ThreadApprovalCards';
 import { ToolCallReceiptsProvider } from '../questions/ToolCallReceipts';
 import { useThreadElicitations } from '../questions/useThreadElicitations';
 import { Composer } from './Composer';
-import { EmptyThreadStarters } from './EmptyThreadStarters';
+import { EmptyChat } from './proposals/Proposals';
 import { createAuraAttachmentAdapter } from './attachments/auraAttachmentAdapter';
 import { useComposerSkills } from './composer/useComposerSkills';
 import { resolveGarageMentions } from './composer/garageMentions';
@@ -457,19 +457,14 @@ export function ExternalStoreChat({
                 leadCard={leadCard}
               >
                 <AuiIf condition={(s) => s.thread.isEmpty}>
-                  <div className="grid h-full place-items-center py-8 text-center">
-                    <div className="flex flex-col items-center gap-3 px-6">
-                      <h2 className="font-display text-4xl font-medium text-text sm:text-5xl">
-                        {t('chat.empty.thread.heading')}
-                      </h2>
-                      <p className="max-w-sm text-sm text-text-muted">
-                        {t('chat.empty.thread.body')}
-                      </p>
-                      {historyReady ? (
-                        <EmptyThreadStarters onRequestDraftPrompt={onRequestDraftPrompt} />
-                      ) : null}
-                    </div>
-                  </div>
+                  <EmptyChat
+                    threadId={threadId}
+                    historyReady={historyReady}
+                    onStart={(message) => {
+                      runtime.thread.append(message);
+                    }}
+                    onRequestDraftPrompt={onRequestDraftPrompt}
+                  />
                 </AuiIf>
 
                 <ThreadPrimitive.Messages>
