@@ -148,17 +148,8 @@ func New(cfg Config) (_ *Provider, err error) {
 			Provider:  "gochannel",
 			GoChannel: &authulamodels.GoChannelConfig{BufferSize: 100},
 		}),
-		// H2: __Host- + Secure + SameSite=Strict. Lifetime policy: session_renew.go.
-		authulaconfig.WithSession(authulamodels.SessionConfig{
-			CookieName:         SessionCookieName,
-			ExpiresIn:          sessionIdleTTL,
-			UpdateAge:          sessionUpdateAge,
-			CookieMaxAge:       sessionIdleTTL,
-			Secure:             true,
-			HttpOnly:           true,
-			SameSite:           "strict",
-			MaxSessionsPerUser: 5,
-		}),
+		authulaconfig.WithSession(sessionConfig()),
+		authulaconfig.WithVerification(verificationConfig()),
 		// H3 origin defense: on the csrf.protect routes, the CSRF plugin's Fetch-Metadata
 		// layer (Go's http.CrossOriginProtection) refuses a cross-site browser request
 		// unless its Origin is one of these.

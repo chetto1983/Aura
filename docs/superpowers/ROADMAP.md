@@ -292,8 +292,8 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
 - **Security scan, issue #398.** The findings left after the sandbox image was cleaned.
 - **A scheduled result appears in an open chat only after a reload.** The conversation polls only while
   a run is live.
-- **Ended sign-in sessions are never cleaned up.** Authula's cleanup is off in Aura, so
-  `MaxSessionsPerUser` has no effect and expired rows stay.
+- **Ended sign-in sessions** are deleted every hour since 2026-12-27, with no cap on a person's devices. Left: count
+  the rows on the lab VM an hour after an update (593 on that day, 588 of them ended).
 - **A deferred tool loaded in an earlier run and never called** is accepted but not declared to the
   model, which then sends arrays as strings. It fails closed
   ([measured](verification/2026-12-02-gofer-serves-aura-identities.md)).

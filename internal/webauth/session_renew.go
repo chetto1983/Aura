@@ -27,7 +27,33 @@ const (
 	// sessionUpdateAge is the same policy in Authula's terms: it renews once the time left
 	// drops to UpdateAge, so idle minus interval renews at most once an interval.
 	sessionUpdateAge = sessionIdleTTL - sessionRenewInterval
+	// expiredRowsInterval is how often Authula deletes the rows nobody can use any more. Its
+	// default is a minute, which an idle appliance would pay all day.
+	expiredRowsInterval = time.Hour
 )
+
+// sessionConfig is H2 (__Host- + Secure + SameSite=Strict) and the lifetime above.
+//
+// AutoCleanup is off by default in Authula, so ended sessions stayed for ever: 588 of the lab
+// VM's 593 rows on 2026-12-27. MaxSessionsPerUser stays zero, no cap: the same loop enforces it by
+// deleting the oldest session, live or not, and that day one person held five at once.
+func sessionConfig() authulamodels.SessionConfig {
+	return authulamodels.SessionConfig{
+		CookieName:      SessionCookieName,
+		ExpiresIn:       sessionIdleTTL,
+		UpdateAge:       sessionUpdateAge,
+		CookieMaxAge:    sessionIdleTTL,
+		Secure:          true,
+		HttpOnly:        true,
+		SameSite:        "strict",
+		AutoCleanup:     true,
+		CleanupInterval: expiredRowsInterval,
+	}
+}
+
+func verificationConfig() authulamodels.VerificationConfig {
+	return authulamodels.VerificationConfig{AutoCleanup: true, CleanupInterval: expiredRowsInterval}
+}
 
 // sessionDeadline is when a session stops being valid, whatever its expires_at says:
 // Authula's own renewal on /auth/* knows nothing of the absolute cap.
