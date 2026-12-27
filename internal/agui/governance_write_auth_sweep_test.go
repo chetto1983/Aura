@@ -65,6 +65,7 @@ func connectGatedRoutes() []writeRoute {
 		{http.MethodGet, "/api/quiet-hours", ""},
 		{http.MethodPut, "/api/quiet-hours", `{}`},
 		{http.MethodGet, "/api/push/key", ""},
+		{http.MethodGet, "/api/push/devices", ""},
 		{http.MethodPut, "/api/push/devices/x", `{}`},
 		{http.MethodDelete, "/api/push/devices/x", ""},
 	}

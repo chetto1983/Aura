@@ -48,7 +48,7 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 | Plan | What is left |
 |---|---|
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
-| [push-notifications-2](plans/2026-12-27-push-notifications-2.md) | Not started, three tasks: the devices that get notifications and how to remove one, a notice for reminders and finished work, no stale notice. Next for the session that closes Gofer's deletions |
+| [push-notifications-2](plans/2026-12-27-push-notifications-2.md) | Task 1 of 3 landed and [seen on the phone](verification/2026-12-27-push-notifications-2.md): the devices that get notifications, removing one, and their return after a sign-in. Task 2, a notice for reminders and finished work, is in review; Task 3, no stale notice, follows |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
@@ -82,7 +82,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
 2. **Phone notifications, part 3**: mail notices and their choice, alert buttons in the panel, several of
    a kind as one with the count, and the line that says no device was reached for three days
    ([spec](specs/2026-12-23-push-notifications-design.md)). Part 1 is live since 2026-12-23; part 2 has its
-   plan, [push-notifications-2](plans/2026-12-27-push-notifications-2.md).
+   plan, [push-notifications-2](plans/2026-12-27-push-notifications-2.md). Until part 3 the mail
+   client's own notices come back after a sign-in only once Posta is opened.
 3. **The scheduled task's card in the panel**, for members too: on/off, what it may do, run history,
    edit in chat, run now. Today the panel's upcoming rows open nothing, and only an admin gets the link
    to the full board. To spec.

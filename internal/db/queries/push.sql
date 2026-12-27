@@ -13,34 +13,71 @@ WHERE public_key = sqlc.arg(replaced_public_key);
 -- name: ClaimPushEndpoint :exec
 SELECT aura.push_claim_endpoint(sqlc.arg(endpoint_hash));
 
--- The same browser under a new id, as after its storage was cleared.
--- name: DeletePushDeviceTwin :exec
-DELETE FROM aura.push_devices
-WHERE identity_id = sqlc.arg(identity_id) AND endpoint_hash = sqlc.arg(endpoint_hash) AND device_id <> sqlc.arg(device_id);
+-- LockPushDevices finds a browser among the person's rows by its id, or by its address when its
+-- storage was cleared, and says which are marked removed. A removal waits for the save, or is seen.
+-- name: LockPushDevices :many
+SELECT (removed_at IS NOT NULL)::boolean AS removed FROM aura.push_devices
+WHERE identity_id = sqlc.arg(identity_id)
+  AND (device_id = sqlc.arg(device_id) OR endpoint_hash = sqlc.arg(endpoint_hash))
+FOR UPDATE;
 
--- xmax is 0 only on a row this statement inserted.
+-- What a save replaces: the same browser under another id, and the mark of one that comes back.
+-- name: DeleteReplacedPushDevices :exec
+DELETE FROM aura.push_devices
+WHERE identity_id = sqlc.arg(identity_id)
+  AND (device_id = sqlc.arg(device_id) OR endpoint_hash = sqlc.arg(endpoint_hash))
+  AND (device_id <> sqlc.arg(device_id) OR removed_at IS NOT NULL);
+
+-- xmax is 0 only on a row this statement inserted. A failure is the address's, not the browser's.
 -- name: UpsertPushDevice :one
-INSERT INTO aura.push_devices (identity_id, device_id, endpoint_enc, endpoint_hash, p256dh, auth_enc, origin)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO aura.push_devices (identity_id, device_id, endpoint_enc, endpoint_hash, p256dh, auth_enc, origin, name)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT (identity_id, device_id) DO UPDATE SET
     endpoint_enc = EXCLUDED.endpoint_enc,
     endpoint_hash = EXCLUDED.endpoint_hash,
     p256dh = EXCLUDED.p256dh,
     auth_enc = EXCLUDED.auth_enc,
-    origin = EXCLUDED.origin
+    origin = EXCLUDED.origin,
+    name = EXCLUDED.name,
+    failing_since = CASE WHEN push_devices.endpoint_hash = EXCLUDED.endpoint_hash THEN push_devices.failing_since END
 RETURNING (xmax = 0)::boolean AS added;
 
+-- MarkPushDeviceRemoved keeps the row: a deleted one would be saved again at the device's next start.
+-- name: MarkPushDeviceRemoved :exec
+UPDATE aura.push_devices SET removed_at = now() WHERE identity_id = $1 AND device_id = $2 AND removed_at IS NULL;
+
+-- A sign-out: the device renews itself when its person signs in again, unless they removed it.
 -- name: DeletePushDevice :exec
-DELETE FROM aura.push_devices WHERE identity_id = $1 AND device_id = $2;
+DELETE FROM aura.push_devices WHERE identity_id = $1 AND device_id = $2 AND removed_at IS NULL;
 
 -- name: ListPushDevices :many
 SELECT device_id, endpoint_enc, p256dh, auth_enc, origin FROM aura.push_devices
-WHERE identity_id = $1
+WHERE identity_id = $1 AND removed_at IS NULL
 ORDER BY created_at, device_id;
 
--- By its endpoint, not its id: the browser may have saved a new subscription under the same id since.
+-- name: ListPushDeviceStates :many
+SELECT device_id, name, reached_at, failing_since FROM aura.push_devices
+WHERE identity_id = $1 AND removed_at IS NULL
+ORDER BY created_at, device_id;
+
+-- How a device answered is written by its endpoint, not its id: the browser may have saved a new
+-- subscription under the same id since. A device removed meanwhile keeps its mark.
 -- name: DeletePushEndpoint :exec
-DELETE FROM aura.push_devices WHERE identity_id = $1 AND endpoint_hash = $2;
+DELETE FROM aura.push_devices WHERE identity_id = $1 AND endpoint_hash = $2 AND removed_at IS NULL;
+
+-- name: MarkPushDeviceReached :exec
+UPDATE aura.push_devices SET reached_at = now(), failing_since = NULL
+WHERE identity_id = $1 AND endpoint_hash = $2 AND removed_at IS NULL;
+
+-- A device reached since the failed send began, by another notice, is not failing.
+-- name: MarkPushDeviceFailing :exec
+UPDATE aura.push_devices SET failing_since = COALESCE(failing_since, now())
+WHERE identity_id = sqlc.arg(identity_id) AND endpoint_hash = sqlc.arg(endpoint_hash) AND removed_at IS NULL
+  AND (reached_at IS NULL OR reached_at < now() - make_interval(secs => sqlc.arg(took_seconds)::double precision));
+
+-- name: DropFailingPushDevice :execrows
+DELETE FROM aura.push_devices
+WHERE identity_id = $1 AND endpoint_hash = $2 AND removed_at IS NULL AND failing_since <= now() - interval '7 days';
 
 -- QueuePushNotice runs in the transaction that wrote the pause. A person with no device gets no row.
 -- name: QueuePushNotice :exec
@@ -48,7 +85,7 @@ INSERT INTO aura.push_notices (identity_id, kind, ref, due_at, expires_at)
 SELECT p.identity_id, 'waiting', p.token, now() + interval '20 seconds', now() + interval '24 hours'
 FROM aura.paused_states p
 WHERE p.token = sqlc.arg(pause_token)
-  AND EXISTS (SELECT 1 FROM aura.push_devices d WHERE d.identity_id = p.identity_id);
+  AND EXISTS (SELECT 1 FROM aura.push_devices d WHERE d.identity_id = p.identity_id AND d.removed_at IS NULL);
 
 -- name: DeleteExpiredPushNotices :exec
 DELETE FROM aura.push_notices WHERE expires_at <= now();

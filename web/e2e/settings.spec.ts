@@ -21,6 +21,18 @@ const TOOL = 'calendar__create_an_event_with_attendees_and_send_every_invitation
 async function installSettings(page: Page) {
   const answers: [string, unknown][] = [
     ['push/key', { publicKey: 'BKey' }],
+    [
+      'push/devices',
+      {
+        devices: [
+          {
+            id: 'device-1',
+            name: 'Samsung Internet · Android',
+            failingSince: '2026-10-09T18:00:00Z',
+          },
+        ],
+      },
+    ],
     ['mail-alert', { enabled: true, sentence: 'clienti', memory: false, documents: true }],
     ['quiet-hours', { start: '22:00', end: '07:00' }],
     ['profile', { name: 'Ada', interests: ['vela'] }],

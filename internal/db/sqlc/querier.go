@@ -213,12 +213,14 @@ type Querier interface {
 	DeleteIdentityTaskRows(ctx context.Context, arg DeleteIdentityTaskRowsParams) error
 	DeleteMCPProfilesExcept(ctx context.Context, keep []string) error
 	DeleteMCPServer(ctx context.Context, name string) (int64, error)
+	// A sign-out: the device renews itself when its person signs in again, unless they removed it.
 	DeletePushDevice(ctx context.Context, arg DeletePushDeviceParams) error
-	// The same browser under a new id, as after its storage was cleared.
-	DeletePushDeviceTwin(ctx context.Context, arg DeletePushDeviceTwinParams) error
-	// By its endpoint, not its id: the browser may have saved a new subscription under the same id since.
+	// How a device answered is written by its endpoint, not its id: the browser may have saved a new
+	// subscription under the same id since. A device removed meanwhile keeps its mark.
 	DeletePushEndpoint(ctx context.Context, arg DeletePushEndpointParams) error
 	DeletePushNotice(ctx context.Context, id pgtype.UUID) error
+	// What a save replaces: the same browser under another id, and the mark of one that comes back.
+	DeleteReplacedPushDevices(ctx context.Context, arg DeleteReplacedPushDevicesParams) error
 	DeleteSetting(ctx context.Context, key string) error
 	// A one-shot task is finished once it fired (it keeps status 'active' with its next fire
 	// cleared) or was cancelled. Once nothing is left for it to do -- no run still running, no
@@ -244,6 +246,7 @@ type Querier interface {
 	// conv is written with that conv's TRUE owner by PushSteerRow, so this can only ever
 	// exclude a row in the event of data that did not come through Push.
 	DrainSteerRows(ctx context.Context, arg DrainSteerRowsParams) ([]DrainSteerRowsRow, error)
+	DropFailingPushDevice(ctx context.Context, arg DropFailingPushDeviceParams) (int64, error)
 	// A mail no tick could judge while it was in the two days is settled as dropped.
 	DropMailAlertUnjudged(ctx context.Context, arg DropMailAlertUnjudgedParams) (int64, error)
 	// Claim correctness is held by the per-task pg_try_advisory_lock (claim.go), NOT a
@@ -635,6 +638,7 @@ type Querier interface {
 	ListPendingMessageDrafts(ctx context.Context, arg ListPendingMessageDraftsParams) ([]AuraMessageDrafts, error)
 	ListPendingMessageDraftsForIdentity(ctx context.Context, identityID pgtype.UUID) ([]AuraMessageDrafts, error)
 	ListPendingPausedStates(ctx context.Context, conversationID pgtype.UUID) ([]AuraPausedStates, error)
+	ListPushDeviceStates(ctx context.Context, identityID pgtype.UUID) ([]ListPushDeviceStatesRow, error)
 	ListPushDevices(ctx context.Context, identityID pgtype.UUID) ([]ListPushDevicesRow, error)
 	// The assets of the asked kinds an identity can pick in a Studio — a frame or a reference in the
 	// image Studio, a sound or a clip in the video Studio: usable (the statuses the cockpit's
@@ -737,6 +741,9 @@ type Querier interface {
 	LockMailFollows(ctx context.Context, identityID string) error
 	// A look that ends while the person sets a proposal aside: each waits for the other's write.
 	LockProposals(ctx context.Context, identityID pgtype.UUID) (AuraProposals, error)
+	// LockPushDevices finds a browser among the person's rows by its id, or by its address when its
+	// storage was cleared, and says which are marked removed. A removal waits for the save, or is seen.
+	LockPushDevices(ctx context.Context, arg LockPushDevicesParams) ([]bool, error)
 	// Acquire this in a separate statement before the guarded insert. A lock inside
 	// that insert would retain a snapshot taken before waiting and race the cap.
 	// https://www.postgresql.org/docs/18/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS
@@ -806,6 +813,11 @@ type Querier interface {
 	// per-token loop (internal/askuser/store.go) call this SAME query — there is one fenced
 	// predicate to drift, not two independently-written ones.
 	MarkPausedStateResumedFenced(ctx context.Context, arg MarkPausedStateResumedFencedParams) (int64, error)
+	// A device reached since the failed send began, by another notice, is not failing.
+	MarkPushDeviceFailing(ctx context.Context, arg MarkPushDeviceFailingParams) error
+	MarkPushDeviceReached(ctx context.Context, arg MarkPushDeviceReachedParams) error
+	// MarkPushDeviceRemoved keeps the row: a deleted one would be saved again at the device's next start.
+	MarkPushDeviceRemoved(ctx context.Context, arg MarkPushDeviceRemovedParams) error
 	MarkPushNoticeTold(ctx context.Context, arg MarkPushNoticeToldParams) error
 	// WHERE ... AND expired_at IS NULL is the idempotency gate: a second sweep pass over an
 	// already-expired row affects 0 rows rather than re-writing a duplicate conversation
@@ -1142,7 +1154,7 @@ type Querier interface {
 	// was last told, whichever row that was told on, but not the outage's start: a closed row's is stale.
 	UpsertMailFollow(ctx context.Context, arg UpsertMailFollowParams) (AuraMailFollows, error)
 	UpsertPIMProviderApp(ctx context.Context, arg UpsertPIMProviderAppParams) error
-	// xmax is 0 only on a row this statement inserted.
+	// xmax is 0 only on a row this statement inserted. A failure is the address's, not the browser's.
 	UpsertPushDevice(ctx context.Context, arg UpsertPushDeviceParams) (bool, error)
 	UpsertSetting(ctx context.Context, arg UpsertSettingParams) (AuraSettings, error)
 	// The per-identity skill catalog (migration 0118). Every statement carries owner_identity_id

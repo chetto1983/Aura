@@ -30,7 +30,7 @@
   |---|---|---|
   | The list | `Dispositivi che ricevono le notifiche` / `Questo dispositivo` / `Rimuovi` | `Devices that get notifications` / `This device` / `Remove` |
   | A row | `Raggiunto {{when}}` / `Mai raggiunto` / `Non risponde da {{when}}` | `Reached {{when}}` / `Never reached` / `Not answering since {{when}}` |
-  | Before removing another device | `Non riceverà più notifiche. Chi ha quel dispositivo resta collegato ad Aura: per scollegarlo usa Sessioni.` | `It will get no more notifications. Whoever has it stays signed in to Aura: to sign it out use Sessions.` |
+  | Before removing another device | `Non riceverà più notifiche. Chi ha quel dispositivo resta collegato ad Aura: per scollegarlo cambia la password in Sicurezza.` | `It will get no more notifications. Whoever has it stays signed in to Aura: to sign it out, change the password in Security.` |
   | Lock screen, Italian only as part 1 | `Promemoria` with its text · `Attività finita` · `Attività non riuscita` | |
 
 ## Review Focus
@@ -43,8 +43,8 @@
 
 ## Decisions taken while writing this plan
 
-1. **"Removed" is a mark, not a deleted row.** A device saves itself at each start of the cockpit, so a deleted one would come back. The start's save says it is a renewal and is refused for a marked row; the switch's save clears the mark. A row deleted because its address was gone (410) carries no mark and comes back by itself.
-2. **Removing a device does not sign it out.** Sessions already have their own page; the question says so.
+1. **"Removed" is a mark, not a deleted row.** A device saves itself at each start of the cockpit, so a deleted one would come back. The start's save says it is a renewal and is refused for a marked row; the switch's save clears the mark. A row deleted because its address was gone (410) carries no mark and comes back by itself. **2026-12-27 (operator):** neither does a sign-out leave one. It deletes the row (`DELETE …?leaving=1`), and the browser, which remembers who had the notifications on, subscribes again when the same person signs in. The switch's off and "Rimuovi" keep the mark. Only the switch sends the welcome.
+2. **Removing a device does not sign it out.** The cockpit has no page for the sessions: changing the password in Sicurezza ends them all, and the question says so.
 3. **A device that only refuses is dropped after seven days** of failures with no success between. Until then its row says since when it does not answer. If it still exists it saves itself again at its next start.
 4. **A device's name comes from the request's `User-Agent`,** as "Chrome · Android": no body field, and the rows saved before get theirs at the next start.
 5. **Eight notices at a time.** The claim already skips a row another worker holds, so eight loops need no new lock.

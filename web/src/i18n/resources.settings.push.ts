@@ -1,6 +1,6 @@
 // The notifications on this device, in the settings (DeviceNotificationsSection) and in the
 // chat's offer (NotifyOffer). Each state that has no switch has the one sentence that says what
-// to do.
+// to do. `devices` is the list of every device that gets them (DeviceList).
 
 export const pushEn = {
   heading: 'Notifications on this device',
@@ -18,6 +18,20 @@ export const pushEn = {
     question: 'Should I tell you even when Aura is closed?',
     accept: 'Turn on',
     later: 'Not now',
+  },
+  devices: {
+    heading: 'Devices that get notifications',
+    here: 'This device',
+    unnamed: 'Unnamed device',
+    reached: 'Reached {{when}}',
+    never: 'Never reached',
+    failing: 'Not answering since {{when}}',
+    remove: 'Remove',
+    removeNamed: 'Remove {{name}}',
+    question:
+      'It will get no more notifications. Whoever has it stays signed in to Aura: to sign it out, change the password in Security.',
+    cancel: 'Cancel',
+    unread: "Couldn't read the list of devices.",
   },
 } as const;
 
@@ -39,5 +53,19 @@ export const pushIt = {
     question: 'Vuoi che ti avvisi anche ad Aura chiusa?',
     accept: 'Attiva',
     later: 'Non ora',
+  },
+  devices: {
+    heading: 'Dispositivi che ricevono le notifiche',
+    here: 'Questo dispositivo',
+    unnamed: 'Dispositivo senza nome',
+    reached: 'Raggiunto {{when}}',
+    never: 'Mai raggiunto',
+    failing: 'Non risponde da {{when}}',
+    remove: 'Rimuovi',
+    removeNamed: 'Rimuovi {{name}}',
+    question:
+      'Non riceverà più notifiche. Chi ha quel dispositivo resta collegato ad Aura: per scollegarlo cambia la password in Sicurezza.',
+    cancel: 'Annulla',
+    unread: "Non riesco a leggere l'elenco dei dispositivi.",
   },
 } as const;

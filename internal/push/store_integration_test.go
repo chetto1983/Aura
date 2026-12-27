@@ -27,9 +27,10 @@ func testStore(t *testing.T, pool *pgxpool.Pool, digit string) *Store {
 	return store
 }
 
+// save turns the device on, as the switch does.
 func save(t *testing.T, store *Store, person string, d Device) bool {
 	t.Helper()
-	added, err := store.Save(t.Context(), person, d)
+	added, err := store.Save(t.Context(), person, d, false)
 	if err != nil {
 		t.Fatalf("Save: %v", err)
 	}
@@ -136,7 +137,7 @@ func TestDeviceSavesRacing(t *testing.T) {
 		var wg sync.WaitGroup
 		for i := range 16 {
 			wg.Go(func() {
-				added, err := store.Save(t.Context(), people[i%len(people)], phone)
+				added, err := store.Save(t.Context(), people[i%len(people)], phone, i%3 == 0)
 				if err != nil {
 					t.Errorf("Save: %v", err)
 				}
@@ -237,7 +238,7 @@ func TestDeviceIsKeptSealedOrNotAtAll(t *testing.T) {
 		bad := newBrowser(t).device
 		bad.ID = uuid.NewString()
 		spoil(&bad)
-		if _, err := store.Save(t.Context(), anna, bad); err == nil {
+		if _, err := store.Save(t.Context(), anna, bad, false); err == nil {
 			t.Errorf("a device with a bad %s was saved", name)
 		}
 	}

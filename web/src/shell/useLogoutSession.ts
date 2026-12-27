@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { authPost } from '../auth/authConfig';
 import { forgetUnsent } from '../chat/unsentText';
-import { leavePush } from '../settings/notifications/pushDevice';
+import { dropPush, keepPushSaved, leavePush } from '../settings/notifications/pushDevice';
 import { PUSH_SUPPORT_KEY } from '../settings/notifications/usePushSupport';
 
 // Kept out of AppShell.tsx, which sits at the 600-line cap.
@@ -34,6 +34,7 @@ export function useLogoutSession(): LogoutSession {
     await leavePush();
     try {
       if (await endSession()) {
+        await dropPush();
         // The signed-in page goes first: still on screen, it would ask again for what was cleared.
         await navigate('/login', { replace: true, flushSync: true });
         // A page guarding unsaved work holds the navigation back, and `navigate` resolves anyway:
@@ -47,8 +48,10 @@ export function useLogoutSession(): LogoutSession {
     } catch {
       // No Authula config, no CSRF token or a network failure: a refused sign-out too.
     }
-    // Still signed in, with this device off: whatever was read of it is not so any more.
+    // Still signed in, with this device off: whatever was read of it is not so any more, and it
+    // comes back on whether or not something on the page reads it again.
     void queryClient.resetQueries({ queryKey: PUSH_SUPPORT_KEY });
+    void keepPushSaved();
     setLogoutPending(false);
   }, [logoutPending, navigate, queryClient]);
 

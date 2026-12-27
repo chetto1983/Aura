@@ -166,15 +166,15 @@ func TestSendSaysOnlyWhatItCarries(t *testing.T) {
 }
 
 func TestSendAnswersThePushService(t *testing.T) {
-	for _, status := range []int{
-		http.StatusNotFound, http.StatusGone, http.StatusForbidden, http.StatusTooManyRequests,
-		http.StatusInternalServerError, http.StatusTemporaryRedirect,
+	for status, want := range map[int]error{
+		http.StatusNotFound: ErrGone, http.StatusGone: ErrGone,
+		http.StatusBadRequest: ErrRefused, http.StatusForbidden: ErrRefused, http.StatusRequestEntityTooLarge: ErrRefused,
+		http.StatusRequestTimeout: ErrUnanswered, http.StatusTooManyRequests: ErrUnanswered,
+		http.StatusInternalServerError: ErrUnanswered, http.StatusTemporaryRedirect: ErrUnanswered,
 	} {
 		service := newPushService(t, status)
 		err := service.sendTo(t, newBrowser(t), testPair(t), Message{Title: "Titolo segreto"})
-		if gone := status == http.StatusNotFound || status == http.StatusGone; errors.Is(err, ErrGone) != gone {
-			t.Errorf("%d = %v, want gone %t", status, err, gone)
-		}
+		assertIsOnly(t, err, want)
 		if service.hits != 1 {
 			t.Errorf("%d: %d requests, want one: a redirect is not followed", status, service.hits)
 		}
@@ -185,7 +185,11 @@ func TestSendAnswersThePushService(t *testing.T) {
 func TestSendNamesTheHostWhenNobodyAnswers(t *testing.T) {
 	service := newPushService(t, http.StatusCreated)
 	service.Close()
-	assertSaysOnly(t, service.sendTo(t, newBrowser(t), testPair(t), Message{Title: "Titolo segreto"}), "127.0.0.1")
+	err := service.sendTo(t, newBrowser(t), testPair(t), Message{Title: "Titolo segreto"})
+	assertSaysOnly(t, err, "127.0.0.1")
+	assertIsOnly(t, err, ErrUnanswered)
+	// One too long to encrypt never left Aura.
+	assertIsOnly(t, service.sendTo(t, newBrowser(t), testPair(t), Message{Title: strings.Repeat("a", recordBytes)}), nil)
 	if got := newClient().Timeout; got != 10*time.Second {
 		t.Errorf("the client gives up after %s, want 10 s", got)
 	}
@@ -193,6 +197,19 @@ func TestSendNamesTheHostWhenNobodyAnswers(t *testing.T) {
 	cancel()
 	if err := deliver(ctx, newClient(), testPair(t), newBrowser(t).device, Message{Title: "x"}); !errors.Is(err, context.Canceled) {
 		t.Errorf("a canceled send = %v, want context.Canceled", err)
+	}
+}
+
+// assertIsOnly pins what a failure says of its device; nil is nothing at all.
+func assertIsOnly(t *testing.T, err, want error) {
+	t.Helper()
+	if err == nil {
+		t.Fatal("no error")
+	}
+	for _, kind := range []error{ErrGone, ErrRefused, ErrUnanswered} {
+		if errors.Is(err, kind) != (kind == want) {
+			t.Errorf("%q: is it %q? want only %v", err, kind, want)
+		}
 	}
 }
 

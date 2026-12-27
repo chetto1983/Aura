@@ -8,6 +8,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -46,10 +47,13 @@ type WaitingReader interface {
 
 const (
 	sweepInterval = 5 * time.Second
-	// sweepMax bounds one sweep.
+	// sweepLoops is how many notices go at a time, so that a push service that hangs holds one of
+	// them and not the others.
+	sweepLoops = 8
+	// sweepMax bounds one sweep, all its loops together.
 	sweepMax = 100
-	// noticeBudget bounds one notice, and settleBudget the writes after it: together they stay
-	// under the minute ClaimPushNotice takes it for.
+	// noticeBudget bounds one notice, and settleBudget each of the three writes after it: together
+	// they stay under the minute ClaimPushNotice takes it for.
 	noticeBudget = 30 * time.Second
 	settleBudget = 5 * time.Second
 )
@@ -74,17 +78,42 @@ func (w sweeper) sweep(ctx context.Context) {
 		slog.Warn("push: the notices could not be read", "err", err)
 		return
 	}
-	for range sweepMax {
-		notice, err := q.ClaimPushNotice(ctx)
-		if errors.Is(err, pgx.ErrNoRows) || ctx.Err() != nil {
-			return
-		}
-		if err != nil {
-			slog.Warn("push: the notices could not be read", "err", err)
-			return
-		}
-		w.settle(ctx, notice)
+	// Most sweeps find nothing due: the other loops start only after a first notice.
+	first, due := claim(ctx, q)
+	if !due {
+		return
 	}
+	var taken atomic.Int32
+	taken.Store(1)
+	settleRest := func() {
+		for taken.Add(1) <= sweepMax {
+			notice, due := claim(ctx, q)
+			if !due {
+				return
+			}
+			w.settle(ctx, notice)
+		}
+	}
+	var loops sync.WaitGroup
+	for range sweepLoops - 1 {
+		loops.Go(settleRest)
+	}
+	w.settle(ctx, first)
+	settleRest()
+	loops.Wait()
+}
+
+// claim takes a notice that is due; false when there is none to take.
+func claim(ctx context.Context, q *sqlc.Queries) (sqlc.ClaimPushNoticeRow, bool) {
+	notice, err := q.ClaimPushNotice(ctx)
+	if errors.Is(err, pgx.ErrNoRows) || ctx.Err() != nil {
+		return sqlc.ClaimPushNoticeRow{}, false
+	}
+	if err != nil {
+		slog.Warn("push: the notices could not be read", "err", err)
+		return sqlc.ClaimPushNoticeRow{}, false
+	}
+	return notice, true
 }
 
 // settle tells a claimed notice and writes what became of it: done, held by the quiet hours, or to
@@ -158,27 +187,26 @@ func (w sweeper) tell(ctx context.Context, notice sqlc.ClaimPushNoticeRow) error
 }
 
 func (w sweeper) tellDevice(ctx context.Context, notice sqlc.ClaimPushNoticeRow, device Device, m Message) error {
-	err := w.Send(ctx, device, m)
-	if errors.Is(err, ErrGone) {
-		slog.Info("push: a device is removed", "notice", notice.ID.String(), "err", err)
-		return w.forget(ctx, notice.IdentityID, device)
+	started := time.Now()
+	failure := w.Send(ctx, device, m)
+	if failure == nil {
+		// Written first, so that a restart while another device hangs does not tell this one again.
+		w.markTold(ctx, notice, device)
 	}
-	if err != nil {
-		return err
-	}
-	// Written at once, so that a restart while another device hangs does not tell this one again.
-	id, err := parseUUID(device.ID)
-	if err != nil {
-		return err
-	}
+	return w.keepAnswer(ctx, notice.IdentityID, device, started, failure)
+}
+
+func (w sweeper) markTold(ctx context.Context, notice sqlc.ClaimPushNoticeRow, device Device) {
 	ctx, cancel := afterwards(ctx)
 	defer cancel()
-	err = sqlc.New(w.pool).MarkPushNoticeTold(ctx, sqlc.MarkPushNoticeToldParams{ID: notice.ID, DeviceID: id})
+	id, err := parseUUID(device.ID)
+	if err == nil {
+		err = sqlc.New(w.pool).MarkPushNoticeTold(ctx, sqlc.MarkPushNoticeToldParams{ID: notice.ID, DeviceID: id})
+	}
 	if err != nil {
 		// Not a failed send: trying again would tell the device twice for certain.
 		slog.Warn("push: a told device was not kept", "notice", notice.ID.String(), "err", err)
 	}
-	return nil
 }
 
 func (w Waiting) message(ttl time.Duration) Message {

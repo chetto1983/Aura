@@ -1,5 +1,13 @@
 import { isIOSBrowserTab } from '../../lib/installedApp';
-import { fetchPushKey, removePushDevice, savePushDevice } from './pushApi';
+import { fetchMe } from '../../admin/adminApi';
+import { fetchPushKey, removePushDevice, savePushDevice, wasRemoved } from './pushApi';
+import {
+  forgetEveryPushOn,
+  forgetPushOn,
+  keepOfferRefused,
+  keepPushOn,
+  peopleWithPush,
+} from './pushMemory';
 
 // pushDevice.ts is what this browser can do about notifications, and the subscription it holds
 // (docs/superpowers/specs/2026-12-23-push-notifications-design.md). The worker that shows them is
@@ -17,8 +25,13 @@ export type PushSupport = 'ready' | 'on' | 'blocked' | 'address' | 'home-screen'
 /** The id this browser's device is kept under, so that saving it again renews one row. */
 const DEVICE_ID_KEY = 'aura.push.device';
 
+/** Null in a browser that was never turned on. */
+export function keptDeviceId(): string | null {
+  return localStorage.getItem(DEVICE_ID_KEY);
+}
+
 function deviceId(): string {
-  const kept = localStorage.getItem(DEVICE_ID_KEY);
+  const kept = keptDeviceId();
   if (kept !== null) return kept;
   const made = crypto.randomUUID();
   localStorage.setItem(DEVICE_ID_KEY, made);
@@ -90,15 +103,21 @@ function keyOf(subscription: PushSubscription): string {
     .replaceAll('=', '');
 }
 
-/** Gives the server the subscription this browser holds, or a new one for null. One made with another
- * key, from before the install changed its own, cannot be sent to and is made again. */
+/** Who the server saves this device for: the page may be older than the session. */
+async function personHere(): Promise<string> {
+  return (await fetchMe()).identity_id;
+}
+
+/** Gives the server the subscription this browser holds, or a new one when it holds none. One made
+ * with another key, from before the install changed its own, cannot be sent to and is made again. */
 async function saveSubscription(
   worker: ServiceWorkerRegistration,
-  held: PushSubscription | null,
+  person: string,
+  renew: boolean,
 ): Promise<void> {
   const key = await fetchPushKey();
   if (key === null) throw new Error('this server sends no notifications');
-  let subscription = held;
+  let subscription = await worker.pushManager.getSubscription();
   if (subscription !== null && keyOf(subscription) !== key) {
     await subscription.unsubscribe();
     subscription = null;
@@ -110,18 +129,28 @@ async function saveSubscription(
       applicationServerKey: key,
     });
   }
-  await savePushDevice(deviceId(), subscription);
+  await savePushDevice(deviceId(), subscription, renew);
+  keepPushOn(person);
 }
 
 /**
- * What the switch shows. A subscription counts as `on` only once the server took it again: the one
- * this browser holds may be saved for whoever signed in here before. Without one it is off, and
- * reading makes none, except in place of one whose key the install has changed.
+ * What the switch shows. A subscription counts as `on` only once the server took it again. Without
+ * one it is off, unless who is signed in had the notifications on here: a sign-out dropped them, and
+ * they come back by themselves. For a device its person removed from another one the server refuses
+ * it: the subscription goes, and it is off.
  */
 export async function readPushSupport(): Promise<PushSupport> {
   if (!window.isSecureContext) return 'address';
   if (!('serviceWorker' in navigator)) return 'unsupported';
-  return oneAtATime(readHere);
+  const offMark = localStorage.getItem(OFF_MARK_KEY);
+  const support = await oneAtATime(readHere);
+  if (support !== 'ready') return support;
+  try {
+    return await bringBack(offMark);
+  } catch {
+    // Off, with the switch to turn it on. The memory stays, so the next start tries again.
+    return 'ready';
+  }
 }
 
 async function readHere(): Promise<PushSupport> {
@@ -130,12 +159,58 @@ async function readHere(): Promise<PushSupport> {
   if (!('PushManager' in window) || !('Notification' in window)) {
     return isIOSBrowserTab() ? 'home-screen' : 'unsupported';
   }
-  if (Notification.permission === 'denied') return 'blocked';
-  if (Notification.permission !== 'granted') return 'ready';
+  if (Notification.permission !== 'granted') {
+    // Whoever gives it again may be somebody else.
+    forgetEveryPushOn();
+    return Notification.permission === 'denied' ? 'blocked' : 'ready';
+  }
   const held = await worker.pushManager.getSubscription();
   if (held === null) return 'ready';
-  await saveSubscription(worker, held);
+  const person = await personHere();
+  const people = peopleWithPush();
+  if (people.length > 0 && !people.includes(person)) {
+    // Another person's, whose session ended without a sign-out.
+    await held.unsubscribe();
+    return 'ready';
+  }
+  return renewHere(worker, person);
+}
+
+async function renewHere(worker: ServiceWorkerRegistration, person: string): Promise<PushSupport> {
+  try {
+    await saveSubscription(worker, person, true);
+  } catch (error) {
+    if (!wasRemoved(error)) throw error;
+    // Taken off by hand, from elsewhere: it does not come back, and the chat does not offer it.
+    forgetPushOn(person);
+    keepOfferRefused();
+    await dropSubscription();
+    return 'ready';
+  }
   return 'on';
+}
+
+/** Subscribes again a browser that who is signed in had turned on. The permission is granted
+ * already, so no browser asks for a press (WebKit's PushManager::subscribe wants one only while it
+ * is `default`). */
+async function bringBack(offMark: string | null): Promise<PushSupport> {
+  if (peopleWithPush().length === 0) return 'ready';
+  const person = await personHere();
+  if (!peopleWithPush().includes(person)) return 'ready';
+  const worker = await pushWorker();
+  if (worker === null) return 'address';
+  if (worker.active === null) await newestWorker(worker);
+  return unlessOff(offMark, () => renewHere(worker, person));
+}
+
+/** Runs `change` in its turn, unless an off or a sign-out came after `offMark` was read. */
+function unlessOff(
+  offMark: string | null,
+  change: () => Promise<PushSupport>,
+): Promise<PushSupport> {
+  return oneAtATime(async () =>
+    localStorage.getItem(OFF_MARK_KEY) === offMark ? change() : 'ready',
+  );
 }
 
 let turningOn: Promise<PushSupport> | undefined;
@@ -161,14 +236,12 @@ async function askAndSubscribe(offMark: string | null): Promise<PushSupport> {
   if (worker === null) return 'address';
   // Outside the lock: neither an off nor a read waits for an install.
   await newestWorker(worker);
-  return oneAtATime(async () =>
-    localStorage.getItem(OFF_MARK_KEY) === offMark ? subscribeHere(worker) : 'ready',
-  );
+  return unlessOff(offMark, () => subscribeHere(worker));
 }
 
 async function subscribeHere(worker: ServiceWorkerRegistration): Promise<PushSupport> {
   try {
-    await saveSubscription(worker, await worker.pushManager.getSubscription());
+    await saveSubscription(worker, await personHere(), false);
   } catch (error) {
     await (await worker.pushManager.getSubscription())?.unsubscribe();
     throw error;
@@ -190,17 +263,24 @@ async function dropEverySubscription(): Promise<void> {
   );
 }
 
-/** The server forgets the device first: if it cannot, the device is still on and the switch says so.
- * Past the signal nothing more is asked of anyone, and the lock is free again. */
-export async function turnOffPush(signal?: AbortSignal): Promise<void> {
+/** The server forgets the device first: if it cannot, the device is still on and the switch says so. */
+export function turnOffPush(): Promise<void> {
+  return forgetHere(false);
+}
+
+/** Past the signal nothing more is asked of anyone, and the lock is free again. A sign-out leaves
+ * the memory of who had the notifications on. */
+async function forgetHere(leaving: boolean, signal?: AbortSignal): Promise<void> {
   if (!('serviceWorker' in navigator)) return;
   localStorage.setItem(OFF_MARK_KEY, crypto.randomUUID());
   turningOn = undefined;
   const forget = async () => {
-    const id = localStorage.getItem(DEVICE_ID_KEY);
+    const id = keptDeviceId();
     if (id === null) return;
-    await removePushDevice(id, signal);
+    const person = leaving ? null : await personHere();
+    await removePushDevice(id, leaving, signal);
     signal?.throwIfAborted();
+    if (person !== null) forgetPushOn(person);
     await dropSubscription();
   };
   await oneAtATime(() => within(signal, forget()), signal);
@@ -222,15 +302,22 @@ function limit(ms: number): AbortSignal {
  * Turns this browser off for a sign-out, which it never holds up or fails. Unlike the switch, it
  * drops every subscription of the address, and even when the server could not be told: nothing may
  * reach a phone nobody is signed in on, and the push service then answers each sender that the
- * device is gone.
+ * device is gone. Who had them on has them again at their next sign-in (bringBack).
  */
 export async function leavePush(): Promise<void> {
-  if (!('serviceWorker' in navigator)) return;
   try {
-    await turnOffPush(limit(LEAVE_SERVER_MS));
+    await forgetHere(true, limit(LEAVE_SERVER_MS));
   } catch {
     // The subscriptions go all the same.
   }
+  await dropPush();
+}
+
+/** Drops every subscription of the address, in half a second at most. A sign-out needs it once more
+ * when the session has ended: until then a start still on its way, here or in another tab, can
+ * subscribe and be saved. */
+export async function dropPush(): Promise<void> {
+  if (!('serviceWorker' in navigator)) return;
   try {
     await within(limit(LEAVE_BROWSER_MS), dropEverySubscription());
   } catch {

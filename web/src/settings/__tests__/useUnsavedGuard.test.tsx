@@ -40,6 +40,7 @@ function draw() {
     '/api/profile': { name: 'Ada', expertise: ['Go'] },
     '/api/mail-alert': { enabled: true, sentence: 'clienti', memory: false, documents: false },
     '/api/push/key': { publicKey: 'BKey' },
+    '/api/push/devices': { devices: [] },
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['me'], { identity_id: 'member', capabilities: ['agent.run'] });

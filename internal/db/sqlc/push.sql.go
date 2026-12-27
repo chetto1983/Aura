@@ -65,7 +65,7 @@ func (q *Queries) DeleteExpiredPushNotices(ctx context.Context) error {
 }
 
 const deletePushDevice = `-- name: DeletePushDevice :exec
-DELETE FROM aura.push_devices WHERE identity_id = $1 AND device_id = $2
+DELETE FROM aura.push_devices WHERE identity_id = $1 AND device_id = $2 AND removed_at IS NULL
 `
 
 type DeletePushDeviceParams struct {
@@ -73,30 +73,14 @@ type DeletePushDeviceParams struct {
 	DeviceID   pgtype.UUID `json:"device_id"`
 }
 
+// A sign-out: the device renews itself when its person signs in again, unless they removed it.
 func (q *Queries) DeletePushDevice(ctx context.Context, arg DeletePushDeviceParams) error {
 	_, err := q.db.Exec(ctx, deletePushDevice, arg.IdentityID, arg.DeviceID)
 	return err
 }
 
-const deletePushDeviceTwin = `-- name: DeletePushDeviceTwin :exec
-DELETE FROM aura.push_devices
-WHERE identity_id = $1 AND endpoint_hash = $2 AND device_id <> $3
-`
-
-type DeletePushDeviceTwinParams struct {
-	IdentityID   pgtype.UUID `json:"identity_id"`
-	EndpointHash []byte      `json:"endpoint_hash"`
-	DeviceID     pgtype.UUID `json:"device_id"`
-}
-
-// The same browser under a new id, as after its storage was cleared.
-func (q *Queries) DeletePushDeviceTwin(ctx context.Context, arg DeletePushDeviceTwinParams) error {
-	_, err := q.db.Exec(ctx, deletePushDeviceTwin, arg.IdentityID, arg.EndpointHash, arg.DeviceID)
-	return err
-}
-
 const deletePushEndpoint = `-- name: DeletePushEndpoint :exec
-DELETE FROM aura.push_devices WHERE identity_id = $1 AND endpoint_hash = $2
+DELETE FROM aura.push_devices WHERE identity_id = $1 AND endpoint_hash = $2 AND removed_at IS NULL
 `
 
 type DeletePushEndpointParams struct {
@@ -104,7 +88,8 @@ type DeletePushEndpointParams struct {
 	EndpointHash []byte      `json:"endpoint_hash"`
 }
 
-// By its endpoint, not its id: the browser may have saved a new subscription under the same id since.
+// How a device answered is written by its endpoint, not its id: the browser may have saved a new
+// subscription under the same id since. A device removed meanwhile keeps its mark.
 func (q *Queries) DeletePushEndpoint(ctx context.Context, arg DeletePushEndpointParams) error {
 	_, err := q.db.Exec(ctx, deletePushEndpoint, arg.IdentityID, arg.EndpointHash)
 	return err
@@ -117,6 +102,43 @@ DELETE FROM aura.push_notices WHERE id = $1
 func (q *Queries) DeletePushNotice(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, deletePushNotice, id)
 	return err
+}
+
+const deleteReplacedPushDevices = `-- name: DeleteReplacedPushDevices :exec
+DELETE FROM aura.push_devices
+WHERE identity_id = $1
+  AND (device_id = $2 OR endpoint_hash = $3)
+  AND (device_id <> $2 OR removed_at IS NOT NULL)
+`
+
+type DeleteReplacedPushDevicesParams struct {
+	IdentityID   pgtype.UUID `json:"identity_id"`
+	DeviceID     pgtype.UUID `json:"device_id"`
+	EndpointHash []byte      `json:"endpoint_hash"`
+}
+
+// What a save replaces: the same browser under another id, and the mark of one that comes back.
+func (q *Queries) DeleteReplacedPushDevices(ctx context.Context, arg DeleteReplacedPushDevicesParams) error {
+	_, err := q.db.Exec(ctx, deleteReplacedPushDevices, arg.IdentityID, arg.DeviceID, arg.EndpointHash)
+	return err
+}
+
+const dropFailingPushDevice = `-- name: DropFailingPushDevice :execrows
+DELETE FROM aura.push_devices
+WHERE identity_id = $1 AND endpoint_hash = $2 AND removed_at IS NULL AND failing_since <= now() - interval '7 days'
+`
+
+type DropFailingPushDeviceParams struct {
+	IdentityID   pgtype.UUID `json:"identity_id"`
+	EndpointHash []byte      `json:"endpoint_hash"`
+}
+
+func (q *Queries) DropFailingPushDevice(ctx context.Context, arg DropFailingPushDeviceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, dropFailingPushDevice, arg.IdentityID, arg.EndpointHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getPushKeys = `-- name: GetPushKeys :one
@@ -166,9 +188,47 @@ func (q *Queries) InsertPushKeysIfAbsent(ctx context.Context, arg InsertPushKeys
 	return err
 }
 
+const listPushDeviceStates = `-- name: ListPushDeviceStates :many
+SELECT device_id, name, reached_at, failing_since FROM aura.push_devices
+WHERE identity_id = $1 AND removed_at IS NULL
+ORDER BY created_at, device_id
+`
+
+type ListPushDeviceStatesRow struct {
+	DeviceID     pgtype.UUID        `json:"device_id"`
+	Name         string             `json:"name"`
+	ReachedAt    pgtype.Timestamptz `json:"reached_at"`
+	FailingSince pgtype.Timestamptz `json:"failing_since"`
+}
+
+func (q *Queries) ListPushDeviceStates(ctx context.Context, identityID pgtype.UUID) ([]ListPushDeviceStatesRow, error) {
+	rows, err := q.db.Query(ctx, listPushDeviceStates, identityID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPushDeviceStatesRow{}
+	for rows.Next() {
+		var i ListPushDeviceStatesRow
+		if err := rows.Scan(
+			&i.DeviceID,
+			&i.Name,
+			&i.ReachedAt,
+			&i.FailingSince,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPushDevices = `-- name: ListPushDevices :many
 SELECT device_id, endpoint_enc, p256dh, auth_enc, origin FROM aura.push_devices
-WHERE identity_id = $1
+WHERE identity_id = $1 AND removed_at IS NULL
 ORDER BY created_at, device_id
 `
 
@@ -206,6 +266,89 @@ func (q *Queries) ListPushDevices(ctx context.Context, identityID pgtype.UUID) (
 	return items, nil
 }
 
+const lockPushDevices = `-- name: LockPushDevices :many
+SELECT (removed_at IS NOT NULL)::boolean AS removed FROM aura.push_devices
+WHERE identity_id = $1
+  AND (device_id = $2 OR endpoint_hash = $3)
+FOR UPDATE
+`
+
+type LockPushDevicesParams struct {
+	IdentityID   pgtype.UUID `json:"identity_id"`
+	DeviceID     pgtype.UUID `json:"device_id"`
+	EndpointHash []byte      `json:"endpoint_hash"`
+}
+
+// LockPushDevices finds a browser among the person's rows by its id, or by its address when its
+// storage was cleared, and says which are marked removed. A removal waits for the save, or is seen.
+func (q *Queries) LockPushDevices(ctx context.Context, arg LockPushDevicesParams) ([]bool, error) {
+	rows, err := q.db.Query(ctx, lockPushDevices, arg.IdentityID, arg.DeviceID, arg.EndpointHash)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []bool{}
+	for rows.Next() {
+		var removed bool
+		if err := rows.Scan(&removed); err != nil {
+			return nil, err
+		}
+		items = append(items, removed)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markPushDeviceFailing = `-- name: MarkPushDeviceFailing :exec
+UPDATE aura.push_devices SET failing_since = COALESCE(failing_since, now())
+WHERE identity_id = $1 AND endpoint_hash = $2 AND removed_at IS NULL
+  AND (reached_at IS NULL OR reached_at < now() - make_interval(secs => $3::double precision))
+`
+
+type MarkPushDeviceFailingParams struct {
+	IdentityID   pgtype.UUID `json:"identity_id"`
+	EndpointHash []byte      `json:"endpoint_hash"`
+	TookSeconds  float64     `json:"took_seconds"`
+}
+
+// A device reached since the failed send began, by another notice, is not failing.
+func (q *Queries) MarkPushDeviceFailing(ctx context.Context, arg MarkPushDeviceFailingParams) error {
+	_, err := q.db.Exec(ctx, markPushDeviceFailing, arg.IdentityID, arg.EndpointHash, arg.TookSeconds)
+	return err
+}
+
+const markPushDeviceReached = `-- name: MarkPushDeviceReached :exec
+UPDATE aura.push_devices SET reached_at = now(), failing_since = NULL
+WHERE identity_id = $1 AND endpoint_hash = $2 AND removed_at IS NULL
+`
+
+type MarkPushDeviceReachedParams struct {
+	IdentityID   pgtype.UUID `json:"identity_id"`
+	EndpointHash []byte      `json:"endpoint_hash"`
+}
+
+func (q *Queries) MarkPushDeviceReached(ctx context.Context, arg MarkPushDeviceReachedParams) error {
+	_, err := q.db.Exec(ctx, markPushDeviceReached, arg.IdentityID, arg.EndpointHash)
+	return err
+}
+
+const markPushDeviceRemoved = `-- name: MarkPushDeviceRemoved :exec
+UPDATE aura.push_devices SET removed_at = now() WHERE identity_id = $1 AND device_id = $2 AND removed_at IS NULL
+`
+
+type MarkPushDeviceRemovedParams struct {
+	IdentityID pgtype.UUID `json:"identity_id"`
+	DeviceID   pgtype.UUID `json:"device_id"`
+}
+
+// MarkPushDeviceRemoved keeps the row: a deleted one would be saved again at the device's next start.
+func (q *Queries) MarkPushDeviceRemoved(ctx context.Context, arg MarkPushDeviceRemovedParams) error {
+	_, err := q.db.Exec(ctx, markPushDeviceRemoved, arg.IdentityID, arg.DeviceID)
+	return err
+}
+
 const markPushNoticeTold = `-- name: MarkPushNoticeTold :exec
 UPDATE aura.push_notices SET told = array_append(told, $1::uuid) WHERE id = $2
 `
@@ -225,7 +368,7 @@ INSERT INTO aura.push_notices (identity_id, kind, ref, due_at, expires_at)
 SELECT p.identity_id, 'waiting', p.token, now() + interval '20 seconds', now() + interval '24 hours'
 FROM aura.paused_states p
 WHERE p.token = $1
-  AND EXISTS (SELECT 1 FROM aura.push_devices d WHERE d.identity_id = p.identity_id)
+  AND EXISTS (SELECT 1 FROM aura.push_devices d WHERE d.identity_id = p.identity_id AND d.removed_at IS NULL)
 `
 
 // QueuePushNotice runs in the transaction that wrote the pause. A person with no device gets no row.
@@ -265,14 +408,16 @@ func (q *Queries) RetryPushNotice(ctx context.Context, id pgtype.UUID) error {
 }
 
 const upsertPushDevice = `-- name: UpsertPushDevice :one
-INSERT INTO aura.push_devices (identity_id, device_id, endpoint_enc, endpoint_hash, p256dh, auth_enc, origin)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO aura.push_devices (identity_id, device_id, endpoint_enc, endpoint_hash, p256dh, auth_enc, origin, name)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT (identity_id, device_id) DO UPDATE SET
     endpoint_enc = EXCLUDED.endpoint_enc,
     endpoint_hash = EXCLUDED.endpoint_hash,
     p256dh = EXCLUDED.p256dh,
     auth_enc = EXCLUDED.auth_enc,
-    origin = EXCLUDED.origin
+    origin = EXCLUDED.origin,
+    name = EXCLUDED.name,
+    failing_since = CASE WHEN push_devices.endpoint_hash = EXCLUDED.endpoint_hash THEN push_devices.failing_since END
 RETURNING (xmax = 0)::boolean AS added
 `
 
@@ -284,9 +429,10 @@ type UpsertPushDeviceParams struct {
 	P256dh       string      `json:"p256dh"`
 	AuthEnc      []byte      `json:"auth_enc"`
 	Origin       string      `json:"origin"`
+	Name         string      `json:"name"`
 }
 
-// xmax is 0 only on a row this statement inserted.
+// xmax is 0 only on a row this statement inserted. A failure is the address's, not the browser's.
 func (q *Queries) UpsertPushDevice(ctx context.Context, arg UpsertPushDeviceParams) (bool, error) {
 	row := q.db.QueryRow(ctx, upsertPushDevice,
 		arg.IdentityID,
@@ -296,6 +442,7 @@ func (q *Queries) UpsertPushDevice(ctx context.Context, arg UpsertPushDevicePara
 		arg.P256dh,
 		arg.AuthEnc,
 		arg.Origin,
+		arg.Name,
 	)
 	var added bool
 	err := row.Scan(&added)

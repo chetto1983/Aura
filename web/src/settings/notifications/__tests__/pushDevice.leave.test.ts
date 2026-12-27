@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   closePushBrowser,
+  leftPush,
   openPushBrowser,
   otherWorker,
   PUSH_KEY_BYTES,
-  removedPush,
-  savedPush,
+  renewedPush,
   servePush,
 } from '../../../test/pushBrowser';
 import { keepPushSaved, leavePush, readPushSupport, turnOffPush, turnOnPush } from '../pushDevice';
@@ -39,7 +39,7 @@ describe('leavePush', () => {
     const browser = onBrowser();
     await keepPushSaved();
     await leavePush();
-    expect(writes).toEqual([savedPush(1), removedPush()]);
+    expect(writes).toEqual([renewedPush(1), leftPush()]);
     expect(browser.held()).toBeNull();
     expect(localStorage.getItem('aura.push.off')).not.toBeNull();
     // A sign-out is not a "Not now": whoever signs in next may be offered again.
@@ -163,7 +163,7 @@ describe('leavePush, on every worker of this address', () => {
     await leavePush();
     expect(browser.held()).toBeNull();
     expect(other.subscribed()).toBe(false);
-    expect(writes).toEqual([savedPush(1), removedPush()]);
+    expect(writes).toEqual([renewedPush(1), leftPush()]);
   });
 
   it('drops them when the server cannot be told', async () => {

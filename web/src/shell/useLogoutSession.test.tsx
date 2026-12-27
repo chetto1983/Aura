@@ -4,7 +4,8 @@ import { RouterProvider } from 'react-router/dom';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { closePushBrowser, openPushBrowser, PUSH_KEY_BYTES } from '../test/pushBrowser';
+import { closePushBrowser, openPushBrowser, PUSH_KEY, PUSH_KEY_BYTES } from '../test/pushBrowser';
+import { keepPushSaved } from '../settings/notifications/pushDevice';
 import { readUnsent, writeUnsent } from '../chat/unsentText';
 import { useLogoutSession } from './useLogoutSession';
 
@@ -18,8 +19,13 @@ function wrapper({ children }: { readonly children: ReactNode }) {
   );
 }
 
-/** The server: an Authula sign-out, and the removal answered with `remove`. */
-function serve(remove: () => Promise<Response>, signOutStatus = 200) {
+/** The server: an Authula sign-out, which ends the session once `ending` has run, and the removal
+ * answered with `remove`. */
+function serve(
+  remove: () => Promise<Response>,
+  signOutStatus = 200,
+  ending: () => Promise<unknown> = () => Promise.resolve(),
+) {
   const calls: string[] = [];
   vi.stubGlobal(
     'fetch',
@@ -30,8 +36,10 @@ function serve(remove: () => Promise<Response>, signOutStatus = 200) {
           Response.json({ provider: 'authula', auth_base_path: '/auth', csrf_token: 't' }),
         );
       }
+      if (url === '/api/me') return Promise.resolve(Response.json({ identity_id: 'ada' }));
+      if (url === '/api/push/key') return Promise.resolve(Response.json({ publicKey: PUSH_KEY }));
       if (url.startsWith('/api/push/')) return remove();
-      return Promise.resolve(Response.json({}, { status: signOutStatus }));
+      return ending().then(() => Response.json({}, { status: signOutStatus }));
     }),
   );
   return calls;
@@ -59,7 +67,7 @@ describe('useLogoutSession', () => {
     const browser = openPushBrowser({ permission: 'granted', subscribed: PUSH_KEY_BYTES });
     await signOut();
     expect(calls).toEqual([
-      'DELETE /api/push/devices/d-1',
+      'DELETE /api/push/devices/d-1?leaving=1',
       'GET /api/auth/config',
       'POST /auth/sign-out',
     ]);
@@ -72,6 +80,78 @@ describe('useLogoutSession', () => {
     client.setQueryData(['settings', 'push'], 'on');
     await signOut();
     expect(client.getQueryData(['settings', 'push'])).toBeUndefined();
+  });
+
+  // Until the server ends the session it still takes a save: whatever one leaves goes as well.
+  describe('with a start of the cockpit still on its way', () => {
+    const saved = () => Promise.resolve(new Response(null, { status: 204 }));
+    beforeEach(() => {
+      vi.useFakeTimers();
+      localStorage.setItem('aura.push.on.ada', '1');
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function signOutInTime() {
+      const { result } = renderHook(() => useLogoutSession(), { wrapper });
+      await act(async () => {
+        const leaving = result.current.logout();
+        await vi.advanceTimersByTimeAsync(5000);
+        await leaving;
+      });
+    }
+
+    it('drops a subscription the browser finished after the first drop', async () => {
+      const browser = openPushBrowser({ permission: 'granted' });
+      const subscribe = browser.subscribe.getMockImplementation();
+      let finish = (): void => undefined;
+      const slow = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      browser.subscribe.mockImplementation(async () => {
+        await slow;
+        if (subscribe === undefined) throw new Error('no browser');
+        return subscribe();
+      });
+      let starting = Promise.resolve();
+      const heldAtTheEnd: boolean[] = [];
+      const calls = serve(saved, 200, async () => {
+        finish();
+        await starting;
+        heldAtTheEnd.push(browser.held() !== null);
+      });
+      starting = keepPushSaved();
+      await vi.advanceTimersByTimeAsync(100);
+      await signOutInTime();
+      expect(calls).toContain('PUT /api/push/devices/d-1?renew=1');
+      expect(heldAtTheEnd).toEqual([true]);
+      expect(browser.held()).toBeNull();
+    });
+
+    it('drops the subscription of a tab that started meanwhile', async () => {
+      const browser = openPushBrowser({ permission: 'granted' });
+      vi.resetModules();
+      const otherTab = await import('../settings/notifications/pushDevice');
+      const read: string[] = [];
+      serve(saved, 200, async () => {
+        read.push(await otherTab.readPushSupport());
+      });
+      await signOutInTime();
+      expect(read).toEqual(['on']);
+      expect(browser.held()).toBeNull();
+    });
+  });
+
+  it('turns this device on again when the sign-out is refused', async () => {
+    const calls = serve(() => Promise.resolve(new Response(null, { status: 204 })), 403);
+    const browser = openPushBrowser({ permission: 'granted', subscribed: PUSH_KEY_BYTES });
+    await keepPushSaved();
+    await signOut();
+    await vi.waitFor(() => {
+      expect(calls.at(-1)).toBe('PUT /api/push/devices/d-1?renew=1');
+    });
+    expect(browser.held()).not.toBeNull();
   });
 
   it('empties the cache only once the signed-in page is gone, and asks for nothing more', async () => {

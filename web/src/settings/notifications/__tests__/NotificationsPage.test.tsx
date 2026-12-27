@@ -8,10 +8,15 @@ import { readPushSupport } from '../pushDevice';
 
 // Everything about being told, on one page. Each part has its own tests.
 
-vi.mock('../pushDevice', () => ({ readPushSupport: vi.fn() }));
+vi.mock('../pushDevice', () => ({
+  readPushSupport: vi.fn(),
+  turnOffPush: vi.fn(),
+  keptDeviceId: () => 'here',
+}));
 
 const ANSWERS = {
   '/api/push/key': { publicKey: 'BKey' },
+  '/api/push/devices': { devices: [{ id: 'here', name: 'Chrome · Android' }] },
   '/api/mail-alert': { enabled: true, sentence: '', memory: false, documents: false },
   '/api/profile': { name: 'Ada', defaultNotify: 'telegram' },
   '/api/quiet-hours': { start: '22:00', end: '07:00' },
@@ -54,6 +59,12 @@ describe('NotificationsPage', () => {
         screen.getByText(name).closest('label'),
       ),
     );
+    await card('Dispositivi che ricevono le notifiche');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((title) => title.textContent)).toEqual([
+      'Dispositivi che ricevono le notifiche',
+      'Che cosa ti avvisa',
+      'Quando',
+    ]);
     const what = await card('Che cosa ti avvisa');
     expect(within(what).getByText('Aura aspetta una tua risposta')).toBeInTheDocument();
     expect(within(what).getByText('Sempre')).toBeInTheDocument();

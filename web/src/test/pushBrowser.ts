@@ -151,8 +151,12 @@ export function closePushBrowser() {
 }
 
 interface PushServer {
+  /** Who is signed in. */
+  readonly person?: string;
   readonly key?: number;
   readonly put?: number;
+  /** The `{error}` beside a failed save. */
+  readonly refusal?: string;
   readonly delete?: number;
   /** How long each answer takes, in milliseconds. */
   readonly delay?: number;
@@ -175,13 +179,14 @@ export function servePush(answers: PushServer = {}) {
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/me') return answer(200, { identity_id: answers.person ?? 'ada' });
       if (init?.method === undefined) return answer(answers.key ?? 200, { publicKey: PUSH_KEY });
       writes.push([
         `${init.method} ${url}`,
         typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
       ]);
       const status = (init.method === 'PUT' ? answers.put : answers.delete) ?? 204;
-      return answer(status, {}, init.signal);
+      return answer(status, { error: answers.refusal }, init.signal);
     }),
   );
   return writes;
@@ -189,10 +194,10 @@ export function servePush(answers: PushServer = {}) {
 
 const devicePath = () => `/api/push/devices/${localStorage.getItem('aura.push.device') ?? '-'}`;
 
-/** The write that saves the browser's n-th subscription. */
-export function savedPush(n: number) {
+/** The write that saves the browser's n-th subscription as it is turned on. */
+export function savedPush(n: number, query = '') {
   return [
-    `PUT ${devicePath()}`,
+    `PUT ${devicePath()}${query}`,
     {
       endpoint: `https://fcm.googleapis.com/fcm/send/${String(n)}`,
       keys: { p256dh: 'BP', auth: 'QQ' },
@@ -200,7 +205,17 @@ export function savedPush(n: number) {
   ];
 }
 
+/** The write that renews it, which each start and each read sends. */
+export function renewedPush(n: number) {
+  return savedPush(n, '?renew=1');
+}
+
 /** The write that removes the device. */
-export function removedPush() {
-  return [`DELETE ${devicePath()}`, undefined];
+export function removedPush(query = '') {
+  return [`DELETE ${devicePath()}${query}`, undefined];
+}
+
+/** The write of a sign-out, which removes nothing by hand. */
+export function leftPush() {
+  return removedPush('?leaving=1');
 }

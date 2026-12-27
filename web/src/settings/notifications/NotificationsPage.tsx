@@ -4,6 +4,7 @@ import { routeLabelKey } from '../profileApi';
 import { LinkRow, SettingsCard, ValueRow } from '../SettingsRows';
 import { settingsRowId, type SettingsPageId } from '../settingsSections';
 import { useProfile } from '../useProfile';
+import { DeviceList } from './DeviceList';
 import { DeviceNotificationsSection } from './DeviceNotificationsSection';
 import { QuietHoursSection } from './QuietHoursSection';
 
@@ -12,7 +13,7 @@ interface NotificationsPageProps {
   readonly onOpen: (page: SettingsPageId) => void;
 }
 
-/** Everything about being told: on this device, of what, and when. */
+/** Everything about being told: on which devices, of what, and when. */
 export function NotificationsPage({ isAdmin, onOpen }: NotificationsPageProps) {
   const { t } = useTranslation();
   const route = useProfile().data?.defaultNotify;
@@ -27,6 +28,7 @@ export function NotificationsPage({ isAdmin, onOpen }: NotificationsPageProps) {
             : null
         }
       />
+      <DeviceList />
       <SettingsCard title={t('settings.notifications.what')}>
         <ValueRow
           label={t('settings.notifications.waits')}

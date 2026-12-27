@@ -42,14 +42,22 @@ func TestStoreFailsClosedWithoutItsDatabase(t *testing.T) {
 			key, err := store.PublicKey(ctx)
 			return key != "", err
 		},
-		"Save": func(ctx context.Context) (bool, error) { return store.Save(ctx, person, phone) },
+		"Save": func(ctx context.Context) (bool, error) { return store.Save(ctx, person, phone, false) },
 		"Devices": func(ctx context.Context) (bool, error) {
 			list, err := store.Devices(ctx, person)
 			return len(list) != 0, err
 		},
+		"List": func(ctx context.Context) (bool, error) {
+			list, err := store.List(ctx, person)
+			return len(list) != 0, err
+		},
 		"Remove": func(ctx context.Context) (bool, error) { return false, store.Remove(ctx, person, phone.ID) },
+		"Leave":  func(ctx context.Context) (bool, error) { return false, store.Leave(ctx, person, phone.ID) },
 		"Send": func(ctx context.Context) (bool, error) {
 			return false, store.Send(ctx, phone, Message{Title: "Titolo segreto"})
+		},
+		"Tell": func(ctx context.Context) (bool, error) {
+			return false, store.Tell(ctx, person, phone, Message{Title: "Titolo segreto"})
 		},
 	} {
 		answered, err := call(t.Context())
@@ -60,7 +68,10 @@ func TestStoreFailsClosedWithoutItsDatabase(t *testing.T) {
 	}
 	for name, err := range map[string]error{
 		"Remove":  store.Remove(t.Context(), person, "x"),
+		"Leave":   store.Leave(t.Context(), person, "x"),
 		"Devices": func() error { _, err := store.Devices(t.Context(), "x"); return err }(),
+		"List":    func() error { _, err := store.List(t.Context(), "x"); return err }(),
+		"Tell":    store.Tell(t.Context(), "x", phone, Message{}),
 	} {
 		if err == nil || !strings.Contains(err.Error(), "not a uuid") {
 			t.Errorf("%s of an id that is not a uuid = %v", name, err)

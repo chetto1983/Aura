@@ -5,10 +5,12 @@ import {
   PUSH_KEY,
   PUSH_KEY_BYTES,
   removedPush,
+  renewedPush,
   savedPush,
   servePush,
   setNavigator,
 } from '../../../test/pushBrowser';
+import { offerWasRefused } from '../pushMemory';
 import { keepPushSaved, readPushSupport, turnOffPush, turnOnPush } from '../pushDevice';
 
 beforeEach(() => {
@@ -68,9 +70,36 @@ describe('readPushSupport', () => {
     const writes = servePush();
     openPushBrowser({ permission: 'granted', subscribed: PUSH_KEY_BYTES });
     expect(await readPushSupport()).toBe('on');
-    expect(writes).toEqual([savedPush(1)]);
+    expect(writes).toEqual([renewedPush(1)]);
     servePush({ put: 500 });
     await expect(readPushSupport()).rejects.toThrow('500');
+  });
+
+  it.each([
+    ['', PUSH_KEY_BYTES],
+    [' though the install changed its key', new ArrayBuffer(65)],
+  ])('is off once the device was removed from another one%s', async (_, subscribed) => {
+    const writes = servePush({ put: 409, refusal: 'push_device_removed' });
+    const browser = openPushBrowser({ permission: 'granted', subscribed });
+    expect(await readPushSupport()).toBe('ready');
+    expect(browser.held()).toBeNull();
+    expect(writes).toHaveLength(1);
+    // The chat does not offer by itself what the person took off.
+    expect(offerWasRefused()).toBe(true);
+    // The next start has nothing to renew; the switch still turns it on.
+    await keepPushSaved();
+    expect(writes).toHaveLength(1);
+    const accepted = servePush();
+    expect(await turnOnPush()).toBe('on');
+    expect(accepted[0]?.[0]).not.toContain('renew');
+  });
+
+  it('keeps the subscription when the save was refused for another reason', async () => {
+    servePush({ put: 409, refusal: 'something_else' });
+    const browser = openPushBrowser({ permission: 'granted', subscribed: PUSH_KEY_BYTES });
+    await expect(readPushSupport()).rejects.toThrow('409');
+    expect(browser.held()).not.toBeNull();
+    expect(offerWasRefused()).toBe(false);
   });
 });
 
@@ -213,7 +242,7 @@ describe('one change at a time', () => {
     await vi.advanceTimersByTimeAsync(10_000);
     await Promise.all([reading, off]);
     expect(browser.held()).toBeNull();
-    expect(writes).toEqual([savedPush(1), removedPush()]);
+    expect(writes).toEqual([renewedPush(1), removedPush()]);
   });
 
   // A worker still being installed must not hold an off, nor the sign-out that calls it.
@@ -225,7 +254,7 @@ describe('one change at a time', () => {
     });
     expect(await readPushSupport()).toBe('on');
     await turnOffPush();
-    expect(writes).toEqual([savedPush(1), removedPush()]);
+    expect(writes).toEqual([renewedPush(1), removedPush()]);
   });
 
   it('is on when it is turned on right after an off', async () => {
@@ -252,7 +281,7 @@ describe('keepPushSaved', () => {
     openPushBrowser({ permission: 'granted', subscribed: PUSH_KEY_BYTES });
     await keepPushSaved();
     await keepPushSaved();
-    expect(writes).toEqual([savedPush(1), savedPush(1)]);
+    expect(writes).toEqual([renewedPush(1), renewedPush(1)]);
   });
 
   it('subscribes again when the install changed its key', async () => {
@@ -263,7 +292,7 @@ describe('keepPushSaved', () => {
     });
     await keepPushSaved();
     expect(subscribe).toHaveBeenCalledOnce();
-    expect(writes).toEqual([savedPush(2)]);
+    expect(writes).toEqual([renewedPush(2)]);
   });
 
   it('never asks, and says nothing when it fails', async () => {
@@ -334,7 +363,7 @@ describe('a newer worker on its way', () => {
     const writes = servePush();
     openPushBrowser({ permission: 'granted', subscribed: PUSH_KEY_BYTES, pending: 'installing' });
     expect(await readPushSupport()).toBe('on');
-    expect(writes).toEqual([savedPush(1)]);
+    expect(writes).toEqual([renewedPush(1)]);
   });
 
   it('holds no read while a device is being turned on', async () => {

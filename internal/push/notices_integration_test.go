@@ -418,11 +418,16 @@ func TestSweepStopsWithAura(t *testing.T) {
 	s := newStreet(t)
 	captureLog(t)
 	s.device("phone")
-	token, next := s.pause(), s.pause()
+	tokens := make([]string, sweepLoops+1)
+	for i := range tokens {
+		tokens[i] = s.pause()
+	}
 	ctx, stop := context.WithCancel(t.Context())
 	release := make(chan struct{})
 	s.answering = func(string) {
-		stop()
+		if s.told("phone") == sweepLoops {
+			stop()
+		}
 		<-release
 	}
 	started := time.Now()
@@ -431,15 +436,16 @@ func TestSweepStopsWithAura(t *testing.T) {
 	if took := time.Since(started); took > 5*time.Second {
 		t.Errorf("the sweep stopped after %s", took)
 	}
-	if n := s.told("phone"); n != 1 {
+	if n := s.told("phone"); n != sweepLoops {
 		t.Errorf("%d sends began, want no other after the stop", n)
 	}
-	first, second := token, next
-	if n, _ := s.queued(first); n.Attempts == 0 {
-		first, second = next, token
+	for _, token := range tokens[:sweepLoops] {
+		s.waits(token, 30, 1, 0)
 	}
-	s.waits(first, 30, 1, 0)
-	s.waits(second, 0, 0, 0)
+	s.waits(tokens[sweepLoops], 0, 0, 0)
+	if got := listed(t, s.store, s.person); len(got) != 1 || !got[0].FailingSince.IsZero() {
+		t.Errorf("a send Aura cut off counts against its device: %+v", got)
+	}
 }
 
 // The queue's own clock, held still by one transaction.

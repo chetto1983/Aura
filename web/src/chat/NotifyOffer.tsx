@@ -6,7 +6,7 @@ import {
   keepCardRaised,
   keepOfferRefused,
   offerWasRefused,
-} from '../settings/notifications/offerMemory';
+} from '../settings/notifications/pushMemory';
 import { turnOnPush, type PushSupport } from '../settings/notifications/pushDevice';
 import { PUSH_SUPPORT_KEY, usePushSupport } from '../settings/notifications/usePushSupport';
 import { Spinner } from '@/components/Spinner';

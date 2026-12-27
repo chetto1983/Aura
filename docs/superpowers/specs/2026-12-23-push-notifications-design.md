@@ -39,6 +39,8 @@ the person is already doing, or if a notice is lost without a trace.
 |---|---|---|
 | Web Push from the installed cockpit | No store and no new service; Android, computers, iPhone from iOS 16.4. Needs an address with a valid certificate | **chosen by the operator** |
 | ntfy | Quick; a second app in Telegram's place, and its topic name is the only identity | left |
+| OneSignal (added 2026-12-27, read and not tried) | Does the browser's part; devices and texts pass through its servers, an account for each install, and the sign-out and the sign-in stay the app's to tell | left by the operator |
+| Firebase (added 2026-12-27, not tried) | Gives the address and sends; a Google project for each install, and who turned on what stays ours | left by the operator |
 | Our own phone app | The most complete; months, stores, and a central relay with its credentials | left |
 
 ## Prior art
@@ -149,6 +151,9 @@ changes none of these choices by itself; the page then offers "Sposta qui gli av
   - Accepted only over https and from the push services of Google, Mozilla, Apple and Microsoft, so that
     Aura cannot be made to call an address of someone's choice.
   - Removed on sign-out, on "Rimuovi", when its identity is removed, and when the service answers 404 or 410.
+    **2026-12-27 (operator):** after a sign-out the device comes back by itself when the same person signs in
+    there again, with no "Attiva" to press. The browser remembers who had the notifications on. One turned
+    off by hand, or removed from another device, stays off.
 - **Sending.** `github.com/SherClockHolmes/webpush-go` (MIT, read in full: 292 lines for encryption, plus the
   signature). A shorter record than its default 4096 bytes, which Firefox on Android refuses (its issue 95).
   The contact it must declare is the install's own public address, never a person's mail.

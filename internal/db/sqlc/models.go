@@ -738,6 +738,10 @@ type AuraPushDevices struct {
 	AuthEnc      []byte             `json:"auth_enc"`
 	Origin       string             `json:"origin"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	Name         string             `json:"name"`
+	ReachedAt    pgtype.Timestamptz `json:"reached_at"`
+	FailingSince pgtype.Timestamptz `json:"failing_since"`
+	RemovedAt    pgtype.Timestamptz `json:"removed_at"`
 }
 
 type AuraPushKeys struct {

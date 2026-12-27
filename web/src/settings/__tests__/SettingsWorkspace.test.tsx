@@ -61,6 +61,7 @@ function draw(
   const { asked } = serveSettings({
     '/api/auth/config': config,
     '/api/push/key': { publicKey: 'BKey' },
+    '/api/push/devices': { devices: [] },
     '/api/profile': { name: 'Ada' },
     '/api/mail-alert': { enabled: false, sentence: '', memory: false, documents: false },
     '/api/settings': { restart_required: false, settings: [] },

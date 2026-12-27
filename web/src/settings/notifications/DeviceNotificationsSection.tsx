@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useRemoteAccess } from '../remoteAccess/useRemoteAccess';
 import { NoticeButton, SettingsNotice } from '../SettingsNotice';
 import { SettingsCard, SwitchRow } from '../SettingsRows';
-import { keepOfferRefused } from './offerMemory';
+import { keepOfferRefused } from './pushMemory';
 import { turnOffPush, turnOnPush, type PushSupport } from './pushDevice';
 import { PUSH_SUPPORT_KEY, usePushSupport } from './usePushSupport';
 

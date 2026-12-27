@@ -12,8 +12,15 @@ import (
 	webpush "github.com/SherClockHolmes/webpush-go"
 )
 
-// ErrGone reports a device whose browser dropped the subscription: nothing will reach it again.
-var ErrGone = errors.New("push: the device is gone")
+// What a failed send says of its device. A failure that is none of these is Aura's own.
+var (
+	// ErrGone reports a device whose browser dropped the subscription: nothing will reach it again.
+	ErrGone = errors.New("push: the device is gone")
+	// ErrRefused reports a push service that does not take the device's notices, for good.
+	ErrRefused = errors.New("push: the device is refused")
+	// ErrUnanswered reports a push service that was busy, or that Aura did not reach.
+	ErrUnanswered = errors.New("push: the device was not reached this time")
+)
 
 const (
 	// recordBytes is under webpush-go's default of 4096, which Firefox on Android refuses
@@ -56,7 +63,7 @@ func newClient() *http.Client {
 }
 
 // Send encrypts one notice for one device and hands it to that browser's push service. ErrGone
-// means the device should be removed; any other error that the notice was not taken this time.
+// means the device should be removed; any other error that the notice was not taken.
 func (s *Store) Send(ctx context.Context, d Device, m Message) error {
 	pair, err := s.keys(ctx)
 	if err != nil {
@@ -89,18 +96,28 @@ func deliver(ctx context.Context, client *http.Client, pair keyPair, d Device, m
 	if err != nil {
 		// A *url.Error prints the endpoint, which is the device's secret: only its cause is told.
 		if failed, ok := errors.AsType[*url.Error](err); ok {
-			err = failed.Err
+			return fmt.Errorf("push: %s: %w: %w", endpoint.Hostname(), ErrUnanswered, failed.Err)
 		}
 		return fmt.Errorf("push: %s: %w", endpoint.Hostname(), err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	switch {
-	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone:
-		return fmt.Errorf("push: %s answered %s: %w", endpoint.Hostname(), statusText(resp), ErrGone)
-	case resp.StatusCode < 200 || resp.StatusCode > 299:
-		return fmt.Errorf("push: %s answered %s", endpoint.Hostname(), statusText(resp))
+	if resp.StatusCode >= 200 && resp.StatusCode <= 299 {
+		return nil
 	}
-	return nil
+	return fmt.Errorf("push: %s answered %s: %w", endpoint.Hostname(), statusText(resp), refusal(resp.StatusCode))
+}
+
+// refusal is what a status that is no success says of the device.
+func refusal(status int) error {
+	switch {
+	case status == http.StatusNotFound || status == http.StatusGone:
+		return ErrGone
+	case status == http.StatusRequestTimeout || status == http.StatusTooManyRequests:
+		return ErrUnanswered
+	case status >= 400 && status <= 499:
+		return ErrRefused
+	}
+	return ErrUnanswered
 }
 
 // statusText is the answer in Go's own words: the reason phrase on the wire is the service's.

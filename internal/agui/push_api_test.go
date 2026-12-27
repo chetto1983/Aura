@@ -3,8 +3,10 @@ package agui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -19,26 +21,35 @@ const (
 	testDevice   = `{"endpoint":"https://fcm.googleapis.com/fcm/send/x","keys":{"p256dh":"BP","auth":"QQ"}}`
 )
 
-// fakePush keeps the devices as push.Store would, and what was sent. A send waits for hold, when
-// there is one, or for its context.
+// fakePush keeps the devices as push.Store would, and what was sent and to whom. A send waits for
+// hold, when there is one, or for its context.
 type fakePush struct {
-	devices          map[string]push.Device
-	sent             chan push.Message
-	hold             chan struct{}
-	err, sendErr     error
-	identity, origin string
+	devices                    map[string]push.Device
+	list                       []push.Listed
+	sent                       chan push.Message
+	hold                       chan struct{}
+	err, sendErr               error
+	identity, welcomed, origin string
+	renewed                    []bool
+	left                       []string
 }
 
 func newFakePush() *fakePush {
-	return &fakePush{devices: map[string]push.Device{}, sent: make(chan push.Message, 8)}
+	return &fakePush{devices: map[string]push.Device{}, list: []push.Listed{}, sent: make(chan push.Message, 8)}
 }
 
 func (f *fakePush) PublicKey(context.Context) (string, error) { return "BKey", f.err }
 
-func (f *fakePush) Save(_ context.Context, identityID string, d push.Device) (bool, error) {
+func (f *fakePush) List(_ context.Context, identityID string) ([]push.Listed, error) {
+	f.identity = identityID
+	return f.list, f.err
+}
+
+func (f *fakePush) Save(_ context.Context, identityID string, d push.Device, renew bool) (bool, error) {
 	if f.err != nil {
 		return false, f.err
 	}
+	f.renewed = append(f.renewed, renew)
 	f.identity, f.origin = identityID, d.Origin
 	_, known := f.devices[d.ID]
 	f.devices[d.ID] = d
@@ -51,7 +62,13 @@ func (f *fakePush) Remove(_ context.Context, identityID, deviceID string) error 
 	return f.err
 }
 
-func (f *fakePush) Send(ctx context.Context, _ push.Device, m push.Message) error {
+func (f *fakePush) Leave(_ context.Context, identityID, deviceID string) error {
+	f.left = append(f.left, identityID+" "+deviceID)
+	return f.err
+}
+
+func (f *fakePush) Tell(ctx context.Context, identityID string, _ push.Device, m push.Message) error {
+	f.welcomed = identityID
 	if f.hold != nil {
 		select {
 		case <-f.hold:
@@ -98,8 +115,8 @@ func TestPushRoutes(t *testing.T) {
 		}
 	}
 	s.WaitBackground()
-	if service.identity != "person-1" || service.origin != cockpit || len(service.devices) != 1 {
-		t.Errorf("saved %d devices for %q from %q", len(service.devices), service.identity, service.origin)
+	if service.identity != "person-1" || service.welcomed != "person-1" || service.origin != cockpit || len(service.devices) != 1 {
+		t.Errorf("saved %d devices for %q from %q, welcomed %q", len(service.devices), service.identity, service.origin, service.welcomed)
 	}
 	if len(service.sent) != 1 {
 		t.Fatalf("%d welcomes for a device saved twice, want one", len(service.sent))
@@ -116,6 +133,66 @@ func TestPushRoutes(t *testing.T) {
 	}
 	if len(service.devices) != 0 {
 		t.Error("the device is still there")
+	}
+}
+
+// A person's devices read as the cockpit lists them: a time nobody has yet is left out.
+func TestPushDevicesList(t *testing.T) {
+	service := newFakePush()
+	list := func() string {
+		t.Helper()
+		rec := callPush(pushServer(service), http.MethodGet, "/api/push/devices", "", "")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET = %d %s", rec.Code, rec.Body)
+		}
+		return strings.TrimSpace(rec.Body.String())
+	}
+	if got := list(); got != `{"devices":[]}` {
+		t.Errorf("a person with no devices reads %s", got)
+	}
+	at := time.Date(2026, 12, 27, 9, 30, 0, 0, time.UTC)
+	service.list = []push.Listed{{ID: "a", Name: "Chrome · Android", ReachedAt: at}, {ID: "b", FailingSince: at}}
+	want := `{"devices":[{"id":"a","name":"Chrome · Android","reachedAt":"2026-12-27T09:30:00Z"},` +
+		`{"id":"b","name":"","failingSince":"2026-12-27T09:30:00Z"}]}`
+	if got := list(); got != want || service.identity != "person-1" {
+		t.Errorf("%q reads\n %s\nwant\n %s", service.identity, got, want)
+	}
+}
+
+// Only a start of the cockpit renews, and it is told when the person removed the device.
+func TestPushDeviceRenewal(t *testing.T) {
+	const device, cockpit = "/api/push/devices/" + testDeviceID, "https://aura.example.it"
+	service := newFakePush()
+	s := pushServer(service)
+	for _, query := range []string{"", "?renew=1", "?renew=0"} {
+		if rec := callPush(s, http.MethodPut, device+query, cockpit, testDevice); rec.Code != http.StatusNoContent {
+			t.Fatalf("PUT%s = %d %s", query, rec.Code, rec.Body)
+		}
+	}
+	s.WaitBackground()
+	if !slices.Equal(service.renewed, []bool{false, true, false}) {
+		t.Errorf("the saves were renewals: %v", service.renewed)
+	}
+	<-service.sent
+
+	// One that renews itself as new, after a sign-out or a 410, is not welcomed again.
+	clear(service.devices)
+	if rec := callPush(s, http.MethodPut, device+"?renew=1", cockpit, testDevice); rec.Code != http.StatusNoContent {
+		t.Fatalf("PUT = %d %s", rec.Code, rec.Body)
+	}
+	s.WaitBackground()
+	if len(service.devices) != 1 || len(service.sent) != 0 {
+		t.Errorf("a device back by itself: %d devices, %d welcomes", len(service.devices), len(service.sent))
+	}
+	if rec := callPush(s, http.MethodDelete, device+"?leaving=1", cockpit, ""); rec.Code != http.StatusNoContent ||
+		!slices.Equal(service.left, []string{"person-1 " + testDeviceID}) || len(service.devices) != 1 {
+		t.Errorf("a sign-out = %d, left %v, %d devices; want it left and not removed", rec.Code, service.left, len(service.devices))
+	}
+
+	service.err = fmt.Errorf("push: save the device: %w", push.ErrRemoved)
+	rec := callPush(s, http.MethodPut, device+"?renew=1", cockpit, testDevice)
+	if rec.Code != http.StatusConflict || strings.TrimSpace(rec.Body.String()) != `{"error":"push_device_removed"}` {
+		t.Errorf("renewing a removed device = %d %s", rec.Code, rec.Body)
 	}
 }
 
@@ -150,7 +227,10 @@ func TestPushRoutesRefuse(t *testing.T) {
 			t.Errorf("%s reached the store: %d devices, %d welcomes", name, len(service.devices), len(service.sent))
 		}
 	}
-	for method, target := range map[string]string{http.MethodGet: "/api/push/key", http.MethodPut: device, http.MethodDelete: device} {
+	for _, route := range [][2]string{
+		{http.MethodGet, "/api/push/key"}, {http.MethodGet, "/api/push/devices"}, {http.MethodPut, device}, {http.MethodDelete, device},
+	} {
+		method, target := route[0], route[1]
 		if rec := callPush(pushServer(nil), method, target, cockpit, testDevice); rec.Code != http.StatusServiceUnavailable ||
 			!strings.Contains(rec.Body.String(), "push_unavailable") {
 			t.Errorf("%s without a store = %d %s", method, rec.Code, rec.Body)
