@@ -198,6 +198,12 @@ One row per module: name, one sentence, the switch, and one line that says why i
 on. While it starts, the line says so. Turning off asks nothing: it can be undone and deletes
 nothing.
 
+**The warning (operator, 2026-12-27).** The final review showed that a customer who uses the CRM
+every day would lose it on day 31 with the date written only on this page. So in the last 7 days of
+a trial, of a licence, and of the 30 days after it, administrators read one line under the bar at the
+top, on every page but the settings, with the date and a link here. It cannot be closed: it goes when
+the licence is in place. Members see nothing: they can do nothing about it.
+
 ## Threat before defence
 
 - **What it protects:** the sale of a module.

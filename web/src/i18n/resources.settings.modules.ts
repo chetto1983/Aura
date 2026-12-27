@@ -16,6 +16,13 @@ export const modulesPageEn = {
       not_included: 'The licence does not include it.',
       expired: 'The licence has expired.',
     },
+    ending: {
+      trial: '{{name}}: the trial ends on {{date}}. To keep it, you need a licence.',
+      licensed: '{{name}}: the licence is good until {{date}}. Ask for the new one in time.',
+      grace:
+        '{{name}}: the licence has expired. It turns off after {{date}}, unless you add a new one.',
+      open: 'Open Modules',
+    },
     starting: 'Starting: it takes a minute or two.',
     stopping: 'Turning off.',
     missing: 'It is on, but it is not installed on this computer.',
@@ -60,6 +67,13 @@ export const modulesPageIt = {
       other_installation: "La licenza è di un'altra installazione.",
       not_included: 'La licenza non lo comprende.',
       expired: 'La licenza è scaduta.',
+    },
+    ending: {
+      trial: '{{name}}: la prova finisce il {{date}}. Per tenerlo serve una licenza.',
+      licensed: '{{name}}: la licenza vale fino al {{date}}. Chiedi per tempo quella nuova.',
+      grace:
+        '{{name}}: la licenza è scaduta. Dopo il {{date}} si spegne, se non ne metti una nuova.',
+      open: 'Apri Moduli',
     },
     starting: 'Si sta accendendo: ci vuole un minuto o due.',
     stopping: 'Si sta spegnendo.',

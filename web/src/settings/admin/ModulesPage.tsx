@@ -7,6 +7,7 @@ import {
   MODULES_QUERY_KEY,
   fetchModules,
   isSettling,
+  lastDay,
   modulesRefetchInterval,
   saveLicence,
   switchModule,
@@ -83,12 +84,6 @@ function useReadAgain() {
     ]);
 }
 
-/** The last day that is whole before `until`: a trial ends at the hour it began, a licence at
- * 23:59:59 of its last day. */
-function lastWholeDay(until: string): Date {
-  return new Date(Date.parse(until) - (24 * 60 * 60 - 1) * 1000);
-}
-
 /** One sentence: where the module is going, what keeps it from running, or why it may be on. */
 function useModuleSentence(module: ModuleStatus): string {
   const { t, i18n } = useTranslation();
@@ -99,9 +94,7 @@ function useModuleSentence(module: ModuleStatus): string {
     return t(`settings.modulesPage.${module.state}`);
   }
   if (module.until === undefined) return t(`settings.modulesPage.reason.${module.reason}`);
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'long' }).format(
-    lastWholeDay(module.until),
-  );
+  const date = lastDay(module.until, i18n.language);
   const reason = module.reason === 'licensed' ? 'licensedUntil' : module.reason;
   return t(`settings.modulesPage.reason.${reason}`, { date });
 }

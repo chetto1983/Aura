@@ -47,6 +47,7 @@ import {
 } from './chat/unsentText';
 import type { ThreadOpenAt } from './chat/ExternalStoreChat_props';
 import { ChatActivityProvider } from './chat/presence/ChatActivityProvider';
+import { ModulesEnding } from './shell/ModulesEnding';
 import { SystemUpdateLayer } from './update/SystemUpdateLayer';
 import { SystemUpdateProvider } from './update/SystemUpdateProvider';
 import { Button } from '@/components/ui/button';
@@ -414,40 +415,43 @@ export function AppShell() {
                 data-surface={surface}
                 {...edgeSwipe}
               >
-                {phone ? (
-                  <PhoneShellBar
-                    surface={surface}
-                    conversationId={activeThreadId}
-                    modes={liveModes}
-                    sheet={sheet}
-                    onSheet={setSheet}
-                    onSelect={setSurface}
-                    onMenu={surfaces.openNav}
-                    onAura={() => {
-                      openSide({ kind: 'activity' });
-                    }}
-                    panelOpen={side.activityShown}
-                    logoutPending={logoutPending}
-                    onLogout={() => {
-                      void logout();
-                    }}
-                  />
-                ) : (
-                  <ShellHeader
-                    activeMode={surface}
-                    modes={liveModes}
-                    onModeSelect={(next) => {
-                      setSurface(next);
-                      if (next !== 'chat') surfaces.closeNav();
-                    }}
-                    onNavigationOpen={surfaces.openNav}
-                    navigationAvailable
-                    logoutPending={logoutPending}
-                    onLogout={() => {
-                      void logout();
-                    }}
-                  />
-                )}
+                <div className="min-w-0">
+                  {phone ? (
+                    <PhoneShellBar
+                      surface={surface}
+                      conversationId={activeThreadId}
+                      modes={liveModes}
+                      sheet={sheet}
+                      onSheet={setSheet}
+                      onSelect={setSurface}
+                      onMenu={surfaces.openNav}
+                      onAura={() => {
+                        openSide({ kind: 'activity' });
+                      }}
+                      panelOpen={side.activityShown}
+                      logoutPending={logoutPending}
+                      onLogout={() => {
+                        void logout();
+                      }}
+                    />
+                  ) : (
+                    <ShellHeader
+                      activeMode={surface}
+                      modes={liveModes}
+                      onModeSelect={(next) => {
+                        setSurface(next);
+                        if (next !== 'chat') surfaces.closeNav();
+                      }}
+                      onNavigationOpen={surfaces.openNav}
+                      navigationAvailable
+                      logoutPending={logoutPending}
+                      onLogout={() => {
+                        void logout();
+                      }}
+                    />
+                  )}
+                  {surface === 'settings' ? null : <ModulesEnding />}
+                </div>
 
                 {/* Chat keeps the resizable conversation rail while the workspace gets the
           remaining row width; runtime readiness is summarized in the header. */}

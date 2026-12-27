@@ -52,6 +52,13 @@ export function saveLicence(licence: string): Promise<void> {
   return put('/api/admin/licence', { licence });
 }
 
+/** The last day that is whole before `until`: a trial ends at the hour it began, a licence at
+ * 23:59:59 of its last day. */
+export function lastDay(until: string, language: string): string {
+  const day = new Date(Date.parse(until) - (24 * 60 * 60 - 1) * 1000);
+  return new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(day);
+}
+
 /** Its container is on its way to where the switch is. */
 export function isSettling({ on, state }: ModuleStatus): boolean {
   return state === 'starting' || state === (on ? 'stopped' : 'running');
