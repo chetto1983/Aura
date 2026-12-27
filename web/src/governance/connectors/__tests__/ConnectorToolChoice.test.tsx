@@ -4,7 +4,7 @@ import i18n from 'i18next';
 import { chooseOption, optionNames, shownOption } from '../../../test/chooseOption';
 import { servePhone } from '../../../test/settingsServer';
 import type { ConnectorTool, McpProbeResult, McpServerRow, ToolAnswer } from '../../mcpApi';
-import { answer, back, draw, row, server } from './harness';
+import { answer, draw, row, server } from './harness';
 
 // The person chooses what Aura does with each tool of a connector, over a stand-in server that keeps
 // the answers: the page shows what the server says after a change, never what was asked of it.
@@ -150,20 +150,27 @@ describe('the choice on a connector’s tool', () => {
     },
   );
 
-  it('leaves the row in its card until the page is opened again', async () => {
-    const { router } = await openPage();
+  it('moves the row to the card of its new answer at once, with the numbers and the focus', async () => {
+    await openPage();
     await chooseOption(SEND, 'On her own');
     await saved(SEND);
-    expect(within(card('Aura asks you first')).getByText('Send a message')).toBeTruthy();
+    const alone = card('Aura does it alone');
+    expect(within(alone).getByText('Send a message')).toBeTruthy();
+    expect(within(alone).getByText('2')).toBeTruthy();
+    expect(within(card('Aura asks you first')).getByText('1')).toBeTruthy();
+    expect(within(card('Aura asks you first')).queryByText('Send a message')).toBeNull();
+    expect(document.activeElement).toBe(alone.querySelector('summary'));
+    alone.open = true;
     await chooseOption(SEND, 'Never');
     await saved(SEND);
-    expect(shownOption(SEND)).toBe('Never');
-    expect(within(card('Aura asks you first')).getByText('Send a message')).toBeTruthy();
-    expect(screen.queryByText('Forbidden by you')).toBeNull();
-    await back(router);
-    fireEvent.click(await row('mail'));
-    await screen.findByText('Forbidden by you');
-    expect(within(card('Forbidden by you')).getByText('Send a message')).toBeTruthy();
+    const forbidden = card('Forbidden by you');
+    expect(within(forbidden).getByText('Send a message')).toBeTruthy();
+    expect(document.activeElement).toBe(forbidden.querySelector('summary'));
+    forbidden.open = true;
+    alone.open = true;
+    await chooseOption(SEND, 'On her own');
+    await saved(SEND);
+    expect(document.activeElement).toBe(select(SEND));
   });
 
   it('shows what the server answers, not what was asked for', async () => {
@@ -215,7 +222,8 @@ describe('the choice on a connector’s tool', () => {
     };
     await openPage();
     await chooseOption(SEND, 'On her own');
-    await screen.findByRole('alert');
+    const alert = await screen.findByRole('alert');
+    expect(card('Aura asks you first').contains(alert)).toBe(true);
     expect(shownOption(SEND)).toBe('Asks first');
   });
 

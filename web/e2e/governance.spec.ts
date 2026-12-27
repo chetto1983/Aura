@@ -215,7 +215,7 @@ test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
 });
 
 // The select is disabled while it saves, and a browser takes the focus off a disabled button.
-test('a choice made with the keyboard keeps the focus on its row, saved or not', async ({
+test('a choice made with the keyboard keeps the focus by its row, saved or not', async ({
   page,
 }) => {
   await openGovernance(page);
@@ -244,11 +244,14 @@ test('a choice made with the keyboard keeps the focus on its row, saved or not',
     await expect(page.getByRole('option', { name: option })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(choice).toBeDisabled();
-    await expect(choice).toBeEnabled();
-    await expect(choice).toBeFocused();
   };
   await choose('Asks first', 'Home');
+  // The row moved to the folded card of its new answer.
+  await expect(answerRow(page, 'Aura asks you first')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
   await expect(choice).toHaveText('Asks first');
+  await expect(choice).toBeFocused();
   status = 500;
   await choose('Never', 'End');
   await expect(page.getByRole('alert')).toHaveText('The choice was not saved. Try again.');

@@ -74,13 +74,14 @@ export function useConnectorTools(name: string, answeredAt: number | undefined) 
 /** The person's choice on one tool. It is under way until the list is read again, so what the row
  * then shows is the gateway's answer. A write that fails can have done its first half: the list is
  * read again after that too. */
-export function useChooseTool(server: string, tool: string) {
+export function useChooseTool(server: string, tool: string, onError: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (wanted: ToolAnswer) =>
       wanted === 'runs'
         ? allowTool(tool)
         : putApprovalPolicy({ tool, action: '', policy: wanted === 'asks' ? 'ask' : 'deny' }),
+    onError,
     onSettled: () =>
       Promise.all(
         [[APPROVAL_GRANTS_KEY], [APPROVAL_POLICIES_KEY], toolsKey(server)].map((queryKey) =>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ConnectorTool, ToolAnswer } from '../mcpApi';
 import { toolName } from './connectorView';
@@ -34,9 +34,18 @@ export function ConnectorTools({
   readonly answeredAt: number | undefined;
 }) {
   const { t } = useTranslation();
-  // The card a row stood in when the person chose on it: it stays there until the page is opened
-  // again, so that nothing moves under the finger.
-  const [kept, setKept] = useState<ReadonlyMap<string, ToolAnswer>>(new Map());
+  // Both outlive the row, which is drawn anew in the card of its new answer: the tool last chosen
+  // on, and the tools whose last choice was not saved.
+  const chosenRef = useRef<string>(undefined);
+  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+  const mark = (tool: string, isFailed: boolean) => {
+    setFailed((before) => {
+      const after = new Set(before);
+      if (isFailed) after.add(tool);
+      else after.delete(tool);
+      return after;
+    });
+  };
   const { data, isError, isFetching, isFetchedAfterMount, refetch } = useConnectorTools(
     server,
     answeredAt,
@@ -75,7 +84,7 @@ export function ConnectorTools({
   return (
     <>
       {CARDS.map(([answer, name]) => {
-        const tools = data.filter((tool) => (kept.get(tool.tool) ?? tool.answer) === answer);
+        const tools = data.filter((tool) => tool.answer === answer);
         if (tools.length === 0 && answer !== 'asks') return null;
         return (
           <SettingsCard key={answer}>
@@ -88,8 +97,10 @@ export function ConnectorTools({
                     key={tool.tool}
                     server={server}
                     tool={tool}
-                    onChoose={() => {
-                      setKept((before) => new Map(before).set(tool.tool, answer));
+                    chosenRef={chosenRef}
+                    failed={failed.has(tool.tool)}
+                    onFailed={(isFailed) => {
+                      mark(tool.tool, isFailed);
                     }}
                   />
                 ))}
@@ -106,17 +117,34 @@ export function ConnectorTools({
 function ToolRow({
   server,
   tool,
-  onChoose,
+  chosenRef,
+  failed,
+  onFailed,
 }: {
   readonly server: string;
   readonly tool: ConnectorTool;
-  readonly onChoose: () => void;
+  readonly chosenRef: RefObject<string | undefined>;
+  readonly failed: boolean;
+  readonly onFailed: (failed: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const choose = useChooseTool(server, tool.tool);
+  const choose = useChooseTool(server, tool.tool, () => {
+    onFailed(true);
+  });
   const name = toolName(tool);
+  const row = useRef<HTMLDivElement>(null);
+  // The row the person was on went with its old card: the focus follows it, onto the title of its
+  // new card when that is folded.
+  useEffect(() => {
+    if (chosenRef.current !== tool.tool || document.activeElement !== document.body) return;
+    const card = row.current?.closest('details');
+    const target = card?.open
+      ? row.current?.querySelector('button')
+      : card?.querySelector('summary');
+    target?.focus({ preventScroll: true });
+  }, [chosenRef, tool.tool]);
   return (
-    <div>
+    <div ref={row}>
       <Item>
         <ItemContent className="wrap-anywhere">{name}</ItemContent>
         <ItemActions>
@@ -128,13 +156,14 @@ function ToolRow({
             options={CHOICES.map((value) => ({ value, label: t(`${COPY}choice.${value}`) }))}
             disabled={choose.isPending}
             onValueChange={(value) => {
-              onChoose();
+              chosenRef.current = tool.tool;
+              onFailed(false);
               choose.mutate(value as ToolAnswer);
             }}
           />
         </ItemActions>
       </Item>
-      {choose.isError ? <CardAlert>{t(`${COPY}choiceFailed`)}</CardAlert> : null}
+      {failed ? <CardAlert>{t(`${COPY}choiceFailed`)}</CardAlert> : null}
     </div>
   );
 }
