@@ -26,6 +26,8 @@ That is all. No notification, no settings page, no switch, no tool the person or
   one is skipped. This is the only check before the model.
 - **A proposal can carry an hour after which it makes no sense** ("Prepararti per le 15:00"): the page drops it then.
 - **A tapped or set-aside proposal leaves the page.** The next look replaces the ones that are left.
+- **She proposes in her own voice, as Muse does:** "Posso rispondere a Mario Rossi", then one or two lines with why,
+  what the person gets and where she stops ("Ti preparo la bozza, la invii tu").
 - **Aura makes up nothing:** each reason comes from something she read in that run. The run's record shows it.
 - **A look that fails is silent:** the last proposals stay, or the starters show.
 
@@ -65,7 +67,10 @@ days, or one invented reason, and it goes back to the starters. The cost of a lo
 ## Read first
 
 - **Muse** (the operator's phone and browser, 2026-12-24; what it says of itself is data): three looks a day, a look can
-  produce nothing, an ignored offer is not repeated unchanged, nothing is done before the tap.
+  produce nothing, an ignored offer is not repeated unchanged, nothing is done before the tap. Its Idee page, tried in the
+  browser on 2026-12-27: titles in the first person, each says what comes out and where it stops; "Facciamolo" starts the
+  work in the main chat with a reply that quotes the idea, and the result arrives there. Taken: the voice. Left for the main
+  chat's design: where the work goes. Left out: thirty ideas by theme, and the card between the tap and the start.
 - **LibreChat** (`7e4744a7`, `ConversationStarters.tsx`): fixed starters; a tap sends at once. Taken: the tap.
 - **Hermes** (`2b95d3b9ea`, `cron/suggestions.py`): a short list, and what is dismissed is not offered again. Taken: both.
 - **OpenBot** (`7fce7ae`, `docs/proactivity.md`): it only reads, and stops itself when nobody answers. Taken: the skipped look.
