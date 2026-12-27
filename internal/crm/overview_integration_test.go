@@ -4,6 +4,8 @@ package crm_test
 
 import (
 	"encoding/json"
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -39,27 +41,28 @@ func TestDueFollowsThePersonsDay(t *testing.T) {
 	}
 }
 
+// The deals of stages that are gone are one row, with no id of theirs in its name. The recording
+// already holds one such deal.
 func TestDealsOfADeletedStageAreCounted(t *testing.T) {
 	store, caller, pool, _ := recorded(t)
-	var stage string
-	if err := pool.QueryRow(t.Context(), `SELECT o.id FROM custom_field_options o JOIN custom_fields f ON f.id = o.custom_field_id
-		WHERE f.code = 'stage' AND o.name = 'Proposta di valore'`).Scan(&stage); err != nil {
-		t.Fatal(err)
-	}
-	exec(t, pool, `DELETE FROM custom_field_options WHERE id = '`+stage+`'`)
+	exec(t, pool, `DELETE FROM custom_field_options o USING custom_fields f
+		WHERE f.id = o.custom_field_id AND f.code = 'stage' AND o.name IN ('Proposta di valore', 'Qualificazione')`)
+	const gone = "Fase eliminata"
 	pipeline, err := store.Aggregate(t.Context(), caller, "stage", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	counts := map[string]int{}
+	var counted []int
 	for _, row := range pipeline.Rows {
-		counts[row.Label] = row.Count
+		if row.Label == gone {
+			counted = append(counted, row.Count)
+		}
 	}
-	if pipeline.TotalCount != 30 || counts["Unknown stage ("+stage+")"] != 4 {
-		t.Errorf("%d deals in all, rows %v", pipeline.TotalCount, counts)
+	if pipeline.TotalCount != 30 || !slices.Equal(counted, []int{8}) {
+		t.Errorf("%d deals in all, rows %+v", pipeline.TotalCount, pipeline.Rows)
 	}
 	summary, err := store.Summary(t.Context(), caller)
-	if err != nil || summary.Opportunities.Total != 30 || summary.Opportunities.ByStage["Unknown stage ("+stage+")"].Count != 4 {
+	if err != nil || summary.Opportunities.Total != 30 || summary.Opportunities.ByStage[gone].Count != 8 {
 		t.Errorf("the summary: %+v, %v", summary.Opportunities, err)
 	}
 }
@@ -194,6 +197,20 @@ func TestTheOverviewStaysInTheWorkspace(t *testing.T) {
 	}
 	if _, err := store.Stages(t.Context(), stranger); err == nil {
 		t.Error("they read our stages")
+	}
+	var field string
+	if err := pool.QueryRow(t.Context(), "SELECT id FROM custom_fields WHERE code = 'zona'").Scan(&field); err != nil {
+		t.Fatal(err)
+	}
+	companies := kind(t, "company")
+	if fields, err := store.Fields(t.Context(), stranger, companies); err != nil || len(fields) != 0 {
+		t.Errorf("their fields: %+v, %v", fields, err)
+	}
+	if choices, err := store.FieldOptions(t.Context(), stranger, companies, field); !errors.Is(err, crm.ErrNotFound) {
+		t.Errorf("our field's options, asked by them: %+v, %v", choices, err)
+	}
+	if choices, err := store.FieldOptions(t.Context(), caller, companies, field); err != nil || len(choices.Options) == 0 {
+		t.Errorf("our field's options: %+v, %v", choices, err)
 	}
 	if after, err := store.Summary(t.Context(), caller); err != nil || after.Companies != before.Companies {
 		t.Errorf("our summary: %+v, %v", after, err)

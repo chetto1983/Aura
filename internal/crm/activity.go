@@ -121,7 +121,7 @@ func (s *Store) mayRead(ctx context.Context, c Caller, q ActivityQuery) error {
 	case q.RecordType == "":
 		return &InputError{"Con record_id serve anche record_type."}
 	}
-	notThere := &InputError{fmt.Sprintf("Record non trovato: nessun record con id [%s].", q.RecordID)}
+	notThere := &InputError{"Record non trovato."}
 	if !isID(q.RecordID) {
 		return notThere
 	}

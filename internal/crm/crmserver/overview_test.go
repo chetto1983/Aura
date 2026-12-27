@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -63,12 +64,15 @@ func TestPipelineDaysAreThePersons(t *testing.T) {
 	rome := recording.People[1].Email
 	questions := readQuestions(t, filepath.Join(crmtest.Folder(t), "answers"), "overview")
 	// The two days hold two deals made on the first in UTC, one of them after Rome's midnight.
-	for name, want := range map[string]json.Number{"pipeline-of-a-day-in-rome": "640", "pipeline-of-the-next-day-in-rome": "8.05"} {
+	for name, want := range map[string]crm.PipelineRow{
+		"pipeline-of-a-day-in-rome":        {Label: "Identificazione dei decisori", Amounts: crm.Amounts{Count: 1, TotalAmount: "640"}},
+		"pipeline-of-the-next-day-in-rome": {Label: "Proposta di valore", Amounts: crm.Amounts{Count: 1, TotalAmount: "8.05"}},
+	} {
 		asked := questions["overview/"+name]
 		var got crm.Aggregate
 		if said := s.structured(t, rome, "admin", asked.Call, string(asked.Arguments), &got); said != "" ||
-			got.TotalCount != 1 || got.TotalAmount != want {
-			t.Errorf("%s: %q %+v, want one deal of %s", name, said, got, want)
+			!slices.Equal(got.Rows, []crm.PipelineRow{want}) {
+			t.Errorf("%s: %q %+v, want %+v alone", name, said, got.Rows, want)
 		}
 	}
 }
@@ -147,14 +151,19 @@ func TestReadsRefuseWithTheirReason(t *testing.T) {
 		{"admin", "list-activity-tool", `{"record_type":"deal"}`, "Tipo di record"},
 		{"admin", "list-activity-tool", `{"record_id":"01zzzzzzzzzzzzzzzzzzzzzzzz"}`, "record_type"},
 		{"admin", "list-activity-tool", `{"record_type":"company","record_id":"'; DROP"}`, "non trovato"},
+		{"admin", "list-activity-tool", `{"record_type":"company","record_id":"01zzzzzzzzzzzzzzzzzzzzzzzz"}`, "Record non trovato."},
+		{"admin", "get-people-tool", `{"id":"01zzzzzzzzzzzzzzzzzzzzzzzz"}`, "Persona non trovata o cancellata."},
+		{"admin", "list-people-tool", `{"filter":{"company":{"$in":["0f8fad5b-d9cb-469f-a165-70867728950e"]}}}`, "Un valore non è valido: servono id"},
+		{"admin", "list-opportunities-tool", `{"filter":{"custom_fields":{"stage":{"$eq":"01zzzzzzzzzzzzzzzzzzzzzzzz"}}}}`, "Una scelta indicata non esiste"},
 		{"admin", "list-activity-tool", `{"days":-1}`, "almeno 1"},
 		{"admin", "list-activity-tool", `{"days":99999999999999999999}`, "numero intero"},
 		{"admin", "list-activity-tool", `{"page":1000001}`, "maggiore"},
 		{"admin", "list-activity-tool", `{"record_type":["company"]}`, "stringa"},
 	} {
 		var into any
-		if said := s.structured(t, person, c.role, c.tool, c.arguments, &into); !strings.Contains(said, c.say) {
-			t.Errorf("%s %s as %s: %q, want %q", c.tool, c.arguments, c.role, said, c.say)
+		said := s.structured(t, person, c.role, c.tool, c.arguments, &into)
+		if !strings.Contains(said, c.say) || strings.Contains(said, "01zzzz") || strings.Contains(said, "0f8fad5b") {
+			t.Errorf("%s %s as %s: %q, want %q and no id", c.tool, c.arguments, c.role, said, c.say)
 		}
 	}
 }

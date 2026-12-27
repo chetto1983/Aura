@@ -32,6 +32,8 @@ var accepted = []difference{
 	{reason: "R14: a condition on a related record's fields is refused", files: []string{"filters/left-out-*"}, settle: relatedConditionRefused},
 	{reason: "R10: a choice sorts in the order of its options", files: []string{"records/sort-choice-that-was-moved"}, settle: anyOrder},
 	{reason: "R11: a search finds what HTML stores escaped", files: []string{"filters/search-apostrophe", "filters/search-apostrophe-of-a-text"}, settle: foundEscaped},
+	{reason: "R23: deals of stages that are gone are one row, with no id in its name", settle: stagesThatAreGone,
+		files: []string{"overview/pipeline-*", "overview/summary-*"}},
 	{reason: "R7: sums are exact to the cent", files: []string{"overview/pipeline-*"}, settle: toTheCent},
 	{reason: "R8: pipeline rows of one count have an order of ours", files: []string{"overview/pipeline-*"}, settle: rowsInOurOrder},
 	{reason: "R9: the pipeline's days are the person's", settle: ourAnswer,
@@ -85,6 +87,27 @@ func rows(found map[string]any) []map[string]any {
 		}
 	}
 	return rows
+}
+
+// stagesThatAreGone gives our name to the recorded row of a stage that is gone. The recording holds
+// one such stage; TestDealsOfADeletedStageAreCounted has more.
+func stagesThatAreGone(want, _ *answer) {
+	const theirs, ours = "Unknown stage (", "Fase eliminata"
+	for _, found := range answers(want) {
+		for _, row := range rows(found) {
+			if label, _ := row["label"].(string); strings.HasPrefix(label, theirs) {
+				row["label"] = ours
+			}
+		}
+		deals, _ := found["opportunities"].(map[string]any)
+		byStage, _ := deals["by_stage"].(map[string]any)
+		for label, amounts := range byStage {
+			if strings.HasPrefix(label, theirs) {
+				delete(byStage, label)
+				byStage[ours] = amounts
+			}
+		}
+	}
 }
 
 // toTheCent rounds Relaticle's sums of floating-point numbers, 4273.299999999999, to the cent.

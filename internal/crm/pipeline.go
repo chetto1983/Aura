@@ -68,9 +68,11 @@ type Summary struct {
 	Notes         Count        `json:"notes"`
 }
 
-// The labels of the deals that have no stage or no company.
+// The labels of the deals that have no stage or no company, which the cockpit knows, and of those
+// whose stage is gone: they are counted together, since the id of a stage is not for people to read.
 const (
 	noStage   = "Unspecified"
+	goneStage = "Fase eliminata"
 	noCompany = "No Company"
 )
 
@@ -124,7 +126,7 @@ func (s *Store) deals(ctx context.Context, c Caller, fields customFields, by str
 	} else {
 		stage := fields.coded("opportunity", "stage").ID
 		label = "CASE WHEN coalesce(v.string_value, '') = '' THEN " + q.arg(noStage) +
-			"::text ELSE coalesce(g.name, 'Unknown stage (' || v.string_value || ')') END"
+			"::text ELSE coalesce(g.name, " + q.arg(goneStage) + "::text) END"
 		group = "1"
 		joins += q.valueJoin("v", c.WorkspaceID, "opportunity", stage) +
 			" LEFT JOIN custom_field_options g ON g.id = v.string_value AND g.custom_field_id = " + q.arg(stage)

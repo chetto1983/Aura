@@ -113,7 +113,7 @@ func addGetTool(server *mcp.Server, store *crm.Store, entity crm.Entity) {
 		}
 		record, err := store.Get(ctx, caller, entity, id, names)
 		if errors.Is(err, crm.ErrNotFound) {
-			return nil, inputError("%s non trovata o cancellata: nessun record con id [%s].", entity.Title, id)
+			return nil, inputError("%s non trovata o cancellata.", entity.Title)
 		}
 		if err != nil {
 			return nil, err

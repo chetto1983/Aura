@@ -152,7 +152,8 @@ func ids(at string, operand any, ofPeople bool) ([]string, error) {
 	}
 	for i, value := range values {
 		if values[i] = strings.ToLower(value); !isID(values[i]) {
-			return nil, wrong(at, "%q non è valido: servono %s.", short(value), of)
+			// The value is not said back: what was taken for an id may be another system's.
+			return nil, wrong(at, "Un valore non è valido: servono %s.", of)
 		}
 	}
 	return values, nil
@@ -190,22 +191,29 @@ func choices(at string, of asked, operator string, operand any) ([]string, error
 			}
 		}
 		if len(chosen) == before {
+			if isID(strings.ToLower(value)) {
+				return nil, wrong(at, "Una scelta indicata non esiste. Ammesse: %s.", names(options))
+			}
 			return nil, wrong(at, "%q non è tra le scelte: %s.", short(value), names(options))
 		}
 	}
 	return chosen, nil
 }
 
+// names lists the options as a person calls them. A source is its own name; an option of a field
+// that has none is left out, its id being for no person to read.
 func names(options []option) string {
-	if len(options) == 0 {
-		return "nessuna"
-	}
-	called := make([]string, len(options))
-	for i, o := range options {
-		called[i] = o.Name
-		if o.Name == "" {
-			called[i] = o.ID
+	var called []string
+	for _, o := range options {
+		switch {
+		case o.Name != "":
+			called = append(called, o.Name)
+		case !isID(o.ID):
+			called = append(called, o.ID)
 		}
+	}
+	if len(called) == 0 {
+		return "nessuna"
 	}
 	return strings.Join(called, ", ")
 }
