@@ -18,7 +18,7 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-None. Next is strumenti-1, under "Daily use".
+strumenti-1, then proposals, both under "Daily use".
 
 ### Security and continuity
 
@@ -38,7 +38,8 @@ None. Next is strumenti-1, under "Daily use".
 
 | Plan | What is left |
 |---|---|
-| [strumenti-1](plans/2026-12-24-strumenti-1.md) | Not started, four tasks: the area shared with the settings and the name, Connettori with their state, a connector's page, what Aura does alone and what it asks. Before settings-redesign-2b |
+| [strumenti-1](plans/2026-12-24-strumenti-1.md) | Tasks 1-3 done and seen live on a branch. Task 4, what Aura does alone and what it asks, then the landing. Before settings-redesign-2b |
+| [proposals](plans/2026-12-27-proposals.md) (item 13) | Not started, two tasks: Aura looks three times a day, and the empty chat shows what she would start from |
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After strumenti-1 |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
