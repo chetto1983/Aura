@@ -35,7 +35,7 @@ export const chatEmptyIt = {
     body: "Scrivi qui sotto, o parti da un'idea.",
     proposals: {
       today: 'Oggi partirei da qui.',
-      none: 'Per ora non c’è niente che ti aspetti.',
+      none: "Per ora non c'è niente che ti aspetti.",
       notNow: 'Non ora',
     },
     starters: {

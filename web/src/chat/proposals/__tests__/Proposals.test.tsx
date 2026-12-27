@@ -163,7 +163,7 @@ describe('the proposals on the empty chat', () => {
   });
 
   it.each([
-    ['none', 'Per ora non c’è niente che ti aspetti.', 200],
+    ['none', "Per ora non c'è niente che ti aspetti.", 200],
     ['an error', "Scrivi qui sotto, o parti da un'idea.", 503],
   ])('shows the starters as rows on %s', async (_name, line, status) => {
     const calls = serve({ read: () => Promise.resolve(json({ items: [] }, status)) });
@@ -310,7 +310,7 @@ describe('the proposals on the empty chat', () => {
     chat();
     await screen.findByText(MAIL.title);
     fireEvent.click(button('Non ora'));
-    expect(await screen.findByText('Per ora non c’è niente che ti aspetti.')).toBeInTheDocument();
+    expect(await screen.findByText("Per ora non c'è niente che ti aspetti.")).toBeInTheDocument();
     expect(starters()).toBeInTheDocument();
   });
 

@@ -18,7 +18,7 @@ const ICONS: Readonly<Record<string, typeof Mail>> = {
 
 interface EmptyChatProps {
   readonly threadId: string;
-  /** False while the thread's history loads: it may turn out not to be empty. */
+  /** False while the thread's history loads, or when it brought messages. */
   readonly historyReady: boolean;
   /** Sends a proposal's sentence. */
   readonly onStart: (message: string) => void;
@@ -140,7 +140,7 @@ function Row({
           aria-describedby={titleId}
           onClick={once(onStart)}
         >
-          <span className="flex min-h-9 items-center rounded-full bg-accent px-4 py-1 text-[0.9375rem] text-accent-text group-hover:bg-accent-pressed">
+          <span className="flex min-h-9 items-center rounded-full bg-accent px-4 py-1 font-semibold text-[0.9375rem] text-accent-text group-hover:bg-accent-pressed">
             {item.button}
           </span>
         </Button>

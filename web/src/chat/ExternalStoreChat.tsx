@@ -459,7 +459,8 @@ export function ExternalStoreChat({
                 <AuiIf condition={(s) => s.thread.isEmpty}>
                   <EmptyChat
                     threadId={threadId}
-                    historyReady={historyReady}
+                    // The runtime's isEmpty lags the history by a commit, and a mount counts.
+                    historyReady={historyReady && messages.length === 0}
                     onStart={(message) => {
                       runtime.thread.append(message);
                     }}

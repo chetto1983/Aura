@@ -116,6 +116,21 @@ describe('empty-thread starter history readiness', () => {
     expect(starter()).toBeNull();
   });
 
+  it('never counts an opening for a chat that has messages', async () => {
+    const fetcher = vi.fn((input: RequestInfo | URL) => {
+      const url = requestURL(input);
+      if (url === '/threads/conv-1/messages') return Promise.resolve(populatedSnapshot());
+      if (url.startsWith('/api/assets')) return Promise.resolve(json([]));
+      return Promise.resolve(json({}));
+    });
+    vi.stubGlobal('fetch', fetcher);
+
+    renderChat(<ExternalStoreChat threadId="conv-1" />);
+    await screen.findByText('Persisted question');
+
+    expect(fetcher.mock.calls.map(([input]) => requestURL(input))).not.toContain('/api/proposals');
+  });
+
   it('keeps starters absent after history rejects', async () => {
     const history = deferred<Response>();
     vi.stubGlobal(
