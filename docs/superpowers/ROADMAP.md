@@ -18,9 +18,7 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-| Plan | What is left |
-|---|---|
-| [quiet-graph](plans/2026-12-26-quiet-graph.md) | Started 2026-12-26, three tasks: a replay writes only what differs, aura-ingest's audit without per-run schema, the gate. strumenti-1, under "Daily use", follows |
+None. Next is strumenti-1, under "Daily use".
 
 ### Security and continuity
 
@@ -163,7 +161,18 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
     people, so only browsers are admitted against the host's memory, and an admission across
     boxes is not built until a real model's commands are measured to need it.
   - The CRM's scheduler holds half a core with nobody using the CRM.
-  - ArcadeDB led every idle minute over 15 % (three in thirty, 21.7 % at most), untraced.
+  - ArcadeDB led every idle minute over 15 % (three in thirty, 21.7 % at most). Traced and taken up
+    by quiet-graph: the full replays' rewrites, and ArcadeDB's hourly backup (below).
+
+- **Quiet graph** (closed 2026-12-27, [measurement](verification/2026-12-26-quiet-graph.md)). A full
+  replay writes only the turns the graph holds differently: 0 turn writes and 0 edges in 60 idle
+  minutes, against 15,646 and 46,938 every 30. ArcadeDB at idle went from 4.79 % of a core to 2.28 %,
+  and its highest minute outside the backup from 16.66 % to 3.84 %. aura-ingest's schema at every
+  run costs under 0.2 % and was not built. Left:
+  - The E2E on the lab VM, which the session could not reach.
+  - ArcadeDB's hourly backup of every database, all at once, held 19.3 % of a core for a minute
+    with 44 databases of about 19 MB. It grows with people and memory, so it is the next idle
+    cost to size.
 
 - **Ingest pool** (closed 2026-12-26, [acceptance](verification/2026-12-26-ingest-pool-acceptance.md)).
   Left:

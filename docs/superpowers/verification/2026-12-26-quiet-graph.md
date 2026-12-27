@@ -30,3 +30,73 @@ read every minute from its cgroup counter. The lab VM cannot be reached from thi
 Not proven: the capture began 8 minutes after a load run. The minute pass replays only
 conversations that moved, and none did in these 30 minutes, so the turn writes came from the
 full replays alone.
+
+## After: a replay writes only what differs (Task 1)
+
+Aura `aura:qg-t1b` (built from `b015a9293`), deployed at 23:24 UTC; captured 23:25 to 00:27,
+two whole replay cycles. CPU was read the same way. The first image of the task (`70088ae12`)
+ran from 23:15 to 23:24 and is not counted: the review found the lost reasoning link before its
+measurement ended, and the fix changed the hash, so every turn was written once more.
+
+| per 30 minutes, after the boot minute | before | after |
+|---|---|---|
+| turn upserts | 15,646 | 0 |
+| `CREATE EDGE` | 46,938 | 0 |
+| projection applies (conversation upsert and watermark each) | 1,986 | about 2,250 |
+| reads per apply | 1 | 3 (vectors, turn state, unlinked traces) |
+
+- The graph holds 15,646 turns in 1,888 conversations, the whole set each full replay offers. After
+  the run, none was without `projection_hash`. The boot minute wrote the turns once: 4,800 of them,
+  9,692 edges and 4,801 reasoning links fell inside the capture. The rest went in the minute before
+  it began, when ArcadeDB was at 35 % of a core.
+- ArcadeDB's own memory reads (embedding sweep, trace expiry, documents, schema check, conversation
+  list) did not change.
+- The lost reasoning link: no traces were unlinked after the boot minute, so the link statement
+  ran 0 times. The live test `TestReasoningGraphLive_AReplayLinksATraceWhoseEdgeWasLost` covers
+  the repair. It fails without the fix.
+
+| idle CPU, % of one core | before (30 min, 22:35) | after (60 min, 23:27) |
+|---|---|---|
+| ArcadeDB mean | 4.79 | 2.28; 2.00 without its backup minute |
+| ArcadeDB highest minute | 16.66 (2,230 turns replayed) | 19.26 (its hourly backup); 3.84 otherwise |
+| Aura + ArcadeDB + Postgres mean | 9.1 (host-sized-limits' cycle) | 4.69 |
+
+The 19.26 % minute (00:16) is ArcadeDB's `AutoBackupSchedulerPlugin`. `docker/arcadedb/backup.json`
+backs up every database each hour: 44 full backups of about 19 MB, all at once. That window held
+45 applies and no writes. The baseline windows held no backup (they ran at 22:10, 23:15 and 00:15).
+
+Not proven:
+- A real model: the minutes measured had no turns.
+- The lab VM.
+- A conversation that grows while its replay runs. The unit and live tiers cover the edited,
+  missing, unordered and deleted turn, and the turn without a vector.
+
+## Task 2: aura-ingest's schema at every run, measured and not built
+
+Each ingest run is a new process, and its `coco_lifespan` calls `arcade.ensure_schema`: about 70
+`CREATE … IF NOT EXISTS` for each identity's run. That code is Aura's own; cocoindex's
+`mount_table_target` adds none. Their cost, read from the 22:55 minute of the baseline, which
+had 1,676 ingest commands and no replay: ArcadeDB at 3.15 % against 1.3–2.0 % in quiet minutes.
+That is about 1.5 % of a core for three minutes every 30, under 0.2 % on average. Under the
+threat-before-defence rule, nothing is built. A per-database schema stamp would save that 0.2 %
+and add a state that could lie after an index is dropped by hand.
+
+## The gate
+
+The plan's gate compared ArcadeDB's mean and highest minute with 5.3 % and 14.5 %. They were
+measured in host-sized-limits' 30-minute cycle; this baseline gave 4.79 % and 16.66 %. After the
+change, the mean is 2.28 % and the highest minute 3.84 %, outside the hourly backup. The gate
+passes. Over 60 minutes, the backup minute is the only one above 4 %.
+
+## Close
+
+- Reviews: Task 1 by a sonnet reviewer. It found one Important issue: skipping a turn also
+  skipped the only retry of a lost `INITIATED_BY`. That is fixed in `b015a9293`, along with two of
+  its Minors (the NEXT_TURN check, the hash over the whole turn); the third Minor corrected the
+  plan's claim about fields. The final whole-branch review (sonnet) found nothing Critical or
+  Important and three Minors, fixed in the close: stale comments, a warning when the
+  unlinked-traces read fails, and the live `TestConversationProjectionLive_AnAppliedConversationIsCurrent`,
+  which reads ArcadeDB's own shapes for the state query (seqs 1, 2, 4, 9).
+- Accepted: a turn with no vector and no refusal (no embedder, route down) is still written on
+  every replay, as before, so that its vector is cleared or filled once the embedder answers.
+- Owed: the E2E on the lab VM.

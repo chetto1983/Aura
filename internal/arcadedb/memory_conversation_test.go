@@ -129,7 +129,7 @@ func TestConversationProjectionClosesReasoningInitiatorEdge(t *testing.T) {
 	}
 }
 
-// The reconciler replays EVERY projected turn once a minute (NewDeleteReconciler in
+// The reconciler replays EVERY projected turn every 30 minutes (NewDeleteReconciler in
 // cmd/aura/chat_boot.go), so embedding a turn whose content and vector are already stored
 // made the sidecar's load grow with the whole conversation history rather than with what
 // changed. Measured 2026-09-14 on the appliance: the same four turns re-embedded every
@@ -283,7 +283,7 @@ func TestConversationProjectionSurvivesAnAbsentReasoningSchema(t *testing.T) {
 	}
 }
 
-// The reconciler replays every conversation once a minute; a projection of several changed
+// The reconciler replays every conversation every 30 minutes; a projection of several changed
 // turns must reach the embedder as ONE request, not one per turn (spec §5, Turns).
 func TestConversationProjectionEmbedsItsChangedTurnsInOneRequest(t *testing.T) {
 	embedder := &stubEmbedder{vectors: [][][]float64{{vectorOf(1), vectorOf(2), vectorOf(3)}}}

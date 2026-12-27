@@ -2025,6 +2025,26 @@ among them. A content rewritten in place waited 21 minutes, for the next full re
 full replays, all due together before they were spread, took about 65 s at the old cost. Not
 shown: the lab VM, a graph restored from a backup, and 100 identities.
 
+**A full replay writes only what the graph holds differently, measured 2026-12-27**
+(`docs/superpowers/verification/2026-12-26-quiet-graph.md`). Every 30 minutes each identity's
+full replay rewrote every turn it held, with four commands for each turn: 15,646 turn upserts and
+46,938 edges over 30 idle minutes on 41 identities. ArcadeDB's CPU followed them, reaching 16.7 %
+of a core in the busiest minute. Each turn now stores `projection_hash`, the sum of the whole
+projected turn. Apply reads its conversation's turns once and writes a turn only if one of
+these holds:
+- its hash differs;
+- its HAS_TURN is missing;
+- its NEXT_TURN from the seq just below is missing;
+- it is marked deleted;
+- it still needs a vector.
+
+A trace still missing its INITIATED_BY is linked even when its turn is skipped, because that
+link is the edge's only retry. Over the 60 idle minutes after boot, the stack wrote 0 turns and
+0 edges. ArcadeDB averaged 2.28 % of a core, against 4.79 %, and its highest minute was 3.84 %.
+The exception is its own hourly backup of every database, which reached 19.3 %. Not shown: the
+lab VM, turns from a real model while a replay runs, and a field changed in the graph under an
+intact hash. Only Apply writes these turns, so that last case is not compared.
+
 Tool-only reasoning traces and the ArcadeDB floor, 2026-10-06 (`8fa74c3ba`..`e0a0d62fb`).
 The first valid terminal tool event opens a reasoning trace, so a turn that exposes no
 reasoning still records the tools it ran. An empty provider summary is accepted only

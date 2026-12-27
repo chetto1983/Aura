@@ -6,7 +6,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"slices"
+
+	"github.com/chetto1983/aura/internal/redact"
 )
 
 // storedTurnStateStatement reads what a replay compares each turn with: the hash of the fields
@@ -84,13 +87,15 @@ func (s turnStates) current(turn ConversationTurnProjection, hash string) bool {
 	return at == 0 || slices.Contains(stored.predecessors, s.seqs[at-1])
 }
 
-// unlinkedTraces names the turns whose trace still lacks its INITIATED_BY. A database without
-// the reasoning schema answers with an error, which means none.
+// unlinkedTraces names the turns whose trace still lacks its INITIATED_BY. An error, which a
+// database without the reasoning schema answers, means none, as the link statement treats it.
 func (c *Client) unlinkedTraces(ctx context.Context, projection ConversationProjection) map[int]bool {
 	rows, err := c.Query(ctx, unlinkedTracesStatement, map[string]any{
 		"identity_id": projection.IdentityID, "conversation_id": projection.ConversationID,
 	})
 	if err != nil {
+		slog.Warn("conversation projection could not read its unlinked reasoning traces",
+			"conversation_id", redact.Line(projection.ConversationID), "err", redact.Line(err.Error()))
 		return nil
 	}
 	seqs := make(map[int]bool, len(rows))

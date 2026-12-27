@@ -188,3 +188,27 @@ func TestConversationProjectionLive_AReplayRepairsWhatTheGraphLost(t *testing.T)
 		t.Fatalf("the replay did not repair the turn: %+v", rows)
 	}
 }
+
+// The state query's shapes are ArcadeDB's: an Apply must leave every turn current, or every
+// replay would write them all again. Gaps in the seqs are on purpose.
+func TestConversationProjectionLive_AnAppliedConversationIsCurrent(t *testing.T) {
+	ctx := context.Background()
+	client := conversationProjectionLiveClient(t).WithEmbedder(constantEmbedder{value: 1})
+	projection := ConversationProjection{IdentityID: "identity-a", ConversationID: "conversation-current"}
+	for _, seq := range []int{1, 2, 4, 9} {
+		turn := liveConversationProjection("identity-a", "conversation-current", seq, fmt.Sprintf("turn %d", seq)).Turns[0]
+		projection.Turns = append(projection.Turns, turn)
+	}
+	if err := client.ApplyConversationProjection(ctx, projection); err != nil {
+		t.Fatalf("ApplyConversationProjection: %v", err)
+	}
+	states, err := client.storedTurnStates(ctx, projection)
+	if err != nil {
+		t.Fatalf("storedTurnStates: %v", err)
+	}
+	for _, turn := range projection.Turns {
+		if !states.current(turn, turnProjectionHash(turn)) {
+			t.Fatalf("turn %d is not current after its Apply: %+v", turn.Seq, states.turns[turn.Seq])
+		}
+	}
+}

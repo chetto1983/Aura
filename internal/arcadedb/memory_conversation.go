@@ -35,9 +35,9 @@ type ConversationTurnProjection struct {
 
 // TurnDecision is the routing metadata a user turn carries into the graph (spec 2026-10-06,
 // "Persisting what was learned"): how its effort was decided and under which context, route
-// and policy. Strings only and never reasoning text. Postgres is authoritative; a replay
-// rewrites every field, so a rebuild keeps the provenance and a field cleared there is
-// cleared here.
+// and policy. Strings only and never reasoning text. Postgres is authoritative; the turn's
+// hash covers every field, so a replay rewrites a turn whose decision changed, and a field
+// cleared there is cleared here.
 //
 // conversations.TurnDecision declares the same fields in the same order: the projector
 // converts one into the other, so a field added here must be added there too.
@@ -233,10 +233,10 @@ func (c *Client) ApplyConversationProjection(ctx context.Context, projection Con
 		if !write && !unlinked[turn.Seq] {
 			continue
 		}
-		// Close the reasoning link from this side. The trace for this turn was written
-		// before the vertex existed, so its own attempt created nothing; this is the half
-		// that makes the edge appear, and it is a no-op for the turns no trace names,
-		// which is most of them.
+		// Close the reasoning link from this side, for a turn just written or one whose trace is
+		// still unlinked. The trace for this turn was written before the vertex existed, so its
+		// own attempt created nothing; this is the half that makes the edge appear, and it is a
+		// no-op for the turns no trace names, which is most of them.
 		//
 		// It does NOT share the failure policy of the two writes above, and the first
 		// version of this line did: "if ArcadeDB cannot serve this write it did not serve
@@ -249,8 +249,8 @@ func (c *Client) ApplyConversationProjection(ctx context.Context, projection Con
 		// their first Apply against a disposable database with only the conversation
 		// schema on it.
 		//
-		// Logged, never swallowed: a genuine backend failure has already surfaced through
-		// the two writes above, so what reaches here is the absence of something optional.
+		// Logged, never swallowed: a genuine backend failure surfaces through the turn's writes
+		// or the reads before them, so what reaches here is the absence of something optional.
 		if _, err := c.Command(ctx, linkReasoningInitiatorFromTurnStatement, turnParams); err != nil {
 			slog.Warn("conversation projection could not link its reasoning trace",
 				"conversation_id", redact.Line(projection.ConversationID),
