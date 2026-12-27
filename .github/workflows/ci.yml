@@ -696,7 +696,7 @@ jobs:
           cache: true
 
       - name: Install sqlc
-        run: go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
+        run: go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.32.0
 
       - name: Regenerate + diff
         run: |
@@ -1837,11 +1837,8 @@ jobs:
         with:
           path: web/reports/stryker-incremental.json
           key: stryker-incremental-v3-${{ runner.os }}-${{ steps.stryker_toolchain.outputs.hash }}-${{ hashFiles('web/src/test/setup.ts') }}-${{ github.sha }}
-          # The second key is run 52114395158's report, saved under the old name for the same lists:
-          # without it this change would itself cost a full run. Remove it with the next edit here.
           restore-keys: |
             stryker-incremental-v3-${{ runner.os }}-${{ steps.stryker_toolchain.outputs.hash }}-${{ hashFiles('web/src/test/setup.ts') }}-
-            stryker-incremental-v2-Linux-6616e1fbc8a9c687-4c930b249b446ee750e0285f53d43d946bcc2ce976a6ebdf6786205767c7e774-
 
       # Vitest adds its github-actions reporter whenever GITHUB_ACTIONS=true, and that reporter
       # appends a job summary after EVERY test run: under Stryker, one per mutant run. Run

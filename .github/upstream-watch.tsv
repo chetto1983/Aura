@@ -94,7 +94,7 @@ govulncheck	golang.org/x/vuln	go	-	v1.11.0	Makefile,.gitlab-ci.yml,.github/workf
 deadcode	golang.org/x/tools	go	-	v0.54.0	Makefile,.gitlab-ci.yml,.github/workflows/ci.yml	-
 go-mutesting	avito-tech/go-mutesting	commit	master	9ce5f731e32140feacf391dc683ff8bd32c3aa41	Makefile,.github/workflows/ci.yml,.github/workflows/skills.yml	-
 lefthook	evilmartians/lefthook	release	-	v2.3.3	Makefile,lefthook.yml	-
-sqlc	sqlc-dev/sqlc	release	-	v1.31.1	Makefile,.github/workflows/ci.yml	-
+sqlc	sqlc-dev/sqlc	release	-	v1.32.0	Makefile,.github/workflows/ci.yml	-
 ruff	ruff	pypi	-	0.17.8	ruff.toml,scripts/ruff.sh,Makefile,.gitlab-ci.yml,.github/workflows/ci.yml	-
 vegeta	tsenart/vegeta	release	-	v12.13.0	.github/workflows/ci.yml	-
 osv-scanner	google/osv-scanner	release	-	v2.8.1	.github/workflows/security-scan.yml	-
