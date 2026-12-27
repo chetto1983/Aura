@@ -45,6 +45,8 @@ type MCPBoardProvider interface {
 	// cockpit shows as down. On 2026-08-24 that meant five servers reading as down while
 	// all five were mounted and answering, Linear with 53 tools.
 	Mounted(name string) bool
+	// Mounting reports whether a mount of this server is under way or still to come.
+	Mounting(name string) bool
 	// BoxState says how the box the server runs in stands, without starting it; inBox is false
 	// for a server that runs in no box.
 	BoxState(ctx context.Context, server mcp.ManagedServer) (state usersandbox.BoxState, inBox bool, err error)

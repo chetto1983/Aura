@@ -157,6 +157,37 @@ describe('the account', () => {
     expect(screen.getByText('Needs your account')).toBeTruthy();
   });
 
+  // The server mounts a connector after its consent is over: the look that follows it finds it on
+  // its way, and nothing else would ask again.
+  it('goes on looking while the connector is on its way, and then stops', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      states.linear = 'starting';
+      account.mockResolvedValue(linked);
+      await openPage('linear');
+      expect(await screen.findByText('Starting')).toBeTruthy();
+      let look = (_: McpProbeResult) => undefined as void;
+      probeMcpServer.mockReturnValue(
+        new Promise<McpProbeResult>((resolve) => {
+          look = resolve;
+        }),
+      );
+      const before = probeMcpServer.mock.calls.length;
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(probeMcpServer.mock.calls.length).toBe(before + 1);
+      expect(screen.getByText('Starting')).toBeTruthy();
+      await act(async () => {
+        look(answer('linear', 'connected'));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.queryByText('Starting')).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(probeMcpServer.mock.calls.length).toBe(before + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says that the key is refused where there is no account, and leads to the editor', async () => {
     states.gridcraft = 'sign_in';
     const { container } = await openPage('Spreadsheets');

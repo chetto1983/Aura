@@ -33,6 +33,11 @@ func TestConnectorState(t *testing.T) {
 		"answered":                   {connectorFacts{answered: true}, "ready"},
 		"answered, account linked":   {connectorFacts{answered: true, linked: true}, "connected"},
 		"answered in a box":          {connectorFacts{inBox: true, box: running, answered: true}, "ready"},
+		"answered, not in Aura":      {connectorFacts{answered: true, absent: true}, "error"},
+		"linked, not in Aura":        {connectorFacts{answered: true, linked: true, absent: true}, "error"},
+		"answered, on its way in":    {connectorFacts{answered: true, absent: true, mounting: true}, "starting"},
+		"linked, on its way in":      {connectorFacts{answered: true, linked: true, absent: true, mounting: true}, "starting"},
+		"no answer, on its way in":   {connectorFacts{mounting: true}, "error"},
 		"box server past deadline":   {connectorFacts{inBox: true, box: running, late: true}, "starting"},
 		"other server past deadline": {connectorFacts{late: true}, "error"},
 		"no answer":                  {connectorFacts{}, "error"},
@@ -224,6 +229,44 @@ func TestProbeOfARemoteServer(t *testing.T) {
 			}
 			if state == "sign_in" && errText != "" {
 				t.Errorf("an account wanted is no fault, yet err = %q", errText)
+			}
+		})
+	}
+}
+
+// A server can answer the look and still have none of its tools in Aura, which is then not ready.
+func TestProbeOfAServerAuraDoesNotHave(t *testing.T) {
+	for name, tc := range map[string]struct {
+		tools             int
+		mounted, mounting bool
+		linked            bool
+		want              string
+	}{
+		"mounted":                  {tools: 4, mounted: true, want: "ready"},
+		"mounted and linked":       {tools: 4, mounted: true, linked: true, want: "connected"},
+		"mounted, being remounted": {tools: 4, mounted: true, mounting: true, want: "ready"},
+		"a mount still to come":    {tools: 4, mounting: true, want: "starting"},
+		"linked, still to come":    {tools: 4, mounting: true, linked: true, want: "starting"},
+		"no mount to come":         {tools: 4, want: "error"},
+		"linked, no mount to come": {tools: 4, linked: true, want: "error"},
+		"no tools to have":         {want: "ready"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			board := &scriptedMCPBoard{
+				doc:     mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{"maps": {Type: mcp.ServerTypeStreamableHTTP, URL: "https://maps.test/mcp"}}},
+				mounted: map[string]bool{"maps": tc.mounted}, mounting: map[string]bool{"maps": tc.mounting},
+				probe: func(_ context.Context, name string, _ mcp.ManagedServer) mcp.ProbeResult {
+					return mcp.ProbeResult{Name: name, OK: true, ToolCount: tc.tools}
+				},
+			}
+			s := govServer(GovernanceProviders{MCP: board})
+			s.SetMCPAuthorizations(scriptedAccounts{state: MCPAuthorization{Supported: true, Authorized: tc.linked}})
+			state, _, errText := lookAt(t, s, "maps")
+			if state != tc.want {
+				t.Errorf("state = %q (%s), want %q", state, errText, tc.want)
+			}
+			if (state == "error") != (errText != "") {
+				t.Errorf("state %q with the reason %q: a fault has one, anything else has none", state, errText)
 			}
 		})
 	}

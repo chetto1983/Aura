@@ -49,6 +49,9 @@ type mcpBoardAdapter struct {
 // Mounted reports the live registry's answer, not the config's.
 func (a mcpBoardAdapter) Mounted(name string) bool { return a.live.Mounted(name) }
 
+// Mounting reports the live mounter's answer.
+func (a mcpBoardAdapter) Mounting(name string) bool { return a.live.Mounting(name) }
+
 // RemovableServers returns names whose deletion really makes the server disappear. For each
 // stored row it resolves the runtime without that row: if the same name comes back as a
 // default-on policy, Remove would either 404 (implicit row) or delete an explicit disable and

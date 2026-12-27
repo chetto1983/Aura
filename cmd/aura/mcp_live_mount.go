@@ -3,10 +3,8 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -14,12 +12,9 @@ import (
 
 	"github.com/chetto1983/aura/internal/agent/mcptools"
 	"github.com/chetto1983/aura/internal/agent/tools"
-	"github.com/chetto1983/aura/internal/config"
-	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mcp"
 	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
-	"github.com/chetto1983/aura/internal/mcpoauth"
 	"github.com/chetto1983/aura/internal/redact"
 )
 
@@ -32,7 +27,7 @@ type liveMCPMount struct {
 	processCtx context.Context
 	// open is mcptools.MountManagedServerWithOptions; a test swaps in a fake sidecar.
 	open managedMountFunc
-	// ownerContext binds the identity whose grant a late attempt mounts with (resolveMCPOwner).
+	// ownerContext binds the identity a deferred or late mount runs as (resolveMCPOwner).
 	ownerContext func(ctx context.Context, name string, server mcp.ManagedServer) (context.Context, error)
 	// sleep waits between late attempts; a test drives it by hand.
 	sleep      func(ctx context.Context, d time.Duration) error
@@ -54,7 +49,9 @@ type liveMCPMount struct {
 	hosts    map[string]*mcptools.MountedServer
 	owners   map[string]string
 	closed   bool
-	wg       sync.WaitGroup
+	// reconnecting counts the StartReconnect passes still running.
+	reconnecting int
+	wg           sync.WaitGroup
 	// grants renews every person's first-party grants before a request-driven mount; nil-safe.
 	grants *firstPartyGrantKeeper
 }
@@ -106,8 +103,8 @@ func shouldDeferOAuthMount(ctx context.Context, server mcp.ManagedServer) bool {
 	return deferUntilListener && deferredOAuthMount(server)
 }
 
-// StartReconnect mounts stored OAuth grants without delaying daemon startup.
-func (m *liveMCPMount) StartReconnect(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) {
+// StartReconnect mounts the servers boot deferred, without delaying daemon startup.
+func (m *liveMCPMount) StartReconnect(ctx context.Context, pool *pgxpool.Pool) {
 	if m == nil || pool == nil {
 		return
 	}
@@ -116,38 +113,54 @@ func (m *liveMCPMount) StartReconnect(ctx context.Context, cfg *config.Config, p
 		m.mu.Unlock()
 		return
 	}
+	m.reconnecting++
 	m.wg.Add(1)
 	m.mu.Unlock()
 	go func() {
 		defer m.wg.Done()
+		defer func() {
+			m.mu.Lock()
+			m.reconnecting--
+			m.mu.Unlock()
+		}()
 		_, policies, err := mcpRuntimeSet()
 		if err != nil {
 			slog.Warn("mcp oauth: load deferred mounts", "err", err)
 			return
 		}
-		names := deferredOAuthMountNames(policies)
-		for _, name := range names {
-			ownerCtx := mcpOwnerContext(ctx, cfg, pool, name, policies[name])
-			if identityctx.IdentityID(ownerCtx) == "" {
-				// SAY SO. This skip used to be a bare `continue`, and mcpOwnerContext's
-				// own ErrNoGrant branch is deliberately silent too, so a server that
-				// never mounted produced no line at all -- not "mounted", not "mount
-				// failed", nothing. On 2026-08-31 that cost a live afternoon: memory was
-				// absent from the registry, the daemon sat unhealthy on "required memory
-				// capability is not mounted", and the only evidence of WHY was in the
-				// conversation rows, where the agent had asked tool_search for
-				// memory_recall three times and been told it is not a registered tool.
-				// A capability silently missing from the manifest is the one failure the
-				// model cannot route around, so it costs one WARN.
-				slog.Warn("mcp oauth: no grant owner resolved — server NOT mounted, its tools are absent from the agent registry",
-					"server", redact.Line(name))
-				continue
-			}
-			if m.mount(ownerCtx, name, policies[name], mcpMountRetryPolicy(), mcpMountTimeout()) != nil {
-				m.scheduleLateMount(ctx, name)
-			}
-		}
+		m.mountDeferred(ctx, policies)
 	}()
+}
+
+func (m *liveMCPMount) mountDeferred(ctx context.Context, policies map[string]mcp.ManagedServer) {
+	for _, name := range deferredOAuthMountNames(policies) {
+		ownerCtx, err := m.ownerContext(ctx, name, policies[name])
+		if err != nil {
+			slog.Warn("mcp oauth: could not resolve the grant owner", "server", redact.Line(name), "err", err)
+			ownerCtx = ctx
+		}
+		if identityctx.IdentityID(ownerCtx) == "" {
+			// SAY SO. This skip used to be a bare `continue`, and resolveMCPOwner is silent
+			// about a missing grant too, so a server that never mounted produced no line at
+			// all -- not "mounted", not "mount failed", nothing. On 2026-08-31 that cost a
+			// live afternoon: memory was absent from the registry, the daemon sat unhealthy
+			// on "required memory capability is not mounted", and the only evidence of WHY
+			// was in the conversation rows, where the agent had asked tool_search for
+			// memory_recall three times and been told it is not a registered tool.
+			// A capability silently missing from the manifest is the one failure the
+			// model cannot route around, so it costs one WARN.
+			slog.Warn("mcp oauth: no grant owner resolved — server NOT mounted, its tools are absent from the agent registry",
+				"server", redact.Line(name))
+			continue
+		}
+		policy, timeout := mcpMountRetryPolicy(), mcpMountTimeout()
+		if mountsWithoutGrant(ownerCtx) {
+			policy, timeout = mcptools.MountRetryPolicy{Attempts: 1}, requestMountTimeout
+		}
+		if err := m.mount(ownerCtx, name, policies[name], policy, timeout); err != nil && !lateMountEnds(err) {
+			m.scheduleLateMount(ctx, name)
+		}
+	}
 }
 
 func deferredOAuthMountNames(policies map[string]mcp.ManagedServer) []string {
@@ -264,6 +277,11 @@ func (m *liveMCPMount) mountHeld(ctx context.Context, name string, server mcp.Ma
 		return closer, mounted, err
 	}
 	closer, mounted, err := mcptools.MountWithRetry(handshakeCtx, name, policy, mountOnce)
+	if mountsWithoutGrant(ctx) && errors.Is(err, mcp.ErrOAuthAuthorizationRequired) {
+		slog.Warn("mcp live mount: the server refused Aura without an account or a valid key — NOT mounted until somebody connects one",
+			"server", redact.Line(name))
+		return errLateMountNoOwner
+	}
 	if err != nil {
 		slog.Warn("mcp live mount failed", "server", redact.Line(name), "err", err)
 		return err
@@ -337,7 +355,19 @@ func (m *liveMCPMount) Mounted(name string) bool {
 	if m == nil || m.reg == nil {
 		return false
 	}
-	return m.reg.HasPrefix(name + "__")
+	return m.reg.HasPrefix(mcptools.NamePrefix(name))
+}
+
+// Mounting reports whether a mount of this server is under way or still to come.
+func (m *liveMCPMount) Mounting(name string) bool {
+	if m == nil {
+		return false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, inHandshake := m.inflight[name]
+	_, retrying := m.retrying[name]
+	return inHandshake || retrying || m.reconnecting > 0
 }
 
 // Unmount drops a server's tools and closes its session. A server the operator disabled or
@@ -374,7 +404,7 @@ func (m *liveMCPMount) unmountLocked(name string) {
 	// The bridge namespaces every tool as <server>__<tool> and refuses to register over an
 	// existing name, so a remount MUST clear the previous one first or it fails as a
 	// collision with itself.
-	if dropped := m.reg.Forget(name + "__"); dropped > 0 {
+	if dropped := m.reg.Forget(mcptools.NamePrefix(name)); dropped > 0 {
 		slog.Info("mcp live unmounted", "server", redact.Line(name), "tools", dropped)
 	}
 	m.mu.Lock()
@@ -421,121 +451,4 @@ func (m *liveMCPMount) Close() error {
 	m.owners = map[string]string{}
 	m.mu.Unlock()
 	return closeMCPServers(closers)
-}
-
-// mcpOwnerContext binds an identity that authorized this server so the post-listener
-// reconnect can discover its tool schema with a stored grant. A box-runtime server has no
-// grant but needs a box to read its tools in, so it gets boxDiscoveryIdentity.
-//
-// It is a no-op for everything else: a server with no OAuth, a deployment with no pool or
-// no secret, and a server nobody has authorized all return ctx unchanged. So is a lookup that
-// fails, which boot and the deferred reconnect log and then treat as no owner.
-func mcpOwnerContext(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, name string, server mcp.ManagedServer) context.Context {
-	owned, err := resolveMCPOwner(ctx, cfg, pool, name, server)
-	if err != nil {
-		slog.Warn("mcp oauth: could not resolve the grant owner", "server", name, "err", err)
-		return ctx
-	}
-	return owned
-}
-
-// resolveMCPOwner is mcpOwnerContext that reports a failed lookup instead, so the late mount
-// can tell a Postgres outage, worth another try, from a server nobody has authorized.
-func resolveMCPOwner(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, name string, server mcp.ManagedServer) (context.Context, error) {
-	if mcp.IsBoxRuntime(server) {
-		return identityctx.WithIdentityID(ctx, boxDiscoveryIdentity(ctx, pool)), nil
-	}
-	if pool == nil || strings.TrimSpace(cfg.AuthulaSecret) == "" {
-		return ctx, nil
-	}
-	settings, err := mcp.OAuthSettingsFromEnv(server.Env)
-	if err != nil || !mcp.UsesOAuth(server, settings) {
-		return ctx, nil
-	}
-	store, err := mcpoauth.NewStore(pool, cfg.AuthulaSecret)
-	if err != nil {
-		return ctx, fmt.Errorf("open the grant store: %w", err)
-	}
-
-	identities, err := identity.New(pool).ListIdentities(ctx)
-	if err != nil {
-		return ctx, fmt.Errorf("list identities: %w", err)
-	}
-	candidates := make([]string, 0, len(identities))
-	for _, id := range identities {
-		if !id.Deactivated {
-			candidates = append(candidates, id.ID)
-		}
-	}
-	owner, err := mcpGrantOwner(ctx, store, name, server, candidates)
-	if errors.Is(err, mcpoauth.ErrNoGrant) {
-		return ctx, nil
-	}
-	if err != nil {
-		return ctx, err
-	}
-	// Only the identity is bound here; the credentials come from runtimeMCPOAuth, which
-	// every session-opening path shares. And the identity is bound only once an owner is
-	// KNOWN: the grant store refuses an identity-less context by design, so a context
-	// carrying somebody arbitrary — or a store handed out with nobody at all — turns every
-	// internal sidecar's mount into "no identity on context". Measured 2026-08-24, when
-	// calendar spent 40 retries on it for a server that has no authorization to do.
-	slog.Info("mcp oauth: mounting with a stored grant", "server", name, "identity", owner)
-	return identityctx.WithIdentityID(ctx, owner), nil
-}
-
-// mcpGrantOwnerStore is the grant store narrowed to the two owner lookups, so the
-// first-party branch below is provable without a live Postgres.
-type mcpGrantOwnerStore interface {
-	OwnerOf(ctx context.Context, serverName string, candidates []string) (string, error)
-	OwnersOf(ctx context.Context, serverName string, candidates []string) ([]string, error)
-}
-
-// mcpGrantOwner picks the identity whose stored grant opens this server's process-wide
-// mount.
-//
-// For anything Aura does not own, that identity must be unique: OwnerOf refuses two
-// owners rather than hand one person's tools the other person's token.
-//
-// For Aura's OWN sidecars every identity is meant to hold a grant — the token subject IS
-// the memory/mail/WhatsApp tenant — and the boot mount only reads the tool SCHEMA,
-// which is the same for all of them. Each caller's tools then run on that caller's own
-// session (identitySessionPool), and IdentityBindingMiddleware rejects a call arriving on
-// somebody else's. So the pick here is deliberately the FIRST candidate: ListIdentities
-// orders by created_at, so it is the deployment's oldest identity, and it is stable
-// across boots. Without this, enrolling a second person would silently unmount memory,
-// mail and WhatsApp for everyone — the same "not mounted" failure this whole path
-// exists to prevent.
-func mcpGrantOwner(ctx context.Context, store mcpGrantOwnerStore, name string, server mcp.ManagedServer, candidates []string) (string, error) {
-	if !mcpmanager.FirstPartyRecipe(server) {
-		return store.OwnerOf(ctx, name, candidates)
-	}
-	owners, err := store.OwnersOf(ctx, name, candidates)
-	if err != nil {
-		return "", err
-	}
-	return owners[0], nil
-}
-
-// boxDiscoveryIdentity picks the box a box-runtime server's tools are listed in at mount. The
-// tool list comes from the box image and is the same in every box; the operator's box is used
-// so no box is created for nobody in particular. Each identity's calls still start their own
-// process in their own box. A multi-user deployment has no single operator and uses the first
-// active identity; without a database, the router's own no-principal identity.
-func boxDiscoveryIdentity(ctx context.Context, pool *pgxpool.Pool) string {
-	if pool == nil {
-		return identityctx.LocalOperatorIdentity
-	}
-	if id, err := identityctx.OperatorIdentity(ctx, pool); err == nil {
-		return id
-	}
-	identities, err := identity.New(pool).ListIdentities(ctx)
-	if err == nil {
-		for _, id := range identities {
-			if !id.Deactivated {
-				return id.ID
-			}
-		}
-	}
-	return identityctx.LocalOperatorIdentity
 }

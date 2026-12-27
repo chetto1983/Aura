@@ -108,6 +108,8 @@ func (s *fakeGrantStore) Save(ctx context.Context, grant mcpoauth.Grant) error {
 	return nil
 }
 
+func (s *fakeGrantStore) MarkRefused(context.Context, string) error { return nil }
+
 func (s *fakeGrantStore) get(t *testing.T, owner, serverName string) mcpoauth.Grant {
 	t.Helper()
 	s.mu.Lock()

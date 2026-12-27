@@ -133,7 +133,7 @@ func runServe(args []string) {
 	slog.Info("aura serve: agui http server listening", "addr", env.cfg.AGUIBind)
 	slog.Info("aura serve: private metrics server listening", "addr", serveObs.address())
 	// ORDER MATTERS. StartReconnect resolves each deferred server's owner from the grant
-	// store and SKIPS a server nobody holds a grant for, so the self-issued grants have to
+	// store and SKIPS one of Aura's own nobody holds a grant for, so the self-issued grants have to
 	// be in Postgres before it runs — a grant that lands afterwards is a mount that only
 	// arrives on the next restart. EnsureNow is therefore synchronous here, after the
 	// listener bound (the sidecars validate the bearer against this process's JWKS, so
@@ -145,7 +145,7 @@ func runServe(args []string) {
 	env.firstPartyGrants.Start(ctx)
 	env.hostUpdates.Start(ctx)
 	if env.liveMCP != nil {
-		env.liveMCP.StartReconnect(ctx, env.cfg, env.pool)
+		env.liveMCP.StartReconnect(ctx, env.pool)
 	}
 	// Detached video jobs rejoin their watcher before the channels start and before the HTTP
 	// listener serves: Resume must precede any tool call that tracks the same owner's jobs.
@@ -436,7 +436,7 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 		sandbox:     newSandboxStarter(chat.sandboxRouter),
 		remountMCP: func(remountCtx context.Context) {
 			if chat.liveMCP != nil {
-				chat.liveMCP.StartReconnect(remountCtx, chat.cfg, chat.pool)
+				chat.liveMCP.StartReconnect(remountCtx, chat.pool)
 			}
 		},
 	})

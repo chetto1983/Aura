@@ -40,6 +40,11 @@ func hashSuffix(rawIdentity string) string {
 	return "_" + hex.EncodeToString(h[:])[:hashLen]
 }
 
+// NamePrefix is what the model-facing names of a namespace's tools begin with.
+func NamePrefix(namespace string) string {
+	return sanitizeName(namespace) + nsDelimiter
+}
+
 // NamespacedName builds the model-facing <namespace>__<tool> name: both sides are
 // sanitized, joined with the double-underscore delimiter, and the whole capped at
 // maxToolNameLen. On overflow a deterministic hash suffix is appended; the tool part
@@ -47,7 +52,7 @@ func hashSuffix(rawIdentity string) string {
 // budget (WR-01) — so the OUTPUT length is bounded, not just the slice index. Cross-name
 // collision disambiguation across one mount's batch is layered on top of this by registerBridged.
 func NamespacedName(namespace, tool string) string {
-	prefix := sanitizeName(namespace) + nsDelimiter
+	prefix := NamePrefix(namespace)
 	base := prefix + sanitizeName(tool)
 	if len(base) <= maxToolNameLen {
 		return base

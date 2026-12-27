@@ -23,6 +23,7 @@ type scriptedMCPBoard struct {
 	// describes configuration only, which is what every test written before the board
 	// learned to ask the registry assumes.
 	mounted   map[string]bool
+	mounting  map[string]bool
 	removable map[string]bool
 	leftOut   map[string]bool
 	doc       mcp.ManagedConfig
@@ -57,6 +58,8 @@ func (b *scriptedMCPBoard) RemovableServers() map[string]bool { return b.removab
 func (b *scriptedMCPBoard) LeftOut() map[string]bool { return b.leftOut }
 
 func (b *scriptedMCPBoard) Mounted(name string) bool { return b.mounted[name] }
+
+func (b *scriptedMCPBoard) Mounting(name string) bool { return b.mounting[name] }
 
 func (b *scriptedMCPBoard) Probe(ctx context.Context, name string, server mcp.ManagedServer) mcp.ProbeResult {
 	b.probed = append(b.probed, name)

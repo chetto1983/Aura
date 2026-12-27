@@ -24,6 +24,9 @@ const (
 	stateError     = "error"
 )
 
+// errToolsNotLoaded is the reason of a server that answers and that Aura has no tools of.
+const errToolsNotLoaded = "the server answers, but Aura has not loaded its tools; turn it off and on again to load them, or read why in Aura's log"
+
 // whatsappSource is the one connector whose account is a paired phone and not a consent.
 const whatsappSource = "recipe:whatsapp"
 
@@ -36,6 +39,9 @@ type connectorFacts struct {
 	inBox    bool
 	box      usersandbox.BoxState
 	answered bool
+	// absent: it answered, and none of its tools are in Aura. mounting: they may still come.
+	absent   bool
+	mounting bool
 	// late: the probe's deadline passed with no answer.
 	late bool
 }
@@ -53,6 +59,10 @@ func connectorState(f connectorFacts) string {
 		return stateAsleep
 	case f.inBox && f.box == usersandbox.BoxStarting:
 		return stateStarting
+	case f.answered && f.absent && f.mounting:
+		return stateStarting
+	case f.answered && f.absent:
+		return stateError
 	case f.answered && f.linked:
 		return stateConnected
 	case f.answered:
@@ -102,6 +112,15 @@ func (s *Server) lookAtConnector(ctx context.Context, name string, server mcp.Ma
 		return mcp.ProbeResult{Name: name}, facts
 	}
 	facts.answered = res.OK
+	// A server with no tools never has any in Aura. Mounting is read first: a mount that lands
+	// between the two readings is then a tool that is there, and not a fault.
+	if res.OK && res.ToolCount > 0 {
+		facts.mounting = s.governance.MCP.Mounting(name)
+		facts.absent = !s.governance.MCP.Mounted(name)
+	}
+	if facts.absent && !facts.mounting {
+		res.Err = errToolsNotLoaded
+	}
 	facts.late = !res.OK && errors.Is(ctx.Err(), context.DeadlineExceeded)
 	if !res.OK && !facts.late && facts.inBox {
 		// The box may have gone to sleep under the probe, and a sleeping box is not a fault.

@@ -111,8 +111,9 @@ function Connector({
   }, [lost, queryClient]);
 
   // While a look is on its way its last answer is old news: never "Da collegare" beside an
-  // account that has just been linked.
-  const checking = probe.isFetching || lost;
+  // account that has just been linked. A starting connector is looked at every few seconds, and
+  // stays "Si sta avviando" meanwhile.
+  const checking = (probe.isFetching && probe.data?.state !== 'starting') || lost;
   const label = checking
     ? 'governance.mcp.status.checking'
     : stateLabelKey(probe.data, probe.isError);

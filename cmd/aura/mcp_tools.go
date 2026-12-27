@@ -262,10 +262,14 @@ func runtimeMCPOAuth(ctx context.Context) mcp.OAuthOptions {
 // at boot and live after an authorization -- so neither can forget one the other
 // carries. That already happened once with the grant store (runtimeMCPOAuth).
 func mcpMountOptions(ctx context.Context, strict bool, server mcp.ManagedServer, handles *runtimeToolHandles) mcptools.MountOptions {
+	oauth := runtimeMCPOAuth(ctx)
+	// With no grant there is only a question to ask: registering a client with the server's
+	// authorization server at every boot would lead to no consent.
+	oauth.LookOnly = mountsWithoutGrant(ctx)
 	return mcptools.MountOptions{
 		Egress:      mcp.RuntimeEgressPolicy(strict, server),
 		Views:       handles.MCPViews,
-		OAuth:       runtimeMCPOAuth(ctx),
+		OAuth:       oauth,
 		Files:       handles.MCPFiles,
 		Box:         handles.MCPBox,
 		Elicitation: handles.Elicitation,
