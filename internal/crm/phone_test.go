@@ -28,7 +28,9 @@ func TestPhoneIsWrittenAsItIsKept(t *testing.T) {
 		// It refused these two.
 		{"+34 (0)91 123 45 67", "", errUnknownZero},
 		{"+1 (0)202 555 0199", "", errUnknownZero},
-		// Hungary's is 06: it is told to the person, not guessed.
+		// Never seen, or not a zero alone: it is told to the person, not guessed.
+		{"+32 (0)2 123 45 67", "", errUnknownZero},
+		{"+353 (0)1 234 5678", "", errUnknownZero},
 		{"+36 (06)1 234 5678", "", errUnknownZero},
 		{"+44\u00a020\u00a07946\u00a00958 ", "+442079460958", nil},
 		{"+34 91 123 45 67", "+34911234567", nil},

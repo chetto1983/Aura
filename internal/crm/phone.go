@@ -20,9 +20,10 @@ var (
 )
 
 // Some countries dial a zero before their numbers at home that is no part of them abroad, and some
-// numbers keep it. Of a country in neither list it is not known.
+// numbers keep it. These are the countries Relaticle was seen to do it for: of any other it is not
+// known.
 var (
-	dropsZero = strings.Fields("31 32 33 40 41 43 44 46 49 90 353 355 358 359 373 380 381 382 383 385 386 387 389 421 972")
+	dropsZero = strings.Fields("31 33 41 43 44 46 49 90 358")
 	keepsZero = []string{"39", "378"}
 )
 
