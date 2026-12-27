@@ -1,0 +1,42 @@
+{
+ "name": "upsert-an-owner",
+ "prepare": [],
+ "steps": [
+  {"person": "dario@aura-misura.test", "role": "admin", "headers": {}, "call": "POST /api/v1/companies/upsert",
+   "arguments": {"account_owner_id":"01mawjrzdwa0mnnmdppp4r13rv","match":{"field":"domains","value":"padrone.example"},"merge":true,"name":"Con Padrone Srl"},
+   "is_error": false,
+   "answer": {"body":{"data":{"attributes":{"account_owner_id":null,"created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"api","custom_fields":{"centralino":[],"certificazioni":[],"cliente_dal":null,"colore":null,"contratto_firmato":null,"dimensione":null,"dipendenti":null,"domains":[{"id":"padrone.example","label":"padrone.example"}],"email_amministrazione":[],"etichette":[],"fatturato":null,"fornitore":null,"icp":null,"indirizzo":null,"interessi":[],"linkedin":[],"pagamento":null,"profilo":null,"settore":null,"sito":[],"ultima_visita":null,"zona":null},"name":"Con Padrone Srl","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"companies"}},"status":201},
+   "rows": [
+    {"table":"companies","change":"created","id":"<id 1>","after":{"created_at":"<now 0000-00-00T00:00:00>","creation_source":"api","creator_id":"01mawjrz0yz2b4wpwx6m4z9608","email_count":0,"inbound_email_count":0,"meeting_count":0,"name":"Con Padrone Srl","outbound_email_count":0,"updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 2>","after":{"custom_field_id":"01mawjrnbzrbdr407t3tsnwwkd","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 3>","after":{"custom_field_id":"01mawjrncjs8zhkhyh6y7xcw7j","entity_id":"<id 1>","entity_type":"company","json_value":["padrone.example"],"tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 4>","after":{"custom_field_id":"01mawjrncjs8zhkhyh6y7xcw7k","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 5>","after":{"custom_field_id":"01mawjrzn9zsd8c45hz25w92gg","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 6>","after":{"custom_field_id":"01mawjrzsgzv06sktk0dy45zw4","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 7>","after":{"custom_field_id":"01mawjrzx83vmrn5ph01jhs4m8","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 8>","after":{"custom_field_id":"01mawjs01kq36djeg65wyv503r","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 9>","after":{"custom_field_id":"01mawjs079q2rt45ex2rjjbq2b","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 10>","after":{"custom_field_id":"01mawjs0bwv5crts5jad10kbr2","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 11>","after":{"custom_field_id":"01mawjs0fv5qs63ftv90gg792c","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 12>","after":{"custom_field_id":"01mawjs0kp76p1ptr3pnnng2mh","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 13>","after":{"custom_field_id":"01mawjs0rcw7ey8g497f0jy8pt","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 14>","after":{"custom_field_id":"01mawjs0whwezzs7ms8wmnr52j","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 15>","after":{"custom_field_id":"01mawjs130zrmyp5ga5ynztqpv","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 16>","after":{"custom_field_id":"01mawjs19424ygf7gj9mhwdthe","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 17>","after":{"custom_field_id":"01mawjs1f00tyc3ygchnpthvdv","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 18>","after":{"custom_field_id":"01mawjs1mjz4rjcxysafyh68kd","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 19>","after":{"custom_field_id":"01mawjs1tkkva4e3p686p5ts6w","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 20>","after":{"custom_field_id":"01mawjs22yez7qhaynfs7yr4gq","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 21>","after":{"custom_field_id":"01mawjs2bkdcjarqd7p2s2z1tn","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 22>","after":{"custom_field_id":"01mawjs2jdy4hkm2nyhgpr5kma","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"custom_field_values","change":"created","id":"<id 23>","after":{"custom_field_id":"01mawjs2tzcjee1dtqnh82argq","entity_id":"<id 1>","entity_type":"company","tenant_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 1>","after":{"attribute_changes":{"attributes":{"name":"Con Padrone Srl"}},"batch_uuid":"<uuid 1>","causer_id":"01mawjrz0yz2b4wpwx6m4z9608","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"created","event":"created","log_name":"crm","properties":{"source":"api"},"subject_id":"<id 1>","subject_type":"company","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01mawjrn35wehzcsfyqg5g4ptd"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 2>","after":{"attribute_changes":[],"batch_uuid":"<uuid 1>","causer_id":"01mawjrz0yz2b4wpwx6m4z9608","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"custom_field_changes","event":"custom_field_changes","log_name":"crm","properties":{"custom_field_changes":[{"code":"domains","label":"Domini","new":{"label":"padrone.example","value":["padrone.example"]},"old":{"label":"—","value":null},"type":"domain"}],"source":"api"},"subject_id":"<id 1>","subject_type":"company","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01mawjrn35wehzcsfyqg5g4ptd"}}
+   ]},
+  {"person": "dario@aura-misura.test", "role": "admin", "headers": {}, "call": "POST /api/v1/companies/upsert",
+   "arguments": {"account_owner_id":"01zzzzzzzzzzzzzzzzzzzzzzzz","match":{"field":"domains","value":"padrone.example"},"merge":true,"name":"Con Padrone Srl"},
+   "is_error": false,
+   "answer": {"body":{"data":{"attributes":{"account_owner_id":null,"created_at":"<step 1 0000-00-00T00:00:00.000000Z>","creation_source":"api","custom_fields":{"centralino":[],"certificazioni":[],"cliente_dal":null,"colore":null,"contratto_firmato":null,"dimensione":null,"dipendenti":null,"domains":[{"id":"padrone.example","label":"padrone.example"}],"email_amministrazione":[],"etichette":[],"fatturato":null,"fornitore":null,"icp":null,"indirizzo":null,"interessi":[],"linkedin":[],"pagamento":null,"profilo":null,"settore":null,"sito":[],"ultima_visita":null,"zona":null},"name":"Con Padrone Srl","updated_at":"<step 1 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"companies"}},"status":200},
+   "rows": []}
+ ]
+}

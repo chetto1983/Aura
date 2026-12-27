@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# crm_oracle.sh record | new | back
+# crm_oracle.sh record | new | scenarios | back
 #
 # record asks Relaticle, the team CRM in PHP, a fixed list of questions about a
 # synthetic database and saves its answers, with the rows they came from, in
@@ -8,6 +8,9 @@
 #
 # new records only what an installation just born holds and shows (new.sql, answers/new), which
 # record records too.
+#
+# scenarios records only the writes (scenarios/): short sequences of calls on the rows of the recording
+# already there, each with its answers and the rows it changed. record records them too.
 #
 # back checks that an installation can return to Relaticle: on one database Relaticle, then the Go
 # service (docker/aura-crm-go), then Relaticle again must each know the people the others met
@@ -24,16 +27,17 @@
 # host.docker.internal: that works both from Docker Desktop and from a Linux daemon.
 #
 # It takes no address and no credential from its caller, so no live database can be its target.
-# Needs loopback 5437, 8089 and 9089 free. A recording takes about three minutes, which must not
-# cross midnight in Rome or in UTC, nor 10:00 UTC, midnight in Kiritimati, where one person lives.
+# Needs loopback 5437, 8089 and 9089 free. A recording takes about thirteen minutes. The first three
+# must not cross midnight in Rome or in UTC, nor 10:00 UTC, midnight in Kiritimati, where one person
+# lives; the other ten are the scenarios', which run at any hour.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/lib/disposable_stack.sh
 source scripts/lib/disposable_stack.sh
 
 mode="${1:-}"
-if [ "$#" -ne 1 ] || { [ "$mode" != record ] && [ "$mode" != new ] && [ "$mode" != back ]; }; then
-  echo "usage: $0 record|new|back" >&2
+if [ "$#" -ne 1 ] || { [ "$mode" != record ] && [ "$mode" != new ] && [ "$mode" != scenarios ] && [ "$mode" != back ]; }; then
+  echo "usage: $0 record|new|scenarios|back" >&2
   exit 2
 fi
 
@@ -110,9 +114,7 @@ if [ "$mode" = back ]; then
   exit 0
 fi
 
-new=""
-if [ "$mode" = new ]; then new=1; fi
-AURA_CRM_ORACLE_NEW="$new" AURA_CRM_ORACLE_BASE_URL="$BASE_URL" AURA_CRM_ORACLE_ISSUER="$ISSUER" \
+AURA_CRM_ORACLE_ONLY="$mode" AURA_CRM_ORACLE_BASE_URL="$BASE_URL" AURA_CRM_ORACLE_ISSUER="$ISSUER" \
   AURA_CRM_ORACLE_LISTEN="0.0.0.0:$KEYS_PORT" AURA_CRM_ORACLE_OUT="$OUT" \
   AURA_CRM_ORACLE_IMAGE="$UPSTREAM with docker/aura-crm at tree $OURS" \
   AURA_CRM_ORACLE_DB_URL="postgres://aura_migrate:$PG_PASSWORD@127.0.0.1:$PG_PORT/$DB?sslmode=disable" \

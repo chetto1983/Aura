@@ -1,0 +1,11 @@
+{
+ "name": "link-removed-from-a-deleted-record",
+ "prepare": [],
+ "steps": [
+  {"person": "carla@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "detach-note-from-entities-tool",
+   "arguments": {"company_ids":["01mawjs96t546rvq1encrtg8n4"],"id":"01mawjt0gxqwp7mnyka06cyxra"},
+   "is_error": true,
+   "answer": {"content":[{"text":"One or more company_ids are not in your workspace.","type":"text"}]},
+   "rows": []}
+ ]
+}

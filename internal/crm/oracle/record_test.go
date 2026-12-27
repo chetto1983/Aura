@@ -52,9 +52,14 @@ func TestRecord(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close(context.Background()) })
 	started := time.Now()
 	c := newClient(base, startIssuer(t, issuerURL, testenv.Require(t, "AURA_CRM_ORACLE_LISTEN"), base+"/mcp"))
+	// scripts/crm_oracle.sh scenarios: the writes on the rows already recorded, and no more.
+	if os.Getenv("AURA_CRM_ORACLE_ONLY") == "scenarios" {
+		save(t, out, []string{"scenarios"}, recordScenarios(t, c, db, out, image))
+		return
+	}
 	newborn := askNewInstallation(t, c, db)
 	// scripts/crm_oracle.sh new: what an installation just born holds, and no more.
-	if os.Getenv("AURA_CRM_ORACLE_NEW") != "" {
+	if os.Getenv("AURA_CRM_ORACLE_ONLY") == "new" {
 		save(t, out, []string{"answers/new", "new.sql"}, newborn)
 		return
 	}
@@ -106,10 +111,11 @@ func TestRecord(t *testing.T) {
 		t.Error("the questions changed the rows they were asked about")
 	}
 	checkOneDay(t, started)
+	maps.Copy(files, runScenarios(t, c, db, rows))
 	if t.Failed() {
 		t.Fatal("nothing saved")
 	}
-	save(t, out, []string{"answers", "rows.sql", "new.sql", "structure.json", "recorded.json"}, files)
+	save(t, out, []string{"answers", "scenarios", "rows.sql", "new.sql", "structure.json", "recorded.json"}, files)
 	t.Logf("%d questions, %s", len(asked)+len(newborn)-1, time.Since(started).Round(time.Second))
 }
 

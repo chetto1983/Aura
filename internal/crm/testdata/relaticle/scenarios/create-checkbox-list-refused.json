@@ -1,0 +1,11 @@
+{
+ "name": "create-checkbox-list-refused",
+ "prepare": [],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "create-company-tool",
+   "arguments": {"custom_fields":{"certificazioni":["ISO 1"]},"name":"Prova"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Certificazioni: l'opzione \"ISO 1\" non è tra queste: ISO 9001, ISO 14001.","type":"text"}]},
+   "rows": []}
+ ]
+}

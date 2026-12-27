@@ -1,0 +1,24 @@
+{
+ "name": "delete-company-twice",
+ "prepare": [],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "delete-company-tool",
+   "arguments": {"id":"01mawjs5p1tk7hxmxb6em55jy2"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"deleted":true,"id":"01mawjs5p1tk7hxmxb6em55jy2","message":"Company 'Società Àgorà & Figli' has been deleted.","name":"Società Àgorà & Figli","type":"company"},"type":"text"}],"structuredContent":{"deleted":true,"id":"01mawjs5p1tk7hxmxb6em55jy2","message":"Company 'Società Àgorà & Figli' has been deleted.","name":"Società Àgorà & Figli","type":"company"}},
+   "rows": [
+    {"table":"companies","change":"changed","id":"01mawjs5p1tk7hxmxb6em55jy2","before":{"deleted_at":null,"updated_at":"2026-12-27T20:01:02"},"after":{"deleted_at":"<now 0000-00-00T00:00:00>","updated_at":"<now 0000-00-00T00:00:00>"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 1>","after":{"attribute_changes":{"old":{"name":"Società Àgorà & Figli"}},"batch_uuid":"<uuid 1>","causer_id":"01mawjrxkj1eeb3rd2xrhk3prs","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"deleted","event":"deleted","log_name":"crm","properties":{"source":"mcp"},"subject_id":"01mawjs5p1tk7hxmxb6em55jy2","subject_type":"company","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01mawjrn35wehzcsfyqg5g4ptd"}}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "delete-company-tool",
+   "arguments": {"id":"01mawjs5p1tk7hxmxb6em55jy2"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Company with ID [01mawjs5p1tk7hxmxb6em55jy2] not found.","type":"text"}]},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "get-company-tool",
+   "arguments": {"id":"01mawjs5p1tk7hxmxb6em55jy2"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Company with ID [01mawjs5p1tk7hxmxb6em55jy2] not found.","type":"text"}]},
+   "rows": []}
+ ]
+}

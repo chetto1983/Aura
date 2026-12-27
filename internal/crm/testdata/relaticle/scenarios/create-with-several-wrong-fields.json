@@ -1,0 +1,16 @@
+{
+ "name": "create-with-several-wrong-fields",
+ "prepare": [],
+ "steps": [
+  {"person": "carla@aura-misura.test", "role": "member", "headers": {}, "call": "create-company-tool",
+   "arguments": {"custom_fields":{"dipendenti":"tanti","domains":["non un dominio"],"zona":"Ovest"},"name":""},
+   "is_error": true,
+   "answer": {"content":[{"text":"Zona: l'opzione \"Ovest\" non è tra queste: Nord, Centro, Sud.","type":"text"}]},
+   "rows": []},
+  {"person": "carla@aura-misura.test", "role": "member", "headers": {}, "call": "create-company-tool",
+   "arguments": {"custom_fields":{"dipendenti":"tanti","domains":["non un dominio"]},"name":""},
+   "is_error": true,
+   "answer": {"content":[{"text":"Il campo nome è obbligatorio. Il campo custom fields.dipendenti deve essere un numero. Il campo custom fields.dipendenti deve essere un numero intero. Il formato del campo custom_fields.domains.0 non è valido.","type":"text"}]},
+   "rows": []}
+ ]
+}
