@@ -71,22 +71,26 @@ class StrykerJobTest(unittest.TestCase):
         self.assertIn("actions/cache/save@", job)
         self.assertEqual(job.count("path: web/reports/stryker-incremental.json"), 2)
         self.assertIn("steps.stryker_toolchain.outputs.hash", job)
-        self.assertIn("hashFiles('web/stryker.config.json', 'web/vitest.stryker.config.ts'", job)
+        self.assertIn("hashFiles('web/src/test/setup.ts')", job)
         self.assertIn("github.sha", job)
         self.assertIn("restore-keys:", job)
 
-    def test_the_stryker_key_moves_with_the_test_toolchain_not_the_app_dependencies(self) -> None:
+    def test_the_stryker_key_leaves_out_what_stryker_compares_itself(self) -> None:
         steps = job_steps("ci.yml", "web-mutation-stryker")
         step = steps[step_index(steps, "id: stryker_toolchain")]
         self.assertIn("shell: bash", step)
         script = run_block(step)
         lock = json.loads((REPO / "web/package-lock.json").read_text(encoding="utf-8"))
+        stryker_config = (REPO / "web/stryker.config.json").read_text(encoding="utf-8")
+        vitest_config = (REPO / "web/vitest.stryker.config.ts").read_text(encoding="utf-8")
 
-        def key_with(lockfile: str) -> tuple[int, str]:
+        def key_with(lockfile: str, stryker: str = stryker_config, vitest: str = vitest_config) -> tuple[int, str]:
             with tempfile.TemporaryDirectory() as tmp:
                 root = pathlib.Path(tmp)
                 (root / "web").mkdir()
                 (root / "web/package-lock.json").write_text(lockfile, encoding="utf-8")
+                (root / "web/stryker.config.json").write_text(stryker, encoding="utf-8")
+                (root / "web/vitest.stryker.config.ts").write_text(vitest, encoding="utf-8")
                 output = root / "github_output"
                 output.touch()
                 # `shell: bash` runs the step as bash -eo pipefail.
@@ -111,7 +115,21 @@ class StrykerJobTest(unittest.TestCase):
             self.assertEqual(status, 0, toolchain)
             self.assertRegex(key, r"^hash=[0-9a-f]{16}\n$", toolchain)
             self.assertNotEqual(key, base, toolchain)
+        same = json.dumps(lock)
+        listed = json.loads(stryker_config)
+        listed["mutate"].append("src/another.ts")
+        opening = "const mutationTests = [\n"
+        self.assertEqual(vitest_config.count(opening), 1)
+        longer = vitest_config.replace(opening, opening + "  'src/another.test.ts',\n")
         self.assertEqual(key_with(bumped("zod")), (0, base))
+        self.assertEqual(key_with(same, stryker=json.dumps(listed)), (0, base))
+        self.assertEqual(key_with(same, vitest=longer), (0, base))
+        for changed in (
+            key_with(same, stryker=stryker_config.replace('"perTest"', '"all"')),
+            key_with(same, vitest=vitest_config.replace("'jsdom'", "'happy-dom'")),
+        ):
+            self.assertEqual(changed[0], 0)
+            self.assertNotEqual(changed[1], base)
         status, unreadable = key_with("{}")
         self.assertNotEqual(status, 0)
         self.assertEqual(unreadable, "")
