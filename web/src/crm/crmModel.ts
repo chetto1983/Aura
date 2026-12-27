@@ -65,8 +65,10 @@ const MINUTE_MS = 60_000;
  * own words. */
 export function relativeTime(iso: string, now: number, language: string): string {
   const format = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
-  const minutes = Math.round((Date.parse(iso) - now) / MINUTE_MS);
-  if (minutes === 0) return format.format(0, 'second');
+  const ahead = Date.parse(iso) - now;
+  // Under a minute either way is "now": the server's clock and the reader's differ by seconds.
+  if (Math.abs(ahead) < MINUTE_MS) return format.format(0, 'second');
+  const minutes = Math.round(ahead / MINUTE_MS);
   const steps = [
     [60, 'minute'],
     [24, 'hour'],

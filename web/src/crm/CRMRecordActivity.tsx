@@ -16,7 +16,7 @@ import { CRMRichText } from './CRMRichText';
 import { blankHtml } from '@/components/mailHtml';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
-import { formatDay } from '@/lib/day';
+import { formatDay, formatMomentDay } from '@/lib/day';
 
 export type LinkedKind = 'notes' | 'tasks';
 
@@ -176,7 +176,7 @@ function Note({ note, onEdit }: { readonly note: CRMRecord; readonly onEdit: Pro
       />
       {/* Under the title, free to wrap: a long address never narrows the title. */}
       <span className="text-xs break-words text-text-muted">
-        {formatDay(note.attributes.created_at.slice(0, 10), i18n.language)}
+        {formatMomentDay(note.attributes.created_at, i18n.language)}
         {note.creator ? ` · ${note.creator.name}` : ''}
       </span>
       {body !== '' && !blankHtml(body) && (

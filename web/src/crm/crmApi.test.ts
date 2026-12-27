@@ -249,6 +249,19 @@ describe('the CRM values', () => {
     expect(ago(800 * 86_400_000)).toBe('2 years ago');
   });
 
+  it("reads 'ora' for a moment less than a minute away, ahead or behind", () => {
+    const now = Date.parse('2026-12-27T23:33:50Z');
+    const at = (ms: number) => relativeTime(new Date(now + ms).toISOString(), now, 'it');
+    expect([at(45_000), at(-45_000), at(59_999), at(-59_999)]).toEqual([
+      'ora',
+      'ora',
+      'ora',
+      'ora',
+    ]);
+    expect(at(60_000)).toBe('tra 1 minuto');
+    expect(at(-60_000)).toBe('1 minuto fa');
+  });
+
   it('draws an avatar from a name, the same colour every time', () => {
     expect(initials('Marco Ferraris')).toBe('MF');
     expect(initials('[aura-misura] Prova formati')).toBe('PF');

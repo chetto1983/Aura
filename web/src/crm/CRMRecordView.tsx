@@ -16,7 +16,7 @@ import { readablePhones } from './phone';
 import { useCRMCurrency } from './useCRMCurrency';
 import { Button } from '@/components/ui/button';
 import { useNow } from '@/lib/useNow';
-import { formatDay } from '@/lib/day';
+import { formatDay, formatMomentDay } from '@/lib/day';
 
 interface Props {
   readonly entity: CRMEntity;
@@ -89,7 +89,7 @@ export function CRMRecordView({ entity, record, schema, onOpen, onAddPerson, chi
         <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-2 text-sm">
           <dt className="text-text-muted">{t('crm.record.added')}</dt>
           <dd className="text-text">
-            {formatDay(attributes.created_at.slice(0, 10), i18n.language)}
+            {formatMomentDay(attributes.created_at, i18n.language)}
             {record.creator ? ` · ${record.creator.name}` : ''}
           </dd>
           <dt className="text-text-muted">{t('crm.record.lastActivity')}</dt>
