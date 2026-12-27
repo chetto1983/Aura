@@ -81,11 +81,11 @@ func runPolicyWithGrants(t *testing.T, store *cliPolicyStore, grants *cliGrantSt
 	return out.String(), err
 }
 
-// An ask set from the CLI revokes the standing grants it suspends, as the cockpit's route does:
-// the subject's own, and for an ask on the whole tool each of that tool's grants (a shell
-// "always" carries its command as the action). A deny revokes nothing, and a revoke that fails
-// is reported after the policy is written.
-func TestGatewayPolicyAskRevokesTheGrantsItSuspends(t *testing.T) {
+// A policy set from the CLI, ask or deny, revokes the standing grants it suspends, as the cockpit's
+// route does: the subject's own, and for one on the whole tool each of that tool's grants (a shell
+// "always" carries its command as the action). A revoke that fails is reported after the policy is
+// written.
+func TestGatewayPolicyRevokesTheGrantsItSuspends(t *testing.T) {
 	grants := &cliGrantStore{grants: []approvalgrants.Grant{
 		{Tool: "shell_exec", Action: "mkfs.ext4 /dev/sdb in /workspace #ab12"},
 		{Tool: "mail__send_message"},
@@ -101,12 +101,12 @@ func TestGatewayPolicyAskRevokesTheGrantsItSuspends(t *testing.T) {
 	}
 
 	out, err = runPolicyWithGrants(t, store, grants, "set", "alice", "mail__send_message", "deny")
-	if err != nil || strings.Contains(out, "revoked") || len(grants.grants) != 2 {
-		t.Fatalf("a deny must revoke nothing: %q, %v, grants %v", out, err, grants.grants)
+	if err != nil || !strings.Contains(out, "revoked the standing approvals") || len(grants.grants) != 1 || grants.grants[0].Tool != "task" {
+		t.Fatalf("set deny = %q, %v, grants %v; want the mail grant gone alone", out, err, grants.grants)
 	}
 
 	out, err = runPolicyWithGrants(t, store, grants, "set", "alice", "task", "pause", "ask")
-	if err != nil || strings.Contains(out, "revoked") || len(grants.grants) != 2 {
+	if err != nil || strings.Contains(out, "revoked") || len(grants.grants) != 1 {
 		t.Fatalf("an ask with no grant to suspend must say nothing about one: %q, %v", out, err)
 	}
 

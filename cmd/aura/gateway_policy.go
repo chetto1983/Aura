@@ -23,7 +23,7 @@ type policyCLIStore interface {
 	Clear(ctx context.Context, identityID, tool, action string) (bool, error)
 }
 
-// policyCLIGrants is the grant seam an ask needs to revoke what it suspends; *approvalgrants.Store
+// policyCLIGrants is the grant seam a policy needs to revoke what it suspends; *approvalgrants.Store
 // satisfies it.
 type policyCLIGrants interface {
 	List(ctx context.Context, identityID string) ([]approvalgrants.Grant, error)
@@ -95,9 +95,9 @@ func gatewayPolicyCommand(
 	return errGatewayPolicyUsage
 }
 
-// gatewayPolicySet writes the policy, then for an ask revokes the standing grants it suspends, as
-// the cockpit's route does: the policy already outranks them, so a failed revoke leaves grants
-// that change nothing while the ask stands, and is reported.
+// gatewayPolicySet writes the policy, then revokes the standing grants it suspends, as the cockpit's
+// route does: the policy already outranks them, so a failed revoke leaves grants that change nothing
+// while it stands, and is reported.
 func gatewayPolicySet(
 	ctx context.Context, store policyCLIStore, grants policyCLIGrants,
 	identityID, name, tool, action string, policy approvalpolicies.Policy, out io.Writer,
@@ -107,9 +107,6 @@ func gatewayPolicySet(
 	}
 	if _, err := fmt.Fprintf(out, "ok: %q is now %s for %s\n", approvalpoliciesSubject(tool, action), policy, name); err != nil {
 		return err
-	}
-	if policy != approvalpolicies.PolicyAsk {
-		return nil
 	}
 	revoked, err := approvalgrants.RevokeSuspended(ctx, grants, identityID, tool, action)
 	if err != nil {

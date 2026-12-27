@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
+import { CONV_ID, installPageRoutes, json } from './support/governanceRoutes';
 import { drawerButton, openPage } from './support/openPage';
 import { expectAxeClean, expectNoSidewaysScroll } from './support/settingsChecks';
 import { openTools, toolsList, toolsRow } from './support/tools';
@@ -10,202 +11,12 @@ import { openTools, toolsList, toolsRow } from './support/tools';
 // /api/governance/* routes are mocked at the page-network layer so only the served SPA + auth come
 // from `aura serve`. Runs on desktop chromium + mobile chrome (Pixel 5).
 
-const CONV_ID = '99999999-9999-9999-9999-999999999999';
-const TASK_ID = '11111111-1111-1111-1111-111111111111';
-
-const MCP_SERVERS = {
-  servers: [
-    {
-      name: 'github',
-      trust: 'trusted',
-      runtime: 'stdio',
-      startupState: 'configured',
-      authStatus: 'ok',
-      envKeys: [{ key: 'GITHUB_TOKEN', redacted: true }],
-      removable: true,
-    },
-    {
-      name: 'filesystem',
-      trust: 'trusted',
-      runtime: 'stdio',
-      startupState: 'configured',
-      authStatus: 'ok',
-      envKeys: [],
-      removable: false,
-    },
-    // A catalogue connector with its words, and a server with a name that cannot be broken.
-    {
-      name: 'mail',
-      trust: 'trusted_recipe',
-      runtime: 'local',
-      startupState: 'ready',
-      authStatus: 'ok',
-      envKeys: [],
-      removable: false,
-      title: { it: 'Posta, calendario e contatti', en: 'Mail, calendar and contacts' },
-      about: { it: 'La posta.', en: 'Aura reads and writes your mail.' },
-      icon: 'mail',
-    },
-    {
-      name: 'wordcraft',
-      trust: 'trusted_recipe',
-      runtime: 'box',
-      startupState: 'ready',
-      authStatus: 'ok',
-      envKeys: [],
-      removable: false,
-      title: { it: 'Documenti Word', en: 'Word documents' },
-      about: { it: 'Aura scrive documenti.', en: 'Aura writes documents.' },
-      icon: 'file-pen',
-    },
-    {
-      name: 'averyveryverylongregisteredservernamewithnobreakatall_and_more_of_it_still',
-      trust: 'blocked',
-      runtime: 'stdio',
-      startupState: 'disabled',
-      authStatus: 'ok',
-      envKeys: [],
-      removable: true,
-    },
-  ],
-};
-
-/** Each connector's look: its state, and what the probe said when it was dialled. */
-const LOOKS: Record<string, object> = {
-  github: { state: 'ready', ok: true, tool_count: 4, detail: 'ok (4 tools)' },
-  filesystem: {
-    state: 'error',
-    ok: false,
-    tool_count: 0,
-    detail: 'dial failed',
-    err: 'connection refused',
-  },
-  mail: { state: 'asleep', ok: false, tool_count: 0, detail: '' },
-  wordcraft: { state: 'asleep', ok: false, tool_count: 0, detail: '' },
-};
-
-const SKILLS_ACTIVE = {
-  skills: [{ name: 'golang-testing', description: 'Go test patterns', type: 'instruction' }],
-};
-
-const CONNECTOR_TOOLS = {
-  tools: [
-    {
-      tool: 'github__delete_repository_and_everything_in_it',
-      name: 'delete_repository_and_everything_in_it',
-      title: '',
-      answer: 'asks',
-    },
-    { tool: 'github__list_issues', name: 'list_issues', title: 'List issues', answer: 'runs' },
-    { tool: 'github__read_file', name: 'read_file', title: 'Read a file', answer: 'runs' },
-    {
-      tool: 'github__merge_pull_request',
-      name: 'merge_pull_request',
-      title: 'Merge a pull request',
-      answer: 'forbidden',
-    },
-  ],
-};
-
 /** The three answers, each with a tool that has it. */
 const ANSWERS = [
   ['Aura asks you first', 'Delete repository and everything in it'],
   ['Aura does it alone', 'Read a file'],
   ['Forbidden by you', 'Merge a pull request'],
 ] as const;
-
-const SCHED_TASKS = {
-  tasks: [
-    {
-      ID: TASK_ID,
-      Kind: 'reminder',
-      ScheduleKind: 'cron',
-      CronExpr: '0 9 * * *',
-      EveryMinutes: 0,
-      RunAt: '0001-01-01T00:00:00Z',
-      TZ: 'UTC',
-      StepBudget: 10,
-      Status: 'active',
-      NextRunAt: '2026-06-21T09:00:00Z',
-      NotifyRoute: 'telegram',
-      IdentityID: 'local',
-      OriginConversationID: '',
-      CreatedAt: '2026-06-01T09:00:00Z',
-      UpdatedAt: '2026-06-01T09:00:00Z',
-    },
-  ],
-};
-
-const SCHED_RUNS = {
-  runs: [
-    {
-      ID: 'run-1',
-      TaskID: TASK_ID,
-      Status: 'completed',
-      StepBudget: 10,
-      StartedAt: '2026-06-19T09:00:00Z',
-      LastHeartbeatAt: '2026-06-19T09:01:00Z',
-      CompletedWithHash: 'h',
-      Summary: 'first run',
-      LastError: '',
-      MissedSince: '0001-01-01T00:00:00Z',
-      PausedStateToken: '',
-      CompletedAt: '2026-06-19T09:02:00Z',
-    },
-  ],
-};
-
-function json(body: unknown) {
-  return { status: 200, contentType: 'application/json', body: JSON.stringify(body) };
-}
-
-async function installGovernanceRoutes(page: Page) {
-  await page.route('**/api/conversations*', (route) => {
-    if (route.request().url().includes(`/api/conversations/${CONV_ID}`)) {
-      return route.fulfill(
-        json({
-          id: CONV_ID,
-          title: 'Gov thread',
-          status: 'active',
-          total_input_tokens: 0,
-          total_output_tokens: 0,
-          total_cached_tokens: 0,
-          total_cost_usd: 0,
-        }),
-      );
-    }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
-  });
-  await page.route('**/api/conversations/*/rot-events', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-  );
-  await page.route('**/api/approvals', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-  );
-  await page.route('**/threads/*/messages', (route) =>
-    route.fulfill(json({ type: 'MESSAGES_SNAPSHOT', messages: [] })),
-  );
-
-  await page.route('**/api/governance/mcp', (route) => route.fulfill(json(MCP_SERVERS)));
-  await page.route('**/api/governance/mcp/*/probe', (route) => {
-    const name = route.request().url().split('/').at(-2) ?? '';
-    const look = LOOKS[name] ?? { state: 'off', ok: false, tool_count: 0, detail: '' };
-    return route.fulfill(json({ name, ...look }));
-  });
-  // No connector here has an account of its own to link.
-  await page.route('**/api/governance/mcp/*/authorization', (route) =>
-    route.fulfill(json({ supported: false, authorized: false })),
-  );
-  await page.route('**/api/governance/mcp/*/tools', (route) =>
-    route.fulfill(json(CONNECTOR_TOOLS)),
-  );
-  await page.route('**/api/governance/skills?*', (route) => route.fulfill(json(SKILLS_ACTIVE)));
-  await page.route('**/api/governance/skills/audit*', (route) => route.fulfill(json({ rows: [] })));
-  await page.route('**/api/governance/scheduler', (route) => route.fulfill(json(SCHED_TASKS)));
-  await page.route('**/api/governance/scheduler/*/runs*', (route) =>
-    route.fulfill(json(SCHED_RUNS)),
-  );
-}
 
 /** The list's rows, by their names, each with what its page says once it has read what it shows. */
 const SETTLED: readonly [string, string][] = [
@@ -219,15 +30,6 @@ const PAGES = SETTLED.map(([name]) => name);
 
 const arrow = (page: Page) => page.getByRole('button', { name: 'Back', exact: true });
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-
-async function installPageRoutes(page: Page) {
-  await installGovernanceRoutes(page);
-  await page.route('**/api/governance/plugins', (route) => route.fulfill(json({ plugins: [] })));
-  await page.route('**/api/admin/identities', (route) =>
-    route.fulfill(json({ identities: [{ id: TASK_ID, name: 'Ada' }] })),
-  );
-  await page.route('**/api/admin/audit?*', (route) => route.fulfill(json({ events: [] })));
-}
 
 async function openGovernance(page: Page, name?: string) {
   await installPageRoutes(page);
@@ -410,6 +212,48 @@ test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
     await expect(page.getByRole('button', { name: /^(run|activate)\b/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Install skill' })).toBeVisible();
   });
+});
+
+// The select is disabled while it saves, and a browser takes the focus off a disabled button.
+test('a choice made with the keyboard keeps the focus on its row, saved or not', async ({
+  page,
+}) => {
+  await openGovernance(page);
+  let answer = 'runs';
+  let status = 200;
+  await page.route('**/api/governance/mcp/*/tools', (route) =>
+    route.fulfill(
+      json({ tools: [{ tool: 'github__list', name: 'list', title: 'List issues', answer }] }),
+    ),
+  );
+  await page.route('**/api/approvals/policies', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    if (status === 200) answer = 'asks';
+    await route.fulfill({ ...json({}), status });
+  });
+  await connector(page, 'github').click();
+  await answerRow(page, 'Aura does it alone').press('Enter');
+  const choice = page.getByRole('combobox', { name: 'List issues: what Aura does' });
+  await page.keyboard.press('Tab');
+  await expect(choice).toBeFocused();
+
+  const choose = async (option: string, key: string) => {
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('option').first()).toBeVisible();
+    await page.keyboard.press(key);
+    await expect(page.getByRole('option', { name: option })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(choice).toBeDisabled();
+    await expect(choice).toBeEnabled();
+    await expect(choice).toBeFocused();
+  };
+  await choose('Asks first', 'Home');
+  await expect(choice).toHaveText('Asks first');
+  status = 500;
+  await choose('Never', 'End');
+  await expect(page.getByRole('alert')).toHaveText('The choice was not saved. Try again.');
+  await expect(choice).toHaveText('Asks first');
+  await expect(choice).toBeFocused();
 });
 
 test.describe('a connector’s page on a narrow screen', () => {

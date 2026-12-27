@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { chooseOption } from '../../../test/chooseOption';
 import { Select } from '../select';
 
@@ -63,6 +64,76 @@ describe('Select', () => {
     );
     await chooseOption('Action', 'Every action');
     expect(onValueChange).toHaveBeenCalledWith('');
+  });
+
+  // A caller disables it while the choice is saved, and a disabled button cannot hold the focus.
+  describe('that waits for its choice to be saved', () => {
+    let saved: () => void;
+    function Saving() {
+      const [saving, setSaving] = useState(false);
+      saved = () => {
+        setSaving(false);
+      };
+      return (
+        <>
+          <Select
+            aria-label="Action"
+            value="list"
+            disabled={saving}
+            onValueChange={() => {
+              setSaving(true);
+            }}
+            options={OPTIONS}
+          />
+          <button type="button">Elsewhere</button>
+        </>
+      );
+    }
+    const closed = () =>
+      act(async () => {
+        // The menu gives the focus back on a timer of its own.
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+
+    it('has the focus again afterwards', async () => {
+      render(<Saving />);
+      await chooseOption('Action', 'delete');
+      await closed();
+      const trigger = screen.getByRole('combobox', { name: 'Action' });
+      expect(trigger).toBeDisabled();
+      expect(trigger).not.toHaveFocus();
+      act(() => {
+        saved();
+      });
+      expect(trigger).toHaveFocus();
+    });
+
+    it('leaves the focus with who has moved on meanwhile', async () => {
+      render(<Saving />);
+      await chooseOption('Action', 'delete');
+      await closed();
+      const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
+      elsewhere.focus();
+      act(() => {
+        saved();
+      });
+      expect(elsewhere).toHaveFocus();
+    });
+  });
+
+  it('takes no focus when it is enabled for another reason', () => {
+    const { rerender } = render(
+      <Select
+        aria-label="Action"
+        value="list"
+        disabled
+        onValueChange={vi.fn()}
+        options={OPTIONS}
+      />,
+    );
+    fireEvent.click(screen.getByRole('combobox', { name: 'Action' }));
+    rerender(<Select aria-label="Action" value="list" onValueChange={vi.fn()} options={OPTIONS} />);
+    expect(screen.getByRole('combobox', { name: 'Action' })).not.toHaveFocus();
   });
 
   it('shows its placeholder until something is chosen, and can be disabled', () => {

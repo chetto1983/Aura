@@ -245,20 +245,27 @@ func TestAllowToolStopsWhereAWriteFails(t *testing.T) {
 	}
 }
 
-// An "ask" that lands between the reading and the grant wins, and no "always" waits behind it for
-// the day the rule is cleared.
-func TestAllowToolMeetsAnAskOnItsWay(t *testing.T) {
-	book := newRuleBook()
-	s := rulesServer(book, config.ProfileSingleUserHardened, mailTools()...)
-	book.granting = func() {
-		rec := policyRequest(t, s, http.MethodPut, "/api/approvals/policies", `{"tool":"`+sendTool+`","policy":"ask"}`, toolsPerson)
-		if rec.Code != http.StatusOK {
-			t.Errorf("PUT ask = %d %s", rec.Code, rec.Body)
-		}
-	}
-	wantAnswer(t, allowTool(t, s, toolsPerson, sendTool), gateway.StandingAsks)
-	if len(book.always) != 0 || book.rules[ruleKey(toolsPerson, sendTool, "")] != approvalpolicies.PolicyAsk {
-		t.Fatalf("rules = %v, always = %v; want the ask alone", book.rules, book.always)
+// A rule that lands between the reading and the grant wins, and no "always" waits behind it for the
+// day the rule is cleared.
+func TestAllowToolMeetsARuleOnItsWay(t *testing.T) {
+	for rule, want := range map[approvalpolicies.Policy]gateway.Standing{
+		approvalpolicies.PolicyAsk:  gateway.StandingAsks,
+		approvalpolicies.PolicyDeny: gateway.StandingForbidden,
+	} {
+		t.Run(string(rule), func(t *testing.T) {
+			book := newRuleBook()
+			s := rulesServer(book, config.ProfileSingleUserHardened, mailTools()...)
+			book.granting = func() {
+				rec := policyRequest(t, s, http.MethodPut, "/api/approvals/policies", `{"tool":"`+sendTool+`","policy":"`+string(rule)+`"}`, toolsPerson)
+				if rec.Code != http.StatusOK {
+					t.Errorf("PUT %s = %d %s", rule, rec.Code, rec.Body)
+				}
+			}
+			wantAnswer(t, allowTool(t, s, toolsPerson, sendTool), want)
+			if len(book.always) != 0 || book.rules[ruleKey(toolsPerson, sendTool, "")] != rule {
+				t.Fatalf("rules = %v, always = %v; want the rule alone", book.rules, book.always)
+			}
+		})
 	}
 }
 

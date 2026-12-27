@@ -133,7 +133,8 @@ func (g *Gateway) gatedNeed(ctx context.Context, rawArgs json.RawMessage, key Re
 		}
 	}
 	// Standing grants are keyed on the subject, never on the arguments, and reading one does
-	// not spend it. "Always" is the person's answer for every run, with or without them; it
+	// not spend it. "Always" is the person's answer with or without them on the run, except in a
+	// scheduled job, whose destructive calls its own consent already decided (decideConsent). It
 	// does not answer an ask, because who set that policy asked to be asked.
 	if identityID := identityctx.IdentityID(ctx); n.policy != PolicyAsk && g.alwaysGranted(ctx, identityID, n.subject) {
 		n.kind, n.operatorID, n.scope = needAllowed, identityID, ScopeAlways

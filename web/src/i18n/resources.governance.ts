@@ -91,7 +91,8 @@ export const governanceEn = {
         failed: 'What Aura does alone and what she asks you first could not be read.',
         choiceOf: '{{tool}}: what Aura does',
         choice: { asks: 'Asks first', runs: 'On her own', forbidden: 'Never' },
-        choiceNote: '“On her own” counts in scheduled work too. The choice is only about you.',
+        choiceNote:
+          'Scheduled work follows what you approved when you set it up. The choice is only about you.',
         choiceFailed: 'The choice was not saved. Try again.',
       },
       key: {
@@ -297,7 +298,8 @@ export const governanceIt = {
         failed: 'Non riesco a leggere che cosa Aura fa da sola e che cosa ti chiede prima.',
         choiceOf: '{{tool}}: che cosa fa Aura',
         choice: { asks: 'Chiede prima', runs: 'Fa da sola', forbidden: 'Mai' },
-        choiceNote: '«Fa da sola» vale anche nei lavori programmati. La scelta riguarda solo te.',
+        choiceNote:
+          'Nei lavori programmati vale quello che hai approvato quando li hai creati. La scelta riguarda solo te.',
         choiceFailed: 'La scelta non è stata salvata. Riprova.',
       },
       key: {

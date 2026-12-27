@@ -11,11 +11,11 @@ import (
 	"github.com/chetto1983/aura/internal/gateway"
 )
 
-// approval_policies_api.go serves the narrowing half of the approval model (prd.md §5, "A
-// tool policy per identity", 2026-10-09): the authenticated principal's own ask/deny
-// policies. Like the grant routes it is owner-scoped with no identity parameter — a policy
-// is a statement by one principal about their own agent. Setting another identity's policy
-// is the CLI's job (`aura gateway policy`), run by the root operator.
+// approval_policies_api.go serves what the authenticated principal decides about a tool before any
+// card: their own ask/deny policies (prd.md §5, "A tool policy per identity", 2026-10-09), and the
+// "always" that lets a connector's tool run alone. Like the grant routes it is owner-scoped with no
+// identity parameter — each is a statement by one principal about their own agent. Setting another
+// identity's policy is the CLI's job (`aura gateway policy`), run by the root operator.
 
 // approvalPolicyStore is the narrow seam over *approvalpolicies.Store, declared at the
 // consumer per D-A2-02.
@@ -63,8 +63,8 @@ func policyItem(row approvalpolicies.Row) approvalPolicyItem {
 	}
 }
 
-// handleSetApprovalPolicy records ask or deny for one subject. Setting ask also revokes the
-// standing "always" grants it suspends (approvalgrants.RevokeSuspended), AFTER the policy is written: the
+// handleSetApprovalPolicy records ask or deny for one subject. Either also revokes the standing
+// "always" grants it suspends (approvalgrants.RevokeSuspended), AFTER the policy is written: the
 // policy already outranks them in the gateway, so a failure between the writes leaves stale
 // grants that change nothing while it stands, and the revoke keeps them from coming back when
 // the policy is cleared.
@@ -92,7 +92,7 @@ func (s *Server) handleSetApprovalPolicy(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	revokedGrant := false
-	if policy == approvalpolicies.PolicyAsk && s.approvalGrants != nil {
+	if s.approvalGrants != nil {
 		revokedGrant, err = approvalgrants.RevokeSuspended(r.Context(), s.approvalGrants, identityID, body.Tool, body.Action)
 		if err != nil {
 			http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
@@ -115,8 +115,9 @@ func (s *Server) handleClearApprovalPolicy(w http.ResponseWriter, r *http.Reques
 // (gateway.Allow). It answers what stands afterwards, which is not always what was asked. When the
 // grant fails after the rule went, a tool that asks by nature still asks.
 //
-// An ask set meanwhile, in another tab, wins: the grant behind it goes, as it does when an ask is
-// set over one (handleSetApprovalPolicy), or clearing that ask would let the tool run alone again.
+// Where the tool does not run alone after all, any "always" of theirs on it goes, one from before
+// this request too: a policy set meanwhile in another tab won, the policies could not be read, or
+// this profile reads no grant. Left behind, it would let the tool run alone once that is over.
 func (s *Server) handleAllowTool(w http.ResponseWriter, r *http.Request) {
 	if s.approvalPolicies == nil || s.approvalGrants == nil || s.policyTools == nil || s.toolStanding == nil {
 		http.Error(w, "tool policies not available", http.StatusServiceUnavailable)
@@ -138,7 +139,7 @@ func (s *Server) handleAllowTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer, err := s.toolStanding.Allow(ctx, spec)
-	if err == nil && answer == gateway.StandingAsks {
+	if err == nil && answer != gateway.StandingRuns {
 		_, err = s.approvalGrants.Revoke(ctx, identityID, spec.Name, "")
 	}
 	if err != nil {

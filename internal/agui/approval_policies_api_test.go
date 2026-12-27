@@ -128,7 +128,7 @@ func TestApprovalPolicySetListClearIsOwnerScoped(t *testing.T) {
 	}
 }
 
-func TestApprovalPolicyAskRevokesTheStandingGrant(t *testing.T) {
+func TestApprovalPolicyRevokesTheStandingGrant(t *testing.T) {
 	s := NewServer(nil, nil, ServerConfig{})
 	s.SetApprovalPolicyStore(newFakePolicyStore())
 	grants := &fakeRevoker{}
@@ -141,9 +141,9 @@ func TestApprovalPolicyAskRevokesTheStandingGrant(t *testing.T) {
 	if len(grants.revoked) != 1 || grants.revoked[0] != policyOwner+"|shell_exec|" {
 		t.Fatalf("revoked = %v, want the owner's shell_exec grant", grants.revoked)
 	}
-	policyRequest(t, s, http.MethodPut, "/api/approvals/policies", `{"tool":"shell_exec","policy":"deny"}`, policyOwner)
-	if len(grants.revoked) != 1 {
-		t.Fatalf("a deny revoked a grant: %v", grants.revoked)
+	rec = policyRequest(t, s, http.MethodPut, "/api/approvals/policies", `{"tool":"shell_exec","policy":"deny"}`, policyOwner)
+	if !strings.Contains(rec.Body.String(), `"revoked_grant":true`) || len(grants.revoked) != 2 || grants.revoked[1] != policyOwner+"|shell_exec|" {
+		t.Fatalf("PUT deny = %s, revoked = %v; want the owner's shell_exec grant again", rec.Body, grants.revoked)
 	}
 }
 

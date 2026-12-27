@@ -1,7 +1,8 @@
 // Package approvalgrants is the durable half of the gateway's approval scopes (PRD
 // amendment #127): the per-identity "always approve this verb" rows an operator creates by
-// picking the widest scope on an approval prompt, and revokes in the cockpit or with
-// `aura gateway grants`.
+// picking the widest scope on an approval prompt or "on her own" on a connector's page. A row goes
+// when they revoke it, in the cockpit or with `aura gateway grants`, or set an ask or deny policy
+// over it (RevokeSuspended).
 //
 // Each consumer declares the narrow interface it needs over Store. Every method binds
 // app.current_identity before touching the table, because aura.gateway_approval_grants carries
@@ -170,11 +171,11 @@ type suspendable interface {
 	Revoke(ctx context.Context, identityID, tool, action string) (bool, error)
 }
 
-// RevokeSuspended drops the grants an ask policy on (tool, action) suspends and reports whether
-// any went: the subject's own, and for an ask on the whole tool every grant of that tool, which
-// covers the command a shell "always" carries as its action (the gateway's canStand reads the
-// tool-wide policy for it). The cockpit's policy route and `aura gateway policy set … ask` both
-// call it after the policy is written, so a cleared ask does not bring the grants back.
+// RevokeSuspended drops the grants a policy on (tool, action), ask or deny, suspends and reports
+// whether any went: the subject's own, and for a policy on the whole tool every grant of that tool,
+// which covers the command a shell "always" carries as its action (the gateway's canStand reads the
+// tool-wide policy for it). The cockpit's policy route and `aura gateway policy set` both call it
+// after the policy is written, so a cleared policy does not bring the grants back.
 func RevokeSuspended(ctx context.Context, store suspendable, identityID, tool, action string) (bool, error) {
 	revoked, err := store.Revoke(ctx, identityID, tool, action)
 	if err != nil || action != "" {

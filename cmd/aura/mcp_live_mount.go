@@ -157,10 +157,27 @@ func (m *liveMCPMount) mountDeferred(ctx context.Context, policies map[string]mc
 		if mountsWithoutGrant(ownerCtx) {
 			policy, timeout = mcptools.MountRetryPolicy{Attempts: 1}, requestMountTimeout
 		}
-		if err := m.mount(ownerCtx, name, policies[name], policy, timeout); err != nil && !lateMountEnds(err) {
+		if err := m.mountFresh(ownerCtx, name, policy, timeout); err != nil && !lateMountEnds(err) {
 			m.scheduleLateMount(ctx, name)
 		}
 	}
+}
+
+// mountFresh is mount with the configuration read again under the server's lock. A disable writes
+// the registry, then unmounts under that lock: one that landed since the caller's own read found
+// nothing to unmount. Close ends the read, so a hung Postgres never holds it.
+func (m *liveMCPMount) mountFresh(ctx context.Context, name string, policy mcptools.MountRetryPolicy, timeout time.Duration) error {
+	lock := m.serverLock(name)
+	lock.Lock()
+	defer lock.Unlock()
+	readCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(m.lateCtx, cancel)()
+	server, err := m.lateMountTarget(readCtx, name)
+	if err != nil {
+		return err
+	}
+	return m.mountHeld(ctx, name, server, policy, timeout)
 }
 
 func deferredOAuthMountNames(policies map[string]mcp.ManagedServer) []string {

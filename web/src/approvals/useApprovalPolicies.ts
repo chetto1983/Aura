@@ -11,7 +11,7 @@ import { APPROVAL_GRANTS_KEY } from './useApprovalGrants';
 //   POST /api/approvals/policies/allow  → let one connector tool run alone
 //   GET  /api/approvals/policies/tools  → the tools a policy can name, MCP mounts included
 //
-// Setting ask revokes a standing "always" grant on the same subject server-side, so a PUT
+// Either policy revokes a standing "always" grant on the same subject server-side, so a PUT
 // also invalidates the grants list.
 
 export type ToolPolicy = 'ask' | 'deny';

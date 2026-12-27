@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { Select as SelectPrimitive } from 'radix-ui';
 import { selectItemClass, selectMenuClass, selectTriggerClass } from './select-classes';
@@ -68,6 +75,25 @@ function useHeightOnlyResize(open: boolean): () => boolean {
   return useCallback(() => heightOnly.current, []);
 }
 
+// A caller that saves each choice disables the select meanwhile, and a disabled button can neither
+// take the focus the closing menu gives back nor hold what it has. The focus the trigger was owed
+// comes back when it is enabled again, unless the person has moved it since. Returns the owing.
+function useFocusOwed(trigger: RefObject<HTMLButtonElement | null>, disabled: boolean): () => void {
+  const owed = useRef(false);
+  useLayoutEffect(() => {
+    const focused = document.activeElement;
+    if (disabled) {
+      owed.current = focused === trigger.current;
+      return;
+    }
+    if (owed.current && focused === document.body) trigger.current?.focus({ preventScroll: true });
+    owed.current = false;
+  }, [disabled, trigger]);
+  return useCallback(() => {
+    owed.current = trigger.current?.disabled === true;
+  }, [trigger]);
+}
+
 export function Select({
   value,
   onValueChange,
@@ -84,6 +110,8 @@ export function Select({
 }: SelectProps) {
   const [shown, change] = useClosableOpen(open, undefined, onOpenChange);
   const heightOnlyResize = useHeightOnlyResize(shown);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const oweFocus = useFocusOwed(trigger, disabled === true);
   // "" is an option only when one is listed; otherwise it is Radix's "nothing chosen", which
   // shows the placeholder.
   const emptyIsOption = options.some((option) => option.value === '');
@@ -106,6 +134,7 @@ export function Select({
       }}
     >
       <SelectPrimitive.Trigger
+        ref={trigger}
         id={id}
         data-slot="select-trigger"
         className={cn(selectTriggerClass, size === 'sm' && 'min-h-8 px-2 py-1', className)}
@@ -122,7 +151,10 @@ export function Select({
         <SelectPrimitive.Content
           position="popper"
           sideOffset={6}
-          {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
+          onCloseAutoFocus={(event) => {
+            onCloseAutoFocus?.(event);
+            if (!event.defaultPrevented) oweFocus();
+          }}
           className={cn(
             selectMenuClass,
             'max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width)',

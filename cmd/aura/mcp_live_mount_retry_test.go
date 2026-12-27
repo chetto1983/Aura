@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/goleak"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
@@ -350,4 +351,49 @@ func TestLateMountEndsWithTheProcess(t *testing.T) {
 	eventually(t, func() bool { return lateMountRunning(live, "memory") }, "the late mount never started")
 	endProcess()
 	waitDone(t, done, "the late mount outlived the process")
+}
+
+// The pass boot leaves behind reads the registry once and can take minutes. A connector switched off
+// meanwhile, even between its owner lookup and its lock, is not mounted.
+func TestDeferredMountSeesADisableDuringThePass(t *testing.T) {
+	live, sidecar, _, _ := lateMountFixture(t, 0)
+	live.ownerContext = func(ctx context.Context, name string, server mcp.ManagedServer) (context.Context, error) {
+		seedMCPRegistry(t, withDefaultOnRecipesOff(mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{
+			"memory": disabled(lateServer()),
+		}}))
+		live.Unmount(name)
+		return ownedByLateOwner(ctx, name, server)
+	}
+
+	live.mountDeferred(t.Context(), map[string]mcp.ManagedServer{"memory": lateServer()})
+
+	if got := sidecar.counts().opens; got != 0 || live.Mounted("memory") || live.Mounting("memory") {
+		t.Fatalf("opens = %d, mounted %v, mounting %v; want the disabled server left alone",
+			got, live.Mounted("memory"), live.Mounting("memory"))
+	}
+}
+
+// Before its first handshake the pass holds nothing of a server but itself: the page must still say
+// that the server is starting.
+func TestStartReconnectIsMountingUntilItsPassEnds(t *testing.T) {
+	live, sidecar, _, _ := lateMountFixture(t, 0)
+	looking, look := make(chan struct{}), make(chan struct{})
+	live.ownerContext = func(ctx context.Context, name string, server mcp.ManagedServer) (context.Context, error) {
+		close(looking)
+		<-look
+		return ownedByLateOwner(ctx, name, server)
+	}
+	if live.Mounting("memory") {
+		t.Fatal("mounting before the pass")
+	}
+
+	live.StartReconnect(t.Context(), &pgxpool.Pool{})
+	waitDone(t, looking, "the pass never looked for the owner")
+	during := live.Mounting("memory")
+	close(look)
+	if !during {
+		t.Fatal("not mounting during the pass")
+	}
+	eventually(t, func() bool { return live.Mounted("memory") && !live.Mounting("memory") }, "still mounting after the pass")
+	requireOneLiveMount(t, live, sidecar)
 }

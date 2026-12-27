@@ -131,4 +131,19 @@ func TestAllowToolReachesTheGateway(t *testing.T) {
 	if v := decide(person, conversation); v.Decision != gateway.Allow {
 		t.Fatalf("on her own after never: verdict = %+v", v)
 	}
+
+	// "Never" over an "always", then the rule removed: she asks, and does not go back to running it.
+	wantAnswer(t, allowTool(t, s, other, send.Name), gateway.StandingRuns)
+	set(person, "deny")
+	rec := policyRequest(t, s, http.MethodPost, "/api/approvals/policies/clear", `{"tool":"`+send.Name+`"}`, person)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("clear = %d %s", rec.Code, rec.Body)
+	}
+	asks("never, then no rule", person, conversation)
+	if policy, always := rows(person); policy != 0 || always != 0 {
+		t.Fatalf("never, then no rule: %d rules and %d grants, want neither", policy, always)
+	}
+	if v := decide(other, otherConversation); v.Decision != gateway.Allow || v.Scope != gateway.ScopeAlways {
+		t.Fatalf("the other person's always: verdict = %+v, want it untouched", v)
+	}
 }

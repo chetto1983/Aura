@@ -128,7 +128,7 @@ describe('the choice on a connector’s tool', () => {
     expect(await optionNames(SEND)).toEqual(['Asks first', 'On her own', 'Never']);
     expect(
       screen.getAllByText(
-        '“On her own” counts in scheduled work too. The choice is only about you.',
+        'Scheduled work follows what you approved when you set it up. The choice is only about you.',
       ),
     ).toHaveLength(1);
   });
@@ -277,7 +277,7 @@ describe('the choice on a connector’s tool', () => {
     ]);
     expect(
       screen.getByText(
-        '«Fa da sola» vale anche nei lavori programmati. La scelta riguarda solo te.',
+        'Nei lavori programmati vale quello che hai approvato quando li hai creati. La scelta riguarda solo te.',
       ),
     ).toBeTruthy();
   });
