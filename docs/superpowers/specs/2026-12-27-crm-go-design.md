@@ -105,7 +105,7 @@ commands. Two concern data Aura uses:
 
 | Command | What becomes of it |
 |---|---|
-| `activitylog:clean` (deletes history older than 365 days) | Not rewritten: the history is kept (question 2) |
+| `activitylog:clean` (deletes history older than 365 days) | Not rewritten: the history is kept |
 | `app:purge-pending-uploads` (files uploaded and never linked) | Rewritten, hourly, inside the one process |
 | `import:cleanup`, `queue:prune-batches`, `invitations:cleanup`, `users:prune-unclaimed`, `activitylog:clean signup`, `model:prune` of notifications, `disposable:update`, `tor:update-exit-nodes`, `subscribers:reconcile`, `app:purge-scheduled-deletions`, `notifications:send-task-digest`, `notifications:send-setup-nudge`, `instance:check-for-updates`, the four `chat:*` | Dropped: they serve sign-up, chat, import, mail and an interface nobody opens |
 
@@ -156,9 +156,9 @@ platform).
 **None was run.** They are left on the two fixed constraints, the tables that already hold data and the
 team of Aura's identities, and not on a measure of their quality.
 
-**Libraries.** Everything needed is already in `go.mod`: go-sdk v1.9.1 for MCP, jwx for the token, pgx
-and sqlc, golang-migrate, the AWS S3 client, `x/net` and `x/text`. `oklog/ulid` is there as an indirect
-dependency and becomes direct. Phone numbers and HTML need no new library (section 5).
+**Libraries.** Nearly everything needed is already in `go.mod`: go-sdk v1.9.1 for MCP, jwx for the token, pgx
+and sqlc, golang-migrate, the AWS S3 client, `x/net` and `x/text`. `oklog/ulid/v2` is the one new
+module, for ids in Relaticle's form. Phone numbers and HTML need no new library (section 5).
 
 ## LibreChat / Hermes
 
@@ -300,7 +300,7 @@ These are the differences the comparison expects. Anything else is a defect.
 |---|---|---|
 | `Anna@x.it` and `anna@x.it` are two people | One | It is the same mailbox. Existing duplicates stay, and are not merged |
 | The history shows 30 days | All of it | The rows are there. The daemon asks for 30 days (`crm_caller.go`) and stops doing so at the cutover |
-| History older than a year is deleted | Kept | Question 2 |
+| History older than a year is deleted | Kept | Decided by the operator, below |
 | 120 calls a minute per person | No limit | Threat before defence, below |
 
 Two companies with the same name stay allowed: two "Rossi Srl" exist. The skill already looks before it
@@ -387,8 +387,8 @@ plan drops the unused tables, the volume `aura-crm-storage` and Relaticle's name
 - The database tests run in the `db_integration` tier on a throwaway `aura_crm_test`, created and
   dropped by the tests, never on `aura_crm`. CI and `scripts/coverage_docker.sh` export its address, and
   a missing one fails under CI.
-- The comparison is a job of its own while Relaticle exists, and is removed with it, after its answers
-  are committed.
+- Relaticle's image is pinned, so its answers do not change: they are recorded once, with the database
+  they came from, and replayed by ordinary `db_integration` tests. No CI job compares the two.
 
 ## What it must reach
 
@@ -434,17 +434,15 @@ directory, so a task can be given to a colleague who has never opened the CRM (t
 restoring a deleted record and erasing one for good; the inbox that fills the CRM; and the cleaning that
 closes the way back.
 
-## Questions for the operator
+## Decided by the operator (2026-12-27)
 
 1. **The licence of what we write.** Relaticle is AGPL and Aura is MIT. The Go code is written from the
-   measured answers and the shape of the database, not translated from the PHP; but its source has been
-   read, its table names stay, and its starting fields and stages are reproduced. I believe that is
-   enough and I am not a lawyer. **Recommended:** go on, and have it looked at before the first sale.
-2. **How long the history lives.** **Recommended:** for good, until erasing a person exists as a feature.
-   A customer may one day have to delete a person's data, history included, and that is a button to
-   build and not a nightly job that deletes everybody's.
-3. **What a new customer finds.** **Recommended:** the fields and stages a new installation gets today,
-   in Italian. The eleven stages on the operator's own installation are theirs, and stay there.
+   measured answers and the shape of the database, not translated from the PHP. Its source has been read
+   for this spec, its table names stay, and its starting fields and stages are reproduced. The work goes
+   on, and a lawyer looks at this point before the first sale.
+2. **The history is kept for good.** Deleting one person's data, history included, will be a button.
+3. **A new customer finds** the fields and stages a new installation gets today, in Italian. The eleven
+   stages on the operator's own installation stay there.
 
 ## Calls made here, to correct while reading
 
