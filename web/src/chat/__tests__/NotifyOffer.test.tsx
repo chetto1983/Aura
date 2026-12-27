@@ -6,6 +6,7 @@ import {
   closePushBrowser,
   openPushBrowser,
   PUSH_KEY_BYTES,
+  renewedPush,
   savedPush,
   servePush,
   setNavigator,
@@ -232,7 +233,7 @@ describe('NotifyOffer', () => {
     view.card(false);
     await settle();
     expect(offer()).toBeNull();
-    expect(writes).toEqual([savedPush(1)]);
+    expect(writes).toEqual([renewedPush(1)]);
   });
 
   it.each([

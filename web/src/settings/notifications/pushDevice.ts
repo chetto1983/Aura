@@ -41,6 +41,15 @@ function deviceId(): string {
 /** Changed by every off, in whichever tab: an on that was still waiting then does nothing. */
 const OFF_MARK_KEY = 'aura.push.off';
 
+/** Null too in a browser whose storage refuses, which kept no mark either. */
+function offMarkHere(): string | null {
+  try {
+    return localStorage.getItem(OFF_MARK_KEY);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Reading, turning on and turning off each ask both the server and the browser, so they run one at a
  * time, over every tab: an off pressed during a read would otherwise be undone by the save the read
@@ -142,7 +151,7 @@ async function saveSubscription(
 export async function readPushSupport(): Promise<PushSupport> {
   if (!window.isSecureContext) return 'address';
   if (!('serviceWorker' in navigator)) return 'unsupported';
-  const offMark = localStorage.getItem(OFF_MARK_KEY);
+  const offMark = offMarkHere();
   const support = await oneAtATime(readHere);
   if (support !== 'ready') return support;
   try {
@@ -208,9 +217,7 @@ function unlessOff(
   offMark: string | null,
   change: () => Promise<PushSupport>,
 ): Promise<PushSupport> {
-  return oneAtATime(async () =>
-    localStorage.getItem(OFF_MARK_KEY) === offMark ? change() : 'ready',
-  );
+  return oneAtATime(async () => (offMarkHere() === offMark ? change() : 'ready'));
 }
 
 let turningOn: Promise<PushSupport> | undefined;
@@ -222,7 +229,7 @@ let turningOn: Promise<PushSupport> | undefined;
  */
 export function turnOnPush(): Promise<PushSupport> {
   if (turningOn !== undefined) return turningOn;
-  const mine = askAndSubscribe(localStorage.getItem(OFF_MARK_KEY)).finally(() => {
+  const mine = askAndSubscribe(offMarkHere()).finally(() => {
     if (turningOn === mine) turningOn = undefined;
   });
   turningOn = mine;
