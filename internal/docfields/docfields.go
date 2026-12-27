@@ -36,6 +36,8 @@ type Store struct {
 	mu      sync.Mutex
 	ensured map[string]schemaState
 	quietAt map[string]quietRecord
+	// beforeMarked holds the identities whose papers from before are marked (fill_marks.go).
+	beforeMarked map[string]bool
 }
 
 // schemaState is how far an identity's database has been prepared: schemaComplete once the
@@ -53,7 +55,7 @@ const (
 func New(tenants arcadedb.TenantClientResolver) *Store {
 	return &Store{tenants: tenants, now: func() time.Time { return time.Now().UTC() },
 		searches: newSearchMemory(searchMemoryTTL, searchMemoryMaxKeys), ensured: map[string]schemaState{},
-		quietAt: map[string]quietRecord{}}
+		quietAt: map[string]quietRecord{}, beforeMarked: map[string]bool{}}
 }
 
 // client resolves the identity's database and prepares it: the types once, then the triggers,

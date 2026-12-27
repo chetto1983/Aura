@@ -62,6 +62,7 @@ func neighborsLibrary(t *testing.T) (*Store, context.Context, string, Label) {
 	if err := s.ReviewDocuments(ctx, id, reviewed); err != nil {
 		t.Fatal(err)
 	}
+	markFilled(t, c)
 	return s, ctx, id, fattura
 }
 

@@ -15,10 +15,14 @@ import (
 	"github.com/chetto1983/aura/internal/openaisdk"
 )
 
-const questionID = "label"
+// questionID names the question asked at position i. The server answers by name, each question on its own.
+func questionID(i int) string { return fmt.Sprintf("%02d", i) }
+
+// yesNoCriteria is what OpenRouter wants on a yes or no question; llama.cpp takes one without.
+var yesNoCriteria = criteria{{Name: "true", Description: "Yes"}, {Name: "false", Description: "No"}}
 
 // criteria marshals as a JSON object in slice order: the server reads the options in the order they are
-// written, and a Go map would shuffle them.
+// written, and a Go map would shuffle them. An option with no description is sent as null.
 type criteria []Option
 
 func (c criteria) MarshalJSON() ([]byte, error) {
@@ -32,9 +36,11 @@ func (c criteria) MarshalJSON() ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		description, err := json.Marshal(option.Description)
-		if err != nil {
-			return nil, err
+		description := []byte("null")
+		if option.Description != "" {
+			if description, err = json.Marshal(option.Description); err != nil {
+				return nil, err
+			}
 		}
 		out.Write(name)
 		out.WriteByte(':')
@@ -47,7 +53,7 @@ func (c criteria) MarshalJSON() ([]byte, error) {
 type wireQuestion struct {
 	Type         string   `json:"type"`
 	Instructions string   `json:"instructions"`
-	Criteria     criteria `json:"criteria"`
+	Criteria     criteria `json:"criteria,omitempty"`
 }
 
 type wireProvider struct {
@@ -62,15 +68,10 @@ type wireRequest struct {
 	Provider  *wireProvider           `json:"provider,omitempty"`
 }
 
-type wireResponse struct {
-	Model   string `json:"model"`
-	Answers map[string]struct {
-		Choice        string         `json:"choice"`
-		Probabilities map[string]any `json:"probabilities"`
-	} `json:"answers"`
-	Usage struct {
-		InputTokens int `json:"input_tokens"`
-	} `json:"usage"`
+type wireAnswer struct {
+	Choice        string         `json:"choice"`
+	Probabilities map[string]any `json:"probabilities"`
+	Noul          any            `json:"noul"`
 }
 
 // breakTokens puts a space after every "<" that a non-space character follows. llama.cpp tokenises the
@@ -106,49 +107,78 @@ func post(ctx context.Context, httpClient *http.Client, route Route, body wireRe
 	return raw, err
 }
 
-func buildRequest(route Route, state string, q Question) (wireRequest, map[string]string) {
-	broken := make(criteria, len(q.Options))
-	original := make(map[string]string, len(q.Options))
-	for i, option := range q.Options {
-		broken[i] = Option{Name: breakTokens(option.Name), Description: breakTokens(option.Description)}
-		original[broken[i].Name] = option.Name
-	}
-	request := wireRequest{
-		State:     breakTokens(state),
-		Questions: map[string]wireQuestion{questionID: {Type: "choice", Instructions: q.Instructions, Criteria: broken}},
+// buildRequest also returns, for each question, the caller's option names by the names sent; nil for
+// a yes or no.
+func buildRequest(route Route, state string, qs []Question) (wireRequest, []map[string]string) {
+	request := wireRequest{State: breakTokens(state), Questions: make(map[string]wireQuestion, len(qs))}
+	offered := make([]map[string]string, len(qs))
+	for i, q := range qs {
+		if q.YesNo {
+			question := wireQuestion{Type: "noul", Instructions: q.Instructions}
+			if route.Hosted() {
+				question.Criteria = yesNoCriteria
+			}
+			request.Questions[questionID(i)] = question
+			continue
+		}
+		broken := make(criteria, len(q.Options))
+		offered[i] = make(map[string]string, len(q.Options))
+		for j, option := range q.Options {
+			broken[j] = Option{Name: breakTokens(option.Name), Description: breakTokens(option.Description)}
+			offered[i][broken[j].Name] = option.Name
+		}
+		request.Questions[questionID(i)] = wireQuestion{Type: "choice", Instructions: q.Instructions, Criteria: broken}
 	}
 	if route.Hosted() {
 		request.Model = route.Model
 		request.Provider = &wireProvider{DataCollection: "deny", ZDR: true}
 	}
-	return request, original
+	return request, offered
 }
 
-// parseAnswer maps the server's broken option names back to the caller's and refuses an answer a
-// caller could not act on.
-func parseAnswer(raw []byte, original map[string]string) (Answer, error) {
-	var response wireResponse
+// parseAnswers maps the server's broken option names back to the caller's and refuses the whole
+// answer when a caller could not act on a part of it.
+func parseAnswers(raw []byte, offered []map[string]string) ([]Answer, error) {
+	var response struct {
+		Answers map[string]wireAnswer `json:"answers"`
+	}
 	if err := json.Unmarshal(raw, &response); err != nil {
-		return Answer{}, fmt.Errorf("%w: not a decisions answer", ErrMalformed)
+		return nil, fmt.Errorf("%w: not a decisions answer", ErrMalformed)
 	}
-	label := response.Answers[questionID]
-	if len(label.Probabilities) == 0 {
-		return Answer{}, fmt.Errorf("%w: no probabilities", ErrMalformed)
+	answers := make([]Answer, len(offered))
+	for i, options := range offered {
+		var err error
+		if answers[i], err = parseAnswer(response.Answers[questionID(i)], options); err != nil {
+			return nil, err
+		}
 	}
-	choice, ok := original[label.Choice]
-	if !ok {
+	return answers, nil
+}
+
+func parseAnswer(given wireAnswer, options map[string]string) (Answer, error) {
+	if options == nil {
+		yes, valid := probability(given.Noul)
+		if !valid {
+			return Answer{}, fmt.Errorf("%w: unusable probability", ErrMalformed)
+		}
+		return Answer{Yes: yes}, nil
+	}
+	if _, known := options[given.Choice]; !known {
 		return Answer{}, fmt.Errorf("%w: the choice names no option", ErrMalformed)
 	}
-	probabilities := make(map[string]float64, len(label.Probabilities))
-	for name, value := range label.Probabilities {
-		offered, known := original[name]
+	if len(given.Probabilities) != len(options) {
+		return Answer{}, fmt.Errorf("%w: not one probability for each option", ErrMalformed)
+	}
+	probabilities := make(map[string]float64, len(options))
+	for name, value := range given.Probabilities {
+		original, known := options[name]
 		p, valid := probability(value)
 		if !known || !valid {
 			return Answer{}, fmt.Errorf("%w: unusable probability", ErrMalformed)
 		}
-		probabilities[offered] = p
+		probabilities[original] = p
 	}
-	return Answer{Choice: choice, Probabilities: probabilities, Model: response.Model, InputTokens: response.Usage.InputTokens}, nil
+	return Answer{Probabilities: probabilities}, nil
 }
 
 // probability reads a number, or the string a server may send for NaN, and accepts only [0, 1].

@@ -54,6 +54,7 @@ func countsLibrary(t *testing.T) (*Store, context.Context, string, *arcadedb.Cli
 	if _, err := c.Command(ctx, "UPDATE IndexedDocument SET raw_sha256 = 'aaa1' WHERE source_key IN ['chat/f.txt', 'uploads/f copia.txt']", nil); err != nil {
 		t.Fatal(err)
 	}
+	markFilled(t, c)
 	return s, ctx, id, c, fattura
 }
 

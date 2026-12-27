@@ -159,7 +159,8 @@ func matchText(doc DocumentText) string {
 // RunPass completes a few batches of the library, then suggests values for the documents no pass
 // has read at their current indexed_at, a batch at a time, and marks them read. A failed batch of
 // the completion does not hold the suggestions back: its error is joined with the pass's, and the
-// next pass tries again. An identity with nothing indexed costs one schema read.
+// next pass tries again. An identity with nothing indexed costs one schema read. The first pass of a
+// library marks the papers from before, ahead of any it reads itself.
 func (s *Store) RunPass(ctx context.Context, identityID string) (PassResult, error) {
 	c, err := s.tenants.For(ctx, identityID)
 	if err != nil {
@@ -167,6 +168,9 @@ func (s *Store) RunPass(ctx context.Context, identityID string) (PassResult, err
 	}
 	indexed, err := hasIndexedDocuments(ctx, c)
 	if err != nil || !indexed {
+		return PassResult{}, err
+	}
+	if err := s.markBefore(ctx, identityID); err != nil {
 		return PassResult{}, err
 	}
 	completeErr := s.completeLibrary(ctx, identityID)

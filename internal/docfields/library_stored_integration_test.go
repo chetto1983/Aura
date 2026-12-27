@@ -77,6 +77,7 @@ func storedLibrary(t *testing.T) (*Store, context.Context, string, *arcadedb.Cli
 	if _, err := s.AddNote(ctx, id, docID(storedKey("x.docx.bak")), "pagato il saldo"); err != nil {
 		t.Fatal(err)
 	}
+	markFilled(t, c)
 	return s, ctx, id, c, fattura
 }
 

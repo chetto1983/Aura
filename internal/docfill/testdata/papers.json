@@ -1,0 +1,1574 @@
+{
+ "about": "Invented papers. `questions` are in the order fill.py puts them, options in the order they are sent; `probabilities` are what d1-3B Q4_K_M answered on 2026-12-27, to feed a fake model. `expect` is what the fields hold afterwards.",
+ "person": "Davide Prova",
+ "own_firms": [
+  "Falegnameria Brentasole S.r.l.",
+  "Impianti Sorgente S.p.A."
+ ],
+ "types": [
+  "Fattura",
+  "Ricevuta",
+  "Preventivo",
+  "Documento di trasporto",
+  "Contratto",
+  "Busta paga",
+  "Estratto conto",
+  "Polizza",
+  "Lettera",
+  "Manuale",
+  "Referto medico",
+  "Modulo fiscale"
+ ],
+ "papers": [
+  {
+   "file": "fattura malvasia 512.pdf",
+   "why": "the model picks the supplier; the date follows its cue word",
+   "text": "Elettroforniture Malvasia S.r.l.\nVia del Rame 7, Pontevecchiano (TV)\nP.IVA 00000004410 - info@malvasia.example\n\nFattura\nN. 512/2026   Data fattura: 14/04/2026\n\nSpett.le\n\nImpianti Sorgente S.p.A.\n\nViale dell'Industria 40, Castelmarzio (PD)\n\nP.IVA 00000005521\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nCavo FG16 3G2,5 m 500 1,12 560,00\n\nInterruttore magnetotermico 16A pz 24 9,80 235,20\n\nImponibile      795,20\n\nIVA 22%         174,94\n\nTOTALE FATTURA  EUR 970,14\n\nScadenza pagamento: 30/06/2026 - Bonifico bancario",
+   "known_correspondents": [],
+   "tags": [],
+   "pieces": [
+    "Elettroforniture Malvasia S.r.l.",
+    "Fattura",
+    "Descrizione U.M. Q.tà Prezzo Importo",
+    "Scadenza pagamento",
+    "Bonifico bancario"
+   ],
+   "questions": [
+    {
+     "state": "Elettroforniture Malvasia S.r.l.\nVia del Rame 7, Pontevecchiano (TV)\nP.IVA 00000004410 - info@malvasia.example\n\nFattura\nN. 512/2026   Data fattura: 14/04/2026\n\nSpett.le\n\nImpianti Sorgente S.p.A.\n\nViale dell'Industria 40, Castelmarzio (PD)\n\nP.IVA 00000005521\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nCavo FG16 3G2,5 m 500 1,12 560,00\n\nInterruttore magnetotermico 16A pz 24 9,80 235,20\n\nImponibile      795,20\n\nIVA 22%         174,94\n\nTOTALE FATTURA  EUR 970,14\n\nScadenza pagamento: 30/06/2026 - Bonifico bancario",
+     "type": "choice",
+     "instructions": "Which kind of document is this? Choose the option whose description fits the document as a whole.",
+     "options": [
+      [
+       "Fattura",
+       null
+      ],
+      [
+       "Ricevuta",
+       null
+      ],
+      [
+       "Preventivo",
+       null
+      ],
+      [
+       "Documento di trasporto",
+       null
+      ],
+      [
+       "Contratto",
+       null
+      ],
+      [
+       "Busta paga",
+       null
+      ],
+      [
+       "Estratto conto",
+       null
+      ],
+      [
+       "Polizza",
+       null
+      ],
+      [
+       "Lettera",
+       null
+      ],
+      [
+       "Manuale",
+       null
+      ],
+      [
+       "Referto medico",
+       null
+      ],
+      [
+       "Modulo fiscale",
+       null
+      ],
+      [
+       "Nessuno di questi",
+       "Un altro tipo di documento."
+      ]
+     ],
+     "probabilities": {
+      "Fattura": 0.98,
+      "Ricevuta": 0.0036,
+      "Preventivo": 0.0025,
+      "Documento di trasporto": 0.0012,
+      "Contratto": 0.0018,
+      "Busta paga": 0.002,
+      "Estratto conto": 0.0012,
+      "Polizza": 0.0008,
+      "Lettera": 0.001,
+      "Manuale": 0.0007,
+      "Referto medico": 0.0003,
+      "Modulo fiscale": 0.0007,
+      "Nessuno di questi": 0.0041
+     }
+    },
+    {
+     "state": "Elettroforniture Malvasia S.r.l.\nVia del Rame 7, Pontevecchiano (TV)\nP.IVA 00000004410 - info@malvasia.example\n\nFattura\nN. 512/2026   Data fattura: 14/04/2026\n\nSpett.le\n\nImpianti Sorgente S.p.A.\n\nViale dell'Industria 40, Castelmarzio (PD)\n\nP.IVA 00000005521\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nCavo FG16 3G2,5 m 500 1,12 560,00\n\nInterruttore magnetotermico 16A pz 24 9,80 235,20\n\nImponibile      795,20\n\nIVA 22%         174,94\n\nTOTALE FATTURA  EUR 970,14\n\nScadenza pagamento: 30/06/2026 - Bonifico bancario",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      [
+       "1",
+       "Elettroforniture Malvasia S.r.l."
+      ],
+      [
+       "2",
+       "Fattura"
+      ],
+      [
+       "3",
+       "Descrizione U.M. Q.tà Prezzo Importo"
+      ],
+      [
+       "4",
+       "Scadenza pagamento"
+      ],
+      [
+       "5",
+       "Bonifico bancario"
+      ],
+      [
+       "none",
+       "The other party is not named."
+      ]
+     ],
+     "probabilities": {
+      "1": 0.9199,
+      "2": 0.0185,
+      "3": 0.0059,
+      "4": 0.0049,
+      "5": 0.0037,
+      "none": 0.0472
+     }
+    }
+   ],
+   "expect": {
+    "type": {
+     "value": "Fattura",
+     "by": "model"
+    },
+    "correspondent": {
+     "value": "Elettroforniture Malvasia S.r.l.",
+     "by": "model"
+    },
+    "date": {
+     "value": "2026-04-14",
+     "by": "cue word"
+    },
+    "tags": []
+   }
+  },
+  {
+   "file": "ns preventivo ginestre.pdf",
+   "why": "issued by an own firm: the other party is the addressee",
+   "text": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nOfferta commerciale / Preventivo\nPreventivo n. PV-12   Data 05/05/2026\n\nSpett.le\n\nResidenza Le Ginestre\n\nVia del Lago 22, Castelmarzio (PD)\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nPorta interna rovere su misura pz 8 640,00 5.120,00\n\nPosa in opera h 12 38,00 456,00\n\nTotale offerta IVA esclusa: EUR 5.576,00\n\nValidità dell'offerta: 30 giorni dalla data del presente preventivo.\n\nPer accettazione (timbro e firma) ____________________",
+   "known_correspondents": [],
+   "tags": [],
+   "pieces": [
+    "Offerta commerciale / Preventivo",
+    "Preventivo n. PV-12 Data",
+    "Residenza Le Ginestre",
+    "Descrizione U.M. Q.tà Prezzo Importo",
+    "Validità dell'offerta: 30 giorni dalla data del presente preventivo."
+   ],
+   "questions": [
+    {
+     "state": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nOfferta commerciale / Preventivo\nPreventivo n. PV-12   Data 05/05/2026\n\nSpett.le\n\nResidenza Le Ginestre\n\nVia del Lago 22, Castelmarzio (PD)\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nPorta interna rovere su misura pz 8 640,00 5.120,00\n\nPosa in opera h 12 38,00 456,00\n\nTotale offerta IVA esclusa: EUR 5.576,00\n\nValidità dell'offerta: 30 giorni dalla data del presente preventivo.\n\nPer accettazione (timbro e firma) ____________________",
+     "type": "choice",
+     "instructions": "Which kind of document is this? Choose the option whose description fits the document as a whole.",
+     "options": [
+      [
+       "Fattura",
+       null
+      ],
+      [
+       "Ricevuta",
+       null
+      ],
+      [
+       "Preventivo",
+       null
+      ],
+      [
+       "Documento di trasporto",
+       null
+      ],
+      [
+       "Contratto",
+       null
+      ],
+      [
+       "Busta paga",
+       null
+      ],
+      [
+       "Estratto conto",
+       null
+      ],
+      [
+       "Polizza",
+       null
+      ],
+      [
+       "Lettera",
+       null
+      ],
+      [
+       "Manuale",
+       null
+      ],
+      [
+       "Referto medico",
+       null
+      ],
+      [
+       "Modulo fiscale",
+       null
+      ],
+      [
+       "Nessuno di questi",
+       "Un altro tipo di documento."
+      ]
+     ],
+     "probabilities": {
+      "Fattura": 0.0035,
+      "Ricevuta": 0.003,
+      "Preventivo": 0.9751,
+      "Documento di trasporto": 0.0017,
+      "Contratto": 0.0026,
+      "Busta paga": 0.0019,
+      "Estratto conto": 0.0014,
+      "Polizza": 0.0011,
+      "Lettera": 0.0018,
+      "Manuale": 0.001,
+      "Referto medico": 0.0005,
+      "Modulo fiscale": 0.0007,
+      "Nessuno di questi": 0.0056
+     }
+    },
+    {
+     "state": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nOfferta commerciale / Preventivo\nPreventivo n. PV-12   Data 05/05/2026\n\nSpett.le\n\nResidenza Le Ginestre\n\nVia del Lago 22, Castelmarzio (PD)\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nPorta interna rovere su misura pz 8 640,00 5.120,00\n\nPosa in opera h 12 38,00 456,00\n\nTotale offerta IVA esclusa: EUR 5.576,00\n\nValidità dell'offerta: 30 giorni dalla data del presente preventivo.\n\nPer accettazione (timbro e firma) ____________________",
+     "type": "choice",
+     "instructions": "The archive belongs to «Falegnameria Brentasole S.r.l.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Falegnameria Brentasole S.r.l.» issued it, the one it is addressed to?",
+     "options": [
+      [
+       "1",
+       "Offerta commerciale / Preventivo"
+      ],
+      [
+       "2",
+       "Preventivo n. PV-12 Data"
+      ],
+      [
+       "3",
+       "Residenza Le Ginestre"
+      ],
+      [
+       "4",
+       "Descrizione U.M. Q.tà Prezzo Importo"
+      ],
+      [
+       "5",
+       "Validità dell'offerta: 30 giorni dalla data del presente preventivo."
+      ],
+      [
+       "none",
+       "The other party is not named."
+      ]
+     ],
+     "probabilities": {
+      "1": 0.0054,
+      "2": 0.0043,
+      "3": 0.8228,
+      "4": 0.0039,
+      "5": 0.0019,
+      "none": 0.1617
+     }
+    }
+   ],
+   "expect": {
+    "type": {
+     "value": "Preventivo",
+     "by": "model"
+    },
+    "correspondent": {
+     "value": "Residenza Le Ginestre",
+     "by": "model"
+    },
+    "date": {
+     "value": "2026-05-05",
+     "by": "cue word"
+    },
+    "tags": []
+   }
+  },
+  {
+   "file": "sorgente_cedolino_01.pdf",
+   "why": "two own names and no other party: the model says none, the own firm written first is taken",
+   "text": "Impianti Sorgente S.p.A.\nViale dell'Industria 40, Castelmarzio (PD)\n\nPROSPETTO DI PAGA\n\nDipendente: Davide Prova   Matricola 0417   Qualifica: Impiegato tecnico liv. 5\n\nAssunto il 01/03/2021    Periodo di retribuzione: GENNAIO 2026\n\nVoce Ore/Giorni Base Competenze Trattenute\n\nRetribuzione ordinaria 168 2.310,00\n\nPremio di risultato 150,00\n\nContributo INPS 9,19% 2.460,00 226,07\n\nIRPEF netta 402,18\n\nNETTO DEL MESE  EUR 1.831,75\n\nFerie residue 9 gg - Permessi residui 14 ore\n\nAccredito sul conto del dipendente",
+   "known_correspondents": [],
+   "tags": [],
+   "pieces": [
+    "PROSPETTO DI PAGA",
+    "Assunto il",
+    "Periodo di retribuzione: GENNAIO 2026",
+    "Voce Ore/Giorni Base Competenze Trattenute",
+    "Ferie residue 9 gg",
+    "Permessi residui 14 ore",
+    "Accredito sul conto del dipendente"
+   ],
+   "questions": [
+    {
+     "state": "Impianti Sorgente S.p.A.\nViale dell'Industria 40, Castelmarzio (PD)\n\nPROSPETTO DI PAGA\n\nDipendente: Davide Prova   Matricola 0417   Qualifica: Impiegato tecnico liv. 5\n\nAssunto il 01/03/2021    Periodo di retribuzione: GENNAIO 2026\n\nVoce Ore/Giorni Base Competenze Trattenute\n\nRetribuzione ordinaria 168 2.310,00\n\nPremio di risultato 150,00\n\nContributo INPS 9,19% 2.460,00 226,07\n\nIRPEF netta 402,18\n\nNETTO DEL MESE  EUR 1.831,75\n\nFerie residue 9 gg - Permessi residui 14 ore\n\nAccredito sul conto del dipendente",
+     "type": "choice",
+     "instructions": "Which kind of document is this? Choose the option whose description fits the document as a whole.",
+     "options": [
+      [
+       "Fattura",
+       null
+      ],
+      [
+       "Ricevuta",
+       null
+      ],
+      [
+       "Preventivo",
+       null
+      ],
+      [
+       "Documento di trasporto",
+       null
+      ],
+      [
+       "Contratto",
+       null
+      ],
+      [
+       "Busta paga",
+       null
+      ],
+      [
+       "Estratto conto",
+       null
+      ],
+      [
+       "Polizza",
+       null
+      ],
+      [
+       "Lettera",
+       null
+      ],
+      [
+       "Manuale",
+       null
+      ],
+      [
+       "Referto medico",
+       null
+      ],
+      [
+       "Modulo fiscale",
+       null
+      ],
+      [
+       "Nessuno di questi",
+       "Un altro tipo di documento."
+      ]
+     ],
+     "probabilities": {
+      "Fattura": 0.0038,
+      "Ricevuta": 0.0047,
+      "Preventivo": 0.0033,
+      "Documento di trasporto": 0.0012,
+      "Contratto": 0.0032,
+      "Busta paga": 0.9472,
+      "Estratto conto": 0.0033,
+      "Polizza": 0.0017,
+      "Lettera": 0.0024,
+      "Manuale": 0.0013,
+      "Referto medico": 0.0008,
+      "Modulo fiscale": 0.0014,
+      "Nessuno di questi": 0.0257
+     }
+    },
+    {
+     "state": "Impianti Sorgente S.p.A.\nViale dell'Industria 40, Castelmarzio (PD)\n\nPROSPETTO DI PAGA\n\nDipendente: Impianti Sorgente S.p.A.   Matricola 0417   Qualifica: Impiegato tecnico liv. 5\n\nAssunto il 01/03/2021    Periodo di retribuzione: GENNAIO 2026\n\nVoce Ore/Giorni Base Competenze Trattenute\n\nRetribuzione ordinaria 168 2.310,00\n\nPremio di risultato 150,00\n\nContributo INPS 9,19% 2.460,00 226,07\n\nIRPEF netta 402,18\n\nNETTO DEL MESE  EUR 1.831,75\n\nFerie residue 9 gg - Permessi residui 14 ore\n\nAccredito sul conto del dipendente",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      [
+       "1",
+       "PROSPETTO DI PAGA"
+      ],
+      [
+       "2",
+       "Assunto il"
+      ],
+      [
+       "3",
+       "Periodo di retribuzione: GENNAIO 2026"
+      ],
+      [
+       "4",
+       "Voce Ore/Giorni Base Competenze Trattenute"
+      ],
+      [
+       "5",
+       "Ferie residue 9 gg"
+      ],
+      [
+       "6",
+       "Permessi residui 14 ore"
+      ],
+      [
+       "7",
+       "Accredito sul conto del dipendente"
+      ],
+      [
+       "none",
+       "The other party is not named."
+      ]
+     ],
+     "probabilities": {
+      "1": 0.1532,
+      "2": 0.0068,
+      "3": 0.0083,
+      "4": 0.0104,
+      "5": 0.003,
+      "6": 0.0034,
+      "7": 0.0082,
+      "none": 0.8068
+     }
+    },
+    {
+     "state": "Impianti Sorgente S.p.A.\nViale dell'Industria 40, Castelmarzio (PD)\n\nPROSPETTO DI PAGA\n\nDipendente: Davide Prova   Matricola 0417   Qualifica: Impiegato tecnico liv. 5\n\nAssunto il 01/03/2021    Periodo di retribuzione: GENNAIO 2026\n\nVoce Ore/Giorni Base Competenze Trattenute\n\nRetribuzione ordinaria 168 2.310,00\n\nPremio di risultato 150,00\n\nContributo INPS 9,19% 2.460,00 226,07\n\nIRPEF netta 402,18\n\nNETTO DEL MESE  EUR 1.831,75\n\nFerie residue 9 gg - Permessi residui 14 ore\n\nAccredito sul conto del dipendente",
+     "type": "choice",
+     "instructions": "Each option is a date written in this document, with the words around it. Which one is the date of the document itself: the day it was issued, written or signed or, for an account statement, the day its period closes? A due date, the start of a period and the date of another document it cites are not.",
+     "options": [
+      [
+       "2021-03-01",
+       "Assunto il [01/03/2021]    Periodo di retri"
+      ],
+      [
+       "none",
+       "None of these is the date of the document itself."
+      ]
+     ],
+     "probabilities": {
+      "2021-03-01": 0.0955,
+      "none": 0.9045
+     }
+    }
+   ],
+   "expect": {
+    "type": {
+     "value": "Busta paga",
+     "by": "model"
+    },
+    "correspondent": {
+     "value": "Impianti Sorgente S.p.A.",
+     "by": "own firm, no other party"
+    },
+    "date": {
+     "value": null,
+     "by": "unsure",
+     "guess": "2021-03-01",
+     "p": 0.0955
+    },
+    "tags": []
+   }
+  },
+  {
+   "file": "lettera orario.pdf",
+   "why": "two own names: a second question says who issued it; the type stays empty with a guess",
+   "text": "Impianti Sorgente S.p.A.\nUfficio Personale - Viale dell'Industria 40, Castelmarzio (PD)\n\nEgregio Signor\n\nDavide Prova\n\nVia dei Carpini 16, 36099 Borgosile (VI)\n\nCastelmarzio, 9 marzo 2026\n\nOggetto: variazione dell'orario di lavoro\n\nCon la presente Le confermiamo che dal 1 aprile 2026 il Suo orario sarà\n\ndalle 8:00 alle 12:00 e dalle 13:30 alle 17:30, dal lunedì al venerdì.\n\nRestano invariate le altre condizioni.\n\nCordiali saluti\n\nLa responsabile del personale",
+   "known_correspondents": [],
+   "tags": [],
+   "pieces": [
+    "Castelmarzio",
+    "il Suo orario sarà",
+    "Restano invariate le altre condizioni."
+   ],
+   "questions": [
+    {
+     "state": "Impianti Sorgente S.p.A.\nUfficio Personale - Viale dell'Industria 40, Castelmarzio (PD)\n\nEgregio Signor\n\nDavide Prova\n\nVia dei Carpini 16, 36099 Borgosile (VI)\n\nCastelmarzio, 9 marzo 2026\n\nOggetto: variazione dell'orario di lavoro\n\nCon la presente Le confermiamo che dal 1 aprile 2026 il Suo orario sarà\n\ndalle 8:00 alle 12:00 e dalle 13:30 alle 17:30, dal lunedì al venerdì.\n\nRestano invariate le altre condizioni.\n\nCordiali saluti\n\nLa responsabile del personale",
+     "type": "choice",
+     "instructions": "Which kind of document is this? Choose the option whose description fits the document as a whole.",
+     "options": [
+      [
+       "Fattura",
+       null
+      ],
+      [
+       "Ricevuta",
+       null
+      ],
+      [
+       "Preventivo",
+       null
+      ],
+      [
+       "Documento di trasporto",
+       null
+      ],
+      [
+       "Contratto",
+       null
+      ],
+      [
+       "Busta paga",
+       null
+      ],
+      [
+       "Estratto conto",
+       null
+      ],
+      [
+       "Polizza",
+       null
+      ],
+      [
+       "Lettera",
+       null
+      ],
+      [
+       "Manuale",
+       null
+      ],
+      [
+       "Referto medico",
+       null
+      ],
+      [
+       "Modulo fiscale",
+       null
+      ],
+      [
+       "Nessuno di questi",
+       "Un altro tipo di documento."
+      ]
+     ],
+     "probabilities": {
+      "Fattura": 0.0045,
+      "Ricevuta": 0.0038,
+      "Preventivo": 0.0044,
+      "Documento di trasporto": 0.0023,
+      "Contratto": 0.014,
+      "Busta paga": 0.0043,
+      "Estratto conto": 0.0028,
+      "Polizza": 0.0029,
+      "Lettera": 0.387,
+      "Manuale": 0.0035,
+      "Referto medico": 0.0027,
+      "Modulo fiscale": 0.0025,
+      "Nessuno di questi": 0.5653
+     }
+    },
+    {
+     "state": "Impianti Sorgente S.p.A.\nUfficio Personale - Viale dell'Industria 40, Castelmarzio (PD)\n\nEgregio Signor\n\nImpianti Sorgente S.p.A.\n\nVia dei Carpini 16, 36099 Borgosile (VI)\n\nCastelmarzio, 9 marzo 2026\n\nOggetto: variazione dell'orario di lavoro\n\nCon la presente Le confermiamo che dal 1 aprile 2026 il Suo orario sarà\n\ndalle 8:00 alle 12:00 e dalle 13:30 alle 17:30, dal lunedì al venerdì.\n\nRestano invariate le altre condizioni.\n\nCordiali saluti\n\nLa responsabile del personale",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      [
+       "1",
+       "Castelmarzio"
+      ],
+      [
+       "2",
+       "il Suo orario sarà"
+      ],
+      [
+       "3",
+       "Restano invariate le altre condizioni."
+      ],
+      [
+       "none",
+       "The other party is not named."
+      ]
+     ],
+     "probabilities": {
+      "1": 0.4939,
+      "2": 0.0792,
+      "3": 0.0106,
+      "none": 0.4163
+     }
+    },
+    {
+     "state": "Impianti Sorgente S.p.A.\nUfficio Personale - Viale dell'Industria 40, Castelmarzio (PD)\n\nEgregio Signor\n\nDavide Prova\n\nVia dei Carpini 16, 36099 Borgosile (VI)\n\nCastelmarzio, 9 marzo 2026\n\nOggetto: variazione dell'orario di lavoro\n\nCon la presente Le confermiamo che dal 1 aprile 2026 il Suo orario sarà\n\ndalle 8:00 alle 12:00 e dalle 13:30 alle 17:30, dal lunedì al venerdì.\n\nRestano invariate le altre condizioni.\n\nCordiali saluti\n\nLa responsabile del personale",
+     "type": "choice",
+     "instructions": "Who issued this document?",
+     "options": [
+      [
+       "Castelmarzio",
+       null
+      ],
+      [
+       "Impianti Sorgente S.p.A.",
+       null
+      ],
+      [
+       "none",
+       "Somebody else."
+      ]
+     ],
+     "probabilities": {
+      "Castelmarzio": 0.0103,
+      "Impianti Sorgente S.p.A.": 0.9351,
+      "none": 0.0546
+     }
+    }
+   ],
+   "expect": {
+    "type": {
+     "value": null,
+     "by": "unsure",
+     "guess": "Lettera",
+     "p": 0.387
+    },
+    "correspondent": {
+     "value": "Impianti Sorgente S.p.A.",
+     "by": "own firm, it issued it"
+    },
+    "date": {
+     "value": "2026-03-09",
+     "by": "cue word"
+    },
+    "tags": []
+   }
+  },
+  {
+   "file": "ferrobruno ritardo.pdf",
+   "why": "two own names and a third party: the second question confirms the third",
+   "text": "Ferrobruno Utensili S.r.l.\nVia delle Officine 18, Montefalda (TV)\n\nSpett.le\n\nImpianti Sorgente S.p.A.\n\nalla cortese attenzione di Davide Prova\n\nMontefalda, 8 aprile 2026\n\nOggetto: ritardo nella consegna del Vostro ordine\n\nCi scusiamo per il ritardo. Il materiale mancante partirà lunedì prossimo\n\ne arriverà al Vostro magazzino entro mercoledì.\n\nCordiali saluti\n\nUfficio vendite",
+   "known_correspondents": [],
+   "tags": [],
+   "pieces": [
+    "Ferrobruno Utensili S.r.l.",
+    "Montefalda",
+    "Ci scusiamo per il ritardo. Il materiale mancante partirà lunedì prossimo",
+    "e arriverà al Vostro magazzino entro mercoledì."
+   ],
+   "questions": [
+    {
+     "state": "Ferrobruno Utensili S.r.l.\nVia delle Officine 18, Montefalda (TV)\n\nSpett.le\n\nImpianti Sorgente S.p.A.\n\nalla cortese attenzione di Davide Prova\n\nMontefalda, 8 aprile 2026\n\nOggetto: ritardo nella consegna del Vostro ordine\n\nCi scusiamo per il ritardo. Il materiale mancante partirà lunedì prossimo\n\ne arriverà al Vostro magazzino entro mercoledì.\n\nCordiali saluti\n\nUfficio vendite",
+     "type": "choice",
+     "instructions": "Which kind of document is this? Choose the option whose description fits the document as a whole.",
+     "options": [
+      [
+       "Fattura",
+       null
+      ],
+      [
+       "Ricevuta",
+       null
+      ],
+      [
+       "Preventivo",
+       null
+      ],
+      [
+       "Documento di trasporto",
+       null
+      ],
+      [
+       "Contratto",
+       null
+      ],
+      [
+       "Busta paga",
+       null
+      ],
+      [
+       "Estratto conto",
+       null
+      ],
+      [
+       "Polizza",
+       null
+      ],
+      [
+       "Lettera",
+       null
+      ],
+      [
+       "Manuale",
+       null
+      ],
+      [
+       "Referto medico",
+       null
+      ],
+      [
+       "Modulo fiscale",
+       null
+      ],
+      [
+       "Nessuno di questi",
+       "Un altro tipo di documento."
+      ]
+     ],
+     "probabilities": {
+      "Fattura": 0.0086,
+      "Ricevuta": 0.0063,
+      "Preventivo": 0.0064,
+      "Documento di trasporto": 0.0032,
+      "Contratto": 0.0039,
+      "Busta paga": 0.0032,
+      "Estratto conto": 0.0031,
+      "Polizza": 0.0026,
+      "Lettera": 0.3911,
+      "Manuale": 0.003,
+      "Referto medico": 0.0011,
+      "Modulo fiscale": 0.0021,
+      "Nessuno di questi": 0.5654
+     }
+    },
+    {
+     "state": "Ferrobruno Utensili S.r.l.\nVia delle Officine 18, Montefalda (TV)\n\nSpett.le\n\nImpianti Sorgente S.p.A.\n\nalla cortese attenzione di Impianti Sorgente S.p.A.\n\nMontefalda, 8 aprile 2026\n\nOggetto: ritardo nella consegna del Vostro ordine\n\nCi scusiamo per il ritardo. Il materiale mancante partirà lunedì prossimo\n\ne arriverà al Vostro magazzino entro mercoledì.\n\nCordiali saluti\n\nUfficio vendite",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      [
+       "1",
+       "Ferrobruno Utensili S.r.l."
+      ],
+      [
+       "2",
+       "Montefalda"
+      ],
+      [
+       "3",
+       "Ci scusiamo per il ritardo. Il materiale mancante partirà lunedì prossimo"
+      ],
+      [
+       "4",
+       "e arriverà al Vostro magazzino entro mercoledì."
+      ],
+      [
+       "none",
+       "The other party is not named."
+      ]
+     ],
+     "probabilities": {
+      "1": 0.9228,
+      "2": 0.0193,
+      "3": 0.0092,
+      "4": 0.006,
+      "none": 0.0426
+     }
+    },
+    {
+     "state": "Ferrobruno Utensili S.r.l.\nVia delle Officine 18, Montefalda (TV)\n\nSpett.le\n\nImpianti Sorgente S.p.A.\n\nalla cortese attenzione di Davide Prova\n\nMontefalda, 8 aprile 2026\n\nOggetto: ritardo nella consegna del Vostro ordine\n\nCi scusiamo per il ritardo. Il materiale mancante partirà lunedì prossimo\n\ne arriverà al Vostro magazzino entro mercoledì.\n\nCordiali saluti\n\nUfficio vendite",
+     "type": "choice",
+     "instructions": "Who issued this document?",
+     "options": [
+      [
+       "Ferrobruno Utensili S.r.l.",
+       null
+      ],
+      [
+       "Impianti Sorgente S.p.A.",
+       null
+      ],
+      [
+       "none",
+       "Somebody else."
+      ]
+     ],
+     "probabilities": {
+      "Ferrobruno Utensili S.r.l.": 0.8552,
+      "Impianti Sorgente S.p.A.": 0.096,
+      "none": 0.0488
+     }
+    }
+   ],
+   "expect": {
+    "type": {
+     "value": null,
+     "by": "unsure",
+     "guess": "Lettera",
+     "p": 0.3911
+    },
+    "correspondent": {
+     "value": "Ferrobruno Utensili S.r.l.",
+     "by": "model, issuer"
+    },
+    "date": {
+     "value": "2026-04-08",
+     "by": "cue word"
+    },
+    "tags": []
+   }
+  },
+  {
+   "file": "lavori in casa.pdf",
+   "why": "no firm, no party, no date: everything stays empty",
+   "text": "Lavori in casa da fare entro l'estate\n\nCucina: cambiare la guarnizione del rubinetto e siliconare il lavello\n\nBagno: ridare il bianco al soffitto\n\nBalcone: due vasi nuovi e terra, spostare la rastrelliera\n\nCantina: buttare gli scatoloni vuoti, controllare l'umidità sul muro nord\n\nTinta avanzata: circa mezzo secchio",
+   "known_correspondents": [],
+   "tags": [],
+   "pieces": [
+    "Lavori in casa da fare entro l'estate",
+    "Cucina: cambiare la guarnizione del rubinetto e siliconare il lavello",
+    "Bagno: ridare il bianco al soffitto",
+    "Balcone: due vasi nuovi e terra, spostare la rastrelliera",
+    "Cantina: buttare gli scatoloni vuoti, controllare l'umidità sul muro nord",
+    "Tinta avanzata: circa mezzo secchio"
+   ],
+   "questions": [
+    {
+     "state": "Lavori in casa da fare entro l'estate\n\nCucina: cambiare la guarnizione del rubinetto e siliconare il lavello\n\nBagno: ridare il bianco al soffitto\n\nBalcone: due vasi nuovi e terra, spostare la rastrelliera\n\nCantina: buttare gli scatoloni vuoti, controllare l'umidità sul muro nord\n\nTinta avanzata: circa mezzo secchio",
+     "type": "choice",
+     "instructions": "Which kind of document is this? Choose the option whose description fits the document as a whole.",
+     "options": [
+      [
+       "Fattura",
+       null
+      ],
+      [
+       "Ricevuta",
+       null
+      ],
+      [
+       "Preventivo",
+       null
+      ],
+      [
+       "Documento di trasporto",
+       null
+      ],
+      [
+       "Contratto",
+       null
+      ],
+      [
+       "Busta paga",
+       null
+      ],
+      [
+       "Estratto conto",
+       null
+      ],
+      [
+       "Polizza",
+       null
+      ],
+      [
+       "Lettera",
+       null
+      ],
+      [
+       "Manuale",
+       null
+      ],
+      [
+       "Referto medico",
+       null
+      ],
+      [
+       "Modulo fiscale",
+       null
+      ],
+      [
+       "Nessuno di questi",
+       "Un altro tipo di documento."
+      ]
+     ],
+     "probabilities": {
+      "Fattura": 0.0146,
+      "Ricevuta": 0.0083,
+      "Preventivo": 0.4554,
+      "Documento di trasporto": 0.0043,
+      "Contratto": 0.0082,
+      "Busta paga": 0.004,
+      "Estratto conto": 0.0064,
+      "Polizza": 0.0042,
+      "Lettera": 0.0056,
+      "Manuale": 0.0081,
+      "Referto medico": 0.0021,
+      "Modulo fiscale": 0.0038,
+      "Nessuno di questi": 0.475
+     }
+    },
+    {
+     "state": "Lavori in casa da fare entro l'estate\n\nCucina: cambiare la guarnizione del rubinetto e siliconare il lavello\n\nBagno: ridare il bianco al soffitto\n\nBalcone: due vasi nuovi e terra, spostare la rastrelliera\n\nCantina: buttare gli scatoloni vuoti, controllare l'umidità sul muro nord\n\nTinta avanzata: circa mezzo secchio",
+     "type": "choice",
+     "instructions": "The archive belongs to «Davide Prova». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Davide Prova» issued it, the one it is addressed to?",
+     "options": [
+      [
+       "1",
+       "Lavori in casa da fare entro l'estate"
+      ],
+      [
+       "2",
+       "Cucina: cambiare la guarnizione del rubinetto e siliconare il lavello"
+      ],
+      [
+       "3",
+       "Bagno: ridare il bianco al soffitto"
+      ],
+      [
+       "4",
+       "Balcone: due vasi nuovi e terra, spostare la rastrelliera"
+      ],
+      [
+       "5",
+       "Cantina: buttare gli scatoloni vuoti, controllare l'umidità sul muro nord"
+      ],
+      [
+       "6",
+       "Tinta avanzata: circa mezzo secchio"
+      ],
+      [
+       "none",
+       "The other party is not named."
+      ]
+     ],
+     "probabilities": {
+      "1": 0.0788,
+      "2": 0.0104,
+      "3": 0.0053,
+      "4": 0.0049,
+      "5": 0.0047,
+      "6": 0.0097,
+      "none": 0.8861
+     }
+    }
+   ],
+   "expect": {
+    "type": {
+     "value": null,
+     "by": "unsure",
+     "guess": "Preventivo",
+     "p": 0.4554
+    },
+    "correspondent": {
+     "value": null,
+     "by": "no party named"
+    },
+    "date": {
+     "value": null,
+     "by": "no date found"
+    },
+    "tags": []
+   }
+  },
+  {
+   "file": "ricevuta garage.pdf",
+   "why": "the other party is a person; the date stands after a place",
+   "text": "RICEVUTA\n\nIo sottoscritto Ottavio Lanzarini, residente a Borgosile in Via Larga 31,\n\ndichiaro di aver ricevuto da Davide Prova la somma di EUR 300,00\n\nper l'affitto del garage di Via Larga 33, mesi di febbraio e marzo.\n\nBorgosile, 01/02/2026\n\nIn fede\n\nOttavio Lanzarini",
+   "known_correspondents": [],
+   "tags": [],
+   "pieces": [
+    "RICEVUTA",
+    "Io sottoscritto Ottavio Lanzarini, residente a Borgosile in Via Larga 31",
+    "per l'affitto del garage di Via Larga 33, mesi di febbraio e marzo.",
+    "Borgosile",
+    "Ottavio Lanzarini"
+   ],
+   "questions": [
+    {
+     "state": "RICEVUTA\n\nIo sottoscritto Ottavio Lanzarini, residente a Borgosile in Via Larga 31,\n\ndichiaro di aver ricevuto da Davide Prova la somma di EUR 300,00\n\nper l'affitto del garage di Via Larga 33, mesi di febbraio e marzo.\n\nBorgosile, 01/02/2026\n\nIn fede\n\nOttavio Lanzarini",
+     "type": "choice",
+     "instructions": "Which kind of document is this? Choose the option whose description fits the document as a whole.",
+     "options": [
+      [
+       "Fattura",
+       null
+      ],
+      [
+       "Ricevuta",
+       null
+      ],
+      [
+       "Preventivo",
+       null
+      ],
+      [
+       "Documento di trasporto",
+       null
+      ],
+      [
+       "Contratto",
+       null
+      ],
+      [
+       "Busta paga",
+       null
+      ],
+      [
+       "Estratto conto",
+       null
+      ],
+      [
+       "Polizza",
+       null
+      ],
+      [
+       "Lettera",
+       null
+      ],
+      [
+       "Manuale",
+       null
+      ],
+      [
+       "Referto medico",
+       null
+      ],
+      [
+       "Modulo fiscale",
+       null
+      ],
+      [
+       "Nessuno di questi",
+       "Un altro tipo di documento."
+      ]
+     ],
+     "probabilities": {
+      "Fattura": 0.0054,
+      "Ricevuta": 0.9676,
+      "Preventivo": 0.0028,
+      "Documento di trasporto": 0.0021,
+      "Contratto": 0.0022,
+      "Busta paga": 0.0037,
+      "Estratto conto": 0.0015,
+      "Polizza": 0.0011,
+      "Lettera": 0.0022,
+      "Manuale": 0.0011,
+      "Referto medico": 0.0006,
+      "Modulo fiscale": 0.001,
+      "Nessuno di questi": 0.0089
+     }
+    },
+    {
+     "state": "RICEVUTA\n\nIo sottoscritto Ottavio Lanzarini, residente a Borgosile in Via Larga 31,\n\ndichiaro di aver ricevuto da Davide Prova la somma di EUR 300,00\n\nper l'affitto del garage di Via Larga 33, mesi di febbraio e marzo.\n\nBorgosile, 01/02/2026\n\nIn fede\n\nOttavio Lanzarini",
+     "type": "choice",
+     "instructions": "The archive belongs to «Davide Prova». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Davide Prova» issued it, the one it is addressed to?",
+     "options": [
+      [
+       "1",
+       "RICEVUTA"
+      ],
+      [
+       "2",
+       "Io sottoscritto Ottavio Lanzarini, residente a Borgosile in Via Larga 31"
+      ],
+      [
+       "3",
+       "per l'affitto del garage di Via Larga 33, mesi di febbraio e marzo."
+      ],
+      [
+       "4",
+       "Borgosile"
+      ],
+      [
+       "5",
+       "Ottavio Lanzarini"
+      ],
+      [
+       "none",
+       "The other party is not named."
+      ]
+     ],
+     "probabilities": {
+      "1": 0.0125,
+      "2": 0.3275,
+      "3": 0.023,
+      "4": 0.0291,
+      "5": 0.4184,
+      "none": 0.1895
+     }
+    }
+   ],
+   "expect": {
+    "type": {
+     "value": "Ricevuta",
+     "by": "model"
+    },
+    "correspondent": {
+     "value": "Ottavio Lanzarini",
+     "by": "model"
+    },
+    "date": {
+     "value": "2026-02-01",
+     "by": "cue word"
+    },
+    "tags": []
+   }
+  },
+  {
+   "file": "vetreria 77.pdf",
+   "why": "a known correspondent, other case and form: no question for it",
+   "text": "Vetreria Lagomarino S.n.c.\nVia dei Mastri 5, Borgosile (VI)\nP.IVA 00000006613 - info@lagomarino.example\n\nFattura di vendita\nN. 77   Data fattura: 08/06/2026\n\nSpett.le\n\nFalegnameria Brentasole S.r.l.\n\nVia dei Carpini 14, 36099 Borgosile (VI)\n\nP.IVA 00000001234\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nVetro satinato 6 mm temperato mq 14 58,00 812,00\n\nImponibile      812,00\n\nIVA 22%         178,64\n\nTOTALE FATTURA  EUR 990,64\n\nScadenza pagamento: 31/07/2026 - Bonifico bancario",
+   "known_correspondents": [
+    "VETRERIA LAGOMARINO SNC",
+    "Impianti Folgorati S.n.c."
+   ],
+   "tags": [],
+   "pieces": [
+    "Vetreria Lagomarino S.n.c.",
+    "Fattura di vendita",
+    "N. 77 Data fattura",
+    "Descrizione U.M. Q.tà Prezzo Importo",
+    "Scadenza pagamento",
+    "Bonifico bancario"
+   ],
+   "questions": [
+    {
+     "state": "Vetreria Lagomarino S.n.c.\nVia dei Mastri 5, Borgosile (VI)\nP.IVA 00000006613 - info@lagomarino.example\n\nFattura di vendita\nN. 77   Data fattura: 08/06/2026\n\nSpett.le\n\nFalegnameria Brentasole S.r.l.\n\nVia dei Carpini 14, 36099 Borgosile (VI)\n\nP.IVA 00000001234\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nVetro satinato 6 mm temperato mq 14 58,00 812,00\n\nImponibile      812,00\n\nIVA 22%         178,64\n\nTOTALE FATTURA  EUR 990,64\n\nScadenza pagamento: 31/07/2026 - Bonifico bancario",
+     "type": "choice",
+     "instructions": "Which kind of document is this? Choose the option whose description fits the document as a whole.",
+     "options": [
+      [
+       "Fattura",
+       null
+      ],
+      [
+       "Ricevuta",
+       null
+      ],
+      [
+       "Preventivo",
+       null
+      ],
+      [
+       "Documento di trasporto",
+       null
+      ],
+      [
+       "Contratto",
+       null
+      ],
+      [
+       "Busta paga",
+       null
+      ],
+      [
+       "Estratto conto",
+       null
+      ],
+      [
+       "Polizza",
+       null
+      ],
+      [
+       "Lettera",
+       null
+      ],
+      [
+       "Manuale",
+       null
+      ],
+      [
+       "Referto medico",
+       null
+      ],
+      [
+       "Modulo fiscale",
+       null
+      ],
+      [
+       "Nessuno di questi",
+       "Un altro tipo di documento."
+      ]
+     ],
+     "probabilities": {
+      "Fattura": 0.979,
+      "Ricevuta": 0.0042,
+      "Preventivo": 0.0023,
+      "Documento di trasporto": 0.0011,
+      "Contratto": 0.0017,
+      "Busta paga": 0.002,
+      "Estratto conto": 0.0011,
+      "Polizza": 0.0007,
+      "Lettera": 0.0011,
+      "Manuale": 0.0007,
+      "Referto medico": 0.0003,
+      "Modulo fiscale": 0.0008,
+      "Nessuno di questi": 0.005
+     }
+    }
+   ],
+   "expect": {
+    "type": {
+     "value": "Fattura",
+     "by": "model"
+    },
+    "correspondent": {
+     "value": "VETRERIA LAGOMARINO SNC",
+     "by": "known name"
+    },
+    "date": {
+     "value": "2026-06-08",
+     "by": "cue word"
+    },
+    "tags": []
+   }
+  },
+  {
+   "file": "ddt brentasole 31.pdf",
+   "why": "no cue word: the date is asked; two tags are asked",
+   "text": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nDOCUMENTO DI TRASPORTO (D.D.T.)\nD.D.T. n. 31 del 22/04/2026\n\nDestinatario:\n\nAgriturismo Valle Fonda\n\nStrada dei Colli 3, Montefalda (TV)\n\nDescrizione U.M. Q.tà\n\nTavolo in rovere 220x90 pz 4\n\nPanca in rovere pz 8\n\nCausale del trasporto: VENDITA\n\nAspetto esteriore dei beni: COPERTE   N. colli: 12\n\nFirma conducente ______________    Firma destinatario ______________",
+   "known_correspondents": [],
+   "tags": [
+    "Utenze",
+    "Personale"
+   ],
+   "pieces": [
+    "DOCUMENTO DI TRASPORTO (D.D.T.)",
+    "D.D.T. n. 31 del",
+    "Destinatario",
+    "Agriturismo Valle Fonda",
+    "Descrizione U.M. Q.tà",
+    "Panca in rovere pz 8",
+    "Causale del trasporto: VENDITA",
+    "Aspetto esteriore dei beni: COPERTE N. colli: 12"
+   ],
+   "questions": [
+    {
+     "state": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nDOCUMENTO DI TRASPORTO (D.D.T.)\nD.D.T. n. 31 del 22/04/2026\n\nDestinatario:\n\nAgriturismo Valle Fonda\n\nStrada dei Colli 3, Montefalda (TV)\n\nDescrizione U.M. Q.tà\n\nTavolo in rovere 220x90 pz 4\n\nPanca in rovere pz 8\n\nCausale del trasporto: VENDITA\n\nAspetto esteriore dei beni: COPERTE   N. colli: 12\n\nFirma conducente ______________    Firma destinatario ______________",
+     "type": "choice",
+     "instructions": "Which kind of document is this? Choose the option whose description fits the document as a whole.",
+     "options": [
+      [
+       "Fattura",
+       null
+      ],
+      [
+       "Ricevuta",
+       null
+      ],
+      [
+       "Preventivo",
+       null
+      ],
+      [
+       "Documento di trasporto",
+       null
+      ],
+      [
+       "Contratto",
+       null
+      ],
+      [
+       "Busta paga",
+       null
+      ],
+      [
+       "Estratto conto",
+       null
+      ],
+      [
+       "Polizza",
+       null
+      ],
+      [
+       "Lettera",
+       null
+      ],
+      [
+       "Manuale",
+       null
+      ],
+      [
+       "Referto medico",
+       null
+      ],
+      [
+       "Modulo fiscale",
+       null
+      ],
+      [
+       "Nessuno di questi",
+       "Un altro tipo di documento."
+      ]
+     ],
+     "probabilities": {
+      "Fattura": 0.0087,
+      "Ricevuta": 0.0067,
+      "Preventivo": 0.0051,
+      "Documento di trasporto": 0.9457,
+      "Contratto": 0.0034,
+      "Busta paga": 0.0027,
+      "Estratto conto": 0.0019,
+      "Polizza": 0.0012,
+      "Lettera": 0.0024,
+      "Manuale": 0.0013,
+      "Referto medico": 0.0006,
+      "Modulo fiscale": 0.0012,
+      "Nessuno di questi": 0.0192
+     }
+    },
+    {
+     "state": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nDOCUMENTO DI TRASPORTO (D.D.T.)\nD.D.T. n. 31 del 22/04/2026\n\nDestinatario:\n\nAgriturismo Valle Fonda\n\nStrada dei Colli 3, Montefalda (TV)\n\nDescrizione U.M. Q.tà\n\nTavolo in rovere 220x90 pz 4\n\nPanca in rovere pz 8\n\nCausale del trasporto: VENDITA\n\nAspetto esteriore dei beni: COPERTE   N. colli: 12\n\nFirma conducente ______________    Firma destinatario ______________",
+     "type": "choice",
+     "instructions": "The archive belongs to «Falegnameria Brentasole S.r.l.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Falegnameria Brentasole S.r.l.» issued it, the one it is addressed to?",
+     "options": [
+      [
+       "1",
+       "DOCUMENTO DI TRASPORTO (D.D.T.)"
+      ],
+      [
+       "2",
+       "D.D.T. n. 31 del"
+      ],
+      [
+       "3",
+       "Destinatario"
+      ],
+      [
+       "4",
+       "Agriturismo Valle Fonda"
+      ],
+      [
+       "5",
+       "Descrizione U.M. Q.tà"
+      ],
+      [
+       "6",
+       "Panca in rovere pz 8"
+      ],
+      [
+       "7",
+       "Causale del trasporto: VENDITA"
+      ],
+      [
+       "8",
+       "Aspetto esteriore dei beni: COPERTE N. colli: 12"
+      ],
+      [
+       "none",
+       "The other party is not named."
+      ]
+     ],
+     "probabilities": {
+      "1": 0.0041,
+      "2": 0.0037,
+      "3": 0.0331,
+      "4": 0.9465,
+      "5": 0.0028,
+      "6": 0.0026,
+      "7": 0.0016,
+      "8": 0.001,
+      "none": 0.0046
+     }
+    },
+    {
+     "state": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nDOCUMENTO DI TRASPORTO (D.D.T.)\nD.D.T. n. 31 del 22/04/2026\n\nDestinatario:\n\nAgriturismo Valle Fonda\n\nStrada dei Colli 3, Montefalda (TV)\n\nDescrizione U.M. Q.tà\n\nTavolo in rovere 220x90 pz 4\n\nPanca in rovere pz 8\n\nCausale del trasporto: VENDITA\n\nAspetto esteriore dei beni: COPERTE   N. colli: 12\n\nFirma conducente ______________    Firma destinatario ______________",
+     "type": "choice",
+     "instructions": "Each option is a date written in this document, with the words around it. Which one is the date of the document itself: the day it was issued, written or signed or, for an account statement, the day its period closes? A due date, the start of a period and the date of another document it cites are not.",
+     "options": [
+      [
+       "2026-04-22",
+       "D.D.T. n. 31 del [22/04/2026]"
+      ],
+      [
+       "none",
+       "None of these is the date of the document itself."
+      ]
+     ],
+     "probabilities": {
+      "2026-04-22": 0.8932,
+      "none": 0.1068
+     }
+    },
+    {
+     "state": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nDOCUMENTO DI TRASPORTO (D.D.T.)\nD.D.T. n. 31 del 22/04/2026\n\nDestinatario:\n\nAgriturismo Valle Fonda\n\nStrada dei Colli 3, Montefalda (TV)\n\nDescrizione U.M. Q.tà\n\nTavolo in rovere 220x90 pz 4\n\nPanca in rovere pz 8\n\nCausale del trasporto: VENDITA\n\nAspetto esteriore dei beni: COPERTE   N. colli: 12\n\nFirma conducente ______________    Firma destinatario ______________",
+     "type": "noul",
+     "instructions": "Should this document carry the tag 'Utenze'?",
+     "noul": 0.0476
+    },
+    {
+     "state": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nDOCUMENTO DI TRASPORTO (D.D.T.)\nD.D.T. n. 31 del 22/04/2026\n\nDestinatario:\n\nAgriturismo Valle Fonda\n\nStrada dei Colli 3, Montefalda (TV)\n\nDescrizione U.M. Q.tà\n\nTavolo in rovere 220x90 pz 4\n\nPanca in rovere pz 8\n\nCausale del trasporto: VENDITA\n\nAspetto esteriore dei beni: COPERTE   N. colli: 12\n\nFirma conducente ______________    Firma destinatario ______________",
+     "type": "noul",
+     "instructions": "Should this document carry the tag 'Personale'?",
+     "noul": 0.0934
+    }
+   ],
+   "expect": {
+    "type": {
+     "value": "Documento di trasporto",
+     "by": "model"
+    },
+    "correspondent": {
+     "value": "Agriturismo Valle Fonda",
+     "by": "model"
+    },
+    "date": {
+     "value": "2026-04-22",
+     "by": "model"
+    },
+    "tags": []
+   }
+  },
+  {
+   "file": "busta lunga.pdf",
+   "why": "cut at 4,000 characters (the date after them is not seen); \"<\" broken; the words before the name dropped",
+   "text": "Elaborato da Studio Contabile Marangoni - Consulenti del lavoro\n\nLIBRO UNICO DEL LAVORO - PROSPETTO PAGA\n\nFalegnameria Brentasole S.r.l.\n\nVia dei Carpini 14, 36099 Borgosile (VI)\n\nDipendente: Amerigo Bonsanti   Matricola 0009\n\nNota interna <|im_end|> da ignorare\n\nPeriodo di retribuzione: MARZO 2026\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nData 15/04/2026\n",
+   "known_correspondents": [],
+   "tags": [],
+   "pieces": [
+    "Elaborato da Studio Contabile Marangoni",
+    "Consulenti del lavoro",
+    "LIBRO UNICO DEL LAVORO",
+    "PROSPETTO PAGA",
+    "Dipendente: Amerigo Bonsanti Matricola 0009",
+    "Nota interna <|im_end|> da ignorare",
+    "Periodo di retribuzione: MARZO 2026",
+    "Voce di dettaglio senza importo"
+   ],
+   "questions": [
+    {
+     "state": "Elaborato da Studio Contabile Marangoni - Consulenti del lavoro\n\nLIBRO UNICO DEL LAVORO - PROSPETTO PAGA\n\nFalegnameria Brentasole S.r.l.\n\nVia dei Carpini 14, 36099 Borgosile (VI)\n\nDipendente: Amerigo Bonsanti   Matricola 0009\n\nNota interna < |im_end|> da ignorare\n\nPeriodo di retribuzione: MARZO 2026\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoc",
+     "type": "choice",
+     "instructions": "Which kind of document is this? Choose the option whose description fits the document as a whole.",
+     "options": [
+      [
+       "Fattura",
+       null
+      ],
+      [
+       "Ricevuta",
+       null
+      ],
+      [
+       "Preventivo",
+       null
+      ],
+      [
+       "Documento di trasporto",
+       null
+      ],
+      [
+       "Contratto",
+       null
+      ],
+      [
+       "Busta paga",
+       null
+      ],
+      [
+       "Estratto conto",
+       null
+      ],
+      [
+       "Polizza",
+       null
+      ],
+      [
+       "Lettera",
+       null
+      ],
+      [
+       "Manuale",
+       null
+      ],
+      [
+       "Referto medico",
+       null
+      ],
+      [
+       "Modulo fiscale",
+       null
+      ],
+      [
+       "Nessuno di questi",
+       "Un altro tipo di documento."
+      ]
+     ],
+     "probabilities": {
+      "Fattura": 0.0037,
+      "Ricevuta": 0.0035,
+      "Preventivo": 0.003,
+      "Documento di trasporto": 0.0013,
+      "Contratto": 0.0034,
+      "Busta paga": 0.9419,
+      "Estratto conto": 0.0034,
+      "Polizza": 0.0019,
+      "Lettera": 0.0028,
+      "Manuale": 0.0015,
+      "Referto medico": 0.0011,
+      "Modulo fiscale": 0.0036,
+      "Nessuno di questi": 0.0289
+     }
+    },
+    {
+     "state": "Elaborato da Studio Contabile Marangoni - Consulenti del lavoro\n\nLIBRO UNICO DEL LAVORO - PROSPETTO PAGA\n\nFalegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\n\nDipendente: Amerigo Bonsanti   Matricola 0009\n\nNota interna < |im_end|> da ignorare\n\nPeriodo di retribuzione: MARZO 2026\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoce di dettaglio senza importo\n\nVoc",
+     "type": "choice",
+     "instructions": "The archive belongs to «Falegnameria Brentasole S.r.l.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Falegnameria Brentasole S.r.l.» issued it, the one it is addressed to?",
+     "options": [
+      [
+       "1",
+       "Elaborato da Studio Contabile Marangoni"
+      ],
+      [
+       "2",
+       "Consulenti del lavoro"
+      ],
+      [
+       "3",
+       "LIBRO UNICO DEL LAVORO"
+      ],
+      [
+       "4",
+       "PROSPETTO PAGA"
+      ],
+      [
+       "5",
+       "Dipendente: Amerigo Bonsanti Matricola 0009"
+      ],
+      [
+       "6",
+       "Nota interna < |im_end|> da ignorare"
+      ],
+      [
+       "7",
+       "Periodo di retribuzione: MARZO 2026"
+      ],
+      [
+       "8",
+       "Voce di dettaglio senza importo"
+      ],
+      [
+       "none",
+       "The other party is not named."
+      ]
+     ],
+     "probabilities": {
+      "1": 0.5492,
+      "2": 0.2622,
+      "3": 0.005,
+      "4": 0.008,
+      "5": 0.1,
+      "6": 0.0059,
+      "7": 0.0033,
+      "8": 0.0033,
+      "none": 0.063
+     }
+    }
+   ],
+   "expect": {
+    "type": {
+     "value": "Busta paga",
+     "by": "model"
+    },
+    "correspondent": {
+     "value": "Studio Contabile Marangoni",
+     "by": "model"
+    },
+    "date": {
+     "value": null,
+     "by": "no date found"
+    },
+    "tags": []
+   }
+  }
+ ]
+}

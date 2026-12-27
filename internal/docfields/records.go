@@ -80,12 +80,7 @@ func (s *Store) ApplyDiff(ctx context.Context, identityID string, recordIDs []st
 // Suggest adds the values a rule or the extractor proposes to one record, and returns how many it
 // added: never over a held value, never a rejected one.
 func (s *Store) Suggest(ctx context.Context, identityID, recordID string, vs []Value) (int, error) {
-	for _, v := range vs {
-		if v.SetBy == SetByOperator || !validSetBy(v.SetBy) {
-			return 0, invalid("a suggestion comes from a rule or the extractor, not %q", v.SetBy)
-		}
-	}
-	if err := validateDiff(Diff{Set: vs}); err != nil {
+	if err := validateFound(vs); err != nil {
 		return 0, err
 	}
 	added := 0
@@ -216,6 +211,9 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 			events = append(events, source.event(ValueRef{Field: "source_key", ValueKey: toKey}, ActionMoved, SetByOperator, nil, nil, now))
 		}
 	}
+	if s.state(identityID) >= schemaReady {
+		sc.moveRows(fromKey, toKey, copied)
+	}
 	if len(sc.statements) == 0 {
 		return nil
 	}
@@ -242,12 +240,16 @@ func dropRecord(ctx context.Context, c *arcadedb.Client, sc *script, key string)
 }
 
 func copyInto(sc *script, source Fields, toKey string, now time.Time) []Event {
-	dup := Fields{RecordID: uuid.NewString(), SourceKey: toKey}
-	for _, v := range source.Values {
-		v.SetBy, v.Accepted, v.SetAt = SetByCopied, false, now
-		v.Evidence = "copied from " + source.SourceKey
-		dup.Values = append(dup.Values, v)
+	copies := func(vs []Value) []Value {
+		out := make([]Value, 0, len(vs))
+		for _, v := range vs {
+			v.SetBy, v.Accepted, v.SetAt = SetByCopied, false, now
+			v.Evidence = "copied from " + source.SourceKey
+			out = append(out, v)
+		}
+		return out
 	}
+	dup := Fields{RecordID: uuid.NewString(), SourceKey: toKey, Values: copies(source.Values), Guesses: copies(source.Guesses)}
 	sc.add("INSERT INTO DocumentFields SET source_key = " + sc.bind(toKey) + ", record_id = " + sc.bind(dup.RecordID) +
 		", created_at = " + sc.bind(now.Format(timeLayout)))
 	sc.writeFields(&dup, now)
@@ -273,6 +275,16 @@ func (s *Store) History(ctx context.Context, identityID, recordID string) ([]Eve
 		out = append(out, decodeEvent(row))
 	}
 	return out, nil
+}
+
+// validateFound checks values nobody chose: each says what found it, and is not the operator's.
+func validateFound(vs []Value) error {
+	for _, v := range vs {
+		if v.SetBy == SetByOperator || !validSetBy(v.SetBy) {
+			return invalid("a suggestion comes from a rule or the extractor, not %q", v.SetBy)
+		}
+	}
+	return validateDiff(Diff{Set: vs})
 }
 
 // validateDiff checks every field and key before anything is read.

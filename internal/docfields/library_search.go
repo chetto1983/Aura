@@ -47,6 +47,10 @@ func validateWorkspaceQuery(q ListQuery) error {
 	return nil
 }
 
+// inboxFilled keeps out of the inbox what no fill pass has seen: a paper still to fill, and those
+// from before.
+const inboxFilled = "df_fill = '" + fillFilled + "'"
+
 func workspacePredicates(q ListQuery, params map[string]any, stored bool) []string {
 	var out []string
 	if predicate := fileTypePredicate(q.FileType, params, stored); predicate != "" {
@@ -59,9 +63,9 @@ func workspacePredicates(q ListQuery, params map[string]any, stored bool) []stri
 	}
 	switch {
 	case q.Inbox && stored:
-		out = append(out, "df_reviewed_at IS NULL")
+		out = append(out, "df_reviewed_at IS NULL", inboxFilled)
 	case q.Inbox:
-		out = append(out, "source_key NOT IN (SELECT source_key FROM DocumentFields WHERE reviewed_at IS NOT NULL)")
+		out = append(out, "source_key NOT IN (SELECT source_key FROM DocumentFields WHERE reviewed_at IS NOT NULL)", inboxFilled)
 	}
 	if scope := arcadedb.SourcePredicate(q.SourceKeys, q.SourcePrefixes, params); scope != "" {
 		out = append(out, scope)

@@ -184,7 +184,7 @@ func (c *Client) ensureDocumentFieldsTriggers(ctx context.Context) error {
 			statements = append([]string{"DROP TRIGGER IF EXISTS " + t.name}, statements...)
 		}
 		if !markDeleted {
-			statements = append([]string{"DELETE FROM " + DocumentFieldsStampType}, statements...)
+			statements = append([]string{"DELETE FROM " + DocumentFieldsStampType + " WHERE id = 'library'"}, statements...)
 			markDeleted = true
 		}
 		for _, statement := range statements {

@@ -14,6 +14,48 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 )
 
+// A paper filled when it arrived is found by its type and its month with the arguments the model
+// gives by default, and named as not confirmed yet; a guess is found by nothing.
+func TestDocumentSearchFindsAFilledPaper(t *testing.T) {
+	store, ctx, id, _ := docfields.OfficeLibrary(t)
+	if _, err := store.RunPass(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	due, err := store.FillDue(ctx, id, 10, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, doc := range due {
+		if doc.SourceKey != "chat/c.txt" {
+			continue
+		}
+		letter, quote := docfields.Proposed(docfields.FieldType, "Lettera"), docfields.Proposed(docfields.FieldCounterparty, "Gialli")
+		letter.SetBy, quote.SetBy = docfields.SetByClassifier, docfields.SetByClassifier
+		date := docfields.Value{Field: docfields.FieldDocumentDate, ValueKey: "2026-04-14", SetBy: docfields.SetByExtractor}
+		if err := store.Fill(ctx, id, doc, []docfields.Value{letter, date}, []docfields.Value{quote}, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tool := &tools.DocumentSearch{Library: &scopeEcho{}, Fields: store}
+	call := tools.WithToolCallContext(identityctx.WithIdentityID(ctx, id), "session", "call", t.TempDir(), 1<<20)
+	result, err := tool.Execute(call, json.RawMessage(`{"type":["lettera"],"date_from":"2026-04-01","date_to":"2026-04-30"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out liveSearch
+	if err := json.Unmarshal([]byte(result.Preview), &out); err != nil {
+		t.Fatal(err)
+	}
+	c := docfields.DocID("chat/c.txt")
+	if fields := out.DocumentFields[c]; !slices.Equal(out.ids(), []string{c}) || fields.Type == nil ||
+		*fields.Type != (docfields.NamedValue{Name: "Lettera"}) || fields.Counterparty != nil {
+		t.Fatalf("found %v with %+v", out.ids(), fields)
+	}
+	if out.Lists == nil || !slices.Contains(out.Lists.Types, docfields.ListedName{Name: "Lettera", Documents: 1}) {
+		t.Fatalf("library lists = %+v", out.Lists)
+	}
+}
+
 // scopeEcho stands in for the ranked retrieval, which needs Postgres and the embedder: it returns
 // the documents it was scoped to, so what document_search adds around it comes from the store.
 type scopeEcho struct {

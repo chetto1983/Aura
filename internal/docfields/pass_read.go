@@ -180,7 +180,7 @@ func readLongPassages(ctx context.Context, c *arcadedb.Client, key string, full 
 		rows, err := c.Query(ctx, fmt.Sprintf("SELECT source_key, ordinal, text FROM Passage WHERE source_key = :k AND ordinal > :from_ordinal "+
 			"ORDER BY ordinal LIMIT %d", passagePage), map[string]any{"k": key, "from_ordinal": after})
 		if err != nil {
-			return fmt.Errorf("read passages of %s: %w", key, err)
+			return fmt.Errorf("read the passages of a long document: %w", err)
 		}
 		take(rows)
 		if len(rows) < passagePage {

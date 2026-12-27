@@ -47,6 +47,7 @@
     "github.com/chetto1983/aura/internal/docfields": {"mode": "delegated", "authority": "arcadedb_coverage"},
     "github.com/chetto1983/aura/internal/docfields/docfieldstest": {"mode": "target"},
     "github.com/chetto1983/aura/internal/docfields/rules": {"mode": "target"},
+    "github.com/chetto1983/aura/internal/docfill": {"mode": "target"},
     "github.com/chetto1983/aura/internal/documents": {"mode": "target"},
     "github.com/chetto1983/aura/internal/documents/filecard": {"mode": "target"},
     "github.com/chetto1983/aura/internal/elicit": {"mode": "target"},

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/chetto1983/aura/internal/arcadedb"
 	"github.com/chetto1983/aura/internal/docfields/rules"
 )
 
@@ -78,6 +79,17 @@ func (s *Store) SaveLabel(ctx context.Context, identityID string, in Label) (Lab
 	if err != nil {
 		return Label{}, err
 	}
+	if in.ID != "" {
+		if err := typeLeaves(ctx, c, in.ID, in.Name); err != nil {
+			return Label{}, err
+		}
+	}
+	return s.writeLabel(ctx, c, in)
+}
+
+// writeLabel writes a label that SaveLabel or Fill has checked.
+func (s *Store) writeLabel(ctx context.Context, c *arcadedb.Client, in Label) (Label, error) {
+	var err error
 	in.ID, err = saveNamed(ctx, c, "DocumentLabel", in.ID,
 		"kind = :kind, name = :name, name_key = :name_key, match_algorithm = :algorithm, match_pattern = :pattern, case_insensitive = :ci",
 		map[string]any{"kind": string(in.Kind), "name": in.Name, "name_key": NameKey(in.Name),
@@ -93,6 +105,9 @@ func (s *Store) SaveLabel(ctx context.Context, identityID string, in Label) (Lab
 func (s *Store) DeleteLabel(ctx context.Context, identityID, id string) error {
 	c, err := s.client(ctx, identityID)
 	if err != nil {
+		return err
+	}
+	if err := typeLeaves(ctx, c, id, ""); err != nil {
 		return err
 	}
 	return deleteNamed(ctx, c, "DocumentLabel", id)

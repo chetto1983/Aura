@@ -134,21 +134,22 @@ func TestWorkspaceListQueryReadsCounts(t *testing.T) {
 }
 
 // Until a library is complete the file type and the inbox read today's form; once it is, they
-// read the stored extension and review date, and "all" adds no file-type predicate in either.
+// read the stored extension and review date. The inbox holds only what was filled in both, and "all" adds no file-type predicate in either.
 func TestWorkspaceFileTypeAndInboxReadTheStoredForm(t *testing.T) {
 	today, params := ListQuery{FileType: "documents", Inbox: true}, map[string]any{}
 	predicates := libraryPredicates(today, params, false)
 	if !strings.HasPrefix(predicates[0], "(file_name.toLowerCase() LIKE :file_extension_0 OR ") || params["file_extension_0"] != "%.pdf" ||
-		!slices.Contains(predicates, "source_key NOT IN (SELECT source_key FROM DocumentFields WHERE reviewed_at IS NOT NULL)") {
+		!slices.Contains(predicates, "source_key NOT IN (SELECT source_key FROM DocumentFields WHERE reviewed_at IS NOT NULL)") ||
+		!slices.Contains(predicates, "df_fill = 'filled'") {
 		t.Fatalf("today's form = %v, params %v", predicates, params)
 	}
-	if strings.Contains(strings.Join(predicates, " "), "df_") {
+	if joined := strings.Join(predicates, " "); strings.Contains(joined, "df_ext") || strings.Contains(joined, "df_reviewed_at") {
 		t.Fatalf("today's form reads a stored property: %v", predicates)
 	}
 
 	params = map[string]any{}
 	predicates = libraryPredicates(today, params, true)
-	if !slices.Equal(predicates, []string{"df_ext IN :file_extensions", "df_reviewed_at IS NULL"}) ||
+	if !slices.Equal(predicates, []string{"df_ext IN :file_extensions", "df_reviewed_at IS NULL", "df_fill = 'filled'"}) ||
 		!slices.Equal(params["file_extensions"].([]string), fileTypeExtensions("documents")) || len(params) != 1 {
 		t.Fatalf("the stored form = %v, params %v", predicates, params)
 	}

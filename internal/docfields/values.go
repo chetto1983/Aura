@@ -15,8 +15,8 @@ const (
 	customFieldPrefix = "custom:"
 )
 
-// Who set a value. A rule is "rule:<label id>". The CHECK-equivalent lives in validSetBy;
-// classifier and llm are reserved for phases 2 and 3 and nothing writes them yet.
+// Who set a value. A rule is "rule:<label id>", and the classifier is the decision model. The
+// CHECK-equivalent lives in validSetBy; llm is reserved and nothing writes it yet.
 const (
 	SetByOperator   = "operator"
 	SetByExtractor  = "extractor"
@@ -84,6 +84,9 @@ type Fields struct {
 	Values     []Value    `json:"values"`
 	Rejections []ValueRef `json:"rejections"`
 	ReviewedAt *time.Time `json:"reviewed_at,omitempty"`
+	// Guesses are what a paper may be when nothing was sure enough for a value, best first. They are
+	// apart from Values because every filter, count and projection reads those.
+	Guesses []Value `json:"guesses,omitempty"`
 }
 
 // Projection is what the triggers copy onto the indexed rows. The OK columns hold only what the
@@ -182,16 +185,25 @@ func (f *Fields) remove(ref ValueRef, actor string, now time.Time) []Event {
 	return events
 }
 
+// takes reports whether a found value has room: its single field is empty, or the tag absent, and
+// the person did not refuse it.
+func (f *Fields) takes(v Value) bool {
+	return v.SetBy != SetByOperator && !f.rejected(v.ref()) && f.index(v.ref()) < 0 &&
+		(!singleValued(v.Field) || f.value(v.Field).Field == "")
+}
+
+// settleGuesses drops the guesses a value, or the person's refusal, has answered.
+func (f *Fields) settleGuesses() {
+	f.Guesses = slices.DeleteFunc(f.Guesses, func(g Value) bool { return !f.takes(g) })
+}
+
 // suggest adds the values a rule or the extractor proposes, into empty single fields and as
 // absent tags only, never over a held value and never a rejected one. It returns the history of
 // what it added.
 func (f *Fields) suggest(vs []Value, now time.Time) []Event {
 	var events []Event
 	for _, v := range vs {
-		if v.SetBy == SetByOperator || f.rejected(v.ref()) || f.index(v.ref()) >= 0 {
-			continue
-		}
-		if singleValued(v.Field) && f.value(v.Field).Field != "" {
+		if !f.takes(v) {
 			continue
 		}
 		v.SetAt = now
@@ -206,7 +218,7 @@ func (f *Fields) markReviewed(now time.Time) []Event {
 	for i := range f.Values {
 		f.Values[i].Accepted = true
 	}
-	f.ReviewedAt = &now
+	f.ReviewedAt, f.Guesses = &now, nil
 	return []Event{f.event(ValueRef{}, ActionReviewed, SetByOperator, nil, nil, now)}
 }
 

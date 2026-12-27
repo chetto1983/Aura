@@ -1,0 +1,206 @@
+package docfields
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/chetto1983/aura/internal/arcadedb"
+	"github.com/chetto1983/aura/internal/docfields/rules"
+)
+
+// The fill pass (docs/superpowers/specs/2026-12-27-documents-like-paperless-design.md, section 2)
+// gives a paper its fields after the person's rules have read it. Its state stands on the indexed
+// row, beside df_passed_at:
+//   - df_fill: "filled", or "before" for what an older Aura had indexed, which waits for the person's word;
+//   - df_filled_at: the indexed_at the paper was filled at, so one indexed again is filled again;
+//   - df_fill_no_model: it was filled while there was no model to ask, and is due when there is one;
+//   - df_gone_at: the indexed_at its object was moved or removed at. The ingest drops the row later.
+const (
+	fillFilled = "filled"
+	fillBefore = "before"
+)
+
+// Rows of DocumentFieldsStamp beside the library's own mark: the papers from before are marked, and
+// each type name the person took off their list.
+const (
+	stampFill       = "fill"
+	stampTypeLeft   = "type-left:"
+	markBeforeBatch = 500
+)
+
+// fillDueWhere admits the papers the rules pass has read at their present indexed_at and nobody has
+// filled at it, nor confirmed. With a model, also those filled without one.
+func fillDueWhere(model bool) string {
+	open := "df_filled_at <> indexed_at"
+	if model {
+		open += " OR df_fill_no_model = true"
+	}
+	return "indexed_at IS NOT NULL AND df_passed_at = indexed_at AND df_reviewed_at IS NULL " +
+		"AND (df_gone_at IS NULL OR df_gone_at <> indexed_at) " +
+		"AND (df_fill IS NULL OR (df_fill <> '" + fillBefore + "' AND (" + open + ")))"
+}
+
+// FillDue reads the papers to fill, newest first. model says whether there is one to ask.
+func (s *Store) FillDue(ctx context.Context, identityID string, limit int, model bool) (docs []DocumentText, err error) {
+	defer func() { err = withoutDetail(err) }()
+	c, err := s.tenants.For(ctx, identityID)
+	if err != nil {
+		return nil, fmt.Errorf("documents to fill for %s: %w", identityID, err)
+	}
+	indexed, err := hasIndexedDocuments(ctx, c)
+	if err != nil || !indexed {
+		return nil, err
+	}
+	if err := s.markBefore(ctx, identityID); err != nil {
+		return nil, err
+	}
+	return readDocuments(ctx, c, fillDueWhere(model), map[string]any{}, "indexed_at DESC, source_key", limit)
+}
+
+// FillTypes is what a paper's type is chosen from: the person's types, and the names they took off
+// the list. The labels are read first: a type removed in between still has its label here, and Fill
+// drops it. Read last, it would be in neither, and offered as if it had never been on the list.
+func (s *Store) FillTypes(ctx context.Context, identityID string) (types []Label, left []string, err error) {
+	if types, err = s.Labels(ctx, identityID, KindType); err != nil {
+		return nil, nil, err
+	}
+	c, err := s.client(ctx, identityID)
+	if err != nil {
+		return nil, nil, err
+	}
+	left, err = typesLeft(ctx, c)
+	return types, left, err
+}
+
+// Fill writes what was found on a paper, as FillDue read it: each value into a field that is empty,
+// unless the person refused it, and the guesses beside the fields still open. model says whether one
+// was asked. A paper confirmed, moved, removed or indexed again since is left as it is.
+func (s *Store) Fill(ctx context.Context, identityID string, doc DocumentText, values, guesses []Value, model bool) (err error) {
+	defer func() { err = withoutDetail(err) }()
+	for _, vs := range [][]Value{values, guesses} {
+		if err := validateFound(vs); err != nil {
+			return err
+		}
+	}
+	c, err := s.client(ctx, identityID)
+	if err != nil {
+		return err
+	}
+	defer lockIdentity(identityID)()
+	rows, err := c.Query(ctx, "SELECT source_key FROM "+arcadedb.IndexedDocumentType+
+		" WHERE source_key = :k AND indexed_at = :at AND "+fillDueWhere(true), map[string]any{"k": doc.SourceKey, "at": doc.IndexedAt})
+	if err != nil {
+		return fmt.Errorf("read the paper to fill: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	recordIDs, err := s.recordsFor(ctx, c, identityID, []string{doc.SourceKey})
+	if err != nil {
+		return err
+	}
+	records, err := load(ctx, c, recordIDs)
+	if err != nil {
+		return err
+	}
+	f, now, sc := &records[0], s.now(), newScript()
+	// The row of a library still completing may lack the review date its record has.
+	if f.ReviewedAt == nil {
+		if values, guesses, err = s.onTheLists(ctx, c, f, values, guesses); err != nil {
+			return err
+		}
+		events := f.suggest(values, now)
+		for i := range guesses {
+			guesses[i].SetAt = now
+		}
+		f.Guesses = guesses
+		sc.writeFields(f, now)
+		sc.writeEvents(events)
+	}
+	sc.add("UPDATE " + arcadedb.IndexedDocumentType + " SET df_fill = '" + fillFilled + "', df_filled_at = indexed_at, df_fill_no_model = " +
+		sc.bind(!model) + " WHERE source_key = " + sc.bind(doc.SourceKey) + " AND indexed_at = " + sc.bind(doc.IndexedAt))
+	if _, err := c.Script(ctx, sc.text(), sc.params); err != nil {
+		return fmt.Errorf("write a paper's fields: %w", err)
+	}
+	return nil
+}
+
+// Proposed is a value whose name may be on no list yet.
+func Proposed(field, name string) Value {
+	return Value{Field: field, ValueKey: proposedPrefix + name, Display: name}
+}
+
+// personLists are the labels a found value can name, and the type names the person took off.
+type personLists struct {
+	ids    map[string]bool
+	byName map[ValueRef]string
+	left   []string
+}
+
+func readPersonLists(ctx context.Context, c *arcadedb.Client) (personLists, error) {
+	rows, err := c.Query(ctx, "SELECT id, kind, name_key FROM "+arcadedb.DocumentLabelType, nil)
+	if err != nil {
+		return personLists{}, fmt.Errorf("read labels: %w", err)
+	}
+	l := personLists{ids: make(map[string]bool, len(rows)), byName: make(map[ValueRef]string, len(rows))}
+	for _, row := range rows {
+		id := str(row["id"])
+		l.ids[id] = true
+		l.byName[ValueRef{Field: fieldOf(Kind(str(row["kind"]))), ValueKey: str(row["name_key"])}] = id
+	}
+	// After the labels, as in FillTypes.
+	l.left, err = typesLeft(ctx, c)
+	return l, err
+}
+
+// onTheLists points each value and guess at the person's labels as they are now, and leaves out a
+// label deleted since it was offered and a type taken off the list. A value whose name is on no list
+// becomes a label if f takes it; a guess stays a name until the person takes it.
+func (s *Store) onTheLists(ctx context.Context, c *arcadedb.Client, f *Fields, values, guesses []Value) (taken, open []Value, err error) {
+	lists, err := readPersonLists(ctx, c)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, v := range values {
+		v, ok := lists.resolve(v)
+		if !ok || !f.takes(v) {
+			continue
+		}
+		if name, proposed := strings.CutPrefix(v.ValueKey, proposedPrefix); proposed {
+			label, err := s.writeLabel(ctx, c, Label{Kind: listOfField[v.Field], Name: name, Algorithm: rules.None})
+			if errors.Is(err, ErrInvalid) {
+				// Its message quotes the name, and the pass's errors are logged.
+				return nil, nil, fmt.Errorf("%w: the person added the same %s meanwhile", ErrInvalid, v.Field)
+			} else if err != nil {
+				return nil, nil, err
+			}
+			v.ValueKey, v.Display = label.ID, nil
+		}
+		taken = append(taken, v)
+	}
+	for _, g := range guesses {
+		if g, ok := lists.resolve(g); ok {
+			open = append(open, g)
+		}
+	}
+	return taken, open, nil
+}
+
+func (l personLists) resolve(v Value) (Value, bool) {
+	if _, labelled := listOfField[v.Field]; !labelled {
+		return v, true
+	}
+	name, proposed := strings.CutPrefix(v.ValueKey, proposedPrefix)
+	if !proposed {
+		return v, l.ids[v.ValueKey]
+	}
+	key := NameKey(name)
+	if id := l.byName[ValueRef{Field: v.Field, ValueKey: key}]; id != "" {
+		v.ValueKey, v.Display = id, nil
+		return v, true
+	}
+	return v, v.Field != FieldType || !slices.Contains(l.left, key)
+}
