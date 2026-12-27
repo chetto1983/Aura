@@ -99,7 +99,7 @@ func (d *Dispatch) tellUpgrade(ctx context.Context, task Task) error {
 	if task.NotifyRoute == string(RouteNone) {
 		return nil
 	}
-	task, _ = d.resolveTaskHome(ctx, task)
+	task = d.moveHome(ctx, task)
 	text := upgradeNoticeText(task)
 	pushCtx, cancel := context.WithTimeout(ctx, upgradeNoticePushTimeout)
 	retry, undelivered := d.pushUpgradeNotice(pushCtx, task, text)

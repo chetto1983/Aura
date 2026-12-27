@@ -61,7 +61,7 @@ func TestOneMailFollowTaskPerIdentity(t *testing.T) {
 }
 
 // The sweep's delivery moves when the person links or unlinks Telegram. A cockpit delivery names no
-// conversation, so the task opens its own at its next run.
+// conversation, so the next run moves the task to the main chat.
 func TestAMailSweepMovesItsDelivery(t *testing.T) {
 	pool := migratedPool(t)
 	store := New(pool)

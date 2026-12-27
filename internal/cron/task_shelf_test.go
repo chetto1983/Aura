@@ -22,12 +22,13 @@ func TestAQuietJobWorksInItsOwnChatAndIsToldInTheMainOne(t *testing.T) {
 	}{
 		"first run":        {"", "Ho unito due voci.", "conv-own", true},
 		"a later one":      {"kept", "Ho unito due voci.", "kept", false},
+		"in a listed one":  {"listed", "Ho unito due voci.", "listed", false},
 		"its chat is gone": {"deleted", "Ho unito due voci.", "conv-own", true},
 		"nothing to say":   {"", "", "conv-own", true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			convs := &fakeTaskConversations{createID: "conv-own", exists: map[string]bool{"kept": true}}
+			convs := &fakeTaskConversations{createID: "conv-own", exists: map[string]bool{"kept": true, "listed": true}, listed: map[string]bool{"listed": true}}
 			origins, recorder, handler := &fakeTaskOrigins{}, &fakeConversationRecorder{}, &tellingHandler{record: c.record}
 			d := NewDispatch(map[TaskKind]Handler{KindMemoryTidy: handler}, DispatchDeps{
 				Store: &fakeCompleter{}, ConversationRecorder: recorder, TaskConversations: convs, TaskOrigins: origins,

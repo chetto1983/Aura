@@ -51,20 +51,17 @@ func TestStoreFakeListManageableTasksLeavesTheMemoryTidyOut(t *testing.T) {
 }
 
 // Its report is generated text about what it read, so it is recorded in the same frame as an
-// agent_job's, and it is never pushed into a turn the person is running.
-func TestTheMemoryTidysReportIsFramedAndNotSteered(t *testing.T) {
+// agent_job's.
+func TestTheMemoryTidysReportIsFramed(t *testing.T) {
 	t.Parallel()
-	recorder, steer := &fakeConversationRecorder{}, &fakeReportSteerer{}
+	recorder := &fakeConversationRecorder{}
 	d := NewDispatch(map[TaskKind]Handler{KindMemoryTidy: &fakeHandler{summary: "Ho unito due voci."}}, DispatchDeps{
-		Store: &fakeCompleter{}, ConversationRecorder: recorder, Steer: steer,
+		Store: &fakeCompleter{}, ConversationRecorder: recorder,
 	})
 	if err := d.Dispatch(context.Background(), tidyTask("conv-1"), &Claim{RunID: "run-1"}); err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
 	if len(recorder.appended) != 1 || recorder.appended[0].report != "Ho unito due voci." {
 		t.Fatalf("recorded %+v, want the report through AppendReportTurn", recorder.appended)
-	}
-	if len(steer.steered) != 0 {
-		t.Fatalf("steered %+v, want nothing pushed into a running turn", steer.steered)
 	}
 }

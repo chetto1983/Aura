@@ -20,45 +20,59 @@ type TaskConversations interface {
 	// reaches.
 	KeepChannelThread(ctx context.Context, conversationID, identityID string) (bool, error)
 	ConversationExists(ctx context.Context, conversationID, identityID string) (bool, error)
+	// ConversationListed reports whether the person has the conversation in their list: neither
+	// deleted nor archived.
+	ConversationListed(ctx context.Context, conversationID, identityID string) (bool, error)
 	// CreateTaskConversation opens the chat a quiet job works in, in the archive.
 	CreateTaskConversation(ctx context.Context, identityID, title string) (string, error)
 }
 
-// TaskOriginSetter records where a task works and where a run of it is told. *Store satisfies it.
+// TaskOriginSetter records where a task answers, and where a quiet job's run is told. *Store
+// satisfies it.
 type TaskOriginSetter interface {
 	SetTaskOrigin(ctx context.Context, taskID, conversationID string) error
 	SetRunConversation(ctx context.Context, runID, conversationID string) error
 }
 
-// homeTask decides where a run is told, and where it works. told is the task with the conversation its
-// result goes in, written on the run for the notice and the activity panel. The task itself keeps the
-// chat it was asked for in: a cancel from there needs no card. workplace is the same conversation,
-// but for a quiet job.
+// homeTask decides where a run is told, and where it works: the same conversation, but for a quiet
+// job, which works in its own and is told in the main chat. Only its run says so.
 func (d *Dispatch) homeTask(ctx context.Context, task Task, runID string) (told Task, workplace string) {
+	if !isQuietJob(task.Kind) {
+		told = d.moveHome(ctx, task)
+		return told, told.OriginConversationID
+	}
 	task = d.quietWorkplace(ctx, task)
 	told, _ = d.resolveTaskHome(ctx, task)
-	workplace = told.OriginConversationID
-	if isQuietJob(task.Kind) {
-		workplace = task.OriginConversationID
-	}
 	if told.OriginConversationID != task.OriginConversationID {
 		if err := d.deps.TaskOrigins.SetRunConversation(ctx, runID, told.OriginConversationID); err != nil {
 			slog.Warn("cron: the run does not say which conversation it is told in", "task", task.ID, "run", runID,
 				"conversation", told.OriginConversationID, "err", err)
 		}
 	}
-	return told, workplace
+	return told, task.OriginConversationID
 }
 
-// resolveTaskHome gives a task the conversation its result goes in: the person's main chat, whichever
-// chat it was asked for in. What was asked for on a channel is told there, and a scheduled message
-// where its card is. On an error it is the one the task had.
+// moveHome gives a task the conversation it answers in, and records a move: the job's own cancel, one
+// from that conversation and the runs to come all go by the task's.
+func (d *Dispatch) moveHome(ctx context.Context, task Task) Task {
+	home, _ := d.resolveTaskHome(ctx, task)
+	if home.OriginConversationID != task.OriginConversationID {
+		if err := d.deps.TaskOrigins.SetTaskOrigin(ctx, task.ID, home.OriginConversationID); err != nil {
+			slog.Warn("cron: the task's move to the main chat was not kept", "task", task.ID,
+				"conversation", home.OriginConversationID, "err", err)
+		}
+	}
+	return home
+}
+
+// resolveTaskHome gives a task the conversation its result goes in: the one it was asked for in, or
+// the person's main chat when there is none they can see. On an error it is the one the task had.
 func (d *Dispatch) resolveTaskHome(ctx context.Context, task Task) (Task, error) {
 	convs := d.deps.TaskConversations
 	if convs == nil || d.deps.TaskOrigins == nil || !isSomebodys(task) {
 		return task, nil
 	}
-	if task.OriginConversationID != "" {
+	if task.OriginConversationID != "" && !isQuietJob(task.Kind) {
 		if stays, err := d.staysWhereAsked(ctx, task); err != nil || stays {
 			return task, err
 		}
@@ -72,10 +86,17 @@ func (d *Dispatch) resolveTaskHome(ctx context.Context, task Task) (Task, error)
 	return task, nil
 }
 
+// staysWhereAsked is true for a channel's thread and for a chat in the person's list. A scheduled
+// message stays with its card in an archived one too.
 func (d *Dispatch) staysWhereAsked(ctx context.Context, task Task) (bool, error) {
-	stays, err := d.deps.TaskConversations.KeepChannelThread(ctx, task.OriginConversationID, task.IdentityID)
-	if err == nil && !stays && task.Kind == KindMessage {
-		stays, err = d.deps.TaskConversations.ConversationExists(ctx, task.OriginConversationID, task.IdentityID)
+	convs := d.deps.TaskConversations
+	stays, err := convs.KeepChannelThread(ctx, task.OriginConversationID, task.IdentityID)
+	if err == nil && !stays {
+		there := convs.ConversationListed
+		if task.Kind == KindMessage {
+			there = convs.ConversationExists
+		}
+		stays, err = there(ctx, task.OriginConversationID, task.IdentityID)
 	}
 	if err != nil {
 		slog.Warn("cron: could not check the conversation the task was asked for in; its result goes there",

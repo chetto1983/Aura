@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -42,22 +43,33 @@ func (j *jobStub) Run(_ context.Context, job cron.Job) (string, error) {
 	return j.said, nil
 }
 
-// fireTask fires one task of the person's on the real stores and returns it with its run.
-func fireTask(t *testing.T, homes conversationRecorder, pool *pgxpool.Pool, owner, origin string, job *jobStub) (cron.Task, cron.IdentityRun) {
+// scheduleTask is an hourly task of the person's.
+func scheduleTask(t *testing.T, pool *pgxpool.Pool, owner, origin string, kind cron.TaskKind) cron.Task {
 	t.Helper()
-	ctx, tasks := t.Context(), cron.New(pool)
-	spec, err := cron.ParseSchedule("every", "", 5, time.Time{}, "Europe/Rome")
+	tasks := cron.New(pool)
+	spec, err := cron.ParseSchedule("every", "", 60, time.Time{}, "Europe/Rome")
 	if err != nil {
 		t.Fatal(err)
 	}
-	task, err := tasks.CreateTask(ctx, cron.CreateTaskParams{
-		Kind: job.kind, Spec: spec, Payload: []byte(`{"text":"Riordino della memoria"}`), NextRunAt: time.Now().Add(time.Hour),
+	payload := []byte(`{"text":"Riordino della memoria"}`)
+	if kind == cron.KindAgentJob {
+		payload = []byte(`{"goal":"Guarda se è tornato disponibile"}`)
+	}
+	task, err := tasks.CreateTask(t.Context(), cron.CreateTaskParams{
+		Kind: kind, Spec: spec, Payload: payload, NextRunAt: time.Now().Add(time.Hour),
 		NotifyRoute: string(cron.RouteStdout), IdentityID: owner, OriginConversationID: origin,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tasks.DeleteIdentityTasks(context.Background(), owner) })
+	return task
+}
+
+// runTaskOnce runs a task on the real stores and returns it with its run.
+func runTaskOnce(t *testing.T, homes conversationRecorder, pool *pgxpool.Pool, task cron.Task, handler cron.Handler) (cron.Task, cron.IdentityRun, error) {
+	t.Helper()
+	ctx, tasks := t.Context(), cron.New(pool)
 	run := uuid.New()
 	var taskID pgtype.UUID
 	if err := taskID.Scan(task.ID); err != nil {
@@ -66,19 +78,28 @@ func fireTask(t *testing.T, homes conversationRecorder, pool *pgxpool.Pool, owne
 	if _, err := sqlc.New(pool).InsertRun(ctx, sqlc.InsertRunParams{ID: pgtype.UUID{Bytes: run, Valid: true}, TaskID: taskID}); err != nil {
 		t.Fatal(err)
 	}
-	dispatch := cron.NewDispatch(map[cron.TaskKind]cron.Handler{job.kind: job},
+	dispatch := cron.NewDispatch(map[cron.TaskKind]cron.Handler{task.Kind: handler},
 		cron.DispatchDeps{Store: tasks, ConversationRecorder: homes, TaskConversations: homes})
-	if err := dispatch.Dispatch(ctx, task, &cron.Claim{RunID: run.String()}); err != nil {
-		t.Fatal(err)
-	}
-	if task, err = tasks.GetTask(ctx, task.ID); err != nil {
-		t.Fatal(err)
-	}
-	told, err := tasks.GetIdentityRun(ctx, owner, run.String())
+	ran := dispatch.Dispatch(ctx, task, &cron.Claim{RunID: run.String()})
+	after, err := tasks.GetTask(ctx, task.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return task, told
+	told, err := tasks.GetIdentityRun(ctx, task.IdentityID, run.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return after, told, ran
+}
+
+// fireTask schedules a task of the person's and runs it.
+func fireTask(t *testing.T, homes conversationRecorder, pool *pgxpool.Pool, owner, origin string, job *jobStub) (cron.Task, cron.IdentityRun) {
+	t.Helper()
+	task, run, err := runTaskOnce(t, homes, pool, scheduleTask(t, pool, owner, origin, job.kind), job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return task, run
 }
 
 // turnsOf is what a conversation holds, as the model reads it.
@@ -121,17 +142,89 @@ func TestTheTidyWorksInTheArchiveAndIsToldInTheMainChat(t *testing.T) {
 	}
 }
 
-// The chat a task was asked for in may go while the task runs: its result has another place.
-func TestAResultOutlivesTheChatItWasAskedForIn(t *testing.T) {
+// A result is in the chat it was asked for in. With that chat archived it is in the main one, and the
+// task with it, so the next run finds its place at once.
+func TestAResultIsInTheChatItWasAskedForIn(t *testing.T) {
 	homes, pool, owner, convID := taskHomes(t)
-	job := &jobStub{kind: cron.KindAgentJob, said: "le notizie", during: func() {
-		if err := homes.store.Delete(identityctx.WithIdentityID(t.Context(), owner), convID); err != nil {
-			t.Error(err)
+	task := scheduleTask(t, pool, owner, convID, cron.KindReminder)
+	told := func(step, want string) {
+		t.Helper()
+		job := &jobStub{kind: cron.KindReminder, said: "innaffia il basilico"}
+		after, run, err := runTaskOnce(t, homes, pool, task, job)
+		if err != nil || run.OriginConversationID != want || after.OriginConversationID != want || job.worked != want {
+			t.Errorf("%s: %v, the run names %s and works in %s, the task %s; want %s", step, err, run.OriginConversationID, job.worked, after.OriginConversationID, want)
 		}
-	}}
-	_, run := fireTask(t, homes, pool, owner, convID, job)
-	if turns := turnsOf(t, homes, owner, run.OriginConversationID); run.OriginConversationID == convID || len(turns) != 1 {
-		t.Errorf("the run names %s, which holds %q", run.OriginConversationID, turns)
+		task = after
+	}
+	told("asked for in a chat", convID)
+	if err := homes.store.UpdateStatus(identityctx.WithIdentityID(t.Context(), owner), convID, conversations.StatusArchived); err != nil {
+		t.Fatal(err)
+	}
+	main, err := homes.MainConversation(t.Context(), owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	told("with that chat archived", main)
+	told("the run after", main)
+	if turns := turnsOf(t, homes, owner, main); len(turns) != 2 {
+		t.Errorf("the main chat holds %q", turns)
+	}
+	if turns := turnsOf(t, homes, owner, convID); len(turns) != 1 {
+		t.Errorf("the archived chat holds %q", turns)
+	}
+}
+
+// Two jobs of one person whose chats are gone, in the same second, with no main chat yet: one main
+// chat, and both tasks and both results in it.
+func TestTwoTasksMoveToOneMainChat(t *testing.T) {
+	homes, pool, owner, _ := taskHomes(t)
+	var runs sync.WaitGroup
+	tasks, places := make([]cron.Task, 2), make([]string, 2)
+	for i := range tasks {
+		tasks[i] = scheduleTask(t, pool, owner, uuid.NewString(), cron.KindReminder)
+	}
+	for i, task := range tasks {
+		runs.Go(func() {
+			after, run, err := runTaskOnce(t, homes, pool, task, &jobStub{kind: cron.KindReminder, said: "fatto"})
+			if err != nil || after.OriginConversationID != run.OriginConversationID {
+				t.Errorf("the task is in %s and its run in %s, %v", after.OriginConversationID, run.OriginConversationID, err)
+			}
+			places[i] = run.OriginConversationID
+		})
+	}
+	runs.Wait()
+	if places[0] != places[1] || len(turnsOf(t, homes, owner, places[0])) != 2 {
+		t.Errorf("told in %q", places)
+	}
+}
+
+// The chat a job was asked for in may be deleted or archived while it runs: that very result is in the
+// main chat, where the run and the task say it is.
+func TestAResultOutlivesTheChatItWasAskedForIn(t *testing.T) {
+	for name, goes := range map[string]func(ctx context.Context, homes conversationRecorder, convID string) error{
+		"archived": func(ctx context.Context, homes conversationRecorder, convID string) error {
+			return homes.store.UpdateStatus(ctx, convID, conversations.StatusArchived)
+		},
+		"deleted": func(ctx context.Context, homes conversationRecorder, convID string) error {
+			return homes.store.Delete(ctx, convID)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			homes, pool, owner, convID := taskHomes(t)
+			job := &jobStub{kind: cron.KindAgentJob, said: "le notizie", during: func() {
+				if err := goes(identityctx.WithIdentityID(t.Context(), owner), homes, convID); err != nil {
+					t.Error(err)
+				}
+			}}
+			task, run := fireTask(t, homes, pool, owner, convID, job)
+			main, err := homes.MainConversation(t.Context(), owner)
+			if err != nil || job.worked != convID || run.OriginConversationID != main || task.OriginConversationID != main {
+				t.Errorf("it worked in %s; the run names %s and the task %s, %v; want the main chat %s", job.worked, run.OriginConversationID, task.OriginConversationID, err, main)
+			}
+			if turns := turnsOf(t, homes, owner, main); len(turns) != 1 || agent.PlainRecord(turns[0]) != job.said {
+				t.Errorf("the main chat holds %q", turns)
+			}
+		})
 	}
 }
 

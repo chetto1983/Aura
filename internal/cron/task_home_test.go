@@ -12,9 +12,11 @@ import (
 )
 
 // fakeTaskConversations is a person's chats: the main one, "main" unless mainErr, the channel
-// threads, which conversations still exist, and the one a quiet job opens.
+// threads, which conversations still exist and which are in the person's list, and the one a quiet
+// job opens.
 type fakeTaskConversations struct {
 	exists    map[string]bool
+	listed    map[string]bool
 	existsErr error
 	createID  string
 	createErr error
@@ -37,6 +39,10 @@ func (f *fakeTaskConversations) ConversationExists(_ context.Context, conversati
 	return f.exists[conversationID], nil
 }
 
+func (f *fakeTaskConversations) ConversationListed(_ context.Context, conversationID, _ string) (bool, error) {
+	return f.listed[conversationID], f.existsErr
+}
+
 func (f *fakeTaskConversations) CreateTaskConversation(_ context.Context, identityID, title string) (string, error) {
 	f.created = append(f.created, createdConversation{identityID: identityID, title: title})
 	return f.createID, f.createErr
@@ -54,7 +60,7 @@ func (f *fakeTaskConversations) KeepChannelThread(_ context.Context, conversatio
 	return f.threads[conversationID], f.threadErr
 }
 
-// fakeTaskOrigins records the conversation a quiet job keeps and the one a run is told in.
+// fakeTaskOrigins records the conversation a task keeps and the one a quiet run is told in.
 type fakeTaskOrigins struct {
 	set, runs map[string]string
 	err       error
@@ -112,42 +118,40 @@ func askedIn(kind TaskKind, origin string) Task {
 		OriginConversationID: origin, Payload: []byte(`{"text":"bevi acqua"}`)}
 }
 
-// Whatever chat a task was asked for in, and whatever became of it, its result is in the person's
-// one main chat, and the run says so: the notice and the activity panel open what the run names. The
-// task keeps the chat it was asked for in, which a cancel asks about (tools.TaskTool.cancelTarget).
-func TestWhatAuraDoesOnHerOwnIsToldInTheMainChat(t *testing.T) {
+// A result goes back to the chat it was asked for in, while the person has that chat in their list.
+// With none there it goes to their main chat, and so does the task, for good: its later runs, and a
+// cancel from there (tools.TaskTool.cancelTarget), find it where it answers.
+func TestAResultGoesBackToTheChatItWasAskedForIn(t *testing.T) {
 	t.Parallel()
-	for _, kind := range []TaskKind{KindReminder, KindAgentJob, KindMailFollow} {
-		for name, origin := range map[string]string{
-			"asked for nowhere": "", "in another chat": "living", "in a deleted one": "deleted", "in one of its own": "clock",
-		} {
-			t.Run(string(kind)+" "+name, func(t *testing.T) {
+	for _, kind := range []TaskKind{KindReminder, KindAgentJob, KindMailFollow, KindBackupPostgres} {
+		for origin, want := range map[string]string{"living": "living", "main": "main", "deleted": "main", "archived": "main", "": "main"} {
+			if origin == "" && kind == KindBackupPostgres {
+				continue // The installation's own.
+			}
+			t.Run(string(kind)+" asked in "+origin, func(t *testing.T) {
 				t.Parallel()
-				rig := &homeRig{handler: fakeHandler{summary: "fatto"}, convs: fakeTaskConversations{exists: map[string]bool{"living": true, "clock": true}}}
+				rig := &homeRig{handler: fakeHandler{summary: "fatto"}, convs: fakeTaskConversations{
+					exists: map[string]bool{"living": true, "main": true, "archived": true}, listed: map[string]bool{"living": true, "main": true},
+				}}
 				rig.run(t, askedIn(kind, origin))
-				if got := rig.toldIn(); !slices.Equal(got, []string{"main"}) || !slices.Equal(rig.convs.mains, []string{"id-1"}) {
-					t.Errorf("told in %q, the main chat of %q asked for", got, rig.convs.mains)
+				if got := rig.toldIn(); !slices.Equal(got, []string{want}) {
+					t.Errorf("told in %q, want %q", got, want)
 				}
-				if got := rig.handler.gotJob.OriginConversationID; got != "main" {
-					t.Errorf("the run keyed its tool ledger on %q", got)
+				if got := rig.handler.gotJob.OriginConversationID; got != want {
+					t.Errorf("the run works in %q, want %q", got, want)
 				}
-				if want := map[string]string{"run-1": "main"}; !maps.Equal(rig.origins.runs, want) || len(rig.origins.set) != 0 {
-					t.Errorf("the run names %v and the task moved to %v", rig.origins.runs, rig.origins.set)
+				var moved map[string]string
+				if origin != want {
+					moved = map[string]string{"task-1": want}
+				}
+				if !maps.Equal(rig.origins.set, moved) || len(rig.origins.runs) != 0 {
+					t.Errorf("the task moved to %v, want %v; the run alone to %v", rig.origins.set, moved, rig.origins.runs)
 				}
 				if len(rig.convs.created) != 0 {
 					t.Errorf("opened %+v", rig.convs.created)
 				}
 			})
 		}
-	}
-}
-
-func TestATaskAskedForInTheMainChatIsAlreadyHome(t *testing.T) {
-	t.Parallel()
-	rig := &homeRig{handler: fakeHandler{summary: "fatto"}}
-	rig.run(t, askedIn(KindReminder, "main"))
-	if got := rig.toldIn(); !slices.Equal(got, []string{"main"}) || len(rig.origins.runs) != 0 {
-		t.Errorf("told in %q, moved %v", got, rig.origins.runs)
 	}
 }
 
@@ -161,8 +165,8 @@ func TestATaskAskedForOnAChannelIsToldThere(t *testing.T) {
 			task := askedIn(kind, "thread")
 			task.NotifyRoute = string(route)
 			rig.run(t, task)
-			if got := rig.toldIn(); !slices.Equal(got, []string{"thread"}) || len(rig.convs.mains) != 0 || len(rig.origins.runs) != 0 {
-				t.Errorf("%s on %s: told in %q, moved %v", kind, route, got, rig.origins.runs)
+			if got := rig.toldIn(); !slices.Equal(got, []string{"thread"}) || len(rig.convs.mains) != 0 || len(rig.origins.set) != 0 {
+				t.Errorf("%s on %s: told in %q, moved %v", kind, route, got, rig.origins.set)
 			}
 		}
 	}
@@ -181,7 +185,7 @@ func TestAScheduledMessageStaysWithItsCard(t *testing.T) {
 }
 
 // Enrolment hands the deployment's own sweeps to the first person, so the kind tells them, not the
-// owner. A backup somebody asked for in a chat is told like the rest.
+// owner.
 func TestTheInstallationsTasksAreToldToNobody(t *testing.T) {
 	t.Parallel()
 	nobodys, unowned := askedIn(KindReminder, ""), askedIn(KindReminder, "")
@@ -192,19 +196,14 @@ func TestTheInstallationsTasksAreToldToNobody(t *testing.T) {
 	} {
 		rig := &homeRig{handler: fakeHandler{summary: "fatto"}}
 		rig.run(t, task)
-		if got := rig.toldIn(); got != nil || len(rig.convs.mains) != 0 || len(rig.origins.runs) != 0 {
-			t.Errorf("%s: told in %q, moved %v", name, got, rig.origins.runs)
+		if got := rig.toldIn(); got != nil || len(rig.convs.mains) != 0 || len(rig.origins.set) != 0 {
+			t.Errorf("%s: told in %q, moved %v", name, got, rig.origins.set)
 		}
-	}
-	rig := &homeRig{handler: fakeHandler{summary: "fatto"}}
-	rig.run(t, askedIn(KindBackupPostgres, "living"))
-	if got := rig.toldIn(); !slices.Equal(got, []string{"main"}) {
-		t.Errorf("a backup asked for in a chat is told in %q", got)
 	}
 }
 
-// With no main chat to be had, or no way to tell a channel's thread, the run goes on and its push
-// goes; its record stays in the chat it was asked for in, when there was one.
+// With no main chat to be had, or a check that failed, the run goes on and its push goes; its record
+// stays in the chat it was asked for in, when there was one, and nothing moves.
 func TestARunGoesOnWithoutTheMainChat(t *testing.T) {
 	t.Parallel()
 	down := errors.New("pool exhausted")
@@ -213,10 +212,11 @@ func TestARunGoesOnWithoutTheMainChat(t *testing.T) {
 		convs  fakeTaskConversations
 		want   []string
 	}{
-		"no main chat, asked in another": {"living", fakeTaskConversations{mainErr: down}, []string{"living"}},
-		"no main chat, asked nowhere":    {"", fakeTaskConversations{mainErr: down}, nil},
-		"threads not read":               {"living", fakeTaskConversations{threadErr: down}, []string{"living"}},
-		"a thread that stays deleted":    {"living", fakeTaskConversations{threads: map[string]bool{"living": true}, threadErr: down}, []string{"living"}},
+		"no main chat, its own is gone": {"deleted", fakeTaskConversations{mainErr: down}, []string{"deleted"}},
+		"no main chat, asked nowhere":   {"", fakeTaskConversations{mainErr: down}, nil},
+		"list not read":                 {"living", fakeTaskConversations{existsErr: down}, []string{"living"}},
+		"threads not read":              {"living", fakeTaskConversations{threadErr: down}, []string{"living"}},
+		"a thread that stays deleted":   {"living", fakeTaskConversations{threads: map[string]bool{"living": true}, threadErr: down}, []string{"living"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -227,18 +227,18 @@ func TestARunGoesOnWithoutTheMainChat(t *testing.T) {
 			if !rig.handler.ran || !slices.Equal(rig.notifier.texts, []string{"fatto"}) {
 				t.Errorf("ran %t, pushed %q", rig.handler.ran, rig.notifier.texts)
 			}
-			if got := rig.toldIn(); !slices.Equal(got, c.want) || len(rig.origins.runs) != 0 {
-				t.Errorf("told in %q, moved %v", got, rig.origins.runs)
+			if got := rig.toldIn(); !slices.Equal(got, c.want) || len(rig.origins.set) != 0 {
+				t.Errorf("told in %q, moved %v", got, rig.origins.set)
 			}
 		})
 	}
 }
 
-// A run whose new place cannot be written down is still told there.
+// A task whose move cannot be written down is still told in the main chat.
 func TestAnUnrecordedMoveLosesNoResult(t *testing.T) {
 	t.Parallel()
 	rig := &homeRig{handler: fakeHandler{summary: "fatto"}, origins: fakeTaskOrigins{err: errors.New("db down")}}
-	rig.run(t, askedIn(KindReminder, "living"))
+	rig.run(t, askedIn(KindReminder, "deleted"))
 	if got := rig.toldIn(); !slices.Equal(got, []string{"main"}) {
 		t.Errorf("told in %q", got)
 	}
@@ -275,9 +275,11 @@ func TestEveryFailedMoveIsLogged(t *testing.T) {
 		origins *fakeTaskOrigins
 	}{
 		"threads not read": {KindReminder, &fakeTaskConversations{threadErr: down}, &fakeTaskOrigins{}},
+		"list not read":    {KindReminder, &fakeTaskConversations{existsErr: down}, &fakeTaskOrigins{}},
 		"card's chat":      {KindMessage, &fakeTaskConversations{existsErr: down}, &fakeTaskOrigins{}},
 		"no main chat":     {KindReminder, &fakeTaskConversations{mainErr: down}, &fakeTaskOrigins{}},
 		"unrecorded":       {KindReminder, &fakeTaskConversations{}, &fakeTaskOrigins{err: down}},
+		"unrecorded tidy":  {KindMemoryTidy, &fakeTaskConversations{exists: map[string]bool{"conv-1": true}}, &fakeTaskOrigins{err: down}},
 		"no workplace":     {KindMemoryTidy, &fakeTaskConversations{createErr: down}, &fakeTaskOrigins{}},
 	} {
 		t.Run(name, func(t *testing.T) {

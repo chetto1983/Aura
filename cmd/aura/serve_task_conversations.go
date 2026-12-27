@@ -64,14 +64,22 @@ func (r conversationRecorder) KeepChannelThread(ctx context.Context, conversatio
 // ConversationExists counts a conversation soft-deleted from the cockpit as gone too: the
 // operator no longer sees it, so an answer written there reaches nobody.
 func (r conversationRecorder) ConversationExists(ctx context.Context, conversationID, identityID string) (bool, error) {
+	status, err := r.statusOf(ctx, conversationID, identityID)
+	return status != conversations.StatusDeleted, err
+}
+
+func (r conversationRecorder) ConversationListed(ctx context.Context, conversationID, identityID string) (bool, error) {
+	status, err := r.statusOf(ctx, conversationID, identityID)
+	return status == conversations.StatusActive, err
+}
+
+// statusOf reads one removed outright as deleted.
+func (r conversationRecorder) statusOf(ctx context.Context, conversationID, identityID string) (string, error) {
 	conv, err := r.store.GetForIdentity(ctx, conversationID, identityID)
 	if errors.Is(err, conversations.ErrConversationNotFound) {
-		return false, nil
+		return conversations.StatusDeleted, nil
 	}
-	if err != nil {
-		return false, err
-	}
-	return conv.Status != conversations.StatusDeleted, nil
+	return conv.Status, err
 }
 
 // CreateTaskConversation opens the conversation the way a chat does, owned by the task's identity and
@@ -104,9 +112,9 @@ func (r conversationRecorder) AppendReportTurn(ctx context.Context, conversation
 	return r.AppendAssistantTurn(ctx, conversationID, deliveryKey, scheduledReportRecord(author, report, note))
 }
 
-// scheduledReportRecord is an agent_job's record: its author line, then the report in the
-// envelope agent.MarkSteer gives its steer copy (steer.SourceScheduler), then Aura's own note
-// outside it. The nonce is minted once and stored, so every reload replays the same bytes.
+// scheduledReportRecord is an agent_job's record: its author line, then the report in the untrusted
+// envelope of steer.SourceScheduler, then Aura's own note outside it. The nonce is minted once and
+// stored, so every reload replays the same bytes.
 func scheduledReportRecord(author, report, note string) string {
 	return author + "\n\n" + agent.FrameUntrustedPromptContent(steer.SourceScheduler, report) + note
 }

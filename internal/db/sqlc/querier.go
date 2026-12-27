@@ -997,8 +997,10 @@ type Querier interface {
 	// Move a live task's delivery: its route, the conversation it answers in and the Telegram users it
 	// pushes to. A NULL conversation is a task told in the main chat (task_home.go).
 	SetTaskDeliveryRow(ctx context.Context, arg SetTaskDeliveryRowParams) (int64, error)
-	// Give a quiet job the conversation it works in from now on. A cancelled task's outbox already
-	// targets its origin. The run that opened it copied the old conversation, and names the new one too.
+	// Move a task to the conversation it answers in from now on (task_home.go). A cancelled task's outbox
+	// already targets its origin. A run that is on its way copied the old conversation, and names the new
+	// one too. The call that made the task belongs to the old one: a provider may give the same id to a
+	// call of the new one, which must make a task of its own.
 	SetTaskOriginRow(ctx context.Context, arg SetTaskOriginRowParams) (int64, error)
 	// The scope that took effect for an accepted call: a session or always grant can record less
 	// than the operator chose (gateway.RecordGrant), and the call's reservation reports this one.
@@ -1024,9 +1026,8 @@ type Querier interface {
 	// (internal/agui/credit_ledger.go) reads this at full stored scale and rounds only at
 	// the display boundary.
 	SumIdentitySpendSince(ctx context.Context, arg SumIdentitySpendSinceParams) (any, error)
-	// The conversation says which channel may push. The task's comes first: it is the one it was asked
-	// for in, and a changed delivery (SetTaskDeliveryRow) moves it after a run. Once the task is gone,
-	// the run's own (0184) stands in.
+	// The conversation says which channel may push. The task's comes first: a changed delivery
+	// (SetTaskDeliveryRow) moves it after a run. Once the task is gone, the run's own (0184) stands in.
 	SweepDueNotifications(ctx context.Context, arg SweepDueNotificationsParams) ([]SweepDueNotificationsRow, error)
 	TouchTelegramLastSeen(ctx context.Context, telegramUserID int64) error
 	// A compare-and-swap on the state. A NULL deadline or line_at leaves the column as it is.

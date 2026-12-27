@@ -33,14 +33,10 @@ type DispatchDeps struct {
 	// reminder from the COCKPIT, the run completed, and the result went to Telegram — the only
 	// channel in the tree implementing Deliverer — while the cockpit never learned the outcome.
 	ConversationRecorder ConversationRecorder
-	// Steer carries a finished agent_job's record to the turn its owner is running in the
-	// conversation it is told in, which never re-reads the store mid-turn (dispatch_record.go). Nil → the
-	// record alone, read on the next turn.
-	Steer ReportSteerer
 	// RunNotices tells the person's devices of a result written in its conversation. Nil → nobody.
 	RunNotices RunNotifier
-	// TaskConversations and TaskOrigins send a task's result to its person's main chat
-	// (task_home.go). TaskOrigins defaults from Store; either nil → the task keeps its origin,
+	// TaskConversations and TaskOrigins find the chat a task's result goes in (task_home.go).
+	// TaskOrigins defaults from Store; either nil → the task keeps its origin,
 	// deleted or absent.
 	TaskConversations TaskConversations
 	TaskOrigins       TaskOriginSetter

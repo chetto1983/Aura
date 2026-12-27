@@ -51,7 +51,7 @@ type Job struct {
 	// missed-past-the-window alert; it is the zero value for a normal tick run.
 	MissedSince time.Time
 	// OriginConversationID is the conversation UUID the run works in. An agent_job has one
-	// unless there is no main chat to be had (task_home.go). The adapter relays it to handlers.Job
+	// unless there is no chat to be had (task_home.go). The adapter relays it to handlers.Job
 	// so a headless agent_job's gateway decision-fact keys on a real conversation UUID, never
 	// the flat run session (Open Q1), which is not a UUID and fails every reservation.
 	OriginConversationID string
@@ -111,8 +111,8 @@ var _ RunOutcomeRecorder = (*Store)(nil)
 type ConversationRecorder interface {
 	AppendAssistantTurn(ctx context.Context, conversationID, deliveryKey, text string) error
 	// AppendReportTurn records generated text, an agent_job's report, under its author line.
-	// The report reaches a live turn inside the untrusted envelope of its steer copy, so the
-	// recorder stores it in that envelope too; cron cannot mint it without importing the agent.
+	// The recorder stores the report in the untrusted envelope, which cron cannot mint without
+	// importing the agent.
 	// note is Aura's own text (a failed delivery), recorded after the envelope, outside it; ""
 	// for none.
 	AppendReportTurn(ctx context.Context, conversationID, deliveryKey, author, report, note string) error
@@ -229,6 +229,10 @@ func (d *Dispatch) Dispatch(ctx context.Context, task Task, c *Claim) (err error
 		job.Offer = told.offer
 	}
 	summary, runErr := h.Run(runCtx, job)
+	if !isQuietJob(task.Kind) {
+		// The person may have deleted or archived the chat while the job ran.
+		task = d.moveHome(ctx, task)
+	}
 
 	status := "completed"
 	if runErr != nil {

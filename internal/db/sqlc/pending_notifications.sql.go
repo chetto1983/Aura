@@ -173,9 +173,8 @@ type SweepDueNotificationsRow struct {
 	OriginConversationID string             `json:"origin_conversation_id"`
 }
 
-// The conversation says which channel may push. The task's comes first: it is the one it was asked
-// for in, and a changed delivery (SetTaskDeliveryRow) moves it after a run. Once the task is gone,
-// the run's own (0184) stands in.
+// The conversation says which channel may push. The task's comes first: a changed delivery
+// (SetTaskDeliveryRow) moves it after a run. Once the task is gone, the run's own (0184) stands in.
 func (q *Queries) SweepDueNotifications(ctx context.Context, arg SweepDueNotificationsParams) ([]SweepDueNotificationsRow, error) {
 	rows, err := q.db.Query(ctx, sweepDueNotifications, arg.Attempts, arg.Limit)
 	if err != nil {

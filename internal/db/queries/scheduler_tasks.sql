@@ -120,14 +120,16 @@ SET next_run_at = now(), updated_at = now()
 WHERE id = $1 AND status = 'active';
 
 -- name: SetTaskOriginRow :execrows
--- Give a quiet job the conversation it works in from now on. A cancelled task's outbox already
--- targets its origin. The run that opened it copied the old conversation, and names the new one too.
+-- Move a task to the conversation it answers in from now on (task_home.go). A cancelled task's outbox
+-- already targets its origin. A run that is on its way copied the old conversation, and names the new
+-- one too. The call that made the task belongs to the old one: a provider may give the same id to a
+-- call of the new one, which must make a task of its own.
 WITH answering AS (
     UPDATE aura.agent_job_runs SET origin_conversation_id = $2
     WHERE task_id = $1 AND status = 'running'
 )
 UPDATE aura.scheduler_tasks AS t
-SET origin_conversation_id = $2, updated_at = now()
+SET origin_conversation_id = $2, origin_tool_call_id = NULL, updated_at = now()
 WHERE t.id = $1 AND t.status <> 'cancelled';
 
 -- name: SetTaskDeliveryRow :execrows
@@ -269,7 +271,8 @@ FOR UPDATE SKIP LOCKED;
 -- the cancelled row so the outbox cannot use a destination changed since the scan.
 WITH expired AS (
     UPDATE aura.scheduler_tasks AS t SET status = 'cancelled', updated_at = now(),
-        origin_conversation_id = sqlc.narg(home_id)::uuid
+        origin_conversation_id = sqlc.narg(home_id)::uuid,
+        origin_tool_call_id = CASE WHEN t.origin_conversation_id = sqlc.narg(home_id)::uuid THEN t.origin_tool_call_id END
     WHERE t.id = sqlc.arg(task_id) AND t.identity_id = sqlc.arg(identity_id)
       AND t.status = 'pending_approval' AND t.schedule_kind = 'at'
       AND t.next_run_at = sqlc.arg(deadline) AND t.next_run_at <= now()

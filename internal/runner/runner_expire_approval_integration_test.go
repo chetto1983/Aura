@@ -222,6 +222,10 @@ func (h replacementHome) MainConversation(context.Context, string) (string, erro
 	return string(h), nil
 }
 
+func (replacementHome) ConversationListed(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+
 func (replacementHome) KeepChannelThread(context.Context, string, string) (bool, error) {
 	return false, nil
 }

@@ -11,17 +11,17 @@ import (
 	"github.com/google/uuid"
 )
 
-// The run says that its result is in the main chat, whatever became of the chat the task was asked for
-// in: there or not, never named, or left with a task cancelled while the run went. It says so once the
-// task is gone. The runs before it keep their own, and the task the chat it was asked for in.
+// The run of a task that moves to the main chat says that its result is there: the chat it was asked for
+// in is gone, was never named, or is left with a task cancelled while the run went. It says so once the
+// task is gone. The runs before it keep their own.
 func TestARunNamesTheConversationItAnsweredIn(t *testing.T) {
 	s, home := New(migratedPool(t)), uuid.NewString()
 	for name, c := range map[string]struct {
 		before func(t *testing.T, task string)
 		origin string
 	}{
-		"asked for in another chat": {origin: uuid.NewString()},
-		"it never had one":          {},
+		"the chat it was asked for in is gone": {origin: uuid.NewString()},
+		"it never had one":                     {},
 		"cancelled while it ran": {origin: uuid.NewString(), before: func(t *testing.T, task string) {
 			if err := s.CancelTask(t.Context(), task); err != nil {
 				t.Fatal(err)
@@ -54,8 +54,12 @@ func TestARunNamesTheConversationItAnsweredIn(t *testing.T) {
 			if err := d.Dispatch(t.Context(), task, &Claim{RunID: run.ID}); err != nil {
 				t.Fatal(err)
 			}
-			if kept, err := s.GetTask(t.Context(), task.ID); err != nil || kept.OriginConversationID != c.origin {
-				t.Errorf("the task was moved to %q, %v; want %q kept", kept.OriginConversationID, err, c.origin)
+			want := home
+			if c.before != nil {
+				want = c.origin // A cancelled task keeps its own.
+			}
+			if moved, err := s.GetTask(t.Context(), task.ID); err != nil || moved.OriginConversationID != want {
+				t.Errorf("the task is in %q, %v; want %q", moved.OriginConversationID, err, want)
 			}
 			if _, err := s.pool.Exec(t.Context(), `DELETE FROM aura.scheduler_tasks WHERE id = $1`, task.ID); err != nil {
 				t.Fatal(err)

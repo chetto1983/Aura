@@ -23,10 +23,10 @@ import (
 	"github.com/chetto1983/aura/internal/push"
 )
 
-// A reminder from the scheduler to the notice, on the real stores: asked for in one chat, it is told in
-// the main one, once however often its run is told, and that is where the notice points, with the chat
-// it was asked for in deleted and the task gone too. The person reads its words alone, the model its
-// author. Nothing is told to another person.
+// A reminder from the scheduler to the notice, on the real stores: it is told in the chat it was asked
+// for in, once however often its run is told, and that is where the notice points. With that chat
+// deleted the next one is told in the main chat, with the task gone too. The person reads its words
+// alone, the model its author. Nothing is told to another person, nor of a chat that is deleted.
 func TestAReminderReachesTheNotice(t *testing.T) {
 	homes, pool, owner, convID := taskHomes(t)
 	ctx := identityctx.WithIdentityID(t.Context(), owner)
@@ -97,7 +97,7 @@ func TestAReminderReachesTheNotice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := push.RunNotice{ConversationID: main, Kind: push.RunReminder, Text: "Chiama Mario"}
+	want := push.RunNotice{ConversationID: convID, Kind: push.RunReminder, Text: "Chiama Mario"}
 	first := fire()
 	if got := reads(owner, first); got != want {
 		t.Errorf("the first reminder reads %+v, want %+v", got, want)
@@ -113,14 +113,16 @@ func TestAReminderReachesTheNotice(t *testing.T) {
 	if _, err := pool.Exec(ctx, `DELETE FROM aura.scheduler_tasks WHERE id = $1`, task.ID); err != nil {
 		t.Fatal(err)
 	}
-	for _, run := range []string{first, second} {
-		if got := reads(owner, run); got != want {
-			t.Errorf("with its chat and its task gone a reminder reads %+v, want %+v", got, want)
-		}
+	if got := reads(owner, first); got != (push.RunNotice{}) {
+		t.Errorf("with its chat deleted the first reminder reads %+v", got)
+	}
+	want.ConversationID = main
+	if got := reads(owner, second); got != want {
+		t.Errorf("with its task gone the second reminder reads %+v, want %+v", got, want)
 	}
 	turns, err := homes.store.LoadHistory(ctx, main)
-	if err != nil || len(turns) != 2 {
-		t.Fatalf("the main chat holds %+v, %v; want the two reminders", turns, err)
+	if err != nil || len(turns) != 1 {
+		t.Fatalf("the main chat holds %+v, %v; want the second reminder", turns, err)
 	}
 	for _, turn := range turns {
 		if !strings.HasPrefix(turn.Content, "[Scheduled task reminder "+task.ID+"]") || strings.HasPrefix(agent.PlainRecord(turn.Content), "[") {

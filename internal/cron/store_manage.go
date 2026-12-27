@@ -127,8 +127,8 @@ func (s *Store) RunTaskNow(ctx context.Context, id string) error {
 	return nil
 }
 
-// SetTaskOrigin records the conversation a quiet job works in from now on (task_home.go). An
-// absent or cancelled task is ErrTaskNotFound.
+// SetTaskOrigin records the conversation a task answers in from now on, or a quiet job works in
+// (task_home.go). An absent or cancelled task is ErrTaskNotFound.
 func (s *Store) SetTaskOrigin(ctx context.Context, id, conversationID string) error {
 	u, err := db.ParseUUID("uuid", id)
 	if err != nil {
@@ -148,7 +148,7 @@ func (s *Store) SetTaskOrigin(ctx context.Context, id, conversationID string) er
 	return nil
 }
 
-// SetRunConversation records the conversation a run is told in (task_home.go).
+// SetRunConversation records the conversation a quiet job's run is told in (task_home.go).
 func (s *Store) SetRunConversation(ctx context.Context, runID, conversationID string) error {
 	run, err := db.ParseUUID("run_id", runID)
 	if err != nil {
@@ -165,8 +165,7 @@ func (s *Store) SetRunConversation(ctx context.Context, runID, conversationID st
 }
 
 // SetTaskDelivery moves an active or paused task's delivery. An empty origin is a task told in the
-// main chat; nil recipients push to every linked account the route
-// reaches. A task that is not live is ErrTaskNotFound.
+// main chat; nil recipients push to every linked account the route reaches. A task that is not live is ErrTaskNotFound.
 func (s *Store) SetTaskDelivery(ctx context.Context, id, route, origin string, recipients []int64) error {
 	u, err := db.ParseUUID("uuid", id)
 	if err != nil {
