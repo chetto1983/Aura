@@ -57,6 +57,11 @@ and one line in the chat; a call that stays in the chat, and a held microphone f
    Cards, tables, files and code keep the column's full width.
 10. **Tokens, cache, cost and context leave the chat** and are read in Impostazioni, chat by chat. What stays is a line above the box, only when a chat is
    nearly full or could not be shortened.
+11. **`/clear` starts afresh** (operator, 2026-12-27 night, after Muse's): from the next message Aura reads nothing of what was said before in that chat. The messages stay on
+   screen and in the search, what she knows of the person stays, because it is in her memory, and a thin line marks the point. In every chat, beside `/compact`, by the same
+   mechanism. On Telegram `/clear` keeps deleting the conversation, as today.
+12. **The page holds a stretch of the talk, not all of it,** as in Muse: a message found by the search opens with those around it and a pill, "Torna ai più recenti"; a message far from the
+   screen is drawn as its text alone. Nothing is deleted.
 
 Telegram keeps its own thread for now. Joining it to the main chat is a question for after the week of use.
 
@@ -134,7 +139,8 @@ Three plans, each live on the lab VM before the next: **main chat**, **backgroun
    Telegram. Each has its card, and the card's sheet pauses it, runs it and deletes it, for a member too.
 3. An offer tapped starts there; the rest folds, and opens again. `+` and leaving writes no chat.
    A look on the real account opens WhatsApp chats with one person and no group, and changes no message's read mark.
-4. A main chat with 2,000 stored turns opens on the phone as quickly as a chat of 50 does, and scrolls back to its first message.
+4. A main chat with 2,000 stored turns opens on the phone as quickly as a chat of 50 does, and scrolls back to its first message. A message of its first day, found by the search, is on the phone's screen in a second, and the page is as quick afterwards.
+   After `/clear` the next question is answered without what was said before, which is still on screen and found by the search.
 5. "Compare three suppliers and make me a sheet" shows one line; a question asked meanwhile gets its own answer first; the result
    arrives once, with its file, with no reload. "Stop" and a correction reach the job while it runs. A job that ends in a mail ends on one card, in the chat.
 6. On the phone and with a mouse: held, spoken, released, and one message is sent with those words; slid off, nothing is sent; a tap sends nothing.
