@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Self-test for scripts/go_build_tags.sh, run by scripts/run_script_tests.sh.
 set -euo pipefail
+# With these in the environment, as in a hook or a linked worktree, the fixture's `git init` would
+# write into the shared repository's own config (measured 2026-12-27).
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go_build_tags.sh"
 repo="$(mktemp -d)"
 trap 'rm -rf "${repo:?}"' EXIT

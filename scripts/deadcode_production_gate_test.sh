@@ -2,6 +2,9 @@
 # Self-test for scripts/deadcode_production_gate.sh: a gate that can never fail is worthless,
 # so each case points it at a throwaway module and asserts the exit code and the finding.
 set -euo pipefail
+# With these in the environment, as in a hook or a linked worktree, the fixture's `git init` would
+# write into the shared repository's own config (measured 2026-12-27).
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 gate="$repo_root/scripts/deadcode_production_gate.sh"
