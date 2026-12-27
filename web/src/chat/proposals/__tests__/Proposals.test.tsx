@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../i18n/i18n';
@@ -128,6 +128,21 @@ describe('the proposals on the empty chat', () => {
     }
     expect(starters()).toBeNull();
     expect(calls.reads).toBe(1);
+  });
+
+  // Aura's figure is in the chat's bar already.
+  it('draws Aura nowhere, with proposals and with none', async () => {
+    serve();
+    chat();
+    await screen.findByText(MAIL.title);
+    expect(document.querySelector('img, video, canvas')).toBeNull();
+    for (const left of [2, 1, 0]) {
+      fireEvent.click(at(screen.getAllByRole('button', { name: 'Non ora' }), 0));
+      await waitFor(() => {
+        expect(screen.queryAllByRole('button', { name: 'Non ora' })).toHaveLength(left);
+      });
+    }
+    expect(document.querySelector('img, video, canvas')).toBeNull();
   });
 
   it('speaks English too', async () => {

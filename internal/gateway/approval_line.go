@@ -18,8 +18,8 @@ const approvalStripped = "<>&\"`"
 // model or from stored data: argument keys and the scope labels on the parked call's card,
 // and a tool's description of its target, which only the operator sees. Line breaks
 // and other whitespace become single spaces, control and invisible format characters (bidi
-// overrides, zero-width and tag characters) and approvalStripped are removed, and the result
-// is cut to 120 runes. It folds with NFKC first, as the untrusted envelope does, so a
+// overrides, zero-width and tag characters, variation selectors) and approvalStripped are
+// removed, and the result is cut to 120 runes. It folds with NFKC first, as the untrusted envelope does, so a
 // fullwidth ＜ goes the way of <.
 //
 // It is structural: it stops markup and line forgery. It is not an injection defence, and the
