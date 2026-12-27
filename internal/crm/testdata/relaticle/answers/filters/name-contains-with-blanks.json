@@ -1,0 +1,120 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "name": {
+    "$contains": " rossi "
+   }
+  }
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01mawjs7swmg8s3tn1ct27x2tr\",\"type\":\"companies\",\"attributes\":{\"name\":\"rossi srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T16:16:32.000000Z\",\"updated_at\":\"2026-12-15T16:16:32.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":16,\"fatturato\":99.5,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[{\"id\":\"https://minuscola.example/a\",\"label\":\"https://minuscola.example/a\"}],\"etichette\":[{\"id\":\"blu chiaro\",\"label\":\"blu chiaro\"}],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs7swmg8s3tn1ct27x2tr\"},{\"id\":\"01mawjs7g7sb80bm909hb5grp8\",\"type\":\"companies\",\"attributes\":{\"name\":\"Rossi Srl\",\"account_owner_id\":\"01mawjry8v5xfzqepa3dr6q2js\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T09:34:32.000000Z\",\"updated_at\":\"2026-11-21T09:34:32.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[{\"id\":\"rossi.example\",\"label\":\"rossi.example\"}],\"linkedin\":[],\"settore\":\"\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":15,\"fatturato\":null,\"cliente_dal\":\"2026-12-17T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-18T10:00:00.000000Z\",\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[],\"pagamento\":{\"id\":\"\",\"label\":\"\"}}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs7g7sb80bm909hb5grp8\"}],\"page\":1,\"per_page\":15,\"total\":2,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [
+    {
+     "attributes": {
+      "account_owner_id": null,
+      "created_at": "2026-12-15T16:16:32.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "centralino": [],
+       "certificazioni": [],
+       "cliente_dal": null,
+       "colore": null,
+       "contratto_firmato": null,
+       "dimensione": null,
+       "dipendenti": 16,
+       "domains": [],
+       "email_amministrazione": [],
+       "etichette": [
+        {
+         "id": "blu chiaro",
+         "label": "blu chiaro"
+        }
+       ],
+       "fatturato": 99.5,
+       "fornitore": null,
+       "icp": null,
+       "indirizzo": null,
+       "interessi": [],
+       "linkedin": [],
+       "pagamento": null,
+       "profilo": null,
+       "settore": null,
+       "sito": [
+        {
+         "id": "https://minuscola.example/a",
+         "label": "https://minuscola.example/a"
+        }
+       ],
+       "ultima_visita": null,
+       "zona": null
+      },
+      "name": "rossi srl",
+      "updated_at": "2026-12-15T16:16:32.000000Z"
+     },
+     "id": "01mawjs7swmg8s3tn1ct27x2tr",
+     "type": "companies",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs7swmg8s3tn1ct27x2tr"
+    },
+    {
+     "attributes": {
+      "account_owner_id": "01mawjry8v5xfzqepa3dr6q2js",
+      "created_at": "2026-11-21T09:34:32.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "centralino": [],
+       "certificazioni": [],
+       "cliente_dal": "2026-12-17T00:00:00.000000Z",
+       "colore": null,
+       "contratto_firmato": null,
+       "dimensione": null,
+       "dipendenti": 15,
+       "domains": [
+        {
+         "id": "rossi.example",
+         "label": "rossi.example"
+        }
+       ],
+       "email_amministrazione": [],
+       "etichette": [],
+       "fatturato": null,
+       "fornitore": null,
+       "icp": null,
+       "indirizzo": null,
+       "interessi": [],
+       "linkedin": [],
+       "pagamento": {
+        "id": "",
+        "label": ""
+       },
+       "profilo": null,
+       "settore": "",
+       "sito": [],
+       "ultima_visita": "2026-12-18T10:00:00.000000Z",
+       "zona": null
+      },
+      "name": "Rossi Srl",
+      "updated_at": "2026-11-21T09:34:32.000000Z"
+     },
+     "id": "01mawjs7g7sb80bm909hb5grp8",
+     "type": "companies",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs7g7sb80bm909hb5grp8"
+    }
+   ],
+   "next_page": null,
+   "page": 1,
+   "per_page": 15,
+   "total": 2
+  }
+ }
+}

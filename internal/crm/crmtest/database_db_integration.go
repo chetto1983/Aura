@@ -61,10 +61,10 @@ func LoadRows(t testing.TB, address string) {
 	}
 }
 
-// Open is a pool on address, closed when the test ends.
+// Open is the service's own pool on address, closed when the test ends.
 func Open(t testing.TB, address string) *pgxpool.Pool {
 	t.Helper()
-	pool, err := pgxpool.New(t.Context(), address)
+	pool, err := crmdb.Open(t.Context(), address)
 	if err != nil {
 		t.Fatal(err)
 	}

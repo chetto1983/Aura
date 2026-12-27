@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj7z9gez62qk9r9cv1gkf\",\"title\":\"100%_ok\\\\\",\"snippet\":\"100%_ok\\\\\",\"subtitle\":\"\"},{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8zckrb5gqw0kcr9g2ag\",\"title\":\"<b>Grassetto</b> Srl\",\"snippet\":\"<b>Grassetto</b> Srl\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9hw3rgrvvshtqqc2v0a\",\"title\":\"Carlo D'Amico\",\"snippet\":\"Carlo D'Amico\",\"subtitle\":\"Acme Nord\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbja2mntzpcp2jbpwbxaqj\",\"title\":\"Piero Esempio\",\"snippet\":\"Piero Esempio\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbje9qgjxg18n7madx6z3z\",\"title\":\"Àncora & D'Amico 50%\",\"snippet\":\"Àncora & D'Amico 50%\",\"subtitle\":\"\"},{\"type\":\"task\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjf8exfcd18e0q2jsda4c\",\"title\":\"Chiamare Àgorà\",\"snippet\":\"Chiamare Àgorà\",\"subtitle\":\"\"},{\"type\":\"task\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjhfbcte2thahtzk0p0ja\",\"title\":\"Sconto 100%_ok\\\\ 😀\",\"snippet\":\"Sconto 100%_ok\\\\ 😀\",\"subtitle\":\"\"},{\"type\":\"note\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjht4yzd9hd0nfbpvzq9e\",\"title\":\"Riunione con Àgorà\",\"snippet\":\"Riunione con Àgorà\",\"subtitle\":\"\"}],\"count\":8,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs6hcz7bm3mae4a0pnkk8\",\"title\":\"100%_ok\\\\\",\"snippet\":\"100%_ok\\\\\",\"subtitle\":\"\"},{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs8w190acq2jj925rga4r\",\"title\":\"<b>Grassetto</b> Srl\",\"snippet\":\"<b>Grassetto</b> Srl\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsaa4p7d6vatqvvg8nemk\",\"title\":\"Carlo D'Amico\",\"snippet\":\"Carlo D'Amico\",\"subtitle\":\"Acme Nord\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsbcfp2gf0encaqeqpe6w\",\"title\":\"Piero Esempio\",\"snippet\":\"Piero Esempio\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsmttampp8t1qmvfhvtcw\",\"title\":\"Àncora & D'Amico 50%\",\"snippet\":\"Àncora & D'Amico 50%\",\"subtitle\":\"\"},{\"type\":\"task\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawjsq1x5yp9y83490bhah1f\",\"title\":\"Chiamare Àgorà\",\"snippet\":\"Chiamare Àgorà\",\"subtitle\":\"\"},{\"type\":\"task\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawjsy74ex3hcd5zz85h9h7c\",\"title\":\"Sconto 100%_ok\\\\ 😀\",\"snippet\":\"Sconto 100%_ok\\\\ 😀\",\"subtitle\":\"\"},{\"type\":\"note\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjsz68mbvd19wveze0sb0n\",\"title\":\"Riunione con Àgorà\",\"snippet\":\"Riunione con Àgorà\",\"subtitle\":\"\"}],\"count\":8,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
     "type": "text"
    }
   ],
@@ -21,56 +21,56 @@
      "subtitle": "",
      "title": "100%_ok\\",
      "type": "company",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj7z9gez62qk9r9cv1gkf"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs6hcz7bm3mae4a0pnkk8"
     },
     {
      "snippet": "<b>Grassetto</b> Srl",
      "subtitle": "",
      "title": "<b>Grassetto</b> Srl",
      "type": "company",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8zckrb5gqw0kcr9g2ag"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs8w190acq2jj925rga4r"
     },
     {
      "snippet": "Carlo D'Amico",
      "subtitle": "Acme Nord",
      "title": "Carlo D'Amico",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9hw3rgrvvshtqqc2v0a"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsaa4p7d6vatqvvg8nemk"
     },
     {
      "snippet": "Piero Esempio",
      "subtitle": "Società Àgorà & Figli",
      "title": "Piero Esempio",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawbja2mntzpcp2jbpwbxaqj"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsbcfp2gf0encaqeqpe6w"
     },
     {
      "snippet": "Àncora & D'Amico 50%",
      "subtitle": "",
      "title": "Àncora & D'Amico 50%",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbje9qgjxg18n7madx6z3z"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsmttampp8t1qmvfhvtcw"
     },
     {
      "snippet": "Chiamare Àgorà",
      "subtitle": "",
      "title": "Chiamare Àgorà",
      "type": "task",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjf8exfcd18e0q2jsda4c"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawjsq1x5yp9y83490bhah1f"
     },
     {
      "snippet": "Sconto 100%_ok\\ 😀",
      "subtitle": "",
      "title": "Sconto 100%_ok\\ 😀",
      "type": "task",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjhfbcte2thahtzk0p0ja"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawjsy74ex3hcd5zz85h9h7c"
     },
     {
      "snippet": "Riunione con Àgorà",
      "subtitle": "",
      "title": "Riunione con Àgorà",
      "type": "note",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjht4yzd9hd0nfbpvzq9e"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjsz68mbvd19wveze0sb0n"
     }
    ],
    "truncated": {

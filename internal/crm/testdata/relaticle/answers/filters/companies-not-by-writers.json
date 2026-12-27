@@ -6,9 +6,9 @@
   "filter": {
    "creator": {
     "$not_in": [
-     "01mawbj468vy8w5nj9qbm0szvg",
-     "01mawbj3hbjjdmr3265hra95ga",
-     "01mawbj3y999bj4xxzx4kct1qb"
+     "01mawjrymx7f9191bheg98thh1",
+     "01mawjrxkj1eeb3rd2xrhk3prs",
+     "01mawjry8v5xfzqepa3dr6q2js"
     ]
    }
   }
@@ -17,7 +17,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawbj887dwy83w0t5td7hdrs\",\"type\":\"companies\",\"attributes\":{\"name\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-19T15:17:04.000000Z\",\"updated_at\":\"2026-12-19T15:17:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":1200,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj887dwy83w0t5td7hdrs\"},{\"id\":\"01mawbj8q17v20j44xf4pcqmm4\",\"type\":\"companies\",\"attributes\":{\"name\":\"Solo Codice Vecchio Srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-11T13:03:04.000000Z\",\"updated_at\":\"2026-12-11T13:03:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8q17v20j44xf4pcqmm4\"},{\"id\":\"01mawbj83nm70en75f74dezy29\",\"type\":\"companies\",\"attributes\":{\"name\":\"🚀 Razzo & Co 😀\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-25T08:35:04.000000Z\",\"updated_at\":\"2026-11-25T08:35:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"Spazio 🛰️\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":-5,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[{\"id\":\"🚀\",\"label\":\"🚀\"},{\"id\":\"vip\",\"label\":\"vip\"}],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj83nm70en75f74dezy29\"},{\"id\":\"01mawbj8vb990f87mrkpt3ny4r\",\"type\":\"companies\",\"attributes\":{\"name\":\"Acme Nord\",\"account_owner_id\":\"01mawbj468vy8w5nj9qbm0szvg\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-13T05:14:04.000000Z\",\"updated_at\":\"2026-12-05T11:46:04.000000Z\",\"custom_fields\":{\"icp\":true,\"domains\":[{\"id\":\"acme-nord.example\",\"label\":\"acme-nord.example\"}],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":250,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[],\"linkedin\":[{\"id\":\"https://linkedin.example/nord\",\"label\":\"https://linkedin.example/nord\"}]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8vb990f87mrkpt3ny4r\"}],\"page\":1,\"per_page\":15,\"total\":4,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01mawjs7530a0bwkzt6c8vc6rs\",\"type\":\"companies\",\"attributes\":{\"name\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-19T17:23:32.000000Z\",\"updated_at\":\"2026-12-19T17:23:32.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[{\"id\":\"via.example\",\"label\":\"via.example\"}],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":1200,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[{\"id\":\"https://lunga.example/a\",\"label\":\"https://lunga.example/a\"}],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs7530a0bwkzt6c8vc6rs\"},{\"id\":\"01mawjs88qnt8995khtpchhz9e\",\"type\":\"companies\",\"attributes\":{\"name\":\"Solo Codice Vecchio Srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-11T15:09:32.000000Z\",\"updated_at\":\"2026-12-11T15:09:32.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs88qnt8995khtpchhz9e\"},{\"id\":\"01mawjs6taedc680x95pevsrhg\",\"type\":\"companies\",\"attributes\":{\"name\":\"🚀 Razzo & Co 😀\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-25T10:41:32.000000Z\",\"updated_at\":\"2026-11-25T10:41:32.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"Spazio 🛰️\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":-5,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[{\"id\":\"🚀\",\"label\":\"🚀\"},{\"id\":\"vip\",\"label\":\"vip\"}],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs6taedc680x95pevsrhg\"},{\"id\":\"01mawjs8hv5z87349avvwrjj0p\",\"type\":\"companies\",\"attributes\":{\"name\":\"Acme Nord\",\"account_owner_id\":\"01mawjrymx7f9191bheg98thh1\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-13T07:20:32.000000Z\",\"updated_at\":\"2026-12-05T13:52:32.000000Z\",\"custom_fields\":{\"icp\":true,\"domains\":[{\"id\":\"acme-nord.example\",\"label\":\"acme-nord.example\"}],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":250,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[{\"id\":\"https://nord.example\",\"label\":\"https://nord.example\"}],\"etichette\":[{\"id\":\" blu chiaro \",\"label\":\" blu chiaro \"}],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[],\"linkedin\":[{\"id\":\"https://linkedin.example/nord\",\"label\":\"https://linkedin.example/nord\"}]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs8hv5z87349avvwrjj0p\"}],\"page\":1,\"per_page\":15,\"total\":4,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -27,7 +27,7 @@
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-19T15:17:04.000000Z",
+      "created_at": "2026-12-19T17:23:32.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -37,7 +37,12 @@
        "contratto_firmato": null,
        "dimensione": null,
        "dipendenti": 1200,
-       "domains": [],
+       "domains": [
+        {
+         "id": "via.example",
+         "label": "via.example"
+        }
+       ],
        "email_amministrazione": [],
        "etichette": [],
        "fatturato": null,
@@ -49,21 +54,26 @@
        "pagamento": null,
        "profilo": null,
        "settore": null,
-       "sito": [],
+       "sito": [
+        {
+         "id": "https://lunga.example/a",
+         "label": "https://lunga.example/a"
+        }
+       ],
        "ultima_visita": null,
        "zona": null
       },
       "name": "Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1",
-      "updated_at": "2026-12-19T15:17:04.000000Z"
+      "updated_at": "2026-12-19T17:23:32.000000Z"
      },
-     "id": "01mawbj887dwy83w0t5td7hdrs",
+     "id": "01mawjs7530a0bwkzt6c8vc6rs",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj887dwy83w0t5td7hdrs"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs7530a0bwkzt6c8vc6rs"
     },
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-11T13:03:04.000000Z",
+      "created_at": "2026-12-11T15:09:32.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -90,16 +100,16 @@
        "zona": null
       },
       "name": "Solo Codice Vecchio Srl",
-      "updated_at": "2026-12-11T13:03:04.000000Z"
+      "updated_at": "2026-12-11T15:09:32.000000Z"
      },
-     "id": "01mawbj8q17v20j44xf4pcqmm4",
+     "id": "01mawjs88qnt8995khtpchhz9e",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8q17v20j44xf4pcqmm4"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs88qnt8995khtpchhz9e"
     },
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-11-25T08:35:04.000000Z",
+      "created_at": "2026-11-25T10:41:32.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -135,16 +145,16 @@
        "zona": null
       },
       "name": "🚀 Razzo & Co 😀",
-      "updated_at": "2026-11-25T08:35:04.000000Z"
+      "updated_at": "2026-11-25T10:41:32.000000Z"
      },
-     "id": "01mawbj83nm70en75f74dezy29",
+     "id": "01mawjs6taedc680x95pevsrhg",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj83nm70en75f74dezy29"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs6taedc680x95pevsrhg"
     },
     {
      "attributes": {
-      "account_owner_id": "01mawbj468vy8w5nj9qbm0szvg",
-      "created_at": "2026-11-13T05:14:04.000000Z",
+      "account_owner_id": "01mawjrymx7f9191bheg98thh1",
+      "created_at": "2026-11-13T07:20:32.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -161,7 +171,12 @@
         }
        ],
        "email_amministrazione": [],
-       "etichette": [],
+       "etichette": [
+        {
+         "id": " blu chiaro ",
+         "label": " blu chiaro "
+        }
+       ],
        "fatturato": null,
        "fornitore": null,
        "icp": true,
@@ -176,16 +191,21 @@
        "pagamento": null,
        "profilo": null,
        "settore": null,
-       "sito": [],
+       "sito": [
+        {
+         "id": "https://nord.example",
+         "label": "https://nord.example"
+        }
+       ],
        "ultima_visita": null,
        "zona": null
       },
       "name": "Acme Nord",
-      "updated_at": "2026-12-05T11:46:04.000000Z"
+      "updated_at": "2026-12-05T13:52:32.000000Z"
      },
-     "id": "01mawbj8vb990f87mrkpt3ny4r",
+     "id": "01mawjs8hv5z87349avvwrjj0p",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8vb990f87mrkpt3ny4r"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs8hv5z87349avvwrjj0p"
     }
    ],
    "next_page": null,

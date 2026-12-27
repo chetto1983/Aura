@@ -3,7 +3,7 @@
  "role": "member",
  "call": "get-company-tool",
  "arguments": {
-  "id": "01mawbj8msq7na87hnz8xtktqc",
+  "id": "01mawjs846f7qxtjdp8d59fmqh",
   "include": [
    "accountOwner",
    "people"
@@ -13,7 +13,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"data\":{\"id\":\"01mawbj8msq7na87hnz8xtktqc\",\"type\":\"companies\",\"attributes\":{\"name\":\"Vuota Spa\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-17T06:21:04.000000Z\",\"updated_at\":\"2026-11-17T06:21:04.000000Z\",\"custom_fields\":{},\"people_count\":0},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8msq7na87hnz8xtktqc\",\"accountOwner\":null,\"people\":[]},\"relationship_meta\":{\"people\":{\"returned\":0,\"total\":0,\"truncated\":false}}}",
+    "text": "{\"data\":{\"id\":\"01mawjs846f7qxtjdp8d59fmqh\",\"type\":\"companies\",\"attributes\":{\"name\":\"Vuota Spa\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-17T08:27:32.000000Z\",\"updated_at\":\"2026-11-17T08:27:32.000000Z\",\"custom_fields\":{},\"people_count\":0},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs846f7qxtjdp8d59fmqh\",\"accountOwner\":null,\"people\":[]},\"relationship_meta\":{\"people\":{\"returned\":0,\"total\":0,\"truncated\":false}}}",
     "type": "text"
    }
   ],
@@ -22,17 +22,17 @@
     "accountOwner": null,
     "attributes": {
      "account_owner_id": null,
-     "created_at": "2026-11-17T06:21:04.000000Z",
+     "created_at": "2026-11-17T08:27:32.000000Z",
      "creation_source": "mcp",
      "custom_fields": {},
      "name": "Vuota Spa",
      "people_count": 0,
-     "updated_at": "2026-11-17T06:21:04.000000Z"
+     "updated_at": "2026-11-17T08:27:32.000000Z"
     },
-    "id": "01mawbj8msq7na87hnz8xtktqc",
+    "id": "01mawjs846f7qxtjdp8d59fmqh",
     "people": [],
     "type": "companies",
-    "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8msq7na87hnz8xtktqc"
+    "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs846f7qxtjdp8d59fmqh"
    },
    "relationship_meta": {
     "people": {

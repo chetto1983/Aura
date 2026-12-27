@@ -1,16 +1,16 @@
 {
- "person": "elena@aura-misura.test",
- "role": "member",
+ "person": "dario@aura-misura.test",
+ "role": "admin",
  "call": "list-activity-tool",
  "arguments": {
-  "record_id": "01mawbj7kd7r48q3rb9g4md1gh",
+  "record_id": "01mawjs5p1tk7hxmxb6em55jy2",
   "record_type": "people"
  },
  "is_error": true,
  "answer": {
   "content": [
    {
-    "text": "Record [01mawbj7kd7r48q3rb9g4md1gh] was not found or is not visible.",
+    "text": "Record [01mawjs5p1tk7hxmxb6em55jy2] was not found or is not visible.",
     "type": "text"
    }
   ]

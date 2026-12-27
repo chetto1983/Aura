@@ -1,0 +1,16 @@
+{
+ "name": "upsert-an-email-in-other-letters",
+ "prepare": [],
+ "steps": [
+  {"person": "carla@aura-misura.test", "role": "member", "headers": {}, "call": "POST /api/v1/people/upsert",
+   "arguments": {"custom_fields":{"emails":["ada.esempio@agora.example"]},"match":{"field":"emails","value":"ada.esempio@agora.example"},"merge":true,"name":"Ada Esempio"},
+   "is_error": false,
+   "answer": {"body":{"data":{"attributes":{"company_id":"01mawjs5p1tk7hxmxb6em55jy2","created_at":"2026-12-27T19:37:32.000000Z","creation_source":"mcp","custom_fields":{"compleanno":"1980-02-29T00:00:00.000000Z","emails":[{"id":"Ada.Esempio@Agora.example","label":"Ada.Esempio@Agora.example"},{"id":"ada@posta.example","label":"ada@posta.example"}],"job_title":"Ufficio acquisti","linkedin":[{"id":"https://www.linkedin.example/in/Ada","label":"https://www.linkedin.example/in/Ada"}],"phone_number":[{"id":"+3902123456","label":"+3902123456"}]},"name":"Ada Esempio","updated_at":"2026-12-27T19:37:32.000000Z"},"id":"01mawjs9v05cr313e62n2rxcb8","type":"people"}},"status":200},
+   "rows": []},
+  {"person": "carla@aura-misura.test", "role": "member", "headers": {}, "call": "POST /api/v1/people/upsert",
+   "arguments": {"custom_fields":{"emails":["Bruna@Damico.example"]},"match":{"field":"emails","value":"Bruna@Damico.example"},"merge":true,"name":"Bruna Prova"},
+   "is_error": false,
+   "answer": {"body":{"data":{"attributes":{"company_id":"01mawjs664a1m65jspjvqdzfw2","created_at":"2026-12-15T20:30:25.000000Z","creation_source":"mcp","custom_fields":{"compleanno":"1975-05-10T00:00:00.000000Z","emails":[{"id":"bruna@damico.example","label":"bruna@damico.example"}],"job_title":"Direttrice","linkedin":[],"phone_number":[{"id":"+12025550101;ext=12","label":"+12025550101;ext=12"}]},"name":"Bruna Prova","updated_at":"2026-12-15T20:30:25.000000Z"},"id":"01mawjsa281p451nzhxpk9p1f5","type":"people"}},"status":200},
+   "rows": []}
+ ]
+}

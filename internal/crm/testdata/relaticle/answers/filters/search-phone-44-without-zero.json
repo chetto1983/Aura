@@ -1,0 +1,36 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "search",
+ "arguments": {
+  "query": "+44 20 7946 0958"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"results\":[{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsbja611eka92q4gtd1qp\",\"title\":\"Quinto Prova\",\"snippet\":\"Quinto Prova\",\"subtitle\":\"D'Amico Impianti\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "count": 1,
+   "results": [
+    {
+     "snippet": "Quinto Prova",
+     "subtitle": "D'Amico Impianti",
+     "title": "Quinto Prova",
+     "type": "person",
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsbja611eka92q4gtd1qp"
+    }
+   ],
+   "truncated": {
+    "company": false,
+    "note": false,
+    "opportunity": false,
+    "person": false,
+    "task": false
+   }
+  }
+ }
+}

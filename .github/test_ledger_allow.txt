@@ -26,6 +26,7 @@ go | internal/channels/telegram/artifact_live_e2e_test.go | outward | live_e2e: 
 go | internal/channels/telegram/integration_test.go | outward | telegram_integration: sends to the operator's chat with the operator's bot; runs nightly in .github/workflows/live-outward.yml, which this gate does not read, and ci.yml compiles it
 go | internal/conversations/l1_measure_test.go | measure | measure: prints the L1 summary's weight and asserts nothing
 go | internal/conversations/toon_measure_test.go | measure | measure: prints TOON and optional-field weights and asserts nothing
+go | internal/crm/crmserver TestMeasureALargeCRM | measure | crm_measure: times the CRM's calls on 20,000 companies, 50,000 people and 10,000 deals and prints them with the plans; run by hand once per part of the CRM rewrite
 go | internal/cron/e2e_test.go | paid | cot_eval: the scheduler North-Star smoke drives DeepSeek-V4 over OpenRouter, operator-authorized
 go | internal/crm/crmserver TestTheWayBack | measure | crm_oracle: writes a person with the Go service, then scripts/crm_oracle.sh back asks Relaticle itself whether it still works on that database; run by hand at each part of the CRM rewrite, until Relaticle goes
 go | internal/crm/oracle TestRecord | measure | crm_oracle: records Relaticle's answers to a file (scripts/crm_oracle.sh record) and gates nothing; the replay tests CI runs read that file

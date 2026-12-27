@@ -26,6 +26,25 @@ func migrate(t *testing.T, address string) {
 	}
 }
 
+func TestOpenBoundsEveryQueryInTime(t *testing.T) {
+	address := crmtest.EmptyDatabase(t)
+	for asked, want := range map[string]string{address: "10s", address + "&statement_timeout=300": "300ms"} {
+		pool, err := crmdb.Open(t.Context(), asked)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(pool.Close)
+		var got string
+		if err := pool.QueryRow(t.Context(), "SHOW statement_timeout").Scan(&got); err != nil || got != want {
+			t.Errorf("a query may take %q, %v, want %q", got, err, want)
+		}
+	}
+	const secret = "not-to-be-said"
+	if _, err := crmdb.Open(t.Context(), "postgres://aura:"+secret+"@host:port/crm"); err == nil || strings.Contains(err.Error(), secret) {
+		t.Errorf("a wrong address: %v", err)
+	}
+}
+
 func exec(t *testing.T, pool *pgxpool.Pool, sql string) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), sql); err != nil {

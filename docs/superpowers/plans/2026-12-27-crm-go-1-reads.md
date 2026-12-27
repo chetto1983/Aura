@@ -120,47 +120,47 @@
 - `(*Store).List(ctx context.Context, c Caller, e Entity, q ListQuery) (Page, error)`; `(*Store).Get(ctx context.Context, c Caller, e Entity, id string, include []string) (Record, error)`; `ErrNotFound`; `(*Store).Schema(ctx context.Context, c Caller, e Entity) (Schema, error)`.
 - `type InputError struct { Text string }`: what the person or the agent can correct; anything else is logged and answered as an internal error without its text.
 
-- [ ] **Step 1: failing replays:** `TestReplayRecords` = `replay(t, "records")`. Accepted differences: the schema's explanatory texts, and in `filterable_fields` the conditions on a related record's fields.
-- [ ] **Step 2: failing tests:**
+- [x] **Step 1: failing replays:** `TestReplayRecords` = `replay(t, "records")`. Accepted differences: the schema's explanatory texts, and in `filterable_fields` the conditions on a related record's fields.
+- [x] **Step 2: failing tests:**
   - `TestListCostsTheSameForOneAndTwentyFive`: a pgx tracer counts the queries of a list with every include: equal for 1 and 25 records, at most 6.
   - `TestHiddenFieldAndLostOptionStillRead`: a value of a hidden field, and a stage option deleted by hand → the record is answered, no error.
   - `TestUnknownIncludeAndSortAreRefusedByName`: the text lists the accepted ones.
-- [ ] **Step 3: implement** `entities.go`, `fields.go` (the custom fields of an entity, read once per call), `records.go`, `list.go`, `schema.go` and the tools. Order: the asked field, then `id`; by default newest first, then `id`. Custom values come in one query for the page.
-- [ ] **Step 4: run green**, commit, deploy `crm`. On the VM with the synthetic records: the three lists, their second page and their order; a company, a person and a deal open with their notes, tasks and people; a note keeps its formatting. Then `crm-back`, verification file, stop.
+- [x] **Step 3: implement** `entities.go`, `fields.go` (the custom fields of an entity, read once per call), `records.go`, `list.go`, `schema.go` and the tools. Order: the asked field, then `id`; by default newest first, then `id`. Custom values come in one query for the page.
+- [x] **Step 4: run green**, commit, deploy `crm`. On the VM with the synthetic records: the three lists, their second page and their order; a company, a person and a deal open with their notes, tasks and people; a note keeps its formatting. Then `crm-back`, verification file, stop.
 
 ### Task 4: Filters and search
 
 **Produces:** `func ParseFilter(raw map[string]any, fields FieldSet) (Filter, error)`; `(Filter).SQL(args *[]any) string`; `(*Store).Search(ctx context.Context, c Caller, query string, limit int) (SearchResult, error)`.
 
-- [ ] **Step 1: failing replays:** `TestReplayFilters` = `replay(t, "filters")`, searches included.
-- [ ] **Step 2: failing tests:**
+- [x] **Step 1: failing replays:** `TestReplayFilters` = `replay(t, "filters")`, searches included.
+- [x] **Step 2: failing tests:**
   - `TestUnknownConditionIsRefused`: an unknown field, an operator the field does not take, a condition on a related record's field, 21 conditions, 4 levels, `{"name": {}}` → `InputError` naming the wrong part and what is accepted. None returns a list.
   - `TestSearchTakesTextLiterally`: `%`, `_`, `\`, `100%_ok\`, `D'Amico`, 255 emoji → only true matches; 256 characters and an empty text → `InputError`.
   - `TestFilterNeverWritesAValueIntoSQL`: a fuzz test over names and values: the SQL text holds only words from the fixed tables and `$n`.
   - `TestPhoneFoundHoweverWritten`: `+39 02 123456`, `02123456` and `02-123456` find the same person, as far as the recorded answers do.
-- [ ] **Step 3: implement.** The filter becomes a tree of typed conditions first and SQL after. A custom field's condition is an `EXISTS` on `custom_field_values` by field id and the column of its type.
-- [ ] **Step 4: run green**, commit, deploy `crm`. On the VM: the cockpit's filters by stage, owner and text, "assegnati a me", the search box; and three questions to Aura with a real model ("quali trattative sono ferme da un mese?", "chi abbiamo da Àgorà?", "le mie attività aperte"), noting each filter it writes and each refusal. Then `crm-back`, verification file, stop.
+- [x] **Step 3: implement.** The filter becomes a tree of typed conditions first and SQL after. A custom field's condition is an `EXISTS` on `custom_field_values` by field id and the column of its type.
+- [x] **Step 4: run green**, commit, deploy `crm`. On the VM: the cockpit's filters by stage, owner and text, "assegnati a me", the search box; and three questions to Aura with a real model ("quali trattative sono ferme da un mese?", "chi abbiamo da Àgorà?", "le mie attività aperte"), noting each filter it writes and each refusal. Then `crm-back`, verification file, stop.
 
 ### Task 5: Pipeline, summary, history and stages
 
 **Produces:** `(*Store).Aggregate(ctx context.Context, c Caller, by string, from, to *time.Time) (Aggregate, error)`; `Summary(ctx, c) (Summary, error)`; `Activity(ctx context.Context, c Caller, q ActivityQuery) (ActivityPage, error)` with `type ActivityQuery struct { RecordType, RecordID string; Days, Page int }`; `Stages(ctx, c) ([]Stage, error)`; `Fields(ctx context.Context, c Caller, e Entity) ([]FieldSetting, error)`; `FieldOptions(ctx context.Context, c Caller, e Entity, fieldID string) ([]Option, error)`; the three `GET` routes under `/api/v1/aura/`.
 
-- [ ] **Step 1: failing replays:** `TestReplayOverview` = `replay(t, "overview")`. Accepted difference: `days` above 30, or absent with a record, gives the whole history.
-- [ ] **Step 2: failing tests:**
+- [x] **Step 1: failing replays:** `TestReplayOverview` = `replay(t, "overview")`. Accepted difference: `days` above 30, or absent with a record, gives the whole history.
+- [x] **Step 2: failing tests:**
   - `TestDueFollowsThePersonsDay`: clock at `2026-12-27T23:30:00Z`, time zone `Europe/Rome`: a task due on the 27th is overdue; with `UTC` it is due today.
   - `TestDealsOfADeletedStageAreCounted`: they appear in the total, under no stage, and nothing fails.
   - `TestAmountsAddUp`: `0.1 + 0.2` over a thousand deals equals the sum in cents, with no tail of digits.
   - `TestStagesRouteForAMember`: the answer recorded for a member.
-- [ ] **Step 3: implement**, each as SQL that sums in the database, never by reading every deal.
-- [ ] **Step 4: run green**, commit, deploy `crm`. On the VM: the pipeline with its columns, colours, counts and amounts beside a screenshot taken on Relaticle a minute before; the summary; the history of a record edited by Aura and by hand; "com'è la pipeline?" asked to Aura. Then `crm-back`, verification file, stop.
+- [x] **Step 3: implement**, each as SQL that sums in the database, never by reading every deal.
+- [x] **Step 4: run green**, commit, deploy `crm`. On the VM: the pipeline with its columns, colours, counts and amounts beside a screenshot taken on Relaticle a minute before; the summary; the history of a record edited by Aura and by hand; "com'è la pipeline?" asked to Aura. Then `crm-back`, verification file, stop.
 
 ### Task 6: An empty installation, the live tests, and the measures
 
 **Produces:** `crmdb.Seed(ctx context.Context, pool *pgxpool.Pool, now time.Time) error`: the owner, the workspace `aura`, the sections, fields, options and stages of a new installation in Italian, only when no workspace exists.
 
-- [ ] **Step 1: failing test** `TestSeedIsWhatRelaticleMakes`: the recorder adds `answers/new/`, the schema of the five entities and the stages of an installation just born; a database seeded by Go gives the same, ids aside. `TestSeedOnce`: two services starting together make one workspace, and a second start changes nothing.
-- [ ] **Step 2: implement**, under an advisory lock, in one transaction, after the migration.
-- [ ] **Step 3: the live tests on the Go image.** `AURA_CRM_LIVE_SERVER=go` makes `scripts/mcp_live_integration.sh` build and start it, and runs the scenarios that only read: refusals, racing first calls (no `personal_access_tokens` row is asked of Go), roles, Italian schema. CI's job runs the tier once per server. Expected: PASS for both.
-- [ ] **Step 4: at a larger size.** A generator fills a throwaway database with 20,000 companies, 50,000 people and 10,000 deals and runs the ten calls of the spec's table; the numbers and the query plans that read a whole table go in the verification file. An index is added only if a measure asks for it, in the service's own migration.
-- [ ] **Step 5: the VM's measures.** With the 220 synthetic records, the spec's calls five times each through the cockpit on the Go service, and memory and image size, beside its targets. A target missed is written as missed, with the reason.
+- [x] **Step 1: failing test** `TestSeedIsWhatRelaticleMakes`: the recorder adds `answers/new/`, the schema of the five entities and the stages of an installation just born; a database seeded by Go gives the same, ids aside. `TestSeedOnce`: two services starting together make one workspace, and a second start changes nothing.
+- [x] **Step 2: implement**, under an advisory lock, in one transaction, after the migration.
+- [x] **Step 3: the live tests on the Go image.** `AURA_CRM_LIVE_SERVER=go` makes `scripts/mcp_live_integration.sh` build and start it, and runs the scenarios that only read: refusals, racing first calls (no `personal_access_tokens` row is asked of Go), roles, Italian schema. CI's job runs the tier once per server. Expected: PASS for both.
+- [x] **Step 4: at a larger size.** A generator fills a throwaway database with 20,000 companies, 50,000 people and 10,000 deals and runs the ten calls of the spec's table; the numbers and the query plans that read a whole table go in the verification file. An index is added only if a measure asks for it, in the service's own migration.
+- [x] **Step 5: the VM's measures.** With the 220 synthetic records, the spec's calls five times each through the cockpit on the Go service, and memory and image size, beside its targets. A target missed is written as missed, with the reason.
 - [ ] **Step 6: close.** `scripts/coverage_package_policy.json` holds the four new packages at 85%; `bash scripts/coverage_docker.sh`; PRD §13 gets the dated paragraph with what was measured and what it does not prove; the final review by `opus` on the whole diff. Push from WSL, CI green on that SHA. The roadmap's row goes, and what is owed moves to "Owed by closed plans". Plan 2 is written after the stop with the operator.

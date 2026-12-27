@@ -22,7 +22,33 @@ import (
 	"github.com/chetto1983/aura/internal/crm/crmtest"
 )
 
+// replayed are the folders of the recording a test asks on the recorded rows, seeded those
+// asked of an installation just born.
+var (
+	replayed = []string{"account", "records", "filters", "overview"}
+	seeded   = []string{"new"}
+)
+
 func TestReplayAccount(t *testing.T) { replay(t, "account") }
+
+func TestReplayRecords(t *testing.T) { replay(t, "records") }
+
+func TestReplayFilters(t *testing.T) { replay(t, "filters") }
+
+func TestReplayOverview(t *testing.T) { replay(t, "overview") }
+
+// A folder added to the recording must not go unasked without anybody noticing.
+func TestEveryRecordedFolderIsAccountedFor(t *testing.T) {
+	entries, err := os.ReadDir(filepath.Join(crmtest.Folder(t), "answers"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if !slices.Contains(replayed, entry.Name()) && !slices.Contains(seeded, entry.Name()) {
+			t.Errorf("answers/%s is neither replayed nor seeded", entry.Name())
+		}
+	}
+}
 
 // question is one recorded call, with what Relaticle answered.
 type question struct {
@@ -45,6 +71,9 @@ type answer struct {
 // recorded rows and at the recorded moment, and compares every answer.
 func replay(t *testing.T, folder string) {
 	t.Helper()
+	if !slices.Contains(replayed, folder) {
+		t.Fatalf("%s is replayed but not listed in replayed", folder)
+	}
 	recording := crmtest.ReadRecording(t)
 	pool := crmtest.Open(t, crmtest.RecordedDatabase(t))
 	service := serve(t, crm.New(pool, crm.Options{

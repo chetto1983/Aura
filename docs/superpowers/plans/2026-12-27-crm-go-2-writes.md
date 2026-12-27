@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Everything in part 1's Global Constraints holds, except that the tools below now write.
+- The spec's "Rules for every part" hold, except that the tools below now write.
 - **Tools:** `create-*`, `update-*`, `delete-*` of the five entities, `attach-note-to-entities-tool`, `attach-task-to-entities-tool`, `detach-note-from-entities-tool`, `detach-task-from-entities-tool`. **Routes:** `POST /api/v1/{people,companies}/upsert`. Upload tools stay for part 3.
 - **Annotations:** creates `destructiveHint: false, idempotentHint: false, openWorldHint: false`; updates, attaches and detaches `false, true, false`; deletes `true, false, false`. `readOnlyHint: false` for all.
 - **A write either happens whole or not at all,** history included.
@@ -87,4 +87,4 @@
 - [ ] **Step 1:** `scripts/crm_oracle.sh back` replays every scenario on Go, starts Relaticle on that database and asks the read questions: each record written by Go is listed, opened, found and has its history. Expected: no error, and the same answers Go gives.
 - [ ] **Step 2: the live tests** of `internal/webauth` that write (two people on the same records, history, a task set to Completata) run on the Go image.
 - [ ] **Step 3: speed.** A create, an update and an upsert five times each through the cockpit, on Relaticle and on Go, in the verification file.
-- [ ] **Step 4: close** as in part 1's last step: coverage, PRD §13, the final review by `opus`, push, CI, the roadmap, and the next plan.
+- [ ] **Step 4: close** as the spec's "Rules for every part" say: coverage, PRD §13, the final review by `opus`, push, CI, the roadmap, and the next plan.

@@ -13,7 +13,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawbjb08kmmmn4vt9pg4zyy2\",\"type\":\"people\",\"attributes\":{\"name\":\"Zeno Prova\",\"company_id\":\"01mawbj8vb990f87mrkpt3ny4r\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-24T07:29:02.000000Z\",\"updated_at\":\"2026-12-24T07:29:02.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona18@esempio.example\",\"label\":\"persona18@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460118\",\"label\":\"+442079460118\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbjb08kmmmn4vt9pg4zyy2\"},{\"id\":\"01mawbj9n1yzyx6mfdyhz7fbme\",\"type\":\"people\",\"attributes\":{\"name\":\"Zoë Müller\",\"company_id\":\"01mawbj8d2bk6rmj0mhkbat5wc\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T20:09:43.000000Z\",\"updated_at\":\"2026-11-21T20:09:43.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"zoe1@acme-nord.example\",\"label\":\"zoe1@acme-nord.example\"},{\"id\":\"zoe2@acme-nord.example\",\"label\":\"zoe2@acme-nord.example\"},{\"id\":\"zoe3@acme-nord.example\",\"label\":\"zoe3@acme-nord.example\"},{\"id\":\"zoe4@acme-nord.example\",\"label\":\"zoe4@acme-nord.example\"},{\"id\":\"zoe5@acme-nord.example\",\"label\":\"zoe5@acme-nord.example\"}],\"phone_number\":[],\"job_title\":null,\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9n1yzyx6mfdyhz7fbme\"}],\"page\":1,\"per_page\":15,\"total\":2,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01mawjscy3qhn3k0gwh0xn4yp8\",\"type\":\"people\",\"attributes\":{\"name\":\"Zeno Prova\",\"company_id\":\"01mawjs8hv5z87349avvwrjj0p\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-24T09:35:30.000000Z\",\"updated_at\":\"2026-12-24T09:35:30.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona18@esempio.example\",\"label\":\"persona18@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460118\",\"label\":\"+442079460118\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjscy3qhn3k0gwh0xn4yp8\"},{\"id\":\"01mawjsahtpdhj7yw5b3ky2qk7\",\"type\":\"people\",\"attributes\":{\"name\":\"Zoë Müller\",\"company_id\":\"01mawjs7g7sb80bm909hb5grp8\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T22:16:11.000000Z\",\"updated_at\":\"2026-11-21T22:16:11.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"zoe1@acme-nord.example\",\"label\":\"zoe1@acme-nord.example\"},{\"id\":\"zoe2@acme-nord.example\",\"label\":\"zoe2@acme-nord.example\"},{\"id\":\"zoe3@acme-nord.example\",\"label\":\"zoe3@acme-nord.example\"},{\"id\":\"zoe4@acme-nord.example\",\"label\":\"zoe4@acme-nord.example\"},{\"id\":\"zoe5@acme-nord.example\",\"label\":\"zoe5@acme-nord.example\"}],\"phone_number\":[],\"job_title\":null,\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsahtpdhj7yw5b3ky2qk7\"}],\"page\":1,\"per_page\":15,\"total\":2,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -22,8 +22,8 @@
    "items": [
     {
      "attributes": {
-      "company_id": "01mawbj8vb990f87mrkpt3ny4r",
-      "created_at": "2026-12-24T07:29:02.000000Z",
+      "company_id": "01mawjs8hv5z87349avvwrjj0p",
+      "created_at": "2026-12-24T09:35:30.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": null,
@@ -43,16 +43,16 @@
        ]
       },
       "name": "Zeno Prova",
-      "updated_at": "2026-12-24T07:29:02.000000Z"
+      "updated_at": "2026-12-24T09:35:30.000000Z"
      },
-     "id": "01mawbjb08kmmmn4vt9pg4zyy2",
+     "id": "01mawjscy3qhn3k0gwh0xn4yp8",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawbjb08kmmmn4vt9pg4zyy2"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawjscy3qhn3k0gwh0xn4yp8"
     },
     {
      "attributes": {
-      "company_id": "01mawbj8d2bk6rmj0mhkbat5wc",
-      "created_at": "2026-11-21T20:09:43.000000Z",
+      "company_id": "01mawjs7g7sb80bm909hb5grp8",
+      "created_at": "2026-11-21T22:16:11.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": null,
@@ -83,11 +83,11 @@
        "phone_number": []
       },
       "name": "Zoë Müller",
-      "updated_at": "2026-11-21T20:09:43.000000Z"
+      "updated_at": "2026-11-21T22:16:11.000000Z"
      },
-     "id": "01mawbj9n1yzyx6mfdyhz7fbme",
+     "id": "01mawjsahtpdhj7yw5b3ky2qk7",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9n1yzyx6mfdyhz7fbme"
+     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsahtpdhj7yw5b3ky2qk7"
     }
    ],
    "next_page": null,

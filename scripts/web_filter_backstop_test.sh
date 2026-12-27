@@ -3,6 +3,9 @@
 # changes are counted from its merge base with the base branch, the way dorny/paths-filter counts
 # them, so web commits that landed on the base branch after the PR branched are not the PR's.
 set -euo pipefail
+# With these in the environment, as in a hook or a linked worktree, the fixture's `git init` would
+# write into the shared repository's own config (measured 2026-12-27).
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/web_filter_backstop.sh"
 work="$(mktemp -d)"

@@ -4,6 +4,7 @@ package crm
 
 import (
 	"cmp"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -28,6 +29,10 @@ type Store struct {
 	pool    *pgxpool.Pool
 	queries *sqlc.Queries
 	options Options
+	// odd holds the ids of the fields and options that could not be read in full, each logged once.
+	odd sync.Map
+	// held is the email each person was last warned about, which another account holds.
+	held sync.Map
 }
 
 // New returns a Store on a database whose columns crmdb.CheckColumns has accepted.

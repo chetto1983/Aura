@@ -55,10 +55,34 @@ Later the same day, on `aura:lab-547c2f7a1`, with 220 synthetic records marked `
 | Impostazioni, Moduli in Aura installed on the operator's Android phone | the switch, the licence's holder, the installation's code and the box for a new licence, nothing cut |
 | off and on again by finger | the switch follows, and says "Si sta accendendo: ci vuole un minuto o due" |
 
+## Off through a restart (`aura:lab-cca28e1b9`, the CRM off)
+
+| What was done | What happened |
+|---|---|
+| Docker restarted, then the machine rebooted | Compose starts the three containers, Aura stops them within a minute; the page says off |
+| the updater's first tick after the boot, 20:21 to 20:24, nothing new to install | "the appliance is healthy", the CRM still off |
+
+## A whole update with the CRM off (`43814a0ef`, 21:37 to 21:40)
+
+The operator rebooted the VM with the module off and a published version waiting, so the updater installed it at the boot
+and not at 03:00. It is the same run: `compose.yaml` replaced, the whole stack brought up, every sidecar passed through.
+
+| Moment | What the journal and Docker say |
+|---|---|
+| 21:38:15 | Compose starts the worker and the scheduler; both stopped at 21:38:46 |
+| 21:38:49 | the updater's bring-up starts `aura-crm`, healthy at 21:39:21, stopped at 21:39:39 |
+| 21:39:45 | "aura-crm: stopped, and stays so; its container is on the current image", the same for the other two |
+| 21:40:13 | "the appliance is healthy"; the three containers stopped |
+
+The images had been pulled a few minutes before, so in this run no image changed under the CRM. That case is the test above,
+"a new image under the CRM's tag, the CRM off".
+
 ## What this does not prove
 
 - The old updater failing: the fault was read in the code and shown by a test, not waited for on the VM.
-- A whole update from a published image with the CRM off: these are the updater's own functions, not a tick of its timer.
+- One run in which the CRM's image changes while the module is off and the updater's own timer applies it: the two halves were
+  seen apart.
+- That `aura-crm` stops politely: it ended with 137, killed and not by itself.
 - A paid licence reaching its last day and its 30 days after: the rules are unit tests.
 - The line about the trial's end on a real phone: it was drawn at 360 px with made-up answers.
 - A second administrator, and a member who has the CRM open when it goes: tests only.

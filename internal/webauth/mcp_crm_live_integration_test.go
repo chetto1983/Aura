@@ -235,6 +235,7 @@ func testLiveCRMRole(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pgxpool.Pool
 }
 
 // Eight first calls of one new person, at once: one user, one link to the identity, one token.
+// The service in Go makes no token and has no table for one (spec 2026-12-27-crm-go, section 12).
 func testLiveCRMFirstSightRace(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pgxpool.Pool) {
 	person := newLiveCRMPerson("race", "Misura Race")
 	token := person.token(t, tokens)
@@ -247,17 +248,28 @@ func testLiveCRMFirstSightRace(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pg
 	if slices.ContainsFunc(statuses, func(status int) bool { return status != http.StatusOK }) {
 		t.Fatalf("racing first calls answered %v %v", statuses, errs)
 	}
-	var users, links, personalTokens int
+	var users, links int
 	err := crm.QueryRow(t.Context(), `
 		SELECT (SELECT count(*) FROM users WHERE email = $2),
-		       (SELECT count(*) FROM aura_identities WHERE subject = $1),
-		       (SELECT count(*) FROM personal_access_tokens p JOIN aura_identities i ON i.user_id = p.tokenable_id
-		         WHERE i.subject = $1 AND p.name = 'aura')`, person.subject, person.profile.Email).Scan(&users, &links, &personalTokens)
+		       (SELECT count(*) FROM aura_identities WHERE subject = $1)`, person.subject, person.profile.Email).Scan(&users, &links)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if users != 1 || links != 1 || personalTokens != 1 {
-		t.Fatalf("users %d, links %d, tokens %d, want one of each", users, links, personalTokens)
+	if users != 1 || links != 1 {
+		t.Fatalf("users %d, links %d, want one of each", users, links)
+	}
+	if os.Getenv("AURA_CRM_LIVE_SERVER") == "go" {
+		return
+	}
+	var personalTokens int
+	err = crm.QueryRow(t.Context(), `
+		SELECT count(*) FROM personal_access_tokens p JOIN aura_identities i ON i.user_id = p.tokenable_id
+		 WHERE i.subject = $1 AND p.name = 'aura'`, person.subject).Scan(&personalTokens)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if personalTokens != 1 {
+		t.Fatalf("tokens %d, want one", personalTokens)
 	}
 }
 

@@ -28,6 +28,7 @@ func (q *questions) filters() {
 	q.logicFilters()
 	q.filterErrors()
 	q.searches()
+	q.spellings()
 }
 
 func (q *questions) nativeFilters() {

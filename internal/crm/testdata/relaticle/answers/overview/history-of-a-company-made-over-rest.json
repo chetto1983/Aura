@@ -1,18 +1,18 @@
 {
- "person": "elena@aura-misura.test",
- "role": "member",
+ "person": "dario@aura-misura.test",
+ "role": "admin",
  "call": "list-activity-tool",
  "arguments": {
   "days": 30,
   "page": 1,
-  "record_id": "01mawbj97pj3s9xjv64a344aaw",
+  "record_id": "01mawjs9hyz7wx31f74cq4rje6",
   "record_type": "company"
  },
  "is_error": false,
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"at\":\"2026-12-03T10:49:04+00:00\",\"by\":\"Bruno Prova\",\"source\":\"api\",\"event\":\"created\",\"record\":{\"type\":\"company\",\"id\":\"01mawbj97pj3s9xjv64a344aaw\",\"name\":\"Zeta Ferramenta\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj97pj3s9xjv64a344aaw\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Zeta Ferramenta\"},{\"field\":\"Domini\",\"old\":null,\"new\":\"zeta.example\"},{\"field\":\"ICP\",\"old\":null,\"new\":\"No\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"at\":\"2026-12-04T02:55:32+14:00\",\"by\":\"Bruno Prova\",\"source\":\"api\",\"event\":\"created\",\"record\":{\"type\":\"company\",\"id\":\"01mawjs9hyz7wx31f74cq4rje6\",\"name\":\"Zeta Ferramenta\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs9hyz7wx31f74cq4rje6\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Zeta Ferramenta\"},{\"field\":\"Domini\",\"old\":null,\"new\":\"zeta.example\"},{\"field\":\"ICP\",\"old\":null,\"new\":\"No\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
    "has_more": false,
    "items": [
     {
-     "at": "2026-12-03T10:49:04+00:00",
+     "at": "2026-12-04T02:55:32+14:00",
      "aura": null,
      "by": "Bruno Prova",
      "changes": [
@@ -43,10 +43,10 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawbj97pj3s9xjv64a344aaw",
+      "id": "01mawjs9hyz7wx31f74cq4rje6",
       "name": "Zeta Ferramenta",
       "type": "company",
-      "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj97pj3s9xjv64a344aaw"
+      "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs9hyz7wx31f74cq4rje6"
      },
      "source": "api"
     }

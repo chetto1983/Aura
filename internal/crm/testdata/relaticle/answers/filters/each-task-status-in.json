@@ -1,13 +1,13 @@
 {
- "person": "anna@aura-misura.test",
- "role": "admin",
+ "person": "elena@aura-misura.test",
+ "role": "member",
  "call": "list-tasks-tool",
  "arguments": {
   "filter": {
    "custom_fields": {
     "status": {
      "$in": [
-      "01mawbhyb7xw230e5pmrdm539s"
+      "01mawjrnctx61ggk36x5pt11jr"
      ]
     }
    }
@@ -18,7 +18,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawbjfc3grv0e1qpqvzktmes\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Scaduta ieri sera\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-12T06:23:15.000000Z\",\"updated_at\":\"2026-12-12T06:23:15.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539s\",\"label\":\"In corso\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-26T23:30:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjfc3grv0e1qpqvzktmes\"},{\"id\":\"01mawbjg6t8npdehxkbcrxv0qh\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Oggi alle 23 e mezza\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-03T10:18:47.000000Z\",\"updated_at\":\"2026-12-03T10:18:47.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539s\",\"label\":\"In corso\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-27T23:30:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjg6t8npdehxkbcrxv0qh\"}],\"page\":1,\"per_page\":3,\"total\":2,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01mawjsqbzbx69e57vs4qc19fw\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Scaduta ieri sera\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-12T08:29:43.000000Z\",\"updated_at\":\"2026-12-12T08:29:43.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawjrnctx61ggk36x5pt11jr\",\"label\":\"In corso\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-26T23:30:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawjsqbzbx69e57vs4qc19fw\"},{\"id\":\"01mawjst5h51q40a0t35418pp0\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Oggi alle 23 e mezza\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-03T12:25:15.000000Z\",\"updated_at\":\"2026-12-03T12:25:15.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawjrnctx61ggk36x5pt11jr\",\"label\":\"In corso\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-27T23:30:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawjst5h51q40a0t35418pp0\"}],\"page\":1,\"per_page\":3,\"total\":2,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -27,43 +27,43 @@
    "items": [
     {
      "attributes": {
-      "created_at": "2026-12-12T06:23:15.000000Z",
+      "created_at": "2026-12-12T08:29:43.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "description": null,
        "due_date": "2026-12-26T23:30:00.000000Z",
        "priority": null,
        "status": {
-        "id": "01mawbhyb7xw230e5pmrdm539s",
+        "id": "01mawjrnctx61ggk36x5pt11jr",
         "label": "In corso"
        }
       },
       "title": "Scaduta ieri sera",
-      "updated_at": "2026-12-12T06:23:15.000000Z"
+      "updated_at": "2026-12-12T08:29:43.000000Z"
      },
-     "id": "01mawbjfc3grv0e1qpqvzktmes",
+     "id": "01mawjsqbzbx69e57vs4qc19fw",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjfc3grv0e1qpqvzktmes"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawjsqbzbx69e57vs4qc19fw"
     },
     {
      "attributes": {
-      "created_at": "2026-12-03T10:18:47.000000Z",
+      "created_at": "2026-12-03T12:25:15.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "description": null,
        "due_date": "2026-12-27T23:30:00.000000Z",
        "priority": null,
        "status": {
-        "id": "01mawbhyb7xw230e5pmrdm539s",
+        "id": "01mawjrnctx61ggk36x5pt11jr",
         "label": "In corso"
        }
       },
       "title": "Oggi alle 23 e mezza",
-      "updated_at": "2026-12-03T10:18:47.000000Z"
+      "updated_at": "2026-12-03T12:25:15.000000Z"
      },
-     "id": "01mawbjg6t8npdehxkbcrxv0qh",
+     "id": "01mawjst5h51q40a0t35418pp0",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjg6t8npdehxkbcrxv0qh"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawjst5h51q40a0t35418pp0"
     }
    ],
    "next_page": null,

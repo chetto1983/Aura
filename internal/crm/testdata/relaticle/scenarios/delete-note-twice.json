@@ -1,0 +1,24 @@
+{
+ "name": "delete-note-twice",
+ "prepare": [],
+ "steps": [
+  {"person": "elena@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "delete-note-tool",
+   "arguments": {"id":"01mawjsz68mbvd19wveze0sb0n"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"deleted":true,"id":"01mawjsz68mbvd19wveze0sb0n","message":"Note 'Riunione con Àgorà' has been deleted.","name":"Riunione con Àgorà","type":"note"},"type":"text"}],"structuredContent":{"deleted":true,"id":"01mawjsz68mbvd19wveze0sb0n","message":"Note 'Riunione con Àgorà' has been deleted.","name":"Riunione con Àgorà","type":"note"}},
+   "rows": [
+    {"table":"notes","change":"changed","id":"01mawjsz68mbvd19wveze0sb0n","before":{"deleted_at":null,"updated_at":"2026-12-27T19:37:32"},"after":{"deleted_at":"<now 0000-00-00T00:00:00>","updated_at":"<now 0000-00-00T00:00:00>"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 1>","after":{"attribute_changes":{"old":{"title":"Riunione con Àgorà"}},"batch_uuid":"<uuid 1>","causer_id":"01mawjrzdwa0mnnmdppp4r13rv","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"deleted","event":"deleted","log_name":"crm","properties":{"aura":{"actor":"parent","run":"turn-0a11ce00-0000-4000-8000-000000000001"},"source":"mcp"},"subject_id":"01mawjsz68mbvd19wveze0sb0n","subject_type":"note","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01mawjrn35wehzcsfyqg5g4ptd"}}
+   ]},
+  {"person": "elena@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "delete-note-tool",
+   "arguments": {"id":"01mawjsz68mbvd19wveze0sb0n"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Note with ID [01mawjsz68mbvd19wveze0sb0n] not found.","type":"text"}]},
+   "rows": []},
+  {"person": "elena@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "get-note-tool",
+   "arguments": {"id":"01mawjsz68mbvd19wveze0sb0n"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Note with ID [01mawjsz68mbvd19wveze0sb0n] not found.","type":"text"}]},
+   "rows": []}
+ ]
+}

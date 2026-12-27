@@ -1,7 +1,7 @@
 {
  "person": "bruno@aura-misura.test",
  "role": "member",
- "call": "GET /api/v1/aura/fields/people/01mawbj5wbvxrv39vw9pfr8ckg/options",
+ "call": "GET /api/v1/aura/fields/people/01mawjs1tkkva4e3p686p5ts6w/options",
  "arguments": {},
  "is_error": true,
  "answer": {
