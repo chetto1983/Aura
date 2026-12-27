@@ -34,6 +34,9 @@ export interface DocumentRow {
   readonly raw_sha256?: string;
   readonly record_id?: string;
   readonly values: readonly FieldValue[];
+  /** What the server is not sure enough of to put in a field, at most three a field, best first
+   * (docfields.Value). Never also in values. */
+  readonly guesses?: readonly FieldValue[];
   readonly reviewed_at?: string;
   readonly needs_review: boolean;
   /** In a content search, the document's best-scoring passage (docfields.PassageMatch). */
@@ -246,7 +249,7 @@ export interface DocumentDetail extends DocumentRow {
 
 export type ValueSource = 'rule' | 'extractor' | 'copied' | 'classifier' | 'llm';
 
-/** sourceOf names who set a value the operator did not: the mark beside it in the list. */
+/** sourceOf names who set a value the operator did not, as the history says it. */
 export function sourceOf(setBy: string): ValueSource | null {
   if (setBy === 'operator') return null;
   if (setBy.startsWith('rule:')) return 'rule';
@@ -456,7 +459,7 @@ export async function patchDocument(
   await sendJSON('PATCH', documentURL(id), diff, signal);
 }
 
-/** reviewDocument marks a document reviewed: every suggestion left on it counts as accepted. */
+/** reviewDocument marks a document reviewed: every value left on it counts as accepted. */
 export async function reviewDocument(id: string, signal?: AbortSignal): Promise<void> {
   await sendJSON('POST', `${documentURL(id)}/review`, undefined, signal);
 }

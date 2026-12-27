@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { DocumentMatch } from './DocumentMatch';
 import type { DocumentRow } from './documentsApi';
 import type { SelectionApi } from './documentsCellContext';
-import { displayDate, valuesFor, type LabelNames } from './documentsModel';
+import { displayDate, proposedName, valuesFor, type LabelNames } from './documentsModel';
 import { Checkbox } from '@/components/ui/checkbox';
 
 function Thumbnail({ row }: { readonly row: DocumentRow }) {
@@ -82,7 +82,10 @@ export function DocumentCards({
         {rows.map((row) => {
           const labels = (field: 'type' | 'counterparty' | 'tags') =>
             valuesFor(row, field)
-              .map((value) => names[field].get(value.value_key) ?? value.value_key)
+              .map(
+                ({ value_key: key }) =>
+                  proposedName(key) ?? names[field].get(key) ?? t('documents.unknownLabel'),
+              )
               .join(', ');
           const date = valuesFor(row, 'document_date')[0]?.value_key;
           return (

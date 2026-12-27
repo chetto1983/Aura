@@ -20,7 +20,6 @@ import {
   reviewDocument,
   errorMessage,
   type DocumentDetail as Detail,
-  type FieldValue,
   type FieldsDiff,
 } from './documentsApi';
 import { trashDocument, type TrashedDocument } from './trashApi';
@@ -109,13 +108,16 @@ function DetailPage({
       controller.abort();
     };
   }, []);
-  const dirty = !isEmptyDiff(diff);
+  const form = formWithDiff(doc, diff);
+  // Read against what the document holds now: a field the person cleared may have been filled
+  // again since, and what Save sends must still leave it empty.
+  const change = formDiff(doc, form);
+  const dirty = !isEmptyDiff(change);
   const blocker = useBlocker(() => !allowNavigation.current && (dirty || fileDirty || busy));
   useBeforeUnload((event) => {
     if (dirty || fileDirty || busy) event.preventDefault();
   });
   const shown = detailNames(lists.names, lists.customFields, t, i18n.language);
-  const form = formWithDiff(doc, diff);
   const asking = pending !== null || blocker.state === 'blocked';
 
   const refresh = () =>
@@ -164,7 +166,7 @@ function DetailPage({
     const work = () => {
       run(async (signal) => {
         const active = () => !signal.aborted;
-        if (dirty) await patchDocument(doc.id, diff, signal);
+        if (dirty) await patchDocument(doc.id, change, signal);
         if (!active()) return;
         if (next) await reviewDocument(doc.id, signal);
         if (!active()) return;
@@ -183,16 +185,6 @@ function DetailPage({
     // Ask before any metadata/review request: cancel must leave both drafts untouched.
     if (next && fileDirty) setPending(() => work);
     else work();
-  };
-  const reject = (value: FieldValue) => {
-    run(async (signal) => {
-      await patchDocument(
-        doc.id,
-        { set: [], remove: [{ field: value.field, value_key: value.value_key }] },
-        signal,
-      );
-      if (!signal.aborted) await refresh();
-    });
   };
   const toTrash = () => {
     guarded(() => {
@@ -402,7 +394,6 @@ function DetailPage({
                       onChange={(next) => {
                         setDiff(formDiff(doc, next));
                       }}
-                      onReject={reject}
                       lists={lists.lists}
                       customFields={lists.customFields}
                       names={shown}

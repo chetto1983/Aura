@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DocumentRow, FieldValue } from './documentsApi';
-import { formDiff, formOf, suggestionsOf } from './detailModel';
+import { formDiff, formOf, formWithDiff, guessesOf } from './detailModel';
 
 const value = (field: string, key: string, setBy: string, accepted = false): FieldValue => ({
   field,
@@ -27,35 +27,57 @@ const doc: DocumentRow = {
 };
 
 describe('detail form', () => {
-  it('holds what the operator set or accepted, and leaves suggestions out of it', () => {
+  it('holds every value, confirmed or not, and an untouched form sends nothing', () => {
     expect(formOf(doc)).toEqual({
-      single: { counterparty: 'c-gialli', 'custom:cf-num': 'A-17' },
-      tags: ['g-ricambi'],
+      single: { type: 't-fattura', counterparty: 'c-gialli', 'custom:cf-num': 'A-17' },
+      tags: ['g-ricambi', 'g-urgente'],
     });
-    expect(suggestionsOf(doc, 'type').map((v) => v.value_key)).toEqual(['t-fattura']);
-    expect(suggestionsOf(doc, 'tag').map((v) => v.value_key)).toEqual(['g-urgente']);
-    expect(suggestionsOf(doc, 'counterparty')).toEqual([]);
-  });
-
-  it('sends nothing for a form left as it was', () => {
     expect(formDiff(doc, formOf(doc))).toEqual({ set: [], remove: [] });
   });
 
-  it('removes a cleared value, and adds and removes tags', () => {
+  it('sends nothing for a value the server filled with space around it', () => {
+    const spaced = { ...doc, values: [value('custom:cf-num', 'A-17 ', 'extractor')] };
+    expect(formDiff(spaced, formOf(spaced))).toEqual({ set: [], remove: [] });
+  });
+
+  it('sets a changed value, removes a cleared one, and adds and takes off tags', () => {
     const form = formOf(doc);
     const changed = {
       single: { ...form.single, counterparty: '', type: 't-contratto' },
-      tags: ['g-urgente'],
+      tags: ['g-ricambi', 'g-nuovo'],
     };
     expect(formDiff(doc, changed)).toEqual({
       set: [
         { field: 'type', value_key: 't-contratto' },
-        { field: 'tag', value_key: 'g-urgente' },
+        { field: 'tag', value_key: 'g-nuovo' },
       ],
       remove: [
         { field: 'counterparty', value_key: 'c-gialli' },
-        { field: 'tag', value_key: 'g-ricambi' },
+        { field: 'tag', value_key: 'g-urgente' },
       ],
+    });
+  });
+
+  it('reads the guesses of one field, and none when the row carries no list', () => {
+    expect(guessesOf(doc, 'type')).toEqual([]);
+    const guessed = {
+      ...doc,
+      guesses: [value('type', 'new:Lettera', 'classifier'), value('tag', 'g-x', 'classifier')],
+    };
+    expect(guessesOf(guessed, 'type').map((v) => v.value_key)).toEqual(['new:Lettera']);
+    expect(guessesOf(guessed, 'counterparty')).toEqual([]);
+    expect(formOf(guessed)).toEqual(formOf(doc));
+  });
+
+  it("keeps the person's change over refreshed values and takes the rest fresh", () => {
+    const filled = value('document_date', '2026-05-01', 'extractor');
+    const fresh = { ...doc, values: [...doc.values, filled] };
+    const diff = { set: [{ field: 'counterparty', value_key: 'c-rossi' }], remove: [] };
+    expect(formWithDiff(fresh, diff).single).toEqual({
+      type: 't-fattura',
+      counterparty: 'c-rossi',
+      'custom:cf-num': 'A-17',
+      document_date: '2026-05-01',
     });
   });
 });

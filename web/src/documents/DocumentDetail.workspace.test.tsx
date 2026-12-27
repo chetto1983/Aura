@@ -69,7 +69,7 @@ it('navigates previous and next within current Inbox results without a suggestio
   ).toBe(false);
 });
 
-it('"Reviewed, save and next" opens the next one at the page that holds it', async () => {
+it('"Looks good, next" opens the next one at the page that holds it', async () => {
   const { writes } = server();
   const original = fetch;
   vi.stubGlobal(
@@ -81,7 +81,7 @@ it('"Reviewed, save and next" opens the next one at the page that holds it', asy
     ),
   );
   const { router } = renderDocuments(path);
-  const review = await screen.findByRole('button', { name: 'Reviewed, save and next' });
+  const review = await screen.findByRole('button', { name: 'Looks good, next' });
   await waitFor(() => {
     expect(review).toHaveProperty('disabled', false);
   });
@@ -115,7 +115,7 @@ it('keeps the native iframe mounted across tabs and cancellation dispatches no r
   );
   fireEvent.mouseDown(screen.getByRole('tab', { name: 'History' }), { button: 0, ctrlKey: false });
   expect(screen.getAllByTitle(invoice.file_name)).toContain(frame);
-  fireEvent.click(screen.getByRole('button', { name: 'Reviewed, save and next' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Looks good, next' }));
   const dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Stay' }));
   expect(writes).toHaveLength(0);
@@ -223,7 +223,7 @@ it('aborts the metadata chain on identity change before dispatching review', asy
   fireEvent.change(await screen.findByLabelText('Document date'), {
     target: { value: '2026-10-22' },
   });
-  const review = screen.getByRole('button', { name: 'Reviewed, save and next' });
+  const review = screen.getByRole('button', { name: 'Looks good, next' });
   await waitFor(() => {
     expect(review).toHaveProperty('disabled', false);
   });
@@ -268,7 +268,7 @@ it('still guards route navigation after a confirmed file-discard review fails', 
       }),
     ),
   );
-  const review = screen.getByRole('button', { name: 'Reviewed, save and next' });
+  const review = screen.getByRole('button', { name: 'Looks good, next' });
   await waitFor(() => {
     expect(review).toHaveProperty('disabled', false);
   });

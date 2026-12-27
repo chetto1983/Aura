@@ -6,32 +6,26 @@ export const SINGLE_FIELDS = ['type', 'counterparty', 'document_date'] as const;
 export const TAG_FIELD = 'tag';
 
 /** The detail's form: a key per single-valued field, '' holding nothing ("custom:<id>" names a
- * custom field), and the tags. It holds only what the operator set or accepted; a suggestion
+ * custom field), and the tags. It holds every value on the document, confirmed or not; a guess
  * enters it with a click. */
 export interface DetailForm {
   readonly single: Readonly<Record<string, string>>;
   readonly tags: readonly string[];
 }
 
-export function isReviewed(value: FieldValue): boolean {
-  return value.set_by === 'operator' || value.accepted;
-}
-
 export function formOf(doc: DocumentRow): DetailForm {
   const single: Record<string, string> = {};
   const tags: string[] = [];
   for (const value of doc.values) {
-    if (!isReviewed(value)) continue;
     if (value.field === TAG_FIELD) tags.push(value.value_key);
     else single[value.field] = value.value_key;
   }
   return { single, tags };
 }
 
-/** suggestionsOf is what a rule or the extractor proposes on one field, waiting for the
- * operator. */
-export function suggestionsOf(doc: DocumentRow, field: string): readonly FieldValue[] {
-  return doc.values.filter((value) => value.field === field && !isReviewed(value));
+/** guessesOf is what the server would have said on one field, had it been sure. */
+export function guessesOf(doc: DocumentRow, field: string): readonly FieldValue[] {
+  return (doc.guesses ?? []).filter((value) => value.field === field);
 }
 
 function fieldRank(field: string): number {
@@ -51,7 +45,7 @@ export function formDiff(doc: DocumentRow, form: DetailForm): FieldsDiff {
   for (const field of fields) {
     const before = held.single[field] ?? '';
     const after = (form.single[field] ?? '').trim();
-    if (after === before) continue;
+    if (after === before.trim()) continue;
     if (after === '') remove.push({ field, value_key: before });
     else set.push({ field, value_key: after });
   }

@@ -146,6 +146,42 @@ export const DETAILS: Readonly<Record<string, Detail>> = {
     duplicates: [],
     history: [],
   },
+  /** A letter filled in part: the rest is what Aura was not sure of. */
+  d4: {
+    ...row('d4', 'lettera_2026_007.pdf', [value('document_date', '2026-05-02', 'extractor')], true),
+    guesses: [
+      value('type', 't-contratto', 'classifier'),
+      value('type', 'new:Lettera', 'classifier'),
+      value('counterparty', 'new:Verdi SpA', 'extractor'),
+      value('document_date', '2026-05-02', 'extractor'),
+      value('tag', 'g-ricambi', 'classifier'),
+    ],
+    rejections: [],
+    duplicates: [],
+    history: [
+      {
+        field: 'document_date',
+        value_key: '2026-05-02',
+        action: 'set',
+        actor: 'extractor',
+        at: '2026-10-18T10:00:00Z',
+      },
+      {
+        field: 'tag',
+        value_key: 'g-ricambi',
+        action: 'set',
+        actor: 'classifier',
+        at: '2026-10-18T10:01:00Z',
+      },
+      {
+        field: 'tag',
+        value_key: 'g-ricambi',
+        action: 'removed',
+        actor: 'extractor',
+        at: '2026-10-18T10:02:00Z',
+      },
+    ],
+  },
   /** The same bytes as d2, uploaded after it: its copy is not older, so it does not warn. */
   d9: {
     ...row('d9', 'fattura_2026_044 copia.pdf', [], true),

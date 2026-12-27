@@ -33,3 +33,37 @@ it('reloads revised thumbnails and clears a previous revision failure', async ()
   expect(screen.getByRole('img').getAttribute('src')).not.toBe(before);
   expect(screen.getByRole('img').getAttribute('src')).toContain('v=second');
 });
+
+it('shows an unconfirmed value with no mark, and a new name without its prefix', async () => {
+  await act(() => i18n.changeLanguage('it'));
+  const first = PAGE.rows[1];
+  if (!first) throw new Error('Missing document fixture');
+  const value = (field: string, key: string) => ({
+    field,
+    value_key: key,
+    set_by: 'classifier',
+    accepted: false,
+    evidence: 'any "Fattura"',
+    set_at: '2026-10-18T10:00:00Z',
+  });
+  const row = {
+    ...first,
+    values: [value('type', 'new:Lettera'), value('counterparty', 't-gone')],
+  };
+  render(
+    <DocumentCards
+      rows={[row]}
+      names={{ type: new Map(), counterparty: new Map(), tags: new Map() }}
+      cards={false}
+      selection={{
+        isSelected: () => false,
+        toggle: vi.fn(),
+        togglePage: vi.fn(),
+        pageState: 'none',
+      }}
+      onOpen={vi.fn()}
+    />,
+  );
+  expect(screen.getByText('Lettera · etichetta sconosciuta')).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/new:|classificatore|any "|t-gone/);
+});

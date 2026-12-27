@@ -21,64 +21,104 @@ async function openInvoice() {
   await screen.findByRole('heading', { name: 'fattura_2026_044.pdf' }, cold);
 }
 
-const useGialli = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Usa il suggerimento Gialli Import' }));
+const DATE = 'Data documento';
+const changeDate = () => {
+  fireEvent.change(screen.getByLabelText(DATE), { target: { value: '2026-04-15' } });
 };
+const save = () => screen.getByRole('button', { name: 'Salva dettagli' });
+
+/** openLetter opens the document that holds guesses, once its lists name them. */
+async function openLetter() {
+  renderDetail('d4');
+  await screen.findByRole('button', { name: 'Forse: Contratto' });
+}
+
+/** reviewNext presses "Va bene, avanti" once the neighbours let it. */
+async function reviewNext() {
+  const button = screen.getByRole('button', { name: 'Va bene, avanti' });
+  await waitFor(() => {
+    expect(button).toHaveProperty('disabled', false);
+  });
+  fireEvent.click(button);
+}
 
 describe('document detail', () => {
-  it('shows each suggestion under its field, with its source and evidence', async () => {
+  it('stands every unconfirmed value in its field, with no mark and nothing to save', async () => {
     stubServer();
     await openInvoice();
-    const counterparty = screen.getByRole('group', { name: 'Controparte' });
-    expect(
-      within(counterparty).getByRole('button', { name: 'Usa il suggerimento Gialli Import' }),
-    ).toBeTruthy();
-    expect(counterparty.textContent).toContain('estrattore');
-    expect(counterparty.textContent).toContain('Cliente | Gialli Import');
-    const type = screen.getByRole('group', { name: 'Tipo' });
-    expect(type.textContent).toContain('regola');
-    expect(type.textContent).toContain('any "FATTURA"');
-    const date = screen.getByRole('group', { name: 'Data documento' });
-    expect(
-      within(date).getByRole('button', { name: 'Usa il suggerimento 14/04/2026' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Tipo' }).textContent).toBe('Fattura');
+    expect(screen.getByRole('combobox', { name: 'Controparte' }).textContent).toBe('Gialli Import');
+    expect(screen.getByLabelText(DATE)).toHaveProperty('value', '2026-04-14');
+    expect(screen.queryByText(/estrattore|regola|FATTURA|Data emissione|Suggerito/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Forse:/ })).toBeNull();
+    expect(save()).toHaveProperty('disabled', true);
   });
 
-  it('puts a suggestion in the form with a click, without saving it', async () => {
+  it('offers each guess as one button, and not the one the field already holds', async () => {
+    stubServer();
+    await openLetter();
+    const names = screen.getAllByRole('button', { name: /^Forse:/ }).map((b) => b.textContent);
+    expect(names).toEqual([
+      'Forse: Contratto',
+      'Forse: Lettera',
+      'Forse: Verdi SpA',
+      'Forse: ricambi',
+    ]);
+    expect(document.body.textContent).not.toContain('new:');
+  });
+
+  it('puts a guess in its field with a tap, without saving it, and the button goes', async () => {
     const { writes } = stubServer();
-    await openInvoice();
-    expect(screen.getByRole('button', { name: 'Salva dettagli' })).toHaveProperty('disabled', true);
-    useGialli();
-    expect(screen.getByRole('combobox', { name: 'Controparte' }).textContent).toContain(
-      'Gialli Import',
-    );
-    expect(screen.getByRole('button', { name: 'Salva dettagli' })).toHaveProperty(
-      'disabled',
-      false,
-    );
+    await openLetter();
+    fireEvent.click(screen.getByRole('button', { name: 'Forse: Contratto' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Forse: ricambi' }));
+    expect(screen.getByRole('combobox', { name: 'Tipo' }).textContent).toBe('Contratto');
+    expect(screen.getByRole('button', { name: 'Togli il tag ricambi' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Forse: Contratto' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Forse: ricambi' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Forse: Lettera' })).toBeTruthy();
     expect(writes).toEqual([]);
+    fireEvent.click(save());
+    await waitFor(() => {
+      expect(writes).toHaveLength(1);
+    });
+    expect(writes[0]?.body).toEqual({
+      set: [
+        { field: 'type', value_key: 't-contratto' },
+        { field: 'tag', value_key: 'g-ricambi' },
+      ],
+      remove: [],
+    });
   });
 
-  it('rejects a suggestion with ×, and the rejection is written at once', async () => {
+  it('saves a new name from a guess as it is, for the server to make a label of', async () => {
     const { writes } = stubServer();
-    await openInvoice();
-    fireEvent.click(screen.getByRole('button', { name: 'Rifiuta il suggerimento Gialli Import' }));
+    await openLetter();
+    fireEvent.click(screen.getByRole('button', { name: 'Forse: Lettera' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Forse: Verdi SpA' }));
+    fireEvent.click(save());
     await waitFor(() => {
       expect(writes).toHaveLength(1);
     });
     expect(writes[0]).toEqual({
       method: 'PATCH',
-      path: '/api/documents/d2',
-      body: { set: [], remove: [{ field: 'counterparty', value_key: 'c-gialli' }] },
+      path: '/api/documents/d4',
+      body: {
+        set: [
+          { field: 'type', value_key: 'new:Lettera' },
+          { field: 'counterparty', value_key: 'new:Verdi SpA' },
+        ],
+        remove: [],
+      },
     });
   });
 
-  it('saves only the fields that changed', async () => {
+  it('saves only the fields that changed, a value taken off among them', async () => {
     const { writes } = stubServer();
     await openInvoice();
-    useGialli();
-    fireEvent.change(screen.getByLabelText('Data documento'), { target: { value: '2026-04-15' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Salva dettagli' }));
+    changeDate();
+    fireEvent.click(screen.getByRole('button', { name: 'Togli il tag ricambi' }));
+    fireEvent.click(save());
     await waitFor(() => {
       expect(writes).toHaveLength(1);
     });
@@ -86,16 +126,22 @@ describe('document detail', () => {
       method: 'PATCH',
       path: '/api/documents/d2',
       body: {
-        set: [
-          { field: 'counterparty', value_key: 'c-gialli' },
-          { field: 'document_date', value_key: '2026-04-15' },
-        ],
-        remove: [],
+        set: [{ field: 'document_date', value_key: '2026-04-15' }],
+        remove: [{ field: 'tag', value_key: 'g-ricambi' }],
       },
     });
   });
 
-  it('"Rivisto, salva e avanti" saves, marks it reviewed and opens the next current result', async () => {
+  it('"Va bene, avanti" on an untouched page sends the review and no change', async () => {
+    const { writes } = stubServer();
+    await openInvoice();
+    await reviewNext();
+    await waitFor(() => {
+      expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/documents/d2/review']);
+    });
+  });
+
+  it('"Va bene, avanti" saves a change, then marks reviewed and opens the next result', async () => {
     const { writes } = stubServer();
     const original = fetch;
     vi.stubGlobal(
@@ -113,8 +159,8 @@ describe('document detail', () => {
       }),
     );
     await openInvoice();
-    useGialli();
-    fireEvent.click(screen.getByRole('button', { name: 'Rivisto, salva e avanti' }));
+    changeDate();
+    await reviewNext();
     expect(await screen.findByRole('heading', { name: 'ddt_2026_118.pdf' })).toBeTruthy();
     expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual([
       'PATCH /api/documents/d2',
@@ -122,10 +168,40 @@ describe('document detail', () => {
     ]);
   });
 
+  it('removes the value the server filled meanwhile into a field the person cleared', async () => {
+    const { writes } = stubServer();
+    const { client } = renderDetail('d2');
+    fireEvent.change(await screen.findByLabelText(DATE), { target: { value: '' } });
+    const held = DETAILS.d2;
+    if (!held) throw new Error('Missing document fixture');
+    void act(() =>
+      client.setQueryData(['document', 'documents-test', 'd2'], {
+        ...held,
+        values: held.values.map((v) => {
+          if (v.field === 'document_date') return { ...v, value_key: '2026-04-20' };
+          return v.field === 'type' ? { ...v, value_key: 't-contratto' } : v;
+        }),
+      }),
+    );
+    // The untouched type shows the fresh value once the row has landed.
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: 'Tipo' }).textContent).toBe('Contratto');
+    });
+    expect(screen.getByLabelText(DATE)).toHaveProperty('value', '');
+    fireEvent.click(save());
+    await waitFor(() => {
+      expect(writes).toHaveLength(1);
+    });
+    expect(writes[0]?.body).toEqual({
+      set: [],
+      remove: [{ field: 'document_date', value_key: '2026-04-20' }],
+    });
+  });
+
   it('asks before closing with unsaved changes, and closes at once without them', async () => {
     stubServer();
     await openInvoice();
-    useGialli();
+    changeDate();
     fireEvent.click(screen.getByRole('button', { name: 'Documenti' }));
     let ask = await screen.findByRole('dialog', { name: 'Chiudere senza salvare?' });
     fireEvent.click(within(ask).getByRole('button', { name: 'Resta' }));
@@ -140,30 +216,13 @@ describe('document detail', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'fattura_2026_044.pdf' }));
     await screen.findByRole('heading', { name: 'fattura_2026_044.pdf' });
-    useGialli();
+    changeDate();
     fireEvent.click(screen.getByRole('button', { name: 'Documenti' }));
     ask = await screen.findByRole('dialog', { name: 'Chiudere senza salvare?' });
     fireEvent.click(within(ask).getByRole('button', { name: 'Esci senza salvare' }));
     expect(
       await screen.findByRole('checkbox', { name: 'Seleziona fattura_2026_031.pdf' }),
     ).toBeTruthy();
-  });
-
-  it('saves a proposed counterparty as the name it is, for the server to make a label of', async () => {
-    const { writes } = stubServer();
-    renderDetail('d3');
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Usa il suggerimento Verdi SpA (nuova)' }),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Salva dettagli' }));
-    await waitFor(() => {
-      expect(writes).toHaveLength(1);
-    });
-    expect(writes[0]).toEqual({
-      method: 'PATCH',
-      path: '/api/documents/d3',
-      body: { set: [{ field: 'counterparty', value_key: 'new:Verdi SpA' }], remove: [] },
-    });
   });
 
   it('opens PDF directly in Craft with a named original download', async () => {
@@ -189,5 +248,22 @@ describe('document detail', () => {
     expect(lines[1]).toContain('Tag: ricambi');
     expect(lines[1]).toContain('impostato da te');
     expect(screen.getByText('Non ancora rivisto da te')).toBeTruthy();
+  });
+
+  it('says Aura recognised what the classifier or the extractor set', async () => {
+    stubServer();
+    renderDetail('d4');
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: 'Storico' }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    const history = await screen.findByRole('list', { name: 'Storico' });
+    const lines = within(history)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+    expect(lines[0]).toContain('Data documento: 02/05/2026 — riconosciuto da Aura');
+    expect(lines[1]).toContain('— riconosciuto da Aura');
+    expect(lines.join()).not.toContain('impostato');
+    expect(lines[2]).toContain("tolto dall'estrattore");
   });
 });
