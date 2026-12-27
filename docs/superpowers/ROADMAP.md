@@ -18,7 +18,8 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-module-switch, under "Modules".
+module-switch, under "Modules", and [main-chat](plans/2026-12-27-main-chat.md): one permanent chat per person, four tasks. It is the first of
+the three plans of its [spec](specs/2026-12-27-main-chat-and-call-design.md); background work and the call follow, each once the one before is live.
 
 The operator agreed the order on 2026-12-27: Strumenti and the proposals, both closed that day, then one main chat
 (Next, 7), then a week of real use with no new page, by the operator and one more person. What nobody touched in that week is
@@ -105,10 +106,9 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    the top, what is said becomes messages below it, and three buttons hang up, mute and enlarge.
 6. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
    into. Small. Done together with 4.
-7. **One main chat, and the call inside it**, as in Muse. To draw first, then to spec: a permanent chat where Aura's
-   own messages, results and offers arrive, the others secondary; long work in the background with one line in the
-   chat; a call in place of the box's microphone and of the full-screen voice mode, which stays in the chat, with what
-   is said as messages. It takes item 5 with it. Asked by the operator on 2026-12-24 and 2026-12-27.
+7. **Long work in the background, and the call**: sections 2 and 3 of the
+   [main chat's spec](specs/2026-12-27-main-chat-and-call-design.md), approved by the operator on 2026-12-27, one plan each after
+   [main-chat](plans/2026-12-27-main-chat.md). The call takes item 5 with it.
    **The Feed page** (item 13) comes after it: every post says why, one free-text box steers it. The offers on the empty
    chat, its first part, closed on 2026-12-27 ([run](verification/2026-12-27-proposals.md)).
 8. **Goals, offers and one library** (item 14). To spec with item 13.
