@@ -171,6 +171,9 @@ test.describe('selected-model native media live acceptance', () => {
     // A cold turn on a CI runner is a ~16k-token CPU prefill: 3.8 min on one run and over 5 on
     // the next (runs 45850621478, 45864462788). ci.yml gives Aura's turn 15 minutes too.
     test.setTimeout(900_000);
+    // The first opening of an empty chat has Aura look at the person's days, and this model answers
+    // one request at a time.
+    await page.route('**/api/proposals', (route) => route.fulfill({ json: { items: [] } }));
     await gotoAuthenticated(page, '/');
     const threadID = await createConversation(page);
     let assetID = '';

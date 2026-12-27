@@ -10,6 +10,8 @@ func TestOneLine(t *testing.T) {
 		"\u200b\u202e\n":    "",
 		"R&D <\"bozza\"> 🙂": "R&D <\"bozza\"> 🙂",
 		"a\u0085b\u00a0c":   "a b c",
+		// Variation selectors and fillers draw nothing and can spell bytes; U+FE0F gives an emoji its colour.
+		"ok\ufe01\U000e0141\u3164\u034f, ❤\ufe0f": "ok, ❤\ufe0f",
 	} {
 		if got := OneLine(in); got != want {
 			t.Errorf("OneLine(%q) = %q, want %q", in, got, want)

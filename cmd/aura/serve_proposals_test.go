@@ -54,15 +54,19 @@ func pageOver(tasks proposalTasks, store *openedPage) *proposalsPage {
 	}
 }
 
-func TestThePageOfWhoMayNotRunAuraSchedulesNothing(t *testing.T) {
-	for name, mayRun := range map[string]func(context.Context, string) (bool, error){
-		"not granted":       func(_ context.Context, id string) (bool, error) { return id != alertOwner, nil },
-		"cannot be checked": func(context.Context, string) (bool, error) { return true, errors.New("connection refused") },
+func TestWhoMayNotRunAuraIsOfferedAndScheduledNothing(t *testing.T) {
+	down := errors.New("connection refused")
+	for name, c := range map[string]struct {
+		mayRun func(context.Context, string) (bool, error)
+		err    error
+	}{
+		"not granted":       {func(_ context.Context, id string) (bool, error) { return id != alertOwner, nil }, nil},
+		"cannot be checked": {func(context.Context, string) (bool, error) { return true, down }, down},
 	} {
 		for _, tasks := range []*fakeAlertTasks{{}, {tasks: []cron.Task{{ID: "p", Kind: cron.KindProposals, Status: "paused"}}}} {
 			page := pageOver(tasks, &openedPage{items: []proposals.Item{{ID: "a"}}})
-			page.mayRun = mayRun
-			if items, err := page.Read(context.Background(), alertOwner); err != nil || len(items) != 1 {
+			page.mayRun = c.mayRun
+			if items, err := page.Read(context.Background(), alertOwner); !errors.Is(err, c.err) || len(items) != 0 {
 				t.Errorf("%s: items = %+v, %v", name, items, err)
 			}
 			if len(tasks.created) != 0 || len(tasks.tasks) == 1 && tasks.tasks[0].Status != "paused" {

@@ -19,10 +19,9 @@ const maxItems = 3
 
 // The longest each text may be, in characters.
 const (
-	titleRunes   = 80
-	reasonRunes  = 200
-	buttonRunes  = 30
-	messageRunes = 200
+	titleRunes  = 80
+	reasonRunes = 200
+	buttonRunes = 30
 )
 
 // icons are the ones the page draws; any other is drawn as defaultIcon.
@@ -30,16 +29,16 @@ var icons = []string{"mail", "calendar", "task", "chat", "document"}
 
 const defaultIcon = "chat"
 
-// Item is one thing Aura offers to start. Message is what the person's tap sends her, and Until the
-// instant after which the offer makes no sense.
+// Item is one thing Aura offers to start, and Until the instant after which the offer makes no sense.
+// The person's tap speaks its words as theirs, and a stranger's mail may have shaped them: a text
+// added here must be drawn on the page.
 type Item struct {
-	ID      string     `json:"id"`
-	Icon    string     `json:"icon"`
-	Title   string     `json:"title"`
-	Reason  string     `json:"reason"`
-	Button  string     `json:"button"`
-	Message string     `json:"message"`
-	Until   *time.Time `json:"until,omitempty"`
+	ID     string     `json:"id"`
+	Icon   string     `json:"icon"`
+	Title  string     `json:"title"`
+	Reason string     `json:"reason"`
+	Button string     `json:"button"`
+	Until  *time.Time `json:"until,omitempty"`
 }
 
 func (i Item) current(now time.Time) bool { return i.Until == nil || i.Until.After(now) }
@@ -118,19 +117,18 @@ func parseList(text string, now time.Time) ([]Item, error) {
 
 func parseItem(raw json.RawMessage, now time.Time) (Item, bool) {
 	var entry struct {
-		Icon, Title, Reason, Button, Message, Until string
+		Icon, Title, Reason, Button, Until string
 	}
 	if err := json.Unmarshal(raw, &entry); err != nil {
 		return Item{}, false
 	}
 	item := Item{
-		Icon:    entry.Icon,
-		Title:   label(entry.Title, titleRunes),
-		Reason:  label(entry.Reason, reasonRunes),
-		Button:  label(entry.Button, buttonRunes),
-		Message: label(entry.Message, messageRunes),
+		Icon:   entry.Icon,
+		Title:  label(entry.Title, titleRunes),
+		Reason: label(entry.Reason, reasonRunes),
+		Button: label(entry.Button, buttonRunes),
 	}
-	if item.Title == "" || item.Reason == "" || item.Button == "" || item.Message == "" {
+	if item.Title == "" || item.Reason == "" || item.Button == "" {
 		return Item{}, false
 	}
 	if !slices.Contains(icons, item.Icon) {

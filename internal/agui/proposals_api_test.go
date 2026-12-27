@@ -39,7 +39,7 @@ func proposalsServer(service proposalsService) *Server {
 func TestProposalsAreTheCallersAndLeaveThePage(t *testing.T) {
 	until := time.Date(2026, 12, 27, 14, 0, 0, 0, time.UTC)
 	s := proposalsServer(&fakeProposals{items: map[string][]proposals.Item{"alice": {{
-		ID: "a1", Icon: "mail", Title: "Posso rispondere", Reason: "Aspetta.", Button: "Prepara", Message: "Prepara la risposta.", Until: &until,
+		ID: "a1", Icon: "mail", Title: "Posso rispondere", Reason: "Aspetta.", Button: "Prepara", Until: &until,
 	}}}})
 	get := func(identity string) string {
 		rec := callFollows(s, http.MethodGet, "/api/proposals?identity=alice", identity, "")
@@ -52,7 +52,7 @@ func TestProposalsAreTheCallersAndLeaveThePage(t *testing.T) {
 		return callFollows(s, http.MethodPost, "/api/proposals/a1/leave", identity, "").Code
 	}
 
-	want := `{"items":[{"id":"a1","icon":"mail","title":"Posso rispondere","reason":"Aspetta.","button":"Prepara","message":"Prepara la risposta."}]}`
+	want := `{"items":[{"id":"a1","icon":"mail","title":"Posso rispondere","reason":"Aspetta.","button":"Prepara"}]}`
 	if got := get("alice"); got != want {
 		t.Fatalf("alice reads %s, want %s", got, want)
 	}

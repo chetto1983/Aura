@@ -23,15 +23,18 @@ export function useProposals(threadId: string) {
   const query = useQuery({
     queryKey,
     queryFn: () => promptly(fetchProposals()),
-    // Nothing is kept for the next opening, and nothing asks again within this one.
+    // Nothing is kept for the next opening, and nothing asks again within this one. Offline it fails
+    // at once instead of waiting for the network, and so it does not ask when the network is back.
     gcTime: 0,
     staleTime: Infinity,
     retry: false,
     refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+    networkMode: 'always',
   });
   const [leaving, setLeaving] = useState(false);
+  const [failed, setFailed] = useState<string>();
   const busy = useRef(false);
+  const unanswered = useRef(new Map<string, string>());
   const onScreen = useRef(true);
   useEffect(() => {
     onScreen.current = true;
@@ -45,13 +48,24 @@ export function useProposals(threadId: string) {
     if (busy.current) return false;
     busy.current = true;
     setLeaving(true);
+    setFailed(undefined);
+    // A leave whose answer was lost is repeated with its key, and the server repeats the answer. An
+    // answer ends the key: the server refuses one that failed for ever, and a 204 repeated would
+    // start the same proposal twice.
+    const key = unanswered.current.get(id) ?? crypto.randomUUID();
+    unanswered.current.set(id, key);
     try {
-      await leaveProposal(id);
+      await leaveProposal(id, key);
+      unanswered.current.delete(id);
       return onScreen.current;
     } catch (error) {
+      if (error instanceof HttpError) unanswered.current.delete(id);
       // 404: started or set aside on another device, so the list on screen is old.
       if (error instanceof HttpError && error.status === 404) await query.refetch();
-      else console.warn('proposals: leave failed', error);
+      else {
+        console.warn('proposals: leave failed', error);
+        setFailed(id);
+      }
       return false;
     } finally {
       busy.current = false;
@@ -59,8 +73,7 @@ export function useProposals(threadId: string) {
     }
   }
 
-  async function setAside(id: string) {
-    if (!(await leave(id))) return;
+  function remove(id: string) {
     queryClient.setQueryData<readonly Proposal[]>(queryKey, (items) =>
       items?.filter((item) => item.id !== id),
     );
@@ -70,7 +83,9 @@ export function useProposals(threadId: string) {
     // undefined while waiting, null when the answer did not come in time or at all.
     items: query.isError ? null : query.data,
     leaving,
+    /** The proposal whose last leave failed. */
+    failed,
     leave,
-    setAside,
+    remove,
   };
 }

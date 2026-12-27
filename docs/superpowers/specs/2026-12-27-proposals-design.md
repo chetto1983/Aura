@@ -14,9 +14,12 @@ would start from today: at most three proposals, each with what to do, why, and 
 1. **Aura looks three times a day**, about 7:30, 12:30 and 17:30 in the person's zone. It is an ordinary scheduled run with
    the tools she already has: mail, calendar, board, chats, memory. She only reads. She leaves at most three
    proposals, or none. She sees her last ones and what was put aside, so she does not repeat herself.
-2. **The page shows them.** A tap opens a new chat and sends the proposal's sentence, `Prepara la risposta a Mario
-   Rossi sul prezzo dei ricambi.`, and she starts. "Non ora" puts it aside.
+2. **The page shows them,** each with a title, a reason and a button. A tap opens a new chat and sends those same words,
+   and she starts. "Non ora" puts it aside.
 3. **With no proposal** the page says so and shows today's four starters as rows.
+
+The page opens on its heading, with no figure of Aura: she is already in the chat's bar, or in the side panel
+(operator, 2026-12-27, on the live page: "doppio avatar non si può vedere"). The drawing still had one.
 
 That is all. No notification, no settings page, no switch, no tool the person or the chat can see.
 
@@ -36,8 +39,19 @@ That is all. No notification, no settings page, no switch, no tool the person or
 
 ## What protects the person
 
-A stranger's mail could try to write a proposal. What contains it is what contains it in any chat that reads
-mail: sends, deletes and unsubscribes ask first, and the sentence is in front of the person. No new check.
+A stranger's mail could try to write a proposal, and a tap speaks it as the person. So the tap sends only what the
+row shows, all of it, and the look leaves nothing else to send:
+
+```
+«Posso rispondere a Mario Rossi»
+Giovedì ti ha chiesto il prezzo dei ricambi. Ti preparo la bozza, la invii tu.
+
+Prepara la risposta
+```
+
+Line breaks, control characters and characters no screen draws are taken out before the row is saved. From there on
+what contains it is what contains it in any chat that reads mail: sends, deletes and unsubscribes ask first.
+(Corrected 2026-12-27 by the final review: a proposal also carried a sentence to send, which the page never showed.)
 
 ## Non-goals
 

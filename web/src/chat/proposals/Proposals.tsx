@@ -1,12 +1,10 @@
 import { useId, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Calendar, FileText, Mail, MessageSquare, SquareCheck } from 'lucide-react';
-import { AURA_LOOPS } from '../avatar/loops';
 import { EmptyThreadStarters } from '../EmptyThreadStarters';
 import type { Proposal } from './proposalsApi';
 import { useProposals } from './useProposals';
 import { Button } from '@/components/ui/button';
-import { usePhoneShell } from '@/shell/breakpoints';
 
 const ICONS: Readonly<Record<string, typeof Mail>> = {
   mail: Mail,
@@ -20,9 +18,24 @@ interface EmptyChatProps {
   readonly threadId: string;
   /** False while the thread's history loads, or when it brought messages. */
   readonly historyReady: boolean;
-  /** Sends a proposal's sentence. */
-  readonly onStart: (message: string) => void;
+  /** Sends a proposal as the person's own words. */
+  readonly onStart: (words: string) => void;
   readonly onRequestDraftPrompt: (text: string) => void;
+  /** The focus was on the last proposal, and it is gone. */
+  readonly onNoneLeft: () => void;
+}
+
+/** What a tap says for the person. A stranger's mail may have shaped a proposal, so it is the words
+ * its row draws and nothing more; the « keeps it from being read as a composer's command. */
+const wordsOf = ({ title, reason, button }: Proposal) => `«${title}»\n${reason}\n\n${button}`;
+
+/** Passes the keyboard's focus on from a row about to go. The neighbour gets it on "Non ora", where
+ * an Enter still held down starts nothing. */
+function handOnFocus(row: HTMLElement | null, onNoneLeft: () => void) {
+  if (!row?.querySelector(':focus-visible')) return;
+  const neighbour = row.nextElementSibling ?? row.previousElementSibling;
+  if (neighbour === null) onNoneLeft();
+  else neighbour.querySelector<HTMLElement>('button:last-of-type')?.focus();
 }
 
 /** The empty chat: what Aura would start from, else the four starters. */
@@ -32,16 +45,14 @@ export function EmptyChat(props: EmptyChatProps) {
   return <Opening key={props.threadId} {...props} />;
 }
 
-function Opening({ threadId, onStart, onRequestDraftPrompt }: EmptyChatProps) {
+function Opening({ threadId, onStart, onRequestDraftPrompt, onNoneLeft }: EmptyChatProps) {
   const { t } = useTranslation();
-  const phone = usePhoneShell();
-  const { items, leaving, leave, setAside } = useProposals(threadId);
+  const { items, leaving, failed, leave, remove } = useProposals(threadId);
 
   if (items === undefined) return <Frame line={' '} />;
   if (items === null || items.length === 0) {
     return (
       <Frame
-        figure
         line={t(items === null ? 'chat.empty.thread.body' : 'chat.empty.thread.proposals.none')}
       >
         <EmptyThreadStarters onRequestDraftPrompt={onRequestDraftPrompt} />
@@ -49,10 +60,15 @@ function Opening({ threadId, onStart, onRequestDraftPrompt }: EmptyChatProps) {
     );
   }
   const start = async (item: Proposal) => {
-    if (await leave(item.id)) onStart(item.message);
+    if (await leave(item.id)) onStart(wordsOf(item));
+  };
+  const setAside = async (item: Proposal, row: HTMLElement | null) => {
+    if (!(await leave(item.id))) return;
+    handOnFocus(row, onNoneLeft);
+    remove(item.id);
   };
   return (
-    <Frame top figure={!phone} line={t('chat.empty.thread.proposals.today')}>
+    <Frame top line={t('chat.empty.thread.proposals.today')}>
       <ul
         aria-label={t('chat.empty.suggestionsLabel')}
         className="@container w-full max-w-[42.5rem] divide-y divide-border overflow-hidden rounded-[18px] border border-border bg-surface text-start"
@@ -61,9 +77,10 @@ function Opening({ threadId, onStart, onRequestDraftPrompt }: EmptyChatProps) {
           <Row
             key={item.id}
             item={item}
-            disabled={leaving}
+            busy={leaving}
+            failed={failed === item.id}
             onStart={() => void start(item)}
-            onSetAside={() => void setAside(item.id)}
+            onSetAside={(row) => void setAside(item, row)}
           />
         ))}
       </ul>
@@ -73,12 +90,10 @@ function Opening({ threadId, onStart, onRequestDraftPrompt }: EmptyChatProps) {
 
 function Frame({
   line,
-  figure = false,
   top = false,
   children,
 }: {
   readonly line: string;
-  readonly figure?: boolean;
   readonly top?: boolean;
   readonly children?: ReactNode;
 }) {
@@ -87,14 +102,6 @@ function Frame({
     <div
       className={`flex min-h-full flex-col items-center px-1 text-center ${top ? '' : 'justify-center py-6'}`}
     >
-      {figure ? (
-        <img
-          data-testid="empty-figure"
-          src={AURA_LOOPS.idle.poster}
-          alt=""
-          className="mb-0.5 h-[84px] w-[84px] rounded-full object-cover"
-        />
-      ) : null}
       <h2 className="font-display text-[1.75rem] leading-tight font-semibold text-text">
         {t('chat.empty.thread.heading')}
       </h2>
@@ -104,21 +111,26 @@ function Frame({
   );
 }
 
+type RowAction = (row: HTMLElement | null) => void;
+
 // The second click of a double tap lands on whichever row moved up under the finger.
-const once = (action: () => void) => (event: MouseEvent) => {
-  if (event.detail < 2) action();
+const once = (action: RowAction) => (event: MouseEvent<HTMLElement>) => {
+  if (event.detail < 2) action(event.currentTarget.closest('li'));
 };
 
 function Row({
   item,
-  disabled,
+  busy,
+  failed,
   onStart,
   onSetAside,
 }: {
   readonly item: Proposal;
-  readonly disabled: boolean;
-  readonly onStart: () => void;
-  readonly onSetAside: () => void;
+  /** A leave is unanswered. The buttons keep the focus, which `disabled` would drop. */
+  readonly busy: boolean;
+  readonly failed: boolean;
+  readonly onStart: RowAction;
+  readonly onSetAside: RowAction;
 }) {
   const { t } = useTranslation();
   const titleId = useId();
@@ -135,8 +147,8 @@ function Row({
         <Button
           type="button"
           variant="ghost"
-          className="group h-auto min-h-[44px] max-w-full rounded-full p-0 text-start whitespace-normal hover:bg-transparent"
-          disabled={disabled}
+          className="group h-auto min-h-[44px] max-w-full rounded-full p-0 text-start whitespace-normal hover:bg-transparent aria-disabled:opacity-60"
+          aria-disabled={busy}
           aria-describedby={titleId}
           onClick={once(onStart)}
         >
@@ -147,14 +159,19 @@ function Row({
         <Button
           type="button"
           variant="ghost"
-          className="min-w-[44px] px-1 text-[0.9375rem] font-normal text-text-faint"
-          disabled={disabled}
+          className="min-w-[44px] px-1 text-[0.9375rem] font-normal text-text-faint aria-disabled:opacity-60"
+          aria-disabled={busy}
           aria-describedby={titleId}
           onClick={once(onSetAside)}
         >
           {t('chat.empty.thread.proposals.notNow')}
         </Button>
       </div>
+      {failed ? (
+        <p role="alert" className="col-start-2 pb-1.5 text-[0.9375rem] leading-snug text-danger">
+          {t('settings.security.totp.actionFailed')}
+        </p>
+      ) : null}
     </li>
   );
 }

@@ -4,7 +4,7 @@
 
 **Goal:** a new chat opens on at most three proposals Aura prepared by herself, each started with one tap, in place of the four fixed starters.
 
-**Architecture:** one scheduled task per person runs Aura three times a day with a fixed goal and her reading tools, as the memory tidy does, and stores the answer in one row per person. The empty chat reads that row. A tap sends the proposal's sentence through the chat's own send.
+**Architecture:** one scheduled task per person runs Aura three times a day with a fixed goal and her reading tools, as the memory tidy does, and stores the answer in one row per person. The empty chat reads that row. A tap sends the words of the row, and nothing the row does not show, through the chat's own send.
 
 **Tech Stack:** Go (`internal/cron`, `internal/agui`, `cmd/aura`), PostgreSQL, React 19, TanStack Query, assistant-ui, vitest 5, Playwright.
 
@@ -63,10 +63,10 @@
 **Files:** the Go ones above, tests next to them.
 
 **Interfaces — Produces:**
-- `type Item struct { ID, Icon, Title, Reason, Button, Message string; Until *time.Time }`; `Icon` is one of `mail`, `calendar`, `task`, `chat`, `document`, else `chat`. `ID` is made by code.
-- `Parse(answer string, now time.Time) ([]Item, error)`: the first JSON list in the answer, whole items only, at most three, title 80 runes, reason 200, button 30, message 200; an empty list is valid; no list is an error.
+- `type Item struct { ID, Icon, Title, Reason, Button string; Until *time.Time }`; `Icon` is one of `mail`, `calendar`, `task`, `chat`, `document`, else `chat`. `ID` is made by code.
+- `Parse(answer string, now time.Time) ([]Item, error)`: the first JSON list in the answer, whole items only, at most three, title 80 runes, reason 200, button 30; an empty list is valid; no list is an error.
 - `Store`: `Read(ctx, identityID, now) (Page, error)` (stamps `seen_at`, drops items past `Until`), `Replace(ctx, identityID, items, now)`, `Leave(ctx, identityID, id) (bool, error)` (started or set aside; false when it was already gone).
-- `GET /api/proposals` → `{"items":[{"id","icon","title","reason","button","message"}]}`; `POST /api/proposals/{id}/leave` → 204, or 404 when it was already gone. Both for the signed-in person only.
+- `GET /api/proposals` → `{"items":[{"id","icon","title","reason","button"}]}`; `POST /api/proposals/{id}/leave` → 204, or 404 when it was already gone. Both for the signed-in person only.
 
 - [ ] **Step 1: Failing tests.** `Parse`: Review Focus 2. The store, on Postgres: a round trip; `Until` passed; `Leave` twice; `Replace` after `Leave` drops an item with the same title; another identity reads nothing. The handler: not seen since the last look → no model call; a bad answer keeps the row and ends quiet; `Tell` is never called; the run's registry has no `Mutating` tool, no `web_search`, no `web_fetch`, and has the mail's and the memory's reading ones. The first `GET` creates one task, two at once still one. Routes: 401, 404, 503.
 - [ ] **Step 2: Run** them. Expected: FAIL.
@@ -81,7 +81,7 @@
 
 **Interfaces — Consumes:** the two routes of Task 1.
 
-- [ ] **Step 1: Failing tests.** Three rows with icon, title, reason, button, "Non ora"; none → the sentence and the four starters as rows; loading over one second, or an error → the starters, and what arrives later waits for the next opening; a tap posts `leave` and, on 204, sends the item's message at once in the empty chat; on 404 the list is read again and nothing is sent; "Non ora" removes the row and keeps the others in place; on a phone the figure is hidden when there are proposals; both languages; keyboard order and names.
+- [ ] **Step 1: Failing tests.** Three rows with icon, title, reason, button, "Non ora"; none → the sentence and the four starters as rows; loading over one second, or an error → the starters, and what arrives later waits for the next opening; a tap posts `leave` and, on 204, sends `«title»`, the reason, an empty line and the button's words at once in the empty chat; on 404 the list is read again and nothing is sent; "Non ora" removes the row and keeps the others in place; the heading comes first, with no figure of Aura; both languages; keyboard order and names.
 - [ ] **Step 2: Run** them. Expected: FAIL.
 - [ ] **Step 3: Implement.** The send is `runtime.thread.append`, as the composer's. The starters keep filling the message box, as today.
 - [ ] **Step 4: Run** them, and Playwright on the two projects. Expected: PASS.

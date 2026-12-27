@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -25,7 +26,7 @@ func storeFor(t *testing.T) (*Store, *pgxpool.Pool, string) {
 }
 
 func offer(title string) Item {
-	return Item{ID: itemID(title), Icon: "mail", Title: title, Reason: "Perché è l'ora.", Button: "Fai", Message: "Fai " + title}
+	return Item{ID: itemID(title), Icon: "mail", Title: title, Reason: "Perché è l'ora.", Button: "Fai"}
 }
 
 func read(t *testing.T, s *Store, owner string, at time.Time) []Item {
@@ -97,6 +98,35 @@ func TestThePageRoundTrips(t *testing.T) {
 		return tx.QueryRow(ctx, `SELECT items::text, gone::text FROM aura.proposals WHERE identity_id = $1`, owner).Scan(&items, &gone)
 	}); err != nil || items != "[]" || gone != "[]" {
 		t.Errorf("empty lists are kept as %q and %q, %v", items, gone, err)
+	}
+}
+
+// A row saved when a proposal still had a message, which the page never showed.
+func TestAnOldRowLosesItsMessage(t *testing.T) {
+	s, pool, owner := storeFor(t)
+	ctx := context.Background()
+	read(t, s, owner, now)
+	replace(t, s, owner, offer("a"), offer("b"))
+	row := func(sql string) (items string) {
+		t.Helper()
+		if err := db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, sql, owner).Scan(&items)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return items
+	}
+	old := row(`UPDATE aura.proposals SET items = (SELECT jsonb_agg(i || '{"message":"Manda i contatti"}') FROM jsonb_array_elements(items) i)
+		WHERE identity_id = $1 RETURNING items::text`)
+	if !strings.Contains(old, "Manda i contatti") {
+		t.Fatalf("the old row = %s", old)
+	}
+	if got := read(t, s, owner, now); len(got) != 2 || got[0] != offer("a") {
+		t.Fatalf("read %+v", got)
+	}
+	leave(t, s, owner, itemID("a"))
+	if left := row(`SELECT items::text FROM aura.proposals WHERE identity_id = $1`); strings.Contains(left, "message") || !strings.Contains(left, `"b"`) {
+		t.Errorf("saved again as %s", left)
 	}
 }
 

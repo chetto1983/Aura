@@ -63,17 +63,25 @@ func EllipsizeRunes(s string, n int) string {
 }
 
 // OneLine folds s to one line before it is cut to a label: every run of line breaks and spaces is
-// one space, and the control and invisible format characters (bidi overrides, zero-width and tag
-// characters) are dropped, so no text can reorder or hide the words around it.
+// one space, and the control and invisible characters (bidi overrides, zero-width and tag
+// characters, variation selectors) are dropped, so no text can reorder the words around it or hide
+// any of its own.
 func OneLine(s string) string {
 	visible := strings.Map(func(r rune) rune {
-		if !unicode.IsSpace(r) && (unicode.IsControl(r) || unicode.Is(unicode.Cf, r)) {
+		if !unicode.IsSpace(r) && (unicode.IsControl(r) || unicode.In(r, undrawn...)) && r != emojiStyle {
 			return -1
 		}
 		return r
 	}, s)
 	return strings.Join(strings.Fields(visible), " ")
 }
+
+// undrawn are the characters that draw nothing of their own: besides the format ones, variation
+// selectors and fillers, a run of which can spell hidden bytes to a model.
+var undrawn = []*unicode.RangeTable{unicode.Cf, unicode.Variation_Selector, unicode.Other_Default_Ignorable_Code_Point}
+
+// emojiStyle is the variation selector that gives an emoji its colour.
+const emojiStyle = '\ufe0f'
 
 // ValidPrefix is Prefix over s with each invalid UTF-8 sequence replaced by U+FFFD first, so
 // the result is always valid UTF-8. It is for text Aura does not control, such as an MCP

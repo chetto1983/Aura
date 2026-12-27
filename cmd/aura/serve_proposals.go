@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/board"
 	"github.com/chetto1983/aura/internal/cron"
@@ -51,17 +53,25 @@ func newProposalsPage(chat *chatEnv) *proposalsPage {
 	if chat.pool == nil {
 		return nil
 	}
-	capabilities := identity.New(chat.pool)
 	return &proposalsPage{
-		tasks: cron.New(chat.pool), store: proposals.NewStore(chat.pool), locale: chat.locale(),
-		mayRun: func(ctx context.Context, id string) (bool, error) {
-			return capabilities.HasCapability(ctx, id, identity.CapAgentRun)
-		},
+		tasks: cron.New(chat.pool), store: proposals.NewStore(chat.pool), locale: chat.locale(), mayRun: mayRunAura(chat.pool),
+	}
+}
+
+// mayRunAura asks whether an identity may run Aura.
+func mayRunAura(pool *pgxpool.Pool) func(ctx context.Context, identityID string) (bool, error) {
+	capabilities := identity.New(pool)
+	return func(ctx context.Context, identityID string) (bool, error) {
+		return capabilities.HasCapability(ctx, identityID, identity.CapAgentRun)
 	}
 }
 
 // Read notes the opening before it schedules the first look, which skips a page nobody has opened.
+// Who may not run Aura is offered nothing they could not start, and no look is made for them.
 func (p *proposalsPage) Read(ctx context.Context, identityID string) ([]proposals.Item, error) {
+	if allowed, err := p.mayRun(ctx, identityID); err != nil || !allowed {
+		return nil, err
+	}
 	page, err := p.store.Read(ctx, identityID, time.Now())
 	if err != nil {
 		return nil, err
@@ -77,14 +87,10 @@ func (p *proposalsPage) Leave(ctx context.Context, identityID, id string) (bool,
 }
 
 // ensureTask creates the person's one task, its first look due at once, or resumes the one a
-// deactivation of their account paused. A task another opening created or resumed first is as good, and
-// who may not run Aura gets none.
+// deactivation of their account paused. A task another opening created or resumed first is as good.
 func (p *proposalsPage) ensureTask(ctx context.Context, identityID string) error {
 	live, err := p.tasks.ListLiveTasksOfKind(ctx, identityID, cron.KindProposals)
 	if err != nil || len(live) > 0 && live[0].Status != "paused" {
-		return err
-	}
-	if allowed, err := p.mayRun(ctx, identityID); err != nil || !allowed {
 		return err
 	}
 	if len(live) == 0 {
@@ -117,7 +123,7 @@ const recentChats = 3 * 24 * time.Hour
 func proposalsHandler(chat *chatEnv, deps handlers.AgentDeps) handlers.ProposalsHandler {
 	rows, cards, follows := proposals.NewStore(chat.pool), board.New(chat.pool), mailfollow.NewStore(chat.pool)
 	return handlers.ProposalsHandler{
-		Job: handlers.AgentJobHandler{Deps: deps}, Store: rows, Locale: chat.locale(),
+		Job: handlers.AgentJobHandler{Deps: deps}, Store: rows, Locale: chat.locale(), MayRun: mayRunAura(chat.pool),
 		Facts: func(ctx context.Context, identityID string, page proposals.Page) (string, error) {
 			now := time.Now()
 			facts := lookFacts{page: page}

@@ -461,10 +461,11 @@ export function ExternalStoreChat({
                     threadId={threadId}
                     // The runtime's isEmpty lags the history by a commit, and a mount counts.
                     historyReady={historyReady && messages.length === 0}
-                    onStart={(message) => {
-                      runtime.thread.append(message);
+                    onStart={(words) => {
+                      runtime.thread.append(words);
                     }}
                     onRequestDraftPrompt={onRequestDraftPrompt}
+                    onNoneLeft={() => composerInputRef.current?.focus()}
                   />
                 </AuiIf>
 

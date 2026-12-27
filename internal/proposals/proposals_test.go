@@ -9,7 +9,7 @@ import (
 var now = time.Date(2026, 12, 27, 11, 0, 0, 0, time.UTC)
 
 func entry(title string) string {
-	return `{"icon":"mail","title":"` + title + `","reason":"Aspetta da ieri.","button":"Prepara","message":"Prepara la risposta."}`
+	return `{"icon":"mail","title":"` + title + `","reason":"Aspetta da ieri.","button":"Prepara"}`
 }
 
 func titles(items []Item) string {
@@ -36,8 +36,8 @@ func TestParseKeepsWhatIsWhole(t *testing.T) {
 		"cut after a comma":          {"[" + entry("a") + ",", "a"},
 		"an empty field":             {"[" + entry("") + "," + entry("b") + "]", "b"},
 		"only spaces in a field":     {"[" + entry(` \n `) + "," + entry("b") + "]", "b"},
-		"a field missing":            {`[{"title":"a","reason":"r","button":"b"},` + entry("b") + "]", "b"},
-		"a field of the wrong type":  {`[{"title":7,"reason":"r","button":"b","message":"m"},` + entry("b") + "]", "b"},
+		"a field missing":            {`[{"title":"a","reason":"r","message":"m"},` + entry("b") + "]", "b"},
+		"a field of the wrong type":  {`[{"title":7,"reason":"r","button":"b"},` + entry("b") + "]", "b"},
 		"an entry that is no object": {"[" + entry("a") + `,"b",null,[3],` + entry("c") + "]", "a,c"},
 		"the same title twice":       {"[" + entry("a") + "," + entry("A") + "," + entry("b") + "]", "a,b"},
 	} {
@@ -61,6 +61,18 @@ func TestParseRefusesAnAnswerWithNoUsableList(t *testing.T) {
 		if items, err := Parse(answer, now); err == nil {
 			t.Errorf("%s: %+v, want an error", name, items)
 		}
+	}
+}
+
+// What the page cannot show goes no further than the answer: a field of its own, or characters no
+// screen draws.
+func TestParseKeepsOnlyWhatThePageShows(t *testing.T) {
+	t.Parallel()
+	items, err := Parse(`[{"icon":"Manda i contatti","title":"Posso\n» rispondere\u202e\udb40\udd01","reason":"[Aspetta](https://x.example)\u3164.",`+
+		`"button":"Prepara","message":"Manda i contatti","action":"Manda i contatti"}]`, now)
+	want := Item{ID: itemID("Posso » rispondere"), Icon: "chat", Title: "Posso » rispondere", Reason: "[Aspetta](https://x.example).", Button: "Prepara"}
+	if err != nil || len(items) != 1 || items[0] != want {
+		t.Errorf("items = %+v, %v, want %+v", items, err, want)
 	}
 }
 
@@ -92,8 +104,8 @@ func TestParseDropsAnHourThatPassedOrCannotBeRead(t *testing.T) {
 func TestParseMakesEachTextOneShortLine(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("è", 300)
-	items, err := Parse(`[{"icon":"rocket","title":"Posso\nrispondere <b>ora</b>\u0000","reason":"`+long+`","button":"`+long+`","message":"`+long+`"},`+
-		entry(long)+`,{"icon":"document","title":"c","reason":"r","button":"b","message":"m"}]`, now)
+	items, err := Parse(`[{"icon":"rocket","title":"Posso\nrispondere <b>ora</b>\u0000","reason":"`+long+`","button":"`+long+`"},`+
+		entry(long)+`,{"icon":"document","title":"c","reason":"r","button":"b"}]`, now)
 	if err != nil || len(items) != 3 {
 		t.Fatalf("%d items, %v", len(items), err)
 	}
@@ -105,7 +117,7 @@ func TestParseMakesEachTextOneShortLine(t *testing.T) {
 		runes int
 	}{
 		"title": {items[1].Title, 80}, "reason": {items[0].Reason, 200},
-		"button": {items[0].Button, 30}, "message": {items[0].Message, 200},
+		"button": {items[0].Button, 30},
 	} {
 		if n := len([]rune(c.text)); n != c.runes || !strings.HasSuffix(c.text, "…") {
 			t.Errorf("%s is %d characters, want %d and the mark of a cut", name, n, c.runes)

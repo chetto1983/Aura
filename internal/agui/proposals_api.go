@@ -27,12 +27,11 @@ func (s *Server) registerProposalRoutes(mux *http.ServeMux) {
 }
 
 type proposalWire struct {
-	ID      string `json:"id"`
-	Icon    string `json:"icon"`
-	Title   string `json:"title"`
-	Reason  string `json:"reason"`
-	Button  string `json:"button"`
-	Message string `json:"message"`
+	ID     string `json:"id"`
+	Icon   string `json:"icon"`
+	Title  string `json:"title"`
+	Reason string `json:"reason"`
+	Button string `json:"button"`
 }
 
 type proposalsWire struct {
@@ -46,7 +45,7 @@ func (s *Server) handleListProposals(w http.ResponseWriter, r *http.Request) {
 		for _, i := range items {
 			out.Items = append(out.Items, proposalWire{
 				ID: i.ID, Icon: i.Icon, Title: SanitizeString(i.Title), Reason: SanitizeString(i.Reason),
-				Button: SanitizeString(i.Button), Message: SanitizeString(i.Message),
+				Button: SanitizeString(i.Button),
 			})
 		}
 		return out, err
