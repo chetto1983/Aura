@@ -41,3 +41,31 @@ service took the name, port and database of `aura-crm`; Aura `lab-c895c2b12`, re
 On the workstation, `crm_oracle.sh back`: a person whom the Go service met first signs in to Relaticle with the same id and name.
 
 **It does not prove** the sign-in of a person new to the CRM on the VM (both identities were known), nor memory under load.
+
+## Tasks 3 and 4: lists, records, filters and search (2026-12-27, `0893791ff`)
+
+One run for both, on Aura `lab-2a6a6aa1e`, with the 220 synthetic records marked `[aura-misura]`. On the workstation the
+replay of Relaticle's recorded answers gives 123 records of 123 and 525 filters of 525, less the differences listed in
+`internal/crm/crmserver/differences_test.go`.
+
+| What was done | What happened |
+|---|---|
+| every page of the five lists read through the cockpit on Go, then on Relaticle | 40 companies, 80 people, 60 deals, 20 tasks, 20 notes: the five digests equal, order included |
+| the CRM's page in the operator's Chrome: contacts, companies, a company with its deals, tasks and notes, the board of deals, "Le mie attività", the search "lecco" | as on Relaticle; the home of the CRM waits for Task 5 |
+| a filter with a field that does not exist | refused in Italian, with the names it accepts |
+| three questions to Aura with a real model, in one message | answered in 15 s; seven CRM calls, none refused |
+
+The filters the model wrote: `stale_days ≥ 30` with the stage not in the two closed ones; `name contains Lecco`, then
+`company in [eight ids]`; `assigned_to_me = true` with the status not completed, and the same without the person when the
+first gave nothing.
+
+| Through the cockpit, median | Relaticle | Go |
+|---|---|---|
+| Lists | 200 to 320 ms | 31 to 39 ms |
+| Account | | 33 ms |
+| Search | | 38 ms |
+
+Memory in use after the run: 9.2 MiB.
+
+**It does not prove** the speed with a real team's records (Task 6), nor the fixes that the review of Task 4 asked for,
+which run on the VM with Task 5.

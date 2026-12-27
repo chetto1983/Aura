@@ -120,26 +120,26 @@
 - `(*Store).List(ctx context.Context, c Caller, e Entity, q ListQuery) (Page, error)`; `(*Store).Get(ctx context.Context, c Caller, e Entity, id string, include []string) (Record, error)`; `ErrNotFound`; `(*Store).Schema(ctx context.Context, c Caller, e Entity) (Schema, error)`.
 - `type InputError struct { Text string }`: what the person or the agent can correct; anything else is logged and answered as an internal error without its text.
 
-- [ ] **Step 1: failing replays:** `TestReplayRecords` = `replay(t, "records")`. Accepted differences: the schema's explanatory texts, and in `filterable_fields` the conditions on a related record's fields.
-- [ ] **Step 2: failing tests:**
+- [x] **Step 1: failing replays:** `TestReplayRecords` = `replay(t, "records")`. Accepted differences: the schema's explanatory texts, and in `filterable_fields` the conditions on a related record's fields.
+- [x] **Step 2: failing tests:**
   - `TestListCostsTheSameForOneAndTwentyFive`: a pgx tracer counts the queries of a list with every include: equal for 1 and 25 records, at most 6.
   - `TestHiddenFieldAndLostOptionStillRead`: a value of a hidden field, and a stage option deleted by hand → the record is answered, no error.
   - `TestUnknownIncludeAndSortAreRefusedByName`: the text lists the accepted ones.
-- [ ] **Step 3: implement** `entities.go`, `fields.go` (the custom fields of an entity, read once per call), `records.go`, `list.go`, `schema.go` and the tools. Order: the asked field, then `id`; by default newest first, then `id`. Custom values come in one query for the page.
-- [ ] **Step 4: run green**, commit, deploy `crm`. On the VM with the synthetic records: the three lists, their second page and their order; a company, a person and a deal open with their notes, tasks and people; a note keeps its formatting. Then `crm-back`, verification file, stop.
+- [x] **Step 3: implement** `entities.go`, `fields.go` (the custom fields of an entity, read once per call), `records.go`, `list.go`, `schema.go` and the tools. Order: the asked field, then `id`; by default newest first, then `id`. Custom values come in one query for the page.
+- [x] **Step 4: run green**, commit, deploy `crm`. On the VM with the synthetic records: the three lists, their second page and their order; a company, a person and a deal open with their notes, tasks and people; a note keeps its formatting. Then `crm-back`, verification file, stop.
 
 ### Task 4: Filters and search
 
 **Produces:** `func ParseFilter(raw map[string]any, fields FieldSet) (Filter, error)`; `(Filter).SQL(args *[]any) string`; `(*Store).Search(ctx context.Context, c Caller, query string, limit int) (SearchResult, error)`.
 
-- [ ] **Step 1: failing replays:** `TestReplayFilters` = `replay(t, "filters")`, searches included.
-- [ ] **Step 2: failing tests:**
+- [x] **Step 1: failing replays:** `TestReplayFilters` = `replay(t, "filters")`, searches included.
+- [x] **Step 2: failing tests:**
   - `TestUnknownConditionIsRefused`: an unknown field, an operator the field does not take, a condition on a related record's field, 21 conditions, 4 levels, `{"name": {}}` → `InputError` naming the wrong part and what is accepted. None returns a list.
   - `TestSearchTakesTextLiterally`: `%`, `_`, `\`, `100%_ok\`, `D'Amico`, 255 emoji → only true matches; 256 characters and an empty text → `InputError`.
   - `TestFilterNeverWritesAValueIntoSQL`: a fuzz test over names and values: the SQL text holds only words from the fixed tables and `$n`.
   - `TestPhoneFoundHoweverWritten`: `+39 02 123456`, `02123456` and `02-123456` find the same person, as far as the recorded answers do.
-- [ ] **Step 3: implement.** The filter becomes a tree of typed conditions first and SQL after. A custom field's condition is an `EXISTS` on `custom_field_values` by field id and the column of its type.
-- [ ] **Step 4: run green**, commit, deploy `crm`. On the VM: the cockpit's filters by stage, owner and text, "assegnati a me", the search box; and three questions to Aura with a real model ("quali trattative sono ferme da un mese?", "chi abbiamo da Àgorà?", "le mie attività aperte"), noting each filter it writes and each refusal. Then `crm-back`, verification file, stop.
+- [x] **Step 3: implement.** The filter becomes a tree of typed conditions first and SQL after. A custom field's condition is an `EXISTS` on `custom_field_values` by field id and the column of its type.
+- [x] **Step 4: run green**, commit, deploy `crm`. On the VM: the cockpit's filters by stage, owner and text, "assegnati a me", the search box; and three questions to Aura with a real model ("quali trattative sono ferme da un mese?", "chi abbiamo da Àgorà?", "le mie attività aperte"), noting each filter it writes and each refusal. Then `crm-back`, verification file, stop.
 
 ### Task 5: Pipeline, summary, history and stages
 
