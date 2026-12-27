@@ -21,6 +21,9 @@ var accepted = []difference{
 	{reason: "R14: no conditions on a related record's fields", files: []string{"records/schema-*"}, settle: noRelatedConditions},
 }
 
+// failureText is what a tool says when the fault is not the caller's.
+const failureText = "Il CRM non è riuscito a rispondere, riprova tra poco."
+
 // ourRefusal leaves to compare that both refuse, as long as ours says something.
 func ourRefusal(want, got *answer) {
 	if !want.IsError || !got.IsError {
@@ -31,7 +34,9 @@ func ourRefusal(want, got *answer) {
 	if len(blocks) != 1 {
 		return
 	}
-	if said, _ := blocks[0].(map[string]any); said["text"] != "" && said["text"] != nil {
+	// The words of a failure of ours are not a refusal.
+	said, _ := blocks[0].(map[string]any)
+	if text, _ := said["text"].(string); text != "" && text != failureText {
 		want.Value = got.Value
 	}
 }

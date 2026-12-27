@@ -168,7 +168,7 @@ func TestFailuresAreNotTold(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused, said := s.call(t, person, "list-notes-tool", `{}`)
-	if !refused || said != "Il CRM non è riuscito a rispondere, riprova tra poco." {
+	if !refused || said != failureText {
 		t.Errorf("refused %t: %q", refused, said)
 	}
 	if !strings.Contains(log.String(), "custom_field_values") {

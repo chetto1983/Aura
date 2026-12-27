@@ -62,12 +62,13 @@ func (s *Store) List(ctx context.Context, c Caller, e Entity, q ListQuery) (Page
 	if err != nil {
 		return Page{}, err
 	}
-	matched := "SELECT " + sql.ownColumns(&e, c.WorkspaceID, asked) + ", " + order.key + " FROM " + e.Table + " r" +
+	matched := "SELECT " + ownColumns(&e) + ", " + order.key + " FROM " + e.Table + " r" +
 		order.joins + " WHERE " + sql.live("r", e.Table, c.WorkspaceID)
-	// The count is joined to the page, not read from it, so that a page past the end still has it.
-	read, err := s.query(ctx, "WITH matched AS ("+matched+") SELECT n.total, p.* FROM (SELECT count(*) AS total FROM matched) n "+
-		"LEFT JOIN (SELECT * FROM matched ORDER BY "+order.by+" LIMIT "+sql.arg(perPage)+" OFFSET "+sql.arg((page-1)*perPage)+
-		") p ON true ORDER BY "+order.by, sql.args)
+	// The total is joined to the page, not read from it, so that a page past the end still has it. The
+	// relations are counted outside, as `r`, for the rows of the page only.
+	read, err := s.query(ctx, "WITH matched AS ("+matched+") SELECT n.total, r.*"+sql.counts(c.WorkspaceID, asked)+
+		" FROM (SELECT count(*) AS total FROM matched) n LEFT JOIN (SELECT * FROM matched ORDER BY "+order.by+
+		" LIMIT "+sql.arg(perPage)+" OFFSET "+sql.arg((page-1)*perPage)+") r ON true ORDER BY "+order.by, sql.args)
 	if err != nil {
 		return Page{}, fmt.Errorf("list the %s: %w", e.Table, err)
 	}

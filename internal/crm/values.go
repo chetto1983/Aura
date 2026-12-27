@@ -88,7 +88,7 @@ func (f field) value(stored sqlc.RecordValuesRow) (any, error) {
 }
 
 // unescapeApostrophes answers rich text as Relaticle does: stored with `&#039;` for an apostrophe,
-// read with the apostrophe itself. An `&#039;` a person typed is stored `&amp;#039;` and stays.
+// read with the apostrophe itself. Only that: the recording shows `&amp;` in a link left as it is.
 func unescapeApostrophes(html string) string { return strings.ReplaceAll(html, "&#039;", "'") }
 
 // list reads a field of several values; none is an empty list.

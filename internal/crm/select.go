@@ -41,10 +41,13 @@ func columns(e *Entity, alias string) string {
 // userColumns are what an answer says of a person.
 const userColumns = "t.id, t.name, t.email"
 
-// ownColumns are what a single record or a page reads of its rows, under the alias `r`: the record's
-// columns, its creator and the count of each relation asked.
-func (q *statement) ownColumns(e *Entity, workspaceID string, asked []included) string {
-	list := []string{columns(e, "r"), "r.creator_id"}
+// ownColumns are what is read of e's own rows under the alias `r`: the record's columns and its
+// creator.
+func ownColumns(e *Entity) string { return columns(e, "r") + ", r.creator_id" }
+
+// counts are the columns, each after a comma, that count each relation asked of the row `r`.
+func (q *statement) counts(workspaceID string, asked []included) string {
+	var list strings.Builder
 	seen := map[string]bool{}
 	for _, one := range asked {
 		rel := one.relation
@@ -52,10 +55,10 @@ func (q *statement) ownColumns(e *Entity, workspaceID string, asked []included) 
 			continue
 		}
 		seen[rel.include] = true
-		list = append(list, "(SELECT count(*) FROM "+rel.table+" t WHERE "+rel.match+" AND "+
-			q.live("t", rel.table, workspaceID)+") AS "+rel.attribute())
+		list.WriteString(", (SELECT count(*) FROM " + rel.table + " t WHERE " + rel.match + " AND " +
+			q.live("t", rel.table, workspaceID) + ") AS " + rel.attribute())
 	}
-	return strings.Join(list, ", ")
+	return list.String()
 }
 
 // query runs a statement and answers each row by column name.

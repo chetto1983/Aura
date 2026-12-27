@@ -51,7 +51,7 @@ func (s *Store) Get(ctx context.Context, c Caller, e Entity, id string, include 
 		return Record{}, err
 	}
 	q := &statement{}
-	sql := "SELECT " + q.ownColumns(&e, c.WorkspaceID, asked) + " FROM " + e.Table +
+	sql := "SELECT " + ownColumns(&e) + q.counts(c.WorkspaceID, asked) + " FROM " + e.Table +
 		" r WHERE r.id = " + q.arg(id) + " AND " + q.live("r", e.Table, c.WorkspaceID)
 	read, err := s.query(ctx, sql, q.args)
 	if err != nil {
