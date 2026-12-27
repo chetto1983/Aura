@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import '../../i18n/i18n'; // side-effect: initialise i18next so t() resolves keys
 import { ExternalStoreChat } from '../ExternalStoreChat';
 import { ACTIVITY_KEY } from '../../activity/activityApi';
-import { CONVERSATION_KEY } from '../../conversations/useConversations';
+import { CONVERSATION_KEY, CONVERSATIONS_KEY } from '../../conversations/useConversations';
 import type { Approval } from '../../approvals/useApprovals';
 import type { RunUsageEvent } from '../runUsage';
 import {
@@ -356,8 +356,9 @@ describe('ExternalStoreChat (CHAT-01)', () => {
   });
 
   // A card the person approved runs its tool when the run resumes, so the run's end is when its
-  // failure is known: the panel refreshes then, not at its next 60 s poll.
-  it('invalidates the Activity panel when a turn completes', async () => {
+  // failure is known: the panel refreshes then, not at its next 60 s poll. The answer also moves its
+  // chat to the top of the list.
+  it('invalidates the Activity panel and the list of chats when a turn completes', async () => {
     stubCompletedTurn();
 
     const { client } = renderChatWithClient(<ExternalStoreChat threadId="conv-1" />);
@@ -369,6 +370,7 @@ describe('ExternalStoreChat (CHAT-01)', () => {
     });
     await waitFor(() => {
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [ACTIVITY_KEY] });
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [CONVERSATIONS_KEY] });
     });
   });
 

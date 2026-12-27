@@ -14,6 +14,7 @@ import { useConversationTitle } from '../conversations/useConversationTitle';
 import {
   CONVERSATION_KEY,
   CONVERSATION_ROT_EVENTS_KEY,
+  CONVERSATIONS_KEY,
   seeConversation,
   useConversation,
 } from '../conversations/useConversations';
@@ -139,8 +140,9 @@ export function ExternalStoreChat({
   const invalidateRuntimeReads = useCallback(
     (id = threadId) => {
       // A run's end is when a call the person approved has finished or failed: the Activity panel
-      // reads that now, not at its next poll.
+      // reads that now, not at its next poll. So does the list, where the chat goes to the top.
       void queryClient.invalidateQueries({ queryKey: [ACTIVITY_KEY] });
+      void queryClient.invalidateQueries({ queryKey: [CONVERSATIONS_KEY] });
       if (id.length === 0) return;
       void queryClient.invalidateQueries({ queryKey: [CONVERSATION_KEY, id] });
       void queryClient.invalidateQueries({ queryKey: [CONVERSATION_ROT_EVENTS_KEY, id] });

@@ -101,14 +101,18 @@ WHERE id = $1
 -- name: ListConversationsForIdentity :many
 -- Owner-scoped conversation list (Phase 36 MUSR-01): ListConversations restricted to one
 -- identity. identity_id is NOT NULL (0005) so every conversation is attributable. A chat is unread
--- when an answer stands after the last turn its person had on screen.
+-- when Aura's words stand after the last turn its person had on screen, or a card that waits for them:
+-- a turn that only holds calls is her work still going on. Long words are in the sidecar file.
 SELECT sqlc.embed(c),
        EXISTS (SELECT 1 FROM aura.conversation_turns t
-               WHERE t.conversation_id = c.id AND t.seq > c.seen_seq AND t.role = 'assistant') AS unread
+               WHERE t.conversation_id = c.id AND t.seq > c.seen_seq AND t.role = 'assistant'
+                 AND (t.content <> '' OR t.content_sidecar_path IS NOT NULL OR EXISTS (
+                       SELECT 1 FROM aura.paused_states p
+                       WHERE p.conversation_id = c.id AND p.resumed_at IS NULL))) AS unread
 FROM aura.conversations c
-WHERE identity_id = sqlc.arg(identity_id)
-  AND status <> 'deleted'
-  AND (sqlc.arg(include_archived)::boolean OR status = 'active')
+WHERE c.identity_id = sqlc.arg(identity_id)
+  AND c.status <> 'deleted'
+  AND (sqlc.arg(include_archived)::boolean OR c.status = 'active')
   -- An empty chat is not listed unless it is the main one.
   AND (kind = 'main' OR EXISTS (
         SELECT 1 FROM aura.conversation_turns t WHERE t.conversation_id = c.id))

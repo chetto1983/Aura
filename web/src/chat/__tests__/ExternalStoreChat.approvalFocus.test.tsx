@@ -73,6 +73,7 @@ vi.mock('../Composer', () => ({
 vi.mock('../../conversations/useConversations', () => ({
   CONVERSATION_KEY: 'conversation',
   CONVERSATION_ROT_EVENTS_KEY: 'conversation-rot-events',
+  CONVERSATIONS_KEY: 'conversations',
   useConversation: () => ({ data: undefined }),
 }));
 

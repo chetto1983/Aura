@@ -64,6 +64,8 @@ export function useWrittenElsewhere({
     /** The last turn `onShown` was told. */
     let told = 0;
     let cameInFront = true;
+    /** An answer ended during the look on its way. */
+    let ended = false;
     /** The look on its way. */
     let look: AbortController | undefined;
     let next: ReturnType<typeof setTimeout> | undefined;
@@ -119,7 +121,8 @@ export function useWrittenElsewhere({
           clearTimeout(late);
           if (look !== current) return;
           look = undefined;
-          next = setTimeout(lookNow, LOOK_EVERY_MS);
+          next = setTimeout(lookNow, ended ? LOOK_AFTER_ANSWER_MS : LOOK_EVERY_MS);
+          ended = false;
         });
     };
     const turned = () => {
@@ -128,7 +131,9 @@ export function useWrittenElsewhere({
       if (document.visibilityState === 'visible') lookNow();
     };
     answered.current = () => {
-      if (look !== undefined || document.visibilityState !== 'visible') return;
+      if (document.visibilityState !== 'visible') return;
+      ended = look !== undefined;
+      if (ended) return;
       clearTimeout(next);
       next = setTimeout(lookNow, LOOK_AFTER_ANSWER_MS);
     };

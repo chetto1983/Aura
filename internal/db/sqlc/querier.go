@@ -554,7 +554,8 @@ type Querier interface {
 	ListConversations(ctx context.Context, includeArchived bool) ([]AuraConversations, error)
 	// Owner-scoped conversation list (Phase 36 MUSR-01): ListConversations restricted to one
 	// identity. identity_id is NOT NULL (0005) so every conversation is attributable. A chat is unread
-	// when an answer stands after the last turn its person had on screen.
+	// when Aura's words stand after the last turn its person had on screen, or a card that waits for them:
+	// a turn that only holds calls is her work still going on. Long words are in the sidecar file.
 	ListConversationsForIdentity(ctx context.Context, arg ListConversationsForIdentityParams) ([]ListConversationsForIdentityRow, error)
 	// The Activity panel's decided cards in [from, to). The columns are named: execute_args is the raw
 	// call, unmasked, and is never read here. What the panel shows of the arguments is the card's own

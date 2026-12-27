@@ -124,6 +124,32 @@ it('is told of an answer as soon as it is over', async () => {
   expect(told()).toEqual([2, 4]);
 });
 
+it('is told of it as soon when a look was on its way at the end', async () => {
+  const chat = shown(2);
+  const { rerender } = renderHook(useWrittenElsewhere, { initialProps: chat });
+  await pass(50);
+  let give: () => void = () => undefined;
+  const answer = fetch;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      vi.stubGlobal('fetch', answer);
+      const reply = await answer(url);
+      await new Promise<void>((resolve) => {
+        give = resolve;
+      });
+      return reply;
+    }),
+  );
+  await pass(LOOK);
+  rerender({ ...chat, busy: true });
+  last = 4;
+  rerender({ ...chat, messages: shown(4).messages });
+  give();
+  await pass(1100);
+  expect(told()).toEqual([2, 4]);
+});
+
 it('is told again after a word that did not arrive', async () => {
   onShown.mockRejectedValueOnce(new Error('offline'));
   renderHook(useWrittenElsewhere, { initialProps: shown(2) });

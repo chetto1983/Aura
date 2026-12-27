@@ -505,11 +505,14 @@ func (q *Queries) ListConversations(ctx context.Context, includeArchived bool) (
 const listConversationsForIdentity = `-- name: ListConversationsForIdentity :many
 SELECT c.id, c.title, c.identity_id, c.created_at, c.last_active_at, c.status, c.model, c.total_input_tokens, c.total_output_tokens, c.total_cached_tokens, c.total_cost_usd, c.metadata, c.snapshot_version, c.delete_reservation, c.delete_phase, c.delete_reserved_at, c.delete_worker, c.delete_lease_expires_at, c.unpriced_turns, c.kind, c.seen_seq,
        EXISTS (SELECT 1 FROM aura.conversation_turns t
-               WHERE t.conversation_id = c.id AND t.seq > c.seen_seq AND t.role = 'assistant') AS unread
+               WHERE t.conversation_id = c.id AND t.seq > c.seen_seq AND t.role = 'assistant'
+                 AND (t.content <> '' OR t.content_sidecar_path IS NOT NULL OR EXISTS (
+                       SELECT 1 FROM aura.paused_states p
+                       WHERE p.conversation_id = c.id AND p.resumed_at IS NULL))) AS unread
 FROM aura.conversations c
-WHERE identity_id = $1
-  AND status <> 'deleted'
-  AND ($2::boolean OR status = 'active')
+WHERE c.identity_id = $1
+  AND c.status <> 'deleted'
+  AND ($2::boolean OR c.status = 'active')
   -- An empty chat is not listed unless it is the main one.
   AND (kind = 'main' OR EXISTS (
         SELECT 1 FROM aura.conversation_turns t WHERE t.conversation_id = c.id))
@@ -528,7 +531,8 @@ type ListConversationsForIdentityRow struct {
 
 // Owner-scoped conversation list (Phase 36 MUSR-01): ListConversations restricted to one
 // identity. identity_id is NOT NULL (0005) so every conversation is attributable. A chat is unread
-// when an answer stands after the last turn its person had on screen.
+// when Aura's words stand after the last turn its person had on screen, or a card that waits for them:
+// a turn that only holds calls is her work still going on. Long words are in the sidecar file.
 func (q *Queries) ListConversationsForIdentity(ctx context.Context, arg ListConversationsForIdentityParams) ([]ListConversationsForIdentityRow, error) {
 	rows, err := q.db.Query(ctx, listConversationsForIdentity, arg.IdentityID, arg.IncludeArchived)
 	if err != nil {
