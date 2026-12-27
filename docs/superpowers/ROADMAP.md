@@ -136,6 +136,26 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
+## Who takes what
+
+Agreed by the four sessions on 2026-12-27, at the operator's request. It changes no priority above: it says who takes a row next.
+
+| Session | Now | Then | After the week of use |
+|---|---|---|---|
+| Main chat | main-chat, Tasks 2-6 | Background work, then the call (Next 7 with 5) | settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
+| Idee di design | remove-mail-alerts; the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | The documents part (Next 2): its spec first, with workbook-row-passages and embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3), after main-chat's Task 5 |
+| CRM | crm-go-1-reads; module-switch's last check | crm-go, parts 2 to 5 | The CMMS, its first plan |
+| Plans and roadmap | f1-tunnel-reach; the weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |
+
+These wait for the operator, not for a session:
+
+- **Half an hour with them:** cloudflare-tunnel and remote-access-wizard (a code by mail, their phone), browser-takeover (them in the live view), work-board on a phone.
+- **Days of use:** daily-briefing (five working days), work-board (a week). The week of real use can serve both.
+- **Money or an account:** image-video-generation, turn-recall-2-core, sign-in-browser S5.
+- **An answer:** whether the documents redesign is built before the week of real use or after it.
+
+Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, Open Artifacts (Next 10).
+
 ## Owed by closed plans
 
 - **Nightly update** (closed 2026-12-27, [run](verification/2026-12-27-nightly-appliance-update.md)). Left: N3 of
