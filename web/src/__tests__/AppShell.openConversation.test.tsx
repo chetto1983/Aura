@@ -185,8 +185,9 @@ describe('AppShell — the open conversation', () => {
       act(() => {
         answer(new Response(JSON.stringify({ ID: 'made', Status: 'active' }), { status: 201 }));
       });
+      // The page that would have run it is gone, so the run is not taken: the empty page has it.
       await waitFor(() => {
-        expect(router.state.location.pathname).toBe('/c/made');
+        expect(router.state.location.pathname).toBe('/new');
       });
       if (!back) await go('Chat');
       await waitFor(async () => {

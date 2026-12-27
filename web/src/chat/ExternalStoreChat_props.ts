@@ -6,7 +6,9 @@ export interface ExternalStoreChatProps {
   /** Conversation/thread id the run is POSTed against. */
   readonly threadId: string;
   /** Create/select a conversation before the first send when no thread is active. */
-  readonly onEnsureThread?: (initialPrompt: string) => Promise<string>;
+  readonly onEnsureThread?: (initialPrompt: string, effort: string) => Promise<string>;
+  /** The first run of the chat `onEnsureThread` made was not taken. */
+  readonly onFirstRunNotTaken?: (threadId: string, text: string) => void;
   readonly onUsage?: (event: RunUsageEvent) => void;
   readonly onUsageBaseline?: RunSessionBaselineListener;
   readonly allocateUsageRunId?: () => number;

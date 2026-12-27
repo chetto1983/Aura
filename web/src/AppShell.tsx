@@ -23,7 +23,7 @@ import { useCapabilities } from './admin/useAdmin';
 import { ShellOnboarding } from './onboarding/ShellOnboarding';
 import { useFirstRunGate } from './onboarding/useFirstRunGate';
 import { useRunUsageOwner } from './chat/useRunUsageOwner';
-import { useCreateConversation, useMainChat } from './conversations/useConversations';
+import { useMainChat } from './conversations/useConversations';
 import { MainChatWait } from './shell/MainChatWait';
 import { SidePanelDrawer } from './shell/ChatSidePanel';
 import { DesktopChatLayout } from './shell/DesktopChatLayout';
@@ -35,19 +35,14 @@ import { useSidePanel } from './shell/useSidePanel';
 import { useLogoutSession } from './shell/useLogoutSession';
 import { useMailPage } from './shell/useMailPage';
 import { conversationAddress, useOpenConversation } from './shell/useOpenConversation';
+import { useNewChat } from './shell/useNewChat';
 import { useClearNotices } from './shell/clearNotices';
 import { useInUse } from './shell/useInUse';
 import { usePushNotices } from './shell/usePushNotices';
 import { useRunSignals } from './shell/useRunSignals';
 import { useSharePanel } from './shell/useSharePanel';
 import { ShareModal } from './chat/share/ShareModal';
-import {
-  ComposerDraftKeyContext,
-  composerKey,
-  giveBackUnsent,
-  moveUnsent,
-  writeUnsent,
-} from './chat/unsentText';
+import { ComposerDraftKeyContext, composerKey, writeUnsent } from './chat/unsentText';
 import type { ThreadOpenAt } from './chat/ExternalStoreChat_props';
 import { ChatActivityProvider } from './chat/presence/ChatActivityProvider';
 import { ModulesEnding } from './shell/ModulesEnding';
@@ -101,7 +96,6 @@ export function AppShell() {
   const setSurface = useAreaChoice(surface, goTo);
   const openAreaPage = useOpenAreaPage(goTo);
   const showConversationNavigation = surface === 'chat';
-  const createConversation = useCreateConversation();
   const [openAt, setOpenAt] = useState<ThreadOpenAt>();
   const searchHitNonce = useRef(0);
   const selectedIdRef = useRef(activeThreadId);
@@ -212,21 +206,14 @@ export function AppShell() {
     setOpenAt({ threadId: id, seq, nonce: searchHitNonce.current });
   }
 
-  const newChatKey = composerKey('', identityId);
-  const ensureThread = useCallback(
-    async (text: string) => {
-      if (activeThreadId.length > 0) return activeThreadId;
-      const conv = await createConversation.mutateAsync().catch((err: unknown) => {
-        giveBackUnsent(newChatKey, text);
-        throw err;
-      });
-      moveUnsent(newChatKey, conv.ID);
-      setSelectedId(conv.ID);
-      showAddress(conversationAddress(conv.ID));
-      return conv.ID;
-    },
-    [activeThreadId, createConversation, newChatKey, setSelectedId, showAddress],
-  );
+  const { ensureThread, giveBackToNewChat } = useNewChat({
+    activeThreadId,
+    identityId,
+    selectedIdRef,
+    setSelectedId,
+    showAddress,
+    resetUsage,
+  });
 
   // Operator report: deleting the ACTIVE conversation left the main pane bound
   // to the dead threadId (messages + composer still live; the next send hit
@@ -348,6 +335,7 @@ export function AppShell() {
               <ExternalStoreChat
                 threadId={activeThreadId}
                 onEnsureThread={ensureThread}
+                onFirstRunNotTaken={giveBackToNewChat}
                 onUsage={acceptUsage}
                 onUsageBaseline={acceptUsageBaseline}
                 allocateUsageRunId={allocateUsageRunId}

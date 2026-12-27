@@ -157,7 +157,8 @@ export function useMainChatQuery() {
   const chat = list.data?.find(isMain);
   return {
     chat,
-    failed: chat === undefined && (list.isError || list.isSuccess),
+    // Offline the read is paused, neither failed nor answered.
+    failed: chat === undefined && (list.isError || list.isSuccess || list.isPaused),
     retry: () => {
       void list.refetch();
     },
@@ -187,9 +188,14 @@ export function useConversationSearch(query: string) {
 export function useCreateConversation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: createConversation,
-    onSuccess: (conversation) => {
-      queryClient.setQueryData([CONVERSATION_KEY, conversation.ID], conversation);
+    // The effort picked before the chat existed is the chat's: the selector reads it from here,
+    // and the first run stores it.
+    mutationFn: (_effort: string) => createConversation(),
+    onSuccess: (conversation, effort) => {
+      queryClient.setQueryData(
+        [CONVERSATION_KEY, conversation.ID],
+        effort ? { ...conversation, ReasoningEffort: effort } : conversation,
+      );
       void queryClient.invalidateQueries({ queryKey: [CONVERSATIONS_KEY] });
     },
   });

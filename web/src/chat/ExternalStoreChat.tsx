@@ -14,7 +14,6 @@ import { useConversationTitle } from '../conversations/useConversationTitle';
 import {
   CONVERSATION_KEY,
   CONVERSATION_ROT_EVENTS_KEY,
-  CONVERSATIONS_KEY,
   useConversation,
 } from '../conversations/useConversations';
 import { ThreadApprovalCards } from '../approvals/ThreadApprovalCards';
@@ -59,8 +58,8 @@ import { ThreadViewport } from './ExternalStoreChat_viewport';
 import { SteerNotice } from './SteerNotice';
 import { StopNotice } from './StopNotice';
 import { NotifyOffer } from './NotifyOffer';
+import { createFirstSend } from './firstSend';
 import { sendOrGiveBack } from './sendOrGiveBack';
-import { giveBackUnsent } from './unsentText';
 import { useRunUsageLifecycle } from './runUsage';
 import { useRunUsageBaseline } from './useRunUsageBaseline';
 import type { ExternalStoreChatProps } from './ExternalStoreChat_props';
@@ -76,6 +75,7 @@ const ignoreDraftPrompt = () => undefined;
 export function ExternalStoreChat({
   threadId,
   onEnsureThread,
+  onFirstRunNotTaken,
   onUsage,
   onUsageBaseline,
   allocateUsageRunId,
@@ -266,6 +266,11 @@ export function ExternalStoreChat({
         assistantIndex = prev.length + 1;
         return [...prev, user];
       });
+      const first = createFirstSend(
+        threadId.length === 0 && !isRunningRef.current,
+        queryClient,
+        onFirstRunNotTaken,
+      );
       isRunningRef.current = true;
       runGenerationRef.current += 1;
       setIsRunning(true);
@@ -276,16 +281,9 @@ export function ExternalStoreChat({
       usageThreadRef.current = runThreadId;
       setRunThreadId(runThreadId);
       const usageRunId = usageLifecycle.start();
-      // A chat this send makes is listed once it has a turn: the list is asked again then.
-      let unlisted = threadId.length === 0;
-      const listIt = () => {
-        if (!unlisted) return;
-        unlisted = false;
-        void queryClient.invalidateQueries({ queryKey: [CONVERSATIONS_KEY] });
-      };
       try {
         if (runThreadId.length === 0 && onEnsureThread !== undefined) {
-          runThreadId = await onEnsureThread(text);
+          runThreadId = await onEnsureThread(text, effortRef.current);
           usageThreadRef.current = runThreadId;
           setRunThreadId(runThreadId);
         }
@@ -296,10 +294,10 @@ export function ExternalStoreChat({
         }
         const { signal } = controller;
         if (signal.aborted || !(await prepareUsageBaseline(runThreadId, usageRunId, signal))) {
-          giveBackUnsent(runThreadId, text);
+          first.giveBack(runThreadId, text);
           return;
         }
-        await sendOrGiveBack({
+        const run: Parameters<typeof sendOrGiveBack>[0] = {
           threadId: runThreadId,
           userText: text,
           attachmentIds: readyAttachmentIds,
@@ -320,12 +318,13 @@ export function ExternalStoreChat({
               elicitationRef.current.onSignal(signal);
           },
           onUpdate: (assistant, usage) => {
-            // An answer has begun, so the person's turn is stored. The turn starts as an empty text.
-            const parts = typeof assistant.content === 'string' ? [] : assistant.content;
-            if (parts.some((part) => part.type !== 'text' || part.text !== '')) listIt();
+            first.answered(assistant.content);
             usageLifecycle.update(usageRunId, usage);
             setMessages((prev) => placeTurn(prev, assistantIndex, assistant, true));
           },
+        };
+        await sendOrGiveBack(run, () => {
+          first.giveBack(runThreadId, text);
         });
       } catch (err) {
         if (!isAbortError(err)) {
@@ -334,7 +333,7 @@ export function ExternalStoreChat({
         }
       } finally {
         usageLifecycle.settle(usageRunId);
-        listIt();
+        first.list();
         if (abortRef.current === controller) {
           isRunningRef.current = false;
           setIsRunning(false);
@@ -348,6 +347,7 @@ export function ExternalStoreChat({
       threadId,
       queryClient,
       onEnsureThread,
+      onFirstRunNotTaken,
       usageLifecycle,
       onArtifact,
       invalidateRuntimeReads,

@@ -1,9 +1,11 @@
 import { streamRunResilient } from './sseResume';
-import { giveBackUnsent } from './unsentText';
 
 /** Sends one message. The composer let go of its text at the send: when the server did not take it
- * (no signal, a refusal, Aura restarting) the text goes back to its conversation. */
-export async function sendOrGiveBack(opts: Parameters<typeof streamRunResilient>[0]) {
+ * (no signal, a refusal, Aura restarting) `giveBack` returns the text. */
+export async function sendOrGiveBack(
+  opts: Parameters<typeof streamRunResilient>[0],
+  giveBack: () => void,
+) {
   let taken: boolean | undefined;
   try {
     return await streamRunResilient({
@@ -24,6 +26,6 @@ export async function sendOrGiveBack(opts: Parameters<typeof streamRunResilient>
   } finally {
     // Left or stopped with the request on its way, it is as good as taken: giving it back would
     // offer a message that is most likely in the conversation already.
-    if (!(taken ?? opts.signal.aborted)) giveBackUnsent(opts.threadId, opts.userText);
+    if (!(taken ?? opts.signal.aborted)) giveBack();
   }
 }
