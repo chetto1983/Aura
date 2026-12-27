@@ -27,13 +27,14 @@ type difference struct {
 // accepted is the one list of differences from Relaticle. Whatever is not here is a defect.
 var accepted = []difference{
 	{reason: "ids are made at each installation", files: []string{"new/*"}, settle: idsAside},
-	{reason: "R13: the words of a refusal are ours", files: []string{"records/*", "filters/*", "overview/*"}, settle: ourRefusal},
+	{reason: "R13: the words of a refusal are ours", files: []string{"records/*", "filters/*", "overview/*", "scenarios/create-*"}, settle: ourRefusal},
 	{reason: "R13, R16: the explanatory texts of a schema are ours", files: []string{"records/schema-*", "new/schema-*"}, settle: ourSchemaTexts},
 	{reason: "R14: no conditions on a related record's fields", files: []string{"records/schema-*", "new/schema-*"}, settle: noRelatedConditions},
 	{reason: "R14: a condition on a related record's fields is refused", files: []string{"filters/left-out-*"}, settle: relatedConditionRefused},
 	{reason: "spec, anti-goals: an argument nobody declared is refused, not ignored", settle: undeclaredRefused,
 		files: []string{"account/argument-nobody-declared", "filters/search-argument-nobody-declared",
-			"records/get-argument-nobody-declared", "records/schema-argument-nobody-declared", "overview/*-argument-nobody-declared"}},
+			"records/get-argument-nobody-declared", "records/schema-argument-nobody-declared", "overview/*-argument-nobody-declared",
+			"scenarios/create-with-fields-that-are-not-there#0[56]", "scenarios/create-task-assignees#10"}},
 	{reason: "R10: a choice sorts in the order of its options", files: []string{"records/sort-choice-that-was-moved"}, settle: anyOrder},
 	{reason: "R11: a search finds what HTML stores escaped", files: []string{"filters/search-apostrophe", "filters/search-apostrophe-of-a-text"}, settle: foundEscaped},
 	{reason: "R23: deals of stages that are gone are one row, with no id in its name", settle: stagesThatAreGone,
@@ -45,10 +46,63 @@ var accepted = []difference{
 	{reason: "R9: the pipeline's days are the person's", settle: ourAnswer,
 		files: []string{"overview/pipeline-of-a-day-in-rome", "overview/pipeline-of-the-next-day-in-rome"}},
 	{reason: "spec 8: the history goes further back than 30 days", files: []string{"overview/history-of-thirty-one-days"}, settle: answeredInstead},
+
+	{reason: "W6: a day alone is midnight UTC", files: []string{"scenarios/create-task-due-in-three-time-zones#*"}, settle: reworded(
+		"2027-01-14T23:00", "2027-01-15T00:00", "2027-01-14 23:00", "2027-01-15 00:00", "2027-07-14T22:00", "2027-07-15T00:00", "2027-07-14 22:00", "2027-07-15 00:00",
+		"2027-01-14T10:00", "2027-01-15T00:00", "2027-01-14 10:00", "2027-01-15 00:00", "2027-07-14T10:00", "2027-07-15T00:00", "2027-07-14 10:00", "2027-07-15 00:00")},
+	{reason: "W7: a day is written YYYY-MM-DD", settle: refusedInstead("come 2026-12-31"),
+		files: []string{"scenarios/create-date#10", "scenarios/create-date#1[123]", "scenarios/create-date-time#08"}},
+	{reason: "W8: a name has no blanks at its edges", files: []string{"scenarios/create-name-kept#03"}, settle: reworded("  Blanks Srl  ", "Blanks Srl")},
+	{reason: "W8: a name has no blanks at its edges", files: []string{"scenarios/create-title-kept#02"}, settle: reworded("  Con blanks  ", "Con blanks")},
+	{reason: "W8: a name has no blanks at its edges", files: []string{"scenarios/create-name-with-blanks-then-found#0[14]"}, settle: reworded("  Bordo Srl ", "Bordo Srl")},
+	{reason: "W8: a name has no blanks at its edges", files: []string{"scenarios/create-name-with-blanks-then-found#0[23]"}, settle: foundNow("Bordo Srl")},
+	{reason: "W8: a name of blanks alone, hard ones too, is none", files: []string{"scenarios/create-name-kept#09"}, settle: refusedInstead("Nome: è obbligatorio.")},
+	{reason: "W9: the example of a phone is one a filter and a save take", files: []string{"records/schema-*", "new/schema-*"},
+		settle: reworded("+1234567890", "+390212345678")},
+	{reason: "W9: an Italian mobile with a zero in brackets", files: []string{"scenarios/create-phones-refused#01"},
+		settle: keptAs("custom_field_values", "json_value", `["+393350000000"]`)},
+	{reason: "W9: a zero in brackets that is no part of the number", files: []string{"scenarios/create-phones-refused#13"},
+		settle: keptAs("custom_field_values", "json_value", `["+34911234567"]`)},
+	{reason: "W10: the attributes of a link are in alphabetical order", files: []string{"scenarios/create-note-from-html#14"},
+		settle: reworded(`target="_blank" rel="x"`, `rel="x" target="_blank"`)},
+	{reason: "W10: a text that begins loose would be Markdown when saved again", files: []string{"scenarios/create-note-from-other-html#03"},
+		settle: reworded(`hmf<img src="https://a.example/b.png">c`, `<p>hmf<img src="https://a.example/b.png">c</p>`)},
+	{reason: "W10: a text that begins loose would be Markdown when saved again", files: []string{"scenarios/create-note-from-other-html#04"},
+		settle: reworded("botnti", "<p>botnti</p>")},
+	{reason: "W10: no style is kept", files: []string{"scenarios/create-note-from-other-html#06"},
+		settle: reworded(`title="t" width="10" style="width: 10px; height: 20px;" height="20"`, `width="10" height="20" title="t"`)},
+	{reason: "W10: an address is written as the sanitiser read it", files: []string{"scenarios/create-note-from-other-html#07"},
+		settle: reworded("HTTP://", "http://", `" https://a.example "`, `"https://a.example"`)},
+	{reason: "W10: a caption loose inside a table comes before it", files: []string{"scenarios/create-note-from-other-html#08"},
+		settle: reworded("<table><tbody>c<tr>", "<p>c</p><table><tbody><tr>", "c<table><tbody>", "<p>c</p><table><tbody>")},
+	{reason: "W14: an empty reference is none", files: []string{"scenarios/create-company-owner#04"}, settle: keptAs("companies", "account_owner_id", "null")},
+	{reason: "W14: an empty reference is none", files: []string{"scenarios/create-person-company#03"}, settle: keptAs("people", "company_id", "null")},
+	{reason: "W15: a tag is the option's own name", files: []string{"scenarios/create-tags#02"}, settle: reworded("VIP", "vip")},
+	{reason: "W15: a tag is trimmed", files: []string{"scenarios/create-tags#07"}, settle: reworded(" ai bordi ", "ai bordi")},
+	{reason: "W15: a tag in other letters is the same", files: []string{"scenarios/create-tags#06"},
+		settle: keptAs("custom_field_values", "json_value", `["doppia lettera"]`)},
+	{reason: "W15: a tag of blanks alone is dropped", files: []string{"scenarios/create-tags#13"}, settle: keptAs("custom_field_values", "json_value", `[]`)},
+	{reason: "W15: a tag is a text", files: []string{"scenarios/create-tags#1[45]"}, settle: refusedInstead("Etichette: deve essere un elenco di soli testi.")},
+	{reason: "W18: an encrypted field is not written", files: []string{"scenarios/create-encrypted#0[123]"}, settle: refusedInstead("è cifrato")},
+	{reason: "W19: a whole number is exact", files: []string{"scenarios/create-number#06"}, settle: reworded("9007199254740992", "9007199254740993", "9.007199254741E+15", "9007199254740993")},
+	{reason: "W19: a whole number is exact, to the largest", files: []string{"scenarios/create-number-refused#07"},
+		settle: keptAs("custom_field_values", "integer_value", "9223372036854775807")},
+	{reason: "W20: an email in other letters is the same", files: []string{"scenarios/create-emails-of-somebody-else#02"},
+		settle: refusedInstead("Email: ada.esempio@agora.example è già di Ada Esempio.")},
+	{reason: "W22: a yes in the history is Italian", files: []string{"scenarios/create-toggle#*", "scenarios/create-checkbox#*", "scenarios/create-company-every-field#*"},
+		settle: switchesInItalian},
+	{reason: "review of the recording: an amount is written in full", files: []string{"scenarios/create-currency#05"}, settle: reworded("1.0E+15", "1000000000000000")},
+	{reason: "W25: a number or a yes in a rich text is its text", files: []string{"scenarios/create-note-from-text#14"},
+		settle: keptAs("custom_field_values", "text_value", `"\u003cp\u003e12\u003c/p\u003e"`)},
+	{reason: "W25: a number or a yes in a rich text is its text", files: []string{"scenarios/create-note-from-text#15"},
+		settle: keptAs("custom_field_values", "text_value", `"\u003cp\u003e1\u003c/p\u003e"`)},
 }
 
-// failureText is what a tool says when the fault is not the caller's.
-const failureText = "Il CRM non è riuscito a rispondere, riprova tra poco."
+// What a tool says when the fault is not the caller's, of a read and of a save.
+const (
+	failureText     = "Il CRM non è riuscito a rispondere, riprova tra poco."
+	saveFailureText = "Il CRM non è riuscito a salvare. Prima di riprovare controlla se il salvataggio c'è già."
+)
 
 // refusalText is what a refusal says, empty when the answer is none or the fault is not the caller's.
 func refusalText(a *answer) string {
@@ -59,7 +113,7 @@ func refusalText(a *answer) string {
 	}
 	said, _ := blocks[0].(map[string]any)
 	text, _ := said["text"].(string)
-	if text == failureText {
+	if text == failureText || text == saveFailureText {
 		return ""
 	}
 	return text

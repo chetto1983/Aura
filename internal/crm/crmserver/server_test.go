@@ -73,6 +73,11 @@ func serve(t *testing.T, store *crm.Store, recording crmtest.Recording) *service
 
 // send makes one request as a person the test has met.
 func (s *service) send(method, route string, body []byte, person, role string) (int, []byte, error) {
+	return s.sendWith(nil, method, route, body, person, role)
+}
+
+// sendWith is send with other headers beside the role.
+func (s *service) sendWith(headers map[string]string, method, route string, body []byte, person, role string) (int, []byte, error) {
 	token, known := s.tokens[person]
 	if !known {
 		return 0, nil, fmt.Errorf("the test has not met %s", person)
@@ -85,6 +90,9 @@ func (s *service) send(method, route string, body []byte, person, role string) (
 		"Authorization": "Bearer " + token, "X-Aura-Identity-Role": role,
 		"Accept": "application/json, text/event-stream", "Content-Type": "application/json",
 	} {
+		request.Header.Set(name, value)
+	}
+	for name, value := range headers {
 		request.Header.Set(name, value)
 	}
 	response, err := http.DefaultClient.Do(request)
@@ -201,7 +209,8 @@ func TestAToolThatFailsSaysNothingOfTheDatabase(t *testing.T) {
 	}
 }
 
-func TestToolsDeclareThatTheyOnlyRead(t *testing.T) {
+// What a tool declares is all that decides whether Aura asks a person before it runs.
+func TestToolsDeclareWhatTheyDo(t *testing.T) {
 	s, recording, _ := openService(t)
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
 	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{
@@ -216,11 +225,19 @@ func TestToolsDeclareThatTheyOnlyRead(t *testing.T) {
 	if err != nil || len(listed.Tools) == 0 {
 		t.Fatalf("tools: %v, %v", listed, err)
 	}
+	creates := 0
 	for _, tool := range listed.Tools {
 		hints := tool.Annotations
-		if !hints.ReadOnlyHint || !hints.IdempotentHint || hints.DestructiveHint == nil || *hints.DestructiveHint || hints.OpenWorldHint == nil || *hints.OpenWorldHint {
+		reads := !strings.HasPrefix(tool.Name, "create-")
+		if !reads {
+			creates++
+		}
+		if hints.ReadOnlyHint != reads || hints.IdempotentHint != reads || hints.DestructiveHint == nil || *hints.DestructiveHint || hints.OpenWorldHint == nil || *hints.OpenWorldHint {
 			t.Errorf("%s declares %+v", tool.Name, hints)
 		}
+	}
+	if creates != 5 {
+		t.Errorf("%d tools create, want 5", creates)
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"net/http"
 	"slices"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -29,36 +30,47 @@ type handler func(ctx context.Context, caller crm.Caller, args arguments) (any, 
 func addReadTool(server *mcp.Server, tool *mcp.Tool, answer handler) {
 	closed := false
 	tool.Annotations = &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, DestructiveHint: &closed, OpenWorldHint: &closed}
+	serveTool(server, tool, toSay, func(ctx context.Context, caller crm.Caller, _ http.Header, args arguments) (any, error) {
+		return answer(ctx, caller, args)
+	})
+}
+
+// serveTool is what every tool does: it reads the arguments, refuses those the tool does not declare, and
+// writes the answer or, in the words of say, why there is none.
+func serveTool(server *mcp.Server, tool *mcp.Tool, say func(ctx context.Context, asked string, err error) error,
+	answer func(ctx context.Context, caller crm.Caller, headers http.Header, args arguments) (any, error)) {
 	declared := slices.Sorted(maps.Keys(tool.InputSchema.(*jsonschema.Schema).Properties))
 	server.AddTool(tool, func(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		refused := func(err error) (*mcp.CallToolResult, error) {
+			result := &mcp.CallToolResult{}
+			result.SetError(say(ctx, tool.Name, err))
+			return result, nil
+		}
 		caller, _ := ctx.Value(callerKey{}).(crm.Caller)
 		args, err := readArguments(request.Params.Arguments)
 		if err == nil {
 			err = args.declaredOnly(declared)
 		}
 		if err != nil {
-			return refused(ctx, tool.Name, err), nil
+			return refused(err)
 		}
-		out, err := answer(ctx, caller, args)
+		var headers http.Header
+		if request.Extra != nil {
+			headers = request.Extra.Header
+		}
+		out, err := answer(ctx, caller, headers, args)
 		if err != nil {
-			return refused(ctx, tool.Name, err), nil
+			return refused(err)
 		}
 		written, err := json.Marshal(out)
 		if err != nil {
-			return refused(ctx, tool.Name, err), nil
+			return refused(err)
 		}
 		return &mcp.CallToolResult{
 			Content:           []mcp.Content{&mcp.TextContent{Text: string(written)}},
 			StructuredContent: json.RawMessage(written),
 		}, nil
 	})
-}
-
-// refused is the one way a tool says no.
-func refused(ctx context.Context, tool string, err error) *mcp.CallToolResult {
-	result := &mcp.CallToolResult{}
-	result.SetError(toSay(ctx, tool, err))
-	return result
 }
 
 // queryCanceled is Postgres' code for a statement it gave up, here for running past its time.

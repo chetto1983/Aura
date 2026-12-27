@@ -106,7 +106,7 @@ func emailJustTaken(err error) bool {
 // person, and writes only what differs.
 func (s *Store) writePerson(ctx context.Context, claims Claims, role Role) (sqlc.FindPersonRow, error) {
 	var person sqlc.FindPersonRow
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) (err error) {
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) (err error) {
 		queries := s.queries.WithTx(tx)
 		if err := queries.LockIdentity(ctx, sqlc.LockIdentityParams{Issuer: claims.Issuer, Subject: claims.Subject}); err != nil {
 			return fmt.Errorf("lock the person: %w", err)

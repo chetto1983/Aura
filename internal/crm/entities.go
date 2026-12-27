@@ -11,13 +11,15 @@ type Entity struct {
 	Type, Table string
 	// Title is how a person reads it.
 	Title string
-	// List and Get are the names of its two tools.
-	List, Get string
+	// List, Get and Create are the names of its tools.
+	List, Get, Create string
 
 	// name is the column a person knows a record by.
 	name string
 	// refs are the columns that point at another row, answered among the attributes.
 	refs []string
+	// links are the rows a write links it to, in the order the history tells them.
+	links []target
 	// relations are what a record can be asked with, in the order a refusal names them.
 	relations []relation
 }
@@ -77,7 +79,7 @@ func withActivity(morph string, relations ...relation) []relation {
 
 var entities = []Entity{
 	{
-		Type: "company", Table: "companies", Title: "Azienda", List: "list-companies-tool", Get: "get-company-tool",
+		Type: "company", Table: "companies", Title: "Azienda", List: "list-companies-tool", Get: "get-company-tool", Create: "create-company-tool",
 		name: "name", refs: []string{"account_owner_id"},
 		relations: withActivity("company", creatorRelation,
 			toOne("accountOwner", usersTable, "account_owner_id"),
@@ -85,20 +87,20 @@ var entities = []Entity{
 			children("opportunities", "opportunities", "company_id")),
 	},
 	{
-		Type: "people", Table: "people", Title: "Persona", List: "list-people-tool", Get: "get-people-tool",
+		Type: "people", Table: "people", Title: "Persona", List: "list-people-tool", Get: "get-people-tool", Create: "create-people-tool",
 		name: "name", refs: []string{"company_id"},
 		relations: withActivity("people", creatorRelation, toOne("company", "companies", "company_id")),
 	},
 	{
-		Type: "opportunity", Table: "opportunities", Title: "Opportunità", List: "list-opportunities-tool", Get: "get-opportunity-tool",
+		Type: "opportunity", Table: "opportunities", Title: "Opportunità", List: "list-opportunities-tool", Get: "get-opportunity-tool", Create: "create-opportunity-tool",
 		name: "name", refs: []string{"company_id", "contact_id"},
 		relations: withActivity("opportunity", creatorRelation,
 			toOne("company", "companies", "company_id"),
 			toOne("contact", "people", "contact_id")),
 	},
 	{
-		Type: "task", Table: "tasks", Title: "Attività", List: "list-tasks-tool", Get: "get-task-tool",
-		name: "title",
+		Type: "task", Table: "tasks", Title: "Attività", List: "list-tasks-tool", Get: "get-task-tool", Create: "create-task-tool",
+		name: "title", links: append(slices.Clone(recordLinks), assigneeLinks),
 		relations: []relation{
 			creatorRelation,
 			{include: "assignees", table: usersTable, match: "EXISTS (SELECT 1 FROM task_user l WHERE l.task_id = r.id AND l.user_id = t.id)"},
@@ -108,8 +110,8 @@ var entities = []Entity{
 		},
 	},
 	{
-		Type: "note", Table: "notes", Title: "Nota", List: "list-notes-tool", Get: "get-note-tool",
-		name: "title",
+		Type: "note", Table: "notes", Title: "Nota", List: "list-notes-tool", Get: "get-note-tool", Create: "create-note-tool",
+		name: "title", links: recordLinks,
 		relations: []relation{
 			creatorRelation,
 			linkedRecords("companies", "note", "company"),

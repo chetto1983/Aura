@@ -131,7 +131,7 @@ func (s *Store) mayRead(ctx context.Context, c Caller, q ActivityQuery) error {
 	}
 	sql := &statement{}
 	var there bool
-	err := s.pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM "+e.Table+" r WHERE r.id = "+sql.arg(q.RecordID)+
+	err := s.db.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM "+e.Table+" r WHERE r.id = "+sql.arg(q.RecordID)+
 		" AND "+sql.live("r", e.Table, c.WorkspaceID)+")", sql.args...).Scan(&there)
 	if err != nil {
 		return fmt.Errorf("look for the %s: %w", e.Type, err)

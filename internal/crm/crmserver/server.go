@@ -33,6 +33,7 @@ func New(store *crm.Store, cfg mcpresource.Config, verify auth.TokenVerifier) ht
 	addOverviewTools(server, store)
 	addRecordTools(server, store)
 	addSearchTool(server, store)
+	addCreateTools(server, store)
 	mux := mcpresource.Mux(cfg, verify, maxBodyBytes, server, signedIn(store))
 	mux.Handle("/api/v1/", mcpresource.Handler(cfg, verify, maxBodyBytes, signedIn(store)(restRoutes(store))))
 	return mux

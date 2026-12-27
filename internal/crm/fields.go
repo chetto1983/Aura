@@ -18,6 +18,10 @@ type field struct {
 	Required             bool
 	// Encrypted values are kept as ciphertext, which nothing can be compared with.
 	Encrypted bool
+	// Unique values are on one record only. Several is whether a field of addresses or numbers takes more
+	// than one, and Most how many.
+	Unique, Several bool
+	Most            int
 	// Options are in the order people see them.
 	Options []option
 }
@@ -69,15 +73,18 @@ var fieldKinds = map[string]fieldKind{
 	"toggle-buttons": choiceOne,
 	"multi-select":   choiceMany,
 	"checkbox-list":  choiceMany,
-	"tags-input":     {column: jsonColumn, inputFormat: "a list of words of your own", example: []string{"priority", "customer"}},
+	tagsType:         {column: jsonColumn, inputFormat: "a list of words of your own", example: []string{"priority", "customer"}},
 	"email":          {column: jsonColumn, inputFormat: "a list of email addresses", example: []string{"user@example.com"}},
-	"phone":          {column: jsonColumn, inputFormat: "a list of phone numbers", example: []string{"+1234567890"}},
+	"phone":          {column: jsonColumn, inputFormat: "a list of phone numbers", example: []string{"+390212345678"}},
 	"link":           {column: jsonColumn, inputFormat: "a list of web addresses", example: []string{"https://example.com"}},
 	"domain":         {column: jsonColumn, inputFormat: "a list of domains; of a web address only the host is kept", example: []string{"example.com"}},
 }
 
 // richType is the type of a field of formatted text.
 const richType = "rich-editor"
+
+// tagsType is the type of a field of words, each of which becomes an option the first time it is used.
+const tagsType = "tags-input"
 
 // customFields are the fields in use, by the type of the record they belong to, in the order people
 // see them. They are read once per call.
@@ -114,9 +121,15 @@ func (s *Store) readFields(rows []sqlc.WorkspaceFieldsRow) customFields {
 			var rules []struct{ Name string }
 			s.readSettings(row.ID, row.ValidationRules, &rules)
 			required := slices.ContainsFunc(rules, func(r struct{ Name string }) bool { return r.Name == "required" })
-			var settings struct{ Encrypted bool }
+			var settings struct {
+				Encrypted bool
+				Unique    bool `json:"unique_per_entity_type"`
+				Several   bool `json:"allow_multiple"`
+				Most      int  `json:"max_values"`
+			}
 			s.readSettings(row.ID, row.FieldSettings, &settings)
-			of = append(of, field{ID: row.ID, Code: row.Code, Name: row.Name, Type: row.Type, Required: required, Encrypted: settings.Encrypted})
+			of = append(of, field{ID: row.ID, Code: row.Code, Name: row.Name, Type: row.Type, Required: required,
+				Encrypted: settings.Encrypted, Unique: settings.Unique, Several: settings.Several, Most: settings.Most})
 			fields[row.EntityType] = of
 		}
 		if !row.OptionID.Valid {

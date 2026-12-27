@@ -78,6 +78,6 @@ var usedColumns = []struct{ table, kind, columns string }{
 	{"activity_log", shortText, "log_name subject_type event causer_type"},
 	{"activity_log", "text", "description"},
 	{"activity_log", "json", "attribute_changes properties"},
-	{"activity_log", moment, "created_at"},
+	{"activity_log", moment, "created_at updated_at"},
 	{"activity_log", "uuid", "batch_uuid"},
 }

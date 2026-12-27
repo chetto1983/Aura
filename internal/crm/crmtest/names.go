@@ -16,7 +16,7 @@ var (
 	ulid = regexp.MustCompile(`\b0[0-9a-hjkmnp-tv-z]{25}\b`)
 	uuid = regexp.MustCompile(`\b[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\b`)
 	// moment is a time in any of the forms Relaticle and Postgres write it.
-	moment = regexp.MustCompile(`\b\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)?`)
+	moment = regexp.MustCompile(`\b(\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d)(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)?`)
 	digit  = regexp.MustCompile(`\d`)
 	// ciphered is an encrypted value of Laravel's: `{"iv":` and the rest, in base64.
 	ciphered = regexp.MustCompile(`eyJpdiI6[A-Za-z0-9+/=]+`)
@@ -115,7 +115,9 @@ func (n *Names) markMoment(text string) string {
 		if i < len(n.steps)-1 {
 			when = fmt.Sprintf("step %d", i+1)
 		}
-		return "<" + when + " " + digit.ReplaceAllString(text, "0") + ">"
+		// The date and the time are of this run. The fraction and the offset are how it is written.
+		written := len(moment.FindStringSubmatch(text)[1])
+		return "<" + when + " " + digit.ReplaceAllString(text[:written], "0") + text[written:] + ">"
 	}
 	return text
 }

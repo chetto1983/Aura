@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -23,6 +24,24 @@ import (
 // and returns its address. Its text sorts by bytes, as in the image the answers were recorded on.
 func EmptyDatabase(t testing.TB) string {
 	t.Helper()
+	return throwaway(t, dbtest.DrillDatabaseInByteOrder)
+}
+
+// CopyOf makes a throwaway database with all that the one at address holds, and returns its address.
+// Nobody may be connected to that one. It is much quicker than to fill another.
+func CopyOf(t testing.TB, address string) string {
+	t.Helper()
+	of, err := url.Parse(address)
+	if err != nil {
+		t.Fatal("the database to copy has no address")
+	}
+	return throwaway(t, func(t testing.TB, admin, name string) {
+		dbtest.DrillDatabaseCopy(t, admin, name, strings.TrimPrefix(of.Path, "/"))
+	})
+}
+
+func throwaway(t testing.TB, create func(t testing.TB, admin, name string)) string {
+	t.Helper()
 	address, err := url.Parse(testenv.Require(t, "AURA_DB_MIGRATE_URL"))
 	if err != nil {
 		t.Fatal("AURA_DB_MIGRATE_URL is not an address")
@@ -32,7 +51,7 @@ func EmptyDatabase(t testing.TB) string {
 	digest := fnv.New64a()
 	_, _ = digest.Write([]byte(filepath.Base(os.Args[0]) + t.Name())) // two packages may run at once
 	name := fmt.Sprintf("aura_crm_test_%x", digest.Sum64())
-	dbtest.DrillDatabaseInByteOrder(t, admin.String(), name)
+	create(t, admin.String(), name)
 	address.Path = "/" + name
 	return address.String()
 }

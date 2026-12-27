@@ -92,7 +92,7 @@ a ruling of the plan (R) or a row of the spec's section 8.
 |---|---|
 | Every refusal | Its words are ours, in Italian; that both refuse is compared, and of a route the status (R13) |
 | `new/*` | Ids are made at each installation: that one stands where one stood is compared |
-| `records/schema-*`, `new/schema-*` | Its explanatory sentences are ours (R13, R16), and it offers no condition on a related record's fields (R14) |
+| `records/schema-*`, `new/schema-*` | Its explanatory sentences are ours (R13, R16), its example of a phone number is one that exists (W9), and it offers no condition on a related record's fields (R14) |
 | `filters/left-out-*` | Such a condition is refused (R14) |
 | `*/*argument-nobody-declared` | An argument the tool does not declare is refused, not ignored (spec, Anti-goals) |
 | `records/sort-choice-that-was-moved` | A choice sorts in the order of its options (R10) |
@@ -102,7 +102,37 @@ a ruling of the plan (R) or a row of the spec's section 8.
 | `overview/pipeline-of-a-day-in-rome`, `overview/pipeline-of-the-next-day-in-rome` | The days are the person's (R9); `TestPipelineDaysAreThePersons` says what Go answers |
 | `overview/history-of-thirty-one-days` | The history goes further back than 30 days (spec 8) |
 
+Of a scenario the entry names the step (`scenarios/create-tags#07`). The rulings (W) are of the plan of the writes.
+
+| Steps | What differs |
+|---|---|
+| Every refusal | Its words are ours, and say every wrong field at once (R13, W23) |
+| `create-task-due-in-three-time-zones` | A day without an hour is midnight UTC, whoever writes it (W6) |
+| `create-date`, `create-date-time#08` | A day is written year first, `2026-12-31`, and no other way (W7) |
+| `create-name-kept`, `create-title-kept#02`, `create-name-with-blanks-then-found` | A name has no blanks at its edges, so it is found, and one of blanks alone is refused (W8) |
+| `create-phones-refused#01`, `#13` | Two numbers written with a zero in brackets are read (W9) |
+| `create-note-from-*`, `create-task-from-text` | Rich text is Go's own: the attributes in another order, loose text in a paragraph, no style on an image, an address with its scheme in small letters (W10); a number or a yes becomes its text (W25) |
+| `create-company-owner#04`, `create-person-company#03` | An empty reference is none (W14) |
+| `create-tags` | Tags are trimmed, are texts, and one written in other letters is the same tag (W15) |
+| `create-with-fields-that-are-not-there`, `create-task-assignees#10` | An argument or a field that is not there is refused, not ignored (W17) |
+| `create-encrypted` | An encrypted field is not written from here (W18) |
+| `create-number#06`, `create-number-refused#07` | A whole number is exact (W19) |
+| `create-emails-of-somebody-else#02` | An email in other letters is the same email (W20) |
+| `create-toggle`, `create-checkbox`, `create-company-every-field` | A yes in the history is written "Sì" (W22) |
+| `create-currency` | An amount in the history is written in full, not as `1.0E+15` |
+
+## How a replay compares a scenario
+
+The replay (`TestReplayCreates`) starts each scenario from its own copy of `rows.sql`, sets the clock one second later
+at each step, and puts its own marks. Marks are compared by pairs: what matters is that the id in one place is the id in the
+other place, not the number it got. A scenario of a task still to be written stands in `scenariosNotYet`, by name and task.
+
 ## What a replay must not compare too closely
+
+`rows.sql` is loaded from the last id to the first, and two orders in the scenarios are only that of the load: the
+history lines of several links that one update takes away (`update-links-of-a-note` #1 and #2, `update-links-of-a-task`
+#1), and the `matches` of a 409. Compare them without order. The Go service writes the links by the name of the linked record and
+then its id, and the matches from the oldest record (W24).
 
 The options of one rank come in no order of their own in a schema: two recordings gave the same two tags one way and
 the other. Tags typed together have one rank.

@@ -73,7 +73,7 @@ func TestAChangeIsReadAsAPersonDoes(t *testing.T) {
 }
 
 func TestAColumnsChangesAreNamed(t *testing.T) {
-	store := &Store{}
+	store := New(nil, Options{})
 	changes := store.columnChanges("x", map[string]any{
 		"attributes": map[string]any{"name": "B", "account_owner_id": 7}, "old": map[string]any{"name": "A", "title": "gone"},
 	})

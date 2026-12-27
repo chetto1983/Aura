@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"strings"
 	"time"
 
@@ -87,7 +88,7 @@ func (f field) value(stored sqlc.RecordValuesRow) (any, error) {
 	case column == stringColumn && stored.StringValue.Valid:
 		return choice{ID: stored.StringValue.String, Label: f.label(stored.StringValue.String)}, nil
 	case f.Type == richType && stored.TextValue.Valid:
-		return answeredHTML.Replace(stored.TextValue.String), nil
+		return answeredHTML(stored.TextValue.String), nil
 	case column == textColumn && stored.TextValue.Valid:
 		return stored.TextValue.String, nil
 	case column == booleanColumn && stored.BooleanValue.Valid:
@@ -110,7 +111,20 @@ func (f field) value(stored sqlc.RecordValuesRow) (any, error) {
 
 // answeredHTML writes rich text as Relaticle answers it: an apostrophe is stored `&#039;` and read as
 // itself, a hard blank the other way round. The recording shows `&amp;` left as it is.
-var answeredHTML = strings.NewReplacer("&#039;", "'", "\u00a0", "&nbsp;")
+func answeredHTML(stored string) string {
+	return tagOrQuote.ReplaceAllStringFunc(answeredMarks.Replace(stored), func(found string) string {
+		if found == "&quot;" {
+			return `"`
+		}
+		return found
+	})
+}
+
+var (
+	answeredMarks = strings.NewReplacer("&#039;", "'", "\u00a0", "&nbsp;")
+	// A quote is written out only between the tags: inside one it would end the attribute it stands in.
+	tagOrQuote = regexp.MustCompile(`<(?:"[^"]*"|'[^']*'|[^"'>])*>|&quot;`)
+)
 
 // list reads a field of several values; none is an empty list, and so is one that cannot be read, as
 // a filter takes it.

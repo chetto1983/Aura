@@ -75,7 +75,7 @@ func (p *filterReader) test(at string, of asked, operator string, operand any) (
 	case "multi-select", "checkbox-list":
 		chosen, err := choices(at, of, operator, operand)
 		return anyValue{among{chosen}}, err
-	case "tags-input", "email", "phone", "link", "domain", hostOf + "email", hostOf + "link":
+	case tagsType, "email", "phone", "link", "domain", hostOf + "email", hostOf + "link":
 		values, err := wrote(at, of.kind, operand)
 		return anyValue{alike{spelled[of.kind], values}}, err
 	}
