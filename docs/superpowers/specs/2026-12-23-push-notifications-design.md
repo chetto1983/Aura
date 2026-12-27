@@ -101,16 +101,14 @@ Cloudflare Access session has ended.
 |---|---|---|
 | An approval waits | **Aura aspetta la tua conferma** / the action's title, never its values | the conversation, at the card |
 | A question, or a draft to review | **Aura ha una domanda per te** · **Una bozza da rivedere** | the conversation, at the card |
-| Important mail | **Una mail importante** / the account's kind: Gmail | the conversation where the alert is written |
-| A followed mail: answer, deadline, not delivered | **Una mail che segui** / Hanno risposto · Nessuna risposta in tempo · Non consegnata | the Aura panel, at that row |
+| A followed mail: answer, deadline, not delivered | **Mail seguita** / the line the chat shows, with who and the subject | the conversation it is written in |
 | A reminder | **Promemoria** / its text | its conversation |
 | A task finished or failed | **Attività finita** (or **non riuscita**) | its conversation |
 
 - A task has no name: what the lists show is its goal, cut short, which can hold a sender or a subject. So
   its notice carries no text *(call)*. A reminder shows its text, because it is the person's own words and
   the notice is useless without them *(call)*.
-- Never on it: a mail's subject, sender, address or text, a tool's arguments, a secret or a recovery code.
-- Several of the same kind become one, with the count: "3 mail importanti".
+- Never on it: a mail's text, a tool's arguments, a secret or a recovery code.
 - A notice that no longer holds (an approval already answered) is not sent.
 
 ### When
@@ -125,6 +123,12 @@ Cloudflare Access session has ended.
   for the end of the window. What waited for an answer is dropped if it was answered or expired by then.
 
 ### Where each kind goes
+
+**Changed on 2026-12-27 by the operator, against the table below.** The important-mail alerts are removed, data included:
+"adesso con 2 riepiloghi al giorno e l'agente che si adatta come muse.ai non serve più". So there is no choice for mail, no
+"Utile" and "Non utile" in the panel, no count of several mails, and no line about three days with no device. A followed
+mail goes where reminders and results go, and its notice shows who wrote and the subject, as the mail client's own does
+("basta fare così"). Plan: [remove-mail-alerts](../plans/2026-12-27-remove-mail-alerts.md).
 
 One choice per row in the same settings page, shown only to who has Telegram linked:
 

@@ -50,6 +50,7 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 |---|---|
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
+| [remove-mail-alerts](plans/2026-12-27-remove-mail-alerts.md) | In progress, two tasks: the important-mail alerts go, data included; a followed mail is told on the phone where reminders are |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
 | [deferred-roster-in-cached-prefix](plans/2026-12-16-deferred-roster-in-cached-prefix.md) | On master since `67f7d6d6d`, with no verification file: measure the cached prefix |
@@ -79,11 +80,10 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    list on a desktop, then a visual pass ([spec](specs/2026-12-21-cockpit-shell-muse-layout-design.md)).
    Two questions in the spec are the operator's first. The operator put the shell first on 2026-12-23, the
    phone before the desktop ([spec](specs/2026-12-23-cockpit-phone-frame-design.md)).
-2. **Phone notifications, part 3**: mail notices and their choice, alert buttons in the panel, several of
-   a kind as one with the count, and the line that says no device was reached for three days
-   ([spec](specs/2026-12-23-push-notifications-design.md)). Parts 1 and 2 are
-   live ([2026-12-27](verification/2026-12-27-push-notifications-2.md)). Until part 3 the mail
-   client's own notices come back after a sign-in only once Posta is opened.
+2. **Documents that put themselves in order, as in Paperless-ngx** (operator, 2026-12-27: "modello decisionale lo lasciamo
+   per i documenti come fa paperless-ngx, lì ha senso; adesso la parte dei documenti fa cagare"). To spec, starting from
+   what a person sees. The decision model (`internal/decide`, its setting and its optional sidecar) stays for it and has
+   no caller until then.
 3. **The rest of the scheduled task's sheet**: what it may do, and "edit in chat". The sheet itself (on/off, run
    history, run now, delete, for members too) is Task 5 of [main-chat](plans/2026-12-27-main-chat.md). To spec.
 4. **Memoria, Strumenti and one size of icon** ([spec](specs/2026-12-24-memory-tools-icons-design.md)): the
@@ -218,6 +218,7 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
   days of use. The sound was not listened to.
 - **Phone notifications, part 2.** [What was checked](verification/2026-12-27-push-notifications-2.md). Left:
   - Not run: the quiet hours over a finished task, a failed task, an iPhone or an iPad, two people on one browser.
+  - After a sign-out and a sign-in, the mail client's own notices come back only once Posta is opened.
   - One of two reminders due right after a deploy did not arrive, once, unexplained. If it happens again, record the
     push service's answer for each notice.
   - A reminder asked for in Telegram while the bot is stopped is told nowhere.
