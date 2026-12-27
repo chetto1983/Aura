@@ -7,10 +7,18 @@ const server = vi.fn<typeof fetch>();
 let visible: DocumentVisibilityState;
 let focused: boolean;
 
-function answer(status: number) {
+function answer(status: number, error = '') {
   server.mockImplementation(() =>
-    Promise.resolve(new Response(status === 204 ? null : '{}', { status })),
+    Promise.resolve(new Response(status === 204 ? null : JSON.stringify({ error }), { status })),
   );
+}
+
+/** What the server was asked, in order: POST is a ping, DELETE the page that goes. */
+const asked = () => server.mock.calls.map(([, init]) => init?.method);
+
+function show(state: DocumentVisibilityState) {
+  visible = state;
+  document.dispatchEvent(new Event('visibilitychange'));
 }
 
 function touch(type = 'pointerdown', target: EventTarget = document.body) {
@@ -130,7 +138,7 @@ describe('useInUse', () => {
   });
 
   it('stops where the server sends no notices', async () => {
-    answer(503);
+    answer(503, 'push_unavailable');
     renderHook(() => {
       useInUse();
     });
@@ -142,19 +150,116 @@ describe('useInUse', () => {
     expect(server).toHaveBeenCalledOnce();
   });
 
-  it('tries again after any other failure', async () => {
+  it('tries again after any other failure, a database away for a moment included', async () => {
     server.mockRejectedValueOnce(new TypeError('no network'));
     renderHook(() => {
       useInUse();
     });
     touch();
     await wait(MINUTE);
-    answer(500);
+    answer(500, 'push_failed');
+    touch();
+    await wait(MINUTE);
+    answer(503, 'operation registry unavailable');
     touch();
     await wait(MINUTE);
     answer(204);
     touch();
-    expect(server).toHaveBeenCalledTimes(3);
+    expect(asked()).toEqual(['POST', 'POST', 'POST', 'POST']);
+  });
+
+  it.each([
+    [
+      'is hidden',
+      () => {
+        show('hidden');
+      },
+    ],
+    [
+      'closes',
+      () => {
+        window.dispatchEvent(new Event('pagehide'));
+      },
+    ],
+  ])('says at once that the page %s, and pings again at a touch', async (_, leave) => {
+    renderHook(() => {
+      useInUse();
+    });
+    touch();
+    await wait(5000);
+    // One more touch is due at the end of the minute, and goes with the page.
+    touch();
+    leave();
+    expect(asked()).toEqual(['POST', 'DELETE']);
+    expect(server.mock.calls[1]?.[0]).toBe('/api/push/in-use');
+    // It outlives the page, and carries what the write boundary asks of a write.
+    expect(server.mock.calls[1]?.[1]).toMatchObject({
+      keepalive: true,
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    await wait(10 * MINUTE);
+    expect(asked()).toEqual(['POST', 'DELETE']);
+    show('visible');
+    expect(asked()).toEqual(['POST', 'DELETE']);
+    touch();
+    expect(asked()).toEqual(['POST', 'DELETE', 'POST']);
+  });
+
+  it('says it once when a page is hidden and then closes', async () => {
+    renderHook(() => {
+      useInUse();
+    });
+    touch();
+    await wait(1000);
+    show('hidden');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(asked()).toEqual(['POST', 'DELETE']);
+  });
+
+  it('says nothing when there is no ping to end', async () => {
+    renderHook(() => {
+      useInUse();
+    });
+    show('hidden');
+    show('visible');
+    touch();
+    await wait(2 * MINUTE);
+    show('hidden');
+    expect(asked()).toEqual(['POST']);
+  });
+
+  it('says it again after a ping that was still on its way', async () => {
+    let arrive: (response: Response) => void = () => undefined;
+    server.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          arrive = resolve;
+        }),
+    );
+    renderHook(() => {
+      useInUse();
+    });
+    touch();
+    show('hidden');
+    expect(asked()).toEqual(['POST', 'DELETE']);
+    arrive(new Response(null, { status: 204 }));
+    await wait(1);
+    expect(asked()).toEqual(['POST', 'DELETE', 'DELETE']);
+  });
+
+  it('is not troubled by a goodbye that fails', async () => {
+    renderHook(() => {
+      useInUse();
+    });
+    touch();
+    await wait(1000);
+    server.mockRejectedValueOnce(new TypeError('no network'));
+    show('hidden');
+    await wait(1000);
+    show('visible');
+    touch();
+    expect(asked()).toEqual(['POST', 'DELETE', 'POST']);
   });
 
   it('stops with the cockpit', async () => {

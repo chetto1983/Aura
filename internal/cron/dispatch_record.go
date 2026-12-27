@@ -55,13 +55,15 @@ func (d *Dispatch) recordToOrigin(ctx context.Context, task Task, runID, summary
 		}
 	}
 	note := undeliveredNote(task, undelivered)
-	if err := d.record(ctx, task, text, note); err != nil {
+	err := d.record(ctx, task, text, note)
+	if err != nil {
 		slog.Warn("cron: could not record the run outcome in its origin conversation",
 			"kind", task.Kind, "conversation", task.OriginConversationID, "err", err)
-	} else {
-		d.queueForDevices(ctx, task, runID)
 	}
 	d.steerToOrigin(task, scheduledRecordText(task, text+note))
+	if err == nil {
+		d.queueForDevices(ctx, task, runID)
+	}
 }
 
 // queueForDevices has the person's devices told of a result they can now read in its conversation.

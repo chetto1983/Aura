@@ -27,7 +27,15 @@ func (p *Presence) Ping(identityID string) {
 	p.pinged[identityID] = time.Now()
 }
 
-// InUse reports whether the person pinged in the last two minutes.
+// Away says that the person's page is no longer in front of them. If they are at another one, its next
+// ping brings them back.
+func (p *Presence) Away(identityID string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.pinged, identityID)
+}
+
+// InUse reports whether the person pinged in the last two minutes, and has not left since.
 func (p *Presence) InUse(identityID string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()

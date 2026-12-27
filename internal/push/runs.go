@@ -76,10 +76,10 @@ func (w sweeper) tellRun(ctx context.Context, notice sqlc.ClaimPushNoticeRow) (q
 			return until, nil
 		}
 	}
-	return time.Time{}, w.send(ctx, notice, owed, run.message(time.Duration(notice.SecondsLeft)*time.Second))
+	return time.Time{}, w.send(ctx, notice, owed, run.message(notice.Ref.String(), time.Duration(notice.SecondsLeft)*time.Second))
 }
 
-func (r RunNotice) message(ttl time.Duration) Message {
+func (r RunNotice) message(runID string, ttl time.Duration) Message {
 	m := Message{
 		Title: "Attività finita", Path: "/c/" + r.ConversationID, Tag: "run-" + r.ConversationID,
 		// A phone asleep may show a notice of less urgency only when it wakes, in the quiet hours.
@@ -87,6 +87,8 @@ func (r RunNotice) message(ttl time.Duration) Message {
 	}
 	switch r.Kind {
 	case RunReminder:
+		// Its words are what it is for, so nothing takes its place.
+		m.Tag += "-" + runID
 		m.Title, m.Body = "Promemoria", utf8cut.EllipsizeRunes(strings.Join(strings.Fields(r.Text), " "), reminderRunes)
 	case RunFailed:
 		m.Title = "Attività non riuscita"

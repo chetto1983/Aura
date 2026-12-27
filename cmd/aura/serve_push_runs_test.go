@@ -72,7 +72,8 @@ func TestScheduledRunsTellsHowARunEnded(t *testing.T) {
 		"in no conversation":               {oneRun{run: nowhere}, push.RunNotice{}},
 		"its conversation deleted":         {oneRun{run: run(cron.KindReminder, "completed", reminder), conversationGone: true}, push.RunNotice{}},
 		"gone, or another person's":        {oneRun{runErr: fmt.Errorf("get: %w", cron.ErrTaskNotFound)}, push.RunNotice{}},
-		"an end that was not kept":         {oneRun{run: run(cron.KindReminder, "running", reminder)}, push.RunNotice{}},
+		"a reminder, its end not kept":     {oneRun{run: run(cron.KindReminder, "running", reminder)}, push.RunNotice{ConversationID: "c", Kind: push.RunReminder, Text: "Chiama Mario\nalle 8"}},
+		"a task, its end not kept":         {oneRun{run: run(cron.KindAgentJob, "running", goal)}, push.RunNotice{}},
 		"killed in the middle":             {oneRun{run: run(cron.KindReminder, "unknown_recovery", reminder)}, push.RunNotice{}},
 	} {
 		if got, err := (scheduledRuns{runs: c.read, conversations: c.read, telegram: c.read}).Run(t.Context(), "anna", "run"); err != nil || got != c.want {

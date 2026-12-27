@@ -31,7 +31,7 @@ type fakePush struct {
 	err, sendErr               error
 	identity, welcomed, origin string
 	renewed                    []bool
-	left, pinged               []string
+	left, pinged, away         []string
 }
 
 func newFakePush() *fakePush {
@@ -68,6 +68,8 @@ func (f *fakePush) Leave(_ context.Context, identityID, deviceID string) error {
 }
 
 func (f *fakePush) Ping(identityID string) { f.pinged = append(f.pinged, identityID) }
+
+func (f *fakePush) Away(identityID string) { f.away = append(f.away, identityID) }
 
 func (f *fakePush) Tell(ctx context.Context, identityID string, _ push.Device, m push.Message) error {
 	f.welcomed = identityID
@@ -163,19 +165,22 @@ func TestPushDevicesList(t *testing.T) {
 
 // The page in front of a person counts for them alone, whoever it names.
 func TestPushInUse(t *testing.T) {
-	const ping = "/api/push/in-use"
+	const inUse = "/api/push/in-use"
 	service := newFakePush()
-	for _, target := range []string{ping, ping + "?identity_id=person-2"} {
-		if rec := callPush(pushServer(service), http.MethodPost, target, "", ""); rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
-			t.Errorf("POST %s = %d %s, want an empty 204", target, rec.Code, rec.Body)
+	for _, method := range []string{http.MethodPost, http.MethodDelete} {
+		for _, target := range []string{inUse, inUse + "?identity_id=person-2"} {
+			if rec := callPush(pushServer(service), method, target, "", ""); rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
+				t.Errorf("%s %s = %d %s, want an empty 204", method, target, rec.Code, rec.Body)
+			}
+		}
+		if rec := callPush(pushServer(nil), method, inUse, "", ""); rec.Code != http.StatusServiceUnavailable ||
+			!strings.Contains(rec.Body.String(), "push_unavailable") {
+			t.Errorf("%s without a store = %d %s", method, rec.Code, rec.Body)
 		}
 	}
-	if !slices.Equal(service.pinged, []string{"person-1", "person-1"}) {
-		t.Errorf("in use by %v, want person-1 alone", service.pinged)
-	}
-	if rec := callPush(pushServer(nil), http.MethodPost, ping, "", ""); rec.Code != http.StatusServiceUnavailable ||
-		!strings.Contains(rec.Body.String(), "push_unavailable") {
-		t.Errorf("without a store = %d %s", rec.Code, rec.Body)
+	want := []string{"person-1", "person-1"}
+	if !slices.Equal(service.pinged, want) || !slices.Equal(service.away, want) {
+		t.Errorf("pinged %v, away %v; want person-1 alone", service.pinged, service.away)
 	}
 }
 

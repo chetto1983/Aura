@@ -139,9 +139,9 @@ type scheduledRuns struct {
 	}
 }
 
-// Run tells nothing of a run that is gone, that did not say how it ended, whose conversation was
-// deleted, or that answers in a Telegram chat: there Telegram has told it, or will after the quiet
-// hours.
+// Run tells nothing of a run that is gone, whose conversation was deleted, or that answers in a
+// Telegram chat: there Telegram has told it, or will after the quiet hours. A run whose end could not
+// be written still reads as running: how a task ended is not known then, but a reminder's words are.
 func (s scheduledRuns) Run(ctx context.Context, identityID, runID string) (push.RunNotice, error) {
 	run, err := s.runs.GetIdentityRun(ctx, identityID, runID)
 	if errors.Is(err, cron.ErrTaskNotFound) {
@@ -154,7 +154,7 @@ func (s scheduledRuns) Run(ctx context.Context, identityID, runID string) (push.
 	switch {
 	case run.Status == "failed":
 		notice.Kind = push.RunFailed
-	case run.Status != "completed":
+	case run.Status != "completed" && (run.Status != "running" || run.TaskKind != cron.KindReminder):
 		return push.RunNotice{}, nil
 	case run.TaskKind == cron.KindReminder:
 		notice.Kind, notice.Text = push.RunReminder, reminderWords(run.TaskPayload)

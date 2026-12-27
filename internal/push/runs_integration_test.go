@@ -120,8 +120,12 @@ func TestSweepTellsARunOnce(t *testing.T) {
 		run := s.finished(s.runOf(kind))
 		s.sweep()
 		s.gone(run)
+		tag := "run-" + s.conv
+		if kind == RunReminder {
+			tag += "-" + run
+		}
 		whole := `{"web_push":8030,"notification":{` + want + `,"navigate":"https://aura.example.it/c/` + s.conv +
-			`","lang":"it","tag":"run-` + s.conv + `"}}`
+			`","lang":"it","tag":"` + tag + `"}}`
 		if got := phone.open(t, s.bodies["phone"]); got != whole {
 			t.Errorf("the phone shows %s, want %s", got, whole)
 		}
@@ -167,6 +171,19 @@ func TestSweepIsSilentOnARunWhileTheCockpitIsInUse(t *testing.T) {
 	s.store.mu.Unlock()
 	s.finished(s.runOf(RunFinished))
 	s.tells("with the page left open", 3)
+}
+
+// "Ricordamelo tra un minuto", and the phone is locked: the last ping is seconds old.
+func TestAReminderIsToldAsSoonAsThePageGoes(t *testing.T) {
+	s := newStreet(t)
+	s.device("phone")
+	s.store.Ping(s.person)
+	s.store.Away(s.person)
+	s.finished(s.runOf(RunReminder))
+	s.tells("with the page gone", 1)
+	s.store.Ping(s.person)
+	s.finished(s.runOf(RunReminder))
+	s.tells("with the person back", 1)
 }
 
 func TestSweepHoldsAFinishedTaskInQuietHours(t *testing.T) {

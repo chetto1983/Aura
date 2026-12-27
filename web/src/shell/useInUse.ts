@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
-import { HttpError } from '../api/json';
-import { pingInUse } from '../settings/notifications/pushApi';
+import { endInUse, pingInUse, sendsNoNotices } from '../settings/notifications/pushApi';
 
 const PING_EVERY_MS = 60_000;
 /** How long a touch counts, here and on the server (internal/push/presence.go). */
@@ -10,7 +9,8 @@ const TOUCHES = ['pointerdown', 'keydown', 'wheel'] as const;
 
 /** Tells the server that its person is using this page, so that their phone is not told of what they
  * can see here: at the first touch, then at most once a minute. A touch within that minute is told at
- * its end. A page nobody touches, or that is not in front, tells nothing. */
+ * its end. A page nobody touches, or that is not in front, tells nothing. One that is hidden or closed
+ * says so at once: a reminder due a moment later belongs on the phone. */
 export function useInUse() {
   useEffect(() => {
     let pingedAt = -Infinity;
@@ -23,10 +23,16 @@ export function useInUse() {
       const touched = Date.now() - touchedAt < TOUCH_COUNTS_MS;
       if (!touched || document.visibilityState !== 'visible' || !document.hasFocus()) return;
       pingedAt = Date.now();
-      pingInUse().catch((error: unknown) => {
-        // This server sends no notices. Any other failure is tried again at a later touch.
-        if (error instanceof HttpError && error.status === 503) stop();
-      });
+      pingInUse().then(
+        () => {
+          // It was on its way when the page went, and may have arrived after the goodbye.
+          if (document.visibilityState === 'hidden') sayGoodbye();
+        },
+        (error: unknown) => {
+          // Any other failure is tried again at a later touch.
+          if (sendsNoNotices(error)) stop();
+        },
+      );
     };
     const touch = () => {
       touchedAt = Date.now();
@@ -35,11 +41,29 @@ export function useInUse() {
       if (wait <= 0) ping();
       else next = setTimeout(ping, wait);
     };
+    const sayGoodbye = () => {
+      // One that is lost leaves the ping to end by itself.
+      endInUse().catch(() => undefined);
+    };
+    const leave = () => {
+      clearTimeout(next);
+      next = undefined;
+      const counted = Date.now() - pingedAt < TOUCH_COUNTS_MS;
+      pingedAt = -Infinity;
+      if (counted) sayGoodbye();
+    };
+    const hide = () => {
+      if (document.visibilityState === 'hidden') leave();
+    };
     const stop = () => {
       clearTimeout(next);
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('pagehide', leave);
       for (const type of TOUCHES) window.removeEventListener(type, touch, true);
     };
 
+    document.addEventListener('visibilitychange', hide);
+    window.addEventListener('pagehide', leave);
     // In the capture phase, so that a surface that keeps its keys to itself still counts.
     for (const type of TOUCHES) {
       window.addEventListener(type, touch, { capture: true, passive: true });

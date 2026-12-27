@@ -17,7 +17,8 @@ import (
 // push_api.go turns a browser's notifications on and off for the person signed in
 // (docs/superpowers/specs/2026-12-23-push-notifications-design.md): GET the key it subscribes with,
 // PUT its subscription, DELETE it, and GET the list of the person's devices. A device's id is the
-// browser's own. POST in-use is the page in front of the person saying that they touch it.
+// browser's own. POST in-use is the page in front of the person saying that they touch it, DELETE
+// in-use that it is no longer in front.
 
 // pushDeviceBodyMaxBytes bounds a subscription: an endpoint of at most 2 KB and two short keys.
 const pushDeviceBodyMaxBytes = 4 << 10
@@ -34,6 +35,7 @@ type pushService interface {
 	Leave(ctx context.Context, identityID, deviceID string) error
 	Tell(ctx context.Context, identityID string, d push.Device, m push.Message) error
 	Ping(identityID string)
+	Away(identityID string)
 }
 
 // SetPush wires the notifications. Until set, as without a database, the routes answer 503.
@@ -45,6 +47,7 @@ func (s *Server) registerPushRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/push/devices/{id}", s.handleSavePushDevice)
 	mux.HandleFunc("DELETE /api/push/devices/{id}", s.handleRemovePushDevice)
 	mux.HandleFunc("POST /api/push/in-use", s.handlePushInUse)
+	mux.HandleFunc("DELETE /api/push/in-use", s.handlePushInUse)
 }
 
 func (s *Server) handlePushKey(w http.ResponseWriter, r *http.Request) {
@@ -59,7 +62,11 @@ func (s *Server) handlePushInUse(w http.ResponseWriter, r *http.Request) {
 		writePushUnavailable(w)
 		return
 	}
-	s.push.Ping(scopedIdentityID(r.Context()))
+	if r.Method == http.MethodDelete {
+		s.push.Away(scopedIdentityID(r.Context()))
+	} else {
+		s.push.Ping(scopedIdentityID(r.Context()))
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

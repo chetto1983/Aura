@@ -15,7 +15,7 @@
 - **On the lock screen never:** a mail's subject, sender, address or text, a tool's arguments, a secret, a recovery code, a task's goal. A reminder shows its own text.
 - **The queue holds ids only.** The words are read when the notice is sent, and a notice that no longer holds is dropped.
 - **What waits for the person** keeps part 1's behaviour: 20 seconds, whatever they are doing.
-- **Everything else** is not sent while the cockpit is in use: in front, with a key or a touch in the last two minutes.
+- **Everything else** is not sent while the cockpit is in use: in front, with a key or a touch in the last two minutes. **2026-12-27 (review of Task 2):** "in use" ends as soon as the page is hidden or closed, because a reminder asked for and followed by a locked phone was dropped. With another page of the same person in front, its next ping restores it.
 - **"Non disturbare":** a reminder and a failure go through; a finished task waits for the end.
 - **A task delivered to Telegram or WhatsApp is not pushed too.** System tasks are never pushed. Mail alerts and followed mails are part 3.
 - **The address of a device is a secret:** never in an answer, a log or an error. The migration's number is taken at landing (`ls internal/db/migrations/ | tail -1`).
@@ -50,8 +50,8 @@
 5. **Eight notices at a time.** The claim already skips a row another worker holds, so eight loops need no new lock.
 6. **"In use" is a ping kept in memory:** the page sends it at most once a minute while it is in front and touched. After a restart nobody counts as in use, so a notice too many is the worst case.
 7. **A run's notice waits 20 seconds too,** so that the page's ping of that moment counts.
-8. **A notice already shown is cleared by the page, not by another push.** Browsers ask that every push shows something, and an iPhone takes the permission away from a site that sends silent ones. When Aura comes in front it closes the notices of cards that wait no more; opening a conversation closes its finished-work notice. A tap on a stale one opens the conversation, where the card shows its answer.
-9. **The count ("3 mail importanti") goes with the mail notices** in part 3. Here a second result of the same conversation takes the first one's place.
+8. **A notice already shown is cleared by the page, not by another push.** Browsers ask that every push shows something, and an iPhone takes the permission away from a site that sends silent ones. When Aura comes in front it closes the notices of cards that wait no more; opening a conversation closes its finished-work notice and its reminders. A tap on a stale one opens the conversation, where the card shows its answer.
+9. **The count ("3 mail importanti") goes with the mail notices** in part 3. Here a second finished or failed task of the same conversation takes the first one's place. **2026-12-27 (review of Task 2):** a reminder has a tag of its own, `run-<conversation>-<run>`: its words are its content, and nothing replaces it.
 10. **The notice opens the conversation the result was written in,** whichever that is. The main chat's design decides where that is; this plan does not.
 
 ## File structure
@@ -89,12 +89,12 @@
 - Produces: `push_notices.kind IN ('waiting','run')`, `ref` a run's id for the second.
 - `type RunNotifier interface { QueueRun(ctx context.Context, identityID, runID string) error }`, declared in `internal/cron`, called after the outcome was written in the conversation.
 - `type RunReader interface { Run(ctx context.Context, identityID, runID string) (RunNotice, error) }`; `RunNotice{ConversationID string; Kind RunKind; Text string}`; kinds reminder, finished, failed; a run that is gone answers a zero `ConversationID` and is dropped.
-- `POST /api/push/in-use` → 204; `func (p *Presence) InUse(identityID string) bool`, true for two minutes after a ping.
+- `POST /api/push/in-use` → 204; `func (p *Presence) InUse(identityID string) bool`, true for two minutes after a ping. `DELETE /api/push/in-use` → 204, sent with `keepalive` when the page is hidden or closed; `func (p *Presence) Away(identityID string)`.
 
 - [ ] **Step 1: failing cron tests:** a run is queued when its route is `stdout` and its record was written, for `reminder`, `agent_job` and `memory_tidy`; not for Telegram, WhatsApp or `none`, a system task, a mail sweep, a silent failure, an empty summary, a failed record, nor a failure that will be tried again.
-- [ ] **Step 2: failing push tests:** the three notices' words and path (`/c/<conversation>`), a reminder's text cut at 120 characters on a rune and folded to one line, the task's goal never in the payload; dropped while in use; quiet hours hold a finished task and let a reminder and a failure through; `Tag` is `run-<conversation>`; a waiting notice is not touched by "in use".
+- [ ] **Step 2: failing push tests:** the three notices' words and path (`/c/<conversation>`), a reminder's text cut at 120 characters on a rune and folded to one line, the task's goal never in the payload; dropped while in use; quiet hours hold a finished task and let a reminder and a failure through; `Tag` is `run-<conversation>` for a finished or a failed task and `run-<conversation>-<run>` for a reminder; a waiting notice is not touched by "in use".
 - [ ] **Step 3: implement.** A failure to queue is a WARN and never a run's failure, as the record is.
-- [ ] **Step 4: failing web test for `useInUse`:** pings at the first touch, then at most once a minute, none while hidden, unfocused or untouched for two minutes, none after a 503.
+- [ ] **Step 4: failing web test for `useInUse`:** pings at the first touch, then at most once a minute, none while hidden, unfocused or untouched for two minutes, none after a 503 `push_unavailable`; a page hidden or closed after a ping says so.
 - [ ] **Step 5: implement, run the gates, commit:** `Tell the phone about reminders and finished work`.
 - [ ] **Step 6: E2E.** A reminder to Aura with the phone locked: its text and the tap. A task that finishes with the cockpit closed: a notice without its goal. The same with the cockpit in use on the computer: none. "Non disturbare" over the hour: the finished task waits, a reminder does not.
 
@@ -102,9 +102,9 @@
 
 **Files:** `web/src/shell/clearNotices.ts`, `AppShell.tsx`.
 
-**Interfaces — produces:** `clearStaleNotices(waiting: readonly string[]): Promise<void>`, which closes shown notices tagged `waiting-<id>` whose conversation is not in `waiting`; `clearRunNotice(conversationID: string): Promise<void>`.
+**Interfaces — produces:** `clearStaleNotices(waiting: readonly string[]): Promise<void>`, which closes shown notices tagged `waiting-<id>` whose conversation is not in `waiting`; `clearRunNotices(conversationID: string): Promise<void>`, which closes the notices whose tag is `run-<conversation>` or begins with `run-<conversation>-`, reminders included.
 
-- [ ] **Step 1: failing tests:** a card answered elsewhere closes its notice when Aura comes in front and the pending list was read again; a list that could not be read closes nothing; one still waiting stays; opening a conversation closes its `run-` notice and no other; a notice of the mail client, with another tag or none, is never touched; a browser without `getNotifications` does nothing.
+- [ ] **Step 1: failing tests:** a card answered elsewhere closes its notice when Aura comes in front and the pending list was read again; a list that could not be read closes nothing; one still waiting stays; opening a conversation closes its `run-<conversation>` notice and every reminder of its own (`run-<conversation>-<run>`), and no other; a notice of the mail client, with another tag or none, is never touched; a browser without `getNotifications` does nothing.
 - [ ] **Step 2: implement** over the pending list the shell already reads; no new request.
 - [ ] **Step 3: gates, commit:** `Clear the notices that no longer hold`.
 - [ ] **Step 4: E2E.** A question reaches the phone and is answered on the computer; Aura opened on the phone from its icon, not from the notice: the notice is gone.

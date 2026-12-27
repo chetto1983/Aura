@@ -94,6 +94,34 @@ func TestAFinishedRunIsQueuedForTheDevices(t *testing.T) {
 	}
 }
 
+// The turn that runs in the conversation has the report before the queue is asked, however long the
+// queue takes.
+func TestARunIsQueuedAfterItsSteer(t *testing.T) {
+	t.Parallel()
+	steer := &fakeReportSteerer{}
+	queue := &queueAfterSteer{steer: steer}
+	d, claim := newDispatchFor(t, &fakeHandler{summary: "done"}, KindAgentJob, DispatchDeps{
+		Store: &fakeCompleter{}, ConversationRecorder: &fakeConversationRecorder{}, Steer: steer, RunNotices: queue,
+	})
+	task := Task{ID: "task-1", Kind: KindAgentJob, NotifyRoute: string(RouteStdout), IdentityID: "id-1", OriginConversationID: "conv-1"}
+	if err := d.Dispatch(t.Context(), task, claim); err != nil {
+		t.Fatal(err)
+	}
+	if queue.steered != 1 {
+		t.Errorf("queued after %d steers, want one", queue.steered)
+	}
+}
+
+type queueAfterSteer struct {
+	steer   *fakeReportSteerer
+	steered int
+}
+
+func (q *queueAfterSteer) QueueRun(context.Context, string, string) error {
+	q.steered = len(q.steer.steered)
+	return nil
+}
+
 // A queue that fails is a line in the log: the run is what it was, and its record stays.
 func TestAQueueThatFailsIsNotTheRunsFailure(t *testing.T) {
 	log := captureSlog(t)
