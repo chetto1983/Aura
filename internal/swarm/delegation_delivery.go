@@ -37,10 +37,6 @@ import (
 // cmd/aura/serve_delegation.go's adapter (Seq 0, matching serve_dispatch.go's
 // own out-of-band append).
 type ConversationRecorder interface {
-	AppendAssistantTurn(ctx context.Context, conversationID, text string) error
-}
-
-type idempotentConversationRecorder interface {
 	AppendAssistantTurnIdempotent(ctx context.Context, conversationID, deliveryKey, text string) error
 }
 
@@ -152,7 +148,8 @@ func NewDelegationDelivery(
 
 // Deliver runs the SC#1 write, THEN the present-operator steer push -- the
 // order is load-bearing (a push is not a record; the record is the durable
-// copy and the push is the courtesy, never the reverse). recorded reports
+// copy and the push is the courtesy, never the reverse). deliveryKey names the
+// record among the conversation's turns (conversations.LeafAfterRecords). recorded reports
 // whether the conversation record succeeded, so the caller
 // (delegation_queue.go's deliverSuccess) can gate the job's succeeded
 // transition on it: a report that reached neither the conversation nor (once
@@ -175,14 +172,14 @@ func NewDelegationDelivery(
 // live (agent.MarkSteer frames steer.SourceWorker at drain time), so a LATER turn
 // re-reading aura.conversation_turns meets the escaping and the envelope too. The
 // pushed copy stays the bare text: it is framed when it is drained.
-func (d *DelegationDelivery) Deliver(ctx context.Context, payload DelegationPayload, text string) (recorded bool, err error) {
+func (d *DelegationDelivery) Deliver(ctx context.Context, payload DelegationPayload, deliveryKey, text string) (recorded bool, err error) {
 	if d == nil || d.Recorder == nil {
 		return false, fmt.Errorf("swarm: delegation delivery has no conversation recorder configured")
 	}
 	if strings.TrimSpace(text) == "" {
 		return true, nil
 	}
-	if rerr := d.Recorder.AppendAssistantTurn(ctx, payload.ConversationID, attributedWorkerReport(payload.Goal, text)); rerr != nil {
+	if rerr := d.Recorder.AppendAssistantTurnIdempotent(ctx, payload.ConversationID, deliveryKey, attributedWorkerReport(payload.Goal, text)); rerr != nil {
 		slog.Warn("swarm.delegation.record_failed",
 			"conversation", payload.ConversationID, "err", rerr)
 		recorded = false
@@ -233,13 +230,9 @@ func (d *DelegationDelivery) DeliverPreparedReport(ctx context.Context, payload 
 	if strings.TrimSpace(payload.FanoutKey) == "" {
 		return false, fmt.Errorf("swarm: delegation report has no fan-out key")
 	}
-	recorder, ok := d.Recorder.(idempotentConversationRecorder)
-	if !ok {
-		return false, fmt.Errorf("swarm: delegation recorder does not support idempotent delivery")
-	}
 
 	card := DelegationRecordCard(report, elapsed, artifactName)
-	if rerr := recorder.AppendAssistantTurnIdempotent(ctx, payload.ConversationID, deliveryKey, card); rerr != nil {
+	if rerr := d.Recorder.AppendAssistantTurnIdempotent(ctx, payload.ConversationID, deliveryKey, card); rerr != nil {
 		slog.Warn("swarm.delegation.record_failed",
 			"conversation", payload.ConversationID, "err", rerr)
 	} else {

@@ -9,11 +9,15 @@ package runner
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/agent/agenttest"
+	"github.com/chetto1983/aura/internal/assets"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/llm"
+	"github.com/chetto1983/aura/internal/steer"
+	"github.com/chetto1983/aura/internal/steer/steertest"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -41,6 +45,52 @@ func wantRequest(t *testing.T, client *agenttest.FakeClient, i int, want ...stri
 	}
 	if got := conversationText(client.Requests[i]); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("request %d = %q, want %q", i, got, want)
+	}
+}
+
+// A correction typed while the answer streams goes out as a turn of its own, on the request of the
+// message it corrects. It continues that message's answer, not the turn the message was sent from,
+// and does not carry the message's files a second time.
+func TestBranchRun_ALateSteerContinuesTheAnswerItCorrects(t *testing.T) {
+	client := agenttest.NewFakeClient(
+		agenttest.ToolCallTurn(textResponseCall("c1", "A1")),
+		agenttest.ToolCallTurn(textResponseCall("c2", "A2")),
+		agenttest.ToolCallTurn(textResponseCall("c3", "A3")),
+	)
+	pool := migratedRunnerPool(t)
+	r, store, _ := newIntegrationRunner(t, pool, client)
+	convID := newIntegrationConversation(t, pool, store)
+	inbox := steertest.New(steer.Config{Max: 8, MaxBytes: 16384})
+	r.steer = inbox
+	if _, err := drain(r.Turn(ownerCtx(), convID, new("U1"))); err != nil {
+		t.Fatal(err)
+	}
+
+	photo := uuid.NewString()
+	ctx := assets.WithTurnAttachments(WithBranchLeaf(ownerCtx(), 2), []string{photo})
+	steered := false
+	for ev, err := range r.Turn(ctx, convID, new("U2")) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Past the run's last look at its inbox.
+		if !steered && ev.LLMResponse != nil && ev.LLMResponse.FinishReason != "" {
+			steered = true
+			if err := inbox.Push(convID, "cockpit", "U3"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	wantRequest(t, client, 1, "U1", "A1", "U2")
+	wantRequest(t, client, 2, "U1", "A1", "U2", "A2", steerAutoDeliveryNotice+"\n\nU3")
+	_, after, onPath, err := store.PathAfter(ownerCtx(), convID, 0, 2)
+	if err != nil || !onPath || len(after) != 4 {
+		t.Errorf("after A1 the branch written last holds %d turns (on path %t), %v; want U2, A2, U3, A3", len(after), onPath, err)
+	}
+	attached, err := store.ListTurnAttachments(ownerCtx(), convID)
+	if err != nil || len(attached) != 1 || attached[0].Seq != 3 || !slices.Equal(attached[0].IDs, []string{photo}) {
+		t.Errorf("turns with files = %+v, %v; want U2 (turn 3) alone", attached, err)
 	}
 }
 

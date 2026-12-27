@@ -129,6 +129,8 @@ func (s *Sweeper) expireOne(ctx context.Context, row sqlc.AuraSteerQueue) error 
 					Seq:            seq,
 					Role:           llm.RoleAssistant,
 					Content:        expiryTraceFor(row),
+					// Its own, not the row's: a report's record may already hold that one.
+					DeliveryKey: "expired:" + row.ID.String(),
 				})
 			},
 		)

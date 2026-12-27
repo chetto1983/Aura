@@ -73,14 +73,10 @@ type orderedConversationRecorder struct {
 	lastText string
 }
 
-func (r *orderedConversationRecorder) AppendAssistantTurn(_ context.Context, _, text string) error {
+func (r *orderedConversationRecorder) AppendAssistantTurnIdempotent(_ context.Context, _, _, text string) error {
 	*r.order = append(*r.order, "record")
 	r.lastText = text
 	return nil
-}
-
-func (r *orderedConversationRecorder) AppendAssistantTurnIdempotent(ctx context.Context, conversationID, _, text string) error {
-	return r.AppendAssistantTurn(ctx, conversationID, text)
 }
 
 type orderedSteerPublisher struct{ order *[]string }

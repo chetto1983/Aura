@@ -17,6 +17,9 @@ type turnInput struct {
 	branchLeaf     int
 	// writtenAt is when the person wrote visibleUserMsg, which may have waited for the turn before.
 	writtenAt time.Time
+	// followOn marks a turn that runs on the request of the one before it: the branch leaf and the
+	// files that request names are that message's, not this one's.
+	followOn bool
 }
 
 // titleSource is what the conversation is named after: the text the person typed this

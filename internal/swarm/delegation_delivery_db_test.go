@@ -59,7 +59,7 @@ func seedDelegationDeliveryConversation(t *testing.T, pool *pgxpool.Pool) (ident
 // pool.Exec as aura_app with no app.current_identity set is refused with
 // "new row violates row-level security policy"), so the insert runs through
 // db.WithIdentityTxRaw -- the SAME identity-scoping seam
-// dbConversationRecorderAdapter's own AppendAssistantTurn uses below.
+// dbConversationRecorderAdapter's own AppendAssistantTurnIdempotent uses below.
 func seedDelegationJobRow(t *testing.T, pool *pgxpool.Pool, identityID, fanoutKey, status string) {
 	t.Helper()
 	payload := fmt.Sprintf(`{"goal":"g","conversation_id":"c","fanout_key":%q}`, fanoutKey)
@@ -185,19 +185,6 @@ func TestNudgeOnceUnderConcurrency(t *testing.T) {
 // shape defect A measured live (live-check/d03/RESULTS.md).
 type dbConversationRecorderAdapter struct {
 	pool *pgxpool.Pool
-}
-
-func (r dbConversationRecorderAdapter) AppendAssistantTurn(ctx context.Context, conversationID, text string) error {
-	return db.WithIdentityTxRaw(ctx, r.pool, identityctx.IdentityID(ctx), func(tx pgx.Tx) error {
-		var id string
-		if err := tx.QueryRow(ctx, `SELECT id FROM aura.conversations WHERE id = $1 FOR UPDATE`, conversationID).Scan(&id); err != nil {
-			return fmt.Errorf("lock conversation %s: %w", conversationID, err)
-		}
-		_, err := tx.Exec(ctx,
-			`INSERT INTO aura.conversation_turns (conversation_id, seq, role, content) VALUES ($1, 1, 'assistant', $2)`,
-			conversationID, text)
-		return err
-	})
 }
 
 func (r dbConversationRecorderAdapter) AppendAssistantTurnIdempotent(ctx context.Context, conversationID, deliveryKey, text string) error {
