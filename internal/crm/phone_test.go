@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestPhoneIsWrittenAsItIsKept(t *testing.T) {
+func TestPhoneIsFoundAsItIsKept(t *testing.T) {
 	for _, test := range []struct {
 		written, kept string
 		refused       error
@@ -19,19 +19,22 @@ func TestPhoneIsWrittenAsItIsKept(t *testing.T) {
 		{"+39 (0)2 123456", "+3902123456", nil},
 		{"+39 02 123456", "+3902123456", nil},
 		{"+1 202-555-0101 ext. 12", "+12025550101;ext=12", nil},
-		// It refused this one.
-		{"+34 (0)91 123 45 67", "", errUnknownZero},
-		// R22: of a country the recording does not show, the zero in brackets is refused and any other kept.
-		{"+31 (0)20 794 0958", "", errUnknownZero},
-		{"+31 020 794 0958", "+310207940958", nil},
-		{"+378 (0)549 882000", "", errUnknownZero},
-		{"+1 (0)202 555 0199", "", errUnknownZero},
-		{"+36 (06)1 234 5678", "", errUnknownZero},
+		// It refused this one, in a filter and in a record.
+		{"+34 (0)91 123 45 67", "", errNotAPhone},
+		// Not valid, but of a length Italy has: it looked for it and found nothing.
+		{"+39 2 123456", "+392123456", nil},
+		// W9: a zero that is no part of the number abroad goes, as when the number is stored.
+		{"+39 (0)335 0000000", "+393350000000", nil},
+		{"+31 (0)20 794 0958", "+31207940958", nil},
+		{"+31 020 794 0958", "+31207940958", nil},
+		{"+378 (0)549 882000", "+3780549882000", nil},
+		{"+36 (06)1 234 5678", "+3612345678", nil},
 		{"+44\u00a020\u00a07946\u00a00958 ", "+442079460958", nil},
 		{"+34 91 123 45 67", "+34911234567", nil},
 		{"02 123456", "", errNotAPhone},
 		{"+39 02 1", "", errNotAPhone},
 		{"+39 1234567890123456", "", errNotAPhone},
+		{"+39 chiama", "", errNotAPhone},
 		{"", "", errNotAPhone},
 	} {
 		if kept, err := phone(test.written); kept != test.kept || !errors.Is(err, test.refused) {

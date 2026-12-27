@@ -157,8 +157,9 @@ platform).
 team of Aura's identities, and not on a measure of their quality.
 
 **Libraries.** Nearly everything needed is already in `go.mod`: go-sdk v1.9.1 for MCP, jwx for the token, pgx
-and sqlc, golang-migrate, the AWS S3 client, `x/net` and `x/text`. `oklog/ulid/v2` is the one new
-module, for ids in Relaticle's form. Phone numbers and HTML need no new library (section 5).
+and sqlc, golang-migrate, the AWS S3 client, `x/net` and `x/text`. New are `oklog/ulid/v2`, for ids in
+Relaticle's form, and `nyaruka/phonenumbers` (MIT), Google's own numbering plans: the recording of the writes
+showed that a number is refused by the lengths and prefixes of its country, which no list of ours can follow.
 
 ## LibreChat / Hermes
 
