@@ -155,6 +155,10 @@ What failed on 2026-10-27, in code and on the lab VM:
      - It survives a Docker or host restart.
      - It breaks nothing that reaches the stack through a published port today, so inventory
        those callers first.
+   - **The remedy** (the operator, 2026-12-27, after
+     [the measurement on the VM](../verification/2026-12-27-f1-tunnel-reach-vm.md)): neither of the two above. Docker 28.2 and
+     later closes the containers by itself; what stayed open was the host and its local network. A small container owns
+     the tunnel's network, lets through `caddy:8080` and the internet, and `aura-cloudflared` joins it.
 
 9. **A domain already active in another Cloudflare account is refused before any zone is
    created, and the reason is written** (the operator: *"SI"*).

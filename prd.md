@@ -8300,6 +8300,21 @@ An idle cycle of 30 minutes cost Aura, ArcadeDB and Postgres 9.1 % of a core tog
 a GPU embedder itself, the frozen run's cause beyond its timing, a real model's shell commands,
 the lab VM.
 
+**2026-12-27, what the Cloudflare tunnel can reach.** Measured on the lab VM (Docker Engine 29.10.2,
+`docs/superpowers/verification/2026-12-27-f1-tunnel-reach-vm.md`): from the tunnel's network the other containers are closed,
+by Docker itself, but the host answers on 22, 443, 8444 and 9090, and so does the local network's router. The tunnel's routes live in
+the Cloudflare account, so whoever gets into it could point one there.
+- **The filter.** `aura-tunnel-floor` owns the tunnel's network namespace and `aura-cloudflared` joins it. It accepts port 8080 on
+  its own network, which is Caddy, and the internet. It drops the network's gateway, which is the host, and every private address.
+- **Measured with the real tunnel behind it:** connected over QUIC, nothing dropped, Aura's sign-in page loaded from outside.
+  After a restart of Docker and after a reboot it was healthy again, the same addresses closed, the filter started first.
+- **As built,** its script is in `compose.yaml` and takes only `nft` from the egress image, so a host that pinned an older one
+  still starts. The same probes, and 110 packets dropped by the filter itself.
+- **It fails closed.** Without the filter the tunnel does not start; with the filter restarted alone it has no network.
+- **A private DNS server set in Docker's `daemon.json` is out of the tunnel's reach.** The server's own resolver works.
+- **Not proved:** the restarts with the service as built (they ran outside Compose), UDP and IPv6, a crash of the Docker daemon,
+  and a host with a public address of its own, which to the filter is the internet.
+
 ## 18. Engineering and acceptance
 
 Measure dependency behavior on a disposable live stack before changing architecture.
