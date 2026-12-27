@@ -3725,6 +3725,7 @@ opaque-origin iframe; source highlighting never executes artifact markup.
   - The 3/3 was measured before the selector-uniqueness change (a selector is sent only if it finds the picked element) and the final review's fix wave (2026-12-18). Since then a mark deep in one of several identical cards carries a selector that finds it or, when no path of 180 characters does, its page position. Neither was measured live.
 
 **The Activity panel shows what Aura did and will do for the person, measured 2026-12-20.**
+What it says below of mail alerts and their outage row is history: they were removed on 2026-12-27 (§15).
 - **What it is.** It is a fifth side-panel tenant, `activity`, opened by the presence disc in the chat header, and has two tabs:
   - **Attività:** Prossime (at most 5 of the person's own active or pending tasks, soonest first), then Oggi and Ieri with runs and mail alerts.
   - **Approvazioni:** active grants with Revoca, then the decided cards by day.
@@ -7332,6 +7333,16 @@ arrived. The operator marked one useful and one not, and missed no important mai
 
 What this does not establish: a live precision (two alerts are too few for a rate), a recall measured on
 marked mail (it rests on the operator's word), or another person's mail.
+
+**The important-mail alerts are removed, data included (operator, prd.md §15, 2026-12-27).** Two looks a day by
+Aura and the mail client's own notices cover the need. Migration 0205 deletes their tasks, runs, held notices and
+both tables, and the kind `mail_alert`. On the lab VM 887 runs and 378 ledger rows went, the followed mails' 508 runs
+stayed, and an old alert's button answers "Avviso non più disponibile"
+(`docs/superpowers/verification/2026-12-27-remove-mail-alerts.md`).
+- **What stays.** The decision model (`internal/decide`, its setting, picker and optional sidecar) has no caller until
+  the documents use it. The followed mails keep their sweep, their buttons and where they report.
+- **What is left behind.** The "Posta importante" conversation and the `avviso` tags already in a mailbox.
+- **What this does not show:** a notice held for the quiet hours at the moment of the update, covered by a test only.
 
 ### Scheduled delivery: default channel, scheduled messages, approval where it is asked (2026-11-12, amendment #213)
 
