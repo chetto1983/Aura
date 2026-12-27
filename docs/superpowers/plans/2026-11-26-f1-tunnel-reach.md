@@ -2,7 +2,7 @@
 
 **Status:** v2, 2026-12-27. V1 [measured](../verification/2026-12-27-f1-tunnel-reach-vm.md). The operator chose option (b).
 T3 with T2 is built and
-ran live on the VM. Left: V4, the release.
+ran live on the VM, and the updater released it there. Left: V4's restart and reboot.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans, task by task. V1 and V4
 > run on the lab VM; T1-T3 run in Aura on `master`. Steps use checkbox syntax.
@@ -111,7 +111,7 @@ contains it: the container's own limits do not say where it connects.
 
 ### Task V4: Close on the VM
 
-- [ ] **Step 1:** Release through the updater.
+- [x] **Step 1:** Release through the updater.
 - [ ] **Step 2:** V1's steps 2-5 and `verifyTunnelNetwork()`, all green, before and after a Docker restart and a
   reboot.
 - [ ] **Step 3: Record** the verification file, and amend the spec's decision 8 and the review's §F-1 with

@@ -7741,7 +7741,11 @@ their next tick. The policy lives in `/etc/default/aura` (`AURA_UPDATE_AT`,
 2026-10-26 against `deploy/aura-update-consent.sh`: this paragraph still described a
 15-minute idle trigger and an `AURA_UPDATE_IDLE_SECONDS` knob the script no longer reads;
 the nightly policy landed in `fa1d881` (plan `2026-10-24-nightly-appliance-update.md`), and
-this correction is a reading of the script, not a new measurement on the lab VM. A host rebooted
+this correction is a reading of the script, not a new measurement on the lab VM. Measured there on
+2026-12-27 with the hour moved to 14:28 (`docs/superpowers/verification/2026-12-27-nightly-appliance-update.md`):
+a build found at 14:21 stayed pending, the admin's dialog named the hour, and the first tick past it applied
+the build, with Aura down for under a minute and the whole stack done in 4 min 13 s. Asked with a tool call
+running, the same rule waits. Not shown: a real night, and an install held and then released by one job. A host rebooted
 onto the new image applies the rest without asking, because image and payload must not
 run apart. Measured 2026-09-24 on the lab VM: the path unit started the updater about
 300 ms after the write, and a trigger arriving while the oneshot ran was folded into it
@@ -8343,6 +8347,7 @@ the Cloudflare account, so whoever gets into it could point one there.
   After a restart of Docker and after a reboot it was healthy again, the same addresses closed, the filter started first.
 - **As built,** its script is in `compose.yaml` and takes only `nft` from the egress image, so a host that pinned an older one
   still starts. The same probes, and 110 packets dropped by the filter itself.
+- **Released through the updater** on the same day, over an install with the old service: the same probes, the same answers.
 - **It fails closed.** Without the filter the tunnel does not start; with the filter restarted alone it has no network.
 - **A private DNS server set in Docker's `daemon.json` is out of the tunnel's reach.** The server's own resolver works.
 - **Not proved:** the restarts with the service as built (they ran outside Compose), UDP and IPv6, a crash of the Docker daemon,

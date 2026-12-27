@@ -29,10 +29,9 @@ removed, and a new version is cut. settings-redesign-2b and the rest of Next 4 c
 
 | Plan | What is left |
 |---|---|
-| [f1-tunnel-reach](plans/2026-11-26-f1-tunnel-reach.md) | [Measured](verification/2026-12-27-f1-tunnel-reach-vm.md) on the VM, restarts included, and the remedy chosen: a filter around the tunnel. Built, reviewed and run on the VM. Left: the release through the updater, and the check again after it (V4) |
+| [f1-tunnel-reach](plans/2026-11-26-f1-tunnel-reach.md) | The filter around the tunnel reached the lab VM through the updater and [closes what it should](verification/2026-12-27-f1-tunnel-reach-vm.md). Left: the same probes after a restart of Docker and a reboot with the released service. They wait until the published image knows every migration in that database |
 | [cloudflare-tunnel](plans/2026-09-20-cloudflare-tunnel.md) | Waits for f1-tunnel-reach, then the live public, token-refresh and restart journeys |
 | [remote-access-wizard](plans/2026-10-27-remote-access-wizard.md) | Tasks 1-10 done. The attended live suite and acceptance 2, 3 and 5 |
-| [nightly-appliance-update](plans/2026-10-24-nightly-appliance-update.md) | Task 4: a build that waits for 03:00, and one that waits for a job. Then the PRD |
 
 ### Modules
 
@@ -143,6 +142,9 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
 
 ## Owed by closed plans
 
+- **Nightly update** (closed 2026-12-27, [run](verification/2026-12-27-nightly-appliance-update.md)). Left: N3 of
+  [the spec](specs/2026-10-24-appliance-update-notice-design.md), a message to every administrator when an update is
+  waiting, with what it brings. The operator approved it for a later step.
 - **Proposals** (closed 2026-12-27, [run](verification/2026-12-27-proposals.md)). Left:
   - Five days of use: taps, "Non ora", whether the operator keeps them. Within the week of use.
   - A proposal that ends in a mail and its approval card.

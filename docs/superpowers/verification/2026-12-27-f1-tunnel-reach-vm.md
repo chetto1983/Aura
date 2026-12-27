@@ -96,10 +96,16 @@ range from `/proc/net/route`. The image is the published `aura-egress:edge`, of 
 - **A private DNS server given to Docker** (`--dns`, as `daemon.json` would) is out of reach behind the filter: the edge's name
   does not resolve. The VM's own resolver is private too and works, because Docker asks it from the host.
 
+## Released through the updater
+
+At 14:31 UTC the VM's updater applied `649ac8b2f`, whose `compose.yaml` carries the service, over an install that had the old one. Both
+containers were recreated on the published images, the tunnel in the floor's namespace, healthy. The same probes at 14:33: 12
+of 12 host, router and Caddy addresses answer from the tunnel's network and 0 of 12 behind the filter, 0 of 43 containers' ports, and
+`caddy:8080`, a name and the edge answer.
+
 ## What this does not prove
 
-- The new service through `aura.service` and through the updater, on an appliance that has the old one. The restarts above used
-  containers outside Compose. Both belong to the release (Task V4).
+- The new service through `aura.service`, after a restart of Docker or a reboot. The restarts above used containers outside Compose.
 - Aura's page from outside through the service as built: it was loaded through the trial pair, with the same rules.
 - `verifyTunnelNetwork()` itself, inside the attended suite. Its commands ran, the suite did not.
 - UDP, IPv6, and ports that no image declares.
