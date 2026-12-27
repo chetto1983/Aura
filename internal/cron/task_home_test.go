@@ -172,7 +172,7 @@ func (f *fakeThreadRestorer) RestoreTaskConversation(_ context.Context, conversa
 }
 
 func watchDispatch(handler *fakeHandler, convs TaskConversations, origins *fakeTaskOrigins) *Dispatch {
-	return NewDispatch(map[TaskKind]Handler{KindMailAlert: handler}, DispatchDeps{
+	return NewDispatch(map[TaskKind]Handler{KindMailFollow: handler}, DispatchDeps{
 		Store: &fakeCompleter{}, ConversationRecorder: &fakeConversationRecorder{},
 		TaskConversations: convs, TaskOrigins: origins,
 	})
@@ -183,17 +183,15 @@ func watchDispatch(handler *fakeHandler, convs TaskConversations, origins *fakeT
 func TestAWatchOutsideAConversationAnswersInOneOfItsOwn(t *testing.T) {
 	t.Parallel()
 
-	for _, kind := range []TaskKind{KindMailAlert} {
-		handler := &fakeHandler{}
-		convs := &fakeTaskConversations{createID: "conv-own"}
-		origins := &fakeTaskOrigins{}
-		task := Task{ID: "task-1", Kind: kind, NotifyRoute: "stdout", IdentityID: "id-1", Payload: []byte(`{"text":"Mail watch: work"}`)}
-		if err := watchDispatch(handler, convs, origins).Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
-			t.Fatalf("Dispatch: %v", err)
-		}
-		if origins.set["task-1"] != "conv-own" || convs.created[0].title != "⏰ Mail watch: work" {
-			t.Fatalf("%s: moved to %v, created %+v", kind, origins.set, convs.created)
-		}
+	handler := &fakeHandler{}
+	convs := &fakeTaskConversations{createID: "conv-own"}
+	origins := &fakeTaskOrigins{}
+	task := Task{ID: "task-1", Kind: KindMailFollow, NotifyRoute: "stdout", IdentityID: "id-1", Payload: []byte(`{"text":"Mail watch: work"}`)}
+	if err := watchDispatch(handler, convs, origins).Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if origins.set["task-1"] != "conv-own" || convs.created[0].title != "⏰ Mail watch: work" {
+		t.Fatalf("moved to %v, created %+v", origins.set, convs.created)
 	}
 }
 
@@ -205,7 +203,7 @@ func TestAWatchOnTelegramKeepsItsThreadWhenClearDeletesIt(t *testing.T) {
 	handler := &fakeHandler{}
 	convs := &fakeThreadRestorer{exists: map[string]bool{}, createID: "conv-other"}
 	origins := &fakeTaskOrigins{}
-	task := Task{ID: "task-1", Kind: KindMailAlert, NotifyRoute: "telegram", IdentityID: "id-1", OriginConversationID: "thread"}
+	task := Task{ID: "task-1", Kind: KindMailFollow, NotifyRoute: "telegram", IdentityID: "id-1", OriginConversationID: "thread"}
 	if err := watchDispatch(handler, convs, origins).Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
@@ -223,7 +221,7 @@ func TestAThreadThatCannotComeBackStillRunsTheWatch(t *testing.T) {
 	handler := &fakeHandler{}
 	convs := &fakeThreadRestorer{exists: map[string]bool{}, restoreErr: errors.New("db down")}
 	origins := &fakeTaskOrigins{}
-	task := Task{ID: "task-1", Kind: KindMailAlert, NotifyRoute: "telegram", IdentityID: "id-1", OriginConversationID: "thread"}
+	task := Task{ID: "task-1", Kind: KindMailFollow, NotifyRoute: "telegram", IdentityID: "id-1", OriginConversationID: "thread"}
 	if err := watchDispatch(handler, convs, origins).Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
@@ -238,12 +236,12 @@ func TestOnlyAWatchOnTelegramKeepsItsDeletedConversation(t *testing.T) {
 	t.Parallel()
 
 	for _, task := range []Task{
-		{ID: "task-1", Kind: KindMailAlert, NotifyRoute: "stdout", IdentityID: "id-1", OriginConversationID: "gone"},
+		{ID: "task-1", Kind: KindMailFollow, NotifyRoute: "stdout", IdentityID: "id-1", OriginConversationID: "gone"},
 		{ID: "task-1", Kind: KindAgentJob, NotifyRoute: "telegram", IdentityID: "id-1", OriginConversationID: "gone"},
 	} {
 		convs := &fakeThreadRestorer{exists: map[string]bool{}, createID: "conv-own"}
 		origins := &fakeTaskOrigins{}
-		handlers := map[TaskKind]Handler{KindMailAlert: &fakeHandler{}, KindAgentJob: &fakeHandler{}}
+		handlers := map[TaskKind]Handler{KindMailFollow: &fakeHandler{}, KindAgentJob: &fakeHandler{}}
 		d := NewDispatch(handlers, DispatchDeps{Store: &fakeCompleter{}, TaskConversations: convs, TaskOrigins: origins})
 		if err := d.Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
 			t.Fatalf("Dispatch: %v", err)

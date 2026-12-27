@@ -10,8 +10,8 @@
 // environment (secret rows never reach it) BEFORE config loading, so the existing env
 // readers pick them up with NO per-field mapping; DB values WIN over pre-set env.
 // The primary LLM profile is also published to the live runtime by the Settings API;
-// the remaining backend knobs still take effect on restart, except AURA_DECIDE_MODEL, which the
-// watch tick reads fresh (DecideRoute).
+// the remaining backend knobs still take effect on restart, except AURA_DECIDE_MODEL, which
+// DecideRoute reads fresh.
 //
 // The overlay applies ONLY an allowlist of product configuration keys, so a settings row
 // can never clobber connection/security env (POSTGRES_*, ARCADEDB_PASSWORD,

@@ -123,9 +123,7 @@ describe('DecideBackendControl', () => {
     fireEvent.click(screen.getByLabelText('Decision model'));
     expect(screen.getByRole('option', { name: /liquid\/d1\.2/ })).toBeTruthy();
     expect(
-      screen.getByText(
-        'The subject and the start of each mail go to OpenRouter, only for accounts that allow it.',
-      ),
+      screen.getByText('What the model reads of a document would go to OpenRouter.'),
     ).toBeTruthy();
   });
 

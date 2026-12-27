@@ -16,8 +16,8 @@ type DecideChoice = 'off' | 'local' | 'openrouter';
 const LICENCE_URL =
   'https://huggingface.co/LiquidAI/d1-3B-GGUF/blob/bb1e436ea78eb96a3f1acb6da865f70c2fbeb563/LICENSE';
 
-// The route is saved with the page, like any other row, and the mail watch reads it on its next
-// tick: there is nothing to preview, apply or restart. An empty model is the local sidecar, which
+// The route is saved with the page, like any other row, and the route is read at each question:
+// there is nothing to preview, apply or restart. An empty model is the local sidecar, which
 // exists only where the installer put one; `false` is that answer, and an empty model is then the
 // same as off. `undefined` is unknown (still loading, or OpenRouter unreachable, which is when the
 // local model matters most) and never takes the local route away.

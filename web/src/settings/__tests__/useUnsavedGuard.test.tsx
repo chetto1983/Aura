@@ -38,7 +38,6 @@ function Cockpit() {
 function draw() {
   const { written } = serveSettings({
     '/api/profile': { name: 'Ada', expertise: ['Go'] },
-    '/api/mail-alert': { enabled: true, sentence: 'clienti', memory: false, documents: false },
     '/api/push/key': { publicKey: 'BKey' },
     '/api/push/devices': { devices: [] },
   });
@@ -438,49 +437,5 @@ describe('the question before unsaved text is lost', () => {
     expect(router.state.location.pathname).toBe('/c/abc');
     expect(question()).toBeNull();
     expect(name().value).toBe('Bea');
-  });
-
-  describe('for the words of the mail alerts', () => {
-    const words = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Alert me for…' });
-
-    async function openWords() {
-      press('Notifications');
-      const row = screen.getByRole('button', { name: 'Which mail matters' });
-      await waitFor(() => {
-        expect(row).toBeEnabled();
-      });
-      fireEvent.click(row);
-      await screen.findByDisplayValue('clienti');
-      fireEvent.change(words(), { target: { value: 'fornitori' } });
-    }
-
-    it('asks before Back loses them', async () => {
-      servePhone(true);
-      const { router } = draw();
-      await openWords();
-      expect(holdsTheTab()).toBe(true);
-      await back(router);
-      await asked();
-      press('Stay');
-      await unquestioned();
-      expect(words().value).toBe('fornitori');
-      await back(router);
-      await asked();
-      press('Leave without saving');
-      expect(await screen.findByRole('region', { name: 'Notifications' })).toBeInTheDocument();
-    });
-
-    it('does not ask once they are saved', async () => {
-      servePhone(true);
-      const { router } = draw();
-      await openWords();
-      press('Save');
-      await waitFor(() => {
-        expect(holdsTheTab()).toBe(false);
-      });
-      await back(router);
-      expect(await screen.findByRole('region', { name: 'Notifications' })).toBeInTheDocument();
-      expect(question()).toBeNull();
-    });
   });
 });

@@ -106,7 +106,7 @@ func (d *fakeButtonDeliverer) DeliverButtons(_ context.Context, identityID strin
 // started it is "not mine" so the caller sends the text alone.
 func TestRegistryButtonDelivery(t *testing.T) {
 	ctx := context.Background()
-	buttons := []Button{{Text: "Utile", Data: "ma|1|y"}}
+	buttons := []Button{{Text: "Non serve più", Data: "mf|1|n"}}
 	textOnly := NewRegistry()
 	textOnly.Register(&fakeTelegramAccountDeliverer{name: "telegram", delivered: true})
 	if err := textOnly.StartAll(ctx); err != nil {

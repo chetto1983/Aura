@@ -21,7 +21,7 @@ func TestAReadIsNotRetriedWhenNothingCanAnswer(t *testing.T) {
 		calls++
 		return "", ErrNotConfigured
 	})
-	if _, err := MailAccounts(context.Background(), absent); !errors.Is(err, ErrNotConfigured) || calls != 1 {
+	if _, err := Accounts(context.Background(), absent); !errors.Is(err, ErrNotConfigured) || calls != 1 {
 		t.Fatalf("err %v after %d calls", err, calls)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -31,7 +31,7 @@ func TestAReadIsNotRetriedWhenNothingCanAnswer(t *testing.T) {
 		cancel()
 		return "", errors.New("connection reset")
 	})
-	if _, err := MailAccounts(ctx, ending); !errors.Is(err, context.Canceled) || calls != 1 {
+	if _, err := Accounts(ctx, ending); !errors.Is(err, context.Canceled) || calls != 1 {
 		t.Fatalf("err %v after %d calls", err, calls)
 	}
 }
@@ -46,22 +46,18 @@ func TestProviderName(t *testing.T) {
 }
 
 // One account's folders are asked of Gofer by account and filtered by it again, so another's never
-// counts; "" is every account's, asked with no argument.
+// counts.
 func TestFoldersOfAnAccountAndARole(t *testing.T) {
 	var asked []any
 	c := callerFunc(func(_ context.Context, _ string, args map[string]any) (string, error) {
 		asked = append(asked, args["account_id"])
 		return `{"folders":[{"id":"1","account_id":"a1","role":"sent"},{"id":"2","account_id":"a2","role":"sent"},{"id":"3","account_id":"a1","role":"drafts"}]}`, nil
 	})
-	all, err := Folders(context.Background(), c, "")
-	if err != nil || len(all) != 3 || len(WithRole(all, "sent")) != 2 {
-		t.Fatalf("all %+v, %v", all, err)
-	}
 	one, err := Folders(context.Background(), c, "a1")
 	if err != nil || len(one) != 2 || len(WithRole(one, "sent")) != 1 || WithRole(one, "sent")[0].ID != "1" || WithRole(one, "trash") != nil {
 		t.Fatalf("one %+v, %v", one, err)
 	}
-	if asked[0] != nil || asked[1] != "a1" {
+	if len(asked) != 1 || asked[0] != "a1" {
 		t.Fatalf("asked %v", asked)
 	}
 }

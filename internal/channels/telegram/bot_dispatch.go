@@ -92,7 +92,7 @@ func (t *Telegram) registerHandlers(daemonCtx context.Context, bot *tele.Bot) {
 	bot.Handle(&tele.InlineButton{Unique: callbackUnique}, t.onCallback(daemonCtx))
 	bot.Handle(&tele.InlineButton{Unique: searchCallbackUnique}, t.onSearchCallback())
 	bot.Handle(&tele.InlineButton{Unique: statusCancelUnique}, t.onStatusCancelCallback())
-	bot.Handle(&tele.InlineButton{Unique: alertCallbackUnique}, t.onAlertFeedback(daemonCtx))
+	bot.Handle(&tele.InlineButton{Unique: retiredAlertUnique}, t.onRetiredAlert(daemonCtx))
 	bot.Handle(&tele.InlineButton{Unique: followCallbackUnique}, t.onFollowFeedback(daemonCtx))
 	// A callback NOT matching the HITL button falls through to OnCallback: ack it so
 	// the client clears the spinner; it carries no live pause to resolve (a forged

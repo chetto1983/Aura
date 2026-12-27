@@ -170,8 +170,8 @@ describe('the page of the settings', () => {
   it('goes back through a page of a page', async () => {
     const { router } = await cockpit([CHAT, SETTINGS]);
     await tap('notifications');
-    await tap('mail-alerts');
-    expect(title()).toBe('Which mail matters');
+    await tap('reminders');
+    expect(title()).toBe('Reminders and results');
     await tap('arrow');
     expect(shown()).toBe('settings/notifications');
     await tap('arrow');
@@ -182,7 +182,7 @@ describe('the page of the settings', () => {
 
   it.each([
     ['profile', 'settings/list'],
-    ['mail-alerts', 'settings/notifications'],
+    ['reminders', 'settings/notifications'],
   ])('takes the arrow of a lone %s to its parent, never out of the settings', async (id, to) => {
     const { router, pushes } = await cockpit([CHAT, at(id)]);
     await tap('arrow');
@@ -356,12 +356,23 @@ describe('the page of the settings', () => {
     });
 
     it('puts the list and Notifications under a page of Notifications', async () => {
-      const { router, pushes } = await cockpit(['/?settings=mail-alerts']);
-      expect(shown()).toBe('settings/mail-alerts');
+      const { router, pushes } = await cockpit(['/?settings=reminders']);
+      expect(shown()).toBe('settings/reminders');
       expect(pushes()).toBe(2);
       await tap('arrow');
       expect(shown()).toBe('settings/notifications');
       await go(router, -1);
+      expect(shown()).toBe('settings/list');
+    });
+
+    it('opens the notifications for a link to the page that is gone, and the list for an entry kept from before', async () => {
+      const { router, pushes } = await cockpit(['/?settings=mail-alerts']);
+      expect(shown()).toBe('settings/notifications');
+      expect(pushes()).toBe(1);
+      await act(() =>
+        router.navigate('/', { state: { surface: 'settings', page: 'mail-alerts' } }),
+      );
+      await settle();
       expect(shown()).toBe('settings/list');
     });
 

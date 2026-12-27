@@ -133,8 +133,8 @@ type ListRunsForIdentityParams struct {
 
 // agent_job_runs has no RLS: its identity_id, copied from the task when the run opened, is the
 // isolation, and keeps a fired one-shot's runs readable after its task is deleted (0184).
-// @kinds is what the Activity panel shows (cron.IdentityTaskKinds minus the two mail sweeps, which
-// run every few minutes; the alerts' rows come from their own facts).
+// @kinds is what the Activity panel shows (cron.IdentityTaskKinds minus the mail sweep, which runs
+// every few minutes, and the proposals).
 func (q *Queries) ListRunsForIdentity(ctx context.Context, arg ListRunsForIdentityParams) ([]AuraAgentJobRuns, error) {
 	rows, err := q.db.Query(ctx, listRunsForIdentity,
 		arg.IdentityID,

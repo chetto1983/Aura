@@ -15,31 +15,17 @@ export const TONE_LED: Readonly<Record<RowTone, string>> = {
   neutral: 'bg-text-muted',
 };
 
-/**
- * The hour and minute of an instant in the person's zone, and its day and month too when that
- * zone puts it on another day than `day` (YYYY-MM-DD).
- */
+/** The hour and minute of an instant in the person's zone. */
 export function timeOf(
   at: string,
   timeZone: string | undefined,
   language: string | undefined,
-  day?: string,
 ): string {
-  const instant = new Date(at);
-  const onDay =
-    day === undefined ||
-    new Intl.DateTimeFormat('en-CA', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      timeZone,
-    }).format(instant) === day;
   return new Intl.DateTimeFormat(language, {
-    ...(onDay ? {} : { day: 'numeric', month: 'short' }),
     hour: '2-digit',
     minute: '2-digit',
     timeZone,
-  }).format(instant);
+  }).format(new Date(at));
 }
 
 /** An instant's day in the person's zone, "ven 26 dic" or "Fri 26 Dec". */
@@ -54,19 +40,6 @@ export function dayOf(at: string, timeZone: string, language: string): string {
     .map((type) => parts.find((part) => part.type === type)?.value ?? '')
     .join(' ');
 }
-
-/** The zone and language a row's own time is said in, and the day (YYYY-MM-DD) it is shown under. */
-export interface RowClock {
-  readonly timeZone: string;
-  readonly language: string;
-  readonly date: string;
-}
-
-const DOWN_KEY: Readonly<Record<string, string>> = {
-  mail: 'activity.mailAlert.down.mail',
-  model: 'activity.mailAlert.down.model',
-  context: 'activity.mailAlert.down.context',
-};
 
 const SCOPE_KEY: Readonly<Record<string, string>> = {
   once: 'activity.approval.once',
@@ -157,8 +130,6 @@ export function approvalLine(row: ActivityRow, t: TFunction, held: boolean): str
 
 export function rowTone(row: ActivityRow): RowTone {
   if (row.kind === 'approval') return approvalWords(row).tone;
-  if (row.kind === 'mail_alert') return 'attention';
-  if (row.kind === 'mail_alert_down') return 'failed';
   if (row.status === 'completed') return 'ok';
   if (row.status === 'failed' || row.status === 'unknown_recovery') return 'failed';
   return 'neutral';
@@ -190,29 +161,15 @@ export function waitingTitle(approval: Approval, t: TFunction): string {
 /** A run is named for its task, an approval in its tool's own words (approvalTitle). */
 export function rowTitle(row: ActivityRow, t: TFunction): string {
   if (row.kind === 'approval') return approvalTitle(row, t);
-  if (row.kind === 'mail_alert' || row.kind === 'mail_alert_down') {
-    return t('activity.mailAlert.title');
-  }
   return taskName({ Kind: row.taskKind ?? '', Payload: row.taskPayload }, t);
 }
 
 /**
  * What happened: an approval's outcome then its scope or status, and that its text was corrected;
- * the summary of a finished run; the error and the retries of a failed one; an alerted mail's
- * sender and subject; an outage's cause and the hour it began, said in the clock's zone.
+ * the summary of a finished run; the error and the retries of a failed one.
  */
-export function rowLine(row: ActivityRow, t: TFunction, clock?: RowClock): string {
+export function rowLine(row: ActivityRow, t: TFunction): string {
   if (row.kind === 'approval') return approvalLine(row, t, false);
-  if (row.kind === 'mail_alert') {
-    const mail = [row.from, row.subject].filter(present).join(' — ');
-    return [mail, row.notUseful === true ? t('activity.mailAlert.notUseful') : '']
-      .filter((part) => part !== '')
-      .join(' · ');
-  }
-  if (row.kind === 'mail_alert_down') {
-    const key = DOWN_KEY[row.cause ?? ''] ?? 'activity.mailAlert.down.generic';
-    return t(key, { time: timeOf(row.at, clock?.timeZone, clock?.language, clock?.date) });
-  }
   if (row.status === 'running') return t('activity.running');
   if (row.status === 'unknown_recovery') return t('activity.interrupted');
   if (row.status !== 'failed') return row.summary ?? '';

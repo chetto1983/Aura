@@ -7,13 +7,12 @@ export const ACTIVITY_PATH = '/api/activity';
 export const ACTIVITY_KEY = 'activity';
 
 /**
- * One thing that happened: a run Aura made on its own, an approval card the person decided, a
- * mail that was alerted, or the outage that stops the alerts. `id` is the run's, the card's or the
- * alert's own id. Empty fields are absent on the wire.
+ * One thing that happened: a run Aura made on its own, or an approval card the person decided. `id`
+ * is the run's or the card's own id. Empty fields are absent on the wire.
  */
 export interface ActivityRow {
   readonly at: string;
-  readonly kind: 'run' | 'approval' | 'mail_alert' | 'mail_alert_down';
+  readonly kind: 'run' | 'approval';
   readonly id: string;
   readonly taskKind?: string;
   readonly taskPayload?: unknown;
@@ -40,13 +39,6 @@ export interface ActivityRow {
   readonly title?: string;
   /** Whom the card sent to, joined with ", "; a writeOnly field shows as ••••. */
   readonly recipients?: string;
-  /** An alerted mail's sender and subject; absent when the ledger never read the mail's text. */
-  readonly from?: string;
-  readonly subject?: string;
-  /** An alerted mail the person marked not useful. */
-  readonly notUseful?: boolean;
-  /** An outage's cause: `mail`, `model` or `context`; absent when the row does not say. */
-  readonly cause?: string;
 }
 
 /** A day's runs and its decided approvals, each newest first and capped apart. */

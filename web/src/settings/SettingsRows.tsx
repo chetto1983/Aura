@@ -112,8 +112,6 @@ interface LinkRowProps {
   readonly value?: ReactNode;
   /** Given by a list that stays beside its pages on a desktop, where the open one is marked. */
   readonly current?: boolean;
-  /** It leads nowhere yet, and keeps its place. */
-  readonly disabled?: boolean;
   readonly onOpen: () => void;
 }
 
@@ -125,7 +123,6 @@ export function LinkRow({
   hint,
   value,
   current,
-  disabled = false,
   onOpen,
 }: LinkRowProps) {
   const textId = useId();
@@ -140,7 +137,6 @@ export function LinkRow({
       asChild
       className={cn(
         PRESSABLE,
-        'disabled:pointer-events-none disabled:opacity-50',
         current !== undefined &&
           'md:min-h-[46px] md:rounded-md md:px-3 md:py-1.5 aria-[current=page]:bg-surface-2',
       )}
@@ -148,7 +144,6 @@ export function LinkRow({
       <button
         id={id}
         type="button"
-        disabled={disabled}
         aria-current={current === true ? 'page' : undefined}
         aria-labelledby={`${textId}-label`}
         aria-describedby={describedBy === '' ? undefined : describedBy}

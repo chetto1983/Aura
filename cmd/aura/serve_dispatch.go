@@ -69,7 +69,6 @@ func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, run
 			History: tidyHistory{runs: store},
 			Locale:  chat.locale(),
 		},
-		cron.KindMailAlert:  mailAlertHandler(chat),
 		cron.KindMailFollow: mailFollowHandler(chat),
 		cron.KindProposals:  proposalsHandler(chat, agentDeps),
 		// A reviewed message is sent once at its time through the trusted tool it was reviewed
@@ -102,12 +101,11 @@ func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, run
 		// adapter — always non-nil once serve boots, so this registration is always safe.
 		cron.KindShareExpirySweep: handlers.NewShareExpiryHandler(chat.shareSvc),
 		// The caller's sweepers (the owner-export archives), the asset delete sweep, the trash
-		// purge, the Telegram onboarding tokens a setup abandoned before consuming, the
-		// idempotency replay payloads past their retention and the important-mail ledger past its
-		// sixty days.
+		// purge, the Telegram onboarding tokens a setup abandoned before consuming and the
+		// idempotency replay payloads past their retention.
 		cron.KindRetentionSweep: handlers.NewRetentionHandler(newRuntimeRetentionEngine(chat.cfg, chat.pool),
 			append(sweepers, buildAssetDeleteSweep(chat), buildDocumentTrashSweep(chat),
-				buildTelegramTokenSweep(chat), buildReplayBodySweep(chat), buildMailAlertSweep(chat))...),
+				buildTelegramTokenSweep(chat), buildReplayBodySweep(chat))...),
 		// The scheduled caller for the vectors (serve_memory_backfill.go): it visits every
 		// identity's memory database and embeds the facts that have none. buildMemoryEmbedBackfill
 		// returns a bare nil when ArcadeDB or the embedding sidecar is unconfigured, which
@@ -134,7 +132,7 @@ func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, run
 		QuietHoursEnd: quietHoursEnd(chat),
 		// The registry satisfies both exact-conversation and explicit Telegram delivery.
 		ChannelDeliverer: reg,
-		// An alert's answer buttons go out through the channel that shows them.
+		// A notice's answer buttons go out through the channel that shows them.
 		ButtonDeliverer: buttonDelivererOf(reg),
 		// A one-shot whose time passed unapproved is cancelled and reported, its pause closed
 		// in the conversation it was asked in (spec 2026-11-05 Part 3).

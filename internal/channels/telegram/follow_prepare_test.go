@@ -154,9 +154,9 @@ func TestPrepareFailsClosed(t *testing.T) {
 	}{
 		"unlinked chat":       {chat: private(9), sender: 9, want: activationRequiredToast},
 		"group chat":          {chat: &tele.Chat{ID: owner.TelegramUserID, Type: tele.ChatGroup}, sender: owner.TelegramUserID, want: activationRequiredToast},
-		"unresolved identity": {chat: private(9), sender: owner.TelegramUserID, want: alertFailedToast},
-		"store down":          {chat: private(owner.TelegramUserID), sender: owner.TelegramUserID, store: errors.New("down"), want: alertFailedToast},
-		"pauses unreadable":   {chat: private(owner.TelegramUserID), sender: owner.TelegramUserID, resuming: errors.New("down"), want: alertFailedToast},
+		"unresolved identity": {chat: private(9), sender: owner.TelegramUserID, want: answerFailedToast},
+		"store down":          {chat: private(owner.TelegramUserID), sender: owner.TelegramUserID, store: errors.New("down"), want: answerFailedToast},
+		"pauses unreadable":   {chat: private(owner.TelegramUserID), sender: owner.TelegramUserID, resuming: errors.New("down"), want: answerFailedToast},
 	} {
 		rt := &recordingTurn{}
 		tg, answers := prepareChannel(t, rt, func(d *Deps) { d.Resume = &fakeResume{pendingErr: c.resuming} })

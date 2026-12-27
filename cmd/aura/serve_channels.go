@@ -112,9 +112,6 @@ func buildTelegramDeps(chat *chatEnv, tgCfg telegram.Config) telegram.Deps {
 	if chat.identity != nil {
 		deps.Identities = chat.identity
 	}
-	if answers := mailAlertAnswers(chat); answers != nil {
-		deps.MailAlerts = answers
-	}
 	if answers := mailFollowAnswers(chat); answers != nil {
 		deps.MailFollows = answers
 	}

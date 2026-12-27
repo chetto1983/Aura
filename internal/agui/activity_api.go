@@ -41,15 +41,11 @@ type activityRowWire struct {
 	Scope          string          `json:"scope,omitempty"`
 	Brief          string          `json:"brief,omitempty"`
 	ToolName       string          `json:"toolName,omitempty"`
-	From           string          `json:"from,omitempty"`
-	Subject        string          `json:"subject,omitempty"`
-	Cause          string          `json:"cause,omitempty"`
 	Title          string          `json:"title,omitempty"`
 	Recipients     string          `json:"recipients,omitempty"`
 	Details        string          `json:"details,omitempty"`
 	OmittedChars   int             `json:"omittedChars,omitempty"`
 	OmittedArgs    int             `json:"omittedArgs,omitempty"`
-	NotUseful      bool            `json:"notUseful,omitempty"`
 	Failed         bool            `json:"failed,omitempty"`
 	Edits          []messageEdit   `json:"edits,omitempty"`
 }
@@ -103,8 +99,7 @@ func activityRowsWire(rows []activity.Row) []activityRowWire {
 			TaskPayload: schedulerPayload(row.TaskPayload), Status: row.Status,
 			Summary: SanitizeString(row.Summary), LastError: SanitizeString(row.LastError),
 			Attempts: row.Attempts, ConversationID: row.ConversationID, Scope: row.Scope,
-			Brief: SanitizeString(row.Brief), ToolName: SanitizeString(row.ToolName), From: SanitizeString(row.From),
-			Subject: SanitizeString(row.Subject), Cause: row.Cause, NotUseful: row.NotUseful,
+			Brief: SanitizeString(row.Brief), ToolName: SanitizeString(row.ToolName),
 			Title: SanitizeString(row.Title), Recipients: SanitizeString(row.Recipients),
 			Details: SanitizeString(row.Details), OmittedChars: row.OmittedChars, OmittedArgs: row.OmittedArgs,
 			Failed: row.Failed, Edits: edits,

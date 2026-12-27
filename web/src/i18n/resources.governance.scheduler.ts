@@ -23,7 +23,6 @@ export const schedulerEn = {
     agent_job: 'Task for Aura',
     reminder: 'Reminder',
     message: 'Message',
-    mail_alert: 'Mail alerts',
     memory_tidy: 'Memory tidy',
   },
   cadence: {
@@ -118,7 +117,6 @@ export const schedulerIt = {
     agent_job: 'Attività di Aura',
     reminder: 'Promemoria',
     message: 'Messaggio',
-    mail_alert: 'Avvisi mail',
     memory_tidy: 'Riordino memoria',
   },
   cadence: {

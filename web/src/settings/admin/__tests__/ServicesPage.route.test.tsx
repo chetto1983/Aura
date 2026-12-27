@@ -12,7 +12,7 @@ import {
 } from './servicesHarness';
 
 // The two routes of the technical card: memory's search, previewed and applied on its own, and the
-// model that reads the mail, saved with "Save".
+// model kept for the documents, saved with "Save".
 
 const HOSTED = { [KEYS.model]: 'emb/one' };
 const MANUAL = { [KEYS.model]: 'emb/one', [KEYS.cloudURL]: 'https://emb.example' };

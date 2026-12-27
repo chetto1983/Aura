@@ -166,10 +166,6 @@ type Deps struct {
 	// continuation turn after a pause resolves is built locally in hitlFor.
 	Resume resumeRunner
 
-	// MailAlerts keeps the answers pressed on an important-mail alert (alert_feedback.go). Nil: a press
-	// answers that the alert is gone, and nothing is written.
-	MailAlerts mailAlertFeedback
-
 	// MailFollows applies the answers pressed on a mail follow-up's notice (follow_feedback.go). Nil: a
 	// press answers that it is gone.
 	MailFollows mailFollowAnswers

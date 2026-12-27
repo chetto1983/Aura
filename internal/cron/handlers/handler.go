@@ -36,8 +36,6 @@ const (
 	KindBackupPostgres TaskKind = "backup_postgres"
 	KindSkillTTLSweep  TaskKind = "skill_ttl_sweep"
 	KindMessage        TaskKind = "message"
-	// KindMailAlert is a person's important-mail alerts. Its literal MUST equal cron.KindMailAlert.
-	KindMailAlert TaskKind = "mail_alert"
 	// KindMailFollow is the sweep of a person's followed mail. Its literal MUST equal
 	// cron.KindMailFollow.
 	KindMailFollow TaskKind = "mail_follow"

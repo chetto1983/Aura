@@ -8,7 +8,7 @@ import { ledClass } from '../governance/statusStyle';
 import { taskName } from '../governance/taskName';
 import type { ActivityRow, ActivitySnapshot } from './activityApi';
 import { DaySection, Entry, Section, SnapshotStatus } from './ActivityParts';
-import { rowLine, rowTitle, rowTone, timeOf, TONE_LED, type RowClock } from './activityWords';
+import { rowLine, rowTitle, rowTone, timeOf, TONE_LED } from './activityWords';
 import { ApprovalsTab, DecidedDays, GrantsSection } from './ApprovalsTab';
 import { PanelHead } from './PanelHead';
 import { PendingSection } from './PendingSection';
@@ -64,14 +64,22 @@ function UpcomingEntry({
   );
 }
 
-function RowEntry({ row, clock }: { readonly row: ActivityRow; readonly clock: RowClock }) {
+function RowEntry({
+  row,
+  timeZone,
+  language,
+}: {
+  readonly row: ActivityRow;
+  readonly timeZone: string;
+  readonly language: string;
+}) {
   const { t } = useTranslation();
   return (
     <Entry
       led={TONE_LED[rowTone(row)]}
       title={rowTitle(row, t)}
-      meta={timeOf(row.at, clock.timeZone, clock.language, clock.date)}
-      line={rowLine(row, t, clock)}
+      meta={timeOf(row.at, timeZone, language)}
+      line={rowLine(row, t)}
       {...(row.conversationId === undefined ? {} : { conversationId: row.conversationId })}
     />
   );
@@ -86,8 +94,8 @@ function RunsTab({
   readonly language: string;
 }) {
   const { t } = useTranslation();
-  const renderRow = (date: string) => (row: ActivityRow) => (
-    <RowEntry key={row.id} row={row} clock={{ timeZone: data.timeZone, language, date }} />
+  const renderRow = (row: ActivityRow) => (
+    <RowEntry key={row.id} row={row} timeZone={data.timeZone} language={language} />
   );
   return (
     <>
@@ -107,13 +115,13 @@ function RunsTab({
         heading={t('activity.today')}
         rows={data.days[0]?.rows ?? []}
         omitted={data.days[0]?.omitted ?? 0}
-        renderRow={renderRow(data.days[0]?.date ?? '')}
+        renderRow={renderRow}
       />
       <DaySection
         heading={t('activity.yesterday')}
         rows={data.days[1]?.rows ?? []}
         omitted={data.days[1]?.omitted ?? 0}
-        renderRow={renderRow(data.days[1]?.date ?? '')}
+        renderRow={renderRow}
       />
     </>
   );

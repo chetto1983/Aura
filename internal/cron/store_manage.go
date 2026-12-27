@@ -18,11 +18,11 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// personKinds is what a person schedules and may stop. With the memory tidy and the mail alerts,
-// which only their switches stop, the follow-ups' sweep and the proposals, it is also all an identity's
-// deactivation or purge may touch: enrolment hands the deployment's sweeps to the operator's
-// identity (retireLegacyLocalIdentity), so owning a task does not make it that person's. The queries
-// take the list as a parameter, so Go and SQL cannot name two different sets.
+// personKinds is what a person schedules and may stop. With the memory tidy, which only its switch
+// stops, the follow-ups' sweep and the proposals, it is also all an identity's deactivation or purge
+// may touch: enrolment hands the deployment's sweeps to the operator's identity
+// (retireLegacyLocalIdentity), so owning a task does not make it that person's. The queries take the
+// list as a parameter, so Go and SQL cannot name two different sets.
 var personKinds = []TaskKind{KindReminder, KindAgentJob, KindMessage}
 
 // identityKindsWithout is IdentityTaskKinds without some: a deactivation pauses all but the
@@ -32,13 +32,13 @@ func identityKindsWithout(without ...TaskKind) []string {
 }
 
 // IdentityTaskKinds is every kind an identity owns: what a person schedules, plus the memory tidy,
-// the mail alerts, the follow-ups' sweep and the proposals. The system's own sweeps are not in it.
+// the follow-ups' sweep and the proposals. The system's own sweeps are not in it.
 func IdentityTaskKinds() []string {
-	kinds := make([]string, 0, len(personKinds)+4)
+	kinds := make([]string, 0, len(personKinds)+3)
 	for _, kind := range personKinds {
 		kinds = append(kinds, string(kind))
 	}
-	return append(kinds, string(KindMemoryTidy), string(KindMailAlert), string(KindMailFollow), string(KindProposals))
+	return append(kinds, string(KindMemoryTidy), string(KindMailFollow), string(KindProposals))
 }
 
 // IsUserManageableKind reports whether a task kind is operator-managed (reminder, agent_job,
@@ -47,13 +47,6 @@ func IdentityTaskKinds() []string {
 // seeded on a fixed cadence and must never be operator-mutated.
 func IsUserManageableKind(k TaskKind) bool {
 	return IsCancellableKind(k) || k == KindBackupPostgres || k == KindBackupObjects
-}
-
-// IsListedKind reports whether the agent's task tool lists a kind: an operator-managed one, and the
-// mail alerts, which the person may see there but only their switch turns on and off. A resume from
-// anywhere else would skip the switch's marking of the inbox and alert the backlog.
-func IsListedKind(k TaskKind) bool {
-	return IsUserManageableKind(k) || k == KindMailAlert
 }
 
 // IsCancellableKind reports whether the operator may cancel a task of this kind: an

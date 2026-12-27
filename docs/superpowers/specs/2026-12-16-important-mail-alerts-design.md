@@ -1,5 +1,9 @@
 # Important-mail alerts: a small watch on Gofer
 
+**Removed on 2026-12-27, data included** (operator): two looks a day and the mail client's own notices
+cover it. The decision model stays, for the
+documents. What follows is the record of what was built.
+
 Status: live on the lab VM since 2026-12-19. The live week closed on 2026-12-27
 ([numbers](../verification/2026-12-27-mail-alerts-live-week.md)).
 Designed 2026-12-16. Replaces the PIM watch (`pim_watch`, `pim_digest`), prd.md §15

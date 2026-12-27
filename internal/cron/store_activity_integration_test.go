@@ -39,7 +39,6 @@ func TestListRunsForIdentityScopesAndFilters(t *testing.T) {
 	runAt(t, s, ctx, job, from.Add(20*time.Minute))
 	runAt(t, s, ctx, job, from.Add(-time.Minute))
 	runAt(t, s, ctx, job, to)
-	runAt(t, s, ctx, ownedTask(t, s, ctx, a, KindMailAlert, "active"), inside)
 	runAt(t, s, ctx, ownedTask(t, s, ctx, a, KindMailFollow, "active"), inside)
 	runAt(t, s, ctx, ownedTask(t, s, ctx, a, KindProposals, "active"), inside)
 	runAt(t, s, ctx, ownedTask(t, s, ctx, a, KindRetentionSweep, "active"), inside)

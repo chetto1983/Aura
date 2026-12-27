@@ -105,12 +105,12 @@ describe('ServicesPage, what runs', () => {
     [{ [KEYS.model]: 'emb/one', [KEYS.decide]: 'liquid/d1' }, true, 'Online', 'Online'],
     [{ [KEYS.decide]: 'off' }, true, "On Aura's computer", 'Off'],
     [{}, false, "On Aura's computer", 'Off'],
-  ])('says the route in use for %o', async (values, localDecider, search, mail) => {
+  ])('says the route in use for %o', async (values, localDecider, search, documents) => {
     serve({ values, localDecider });
     draw();
     await ready();
     await waitFor(() => {
-      expect(value('Reading mail')).toBe(mail);
+      expect(value('Sorting documents')).toBe(documents);
     });
     expect(value('Memory and search')).toBe(search);
   });
@@ -297,7 +297,7 @@ describe('ServicesPage, restarting', () => {
       expect(value('Ascolto')).toBe('Non serve: si usa in rete');
     });
     expect(value('Voce')).toBe('Si sta avviando');
-    expect(value('Lettura delle mail')).toBe('Sul computer di Aura');
+    expect(value('Smistamento dei documenti')).toBe('Sul computer di Aura');
     fireEvent.click(screen.getByRole('button', { name: 'Riavvia Aura' }));
     expect(screen.getByRole('dialog')).toHaveTextContent(
       'Aura si ferma per circa un minuto. Riavviarla adesso?',

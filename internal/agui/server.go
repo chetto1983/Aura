@@ -152,7 +152,6 @@ type Server struct {
 	// mailFollows serves the panel's mail follow-ups (mail_follows_api.go); nil ⇒ 503.
 	mailFollows mailFollows
 	memoryTidy  memoryTidyService
-	mailAlert   mailAlertService
 	quietHours  quietHoursService
 	proposals   proposalsService
 	// push turns the person's devices on and off (push_api.go); nil ⇒ its routes answer 503.

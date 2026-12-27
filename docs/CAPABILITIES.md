@@ -25,7 +25,7 @@ Release evidence is governed by [Release readiness](release-readiness.md).
 
 | Capability | Current behavior | Boundary |
 |---|---|---|
-| Mail, calendar and contacts | Gofer's mail client in the cockpit, and the agent's tools on the `mail` mount; important-mail alerts judged from the last two days of the inbox (`internal/mailalert`) | Sends, invitations and RSVPs wait for a card; one Gofer per install, accounts per identity |
+| Mail, calendar and contacts | Gofer's mail client in the cockpit, and the agent's tools on the `mail` mount; the conversations a person asked Aura to follow, read every five minutes (`internal/mailfollow`) | Sends, invitations and RSVPs wait for a card; one Gofer per install, accounts per identity |
 | Daily briefing | The built-in `briefing-aura` skill, run as a scheduled agent job: today's calendar, the board's overdue and due cards, the CRM tasks due, and the unread mail that asks for something | Every line comes from a tool result of the run, and a failing source is named; its baseline is `scripts/briefing_baseline.py` |
 | Board | One board per identity with columns, cards and saved views, kept by the operator and the deferred `board` tool | Per identity: there is no shared team board |
 | CRM | Relaticle, the team CRM, with Aura's identities signed in through Aura's MCP token; the agent's tools on the `crm` mount | A PHP app until the planned Go rewrite; Dependabot ignores its image and Trivy still scans it |

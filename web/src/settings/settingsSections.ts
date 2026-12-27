@@ -1,6 +1,5 @@
 import {
   Bell,
-  BellRing,
   Blocks,
   CalendarClock,
   Cloud,
@@ -37,7 +36,6 @@ export type SettingsPageId =
   | 'remote-access'
   | 'backends'
   | 'modules'
-  | 'mail-alerts'
   | 'reminders';
 
 export type SettingsGroupId = 'personal' | 'admin';
@@ -82,7 +80,6 @@ export const SETTINGS_PAGES: readonly SettingsPageDef[] = [
   admin('remote-access', Cloud),
   admin('backends', Server),
   admin('modules', Blocks),
-  under('notifications', 'mail-alerts', BellRing),
   under('notifications', 'reminders', CalendarClock),
 ];
 
@@ -100,8 +97,14 @@ export function visiblePages(isAdmin: boolean, authula: boolean): readonly Setti
   );
 }
 
+/** A page that is gone, and the one an old link to it opens. */
+const GONE: ReadonlyMap<string | undefined, SettingsPageId> = new Map([
+  ['mail-alerts', 'notifications'],
+]);
+
 export function settingsPage(id: string | undefined): SettingsPageDef | undefined {
-  return SETTINGS_PAGES.find((page) => page.id === id);
+  const now = GONE.get(id) ?? id;
+  return SETTINGS_PAGES.find((page) => page.id === now);
 }
 
 /** The id of the row that opens a page, where the focus returns. */

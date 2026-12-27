@@ -95,7 +95,7 @@ Transport & UX     cmd/aura (CLI) · channels (+telegram) · agui (SSE) · webui
 Agent runtime      agent (LlmAgent, Budget, Events, hooks, workflow Seq/Par/Loop) · runner · swarm · steer
 Tools & MCP        agent/tools (registry, deferred, tool_search, fs/shell/web/skill/board) · agent/mcptools · mcp (+manager) · mcpoauth · sandbox · gateway (approvals)
 Intelligence       llm (+openai_compat) · chatgptplan · semindex (embed-index core) · reasoningtrace · scoring · multimodal · mediagen
-Capabilities       web · browsercontrol · skills · cron · onboarding · documents · board · gofermail · mailalert · push · share · retention
+Capabilities       web · browsercontrol · skills · cron · onboarding · documents · board · gofermail · mailfollow · push · share · retention
 Persistence        db (Postgres+sqlc) · arcadedb (memory + retrieval) · conversations · identity · objectstore · secret · settings
 Observability      obs · agent/panicobs · reasoningtrace · toolinvocations · cachemetrics
 ```

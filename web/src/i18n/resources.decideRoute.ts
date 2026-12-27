@@ -2,8 +2,8 @@
 
 export const decideRouteEn = {
   decideRoute: {
-    heading: 'Mail decision model',
-    body: 'Labels unsorted mail from its subject and first lines. It never reads the sender. The choice applies from the next mail check, with no restart.',
+    heading: 'Decision model for documents',
+    body: 'Kept to sort your documents. Nothing uses it yet. The choice applies at once, with no restart.',
     label: 'Decision model route',
     model: 'Decision model',
     off: 'Off',
@@ -15,15 +15,14 @@ export const decideRouteEn = {
     licence: 'Read the licence',
     useLocal: 'Use the local model',
     useOff: 'Turn the decision model off',
-    openrouterCaption:
-      'The subject and the start of each mail go to OpenRouter, only for accounts that allow it.',
+    openrouterCaption: 'What the model reads of a document would go to OpenRouter.',
   },
 };
 
 export const decideRouteIt = {
   decideRoute: {
-    heading: 'Modello di decisione per la posta',
-    body: 'Etichetta la posta non ancora smistata dall’oggetto e dalle prime righe. Non legge mai il mittente. La scelta vale dal prossimo controllo della posta, senza riavvio.',
+    heading: 'Modello di decisione per i documenti',
+    body: 'Resta per smistare i tuoi documenti. Per ora non lo usa nulla. La scelta vale subito, senza riavvio.',
     label: 'Percorso del modello di decisione',
     model: 'Modello di decisione',
     off: 'Spento',
@@ -35,7 +34,6 @@ export const decideRouteIt = {
     licence: 'Leggi la licenza',
     useLocal: 'Usa il modello locale',
     useOff: 'Spegni il modello di decisione',
-    openrouterCaption:
-      'L’oggetto e l’inizio delle mail vanno a OpenRouter, solo per gli account che lo permettono.',
+    openrouterCaption: 'Quello che il modello legge di un documento andrebbe a OpenRouter.',
   },
 };

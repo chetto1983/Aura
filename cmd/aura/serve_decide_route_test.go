@@ -13,7 +13,7 @@ import (
 )
 
 // The sidecar's address is read when the wiring first asks, which is after main has loaded .env,
-// and the answer is then the process's for good: the tick's route and the cockpit's flag see one read.
+// and the answer is then the process's for good: the route and the cockpit's flag see one read.
 func TestDecideBootIsReadOnceWhenFirstAsked(t *testing.T) {
 	boot := newDecideBoot()
 	t.Setenv("AURA_DECIDE_BASE_URL", "http://aura-llama-decide:8085")
@@ -34,7 +34,7 @@ func (noSettings) List(context.Context) ([]sqlc.AuraSettings, error) { return ni
 func (noSettings) Secret(context.Context, string) (string, error) { return "", nil }
 
 // The overlay copies AURA_DECIDE_MODEL's row into the environment. Once the person deletes the row,
-// the tick must fall back to what the deployment itself named, so the boot read comes first.
+// the route must fall back to what the deployment itself named, so the boot read comes first.
 func TestTheDecideBootIsReadBeforeTheOverlay(t *testing.T) {
 	saved := bootDecide
 	t.Cleanup(func() { bootDecide = saved })

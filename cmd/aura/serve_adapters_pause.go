@@ -16,11 +16,8 @@ import (
 )
 
 // unstoppable refuses to pause or cancel a kind the task tool may not stop; action is "paused"
-// or "cancelled". The mail alerts name their switch, so the model can tell the person where it is.
+// or "cancelled".
 func unstoppable(id string, kind cron.TaskKind, action string) error {
-	if kind == cron.KindMailAlert {
-		return fmt.Errorf("task %s is the important-mail alerts, which cannot be %s here: only their switch turns them on or off, in Impostazioni → Notifiche", id, action)
-	}
 	return fmt.Errorf("task %s is a %s task, which cannot be %s", id, kind, action)
 }
 

@@ -14,6 +14,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/agent/mcptools"
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mcp"
 	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
@@ -279,5 +280,34 @@ func TestThirdPartyMountStillRefusesTwoGrantOwners(t *testing.T) {
 	owner, err := mcpGrantOwner(context.Background(), store, "linear", remote, []string{first})
 	if err != nil || owner != first {
 		t.Fatalf("mcpGrantOwner = (%q, %v), want (%q, nil)", owner, err, first)
+	}
+}
+
+// A boot with no MCP server at all still makes the memory context, so a memory server mounted live
+// afterwards reaches the turn preload, which holds the pointer from boot, without a restart.
+func TestAMemoryMountedAfterABootWithNoMCPReachesTheContextHeldFromBoot(t *testing.T) {
+	withMemoryMCPRegistry(t)
+	seedMCPRegistry(t, withDefaultOnRecipesOff(mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{}}))
+	reg, handles, closers, err := buildRegistryWithMCP(context.Background(), config.LoadDB(), nil, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("buildRegistryWithMCP: %v", err)
+	}
+	defer func() { _ = closeMCPServers(closers) }()
+	bound := handles.MemoryContext
+	if bound == nil {
+		t.Fatal("a boot with no MCP server made no memory context")
+	}
+	if bound.mountedClient() != nil {
+		t.Fatal("a client before any mount")
+	}
+
+	live := newLiveMount(context.Background(), reg, &handles, noGrantOwner)
+	host := mcptools.NewMountedServer("memory", nil)
+	live.open = func(context.Context, context.Context, *tools.Registry, string, mcp.ManagedServer, mcptools.MountOptions) (func() error, []string, *mcptools.MountedServer, error) {
+		return func() error { return nil }, nil, host, nil
+	}
+	live.Mount(context.Background(), "memory", mcp.ManagedServer{Type: mcp.ServerTypeStreamableHTTP, URL: "http://memory/mcp/", Source: mcp.SourceRecipeMemory})
+	if bound.mountedClient() != host {
+		t.Fatal("the live memory mount did not reach the context held from boot")
 	}
 }

@@ -87,7 +87,7 @@ func TestFollowFeedbackToasts(t *testing.T) {
 		}
 	}
 	answers.err = errors.New("down")
-	if got := pressFollow(t, tg, owner.TelegramUserID, mailfollow.AnswerData(7, mailfollow.ActionDrop)); got != alertFailedToast {
+	if got := pressFollow(t, tg, owner.TelegramUserID, mailfollow.AnswerData(7, mailfollow.ActionDrop)); got != answerFailedToast {
 		t.Errorf("a failure answered %q", got)
 	}
 }
@@ -109,15 +109,14 @@ func TestAnswerDataFitsTelegram(t *testing.T) {
 	}
 }
 
-// Each follow-up's buttons share a row and press back to the follow endpoint; alerts keep theirs.
+// Each follow-up's buttons share a row and press back to the follow endpoint.
 func TestFollowButtonsPressTheirOwnEndpoint(t *testing.T) {
 	t.Parallel()
-	markup := alertKeyboard([]channels.Button{
+	markup := noticeKeyboard([]channels.Button{
 		{Text: "1 · Continua a seguirla", Data: mailfollow.AnswerData(3, mailfollow.ActionContinue)},
 		{Text: "2 · Prepara il sollecito", Data: mailfollow.AnswerData(9, mailfollow.ActionPrepare)},
 		{Text: "2 · Non serve più", Data: mailfollow.AnswerData(9, mailfollow.ActionDrop)},
 		{Text: "2 · Rimandami tra 3 giorni", Data: mailfollow.AnswerData(9, mailfollow.ActionLater)},
-		{Text: "Utile", Data: "ma|9|y"}, {Text: "Non utile", Data: "ma|9|n"},
 	})
 	var rows []int
 	var uniques []string
@@ -127,8 +126,8 @@ func TestFollowButtonsPressTheirOwnEndpoint(t *testing.T) {
 			uniques = append(uniques, b.Unique)
 		}
 	}
-	want := []string{"aura_follow", "aura_follow", "aura_follow", "aura_follow", "aura_alert", "aura_alert"}
-	if !slices.Equal(rows, []int{1, 2, 1, 2}) || !slices.Equal(uniques, want) {
+	want := []string{"aura_follow", "aura_follow", "aura_follow", "aura_follow"}
+	if !slices.Equal(rows, []int{1, 2, 1}) || !slices.Equal(uniques, want) {
 		t.Fatalf("rows %v, uniques %v", rows, uniques)
 	}
 }

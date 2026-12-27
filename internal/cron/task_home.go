@@ -41,8 +41,8 @@ type TaskOriginSetter interface {
 }
 
 // answersInItsOwnConversation is a kind that needs a conversation even when nobody scheduled it
-// from one: agent_job, the memory tidy and the proposals for their ledger key, and the mail sweeps because their
-// record is how the agent knows which mail "aprila" means.
+// from one: agent_job, the memory tidy and the proposals for their ledger key, and the followed mails because
+// their record is how the agent knows which mail "aprila" means.
 func answersInItsOwnConversation(kind TaskKind) bool {
 	return kind == KindAgentJob || isQuietJob(kind) || isMailSweep(kind)
 }
@@ -56,7 +56,7 @@ func answersInItsOwnConversation(kind TaskKind) bool {
 // conversation of its own and keeps it. While the origin exists nothing changes, a check that
 // cannot be answered moves nothing, and a kind with no use for a conversation is left alone.
 //
-// Mail sweeps reporting on Telegram are the exception to moving: /clear deletes their thread, and the
+// Followed mails reporting on Telegram are the exception to moving: /clear deletes their thread, and the
 // thread comes back under the same id, the only one the person's next message reaches.
 func (d *Dispatch) homeTask(ctx context.Context, task Task) Task {
 	home, err := d.resolveTaskHome(ctx, task)
@@ -105,8 +105,8 @@ func keepsItsThread(task Task) bool {
 	return isMailSweep(task.Kind) && task.NotifyRoute == string(RouteTelegram)
 }
 
-// isMailSweep is the kinds that read a person's mail every few minutes.
-func isMailSweep(kind TaskKind) bool { return kind == KindMailAlert || kind == KindMailFollow }
+// isMailSweep is the kind that reads a person's mail every few minutes.
+func isMailSweep(kind TaskKind) bool { return kind == KindMailFollow }
 
 // isQuietJob is the kinds that run the model for a person off their boards: their conversation waits
 // in the archive, and a failure never pauses them, because nobody would know.

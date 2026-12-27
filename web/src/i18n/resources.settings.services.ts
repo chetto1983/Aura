@@ -5,7 +5,7 @@ export const servicesPageEn = {
     listening: 'Listening',
     voice: 'Voice',
     memory: 'Memory and search',
-    mail: 'Reading mail',
+    documents: 'Sorting documents',
     state: {
       running: 'Running',
       starting: 'Starting',
@@ -30,7 +30,7 @@ export const servicesPageIt = {
     listening: 'Ascolto',
     voice: 'Voce',
     memory: 'Memoria e ricerca',
-    mail: 'Lettura delle mail',
+    documents: 'Smistamento dei documenti',
     state: {
       running: 'In funzione',
       starting: 'Si sta avviando',

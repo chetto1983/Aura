@@ -8,6 +8,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/locale"
+	"github.com/chetto1983/aura/internal/mailfollow"
 	"github.com/chetto1983/aura/internal/onboarding"
 )
 
@@ -71,7 +72,7 @@ func TestProfileLocaleNeverPanicsWithoutAPoolOrAConfig(t *testing.T) {
 	}
 }
 
-func TestQuietHoursAndAlertsReadTheSameZone(t *testing.T) {
+func TestQuietHoursAndFollowedMailsReadTheSameZone(t *testing.T) {
 	pool := unreachablePool(t)
 	t.Cleanup(pool.Close)
 	chat := &chatEnv{pool: pool, cfg: &config.Config{Timezone: "Europe/Rome"}}
@@ -79,17 +80,13 @@ func TestQuietHoursAndAlertsReadTheSameZone(t *testing.T) {
 	if !ok {
 		t.Fatal("no quiet hours with a pool")
 	}
-	watch := newMailAlertWatch(chat)
-	if watch == nil {
-		t.Fatal("no mail alert watch with a pool")
-	}
 	ctx := context.Background()
 	want := chat.locale().Location(ctx, "00000000-0000-0000-0000-000000000001").String()
 	if want != "Europe/Rome" {
 		t.Fatalf("the Profile is unreadable here, so the deployment zone answers: %q", want)
 	}
 	for name, zone := range map[string]func(context.Context, string) *time.Location{
-		"quiet hours": quiet.Zone, "mail alerts": watch.Zone, "mail alert switch": newMailAlert(chat).zones.Location,
+		"quiet hours": quiet.Zone, "followed mails": mailFollowHandler(chat).Watch.(*mailfollow.Watch).Zone,
 	} {
 		if got := zone(ctx, "00000000-0000-0000-0000-000000000001").String(); got != want {
 			t.Errorf("%s read %q, not %q", name, got, want)

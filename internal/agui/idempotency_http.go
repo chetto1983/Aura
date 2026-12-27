@@ -86,9 +86,8 @@ var httpMutationRoutes = map[string]mutationRouteMeta{
 	"DELETE /api/board/cards/{id}":         httpMutationMeta("board_card_delete"),
 	"PUT /api/board/views":                 httpMutationMeta("board_view_save"),
 	"DELETE /api/board/views/{id}":         httpMutationMeta("board_view_delete"),
-	// The switches of the memory tidy and the mail alerts (switch_api.go).
+	// The memory tidy's switch (memory_tidy_api.go).
 	"PUT /api/memory-tidy": httpMutationMeta("memory_tidy_put"),
-	"PUT /api/mail-alert":  httpMutationMeta("mail_alert_put"),
 	// The cockpit's buttons on a followed mail (mail_follows_api.go): a replayed press answers its
 	// stored result instead of moving the deadline twice.
 	"POST /api/mail-follows/{id}/answer": httpMutationMeta("mail_follow_answer"),

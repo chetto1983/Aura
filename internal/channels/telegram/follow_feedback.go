@@ -42,7 +42,7 @@ func (t *Telegram) answerFollow(daemonCtx context.Context, cb *tele.Callback) (s
 	chatID := cb.Message.Chat.ID
 	ctx, ok := t.scopeTurnToIdentity(daemonCtx, chatID)
 	if !ok {
-		return alertFailedToast, nil
+		return answerFailedToast, nil
 	}
 	f, err := t.deps.MailFollows.Answer(ctx, identityctx.IdentityID(ctx), id, action)
 	switch {
@@ -50,7 +50,7 @@ func (t *Telegram) answerFollow(daemonCtx context.Context, cb *tele.Callback) (s
 		return followGoneToast, nil
 	case err != nil:
 		slog.Warn("telegram follow-up: applying the answer failed", "id", id, "err", err)
-		return alertFailedToast, nil
+		return answerFailedToast, nil
 	case action == mailfollow.ActionPrepare:
 		return t.prepareReminder(ctx, chatID, id)
 	case action == mailfollow.ActionDrop:
@@ -70,7 +70,7 @@ func (t *Telegram) prepareReminder(ctx context.Context, chatID, id int64) (strin
 		pending, err := t.deps.Resume.PendingFor(ctx, convID(chatID))
 		if err != nil {
 			slog.Warn("telegram follow-up: reading the waiting requests failed", "id", id, "err", err)
-			return alertFailedToast, nil
+			return answerFailedToast, nil
 		}
 		if len(pending) > 0 {
 			return followPausedToast, nil

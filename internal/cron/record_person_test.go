@@ -6,7 +6,7 @@ import "testing"
 func TestAPersonReadsWhatTheRunSaidWithoutItsAuthorLine(t *testing.T) {
 	t.Parallel()
 	const id = "01a2b809-0ae9-70f3-a2ca-7c2534206164"
-	for _, kind := range []TaskKind{KindReminder, KindAgentJob, KindMessage, KindMailAlert, KindMailFollow, KindBackupPostgres, KindMemoryTidy} {
+	for _, kind := range []TaskKind{KindReminder, KindAgentJob, KindMessage, KindMailFollow, KindBackupPostgres, KindMemoryTidy} {
 		want := "Call Anna"
 		if kind == KindReminder {
 			want = "⏰ Call Anna"

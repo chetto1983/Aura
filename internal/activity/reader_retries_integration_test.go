@@ -13,7 +13,6 @@ import (
 
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/dbtest/pgtest"
-	"github.com/chetto1983/aura/internal/mailalert"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
@@ -74,7 +73,7 @@ func TestSnapshotCollapsesADeletedOneShotsRetries(t *testing.T) {
 	}
 
 	snap, err := Reader{
-		Scheduler: store, Approvals: toolapprovals.NewStore(pool), Mail: mailalert.NewStore(pool),
+		Scheduler: store, Approvals: toolapprovals.NewStore(pool),
 		Zone: func(context.Context, string) *time.Location { return loc }, Now: func() time.Time { return now },
 	}.Snapshot(ctx, owner)
 	if err != nil {

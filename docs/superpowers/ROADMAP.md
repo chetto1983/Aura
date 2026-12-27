@@ -53,7 +53,7 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 |---|---|
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
-| [remove-mail-alerts](plans/2026-12-27-remove-mail-alerts.md) | In progress, two tasks: the important-mail alerts go, data included; a followed mail is told on the phone where reminders are |
+| [remove-mail-alerts](plans/2026-12-27-remove-mail-alerts.md) | In progress. Task 1, the alerts gone, [ran on the lab VM](verification/2026-12-27-remove-mail-alerts.md). Left: a followed mail told on the phone where reminders are, after main-chat's Task 3 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
 | [deferred-roster-in-cached-prefix](plans/2026-12-16-deferred-roster-in-cached-prefix.md) | On master since `67f7d6d6d`, with no verification file: measure the cached prefix |
@@ -361,7 +361,7 @@ Every numbered item of the [inventory](specs/2026-10-09-consolidation-best-of-de
 | 1 | Per-identity tool policy | Done, 2026-10-10 |
 | 2 | Browser takeover | Built; live acceptance open |
 | 3, 3a | Work board | Built; phone and a week of use open |
-| 4 | Inbox triage, now the mail alerts | Done, 2026-12-27 |
+| 4 | Inbox triage, then the mail alerts | Built, lived in for a week, removed by the operator on 2026-12-27 |
 | 5 | Daily briefing | Built; five days owed |
 | 6 | Command palette | To spec |
 | 7 | PII tokenization before every cloud model | [Spec proposed](specs/2026-10-13-pii-model-egress-design.md), spike measured, no code |
