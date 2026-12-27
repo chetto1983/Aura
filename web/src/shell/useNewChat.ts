@@ -1,5 +1,11 @@
 import { useCallback, useRef, type RefObject } from 'react';
-import { composerKey, giveBackUnsent, moveUnsent } from '../chat/unsentText';
+import {
+  composerKey,
+  giveBackUnsent,
+  moveUnsent,
+  readUnsent,
+  writeUnsent,
+} from '../chat/unsentText';
 import { useCreateConversation } from '../conversations/useConversations';
 import { conversationAddress } from './useOpenConversation';
 
@@ -54,9 +60,15 @@ export function useNewChat({
     (conversationId: string, text: string) => {
       // '' is still there when the answer beat the render that names the chat.
       const stillThere = ['', conversationId].includes(selectedIdRef.current);
-      if (stillThere) moveUnsent(conversationId, newChatKey);
+      if (!stillThere) {
+        giveBackUnsent(newChatKey, text);
+        return;
+      }
+      // Behind the message, what was typed while it ran; a draft already on the empty page stays.
+      const since = readUnsent(conversationId);
+      writeUnsent(conversationId, '');
+      if (since !== '') giveBackUnsent(newChatKey, since);
       giveBackUnsent(newChatKey, text);
-      if (!stillThere) return;
       setSelectedId('');
       resetUsage();
       showAddress(conversationAddress(''), { replace: true });

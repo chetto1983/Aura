@@ -114,6 +114,16 @@ describe('AppShell — the first send of the empty page', () => {
     });
   }, 40_000);
 
+  it('shows another chat its own effort after one was picked on the empty page', async () => {
+    cockpit('/new');
+    await field();
+    await chooseOption('Reasoning effort', 'High');
+    fireEvent.click(await screen.findByRole('button', { name: 'Trip' }));
+    await waitFor(() => {
+      expect(shownOption('Reasoning effort')).toBe('Off');
+    });
+  }, 40_000);
+
   it('gives the text back to the empty page when the run is not taken', async () => {
     runStatus = 500;
     const router = cockpit('/new');
@@ -125,6 +135,13 @@ describe('AppShell — the first send of the empty page', () => {
       expect(router.state.location.pathname).toBe('/new');
       expect((await field()).value).toBe('do not lose me');
     }, WAIT);
+    // Nothing of the refused run is left on the empty page.
+    await waitFor(() => {
+      expect(document.querySelector('[data-thread-viewport]')?.textContent).not.toContain(
+        'do not lose me',
+      );
+    });
+    expect(screen.queryByText('no')).toBeNull();
   }, 40_000);
 
   it('says offline that the chats did not load, and offers to try again', async () => {

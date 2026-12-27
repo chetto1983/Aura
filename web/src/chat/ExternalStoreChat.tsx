@@ -236,17 +236,14 @@ export function ExternalStoreChat({
       // back out of it here rather than held in a separate pinned-chip state.
       const { skill, command, text } = resolveSlashSubmission(appendMessageText(message), skills);
       const documentScope = resolveGarageMentions(text);
-      // A command is not a message. The menu normally executes it on selection, but the
-      // text can reach a send whole — typed out, menu dismissed — and a '/compact' that
-      // silently became a question to the agent would be the worst of both.
+      // A command is not a message: a '/compact' typed out past a dismissed menu must run, not
+      // reach the agent as a question.
       if (command !== null) {
         compaction.runCommand(command);
         return;
       }
-      // D-10: a live run for this thread means this submit redirects it instead of starting a
-      // new one. Gated on NO attachments — the steer route is text-only (internal/steer.Push),
-      // so a file attached while live still falls through to the normal (and still-locked) path
-      // rather than silently dropping it.
+      // D-10: with a live run this submit redirects it instead of starting one. Only without
+      // attachments: the steer route is text-only (internal/steer.Push), so a file goes on.
       if ((message.attachments?.length ?? 0) === 0 && (await steer.trySend(text))) return;
       // The runtime only hands over attachments it has sent, so none is still uploading; the ASSET
       // id the run needs comes from the adapter's map, not from the attachment's client id.
@@ -322,6 +319,8 @@ export function ExternalStoreChat({
           },
         };
         await sendOrGiveBack(run, () => {
+          // The empty page this goes back to shows nothing of the refused run.
+          if (threadId.length === 0 && !signal.aborted) setMessages([]);
           first.giveBack(runThreadId, text);
         });
       } catch (err) {
