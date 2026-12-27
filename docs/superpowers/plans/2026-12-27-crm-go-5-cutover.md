@@ -51,7 +51,10 @@
 
 - [ ] **Step 1: failing tests:** `TestEverySidecarDatabaseIsBackedUp` (a second entry in the list appears among the nightly dumps and is created by the migrate step, without another line of code); the existing tests of `ensure_crm` and of the backup, moved with their assertions.
 - [ ] **Step 2: move** `EnsureCRMDatabase` and the backup's own target into it. Same database, same role, same file names of the dumps.
-- [ ] **Step 3: run green**, commit, deploy `aura` on the VM: the migrate step and one backup by hand write both dumps, and `pg_restore --list` reads them.
+- [ ] **Step 3: switching on in seconds.** Measured on 2026-12-27: 30 s from the switch to the first answer, one of them the Go service's; the rest is
+  the first step of `lateMountSchedule` (`cmd/aura/mcp_live_mount_retry.go`). The schedule begins with 5 s and 10 s before its 30. Test:
+  `TestLateMountSchedule` with the new steps. On the VM: under 15 s.
+- [ ] **Step 4: run green**, commit, deploy `aura` on the VM: the migrate step and one backup by hand write both dumps, and `pg_restore --list` reads them.
 
 ### Task 2: One commit
 
