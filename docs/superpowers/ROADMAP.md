@@ -27,7 +27,6 @@ strumenti-1, then proposals, both under "Daily use".
 | [f1-tunnel-reach](plans/2026-11-26-f1-tunnel-reach.md) | [Measured](verification/2026-12-27-f1-tunnel-reach-vm.md) on the VM, restarts included, and the remedy chosen: a filter around the tunnel. Built, reviewed and run on the VM. Left: the release through the updater, and the check again after it (V4) |
 | [cloudflare-tunnel](plans/2026-09-20-cloudflare-tunnel.md) | Waits for f1-tunnel-reach, then the live public, token-refresh and restart journeys |
 | [remote-access-wizard](plans/2026-10-27-remote-access-wizard.md) | Tasks 1-10 done. The attended live suite and acceptance 2, 3 and 5 |
-| [browser-sidecar](plans/2026-10-11-browser-sidecar.md) | Predicates 6 and 8 again, after the fix pass |
 | [nightly-appliance-update](plans/2026-10-24-nightly-appliance-update.md) | Task 4: a build that waits for 03:00, and one that waits for a job. Then the PRD |
 
 ### Daily use
