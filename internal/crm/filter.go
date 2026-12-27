@@ -172,7 +172,7 @@ func (p *filterReader) customField(at, code string, raw any) (condition, error) 
 	why := "non è un campo personalizzato che si può filtrare."
 	var known []string
 	for _, f := range p.custom {
-		takes, filterable := filterTypes[f.Type]
+		takes, filterable := f.filterType()
 		if filterable {
 			known = append(known, f.Code)
 		}
@@ -184,6 +184,9 @@ func (p *filterReader) customField(at, code string, raw any) (condition, error) 
 			return p.value(at, asked{on: on, kind: f.Type, takes: takes, options: f.Options}, raw)
 		}
 		why = "non si può filtrare: il suo testo si cerca con search."
+		if f.Encrypted {
+			why = "è cifrato, non si può filtrare."
+		}
 	}
 	if len(known) == 0 {
 		known = []string{"nessuno"}

@@ -18,7 +18,7 @@ var sqlWord = regexp.MustCompile(`'[^']*'|\$[0-9]+|[A-Za-z_][A-Za-z_0-9]*|[0-9]+
 var fixedSQL = strings.Fields(`
 	true false AND OR NOT EXISTS SELECT FROM WHERE IS NULL ANY ILIKE ESCAPE CASE WHEN THEN ELSE END
 	bigint boolean char date double precision text timestamp 0 1 26
-	json_array_elements_text json_array_length json_typeof lower regexp_replace substring unnest
+	json_array_elements_text json_array_length json_typeof lower btrim rtrim regexp_replace substring unnest
 	r t l v e x value id workspace_id deleted_at creator_id account_owner_id company_id contact_id
 	created_at updated_at creation_source name title
 	companies people opportunities users task_user task_id user_id
@@ -27,7 +27,7 @@ var fixedSQL = strings.Fields(`
 	custom_field_values tenant_id entity_type entity_id custom_field_id
 	string_value text_value boolean_value integer_value float_value date_value datetime_value json_value
 	'company' 'people' 'opportunity' 'array' '[]' '' '\'
-	'^[a-z][a-z0-9+.-]*://' '^(?:www\.)?([^/?#:]+)' '@([^@]+)$'
+	'^[a-z][a-z0-9+.-]*://' '/' '^(?:[^/?#@]*@)?(?:www\.)?([^/?#:]+)' '@([^@]+)$'
 	( ) [ ] , . : = < >`)
 
 func onlyFixedWords(t *testing.T, sql string, args []any) {

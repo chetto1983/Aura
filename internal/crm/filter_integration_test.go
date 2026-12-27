@@ -46,6 +46,10 @@ func named(t *testing.T, store *crm.Store, caller crm.Caller, entity, filter str
 // lose some of both.
 func TestNotKeepsWhatTheConditionLeavesOut(t *testing.T) {
 	store, caller, pool, _ := recorded(t)
+	var day string
+	if err := pool.QueryRow(t.Context(), "SELECT to_char(created_at, 'YYYY-MM-DD') FROM companies WHERE name = 'Vuota Spa'").Scan(&day); err != nil {
+		t.Fatal(err)
+	}
 	for _, change := range []string{
 		"UPDATE companies SET created_at = NULL, updated_at = NULL WHERE name = 'Rossi Srl'",
 		"UPDATE opportunities SET created_at = NULL WHERE name = 'Trattativa 03'",
@@ -60,7 +64,7 @@ func TestNotKeepsWhatTheConditionLeavesOut(t *testing.T) {
 	}
 	for entity, conditions := range map[string][]string{
 		"company": {
-			`"created_at":{"$gte":"2026-12-01"}`, `"created_at":{"$eq":"2026-12-07"}`, `"updated_at":{"$is_empty":true}`, `"name":{"$contains":"a"}`,
+			`"created_at":{"$lte":"` + day + `"}`, `"created_at":{"$eq":"` + day + `"}`, `"updated_at":{"$is_empty":true}`, `"name":{"$contains":"a"}`,
 			`"accountOwner":{"$is_empty":false}`, `"custom_fields":{"domains":{"$contains":"example"}}`, `"custom_fields":{"domains":{"$is_empty":true}}`,
 			`"custom_fields":{"etichette":{"$has_any":["vip"]}}`, `"custom_fields":{"etichette":{"$is_empty":true}}`,
 			`"custom_fields":{"sito":{"$is_empty":true}}`, `"custom_fields":{"sito":{"domain":{"$in":["esempio.example"]}}}`,
@@ -68,7 +72,7 @@ func TestNotKeepsWhatTheConditionLeavesOut(t *testing.T) {
 		},
 		"opportunity": {
 			`"stale_days":{"$gte":30}`, `"company":{"$is_empty":true}`, `"custom_fields":{"stage":{"$eq":"Prospezione"}}`,
-			`"custom_fields":{"amount":{"$gt":0}}`, `"custom_fields":{"close_date":{"$lt":"2026-12-27"}}`,
+			`"custom_fields":{"amount":{"$gt":0}}`, `"custom_fields":{"close_date":{"$lt":"` + crmtest.ReadRecording(t).At.Format(time.DateOnly) + `"}}`,
 		},
 	} {
 		total := map[string]int{"company": 12, "opportunity": 30}[entity]
@@ -91,6 +95,33 @@ func TestNotKeepsWhatTheConditionLeavesOut(t *testing.T) {
 			if kept+left != total || kept == 0 || left == 0 {
 				t.Errorf("%s: %d kept and %d left out of %d", condition, kept, left, total)
 			}
+		}
+	}
+}
+
+// What a field keeps encrypted cannot be compared: a filter on it would find nobody, or everybody.
+func TestAnEncryptedFieldIsNotFiltered(t *testing.T) {
+	store, caller, pool, _ := recorded(t)
+	if _, err := pool.Exec(t.Context(), `UPDATE custom_fields SET settings = (settings::jsonb || '{"encrypted":true}')::json
+		WHERE code = 'settore'`); err != nil {
+		t.Fatal(err)
+	}
+	for _, operator := range []string{"$eq", "$contains"} {
+		_, err := store.List(t.Context(), caller, kind(t, "company"), crm.ListQuery{Filter: map[string]any{
+			"custom_fields": map[string]any{"settore": map[string]any{operator: "Cartiere"}},
+		}})
+		if said := refusal(t, err); !strings.HasPrefix(said, "filter.custom_fields.settore: è cifrato") {
+			t.Errorf("%s: %s", operator, said)
+		}
+	}
+	schema, err := store.Schema(t.Context(), caller, kind(t, "company"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, pair := range schema.FilterableFields {
+		custom, _ := pair.Value.(crm.Object)
+		if pair.Name == "custom_fields" && (len(custom) == 0 || slices.ContainsFunc(custom, func(p crm.Pair) bool { return p.Name == "settore" })) {
+			t.Errorf("the schema offers it: %v", custom)
 		}
 	}
 }

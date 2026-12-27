@@ -71,12 +71,12 @@ func (q *Queries) RecordValues(ctx context.Context, arg RecordValuesParams) ([]R
 }
 
 const workspaceFields = `-- name: WorkspaceFields :many
-SELECT f.id, f.entity_type, f.code, f.name, f.type, f.validation_rules,
+SELECT f.id, f.entity_type, f.code, f.name, f.type, f.validation_rules, f.settings AS field_settings,
        o.id AS option_id, o.name AS option_name, o.settings AS option_settings
   FROM custom_fields f
   LEFT JOIN custom_field_options o ON o.custom_field_id = f.id AND o.tenant_id = f.tenant_id
  WHERE f.tenant_id = $1 AND f.active
- ORDER BY f.sort_order, f.id, o.sort_order, o.id DESC
+ ORDER BY f.sort_order, f.id, o.sort_order, o.id
 `
 
 type WorkspaceFieldsRow struct {
@@ -86,13 +86,14 @@ type WorkspaceFieldsRow struct {
 	Name            string
 	Type            string
 	ValidationRules []byte
+	FieldSettings   []byte
 	OptionID        pgtype.Text
 	OptionName      pgtype.Text
 	OptionSettings  []byte
 }
 
 // The custom fields in use, one row per option, a field without options once. Options of one rank
-// come the last made first, as Relaticle lists them.
+// come the first made first: Relaticle has no order for them.
 func (q *Queries) WorkspaceFields(ctx context.Context, workspaceID pgtype.Text) ([]WorkspaceFieldsRow, error) {
 	rows, err := q.db.Query(ctx, workspaceFields, workspaceID)
 	if err != nil {
@@ -109,6 +110,7 @@ func (q *Queries) WorkspaceFields(ctx context.Context, workspaceID pgtype.Text) 
 			&i.Name,
 			&i.Type,
 			&i.ValidationRules,
+			&i.FieldSettings,
 			&i.OptionID,
 			&i.OptionName,
 			&i.OptionSettings,

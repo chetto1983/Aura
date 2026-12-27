@@ -16,6 +16,8 @@ import (
 type field struct {
 	ID, Code, Name, Type string
 	Required             bool
+	// Encrypted values are kept as ciphertext, which nothing can be compared with.
+	Encrypted bool
 	// Options are in the order people see them.
 	Options []option
 }
@@ -98,7 +100,9 @@ func (s *Store) readFields(rows []sqlc.WorkspaceFieldsRow) customFields {
 			var rules []struct{ Name string }
 			s.readSettings(row.ID, row.ValidationRules, &rules)
 			required := slices.ContainsFunc(rules, func(r struct{ Name string }) bool { return r.Name == "required" })
-			of = append(of, field{ID: row.ID, Code: row.Code, Name: row.Name, Type: row.Type, Required: required})
+			var settings struct{ Encrypted bool }
+			s.readSettings(row.ID, row.FieldSettings, &settings)
+			of = append(of, field{ID: row.ID, Code: row.Code, Name: row.Name, Type: row.Type, Required: required, Encrypted: settings.Encrypted})
 			fields[row.EntityType] = of
 		}
 		if !row.OptionID.Valid {
@@ -115,7 +119,8 @@ func (s *Store) readFields(rows []sqlc.WorkspaceFieldsRow) customFields {
 // readSettings reads the settings of the field or option id. In a shape we do not know they are as
 // if there were none: they must not take every list of the entity down with them.
 func (s *Store) readSettings(id string, raw []byte, into any) {
-	if len(raw) == 0 {
+	// PHP writes an empty object as [].
+	if len(raw) == 0 || string(raw) == "[]" {
 		return
 	}
 	if err := json.Unmarshal(raw, into); err != nil {

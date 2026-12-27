@@ -40,9 +40,9 @@ var (
 
 func matchOne(operator string, value any) map[string]any { return map[string]any{operator: value} }
 
-func byHost() map[string]filterType {
+func byHost(matches string) map[string]filterType {
 	return map[string]filterType{"domain": {
-		Operators: []string{"$in", "$not_in"}, Matches: "the host of any of the values, with or without www",
+		Operators: []string{"$in", "$not_in"}, Matches: matches,
 		Example: matchOne("domain", matchOne("$in", []string{"acme.com"})),
 	}}
 }
@@ -62,16 +62,16 @@ var filterTypes = map[string]filterType{
 	"toggle-buttons": {Operators: oneOperators},
 	"multi-select":   {Operators: manyOperators},
 	"checkbox-list":  {Operators: manyOperators},
-	"tags-input": {Operators: manyOperators, Matching: "the whole word, in any letter case",
+	"tags-input": {Operators: manyOperators, Matching: "the whole tag, in any letter case",
 		Example: matchOne("$has_any", []string{"priority", "customer"})},
 	"email": {Operators: listOperators, Matching: "the whole address, in any letter case", Partial: "the address",
-		SubFields: byHost(), Example: matchOne("$has_any", []string{"user@example.com"})},
+		SubFields: byHost("what follows the @ of any of the addresses"), Example: matchOne("$has_any", []string{"user@example.com"})},
 	"phone": {Operators: listOperators, Matching: "the number however written, with its country code, such as +39 02 123456",
 		Partial: "the number without spaces, such as +3902123456, an extension after it as ;ext=12",
 		Example: matchOne("$has_any", []string{"+1234567890"})},
-	"link": {Operators: listOperators, Matching: "the whole address, in any letter case, with or without https://",
+	"link": {Operators: listOperators, Matching: "the whole address, in any letter case, with or without https:// and a final slash",
 		Partial:   "the address as it was written, with https:// only if it was typed",
-		SubFields: byHost(), Example: matchOne("$has_any", []string{"https://example.com"})},
+		SubFields: byHost("the host of any of the addresses, with or without www"), Example: matchOne("$has_any", []string{"https://example.com"})},
 	"domain": {Operators: listOperators, Matching: "the host, also taken from a web address, with or without www",
 		Partial: "the host alone", Example: matchOne("$has_any", []string{"example.com"})},
 }
@@ -131,6 +131,12 @@ func nativeFilters(e Entity) []nativeFilter {
 	return natives
 }
 
+// filterType are the operators a filter can ask of the field, if any.
+func (f field) filterType() (filterType, bool) {
+	of, ok := filterTypes[f.Type]
+	return of, ok && !f.Encrypted
+}
+
 // filterable lists what a filter on e can name, then the custom fields with the operators of their
 // types.
 func filterable(e Entity, fields []field) Object {
@@ -140,7 +146,7 @@ func filterable(e Entity, fields []field) Object {
 	}
 	custom, types := Object{}, map[string]filterType{}
 	for _, f := range fields {
-		of, ok := filterTypes[f.Type]
+		of, ok := f.filterType()
 		if !ok {
 			continue
 		}

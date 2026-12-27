@@ -201,7 +201,7 @@ func TestUnknownIncludeAndSortAreRefusedByName(t *testing.T) {
 	}
 }
 
-// R10: a choice sorts as people see its options, which are the last made first when they have one
+// R10: a choice sorts as people see its options, which are the first made first when they have one
 // rank, empty last both ways, equal ones by id.
 func TestSortByChoiceFollowsTheOptionsOrder(t *testing.T) {
 	store, caller, pool, _ := recorded(t)
@@ -210,16 +210,16 @@ func TestSortByChoiceFollowsTheOptionsOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, desc := range []bool{false, true} {
-		direction, reversed := "ASC", "DESC"
+		direction := "ASC"
 		if desc {
-			direction, reversed = reversed, direction
+			direction = "DESC"
 		}
 		rows, err := pool.Query(t.Context(), `SELECT d.id FROM opportunities d
 			LEFT JOIN custom_field_values v ON v.entity_id = d.id
 			  AND v.custom_field_id = (SELECT id FROM custom_fields WHERE code = 'stage')
 			LEFT JOIN custom_field_options o ON o.id = v.string_value
 			WHERE d.deleted_at IS NULL
-			ORDER BY o.sort_order `+direction+` NULLS LAST, o.id `+reversed+`, d.id`)
+			ORDER BY o.sort_order `+direction+` NULLS LAST, o.id `+direction+`, d.id`)
 		if err != nil {
 			t.Fatal(err)
 		}

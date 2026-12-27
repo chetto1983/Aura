@@ -50,6 +50,9 @@ neither.
 
 ## What a replay must not compare too closely
 
+The options of one rank come in no order of their own in a schema: two recordings gave the same two tags one way and
+the other. Tags typed together have one rank.
+
 The rows of `aggregate-opportunities-tool` come by falling count, and those of the same count in no order
 of their own. Its sums are of floating-point numbers in that same order, so the last digits
 (`4273.299999999999`) change from one recording to the next. The stages of `get-crm-summary-tool`, inside

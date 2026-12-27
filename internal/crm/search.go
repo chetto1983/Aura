@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -128,19 +127,19 @@ func inList(pattern test) test { return anyValue{pattern} }
 // any to read.
 func (q *statement) valuesHolding(text string, fields []field) string {
 	pattern := like{"%" + escapeLike(text) + "%"}
-	digits, isPhone := phoneDigits(text)
+	digits := notDigits.ReplaceAllString(text, "")
 	var parts []string
 	for _, f := range fields {
 		read, ok := searched[f.Type]
-		if !ok {
+		if !ok || f.Encrypted {
 			continue
 		}
 		value := "v." + fieldKinds[f.Type].column
 		holds := read(pattern).on(q, value)
-		if f.Type == "phone" && isPhone {
-			holds = "(" + holds + " OR " + anyValue{numberHolding{digits}}.on(q, value) + ")"
+		if f.Type == "phone" && len(digits) >= fewestDigits {
+			holds += " OR " + anyValue{numberHolding{digits}}.on(q, value)
 		}
-		parts = append(parts, "v.custom_field_id = "+q.arg(f.ID)+" AND "+holds)
+		parts = append(parts, "v.custom_field_id = "+q.arg(f.ID)+" AND ("+holds+")")
 	}
 	return strings.Join(parts, " OR ")
 }
@@ -149,17 +148,20 @@ func (q *statement) valuesHolding(text string, fields []field) string {
 // the next, and with the characters HTML writes otherwise.
 type readable struct{ test test }
 
-// blockEnds are where a paragraph, an entry of a list or a cell ends, or a line breaks. Replacing
-// fixed texts costs Postgres a fiftieth of one regular expression for all of them.
-var blockEnds = []string{"</p>", "</li>", "</h", "</td>", "</th>", "<br"}
+// apart is what is put where a paragraph, an entry of a list or a cell ends, which no phrase goes
+// across, and where a line breaks, which reads as a blank. Replacing fixed texts costs Postgres a
+// fiftieth of one regular expression for all of them.
+var apart = [][2]string{
+	{"</p>", "chr(10)"}, {"</li>", "chr(10)"}, {"</h", "chr(10)"}, {"</td>", "chr(10)"}, {"</th>", "chr(10)"}, {"<br", "' '"},
+}
 
 // escapes are the characters HTML writes otherwise, the ampersand last so that nothing is read twice.
 var escapes = [][2]string{{"&lt;", "<"}, {"&gt;", ">"}, {"&quot;", `"`}, {"&#039;", "''"}, {"&amp;", "&"}}
 
 func (t readable) on(q *statement, value string) string {
 	text := value
-	for _, end := range blockEnds {
-		text = "replace(" + text + ", '" + end + "', chr(10) || '" + end + "')"
+	for _, end := range apart {
+		text = "replace(" + text + ", '" + end[0] + "', " + end[1] + " || '" + end[0] + "')"
 	}
 	text = "regexp_replace(" + text + ", '<[^>]*>', '', 'g')"
 	for _, escape := range escapes {
@@ -168,18 +170,12 @@ func (t readable) on(q *statement, value string) string {
 	return t.test.on(q, text)
 }
 
+// fewestDigits are what a search takes as part of a phone number, however they are written.
+const fewestDigits = 7
+
 // numberHolding is a stored phone number, apart from its extension, with these digits in it.
 type numberHolding struct{ digits string }
 
 func (t numberHolding) on(q *statement, value string) string {
 	return "split_part(" + value + ", ';', 1) LIKE " + q.arg("%"+t.digits+"%") + "::text"
-}
-
-var likeAPhone = regexp.MustCompile(`^[+\d\s().\-/]+$`)
-
-// phoneDigits are the digits of a text that can be a phone number, or part of one, however it is
-// written. Fewer than four would find numbers nobody was looking for.
-func phoneDigits(text string) (string, bool) {
-	digits := notDigits.ReplaceAllString(text, "")
-	return digits, len(digits) >= 4 && likeAPhone.MatchString(text)
 }

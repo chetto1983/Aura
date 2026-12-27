@@ -112,8 +112,10 @@ func yesOrNo(at string, operand any) (bool, error) {
 // storable says whether Postgres can hold the text: it refuses NUL.
 func storable(text string) bool { return !strings.ContainsRune(text, 0) }
 
+// text reads a text, blanks around it aside.
 func text(at string, operand any, most int) (string, error) {
-	written, ok := operand.(string)
+	given, ok := operand.(string)
+	written := strings.TrimSpace(given)
 	if !ok || written == "" || !storable(written) || utf8.RuneCountInString(written) > most {
 		return "", wrong(at, "deve essere un testo non vuoto, di %d caratteri al massimo. Per i record senza valore usa $is_empty.", most)
 	}
@@ -138,9 +140,9 @@ func list(at string, operand any, of string) ([]string, error) {
 	return values, nil
 }
 
-// ids reads the ids of records, or of colleagues.
+// ids reads the ids of records, or of colleagues. They are kept in lower case and taken in capitals.
 func ids(at string, operand any, ofPeople bool) ([]string, error) {
-	of := "id di record, 26 lettere minuscole e cifre"
+	of := "id di record, 26 lettere e cifre"
 	if ofPeople {
 		of = "id di colleghi, come li dà who-ami-tool"
 	}
@@ -148,8 +150,8 @@ func ids(at string, operand any, ofPeople bool) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, value := range values {
-		if !isID(value) {
+	for i, value := range values {
+		if values[i] = strings.ToLower(value); !isID(values[i]) {
 			return nil, wrong(at, "%q non è valido: servono %s.", short(value), of)
 		}
 	}
@@ -170,7 +172,7 @@ func choices(at string, of asked, operator string, operand any) ([]string, error
 	switch {
 	// Relaticle takes one source without its list, and no other choice.
 	case single && (operator == "$eq" || of.kind == "enum"):
-		values = []string{one}
+		values = []string{strings.TrimSpace(one)}
 	case operator == "$eq":
 		return nil, wrong(at, "deve essere una sola di queste scelte: %s.", names(options))
 	default:
@@ -218,14 +220,18 @@ func wrote(at, kind string, operand any) ([]string, error) {
 		here := at + "." + strconv.Itoa(i)
 		switch kind {
 		case "phone":
-			number, ok := phone(value)
-			if !ok {
-				return nil, wrong(here, "%q non è un numero di telefono con il prefisso internazionale, come +39 02 123456.", short(value))
+			number, err := phone(value)
+			if err != nil {
+				return nil, wrong(here, "%q %s.", short(value), err)
 			}
 			values[i] = number
-		case "domain":
-			if hostIn(value) == "" {
-				return nil, wrong(here, "%q non è un dominio, come acme.com.", short(value))
+		case "domain", "link":
+			host := hostIn(value)
+			if host == "" {
+				return nil, wrong(here, "%q non è un indirizzo web né un dominio, come acme.com.", short(value))
+			}
+			if kind == "domain" {
+				values[i] = host
 			}
 		case hostOf + "email", hostOf + "link":
 			if hostIn(value) != value {
@@ -236,36 +242,22 @@ func wrote(at, kind string, operand any) ([]string, error) {
 	return values, nil
 }
 
-// hostIn cuts a web address to its host, as it is written.
+// hostIn cuts a web address to its host, as it is written: without the scheme, whoever signs in, the
+// port and the path. What is no address leaves nothing.
 func hostIn(address string) string {
 	if _, after, ok := strings.Cut(address, "://"); ok {
 		address = after
 	}
-	if end := strings.IndexAny(address, "/?#:@ "); end >= 0 {
+	if end := strings.IndexAny(address, "/?#"); end >= 0 {
 		address = address[:end]
 	}
+	address = address[strings.LastIndex(address, "@")+1:]
+	address, _, _ = strings.Cut(address, ":")
+	address = strings.TrimSuffix(address, ".")
+	if strings.ContainsAny(address, " ,;") {
+		return ""
+	}
 	return address
-}
-
-// international is a phone number with its country code and, after it, an extension.
-var international = regexp.MustCompile(`(?i)^\+([\d\s().\-/]+?)(?:\s*(?:;ext=|ext\.?|int\.?|x)\s*(\d{1,7}))?$`)
-
-var notDigits = regexp.MustCompile(`\D`)
-
-// phone writes a number as the CRM keeps it: +3902123456, an extension after it as ;ext=12.
-func phone(written string) (string, bool) {
-	parts := international.FindStringSubmatch(strings.TrimSpace(written))
-	if parts == nil {
-		return "", false
-	}
-	number := notDigits.ReplaceAllString(parts[1], "")
-	if len(number) < 6 || len(number) > 15 {
-		return "", false
-	}
-	if parts[2] != "" {
-		return "+" + number + ";ext=" + parts[2], true
-	}
-	return "+" + number, true
 }
 
 // writtenNumber is how JSON writes a number; a text may hold one too.

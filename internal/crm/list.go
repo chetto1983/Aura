@@ -138,9 +138,9 @@ func (q *statement) order(e *Entity, fields customFields, workspaceID string, so
 	if sort.Field == "" {
 		sort = Sort{Field: "created_at", Desc: true}
 	}
-	direction, reversed := " ASC NULLS LAST", " DESC NULLS LAST"
+	direction := " ASC NULLS LAST"
 	if sort.Desc {
-		direction, reversed = reversed, direction
+		direction = " DESC NULLS LAST"
 	}
 	natives := []string{e.name, "created_at", "updated_at"}
 	if slices.Contains(natives, sort.Field) {
@@ -165,12 +165,11 @@ func (q *statement) order(e *Entity, fields customFields, workspaceID string, so
 				key: "v." + kind.column + " AS sort_key", joins: joins, by: "sort_key" + direction + ", id", keys: []string{"sort_key"},
 			}, nil
 		}
-		// A choice is ordered as people see its options (WorkspaceFields), those of one rank the last
-		// made first.
+		// A choice is ordered as people see its options (WorkspaceFields), not by their ids alone.
 		return ordering{
 			key:   "o.sort_order AS sort_key, o.id AS sort_option",
 			joins: joins + " LEFT JOIN custom_field_options o ON o.id = v.string_value AND o.custom_field_id = v.custom_field_id",
-			by:    "sort_key" + direction + ", sort_option" + reversed + ", id",
+			by:    "sort_key" + direction + ", sort_option" + direction + ", id",
 			keys:  []string{"sort_key", "sort_option"},
 		}, nil
 	}

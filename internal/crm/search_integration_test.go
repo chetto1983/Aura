@@ -108,9 +108,9 @@ func TestPhoneFoundHoweverWritten(t *testing.T) {
 			t.Errorf("%q finds %d people", written, page.Total)
 		}
 	}
-	// Digits alone are not a phone number, and a longer number is not a shorter one.
-	for _, other := range []string{"1200", "02123457", "9 9 9", "-1", "012"} {
-		if hits := found(t, store, caller, other); len(hits) != 0 && other != "012" {
+	// Another number, and too few digits to look for one when they are apart.
+	for _, other := range []string{"1200", "02123457", "0 2 1 2 3 4", "02-123", "-1"} {
+		if hits := found(t, store, caller, other); len(hits) != 0 {
 			t.Errorf("%q finds %q", other, hits)
 		}
 	}

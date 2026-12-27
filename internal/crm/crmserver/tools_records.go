@@ -21,7 +21,7 @@ var filterExamples = map[string][2]string{
 	"company": {"named Acme or with the site acme.com",
 		`{"$or":[{"name":{"$contains":"acme"}},{"custom_fields":{"domains":{"$has_any":["acme.com"]}}}]}`},
 	"people": {"by email address", `{"custom_fields":{"emails":{"$has_any":["anna@acme.com"]}}}`},
-	"opportunity": {"of 10000 or more, with no activity for 30 days",
+	"opportunity": {"of 10000 or more, with nothing saved on them for 30 days",
 		`{"stale_days":{"$gte":30},"custom_fields":{"amount":{"$gte":10000}}}`},
 	"task": {"mine, due before October 2026",
 		`{"assigned_to_me":{"$eq":true},"custom_fields":{"due_date":{"$lt":"2026-10-01"}}}`},

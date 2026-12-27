@@ -74,7 +74,7 @@ func (f field) value(stored sqlc.RecordValuesRow) (any, error) {
 	case column == stringColumn && stored.StringValue.Valid:
 		return choice{ID: stored.StringValue.String, Label: f.label(stored.StringValue.String)}, nil
 	case f.Type == richType && stored.TextValue.Valid:
-		return unescapeApostrophes(stored.TextValue.String), nil
+		return answeredHTML.Replace(stored.TextValue.String), nil
 	case column == textColumn && stored.TextValue.Valid:
 		return stored.TextValue.String, nil
 	case column == booleanColumn && stored.BooleanValue.Valid:
@@ -91,9 +91,9 @@ func (f field) value(stored sqlc.RecordValuesRow) (any, error) {
 	return nil, nil
 }
 
-// unescapeApostrophes answers rich text as Relaticle does: stored with `&#039;` for an apostrophe,
-// read with the apostrophe itself. Only that: the recording shows `&amp;` in a link left as it is.
-func unescapeApostrophes(html string) string { return strings.ReplaceAll(html, "&#039;", "'") }
+// answeredHTML writes rich text as Relaticle answers it: an apostrophe is stored `&#039;` and read as
+// itself, a hard blank the other way round. The recording shows `&amp;` left as it is.
+var answeredHTML = strings.NewReplacer("&#039;", "'", "\u00a0", "&nbsp;")
 
 // list reads a field of several values; none is an empty list.
 func (f field) list(raw []byte) ([]choice, error) {

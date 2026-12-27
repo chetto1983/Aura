@@ -118,6 +118,7 @@ func TestWrongOperandIsRefused(t *testing.T) {
 	for _, test := range []struct{ entity, field, operator, operand, accepted string }{
 		{"company", "name", "$contains", `""`, "testo"},
 		{"company", "name", "$contains", `["a"]`, "testo"},
+		{"company", "name", "$contains", `"  "`, "testo"},
 		{"company", "name", "$eq", `null`, "$is_empty"},
 		{"company", "name", "$eq", `12`, "testo"},
 		{"company", "name", "$eq", `"a\u0000b"`, "testo"},
@@ -140,7 +141,6 @@ func TestWrongOperandIsRefused(t *testing.T) {
 		{"company", "creator", "$in", `["Anna"]`, "who-ami-tool"},
 		{"company", "creator", "$in", list(`"`+id+`"`, 101), "100"},
 		{"people", "company", "$in", `["Àgorà"]`, "id"},
-		{"people", "company", "$in", `["` + strings.ToUpper(id) + `"]`, "minuscole"},
 		{"people", "company", "$in", `[["` + id + `"]]`, "id"},
 		{"opportunity", "stale_days", "$gte", `0`, "1 a 3650"},
 		{"opportunity", "stale_days", "$gte", `3651`, "1 a 3650"},
@@ -171,6 +171,11 @@ func TestWrongOperandIsRefused(t *testing.T) {
 		{"company", "custom_fields.phone", "$has_any", `["02123456"]`, "+39"},
 		{"company", "custom_fields.phone", "$has_any", `["+39 chiama"]`, "+39"},
 		{"company", "custom_fields.phone", "$has_any", `["+39"]`, "+39"},
+		{"company", "custom_fields.phone", "$has_any", `["+34 (0)91 123 45 67"]`, "zero tra parentesi"},
+		{"company", "custom_fields.phone", "$has_none", `["+36 (06)1 234 5678"]`, "zero tra parentesi"},
+		{"company", "custom_fields.tags-input", "$has_none", `["  "]`, "testo"},
+		{"company", "custom_fields.link", "$has_none", `["https://"]`, "acme.com"},
+		{"company", "custom_fields.domain", "$has_none", `["acme.com, altra.com"]`, "acme.com"},
 		{"company", "custom_fields.domain", "$has_any", `["https://"]`, "acme.com"},
 		{"company", "custom_fields.link.domain", "$in", `["https://acme.com/a"]`, "acme.com"},
 		{"company", "custom_fields.email.domain", "$not_in", `["a@acme.com"]`, "acme.com"},
@@ -255,12 +260,7 @@ func TestTheSchemasExamplesAreAccepted(t *testing.T) {
 			}
 		}
 		for _, native := range nativeFilters(e) {
-			example := native.says.Example
-			if native.relation != nil {
-				// The id shown there stands for one: those of the CRM are in lower case.
-				example = matchOne("$in", []string{strings.ToLower(exampleID)})
-			}
-			accepted(map[string]any{native.name: example})
+			accepted(map[string]any{native.name: native.says.Example})
 		}
 		for _, f := range set.custom {
 			of := filterTypes[f.Type]

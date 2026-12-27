@@ -111,7 +111,7 @@ func (t filled) on(_ *statement, value string) string {
 	switch t.column {
 	case jsonColumn:
 		return "json_array_length(" + asList(value) + ") > 0"
-	case textColumn:
+	case textColumn, stringColumn:
 		return value + " IS NOT NULL AND " + value + " <> ''"
 	case "name", "title":
 		return value + " <> ''"
@@ -157,22 +157,27 @@ func sameSpelling(write func(string) string) spelling { return spelling{write, w
 
 func lower(value string) string { return "lower(" + value + ")" }
 
+func trimmed(value string) string { return lower("btrim(" + value + ")") }
+
 func withoutScheme(value string) string {
 	return "regexp_replace(" + lower(value) + ", '^[a-z][a-z0-9+.-]*://', '')"
 }
 
+// address is a link without what may be written or not: the scheme and the final slashes.
+func address(value string) string { return "rtrim(" + withoutScheme(value) + ", '/')" }
+
 func host(value string) string {
-	return "substring(" + withoutScheme(value) + `, '^(?:www\.)?([^/?#:]+)')`
+	return "substring(" + withoutScheme(value) + `, '^(?:[^/?#@]*@)?(?:www\.)?([^/?#:]+)')`
 }
 
 func hostOfEmail(value string) string { return "substring(" + lower(value) + ", '@([^@]+)$')" }
 
 // spelled is the spelling of each type of list whose values people type.
 var spelled = map[string]spelling{
-	"tags-input":     sameSpelling(lower),
+	"tags-input":     sameSpelling(trimmed),
 	"email":          sameSpelling(lower),
 	"phone":          sameSpelling(func(value string) string { return value }),
-	"link":           sameSpelling(withoutScheme),
+	"link":           sameSpelling(address),
 	"domain":         sameSpelling(host),
 	hostOf + "link":  sameSpelling(host),
 	hostOf + "email": {stored: hostOfEmail, asked: lower},
