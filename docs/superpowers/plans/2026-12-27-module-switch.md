@@ -72,15 +72,15 @@
 - [x] **Step 6: skill.** `skills.Config` gains `Hidden func(name string) bool`, applied in `List` and `Get`, not in `scan`, so a switch shows at once. Every loader built in `cmd/aura` passes it. Tests in `internal/skills` for both methods.
 - [x] **Step 7: routes.** `modules_api.go`, the two admin routes in `registerMUSRRoutes`, `modules` in `meDTO`, and `crmRoute` answering 404 `{"error":"module_off"}` first. After the store accepts a switch, `cmd/aura/serve_modules.go` calls `live.Unmount` or `live.scheduleLateMount`. Tests: a member gets 403; `modules` is `[]` and not `null`; `/api/crm/summary` answers 404 when off.
 - [x] **Step 8: cockpit.** `visibleModes(modes, isAdmin, modules)` drops `crm` unless `modules` holds it, and the phone's drawer goes through it. While `/api/me` has not answered, nothing is dropped (`PasswordChangeGate` waits for it already). `['me']` is read again after a switch. Tests: `modes` with and without the module; a stored surface `crm` opens the chat when it is off.
-- [ ] **Step 9: commit**, then `bash scripts/lab_vm_deploy.sh aura` from WSL.
-- [ ] **Step 10: E2E on the lab VM**, in the operator's Chrome and through the real agent, written to `docs/superpowers/verification/2026-12-27-module-switch.md`:
+- [x] **Step 9: commit**, then `bash scripts/lab_vm_deploy.sh aura` from WSL.
+- [x] **Step 10: E2E on the lab VM**, in the operator's Chrome and through the real agent, written to `docs/superpowers/verification/2026-12-27-module-switch.md`:
   1. The CRM as it is: containers, tools, page, memory of the three containers.
   2. Off: seconds until the tools go, the containers stop, the page goes. "Quante aziende ho nel CRM?" gets an honest answer with no CRM tool.
   3. `aura mcp enable crm` while off: no tool.
   4. `docker compose up -d` while off: how long the containers run. Then an update that changes the payload, while off: the updater waits on a container the loop stops (review M5), and it skips the images of a stopped module (M6). Fix there what the run shows.
   5. On: seconds to the first tool, whether the worker and scheduler start after `aura-crm` is healthy, and the same record as in 1.
   6. The nightly backup's `aura_crm` dump while off.
-- [ ] **Step 11: review** (`opus`), then stop and evaluate with the operator.
+- [x] **Step 11: review** (`opus`), then stop and evaluate with the operator.
 
 ### Task 2: The licence
 
@@ -97,8 +97,8 @@
 - [x] **Step 3: the page that signs,** in the private repository `chetto1983/aura-licence` (operator, 2026-12-27, in place of a command in this one). `licence.golden` is in both, with a throwaway key.
 - [x] **Step 4: the real key,** made with `openssl` on the operator's machine. Only `internal/modules/licence.pub` is committed. The operator keeps a protected copy elsewhere.
 - [x] **Step 5: route and gate**, with a test that a refused licence leaves the stored one.
-- [ ] **Step 6: commit, deploy, E2E:** the VM in trial; a licence for another installation refused; the VM's own licence accepted; the row's `created_at` moved back 31 days with no licence, and the CRM goes off by itself. The row is put back afterwards.
-- [ ] **Step 7: review** (`opus`), then stop with the operator.
+- [x] **Step 6: commit, deploy, E2E:** the VM in trial; a licence for another installation refused; the VM's own licence accepted; the row's `created_at` moved back 31 days with no licence, and the CRM goes off by itself. The row is put back afterwards.
+- [x] **Step 7: review** (`opus`), then stop with the operator.
 
 ### Task 3: The page "Moduli"
 
@@ -107,6 +107,6 @@
 - [x] **Step 1: failing tests** for `ModulesPage`: one row per module with its switch and reason; the switch reads `starting` until the module runs; a module that is not allowed has its switch disabled with the reason beside it; a refused licence says why and keeps the text; the installation's code copies.
 - [x] **Step 2: implement** the page as an admin page after `backends`, icon `Blocks`, Italian and English.
 - [x] **Step 2b: the warning** (operator, 2026-12-27): `web/src/shell/ModulesEnding.tsx`, one line for administrators in the last 7 days before a trial, a licence or its grace ends.
-- [ ] **Step 3: gates:** vitest on the touched files, `npm run typecheck`, `npm run lint`, `npm run deadcode`, then rebuild `internal/webui/dist`.
-- [ ] **Step 4: commit, deploy, E2E** in the operator's Chrome at desktop and phone width: off, on, paste a licence. Pictures in the verification file.
+- [x] **Step 3: gates:** vitest on the touched files, `npm run typecheck`, `npm run lint`, `npm run deadcode`, then rebuild `internal/webui/dist`.
+- [x] **Step 4: commit, deploy, E2E** in the operator's Chrome at desktop and phone width: off, on, paste a licence. Pictures in the verification file.
 - [ ] **Step 5: review** (`sonnet`), the final review of the whole plan (`opus`), the PRD amendment that records what was measured, the roadmap, then the push and its CI.

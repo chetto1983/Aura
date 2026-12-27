@@ -8353,6 +8353,20 @@ the Cloudflare account, so whoever gets into it could point one there.
 - **Not proved:** the restarts with the service as built (they ran outside Compose), UDP and IPv6, a crash of the Docker daemon,
   and a host with a public address of its own, which to the filter is the internet.
 
+**2026-12-27, a module can be off, and a signed licence says which may be on.** Measured on the lab VM
+(`docs/superpowers/verification/2026-12-27-module-switch.md`), with the CRM as the first module.
+- **One row,** `aura.installation`, holds the installation's code, its first day, the licence and the modules turned off. The tools,
+  the containers, the pages and the skill ask one gate (`internal/modules`) at every read; none keeps an answer of its own. When the
+  row cannot be read the last answer holds, and before any answer a module is on.
+- **A module may be on** for 30 days from the installation's first day, which for one that updates is the day of the update, then
+  with a licence for this installation that names it, and for 30 days after that licence ends. Administrators are warned in the last week.
+- **The licence** is a text block signed with Ed25519 and checked offline, before anything in it is read. Aura carries the public key only.
+- **Off:** the 39 CRM tools went in 1 ms and the three containers in 12 s, with 466 MiB more available. **On:** the tools came back in 32 s.
+  A trial that ends takes its module away within a minute, with nobody touching anything.
+- **`docker compose up -d` starts the containers of a module that is off;** Aura stopped them again 67 s after its start. The updater
+  moves a stopped module to its current image without starting it, and does not wait for a container stopped meanwhile.
+- **Not proved:** a whole update from a published image with a module off, a paid licence through its last day, a CRM with data in it.
+
 ## 18. Engineering and acceptance
 
 Measure dependency behavior on a disposable live stack before changing architecture.
