@@ -349,9 +349,9 @@ Two things about turns that will otherwise mislead you:
   turns that are not part of the readable record. Never compute "how many turns" from the
   last seq, and never assume `anchor_seq + 1` exists.
 - **Every turn carries a `source_ref`** of the form
-  `postgres://aura/conversations/<id>/turns/<n>`. That is the citation to give when you
-  report what was said, and it is the same addressing a reasoning trace uses — which is
-  what makes the pivot below possible.
+  `postgres://aura/conversations/<id>/turns/<n>`, the same addressing a reasoning
+  trace uses — which is what makes the pivot below possible. It is for tools: when you
+  report what was said, say in which conversation and when.
 
 ### Reasoning traces: why something was concluded
 

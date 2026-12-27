@@ -141,6 +141,9 @@ func (d *Dispatch) shelfOf(task Task) TaskConversationShelf {
 	return shelf
 }
 
+// scheduledMark opens what a person reads of a schedule where nothing else says so.
+const scheduledMark = "⏰ "
+
 // taskConversationTitle names a task's own conversation after what the task does: an
 // agent_job's goal or a reminder's text, else its kind.
 func taskConversationTitle(task Task) string {
@@ -148,7 +151,7 @@ func taskConversationTitle(task Task) string {
 	if what == "" {
 		what = string(task.Kind)
 	}
-	title := "⏰ " + what
+	title := scheduledMark + what
 	if utf8.RuneCountInString(title) <= taskTitleRunes {
 		return title
 	}

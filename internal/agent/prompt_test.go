@@ -100,6 +100,19 @@ func TestPrompt_NoLeakedDeliberation(t *testing.T) {
 	}
 }
 
+// Measured 2026-12-27: after making two reminders she wrote the id of each beside its text.
+func TestPrompt_IDsAreForTools(t *testing.T) {
+	for _, needle := range []string{
+		"Ids are for tools.",
+		"unless they ask for one",
+		"by its title, its text or its time",
+	} {
+		if !strings.Contains(SystemPrompt, needle) {
+			t.Errorf("system prompt is missing %q: the operator reads technical ids again", needle)
+		}
+	}
+}
+
 // The shell-call reduction doctrine is no longer asserted here. It did not go away
 // — it moved into shell_exec's own Description, where it arrives WITH the schema at
 // the moment a command is about to run, instead of thousands of tokens earlier in a

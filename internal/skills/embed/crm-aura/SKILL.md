@@ -72,9 +72,9 @@ lists only the tasks assigned to them. So every task you create names its assign
 
 ## Deleting
 
-Only when the operator asks. A delete stops on a card that names the record; say which one (name
-and id) in your message too, before the call. To merge a duplicate, move its notes, tasks and deals to the record
-you keep first, then ask to delete the other.
+Only when the operator asks. A delete stops on a card that names the record; say which one in your
+message too, before the call: its name, and what tells it from another of the same name. To merge a
+duplicate, move its notes, tasks and deals to the record you keep first, then ask to delete the other.
 
 Name the records you wrote in your answer. Do not give their URLs: they point at Relaticle's own
 panel, which the appliance does not publish.

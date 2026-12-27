@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"regexp"
 )
 
 // ReportSteerer hands a finished run's record to the turn its owner is running in the conversation,
@@ -117,18 +118,36 @@ func (d *Dispatch) steerToOrigin(task Task, text string) {
 // scheduledRecordText prefixes a record with its author, so a later turn reading the history
 // does not take the report for its own words. The id is whole: it is what task action=history
 // takes, and a UUIDv7's first characters are only its timestamp, shared by a task and the one
-// that replaced it a minute later. The blank line keeps the two apart where the record is shown:
-// Markdown joins one line to the next.
+// that replaced it a minute later. A person never reads the line: RecordForPerson takes it off.
 func scheduledRecordText(task Task, text string) string {
 	return scheduledAuthor(task) + "\n\n" + text
 }
 
-// scheduledAuthor is the line a record opens with. A memory tidy signs with its title: the person
-// reads the line, and the agent's task tool cannot reach a tidy by its id (operator, 2026-12-12, on
-// the first live report).
+// scheduledAuthor is the line a record opens with. A memory tidy signs with its title, which the
+// person reads: the agent's task tool cannot reach a tidy by its id (operator, 2026-12-12, on the
+// first live report).
 func scheduledAuthor(task Task) string {
 	if title := taskWords(task); task.Kind == KindMemoryTidy && title != "" {
 		return title
 	}
 	return fmt.Sprintf("[Scheduled task %s %s]", task.Kind, task.ID)
+}
+
+// authorLine matches scheduledAuthor's line, and the two forms it had on 2026-11-28, still on stored
+// rows: one newline after it, and before that "report —" with the id's first eight characters.
+var authorLine = regexp.MustCompile(`\A\[Scheduled task (?:report — )?([a-z_]+) [0-9a-f]{8}(?:(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})?\]\n\n?`)
+
+// RecordForPerson is a stored record without its author line, whose id serves the model alone
+// (operator, 2026-12-27). A reminder's bare text is hard to recognise in a chat, so it opens with
+// the clock instead.
+func RecordForPerson(record string) string {
+	line := authorLine.FindStringSubmatch(record)
+	if line == nil {
+		return record
+	}
+	text := record[len(line[0]):]
+	if TaskKind(line[1]) == KindReminder {
+		return scheduledMark + text
+	}
+	return text
 }
