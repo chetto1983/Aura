@@ -27,11 +27,12 @@ const (
 	// is the only stable name an external MCP client has once the session id is
 	// gone, and the memory server writes it as fact provenance.
 	ClientIDClaim = "client_id"
-	// issuerClaim and subjectClaim carry the pair the identity was derived
-	// from, so an audit can answer "which account is this" for a foreign subject whose
-	// derived UUID says nothing on its own.
-	issuerClaim  = "iss"
-	subjectClaim = "sub"
+	// IssuerClaim is one half of the pair the identity was derived from, kept so an audit can
+	// answer "which account is this" for a foreign subject whose derived UUID says nothing on
+	// its own.
+	IssuerClaim = "iss"
+	// SubjectClaim is the other half.
+	SubjectClaim = "sub"
 )
 
 // ErrKeysUnavailable means the token could not be judged, because its issuer's keys could not
@@ -158,8 +159,8 @@ func (v *Verifier) Verify(ctx context.Context, raw string, _ *http.Request) (*au
 		// one unambiguous field. The raw subject stays in Extra for provenance.
 		UserID: v.config.tenantIdentity(issuer.Name, subject),
 		Extra: map[string]any{
-			issuerClaim:  issuer.Name,
-			subjectClaim: strings.TrimSpace(subject),
+			IssuerClaim:  issuer.Name,
+			SubjectClaim: strings.TrimSpace(subject),
 		},
 	}
 	if clientID, ok := stringClaim(token, ClientIDClaim); ok && strings.TrimSpace(clientID) != "" {

@@ -41,6 +41,11 @@ linters:
       # or short constructors. Test table-boilerplate is excluded via rules below.
       threshold: 100
 
+    misspell:
+      # Relaticle's table of what a note is about.
+      ignore-rules:
+        - noteable
+
     revive:
       rules:
         - name: exported
@@ -50,6 +55,7 @@ linters:
   exclusions:
     paths:
       - "internal/db/sqlc"        # sqlc-generated code is golden; we don't lint it
+      - "internal/crm/crmdb/sqlc"
       - "third_party"             # vendored / generated trees
       - "web/node_modules"        # local frontend dependencies can contain Go examples
       - ".planning"               # spike harnesses / planning artifacts, not production code
@@ -87,6 +93,7 @@ formatters:
   exclusions:
     paths:
       - "internal/db/sqlc"
+      - "internal/crm/crmdb/sqlc"
       - "internal/llm/client.go"
       - "third_party"
       - "web/node_modules"

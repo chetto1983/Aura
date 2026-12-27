@@ -9,90 +9,14 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/chetto1983/aura/internal/crm/crmtest"
 )
 
-// tables are the 18 of Relaticle's 85 that Aura's use of the CRM touches, each after the tables it
-// refers to: rows.sql loads in this order. checkRowsLoad proves it.
-var tables = []string{
-	"users", "workspaces", "workspace_user", "aura_identities",
-	"custom_field_sections", "custom_fields", "custom_field_options",
-	"companies", "people", "opportunities", "tasks", "notes",
-	"noteables", "taskables", "task_user", "custom_field_values", "activity_log", "media",
-}
+// tables is the order rows.sql loads in: each table after those it refers to. checkRowsLoad proves it.
+var tables = crmtest.Tables
 
-type database interface {
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
-	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
-}
-
-type tableStructure struct {
-	Columns     []columnStructure     `json:"columns"`
-	PrimaryKey  []string              `json:"primary_key"`
-	Unique      []uniqueStructure     `json:"unique"`
-	Indexes     []definitionStructure `json:"indexes"`
-	ForeignKeys []definitionStructure `json:"foreign_keys"`
-}
-
-type columnStructure struct {
-	Name     string  `json:"name"`
-	Type     string  `json:"type"`
-	Nullable bool    `json:"nullable"`
-	Default  *string `json:"default"`
-}
-
-type uniqueStructure struct {
-	Name    string   `json:"name"`
-	Columns []string `json:"columns"`
-}
-
-type definitionStructure struct {
-	Name       string `json:"name"`
-	Definition string `json:"definition"`
-}
-
-func readStructure(t *testing.T, db database) map[string]tableStructure {
-	t.Helper()
-	structure := make(map[string]tableStructure, len(tables))
-	for _, table := range tables {
-		keys := keysOf(t, db, table, "p")
-		if len(keys) != 1 {
-			t.Fatalf("%s has %d primary keys", table, len(keys))
-		}
-		structure[table] = tableStructure{
-			PrimaryKey: keys[0].Columns,
-			Columns:    columnsOf(t, db, table),
-			Unique:     keysOf(t, db, table, "u"),
-			Indexes: query[definitionStructure](t, db, `
-				SELECT i.relname, pg_get_indexdef(i.oid)
-				  FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid
-				 WHERE x.indrelid = $1::regclass AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = i.oid AND c.contype IN ('p', 'u'))
-				 ORDER BY i.relname`, table),
-			ForeignKeys: query[definitionStructure](t, db, `
-				SELECT c.conname, pg_get_constraintdef(c.oid)
-				  FROM pg_constraint c JOIN pg_class target ON target.oid = c.confrelid
-				 WHERE c.conrelid = $1::regclass AND c.contype = 'f' AND target.relname = ANY ($2) ORDER BY c.conname`, table, tables),
-		}
-	}
-	return structure
-}
-
-func columnsOf(t *testing.T, db database, table string) []columnStructure {
-	t.Helper()
-	return query[columnStructure](t, db, `
-		SELECT a.attname, format_type(a.atttypid, a.atttypmod), NOT a.attnotnull, pg_get_expr(d.adbin, d.adrelid)
-		  FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
-		 WHERE a.attrelid = $1::regclass AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attnum`, table)
-}
-
-// keysOf reads the primary key ("p") or the unique rules ("u") of a table.
-func keysOf(t *testing.T, db database, table, kind string) []uniqueStructure {
-	t.Helper()
-	return query[uniqueStructure](t, db, `
-		SELECT c.conname, ARRAY(SELECT a.attname::text FROM unnest(c.conkey) WITH ORDINALITY k(num, place)
-		                          JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.num ORDER BY k.place)
-		  FROM pg_constraint c WHERE c.conrelid = $1::regclass AND c.contype = $2::"char" ORDER BY c.conname`, table, kind)
-}
+type database = crmtest.DB
 
 // readRows writes the 18 tables as INSERT statements: no psql command and no session setting, both of
 // which pg_dump 18 puts in a plain dump, so pool.Exec(ctx, file) loads it. The sequences follow, or
@@ -108,7 +32,7 @@ func readRows(t *testing.T, db database) string {
 		if table == "activity_log" {
 			order = "md5(id::text)"
 		}
-		columns := columnsOf(t, db, table)
+		columns := crmtest.ReadColumns(t, db, table)
 		names, values := make([]string, 0, len(columns)), make([]string, 0, len(columns))
 		for _, column := range columns {
 			names = append(names, column.Name)
@@ -149,11 +73,6 @@ func exec(t *testing.T, db database, sql string, args ...any) int64 {
 		t.Fatalf("%.200s: %v", sql, err)
 	}
 	return tag.RowsAffected()
-}
-
-func query[T any](t *testing.T, db database, sql string, args ...any) []T {
-	t.Helper()
-	return collect(t, db, pgx.RowToStructByPos[T], sql, args...)
 }
 
 func scalars[T any](t *testing.T, db database, sql string, args ...any) []T {

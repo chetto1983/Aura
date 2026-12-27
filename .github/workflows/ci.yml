@@ -701,7 +701,7 @@ jobs:
       - name: Regenerate + diff
         run: |
           sqlc generate
-          git diff --exit-code internal/db/sqlc/
+          git diff --exit-code internal/db/sqlc/ internal/crm/crmdb/sqlc/
 
   web-integration-test:
     name: Web tools (SSRF smoke + web_integration tier, live 4get)

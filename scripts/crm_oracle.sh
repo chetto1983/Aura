@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
-# crm_oracle.sh record — asks Relaticle, the team CRM in PHP, a fixed list of questions about a
+# crm_oracle.sh record | back
+#
+# record asks Relaticle, the team CRM in PHP, a fixed list of questions about a
 # synthetic database and saves its answers, with the rows they came from, in
 # internal/crm/testdata/relaticle/. The tests of the Go service that takes its place replay them
-# (docs/superpowers/specs/2026-12-27-crm-go-design.md, section 9). Run by hand, never by CI:
-# docker/aura-crm pins the image, so its answers do not change.
+# (docs/superpowers/specs/2026-12-27-crm-go-design.md, section 9).
+#
+# back checks that an installation can return to Relaticle: on one database Relaticle, then the Go
+# service (docker/aura-crm-go), then Relaticle again must each know the people the others met
+# (internal/crm/crmserver/way_back_test.go).
+#
+# Run by hand, never by CI: docker/aura-crm pins the image, so its answers do not change.
 #
 # It brings up, and removes when it ends:
 #   - its own Postgres container on 127.0.0.1:5437 (scripts/lib/disposable_stack.sh);
@@ -14,22 +21,26 @@
 # host.docker.internal: that works both from Docker Desktop and from a Linux daemon.
 #
 # It takes no address and no credential from its caller, so no live database can be its target.
-# Needs loopback 5437, 8089 and 9089 free, and about two minutes that do not cross midnight.
+# Needs loopback 5437, 8089 and 9089 free. A recording takes about three minutes, which must not
+# cross midnight in Rome or in UTC, nor 10:00 UTC, midnight in Kiritimati, where one person lives.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/lib/disposable_stack.sh
 source scripts/lib/disposable_stack.sh
 
-if [ "$#" -ne 1 ] || [ "$1" != record ]; then
-  echo "usage: $0 record" >&2
+mode="${1:-}"
+if [ "$#" -ne 1 ] || { [ "$mode" != record ] && [ "$mode" != back ]; }; then
+  echo "usage: $0 record|back" >&2
   exit 2
 fi
 
 DB=aura_crm_oracle
 PG=aura-postgres-crm-oracle
 CRM=aura-crm-oracle
+GO_CRM=aura-crm-go-oracle
 NETWORK=aura-crm-oracle
 IMAGE=aura-crm:oracle
+GO_IMAGE=aura-crm-go:oracle
 PG_PORT=5437
 CRM_PORT=8089
 KEYS_PORT=9089
@@ -39,9 +50,9 @@ OUT="$PWD/internal/crm/testdata/relaticle"
 
 # Also what a run killed before its trap left behind; only this script's own names.
 remove_all() {
-  docker rm -f -v "$CRM" "$PG" >/dev/null 2>&1 || true
+  docker rm -f -v "$CRM" "$GO_CRM" "$PG" >/dev/null 2>&1 || true
   docker network rm "$NETWORK" >/dev/null 2>&1 || true
-  docker image rm "$IMAGE" >/dev/null 2>&1 || true
+  docker image rm "$IMAGE" "$GO_IMAGE" >/dev/null 2>&1 || true
 }
 remove_all
 trap remove_all EXIT
@@ -79,6 +90,22 @@ docker run -d --name "$CRM" --network "$NETWORK" -p "127.0.0.1:$CRM_PORT:$CRM_PO
   -e AURA_CRM_AUDIENCES="$BASE_URL/mcp" "$IMAGE" >/dev/null
 curl --retry 60 --retry-delay 2 --retry-connrefused --retry-all-errors -fsS -o /dev/null "$BASE_URL/up" 2>/dev/null \
   || { echo "FATAL: Relaticle never became healthy" >&2; docker logs "$CRM" --tail 40 >&2; exit 1; }
+
+if [ "$mode" = back ]; then
+  docker build -q -f docker/aura-crm-go/Dockerfile --build-arg "APT_WEEK=$(bash scripts/apt_week.sh)" -t "$GO_IMAGE" . >/dev/null
+  docker create --name "$GO_CRM" --network "$NETWORK" -p "127.0.0.1:$CRM_PORT:8080" \
+    --add-host host.docker.internal:host-gateway \
+    -e AURA_CRM_DB_URL="postgres://aura_migrate@$PG:5432/$DB?sslmode=disable" -e AURA_CRM_DB_PASSWORD="$PG_PASSWORD" \
+    -e AURA_CRM_ISSUER="$ISSUER" -e AURA_CRM_JWKS_URL="http://host.docker.internal:$KEYS_PORT/jwks" \
+    -e AURA_CRM_AUDIENCES="$BASE_URL/mcp" -e AURA_CRM_BASE_URL="$BASE_URL" "$GO_IMAGE" >/dev/null
+  AURA_CRM_ORACLE_BASE_URL="$BASE_URL" AURA_CRM_ORACLE_ISSUER="$ISSUER" AURA_CRM_ORACLE_LISTEN="0.0.0.0:$KEYS_PORT" \
+    AURA_CRM_ORACLE_CONTAINER="$CRM" AURA_CRM_ORACLE_GO_CONTAINER="$GO_CRM" \
+    AURA_CRM_ORACLE_DB_URL="postgres://aura_migrate:$PG_PASSWORD@127.0.0.1:$PG_PORT/$DB?sslmode=disable" \
+    go test -count=1 -tags crm_oracle,db_integration -run '^TestTheWayBack$' -v ./internal/crm/crmserver/ \
+    || { docker logs "$CRM" --tail 40 >&2; docker logs "$GO_CRM" --tail 40 >&2; exit 1; }
+  docker image inspect -f 'image of the Go service: {{.Size}} bytes' "$GO_IMAGE"
+  exit 0
+fi
 
 AURA_CRM_ORACLE_BASE_URL="$BASE_URL" AURA_CRM_ORACLE_ISSUER="$ISSUER" \
   AURA_CRM_ORACLE_LISTEN="0.0.0.0:$KEYS_PORT" AURA_CRM_ORACLE_OUT="$OUT" \

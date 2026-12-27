@@ -43,7 +43,7 @@ COMMENT_RE=':[0-9]+:[[:space:]]*(//|\*|/\*)'
 #   - redaction / secret-scan modules: these exist to STRIP tokens FROM URLs, so their source
 #     and test fixtures legitimately contain `?access_token=`/`?token=` as the mitigation
 #     pattern — flagging them would flag the defense itself.
-EXCLUDE_RE='^internal/db/sqlc/|^third_party/|^vendor/|(^|/)(node_modules|dist)/|\.d\.ts$|redact|secret_scan'
+EXCLUDE_RE='^internal/(db|crm/crmdb)/sqlc/|^third_party/|^vendor/|(^|/)(node_modules|dist)/|\.d\.ts$|redact|secret_scan'
 
 # list_targets prints the tracked Go + web source files in scope, one per line.
 list_targets() {

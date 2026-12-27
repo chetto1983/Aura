@@ -17,6 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/chetto1983/aura/internal/crm/crmtest"
 	"github.com/chetto1983/aura/internal/testenv"
 )
 
@@ -63,7 +64,7 @@ func TestRecord(t *testing.T) {
 	checkRowsLoad(t, db, rows)
 
 	files := map[string]any{
-		"structure.json": readStructure(t, db),
+		"structure.json": crmtest.ReadStructure(t, db),
 		"recorded.json":  recorded{At: time.Now().UTC().Format(time.RFC3339), Image: image, BaseURL: base, Issuer: issuerURL, People: askers},
 	}
 	asked, schemas, summaries := allQuestions(d), map[string]any{}, []any{}

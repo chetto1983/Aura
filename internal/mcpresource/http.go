@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
@@ -19,9 +20,15 @@ const (
 )
 
 // Mux serves the MCP server behind the token check, the resource metadata a client reads to
-// learn where to sign in, and the liveness probe.
-func Mux(cfg Config, verify auth.TokenVerifier, maxBody int64, server *mcp.Server) *http.ServeMux {
-	handler := Handler(cfg, verify, maxBody, statelessHandler(server))
+// learn where to sign in, and the liveness probe. Each of between stands after the token check and
+// before the server, the first outermost: it reads the token's claims from the request
+// (auth.TokenInfoFromContext), and what it puts in the request's context reaches the tools.
+func Mux(cfg Config, verify auth.TokenVerifier, maxBody int64, server *mcp.Server, between ...func(http.Handler) http.Handler) *http.ServeMux {
+	next := statelessHandler(server)
+	for _, wrap := range slices.Backward(between) {
+		next = wrap(next)
+	}
+	handler := Handler(cfg, verify, maxBody, next)
 	metadata := protectedResourceMetadata(cfg)
 
 	mux := http.NewServeMux()

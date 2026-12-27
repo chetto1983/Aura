@@ -1,0 +1,46 @@
+// Package crm is the team CRM: the people of one workspace and the records they share, on the tables
+// Relaticle made (docs/superpowers/specs/2026-12-27-crm-go-design.md).
+package crm
+
+import (
+	"cmp"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/chetto1983/aura/internal/crm/crmdb/sqlc"
+)
+
+// Options is what a Store takes from outside the database.
+type Options struct {
+	// Now is the clock; nil is the computer's.
+	Now func() time.Time
+	// BaseURL is what the link to a record starts with.
+	BaseURL string
+	// Timezone is where the day begins and ends for a person who has set no time zone of their own,
+	// an IANA name; empty is UTC.
+	Timezone string
+}
+
+// Store answers for the CRM's database. It is safe for concurrent use.
+type Store struct {
+	pool    *pgxpool.Pool
+	queries *sqlc.Queries
+	options Options
+}
+
+// New returns a Store on a database whose columns crmdb.CheckColumns has accepted.
+func New(pool *pgxpool.Pool, opts Options) *Store {
+	if opts.Now == nil {
+		opts.Now = time.Now
+	}
+	opts.Timezone = cmp.Or(opts.Timezone, "UTC")
+	return &Store{pool: pool, queries: sqlc.New(pool), options: opts}
+}
+
+// now is the moment to write in a row: UTC, and cut to the second because Postgres would round it
+// up, into the future.
+func (s *Store) now() pgtype.Timestamp {
+	return pgtype.Timestamp{Time: s.options.Now().UTC().Truncate(time.Second), Valid: true}
+}

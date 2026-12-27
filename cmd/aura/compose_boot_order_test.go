@@ -46,7 +46,7 @@ func TestNothingWaitsForAuraToBeHealthy(t *testing.T) {
 // aura's JWKS, so it can answer nothing until aura SERVES /oauth/jwks; a started container is
 // not enough. In all three red Agent Memory MRS runs (36359705239, 36373835410, 36405162541)
 // the latency tier's first `initialize` came 155-161 s after aura started, while aura was still
-// booting, and got the 500 cmd/arcadedb-mcp/auth.go keySet() documents; the twelve green runs
+// booting, and got the 500 that internal/mcpresource answers as 503 since 2026-12-27; the twelve green runs
 // got there after 183 s or more. The sidecar's /health is liveness-only by design, so the gate
 // probes the JWKS itself, from inside the sidecar, at the URL its verifier fetches.
 func TestMemoryGateWaitsForTheTokenAuthorityBeforeCallingTheMCP(t *testing.T) {
