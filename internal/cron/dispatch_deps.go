@@ -40,6 +40,8 @@ type DispatchDeps struct {
 	// conversation, which never re-reads the store mid-turn (dispatch_record.go). Nil → the
 	// record alone, read on the next turn.
 	Steer ReportSteerer
+	// RunNotices tells the person's devices of a result written in its conversation. Nil → nobody.
+	RunNotices RunNotifier
 	// TaskConversations and TaskOrigins move a task whose conversation was deleted, or an
 	// agent_job that never had one, into one of its own (task_home.go). TaskOrigins defaults
 	// from Store; either nil → the task keeps its origin, deleted or absent.

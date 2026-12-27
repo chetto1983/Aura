@@ -119,7 +119,7 @@ func TestBuildDispatchRegistersIdentityPurge(t *testing.T) {
 			ObjectStoreBucket: "aura-assets",
 		},
 	}
-	dispatch := buildDispatch(chat, cron.New(nil), nil)
+	dispatch := buildDispatch(chat, cron.New(nil), nil, nil)
 	if dispatch == nil {
 		t.Fatal("buildDispatch: want non-nil *cron.Dispatch")
 	}
@@ -154,7 +154,7 @@ func TestBuildDispatchRegistersSandboxReap(t *testing.T) {
 			// Profile is the zero value (non-strict) → buildSandboxRouter returns nil.
 		},
 	}
-	dispatch := buildDispatch(chat, cron.New(nil), nil)
+	dispatch := buildDispatch(chat, cron.New(nil), nil, nil)
 	if dispatch == nil {
 		t.Fatal("buildDispatch: want non-nil *cron.Dispatch")
 	}

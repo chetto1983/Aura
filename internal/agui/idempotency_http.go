@@ -102,6 +102,7 @@ var httpMutationRoutes = map[string]mutationRouteMeta{
 	"DELETE /api/push/devices/{id}": httpMutationMeta("push_device_delete"),
 	"PUT /api/admin/modules/{name}": httpMutationMeta("module_switch"),
 	"PUT /api/admin/licence":        httpMutationMeta("licence_put"),
+	"POST /api/push/in-use":         httpMutationMeta("push_in_use"),
 	// A replayed restart answers its stored 202 instead of stopping the daemon again.
 	"POST /api/admin/restart": httpMutationMeta("daemon_restart"),
 	// A replayed decision answers its stored 202 instead of writing a second request with

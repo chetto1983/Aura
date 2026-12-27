@@ -326,7 +326,8 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 	if chat.elicitation != nil {
 		chat.elicitation.Set(reg)
 	}
-	dispatch := buildDispatch(chat, store, reg, ownerExports)
+	devices := pushStore(chat)
+	dispatch := buildDispatch(chat, store, reg, runNotifierOrNil(devices), ownerExports)
 	scheduler := cron.NewScheduler(chat.pool, store, cron.SchedulerConfig{
 		Dispatch:  dispatch,
 		Readiness: readinessState,
@@ -345,7 +346,6 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 	// wiring (onboarding/bootstrap/password-reset) stays below, once auth/authulaProvider
 	// exist.
 	aguiServer, runRegistry := wireAGUIServer(ctx, chat, store, scheduler, readinessState, ownerExports, shareAPI, objectStore)
-	devices := pushStore(chat)
 	if devices != nil {
 		aguiServer.SetPush(devices)
 	}

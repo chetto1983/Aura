@@ -1,7 +1,7 @@
 // Package push tells a person's devices something with the cockpit closed, over Web Push
 // (docs/superpowers/specs/2026-12-23-push-notifications-design.md): the install's key pair, the
 // browsers that turned the notifications on, one message to one of them, and the sweep that tells
-// them what waits for their person.
+// them what waits for their person and what Aura finished.
 //
 // Nothing here names a device's endpoint, its keys or a notice's words in an error or a log line: a
 // line names the push service's host and its answer.
@@ -26,8 +26,10 @@ import (
 // AURA_AUTHULA_SECRET (internal/secret.NewSealer).
 const keyDerivationInfo = "aura-push-v1"
 
-// Store keeps the install's key pair and each person's devices, and sends to them.
+// Store keeps the install's key pair and each person's devices, and sends to them. It knows who is
+// using the cockpit, because their page says so.
 type Store struct {
+	Presence
 	pool   *pgxpool.Pool
 	sealer *secret.Sealer
 	client *http.Client

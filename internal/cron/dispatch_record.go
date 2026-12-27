@@ -13,6 +13,13 @@ type ReportSteerer interface {
 	SteerReport(identityID, conversationID, text string) error
 }
 
+// RunNotifier queues a run for its person's devices, which are told of it by its id alone: the words
+// and the conversation are read from the run when the notice is sent. The composition root adapts the
+// push store onto it.
+type RunNotifier interface {
+	QueueRun(ctx context.Context, identityID, runID string) error
+}
+
 // recordToOrigin writes the run's outcome into the conversation it was scheduled
 // from. It is deliberately NOT part of notify: a push tells an operator who is
 // elsewhere, a record answers the operator who asked here. Both are wanted, and the
@@ -30,7 +37,7 @@ type ReportSteerer interface {
 //
 // Best-effort. The work already happened and is already on the run ledger, so a
 // failed write or push is a WARN and never a run failure.
-func (d *Dispatch) recordToOrigin(ctx context.Context, task Task, summary string, runErr, undelivered error) {
+func (d *Dispatch) recordToOrigin(ctx context.Context, task Task, runID, summary string, runErr, undelivered error) {
 	if task.NotifyRoute == string(RouteNone) || d.deps.ConversationRecorder == nil || task.OriginConversationID == "" || suppressed(runErr) {
 		return
 	}
@@ -51,8 +58,25 @@ func (d *Dispatch) recordToOrigin(ctx context.Context, task Task, summary string
 	if err := d.record(ctx, task, text, note); err != nil {
 		slog.Warn("cron: could not record the run outcome in its origin conversation",
 			"kind", task.Kind, "conversation", task.OriginConversationID, "err", err)
+	} else {
+		d.queueForDevices(ctx, task, runID)
 	}
 	d.steerToOrigin(task, scheduledRecordText(task, text+note))
+}
+
+// queueForDevices has the person's devices told of a result they can now read in its conversation.
+// A route that reaches a channel has told them there. A message sent, a mail sweep and the system's own
+// work are not told: only what the person waits for is. Best-effort, as the record is.
+func (d *Dispatch) queueForDevices(ctx context.Context, task Task, runID string) {
+	told := task.Kind == KindReminder || task.Kind == KindAgentJob || task.Kind == KindMemoryTidy
+	if d.deps.RunNotices == nil || task.NotifyRoute != string(RouteStdout) || !told {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, completeRunTimeout)
+	defer cancel()
+	if err := d.deps.RunNotices.QueueRun(ctx, task.IdentityID, runID); err != nil {
+		slog.Warn("cron: the person's devices will not be told of the run", "task", task.ID, "run", runID, "err", err)
+	}
 }
 
 // undeliveredNote is Aura's line beside a record whose push failed; empty when it did not.

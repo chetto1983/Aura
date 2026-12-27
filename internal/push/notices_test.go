@@ -59,7 +59,7 @@ func TestSweepSurvivesItsDatabase(t *testing.T) {
 	store.NewSweeper(waitingFunc(func() (Waiting, error) {
 		t.Error("a pause was read without a notice")
 		return Waiting{}, nil
-	}), neverQuiet).SweepNow(t.Context())
+	}), nil, neverQuiet).SweepNow(t.Context())
 	if !strings.Contains(log.String(), "push: ") {
 		t.Errorf("the log says %q, want the failure", log)
 	}

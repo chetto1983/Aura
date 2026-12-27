@@ -29,12 +29,13 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, identity_id, ref, told, floor(extract(epoch FROM expires_at - now()))::integer AS seconds_left
+RETURNING id, identity_id, kind, ref, told, floor(extract(epoch FROM expires_at - now()))::integer AS seconds_left
 `
 
 type ClaimPushNoticeRow struct {
 	ID          pgtype.UUID   `json:"id"`
 	IdentityID  pgtype.UUID   `json:"identity_id"`
+	Kind        string        `json:"kind"`
 	Ref         pgtype.UUID   `json:"ref"`
 	Told        []pgtype.UUID `json:"told"`
 	SecondsLeft int32         `json:"seconds_left"`
@@ -48,6 +49,7 @@ func (q *Queries) ClaimPushNotice(ctx context.Context) (ClaimPushNoticeRow, erro
 	err := row.Scan(
 		&i.ID,
 		&i.IdentityID,
+		&i.Kind,
 		&i.Ref,
 		&i.Told,
 		&i.SecondsLeft,
@@ -374,6 +376,27 @@ WHERE p.token = $1
 // QueuePushNotice runs in the transaction that wrote the pause. A person with no device gets no row.
 func (q *Queries) QueuePushNotice(ctx context.Context, pauseToken pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, queuePushNotice, pauseToken)
+	return err
+}
+
+const queueRunNotice = `-- name: QueueRunNotice :exec
+INSERT INTO aura.push_notices (identity_id, kind, ref, due_at, expires_at)
+SELECT $1::uuid, 'run', r.id, now() + interval '20 seconds', now() + interval '24 hours'
+FROM aura.agent_job_runs r
+WHERE r.id = $2 AND r.identity_id = $1::uuid::text
+  AND EXISTS (SELECT 1 FROM aura.push_devices d WHERE d.identity_id = $1::uuid AND d.removed_at IS NULL)
+ON CONFLICT (kind, ref) DO NOTHING
+`
+
+type QueueRunNoticeParams struct {
+	IdentityID pgtype.UUID `json:"identity_id"`
+	RunID      pgtype.UUID `json:"run_id"`
+}
+
+// QueueRunNotice runs once the run's result is in its conversation. The run names its person, since
+// neither table has row-level security. A run queued twice is told once.
+func (q *Queries) QueueRunNotice(ctx context.Context, arg QueueRunNoticeParams) error {
+	_, err := q.db.Exec(ctx, queueRunNotice, arg.IdentityID, arg.RunID)
 	return err
 }
 

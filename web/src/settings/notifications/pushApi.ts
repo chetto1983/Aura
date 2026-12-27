@@ -52,3 +52,8 @@ export function removePushDevice(id: string, leaving = false, signal?: AbortSign
   const query = leaving ? '?leaving=1' : '';
   return sendJSON('DELETE', `/api/push/devices/${id}${query}`, undefined, signal);
 }
+
+/** Says that the person is using this page now. A 503 is a server that sends no notices. */
+export function pingInUse(): Promise<void> {
+  return sendJSON('POST', '/api/push/in-use');
+}

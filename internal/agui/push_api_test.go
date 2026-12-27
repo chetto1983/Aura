@@ -31,7 +31,7 @@ type fakePush struct {
 	err, sendErr               error
 	identity, welcomed, origin string
 	renewed                    []bool
-	left                       []string
+	left, pinged               []string
 }
 
 func newFakePush() *fakePush {
@@ -66,6 +66,8 @@ func (f *fakePush) Leave(_ context.Context, identityID, deviceID string) error {
 	f.left = append(f.left, identityID+" "+deviceID)
 	return f.err
 }
+
+func (f *fakePush) Ping(identityID string) { f.pinged = append(f.pinged, identityID) }
 
 func (f *fakePush) Tell(ctx context.Context, identityID string, _ push.Device, m push.Message) error {
 	f.welcomed = identityID
@@ -156,6 +158,24 @@ func TestPushDevicesList(t *testing.T) {
 		`{"id":"b","name":"","failingSince":"2026-12-27T09:30:00Z"}]}`
 	if got := list(); got != want || service.identity != "person-1" {
 		t.Errorf("%q reads\n %s\nwant\n %s", service.identity, got, want)
+	}
+}
+
+// The page in front of a person counts for them alone, whoever it names.
+func TestPushInUse(t *testing.T) {
+	const ping = "/api/push/in-use"
+	service := newFakePush()
+	for _, target := range []string{ping, ping + "?identity_id=person-2"} {
+		if rec := callPush(pushServer(service), http.MethodPost, target, "", ""); rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
+			t.Errorf("POST %s = %d %s, want an empty 204", target, rec.Code, rec.Body)
+		}
+	}
+	if !slices.Equal(service.pinged, []string{"person-1", "person-1"}) {
+		t.Errorf("in use by %v, want person-1 alone", service.pinged)
+	}
+	if rec := callPush(pushServer(nil), http.MethodPost, ping, "", ""); rec.Code != http.StatusServiceUnavailable ||
+		!strings.Contains(rec.Body.String(), "push_unavailable") {
+		t.Errorf("without a store = %d %s", rec.Code, rec.Body)
 	}
 }
 

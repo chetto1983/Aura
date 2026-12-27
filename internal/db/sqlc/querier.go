@@ -879,6 +879,9 @@ type Querier interface {
 	PushSteerRow(ctx context.Context, arg PushSteerRowParams) (int64, error)
 	// QueuePushNotice runs in the transaction that wrote the pause. A person with no device gets no row.
 	QueuePushNotice(ctx context.Context, pauseToken pgtype.UUID) error
+	// QueueRunNotice runs once the run's result is in its conversation. The run names its person, since
+	// neither table has row-level security. A run queued twice is told once.
+	QueueRunNotice(ctx context.Context, arg QueueRunNoticeParams) error
 	// A library upload onto a name the library already holds replaces that file: the key is the
 	// name's (libraryObjectID), so the row holding it goes back to presigned with the new upload's
 	// name, type and declared size, and finalize checks the new bytes against the new declaration.
@@ -1023,6 +1026,7 @@ type Querier interface {
 	SetTaskDeliveryRow(ctx context.Context, arg SetTaskDeliveryRowParams) (int64, error)
 	// Move a task into the conversation it answers in from now on, when the one it was
 	// scheduled from was deleted. A cancelled task's outbox already targets its origin.
+	// The run that moved it copied the old conversation when it opened, and answers in the new one too.
 	SetTaskOriginRow(ctx context.Context, arg SetTaskOriginRowParams) (int64, error)
 	// The scope that took effect for an accepted call: a session or always grant can record less
 	// than the operator chose (gateway.RecordGrant), and the call's reservation reports this one.

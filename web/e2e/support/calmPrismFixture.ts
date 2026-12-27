@@ -226,6 +226,8 @@ async function installShellRoutes(page: Page) {
   await page.route('**/api/proposals', (route) => json(route, { items: [] }));
   // The chat's offer to turn notifications on reads this after a card: 503 is a server without them.
   await page.route('**/api/push/key', (route) => route.fulfill({ status: 503 }));
+  // The first touch of the page.
+  await page.route('**/api/push/in-use', (route) => route.fulfill({ status: 204 }));
   await page.route('**/api/composer/skills', (route) => json(route, { skills: [] }));
   await page.route('**/api/composer/reasoning-capabilities', (route) =>
     json(route, { levels: ['auto', 'off'], default: 'auto', detected: false }),

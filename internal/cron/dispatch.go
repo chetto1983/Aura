@@ -240,7 +240,7 @@ func (d *Dispatch) Dispatch(ctx context.Context, task Task, c *Claim) (err error
 	reported := d.recordOutcome(ctx, task, runErr)
 	notice, record := told.texts(task, summary)
 	undelivered := d.notify(ctx, task, c.RunID, notice, told.offered(reported), reported)
-	d.recordToOrigin(ctx, task, record, reported, undelivered)
+	d.recordToOrigin(ctx, task, c.RunID, record, reported, undelivered)
 	return runErr
 }
 

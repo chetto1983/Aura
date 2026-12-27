@@ -1,20 +1,24 @@
 package cron
 
-// store_activity.go holds the two identity-scoped reads behind the cockpit's Activity panel: the
-// tasks an identity has coming up, and the runs of its tasks in a time window.
+// store_activity.go holds the identity-scoped reads behind the cockpit's Activity panel, the tasks an
+// identity has coming up and the runs of its tasks in a time window, and the one run a notice on the
+// phone is about.
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
+	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // IdentityRun is a run with what the panel needs of its task, copied when the run opened so it
-// outlives a deleted one-shot: the kind and payload name it, and the conversation that scheduled
-// it opens from the row.
+// outlives a deleted one-shot: the kind and payload name it, and the conversation it answers in
+// opens from the row.
 type IdentityRun struct {
 	Run
 	TaskKind             TaskKind
@@ -55,12 +59,31 @@ func (s *Store) ListRunsForIdentity(ctx context.Context, identityID string, from
 	}
 	out := make([]IdentityRun, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, IdentityRun{
-			Run:                  runFromRow(r),
-			TaskKind:             TaskKind(r.TaskKind),
-			TaskPayload:          r.TaskPayload,
-			OriginConversationID: r.OriginConversationID.String(),
-		})
+		out = append(out, identityRunFromRow(r))
 	}
 	return out, nil
+}
+
+// GetIdentityRun is one run of one identity's tasks. One that is gone, or another identity's, is
+// ErrTaskNotFound.
+func (s *Store) GetIdentityRun(ctx context.Context, identityID, runID string) (IdentityRun, error) {
+	id, err := db.ParseUUID("uuid", runID)
+	if err != nil {
+		return IdentityRun{}, fmt.Errorf("get identity run: %w", err)
+	}
+	row, err := s.q.GetRun(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.IdentityID != identityID) {
+		return IdentityRun{}, fmt.Errorf("get run %q of identity %q: %w", runID, identityID, ErrTaskNotFound)
+	}
+	if err != nil {
+		return IdentityRun{}, fmt.Errorf("get run %q of identity %q: %w", runID, identityID, err)
+	}
+	return identityRunFromRow(row), nil
+}
+
+func identityRunFromRow(r sqlc.AuraAgentJobRuns) IdentityRun {
+	return IdentityRun{
+		Run: runFromRow(r), TaskKind: TaskKind(r.TaskKind), TaskPayload: r.TaskPayload,
+		OriginConversationID: r.OriginConversationID.String(),
+	}
 }

@@ -17,7 +17,7 @@ import (
 // push_api.go turns a browser's notifications on and off for the person signed in
 // (docs/superpowers/specs/2026-12-23-push-notifications-design.md): GET the key it subscribes with,
 // PUT its subscription, DELETE it, and GET the list of the person's devices. A device's id is the
-// browser's own.
+// browser's own. POST in-use is the page in front of the person saying that they touch it.
 
 // pushDeviceBodyMaxBytes bounds a subscription: an endpoint of at most 2 KB and two short keys.
 const pushDeviceBodyMaxBytes = 4 << 10
@@ -33,6 +33,7 @@ type pushService interface {
 	Remove(ctx context.Context, identityID, deviceID string) error
 	Leave(ctx context.Context, identityID, deviceID string) error
 	Tell(ctx context.Context, identityID string, d push.Device, m push.Message) error
+	Ping(identityID string)
 }
 
 // SetPush wires the notifications. Until set, as without a database, the routes answer 503.
@@ -43,6 +44,7 @@ func (s *Server) registerPushRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/push/devices", s.handleListPushDevices)
 	mux.HandleFunc("PUT /api/push/devices/{id}", s.handleSavePushDevice)
 	mux.HandleFunc("DELETE /api/push/devices/{id}", s.handleRemovePushDevice)
+	mux.HandleFunc("POST /api/push/in-use", s.handlePushInUse)
 }
 
 func (s *Server) handlePushKey(w http.ResponseWriter, r *http.Request) {
@@ -50,6 +52,19 @@ func (s *Server) handlePushKey(w http.ResponseWriter, r *http.Request) {
 		key, err := service.PublicKey(r.Context())
 		return map[string]string{"publicKey": key}, err
 	})
+}
+
+func (s *Server) handlePushInUse(w http.ResponseWriter, r *http.Request) {
+	if s.push == nil {
+		writePushUnavailable(w)
+		return
+	}
+	s.push.Ping(scopedIdentityID(r.Context()))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func writePushUnavailable(w http.ResponseWriter) {
+	writeJSONStatus(w, http.StatusServiceUnavailable, map[string]string{"error": "push_unavailable"})
 }
 
 func (s *Server) handleListPushDevices(w http.ResponseWriter, r *http.Request) {
@@ -107,7 +122,7 @@ var errPushDevice = errors.New("not a browser's device")
 // renews itself after its person removed it, 500 "push_failed" for the rest.
 func (s *Server) answerPushDevice(w http.ResponseWriter, r *http.Request, write func(deviceID string) error) {
 	if s.push == nil {
-		writeJSONStatus(w, http.StatusServiceUnavailable, map[string]string{"error": "push_unavailable"})
+		writePushUnavailable(w)
 		return
 	}
 	id, err := uuid.Parse(r.PathValue("id"))

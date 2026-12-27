@@ -1,0 +1,103 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"testing"
+
+	"github.com/chetto1983/aura/internal/channels/telegram"
+	"github.com/chetto1983/aura/internal/cron"
+	"github.com/chetto1983/aura/internal/push"
+)
+
+const annasTelegram = 77
+
+// oneRun answers for one of anna's runs, with her conversations and her Telegram account.
+type oneRun struct {
+	run                        cron.IdentityRun
+	runErr, convErr, tgErr     error
+	conversationGone, telegram bool
+}
+
+func (o oneRun) GetIdentityRun(_ context.Context, identityID, runID string) (cron.IdentityRun, error) {
+	if identityID != "anna" || runID != "run" {
+		return cron.IdentityRun{}, fmt.Errorf("asked for %s as %q", runID, identityID)
+	}
+	return o.run, o.runErr
+}
+
+func (o oneRun) ConversationExists(_ context.Context, conversationID, identityID string) (bool, error) {
+	if identityID != "anna" || conversationID != o.run.OriginConversationID {
+		return false, fmt.Errorf("asked for %s as %q", conversationID, identityID)
+	}
+	return !o.conversationGone, o.convErr
+}
+
+func (o oneRun) LinkedAccounts(_ context.Context, identityID string) ([]telegram.Account, error) {
+	if identityID != "anna" {
+		return nil, fmt.Errorf("asked as %q", identityID)
+	}
+	if !o.telegram {
+		return nil, o.tgErr
+	}
+	return []telegram.Account{{TelegramUserID: 1}, {TelegramUserID: annasTelegram}}, o.tgErr
+}
+
+func TestScheduledRunsTellsHowARunEnded(t *testing.T) {
+	run := func(kind cron.TaskKind, status, payload string) cron.IdentityRun {
+		r := cron.IdentityRun{TaskKind: kind, TaskPayload: []byte(payload), OriginConversationID: "c"}
+		r.Status, r.Summary, r.LastError = status, "riassunto segreto", "errore segreto"
+		return r
+	}
+	onTelegram := run(cron.KindReminder, "completed", `{"text":"x"}`)
+	onTelegram.OriginConversationID = telegram.ThreadConversationID(annasTelegram)
+	nowhere := run(cron.KindReminder, "completed", `{"text":"x"}`)
+	nowhere.OriginConversationID = ""
+	const reminder, goal = `{"text":"Chiama Mario\nalle 8"}`, `{"goal":"obiettivo segreto"}`
+	for name, c := range map[string]struct {
+		read oneRun
+		want push.RunNotice
+	}{
+		"a reminder":                       {oneRun{run: run(cron.KindReminder, "completed", reminder)}, push.RunNotice{ConversationID: "c", Kind: push.RunReminder, Text: "Chiama Mario\nalle 8"}},
+		"a reminder with no text":          {oneRun{run: run(cron.KindReminder, "completed", `{}`)}, push.RunNotice{ConversationID: "c", Kind: push.RunReminder}},
+		"a reminder that does not read":    {oneRun{run: run(cron.KindReminder, "completed", `{"text":7}`)}, push.RunNotice{ConversationID: "c", Kind: push.RunReminder}},
+		"a reminder that failed":           {oneRun{run: run(cron.KindReminder, "failed", reminder)}, push.RunNotice{ConversationID: "c", Kind: push.RunFailed}},
+		"a finished task":                  {oneRun{run: run(cron.KindAgentJob, "completed", goal)}, push.RunNotice{ConversationID: "c", Kind: push.RunFinished}},
+		"a memory tidy":                    {oneRun{run: run(cron.KindMemoryTidy, "completed", reminder)}, push.RunNotice{ConversationID: "c", Kind: push.RunFinished}},
+		"a failed task":                    {oneRun{run: run(cron.KindAgentJob, "failed", goal)}, push.RunNotice{ConversationID: "c", Kind: push.RunFailed}},
+		"in the cockpit, with a Telegram":  {oneRun{run: run(cron.KindAgentJob, "completed", goal), telegram: true}, push.RunNotice{ConversationID: "c", Kind: push.RunFinished}},
+		"in a Telegram chat":               {oneRun{run: onTelegram, telegram: true}, push.RunNotice{}},
+		"in a chat of an unlinked account": {oneRun{run: onTelegram}, push.RunNotice{ConversationID: onTelegram.OriginConversationID, Kind: push.RunReminder, Text: "x"}},
+		"in no conversation":               {oneRun{run: nowhere}, push.RunNotice{}},
+		"its conversation deleted":         {oneRun{run: run(cron.KindReminder, "completed", reminder), conversationGone: true}, push.RunNotice{}},
+		"gone, or another person's":        {oneRun{runErr: fmt.Errorf("get: %w", cron.ErrTaskNotFound)}, push.RunNotice{}},
+		"an end that was not kept":         {oneRun{run: run(cron.KindReminder, "running", reminder)}, push.RunNotice{}},
+		"killed in the middle":             {oneRun{run: run(cron.KindReminder, "unknown_recovery", reminder)}, push.RunNotice{}},
+	} {
+		if got, err := (scheduledRuns{runs: c.read, conversations: c.read, telegram: c.read}).Run(t.Context(), "anna", "run"); err != nil || got != c.want {
+			t.Errorf("%s = %+v, %v; want %+v", name, got, err, c.want)
+		}
+	}
+	whole := run(cron.KindReminder, "completed", reminder)
+	for name, read := range map[string]oneRun{
+		"the run":          {run: whole, runErr: errors.New("down")},
+		"the conversation": {run: whole, convErr: errors.New("down")},
+		"the accounts":     {run: whole, tgErr: errors.New("down")},
+	} {
+		if got, err := (scheduledRuns{runs: read, conversations: read, telegram: read}).Run(t.Context(), "anna", "run"); err == nil || got != (push.RunNotice{}) {
+			t.Errorf("%s unread = %+v, %v; want an error and nothing to tell", name, got, err)
+		}
+	}
+}
+
+// The scheduler reads a missing store as nobody to tell, not as a store it can call.
+func TestRunNotifierIsNilWithoutAStore(t *testing.T) {
+	if notifier := runNotifierOrNil(nil); notifier != nil {
+		t.Errorf("runNotifierOrNil(nil) = %v", notifier)
+	}
+	store := &push.Store{}
+	if notifier := runNotifierOrNil(store); notifier != store {
+		t.Errorf("runNotifierOrNil = %v, want the store", notifier)
+	}
+}

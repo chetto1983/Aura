@@ -36,8 +36,10 @@ type street struct {
 	// quiet is the end of the person's window; zero is none. waiting overrides the read of a pause.
 	quiet   time.Time
 	waiting func(token string) (Waiting, error)
-	// claimed runs once a notice is claimed, before its pause is read.
+	// claimed runs once a pause's notice is claimed, before the pause is read.
 	claimed func()
+	// runs is how each scheduled run reads.
+	runs map[string]func() (RunNotice, error)
 
 	mu     sync.Mutex
 	hits   map[string]int
@@ -54,6 +56,7 @@ func newStreet(t *testing.T) *street {
 	s := &street{
 		t: t, pool: pool, store: testStore(t, pool, "a"), pauses: askuser.New(pool), person: pgtest.SeedIdentity(t, pool, "push"),
 		hits: map[string]int{}, status: map[string]int{}, bodies: map[string][]byte{},
+		runs: map[string]func() (RunNotice, error){},
 	}
 	service := httptest.NewTLSServer(http.HandlerFunc(s.serve))
 	t.Cleanup(service.Close)
@@ -214,10 +217,17 @@ func (s *street) Waiting(ctx context.Context, identityID, token string) (Waiting
 	return Waiting{Open: err == nil, ConversationID: pause.ConversationID}, err
 }
 
+func (s *street) Run(_ context.Context, identityID, runID string) (RunNotice, error) {
+	if identityID != s.person || s.runs[runID] == nil {
+		return RunNotice{}, errors.New("not a run of this street")
+	}
+	return s.runs[runID]()
+}
+
 func (s *street) sweep() { s.sweepAs(s.t.Context(), s.store) }
 
 func (s *street) sweepAs(ctx context.Context, store *Store) {
-	store.NewSweeper(s, func(context.Context, string) (time.Time, bool) {
+	store.NewSweeper(s, s, func(context.Context, string) (time.Time, bool) {
 		if s.claimed != nil {
 			s.claimed()
 		}
