@@ -1,6 +1,8 @@
 import { ChevronDown, ChevronLeft, Menu } from 'lucide-react';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AgentPresence } from '../chat/presence/AgentPresence';
+import { UnreadDot } from '../conversations/UnreadDot';
 import { Button } from '@/components/ui/button';
 
 interface PhoneBarProps {
@@ -9,6 +11,8 @@ interface PhoneBarProps {
   /** Present on a page opened from another: an arrow takes the menu button's place. */
   readonly onBack?: (() => void) | undefined;
   readonly updateWaiting: boolean;
+  /** A chat the menu lists has a dot. */
+  readonly unread?: boolean;
   readonly pendingCount: number;
   readonly onAura: () => void;
   /** Present where the title opens something: it becomes a button with a small arrow. */
@@ -25,6 +29,7 @@ export function PhoneBar({
   onMenu,
   onBack,
   updateWaiting,
+  unread = false,
   pendingCount,
   onAura,
   onTitle,
@@ -32,6 +37,7 @@ export function PhoneBar({
   panelOpen = false,
 }: PhoneBarProps) {
   const { t } = useTranslation();
+  const unreadId = useId();
   const auraName = [
     t('activity.toggleAria'),
     pendingCount > 0 ? t('phone.waiting', { count: pendingCount }) : '',
@@ -47,6 +53,7 @@ export function PhoneBar({
           variant="ghost"
           size="icon"
           aria-label={t(updateWaiting ? 'phone.menuUpdate' : 'phone.menu')}
+          aria-describedby={unread ? unreadId : undefined}
           onClick={onMenu}
           className={EDGE_BUTTON}
         >
@@ -56,6 +63,12 @@ export function PhoneBar({
               aria-hidden="true"
               data-testid="update-dot"
               className="absolute top-2.5 right-2.5 size-2 rounded-full bg-info"
+            />
+          ) : null}
+          {unread ? (
+            <UnreadDot
+              id={unreadId}
+              className={`absolute top-2.5 ${updateWaiting ? 'left-2.5' : 'right-2.5'}`}
             />
           ) : null}
         </Button>

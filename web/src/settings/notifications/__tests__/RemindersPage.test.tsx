@@ -54,13 +54,7 @@ describe('RemindersPage', () => {
     expect(screen.getByRole('radiogroup', { name: 'Reminders and results' })).toBeInTheDocument();
     expect(
       screen.getAllByRole('radio').map((radio) => radio.closest('label')?.textContent),
-    ).toEqual([
-      'Ask me every time',
-      'Telegram',
-      'WhatsApp',
-      'The conversation it was scheduled from',
-      'No notification',
-    ]);
+    ).toEqual(['Ask me every time', 'Telegram', 'WhatsApp', 'Main chat', 'No notification']);
   });
 
   it('keeps a choice at once, "Ask me every time" as empty, and changes nothing else', async () => {

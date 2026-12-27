@@ -257,6 +257,7 @@ export function AppShell() {
   };
   const list = {
     activeId: activeThreadId,
+    onScreenId: showConversationNavigation ? activeThreadId : '',
     onSelect: selectThread,
     onOpenHit: openSearchHit,
     onDeleted: handleConversationDeleted,

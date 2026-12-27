@@ -14,6 +14,7 @@ import { useConversationTitle } from '../conversations/useConversationTitle';
 import {
   CONVERSATION_KEY,
   CONVERSATION_ROT_EVENTS_KEY,
+  seeConversation,
   useConversation,
 } from '../conversations/useConversations';
 import { ThreadApprovalCards } from '../approvals/ThreadApprovalCards';
@@ -299,6 +300,10 @@ export function ExternalStoreChat({
     openAtSeq: hit?.seq,
     setMessages,
   });
+  const onShown = useCallback(
+    (seq: number) => seeConversation(queryClient, threadId, seq),
+    [queryClient, threadId],
+  );
   useWrittenElsewhere({
     threadId,
     loaded: historySettled,
@@ -307,6 +312,7 @@ export function ExternalStoreChat({
     historySeqRef,
     historyRequestRef,
     setMessages,
+    onShown,
   });
   const pressStop = () => {
     stop.press(approvalGroup);

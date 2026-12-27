@@ -103,4 +103,14 @@ describe('PhoneBar', () => {
     const menu = screen.getByRole('button', { name: 'Menu, an update is waiting' });
     expect(menu.querySelector('[data-testid="update-dot"]')).not.toBeNull();
   });
+
+  it('dots the menu button for a chat not looked at, beside the dot of an update', () => {
+    mount({ unread: true, updateWaiting: true });
+    const menu = screen.getByRole('button', {
+      name: 'Menu, an update is waiting',
+      description: 'New',
+    });
+    expect(menu.querySelector('[data-testid="update-dot"]')?.className).toContain('right-2.5');
+    expect(menu.querySelector('[data-testid="unread-dot"]')?.className).toContain('left-2.5');
+  });
 });

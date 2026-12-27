@@ -17,6 +17,8 @@ import { Button } from '@/components/ui/button';
 export interface ConversationSidebarProps {
   /** The active conversation id (aria-current row); empty when none selected. */
   readonly activeId: string;
+  /** The conversation whose messages are on screen; empty on another page. */
+  readonly onScreenId?: string;
   /** Select a conversation → the chat lane POSTs against it. */
   readonly onSelect: (id: string) => void;
   /** Open a search result's thread with the matched turn at `seq` in view. */
@@ -33,13 +35,14 @@ interface SidebarProps extends ConversationSidebarProps {
 
 export function ConversationSidebar({
   activeId,
+  onScreenId,
   onSelect,
   onOpenHit,
   onDeleted,
   onNew,
 }: SidebarProps) {
   const { t } = useTranslation();
-  const list = useConversationList(onDeleted);
+  const list = useConversationList(onDeleted, onScreenId);
   const { selection } = list;
 
   // The search box sits outside the clipped list area so its focus ring is never cut.

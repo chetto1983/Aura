@@ -3,7 +3,7 @@ export const profileDefaultNotifyEn = {
   unset: 'Ask me every time',
   telegram: 'Telegram',
   whatsapp: 'WhatsApp',
-  stdout: 'The conversation it was scheduled from',
+  stdout: 'Main chat',
   none: 'No notification',
 } as const;
 
@@ -11,6 +11,6 @@ export const profileDefaultNotifyIt = {
   unset: 'Chiedimi ogni volta',
   telegram: 'Telegram',
   whatsapp: 'WhatsApp',
-  stdout: 'La conversazione da cui è stato pianificato',
+  stdout: 'Chat principale',
   none: 'Nessuna notifica',
 } as const;

@@ -46,6 +46,8 @@ describe('the main chat, in parts', () => {
     await settle();
     expect(server.asked).toEqual(['?turns=60']);
     expect(drawn()[0]).toBe('turn 31');
+    // Looked at: its dot goes, here and on the person's other devices.
+    expect(server.sent).toEqual([{ url: `/api/conversations/${MAIN}/seen`, body: { seq: 40 } }]);
 
     expect(thread().scrollTop).toBe(PART * PX - 600);
     scrollTo(1000);

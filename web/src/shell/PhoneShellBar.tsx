@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { usePendingDecisions } from '../activity/usePendingDecisions';
 import { AwayChatActivity } from '../chat/presence/AwayChatActivity';
 import { activeWorkers, useWatchWorker } from '../chat/workers/workerWatchControls';
-import { displayTitle, useConversation } from '../conversations/useConversations';
+import { displayTitle, useAnyUnread, useConversation } from '../conversations/useConversations';
 import { useUpdateCenter } from '../update/updateCenterContext';
 import { useAreaBar } from './area/areaShell';
 import { MoreSheet } from './MoreSheet';
@@ -52,6 +52,7 @@ export function PhoneShellBar({
   const { workers, statuses } = useWatchWorker();
   const update = useUpdateCenter();
   const { count } = usePendingDecisions();
+  const unread = useAnyUnread(chat ? conversationId : '');
   const page = useAreaBar(surface);
   const title = !chat
     ? page.title
@@ -70,6 +71,7 @@ export function PhoneShellBar({
         onMenu={onMenu}
         onBack={page.onBack}
         updateWaiting={update?.indicatorVisible === true}
+        unread={unread}
         pendingCount={count}
         onAura={onAura}
         panelOpen={panelOpen}

@@ -1,7 +1,8 @@
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RowTime } from './RowTime';
-import type { Conversation } from './useConversations';
+import { UnreadDot } from './UnreadDot';
+import { describedBy, type Conversation } from './useConversations';
 import { Button } from '@/components/ui/button';
 
 /** The main chat's row. It takes no rename, archive or delete, so it has no menu and no checkbox. */
@@ -19,6 +20,7 @@ export function MainChatRow({
 }) {
   const snippetId = useId();
   const timeId = useId();
+  const unreadId = useId();
   const { t } = useTranslation();
   const label = t('conversations.main');
   return (
@@ -31,7 +33,7 @@ export function MainChatRow({
         }}
         aria-current={selected ? 'true' : undefined}
         aria-label={label}
-        aria-describedby={snippet ? snippetId : conv.LastActiveAt ? timeId : undefined}
+        aria-describedby={snippet ? snippetId : describedBy(conv, timeId, unreadId)}
         className={`h-auto min-h-[44px] w-full flex-col items-stretch justify-center gap-0.5 rounded-md px-2 py-1.5 text-left text-[0.8125rem] font-medium ${
           selected ? 'bg-surface-2 text-text' : 'text-text hover:bg-surface-2/70'
         }`}
@@ -39,6 +41,7 @@ export function MainChatRow({
         <span className="flex items-baseline gap-2">
           <span className="min-w-0 flex-1 truncate">{label}</span>
           {!snippet && conv.LastActiveAt ? <RowTime at={conv.LastActiveAt} id={timeId} /> : null}
+          {!snippet && conv.Unread ? <UnreadDot id={unreadId} className="self-center" /> : null}
         </span>
         {snippet ? (
           <span

@@ -27,13 +27,14 @@ function focusOnMount(input: HTMLInputElement | null) {
  */
 export function PhoneConversations({
   activeId,
+  onScreenId,
   onSelect,
   onOpenHit,
   onDeleted,
 }: ConversationSidebarProps) {
   const { t } = useTranslation();
   const { more, newChat, onSearching, escapeRef } = usePhoneDrawer();
-  const list = useConversationList(onDeleted);
+  const list = useConversationList(onDeleted, onScreenId);
   const { selection } = list;
   const [searchOpen, setSearchOpen] = useState(false);
   const searchRef = useRef<HTMLButtonElement>(null);

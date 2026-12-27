@@ -454,6 +454,7 @@ it.each([
     historySeqRef: { current: 0 },
     historyRequestRef: { current: 1 },
     setMessages,
+    onShown: () => Promise.resolve(),
   };
   const { rerender } = renderHook(useWrittenElsewhere, { initialProps: chat });
   await pass(50);
