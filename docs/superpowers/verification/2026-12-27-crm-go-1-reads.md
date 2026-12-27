@@ -109,3 +109,44 @@ Memory after the run: 11.4 MiB. From the switch to the first answer: 30 s, of wh
 rest is Aura's, and the target of 15 s is missed. It is looked at before the cutover.
 
 **It does not prove** a history written by Go, nor one with more than a creation in it: the synthetic records were never edited.
+
+## Task 6: an empty installation, the live tests, a larger size (2026-12-27)
+
+**An empty database** seeded by Go answers the nine questions recorded from a Relaticle just born, and its rows are the same, ids and
+the owner's password aside: the workspace, 15 fields, 16 choices, all in Italian. Eight seeds at once make one workspace. A database
+of an older Relaticle is refused and left as it was.
+
+**The live tests of `internal/webauth`** that only read run on both servers: refusals, two first calls racing, roles, Italian. CI runs them
+as a second step of the same job.
+
+**20,000 companies, 50,000 people, 10,000 deals, 5,000 tasks, 20,000 notes of 2 KB, 200,000 rows of history,** on the workstation,
+through the service's own HTTP handler, median of five calls; the range is over four runs, on a machine others were using.
+
+| Call | Best run, ms | Range, ms |
+|---|---|---|
+| Companies, one page | 21 | 21-76 |
+| People, one page | 48 | 48-178 |
+| Deals, one page; sorted by amount | 17; 25 | 15-78 |
+| One company with its relations | 3 | 3-11 |
+| Pipeline; stages; summary | 23; 30; 38 | 23-133 |
+| History of a company; everybody's | 3; 26 | 3-60 |
+| **Search** | **1230 to 2250** | 1207-3913 |
+
+A page of a list reads its whole table to say how many records there are, which at this size still takes under 70 ms. Search reads five
+tables whole. Trigram indexes, tried by hand, bring a rare word to 295-776 ms and leave a common one where it was, with notes written ten times slower:
+not added.
+
+Eight people searching at once hold a pool of four connections, which is what a machine with four cores gets, and a ninth person's list of
+companies goes from 20 ms to between 1 and 2.4 s; with sixteen it stays at 19-59 ms. So the pool has at least ten connections on any machine.
+
+## Against the spec's targets
+
+| | Target | Reached |
+|---|---|---|
+| Memory | under 40 MiB | 5 to 11 MiB |
+| Image | under 100 MB | 39 MB |
+| A page of companies or opportunities | under 80 ms | 28 and 27 ms |
+| Summary and schema | under 120 ms | 27 and 25 ms |
+| Switching the module on | under 15 s | **missed: 30 s**, 29 of them Aura's first wait before it calls the module; changed in the fifth plan |
+
+**None of this proves** the service with several people working in it for days, nor its memory at the larger size.

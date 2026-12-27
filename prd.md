@@ -6209,6 +6209,24 @@ What this does not prove:
 - a pending email draft from before the removal: it shows as an empty WhatsApp card whose Send
   is disabled; Decline clears it.
 
+**The CRM can be read by a Go service on Relaticle's own tables, measured 2026-12-27**
+(`docs/superpowers/verification/2026-12-27-crm-go-1-reads.md`, [spec](docs/superpowers/specs/2026-12-27-crm-go-design.md)).
+No installation runs it yet: compose, the updater and the image `aura-crm` are still Relaticle's.
+- **One program, `cmd/aura-crm`,** in the place of three containers: on the lab VM with 220 records 5 to 11 MiB of memory against 413, an image of
+  39 MB against 1.97 GB, lists, pipeline and summary in 24 to 38 ms where Relaticle took from 192 to 1341.
+- **Relaticle's answers are the test.** 813 questions put to Relaticle 3.17.0 were recorded once with the database they came from
+  (`internal/crm/testdata/relaticle`), and ordinary database tests ask them again of the Go service. Each accepted difference is an entry with
+  its reason in `differences_test.go`. On the VM the 220 records came out equal from both.
+- **What differs on purpose:** a day is the person's own, `AURA_CRM_TIMEZONE` when they have none, where Relaticle counted in UTC; the whole history of a
+  record and not 30 days; sums exact to the cent; no internal id in a sentence a person reads ("Fase eliminata").
+- **The token's check and the MCP server's skeleton are shared** (`internal/mcpresource`) with the memory server, which runs on them on every installation.
+  Aura's keys that cannot be fetched are a 503, never a 401.
+- **It refuses to start** on tables that are not those it knows, and names the column; an empty database gets the workspace, fields and stages a new
+  installation of Relaticle gets, in Italian.
+- **Search is the one slow call at size:** 1.2 to 2.3 s with 50,000 people and 20,000 notes, where every other stays under 50 ms. Trigram indexes did not
+  bring it under 300 ms and made writing notes about ten times slower, so there are none.
+- **Not proved:** writing, settings and files, which are the next plans; the service under a team's use for days.
+
 ## 14. Skills and sharing
 
 Postgres owns catalog and grants; filesystem roots hold bodies. Names are owner-scoped.
