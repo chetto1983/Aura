@@ -145,14 +145,14 @@
 
 **Produces:** `(*Store).Aggregate(ctx context.Context, c Caller, by string, from, to *time.Time) (Aggregate, error)`; `Summary(ctx, c) (Summary, error)`; `Activity(ctx context.Context, c Caller, q ActivityQuery) (ActivityPage, error)` with `type ActivityQuery struct { RecordType, RecordID string; Days, Page int }`; `Stages(ctx, c) ([]Stage, error)`; `Fields(ctx context.Context, c Caller, e Entity) ([]FieldSetting, error)`; `FieldOptions(ctx context.Context, c Caller, e Entity, fieldID string) ([]Option, error)`; the three `GET` routes under `/api/v1/aura/`.
 
-- [ ] **Step 1: failing replays:** `TestReplayOverview` = `replay(t, "overview")`. Accepted difference: `days` above 30, or absent with a record, gives the whole history.
-- [ ] **Step 2: failing tests:**
+- [x] **Step 1: failing replays:** `TestReplayOverview` = `replay(t, "overview")`. Accepted difference: `days` above 30, or absent with a record, gives the whole history.
+- [x] **Step 2: failing tests:**
   - `TestDueFollowsThePersonsDay`: clock at `2026-12-27T23:30:00Z`, time zone `Europe/Rome`: a task due on the 27th is overdue; with `UTC` it is due today.
   - `TestDealsOfADeletedStageAreCounted`: they appear in the total, under no stage, and nothing fails.
   - `TestAmountsAddUp`: `0.1 + 0.2` over a thousand deals equals the sum in cents, with no tail of digits.
   - `TestStagesRouteForAMember`: the answer recorded for a member.
-- [ ] **Step 3: implement**, each as SQL that sums in the database, never by reading every deal.
-- [ ] **Step 4: run green**, commit, deploy `crm`. On the VM: the pipeline with its columns, colours, counts and amounts beside a screenshot taken on Relaticle a minute before; the summary; the history of a record edited by Aura and by hand; "com'è la pipeline?" asked to Aura. Then `crm-back`, verification file, stop.
+- [x] **Step 3: implement**, each as SQL that sums in the database, never by reading every deal.
+- [x] **Step 4: run green**, commit, deploy `crm`. On the VM: the pipeline with its columns, colours, counts and amounts beside a screenshot taken on Relaticle a minute before; the summary; the history of a record edited by Aura and by hand; "com'è la pipeline?" asked to Aura. Then `crm-back`, verification file, stop.
 
 ### Task 6: An empty installation, the live tests, and the measures
 

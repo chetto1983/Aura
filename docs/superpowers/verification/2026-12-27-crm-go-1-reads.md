@@ -69,3 +69,43 @@ Memory in use after the run: 9.2 MiB.
 
 **It does not prove** the speed with a real team's records (Task 6), nor the fixes that the review of Task 4 asked for,
 which run on the VM with Task 5.
+
+## Task 5: pipeline, summary, history and settings (2026-12-27, `b96b8d257`)
+
+On the published Aura (`43814a0ef`), which was not restarted: the Go image was put in place with the module off, and the module
+switched on from Aura. This image also holds the seed of a new installation, which on this database writes nothing.
+
+Relaticle's answers to 51 questions were kept an hour before: summary, pipeline, account, three searches, five schemas, 20 records
+and 20 histories. The same 51 on Go:
+
+| Answers | Compared |
+|---|---|
+| 20 records, 3 searches | equal |
+| 20 histories | equal but for the clock: the same moment, written in Italian time and not in UTC |
+| summary, account | equal but for the time zone they name |
+| pipeline | the same rows and sums; stages with the same number of deals come in another order |
+| 5 schemas | the explanations are ours, and the conditions on a related record's fields are not there |
+
+All are in the list of accepted differences.
+
+| What was done | What happened |
+|---|---|
+| the overview, the board, a company with its history, in the operator's Chrome | stages in order with their colours, counts and amounts; the history says who, when and what |
+| "Com'è la pipeline nel CRM? E chi ha cambiato qualcosa oggi sull'azienda Automazioni Bergamo 37?" with a real model | right on both, in three CRM calls, none refused; it says 15:55, the Italian hour, where Relaticle would have given 14:55 |
+| the module off, then Relaticle back in place | the Go service ends by itself with 0; Relaticle's container ended with 137 |
+
+| Through the cockpit, five calls, median (lowest and highest) | Go | Relaticle, lowest and highest |
+|---|---|---|
+| Companies, one page | 28 ms (26-32) | 192-1169 |
+| Opportunities, one page | 27 ms (24-31) | 301-335 |
+| Pipeline | 24 ms (24-29) | 216-334 |
+| Search | 38 ms (35-45) | 197-570 |
+| Stages | 32 ms (29-41) | 329-544 |
+| Summary | 27 ms (24-29) | 411-1128 |
+| Schema of opportunities | 25 ms (22-26) | 449-1341 |
+| History of a deal | 27 ms (26-34) | not measured |
+
+Memory after the run: 11.4 MiB. From the switch to the first answer: 30 s, of which about one is the service's own start; the
+rest is Aura's, and the target of 15 s is missed. It is looked at before the cutover.
+
+**It does not prove** a history written by Go, nor one with more than a creation in it: the synthetic records were never edited.
