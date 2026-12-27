@@ -20,8 +20,30 @@ Plan: `docs/superpowers/plans/2026-11-26-f1-tunnel-reach.md`, Task V1, steps 1 t
   the account says. Whoever gets into that account can add a route to the host's SSH, or to any machine beside it, without
   touching Aura. The container is locked down (no capability, read-only, not root), which does not limit where it connects.
 
+## Option (b) of Task D, tried
+
+Two throwaway containers on the same network. The holder owns the network namespace and applies the filter: the image of
+`docker/aura-egress`, with `NET_ADMIN` alone, and rules that allow port 8080 on the tunnel's network and drop its gateway
+and every private address. The other container joins that namespace with no capability, as `cloudflared` would.
+
+| | The 12 addresses above | `caddy:8080` | A name | The edge, TCP 7844 |
+|---|---|---|---|---|
+| With the filter | **0 reached** | yes (Aura's 401) | yes | yes |
+| The same container, rules removed | 12 reached | - | - | - |
+| Holder restarted, the other left running | 0 | **no** | **no** | **no** |
+| Then the other restarted too | 0 | yes | yes | yes |
+
+- **It fails closed.** With the holder stopped, the other container does not start. With rules that do not parse, the holder
+  exits and nothing can join it.
+- **It costs** 0.5 MiB and no CPU.
+- **Its weak point is a restart of the holder alone:** the tunnel stays up with no network until it is restarted too.
+- The dashes are the test's own doing: removing every rule also removed Docker's, which its resolver needs.
+
 ## What this does not prove
 
 - Step 5, the same probes after a restart of Docker and after a reboot, was not run: the VM was in use.
 - UDP, IPv6, and ports that no image declares.
+- The filter with the real `cloudflared` behind it, and QUIC, its UDP way to the edge.
+- What starts first when Docker restarts or the host reboots, with the two containers joined.
+- Option (a), rules in the host's own firewall, was not tried.
 - An appliance other than this VM, whose host may listen on other ports.
