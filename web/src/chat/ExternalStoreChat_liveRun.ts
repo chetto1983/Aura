@@ -10,6 +10,7 @@ import {
 import type { StopRequest } from '../approvals/approvalState';
 import { fetchOpenElicitations } from '../questions/elicitationApi';
 import { attachRun } from './sseResume';
+import { showHistory } from './workers/useWorkerReportRefresh';
 import type { SteerNotice, TurnUsage } from './sseAdapter';
 import type { ElicitationQuestion, ElicitationSignal } from './sseAdapter_elicitation';
 
@@ -145,7 +146,9 @@ export function useLiveRunAttach({
           runId,
           signal: controller.signal,
           connectionLostNote: t('chat.error.connectionLost'),
-          onSnapshotReplace: setMessages,
+          onSnapshotReplace: (history) => {
+            showHistory(setMessages, history);
+          },
           onTerminal: () => {
             terminal.observed = true;
             onForm?.cancel();

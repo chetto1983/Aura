@@ -13,7 +13,10 @@ vi.mock('./workerWatchControls', () => ({
     coordinator,
   }),
 }));
-vi.mock('../threadHistory', () => ({ fetchThreadHistory: vi.fn() }));
+vi.mock('../threadHistory', async (original) => ({
+  ...(await original<object>()),
+  fetchThreadHistory: vi.fn(),
+}));
 const messages: ThreadMessageLike[] = [
   { role: 'assistant', content: [{ type: 'text', text: 'Worker result: 99' }] },
 ];

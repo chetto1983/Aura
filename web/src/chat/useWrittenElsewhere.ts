@@ -12,7 +12,7 @@ import { clearRunNotices } from '../shell/clearNotices';
 import { HISTORY_READ_MS } from './ExternalStoreChat_history';
 import { lastSeqOf } from './messageSeq';
 import { fetchThreadHistory } from './threadHistory';
-import { withHistory } from './workers/useWorkerReportRefresh';
+import { showHistory } from './workers/useWorkerReportRefresh';
 
 /** How long an open chat waits, after one look at the turn written last, before the next. */
 const LOOK_EVERY_MS = 20_000;
@@ -75,7 +75,7 @@ export function useWrittenElsewhere({
       if (!untouched()) return false;
       asked = last;
       historySeqRef.current = lastSeqOf(history);
-      setMessages((previous) => withHistory(previous, history));
+      showHistory(setMessages, history);
       return true;
     };
 

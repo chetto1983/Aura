@@ -13,7 +13,8 @@ import (
 )
 
 // A chat that never ends is served in parts (spec 2026-12-27, section 1.6): ?turns=N is its end,
-// ?before=<seq>&turns=N the part before a turn, ?from=<seq> everything from one on. Those answers add
+// ?before=<seq>&turns=N the part before a turn, ?from=<seq> everything from one on, or from the question
+// it belongs to when that is at most N turns (60 when not named) before it. Those answers add
 // firstSeq, earlier and each message's createdAt. Without parameters the answer is the whole chat as it
 // was before the parts, byte for byte.
 

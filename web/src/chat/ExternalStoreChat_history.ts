@@ -12,8 +12,13 @@ import {
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { assistantErrorMessage, isAbortSignalAborted } from './ExternalStoreChat_folds';
 import { importThreadTree, type TreeImporter } from './ExternalStoreChat_tree';
-import { fetchThreadHistory, fetchThreadHistoryTree, openHistory } from './threadHistory';
-import { withHistory } from './workers/useWorkerReportRefresh';
+import {
+  fetchThreadHistory,
+  fetchThreadHistoryTree,
+  openHistory,
+  putOnScreen,
+} from './threadHistory';
+import { showHistory } from './workers/useWorkerReportRefresh';
 
 // ExternalStoreChat_history — the thread's history load, split out of ExternalStoreChat.tsx
 // on touch (600-LOC cap, the _streams/_branches precedent) when the load came to import the
@@ -205,6 +210,7 @@ export function useThreadHistory({
           dropped();
           return;
         }
+        putOnScreen(tree);
         const runtime = runtimeRef.current;
         if (runtime !== null) importThreadTree(runtime.thread, tree);
         setHistoryReadiness({ threadId, status: 'ready' });
@@ -261,7 +267,7 @@ export function useThreadHistory({
       void fetchThreadHistory(answeredThread)
         .then((history) => {
           if (request !== historyRequestRef.current) return;
-          setMessages((previous) => withHistory(previous, history));
+          showHistory(setMessages, history);
         })
         .catch(() => undefined);
     },

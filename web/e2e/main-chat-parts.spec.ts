@@ -35,6 +35,26 @@ const turn = (seq: number) => ({
   createdAt: storedAt(seq),
 });
 
+/** The answer 242 worked for its words: two calls, each with its result. */
+const rows = (seq: number) => {
+  const message = turn(seq);
+  if (seq !== 242) return [message];
+  const calls = ['a', 'b'].map((id) => ({
+    id,
+    type: 'function',
+    function: { name: 'web_search', arguments: '{"query":"q"}' },
+  }));
+  const results = calls.map(({ id }) => ({
+    id: `${message.id}-${id}`,
+    parentId: message.id,
+    role: 'tool',
+    toolCallId: id,
+    content: 'ok',
+    createdAt: message.createdAt,
+  }));
+  return [{ ...message, toolCalls: calls }, ...results];
+};
+
 /** Opens Aura on a long main chat. `hold` keeps the parts after the first waiting. */
 async function openMain(page: Page, hold: { wait?: Promise<void>; fail?: boolean } = {}) {
   await page.route('**/api/**', (route) => route.fulfill({ status: 404 }));
@@ -57,7 +77,7 @@ async function openMain(page: Page, hold: { wait?: Promise<void>; fail?: boolean
     const end = Number(searchParams.get('before') ?? TURNS + 1);
     const cut = Number(searchParams.get('from') ?? Math.max(1, end - 60));
     const first = cut % 2 === 1 ? cut : cut - 1;
-    const messages = Array.from({ length: end - first }, (_, i) => turn(first + i));
+    const messages = Array.from({ length: end - first }, (_, i) => rows(first + i)).flat();
     const body = { type: 'MESSAGES_SNAPSHOT', messages, firstSeq: first, earlier: first > 1 };
     await route.fulfill(json(body));
   });
@@ -96,6 +116,25 @@ for (const size of [PHONE, NARROW, { width: 1440, height: 800 }]) {
     expect(wide).toBe(0);
   });
 }
+
+test('keeps open the work the reader opened, and in its place', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  let go: () => void = () => undefined;
+  const wait = new Promise<void>((resolve) => {
+    go = resolve;
+  });
+  await openMain(page, { wait });
+  await scrollTo(page, 30);
+  await expect(page.getByText('Loading earlier messages…')).toBeVisible();
+  const work = page.getByTestId('work-line').getByRole('button');
+  await work.click();
+  await expect(work).toHaveAttribute('aria-expanded', 'true');
+  const before = await boxOf(said(page, 243));
+  go();
+  await expect(said(page, 181)).toBeAttached();
+  await expect(work).toHaveAttribute('aria-expanded', 'true');
+  expect(Math.abs((await boxOf(said(page, 243))).y - before.y)).toBeLessThan(1);
+});
 
 test('offers to try again, in a button a finger can hit', async ({ page }) => {
   await page.setViewportSize(NARROW);

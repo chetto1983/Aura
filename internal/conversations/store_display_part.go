@@ -18,6 +18,7 @@ import (
 // DisplayCut names a part: the Turns turns before the turn Before, or before the end when it is 0;
 // or, with From, everything from that turn on. A part begins at a question of the person's at or
 // before the cut, so it holds up to twice Turns, and more when a result in it answers an older call.
+// Turns is also how far back that question is looked for, with From too: past that a part begins where it was cut.
 type DisplayCut struct{ Before, From, Turns int }
 
 // DisplayPart is one part. FirstSeq is the turn it begins at, whether or not that turn is drawn, and

@@ -155,3 +155,35 @@ func TestMainChatPartsAreTheWholeAnswer(t *testing.T) {
 		t.Fatalf("the parts joined are not the whole answer: %d and %d messages", len(joined), len(whole.Messages))
 	}
 }
+
+// A call parked for the person stays a waiting card in the last part of a long chat, whose cut leaves
+// everything else behind.
+func TestHistoryEndKeepsTheParkedCall(t *testing.T) {
+	h := newParkedHTTP(t, false, &parkedSkill{}, gatedRound(agenttest.MakeToolCall("G", "skill_manage", deleteFirst)))
+	store := conversations.New(h.pool, conversations.Config{RunDir: t.TempDir(), TurnCapBytes: 65536})
+	for n := range 100 {
+		for _, role := range []string{llm.RoleUser, llm.RoleAssistant} {
+			if err := store.AppendTurn(ownerCtx(), conversations.AppendTurnParams{ConversationID: h.convID, Role: role, Content: fmt.Sprintf("%s %d", role, n)}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	h.run(h.userRun("delete the first skill"))
+	if len(h.cards()) != 1 {
+		t.Fatalf("%d cards, want the parked call's", len(h.cards()))
+	}
+
+	b := &branchStack{t: t, srv: h.srv, tid: h.convID}
+	end, whole := b.history("?turns=60"), b.history("")
+	if !end.Earlier || len(end.Messages) >= len(whole.Messages) {
+		t.Fatalf("the end has %d of %d messages, earlier %v: nothing was cut", len(end.Messages), len(whole.Messages), end.Earlier)
+	}
+	last := end.Messages[len(end.Messages)-1]
+	calls, _ := last["toolCalls"].([]any)
+	if len(calls) != 1 {
+		t.Fatalf("the last message is %v, want the call that waits, with no result", last)
+	}
+	if call := calls[0].(map[string]any); call["id"] != "G" || call["awaitingInput"] != true || call["parked"] != true {
+		t.Errorf("the parked call = %v, want it waiting for the person", call)
+	}
+}

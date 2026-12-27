@@ -48,6 +48,7 @@ export interface WorkPart {
 }
 
 export interface WorkMessage {
+  readonly id?: string | undefined;
   readonly role: string;
   readonly parts: readonly WorkPart[];
   readonly status?: { readonly type: string; readonly reason?: string } | undefined;
@@ -196,15 +197,16 @@ function counter(): (name: string) => string {
 }
 
 /** Names a turn's steps by what its history keeps: a call by its id, and reasoning by the calls
- *  before it, since of a turn's reasoning only the answer's comes back. */
-function stepKeys(turn: number): (part: WorkPart) => string {
+ *  before it, since of a turn's reasoning only the answer's comes back. The turn is named by a
+ *  message's id and not by its place, which moves when turns come above it. */
+function stepKeys(turn: string): (part: WorkPart) => string {
   const nth = counter();
   let calls = 0;
   return (part) => {
     const isCall = part.type === 'tool-call';
     const name = isCall ? (part.toolCallId ?? '') : `${part.type}@${String(calls)}`;
     if (isCall) calls += 1;
-    return `${String(turn)}:${nth(name)}`;
+    return `${turn}:${nth(name)}`;
   };
 }
 
@@ -222,7 +224,8 @@ function layOut(messages: readonly WorkMessage[]): Layout {
   const lastTurn = messages.slice(0, endAt + 1).filter(({ role }) => role === 'user').length;
   let open: OpenRun | null = null;
   let turn = 0;
-  let keyOf = stepKeys(turn);
+  // What stands before the first question goes by its own first message.
+  let keyOf = stepKeys(messages[0]?.id ?? '');
 
   const close = () => {
     if (open !== null) open.ended = true;
@@ -234,7 +237,7 @@ function layOut(messages: readonly WorkMessage[]): Layout {
     if (message.role === 'user') {
       if (m < endAt) close();
       turn += 1;
-      keyOf = stepKeys(turn);
+      keyOf = stepKeys(message.id ?? String(turn));
       return drawn;
     }
     const slotKey = counter();

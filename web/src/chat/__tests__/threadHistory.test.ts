@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { fetchEarlierHistory, fetchThreadHistory, openHistory, shownPart } from '../threadHistory';
+import {
+  fetchEarlierHistory,
+  fetchThreadHistory,
+  openHistory,
+  putOnScreen,
+  shownPart,
+} from '../threadHistory';
 import { jsonResponse } from './chatTestHarness';
 
 // What a refresh asks for while the chat grows upwards.
@@ -41,7 +47,7 @@ beforeEach(async () => {
   openHistory('main', true);
   const opened = fetchThreadHistory('main');
   await give(0, part(41, 44));
-  await opened;
+  putOnScreen(await opened);
 });
 
 afterEach(() => {
@@ -54,6 +60,7 @@ it('a refresh that an earlier part overtakes asks again for all that is on scree
   const above = fetchEarlierHistory('main', undefined, never);
   await give(2, part(21, 40));
   expect(ids(await above)).toEqual(Array.from({ length: 20 }, (_, i) => 21 + i));
+  putOnScreen(await above);
   await give(1, part(41, 46));
   await give(3, part(21, 46));
   expect(ids(await refresh)).toHaveLength(26);
@@ -68,6 +75,8 @@ it('a part read from a turn brings only what stands above', async () => {
   const above = fetchEarlierHistory('main', 31, never);
   await give(1, part(31, 46));
   expect(ids(await above)).toEqual([31, 32, 33, 34, 35, 36, 37, 38, 39, 40]);
+  expect(shownPart()).toMatchObject({ firstSeq: 41 });
+  putOnScreen(await above);
   expect(shownPart()).toMatchObject({ firstSeq: 31, earlier: true });
 });
 

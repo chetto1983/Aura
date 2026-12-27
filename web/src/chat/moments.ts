@@ -9,6 +9,8 @@ function time(message: Dated | undefined, name: 'at' | 'until'): number | undefi
   return typeof value === 'number' ? value : undefined;
 }
 
+// Days and hours are those of the device, as in any chat: the zone kept in Aura is for what Aura does
+// by itself, and the activity panel shows that.
 const dayOf = (ms: number) => new Date(ms).toDateString();
 
 /** The time to write above a message: when it is the first after a pause or on another day.

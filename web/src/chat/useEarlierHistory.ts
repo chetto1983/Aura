@@ -9,7 +9,7 @@ import {
 } from 'react';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { HISTORY_READ_MS } from './ExternalStoreChat_history';
-import { fetchEarlierHistory, shownPart, watchShownPart } from './threadHistory';
+import { fetchEarlierHistory, putOnScreen, shownPart, watchShownPart } from './threadHistory';
 
 export interface EarlierHistory {
   /** The chat has turns before the first on screen. */
@@ -59,6 +59,7 @@ export function useEarlierHistory({
     }, HISTORY_READ_MS);
     fetchEarlierHistory(threadId, target, controller.signal)
       .then((above) => {
+        putOnScreen(above);
         setMessages((shown) => [...above, ...shown]);
         settle('idle');
       })
@@ -72,8 +73,10 @@ export function useEarlierHistory({
 
   useEffect(
     () => () => {
-      request.current?.abort();
+      if (request.current === null) return;
+      request.current.abort();
       request.current = null;
+      setLast({ threadId, status: 'idle' });
     },
     [threadId],
   );

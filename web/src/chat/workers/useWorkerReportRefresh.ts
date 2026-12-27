@@ -2,7 +2,7 @@ import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction }
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { keepLiveTimes } from '../liveTimes';
 import { backendSeqOf, lastSeqOf } from '../messageSeq';
-import { fetchThreadHistory } from '../threadHistory';
+import { fetchThreadHistory, putOnScreen } from '../threadHistory';
 import { useWatchWorker } from './workerWatchControls';
 
 // The history has database ids and the live messages their own: a turn that changed id would become
@@ -47,6 +47,15 @@ export function withHistory(
   const matched = preserveMessageIDs(previous, history);
   // The history itself when the turns do not match: nothing in them can be told the same.
   return matched === history ? history : keepLiveTimes(previous, matched);
+}
+
+/** Puts the history on screen, in place of what the thread shows. */
+export function showHistory(
+  setMessages: Dispatch<SetStateAction<ThreadMessageLike[]>>,
+  history: ThreadMessageLike[],
+): void {
+  putOnScreen(history);
+  setMessages((previous) => withHistory(previous, history));
 }
 
 export function useWorkerReportRefresh({
@@ -95,7 +104,7 @@ export function useWorkerReportRefresh({
         if (controller.signal.aborted || historyRequestRef.current !== generation) return;
         applied.current = key;
         if (historySeqRef !== undefined) historySeqRef.current = lastSeqOf(messages);
-        setMessages((previous) => withHistory(previous, messages));
+        showHistory(setMessages, messages);
       })
       .catch(() => undefined);
     return () => {

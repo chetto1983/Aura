@@ -12,7 +12,7 @@ import { placeTurn } from './ExternalStoreChat_tree';
 import { streamPost, type TurnUsage } from './sseAdapter';
 import type { ElicitationSignal } from './sseAdapter_elicitation';
 import { fetchThreadHistory } from './threadHistory';
-import { withHistory } from './workers/useWorkerReportRefresh';
+import { showHistory } from './workers/useWorkerReportRefresh';
 
 // ExternalStoreChat_streams — the scaffolding every non-primary stream shares: cancel the
 // history load in flight, take the run lock, open one AbortController, spend one usage
@@ -204,8 +204,9 @@ export function useStreamFolds(deps: StreamFoldDeps): StreamFolds {
         last?.role === 'assistant' &&
         toolCallIdsInOrder([last]).length === 0 &&
         (hasAnswerText(last) || messageInterruptedReason(last) !== undefined);
-      const said = ended || unanswered === undefined ? [] : [assistantErrorMessage(unanswered)];
-      setMessages((prev) => [...withHistory(prev, history), ...said]);
+      showHistory(setMessages, history);
+      if (!ended && unanswered !== undefined)
+        setMessages((prev) => [...prev, assistantErrorMessage(unanswered)]);
     },
     [setMessages],
   );

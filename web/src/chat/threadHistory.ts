@@ -77,6 +77,16 @@ function inOneLine(part: ThreadPart): ThreadPart {
   };
 }
 
+/** The part each read of the main chat holds. The read may still be dropped, so it counts as shown
+ *  only from putOnScreen on. */
+const parts = new WeakMap<object, ShownPart>();
+
+/** Call it with what a read gave, as it goes on screen. */
+export function putOnScreen(read: ThreadTree | readonly ThreadMessageLike[]): void {
+  const part = parts.get(read);
+  if (part !== undefined && part.threadId === shown.threadId) show(part);
+}
+
 export async function fetchThreadHistoryTree(
   threadId: string,
   signal?: AbortSignal,
@@ -87,11 +97,12 @@ export async function fetchThreadHistoryTree(
     const first = shown.firstSeq;
     const wanted = first === undefined ? `turns=${String(PART_TURNS)}` : `from=${String(first)}`;
     const part = await readPart(threadId, wanted, signal);
-    if (shown.threadId !== threadId) return inOneLine(part);
+    const line = inOneLine(part);
+    if (shown.threadId !== threadId) return line;
     // Not when an earlier part came on screen meanwhile: this one would take it away.
     if (shown.firstSeq === undefined || part.firstSeq <= shown.firstSeq) {
-      show({ threadId, firstSeq: part.firstSeq, earlier: part.earlier });
-      return inOneLine(part);
+      parts.set(line, { threadId, firstSeq: part.firstSeq, earlier: part.earlier });
+      return line;
     }
   }
 }
@@ -101,7 +112,11 @@ export async function fetchThreadHistory(
   threadId: string,
   signal?: AbortSignal,
 ): Promise<ThreadMessageLike[]> {
-  return treeHeadPath(await fetchThreadHistoryTree(threadId, signal));
+  const tree = await fetchThreadHistoryTree(threadId, signal);
+  const messages = treeHeadPath(tree);
+  const part = parts.get(tree);
+  if (part !== undefined) parts.set(messages, part);
+  return messages;
 }
 
 /** The messages to put above those on screen: the part before them, or all from the turn `from`. */
@@ -118,8 +133,9 @@ export async function fetchEarlierHistory(
       : `from=${String(from)}`,
     signal,
   );
-  show({ threadId, firstSeq: part.firstSeq, earlier: part.earlier });
   const messages = treeHeadPath(inOneLine(part));
   const known = messages.findIndex((message) => (backendSeqOf(message) ?? 0) >= first);
-  return known < 0 ? messages : messages.slice(0, known);
+  const above = known < 0 ? messages : messages.slice(0, known);
+  parts.set(above, { threadId, firstSeq: part.firstSeq, earlier: part.earlier });
+  return above;
 }
