@@ -15,12 +15,10 @@ describe('taskName', () => {
     expect(taskName({ Kind: 'reminder', Payload: { text: 'bere' } }, t)).toBe('Promemoria');
   });
 
-  it('names the memory tidy and the mail alerts by their kind', () => {
+  it('names the memory tidy by its kind', () => {
     expect(taskName({ Kind: 'memory_tidy', Payload: {} }, t)).toBe('Riordino memoria');
-    expect(taskName({ Kind: 'mail_alert', Payload: {} }, t)).toBe('Avvisi mail');
     const en = i18n.getFixedT('en');
     expect(taskName({ Kind: 'memory_tidy', Payload: {} }, en)).toBe('Memory tidy');
-    expect(taskName({ Kind: 'mail_alert', Payload: {} }, en)).toBe('Mail alerts');
   });
 
   it('shows an unknown kind as the server wrote it', () => {

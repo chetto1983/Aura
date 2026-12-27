@@ -141,7 +141,7 @@ func TestQuietHoursAreOnThePersonsZoneNotTheTasks(t *testing.T) {
 	quiet := quietAt(reader, time.Date(2026, 7, 1, 21, 30, 0, 0, time.UTC))
 	quiet.Zone = zoneOf(rome)
 	channel := &buttonChannel{}
-	task := alertTask(RouteTelegram, 7)
+	task := sweepTask(RouteTelegram, 7)
 	task.IdentityID, task.TZ = personA, "America/New_York"
 	store := dispatchOffer(t, offering(), DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel,
 		QuietHoursEnd: quiet.End}, task)
@@ -184,7 +184,7 @@ func TestQuietHoursAreThePersonsOwn(t *testing.T) {
 		channel := &buttonChannel{}
 		deps := DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel,
 			QuietHoursEnd: quiet.End}
-		task := alertTask(RouteTelegram, 7)
+		task := sweepTask(RouteTelegram, 7)
 		task.IdentityID, task.TZ = c.person, "UTC"
 		store := dispatchOffer(t, offering(), deps, task)
 		if !c.deferred {
@@ -198,7 +198,7 @@ func TestQuietHoursAreThePersonsOwn(t *testing.T) {
 		}
 		row := store.inserted[0]
 		if want := time.Date(2026, 6, 5, 7, 0, 0, 0, time.UTC); row.Status != "pending" || !row.NotifyAfter.Equal(want) ||
-			!slices.Equal(row.Buttons, alertButtons) {
+			!slices.Equal(row.Buttons, noticeButtons) {
 			t.Fatalf("deferred row %+v; want pending until %s with the buttons", row, want)
 		}
 	}
@@ -214,7 +214,7 @@ func TestQuietHoursReadFailureDelivers(t *testing.T) {
 
 	quiet := quietAt(&windowsOf{err: errors.New("connection refused")}, time.Date(2026, 6, 4, 23, 30, 0, 0, time.UTC))
 	channel := &buttonChannel{}
-	task := alertTask(RouteTelegram, 7)
+	task := sweepTask(RouteTelegram, 7)
 	task.IdentityID = personA
 	store := dispatchOffer(t, offering(), DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel,
 		QuietHoursEnd: quiet.End}, task)
@@ -266,8 +266,8 @@ func TestQuietHoursOfNoPersonAreNone(t *testing.T) {
 func TestTheSweepDeliversAtTheStoredEnd(t *testing.T) {
 	t.Parallel()
 	channel := &buttonChannel{}
-	row := PendingNotification{ID: "n-1", NotifyRoute: string(RouteTelegram), Body: "📬 Gmail · Bob — Perché",
-		IdentityID: personA, TelegramUserID: 7, Buttons: alertButtons}
+	row := PendingNotification{ID: "n-1", NotifyRoute: string(RouteTelegram), Body: "«Perché»: ha scritto Bob.",
+		IdentityID: personA, TelegramUserID: 7, Buttons: noticeButtons}
 	sweep := &fakeNotificationStore{sweepRows: []PendingNotification{row}}
 	reader := &windowsOf{windows: map[string]QuietWindow{personA: mustWindow(t, "00:00", "23:59")}}
 	quiet := quietAt(reader, time.Date(2026, 6, 4, 12, 0, 0, 0, time.UTC))

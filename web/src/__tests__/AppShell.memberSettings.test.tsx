@@ -31,7 +31,6 @@ const ROUTES: Record<string, unknown> = {
   '/api/me': { identity_id: 'member', capabilities: MEMBER_CAPABILITIES },
   '/api/conversations': [],
   '/api/profile': {},
-  '/api/mail-alert': { enabled: false, sentence: '', memory: false, documents: false },
   '/api/settings/chatgpt/status': {
     connected: false,
     email: '',
@@ -141,8 +140,19 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
     });
     expect(screen.queryByText(/Provider OAuth apps/)).toBeNull();
     expect(paths).not.toContain('/api/mail/provider-apps');
-    fireEvent.click(screen.getByRole('button', { name: 'Which mail matters' }));
-    expect(await screen.findByRole('textbox', { name: 'Alert me for…' })).toBeTruthy();
+  });
+
+  it('opens the notifications on an old link to the page of the mail alerts', async () => {
+    const paths = stubServer();
+    const router = renderShellAt('/?settings=mail-alerts');
+    expect(
+      await screen.findByRole('heading', { name: 'Notifications', level: 1 }, LAZY),
+    ).toBeTruthy();
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('');
+    });
+    expect(screen.queryByText('Important mail')).toBeNull();
+    expect(paths).not.toContain('/api/mail-alert');
   });
 
   it('lands a member who follows a link to an admin page on their notifications', async () => {

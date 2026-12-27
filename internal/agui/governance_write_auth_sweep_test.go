@@ -60,8 +60,6 @@ func connectGatedRoutes() []writeRoute {
 		{http.MethodGet, "/api/mail/provider-apps", ""},
 		{http.MethodGet, "/api/memory-tidy", ""},
 		{http.MethodPut, "/api/memory-tidy", `{"enabled":true}`},
-		{http.MethodGet, "/api/mail-alert", ""},
-		{http.MethodPut, "/api/mail-alert", `{"enabled":true}`},
 		{http.MethodGet, "/api/quiet-hours", ""},
 		{http.MethodPut, "/api/quiet-hours", `{}`},
 		{http.MethodGet, "/api/push/key", ""},

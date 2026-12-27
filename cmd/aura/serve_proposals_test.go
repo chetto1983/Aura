@@ -39,7 +39,7 @@ func (p *openedPage) Leave(_ context.Context, _, id string) (bool, error) {
 
 // brokenTasks is a scheduler that cannot be read.
 type brokenTasks struct {
-	*fakeAlertTasks
+	*fakeLiveTasks
 	err error
 }
 
@@ -60,13 +60,13 @@ func TestWhoMayNotRunAuraIsOfferedAndScheduledNothing(t *testing.T) {
 		mayRun func(context.Context, string) (bool, error)
 		err    error
 	}{
-		"not granted":       {func(_ context.Context, id string) (bool, error) { return id != alertOwner, nil }, nil},
+		"not granted":       {func(_ context.Context, id string) (bool, error) { return id != taskOwner, nil }, nil},
 		"cannot be checked": {func(context.Context, string) (bool, error) { return true, down }, down},
 	} {
-		for _, tasks := range []*fakeAlertTasks{{}, {tasks: []cron.Task{{ID: "p", Kind: cron.KindProposals, Status: "paused"}}}} {
+		for _, tasks := range []*fakeLiveTasks{{}, {tasks: []cron.Task{{ID: "p", Kind: cron.KindProposals, Status: "paused"}}}} {
 			page := pageOver(tasks, &openedPage{items: []proposals.Item{{ID: "a"}}})
 			page.mayRun = c.mayRun
-			if items, err := page.Read(context.Background(), alertOwner); !errors.Is(err, c.err) || len(items) != 0 {
+			if items, err := page.Read(context.Background(), taskOwner); !errors.Is(err, c.err) || len(items) != 0 {
 				t.Errorf("%s: items = %+v, %v", name, items, err)
 			}
 			if len(tasks.created) != 0 || len(tasks.tasks) == 1 && tasks.tasks[0].Status != "paused" {
@@ -77,10 +77,10 @@ func TestWhoMayNotRunAuraIsOfferedAndScheduledNothing(t *testing.T) {
 }
 
 func TestTheFirstOpeningSchedulesTheLooks(t *testing.T) {
-	tasks, store := &fakeAlertTasks{}, &openedPage{items: []proposals.Item{{ID: "a"}}}
+	tasks, store := &fakeLiveTasks{}, &openedPage{items: []proposals.Item{{ID: "a"}}}
 	page := pageOver(tasks, store)
 	for range 2 {
-		items, err := page.Read(context.Background(), alertOwner)
+		items, err := page.Read(context.Background(), taskOwner)
 		if err != nil || len(items) != 1 {
 			t.Fatalf("items = %+v, %v", items, err)
 		}
@@ -89,7 +89,7 @@ func TestTheFirstOpeningSchedulesTheLooks(t *testing.T) {
 		t.Fatalf("created %d tasks, want 1", len(tasks.created))
 	}
 	got := tasks.created[0]
-	if got.Kind != cron.KindProposals || got.IdentityID != alertOwner || got.NotifyRoute != "none" || got.OriginConversationID != "" ||
+	if got.Kind != cron.KindProposals || got.IdentityID != taskOwner || got.NotifyRoute != "none" || got.OriginConversationID != "" ||
 		got.Spec.CronExpr != "30 7,12,17 * * *" || got.Spec.TZ != "Europe/Rome" || string(got.Payload) != `{"text":"Proposals"}` {
 		t.Errorf("created %+v, payload %s", got, got.Payload)
 	}
@@ -97,20 +97,20 @@ func TestTheFirstOpeningSchedulesTheLooks(t *testing.T) {
 	if got.NextRunAt.Before(store.opened[0]) || time.Since(got.NextRunAt) > time.Minute {
 		t.Errorf("first look at %v, opened at %v", got.NextRunAt, store.opened[0])
 	}
-	if left, err := page.Leave(context.Background(), alertOwner, "a"); !left || err != nil || store.left != "a" {
+	if left, err := page.Leave(context.Background(), taskOwner, "a"); !left || err != nil || store.left != "a" {
 		t.Errorf("leave = %v, %v, left %q", left, err, store.left)
 	}
 }
 
 func TestThePageIsAnsweredWhateverTheSchedulerSays(t *testing.T) {
 	won := cron.Task{ID: "won", Kind: cron.KindProposals, Status: "active"}
-	paused := &fakeAlertTasks{tasks: []cron.Task{{ID: "p", Kind: cron.KindProposals, Status: "paused"}}}
+	paused := &fakeLiveTasks{tasks: []cron.Task{{ID: "p", Kind: cron.KindProposals, Status: "paused"}}}
 	for name, tasks := range map[string]proposalTasks{
-		"another opening won":     &fakeAlertTasks{lost: &won},
+		"another opening won":     &fakeLiveTasks{lost: &won},
 		"it cannot be read":       brokenTasks{err: errors.New("connection refused")},
 		"paused with its account": paused,
 	} {
-		items, err := pageOver(tasks, &openedPage{items: []proposals.Item{{ID: "a"}}}).Read(context.Background(), alertOwner)
+		items, err := pageOver(tasks, &openedPage{items: []proposals.Item{{ID: "a"}}}).Read(context.Background(), taskOwner)
 		if err != nil || len(items) != 1 {
 			t.Errorf("%s: %+v, %v", name, items, err)
 		}
@@ -119,8 +119,8 @@ func TestThePageIsAnsweredWhateverTheSchedulerSays(t *testing.T) {
 		t.Errorf("a task paused by a deactivation: %+v", paused.tasks)
 	}
 	broken := &openedPage{err: errors.New("connection refused")}
-	tasks := &fakeAlertTasks{}
-	if _, err := pageOver(tasks, broken).Read(context.Background(), alertOwner); !errors.Is(err, broken.err) || len(tasks.created) != 0 {
+	tasks := &fakeLiveTasks{}
+	if _, err := pageOver(tasks, broken).Read(context.Background(), taskOwner); !errors.Is(err, broken.err) || len(tasks.created) != 0 {
 		t.Errorf("a page that cannot be read: %v, created %d", err, len(tasks.created))
 	}
 }

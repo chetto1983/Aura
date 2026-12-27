@@ -216,11 +216,11 @@ func TestCallTimeSettingsReadAsLive(t *testing.T) {
 	}
 }
 
-// The decision model is read on every tick, so its row is live at once; the sidecar's address is
+// The decision model is read on every question, so its row is live at once; the sidecar's address is
 // the installer's environment, so no row can name it.
 func TestDecideModelIsALiveSettingAndTheAddressIsNoSetting(t *testing.T) {
 	if !isCallTimeSetting("AURA_DECIDE_MODEL") {
-		t.Fatal("AURA_DECIDE_MODEL must be a call-time setting: the tick reads it fresh")
+		t.Fatal("AURA_DECIDE_MODEL must be a call-time setting: the route reads it fresh")
 	}
 	if _, ok := settings.AllowedKeys["AURA_DECIDE_MODEL"]; !ok {
 		t.Fatal("AURA_DECIDE_MODEL is not an allowed key")

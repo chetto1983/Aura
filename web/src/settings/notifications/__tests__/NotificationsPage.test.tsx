@@ -17,7 +17,6 @@ vi.mock('../pushDevice', () => ({
 const ANSWERS = {
   '/api/push/key': { publicKey: 'BKey' },
   '/api/push/devices': { devices: [{ id: 'here', name: 'Chrome · Android' }] },
-  '/api/mail-alert': { enabled: true, sentence: '', memory: false, documents: false },
   '/api/profile': { name: 'Ada', defaultNotify: 'telegram' },
   '/api/quiet-hours': { start: '22:00', end: '07:00' },
   '/api/settings/remote-access': { enabled: false, phase: 'disabled' },
@@ -53,9 +52,8 @@ describe('NotificationsPage', () => {
     draw();
     await screen.findByRole('switch', { name: 'Non disturbare' });
     await screen.findByRole('switch', { name: 'Notifiche su questo dispositivo' });
-    await screen.findByRole('switch', { name: 'Mail importanti' });
     expect(screen.getAllByRole('switch').map((toggle) => toggle.closest('label'))).toEqual(
-      ['Notifiche su questo dispositivo', 'Mail importanti', 'Non disturbare'].map((name) =>
+      ['Notifiche su questo dispositivo', 'Non disturbare'].map((name) =>
         screen.getByText(name).closest('label'),
       ),
     );
@@ -66,35 +64,30 @@ describe('NotificationsPage', () => {
       'Quando',
     ]);
     const what = await card('Che cosa ti avvisa');
+    expect(within(what).getAllByRole('button')).toHaveLength(1);
     expect(within(what).getByText('Aura aspetta una tua risposta')).toBeInTheDocument();
     expect(within(what).getByText('Sempre')).toBeInTheDocument();
     expect(within(await card('Quando')).getByLabelText('Dalle')).toHaveValue('22:00');
   });
 
-  it('opens which mail matters, and the channel with the one in use beside it', async () => {
+  it('opens the channel, with the one in use beside it', async () => {
     const { open } = draw();
-    const words = screen.getByRole('button', { name: 'Which mail matters' });
-    await waitFor(() => {
-      expect(words).toBeEnabled();
-    });
-    fireEvent.click(words);
     const channel = screen.getByRole('button', { name: 'Reminders and results' });
     await waitFor(() => {
       expect(channel).toHaveAccessibleDescription('Telegram');
     });
     fireEvent.click(channel);
-    expect(open.mock.calls).toEqual([['mail-alerts'], ['reminders']]);
+    expect(open.mock.calls).toEqual([['reminders']]);
   });
 
   it('is whole while nothing can be read but what needs no read', async () => {
     draw({
       '/api/push/key': 503,
-      '/api/mail-alert': 503,
       '/api/profile': 500,
       '/api/quiet-hours': 503,
     });
     await waitFor(() => {
-      expect(fetch).toHaveBeenCalledTimes(4);
+      expect(fetch).toHaveBeenCalledTimes(3);
     });
     await waitFor(() => {
       expect(screen.queryByRole('switch')).toBeNull();

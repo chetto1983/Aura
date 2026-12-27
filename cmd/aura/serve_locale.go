@@ -38,7 +38,7 @@ func (l profileLocale) Location(ctx context.Context, identityID string) *time.Lo
 	return l.deployment
 }
 
-// locale is where quiet hours, mail alerts and the memory tidy read a person's zone and language.
+// locale is where quiet hours, the followed mails and the memory tidy read a person's zone and language.
 // Without a pool nobody has a profile, and without a config the deployment's zone is UTC; neither
 // is an error.
 func (c *chatEnv) locale() locale.Locale {

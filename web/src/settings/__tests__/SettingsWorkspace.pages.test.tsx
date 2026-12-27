@@ -22,7 +22,6 @@ const ADMIN_ROUTE = /\/api\/(admin\/|mail\/provider-apps|settings($|\/(?!chatgpt
 function draw(settings: string) {
   const { asked } = serveSettings({
     '/api/auth/config': { provider: 'authula' },
-    '/api/mail-alert': { enabled: true, sentence: '', memory: false, documents: false },
     '/api/approvals/grants': [],
     '/api/approvals/policies': [],
     '/api/approvals/policies/tools': [],

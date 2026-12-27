@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// offeringHandler tells a notice and offers its answer buttons, as the mail alerts do.
+// offeringHandler tells a notice and offers its answer buttons, as the followed mails do.
 type offeringHandler struct {
 	fakeHandler
 	notice  string
@@ -45,7 +45,7 @@ func (c *buttonChannel) DeliverButtons(_ context.Context, _ string, account int6
 	return true, nil
 }
 
-var alertButtons = []NoticeButton{{Text: "Utile", Data: "ma|41|y"}, {Text: "Non utile", Data: "ma|41|n"}}
+var noticeButtons = []NoticeButton{{Text: "Prepara il sollecito", Data: "mf|41|s"}, {Text: "Non serve più", Data: "mf|41|n"}}
 
 func dispatchOffer(t *testing.T, h Handler, deps DispatchDeps, task Task) *fakeNotificationStore {
 	t.Helper()
@@ -63,15 +63,15 @@ func dispatchOffer(t *testing.T, h Handler, deps DispatchDeps, task Task) *fakeN
 
 var errOfferingFailed = errors.New("the tick failed")
 
-func alertTask(route NotifyRoute, recipients ...int64) Task {
+func sweepTask(route NotifyRoute, recipients ...int64) Task {
 	return Task{
-		ID: "t-alert", Kind: KindMailAlert, NotifyRoute: string(route), IdentityID: "id-A",
+		ID: "t-sweep", Kind: KindMailFollow, NotifyRoute: string(route), IdentityID: "id-A",
 		OriginConversationID: "conv-A", TelegramRecipients: recipients,
 	}
 }
 
 func offering() *offeringHandler {
-	return &offeringHandler{meta: HandlerMeta{Kind: KindMailAlert}, summary: "inbox=1", notice: "📬 Gmail · Bob — Perché", buttons: alertButtons}
+	return &offeringHandler{meta: HandlerMeta{Kind: KindMailFollow}, summary: "open=1", notice: "«Perché»: ha scritto Bob.", buttons: noticeButtons}
 }
 
 // A notice deferred by quiet hours keeps its buttons on its pending row, and the sweep delivers the
@@ -80,8 +80,8 @@ func TestOfferedButtonsSurviveQuietHours(t *testing.T) {
 	t.Parallel()
 	channel := &buttonChannel{}
 	quiet := DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel, QuietHoursEnd: alwaysQuiet}
-	store := dispatchOffer(t, offering(), quiet, alertTask(RouteTelegram, 7))
-	if len(store.inserted) != 1 || store.inserted[0].Status != "pending" || !slices.Equal(store.inserted[0].Buttons, alertButtons) {
+	store := dispatchOffer(t, offering(), quiet, sweepTask(RouteTelegram, 7))
+	if len(store.inserted) != 1 || store.inserted[0].Status != "pending" || !slices.Equal(store.inserted[0].Buttons, noticeButtons) {
 		t.Fatalf("deferred rows %+v, want one pending row with the buttons", store.inserted)
 	}
 	if len(channel.calls) != 0 {
@@ -97,7 +97,7 @@ func TestOfferedButtonsSurviveQuietHours(t *testing.T) {
 	if err := d.sweepNotifications(context.Background()); err != nil {
 		t.Fatalf("sweep: %v", err)
 	}
-	if want := []string{"buttons 7", "buttons 0"}; !slices.Equal(channel.calls, want) || !slices.Equal(channel.offered[1], alertButtons) {
+	if want := []string{"buttons 7", "buttons 0"}; !slices.Equal(channel.calls, want) || !slices.Equal(channel.offered[1], noticeButtons) {
 		t.Fatalf("sweep pushes %v with %v, want %v with the buttons", channel.calls, channel.offered, want)
 	}
 	if !slices.Equal(sweep.delivered, []string{"n-1", "n-2"}) {
@@ -113,8 +113,8 @@ func TestChannelWithoutButtonsGetsText(t *testing.T) {
 	t.Run("cockpit", func(t *testing.T) {
 		channel := &buttonChannel{}
 		recorder := &fakeConversationRecorder{}
-		dispatchOffer(t, offering(), DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel, ConversationRecorder: recorder}, alertTask(RouteStdout))
-		if len(channel.calls) != 0 || len(recorder.appended) != 1 || recorder.appended[0].text != scheduledRecordText(alertTask(RouteStdout), "framed "+offering().notice) {
+		dispatchOffer(t, offering(), DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel, ConversationRecorder: recorder}, sweepTask(RouteStdout))
+		if len(channel.calls) != 0 || len(recorder.appended) != 1 || recorder.appended[0].text != scheduledRecordText(sweepTask(RouteStdout), "framed "+offering().notice) {
 			t.Fatalf("pushes %v, records %+v", channel.calls, recorder.appended)
 		}
 	})
@@ -132,7 +132,7 @@ func TestChannelWithoutButtonsGetsText(t *testing.T) {
 			if c.shows {
 				deps.ButtonDeliverer = c.channel
 			}
-			store := dispatchOffer(t, offering(), deps, alertTask(RouteTelegram, 7))
+			store := dispatchOffer(t, offering(), deps, sweepTask(RouteTelegram, 7))
 			if !slices.Equal(c.channel.calls, c.want) || len(store.inserted) != 0 {
 				t.Fatalf("pushes %v, queued %+v; want %v", c.channel.calls, store.inserted, c.want)
 			}
@@ -145,12 +145,12 @@ func TestChannelWithoutButtonsGetsText(t *testing.T) {
 func TestAFailedPushKeepsItsButtons(t *testing.T) {
 	t.Parallel()
 	channel := &buttonChannel{buttonResults: map[int64]error{2: errors.New("telegram: network down"), 3: permanentErr{"bot blocked"}}}
-	store := dispatchOffer(t, offering(), DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel}, alertTask(RouteTelegram, 1, 2, 3))
+	store := dispatchOffer(t, offering(), DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel}, sweepTask(RouteTelegram, 1, 2, 3))
 	if want := []string{"buttons 1", "buttons 2", "buttons 3"}; !slices.Equal(channel.calls, want) {
 		t.Fatalf("pushes %v, want %v", channel.calls, want)
 	}
 	if len(store.inserted) != 1 || store.inserted[0].TelegramUserID != 2 || store.inserted[0].Status != "failed" ||
-		!slices.Equal(store.inserted[0].Buttons, alertButtons) {
+		!slices.Equal(store.inserted[0].Buttons, noticeButtons) {
 		t.Fatalf("queued %+v, want one failed row for account 2 with the buttons", store.inserted)
 	}
 }
@@ -161,7 +161,7 @@ func TestAFailedRunOffersNoButtons(t *testing.T) {
 	h := offering()
 	h.err = errOfferingFailed
 	channel := &buttonChannel{}
-	dispatchOffer(t, h, DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel}, alertTask(RouteTelegram, 7))
+	dispatchOffer(t, h, DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel}, sweepTask(RouteTelegram, 7))
 	if want := []string{"text 7"}; !slices.Equal(channel.calls, want) {
 		t.Fatalf("pushes %v, want the failure as text: %v", channel.calls, want)
 	}
@@ -182,7 +182,7 @@ func TestStdoutOffersNoButtons(t *testing.T) {
 	for route, want := range map[NotifyRoute]bool{RouteStdout: false, RouteTelegram: true} {
 		h := &offerProbe{meta: offering().meta}
 		channel := &buttonChannel{}
-		dispatchOffer(t, h, DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel}, alertTask(route, 7))
+		dispatchOffer(t, h, DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel}, sweepTask(route, 7))
 		if h.offered != want {
 			t.Errorf("%s: offered %v", route, h.offered)
 		}

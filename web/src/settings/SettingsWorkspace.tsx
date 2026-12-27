@@ -18,7 +18,6 @@ import { StandingApprovalsPanel } from './StandingApprovalsPanel';
 import { TelegramLinkedAccounts } from './TelegramLinkedAccounts';
 import { TelegramSettingsPanel } from './TelegramSettingsPanel';
 import { TELEGRAM_ACCOUNTS_KEY } from './settingsApi';
-import { MailAlertsPage } from './mail/MailAlertsPage';
 import { MailSettingsSection } from './mail/MailSettingsSection';
 import { NotificationsPage } from './notifications/NotificationsPage';
 import { RemindersPage } from './notifications/RemindersPage';
@@ -53,13 +52,8 @@ export default function SettingsWorkspace({ onCreateIdentity }: SettingsWorkspac
       wide={(page) => page.adminOnly && !DRAWN_IN_ROWS.has(page.id)}
       headed={(page) => HEADED_BY_THEIR_PANEL.has(page.id)}
       list={(current, onOpen) => <SettingsList current={current} onOpen={onOpen} />}
-      render={(page, _item, { open, back }) => (
-        <SettingsPageBody
-          page={page}
-          onCreateIdentity={onCreateIdentity}
-          onOpen={open}
-          onBack={back}
-        />
+      render={(page, _item, { open }) => (
+        <SettingsPageBody page={page} onCreateIdentity={onCreateIdentity} onOpen={open} />
       )}
     />
   );
@@ -69,12 +63,10 @@ function SettingsPageBody({
   page,
   onCreateIdentity,
   onOpen,
-  onBack,
 }: {
   readonly page: SettingsPageId;
   readonly onCreateIdentity: () => void;
   readonly onOpen: (page: SettingsPageId) => void;
-  readonly onBack: () => void;
 }) {
   const client = useQueryClient();
   const { isAdmin } = useCapabilities();
@@ -83,8 +75,6 @@ function SettingsPageBody({
       return <NotificationsPage isAdmin={isAdmin} onOpen={onOpen} />;
     case 'appearance':
       return <AppearancePage />;
-    case 'mail-alerts':
-      return <MailAlertsPage onOpenNotifications={onBack} />;
     case 'reminders':
       return <RemindersPage />;
     case 'profile':
@@ -97,14 +87,7 @@ function SettingsPageBody({
         </>
       );
     case 'mail':
-      return (
-        <MailSettingsSection
-          isAdmin={isAdmin}
-          onOpenAlerts={() => {
-            onOpen('mail-alerts');
-          }}
-        />
-      );
+      return <MailSettingsSection isAdmin={isAdmin} />;
     case 'permissions':
       return <StandingApprovalsPanel />;
     case 'sharing':

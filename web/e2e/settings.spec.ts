@@ -33,7 +33,6 @@ async function installSettings(page: Page) {
         ],
       },
     ],
-    ['mail-alert', { enabled: true, sentence: 'clienti', memory: false, documents: true }],
     ['quiet-hours', { start: '22:00', end: '07:00' }],
     ['profile', { name: 'Ada', interests: ['vela'] }],
     [
@@ -84,11 +83,6 @@ const PERSONAL: readonly [string, string, (page: Page) => Locator][] = [
   ['permissions', "Aura's permissions", (page) => page.getByText(TOOL).first()],
   ['sharing', 'Shared links', (page) => page.getByRole('button', { name: 'Revoke all' })],
   ['security', 'Security', (page) => page.getByLabel('Current password', { exact: true })],
-  [
-    'mail-alerts',
-    'Which mail matters',
-    (page) => page.getByRole('textbox', { name: 'Alert me for…' }),
-  ],
   ['reminders', 'Reminders and results', (page) => page.getByRole('radio', { name: 'Telegram' })],
 ];
 
@@ -207,16 +201,11 @@ test.describe('on a phone', () => {
     await expect(page.getByLabel('From')).toBeVisible();
     await expectNoSidewaysScroll(page, 'Notifications');
 
-    for (const [name, control] of [
-      ['Which mail matters', page.getByRole('textbox', { name: 'Alert me for…' })],
-      ['Reminders and results', page.getByRole('radio', { name: 'Telegram' })],
-    ] as const) {
-      await page.getByRole('button', { name }).tap();
-      await expect(control).toBeAttached();
-      await expectNoSidewaysScroll(page, name);
-      await page.goBack();
-      await expect(deviceSwitch(page)).toBeVisible();
-    }
+    await page.getByRole('button', { name: 'Reminders and results' }).tap();
+    await expect(page.getByRole('radio', { name: 'Telegram' })).toBeAttached();
+    await expectNoSidewaysScroll(page, 'Reminders and results');
+    await page.goBack();
+    await expect(deviceSwitch(page)).toBeVisible();
   });
 });
 

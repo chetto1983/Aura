@@ -30,7 +30,7 @@ func heldNotice(t *testing.T, ctx context.Context, pool *pgxpool.Pool) (person, 
 		t.Fatal(err)
 	}
 	task, err := store.CreateTask(ctx, cron.CreateTaskParams{
-		Kind: cron.KindMailAlert, Spec: spec, Payload: []byte(`{"text":"Posta importante"}`),
+		Kind: cron.KindMailFollow, Spec: spec, Payload: []byte(`{"text":"Mail seguite"}`),
 		NextRunAt: time.Now().Add(time.Hour), NotifyRoute: string(cron.RouteStdout), IdentityID: person,
 	})
 	if err != nil {
@@ -45,7 +45,7 @@ func heldNotice(t *testing.T, ctx context.Context, pool *pgxpool.Pool) (person, 
 		t.Fatalf("seed run: %v", err)
 	}
 	row, err := store.InsertPendingNotification(ctx, cron.InsertPendingNotificationParams{
-		RunID: runID, NotifyRoute: string(cron.RouteStdout), Body: "📬 Gmail · Bob — Perché", IdentityID: person,
+		RunID: runID, NotifyRoute: string(cron.RouteStdout), Body: "«Perché»: ha scritto Bob.", IdentityID: person,
 		NotifyAfter: time.Now().Add(8 * time.Hour), Status: "pending",
 	})
 	if err != nil {

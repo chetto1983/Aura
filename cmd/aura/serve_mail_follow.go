@@ -70,22 +70,19 @@ func mailFollowAnswers(chat *chatEnv) *followAnswers {
 
 // ensureMailFollowTask makes sure the person's sweep runs and reports where their mail does.
 func ensureMailFollowTask(ctx context.Context, chat *chatEnv, identityID string) error {
-	routes := mailAlertRoute{accounts: telegram.New(chat.pool), threads: chat}
-	return ensureMailSweep(ctx, cron.New(chat.pool), routes, chat.locale().Location(ctx, identityID),
-		identityID, cron.KindMailFollow, mailFollowTitle)
+	routes := mailRoute{accounts: telegram.New(chat.pool), threads: chat}
+	return ensureMailSweep(ctx, cron.New(chat.pool), routes, chat.locale().Location(ctx, identityID), identityID)
 }
 
-// ensureMailSweep creates the identity's one task of kind, or moves and resumes the one it has. A
-// task another call created or resumed first is just as good.
-func ensureMailSweep(ctx context.Context, tasks mailAlertTasks, routes mailAlertRoute, loc *time.Location,
-	identityID string, kind cron.TaskKind, title string,
-) error {
-	live, err := tasks.ListLiveTasksOfKind(ctx, identityID, kind)
+// ensureMailSweep creates the identity's one sweep, or moves and resumes the one it has. A task
+// another call created or resumed first is just as good.
+func ensureMailSweep(ctx context.Context, tasks mailTasks, routes mailRoute, loc *time.Location, identityID string) error {
+	live, err := tasks.ListLiveTasksOfKind(ctx, identityID, cron.KindMailFollow)
 	if err != nil {
 		return err
 	}
 	if len(live) == 0 {
-		if err := createMailTask(ctx, tasks, routes, loc, identityID, kind, title); !db.IsUniqueViolation(err) {
+		if err := createMailTask(ctx, tasks, routes, loc, identityID); !db.IsUniqueViolation(err) {
 			return err
 		}
 		return nil

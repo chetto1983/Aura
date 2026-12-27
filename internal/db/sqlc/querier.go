@@ -32,9 +32,6 @@ type Querier interface {
 	// (migration 0161), and unpriced_turns counts those rows so a reader never shows the
 	// priced sum as the whole day's.
 	AggregateCacheMetricsSince(ctx context.Context, since pgtype.Timestamptz) (AggregateCacheMetricsSinceRow, error)
-	// The person's answer on one of their alerts; the last press wins. No row means the ref is not an
-	// alert of theirs: RLS and the identity both keep another person's row out of reach.
-	AnswerMailAlert(ctx context.Context, arg AnswerMailAlertParams) (int64, error)
 	// What the host updater waits on before it restarts Aura on its own, system-wide half: the
 	// newest tool event and job heartbeat, and the work in flight right now. Neither table
 	// carries row security (the gateway reconciler reads tool_invocations the same way).
@@ -82,10 +79,6 @@ type Querier interface {
 	// worker can run concurrently against the SAME table without ever stealing
 	// each other's lease (Phase 51, SWARM-09).
 	ClaimIngestionJobs(ctx context.Context, arg ClaimIngestionJobsParams) ([]ClaimIngestionJobsRow, error)
-	// The one alarm of a stretch of failures that began at or before @due. The UPDATE re-checks its WHERE
-	// on the row's latest version, so two ticks racing claim it once between them: no row means it was
-	// already told, or the stretch is younger than the hour.
-	ClaimMailAlertFailingAlarm(ctx context.Context, arg ClaimMailAlertFailingAlarmParams) (ClaimMailAlertFailingAlarmRow, error)
 	// Claims the one sentence about the whole mail once an account has failed since failing_before and
 	// was not told of since due_before. It takes the day of every account, so none is told again today.
 	ClaimMailFollowListsNotice(ctx context.Context, arg ClaimMailFollowListsNoticeParams) (int64, error)
@@ -105,9 +98,6 @@ type Querier interface {
 	ClearActiveMCPProfile(ctx context.Context) error
 	ClearExpiredReplayBody(ctx context.Context, arg ClearExpiredReplayBodyParams) (int64, error)
 	ClearGatewayToolPolicy(ctx context.Context, arg ClearGatewayToolPolicyParams) (int64, error)
-	// A tick showed the cause the stretch began with working again: the stretch is over, and a later one
-	// may alarm again. A stretch begun under another cause runs on.
-	ClearMailAlertFailing(ctx context.Context, arg ClearMailAlertFailingParams) error
 	// A good read ends the outage. last_failure_notice stays: it is told once a day.
 	ClearMailFollowsFailing(ctx context.Context, arg ClearMailFollowsFailingParams) error
 	// Closes an open follow-up only on the deadline the sweep judged: one moved meanwhile waits for it.
@@ -247,8 +237,6 @@ type Querier interface {
 	// exclude a row in the event of data that did not come through Push.
 	DrainSteerRows(ctx context.Context, arg DrainSteerRowsParams) ([]DrainSteerRowsRow, error)
 	DropFailingPushDevice(ctx context.Context, arg DropFailingPushDeviceParams) (int64, error)
-	// A mail no tick could judge while it was in the two days is settled as dropped.
-	DropMailAlertUnjudged(ctx context.Context, arg DropMailAlertUnjudgedParams) (int64, error)
 	// Claim correctness is held by the per-task pg_try_advisory_lock (claim.go), NOT a
 	// row lock here: this SELECT runs on the autocommit pool, so any FOR UPDATE SKIP
 	// LOCKED would release the instant the SELECT returns (inert, L5). The advisory lock
@@ -342,8 +330,6 @@ type Querier interface {
 	// The turn path wants one string, not a row: the clock is rendered on every request.
 	GetIdentityTimezone(ctx context.Context, identityID pgtype.UUID) (string, error)
 	GetInstallation(ctx context.Context) (AuraInstallation, error)
-	GetMailAlertKnownAccounts(ctx context.Context, identityID pgtype.UUID) ([]string, error)
-	GetMailAlertSettings(ctx context.Context, identityID pgtype.UUID) (AuraMailAlertSettings, error)
 	GetMainConversationForIdentity(ctx context.Context, identityID pgtype.UUID) (AuraConversations, error)
 	GetMediaJobForIdentity(ctx context.Context, arg GetMediaJobForIdentityParams) (AuraMediaJob, error)
 	GetMessageDraftByCall(ctx context.Context, arg GetMessageDraftByCallParams) (AuraMessageDrafts, error)
@@ -496,19 +482,12 @@ type Querier interface {
 	// scheduled run's result, a worker's report or a notice: the only turns with a delivery_key. It steps to an
 	// only child: a turn with two has branches, and the one the writer is on is the one they named.
 	LeafAfterRecords(ctx context.Context, arg LeafAfterRecordsParams) (int32, error)
-	// Adds accounts to the known set, creating the person's settings row with its defaults if they
-	// never chose any.
-	LearnMailAlertAccounts(ctx context.Context, arg LearnMailAlertAccountsParams) error
 	// The grantee's half of the two-query read LibreChat runs (findAccessibleResources → the
 	// domain query filtered on those ids): which resources of this type may this identity see
 	// with AT LEAST these permission bits. The bitmask test is `& want = want`, so a view query
 	// also matches a row granted view+edit.
 	ListAccessibleResources(ctx context.Context, arg ListAccessibleResourcesParams) ([]pgtype.UUID, error)
 	ListActiveTasks(ctx context.Context) ([]AuraSchedulerTasks, error)
-	// The mail that reached the person in [@from_time, @to_time): alerted by the model, or by the
-	// baseline when the day's model calls ran out or the route refused the question. Quiet and seen
-	// rows never did.
-	ListAlertedMail(ctx context.Context, arg ListAlertedMailParams) ([]ListAlertedMailRow, error)
 	// Cross-thread pending list (APRV-01 / D-04): the same SELECT as
 	// ListPendingPausedStates with NO conversation_id filter, so the approval center
 	// can aggregate every still-pending pause across ALL conversations. KEEPS the
@@ -672,8 +651,8 @@ type Querier interface {
 	ListRunningToolApprovals(ctx context.Context, identityID pgtype.UUID) ([]AuraToolApprovals, error)
 	// agent_job_runs has no RLS: its identity_id, copied from the task when the run opened, is the
 	// isolation, and keeps a fired one-shot's runs readable after its task is deleted (0184).
-	// @kinds is what the Activity panel shows (cron.IdentityTaskKinds minus the two mail sweeps, which
-	// run every few minutes; the alerts' rows come from their own facts).
+	// @kinds is what the Activity panel shows (cron.IdentityTaskKinds minus the mail sweep, which runs
+	// every few minutes, and the proposals).
 	ListRunsForIdentity(ctx context.Context, arg ListRunsForIdentityParams) ([]AuraAgentJobRuns, error)
 	ListRunsForTask(ctx context.Context, arg ListRunsForTaskParams) ([]AuraAgentJobRuns, error)
 	ListSettings(ctx context.Context) ([]AuraSettings, error)
@@ -744,9 +723,6 @@ type Querier interface {
 	// row, and a delivered or undeliverable row is done; neither is held. pending_notifications
 	// carries no RLS (a daemon table, 0087), so the identity predicate is the scope.
 	LockHeldQuietNotices(ctx context.Context, identityID string) ([]pgtype.UUID, error)
-	// The accounts that cannot be read, with since when, and those already named in an alarm; the row
-	// is locked, so two ticks take turns.
-	LockMailAlertAccountFailures(ctx context.Context, identityID pgtype.UUID) (LockMailAlertAccountFailuresRow, error)
 	// Holds one identity's follows until the transaction ends, so the open-row cap is counted and
 	// filled by one writer at a time.
 	LockMailFollows(ctx context.Context, identityID string) error
@@ -760,11 +736,6 @@ type Querier interface {
 	// https://www.postgresql.org/docs/18/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS
 	LockSteerConversation(ctx context.Context, conversationID string) error
 	LookupRecoveryByEmail(ctx context.Context, email string) (LookupRecoveryByEmailRow, error)
-	// The rows whose text was read, received since @since, with what marks them: the example pool.
-	MailAlertPool(ctx context.Context, arg MailAlertPoolParams) ([]MailAlertPoolRow, error)
-	// The rows the threshold is tuned on: mail the model gave a probability, received since @since.
-	// Which of them carry a mark is the pool's rule, read in Go (rowMark).
-	MailAlertScored(ctx context.Context, arg MailAlertScoredParams) ([]MailAlertScoredRow, error)
 	MarkAbandonedMessageDraftDispatchesUncertain(ctx context.Context, arg MarkAbandonedMessageDraftDispatchesUncertainParams) ([]pgtype.UUID, error)
 	MarkAssetDeleted(ctx context.Context, arg MarkAssetDeletedParams) (AuraAssets, error)
 	// The conditional UPDATE is the claim-before-push idempotency key for one complete
@@ -779,10 +750,6 @@ type Querier interface {
 	MarkFanoutNudged(ctx context.Context, arg MarkFanoutNudgedParams) ([]MarkFanoutNudgedRow, error)
 	MarkIdentityMCPOAuthRefused(ctx context.Context, arg MarkIdentityMCPOAuthRefusedParams) error
 	MarkInterruptedMessageDraftUncertain(ctx context.Context, arg MarkInterruptedMessageDraftUncertainParams) (AuraMessageDrafts, error)
-	// The mail, the context or the model failed this tick: the stretch of failures starts now, under
-	// @cause, unless one is already running, which keeps its start and its cause. It creates the
-	// person's settings row with its defaults if they never chose.
-	MarkMailAlertFailing(ctx context.Context, arg MarkMailAlertFailingParams) error
 	// The accounts could not be listed: every open follow-up's account fails, an outage already on keeps
 	// its start.
 	MarkMailFollowListsFailing(ctx context.Context, arg MarkMailFollowListsFailingParams) error
@@ -868,7 +835,6 @@ type Querier interface {
 	// The daemon has no DELETE on the ledger: aura.prune_ended_runs (0184) removes the runs whose
 	// task is gone and that ended before @ended_before, for one identity or, when NULL, all of them.
 	PruneEndedRuns(ctx context.Context, arg PruneEndedRunsParams) (int64, error)
-	PruneMailAlertLedger(ctx context.Context, arg PruneMailAlertLedgerParams) (int64, error)
 	// The follow-ups closed long ago.
 	PruneMailFollows(ctx context.Context, arg PruneMailFollowsParams) error
 	// The D-06/D-07/D-08 durable steer/delegation-result queue. Push and Drain satisfy a
@@ -908,10 +874,6 @@ type Querier interface {
 	// one memory decided, one already labelled, or one with no decision is never overwritten;
 	// a repeat is a zero-row update, as SetConversationTitleIfNull's is.
 	RecordConversationTurnTeacherLabel(ctx context.Context, arg RecordConversationTurnTeacherLabelParams) (int64, error)
-	// A settled verdict is never rewritten, so marking the inbox seen again leaves an alerted mail
-	// alerted. Only an unjudged row takes the new verdict. The row's ref comes back only when this
-	// write landed: no row means another tick settled the mail first.
-	RecordMailAlertRow(ctx context.Context, arg RecordMailAlertRowParams) (int64, error)
 	RecordRetentionArtifactResult(ctx context.Context, arg RecordRetentionArtifactResultParams) (int64, error)
 	// One finished run's effect on its task, in one statement: a success resets the failure count;
 	// a failure increments it and, when the caller's pause_after is positive and the new count
@@ -1009,27 +971,11 @@ type Querier interface {
 	SearchConversationTurns(ctx context.Context, arg SearchConversationTurnsParams) ([]SearchConversationTurnsRow, error)
 	// The page was opened: the person's row, made by their first opening.
 	SeeProposals(ctx context.Context, arg SeeProposalsParams) (AuraProposals, error)
-	// The settled rows among the given message ids; the caller keeps those of the right account. An
-	// unjudged mail is not settled: the next tick asks again.
-	SeenMailAlertRows(ctx context.Context, arg SeenMailAlertRowsParams) ([]SeenMailAlertRowsRow, error)
 	SetBoardCardPosition(ctx context.Context, arg SetBoardCardPositionParams) error
 	SetConversationTitleIfNull(ctx context.Context, arg SetConversationTitleIfNullParams) error
 	SetGatewayToolPolicy(ctx context.Context, arg SetGatewayToolPolicyParams) error
 	SetIdentityQuietHours(ctx context.Context, arg SetIdentityQuietHoursParams) error
 	SetInstallationLicence(ctx context.Context, arg SetInstallationLicenceParams) (int64, error)
-	// Creating the person's settings row with its defaults if they never chose.
-	SetMailAlertAccountFailures(ctx context.Context, arg SetMailAlertAccountFailuresParams) error
-	// Whether the document arm searches the person's library for a subject, creating their settings row
-	// with its defaults if they never chose.
-	SetMailAlertDocuments(ctx context.Context, arg SetMailAlertDocumentsParams) error
-	// Whether the memory arm reads the person's memory about a sender, creating their settings row with
-	// its defaults if they never chose.
-	SetMailAlertMemory(ctx context.Context, arg SetMailAlertMemoryParams) error
-	// The person's own criterion, creating their settings row with its defaults if they never chose.
-	SetMailAlertSentence(ctx context.Context, arg SetMailAlertSentenceParams) error
-	// The threshold the person's marks tuned, creating their settings row with its defaults if they
-	// never chose.
-	SetMailAlertThreshold(ctx context.Context, arg SetMailAlertThresholdParams) error
 	SetModuleOff(ctx context.Context, arg SetModuleOffParams) (int64, error)
 	// Move a live task's delivery: its route, the conversation it answers in and the Telegram users it
 	// pushes to. A NULL conversation lets the task open its own at its next run (task_home.go).
@@ -1047,11 +993,6 @@ type Querier interface {
 	SoftDeleteAsset(ctx context.Context, arg SoftDeleteAssetParams) (AuraAssets, error)
 	// Preserve control intent committed while the worker held its original snapshot.
 	StageDelegationDelivery(ctx context.Context, arg StageDelegationDeliveryParams) (AuraIngestionJobs, error)
-	// The day's tag pass ran, creating the person's settings row with its defaults if they never chose.
-	StampMailAlertTags(ctx context.Context, identityID pgtype.UUID) error
-	// The day's tag pass failed: it is due again at @at, not at the next tick. Creates the person's
-	// settings row with its defaults if they never chose.
-	StampMailAlertTagsAt(ctx context.Context, arg StampMailAlertTagsAtParams) error
 	// Per-identity period spend (CRED-06): sums aura.cache_metrics.cost_usd, joined to
 	// aura.conversations for the identity scope none of the three queries above needs.
 	// Callers MUST run this through internal/db.WithIdentityTx(ctx, pool, identityID, ...)
@@ -1070,16 +1011,6 @@ type Querier interface {
 	// The task's current conversation comes first: dispatch re-homes a task after its run copied the
 	// old one at claim. Once the task is gone, the run's copy (0184) still names where it was scheduled.
 	SweepDueNotifications(ctx context.Context, arg SweepDueNotificationsParams) ([]SweepDueNotificationsRow, error)
-	TagMailAlertRow(ctx context.Context, arg TagMailAlertRowParams) error
-	// One decision call of the day that began at @day, taken before the call is made: no row when the
-	// counted day already holds @cap. ON CONFLICT DO UPDATE locks the person's row and re-checks the
-	// WHERE on its latest version, so two ticks racing never take more than @cap between them
-	// (https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT). A new day starts only
-	// at a midnight at least 23 hours, the shortest day a clock change makes, after the counted one: a
-	// zone moved west mid-day would otherwise start a second day's calls hours after the first, and an
-	// earlier day, from a tick that began before midnight or in a zone moved east, counts on the
-	// counted day rather than going back.
-	TakeMailAlertModelCall(ctx context.Context, arg TakeMailAlertModelCallParams) (int32, error)
 	TouchTelegramLastSeen(ctx context.Context, telegramUserID int64) error
 	// A compare-and-swap on the state. A NULL deadline or line_at leaves the column as it is.
 	TransitionMailFollow(ctx context.Context, arg TransitionMailFollowParams) (int64, error)
@@ -1099,7 +1030,6 @@ type Querier interface {
 	// everything the resume rebuild needs with no second read of aura.paused_states.
 	// attempt_count stays untouched -- an answered question is not a retry.
 	UnparkIngestionJob(ctx context.Context, arg UnparkIngestionJobParams) (int64, error)
-	UntagMailAlertRows(ctx context.Context, identityID pgtype.UUID) error
 	UpdateAssetAccepted(ctx context.Context, arg UpdateAssetAcceptedParams) (AuraAssets, error)
 	UpdateAssetResult(ctx context.Context, arg UpdateAssetResultParams) (AuraAssets, error)
 	UpdateAssetStatus(ctx context.Context, arg UpdateAssetStatusParams) (AuraAssets, error)

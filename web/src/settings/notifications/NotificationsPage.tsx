@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next';
-import { ImportantMailRows } from '../mail/MailAlertsPage';
 import { routeLabelKey } from '../profileApi';
 import { LinkRow, SettingsCard, ValueRow } from '../SettingsRows';
 import { settingsRowId, type SettingsPageId } from '../settingsSections';
@@ -33,11 +32,6 @@ export function NotificationsPage({ isAdmin, onOpen }: NotificationsPageProps) {
         <ValueRow
           label={t('settings.notifications.waits')}
           value={t('settings.notifications.always')}
-        />
-        <ImportantMailRows
-          onOpen={() => {
-            onOpen('mail-alerts');
-          }}
         />
         <LinkRow
           id={settingsRowId('reminders')}

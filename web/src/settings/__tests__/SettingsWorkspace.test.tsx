@@ -63,7 +63,6 @@ function draw(
     '/api/push/key': { publicKey: 'BKey' },
     '/api/push/devices': { devices: [] },
     '/api/profile': { name: 'Ada' },
-    '/api/mail-alert': { enabled: false, sentence: '', memory: false, documents: false },
     '/api/settings': { restart_required: false, settings: [] },
     '/api/settings/remote-access': { enabled: false, phase: 'disabled' },
     '/api/settings/chatgpt/status': { connected: false, status: 'disconnected' },
@@ -160,20 +159,6 @@ describe('SettingsWorkspace', () => {
       await back(router);
       expect(row('Notifications')).toHaveFocus();
       expect(focused.mock.lastCall).toEqual([{ preventScroll: true }]);
-    });
-
-    it('goes from the words to the switch, and focuses the page when their row is held', async () => {
-      const { router } = draw(MEMBER, { entry: at('mail') });
-      act(() => {
-        void router.navigate('/', { state: { surface: 'settings', page: 'mail-alerts' } });
-      });
-      await screen.findByText('The important mail alerts are off.');
-      fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
-      await waitFor(() => {
-        expect(page('Notifications')).toHaveFocus();
-      });
-      await back(router);
-      expect(page('Mail and calendar')).toBeInTheDocument();
     });
 
     it('leaves the focus alone at the start', () => {

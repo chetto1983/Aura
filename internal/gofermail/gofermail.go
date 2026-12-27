@@ -145,21 +145,6 @@ func Accounts(ctx context.Context, c Caller) ([]Account, error) {
 	return answer.Accounts, nil
 }
 
-// MailAccounts is the accounts that sync mail.
-func MailAccounts(ctx context.Context, c Caller) ([]Account, error) {
-	accounts, err := Accounts(ctx, c)
-	if err != nil {
-		return nil, err
-	}
-	var out []Account
-	for _, a := range accounts {
-		if a.MailSync {
-			out = append(out, a)
-		}
-	}
-	return out, nil
-}
-
 // Folder is one folder: its Role is "inbox", "sent", "drafts" and so on, empty for one of the person's.
 type Folder struct {
 	ID        string `json:"id"`
@@ -167,25 +152,15 @@ type Folder struct {
 	Role      string `json:"role"`
 }
 
-// Folders is the folders of account, or of every account when it is "".
+// Folders is the folders of account.
 func Folders(ctx context.Context, c Caller, account string) ([]Folder, error) {
-	args := map[string]any{}
-	if account != "" {
-		args["account_id"] = account
-	}
 	var answer struct {
 		Folders []Folder `json:"folders"`
 	}
-	if err := Call(ctx, c, "list_folders", args, &answer); err != nil {
+	if err := Call(ctx, c, "list_folders", map[string]any{"account_id": account}, &answer); err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(answer.Folders, func(f Folder) bool { return account != "" && f.AccountID != account }), nil
-}
-
-// FoldersWithRole is one read of Folders, of one role.
-func FoldersWithRole(ctx context.Context, c Caller, account, role string) ([]Folder, error) {
-	folders, err := Folders(ctx, c, account)
-	return WithRole(folders, role), err
+	return slices.DeleteFunc(answer.Folders, func(f Folder) bool { return f.AccountID != account }), nil
 }
 
 // WithRole is the folders of that role.

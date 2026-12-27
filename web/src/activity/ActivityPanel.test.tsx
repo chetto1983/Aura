@@ -217,68 +217,6 @@ describe('ActivityPanel', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('shows a mail alert and an outage among the runs, not among the approvals', async () => {
-    serve(
-      snapshot({
-        days: [
-          {
-            date: '2026-12-20',
-            rows: [
-              {
-                at: '2026-12-20T08:40:00Z',
-                kind: 'mail_alert_down',
-                id: 'mail-alert-down',
-                cause: 'mail',
-              },
-              {
-                at: '2026-12-20T08:00:00Z',
-                kind: 'mail_alert',
-                id: 'mail-alert-7',
-                from: 'ada@example.com',
-                subject: 'Contratto',
-                notUseful: true,
-              },
-            ],
-            omitted: 0,
-            approvals: [],
-            approvalsOmitted: 0,
-          },
-          { date: '2026-12-19', rows: [], omitted: 0, approvals: [], approvalsOmitted: 0 },
-        ],
-      }),
-    );
-    renderPanel();
-    expect(
-      await screen.findByText('ada@example.com — Contratto · segnato non utile'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Non riesco a leggere la posta dalle 09:40')).toBeInTheDocument();
-    expect(screen.getAllByText('Avviso mail')).toHaveLength(2);
-  });
-
-  it('says the day of an outage that began before Ieri, in its line and its time', async () => {
-    const outage = {
-      at: '2026-12-17T08:40:00Z',
-      kind: 'mail_alert_down' as const,
-      id: 'mail-alert-down',
-      cause: 'mail',
-    };
-    const empty = { omitted: 0, approvals: [], approvalsOmitted: 0 };
-    serve(
-      snapshot({
-        days: [
-          { date: '2026-12-20', rows: [], ...empty },
-          { date: '2026-12-19', rows: [outage], ...empty },
-        ],
-      }),
-    );
-    renderPanel();
-    expect(
-      await screen.findByText('Non riesco a leggere la posta dalle 17 dic, 09:40'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('17 dic, 09:40')).toBeInTheDocument();
-    expect(screen.queryByText('09:40')).toBeNull();
-  });
-
   it('puts a dot on Approvazioni while decisions wait', async () => {
     serve(snapshot(), {
       approvals: [

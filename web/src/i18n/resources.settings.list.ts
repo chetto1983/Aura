@@ -20,7 +20,6 @@ export const listEn = {
     'remote-access': 'Remote access',
     backends: 'Services',
     modules: 'Modules',
-    'mail-alerts': 'Which mail matters',
     reminders: 'Reminders and results',
   },
   state: {
@@ -34,7 +33,6 @@ export const listEn = {
     what: 'What tells you',
     waits: 'Aura is waiting for your answer',
     always: 'Always',
-    mail: 'Important mail',
     when: 'When',
     error: "Couldn't save. Try again.",
   },
@@ -94,7 +92,6 @@ export const listIt = {
     'remote-access': 'Accesso remoto',
     backends: 'Servizi',
     modules: 'Moduli',
-    'mail-alerts': 'Quali mail contano',
     reminders: 'Promemoria e risultati',
   },
   state: {
@@ -108,7 +105,6 @@ export const listIt = {
     what: 'Che cosa ti avvisa',
     waits: 'Aura aspetta una tua risposta',
     always: 'Sempre',
-    mail: 'Mail importanti',
     when: 'Quando',
     error: 'Non sono riuscita a salvare. Riprova.',
   },

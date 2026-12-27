@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// heldFixture is one person's mail-alert task in Rome, with a run whose notices the tests seed.
+// heldFixture is one person's mail sweep in Rome, with a run whose notices the tests seed.
 type heldFixture struct {
 	store  *Store
 	pool   *pgxpool.Pool
@@ -23,7 +23,7 @@ type heldFixture struct {
 func newHeldFixture(t *testing.T, ctx context.Context, s *Store, pool *pgxpool.Pool) heldFixture {
 	t.Helper()
 	person := seedQuietPerson(t, pool)
-	params := mailAlertParams(t, person)
+	params := followSweepParams(t, person)
 	params.NotifyRoute, params.TelegramRecipients = string(RouteTelegram), []int64{7}
 	task, err := s.CreateTask(ctx, params)
 	if err != nil {
@@ -42,8 +42,8 @@ func newHeldFixture(t *testing.T, ctx context.Context, s *Store, pool *pgxpool.P
 func (f heldFixture) notice(t *testing.T, ctx context.Context, status string, after time.Time) string {
 	t.Helper()
 	row, err := f.store.InsertPendingNotification(ctx, InsertPendingNotificationParams{
-		RunID: f.runID, NotifyRoute: string(RouteTelegram), Body: "📬 Gmail · Bob — Perché", IdentityID: f.person,
-		TelegramUserID: 7, Buttons: alertButtons, NotifyAfter: after, Status: status,
+		RunID: f.runID, NotifyRoute: string(RouteTelegram), Body: "«Perché»: ha scritto Bob.", IdentityID: f.person,
+		TelegramUserID: 7, Buttons: noticeButtons, NotifyAfter: after, Status: status,
 	})
 	if err != nil {
 		t.Fatalf("seed %s notice: %v", status, err)
@@ -156,7 +156,7 @@ func TestSavingQuietHoursMovesTheHeldNotices(t *testing.T) {
 			t.Fatalf("released notice %s is %q, %v; want delivered", id, status, err)
 		}
 	}
-	if !slices.ContainsFunc(channel.offered, func(got []NoticeButton) bool { return slices.Equal(got, alertButtons) }) {
+	if !slices.ContainsFunc(channel.offered, func(got []NoticeButton) bool { return slices.Equal(got, noticeButtons) }) {
 		t.Fatalf("the released notice went out with %+v, want its buttons", channel.offered)
 	}
 	stillUntouched("the sweep")

@@ -26,7 +26,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('ServicesPage, the mail row without the list', () => {
+describe('ServicesPage, the documents row without the list', () => {
   it('keeps what a refused list still says of the local model', async () => {
     const server = serve();
     server.answer = (url) =>
@@ -34,7 +34,7 @@ describe('ServicesPage, the mail row without the list', () => {
     draw();
     await ready();
     await waitFor(() => {
-      expect(value('Reading mail')).toBe('Off');
+      expect(value('Sorting documents')).toBe('Off');
     });
   });
 
@@ -54,7 +54,7 @@ describe('ServicesPage, the mail row without the list', () => {
       await Promise.resolve();
     });
     await waitFor(() => {
-      expect(value('Reading mail')).toBe(words);
+      expect(value('Sorting documents')).toBe(words);
     });
     expect(value('Memory and search')).toBe("On Aura's computer");
   });

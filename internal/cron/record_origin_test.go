@@ -142,9 +142,9 @@ func TestAgentJobRecordIsSteeredToItsConversation(t *testing.T) {
 func TestWatchRecordIsNotSteered(t *testing.T) {
 	t.Parallel()
 	pub := &fakeReportSteerer{}
-	dispatchRecorded(t, KindMailAlert, pub)
+	dispatchRecorded(t, KindMailFollow, pub)
 	if len(pub.steered) != 0 {
-		t.Fatalf("a mail_alert steered %d report(s), want 0", len(pub.steered))
+		t.Fatalf("a mail_follow steered %d report(s), want 0", len(pub.steered))
 	}
 }
 

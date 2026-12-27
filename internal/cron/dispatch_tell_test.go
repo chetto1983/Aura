@@ -8,7 +8,7 @@ import (
 )
 
 // tellingHandler says one thing to the person, another to the conversation and a third to the
-// ledger, as mail_alert does: a sender and a subject must never reach agent_job_runs.summary.
+// ledger, as mail_follow does: a sender and a subject must never reach agent_job_runs.summary.
 type tellingHandler struct {
 	fakeHandler
 	notice, record string
@@ -24,17 +24,17 @@ func (h *tellingHandler) Run(ctx context.Context, job Job) (string, error) {
 func TestToldTextGoesToItsOwnPlace(t *testing.T) {
 	t.Parallel()
 	h := &tellingHandler{
-		meta:    HandlerMeta{Kind: KindMailAlert},
-		summary: "1 mail, 1 alert",
+		meta:    HandlerMeta{Kind: KindMailFollow},
+		summary: "open=1 answered=1",
 		notice:  "Mario Rossi: fermo linea",
 		record:  "framed Mario Rossi: fermo linea",
 	}
 	comp := &fakeCompleter{}
 	notif := &captureNotifier{}
 	recorder := &fakeConversationRecorder{}
-	d, c := newDispatchFor(t, h, KindMailAlert, DispatchDeps{Store: comp, Notifier: notif, ConversationRecorder: recorder})
+	d, c := newDispatchFor(t, h, KindMailFollow, DispatchDeps{Store: comp, Notifier: notif, ConversationRecorder: recorder})
 
-	task := Task{ID: "t", Kind: KindMailAlert, NotifyRoute: string(RouteWhatsApp), OriginConversationID: "conv-1"}
+	task := Task{ID: "t", Kind: KindMailFollow, NotifyRoute: string(RouteWhatsApp), OriginConversationID: "conv-1"}
 	if err := d.Dispatch(context.Background(), task, c); err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
@@ -44,7 +44,7 @@ func TestToldTextGoesToItsOwnPlace(t *testing.T) {
 	if len(recorder.appended) != 1 || recorder.appended[0].text != scheduledRecordText(task, h.record) {
 		t.Fatalf("record = %+v, want the record", recorder.appended)
 	}
-	if len(comp.calls) != 1 || comp.calls[0].Summary != "1 mail, 1 alert" {
+	if len(comp.calls) != 1 || comp.calls[0].Summary != "open=1 answered=1" {
 		t.Fatalf("ledger = %+v, want the summary", comp.calls)
 	}
 }
@@ -69,12 +69,12 @@ func TestAHandlerThatNeverTellsBehavesAsBefore(t *testing.T) {
 // place spec §5.2 does not allow. On the cockpit route the conversation record is the delivery.
 func TestAToldNoticeStaysOutOfTheStdoutJournal(t *testing.T) {
 	t.Parallel()
-	h := &tellingHandler{meta: HandlerMeta{Kind: KindMailAlert}, summary: "1 alert", notice: "secret subject", record: "framed"}
+	h := &tellingHandler{meta: HandlerMeta{Kind: KindMailFollow}, summary: "answered=1", notice: "secret subject", record: "framed"}
 	notif := &captureNotifier{}
 	recorder := &fakeConversationRecorder{}
-	d, c := newDispatchFor(t, h, KindMailAlert, DispatchDeps{Store: &fakeCompleter{}, Notifier: notif, ConversationRecorder: recorder})
+	d, c := newDispatchFor(t, h, KindMailFollow, DispatchDeps{Store: &fakeCompleter{}, Notifier: notif, ConversationRecorder: recorder})
 
-	task := Task{ID: "t", Kind: KindMailAlert, NotifyRoute: string(RouteStdout), OriginConversationID: "conv-1"}
+	task := Task{ID: "t", Kind: KindMailFollow, NotifyRoute: string(RouteStdout), OriginConversationID: "conv-1"}
 	if err := d.Dispatch(context.Background(), task, c); err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
@@ -181,5 +181,38 @@ func TestAnUnpausableKindKeepsItsSilence(t *testing.T) {
 	}
 	if len(notif.texts) != 0 {
 		t.Fatalf("notifications = %q, want none", notif.texts)
+	}
+}
+
+// A quiet sweep tells nothing, so neither the push nor the record fires every five minutes; its
+// counts reach the run's ledger alone. One that found something reaches both.
+func TestAQuietMailSweepReachesOnlyTheLedger(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		notice, record string
+		told           int
+	}{
+		"quiet":     {"", "", 0},
+		"an answer": {"«Offerta»: ha scritto Bob.", "framed answer", 1},
+	} {
+		h := &tellingHandler{meta: HandlerMeta{Kind: KindMailFollow}, summary: "open=2", notice: c.notice, record: c.record}
+		comp, notif, recorder := &fakeCompleter{}, &captureNotifier{}, &fakeConversationRecorder{}
+		outcomes := &fakeOutcomeRecorder{}
+		d, claim := newDispatchFor(t, h, KindMailFollow, DispatchDeps{Store: comp, Notifier: notif,
+			ConversationRecorder: recorder, OutcomeRecorder: outcomes})
+		task := Task{ID: "t", Kind: KindMailFollow, NotifyRoute: string(RouteWhatsApp), OriginConversationID: "conv-1"}
+		if err := d.Dispatch(context.Background(), task, claim); err != nil {
+			t.Fatalf("%s: Dispatch: %v", name, err)
+		}
+		if len(notif.texts) != c.told || len(recorder.appended) != c.told {
+			t.Fatalf("%s: pushed %q, recorded %+v", name, notif.texts, recorder.appended)
+		}
+		if len(comp.calls) != 1 || comp.calls[0].Summary != "open=2" {
+			t.Fatalf("%s: ledger %+v", name, comp.calls)
+		}
+		// Not pausable, so no run of it is counted toward a pause nobody would see.
+		if len(outcomes.calls) != 0 {
+			t.Fatalf("%s: outcomes %+v", name, outcomes.calls)
+		}
 	}
 }

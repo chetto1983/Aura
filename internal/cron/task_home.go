@@ -105,8 +105,8 @@ func keepsItsThread(task Task) bool {
 	return isMailSweep(task.Kind) && task.NotifyRoute == string(RouteTelegram)
 }
 
-// isMailSweep is the kinds that read a person's mail every few minutes.
-func isMailSweep(kind TaskKind) bool { return kind == KindMailAlert || kind == KindMailFollow }
+// isMailSweep is the kind that reads a person's mail every few minutes.
+func isMailSweep(kind TaskKind) bool { return kind == KindMailFollow }
 
 // isQuietJob is the kinds that run the model for a person off their boards: their conversation waits
 // in the archive, and a failure never pauses them, because nobody would know.

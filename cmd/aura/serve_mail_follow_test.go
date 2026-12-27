@@ -36,20 +36,20 @@ func TestMailFollowIsRegisteredWithoutADatabase(t *testing.T) {
 	}
 }
 
-func followSweep(tasks *fakeAlertTasks, routes mailAlertRoute) error {
-	return ensureMailSweep(context.Background(), tasks, routes, time.UTC, alertOwner, cron.KindMailFollow, mailFollowTitle)
+func followSweep(tasks *fakeLiveTasks, routes mailRoute) error {
+	return ensureMailSweep(context.Background(), tasks, routes, time.UTC, taskOwner)
 }
 
-func noTelegram() mailAlertRoute {
-	return mailAlertRoute{accounts: stubAccounts{err: fmt.Errorf("none: %w", pgx.ErrNoRows)}, threads: &stubThreads{}}
+func noTelegram() mailRoute {
+	return mailRoute{accounts: stubAccounts{err: fmt.Errorf("none: %w", pgx.ErrNoRows)}, threads: &stubThreads{}}
 }
 
-func linkedTelegram() mailAlertRoute {
-	return mailAlertRoute{accounts: stubAccounts{account: telegram.Account{TelegramUserID: 42}}, threads: &stubThreads{}}
+func linkedTelegram() mailRoute {
+	return mailRoute{accounts: stubAccounts{account: telegram.Account{TelegramUserID: 42}}, threads: &stubThreads{}}
 }
 
 func TestMailFollowSweepIsCreatedOnce(t *testing.T) {
-	tasks := &fakeAlertTasks{tasks: []cron.Task{{ID: "other", Kind: cron.KindMailAlert, Status: "active"}}}
+	tasks := &fakeLiveTasks{tasks: []cron.Task{{ID: "other", Kind: cron.KindMemoryTidy, Status: "active"}}}
 	for range 2 {
 		if err := followSweep(tasks, noTelegram()); err != nil {
 			t.Fatal(err)
@@ -59,15 +59,30 @@ func TestMailFollowSweepIsCreatedOnce(t *testing.T) {
 		t.Fatalf("created %d, moved %d", len(tasks.created), tasks.moved)
 	}
 	got := tasks.created[0]
-	if got.Kind != cron.KindMailFollow || got.IdentityID != alertOwner || got.Spec.Kind != cron.KindEvery ||
+	if got.Kind != cron.KindMailFollow || got.IdentityID != taskOwner || got.Spec.Kind != cron.KindEvery ||
 		got.Spec.EveryMinutes != 5 || got.NotifyRoute != "stdout" || string(got.Payload) != `{"text":"Mail seguite"}` {
 		t.Fatalf("created %+v", got)
 	}
 }
 
+// A linked Telegram gets the pushes in its thread, whose row exists before the first run.
+func TestMailFollowSweepReportsInTheLinkedThread(t *testing.T) {
+	tasks, threads := &fakeLiveTasks{}, &stubThreads{}
+	routes := linkedTelegram()
+	routes.threads = threads
+	if err := followSweep(tasks, routes); err != nil {
+		t.Fatal(err)
+	}
+	got, thread := tasks.created[0], telegram.ThreadConversationID(42)
+	if got.NotifyRoute != "telegram" || got.OriginConversationID != thread || fmt.Sprint(got.TelegramRecipients) != "[42]" ||
+		threads.ensured != thread || threads.identity != taskOwner {
+		t.Fatalf("created %+v, ensured %q as %q", got, threads.ensured, threads.identity)
+	}
+}
+
 // A sweep paused by a deactivation, or reporting where Telegram was not yet linked, is put right.
 func TestMailFollowSweepIsMovedAndResumed(t *testing.T) {
-	tasks := &fakeAlertTasks{tasks: []cron.Task{{ID: "alert", Kind: cron.KindMailFollow, Status: "paused", NotifyRoute: "stdout"}}}
+	tasks := &fakeLiveTasks{tasks: []cron.Task{{ID: "sweep", Kind: cron.KindMailFollow, Status: "paused", NotifyRoute: "stdout"}}}
 	if err := followSweep(tasks, linkedTelegram()); err != nil {
 		t.Fatal(err)
 	}
@@ -79,13 +94,13 @@ func TestMailFollowSweepIsMovedAndResumed(t *testing.T) {
 
 func TestMailFollowSweepFailsOrJoinsTheWinner(t *testing.T) {
 	broken := errors.New("telegram store down")
-	down := mailAlertRoute{accounts: stubAccounts{err: broken}, threads: &stubThreads{}}
-	tasks := &fakeAlertTasks{}
+	down := mailRoute{accounts: stubAccounts{err: broken}, threads: &stubThreads{}}
+	tasks := &fakeLiveTasks{}
 	if err := followSweep(tasks, down); !errors.Is(err, broken) || len(tasks.created) != 0 {
 		t.Fatalf("err %v, created %d", err, len(tasks.created))
 	}
 	// Two follows at once: the other one's insert won.
-	tasks = &fakeAlertTasks{lost: &cron.Task{ID: "won", Kind: cron.KindMailFollow, Status: "active"}}
+	tasks = &fakeLiveTasks{lost: &cron.Task{ID: "won", Kind: cron.KindMailFollow, Status: "active"}}
 	if err := followSweep(tasks, noTelegram()); err != nil {
 		t.Fatalf("the winner's sweep is ensured: %v", err)
 	}

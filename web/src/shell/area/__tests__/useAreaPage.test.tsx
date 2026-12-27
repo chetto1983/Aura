@@ -43,9 +43,9 @@ const SETTINGS_CASE: Case = {
   name: 'Settings',
   first: 'notifications',
   second: 'profile',
-  child: 'mail-alerts',
+  child: 'reminders',
   childItem: undefined,
-  full: 'mail-alerts',
+  full: 'reminders',
 };
 
 const TOOLS_CASE: Case = {

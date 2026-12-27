@@ -20,8 +20,8 @@ import { TechnicalNames } from './TechnicalNames';
 
 const ENDPOINT_KEY = SERVICES_SCOPE.filter((def) => def.secret);
 
-/** Where memory's search and the mail's reading run now: what is stored, not what is being
- * edited. An empty model is Aura's own computer, where it has one for the mail: until the daemon
+/** Where memory's search and the documents' decision model run now: what is stored, not what is being
+ * edited. An empty model is Aura's own computer, where it has one for the documents: until the daemon
  * has said whether it does, nothing is claimed. */
 function routes(loaded: LoadedState, decisions: ModelCatalogState<unknown>) {
   const decide = (loaded.initial.AURA_DECIDE_MODEL ?? '').trim();
@@ -34,7 +34,7 @@ function routes(loaded: LoadedState, decisions: ModelCatalogState<unknown>) {
         : 'route.off';
   return {
     memory: (loaded.initial.AURA_EMBED_MODEL ?? '').trim() === '' ? 'route.here' : 'route.online',
-    mail: decide === '' ? here : decide === DECIDE_OFF ? 'route.off' : 'route.online',
+    documents: decide === '' ? here : decide === DECIDE_OFF ? 'route.off' : 'route.online',
   };
 }
 
@@ -78,8 +78,8 @@ export function ServicesPage() {
               value={t(`settings.servicesPage.${used.memory}`)}
             />
             <ValueRow
-              label={t('settings.servicesPage.mail')}
-              value={t(`settings.servicesPage.${used.mail}`)}
+              label={t('settings.servicesPage.documents')}
+              value={t(`settings.servicesPage.${used.documents}`)}
             />
           </SettingsCard>
           {loaded.restartSupported ? (

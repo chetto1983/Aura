@@ -29,19 +29,18 @@ func Days(now time.Time, loc *time.Location) (today, yesterday Window) {
 		Window{Date: before.Format(dateLayout), From: before, To: midnight}
 }
 
-// Row is one thing that happened. Kind is "run", "approval", "mail_alert" or "mail_alert_down"; the
-// fields in use depend on it.
+// Row is one thing that happened. Kind is "run" or "approval"; the fields in use depend on it.
 // ID is the run's or the card's own id, the row's stable key.
 type Row struct {
-	At                                                           time.Time
-	Kind, ID                                                     string
-	TaskKind                                                     string
-	TaskPayload                                                  []byte
-	Status, Summary, LastError                                   string
-	Attempts, OmittedChars, OmittedArgs                          int
-	ConversationID, Scope, Brief, ToolName, From, Subject, Cause string
-	Title, Recipients, Details                                   string
-	NotUseful, Failed                                            bool
+	At                                     time.Time
+	Kind, ID                               string
+	TaskKind                               string
+	TaskPayload                            []byte
+	Status, Summary, LastError             string
+	Attempts, OmittedChars, OmittedArgs    int
+	ConversationID, Scope, Brief, ToolName string
+	Title, Recipients, Details             string
+	Failed                                 bool
 	// Edits is what the operator changed in the message of an approval before accepting it.
 	Edits []approvaltext.FieldValue
 }

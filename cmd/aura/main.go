@@ -92,8 +92,6 @@ func main() {
 		runChat(os.Args[2:])
 	case "cache-stats":
 		runCacheStats(os.Args[2:])
-	case "mail-alert":
-		runMailAlert(os.Args[2:])
 	case "cache-audit": // hidden — runtime KV-prefix invariant gate (D-06); not in usage()
 		runCacheAudit(os.Args[2:])
 	case "config":
@@ -140,7 +138,7 @@ func runMCPDispatch(args []string) {
 	runMCP(ctx, pool, args)
 }
 
-const topLevelUsage = "usage: aura {serve|shell|doctor|chat <sub>|config <sub>|identity <sub>|gateway grants <sub>|paused-states <sub>|task <sub>|retention <plan|apply>|skills <sub>|pack <list|show>|agent <sub>|swarm-demo|web <doctor|tool ...>|tools|mcp <sub>|memory <sub>|db <sub>|objectstore <sub>|docs <sub>|mail-alert <probe|measure>|version}"
+const topLevelUsage = "usage: aura {serve|shell|doctor|chat <sub>|config <sub>|identity <sub>|gateway grants <sub>|paused-states <sub>|task <sub>|retention <plan|apply>|skills <sub>|pack <list|show>|agent <sub>|swarm-demo|web <doctor|tool ...>|tools|mcp <sub>|memory <sub>|db <sub>|objectstore <sub>|docs <sub>|version}"
 
 func usage() {
 	fmt.Fprintln(os.Stderr, topLevelUsage)
@@ -215,8 +213,7 @@ func buildBaseRegistryWithHandles(
 	// manifest always lists it (Spec reads no dependency); with no pool it fails
 	// loudly at call time rather than being silently absent, which is how the
 	// upload->chat regression happened once already.
-	handles.Documents = newDocumentLibrary(taskStorePool(ts), cfg)
-	documentSearch := &tools.DocumentSearch{Library: handles.Documents}
+	documentSearch := &tools.DocumentSearch{Library: newDocumentLibrary(taskStorePool(ts), cfg)}
 	if fields := newRuntimeDocumentFields(cfg, "document_search"); fields != nil {
 		documentSearch.Fields = fields
 	}

@@ -10,11 +10,11 @@ import (
 	"github.com/chetto1983/aura/internal/cron/handlers"
 )
 
-// offerProbe offers the buttons a mail alert offers.
+// offerProbe offers the buttons a followed mail offers.
 type offerProbe struct{ buttons []handlers.Button }
 
 func (offerProbe) Meta() handlers.HandlerMeta {
-	return handlers.HandlerMeta{Kind: handlers.KindMailAlert}
+	return handlers.HandlerMeta{Kind: handlers.KindMailFollow}
 }
 
 func (p offerProbe) Run(_ context.Context, job handlers.Job) (string, error) {
@@ -28,13 +28,13 @@ func (p offerProbe) Run(_ context.Context, job handlers.Job) (string, error) {
 // Offer, outside the dispatcher, runs without one.
 func TestTheAdapterCarriesTheOfferedButtons(t *testing.T) {
 	t.Parallel()
-	probe := offerProbe{buttons: []handlers.Button{{Text: "Sì, è utile", Data: "ma|7|y"}, {Text: "Non utile", Data: "ma|7|n"}}}
+	probe := offerProbe{buttons: []handlers.Button{{Text: "Prepara il sollecito", Data: "mf|7|s"}, {Text: "Non serve più", Data: "mf|7|n"}}}
 	var got []cron.NoticeButton
 	job := cron.Job{RunID: "run-1", Offer: func(b []cron.NoticeButton) { got = b }}
 	if _, err := (handlerAdapter{inner: probe}).Run(context.Background(), job); err != nil {
 		t.Fatal(err)
 	}
-	want := []cron.NoticeButton{{Text: "Sì, è utile", Data: "ma|7|y"}, {Text: "Non utile", Data: "ma|7|n"}}
+	want := []cron.NoticeButton{{Text: "Prepara il sollecito", Data: "mf|7|s"}, {Text: "Non serve più", Data: "mf|7|n"}}
 	if !slices.Equal(got, want) {
 		t.Fatalf("offered %+v, want %+v", got, want)
 	}
@@ -67,19 +67,11 @@ func TestTheDispatcherButtonsReachTheChannel(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = reg.StopAll(context.Background()) })
 	deliverer := buttonDelivererOf(reg)
-	ok, err := deliverer.DeliverButtons(context.Background(), "id-1", 42, "notice", []cron.NoticeButton{{Text: "Utile", Data: "ma|7|y"}})
-	if !ok || err != nil || ch.account != 42 || !slices.Equal(ch.got, []channels.Button{{Text: "Utile", Data: "ma|7|y"}}) {
+	ok, err := deliverer.DeliverButtons(context.Background(), "id-1", 42, "notice", []cron.NoticeButton{{Text: "Non serve più", Data: "mf|7|n"}})
+	if !ok || err != nil || ch.account != 42 || !slices.Equal(ch.got, []channels.Button{{Text: "Non serve più", Data: "mf|7|n"}}) {
 		t.Fatalf("(%v, %v) account %d buttons %+v", ok, err, ch.account, ch.got)
 	}
 	if buttonDelivererOf(nil) != nil {
 		t.Fatal("no registry must be no button deliverer")
-	}
-}
-
-// Without a database a press has no ledger to write to, and Telegram answers that the alert is gone.
-func TestNoDatabaseKeepsNoAnswers(t *testing.T) {
-	t.Parallel()
-	if mailAlertAnswers(&chatEnv{}) != nil {
-		t.Fatal("answers kept without a database")
 	}
 }

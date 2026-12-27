@@ -54,8 +54,8 @@ func buildRegistryWithMCP(
 	}
 	// The memory context always exists, a memory server or no MCP at all at boot: a memory mounted
 	// later (the late mount, OAuth after the listener, an install) hands it the client through
-	// setClient, and the turn preload and the alerts' memory arm, which hold this pointer from boot,
-	// both read it without a restart (Ruling 14).
+	// setClient, and the turn preload, which holds this pointer from boot, reads it without a restart
+	// (Ruling 14).
 	handles.MemoryContext = newMemoryContextProvider(
 		nil,
 		cfg.MemoryPreloadTopK,

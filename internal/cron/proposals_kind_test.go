@@ -19,7 +19,7 @@ func TestTheLooksAreAPersonsAndNobodySeesThem(t *testing.T) {
 		}
 	}
 	for name, reaches := range map[string]func(TaskKind) bool{
-		"listed": IsListedKind, "cancellable": IsCancellableKind, "manageable": IsUserManageableKind, "pausable": IsPausableKind,
+		"cancellable": IsCancellableKind, "manageable": IsUserManageableKind, "pausable": IsPausableKind,
 	} {
 		if reaches(KindProposals) {
 			t.Errorf("proposals is %s", name)

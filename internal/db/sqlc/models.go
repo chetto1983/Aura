@@ -494,42 +494,6 @@ type AuraLlmProviderRoutes struct {
 	UpdatedBy pgtype.Text        `json:"updated_by"`
 }
 
-type AuraMailAlertLedger struct {
-	IdentityID  pgtype.UUID        `json:"identity_id"`
-	Account     string             `json:"account"`
-	MessageID   string             `json:"message_id"`
-	ReceivedAt  pgtype.Timestamptz `json:"received_at"`
-	Verdict     string             `json:"verdict"`
-	Probability pgtype.Float8      `json:"probability"`
-	Threshold   pgtype.Float8      `json:"threshold"`
-	Reason      string             `json:"reason"`
-	FromAddress pgtype.Text        `json:"from_address"`
-	Subject     pgtype.Text        `json:"subject"`
-	Lead        pgtype.Text        `json:"lead"`
-	Tagged      bool               `json:"tagged"`
-	Feedback    pgtype.Text        `json:"feedback"`
-	JudgedAt    pgtype.Timestamptz `json:"judged_at"`
-	Ref         int64              `json:"ref"`
-}
-
-type AuraMailAlertSettings struct {
-	IdentityID      pgtype.UUID        `json:"identity_id"`
-	Sentence        string             `json:"sentence"`
-	Memory          bool               `json:"memory"`
-	Documents       bool               `json:"documents"`
-	Threshold       float64            `json:"threshold"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-	KnownAccounts   []string           `json:"known_accounts"`
-	TagsReadAt      pgtype.Timestamptz `json:"tags_read_at"`
-	ModelCalls      int32              `json:"model_calls"`
-	ModelCallsSince pgtype.Timestamptz `json:"model_calls_since"`
-	FailingSince    pgtype.Timestamptz `json:"failing_since"`
-	FailingAlarmed  bool               `json:"failing_alarmed"`
-	AccountFailing  []byte             `json:"account_failing"`
-	AlarmedAccounts []string           `json:"alarmed_accounts"`
-	FailingCause    pgtype.Text        `json:"failing_cause"`
-}
-
 type AuraMailFollows struct {
 	ID                   int64              `json:"id"`
 	IdentityID           pgtype.UUID        `json:"identity_id"`

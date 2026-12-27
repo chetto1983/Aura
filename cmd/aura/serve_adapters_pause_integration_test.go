@@ -78,8 +78,8 @@ func TestTaskToolPauseIsOwnerScoped(t *testing.T) {
 }
 
 // A job that read a hostile mail calls the task tool at Normal tier, so it must not be able to
-// silence the mail alerts: only their switch in Impostazioni turns them off.
-func TestTheTaskToolCannotStopTheMailAlerts(t *testing.T) {
+// silence the followed mails: the person ends them one by one.
+func TestTheTaskToolCannotStopTheFollowedMails(t *testing.T) {
 	requireConfiguredPostgres(t, "task pause integration")
 	ctx := context.Background()
 	cfg := config.LoadDB()
@@ -92,17 +92,17 @@ func TestTheTaskToolCannotStopTheMailAlerts(t *testing.T) {
 	owner := uuid.Must(uuid.NewV7()).String()
 	ownerCtx := identityctx.WithIdentityID(ctx, owner)
 
-	id := insertOwnedTask(t, pool, owner, "mail_alert")
+	id := insertOwnedTask(t, pool, owner, "mail_follow")
 	for name, stop := range map[string]func() error{
-		"cancel": func() error { return adapter.CancelScheduledTask(ownerCtx, id) },
-		"pause":  func() error { return adapter.PauseScheduledTask(ownerCtx, id) },
+		"cancelled": func() error { return adapter.CancelScheduledTask(ownerCtx, id) },
+		"paused":    func() error { return adapter.PauseScheduledTask(ownerCtx, id) },
 	} {
-		if err := stop(); err == nil || !strings.Contains(err.Error(), "only their switch") {
-			t.Fatalf("%s of the mail alerts = %v, want it pointed at their switch", name, err)
+		if err := stop(); err == nil || !strings.Contains(err.Error(), "cannot be "+name) {
+			t.Fatalf("the followed mails' sweep, %s: %v", name, err)
 		}
 	}
 	if status := schedulerTaskStatus(t, pool, id); status != "active" {
-		t.Fatalf("the mail alerts are %s after the refusals", status)
+		t.Fatalf("the followed mails' sweep is %s after the refusals", status)
 	}
 }
 

@@ -1,5 +1,5 @@
-// The «Posta e calendario» page of the settings: the way to the accounts in Posta, the mail alerts, and
-// for an admin the OAuth client each provider signs members in with.
+// The «Posta e calendario» page of the settings: the way to the accounts in Posta and,
+// for an admin, the OAuth client each provider signs members in with.
 
 export const mailEn = {
   accountsNote: 'Accounts are added and removed in Mail.',
@@ -31,30 +31,6 @@ export const mailEn = {
       tenantIdHint:
         'The directory (tenant) ID of your organization, one of its domains, or "organizations" for any work account.',
     },
-  },
-  alert: {
-    pitch:
-      'Aura reads your new mail and tells you when one matters. It never alerts you twice about the same mail.',
-    off: 'The important mail alerts are off.',
-    stateOn: 'Alerts on',
-    stateOff: 'Alerts off',
-    consent:
-      'Turning this on lets Aura have a model read the sender, the subject and the first 600 characters of each new mail.',
-    sentenceLabel: 'Alert me for…',
-    sentencePlaceholder:
-      'Avvisami per le mail di clienti, colleghi e persone con cui sto trattando qualcosa, e per scadenze o problemi che richiedono una mia azione.',
-    sentenceHint: 'In your own words.',
-    sentenceCount: '{{count}} of {{max}}',
-    save: 'Save',
-    memoryLabel: 'Add what Aura remembers about the sender',
-    memoryPitch:
-      "Searches Aura's memory for the sender and has the model read up to 600 characters of what it finds.",
-    documentsLabel: 'Add your documents',
-    documentsPitch:
-      'Searches your documents for the mail’s subject and has the model read up to 600 characters of the passage it finds.',
-    unread: "Couldn't read your mail alerts.",
-    retry: 'Try again',
-    error: "Couldn't save. Try again.",
   },
 } as const;
 
@@ -88,29 +64,5 @@ export const mailIt = {
       tenantIdHint:
         'Il Directory (tenant) ID della tua organizzazione, un suo dominio, oppure "organizations" per qualsiasi account di lavoro.',
     },
-  },
-  alert: {
-    pitch:
-      'Aura legge la posta nuova e ti avvisa quando ne arriva una che conta. Non ti avvisa due volte per la stessa mail.',
-    off: 'Gli avvisi delle mail importanti sono spenti.',
-    stateOn: 'Avvisi attivi',
-    stateOff: 'Avvisi spenti',
-    consent:
-      'Accendendo l’interruttore autorizzi Aura a far leggere a un modello il mittente, l’oggetto e i primi 600 caratteri di ogni mail nuova.',
-    sentenceLabel: 'Avvisami per…',
-    sentencePlaceholder:
-      'Avvisami per le mail di clienti, colleghi e persone con cui sto trattando qualcosa, e per scadenze o problemi che richiedono una mia azione.',
-    sentenceHint: 'Con parole tue.',
-    sentenceCount: '{{count}} su {{max}}',
-    save: 'Salva',
-    memoryLabel: 'Aggiungi ciò che Aura ricorda del mittente',
-    memoryPitch:
-      'Cerca il mittente nella memoria di Aura e fa leggere al modello fino a 600 caratteri di ciò che trova.',
-    documentsLabel: 'Aggiungi i tuoi documenti',
-    documentsPitch:
-      'Cerca l’oggetto della mail nei tuoi documenti e fa leggere al modello fino a 600 caratteri del passaggio trovato.',
-    unread: 'Non riesco a leggere i tuoi avvisi di posta.',
-    retry: 'Riprova',
-    error: 'Non sono riuscita a salvare. Riprova.',
   },
 } as const;

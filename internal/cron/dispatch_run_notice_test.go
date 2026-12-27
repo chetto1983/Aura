@@ -60,7 +60,6 @@ func TestAFinishedRunIsQueuedForTheDevices(t *testing.T) {
 		"on WhatsApp":                   {kind: KindAgentJob, route: RouteWhatsApp},
 		"told to nobody":                {kind: KindAgentJob, route: RouteNone},
 		"a reviewed message":            {kind: KindMessage},
-		"the mail alerts":               {kind: KindMailAlert},
 		"the followed mails":            {kind: KindMailFollow},
 		"a system task":                 {kind: KindBackupPostgres},
 		"a system task that failed":     {kind: KindIdentityPurge, handler: &fakeHandler{err: boom}},

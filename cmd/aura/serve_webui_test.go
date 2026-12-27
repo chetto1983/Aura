@@ -360,19 +360,21 @@ func TestServeWebui(t *testing.T) {
 		}
 	})
 
-	t.Run("GET retired /api/integrations/<unknown> -> backend 404", func(t *testing.T) {
-		aguiHits = nil
-		resp, err := http.Get(srv.URL + "/api/integrations/does-not-exist")
-		if err != nil {
-			t.Fatalf("GET integrations: %v", err)
-		}
-		raw, _ := io.ReadAll(resp.Body)
-		_ = resp.Body.Close()
-		if resp.StatusCode != http.StatusNotFound {
-			t.Fatalf("status = %d, want backend 404", resp.StatusCode)
-		}
-		if strings.Contains(string(raw), indexMarker) {
-			t.Fatalf("retired /api/integrations/ leaked the SPA shell instead of returning a backend 404")
-		}
-	})
+	for _, retired := range []string{"/api/integrations/does-not-exist", "/api/mail-alert"} {
+		t.Run("GET retired "+retired+" -> backend 404", func(t *testing.T) {
+			aguiHits = nil
+			resp, err := http.Get(srv.URL + retired)
+			if err != nil {
+				t.Fatalf("GET %s: %v", retired, err)
+			}
+			raw, _ := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if resp.StatusCode != http.StatusNotFound || len(aguiHits) != 0 {
+				t.Fatalf("status = %d, AG-UI hits %v, want a backend 404 and no hit", resp.StatusCode, aguiHits)
+			}
+			if strings.Contains(string(raw), indexMarker) {
+				t.Fatalf("retired %s leaked the SPA shell instead of returning a backend 404", retired)
+			}
+		})
+	}
 }

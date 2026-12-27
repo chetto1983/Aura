@@ -23,12 +23,18 @@ describe('the registry of the settings', () => {
 
   it('opens a page without a row from a page that has one, seen by the same people', () => {
     const lone = SETTINGS_PAGES.filter((page) => page.group === undefined);
-    expect(lone.map((page) => page.id)).toEqual(['mail-alerts', 'reminders']);
+    expect(lone.map((page) => page.id)).toEqual(['reminders']);
     for (const page of lone) {
       const parent = settingsPage(page.parent);
       expect(parent?.group).toBeDefined();
       expect(parent?.adminOnly).toBe(page.adminOnly);
     }
+  });
+
+  it('opens the notifications where the page of the mail alerts was, and nothing for no id', () => {
+    expect(settingsPage('mail-alerts')?.id).toBe('notifications');
+    expect(settingsPage('nowhere')).toBeUndefined();
+    expect(settingsPage(undefined)).toBeUndefined();
   });
 
   it('names every page in both languages', () => {
