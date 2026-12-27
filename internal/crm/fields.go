@@ -135,6 +135,16 @@ func (s *Store) leftOut(id string, err error) {
 	}
 }
 
+// coded is the field of an entity with this code. When it is not in use it is the zero field, on whose
+// empty id a join finds no value.
+func (of customFields) coded(entity, code string) field {
+	i := slices.IndexFunc(of[entity], func(f field) bool { return f.Code == code })
+	if i < 0 {
+		return field{}
+	}
+	return of[entity][i]
+}
+
 // label is what an option is called. A value whose option was deleted by hand is called by itself.
 func (f field) label(value string) string {
 	for _, o := range f.Options {

@@ -14,3 +14,10 @@ SELECT entity_type, entity_id, custom_field_id, string_value, text_value, boolea
        integer_value, float_value, date_value, datetime_value, json_value
   FROM custom_field_values
  WHERE tenant_id = sqlc.arg(workspace_id) AND entity_id = ANY (sqlc.arg(ids)::char(26)[]);
+
+-- name: FieldSettings :many
+-- Every field of a kind of record, hidden ones too.
+SELECT id, code, name, type, active, system_defined, settings
+  FROM custom_fields
+ WHERE tenant_id = sqlc.arg(workspace_id) AND entity_type = sqlc.arg(entity_type)
+ ORDER BY sort_order, id;

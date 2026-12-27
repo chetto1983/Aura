@@ -3,8 +3,10 @@
 package crmserver_test
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,12 +26,17 @@ type difference struct {
 
 // accepted is the one list of differences from Relaticle. Whatever is not here is a defect.
 var accepted = []difference{
-	{reason: "R13: the words of a refusal are ours", files: []string{"records/*", "filters/*"}, settle: ourRefusal},
+	{reason: "R13: the words of a refusal are ours", files: []string{"records/*", "filters/*", "overview/*"}, settle: ourRefusal},
 	{reason: "R13, R16: the explanatory texts of a schema are ours", files: []string{"records/schema-*"}, settle: ourSchemaTexts},
 	{reason: "R14: no conditions on a related record's fields", files: []string{"records/schema-*"}, settle: noRelatedConditions},
 	{reason: "R14: a condition on a related record's fields is refused", files: []string{"filters/left-out-*"}, settle: relatedConditionRefused},
 	{reason: "R10: a choice sorts in the order of its options", files: []string{"records/sort-choice-that-was-moved"}, settle: anyOrder},
 	{reason: "R11: a search finds what HTML stores escaped", files: []string{"filters/search-apostrophe", "filters/search-apostrophe-of-a-text"}, settle: foundEscaped},
+	{reason: "R7: sums are exact to the cent", files: []string{"overview/pipeline-*"}, settle: toTheCent},
+	{reason: "R8: pipeline rows of one count have an order of ours", files: []string{"overview/pipeline-*"}, settle: rowsInOurOrder},
+	{reason: "R9: the pipeline's days are the person's", settle: ourAnswer,
+		files: []string{"overview/pipeline-of-a-day-in-rome", "overview/pipeline-of-the-next-day-in-rome"}},
+	{reason: "spec 8: the history goes further back than 30 days", files: []string{"overview/history-of-thirty-one-days"}, settle: answeredInstead},
 }
 
 // failureText is what a tool says when the fault is not the caller's.
@@ -50,10 +57,68 @@ func refusalText(a *answer) string {
 	return text
 }
 
-// ourRefusal leaves to compare that both refuse, as long as ours says something.
+// ourRefusal leaves to compare that both refuse, as long as ours says something. Of a route, the
+// status is compared too.
 func ourRefusal(want, got *answer) {
 	if want.IsError && refusalText(got) != "" {
 		want.Value = got.Value
+		return
+	}
+	wanted, ours := routeBody(want), routeBody(got)
+	if said, _ := ours["message"].(string); want.IsError && got.IsError && wanted != nil && said != "" && said != failureText {
+		wanted["message"] = said
+	}
+}
+
+func routeBody(a *answer) map[string]any {
+	object, _ := a.Value.(map[string]any)
+	body, _ := object["body"].(map[string]any)
+	return body
+}
+
+func rows(found map[string]any) []map[string]any {
+	listed, _ := found["rows"].([]any)
+	var rows []map[string]any
+	for _, row := range listed {
+		if row, ok := row.(map[string]any); ok {
+			rows = append(rows, row)
+		}
+	}
+	return rows
+}
+
+// toTheCent rounds Relaticle's sums of floating-point numbers, 4273.299999999999, to the cent.
+func toTheCent(want, _ *answer) {
+	for _, found := range answers(want) {
+		for _, summed := range append(rows(found), found) {
+			if sum, ok := summed["total_amount"].(json.Number); ok {
+				if exact, ok := new(big.Rat).SetString(sum.String()); ok {
+					summed["total_amount"] = json.Number(exact.FloatString(2))
+				}
+			}
+		}
+	}
+}
+
+// rowsInOurOrder puts the recorded rows as ours are to come: by falling count, then by label. Ours are
+// left as answered.
+func rowsInOurOrder(want, _ *answer) {
+	for _, found := range answers(want) {
+		listed, _ := found["rows"].([]any)
+		slices.SortFunc(listed, func(a, b any) int {
+			one, _ := a.(map[string]any)
+			other, _ := b.(map[string]any)
+			count, _ := one["count"].(json.Number).Int64()
+			theirs, _ := other["count"].(json.Number).Int64()
+			return cmp.Or(cmp.Compare(theirs, count), strings.Compare(fmt.Sprint(one["label"]), fmt.Sprint(other["label"])))
+		})
+	}
+}
+
+// ourAnswer takes ours for theirs where both answer; TestPipelineDaysAreThePersons says what ours is.
+func ourAnswer(want, got *answer) {
+	if !want.IsError && !got.IsError {
+		*want = *got
 	}
 }
 
@@ -194,5 +259,13 @@ func foundEscaped(_, got *answer) {
 			}
 			return escaped
 		})
+	}
+}
+
+// answeredInstead takes our answer where Relaticle refused; TestHistoryGoesAllTheWayBack says what it
+// holds.
+func answeredInstead(want, got *answer) {
+	if want.IsError && !got.IsError {
+		*want = *got
 	}
 }

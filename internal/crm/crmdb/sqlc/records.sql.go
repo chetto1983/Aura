@@ -11,6 +11,57 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const fieldSettings = `-- name: FieldSettings :many
+SELECT id, code, name, type, active, system_defined, settings
+  FROM custom_fields
+ WHERE tenant_id = $1 AND entity_type = $2
+ ORDER BY sort_order, id
+`
+
+type FieldSettingsParams struct {
+	WorkspaceID pgtype.Text
+	EntityType  string
+}
+
+type FieldSettingsRow struct {
+	ID            string
+	Code          string
+	Name          string
+	Type          string
+	Active        bool
+	SystemDefined bool
+	Settings      []byte
+}
+
+// Every field of a kind of record, hidden ones too.
+func (q *Queries) FieldSettings(ctx context.Context, arg FieldSettingsParams) ([]FieldSettingsRow, error) {
+	rows, err := q.db.Query(ctx, fieldSettings, arg.WorkspaceID, arg.EntityType)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FieldSettingsRow{}
+	for rows.Next() {
+		var i FieldSettingsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.Type,
+			&i.Active,
+			&i.SystemDefined,
+			&i.Settings,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const recordValues = `-- name: RecordValues :many
 SELECT entity_type, entity_id, custom_field_id, string_value, text_value, boolean_value,
        integer_value, float_value, date_value, datetime_value, json_value

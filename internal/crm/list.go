@@ -158,8 +158,7 @@ func (q *statement) order(e *Entity, fields customFields, workspaceID string, so
 		if f.Code != sort.Field {
 			continue
 		}
-		joins := " LEFT JOIN custom_field_values v ON v.tenant_id = " + q.arg(workspaceID) + " AND v.entity_type = " + q.arg(e.Type) +
-			" AND v.entity_id = r.id AND v.custom_field_id = " + q.arg(f.ID)
+		joins := q.valueJoin("v", workspaceID, e.Type, f.ID)
 		if !kind.choice {
 			return ordering{
 				key: "v." + kind.column + " AS sort_key", joins: joins, by: "sort_key" + direction + ", id", keys: []string{"sort_key"},

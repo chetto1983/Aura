@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/chetto1983/aura/internal/crm"
@@ -46,18 +47,35 @@ func addReadTool(server *mcp.Server, tool *mcp.Tool, answer handler) {
 	})
 }
 
-// refused is the one way a tool says no: what the person can correct in its words, anything else
-// logged and not told.
+// refused is the one way a tool says no.
 func refused(ctx context.Context, tool string, err error) *mcp.CallToolResult {
-	said := errInternal
-	if correctable, ok := errors.AsType[*crm.InputError](err); ok {
-		said = correctable
-	} else if ctx.Err() == nil {
-		slog.Error("crm: a tool failed", "tool", tool, "error", err)
-	}
 	result := &mcp.CallToolResult{}
-	result.SetError(said)
+	result.SetError(toSay(ctx, tool, err))
 	return result
+}
+
+// queryCanceled is Postgres' code for a statement it gave up, here for running past its time.
+const queryCanceled = "57014"
+
+// errTooSlow is said for a read Postgres gave up: asked again as it is, it would fail again.
+var errTooSlow = &crm.InputError{Text: "La lettura ha richiesto troppo tempo ed è stata interrotta: restringi il filtro, la ricerca o i giorni."}
+
+// toSay is what a person is told of a failure: what they can correct in its words, anything else
+// logged and not told.
+func toSay(ctx context.Context, asked string, err error) error {
+	if correctable, ok := errors.AsType[*crm.InputError](err); ok {
+		return correctable
+	}
+	// A caller who hung up also cancels the statement, and nobody reads what is said to them.
+	if ctx.Err() != nil {
+		return errInternal
+	}
+	if refused, ok := errors.AsType[*pgconn.PgError](err); ok && refused.Code == queryCanceled {
+		slog.Warn("crm: a read ran out of time", "asked", asked, "error", err)
+		return errTooSlow
+	}
+	slog.Error("crm: a read failed", "asked", asked, "error", err)
+	return errInternal
 }
 
 // readArguments reads a call's arguments, its numbers as they were written.

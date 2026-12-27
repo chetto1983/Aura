@@ -38,6 +38,13 @@ func columns(e *Entity, alias string) string {
 	return strings.Join(names, ", ")
 }
 
+// valueJoin joins to the record `r`, under the alias, its value of one custom field.
+func (q *statement) valueJoin(alias, workspaceID, entity, fieldID string) string {
+	return " LEFT JOIN custom_field_values " + alias + " ON " + alias + ".tenant_id = " + q.arg(workspaceID) +
+		" AND " + alias + ".entity_type = " + q.arg(entity) + " AND " + alias + ".entity_id = r.id AND " +
+		alias + ".custom_field_id = " + q.arg(fieldID)
+}
+
 // userColumns are what an answer says of a person.
 const userColumns = "t.id, t.name, t.email"
 

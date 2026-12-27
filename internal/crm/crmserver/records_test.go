@@ -164,9 +164,9 @@ func TestTheExamplesOfTheToolsWork(t *testing.T) {
 		name, _ := tool["name"].(string)
 		said, _ := tool["description"].(string)
 		arguments := ""
-		if name == "search" {
+		if name == "search" || name == "aggregate-opportunities-tool" {
 			_, arguments, _ = strings.Cut(said, "Example: ")
-		} else if strings.HasPrefix(name, "list-") {
+		} else if strings.HasPrefix(name, "list-") && name != "list-activity-tool" {
 			filter := members(tool["inputSchema"].(map[string]any), "properties")["filter"]
 			text, _ := filter["description"].(string)
 			_, example, _ := strings.Cut(text, "Example, ")
@@ -180,8 +180,8 @@ func TestTheExamplesOfTheToolsWork(t *testing.T) {
 			t.Errorf("%s with its own example %s: %s", name, arguments, answered)
 		}
 	}
-	if tried != 6 {
-		t.Errorf("%d examples tried, want 6", tried)
+	if tried != 7 {
+		t.Errorf("%d examples tried, want 7", tried)
 	}
 }
 
