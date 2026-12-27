@@ -4,6 +4,7 @@ package crmdb_test
 
 import (
 	"maps"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -84,5 +85,25 @@ func TestReadyGoesOnFromSomeTables(t *testing.T) {
 	defer ready.Close()
 	if len(crmtest.ReadStructure(t, pool)["media"].Columns) == 0 {
 		t.Fatal("the missing table was not made")
+	}
+}
+
+// The first thing asked of the database is now its columns, and a refusal there goes to the log.
+func TestReadyNeverShowsThePassword(t *testing.T) {
+	address, err := url.Parse(crmtest.EmptyDatabase(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const secret = "not-to-be-said"
+	for name, wrong := range map[string]url.URL{
+		"a server that is not there": {Scheme: "postgres", User: url.UserPassword("aura_migrate", secret), Host: "127.0.0.1:1", Path: address.Path},
+		"another's password":         {Scheme: "postgres", User: url.UserPassword("aura_migrate", secret), Host: address.Host, Path: address.Path, RawQuery: "sslmode=disable"},
+	} {
+		if pool, err := crmdb.Ready(t.Context(), wrong.String()); err == nil {
+			pool.Close()
+			t.Errorf("%s was taken", name)
+		} else if strings.Contains(err.Error(), secret) {
+			t.Errorf("%s: the error shows the password", name)
+		}
 	}
 }
