@@ -3622,6 +3622,13 @@ What this does not establish:
 - a host with a memory cgroup, where the pool size comes from the cgroup branch, covered by unit
   tests only.
 
+**A delivered file enters the library, and Aura now says so, measured 2026-12-27**
+(`verification/2026-12-27-quiet-stack-lab-vm.md`). A note she wrote and gave with `send_file` was indexed
+2.8 s after its change row and found from another chat, while she told the operator that no tool of hers
+could add it: the prompt and the tool's description still said so. Both now name `send_file` as the way to
+put a file in the person's documents. A helper's report is stored the same way, and is listed there too.
+Not proven: a file whose type the ingest does not read.
+
 ## 12. Workspace, shell and web
 
 Tools and artifact delivery resolve the persistent working root consistently. Sandbox
@@ -8245,6 +8252,13 @@ front of every route that hashes, its body read first. Under 1 CPU and 768 MiB, 
 held Aura at 249 MiB (1,187 MiB unqueued, measured under 3 CPUs and 3 GiB), each in 1.6 s at most, and 25 people active held it at
 302 MiB with no turn refused and no restart. Without a container limit the defaults stay. Not
 proven: a real model, 25 browsers, cgroup v2 on a running host.
+
+**The quiet stack on the lab VM, measured 2026-12-27** (`verification/2026-12-27-quiet-stack-lab-vm.md`).
+On 8 cores and cgroup v2, with one person, their real data and the real model: Aura, ArcadeDB and
+Postgres used 5.6 % of a core over 31 idle minutes, and no conversation turn was written to the graph.
+Aura read its 768 MiB from cgroup v2. A message reached the graph within 1.6 s, two helpers reported 2.5
+and 3.4 s after their jobs were written, and a browser box stopped 3.5 minutes after its page closed. Not
+proven: more than one person there, and how many browsers that host admits.
 
 **Browser admission counts what a browser holds, measured 2026-12-26** (`verification/2026-12-26-host-sized-limits.md`).
 Unset, `AURA_SANDBOX_BROWSER_MAX_ACTIVE` is half the host's memory over 600 MiB, about the most

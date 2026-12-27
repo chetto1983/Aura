@@ -140,8 +140,7 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
 
 - **Idle cost** (closed 2026-12-26, [measurement](verification/2026-12-26-idle-cost.md)). Idle CPU of
   Aura, ArcadeDB and Postgres went from 137 % of a core to 12.5 %, and a reply reaches the graph in
-  0.11 s at the median. Left:
-  - The E2E of its five tasks on the lab VM, which the session could not reach.
+  0.11 s at the median. On the lab VM ([run](verification/2026-12-27-quiet-stack-lab-vm.md)): 5.6 %. Left:
   - The delegation loops and the 30-minute idle cycle were taken up by host-sized-limits: the loops
     wake on work, and a whole cycle measured 9.1 % of a core (below).
   - The bridge logs `mcp session closed` at WARN each time a browser box stops. It cannot tell that
@@ -156,12 +155,12 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
   wake on work. 25 people under 1 CPU and 768 MiB: Aura at 349 MiB at most, no turn failed, the
   turn p95 as one person's once embeddings are left out. Idle: 9.1 % of a core over 30 minutes.
   Left:
-  - The E2E of Tasks 2 to 4 on the lab VM, which the session could not reach, and a cgroup v2 host.
+  - Its run on the lab VM, which has cgroup v2, passed ([run](verification/2026-12-27-quiet-stack-lab-vm.md)). How
+    many browsers that host admits was not read.
   - One 25-person run froze the host. The session's own Go build and lint ran on the same machine
     at that moment, and a cold-stack rerun did not freeze. Shell boxes held 63 MiB together at 25
     people, so only browsers are admitted against the host's memory, and an admission across
     boxes is not built until a real model's commands are measured to need it.
-  - The CRM's scheduler holds half a core with nobody using the CRM.
   - ArcadeDB led every idle minute over 15 % (three in thirty, 21.7 % at most). Traced and taken up
     by quiet-graph: the full replays' rewrites, and ArcadeDB's hourly backup (below).
 
@@ -169,8 +168,8 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
   replay writes only the turns the graph holds differently: 0 turn writes and 0 edges in 60 idle
   minutes, against 15,646 and 46,938 every 30. ArcadeDB at idle went from 4.79 % of a core to 2.28 %,
   and its highest minute outside the backup from 16.66 % to 3.84 %. aura-ingest's schema at every
-  run costs under 0.2 % and was not built. Left:
-  - The E2E on the lab VM, which the session could not reach.
+  run costs under 0.2 % and was not built. On the lab VM
+  ([run](verification/2026-12-27-quiet-stack-lab-vm.md)): no turn written in 31 minutes. Left:
   - ArcadeDB's hourly backup copies every database in full: 44 of about 19 MB took 6.7-10 s and
     19.3 % of a core for one minute (0.3 % on average), and 399 MB of disk after a day. The
     plugin has no incremental backup, no skip for an unchanged database and no stagger
@@ -179,8 +178,8 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
     minute with `set backup config`, and the RPO stays the operator's decision.
 
 - **Ingest pool** (closed 2026-12-26, [acceptance](verification/2026-12-26-ingest-pool-acceptance.md)).
-  Left:
-  - The E2E of its four tasks on the lab VM, which the session could not reach.
+  On the lab VM ([run](verification/2026-12-27-quiet-stack-lab-vm.md)): a note found 2.8 s after it was
+  written, and none lost to a restart. Left:
   - A note is listed within 10 s at p95 only up to about 0.2 notes/s on 4 cores with CPU embeddings.
     Past that, or with 16 people writing at the same moment (23 s), the CPU is the limit: hardware,
     as the operator ruled.
