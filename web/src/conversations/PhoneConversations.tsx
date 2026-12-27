@@ -6,12 +6,10 @@ import { usePhoneDrawer } from '../shell/phoneDrawerContext';
 import { ConversationBulkActions } from './ConversationBulkActions';
 import { ConversationList } from './ConversationList';
 import { ConversationListMenu } from './ConversationListMenu';
-import { ListHeading } from './ListHeading';
 import { MainChatRow } from './MainChatRow';
 import type { ConversationSidebarProps } from './ConversationSidebar';
 import { SearchPanel } from './SearchPanel';
 import { useConversationList } from './useConversationList';
-import { useFolded } from './useFolded';
 import { Button } from '@/components/ui/button';
 
 // A row's controls are sized for a pointer; a thumb needs 44px.
@@ -38,8 +36,6 @@ export function PhoneConversations({
   const list = useConversationList(onDeleted);
   const { selection } = list;
   const [searchOpen, setSearchOpen] = useState(false);
-  const [folded, fold] = useFolded('secondary');
-  const shown = !folded || list.searching || selection.selecting;
   const searchRef = useRef<HTMLButtonElement>(null);
 
   function changeQuery(query: string) {
@@ -75,28 +71,22 @@ export function PhoneConversations({
             />
           </ul>
         ) : null}
-        <div className="flex items-center gap-2 pt-1 pr-2 pl-3">
-          {list.searching ? null : (
-            <ListHeading label={t('conversations.secondary')} folded={folded} onToggle={fold} />
-          )}
-          <div className="ml-auto">
-            <ConversationListMenu list={list}>
-              <ListFilter aria-hidden="true" />
-            </ConversationListMenu>
-          </div>
-        </div>
-
         <div
           className={`flex min-h-0 flex-1 flex-col gap-2 overflow-hidden px-3 pb-2 ${THUMB_ROWS}`}
         >
-          {shown ? (
+          <div data-chat-list className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
             <ConversationList
               list={list}
               activeId={activeId}
               onSelect={onSelect}
               onOpenHit={onOpenHit}
+              action={
+                <ConversationListMenu list={list}>
+                  <ListFilter aria-hidden="true" />
+                </ConversationListMenu>
+              }
             />
-          ) : null}
+          </div>
         </div>
       </div>
 

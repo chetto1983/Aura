@@ -211,6 +211,10 @@ type conversationDTO struct {
 	// LastSeq is the seq of the turn written last: how an open chat learns that a scheduled run
 	// wrote there. Only the single read carries it, since a list would pay one query a row.
 	LastSeq int `json:"last_seq,omitempty"`
+	// Channel is set on the thread of a linked channel account, ChannelAccount is that account's
+	// name. Only the list carries them.
+	Channel        string `json:",omitempty"`
+	ChannelAccount string `json:",omitempty"`
 }
 
 // conversationDTOFor stamps the (identity, thread)'s live run id from the in-memory
@@ -243,8 +247,7 @@ func (s *Server) handleListConversations(w http.ResponseWriter, r *http.Request)
 		http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
 		return
 	}
-	// nil stays nil (JSON `null`) so the empty-list wire is byte-identical to the
-	// pre-DTO projection.
+	// The store always holds the main chat; a store that answers no rows stays JSON `null`.
 	var dtos []conversationDTO
 	if rows != nil {
 		dtos = make([]conversationDTO, 0, len(rows))
@@ -252,6 +255,7 @@ func (s *Server) handleListConversations(w http.ResponseWriter, r *http.Request)
 			dtos = append(dtos, s.conversationDTOFor(r, row))
 		}
 	}
+	s.markChannels(r.Context(), owner, dtos)
 	writeJSON(w, dtos)
 }
 

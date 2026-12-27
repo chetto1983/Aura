@@ -76,7 +76,7 @@ async function openDrawer(page: Page, rows = ROWS, searchStatus = 200) {
   return drawer;
 }
 
-const list = (page: Page) => sheet(page, 'Aura').locator('ul').first();
+const list = (page: Page) => sheet(page, 'Aura').locator('[data-chat-list]');
 const pages = (page: Page) => sheet(page, 'Aura').getByRole('navigation', { name: 'Modes' });
 const lastRow = (page: Page) =>
   sheet(page, 'Aura')

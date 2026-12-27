@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RowTime } from './RowTime';
 import type { Conversation } from './useConversations';
 import { Button } from '@/components/ui/button';
 
@@ -17,10 +18,11 @@ export function MainChatRow({
   readonly snippet?: ReactNode;
 }) {
   const snippetId = useId();
+  const timeId = useId();
   const { t } = useTranslation();
   const label = t('conversations.main');
   return (
-    <li>
+    <li className="group">
       <Button
         type="button"
         variant="ghost"
@@ -29,12 +31,15 @@ export function MainChatRow({
         }}
         aria-current={selected ? 'true' : undefined}
         aria-label={label}
-        aria-describedby={snippet ? snippetId : undefined}
+        aria-describedby={snippet ? snippetId : conv.LastActiveAt ? timeId : undefined}
         className={`h-auto min-h-[44px] w-full flex-col items-stretch justify-center gap-0.5 rounded-md px-2 py-1.5 text-left text-[0.8125rem] font-medium ${
           selected ? 'bg-surface-2 text-text' : 'text-text hover:bg-surface-2/70'
         }`}
       >
-        <span className="truncate">{label}</span>
+        <span className="flex items-baseline gap-2">
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+          {!snippet && conv.LastActiveAt ? <RowTime at={conv.LastActiveAt} id={timeId} /> : null}
+        </span>
         {snippet ? (
           <span
             id={snippetId}

@@ -1,11 +1,14 @@
-import { AlertCircle } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { AlertCircle, Send } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ConversationRow } from './ConversationRow';
+import { ListHeading } from './ListHeading';
 import { MainChatRow } from './MainChatRow';
 import { ConversationSelectionRow } from './ConversationBulkActions';
 import { DeleteConfirmDialog } from './DeleteConfirmDialog';
 import { SearchNoMatches, SearchPending, SearchSnippet } from './SearchPanel';
 import type { useConversationList } from './useConversationList';
+import { useFolded } from './useFolded';
 import { displayTitle, isMain, type Conversation, type SearchResult } from './useConversations';
 import { SkeletonBlock } from '@/components/skeleton';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -16,10 +19,21 @@ interface ConversationListProps {
   readonly activeId: string;
   readonly onSelect: (id: string) => void;
   readonly onOpenHit: (id: string, seq: number) => void;
+  /** What stands beside the secondary chats' heading. */
+  readonly action?: ReactNode;
 }
 
-/** The rows, or what stands in their place, and the question a row's delete asks. */
-export function ConversationList({ list, activeId, onSelect, onOpenHit }: ConversationListProps) {
+/**
+ * The channels and the secondary chats under their headings, or a search's hits in place of both,
+ * and the question a row's delete asks.
+ */
+export function ConversationList({
+  list,
+  activeId,
+  onSelect,
+  onOpenHit,
+  action,
+}: ConversationListProps) {
   const { t } = useTranslation();
   const {
     searching,
@@ -36,6 +50,12 @@ export function ConversationList({ list, activeId, onSelect, onOpenHit }: Conver
     pendingDelete,
     setPendingDelete,
   } = list;
+  const [channelsFolded, foldChannels] = useFolded('channels');
+  const [othersFolded, foldOthers] = useFolded('secondary');
+  const channels = conversations.filter((conv) => conv.Channel);
+  const others = conversations.filter((conv) => !conv.Channel);
+  // Two accounts of one channel are told apart by their names.
+  const severalChannels = channels.length + matches.filter(({ conv }) => conv.Channel).length > 1;
 
   function renderRow(conv: Conversation, hit?: SearchResult) {
     if (isMain(conv)) {
@@ -72,6 +92,14 @@ export function ConversationList({ list, activeId, onSelect, onOpenHit }: Conver
       <ConversationRow
         key={conv.ID}
         conv={conv}
+        name={
+          conv.Channel
+            ? severalChannels && conv.ChannelAccount
+              ? `Telegram · ${conv.ChannelAccount}`
+              : 'Telegram'
+            : undefined
+        }
+        icon={conv.Channel ? <Send aria-hidden="true" /> : undefined}
         selected={conv.ID === activeId}
         onSelect={
           hit
@@ -97,33 +125,57 @@ export function ConversationList({ list, activeId, onSelect, onOpenHit }: Conver
     );
   }
 
-  function renderList() {
+  function renderSearch() {
     if (isError) return <ListError message={t('conversations.loadError')} />;
-    if (searching) {
-      if (matches.length > 0) {
-        return (
-          <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
-            {matches.map(({ conv, hit }) => renderRow(conv, hit))}
-          </ul>
-        );
-      }
-      if (isPending || search.isFetching) return <SearchPending />;
-      // A failed search must not read as "no matches".
-      if (search.isError) return <ListError message={t('conversations.search.error')} />;
-      return <SearchNoMatches query={trimmed} />;
+    if (matches.length > 0) {
+      return (
+        <ul className="flex flex-col gap-1">
+          {matches.map(({ conv, hit }) => renderRow(conv, hit))}
+        </ul>
+      );
     }
+    if (isPending || search.isFetching) return <SearchPending />;
+    // A failed search must not read as "no matches".
+    if (search.isError) return <ListError message={t('conversations.search.error')} />;
+    return <SearchNoMatches query={trimmed} />;
+  }
+
+  function renderRows(rows: readonly Conversation[]) {
+    if (rows.length === 0) return null;
+    return <ul className="flex flex-col gap-1">{rows.map((conv) => renderRow(conv))}</ul>;
+  }
+
+  function renderOthers() {
+    if (isError) return <ListError message={t('conversations.loadError')} />;
     if (isPending) return <ConversationListSkeleton label={t('conversations.loading')} />;
-    if (conversations.length === 0) return null;
-    return (
-      <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
-        {conversations.map((conv) => renderRow(conv))}
-      </ul>
-    );
+    return othersFolded && !selection.selecting ? null : renderRows(others);
   }
 
   return (
     <>
-      {renderList()}
+      {!searching && channels.length > 0 ? (
+        <>
+          <ListHeading
+            label={t('conversations.channels')}
+            folded={channelsFolded}
+            onToggle={foldChannels}
+          />
+          {channelsFolded && !selection.selecting ? null : renderRows(channels)}
+        </>
+      ) : null}
+      {!searching || action ? (
+        <div className="flex shrink-0 items-center gap-2">
+          {searching ? null : (
+            <ListHeading
+              label={t('conversations.secondary')}
+              folded={othersFolded}
+              onToggle={foldOthers}
+            />
+          )}
+          <div className="ml-auto">{action}</div>
+        </div>
+      ) : null}
+      {searching ? renderSearch() : renderOthers()}
       <DeleteConfirmDialog
         open={pendingDelete !== null}
         title={pendingDelete ? displayTitle(pendingDelete, t('conversations.untitled')) : ''}

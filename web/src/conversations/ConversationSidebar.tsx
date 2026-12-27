@@ -3,11 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { ConversationBulkActions } from './ConversationBulkActions';
 import { ConversationList } from './ConversationList';
 import { ConversationListMenu } from './ConversationListMenu';
-import { ListHeading } from './ListHeading';
 import { MainChatRow } from './MainChatRow';
 import { SearchPanel } from './SearchPanel';
 import { useConversationList } from './useConversationList';
-import { useFolded } from './useFolded';
 import { Button } from '@/components/ui/button';
 
 // The conversations of the rail and of a tablet's drawer: search and the list's menu, the main
@@ -43,8 +41,6 @@ export function ConversationSidebar({
   const { t } = useTranslation();
   const list = useConversationList(onDeleted);
   const { selection } = list;
-  const [folded, fold] = useFolded('secondary');
-  const shown = !folded || list.searching || selection.selecting;
 
   // The search box sits outside the clipped list area so its focus ring is never cut.
   return (
@@ -67,33 +63,31 @@ export function ConversationSidebar({
             />
           </ul>
         ) : null}
-        {list.searching ? null : (
-          <div className="flex items-center justify-between gap-2">
-            <ListHeading label={t('conversations.secondary')} folded={folded} onToggle={fold} />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t('conversations.new')}
-              title={t('conversations.new')}
-              onClick={onNew}
-              className="size-[44px] text-text-muted hover:bg-surface-2 hover:text-text"
-            >
-              <Plus aria-hidden="true" />
-            </Button>
-          </div>
-        )}
-
         <ConversationBulkActions selection={selection} total={list.conversations.length} />
 
-        {shown ? (
+        <div data-chat-list className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
           <ConversationList
             list={list}
             activeId={activeId}
             onSelect={onSelect}
             onOpenHit={onOpenHit}
+            action={
+              list.searching ? null : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t('conversations.new')}
+                  title={t('conversations.new')}
+                  onClick={onNew}
+                  className="size-[44px] text-text-muted hover:bg-surface-2 hover:text-text"
+                >
+                  <Plus aria-hidden="true" />
+                </Button>
+              )
+            }
           />
-        ) : null}
+        </div>
       </div>
     </div>
   );

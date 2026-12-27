@@ -144,6 +144,62 @@ describe('ConversationSidebar — the layout', () => {
     expect(await screen.findByRole('button', { name: 'Latest run' })).toBeTruthy();
   });
 
+  const TELEGRAM = { ...conv('c-tg', 'Offerta quadri'), Channel: 'telegram' as const };
+
+  it('shows a linked Telegram chat under Channels, by the channel’s name', async () => {
+    mount([MAIN, ...ROWS, { ...TELEGRAM, ChannelAccount: 'Dana' }]);
+    const row = await screen.findByRole('button', { name: 'Telegram' });
+    const order = [
+      button('Main chat'),
+      screen.getByRole('heading', { name: 'Channels' }),
+      row,
+      screen.getByRole('heading', { name: 'Secondary chats' }),
+      button('Latest run'),
+    ];
+    const inOrder = [...document.querySelectorAll('*')].filter((node) =>
+      order.includes(node as HTMLElement),
+    );
+    expect(inOrder).toEqual(order);
+    expect(screen.queryByRole('button', { name: 'Offerta quadri' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Conversation actions' })).toHaveLength(3);
+    fireEvent.click(button('Channels'));
+    expect(screen.queryByRole('button', { name: 'Telegram' })).toBeNull();
+    expect(button('Latest run')).toBeTruthy();
+  });
+
+  it('tells two Telegram accounts apart by their names', async () => {
+    mount([
+      MAIN,
+      { ...TELEGRAM, ChannelAccount: 'Dana' },
+      { ...TELEGRAM, ID: 'c-tg2', ChannelAccount: '@lee_k' },
+    ]);
+    expect(await screen.findByRole('button', { name: 'Telegram · Dana' })).toBeTruthy();
+    expect(button('Telegram · @lee_k')).toBeTruthy();
+  });
+
+  it('has no Channels without a channel chat', async () => {
+    mount();
+    await screen.findByRole('button', { name: 'Latest run' });
+    expect(screen.queryByRole('heading', { name: 'Channels' })).toBeNull();
+  });
+
+  it('gives each row its time of last use, in full for a screen reader', async () => {
+    const at = new Date(Date.now() - 3_660_000).toISOString();
+    mount([
+      { ...MAIN, LastActiveAt: at },
+      { ...conv('c-recent', 'Latest run'), LastActiveAt: at },
+    ]);
+    const main = await screen.findByRole('button', { name: 'Main chat' });
+    const full = new Intl.DateTimeFormat('en', { dateStyle: 'full', timeStyle: 'short' }).format(
+      new Date(at),
+    );
+    for (const row of [main, button('Latest run')]) {
+      const described = row.getAttribute('aria-describedby') ?? '';
+      expect(document.getElementById(described)?.textContent).toBe(full);
+    }
+    expect(screen.getAllByText('1h')).toHaveLength(2);
+  });
+
   it('speaks Italian', async () => {
     await i18n.changeLanguage('it');
     mount();

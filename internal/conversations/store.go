@@ -180,6 +180,8 @@ type Conversation struct {
 	// leaves out (migration 0162). CostDisplay shows the two together.
 	UnpricedTurns int
 	CreatedAt     string // RFC3339; used by DisplayTitle for the untitled fallback
+	// LastActiveAt is when the chat was last written to, RFC3339.
+	LastActiveAt string `json:",omitempty"`
 }
 
 // Turn is the domain projection of one aura.conversation_turns row, ready to be

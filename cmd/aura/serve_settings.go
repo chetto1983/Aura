@@ -62,6 +62,7 @@ func (a telegramAccountLinks) LinkedAccounts(ctx context.Context, identityID str
 			Username:       acct.Username,
 			FirstName:      acct.FirstName,
 			AddedAt:        acct.AddedAt,
+			ThreadID:       telegram.ThreadConversationID(acct.TelegramUserID),
 		}
 		if !acct.LastSeenAt.IsZero() {
 			seen := acct.LastSeenAt

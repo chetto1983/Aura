@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
@@ -62,6 +63,9 @@ func TestEnsureMainGivesOnePersonOneChat(t *testing.T) {
 	all, err := s.ListForIdentity(ctx, owner, true)
 	if err != nil || len(all) != 1 {
 		t.Fatalf("list = %d rows, %v; want the one main chat", len(all), err)
+	}
+	if _, err := time.Parse(time.RFC3339, all[0].LastActiveAt); err != nil {
+		t.Errorf("LastActiveAt = %q, want the time of its last use", all[0].LastActiveAt)
 	}
 
 	other, otherCtx := newPerson(t, pool)
