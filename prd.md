@@ -243,6 +243,15 @@ answers 401 "calendar authorization required" while the session is valid, so ope
 landed on the sign-in page, on chrome and mobile-chrome, retries included. A 401 is not
 evidence of an ended session; only the challenge the auth gate adds is.
 
+**Ended sign-in sessions are deleted every hour (2026-12-27).** Authula leaves its cleanup
+off by default, so ended sessions stayed in the database. Aura turns it on, once an hour, and
+sets no cap on a person's sessions, because the same loop would sign out the oldest device
+while it is in use. Measured on the lab VM: 593 rows, 588 of them ended; an hour after Aura
+started, 5 rows and none ended
+([evidence](docs/superpowers/verification/2026-12-27-ended-sign-in-sessions.md)). The first
+round comes an hour after the start, so a server restarted more often deletes nothing. Not
+proven: later rounds, and a sixth device of one person.
+
 The same run's PWA spec failed its cleanup `DELETE /api/conversations/{id}` with 500, and
 the cause is the web-e2e job, not the delete path (measured 2026-10-03). The job runs
 `aura serve` without `ARCADEDB_ADMIN_USER`/`ARCADEDB_ADMIN_PASSWORD`, which every appliance
