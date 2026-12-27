@@ -9,6 +9,7 @@ import {
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { fetchConversation } from '../conversations/useConversations';
 import { clearRunNotices } from '../shell/clearNotices';
+import { HISTORY_READ_MS } from './ExternalStoreChat_history';
 import { lastSeqOf } from './messageSeq';
 import { fetchThreadHistory } from './threadHistory';
 import { withHistory } from './workers/useWorkerReportRefresh';
@@ -86,6 +87,10 @@ export function useWrittenElsewhere({
     const lookNow = () => {
       const current = new AbortController();
       look = current;
+      // A request that hangs would leave this look on its way, and none would follow it.
+      const late = setTimeout(() => {
+        current.abort();
+      }, HISTORY_READ_MS);
       catchUp(current.signal)
         .then((caughtUp) => {
           if (!caughtUp || !cameInFront) return undefined;
@@ -95,6 +100,7 @@ export function useWrittenElsewhere({
         // The next look tries again.
         .catch(() => undefined)
         .finally(() => {
+          clearTimeout(late);
           if (look !== current) return;
           look = undefined;
           next = setTimeout(lookNow, LOOK_EVERY_MS);

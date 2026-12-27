@@ -43,7 +43,7 @@ let live: string | undefined;
 let looks: string[];
 let histories: string[];
 /** The next answers of the history, in place of what the thread holds. */
-let answers: (() => Promise<Response>)[];
+let answers: ((signal?: AbortSignal | null) => Promise<Response>)[];
 let run: () => Promise<Response>;
 /** The body of the last message sent. */
 let sentBody: string;
@@ -53,6 +53,14 @@ let notices: { readonly tag: string; readonly close: ReturnType<typeof vi.fn> }[
 const history = (thread: string) =>
   messagesSnapshotResponse(threads[thread]?.map((r) => ({ ...r })) ?? []);
 const refused = () => Promise.resolve(new Response('', { status: 500 }));
+
+/** A request with no answer, which ends only when it is aborted, as a real one does. */
+const hanging = (signal?: AbortSignal | null) =>
+  new Promise<Response>((_, reject) => {
+    signal?.addEventListener('abort', () => {
+      reject(new DOMException('aborted', 'AbortError'));
+    });
+  });
 
 function held() {
   let give: (response: Response) => void = () => undefined;
@@ -66,7 +74,7 @@ function server(url: string, init?: RequestInit): Promise<Response> {
   const thread = /^\/threads\/([^/]+)\/messages$/.exec(url)?.[1];
   if (thread !== undefined) {
     histories.push(thread);
-    return answers.shift()?.() ?? Promise.resolve(history(thread));
+    return answers.shift()?.(init?.signal) ?? Promise.resolve(history(thread));
   }
   const conversation = /^\/api\/conversations\/([^/]+)$/.exec(url)?.[1];
   if (conversation !== undefined) {
@@ -249,7 +257,7 @@ describe('a result written in the open conversation', () => {
     threads['c-1']?.push(reminder);
     await pass(LOOK);
     looks = [];
-    await pass(3 * LOOK);
+    await pass(LOOK + 5000);
     expect(looks).toEqual([]);
     expect(histories).toHaveLength(2);
     slow.give(history('c-1'));
@@ -261,6 +269,21 @@ describe('a result written in the open conversation', () => {
     await pass(1000);
     expect(looks).toEqual(['c-1']);
     expect(histories).toHaveLength(2);
+  });
+
+  it('gives up a request that hangs after 30 seconds, and looks again', async () => {
+    await opened();
+    answers = [hanging];
+    threads['c-1']?.push(reminder);
+    await pass(LOOK);
+    looks = [];
+    await pass(30_000 + LOOK - 1000);
+    expect(looks).toEqual([]);
+    expect(screen.queryByText('Call the dentist')).toBeNull();
+    await pass(1000);
+    expect(looks).toEqual(['c-1']);
+    expect(histories).toHaveLength(3);
+    expect(screen.getByText('Call the dentist')).toBeTruthy();
   });
 
   it('asks again, from the start, when the page was hidden during a slow read', async () => {
