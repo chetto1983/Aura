@@ -1,0 +1,65 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "search",
+ "arguments": {
+  "limit": 1,
+  "query": "a"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91gvp5v5eq5hb55dz9sma\",\"title\":\"<b>Grassetto</b> Srl\",\"snippet\":\"<b>Grassetto</b> Srl\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maw91h8j8kqjvkq1vm4c6xv5\",\"title\":\"Ada Esempio\",\"snippet\":\"Ada Esempio\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maw91ky03cs4c5391sw4hptj\",\"title\":\"Trattativa 00 (rinnovo)\",\"snippet\":\"Trattativa 00 (rinnovo)\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"task\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maw91pvg3tzx7m3c74dab389\",\"title\":\"Chiamare Àgorà\",\"snippet\":\"Chiamare Àgorà\",\"subtitle\":\"\"},{\"type\":\"note\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sn9wqz3dy97gg0awx6q\",\"title\":\"Di un'azienda cancellata\",\"snippet\":\"Di un'azienda cancellata\",\"subtitle\":\"\"}],\"count\":5,\"truncated\":{\"company\":true,\"person\":true,\"opportunity\":true,\"task\":true,\"note\":true}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "count": 5,
+   "results": [
+    {
+     "snippet": "<b>Grassetto</b> Srl",
+     "subtitle": "",
+     "title": "<b>Grassetto</b> Srl",
+     "type": "company",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maw91gvp5v5eq5hb55dz9sma"
+    },
+    {
+     "snippet": "Ada Esempio",
+     "subtitle": "Società Àgorà & Figli",
+     "title": "Ada Esempio",
+     "type": "person",
+     "url": "http://127.0.0.1:8089/app/aura/people/01maw91h8j8kqjvkq1vm4c6xv5"
+    },
+    {
+     "snippet": "Trattativa 00 (rinnovo)",
+     "subtitle": "Società Àgorà & Figli",
+     "title": "Trattativa 00 (rinnovo)",
+     "type": "opportunity",
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01maw91ky03cs4c5391sw4hptj"
+    },
+    {
+     "snippet": "Chiamare Àgorà",
+     "subtitle": "",
+     "title": "Chiamare Àgorà",
+     "type": "task",
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maw91pvg3tzx7m3c74dab389"
+    },
+    {
+     "snippet": "Di un'azienda cancellata",
+     "subtitle": "",
+     "title": "Di un'azienda cancellata",
+     "type": "note",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sn9wqz3dy97gg0awx6q"
+    }
+   ],
+   "truncated": {
+    "company": true,
+    "note": true,
+    "opportunity": true,
+    "person": true,
+    "task": true
+   }
+  }
+ }
+}

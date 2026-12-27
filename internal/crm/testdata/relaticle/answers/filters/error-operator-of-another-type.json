@@ -1,0 +1,21 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "name": {
+    "$gt": "a"
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.name.$gt: name non supporta $gt. Usa $eq, $contains, $starts_with, $ends_with, $is_empty.",
+    "type": "text"
+   }
+  ]
+ }
+}

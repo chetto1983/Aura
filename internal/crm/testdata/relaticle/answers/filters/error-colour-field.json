@@ -1,0 +1,23 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "colore": {
+     "$eq": "#0A80EA"
+    }
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.custom_fields.colore: \"colore\" non è un attributo personalizzato (attributo personalizzato) filtrabile su company. Disponibili: icp, domains, linkedin, settore, dipendenti, fatturato, cliente_dal, ultima_visita, fornitore, contratto_firmato, email_amministrazione, centralino, sito, etichette, zona, pagamento, dimensione, interessi, certificazioni.",
+    "type": "text"
+   }
+  ]
+ }
+}

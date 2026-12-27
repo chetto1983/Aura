@@ -1,0 +1,15 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "get-crm-schema-tool",
+ "arguments": {},
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo entity type è obbligatorio.",
+    "type": "text"
+   }
+  ]
+ }
+}

@@ -1,0 +1,60 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-notes-tool",
+ "arguments": {
+  "filter": {
+   "people": {
+    "$in": [
+     "01maw91hhpdnejkktw0rfkervk"
+    ]
+   }
+  }
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01maw91s5x7amm6px754d98h5d\",\"type\":\"notes\",\"attributes\":{\"title\":\"Riunione con Àgorà\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T16:46:57.000000Z\",\"updated_at\":\"2026-12-27T16:46:57.000000Z\",\"custom_fields\":{\"body\":\"<h2>Riunione</h2><p>Parlato con <strong>Ada</strong> di <code>100%_ok\\\\</code></p><ul><li>uno</li><li>due</li></ul><p>Città: Forlì</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91s5x7amm6px754d98h5d\"},{\"id\":\"01maw91t9xrej305z3zbg4keze\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 03\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-22T10:25:39.000000Z\",\"updated_at\":\"2026-11-22T10:25:39.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 4 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91t9xrej305z3zbg4keze\"}],\"page\":1,\"per_page\":15,\"total\":2,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [
+    {
+     "attributes": {
+      "created_at": "2026-12-27T16:46:57.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<h2>Riunione</h2><p>Parlato con <strong>Ada</strong> di <code>100%_ok\\</code></p><ul><li>uno</li><li>due</li></ul><p>Città: Forlì</p>"
+      },
+      "title": "Riunione con Àgorà",
+      "updated_at": "2026-12-27T16:46:57.000000Z"
+     },
+     "id": "01maw91s5x7amm6px754d98h5d",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91s5x7amm6px754d98h5d"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-11-22T10:25:39.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Richiamare fra 4 giorni</p>"
+      },
+      "title": "Telefonata 03",
+      "updated_at": "2026-11-22T10:25:39.000000Z"
+     },
+     "id": "01maw91t9xrej305z3zbg4keze",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91t9xrej305z3zbg4keze"
+    }
+   ],
+   "next_page": null,
+   "page": 1,
+   "per_page": 15,
+   "total": 2
+  }
+ }
+}

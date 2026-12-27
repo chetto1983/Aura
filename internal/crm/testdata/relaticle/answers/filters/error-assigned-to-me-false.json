@@ -1,0 +1,21 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-tasks-tool",
+ "arguments": {
+  "filter": {
+   "assigned_to_me": {
+    "$eq": false
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.assigned_to_me: assigned_to_me accetta {\"$eq\": true}.",
+    "type": "text"
+   }
+  ]
+ }
+}

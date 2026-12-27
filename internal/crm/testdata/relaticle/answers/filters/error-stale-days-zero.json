@@ -1,0 +1,21 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-opportunities-tool",
+ "arguments": {
+  "filter": {
+   "stale_days": {
+    "$gte": 0
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.stale_days: stale_days accetta {\"$gte\": <giorni interi da 1 a 3650>}.",
+    "type": "text"
+   }
+  ]
+ }
+}

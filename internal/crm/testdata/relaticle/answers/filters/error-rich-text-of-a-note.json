@@ -1,0 +1,23 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-notes-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "body": {
+     "$contains": "Ada"
+    }
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.custom_fields.body: \"body\" non è un attributo personalizzato (attributo personalizzato) filtrabile su note. Disponibili: none.",
+    "type": "text"
+   }
+  ]
+ }
+}

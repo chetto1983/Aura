@@ -1,0 +1,39 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "get-opportunity-tool",
+ "arguments": {
+  "id": "01maw91pjxh3bvnhbc1jfy3a1t",
+  "include": [
+   "company",
+   "contact"
+  ]
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"data\":{\"id\":\"01maw91pjxh3bvnhbc1jfy3a1t\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 27\",\"company_id\":null,\"contact_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T06:07:57.000000Z\",\"updated_at\":\"2026-11-21T06:07:57.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maw91pjxh3bvnhbc1jfy3a1t\",\"company\":null,\"contact\":null}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "data": {
+    "attributes": {
+     "company_id": null,
+     "contact_id": null,
+     "created_at": "2026-11-21T06:07:57.000000Z",
+     "creation_source": "mcp",
+     "custom_fields": {},
+     "name": "Trattativa 27",
+     "updated_at": "2026-11-21T06:07:57.000000Z"
+    },
+    "company": null,
+    "contact": null,
+    "id": "01maw91pjxh3bvnhbc1jfy3a1t",
+    "type": "opportunities",
+    "url": "http://127.0.0.1:8089/app/aura/opportunities/01maw91pjxh3bvnhbc1jfy3a1t"
+   }
+  }
+ }
+}

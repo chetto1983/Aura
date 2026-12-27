@@ -1,0 +1,79 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "list-activity-tool",
+ "arguments": {
+  "days": 30,
+  "page": 1,
+  "record_id": "01maw91sfnmmcryb9405ebk19a",
+  "record_type": "note"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"at\":\"2026-12-13T01:31:34+01:00\",\"by\":\"Elena Prova\",\"source\":\"mcp\",\"event\":\"updated\",\"record\":{\"type\":\"note\",\"id\":\"01maw91sfnmmcryb9405ebk19a\",\"name\":\"Nota sola, corretta\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sfnmmcryb9405ebk19a\"},\"changes\":[{\"field\":\"Title\",\"old\":\"Nota sola\",\"new\":\"Nota sola, corretta\"},{\"field\":\"Testo\",\"old\":\"Non è legata a niente\",\"new\":\"Ancora niente\"}],\"aura\":null},{\"at\":\"2026-11-28T08:29:12+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"note\",\"id\":\"01maw91sfnmmcryb9405ebk19a\",\"name\":\"Nota sola, corretta\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sfnmmcryb9405ebk19a\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Nota sola\"},{\"field\":\"Testo\",\"old\":null,\"new\":\"Non è legata a niente\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":2,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "days": 30,
+   "has_more": false,
+   "items": [
+    {
+     "at": "2026-12-13T01:31:34+01:00",
+     "aura": null,
+     "by": "Elena Prova",
+     "changes": [
+      {
+       "field": "Title",
+       "new": "Nota sola, corretta",
+       "old": "Nota sola"
+      },
+      {
+       "field": "Testo",
+       "new": "Ancora niente",
+       "old": "Non è legata a niente"
+      }
+     ],
+     "event": "updated",
+     "record": {
+      "id": "01maw91sfnmmcryb9405ebk19a",
+      "name": "Nota sola, corretta",
+      "type": "note",
+      "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sfnmmcryb9405ebk19a"
+     },
+     "source": "mcp"
+    },
+    {
+     "at": "2026-11-28T08:29:12+01:00",
+     "aura": null,
+     "by": "Bruno Prova",
+     "changes": [
+      {
+       "field": "Title",
+       "new": "Nota sola",
+       "old": null
+      },
+      {
+       "field": "Testo",
+       "new": "Non è legata a niente",
+       "old": null
+      }
+     ],
+     "event": "created",
+     "record": {
+      "id": "01maw91sfnmmcryb9405ebk19a",
+      "name": "Nota sola, corretta",
+      "type": "note",
+      "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sfnmmcryb9405ebk19a"
+     },
+     "source": "mcp"
+    }
+   ],
+   "next_page": null,
+   "page": 1,
+   "total": 2
+  }
+ }
+}

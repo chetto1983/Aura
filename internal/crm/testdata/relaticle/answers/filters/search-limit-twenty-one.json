@@ -1,0 +1,18 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "search",
+ "arguments": {
+  "limit": 21,
+  "query": "a"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo limit non può essere maggiore di 20.",
+    "type": "text"
+   }
+  ]
+ }
+}

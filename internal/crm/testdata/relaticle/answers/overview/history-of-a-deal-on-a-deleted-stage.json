@@ -1,0 +1,69 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-activity-tool",
+ "arguments": {
+  "days": 30,
+  "page": 1,
+  "record_id": "01maw91pg6ah7wfawc6tw0m12e",
+  "record_type": "opportunity"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"at\":\"2026-12-20T04:24:57+14:00\",\"by\":\"Dario D'Oltremare\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maw91pg6ah7wfawc6tw0m12e\",\"name\":\"Trattativa 26\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maw91pg6ah7wfawc6tw0m12e\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 26\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"78\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Da eliminare\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2027-02-03\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"2600.25\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "days": 30,
+   "has_more": false,
+   "items": [
+    {
+     "at": "2026-12-20T04:24:57+14:00",
+     "aura": null,
+     "by": "Dario D'Oltremare",
+     "changes": [
+      {
+       "field": "Name",
+       "new": "Trattativa 26",
+       "old": null
+      },
+      {
+       "field": "Probabilità",
+       "new": "78",
+       "old": null
+      },
+      {
+       "field": "Fase",
+       "new": "Da eliminare",
+       "old": null
+      },
+      {
+       "field": "Data di chiusura",
+       "new": "2027-02-03",
+       "old": null
+      },
+      {
+       "field": "Importo",
+       "new": "2600.25",
+       "old": null
+      }
+     ],
+     "event": "created",
+     "record": {
+      "id": "01maw91pg6ah7wfawc6tw0m12e",
+      "name": "Trattativa 26",
+      "type": "opportunity",
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maw91pg6ah7wfawc6tw0m12e"
+     },
+     "source": "mcp"
+    }
+   ],
+   "next_page": null,
+   "page": 1,
+   "total": 1
+  }
+ }
+}

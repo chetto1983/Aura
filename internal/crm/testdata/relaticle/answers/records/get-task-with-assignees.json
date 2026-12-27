@@ -1,0 +1,62 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "get-task-tool",
+ "arguments": {
+  "id": "01maw91pzkpz3hxqe0731mvxgn",
+  "include": [
+   "assignees"
+  ]
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"data\":{\"id\":\"01maw91pzkpz3hxqe0731mvxgn\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Scaduta ieri sera\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-16T15:41:22.000000Z\",\"updated_at\":\"2026-12-16T15:41:22.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01maw9146yw0115a3txtxwgx53\",\"label\":\"In corso\"},\"priority\":null,\"description\":null,\"due_date\":\"2026-12-26T23:30:00.000000Z\"},\"assignees_count\":2},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maw91pzkpz3hxqe0731mvxgn\",\"assignees\":[{\"id\":\"01maw91b6rsne979jbvd1c4nxf\",\"name\":\"Bruno Prova\",\"email\":\"bruno@aura-misura.test\"},{\"id\":\"01maw91apkxgjc55trh3nffx8a\",\"name\":\"Anna Prova\",\"email\":\"anna@aura-misura.test\"}]},\"relationship_meta\":{\"assignees\":{\"returned\":2,\"total\":2,\"truncated\":false}}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "data": {
+    "assignees": [
+     {
+      "email": "bruno@aura-misura.test",
+      "id": "01maw91b6rsne979jbvd1c4nxf",
+      "name": "Bruno Prova"
+     },
+     {
+      "email": "anna@aura-misura.test",
+      "id": "01maw91apkxgjc55trh3nffx8a",
+      "name": "Anna Prova"
+     }
+    ],
+    "attributes": {
+     "assignees_count": 2,
+     "created_at": "2026-12-16T15:41:22.000000Z",
+     "creation_source": "mcp",
+     "custom_fields": {
+      "description": null,
+      "due_date": "2026-12-26T23:30:00.000000Z",
+      "priority": null,
+      "status": {
+       "id": "01maw9146yw0115a3txtxwgx53",
+       "label": "In corso"
+      }
+     },
+     "title": "Scaduta ieri sera",
+     "updated_at": "2026-12-16T15:41:22.000000Z"
+    },
+    "id": "01maw91pzkpz3hxqe0731mvxgn",
+    "type": "tasks",
+    "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maw91pzkpz3hxqe0731mvxgn"
+   },
+   "relationship_meta": {
+    "assignees": {
+     "returned": 2,
+     "total": 2,
+     "truncated": false
+    }
+   }
+  }
+ }
+}

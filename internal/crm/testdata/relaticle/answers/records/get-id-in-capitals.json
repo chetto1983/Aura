@@ -1,0 +1,17 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "get-company-tool",
+ "arguments": {
+  "id": "01MAW91FCETYBBXZ9QAY00FPB1"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Company with ID [01MAW91FCETYBBXZ9QAY00FPB1] not found.",
+    "type": "text"
+   }
+  ]
+ }
+}

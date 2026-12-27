@@ -1,0 +1,17 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "get-task-tool",
+ "arguments": {
+  "id": "01maw91sfnmmcryb9405ebk19a"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Task with ID [01maw91sfnmmcryb9405ebk19a] not found.",
+    "type": "text"
+   }
+  ]
+ }
+}

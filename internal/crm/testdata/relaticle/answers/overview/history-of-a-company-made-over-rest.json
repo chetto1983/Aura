@@ -1,0 +1,59 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-activity-tool",
+ "arguments": {
+  "days": 30,
+  "page": 1,
+  "record_id": "01maw91h4c0hswr0gh1jkwjdf7",
+  "record_type": "company"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"at\":\"2026-12-04T00:04:57+14:00\",\"by\":\"Bruno Prova\",\"source\":\"api\",\"event\":\"created\",\"record\":{\"type\":\"company\",\"id\":\"01maw91h4c0hswr0gh1jkwjdf7\",\"name\":\"Zeta Ferramenta\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91h4c0hswr0gh1jkwjdf7\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Zeta Ferramenta\"},{\"field\":\"Domini\",\"old\":null,\"new\":\"zeta.example\"},{\"field\":\"ICP\",\"old\":null,\"new\":\"No\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "days": 30,
+   "has_more": false,
+   "items": [
+    {
+     "at": "2026-12-04T00:04:57+14:00",
+     "aura": null,
+     "by": "Bruno Prova",
+     "changes": [
+      {
+       "field": "Name",
+       "new": "Zeta Ferramenta",
+       "old": null
+      },
+      {
+       "field": "Domini",
+       "new": "zeta.example",
+       "old": null
+      },
+      {
+       "field": "ICP",
+       "new": "No",
+       "old": null
+      }
+     ],
+     "event": "created",
+     "record": {
+      "id": "01maw91h4c0hswr0gh1jkwjdf7",
+      "name": "Zeta Ferramenta",
+      "type": "company",
+      "url": "http://127.0.0.1:8089/app/aura/companies/01maw91h4c0hswr0gh1jkwjdf7"
+     },
+     "source": "api"
+    }
+   ],
+   "next_page": null,
+   "page": 1,
+   "total": 1
+  }
+ }
+}

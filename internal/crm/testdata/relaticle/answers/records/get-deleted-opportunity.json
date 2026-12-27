@@ -1,0 +1,17 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "get-opportunity-tool",
+ "arguments": {
+  "id": "01maw91nv791b3ep23gegwt36w"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Opportunity with ID [01maw91nv791b3ep23gegwt36w] not found.",
+    "type": "text"
+   }
+  ]
+ }
+}

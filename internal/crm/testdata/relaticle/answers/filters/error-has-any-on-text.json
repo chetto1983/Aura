@@ -1,0 +1,25 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "settore": {
+     "$has_any": [
+      "a"
+     ]
+    }
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.custom_fields.settore.$has_any: settore non supporta $has_any. Usa $eq, $contains, $starts_with, $ends_with, $is_empty.",
+    "type": "text"
+   }
+  ]
+ }
+}

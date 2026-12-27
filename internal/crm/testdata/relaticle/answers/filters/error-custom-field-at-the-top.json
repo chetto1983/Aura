@@ -1,0 +1,21 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "icp": {
+    "$eq": true
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.icp: Filtro icp sconosciuto. Usa uno tra: name, created_at, updated_at, creation_source, creator, accountOwner, people, opportunities, custom_fields, $and, $or, $not.",
+    "type": "text"
+   }
+  ]
+ }
+}

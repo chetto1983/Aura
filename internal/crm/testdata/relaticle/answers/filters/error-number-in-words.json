@@ -1,0 +1,23 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "dipendenti": {
+     "$gte": "dieci"
+    }
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.custom_fields.dipendenti.$gte: dipendenti $gte deve essere un numero intero.",
+    "type": "text"
+   }
+  ]
+ }
+}

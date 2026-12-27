@@ -1,0 +1,17 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-opportunities-tool",
+ "arguments": {
+  "page": 1000001
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo page non può essere maggiore di 1000000.",
+    "type": "text"
+   }
+  ]
+ }
+}

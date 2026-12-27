@@ -1,0 +1,71 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "name": {
+    "$eq": "Rossi Srl"
+   }
+  }
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01maw91g6h2p7p5x2v15n4zehh\",\"type\":\"companies\",\"attributes\":{\"name\":\"Rossi Srl\",\"account_owner_id\":\"01maw91b6rsne979jbvd1c4nxf\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T06:43:57.000000Z\",\"updated_at\":\"2026-11-21T06:43:57.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[{\"id\":\"rossi.example\",\"label\":\"rossi.example\"}],\"linkedin\":[],\"settore\":\"\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":15,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91g6h2p7p5x2v15n4zehh\"}],\"page\":1,\"per_page\":15,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [
+    {
+     "attributes": {
+      "account_owner_id": "01maw91b6rsne979jbvd1c4nxf",
+      "created_at": "2026-11-21T06:43:57.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "centralino": [],
+       "certificazioni": [],
+       "cliente_dal": null,
+       "colore": null,
+       "contratto_firmato": null,
+       "dimensione": null,
+       "dipendenti": 15,
+       "domains": [
+        {
+         "id": "rossi.example",
+         "label": "rossi.example"
+        }
+       ],
+       "email_amministrazione": [],
+       "etichette": [],
+       "fatturato": null,
+       "fornitore": null,
+       "icp": null,
+       "indirizzo": null,
+       "interessi": [],
+       "linkedin": [],
+       "pagamento": null,
+       "profilo": null,
+       "settore": "",
+       "sito": [],
+       "ultima_visita": null,
+       "zona": null
+      },
+      "name": "Rossi Srl",
+      "updated_at": "2026-11-21T06:43:57.000000Z"
+     },
+     "id": "01maw91g6h2p7p5x2v15n4zehh",
+     "type": "companies",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maw91g6h2p7p5x2v15n4zehh"
+    }
+   ],
+   "next_page": null,
+   "page": 1,
+   "per_page": 15,
+   "total": 1
+  }
+ }
+}

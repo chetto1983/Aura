@@ -1,0 +1,71 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "creation_source": {
+    "$in": "api"
+   }
+  }
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01maw91h4c0hswr0gh1jkwjdf7\",\"type\":\"companies\",\"attributes\":{\"name\":\"Zeta Ferramenta\",\"account_owner_id\":null,\"creation_source\":\"api\",\"created_at\":\"2026-12-03T10:04:57.000000Z\",\"updated_at\":\"2026-12-03T10:04:57.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"zeta.example\",\"label\":\"zeta.example\"}],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91h4c0hswr0gh1jkwjdf7\"}],\"page\":1,\"per_page\":15,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [
+    {
+     "attributes": {
+      "account_owner_id": null,
+      "created_at": "2026-12-03T10:04:57.000000Z",
+      "creation_source": "api",
+      "custom_fields": {
+       "centralino": [],
+       "certificazioni": [],
+       "cliente_dal": null,
+       "colore": null,
+       "contratto_firmato": null,
+       "dimensione": null,
+       "dipendenti": null,
+       "domains": [
+        {
+         "id": "zeta.example",
+         "label": "zeta.example"
+        }
+       ],
+       "email_amministrazione": [],
+       "etichette": [],
+       "fatturato": null,
+       "fornitore": null,
+       "icp": false,
+       "indirizzo": null,
+       "interessi": [],
+       "linkedin": [],
+       "pagamento": null,
+       "profilo": null,
+       "settore": null,
+       "sito": [],
+       "ultima_visita": null,
+       "zona": null
+      },
+      "name": "Zeta Ferramenta",
+      "updated_at": "2026-12-03T10:04:57.000000Z"
+     },
+     "id": "01maw91h4c0hswr0gh1jkwjdf7",
+     "type": "companies",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maw91h4c0hswr0gh1jkwjdf7"
+    }
+   ],
+   "next_page": null,
+   "page": 1,
+   "per_page": 15,
+   "total": 1
+  }
+ }
+}

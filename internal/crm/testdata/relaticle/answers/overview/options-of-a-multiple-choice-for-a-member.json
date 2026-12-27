@@ -1,0 +1,39 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "GET /api/v1/aura/fields/company/01maw91dqjrzxrv2ad1jmj2f1e/options",
+ "arguments": {},
+ "is_error": false,
+ "answer": {
+  "body": {
+   "data": {
+    "colors": false,
+    "encrypted": false,
+    "options": [
+     {
+      "color": null,
+      "description": null,
+      "id": "01maw91dqr4m3yhjr7rj6ammr0",
+      "name": "Quadri",
+      "records": 0
+     },
+     {
+      "color": null,
+      "description": null,
+      "id": "01maw91dqy79eyx70m6bk4h1vt",
+      "name": "Cavi",
+      "records": 1
+     },
+     {
+      "color": null,
+      "description": null,
+      "id": "01maw91dr4xr9x6dhke0btnp0h",
+      "name": "Luci",
+      "records": 1
+     }
+    ]
+   }
+  },
+  "status": 200
+ }
+}

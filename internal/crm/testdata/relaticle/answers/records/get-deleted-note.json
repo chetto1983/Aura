@@ -1,0 +1,17 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "get-note-tool",
+ "arguments": {
+  "id": "01maw91sy6zc4ycw0356grhqhv"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Note with ID [01maw91sy6zc4ycw0356grhqhv] not found.",
+    "type": "text"
+   }
+  ]
+ }
+}

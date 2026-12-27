@@ -1,0 +1,13 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "GET /api/v1/aura/fields/people/01maw91dd1d4vwwe6h635mzksk/options",
+ "arguments": {},
+ "is_error": true,
+ "answer": {
+  "body": {
+   "message": ""
+  },
+  "status": 404
+ }
+}

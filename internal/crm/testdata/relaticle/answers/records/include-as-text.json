@@ -1,0 +1,17 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-people-tool",
+ "arguments": {
+  "include": "company"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo include deve essere un array. Il campo include deve essere un elenco.",
+    "type": "text"
+   }
+  ]
+ }
+}

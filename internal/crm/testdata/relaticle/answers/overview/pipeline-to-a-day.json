@@ -1,0 +1,61 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "aggregate-opportunities-tool",
+ "arguments": {
+  "date_to": "2026-11-12",
+  "group_by": "company"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"group_by\":\"company\",\"rows\":[{\"label\":\"100%_ok\\\\\",\"count\":4,\"total_amount\":9035.849999999999},{\"label\":\"Rossi Srl\",\"count\":3,\"total_amount\":122120.24},{\"label\":\"Vuota Spa\",\"count\":3,\"total_amount\":19600.5},{\"label\":\"Acme Nord\",\"count\":2,\"total_amount\":33.629999999999995},{\"label\":\"D'Amico Impianti\",\"count\":2,\"total_amount\":2500.25},{\"label\":\"Società Àgorà & Figli\",\"count\":2,\"total_amount\":2400.25},{\"label\":\"No Company\",\"count\":1,\"total_amount\":2000.25}],\"total_count\":17,\"total_amount\":157690.96999999997,\"truncated\":false}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "group_by": "company",
+   "rows": [
+    {
+     "count": 4,
+     "label": "100%_ok\\",
+     "total_amount": 9035.849999999999
+    },
+    {
+     "count": 3,
+     "label": "Rossi Srl",
+     "total_amount": 122120.24
+    },
+    {
+     "count": 3,
+     "label": "Vuota Spa",
+     "total_amount": 19600.5
+    },
+    {
+     "count": 2,
+     "label": "Acme Nord",
+     "total_amount": 33.629999999999995
+    },
+    {
+     "count": 2,
+     "label": "D'Amico Impianti",
+     "total_amount": 2500.25
+    },
+    {
+     "count": 2,
+     "label": "Società Àgorà & Figli",
+     "total_amount": 2400.25
+    },
+    {
+     "count": 1,
+     "label": "No Company",
+     "total_amount": 2000.25
+    }
+   ],
+   "total_amount": 157690.96999999997,
+   "total_count": 17,
+   "truncated": false
+  }
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "get-company-tool",
+ "arguments": {
+  "id": "01maw91gehdhryd2jqkk4dqvgt",
+  "include": [
+   "accountOwner",
+   "people"
+  ]
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"data\":{\"id\":\"01maw91gehdhryd2jqkk4dqvgt\",\"type\":\"companies\",\"attributes\":{\"name\":\"Vuota Spa\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-17T05:36:57.000000Z\",\"updated_at\":\"2026-11-17T05:36:57.000000Z\",\"custom_fields\":{},\"people_count\":0},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91gehdhryd2jqkk4dqvgt\",\"accountOwner\":null,\"people\":[]},\"relationship_meta\":{\"people\":{\"returned\":0,\"total\":0,\"truncated\":false}}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "data": {
+    "accountOwner": null,
+    "attributes": {
+     "account_owner_id": null,
+     "created_at": "2026-11-17T05:36:57.000000Z",
+     "creation_source": "mcp",
+     "custom_fields": {},
+     "name": "Vuota Spa",
+     "people_count": 0,
+     "updated_at": "2026-11-17T05:36:57.000000Z"
+    },
+    "id": "01maw91gehdhryd2jqkk4dqvgt",
+    "people": [],
+    "type": "companies",
+    "url": "http://127.0.0.1:8089/app/aura/companies/01maw91gehdhryd2jqkk4dqvgt"
+   },
+   "relationship_meta": {
+    "people": {
+     "returned": 0,
+     "total": 0,
+     "truncated": false
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "aggregate-opportunities-tool",
+ "arguments": {
+  "date_from": "2026-12-26",
+  "date_to": "2026-12-25",
+  "group_by": "stage"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo date to deve essere una data successiva o uguale a date from.",
+    "type": "text"
+   }
+  ]
+ }
+}

@@ -1,0 +1,192 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "list-people-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "emails": {
+     "$has_any": [
+      "persona00@esempio.example",
+      "persona01@esempio.example",
+      "persona02@esempio.example",
+      "persona03@esempio.example",
+      "persona04@esempio.example",
+      "persona05@esempio.example",
+      "persona06@esempio.example",
+      "persona07@esempio.example",
+      "persona08@esempio.example",
+      "persona09@esempio.example",
+      "persona10@esempio.example",
+      "persona11@esempio.example",
+      "persona12@esempio.example",
+      "persona13@esempio.example",
+      "persona14@esempio.example",
+      "persona15@esempio.example",
+      "persona16@esempio.example",
+      "persona17@esempio.example",
+      "persona18@esempio.example",
+      "persona19@esempio.example",
+      "persona20@esempio.example",
+      "persona21@esempio.example",
+      "persona22@esempio.example",
+      "persona23@esempio.example",
+      "persona24@esempio.example",
+      "persona25@esempio.example",
+      "persona26@esempio.example",
+      "persona27@esempio.example",
+      "persona28@esempio.example",
+      "persona29@esempio.example",
+      "persona30@esempio.example",
+      "persona31@esempio.example",
+      "persona32@esempio.example",
+      "persona33@esempio.example",
+      "persona34@esempio.example",
+      "persona35@esempio.example",
+      "persona36@esempio.example",
+      "persona37@esempio.example",
+      "persona38@esempio.example",
+      "persona39@esempio.example",
+      "persona40@esempio.example",
+      "persona41@esempio.example",
+      "persona42@esempio.example",
+      "persona43@esempio.example",
+      "persona44@esempio.example",
+      "persona45@esempio.example",
+      "persona46@esempio.example",
+      "persona47@esempio.example",
+      "persona48@esempio.example",
+      "persona49@esempio.example",
+      "persona50@esempio.example",
+      "persona51@esempio.example",
+      "persona52@esempio.example",
+      "persona53@esempio.example",
+      "persona54@esempio.example",
+      "persona55@esempio.example",
+      "persona56@esempio.example",
+      "persona57@esempio.example",
+      "persona58@esempio.example",
+      "persona59@esempio.example",
+      "persona60@esempio.example",
+      "persona61@esempio.example",
+      "persona62@esempio.example",
+      "persona63@esempio.example",
+      "persona64@esempio.example",
+      "persona65@esempio.example",
+      "persona66@esempio.example",
+      "persona67@esempio.example",
+      "persona68@esempio.example",
+      "persona69@esempio.example",
+      "persona70@esempio.example",
+      "persona71@esempio.example",
+      "persona72@esempio.example",
+      "persona73@esempio.example",
+      "persona74@esempio.example",
+      "persona75@esempio.example",
+      "persona76@esempio.example",
+      "persona77@esempio.example",
+      "persona78@esempio.example",
+      "persona79@esempio.example",
+      "persona80@esempio.example",
+      "persona81@esempio.example",
+      "persona82@esempio.example",
+      "persona83@esempio.example",
+      "persona84@esempio.example",
+      "persona85@esempio.example",
+      "persona86@esempio.example",
+      "persona87@esempio.example",
+      "persona88@esempio.example",
+      "persona89@esempio.example",
+      "persona90@esempio.example",
+      "persona91@esempio.example",
+      "persona92@esempio.example",
+      "persona93@esempio.example",
+      "persona94@esempio.example",
+      "persona95@esempio.example",
+      "persona96@esempio.example",
+      "persona97@esempio.example",
+      "persona98@esempio.example",
+      "persona99@esempio.example"
+     ]
+    }
+   }
+  },
+  "per_page": 2
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01maw91j1r3hj7mgqtq6eg1aee\",\"type\":\"people\",\"attributes\":{\"name\":\"Quinto Prova\",\"company_id\":\"01maw91fn8qmp7vwzpcxt7vmjw\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-25T23:45:56.000000Z\",\"updated_at\":\"2026-12-25T23:45:56.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona09@esempio.example\",\"label\":\"persona09@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460109\",\"label\":\"+442079460109\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01maw91j1r3hj7mgqtq6eg1aee\"},{\"id\":\"01maw91jvwzxa2gtxn1mk01dnp\",\"type\":\"people\",\"attributes\":{\"name\":\"Zeno Prova\",\"company_id\":\"01maw91gqmd2d3rpkv9k264z9r\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-24T06:44:55.000000Z\",\"updated_at\":\"2026-12-24T06:44:55.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona18@esempio.example\",\"label\":\"persona18@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460118\",\"label\":\"+442079460118\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01maw91jvwzxa2gtxn1mk01dnp\"}],\"page\":1,\"per_page\":2,\"total\":22,\"has_more\":true,\"next_page\":2}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": true,
+   "items": [
+    {
+     "attributes": {
+      "company_id": "01maw91fn8qmp7vwzpcxt7vmjw",
+      "created_at": "2026-12-25T23:45:56.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona09@esempio.example",
+         "label": "persona09@esempio.example"
+        }
+       ],
+       "job_title": "Tecnico",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460109",
+         "label": "+442079460109"
+        }
+       ]
+      },
+      "name": "Quinto Prova",
+      "updated_at": "2026-12-25T23:45:56.000000Z"
+     },
+     "id": "01maw91j1r3hj7mgqtq6eg1aee",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01maw91j1r3hj7mgqtq6eg1aee"
+    },
+    {
+     "attributes": {
+      "company_id": "01maw91gqmd2d3rpkv9k264z9r",
+      "created_at": "2026-12-24T06:44:55.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona18@esempio.example",
+         "label": "persona18@esempio.example"
+        }
+       ],
+       "job_title": "Tecnico",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460118",
+         "label": "+442079460118"
+        }
+       ]
+      },
+      "name": "Zeno Prova",
+      "updated_at": "2026-12-24T06:44:55.000000Z"
+     },
+     "id": "01maw91jvwzxa2gtxn1mk01dnp",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01maw91jvwzxa2gtxn1mk01dnp"
+    }
+   ],
+   "next_page": 2,
+   "page": 1,
+   "per_page": 2,
+   "total": 22
+  }
+ }
+}

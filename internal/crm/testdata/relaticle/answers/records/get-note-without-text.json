@@ -1,0 +1,31 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "get-note-tool",
+ "arguments": {
+  "id": "01maw91sdjb1yy73n8q2c61r1x"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"data\":{\"id\":\"01maw91sdjb1yy73n8q2c61r1x\",\"type\":\"notes\",\"attributes\":{\"title\":\"Nota senza testo\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-08T02:35:07.000000Z\",\"updated_at\":\"2026-12-08T02:35:07.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sdjb1yy73n8q2c61r1x\"}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "data": {
+    "attributes": {
+     "created_at": "2026-12-08T02:35:07.000000Z",
+     "creation_source": "mcp",
+     "custom_fields": {},
+     "title": "Nota senza testo",
+     "updated_at": "2026-12-08T02:35:07.000000Z"
+    },
+    "id": "01maw91sdjb1yy73n8q2c61r1x",
+    "type": "notes",
+    "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sdjb1yy73n8q2c61r1x"
+   }
+  }
+ }
+}

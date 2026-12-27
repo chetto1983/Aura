@@ -1,0 +1,20 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "list-notes-tool",
+ "arguments": {
+  "sort": {
+   "direction": "asc",
+   "field": "body"
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Requested sort(s) `body` is not allowed. Allowed sort(s) are `title, created_at, updated_at`.",
+    "type": "text"
+   }
+  ]
+ }
+}

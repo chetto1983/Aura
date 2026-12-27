@@ -1,0 +1,23 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-people-tool",
+ "arguments": {
+  "filter": {
+   "company": {
+    "$in": [
+     "Àgorà"
+    ]
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.company.$in: company $in: Àgorà non è un ID di record.",
+    "type": "text"
+   }
+  ]
+ }
+}

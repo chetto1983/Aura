@@ -1,0 +1,17 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "list-activity-tool",
+ "arguments": {
+  "record_type": "deal"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il valore selezionato per record type non è valido.",
+    "type": "text"
+   }
+  ]
+ }
+}

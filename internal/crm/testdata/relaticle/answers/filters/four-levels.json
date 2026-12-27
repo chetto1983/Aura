@@ -1,0 +1,35 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-opportunities-tool",
+ "arguments": {
+  "filter": {
+   "$and": [
+    {
+     "$or": [
+      {
+       "$not": {
+        "$and": [
+         {
+          "name": {
+           "$contains": "01"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.$and.0.$or.0.$not.$and: $and, $or e $not possono essere annidati al massimo su 3 livelli.",
+    "type": "text"
+   }
+  ]
+ }
+}

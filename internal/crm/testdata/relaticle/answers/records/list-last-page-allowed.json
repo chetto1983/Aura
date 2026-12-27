@@ -1,0 +1,25 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-opportunities-tool",
+ "arguments": {
+  "page": 1000000
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[],\"page\":1000000,\"per_page\":15,\"total\":29,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [],
+   "next_page": null,
+   "page": 1000000,
+   "per_page": 15,
+   "total": 29
+  }
+ }
+}

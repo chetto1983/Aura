@@ -1,0 +1,23 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "cliente_dal": {
+     "$gte": "03/11/2026"
+    }
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.custom_fields.cliente_dal.$gte: cliente_dal $gte deve essere una data nel formato YYYY-MM-DD o una data e ora ISO 8601 come 2026-01-15T10:30:00Z.",
+    "type": "text"
+   }
+  ]
+ }
+}

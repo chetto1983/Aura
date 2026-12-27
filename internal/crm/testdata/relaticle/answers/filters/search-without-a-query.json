@@ -1,0 +1,15 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "search",
+ "arguments": {},
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo query è obbligatorio.",
+    "type": "text"
+   }
+  ]
+ }
+}

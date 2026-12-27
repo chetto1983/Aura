@@ -1,0 +1,28 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "search",
+ "arguments": {
+  "query": "<strong>"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"results\":[],\"count\":0,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "count": 0,
+   "results": [],
+   "truncated": {
+    "company": false,
+    "note": false,
+    "opportunity": false,
+    "person": false,
+    "task": false
+   }
+  }
+ }
+}

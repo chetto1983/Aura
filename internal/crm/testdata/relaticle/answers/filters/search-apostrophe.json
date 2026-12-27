@@ -1,0 +1,50 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "search",
+ "arguments": {
+  "query": "D'Amico"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91fn8qmp7vwzpcxt7vmjw\",\"title\":\"D'Amico Impianti\",\"snippet\":\"D'Amico Impianti\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maw91hewcbga1cqccknhsaye\",\"title\":\"Carlo D'Amico\",\"snippet\":\"Carlo D'Amico\",\"subtitle\":\"Acme Nord\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maw91ny7qkkpmvnr5f2nmwks\",\"title\":\"Àncora & D'Amico 50%\",\"snippet\":\"Àncora & D'Amico 50%\",\"subtitle\":\"\"}],\"count\":3,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "count": 3,
+   "results": [
+    {
+     "snippet": "D'Amico Impianti",
+     "subtitle": "",
+     "title": "D'Amico Impianti",
+     "type": "company",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maw91fn8qmp7vwzpcxt7vmjw"
+    },
+    {
+     "snippet": "Carlo D'Amico",
+     "subtitle": "Acme Nord",
+     "title": "Carlo D'Amico",
+     "type": "person",
+     "url": "http://127.0.0.1:8089/app/aura/people/01maw91hewcbga1cqccknhsaye"
+    },
+    {
+     "snippet": "Àncora & D'Amico 50%",
+     "subtitle": "",
+     "title": "Àncora & D'Amico 50%",
+     "type": "opportunity",
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01maw91ny7qkkpmvnr5f2nmwks"
+    }
+   ],
+   "truncated": {
+    "company": false,
+    "note": false,
+    "opportunity": false,
+    "person": false,
+    "task": false
+   }
+  }
+ }
+}

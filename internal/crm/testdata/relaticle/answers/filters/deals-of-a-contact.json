@@ -1,0 +1,78 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "list-opportunities-tool",
+ "arguments": {
+  "filter": {
+   "contact": {
+    "$in": [
+     "01maw91hbd54ncqyx785zmj6dm"
+    ]
+   }
+  }
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01maw91ky03cs4c5391sw4hptj\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 00 (rinnovo)\",\"company_id\":\"01maw91fcetybbxz9qay00fpb1\",\"contact_id\":\"01maw91hbd54ncqyx785zmj6dm\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T16:46:57.000000Z\",\"updated_at\":\"2026-12-27T17:10:27.000000Z\",\"custom_fields\":{\"close_date\":\"2026-11-17T00:00:00.000000Z\",\"probabilita\":0,\"costo\":null,\"amount\":0.4,\"stage\":{\"id\":\"01maw9146vvjs92a2p6842rn2m\",\"label\":\"Proposta di valore\"}}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maw91ky03cs4c5391sw4hptj\"},{\"id\":\"01maw91m10ahhk9qjcmdx0rj84\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 01\",\"company_id\":\"01maw91fn8qmp7vwzpcxt7vmjw\",\"contact_id\":\"01maw91hbd54ncqyx785zmj6dm\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-29T08:29:57.000000Z\",\"updated_at\":\"2026-11-29T08:29:57.000000Z\",\"custom_fields\":{\"amount\":0.2,\"close_date\":\"2026-11-20T00:00:00.000000Z\",\"stage\":{\"id\":\"01maw9146vvjs92a2p6842rn2j\",\"label\":\"Qualificazione\"},\"probabilita\":3,\"costo\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maw91m10ahhk9qjcmdx0rj84\"}],\"page\":1,\"per_page\":15,\"total\":2,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": false,
+   "items": [
+    {
+     "attributes": {
+      "company_id": "01maw91fcetybbxz9qay00fpb1",
+      "contact_id": "01maw91hbd54ncqyx785zmj6dm",
+      "created_at": "2026-12-27T16:46:57.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "amount": 0.4,
+       "close_date": "2026-11-17T00:00:00.000000Z",
+       "costo": null,
+       "probabilita": 0,
+       "stage": {
+        "id": "01maw9146vvjs92a2p6842rn2m",
+        "label": "Proposta di valore"
+       }
+      },
+      "name": "Trattativa 00 (rinnovo)",
+      "updated_at": "2026-12-27T17:10:27.000000Z"
+     },
+     "id": "01maw91ky03cs4c5391sw4hptj",
+     "type": "opportunities",
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01maw91ky03cs4c5391sw4hptj"
+    },
+    {
+     "attributes": {
+      "company_id": "01maw91fn8qmp7vwzpcxt7vmjw",
+      "contact_id": "01maw91hbd54ncqyx785zmj6dm",
+      "created_at": "2026-11-29T08:29:57.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "amount": 0.2,
+       "close_date": "2026-11-20T00:00:00.000000Z",
+       "costo": null,
+       "probabilita": 3,
+       "stage": {
+        "id": "01maw9146vvjs92a2p6842rn2j",
+        "label": "Qualificazione"
+       }
+      },
+      "name": "Trattativa 01",
+      "updated_at": "2026-11-29T08:29:57.000000Z"
+     },
+     "id": "01maw91m10ahhk9qjcmdx0rj84",
+     "type": "opportunities",
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01maw91m10ahhk9qjcmdx0rj84"
+    }
+   ],
+   "next_page": null,
+   "page": 1,
+   "per_page": 15,
+   "total": 2
+  }
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-opportunities-tool",
+ "arguments": {
+  "include": [
+   "email"
+  ]
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Requested include(s) `email` are not allowed. Allowed include(s) are `creator, creatorCount, creatorExists, company, companyCount, companyExists, contact, contactCount, contactExists, tasksCount, notesCount`.",
+    "type": "text"
+   }
+  ]
+ }
+}

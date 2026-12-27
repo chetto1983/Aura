@@ -1,0 +1,158 @@
+//go:build crm_oracle
+
+package oracle
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+	_ "time/tzdata"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/chetto1983/aura/internal/testenv"
+)
+
+// saved is one answer file.
+type saved struct {
+	Person    string `json:"person"`
+	Role      string `json:"role"`
+	Call      string `json:"call"`
+	Arguments m      `json:"arguments"`
+	IsError   bool   `json:"is_error"`
+	Answer    m      `json:"answer"`
+}
+
+// recorded is what a replay needs beside the answers. People carry what each one's token says.
+type recorded struct {
+	At      string   `json:"at"`
+	Image   string   `json:"image"`
+	BaseURL string   `json:"base_url"`
+	Issuer  string   `json:"issuer"`
+	People  []person `json:"people"`
+}
+
+func TestRecord(t *testing.T) {
+	base, issuerURL := testenv.Require(t, "AURA_CRM_ORACLE_BASE_URL"), testenv.Require(t, "AURA_CRM_ORACLE_ISSUER")
+	out := testenv.Require(t, "AURA_CRM_ORACLE_OUT")
+	image := testenv.Require(t, "AURA_CRM_ORACLE_IMAGE")
+	db, err := pgx.Connect(t.Context(), testenv.Require(t, "AURA_CRM_ORACLE_DB_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close(context.Background()) })
+	started := time.Now()
+	c := newClient(base, startIssuer(t, issuerURL, testenv.Require(t, "AURA_CRM_ORACLE_LISTEN"), base+"/mcp"))
+	c.waitForKeys(t)
+
+	d := fillDataset(t, c, db)
+	// Relaticle keeps its schema and its summary for a while: the questions meet none of what it kept
+	// before the last writes.
+	exec(t, db, "DELETE FROM cache")
+	rows := readRows(t, db)
+	if strings.Contains(rows, "$2y$") {
+		t.Fatal("rows.sql holds a password's hash")
+	}
+	checkRowsLoad(t, db, rows)
+
+	files := map[string]any{
+		"structure.json": readStructure(t, db),
+		"recorded.json":  recorded{At: time.Now().UTC().Format(time.RFC3339), Image: image, BaseURL: base, Issuer: issuerURL, People: askers},
+	}
+	for _, q := range allQuestions(d) {
+		file := filepath.Join("answers", q.folder, q.name+".json")
+		if files[file] != nil {
+			t.Fatalf("two questions are called %s", file)
+		}
+		if q.call == summary {
+			exec(t, db, "DELETE FROM cache WHERE key LIKE '%crm_summary_%'")
+		}
+		answered := q.put(t, c)
+		if got := outcomeOf(answered); got != q.want {
+			t.Errorf("%s: %s %v answered %s, want %s: %.600v", file, q.call, q.args, got, q.want, answered.Answer)
+		}
+		t.Logf("%-10s total=%v %s", q.want, at(answered.Answer, "structuredContent.total"), file)
+		files[file] = saved{Person: q.by.Email, Role: q.by.Role, Call: q.call, Arguments: q.args, IsError: answered.IsError, Answer: answered.Answer}
+	}
+	if readRows(t, db) != rows {
+		t.Error("the questions changed the rows they were asked about")
+	}
+	checkOneDay(t, started)
+	if t.Failed() {
+		t.Fatal("nothing saved")
+	}
+	save(t, out, rows, files)
+	t.Logf("%d questions, %s", len(files)-2, time.Since(started).Round(time.Second))
+}
+
+// checkOneDay holds the recording to one day of UTC and of Rome: the answers speak of today, and the
+// replay has one clock.
+func checkOneDay(t *testing.T, started time.Time) {
+	t.Helper()
+	now := time.Now()
+	if now.Sub(started) > time.Hour {
+		t.Errorf("the recording took %s", now.Sub(started))
+	}
+	for _, zone := range []string{"UTC", "Europe/Rome"} {
+		location, err := time.LoadLocation(zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a, b := started.In(location).Format(time.DateOnly), now.In(location).Format(time.DateOnly); a != b {
+			t.Errorf("the recording went from %s to %s in %s", a, b, zone)
+		}
+	}
+}
+
+// save writes everything beside the old recording and then takes its place, so what is on file is
+// always one recording, whole.
+func save(t *testing.T, out, rows string, files map[string]any) {
+	t.Helper()
+	fresh, err := os.MkdirTemp(out, ".new-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.RemoveAll(fresh) }()
+	write(t, filepath.Join(fresh, "rows.sql"), []byte(rows))
+	for name, value := range files {
+		write(t, filepath.Join(fresh, name), pretty(t, value))
+	}
+	names := []string{"rows.sql", "structure.json", "recorded.json", "answers"}
+	for _, name := range slices.Backward(names) {
+		if err := os.RemoveAll(filepath.Join(out, name)); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(filepath.Join(fresh, name), filepath.Join(out, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func write(t *testing.T, path string, content []byte) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// pretty indents, sorts the names of an object and leaves <, > and & readable.
+func pretty(t *testing.T, value any) []byte {
+	t.Helper()
+	var buffer bytes.Buffer
+	encoder := json.NewEncoder(&buffer)
+	encoder.SetEscapeHTML(false)
+	encoder.SetIndent("", " ")
+	if err := encoder.Encode(value); err != nil {
+		t.Fatal(err)
+	}
+	return buffer.Bytes()
+}

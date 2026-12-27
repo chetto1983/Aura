@@ -1,0 +1,17 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-activity-tool",
+ "arguments": {
+  "days": 31
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo days non può essere maggiore di 30.",
+    "type": "text"
+   }
+  ]
+ }
+}

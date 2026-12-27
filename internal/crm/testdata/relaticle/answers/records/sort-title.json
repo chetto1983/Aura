@@ -1,0 +1,98 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "list-notes-tool",
+ "arguments": {
+  "per_page": 5,
+  "sort": {
+   "direction": "asc",
+   "field": "title"
+  }
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01maw91sn9wqz3dy97gg0awx6q\",\"type\":\"notes\",\"attributes\":{\"title\":\"Di un'azienda cancellata\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-19T20:42:13.000000Z\",\"updated_at\":\"2026-12-19T20:42:13.000000Z\",\"custom_fields\":{\"body\":\"<p>Testo</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sn9wqz3dy97gg0awx6q\"},{\"id\":\"01maw91sjffr7wb36t1qj13wpq\",\"type\":\"notes\",\"attributes\":{\"title\":\"Di una persona cancellata\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-18T12:23:17.000000Z\",\"updated_at\":\"2026-11-18T12:23:17.000000Z\",\"custom_fields\":{\"body\":\"<p>Testo</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sjffr7wb36t1qj13wpq\"},{\"id\":\"01maw91sb0fxd9h42eaes4en0b\",\"type\":\"notes\",\"attributes\":{\"title\":\"HTML ostile\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-17T21:41:02.000000Z\",\"updated_at\":\"2026-12-17T21:41:02.000000Z\",\"custom_fields\":{\"body\":\"<p>Testo <strong>forte</strong><img src=\\\"x\\\">link <a href=\\\"https://esempio.example/a?b=1&amp;c=2\\\">buono</a></p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sb0fxd9h42eaes4en0b\"},{\"id\":\"01maw91sqy76k6m9ezcgh0xcm1\",\"type\":\"notes\",\"attributes\":{\"title\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-10T01:36:18.000000Z\",\"updated_at\":\"2026-12-10T01:36:18.000000Z\",\"custom_fields\":{\"body\":\"<p>Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sqy76k6m9ezcgh0xcm1\"},{\"id\":\"01maw91sdjb1yy73n8q2c61r1x\",\"type\":\"notes\",\"attributes\":{\"title\":\"Nota senza testo\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-08T02:35:07.000000Z\",\"updated_at\":\"2026-12-08T02:35:07.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sdjb1yy73n8q2c61r1x\"}],\"page\":1,\"per_page\":5,\"total\":20,\"has_more\":true,\"next_page\":2}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": true,
+   "items": [
+    {
+     "attributes": {
+      "created_at": "2026-12-19T20:42:13.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Testo</p>"
+      },
+      "title": "Di un'azienda cancellata",
+      "updated_at": "2026-12-19T20:42:13.000000Z"
+     },
+     "id": "01maw91sn9wqz3dy97gg0awx6q",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sn9wqz3dy97gg0awx6q"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-11-18T12:23:17.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Testo</p>"
+      },
+      "title": "Di una persona cancellata",
+      "updated_at": "2026-11-18T12:23:17.000000Z"
+     },
+     "id": "01maw91sjffr7wb36t1qj13wpq",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sjffr7wb36t1qj13wpq"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-17T21:41:02.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Testo <strong>forte</strong><img src=\"x\">link <a href=\"https://esempio.example/a?b=1&amp;c=2\">buono</a></p>"
+      },
+      "title": "HTML ostile",
+      "updated_at": "2026-12-17T21:41:02.000000Z"
+     },
+     "id": "01maw91sb0fxd9h42eaes4en0b",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sb0fxd9h42eaes4en0b"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-10T01:36:18.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀</p>"
+      },
+      "title": "Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1",
+      "updated_at": "2026-12-10T01:36:18.000000Z"
+     },
+     "id": "01maw91sqy76k6m9ezcgh0xcm1",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sqy76k6m9ezcgh0xcm1"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-08T02:35:07.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {},
+      "title": "Nota senza testo",
+      "updated_at": "2026-12-08T02:35:07.000000Z"
+     },
+     "id": "01maw91sdjb1yy73n8q2c61r1x",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sdjb1yy73n8q2c61r1x"
+    }
+   ],
+   "next_page": 2,
+   "page": 1,
+   "per_page": 5,
+   "total": 20
+  }
+ }
+}

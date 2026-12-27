@@ -1,0 +1,816 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "get-crm-schema-tool",
+ "arguments": {
+  "entity_type": "company"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"entity\":\"company\",\"description\":\"Organizations and businesses tracked in the CRM.\",\"fields\":{\"name\":{\"type\":\"string\",\"required\":true},\"account_owner_id\":{\"type\":\"string\",\"required\":false,\"description\":\"Workspace member ID from whoami.\"}},\"custom_fields\":{\"icp\":{\"name\":\"ICP\",\"type\":\"toggle\",\"required\":false,\"input_format\":\"boolean\",\"example\":true},\"domains\":{\"name\":\"Domini\",\"type\":\"domain\",\"required\":false,\"input_format\":\"array of domain strings; a URL is reduced to its host\",\"example\":[\"example.com\"]},\"linkedin\":{\"name\":\"LinkedIn\",\"type\":\"link\",\"required\":false,\"input_format\":\"array of URL strings\",\"example\":[\"https://example.com\"]},\"settore\":{\"name\":\"Settore merceologico\",\"type\":\"text\",\"required\":false,\"input_format\":\"string\",\"example\":\"Acme renewal\"},\"indirizzo\":{\"name\":\"Indirizzo\",\"type\":\"textarea\",\"required\":false,\"input_format\":\"string\",\"example\":\"Acme renewal\"},\"profilo\":{\"name\":\"Profilo\",\"type\":\"rich-editor\",\"required\":false,\"input_format\":\"markdown, or HTML when the value starts with <; stored and returned as HTML\",\"example\":\"## Notes\\n- first call done\"},\"dipendenti\":{\"name\":\"Dipendenti\",\"type\":\"number\",\"required\":false,\"input_format\":\"numeric value\",\"example\":42},\"fatturato\":{\"name\":\"Fatturato\",\"type\":\"currency\",\"required\":false,\"input_format\":\"numeric value (amount)\",\"example\":15000},\"cliente_dal\":{\"name\":\"Cliente dal\",\"type\":\"date\",\"required\":false,\"input_format\":\"ISO 8601 date\",\"example\":\"2026-09-10\"},\"ultima_visita\":{\"name\":\"Ultima visita\",\"type\":\"date-time\",\"required\":false,\"input_format\":\"ISO 8601 datetime string; an offset is converted to UTC\",\"example\":\"2025-01-15T10:30:00Z\"},\"fornitore\":{\"name\":\"Fornitore\",\"type\":\"toggle\",\"required\":false,\"input_format\":\"boolean\",\"example\":true},\"contratto_firmato\":{\"name\":\"Contratto firmato\",\"type\":\"checkbox\",\"required\":false,\"input_format\":\"boolean\",\"example\":true},\"colore\":{\"name\":\"Colore\",\"type\":\"color-picker\",\"required\":false,\"input_format\":\"hex color string\",\"example\":\"#0A80EA\"},\"email_amministrazione\":{\"name\":\"Email amministrazione\",\"type\":\"email\",\"required\":false,\"input_format\":\"array of email strings\",\"example\":[\"user@example.com\"]},\"centralino\":{\"name\":\"Centralino\",\"type\":\"phone\",\"required\":false,\"input_format\":\"array of phone strings\",\"example\":[\"+1234567890\"]},\"sito\":{\"name\":\"Sito\",\"type\":\"link\",\"required\":false,\"input_format\":\"array of URL strings\",\"example\":[\"https://example.com\"]},\"etichette\":{\"name\":\"Etichette\",\"type\":\"tags-input\",\"required\":false,\"input_format\":\"array of arbitrary string values\",\"example\":[\"priority\",\"customer\"],\"options\":[{\"id\":\"01maw91fgrz4d17xaka94ep3dh\",\"label\":\"vip\"},{\"id\":\"01maw91fggj54vyt9fz5ecpye1\",\"label\":\"Cliente\"},{\"id\":\"01maw91fzn2szknyye1y4hn2tw\",\"label\":\"🚀\"},{\"id\":\"01maw91v9h6rf535qwav68n4hw\",\"label\":\"2026\"}]},\"zona\":{\"name\":\"Zona\",\"type\":\"select\",\"required\":false,\"input_format\":\"option label or option ID\",\"example\":\"In progress\",\"options\":[{\"id\":\"01maw91dd95y5ddjamw4h16fvz\",\"label\":\"Nord\"},{\"id\":\"01maw91ddjaxjz99ezr07ntnc0\",\"label\":\"Centro\"},{\"id\":\"01maw91de3w67my3vts3qf54fk\",\"label\":\"Sud\"}]},\"pagamento\":{\"name\":\"Pagamento\",\"type\":\"radio\",\"required\":false,\"input_format\":\"option label or option ID\",\"example\":\"In progress\",\"options\":[{\"id\":\"01maw91djdwwzfhattnagw7xe0\",\"label\":\"Bonifico\"},{\"id\":\"01maw91djmzkcvvpg52ytwdrdt\",\"label\":\"Carta\"}]},\"dimensione\":{\"name\":\"Dimensione\",\"type\":\"toggle-buttons\",\"required\":false,\"input_format\":\"option label or option ID\",\"example\":\"In progress\",\"options\":[{\"id\":\"01maw91dn13evdwkpf7yghap6e\",\"label\":\"Piccola\"},{\"id\":\"01maw91dn82hyesska0d8sqwvw\",\"label\":\"Media\"},{\"id\":\"01maw91dnez99jqqhft9p07gmq\",\"label\":\"Grande\"}]},\"interessi\":{\"name\":\"Interessi\",\"type\":\"multi-select\",\"required\":false,\"input_format\":\"array of option labels or IDs\",\"example\":[\"Enterprise\",\"EU\"],\"options\":[{\"id\":\"01maw91dqr4m3yhjr7rj6ammr0\",\"label\":\"Quadri\"},{\"id\":\"01maw91dqy79eyx70m6bk4h1vt\",\"label\":\"Cavi\"},{\"id\":\"01maw91dr4xr9x6dhke0btnp0h\",\"label\":\"Luci\"}]},\"certificazioni\":{\"name\":\"Certificazioni\",\"type\":\"checkbox-list\",\"required\":false,\"input_format\":\"array of option labels or IDs\",\"example\":[\"Enterprise\",\"EU\"],\"options\":[{\"id\":\"01maw91dtjy8chzy6mwgcdpg5f\",\"label\":\"ISO 9001\"},{\"id\":\"01maw91dts71kfwr7ckm100vzf\",\"label\":\"ISO 14001\"}]}},\"filterable_fields\":{\"name\":{\"type\":\"text\",\"operators\":[\"$eq\",\"$contains\",\"$starts_with\",\"$ends_with\",\"$is_empty\"],\"example\":{\"$contains\":\"Acme\"}},\"created_at\":{\"type\":\"date-time\",\"operators\":[\"$eq\",\"$gt\",\"$gte\",\"$lt\",\"$lte\",\"$is_empty\"],\"example\":{\"$gte\":\"2026-01-01\"}},\"updated_at\":{\"type\":\"date-time\",\"operators\":[\"$eq\",\"$gt\",\"$gte\",\"$lt\",\"$lte\",\"$is_empty\"],\"example\":{\"$gte\":\"2026-01-01\"}},\"creation_source\":{\"type\":\"enum\",\"operators\":[\"$eq\",\"$in\",\"$not_in\",\"$is_empty\"],\"values\":[\"web\",\"sample\",\"import\",\"api\",\"mcp\",\"chat\",\"mailbox\",\"system\"],\"example\":{\"$in\":[\"web\"]}},\"creator\":{\"type\":\"members\",\"operators\":[\"$in\",\"$not_in\",\"$is_empty\"],\"operand\":\"$in, $not_in or $is_empty on workspace member ids only, with no nested conditions\",\"example\":{\"$in\":[\"01J8Z4Y6T5Q2M9N3B7K1W0X8VD\"]}},\"accountOwner\":{\"type\":\"members\",\"operators\":[\"$in\",\"$not_in\",\"$is_empty\"],\"operand\":\"$in, $not_in or $is_empty on workspace member ids only, with no nested conditions\",\"example\":{\"$in\":[\"01J8Z4Y6T5Q2M9N3B7K1W0X8VD\"]}},\"people\":{\"type\":\"relation\",\"operators\":[\"$in\",\"$not_in\",\"$is_empty\"],\"entity\":\"people\",\"nested_example\":{\"name\":{\"$contains\":\"Acme\"}},\"nested_custom_field_example\":{\"custom_fields\":{\"emails\":{\"$has_any\":[\"user@example.com\"]}}},\"operand\":\"$in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids\",\"example\":{\"$in\":[\"01J8Z4Y6T5Q2M9N3B7K1W0X8VD\"]}},\"opportunities\":{\"type\":\"relation\",\"operators\":[\"$in\",\"$not_in\",\"$is_empty\"],\"entity\":\"opportunity\",\"nested_example\":{\"name\":{\"$contains\":\"Acme\"}},\"nested_custom_field_example\":{\"custom_fields\":{\"amount\":{\"$gte\":15000}}},\"operand\":\"$in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids\",\"example\":{\"$in\":[\"01J8Z4Y6T5Q2M9N3B7K1W0X8VD\"]}},\"types\":{\"toggle\":{\"operators\":[\"$eq\",\"$is_empty\"],\"example\":{\"$eq\":true}},\"domain\":{\"operators\":[\"$has_any\",\"$has_none\",\"$contains\",\"$starts_with\",\"$ends_with\",\"$is_empty\"],\"matching\":\"as a bare host or a full URL, with or without www\",\"partial_matching\":\"the bare host, without a scheme or www\",\"example\":{\"$has_any\":[\"example.com\"]}},\"link\":{\"operators\":[\"$has_any\",\"$has_none\",\"$contains\",\"$starts_with\",\"$ends_with\",\"$is_empty\"],\"matching\":\"in any letter case, with or without the scheme\",\"partial_matching\":\"the link as it was saved, which keeps a scheme only when one was typed\",\"sub_fields\":{\"domain\":{\"operators\":[\"$in\",\"$not_in\"],\"matches\":\"the host of each value\",\"example\":{\"domain\":{\"$in\":[\"acme.com\"]}}}},\"example\":{\"$has_any\":[\"https://example.com\"]}},\"text\":{\"operators\":[\"$eq\",\"$contains\",\"$starts_with\",\"$ends_with\",\"$is_empty\"],\"example\":{\"$contains\":\"Acme renewal\"}},\"number\":{\"operators\":[\"$eq\",\"$gt\",\"$gte\",\"$lt\",\"$lte\",\"$is_empty\"],\"example\":{\"$gte\":42}},\"currency\":{\"operators\":[\"$eq\",\"$gt\",\"$gte\",\"$lt\",\"$lte\",\"$is_empty\"],\"example\":{\"$gte\":15000}},\"date\":{\"operators\":[\"$eq\",\"$gt\",\"$gte\",\"$lt\",\"$lte\",\"$is_empty\"],\"example\":{\"$gte\":\"2026-09-10\"}},\"date-time\":{\"operators\":[\"$eq\",\"$gt\",\"$gte\",\"$lt\",\"$lte\",\"$is_empty\"],\"matching\":\"a date without a time, such as 2026-10-01, as that whole day\",\"example\":{\"$gte\":\"2025-01-15T10:30:00Z\"}},\"checkbox\":{\"operators\":[\"$eq\",\"$is_empty\"],\"example\":{\"$eq\":true}},\"email\":{\"operators\":[\"$has_any\",\"$has_none\",\"$contains\",\"$starts_with\",\"$ends_with\",\"$is_empty\"],\"matching\":\"in any letter case\",\"partial_matching\":\"the address as stored\",\"sub_fields\":{\"domain\":{\"operators\":[\"$in\",\"$not_in\"],\"matches\":\"the host of each value\",\"example\":{\"domain\":{\"$in\":[\"acme.com\"]}}}},\"example\":{\"$has_any\":[\"user@example.com\"]}},\"phone\":{\"operators\":[\"$has_any\",\"$has_none\",\"$contains\",\"$starts_with\",\"$ends_with\",\"$is_empty\"],\"matching\":\"in any format, and the operand needs a country code such as +1 415 555 0100\",\"partial_matching\":\"the stored number, such as +14155550100, with an extension as ;ext=12 and no spaces\",\"example\":{\"$has_any\":[\"+1234567890\"]}},\"tags-input\":{\"operators\":[\"$has_any\",\"$has_none\",\"$is_empty\"],\"matching\":\"the exact stored value\",\"example\":{\"$has_any\":[\"priority\",\"customer\"]}},\"select\":{\"operators\":[\"$eq\",\"$in\",\"$not_in\",\"$is_empty\"]},\"radio\":{\"operators\":[\"$eq\",\"$in\",\"$not_in\",\"$is_empty\"]},\"toggle-buttons\":{\"operators\":[\"$eq\",\"$in\",\"$not_in\",\"$is_empty\"]},\"multi-select\":{\"operators\":[\"$has_any\",\"$has_none\",\"$is_empty\"]},\"checkbox-list\":{\"operators\":[\"$has_any\",\"$has_none\",\"$is_empty\"]}},\"custom_fields\":{\"icp\":{\"name\":\"ICP\",\"type\":\"toggle\"},\"domains\":{\"name\":\"Domini\",\"type\":\"domain\"},\"linkedin\":{\"name\":\"LinkedIn\",\"type\":\"link\"},\"settore\":{\"name\":\"Settore merceologico\",\"type\":\"text\"},\"dipendenti\":{\"name\":\"Dipendenti\",\"type\":\"number\"},\"fatturato\":{\"name\":\"Fatturato\",\"type\":\"currency\"},\"cliente_dal\":{\"name\":\"Cliente dal\",\"type\":\"date\"},\"ultima_visita\":{\"name\":\"Ultima visita\",\"type\":\"date-time\"},\"fornitore\":{\"name\":\"Fornitore\",\"type\":\"toggle\"},\"contratto_firmato\":{\"name\":\"Contratto firmato\",\"type\":\"checkbox\"},\"email_amministrazione\":{\"name\":\"Email amministrazione\",\"type\":\"email\"},\"centralino\":{\"name\":\"Centralino\",\"type\":\"phone\"},\"sito\":{\"name\":\"Sito\",\"type\":\"link\"},\"etichette\":{\"name\":\"Etichette\",\"type\":\"tags-input\"},\"zona\":{\"name\":\"Zona\",\"type\":\"select\",\"options\":[\"Nord\",\"Centro\",\"Sud\"],\"example\":{\"$in\":[\"Nord\"]}},\"pagamento\":{\"name\":\"Pagamento\",\"type\":\"radio\",\"options\":[\"Bonifico\",\"Carta\"],\"example\":{\"$in\":[\"Bonifico\"]}},\"dimensione\":{\"name\":\"Dimensione\",\"type\":\"toggle-buttons\",\"options\":[\"Piccola\",\"Media\",\"Grande\"],\"example\":{\"$in\":[\"Piccola\"]}},\"interessi\":{\"name\":\"Interessi\",\"type\":\"multi-select\",\"options\":[\"Quadri\",\"Cavi\",\"Luci\"],\"example\":{\"$has_any\":[\"Quadri\"]}},\"certificazioni\":{\"name\":\"Certificazioni\",\"type\":\"checkbox-list\",\"options\":[\"ISO 9001\",\"ISO 14001\"],\"example\":{\"$has_any\":[\"ISO 9001\"]}}}},\"relationships\":[\"creator\",\"accountOwner\",\"people\",\"opportunities\",\"tasks\",\"notes\"],\"aggregate_includes\":{\"peopleCount\":\"Count of related people\",\"opportunitiesCount\":\"Count of related opportunities\",\"tasksCount\":\"Count of related tasks\",\"notesCount\":\"Count of related notes\"},\"usage\":\"Pass custom attribute (custom field) values in the \\\"custom_fields\\\" object using field codes as keys. Checkbox-list, radio, toggle-buttons, select and multi-select values take an option label or ID. Filter list tools with the \\\"filter\\\" param. Names, operands and options are listed in filterable_fields. custom_fields takes an object keyed by custom attribute (custom field) code, each value an operator object. Native fields and relations sit at the top level of filter. This schema lists those codes with their type and options under filterable_fields.custom_fields, and the operators, matching rule and example of each type under filterable_fields.types. A filter holds at most 20 conditions, 3 levels of $and, $or and $not, and 2 levels of relations. A list holds at most 100 values. $not_in and $has_none also match records where the field is empty. $is_empty takes true or false. A record field link to a deleted record counts as no link. $contains, $starts_with and $ends_with ignore letter case. On a field that holds several values they match when any value matches, compared as stored. Filter example: {\\\"name\\\":{\\\"$contains\\\":\\\"Acme\\\"},\\\"$or\\\":[{\\\"creation_source\\\":{\\\"$eq\\\":\\\"api\\\"}},{\\\"created_at\\\":{\\\"$gte\\\":\\\"2026-01-01\\\"}}]}. Write example: {\\\"name\\\": \\\"Acme\\\", \\\"custom_fields\\\": {\\\"icp\\\": true}}.\"}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "aggregate_includes": {
+    "notesCount": "Count of related notes",
+    "opportunitiesCount": "Count of related opportunities",
+    "peopleCount": "Count of related people",
+    "tasksCount": "Count of related tasks"
+   },
+   "custom_fields": {
+    "centralino": {
+     "example": [
+      "+1234567890"
+     ],
+     "input_format": "array of phone strings",
+     "name": "Centralino",
+     "required": false,
+     "type": "phone"
+    },
+    "certificazioni": {
+     "example": [
+      "Enterprise",
+      "EU"
+     ],
+     "input_format": "array of option labels or IDs",
+     "name": "Certificazioni",
+     "options": [
+      {
+       "id": "01maw91dtjy8chzy6mwgcdpg5f",
+       "label": "ISO 9001"
+      },
+      {
+       "id": "01maw91dts71kfwr7ckm100vzf",
+       "label": "ISO 14001"
+      }
+     ],
+     "required": false,
+     "type": "checkbox-list"
+    },
+    "cliente_dal": {
+     "example": "2026-09-10",
+     "input_format": "ISO 8601 date",
+     "name": "Cliente dal",
+     "required": false,
+     "type": "date"
+    },
+    "colore": {
+     "example": "#0A80EA",
+     "input_format": "hex color string",
+     "name": "Colore",
+     "required": false,
+     "type": "color-picker"
+    },
+    "contratto_firmato": {
+     "example": true,
+     "input_format": "boolean",
+     "name": "Contratto firmato",
+     "required": false,
+     "type": "checkbox"
+    },
+    "dimensione": {
+     "example": "In progress",
+     "input_format": "option label or option ID",
+     "name": "Dimensione",
+     "options": [
+      {
+       "id": "01maw91dn13evdwkpf7yghap6e",
+       "label": "Piccola"
+      },
+      {
+       "id": "01maw91dn82hyesska0d8sqwvw",
+       "label": "Media"
+      },
+      {
+       "id": "01maw91dnez99jqqhft9p07gmq",
+       "label": "Grande"
+      }
+     ],
+     "required": false,
+     "type": "toggle-buttons"
+    },
+    "dipendenti": {
+     "example": 42,
+     "input_format": "numeric value",
+     "name": "Dipendenti",
+     "required": false,
+     "type": "number"
+    },
+    "domains": {
+     "example": [
+      "example.com"
+     ],
+     "input_format": "array of domain strings; a URL is reduced to its host",
+     "name": "Domini",
+     "required": false,
+     "type": "domain"
+    },
+    "email_amministrazione": {
+     "example": [
+      "user@example.com"
+     ],
+     "input_format": "array of email strings",
+     "name": "Email amministrazione",
+     "required": false,
+     "type": "email"
+    },
+    "etichette": {
+     "example": [
+      "priority",
+      "customer"
+     ],
+     "input_format": "array of arbitrary string values",
+     "name": "Etichette",
+     "options": [
+      {
+       "id": "01maw91fgrz4d17xaka94ep3dh",
+       "label": "vip"
+      },
+      {
+       "id": "01maw91fggj54vyt9fz5ecpye1",
+       "label": "Cliente"
+      },
+      {
+       "id": "01maw91fzn2szknyye1y4hn2tw",
+       "label": "🚀"
+      },
+      {
+       "id": "01maw91v9h6rf535qwav68n4hw",
+       "label": "2026"
+      }
+     ],
+     "required": false,
+     "type": "tags-input"
+    },
+    "fatturato": {
+     "example": 15000,
+     "input_format": "numeric value (amount)",
+     "name": "Fatturato",
+     "required": false,
+     "type": "currency"
+    },
+    "fornitore": {
+     "example": true,
+     "input_format": "boolean",
+     "name": "Fornitore",
+     "required": false,
+     "type": "toggle"
+    },
+    "icp": {
+     "example": true,
+     "input_format": "boolean",
+     "name": "ICP",
+     "required": false,
+     "type": "toggle"
+    },
+    "indirizzo": {
+     "example": "Acme renewal",
+     "input_format": "string",
+     "name": "Indirizzo",
+     "required": false,
+     "type": "textarea"
+    },
+    "interessi": {
+     "example": [
+      "Enterprise",
+      "EU"
+     ],
+     "input_format": "array of option labels or IDs",
+     "name": "Interessi",
+     "options": [
+      {
+       "id": "01maw91dqr4m3yhjr7rj6ammr0",
+       "label": "Quadri"
+      },
+      {
+       "id": "01maw91dqy79eyx70m6bk4h1vt",
+       "label": "Cavi"
+      },
+      {
+       "id": "01maw91dr4xr9x6dhke0btnp0h",
+       "label": "Luci"
+      }
+     ],
+     "required": false,
+     "type": "multi-select"
+    },
+    "linkedin": {
+     "example": [
+      "https://example.com"
+     ],
+     "input_format": "array of URL strings",
+     "name": "LinkedIn",
+     "required": false,
+     "type": "link"
+    },
+    "pagamento": {
+     "example": "In progress",
+     "input_format": "option label or option ID",
+     "name": "Pagamento",
+     "options": [
+      {
+       "id": "01maw91djdwwzfhattnagw7xe0",
+       "label": "Bonifico"
+      },
+      {
+       "id": "01maw91djmzkcvvpg52ytwdrdt",
+       "label": "Carta"
+      }
+     ],
+     "required": false,
+     "type": "radio"
+    },
+    "profilo": {
+     "example": "## Notes\n- first call done",
+     "input_format": "markdown, or HTML when the value starts with <; stored and returned as HTML",
+     "name": "Profilo",
+     "required": false,
+     "type": "rich-editor"
+    },
+    "settore": {
+     "example": "Acme renewal",
+     "input_format": "string",
+     "name": "Settore merceologico",
+     "required": false,
+     "type": "text"
+    },
+    "sito": {
+     "example": [
+      "https://example.com"
+     ],
+     "input_format": "array of URL strings",
+     "name": "Sito",
+     "required": false,
+     "type": "link"
+    },
+    "ultima_visita": {
+     "example": "2025-01-15T10:30:00Z",
+     "input_format": "ISO 8601 datetime string; an offset is converted to UTC",
+     "name": "Ultima visita",
+     "required": false,
+     "type": "date-time"
+    },
+    "zona": {
+     "example": "In progress",
+     "input_format": "option label or option ID",
+     "name": "Zona",
+     "options": [
+      {
+       "id": "01maw91dd95y5ddjamw4h16fvz",
+       "label": "Nord"
+      },
+      {
+       "id": "01maw91ddjaxjz99ezr07ntnc0",
+       "label": "Centro"
+      },
+      {
+       "id": "01maw91de3w67my3vts3qf54fk",
+       "label": "Sud"
+      }
+     ],
+     "required": false,
+     "type": "select"
+    }
+   },
+   "description": "Organizations and businesses tracked in the CRM.",
+   "entity": "company",
+   "fields": {
+    "account_owner_id": {
+     "description": "Workspace member ID from whoami.",
+     "required": false,
+     "type": "string"
+    },
+    "name": {
+     "required": true,
+     "type": "string"
+    }
+   },
+   "filterable_fields": {
+    "accountOwner": {
+     "example": {
+      "$in": [
+       "01J8Z4Y6T5Q2M9N3B7K1W0X8VD"
+      ]
+     },
+     "operand": "$in, $not_in or $is_empty on workspace member ids only, with no nested conditions",
+     "operators": [
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "members"
+    },
+    "created_at": {
+     "example": {
+      "$gte": "2026-01-01"
+     },
+     "operators": [
+      "$eq",
+      "$gt",
+      "$gte",
+      "$lt",
+      "$lte",
+      "$is_empty"
+     ],
+     "type": "date-time"
+    },
+    "creation_source": {
+     "example": {
+      "$in": [
+       "web"
+      ]
+     },
+     "operators": [
+      "$eq",
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "enum",
+     "values": [
+      "web",
+      "sample",
+      "import",
+      "api",
+      "mcp",
+      "chat",
+      "mailbox",
+      "system"
+     ]
+    },
+    "creator": {
+     "example": {
+      "$in": [
+       "01J8Z4Y6T5Q2M9N3B7K1W0X8VD"
+      ]
+     },
+     "operand": "$in, $not_in or $is_empty on workspace member ids only, with no nested conditions",
+     "operators": [
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "members"
+    },
+    "custom_fields": {
+     "centralino": {
+      "name": "Centralino",
+      "type": "phone"
+     },
+     "certificazioni": {
+      "example": {
+       "$has_any": [
+        "ISO 9001"
+       ]
+      },
+      "name": "Certificazioni",
+      "options": [
+       "ISO 9001",
+       "ISO 14001"
+      ],
+      "type": "checkbox-list"
+     },
+     "cliente_dal": {
+      "name": "Cliente dal",
+      "type": "date"
+     },
+     "contratto_firmato": {
+      "name": "Contratto firmato",
+      "type": "checkbox"
+     },
+     "dimensione": {
+      "example": {
+       "$in": [
+        "Piccola"
+       ]
+      },
+      "name": "Dimensione",
+      "options": [
+       "Piccola",
+       "Media",
+       "Grande"
+      ],
+      "type": "toggle-buttons"
+     },
+     "dipendenti": {
+      "name": "Dipendenti",
+      "type": "number"
+     },
+     "domains": {
+      "name": "Domini",
+      "type": "domain"
+     },
+     "email_amministrazione": {
+      "name": "Email amministrazione",
+      "type": "email"
+     },
+     "etichette": {
+      "name": "Etichette",
+      "type": "tags-input"
+     },
+     "fatturato": {
+      "name": "Fatturato",
+      "type": "currency"
+     },
+     "fornitore": {
+      "name": "Fornitore",
+      "type": "toggle"
+     },
+     "icp": {
+      "name": "ICP",
+      "type": "toggle"
+     },
+     "interessi": {
+      "example": {
+       "$has_any": [
+        "Quadri"
+       ]
+      },
+      "name": "Interessi",
+      "options": [
+       "Quadri",
+       "Cavi",
+       "Luci"
+      ],
+      "type": "multi-select"
+     },
+     "linkedin": {
+      "name": "LinkedIn",
+      "type": "link"
+     },
+     "pagamento": {
+      "example": {
+       "$in": [
+        "Bonifico"
+       ]
+      },
+      "name": "Pagamento",
+      "options": [
+       "Bonifico",
+       "Carta"
+      ],
+      "type": "radio"
+     },
+     "settore": {
+      "name": "Settore merceologico",
+      "type": "text"
+     },
+     "sito": {
+      "name": "Sito",
+      "type": "link"
+     },
+     "ultima_visita": {
+      "name": "Ultima visita",
+      "type": "date-time"
+     },
+     "zona": {
+      "example": {
+       "$in": [
+        "Nord"
+       ]
+      },
+      "name": "Zona",
+      "options": [
+       "Nord",
+       "Centro",
+       "Sud"
+      ],
+      "type": "select"
+     }
+    },
+    "name": {
+     "example": {
+      "$contains": "Acme"
+     },
+     "operators": [
+      "$eq",
+      "$contains",
+      "$starts_with",
+      "$ends_with",
+      "$is_empty"
+     ],
+     "type": "text"
+    },
+    "opportunities": {
+     "entity": "opportunity",
+     "example": {
+      "$in": [
+       "01J8Z4Y6T5Q2M9N3B7K1W0X8VD"
+      ]
+     },
+     "nested_custom_field_example": {
+      "custom_fields": {
+       "amount": {
+        "$gte": 15000
+       }
+      }
+     },
+     "nested_example": {
+      "name": {
+       "$contains": "Acme"
+      }
+     },
+     "operand": "$in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids",
+     "operators": [
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "relation"
+    },
+    "people": {
+     "entity": "people",
+     "example": {
+      "$in": [
+       "01J8Z4Y6T5Q2M9N3B7K1W0X8VD"
+      ]
+     },
+     "nested_custom_field_example": {
+      "custom_fields": {
+       "emails": {
+        "$has_any": [
+         "user@example.com"
+        ]
+       }
+      }
+     },
+     "nested_example": {
+      "name": {
+       "$contains": "Acme"
+      }
+     },
+     "operand": "$in, $not_in or $is_empty on record ids, or conditions on the related record that use that record type's own filter names, including custom_fields. Prefer conditions over listing the related records first and passing their ids",
+     "operators": [
+      "$in",
+      "$not_in",
+      "$is_empty"
+     ],
+     "type": "relation"
+    },
+    "types": {
+     "checkbox": {
+      "example": {
+       "$eq": true
+      },
+      "operators": [
+       "$eq",
+       "$is_empty"
+      ]
+     },
+     "checkbox-list": {
+      "operators": [
+       "$has_any",
+       "$has_none",
+       "$is_empty"
+      ]
+     },
+     "currency": {
+      "example": {
+       "$gte": 15000
+      },
+      "operators": [
+       "$eq",
+       "$gt",
+       "$gte",
+       "$lt",
+       "$lte",
+       "$is_empty"
+      ]
+     },
+     "date": {
+      "example": {
+       "$gte": "2026-09-10"
+      },
+      "operators": [
+       "$eq",
+       "$gt",
+       "$gte",
+       "$lt",
+       "$lte",
+       "$is_empty"
+      ]
+     },
+     "date-time": {
+      "example": {
+       "$gte": "2025-01-15T10:30:00Z"
+      },
+      "matching": "a date without a time, such as 2026-10-01, as that whole day",
+      "operators": [
+       "$eq",
+       "$gt",
+       "$gte",
+       "$lt",
+       "$lte",
+       "$is_empty"
+      ]
+     },
+     "domain": {
+      "example": {
+       "$has_any": [
+        "example.com"
+       ]
+      },
+      "matching": "as a bare host or a full URL, with or without www",
+      "operators": [
+       "$has_any",
+       "$has_none",
+       "$contains",
+       "$starts_with",
+       "$ends_with",
+       "$is_empty"
+      ],
+      "partial_matching": "the bare host, without a scheme or www"
+     },
+     "email": {
+      "example": {
+       "$has_any": [
+        "user@example.com"
+       ]
+      },
+      "matching": "in any letter case",
+      "operators": [
+       "$has_any",
+       "$has_none",
+       "$contains",
+       "$starts_with",
+       "$ends_with",
+       "$is_empty"
+      ],
+      "partial_matching": "the address as stored",
+      "sub_fields": {
+       "domain": {
+        "example": {
+         "domain": {
+          "$in": [
+           "acme.com"
+          ]
+         }
+        },
+        "matches": "the host of each value",
+        "operators": [
+         "$in",
+         "$not_in"
+        ]
+       }
+      }
+     },
+     "link": {
+      "example": {
+       "$has_any": [
+        "https://example.com"
+       ]
+      },
+      "matching": "in any letter case, with or without the scheme",
+      "operators": [
+       "$has_any",
+       "$has_none",
+       "$contains",
+       "$starts_with",
+       "$ends_with",
+       "$is_empty"
+      ],
+      "partial_matching": "the link as it was saved, which keeps a scheme only when one was typed",
+      "sub_fields": {
+       "domain": {
+        "example": {
+         "domain": {
+          "$in": [
+           "acme.com"
+          ]
+         }
+        },
+        "matches": "the host of each value",
+        "operators": [
+         "$in",
+         "$not_in"
+        ]
+       }
+      }
+     },
+     "multi-select": {
+      "operators": [
+       "$has_any",
+       "$has_none",
+       "$is_empty"
+      ]
+     },
+     "number": {
+      "example": {
+       "$gte": 42
+      },
+      "operators": [
+       "$eq",
+       "$gt",
+       "$gte",
+       "$lt",
+       "$lte",
+       "$is_empty"
+      ]
+     },
+     "phone": {
+      "example": {
+       "$has_any": [
+        "+1234567890"
+       ]
+      },
+      "matching": "in any format, and the operand needs a country code such as +1 415 555 0100",
+      "operators": [
+       "$has_any",
+       "$has_none",
+       "$contains",
+       "$starts_with",
+       "$ends_with",
+       "$is_empty"
+      ],
+      "partial_matching": "the stored number, such as +14155550100, with an extension as ;ext=12 and no spaces"
+     },
+     "radio": {
+      "operators": [
+       "$eq",
+       "$in",
+       "$not_in",
+       "$is_empty"
+      ]
+     },
+     "select": {
+      "operators": [
+       "$eq",
+       "$in",
+       "$not_in",
+       "$is_empty"
+      ]
+     },
+     "tags-input": {
+      "example": {
+       "$has_any": [
+        "priority",
+        "customer"
+       ]
+      },
+      "matching": "the exact stored value",
+      "operators": [
+       "$has_any",
+       "$has_none",
+       "$is_empty"
+      ]
+     },
+     "text": {
+      "example": {
+       "$contains": "Acme renewal"
+      },
+      "operators": [
+       "$eq",
+       "$contains",
+       "$starts_with",
+       "$ends_with",
+       "$is_empty"
+      ]
+     },
+     "toggle": {
+      "example": {
+       "$eq": true
+      },
+      "operators": [
+       "$eq",
+       "$is_empty"
+      ]
+     },
+     "toggle-buttons": {
+      "operators": [
+       "$eq",
+       "$in",
+       "$not_in",
+       "$is_empty"
+      ]
+     }
+    },
+    "updated_at": {
+     "example": {
+      "$gte": "2026-01-01"
+     },
+     "operators": [
+      "$eq",
+      "$gt",
+      "$gte",
+      "$lt",
+      "$lte",
+      "$is_empty"
+     ],
+     "type": "date-time"
+    }
+   },
+   "relationships": [
+    "creator",
+    "accountOwner",
+    "people",
+    "opportunities",
+    "tasks",
+    "notes"
+   ],
+   "usage": "Pass custom attribute (custom field) values in the \"custom_fields\" object using field codes as keys. Checkbox-list, radio, toggle-buttons, select and multi-select values take an option label or ID. Filter list tools with the \"filter\" param. Names, operands and options are listed in filterable_fields. custom_fields takes an object keyed by custom attribute (custom field) code, each value an operator object. Native fields and relations sit at the top level of filter. This schema lists those codes with their type and options under filterable_fields.custom_fields, and the operators, matching rule and example of each type under filterable_fields.types. A filter holds at most 20 conditions, 3 levels of $and, $or and $not, and 2 levels of relations. A list holds at most 100 values. $not_in and $has_none also match records where the field is empty. $is_empty takes true or false. A record field link to a deleted record counts as no link. $contains, $starts_with and $ends_with ignore letter case. On a field that holds several values they match when any value matches, compared as stored. Filter example: {\"name\":{\"$contains\":\"Acme\"},\"$or\":[{\"creation_source\":{\"$eq\":\"api\"}},{\"created_at\":{\"$gte\":\"2026-01-01\"}}]}. Write example: {\"name\": \"Acme\", \"custom_fields\": {\"icp\": true}}."
+  }
+ }
+}

@@ -1,0 +1,103 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "get-company-tool",
+ "arguments": {
+  "id": "01maw91h4c0hswr0gh1jkwjdf7",
+  "include": [
+   "creator",
+   "people"
+  ]
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"data\":{\"id\":\"01maw91h4c0hswr0gh1jkwjdf7\",\"type\":\"companies\",\"attributes\":{\"name\":\"Zeta Ferramenta\",\"account_owner_id\":null,\"creation_source\":\"api\",\"created_at\":\"2026-12-03T10:04:57.000000Z\",\"updated_at\":\"2026-12-03T10:04:57.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"zeta.example\",\"label\":\"zeta.example\"}],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]},\"people_count\":1},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91h4c0hswr0gh1jkwjdf7\",\"creator\":{\"id\":\"01maw91b6rsne979jbvd1c4nxf\",\"name\":\"Bruno Prova\",\"email\":\"bruno@aura-misura.test\"},\"people\":[{\"id\":\"01maw91wc9w6gt2c98vzkh4fhd\",\"name\":\"Importata Esempio\",\"company_id\":\"01maw91h4c0hswr0gh1jkwjdf7\",\"creation_source\":\"api\",\"created_at\":\"2026-11-16T16:22:33.000000Z\",\"updated_at\":\"2026-12-07T04:58:15.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"importata@esempio.example\",\"label\":\"importata@esempio.example\"},{\"id\":\"seconda@esempio.example\",\"label\":\"seconda@esempio.example\"}],\"phone_number\":[],\"job_title\":\"Direttore\",\"linkedin\":[],\"compleanno\":null}}]},\"relationship_meta\":{\"people\":{\"returned\":1,\"total\":1,\"truncated\":false}}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "data": {
+    "attributes": {
+     "account_owner_id": null,
+     "created_at": "2026-12-03T10:04:57.000000Z",
+     "creation_source": "api",
+     "custom_fields": {
+      "centralino": [],
+      "certificazioni": [],
+      "cliente_dal": null,
+      "colore": null,
+      "contratto_firmato": null,
+      "dimensione": null,
+      "dipendenti": null,
+      "domains": [
+       {
+        "id": "zeta.example",
+        "label": "zeta.example"
+       }
+      ],
+      "email_amministrazione": [],
+      "etichette": [],
+      "fatturato": null,
+      "fornitore": null,
+      "icp": false,
+      "indirizzo": null,
+      "interessi": [],
+      "linkedin": [],
+      "pagamento": null,
+      "profilo": null,
+      "settore": null,
+      "sito": [],
+      "ultima_visita": null,
+      "zona": null
+     },
+     "name": "Zeta Ferramenta",
+     "people_count": 1,
+     "updated_at": "2026-12-03T10:04:57.000000Z"
+    },
+    "creator": {
+     "email": "bruno@aura-misura.test",
+     "id": "01maw91b6rsne979jbvd1c4nxf",
+     "name": "Bruno Prova"
+    },
+    "id": "01maw91h4c0hswr0gh1jkwjdf7",
+    "people": [
+     {
+      "company_id": "01maw91h4c0hswr0gh1jkwjdf7",
+      "created_at": "2026-11-16T16:22:33.000000Z",
+      "creation_source": "api",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "importata@esempio.example",
+         "label": "importata@esempio.example"
+        },
+        {
+         "id": "seconda@esempio.example",
+         "label": "seconda@esempio.example"
+        }
+       ],
+       "job_title": "Direttore",
+       "linkedin": [],
+       "phone_number": []
+      },
+      "id": "01maw91wc9w6gt2c98vzkh4fhd",
+      "name": "Importata Esempio",
+      "updated_at": "2026-12-07T04:58:15.000000Z"
+     }
+    ],
+    "type": "companies",
+    "url": "http://127.0.0.1:8089/app/aura/companies/01maw91h4c0hswr0gh1jkwjdf7"
+   },
+   "relationship_meta": {
+    "people": {
+     "returned": 1,
+     "total": 1,
+     "truncated": false
+    }
+   }
+  }
+ }
+}

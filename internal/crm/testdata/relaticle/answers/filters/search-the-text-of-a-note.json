@@ -1,0 +1,36 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "search",
+ "arguments": {
+  "query": "Forlì"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"results\":[{\"type\":\"note\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91s5x7amm6px754d98h5d\",\"title\":\"Riunione con Àgorà\",\"snippet\":\"Riunione con Àgorà\",\"subtitle\":\"\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "count": 1,
+   "results": [
+    {
+     "snippet": "Riunione con Àgorà",
+     "subtitle": "",
+     "title": "Riunione con Àgorà",
+     "type": "note",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91s5x7amm6px754d98h5d"
+    }
+   ],
+   "truncated": {
+    "company": false,
+    "note": false,
+    "opportunity": false,
+    "person": false,
+    "task": false
+   }
+  }
+ }
+}

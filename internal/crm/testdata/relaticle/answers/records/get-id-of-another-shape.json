@@ -1,0 +1,17 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "get-people-tool",
+ "arguments": {
+  "id": "42"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Person with ID [42] not found.",
+    "type": "text"
+   }
+  ]
+ }
+}

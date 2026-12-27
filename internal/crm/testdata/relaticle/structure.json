@@ -1,0 +1,2038 @@
+{
+ "activity_log": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('activity_log_id_seq'::regclass)"
+   },
+   {
+    "name": "workspace_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "log_name",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "subject_type",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "subject_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "event",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "causer_type",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "causer_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "attribute_changes",
+    "type": "json",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "properties",
+    "type": "json",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "batch_uuid",
+    "type": "uuid",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [],
+  "indexes": [
+   {
+    "name": "activity_log_batch_uuid_index",
+    "definition": "CREATE INDEX activity_log_batch_uuid_index ON public.activity_log USING btree (batch_uuid)"
+   },
+   {
+    "name": "activity_log_log_name_index",
+    "definition": "CREATE INDEX activity_log_log_name_index ON public.activity_log USING btree (log_name)"
+   },
+   {
+    "name": "causer",
+    "definition": "CREATE INDEX causer ON public.activity_log USING btree (causer_type, causer_id)"
+   },
+   {
+    "name": "idx_activity_log_subject_timeline",
+    "definition": "CREATE INDEX idx_activity_log_subject_timeline ON public.activity_log USING btree (subject_type, subject_id, created_at)"
+   },
+   {
+    "name": "idx_activity_log_workspace_activity",
+    "definition": "CREATE INDEX idx_activity_log_workspace_activity ON public.activity_log USING btree (workspace_id, created_at)"
+   },
+   {
+    "name": "subject",
+    "definition": "CREATE INDEX subject ON public.activity_log USING btree (subject_type, subject_id)"
+   }
+  ],
+  "foreign_keys": [
+   {
+    "name": "activity_log_workspace_id_foreign",
+    "definition": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE"
+   }
+  ]
+ },
+ "aura_identities": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('aura_identities_id_seq'::regclass)"
+   },
+   {
+    "name": "issuer",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "subject",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "user_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [
+   {
+    "name": "aura_identities_issuer_subject_unique",
+    "columns": [
+     "issuer",
+     "subject"
+    ]
+   },
+   {
+    "name": "aura_identities_user_id_unique",
+    "columns": [
+     "user_id"
+    ]
+   }
+  ],
+  "indexes": [],
+  "foreign_keys": [
+   {
+    "name": "aura_identities_user_id_foreign",
+    "definition": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+   }
+  ]
+ },
+ "companies": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "workspace_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "creator_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "account_owner_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "creation_source",
+    "type": "character varying(50)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "deleted_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "last_email_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "last_interaction_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "email_count",
+    "type": "integer",
+    "nullable": false,
+    "default": "0"
+   },
+   {
+    "name": "inbound_email_count",
+    "type": "integer",
+    "nullable": false,
+    "default": "0"
+   },
+   {
+    "name": "outbound_email_count",
+    "type": "integer",
+    "nullable": false,
+    "default": "0"
+   },
+   {
+    "name": "meeting_count",
+    "type": "integer",
+    "nullable": false,
+    "default": "0"
+   },
+   {
+    "name": "last_meeting_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [],
+  "indexes": [
+   {
+    "name": "companies_account_owner_id_index",
+    "definition": "CREATE INDEX companies_account_owner_id_index ON public.companies USING btree (account_owner_id)"
+   },
+   {
+    "name": "companies_creator_id_index",
+    "definition": "CREATE INDEX companies_creator_id_index ON public.companies USING btree (creator_id)"
+   },
+   {
+    "name": "idx_companies_workspace_activity",
+    "definition": "CREATE INDEX idx_companies_workspace_activity ON public.companies USING btree (workspace_id, deleted_at, creation_source, created_at)"
+   }
+  ],
+  "foreign_keys": [
+   {
+    "name": "companies_account_owner_id_foreign",
+    "definition": "FOREIGN KEY (account_owner_id) REFERENCES users(id) ON DELETE SET NULL"
+   },
+   {
+    "name": "companies_creator_id_foreign",
+    "definition": "FOREIGN KEY (creator_id) REFERENCES users(id) ON DELETE SET NULL"
+   },
+   {
+    "name": "companies_workspace_id_foreign",
+    "definition": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE"
+   }
+  ]
+ },
+ "custom_field_options": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "tenant_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "custom_field_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "name",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "sort_order",
+    "type": "bigint",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "settings",
+    "type": "json",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [
+   {
+    "name": "custom_field_options_custom_field_id_name_tenant_id_unique",
+    "columns": [
+     "custom_field_id",
+     "name",
+     "tenant_id"
+    ]
+   }
+  ],
+  "indexes": [
+   {
+    "name": "custom_field_options_tenant_id_index",
+    "definition": "CREATE INDEX custom_field_options_tenant_id_index ON public.custom_field_options USING btree (tenant_id)"
+   }
+  ],
+  "foreign_keys": [
+   {
+    "name": "custom_field_options_custom_field_id_foreign",
+    "definition": "FOREIGN KEY (custom_field_id) REFERENCES custom_fields(id) ON DELETE CASCADE"
+   }
+  ]
+ },
+ "custom_field_sections": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "tenant_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "width",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "code",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "type",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "entity_type",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "sort_order",
+    "type": "bigint",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "description",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "active",
+    "type": "boolean",
+    "nullable": false,
+    "default": "true"
+   },
+   {
+    "name": "system_defined",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false"
+   },
+   {
+    "name": "settings",
+    "type": "json",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [
+   {
+    "name": "custom_field_sections_entity_type_code_tenant_id_unique",
+    "columns": [
+     "entity_type",
+     "code",
+     "tenant_id"
+    ]
+   }
+  ],
+  "indexes": [
+   {
+    "name": "custom_field_sections_tenant_entity_active_idx",
+    "definition": "CREATE INDEX custom_field_sections_tenant_entity_active_idx ON public.custom_field_sections USING btree (tenant_id, entity_type, active)"
+   },
+   {
+    "name": "custom_field_sections_tenant_id_index",
+    "definition": "CREATE INDEX custom_field_sections_tenant_id_index ON public.custom_field_sections USING btree (tenant_id)"
+   }
+  ],
+  "foreign_keys": []
+ },
+ "custom_field_values": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "tenant_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "entity_type",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "entity_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "custom_field_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "string_value",
+    "type": "text",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "text_value",
+    "type": "text",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "boolean_value",
+    "type": "boolean",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "integer_value",
+    "type": "bigint",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "float_value",
+    "type": "double precision",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "date_value",
+    "type": "date",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "datetime_value",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "json_value",
+    "type": "json",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [
+   {
+    "name": "custom_field_values_entity_type_unique",
+    "columns": [
+     "entity_type",
+     "entity_id",
+     "custom_field_id",
+     "tenant_id"
+    ]
+   }
+  ],
+  "indexes": [
+   {
+    "name": "cfv_field_boolean_idx",
+    "definition": "CREATE INDEX cfv_field_boolean_idx ON public.custom_field_values USING btree (custom_field_id, boolean_value)"
+   },
+   {
+    "name": "cfv_field_date_idx",
+    "definition": "CREATE INDEX cfv_field_date_idx ON public.custom_field_values USING btree (custom_field_id, date_value)"
+   },
+   {
+    "name": "cfv_field_datetime_idx",
+    "definition": "CREATE INDEX cfv_field_datetime_idx ON public.custom_field_values USING btree (custom_field_id, datetime_value)"
+   },
+   {
+    "name": "cfv_field_float_idx",
+    "definition": "CREATE INDEX cfv_field_float_idx ON public.custom_field_values USING btree (custom_field_id, float_value)"
+   },
+   {
+    "name": "cfv_field_integer_idx",
+    "definition": "CREATE INDEX cfv_field_integer_idx ON public.custom_field_values USING btree (custom_field_id, integer_value)"
+   },
+   {
+    "name": "cfv_field_string_idx",
+    "definition": "CREATE INDEX cfv_field_string_idx ON public.custom_field_values USING btree (custom_field_id, string_value)"
+   },
+   {
+    "name": "custom_field_values_entity_id_custom_field_id_index",
+    "definition": "CREATE INDEX custom_field_values_entity_id_custom_field_id_index ON public.custom_field_values USING btree (entity_id, custom_field_id)"
+   },
+   {
+    "name": "custom_field_values_entity_type_entity_id_index",
+    "definition": "CREATE INDEX custom_field_values_entity_type_entity_id_index ON public.custom_field_values USING btree (entity_type, entity_id)"
+   },
+   {
+    "name": "custom_field_values_tenant_entity_idx",
+    "definition": "CREATE INDEX custom_field_values_tenant_entity_idx ON public.custom_field_values USING btree (tenant_id, entity_type, entity_id)"
+   },
+   {
+    "name": "custom_field_values_tenant_id_index",
+    "definition": "CREATE INDEX custom_field_values_tenant_id_index ON public.custom_field_values USING btree (tenant_id)"
+   }
+  ],
+  "foreign_keys": [
+   {
+    "name": "custom_field_values_custom_field_id_foreign",
+    "definition": "FOREIGN KEY (custom_field_id) REFERENCES custom_fields(id) ON DELETE CASCADE"
+   }
+  ]
+ },
+ "custom_fields": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "custom_field_section_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "width",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "tenant_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "code",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "type",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "lookup_type",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "entity_type",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "sort_order",
+    "type": "bigint",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "validation_rules",
+    "type": "json",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "active",
+    "type": "boolean",
+    "nullable": false,
+    "default": "true"
+   },
+   {
+    "name": "system_defined",
+    "type": "boolean",
+    "nullable": false,
+    "default": "false"
+   },
+   {
+    "name": "settings",
+    "type": "json",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [
+   {
+    "name": "custom_fields_code_entity_type_tenant_id_unique",
+    "columns": [
+     "code",
+     "entity_type",
+     "tenant_id"
+    ]
+   }
+  ],
+  "indexes": [
+   {
+    "name": "custom_fields_tenant_entity_active_idx",
+    "definition": "CREATE INDEX custom_fields_tenant_entity_active_idx ON public.custom_fields USING btree (tenant_id, entity_type, active)"
+   },
+   {
+    "name": "custom_fields_tenant_id_index",
+    "definition": "CREATE INDEX custom_fields_tenant_id_index ON public.custom_fields USING btree (tenant_id)"
+   }
+  ],
+  "foreign_keys": []
+ },
+ "media": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('media_id_seq'::regclass)"
+   },
+   {
+    "name": "model_type",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "model_id",
+    "type": "character varying(36)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "uuid",
+    "type": "uuid",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "collection_name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "file_name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "mime_type",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "disk",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "conversions_disk",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "size",
+    "type": "bigint",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "manipulations",
+    "type": "json",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "custom_properties",
+    "type": "json",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "generated_conversions",
+    "type": "json",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "responsive_images",
+    "type": "json",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "order_column",
+    "type": "integer",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "workspace_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [
+   {
+    "name": "media_uuid_unique",
+    "columns": [
+     "uuid"
+    ]
+   }
+  ],
+  "indexes": [
+   {
+    "name": "media_model_type_model_id_index",
+    "definition": "CREATE INDEX media_model_type_model_id_index ON public.media USING btree (model_type, model_id)"
+   },
+   {
+    "name": "media_order_column_index",
+    "definition": "CREATE INDEX media_order_column_index ON public.media USING btree (order_column)"
+   },
+   {
+    "name": "media_workspace_id_index",
+    "definition": "CREATE INDEX media_workspace_id_index ON public.media USING btree (workspace_id)"
+   }
+  ],
+  "foreign_keys": []
+ },
+ "noteables": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('noteables_id_seq'::regclass)"
+   },
+   {
+    "name": "note_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "noteable_type",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "noteable_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [
+   {
+    "name": "noteables_note_id_noteable_type_noteable_id_unique",
+    "columns": [
+     "note_id",
+     "noteable_type",
+     "noteable_id"
+    ]
+   }
+  ],
+  "indexes": [
+   {
+    "name": "noteables_noteable_type_noteable_id_index",
+    "definition": "CREATE INDEX noteables_noteable_type_noteable_id_index ON public.noteables USING btree (noteable_type, noteable_id)"
+   }
+  ],
+  "foreign_keys": []
+ },
+ "notes": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "workspace_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "creator_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "title",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "creation_source",
+    "type": "character varying(50)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "deleted_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [],
+  "indexes": [
+   {
+    "name": "idx_notes_workspace_activity",
+    "definition": "CREATE INDEX idx_notes_workspace_activity ON public.notes USING btree (workspace_id, deleted_at, creation_source, created_at)"
+   },
+   {
+    "name": "notes_creator_id_index",
+    "definition": "CREATE INDEX notes_creator_id_index ON public.notes USING btree (creator_id)"
+   }
+  ],
+  "foreign_keys": [
+   {
+    "name": "notes_creator_id_foreign",
+    "definition": "FOREIGN KEY (creator_id) REFERENCES users(id) ON DELETE SET NULL"
+   },
+   {
+    "name": "notes_workspace_id_foreign",
+    "definition": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE"
+   }
+  ]
+ },
+ "opportunities": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "workspace_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "creator_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "company_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "contact_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "creation_source",
+    "type": "character varying(50)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "deleted_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "order_column",
+    "type": "numeric(20,10)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "last_email_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "last_interaction_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "email_count",
+    "type": "integer",
+    "nullable": false,
+    "default": "0"
+   },
+   {
+    "name": "inbound_email_count",
+    "type": "integer",
+    "nullable": false,
+    "default": "0"
+   },
+   {
+    "name": "outbound_email_count",
+    "type": "integer",
+    "nullable": false,
+    "default": "0"
+   },
+   {
+    "name": "meeting_count",
+    "type": "integer",
+    "nullable": false,
+    "default": "0"
+   },
+   {
+    "name": "last_meeting_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [],
+  "indexes": [
+   {
+    "name": "idx_opportunities_workspace_activity",
+    "definition": "CREATE INDEX idx_opportunities_workspace_activity ON public.opportunities USING btree (workspace_id, deleted_at, creation_source, created_at)"
+   },
+   {
+    "name": "opportunities_company_id_index",
+    "definition": "CREATE INDEX opportunities_company_id_index ON public.opportunities USING btree (company_id)"
+   },
+   {
+    "name": "opportunities_contact_id_index",
+    "definition": "CREATE INDEX opportunities_contact_id_index ON public.opportunities USING btree (contact_id)"
+   },
+   {
+    "name": "opportunities_creator_id_index",
+    "definition": "CREATE INDEX opportunities_creator_id_index ON public.opportunities USING btree (creator_id)"
+   }
+  ],
+  "foreign_keys": [
+   {
+    "name": "opportunities_company_id_foreign",
+    "definition": "FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE SET NULL"
+   },
+   {
+    "name": "opportunities_contact_id_foreign",
+    "definition": "FOREIGN KEY (contact_id) REFERENCES people(id) ON DELETE SET NULL"
+   },
+   {
+    "name": "opportunities_creator_id_foreign",
+    "definition": "FOREIGN KEY (creator_id) REFERENCES users(id) ON DELETE SET NULL"
+   },
+   {
+    "name": "opportunities_workspace_id_foreign",
+    "definition": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE"
+   }
+  ]
+ },
+ "people": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "workspace_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "creator_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "company_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "creation_source",
+    "type": "character varying(50)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "deleted_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "last_email_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "last_interaction_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "email_count",
+    "type": "integer",
+    "nullable": false,
+    "default": "0"
+   },
+   {
+    "name": "inbound_email_count",
+    "type": "integer",
+    "nullable": false,
+    "default": "0"
+   },
+   {
+    "name": "outbound_email_count",
+    "type": "integer",
+    "nullable": false,
+    "default": "0"
+   },
+   {
+    "name": "meeting_count",
+    "type": "integer",
+    "nullable": false,
+    "default": "0"
+   },
+   {
+    "name": "last_meeting_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [],
+  "indexes": [
+   {
+    "name": "idx_people_workspace_activity",
+    "definition": "CREATE INDEX idx_people_workspace_activity ON public.people USING btree (workspace_id, deleted_at, creation_source, created_at)"
+   },
+   {
+    "name": "people_company_id_index",
+    "definition": "CREATE INDEX people_company_id_index ON public.people USING btree (company_id)"
+   },
+   {
+    "name": "people_creator_id_index",
+    "definition": "CREATE INDEX people_creator_id_index ON public.people USING btree (creator_id)"
+   }
+  ],
+  "foreign_keys": [
+   {
+    "name": "people_company_id_foreign",
+    "definition": "FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE SET NULL"
+   },
+   {
+    "name": "people_creator_id_foreign",
+    "definition": "FOREIGN KEY (creator_id) REFERENCES users(id) ON DELETE SET NULL"
+   },
+   {
+    "name": "people_workspace_id_foreign",
+    "definition": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE"
+   }
+  ]
+ },
+ "task_user": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('task_user_id_seq'::regclass)"
+   },
+   {
+    "name": "task_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "user_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [
+   {
+    "name": "task_user_task_id_user_id_unique",
+    "columns": [
+     "task_id",
+     "user_id"
+    ]
+   }
+  ],
+  "indexes": [
+   {
+    "name": "task_user_task_id_idx",
+    "definition": "CREATE INDEX task_user_task_id_idx ON public.task_user USING btree (task_id)"
+   },
+   {
+    "name": "task_user_user_id_task_id_idx",
+    "definition": "CREATE INDEX task_user_user_id_task_id_idx ON public.task_user USING btree (user_id, task_id)"
+   }
+  ],
+  "foreign_keys": [
+   {
+    "name": "task_user_task_id_foreign",
+    "definition": "FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE"
+   },
+   {
+    "name": "task_user_user_id_foreign",
+    "definition": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+   }
+  ]
+ },
+ "taskables": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('taskables_id_seq'::regclass)"
+   },
+   {
+    "name": "task_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "taskable_type",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "taskable_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [
+   {
+    "name": "taskables_task_id_taskable_type_taskable_id_unique",
+    "columns": [
+     "task_id",
+     "taskable_type",
+     "taskable_id"
+    ]
+   }
+  ],
+  "indexes": [
+   {
+    "name": "taskables_taskable_type_taskable_id_index",
+    "definition": "CREATE INDEX taskables_taskable_type_taskable_id_index ON public.taskables USING btree (taskable_type, taskable_id)"
+   }
+  ],
+  "foreign_keys": []
+ },
+ "tasks": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "workspace_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "creator_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "title",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "creation_source",
+    "type": "character varying(50)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "deleted_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "order_column",
+    "type": "numeric(20,10)",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [],
+  "indexes": [
+   {
+    "name": "idx_tasks_workspace_activity",
+    "definition": "CREATE INDEX idx_tasks_workspace_activity ON public.tasks USING btree (workspace_id, deleted_at, creation_source, created_at)"
+   },
+   {
+    "name": "tasks_creator_id_index",
+    "definition": "CREATE INDEX tasks_creator_id_index ON public.tasks USING btree (creator_id)"
+   }
+  ],
+  "foreign_keys": [
+   {
+    "name": "tasks_creator_id_foreign",
+    "definition": "FOREIGN KEY (creator_id) REFERENCES users(id) ON DELETE SET NULL"
+   },
+   {
+    "name": "tasks_workspace_id_foreign",
+    "definition": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE"
+   }
+  ]
+ },
+ "users": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "email",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "email_verified_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "password",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "remember_token",
+    "type": "character varying(100)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "current_workspace_id",
+    "type": "character(26)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "profile_photo_path",
+    "type": "character varying(2048)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "two_factor_secret",
+    "type": "text",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "two_factor_recovery_codes",
+    "type": "text",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "two_factor_confirmed_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "ai_preferences",
+    "type": "jsonb",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "last_login_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "mailcoach_subscriber_uuid",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "scheduled_deletion_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "timezone",
+    "type": "character varying(64)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "notification_preferences",
+    "type": "jsonb",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "subscriber_profile_hash",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "rejected_subscriber_profile_hash",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "email_sign_in_enabled_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "email_bounced_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "locale",
+    "type": "character varying(10)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "two_factor_last_used_step",
+    "type": "bigint",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [
+   {
+    "name": "users_email_unique",
+    "columns": [
+     "email"
+    ]
+   }
+  ],
+  "indexes": [
+   {
+    "name": "users_mailcoach_subscriber_uuid_index",
+    "definition": "CREATE INDEX users_mailcoach_subscriber_uuid_index ON public.users USING btree (mailcoach_subscriber_uuid)"
+   },
+   {
+    "name": "users_scheduled_deletion_at_index",
+    "definition": "CREATE INDEX users_scheduled_deletion_at_index ON public.users USING btree (scheduled_deletion_at)"
+   },
+   {
+    "name": "users_timezone_index",
+    "definition": "CREATE INDEX users_timezone_index ON public.users USING btree (timezone)"
+   }
+  ],
+  "foreign_keys": []
+ },
+ "workspace_user": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "bigint",
+    "nullable": false,
+    "default": "nextval('workspace_user_id_seq'::regclass)"
+   },
+   {
+    "name": "workspace_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "user_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "role",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [
+   {
+    "name": "workspace_user_workspace_id_user_id_unique",
+    "columns": [
+     "workspace_id",
+     "user_id"
+    ]
+   }
+  ],
+  "indexes": [
+   {
+    "name": "workspace_user_user_id_index",
+    "definition": "CREATE INDEX workspace_user_user_id_index ON public.workspace_user USING btree (user_id)"
+   }
+  ],
+  "foreign_keys": [
+   {
+    "name": "workspace_user_user_id_foreign",
+    "definition": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+   },
+   {
+    "name": "workspace_user_workspace_id_foreign",
+    "definition": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE"
+   }
+  ]
+ },
+ "workspaces": {
+  "columns": [
+   {
+    "name": "id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "user_id",
+    "type": "character(26)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "name",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "personal_workspace",
+    "type": "boolean",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "created_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "slug",
+    "type": "character varying(255)",
+    "nullable": false,
+    "default": null
+   },
+   {
+    "name": "default_email_sharing_tier",
+    "type": "character varying(30)",
+    "nullable": false,
+    "default": "'metadata_only'::character varying"
+   },
+   {
+    "name": "contact_creation_mode",
+    "type": "character varying(20)",
+    "nullable": false,
+    "default": "'selective'::character varying"
+   },
+   {
+    "name": "auto_create_companies",
+    "type": "boolean",
+    "nullable": false,
+    "default": "true"
+   },
+   {
+    "name": "onboarding_use_case",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "onboarding_context",
+    "type": "jsonb",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "onboarding_referral_source",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "scheduled_deletion_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "plan",
+    "type": "character varying(32)",
+    "nullable": false,
+    "default": "'free'::character varying"
+   },
+   {
+    "name": "stripe_id",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "pm_type",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "pm_last_four",
+    "type": "character varying(4)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "trial_ends_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "hosted_free_grandfathered_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "pro_trial_used_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "activation_checklist_dismissed_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "setup_nudge_sent_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "onboarding_other_use_case",
+    "type": "character varying(120)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "onboarding_referral_detail",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "onboarding_referral_prompt",
+    "type": "character varying(200)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "onboarding_step",
+    "type": "character varying(20)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "ai_settings",
+    "type": "jsonb",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "trial_extended_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "trial_reminded_for",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "paused_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "deletion_reason",
+    "type": "character varying(255)",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "inactivity_notice_sent_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   },
+   {
+    "name": "inactivity_reminded_at",
+    "type": "timestamp(0) without time zone",
+    "nullable": true,
+    "default": null
+   }
+  ],
+  "primary_key": [
+   "id"
+  ],
+  "unique": [
+   {
+    "name": "workspaces_slug_unique",
+    "columns": [
+     "slug"
+    ]
+   }
+  ],
+  "indexes": [
+   {
+    "name": "workspaces_scheduled_deletion_at_index",
+    "definition": "CREATE INDEX workspaces_scheduled_deletion_at_index ON public.workspaces USING btree (scheduled_deletion_at)"
+   },
+   {
+    "name": "workspaces_stripe_id_index",
+    "definition": "CREATE INDEX workspaces_stripe_id_index ON public.workspaces USING btree (stripe_id)"
+   },
+   {
+    "name": "workspaces_trial_ends_at_index",
+    "definition": "CREATE INDEX workspaces_trial_ends_at_index ON public.workspaces USING btree (trial_ends_at) WHERE (trial_ends_at IS NOT NULL)"
+   },
+   {
+    "name": "workspaces_user_id_index",
+    "definition": "CREATE INDEX workspaces_user_id_index ON public.workspaces USING btree (user_id)"
+   }
+  ],
+  "foreign_keys": []
+ }
+}

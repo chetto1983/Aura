@@ -1,0 +1,127 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-activity-tool",
+ "arguments": {
+  "days": 30,
+  "page": 1,
+  "record_id": "01maw91ky03cs4c5391sw4hptj",
+  "record_type": "opportunity"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"at\":\"2026-12-27T17:10:27+00:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"updated\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maw91ky03cs4c5391sw4hptj\",\"name\":\"Trattativa 00 (rinnovo)\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maw91ky03cs4c5391sw4hptj\"},\"changes\":[{\"field\":\"Name\",\"old\":\"Trattativa 00\",\"new\":\"Trattativa 00 (rinnovo)\"},{\"field\":\"Fase\",\"old\":\"Qualificazione\",\"new\":\"Proposta di valore\"},{\"field\":\"Referente\",\"old\":\"Ada Esempio\",\"new\":\"Bruna Prova\"}],\"aura\":null},{\"at\":\"2026-12-27T16:58:42+00:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maw91ky03cs4c5391sw4hptj\",\"name\":\"Trattativa 00 (rinnovo)\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maw91ky03cs4c5391sw4hptj\"},\"changes\":[{\"field\":\"Fase\",\"old\":\"Prospezione\",\"new\":\"Qualificazione\"},{\"field\":\"Importo\",\"old\":\"0.1\",\"new\":\"0.4\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-27T16:46:57+00:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maw91ky03cs4c5391sw4hptj\",\"name\":\"Trattativa 00 (rinnovo)\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maw91ky03cs4c5391sw4hptj\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 00\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"0\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Prospezione\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-11-17\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"0.1\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":3,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "days": 30,
+   "has_more": false,
+   "items": [
+    {
+     "at": "2026-12-27T17:10:27+00:00",
+     "aura": null,
+     "by": "Anna Prova",
+     "changes": [
+      {
+       "field": "Name",
+       "new": "Trattativa 00 (rinnovo)",
+       "old": "Trattativa 00"
+      },
+      {
+       "field": "Fase",
+       "new": "Proposta di valore",
+       "old": "Qualificazione"
+      },
+      {
+       "field": "Referente",
+       "new": "Bruna Prova",
+       "old": "Ada Esempio"
+      }
+     ],
+     "event": "updated",
+     "record": {
+      "id": "01maw91ky03cs4c5391sw4hptj",
+      "name": "Trattativa 00 (rinnovo)",
+      "type": "opportunity",
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maw91ky03cs4c5391sw4hptj"
+     },
+     "source": "mcp"
+    },
+    {
+     "at": "2026-12-27T16:58:42+00:00",
+     "aura": {
+      "actor": "parent",
+      "run": "turn-0a11ce00-0000-4000-8000-000000000001"
+     },
+     "by": "Bruno Prova",
+     "changes": [
+      {
+       "field": "Fase",
+       "new": "Qualificazione",
+       "old": "Prospezione"
+      },
+      {
+       "field": "Importo",
+       "new": "0.4",
+       "old": "0.1"
+      }
+     ],
+     "event": "custom_field_changes",
+     "record": {
+      "id": "01maw91ky03cs4c5391sw4hptj",
+      "name": "Trattativa 00 (rinnovo)",
+      "type": "opportunity",
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maw91ky03cs4c5391sw4hptj"
+     },
+     "source": "mcp"
+    },
+    {
+     "at": "2026-12-27T16:46:57+00:00",
+     "aura": null,
+     "by": "Carla Prova",
+     "changes": [
+      {
+       "field": "Name",
+       "new": "Trattativa 00",
+       "old": null
+      },
+      {
+       "field": "Probabilità",
+       "new": "0",
+       "old": null
+      },
+      {
+       "field": "Fase",
+       "new": "Prospezione",
+       "old": null
+      },
+      {
+       "field": "Data di chiusura",
+       "new": "2026-11-17",
+       "old": null
+      },
+      {
+       "field": "Importo",
+       "new": "0.1",
+       "old": null
+      }
+     ],
+     "event": "created",
+     "record": {
+      "id": "01maw91ky03cs4c5391sw4hptj",
+      "name": "Trattativa 00 (rinnovo)",
+      "type": "opportunity",
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maw91ky03cs4c5391sw4hptj"
+     },
+     "source": "mcp"
+    }
+   ],
+   "next_page": null,
+   "page": 1,
+   "total": 3
+  }
+ }
+}

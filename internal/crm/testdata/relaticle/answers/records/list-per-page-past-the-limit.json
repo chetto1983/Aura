@@ -1,0 +1,17 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-people-tool",
+ "arguments": {
+  "per_page": 26
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo per page non può essere maggiore di 25.",
+    "type": "text"
+   }
+  ]
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "sort": {
+   "direction": "asc",
+   "field": "etichette"
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Requested sort(s) `etichette` is not allowed. Allowed sort(s) are `name, created_at, updated_at, icp, settore, dipendenti, fatturato, cliente_dal, ultima_visita, fornitore, contratto_firmato, zona, pagamento, dimensione`.",
+    "type": "text"
+   }
+  ]
+ }
+}

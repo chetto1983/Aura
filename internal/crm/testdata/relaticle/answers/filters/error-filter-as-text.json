@@ -1,0 +1,17 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": "Acme"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "The filter field must be an object.",
+    "type": "text"
+   }
+  ]
+ }
+}

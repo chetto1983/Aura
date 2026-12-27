@@ -1,0 +1,17 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "name": "Acme"
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "name non è accettato qui. Inserisci le condizioni dentro filter. Accettati: filter, sort, include, per_page, page.",
+    "type": "text"
+   }
+  ]
+ }
+}

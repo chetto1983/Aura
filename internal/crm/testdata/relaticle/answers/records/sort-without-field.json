@@ -1,0 +1,19 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-people-tool",
+ "arguments": {
+  "sort": {
+   "direction": "asc"
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo sort deve contenere voci per: field.",
+    "type": "text"
+   }
+  ]
+ }
+}

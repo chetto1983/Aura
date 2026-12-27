@@ -1,0 +1,13 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "GET /api/v1/aura/fields/company/01zzzzzzzzzzzzzzzzzzzzzzzz/options",
+ "arguments": {},
+ "is_error": true,
+ "answer": {
+  "body": {
+   "message": ""
+  },
+  "status": 404
+ }
+}

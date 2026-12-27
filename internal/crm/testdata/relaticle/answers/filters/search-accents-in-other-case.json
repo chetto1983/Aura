@@ -1,0 +1,36 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "search",
+ "arguments": {
+  "query": "SOCIETÀ ÀGORÀ"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91fcetybbxz9qay00fpb1\",\"title\":\"Società Àgorà & Figli\",\"snippet\":\"Società Àgorà & Figli\",\"subtitle\":\"\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "count": 1,
+   "results": [
+    {
+     "snippet": "Società Àgorà & Figli",
+     "subtitle": "",
+     "title": "Società Àgorà & Figli",
+     "type": "company",
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maw91fcetybbxz9qay00fpb1"
+    }
+   ],
+   "truncated": {
+    "company": false,
+    "note": false,
+    "opportunity": false,
+    "person": false,
+    "task": false
+   }
+  }
+ }
+}

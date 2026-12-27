@@ -1,0 +1,21 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "stale_days": {
+    "$gte": 30
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.stale_days: Filtro stale_days sconosciuto. Usa uno tra: name, created_at, updated_at, creation_source, creator, accountOwner, people, opportunities, custom_fields, $and, $or, $not.",
+    "type": "text"
+   }
+  ]
+ }
+}

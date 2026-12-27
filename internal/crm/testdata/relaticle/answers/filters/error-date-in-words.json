@@ -1,0 +1,21 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "created_at": {
+    "$gte": "ieri"
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.created_at.$gte: created_at $gte deve essere una data nel formato YYYY-MM-DD o una data e ora ISO 8601 come 2026-01-15T10:30:00Z.",
+    "type": "text"
+   }
+  ]
+ }
+}

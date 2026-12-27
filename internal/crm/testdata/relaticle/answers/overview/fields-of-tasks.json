@@ -1,0 +1,13 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "GET /api/v1/aura/fields/task",
+ "arguments": {},
+ "is_error": true,
+ "answer": {
+  "body": {
+   "message": "The route api/v1/aura/fields/task could not be found."
+  },
+  "status": 404
+ }
+}

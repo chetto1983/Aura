@@ -1,0 +1,23 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-opportunities-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "stage": {
+     "$eq": "01maw91f2km9kfftampk9nwgbk"
+    }
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.custom_fields.stage.$eq: stage: l'opzione \"01maw91f2km9kfftampk9nwgbk\" non è tra queste: Prospezione, Qualificazione, Analisi delle esigenze, Identificazione dei decisori, Proposta di valore, Analisi della percezione, Proposta/Preventivo, Negoziazione/Revisione, Chiusa vinta, Chiusa persa.",
+    "type": "text"
+   }
+  ]
+ }
+}

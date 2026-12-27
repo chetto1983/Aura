@@ -1,0 +1,120 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "list-people-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "phone_number": {
+     "$starts_with": "+44"
+    }
+   }
+  },
+  "per_page": 3
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01maw91j1r3hj7mgqtq6eg1aee\",\"type\":\"people\",\"attributes\":{\"name\":\"Quinto Prova\",\"company_id\":\"01maw91fn8qmp7vwzpcxt7vmjw\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-25T23:45:56.000000Z\",\"updated_at\":\"2026-12-25T23:45:56.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona09@esempio.example\",\"label\":\"persona09@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460109\",\"label\":\"+442079460109\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01maw91j1r3hj7mgqtq6eg1aee\"},{\"id\":\"01maw91jvwzxa2gtxn1mk01dnp\",\"type\":\"people\",\"attributes\":{\"name\":\"Zeno Prova\",\"company_id\":\"01maw91gqmd2d3rpkv9k264z9r\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-24T06:44:55.000000Z\",\"updated_at\":\"2026-12-24T06:44:55.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona18@esempio.example\",\"label\":\"persona18@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460118\",\"label\":\"+442079460118\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01maw91jvwzxa2gtxn1mk01dnp\"},{\"id\":\"01maw91kngzv573rqgg93ahppz\",\"type\":\"people\",\"attributes\":{\"name\":\"Ivo Esempio\",\"company_id\":\"01maw91gznm87zhcmebc78r77d\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-22T13:43:54.000000Z\",\"updated_at\":\"2026-12-22T13:43:54.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona27@esempio.example\",\"label\":\"persona27@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460127\",\"label\":\"+442079460127\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01maw91kngzv573rqgg93ahppz\"}],\"page\":1,\"per_page\":3,\"total\":23,\"has_more\":true,\"next_page\":2}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": true,
+   "items": [
+    {
+     "attributes": {
+      "company_id": "01maw91fn8qmp7vwzpcxt7vmjw",
+      "created_at": "2026-12-25T23:45:56.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona09@esempio.example",
+         "label": "persona09@esempio.example"
+        }
+       ],
+       "job_title": "Tecnico",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460109",
+         "label": "+442079460109"
+        }
+       ]
+      },
+      "name": "Quinto Prova",
+      "updated_at": "2026-12-25T23:45:56.000000Z"
+     },
+     "id": "01maw91j1r3hj7mgqtq6eg1aee",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01maw91j1r3hj7mgqtq6eg1aee"
+    },
+    {
+     "attributes": {
+      "company_id": "01maw91gqmd2d3rpkv9k264z9r",
+      "created_at": "2026-12-24T06:44:55.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona18@esempio.example",
+         "label": "persona18@esempio.example"
+        }
+       ],
+       "job_title": "Tecnico",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460118",
+         "label": "+442079460118"
+        }
+       ]
+      },
+      "name": "Zeno Prova",
+      "updated_at": "2026-12-24T06:44:55.000000Z"
+     },
+     "id": "01maw91jvwzxa2gtxn1mk01dnp",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01maw91jvwzxa2gtxn1mk01dnp"
+    },
+    {
+     "attributes": {
+      "company_id": "01maw91gznm87zhcmebc78r77d",
+      "created_at": "2026-12-22T13:43:54.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "compleanno": null,
+       "emails": [
+        {
+         "id": "persona27@esempio.example",
+         "label": "persona27@esempio.example"
+        }
+       ],
+       "job_title": "Tecnico",
+       "linkedin": [],
+       "phone_number": [
+        {
+         "id": "+442079460127",
+         "label": "+442079460127"
+        }
+       ]
+      },
+      "name": "Ivo Esempio",
+      "updated_at": "2026-12-22T13:43:54.000000Z"
+     },
+     "id": "01maw91kngzv573rqgg93ahppz",
+     "type": "people",
+     "url": "http://127.0.0.1:8089/app/aura/people/01maw91kngzv573rqgg93ahppz"
+    }
+   ],
+   "next_page": 2,
+   "page": 1,
+   "per_page": 3,
+   "total": 23
+  }
+ }
+}

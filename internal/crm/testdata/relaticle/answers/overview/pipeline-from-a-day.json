@@ -1,0 +1,71 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "aggregate-opportunities-tool",
+ "arguments": {
+  "date_from": "2026-11-12",
+  "group_by": "stage"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"group_by\":\"stage\",\"rows\":[{\"label\":\"Proposta di valore\",\"count\":3,\"total_amount\":2308.7},{\"label\":\"Analisi delle esigenze\",\"count\":2,\"total_amount\":2272.65},{\"label\":\"Analisi della percezione\",\"count\":1,\"total_amount\":1000},{\"label\":\"Chiusa vinta\",\"count\":1,\"total_amount\":1800.25},{\"label\":\"Chiusa persa\",\"count\":1,\"total_amount\":250},{\"label\":\"Unknown stage (01maw91f2km9kfftampk9nwgbk)\",\"count\":1,\"total_amount\":2600.25},{\"label\":\"Qualificazione\",\"count\":1,\"total_amount\":0.2},{\"label\":\"Unspecified\",\"count\":1,\"total_amount\":0},{\"label\":\"Identificazione dei decisori\",\"count\":1,\"total_amount\":640}],\"total_count\":12,\"total_amount\":10872.05,\"truncated\":false}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "group_by": "stage",
+   "rows": [
+    {
+     "count": 3,
+     "label": "Proposta di valore",
+     "total_amount": 2308.7
+    },
+    {
+     "count": 2,
+     "label": "Analisi delle esigenze",
+     "total_amount": 2272.65
+    },
+    {
+     "count": 1,
+     "label": "Analisi della percezione",
+     "total_amount": 1000
+    },
+    {
+     "count": 1,
+     "label": "Chiusa vinta",
+     "total_amount": 1800.25
+    },
+    {
+     "count": 1,
+     "label": "Chiusa persa",
+     "total_amount": 250
+    },
+    {
+     "count": 1,
+     "label": "Unknown stage (01maw91f2km9kfftampk9nwgbk)",
+     "total_amount": 2600.25
+    },
+    {
+     "count": 1,
+     "label": "Qualificazione",
+     "total_amount": 0.2
+    },
+    {
+     "count": 1,
+     "label": "Unspecified",
+     "total_amount": 0
+    },
+    {
+     "count": 1,
+     "label": "Identificazione dei decisori",
+     "total_amount": 640
+    }
+   ],
+   "total_amount": 10872.05,
+   "total_count": 12,
+   "truncated": false
+  }
+ }
+}

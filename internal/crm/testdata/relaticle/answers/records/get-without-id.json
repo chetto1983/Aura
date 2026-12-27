@@ -1,0 +1,15 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "get-task-tool",
+ "arguments": {},
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "Il campo id è obbligatorio.",
+    "type": "text"
+   }
+  ]
+ }
+}

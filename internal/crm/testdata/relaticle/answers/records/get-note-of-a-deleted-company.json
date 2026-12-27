@@ -1,0 +1,104 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "get-note-tool",
+ "arguments": {
+  "id": "01maw91sn9wqz3dy97gg0awx6q",
+  "include": [
+   "people",
+   "companies",
+   "opportunities"
+  ]
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"data\":{\"id\":\"01maw91sn9wqz3dy97gg0awx6q\",\"type\":\"notes\",\"attributes\":{\"title\":\"Di un'azienda cancellata\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-19T20:42:13.000000Z\",\"updated_at\":\"2026-12-19T20:42:13.000000Z\",\"custom_fields\":{\"body\":\"<p>Testo</p>\"},\"companies_count\":1,\"people_count\":0,\"opportunities_count\":0},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sn9wqz3dy97gg0awx6q\",\"people\":[],\"companies\":[{\"id\":\"01maw91gqmd2d3rpkv9k264z9r\",\"name\":\"Acme Nord\",\"account_owner_id\":\"01maw91bfgggdaf300gwfdj1b0\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-13T04:29:57.000000Z\",\"updated_at\":\"2026-12-05T11:01:57.000000Z\",\"custom_fields\":{\"icp\":true,\"domains\":[{\"id\":\"acme-nord.example\",\"label\":\"acme-nord.example\"}],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":250,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[],\"linkedin\":[{\"id\":\"https://linkedin.example/nord\",\"label\":\"https://linkedin.example/nord\"}]}}],\"opportunities\":[]},\"relationship_meta\":{\"people\":{\"returned\":0,\"total\":0,\"truncated\":false},\"companies\":{\"returned\":1,\"total\":1,\"truncated\":false},\"opportunities\":{\"returned\":0,\"total\":0,\"truncated\":false}}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "data": {
+    "attributes": {
+     "companies_count": 1,
+     "created_at": "2026-12-19T20:42:13.000000Z",
+     "creation_source": "mcp",
+     "custom_fields": {
+      "body": "<p>Testo</p>"
+     },
+     "opportunities_count": 0,
+     "people_count": 0,
+     "title": "Di un'azienda cancellata",
+     "updated_at": "2026-12-19T20:42:13.000000Z"
+    },
+    "companies": [
+     {
+      "account_owner_id": "01maw91bfgggdaf300gwfdj1b0",
+      "created_at": "2026-11-13T04:29:57.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "centralino": [],
+       "certificazioni": [],
+       "cliente_dal": null,
+       "colore": null,
+       "contratto_firmato": null,
+       "dimensione": null,
+       "dipendenti": 250,
+       "domains": [
+        {
+         "id": "acme-nord.example",
+         "label": "acme-nord.example"
+        }
+       ],
+       "email_amministrazione": [],
+       "etichette": [],
+       "fatturato": null,
+       "fornitore": null,
+       "icp": true,
+       "indirizzo": null,
+       "interessi": [],
+       "linkedin": [
+        {
+         "id": "https://linkedin.example/nord",
+         "label": "https://linkedin.example/nord"
+        }
+       ],
+       "pagamento": null,
+       "profilo": null,
+       "settore": null,
+       "sito": [],
+       "ultima_visita": null,
+       "zona": null
+      },
+      "id": "01maw91gqmd2d3rpkv9k264z9r",
+      "name": "Acme Nord",
+      "updated_at": "2026-12-05T11:01:57.000000Z"
+     }
+    ],
+    "id": "01maw91sn9wqz3dy97gg0awx6q",
+    "opportunities": [],
+    "people": [],
+    "type": "notes",
+    "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sn9wqz3dy97gg0awx6q"
+   },
+   "relationship_meta": {
+    "companies": {
+     "returned": 1,
+     "total": 1,
+     "truncated": false
+    },
+    "opportunities": {
+     "returned": 0,
+     "total": 0,
+     "truncated": false
+    },
+    "people": {
+     "returned": 0,
+     "total": 0,
+     "truncated": false
+    }
+   }
+  }
+ }
+}

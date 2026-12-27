@@ -1,0 +1,21 @@
+{
+ "person": "carla@aura-misura.test",
+ "role": "member",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "name": {
+    "$like": "a"
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.name.$like: name non supporta $like. Usa $eq, $contains, $starts_with, $ends_with, $is_empty.",
+    "type": "text"
+   }
+  ]
+ }
+}

@@ -1,0 +1,396 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-activity-tool",
+ "arguments": {
+  "days": 30,
+  "page": 4
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"at\":\"2026-12-01T23:28:57+14:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"deleted\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maw91nv791b3ep23gegwt36w\",\"name\":\"Trattativa 19\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maw91nv791b3ep23gegwt36w\"},\"changes\":[{\"field\":\"Name\",\"old\":\"Trattativa 19\",\"new\":null}],\"aura\":null},{\"at\":\"2026-12-01T18:33:33+14:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"task\",\"id\":\"01maw91rgag70t25rtajab1kg4\",\"name\":\"Fra due mesi\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maw91rgag70t25rtajab1kg4\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Fra due mesi\"},{\"field\":\"Assegnatari\",\"old\":null,\"new\":\"Carla Prova\"},{\"field\":\"Scadenza\",\"old\":null,\"new\":\"2027-02-25 09:00:00\"},{\"field\":\"Stato\",\"old\":null,\"new\":\"Da fare\"}],\"aura\":null},{\"at\":\"2026-11-30T22:30:41+14:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"people\",\"id\":\"01maw91k1bg3675qmpe7gy563w\",\"name\":\"Berto Esempio\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maw91k1bg3675qmpe7gy563w\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Berto Esempio\"},{\"field\":\"Qualifica\",\"old\":null,\"new\":\"Titolare\"},{\"field\":\"Telefono\",\"old\":null,\"new\":\"+442079460120\"},{\"field\":\"Email\",\"old\":null,\"new\":\"persona20@esempio.example\"}],\"aura\":null},{\"at\":\"2026-11-30T20:30:23+14:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"note\",\"id\":\"01maw91sv6d0h3s7s2j9xcnn81\",\"name\":\"Tabella ed elenco\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sv6d0h3s7s2j9xcnn81\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Tabella ed elenco\"},{\"field\":\"Testo\",\"old\":null,\"new\":\"ab 12 primo secondo citazione sito\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-11-29T22:57:57+14:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"company\",\"id\":\"01maw91fn8qmp7vwzpcxt7vmjw\",\"name\":\"D'Amico Impianti\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maw91fn8qmp7vwzpcxt7vmjw\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"D'Amico Impianti\"},{\"field\":\"Certificazioni\",\"old\":null,\"new\":\"ISO 9001\"},{\"field\":\"Interessi\",\"old\":null,\"new\":\"Cavi\"},{\"field\":\"Dimensione\",\"old\":null,\"new\":\"Piccola\"},{\"field\":\"Pagamento\",\"old\":null,\"new\":\"Carta\"},{\"field\":\"Zona\",\"old\":null,\"new\":\"Sud\"},{\"field\":\"Etichette\",\"old\":null,\"new\":\"cliente\"},{\"field\":\"Sito\",\"old\":null,\"new\":\"https://www.damico.example\"},{\"field\":\"Centralino\",\"old\":null,\"new\":\"+442079460001\"},{\"field\":\"Email amministrazione\",\"old\":null,\"new\":\"amministrazione@damico.example\"},{\"field\":\"Contratto firmato\",\"old\":null,\"new\":\"No\"},{\"field\":\"Fornitore\",\"old\":null,\"new\":\"Sì\"},{\"field\":\"Ultima visita\",\"old\":null,\"new\":\"2026-12-26 23:30:00\"},{\"field\":\"Cliente dal\",\"old\":null,\"new\":\"2026-11-27\"},{\"field\":\"Fatturato\",\"old\":null,\"new\":\"0.1\"},{\"field\":\"Dipendenti\",\"old\":null,\"new\":\"7\"},{\"field\":\"Settore\",\"old\":null,\"new\":\"Cartiere\"},{\"field\":\"Domini\",\"old\":null,\"new\":\"damico.example\"},{\"field\":\"ICP\",\"old\":null,\"new\":\"No\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-11-29T22:29:57+14:00\",\"by\":\"Dario D'Oltremare\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maw91m10ahhk9qjcmdx0rj84\",\"name\":\"Trattativa 01\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maw91m10ahhk9qjcmdx0rj84\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 01\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"3\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Qualificazione\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-11-20\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"0.2\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-11-29T13:32:26+14:00\",\"by\":\"Dario D'Oltremare\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"task\",\"id\":\"01maw91r2dnxqq9d0m9memm55w\",\"name\":\"Fra sei giorni, di sera\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maw91r2dnxqq9d0m9memm55w\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Fra sei giorni, di sera\"},{\"field\":\"Assegnatari\",\"old\":null,\"new\":\"Anna Prova\"},{\"field\":\"Scadenza\",\"old\":null,\"new\":\"2027-01-02 23:30:00\"},{\"field\":\"Stato\",\"old\":null,\"new\":\"Da fare\"}],\"aura\":null},{\"at\":\"2026-11-29T05:29:40+14:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"people\",\"id\":\"01maw91kv34t35f7mznvw8cx4d\",\"name\":\"Mino Campione\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maw91kv34t35f7mznvw8cx4d\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Mino Campione\"},{\"field\":\"Qualifica\",\"old\":null,\"new\":\"Titolare\"},{\"field\":\"Telefono\",\"old\":null,\"new\":\"+442079460129\"},{\"field\":\"Email\",\"old\":null,\"new\":\"persona29@esempio.example\"}],\"aura\":null},{\"at\":\"2026-11-28T21:29:12+14:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"note\",\"id\":\"01maw91sfnmmcryb9405ebk19a\",\"name\":\"Nota sola, corretta\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sfnmmcryb9405ebk19a\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Nota sola\"},{\"field\":\"Testo\",\"old\":null,\"new\":\"Non è legata a niente\"}],\"aura\":null}],\"days\":30,\"page\":4,\"total\":84,\"has_more\":false,\"next_page\":null}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "days": 30,
+   "has_more": false,
+   "items": [
+    {
+     "at": "2026-12-01T23:28:57+14:00",
+     "aura": null,
+     "by": "Carla Prova",
+     "changes": [
+      {
+       "field": "Name",
+       "new": null,
+       "old": "Trattativa 19"
+      }
+     ],
+     "event": "deleted",
+     "record": {
+      "id": "01maw91nv791b3ep23gegwt36w",
+      "name": "Trattativa 19",
+      "type": "opportunity",
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maw91nv791b3ep23gegwt36w"
+     },
+     "source": "mcp"
+    },
+    {
+     "at": "2026-12-01T18:33:33+14:00",
+     "aura": null,
+     "by": "Carla Prova",
+     "changes": [
+      {
+       "field": "Title",
+       "new": "Fra due mesi",
+       "old": null
+      },
+      {
+       "field": "Assegnatari",
+       "new": "Carla Prova",
+       "old": null
+      },
+      {
+       "field": "Scadenza",
+       "new": "2027-02-25 09:00:00",
+       "old": null
+      },
+      {
+       "field": "Stato",
+       "new": "Da fare",
+       "old": null
+      }
+     ],
+     "event": "created",
+     "record": {
+      "id": "01maw91rgag70t25rtajab1kg4",
+      "name": "Fra due mesi",
+      "type": "task",
+      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maw91rgag70t25rtajab1kg4"
+     },
+     "source": "mcp"
+    },
+    {
+     "at": "2026-11-30T22:30:41+14:00",
+     "aura": null,
+     "by": "Carla Prova",
+     "changes": [
+      {
+       "field": "Name",
+       "new": "Berto Esempio",
+       "old": null
+      },
+      {
+       "field": "Qualifica",
+       "new": "Titolare",
+       "old": null
+      },
+      {
+       "field": "Telefono",
+       "new": "+442079460120",
+       "old": null
+      },
+      {
+       "field": "Email",
+       "new": "persona20@esempio.example",
+       "old": null
+      }
+     ],
+     "event": "created",
+     "record": {
+      "id": "01maw91k1bg3675qmpe7gy563w",
+      "name": "Berto Esempio",
+      "type": "people",
+      "url": "http://127.0.0.1:8089/app/aura/people/01maw91k1bg3675qmpe7gy563w"
+     },
+     "source": "mcp"
+    },
+    {
+     "at": "2026-11-30T20:30:23+14:00",
+     "aura": {
+      "actor": "parent",
+      "run": "turn-0a11ce00-0000-4000-8000-000000000001"
+     },
+     "by": "Anna Prova",
+     "changes": [
+      {
+       "field": "Title",
+       "new": "Tabella ed elenco",
+       "old": null
+      },
+      {
+       "field": "Testo",
+       "new": "ab 12 primo secondo citazione sito",
+       "old": null
+      }
+     ],
+     "event": "created",
+     "record": {
+      "id": "01maw91sv6d0h3s7s2j9xcnn81",
+      "name": "Tabella ed elenco",
+      "type": "note",
+      "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sv6d0h3s7s2j9xcnn81"
+     },
+     "source": "mcp"
+    },
+    {
+     "at": "2026-11-29T22:57:57+14:00",
+     "aura": {
+      "actor": "parent",
+      "run": "turn-0a11ce00-0000-4000-8000-000000000001"
+     },
+     "by": "Bruno Prova",
+     "changes": [
+      {
+       "field": "Name",
+       "new": "D'Amico Impianti",
+       "old": null
+      },
+      {
+       "field": "Certificazioni",
+       "new": "ISO 9001",
+       "old": null
+      },
+      {
+       "field": "Interessi",
+       "new": "Cavi",
+       "old": null
+      },
+      {
+       "field": "Dimensione",
+       "new": "Piccola",
+       "old": null
+      },
+      {
+       "field": "Pagamento",
+       "new": "Carta",
+       "old": null
+      },
+      {
+       "field": "Zona",
+       "new": "Sud",
+       "old": null
+      },
+      {
+       "field": "Etichette",
+       "new": "cliente",
+       "old": null
+      },
+      {
+       "field": "Sito",
+       "new": "https://www.damico.example",
+       "old": null
+      },
+      {
+       "field": "Centralino",
+       "new": "+442079460001",
+       "old": null
+      },
+      {
+       "field": "Email amministrazione",
+       "new": "amministrazione@damico.example",
+       "old": null
+      },
+      {
+       "field": "Contratto firmato",
+       "new": "No",
+       "old": null
+      },
+      {
+       "field": "Fornitore",
+       "new": "Sì",
+       "old": null
+      },
+      {
+       "field": "Ultima visita",
+       "new": "2026-12-26 23:30:00",
+       "old": null
+      },
+      {
+       "field": "Cliente dal",
+       "new": "2026-11-27",
+       "old": null
+      },
+      {
+       "field": "Fatturato",
+       "new": "0.1",
+       "old": null
+      },
+      {
+       "field": "Dipendenti",
+       "new": "7",
+       "old": null
+      },
+      {
+       "field": "Settore",
+       "new": "Cartiere",
+       "old": null
+      },
+      {
+       "field": "Domini",
+       "new": "damico.example",
+       "old": null
+      },
+      {
+       "field": "ICP",
+       "new": "No",
+       "old": null
+      }
+     ],
+     "event": "created",
+     "record": {
+      "id": "01maw91fn8qmp7vwzpcxt7vmjw",
+      "name": "D'Amico Impianti",
+      "type": "company",
+      "url": "http://127.0.0.1:8089/app/aura/companies/01maw91fn8qmp7vwzpcxt7vmjw"
+     },
+     "source": "mcp"
+    },
+    {
+     "at": "2026-11-29T22:29:57+14:00",
+     "aura": {
+      "actor": "parent",
+      "run": "turn-0a11ce00-0000-4000-8000-000000000001"
+     },
+     "by": "Dario D'Oltremare",
+     "changes": [
+      {
+       "field": "Name",
+       "new": "Trattativa 01",
+       "old": null
+      },
+      {
+       "field": "Probabilità",
+       "new": "3",
+       "old": null
+      },
+      {
+       "field": "Fase",
+       "new": "Qualificazione",
+       "old": null
+      },
+      {
+       "field": "Data di chiusura",
+       "new": "2026-11-20",
+       "old": null
+      },
+      {
+       "field": "Importo",
+       "new": "0.2",
+       "old": null
+      }
+     ],
+     "event": "created",
+     "record": {
+      "id": "01maw91m10ahhk9qjcmdx0rj84",
+      "name": "Trattativa 01",
+      "type": "opportunity",
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maw91m10ahhk9qjcmdx0rj84"
+     },
+     "source": "mcp"
+    },
+    {
+     "at": "2026-11-29T13:32:26+14:00",
+     "aura": null,
+     "by": "Dario D'Oltremare",
+     "changes": [
+      {
+       "field": "Title",
+       "new": "Fra sei giorni, di sera",
+       "old": null
+      },
+      {
+       "field": "Assegnatari",
+       "new": "Anna Prova",
+       "old": null
+      },
+      {
+       "field": "Scadenza",
+       "new": "2027-01-02 23:30:00",
+       "old": null
+      },
+      {
+       "field": "Stato",
+       "new": "Da fare",
+       "old": null
+      }
+     ],
+     "event": "created",
+     "record": {
+      "id": "01maw91r2dnxqq9d0m9memm55w",
+      "name": "Fra sei giorni, di sera",
+      "type": "task",
+      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maw91r2dnxqq9d0m9memm55w"
+     },
+     "source": "mcp"
+    },
+    {
+     "at": "2026-11-29T05:29:40+14:00",
+     "aura": null,
+     "by": "Bruno Prova",
+     "changes": [
+      {
+       "field": "Name",
+       "new": "Mino Campione",
+       "old": null
+      },
+      {
+       "field": "Qualifica",
+       "new": "Titolare",
+       "old": null
+      },
+      {
+       "field": "Telefono",
+       "new": "+442079460129",
+       "old": null
+      },
+      {
+       "field": "Email",
+       "new": "persona29@esempio.example",
+       "old": null
+      }
+     ],
+     "event": "created",
+     "record": {
+      "id": "01maw91kv34t35f7mznvw8cx4d",
+      "name": "Mino Campione",
+      "type": "people",
+      "url": "http://127.0.0.1:8089/app/aura/people/01maw91kv34t35f7mznvw8cx4d"
+     },
+     "source": "mcp"
+    },
+    {
+     "at": "2026-11-28T21:29:12+14:00",
+     "aura": null,
+     "by": "Bruno Prova",
+     "changes": [
+      {
+       "field": "Title",
+       "new": "Nota sola",
+       "old": null
+      },
+      {
+       "field": "Testo",
+       "new": "Non è legata a niente",
+       "old": null
+      }
+     ],
+     "event": "created",
+     "record": {
+      "id": "01maw91sfnmmcryb9405ebk19a",
+      "name": "Nota sola, corretta",
+      "type": "note",
+      "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sfnmmcryb9405ebk19a"
+     },
+     "source": "mcp"
+    }
+   ],
+   "next_page": null,
+   "page": 4,
+   "total": 84
+  }
+ }
+}

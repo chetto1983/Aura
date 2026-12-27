@@ -1,0 +1,39 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "GET /api/v1/aura/fields/company/01maw91dd1d4vwwe6h635mzksk/options",
+ "arguments": {},
+ "is_error": false,
+ "answer": {
+  "body": {
+   "data": {
+    "colors": false,
+    "encrypted": false,
+    "options": [
+     {
+      "color": null,
+      "description": null,
+      "id": "01maw91dd95y5ddjamw4h16fvz",
+      "name": "Nord",
+      "records": 1
+     },
+     {
+      "color": null,
+      "description": null,
+      "id": "01maw91ddjaxjz99ezr07ntnc0",
+      "name": "Centro",
+      "records": 1
+     },
+     {
+      "color": null,
+      "description": null,
+      "id": "01maw91de3w67my3vts3qf54fk",
+      "name": "Sud",
+      "records": 1
+     }
+    ]
+   }
+  },
+  "status": 200
+ }
+}

@@ -1,0 +1,232 @@
+{
+ "person": "elena@aura-misura.test",
+ "role": "member",
+ "call": "list-notes-tool",
+ "arguments": {},
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"items\":[{\"id\":\"01maw91s5x7amm6px754d98h5d\",\"type\":\"notes\",\"attributes\":{\"title\":\"Riunione con Àgorà\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T16:46:57.000000Z\",\"updated_at\":\"2026-12-27T16:46:57.000000Z\",\"custom_fields\":{\"body\":\"<h2>Riunione</h2><p>Parlato con <strong>Ada</strong> di <code>100%_ok\\\\</code></p><ul><li>uno</li><li>due</li></ul><p>Città: Forlì</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91s5x7amm6px754d98h5d\"},{\"id\":\"01maw91tssc8va5fz6ctmv6kpm\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 08\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-25T17:45:46.000000Z\",\"updated_at\":\"2026-12-25T17:45:46.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 9 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91tssc8va5fz6ctmv6kpm\"},{\"id\":\"01maw91teg4vbcw1cce4fj0z67\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 04\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-23T18:44:35.000000Z\",\"updated_at\":\"2026-12-23T18:44:35.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 5 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91teg4vbcw1cce4fj0z67\"},{\"id\":\"01maw91t16admj8qvege9f06bj\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 00\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-21T19:43:24.000000Z\",\"updated_at\":\"2026-12-24T18:38:40.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 1 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91t16admj8qvege9f06bj\"},{\"id\":\"01maw91sn9wqz3dy97gg0awx6q\",\"type\":\"notes\",\"attributes\":{\"title\":\"Di un'azienda cancellata\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-19T20:42:13.000000Z\",\"updated_at\":\"2026-12-19T20:42:13.000000Z\",\"custom_fields\":{\"body\":\"<p>Testo</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sn9wqz3dy97gg0awx6q\"},{\"id\":\"01maw91sb0fxd9h42eaes4en0b\",\"type\":\"notes\",\"attributes\":{\"title\":\"HTML ostile\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-17T21:41:02.000000Z\",\"updated_at\":\"2026-12-17T21:41:02.000000Z\",\"custom_fields\":{\"body\":\"<p>Testo <strong>forte</strong><img src=\\\"x\\\">link <a href=\\\"https://esempio.example/a?b=1&amp;c=2\\\">buono</a></p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sb0fxd9h42eaes4en0b\"},{\"id\":\"01maw91twh0am0wkng2x9acqsy\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 09\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T22:39:51.000000Z\",\"updated_at\":\"2026-12-15T22:39:51.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 10 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91twh0am0wkng2x9acqsy\"},{\"id\":\"01maw91thayyeyt4rtf8f3px5m\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 05\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-13T23:38:40.000000Z\",\"updated_at\":\"2026-12-13T23:38:40.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 6 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91thayyeyt4rtf8f3px5m\"},{\"id\":\"01maw91t42jcbmf16erqxbhnxq\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 01\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-12T00:37:29.000000Z\",\"updated_at\":\"2026-12-12T00:37:29.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 2 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91t42jcbmf16erqxbhnxq\"},{\"id\":\"01maw91sqy76k6m9ezcgh0xcm1\",\"type\":\"notes\",\"attributes\":{\"title\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-10T01:36:18.000000Z\",\"updated_at\":\"2026-12-10T01:36:18.000000Z\",\"custom_fields\":{\"body\":\"<p>Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sqy76k6m9ezcgh0xcm1\"},{\"id\":\"01maw91sdjb1yy73n8q2c61r1x\",\"type\":\"notes\",\"attributes\":{\"title\":\"Nota senza testo\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-08T02:35:07.000000Z\",\"updated_at\":\"2026-12-08T02:35:07.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sdjb1yy73n8q2c61r1x\"},{\"id\":\"01maw91tzap11sy38cr3sqpgm2\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 10\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-06T03:33:56.000000Z\",\"updated_at\":\"2026-12-06T03:33:56.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 11 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91tzap11sy38cr3sqpgm2\"},{\"id\":\"01maw91tm5dywqrpgwh3dvggdy\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 06\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-04T04:32:45.000000Z\",\"updated_at\":\"2026-12-04T04:32:45.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 7 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91tm5dywqrpgwh3dvggdy\"},{\"id\":\"01maw91t6ynfr366xnt4zg10xy\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 02\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-02T05:31:34.000000Z\",\"updated_at\":\"2026-12-02T05:31:34.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 3 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91t6ynfr366xnt4zg10xy\"},{\"id\":\"01maw91sv6d0h3s7s2j9xcnn81\",\"type\":\"notes\",\"attributes\":{\"title\":\"Tabella ed elenco\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-30T06:30:23.000000Z\",\"updated_at\":\"2026-11-30T06:30:23.000000Z\",\"custom_fields\":{\"body\":\"<table><tbody><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></tbody></table><ol><li>primo</li><li>secondo</li></ol><blockquote><p>citazione</p></blockquote><p><a href=\\\"https://esempio.example\\\">sito</a></p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sv6d0h3s7s2j9xcnn81\"}],\"page\":1,\"per_page\":15,\"total\":20,\"has_more\":true,\"next_page\":2}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "has_more": true,
+   "items": [
+    {
+     "attributes": {
+      "created_at": "2026-12-27T16:46:57.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<h2>Riunione</h2><p>Parlato con <strong>Ada</strong> di <code>100%_ok\\</code></p><ul><li>uno</li><li>due</li></ul><p>Città: Forlì</p>"
+      },
+      "title": "Riunione con Àgorà",
+      "updated_at": "2026-12-27T16:46:57.000000Z"
+     },
+     "id": "01maw91s5x7amm6px754d98h5d",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91s5x7amm6px754d98h5d"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-25T17:45:46.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Richiamare fra 9 giorni</p>"
+      },
+      "title": "Telefonata 08",
+      "updated_at": "2026-12-25T17:45:46.000000Z"
+     },
+     "id": "01maw91tssc8va5fz6ctmv6kpm",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91tssc8va5fz6ctmv6kpm"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-23T18:44:35.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Richiamare fra 5 giorni</p>"
+      },
+      "title": "Telefonata 04",
+      "updated_at": "2026-12-23T18:44:35.000000Z"
+     },
+     "id": "01maw91teg4vbcw1cce4fj0z67",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91teg4vbcw1cce4fj0z67"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-21T19:43:24.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Richiamare fra 1 giorni</p>"
+      },
+      "title": "Telefonata 00",
+      "updated_at": "2026-12-24T18:38:40.000000Z"
+     },
+     "id": "01maw91t16admj8qvege9f06bj",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91t16admj8qvege9f06bj"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-19T20:42:13.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Testo</p>"
+      },
+      "title": "Di un'azienda cancellata",
+      "updated_at": "2026-12-19T20:42:13.000000Z"
+     },
+     "id": "01maw91sn9wqz3dy97gg0awx6q",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sn9wqz3dy97gg0awx6q"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-17T21:41:02.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Testo <strong>forte</strong><img src=\"x\">link <a href=\"https://esempio.example/a?b=1&amp;c=2\">buono</a></p>"
+      },
+      "title": "HTML ostile",
+      "updated_at": "2026-12-17T21:41:02.000000Z"
+     },
+     "id": "01maw91sb0fxd9h42eaes4en0b",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sb0fxd9h42eaes4en0b"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-15T22:39:51.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Richiamare fra 10 giorni</p>"
+      },
+      "title": "Telefonata 09",
+      "updated_at": "2026-12-15T22:39:51.000000Z"
+     },
+     "id": "01maw91twh0am0wkng2x9acqsy",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91twh0am0wkng2x9acqsy"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-13T23:38:40.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Richiamare fra 6 giorni</p>"
+      },
+      "title": "Telefonata 05",
+      "updated_at": "2026-12-13T23:38:40.000000Z"
+     },
+     "id": "01maw91thayyeyt4rtf8f3px5m",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91thayyeyt4rtf8f3px5m"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-12T00:37:29.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Richiamare fra 2 giorni</p>"
+      },
+      "title": "Telefonata 01",
+      "updated_at": "2026-12-12T00:37:29.000000Z"
+     },
+     "id": "01maw91t42jcbmf16erqxbhnxq",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91t42jcbmf16erqxbhnxq"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-10T01:36:18.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀</p>"
+      },
+      "title": "Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1",
+      "updated_at": "2026-12-10T01:36:18.000000Z"
+     },
+     "id": "01maw91sqy76k6m9ezcgh0xcm1",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sqy76k6m9ezcgh0xcm1"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-08T02:35:07.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {},
+      "title": "Nota senza testo",
+      "updated_at": "2026-12-08T02:35:07.000000Z"
+     },
+     "id": "01maw91sdjb1yy73n8q2c61r1x",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sdjb1yy73n8q2c61r1x"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-06T03:33:56.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Richiamare fra 11 giorni</p>"
+      },
+      "title": "Telefonata 10",
+      "updated_at": "2026-12-06T03:33:56.000000Z"
+     },
+     "id": "01maw91tzap11sy38cr3sqpgm2",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91tzap11sy38cr3sqpgm2"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-04T04:32:45.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Richiamare fra 7 giorni</p>"
+      },
+      "title": "Telefonata 06",
+      "updated_at": "2026-12-04T04:32:45.000000Z"
+     },
+     "id": "01maw91tm5dywqrpgwh3dvggdy",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91tm5dywqrpgwh3dvggdy"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-12-02T05:31:34.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<p>Richiamare fra 3 giorni</p>"
+      },
+      "title": "Telefonata 02",
+      "updated_at": "2026-12-02T05:31:34.000000Z"
+     },
+     "id": "01maw91t6ynfr366xnt4zg10xy",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91t6ynfr366xnt4zg10xy"
+    },
+    {
+     "attributes": {
+      "created_at": "2026-11-30T06:30:23.000000Z",
+      "creation_source": "mcp",
+      "custom_fields": {
+       "body": "<table><tbody><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></tbody></table><ol><li>primo</li><li>secondo</li></ol><blockquote><p>citazione</p></blockquote><p><a href=\"https://esempio.example\">sito</a></p>"
+      },
+      "title": "Tabella ed elenco",
+      "updated_at": "2026-11-30T06:30:23.000000Z"
+     },
+     "id": "01maw91sv6d0h3s7s2j9xcnn81",
+     "type": "notes",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maw91sv6d0h3s7s2j9xcnn81"
+    }
+   ],
+   "next_page": 2,
+   "page": 1,
+   "per_page": 15,
+   "total": 20
+  }
+ }
+}

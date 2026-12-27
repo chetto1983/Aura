@@ -1,0 +1,21 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "company_id": {
+    "$eq": "01maw91fcetybbxz9qay00fpb1"
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.company_id: company_id è stato sostituito. Usa company (or companies) with $in.",
+    "type": "text"
+   }
+  ]
+ }
+}
