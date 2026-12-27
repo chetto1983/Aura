@@ -58,17 +58,18 @@ const (
 	settleBudget = 5 * time.Second
 )
 
-// sweeper tells people's devices what waits for them.
+// sweeper tells people's devices what waits for them and what Aura finished.
 type sweeper struct {
 	*Store
 	read     WaitingReader
+	runs     RunReader
 	quietEnd func(ctx context.Context, identityID string) (time.Time, bool)
 }
 
-// NewSweeper is the worker that tells people's devices what waits for them. quietEnd is the end of
-// the person's "Non disturbare" when it is on now.
-func (s *Store) NewSweeper(read WaitingReader, quietEnd func(context.Context, string) (time.Time, bool)) *conversations.Sweeper {
-	w := sweeper{Store: s, read: read, quietEnd: quietEnd}
+// NewSweeper is the worker that tells people's devices what waits for them and what Aura finished.
+// quietEnd is the end of the person's "Non disturbare" when it is on now.
+func (s *Store) NewSweeper(read WaitingReader, runs RunReader, quietEnd func(context.Context, string) (time.Time, bool)) *conversations.Sweeper {
+	w := sweeper{Store: s, read: read, runs: runs, quietEnd: quietEnd}
 	return conversations.NewSweeper(conversations.SweeperConfig{Interval: sweepInterval, Sweep: w.sweep})
 }
 
@@ -119,15 +120,16 @@ func claim(ctx context.Context, q *sqlc.Queries) (sqlc.ClaimPushNoticeRow, bool)
 // settle tells a claimed notice and writes what became of it: done, held by the quiet hours, or to
 // be tried again.
 func (w sweeper) settle(ctx context.Context, notice sqlc.ClaimPushNoticeRow) {
-	var until time.Time
-	var quiet bool
-	err := safely(func() error {
+	var quietUntil time.Time
+	err := safely(func() (err error) {
 		ctx, cancel := context.WithTimeout(ctx, noticeBudget)
 		defer cancel()
-		if until, quiet = w.quietEnd(ctx, notice.IdentityID.String()); quiet {
-			return nil
+		if notice.Kind == kindRun {
+			quietUntil, err = w.tellRun(ctx, notice)
+		} else {
+			quietUntil, err = w.tellWaiting(ctx, notice)
 		}
-		return w.tell(ctx, notice)
+		return err
 	})
 	ctx, cancel := afterwards(ctx)
 	defer cancel()
@@ -136,9 +138,9 @@ func (w sweeper) settle(ctx context.Context, notice sqlc.ClaimPushNoticeRow) {
 	case err != nil:
 		slog.Warn("push: a notice will be tried again", "notice", notice.ID.String(), "err", err)
 		err = q.RetryPushNotice(ctx, notice.ID)
-	case quiet:
+	case !quietUntil.IsZero():
 		err = q.HoldPushNotice(ctx, sqlc.HoldPushNoticeParams{
-			ID: notice.ID, QuietUntil: pgtype.Timestamptz{Time: until, Valid: true},
+			ID: notice.ID, QuietUntil: pgtype.Timestamptz{Time: quietUntil, Valid: true},
 		})
 	default:
 		err = q.DeletePushNotice(ctx, notice.ID)
@@ -148,33 +150,42 @@ func (w sweeper) settle(ctx context.Context, notice sqlc.ClaimPushNoticeRow) {
 	}
 }
 
-// tell sends a notice to the devices still owed it, all at once so that one that hangs does not
-// hold the others. The pause is read last, with nothing left to do but send.
-func (w sweeper) tell(ctx context.Context, notice sqlc.ClaimPushNoticeRow) error {
+// tellWaiting tells a pause, unless the quiet hours hold it. The pause is read last, with nothing
+// left to do but send.
+func (w sweeper) tellWaiting(ctx context.Context, notice sqlc.ClaimPushNoticeRow) (quietUntil time.Time, err error) {
 	person := notice.IdentityID.String()
-	devices, err := w.Devices(ctx, person)
-	if err != nil {
-		return err
+	if until, quiet := w.quietEnd(ctx, person); quiet {
+		return until, nil
 	}
-	owed := slices.DeleteFunc(devices, func(d Device) bool {
-		return slices.ContainsFunc(notice.Told, func(told pgtype.UUID) bool { return told.String() == d.ID })
-	})
-	if len(owed) == 0 {
-		return nil
+	owed, err := w.owed(ctx, notice)
+	if err != nil || len(owed) == 0 {
+		return time.Time{}, err
 	}
 	waiting, err := w.read.Waiting(ctx, person, notice.Ref.String())
 	if err != nil || !waiting.Open {
-		return err
+		return time.Time{}, err
 	}
 	ttl := time.Duration(notice.SecondsLeft) * time.Second
 	if !waiting.Closes.IsZero() {
 		ttl = min(ttl, time.Until(waiting.Closes))
 	}
+	return time.Time{}, w.send(ctx, notice, owed, waiting.message(ttl))
+}
+
+// owed is the person's devices that were not told the notice yet.
+func (w sweeper) owed(ctx context.Context, notice sqlc.ClaimPushNoticeRow) ([]Device, error) {
+	devices, err := w.Devices(ctx, notice.IdentityID.String())
+	return slices.DeleteFunc(devices, func(d Device) bool {
+		return slices.ContainsFunc(notice.Told, func(told pgtype.UUID) bool { return told.String() == d.ID })
+	}), err
+}
+
+// send tells the devices a notice, all at once so that one that hangs does not hold the others.
+func (w sweeper) send(ctx context.Context, notice sqlc.ClaimPushNoticeRow, owed []Device, message Message) error {
 	// A push service counts whole seconds.
-	if ttl < time.Second {
+	if message.TTL < time.Second {
 		return nil
 	}
-	message := waiting.message(ttl)
 	failed := make([]error, len(owed))
 	var sends sync.WaitGroup
 	for i, device := range owed {

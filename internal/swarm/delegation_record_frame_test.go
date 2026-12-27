@@ -33,7 +33,7 @@ func assertFramedWorkerText(t *testing.T, recorded, text string) {
 func TestDeliverRecordsAWorkersQuestionFramed(t *testing.T) {
 	recorder := &fakeConversationRecorder{}
 	d := &DelegationDelivery{Recorder: recorder, Steer: &fakeSteerPublisher{}}
-	if _, err := d.Deliver(context.Background(), DelegationPayload{Goal: "read the page", ConversationID: "conv-7"}, hostileReport); err != nil {
+	if _, err := d.Deliver(context.Background(), DelegationPayload{Goal: "read the page", ConversationID: "conv-7"}, "question:1", hostileReport); err != nil {
 		t.Fatalf("Deliver = %v", err)
 	}
 	recorded := recorder.appended[0].text

@@ -174,6 +174,17 @@ func TestSearchShowsAWatchRecordWithNoFrame(t *testing.T) {
 	}
 }
 
+func TestSearchShowsAReminderWithoutItsTaskID(t *testing.T) {
+	t.Parallel()
+	record := "[Scheduled task reminder 01a2b809-0ae9-70f3-a2ca-7c2534206164]\n\nmeteo a Cuneo"
+	be := &fakeSearch{results: []conversations.SearchResult{{Seq: 3, Content: record}}}
+	cmds := newTestCommands(commandDeps{Search: be, Cost: &fakeCost{}})
+
+	if _, reply := cmds.dispatch(context.Background(), 42, "/search meteo"); reply != "• [3] ⏰ meteo a Cuneo" {
+		t.Fatalf("reply = %q", reply)
+	}
+}
+
 func TestSearchRichPaginatesResults(t *testing.T) {
 	t.Parallel()
 	hits := make([]conversations.SearchResult, 0, searchPageSize+1)

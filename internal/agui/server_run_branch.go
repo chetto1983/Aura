@@ -16,11 +16,12 @@ import (
 // as aura.parent_seq. The run reports the turn it started from and the turn it ended on, so
 // the cockpit can address its live messages by seq, as it does the ones a reload gave it.
 
-// continueBranch validates aura.parent_seq and puts it on ctx for the runner. It writes the
-// refusal and reports false when the seq is not positive (400) or names no turn (404). It
-// also refuses with 409 while a pause is pending, unless the seq is the turn written last: a
-// resume appends after that turn, and a run on another branch in between would graft the
-// resumed result onto it.
+// continueBranch validates aura.parent_seq and puts the turn the run continues on ctx for the
+// runner: the named one, or the last of the records that follow it, a scheduled run's result
+// that was not on screen yet when the message left (LeafAfterRecords). It writes the refusal and
+// reports false when the seq is not positive (400) or names no turn (404). It also refuses with
+// 409 while a pause is pending, unless the run continues the turn written last: a resume appends
+// after that turn, and a run on another branch in between would graft the resumed result onto it.
 func (s *Server) continueBranch(ctx context.Context, w http.ResponseWriter, threadID string, parentSeq *int) (context.Context, bool) {
 	if parentSeq == nil {
 		return ctx, true
@@ -29,7 +30,16 @@ func (s *Server) continueBranch(ctx context.Context, w http.ResponseWriter, thre
 	if !ok {
 		return ctx, false
 	}
-	if *parentSeq != latest {
+	leaf := *parentSeq
+	if leaf < latest {
+		var err error
+		if leaf, err = s.conv.LeafAfterRecords(scopedCtx(ctx), threadID, leaf); err != nil {
+			writeStoreErr(w, err)
+			return ctx, false
+		}
+	}
+	// Past latest is a record written since it was read, which continues it.
+	if leaf < latest {
 		pending, err := s.threadHasPendingPause(ctx, threadID)
 		if err != nil {
 			writeStoreErr(w, err)
@@ -40,7 +50,7 @@ func (s *Server) continueBranch(ctx context.Context, w http.ResponseWriter, thre
 			return ctx, false
 		}
 	}
-	return runner.WithBranchLeaf(ctx, *parentSeq), true
+	return runner.WithBranchLeaf(ctx, leaf), true
 }
 
 // requireTurnSeq checks that seq, the request field named name, is a turn of the thread. It

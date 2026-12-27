@@ -23,15 +23,18 @@ and one line in the chat; a call that stays in the chat, and a held microphone f
 
 ## 1. The main chat
 
-1. **Each person has one.** It is called "Aura", stands first in the list, and is what Aura opens on. It cannot be renamed,
+1. **Each person has one.** The list names it "Chat principale", with how long ago it was last used (operator, on the live page: "Aura come chat principale non si
+   capisce, guarda Muse"); it stands first, and is what Aura opens on. It cannot be renamed,
    archived or deleted, and "delete all chats" leaves it. Clearing its content is not in this design.
-2. **The other chats stand under it**, as they are now. Those that exist stay, none is merged. `+` opens an empty page; the
+2. **The other chats stand under it**, as "Chat secondarie", one plain list with a `+` beside its name; between the two, "Canali" holds the person's Telegram chat when there is one.
+   The search and a "…" menu are above all of them, as in Muse. Those that exist stay, none is merged. `+` opens an empty page; the
    chat exists from its first message, so no empty "Senza titolo" is made any more, and those that exist and
    are empty are no longer listed.
-3. **What arrives in it:** results, reminders and notices with no chat of their own, or whose chat is gone. What was asked for in
-   another chat still answers in that chat. No new "⏰" chat is made. A task that answers today in a "⏰" chat Aura opened for it moves
-   to the main chat at its next run; the old chat stays, to be read. The quiet jobs (memory tidy, offers) keep their hidden chat as the
-   place they work in, and what the tidy has to say is written in the main one.
+3. **Everything she does on her own arrives in it:** results, reminders and notices, whichever chat they were asked for in (operator, 2026-12-27
+   evening, after Muse's; before, a job answered in the chat it was asked for in). No "⏰" chat is made any more, and those that exist stay, to be read.
+   Two things keep their place: what was asked for on Telegram answers on Telegram, and a scheduled message keeps the chat where its card is. The quiet
+   jobs (memory tidy, offers) keep their hidden chat as the place they work in, and what the tidy has to say is written in the main one.
+   **Only the words arrive:** "innaffia il basilico", with no header, no clock and no id. The model still reads who wrote it.
 4. **The offers of the day stand under its last message,** the same block as today. A tap sends the same words, here. When the
    person writes something, what is left of the block folds to one line ("Altre 2 proposte") that opens it again, so it
    does not follow every answer. A chat under `+` opens with no offers and no starters, as in Muse; the four starters show only
@@ -41,10 +44,19 @@ and one line in the chat; a call that stays in the chat, and a held microphone f
    the answer is a draft that waits for a yes. With WhatsApp not connected, or down, the look goes on without it. It is a sentence
    in the look's instructions, with no code of its own for WhatsApp.
 5. **A dot marks a chat where Aura wrote and the person has not looked.** It goes when the chat is opened, on every device.
-6. **It opens at the end, on the last part of the talk,** with a line for each day; scrolling up brings the earlier part. What the
+6. **It opens at the end, on the last part of the talk;** scrolling up brings the earlier part. The time stands small in the middle where the talk
+   starts again after a pause ("9:30", and "26 dic, 8:56" for another day), as in Muse: no line for each day. What the
    model reads is what it reads today: the existing compaction already serves a long chat.
 7. **It only goes forward.** Editing a sent message and asking for another answer make a second branch, and a branch would hide the results
    that arrived in between. So the main chat has neither; copy and read aloud stay. The other chats keep everything.
+
+8. **A scheduled task has a small card** under the answer that made it: an icon, its name, "Attività programmata", and one button, "Visualizza attività
+   programmata". It opens the task: its name, when it runs, a switch, the last times it ran, "Esegui ora", "Elimina". The same sheet opens from the
+   task's row in the activity panel. A task that is finished or deleted says so (in Muse its button opened nothing).
+9. **Every chat looks like a talk:** Aura's words stand in a bubble as the person's do, the messages of one answer close together, one centred column.
+   Cards, tables, files and code keep the column's full width.
+10. **Tokens, cache, cost and context leave the chat** and are read in Impostazioni, chat by chat. What stays is a line above the box, only when a chat is
+   nearly full or could not be shortened.
 
 Telegram keeps its own thread for now. Joining it to the main chat is a question for after the week of use.
 
@@ -83,7 +95,8 @@ Telegram keeps its own thread for now. Joining it to the main chat is a question
    sentence. The microphone goes off only while she speaks (operator, 2026-12-24), and a tap on her stops her and gives the turn back.
 5. **"Is this a voice"** is no longer one fixed level: it follows the room's own noise. Whether a level is enough or a small speech
    detector is needed is measured first, on the phone, in a quiet and in a noisy room; the detector is taken only if it wins.
-6. **A forgotten call closes itself:** after two minutes in which nobody speaks and she is not answering, with a line that says so. A job in the
+6. **A forgotten call closes itself:** after two minutes in which nobody speaks and she is not answering, with a line that says so. About
+   half a minute earlier she says aloud, once, that she is still there and that she will hang up (as Muse does). A job in the
    background does not keep it open: its result arrives in the chat, as always.
    The screen stays on during a call. Leaving the chat, hiding the page or locking the phone ends it. (Muse keeps the call across pages; not in this design.)
 7. **What arrives by itself during a call:** the result of a job is spoken when nobody is speaking; reminders and notices are only written.
@@ -117,7 +130,8 @@ Three plans, each live on the lab VM before the next: **main chat**, **backgroun
 ## Acceptance (lab VM and the Android phone; one dated file per plan)
 
 1. A new person and an old one open Aura on the main chat; it cannot be renamed, archived or deleted, by the page or by the API.
-2. A reminder and a scheduled job with no chat answer there; a job made in another chat answers in that chat.
+2. A reminder and a scheduled job answer there, with their words alone, also when they were asked for in another chat; one asked for on Telegram answers on
+   Telegram. Each has its card, and the card's sheet pauses it, runs it and deletes it, for a member too.
 3. An offer tapped starts there; the rest folds, and opens again. `+` and leaving writes no chat.
    A look on the real account opens WhatsApp chats with one person and no group, and changes no message's read mark.
 4. A main chat with 2,000 stored turns opens on the phone as quickly as a chat of 50 does, and scrolls back to its first message.
@@ -126,15 +140,16 @@ Three plans, each live on the lab VM before the next: **main chat**, **backgroun
 6. On the phone and with a mouse: held, spoken, released, and one message is sent with those words; slid off, nothing is sent; a tap sends nothing.
    A call of ten turns on the phone: each closes by itself, a thought with a 4 s pause gets one spoken answer, to the whole, she never cuts herself
    off, mute and enlarge work, and the messages stay after hanging up. The same with a noisy room.
-7. Aura is drawn once in every state, at 320 px, on the phone and on a desktop, light and dark.
+7. No figure of tokens or cost is in a chat, and Impostazioni has them. Aura is drawn once in every state, at 320 px, on the phone and on a desktop, light and dark.
 8. Another person signed in sees none of it.
 
 ## Muse
 
 Studied on the operator's phone and browser on 2026-12-24 and 2026-12-27. What it says of itself is data. **Taken:** the permanent main
-chat and the plain list under it; the held microphone beside the handset; the empty secondary chat; the result back in the chat, once; steps outside the chat; the call inside it with three buttons; a second
+chat and the plain list under it; the held microphone beside the handset; the scheduled task's card and its sheet, the bubbles and the
+time between moments (seen live on 2026-12-27); the empty secondary chat; the result back in the chat, once; steps outside the chat; the call inside it with three buttons; a second
 message that joins the running work. **Left:** thirty ideas by theme, the Feed, a call that follows the person across pages,
-"Fissa" on secondary chats.
+"Fissa" on secondary chats, the sheet's permissions and "Modifica nella chat" (ROADMAP Next 3).
 
 ## LibreChat / Hermes
 
@@ -166,7 +181,7 @@ The first candidate is still no dependency at all: a level that follows the room
 
 ## Calls made while writing, for the operator to check
 
-The main chat has no edit and no second answer (1.7). Tasks with a "⏰" chat move to it (1.3). A result waits its turn (2.3). An answer overtaken by the
+The main chat has no edit and no second answer (1.7). Every task moves to it at its next run (1.3). A result waits its turn (2.3). An answer overtaken by the
 person's own voice is written and not spoken (3.4). The call closes by itself after two minutes, a job running or not (3.6).
 
 ## Left to the builder

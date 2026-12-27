@@ -34,7 +34,9 @@ function startWorker(windows: readonly FakeWindow[] = []) {
     },
     registration: {
       showNotification: vi.fn(() => Promise.resolve()),
-      getNotifications: vi.fn((): Promise<{ timestamp: number }[]> => Promise.resolve([])),
+      getNotifications: vi.fn((_filter?: { tag: string }): Promise<{ timestamp: number }[]> =>
+        Promise.resolve([]),
+      ),
       pushManager: { subscribe: vi.fn(() => Promise.resolve()) },
     },
     clients: {

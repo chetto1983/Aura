@@ -10,6 +10,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/steer"
 )
 
@@ -105,10 +106,11 @@ func PlainToolOutput(content string) string {
 
 // ShowRecord rewrites a turn for a person: each record's frame gives way to its text, unescaped.
 // A mail's text goes through quoteMail, which the cockpit uses to fence it; a worker's or a
-// scheduled run's report reads as it did before it was framed. That text is someone else's
-// again and never goes back to a model.
+// scheduled run's report reads as it did before it was framed. The line that names a scheduled
+// record's task goes first, while a report that opens with a line like it is still in its frame.
+// The text is someone else's again and never goes back to a model.
 func ShowRecord(content string, quoteMail func(text string) string) string {
-	return recordFrame.ReplaceAllStringFunc(content, func(frame string) string {
+	return recordFrame.ReplaceAllStringFunc(cron.RecordForPerson(content), func(frame string) string {
 		match := recordFrame.FindStringSubmatch(frame)
 		text := unescapePromptText(match[2])
 		if match[1] == WatchRecordSource {

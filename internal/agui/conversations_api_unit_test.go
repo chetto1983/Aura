@@ -91,6 +91,9 @@ func (e *errConvStore) ForkBranch(context.Context, string, int, string, string) 
 }
 
 func (e *errConvStore) LatestTurnSeq(context.Context, string) (int, error) { return 0, e.err }
+func (e *errConvStore) LeafAfterRecords(context.Context, string, int) (int, error) {
+	return 0, e.err
+}
 
 // Phase 36 owner-scoped surface — the error fake returns its injected err (or (0,err)
 // for the rows-affected mutates) so the handler's error/404 projections stay unit-coverable.
@@ -181,6 +184,26 @@ func TestConversationsAPI_CreateUsesRunnerConversationLifecycle(t *testing.T) {
 	}
 	if !got.TitleSet || got.Title != "Deploy rollback plan" {
 		t.Fatalf("created conversation title = set:%v %q, want normalized title", got.TitleSet, got.Title)
+	}
+}
+
+// An open chat reads the history again when last_seq grows (web/src/chat/useWrittenElsewhere.ts).
+func TestConversationsAPI_GetNamesTheTurnWrittenLast(t *testing.T) {
+	conv := &fakeConvStore{known: map[string]bool{goodID: true}, latestSeq: 7}
+	srv := convAPIServer(t, conv)
+
+	_, body := req(t, srv, http.MethodGet, "/api/conversations/"+goodID, "")
+	var got map[string]any
+	if err := json.Unmarshal([]byte(body), &got); err != nil {
+		t.Fatalf("decode conversation: %v (%s)", err, body)
+	}
+	if got["last_seq"] != float64(7) {
+		t.Fatalf("last_seq = %v, want 7: %s", got["last_seq"], body)
+	}
+
+	conv.latestErr = errors.New("read failed")
+	if code, body := req(t, srv, http.MethodGet, "/api/conversations/"+goodID, ""); code != http.StatusInternalServerError {
+		t.Fatalf("an unread last turn: status = %d, want 500: %s", code, body)
 	}
 }
 

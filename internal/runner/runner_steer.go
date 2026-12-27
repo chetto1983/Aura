@@ -218,7 +218,7 @@ func leftoverTurnInput(msgs []steer.Message) turnInput {
 		}
 	}
 	modelText := steerAutoDeliveryNotice + "\n\n" + strings.Join(model, "\n\n")
-	input := turnInput{modelUserMsg: &modelText}
+	input := turnInput{modelUserMsg: &modelText, followOn: true}
 	if len(visible) > 0 {
 		text := joinSteerLeftovers(visible)
 		input.visibleUserMsg, input.writtenAt = &text, visible[len(visible)-1].Arrived

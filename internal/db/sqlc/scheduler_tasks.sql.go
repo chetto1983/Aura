@@ -887,9 +887,13 @@ func (q *Queries) SetTaskDeliveryRow(ctx context.Context, arg SetTaskDeliveryRow
 }
 
 const setTaskOriginRow = `-- name: SetTaskOriginRow :execrows
-UPDATE aura.scheduler_tasks
+WITH answering AS (
+    UPDATE aura.agent_job_runs SET origin_conversation_id = $2
+    WHERE task_id = $1 AND status = 'running'
+)
+UPDATE aura.scheduler_tasks AS t
 SET origin_conversation_id = $2, updated_at = now()
-WHERE id = $1 AND status <> 'cancelled'
+WHERE t.id = $1 AND t.status <> 'cancelled'
 `
 
 type SetTaskOriginRowParams struct {
@@ -899,6 +903,7 @@ type SetTaskOriginRowParams struct {
 
 // Move a task into the conversation it answers in from now on, when the one it was
 // scheduled from was deleted. A cancelled task's outbox already targets its origin.
+// The run that moved it copied the old conversation when it opened, and answers in the new one too.
 func (q *Queries) SetTaskOriginRow(ctx context.Context, arg SetTaskOriginRowParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setTaskOriginRow, arg.ID, arg.OriginConversationID)
 	if err != nil {

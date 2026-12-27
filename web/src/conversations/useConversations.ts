@@ -48,6 +48,9 @@ export interface Conversation {
    *  unlike the Go-named projection keys above; absent when no run is live (or
    *  AURA_AGUI_RUN_DETACH is off). */
   readonly live_run_id?: string;
+  /** The seq of the turn written last, whoever wrote it. Only on the single conversation; absent
+   *  while it has no turn. */
+  readonly last_seq?: number;
 }
 
 /** GET /api/conversations/search hit — conversations.Store.SearchResult projection. */

@@ -187,10 +187,10 @@ func newPostCommitProjectionHarness(t *testing.T) (*Runner, *postCommitConversat
 func TestConversationProjectionPostCommit(t *testing.T) {
 	r, _, source, sink, ctx := newPostCommitProjectionHarness(t)
 	convID := newConvID(t)
-	if _, err := r.appendUserTurn(ctx, convID, "first committed turn"); err != nil {
+	if _, err := r.appendUserTurn(ctx, convID, turnInput{visibleUserMsg: new("first committed turn")}); err != nil {
 		t.Fatalf("append first user turn: %v", err)
 	}
-	if _, err := r.appendUserTurn(ctx, convID, "second committed turn"); err != nil {
+	if _, err := r.appendUserTurn(ctx, convID, turnInput{visibleUserMsg: new("second committed turn")}); err != nil {
 		t.Fatalf("append second user turn: %v", err)
 	}
 	if err := r.persistAssistantAnswer(ctx, &turnTracker{convID: convID}, &agent.Event{
@@ -249,7 +249,7 @@ func TestConversationProjectionFailSoft(t *testing.T) {
 	r, store, source, sink, ctx := newPostCommitProjectionHarness(t)
 	convID := newConvID(t)
 	sink.failApply = conversationProjectionAttempts
-	if _, err := r.appendUserTurn(ctx, convID, "durable despite graph failure"); err != nil {
+	if _, err := r.appendUserTurn(ctx, convID, turnInput{visibleUserMsg: new("durable despite graph failure")}); err != nil {
 		t.Fatalf("committed source turn failed because graph failed: %v", err)
 	}
 	flushCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -267,7 +267,7 @@ func TestConversationProjectionFailSoft(t *testing.T) {
 	failedProjector := NewConversationProjector(failedSource, newReconciliationProjectionSink(), 1)
 	t.Cleanup(func() { _ = failedProjector.Close(context.Background()) })
 	failedRunner := &Runner{Conv: failedStore, conversationProjector: failedProjector}
-	if _, err := failedRunner.appendUserTurn(ctx, convID, "must not project"); err == nil {
+	if _, err := failedRunner.appendUserTurn(ctx, convID, turnInput{visibleUserMsg: new("must not project")}); err == nil {
 		t.Fatal("failed PostgreSQL append unexpectedly succeeded")
 	}
 	if err := failedProjector.Flush(flushCtx); err != nil {

@@ -2,14 +2,18 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/askuser"
+	"github.com/chetto1983/aura/internal/channels/telegram"
 	"github.com/chetto1983/aura/internal/conversations"
+	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/messagedrafts"
 	"github.com/chetto1983/aura/internal/push"
@@ -31,7 +35,17 @@ func pushStore(chat *chatEnv) *push.Store {
 	return store
 }
 
-// newPushNotices tells people's devices what waits for them; nil where no device can be kept.
+// runNotifierOrNil is the scheduler's way to the devices: a nil store in the interface would not
+// read as nil.
+func runNotifierOrNil(devices *push.Store) cron.RunNotifier {
+	if devices == nil {
+		return nil
+	}
+	return devices
+}
+
+// newPushNotices tells people's devices what waits for them and what Aura finished; nil where no
+// device can be kept.
 func newPushNotices(chat *chatEnv, devices *push.Store) *conversations.Sweeper {
 	if devices == nil {
 		return nil
@@ -39,6 +53,8 @@ func newPushNotices(chat *chatEnv, devices *push.Store) *conversations.Sweeper {
 	return devices.NewSweeper(waitingPauses{
 		pauses: chat.pause, pauseTTL: time.Duration(chat.cfg.AskUser.PauseTTLSec) * time.Second,
 		cards: toolapprovals.NewStore(chat.pool), drafts: messagedrafts.NewStore(chat.pool),
+	}, scheduledRuns{
+		runs: cron.New(chat.pool), conversations: conversationRecorder{store: chat.conv}, telegram: telegram.New(chat.pool),
 	}, quietHoursEnd(chat))
 }
 
@@ -107,4 +123,78 @@ func (w waitingPauses) untilDraftCloses(ctx context.Context, identityID string, 
 		waiting.Closes = closes
 	}
 	return waiting, nil
+}
+
+// scheduledRuns reads a scheduled run for the notice about it: how it ended, and the conversation its
+// result was written in.
+type scheduledRuns struct {
+	runs interface {
+		GetIdentityRun(ctx context.Context, identityID, runID string) (cron.IdentityRun, error)
+	}
+	conversations interface {
+		ConversationExists(ctx context.Context, conversationID, identityID string) (bool, error)
+	}
+	telegram interface {
+		LinkedAccounts(ctx context.Context, identityID string) ([]telegram.Account, error)
+	}
+}
+
+// Run tells nothing of a run that is gone, whose conversation was deleted, or that answers in a
+// Telegram chat: there Telegram has told it, or will after the quiet hours. A run whose end could not
+// be written still reads as running: how a task ended is not known then, but a reminder's words are.
+func (s scheduledRuns) Run(ctx context.Context, identityID, runID string) (push.RunNotice, error) {
+	run, err := s.runs.GetIdentityRun(ctx, identityID, runID)
+	if errors.Is(err, cron.ErrTaskNotFound) {
+		return push.RunNotice{}, nil
+	}
+	if err != nil {
+		return push.RunNotice{}, fmt.Errorf("read the run: %w", err)
+	}
+	notice := push.RunNotice{ConversationID: run.OriginConversationID}
+	switch {
+	case run.Status == "failed":
+		notice.Kind = push.RunFailed
+	case run.Status != "completed" && (run.Status != "running" || run.TaskKind != cron.KindReminder):
+		return push.RunNotice{}, nil
+	case run.TaskKind == cron.KindReminder:
+		notice.Kind, notice.Text = push.RunReminder, reminderWords(run.TaskPayload)
+	}
+	inCockpit, err := s.inCockpit(ctx, identityID, notice.ConversationID)
+	if err != nil || !inCockpit {
+		return push.RunNotice{}, err
+	}
+	return notice, nil
+}
+
+// inCockpit is whether the person reads the conversation in the cockpit, and nowhere else.
+func (s scheduledRuns) inCockpit(ctx context.Context, identityID, conversationID string) (bool, error) {
+	if conversationID == "" {
+		return false, nil
+	}
+	accounts, err := s.telegram.LinkedAccounts(ctx, identityID)
+	if err != nil {
+		return false, fmt.Errorf("read the run's Telegram chats: %w", err)
+	}
+	if slices.ContainsFunc(accounts, func(a telegram.Account) bool {
+		return telegram.ThreadConversationID(a.TelegramUserID) == conversationID
+	}) {
+		return false, nil
+	}
+	exists, err := s.conversations.ConversationExists(ctx, conversationID, identityID)
+	if err != nil {
+		return false, fmt.Errorf("read the run's conversation: %w", err)
+	}
+	return exists, nil
+}
+
+// reminderWords is what the person asked to be reminded of. The run's summary is not it: it can hold
+// the scheduler's own words.
+func reminderWords(payload []byte) string {
+	var reminder struct {
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(payload, &reminder) != nil {
+		return ""
+	}
+	return reminder.Text
 }

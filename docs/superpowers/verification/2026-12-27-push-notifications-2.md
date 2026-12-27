@@ -1,9 +1,10 @@
 # Phone notifications, part 2: runs on the lab VM and the phone, 2026-12-27
 
-- **Plan:** `docs/superpowers/plans/2026-12-27-push-notifications-2.md`
+- **Plan:** `2026-12-27-push-notifications-2`, closed the same day and read from git.
 - **How:** the operator's Android phone over ADB, only while Aura was the page in front, and the cockpit in
   the operator's Chrome on the computer. Times are Europe/Rome. Of the phone's notices only Aura's were read.
-- **Questions decided by the agent:** three, all raised by its own `[aura-misura]` messages, answered "uno".
+- **Decided by the agent:** three questions, answered "uno", and two cards, the creation of its own two one-shot
+  jobs, approved. All were raised by its own `[aura-misura]` messages.
 
 ## See the devices, remove one, back after a sign-in (Task 1)
 
@@ -25,3 +26,41 @@ branch at `5c198ac6d`, its migration as 0200.
 
 **What this does not prove:** an iPhone or an iPad; two people on one browser; a push service that hangs
 or refuses for seven days; a sign-out during a start. The last four are covered by tests only.
+
+## Reminders, finished work, and notices that go away (Tasks 2 and 3)
+
+Aura `aura:lab-6e086bccb`: a throwaway merge of master, the module switch and Tasks 2 and 3. Scheduled jobs of
+one `[aura-misura]` conversation.
+
+| What was done | What happened |
+|---|---|
+| a test page in the phone's Chrome, the screen locked | the page's "no longer in front" request left 0.6 s after the lock, 0.7 s after Home |
+| two reminders for 16:03, the phone in use until 16:02:49, then locked | **one of the two arrived**, 16:03:29. Both runs completed, the queue was empty, no warning in the log. It was the first push after the deploy |
+| three reminders at 16:10, the phone locked | three notices, 16:10:28 |
+| two reminders at 16:15, the phone locked 11 s before | two notices, 16:15:29 |
+| Aura opened from its icon on that conversation | its notices gone |
+| a card waiting (16:17), answered on the computer, then Aura opened on the phone | "Aura aspetta la tua conferma" gone |
+| a job at 16:22, the cockpit closed everywhere, the phone locked | "Attività finita", with no detail on the lock screen; the tap opened the conversation with its result |
+| a job at 16:26, the cockpit in front and touched on the computer | the run completed, no notice on the phone |
+
+**The one that did not arrive is not explained.** The next first push after a deploy, below, delivered both.
+
+## Reminders always told, the open chat, no ids (after the final review)
+
+Aura `aura:lab-547c2f7a1`: this branch at `910ae21ac` with the first task of the main chat on top.
+
+| What was done | What happened |
+|---|---|
+| two reminders for 17:30, the first push after the deploy, the phone locked, the cockpit in use on Impostazioni | both on the phone, reached at 17:30:47 |
+| the answer to that request, in a chat whose older answers list task ids | the two reminders' words and time, no id |
+| a reminder at 17:43, its chat open and not touched | written 17:43:21, on the screen by itself at 17:43:56, as "⏰ prova uno" with no line above it |
+| a second at 17:45, the page's looks held back, then a message sent about 20 s after it was written | Aura answered with that reminder's words; the page showed it before the message, with no "1 / 2" |
+| Aura opened on the phone, a card having been declined on the computer | "Aura aspetta la tua conferma" gone, the two reminders of another chat still there |
+| that chat opened on the phone | its two reminders gone |
+
+The operator had deleted every chat between the request and 17:30, so those two reminders each opened a "⏰" chat of its
+own, as today. The main chat's plan ends that.
+
+**What this does not prove:** the quiet hours over a finished task (they are the operator's own setting); a task that
+fails; an iPhone or an iPad; two people on one browser; a message typed while the last answer streams, which only
+tests cover.

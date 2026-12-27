@@ -68,6 +68,8 @@ func connectGatedRoutes() []writeRoute {
 		{http.MethodGet, "/api/push/devices", ""},
 		{http.MethodPut, "/api/push/devices/x", `{}`},
 		{http.MethodDelete, "/api/push/devices/x", ""},
+		{http.MethodPost, "/api/push/in-use", ""},
+		{http.MethodDelete, "/api/push/in-use", ""},
 	}
 }
 

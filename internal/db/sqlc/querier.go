@@ -486,6 +486,11 @@ type Querier interface {
 	// scheduled delivery, a channel without a branch picker) and where a reload opens. 0 for a
 	// conversation with no turns.
 	LatestTurnSeq(ctx context.Context, conversationID pgtype.UUID) (int32, error)
+	// The turn a message continues when its writer last saw the turn seq: that one, or the last of the
+	// records that follow it. A record is a turn delivered from outside the conversation's own turns, a
+	// scheduled run's result, a worker's report or a notice: the only turns with a delivery_key. It steps to an
+	// only child: a turn with two has branches, and the one the writer is on is the one they named.
+	LeafAfterRecords(ctx context.Context, arg LeafAfterRecordsParams) (int32, error)
 	// Adds accounts to the known set, creating the person's settings row with its defaults if they
 	// never chose any.
 	LearnMailAlertAccounts(ctx context.Context, arg LearnMailAlertAccountsParams) error
@@ -879,6 +884,9 @@ type Querier interface {
 	PushSteerRow(ctx context.Context, arg PushSteerRowParams) (int64, error)
 	// QueuePushNotice runs in the transaction that wrote the pause. A person with no device gets no row.
 	QueuePushNotice(ctx context.Context, pauseToken pgtype.UUID) error
+	// QueueRunNotice runs once the run's result is in its conversation. The run names its person, since
+	// neither table has row-level security. A run queued twice is told once.
+	QueueRunNotice(ctx context.Context, arg QueueRunNoticeParams) error
 	// A library upload onto a name the library already holds replaces that file: the key is the
 	// name's (libraryObjectID), so the row holding it goes back to presigned with the new upload's
 	// name, type and declared size, and finalize checks the new bytes against the new declaration.
@@ -1023,6 +1031,7 @@ type Querier interface {
 	SetTaskDeliveryRow(ctx context.Context, arg SetTaskDeliveryRowParams) (int64, error)
 	// Move a task into the conversation it answers in from now on, when the one it was
 	// scheduled from was deleted. A cancelled task's outbox already targets its origin.
+	// The run that moved it copied the old conversation when it opened, and answers in the new one too.
 	SetTaskOriginRow(ctx context.Context, arg SetTaskOriginRowParams) (int64, error)
 	// The scope that took effect for an accepted call: a session or always grant can record less
 	// than the operator chose (gateway.RecordGrant), and the call's reservation reports this one.

@@ -106,7 +106,7 @@ func (l *DelegationClaimLoop) openPauseAndPark(ctx context.Context, job document
 	if l.Delivery != nil {
 		questionText := fmt.Sprintf("Worker asks: %s", report.Question)
 		// ctx carries the job's identity (bound once in processJob) for the recorder's RLS write.
-		if _, derr := l.Delivery.Deliver(ctx, payload, questionText); derr != nil {
+		if _, derr := l.Delivery.Deliver(ctx, payload, "question:"+pendingActionID, questionText); derr != nil {
 			return fmt.Errorf("delegation question deliver: %w", derr)
 		}
 	}

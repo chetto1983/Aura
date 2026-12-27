@@ -42,6 +42,8 @@ type ConversationStore interface {
 	SetTitleIfNull(ctx context.Context, conversationID, title string) error
 	CountTurns(ctx context.Context, conversationID string) (int, error)
 	LatestTurnSeq(ctx context.Context, conversationID string) (int, error)
+	// LeafAfterRecords is seq, or the last of the records a scheduled run or a worker wrote after it.
+	LeafAfterRecords(ctx context.Context, conversationID string, seq int) (int, error)
 	MessageTaskAcceptedOnBranch(ctx context.Context, ownerID, conversationID, taskID string, leaf int) (bool, error)
 	AppendTurn(ctx context.Context, p conversations.AppendTurnParams) error
 	// AppendTurnSeq is AppendTurn returning the seq the store assigned, so the runner can

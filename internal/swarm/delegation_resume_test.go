@@ -2,6 +2,7 @@ package swarm
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"testing"
 
@@ -101,6 +102,14 @@ func TestOpenPauseAndParkPassesTheBoundIdentityThrough(t *testing.T) {
 	}
 	if len(recorder.appended) != 1 {
 		t.Fatalf("appended = %+v, want exactly one recorded turn (the surfaced question)", recorder.appended)
+	}
+	// The same worker asks the same thing again after its answer: another record, with another key.
+	if err := l.openPauseAndPark(bound, job, payload, report, nil); err != nil {
+		t.Fatalf("the second question = %v", err)
+	}
+	if len(recorder.appended) != 2 || recorder.appended[0].deliveryKey == recorder.appended[1].deliveryKey ||
+		!strings.HasPrefix(recorder.appended[1].deliveryKey, "question:") {
+		t.Fatalf("appended = %+v, want each question under a key of its own", recorder.appended)
 	}
 	if got := recorder.appended[0].identityID; got != job.IdentityID {
 		t.Fatalf("recorder saw identity %q on ctx, want the job's identity %q -- a real "+

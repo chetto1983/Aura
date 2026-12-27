@@ -49,7 +49,7 @@ var _ cron.ChannelDeliverer = (*channels.Registry)(nil)
 // so a scheduled notification can prefer the origin channel (Phase 20 R4/R7). The
 // agent_job handler runs the parent registry minus swarm_spawn (childRegistry, owned
 // by the handlers package) over the live LLM client.
-func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, sweepers ...handlers.Sweeper) *cron.Dispatch {
+func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, runNotices cron.RunNotifier, sweepers ...handlers.Sweeper) *cron.Dispatch {
 	agentDeps := newCronAgentDeps(chat, store)
 	var observabilityChecker handlers.ObservabilityChecker
 	if chat.cfg.ObservabilityCheckEnabled {
@@ -147,6 +147,8 @@ func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, swe
 		// in the cockpit was delivered to Telegram while the cockpit conversation ended at
 		// "scheduled ✅" and never learned the outcome.
 		ConversationRecorder: conversationRecorder{store: chat.conv},
+		// What was written there is told to the person's devices, when they are not at the cockpit.
+		RunNotices: runNotices,
 		// A task outlives the conversation it was scheduled from: when the operator deletes
 		// that one, the task opens its own and answers there (measured 2026-10-14).
 		TaskConversations: conversationRecorder{store: chat.conv, runner: chat.run},

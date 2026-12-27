@@ -138,6 +138,12 @@ function postResolve({
   });
 }
 
+export const approvalsRead = {
+  queryKey: [APPROVALS_KEY],
+  queryFn: ({ signal }: { readonly signal: AbortSignal }) => fetchApprovals(signal),
+  retry: false,
+};
+
 /**
  * GET /api/approvals — the polled cross-thread pending queue behind Da decidere and
  * its dot (D-04). The poll keeps them live for a background/scheduled interrupt the
@@ -145,10 +151,8 @@ function postResolve({
  */
 export function useApprovals() {
   return useQuery({
-    queryKey: [APPROVALS_KEY],
-    queryFn: ({ signal }) => fetchApprovals(signal),
+    ...approvalsRead,
     refetchInterval: APPROVALS_REFETCH_INTERVAL_MS,
-    retry: false,
   });
 }
 

@@ -52,3 +52,23 @@ export function removePushDevice(id: string, leaving = false, signal?: AbortSign
   const query = leaving ? '?leaving=1' : '';
   return sendJSON('DELETE', `/api/push/devices/${id}${query}`, undefined, signal);
 }
+
+/** Says that the person is using this page now. */
+export function pingInUse(): Promise<void> {
+  return sendJSON('POST', '/api/push/in-use');
+}
+
+/** Says that this page is no longer in front of the person; it is sent even as the page closes. */
+export async function endInUse(): Promise<void> {
+  await fetch('/api/push/in-use', {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    keepalive: true,
+  });
+}
+
+/** Whether the server sends no notices at all. Its database away for a moment answers 503 too. */
+export function sendsNoNotices(error: unknown): boolean {
+  return error instanceof HttpError && error.reason === 'push_unavailable';
+}

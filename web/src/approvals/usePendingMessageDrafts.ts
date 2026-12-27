@@ -9,11 +9,15 @@ import {
 // The caller's message drafts waiting for review in every conversation, polled at the approvals'
 // cadence.
 
+export const pendingDraftsRead = {
+  queryKey: PENDING_DRAFTS_KEY,
+  queryFn: () => fetchMessageDrafts('/api/message-drafts/pending'),
+  retry: false,
+};
+
 export function usePendingMessageDrafts(): UseQueryResult<readonly MessageDraft[]> {
   return useQuery({
-    queryKey: PENDING_DRAFTS_KEY,
-    queryFn: () => fetchMessageDrafts('/api/message-drafts/pending'),
+    ...pendingDraftsRead,
     refetchInterval: APPROVALS_REFETCH_INTERVAL_MS,
-    retry: false,
   });
 }

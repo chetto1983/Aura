@@ -25,7 +25,7 @@
    "readOnlyHint": false,
    "title": "Run a command"
   },
-  "description": "Run any command by id with JSON parameters. This is how everything is done: slide.new, shape.insert, text.set, format.bold, shape.fill, design.theme, transition.set, animation.add, table.merge, edit.undo\u2026",
+  "description": "Run any command by id with JSON parameters. This is how everything is done: slide.new, shape.insert, text.set, format.bold, shape.fill, design.theme, transition.set, animation.add, table.merge, edit.undo…",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -118,7 +118,7 @@
    "readOnlyHint": false,
    "title": "Open presentation"
   },
-  "description": "Open a .deckcraft or .pptx file by path.",
+  "description": "Open a .deckcraft or .pptx file by path. A file that is already open is shown with its unsaved edits (alreadyOpen: true).",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -141,7 +141,7 @@
    "readOnlyHint": false,
    "title": "Save presentation"
   },
-  "description": "Save the active presentation (.deckcraft or .pptx by extension).",
+  "description": "Save the active editable presentation (.deckcraft, .pptx, .potx or .ppsx by extension). Use export for PDF, outlines and other copies.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -161,7 +161,7 @@
    "readOnlyHint": false,
    "title": "Export"
   },
-  "description": "Export slides: png/jpeg (one slide, or all with all:true), pptx, deckcraft, outline text, pdf (slides, notes pages or handouts), or an animated gif of the deck (one frame per slide).",
+  "description": "Export slides: png/jpeg (one slide, or all with all:true), pptx, deckcraft, outline text (outline, or txt with CRLF), pdf (slides, notes pages or handouts), or an animated gif of the deck (one frame per slide).",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -181,6 +181,7 @@
       "pptx",
       "deckcraft",
       "outline",
+      "txt",
       "rtf",
       "pdf",
       "gif"
@@ -231,15 +232,7 @@
      "type": "string"
     },
     "perPage": {
-     "description": "PDF handouts: slides per page (default 6)",
-     "enum": [
-      1,
-      2,
-      3,
-      4,
-      6,
-      9
-     ],
+     "description": "PDF handouts: slides per page (1, 2, 3, 4, 6 or 9; default 6)",
      "type": "integer"
     },
     "scale": {
@@ -348,7 +341,7 @@
      "type": "boolean"
     },
     "scale": {
-     "description": "Pixels per point (default 1 = 960\u00d7540 for 16:9)",
+     "description": "Pixels per point (default 1 = 960×540 for 16:9)",
      "type": "number"
     },
     "slide": {
@@ -420,7 +413,7 @@
    "readOnlyHint": false,
    "title": "Add shape"
   },
-  "description": "Insert a preset shape (rect, roundRect, ellipse, triangle, diamond, rightArrow, chevron, star5, heart, cloud, wedgeRectCallout, line, straightConnector1\u2026 see shape.presets) at x,y with size w\u00d7h, with optional text and fill colour (#RRGGBB or accent1..6).",
+  "description": "Insert a preset shape (rect, roundRect, ellipse, triangle, diamond, rightArrow, chevron, star5, heart, cloud, wedgeRectCallout, line, straightConnector1… see shape.presets) at x,y with size w×h, with optional text and fill colour (#RRGGBB or accent1..6).",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -602,7 +595,7 @@
    "readOnlyHint": false,
    "title": "Insert table"
   },
-  "description": "Insert a table with rows\u00d7cols and optional cell text (data: rows of strings).",
+  "description": "Insert a table with rows×cols and optional cell text (data: rows of strings).",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -657,7 +650,7 @@
    "readOnlyHint": false,
    "title": "Insert chart"
   },
-  "description": "Insert a chart (column, bar, line, pie, doughnut, area, scatter, stackedColumn\u2026) with categories and series, optionally at a box.",
+  "description": "Insert a chart (column, bar, line, pie, doughnut, area, scatter, stackedColumn…) with categories and series, optionally at a box.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -827,7 +820,7 @@
    "readOnlyHint": false,
    "title": "Select tool"
   },
-  "description": "Pick the pointer tool: select, textBox, shape (with preset), pen, highlighter, eraser \u2014 or a preset name.",
+  "description": "Pick the pointer tool: select, textBox, shape (with preset), pen, highlighter, eraser — or a preset name.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -854,7 +847,7 @@
    "readOnlyHint": false,
    "title": "Press key"
   },
-  "description": "Press a key as on the keyboard: text editing keys (arrows, Backspace, Enter, Tab), nudges, and shortcuts (cmd+B\u2026).",
+  "description": "Press a key as on the keyboard: text editing keys (arrows, Backspace, Enter, Tab), nudges, and shortcuts (cmd+B…).",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -916,7 +909,7 @@
    "readOnlyHint": true,
    "title": "Screenshot"
   },
-  "description": "Screenshot of the whole DeckCraft window (UI included). Desktop app only (`deckcraft-cli mcp --connect PORT`).",
+  "description": "Screenshot of the whole DeckCraft window (UI included). Needs the open DeckCraft window (AI agents on in ArtCraft Launcher › Settings › AI agents).",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {},
@@ -931,7 +924,7 @@
    "readOnlyHint": false,
    "title": "Call app method"
   },
-  "description": "Call any control-channel method (ui.click, ui.set, ui.dialog.*, ui.inspect\u2026). Desktop app only (`deckcraft-cli mcp --connect PORT`).",
+  "description": "Call any control-channel method (ui.click, ui.set, ui.dialog.*, ui.inspect…). Needs the open DeckCraft window (AI agents on in ArtCraft Launcher › Settings › AI agents).",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -950,5 +943,35 @@
   },
   "name": "call_app",
   "title": "Call app method"
+ },
+ {
+  "annotations": {
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "Agent folders"
+  },
+  "description": "Where this app opens and saves files for agents. Put files the app should open in read_folder (or a folder below it) and find what it saves in write_folder. Both are usually the app's agent folder in Documents/ArtCraft/Agents; the person may have set others. null means the app has no such folder now.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  },
+  "name": "agent_folders",
+  "title": "Agent folders"
+ },
+ {
+  "annotations": {
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "List presentations"
+  },
+  "description": "List the open presentations: index, title, path (null when the document has no file), dirty, active.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  },
+  "name": "list_presentations",
+  "title": "List presentations"
  }
 ]

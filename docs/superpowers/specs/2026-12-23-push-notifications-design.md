@@ -117,8 +117,10 @@ Cloudflare Access session has ended.
 
 - **What waits for the person** (an approval, a question, a draft) goes out if nobody answered it within 20
   seconds, whatever the person is doing. A card answered at once never makes the phone buzz.
+- **A reminder** is always sent, whatever the person is doing, like an alarm clock. *Changed on 2026-12-27:* only its
+  own chat shows it, so with another page of the cockpit in front nothing told the person.
 - **Everything else** is not sent while the person is using the cockpit: a page in front, with a key or a
-  touch in the last two minutes. It is in the panel anyway.
+  touch in the last two minutes. It is in the panel anyway, and an open chat shows it by itself.
 - **"Non disturbare"** works as it does today *(call)*: a reminder and a failure go through, the rest waits
   for the end of the window. What waited for an answer is dropped if it was answered or expired by then.
 

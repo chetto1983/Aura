@@ -157,8 +157,8 @@ RUN python3 -m pip install --no-cache-dir -r /tmp/requirements.txt \
 RUN mkdir -p /workspace /root/.cache/uv /root/.npm /root/.cache/pip
 
 COPY internal/skills/embed/web-artifacts-builder/scripts/init-artifact.sh internal/skills/embed/web-artifacts-builder/scripts/shadcn-components.tar.gz /opt/aura-artifact-bootstrap/
-# pnpm 12.30.1 bundles undici 7.30.5 and tar 8.1.9, so none of the node-tar advisories npm still
-# carries reach pnpm (bundled versions measured from the npm tarball, 2026-12-21; Trivy 0.77.0,
+# pnpm 12.31.0 bundles undici 7.30.5 and tar 8.1.12, so none of the node-tar advisories npm still
+# carries reach pnpm (bundled versions measured from the npm tarball, 2026-12-27; Trivy 0.77.0,
 # 2026-12-16, for 12.29.0). html-inline 1.2.0
 # pulls minimist 1.1.3 and 0.0.10, both CVE-2021-44906 (CRITICAL). The override in the template's
 # pnpm-workspace.yaml resolves both to 1.2.8, and every project init-artifact.sh copies from the
@@ -172,7 +172,7 @@ COPY internal/skills/embed/web-artifacts-builder/scripts/init-artifact.sh intern
 # issue #398); 7.1.2's tsc is built with Go 1.27.5, so the template is moved to ~7.1.2 here. pnpm add
 # leaves 7.0.2 in the store unreferenced, where Trivy still finds its tsc (weekly scan of :edge,
 # 2026-12-21), so pnpm prune drops it.
-RUN npm install -g pnpm@12.30.1 \
+RUN npm install -g pnpm@12.31.0 \
     && mkdir -p /opt/aura-artifacts \
     && cd /opt/aura-artifacts \
     && bash /opt/aura-artifact-bootstrap/init-artifact.sh template \
@@ -263,12 +263,12 @@ RUN set -eu; \
     craft pdfcraft 0.23.2 pdfcraft-cli-0.23.2 \
         39a39bffa0509b3579639c6588024a7bc3b5e749d7701a41ec41ddcc95b7e4d1 \
         ded1d375cf279804524f76d2f1b5f5efd9303d5829231a01e54e5e57517d6ed6; \
-    craft wordcraft 0.21.0 wordcraft-0.21.0 \
-        c2528a92a18eed37bd19439323cf86fb67d05088b5c9ef925a5105c2e9b5dde7 \
-        ccc5fe7b0b705c13dd7ab136f16a62689f58a7abbd85f3f98da9735488b3b0be; \
-    craft deckcraft 0.20.0 deckcraft-0.20.0 \
-        3ba276cb994b598aa20dfc3d32aaa39a025deeac59aeaba2c55c120b07d920c8 \
-        f0a66c96490484d99cdcd1c2079ee378551e45171f12e1e54beb3b8387b8fea4; \
+    craft wordcraft 0.22.0 wordcraft-0.22.0 \
+        44e619c10939af38dc94b10a5092f3d427899b1dafad6119a5b82aea800d6293 \
+        dd4889b9b2feeea6515319d38c1a5137030a5fa758e5cd7c9fed003fed7353da; \
+    craft deckcraft 0.21.0 deckcraft-0.21.0 \
+        d2a1687892d614aa22e727b9b90d459ce563fc2709c7a3f47462cf70e164a65e \
+        3dd23f9e44a1aa2e45976d81ad7e3b2ef3ce1aff6f7a6984ee101d2adf668ab5; \
     craft photocraft 0.24.6 photocraft-0.24.6 \
         b4fe2594df1481a3c24348ecfaab2611e8594f757373b70975f5802635a27859 \
         329099cdee20a8bb7938d80e80cf1d19c0b70be1ba359d653aaeb598bad44e7f; \

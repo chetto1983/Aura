@@ -76,10 +76,12 @@ type ConversationStore interface {
 	// D-09 / CHAT-05 branch surface (plan 25-07). ForkBranch writes a new sibling branch
 	// (edit-a-user-turn / regenerate) chained off the diverging turn's parent and returns
 	// the new leaf seq. LatestTurnSeq is the turn written last, which ends the branch a run
-	// writes. Both are on the concrete *conversations.Store; declared here so agui depends
-	// only on the methods it calls.
+	// writes. LeafAfterRecords is the turn a message continues when its screen ended at seq. All
+	// are on the concrete *conversations.Store; declared here so agui depends only on the
+	// methods it calls.
 	ForkBranch(ctx context.Context, conversationID string, divergeSeq int, role, content string) (int, error)
 	LatestTurnSeq(ctx context.Context, conversationID string) (int, error)
+	LeafAfterRecords(ctx context.Context, conversationID string, seq int) (int, error)
 }
 
 // ErrEmptyThreadID is the Aura-semantic validation sentinel ValidateRunInput returns.

@@ -18,7 +18,7 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-module-switch, under "Modules", and [main-chat](plans/2026-12-27-main-chat.md): one permanent chat per person, four tasks. It is the first of
+module-switch, under "Modules", and [main-chat](plans/2026-12-27-main-chat.md): one permanent chat per person, six tasks. It is the first of
 the three plans of its [spec](specs/2026-12-27-main-chat-and-call-design.md); background work and the call follow, each once the one before is live.
 
 The operator agreed the order on 2026-12-27: Strumenti and the proposals, both closed that day, then one main chat
@@ -49,7 +49,6 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 | Plan | What is left |
 |---|---|
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
-| [push-notifications-2](plans/2026-12-27-push-notifications-2.md) | Task 1 of 3 landed and [seen on the phone](verification/2026-12-27-push-notifications-2.md): the devices that get notifications, removing one, and their return after a sign-in. Task 2, a notice for reminders and finished work, is in review; Task 3, no stale notice, follows |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
@@ -82,12 +81,11 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    phone before the desktop ([spec](specs/2026-12-23-cockpit-phone-frame-design.md)).
 2. **Phone notifications, part 3**: mail notices and their choice, alert buttons in the panel, several of
    a kind as one with the count, and the line that says no device was reached for three days
-   ([spec](specs/2026-12-23-push-notifications-design.md)). Part 1 is live since 2026-12-23; part 2 has its
-   plan, [push-notifications-2](plans/2026-12-27-push-notifications-2.md). Until part 3 the mail
+   ([spec](specs/2026-12-23-push-notifications-design.md)). Parts 1 and 2 are
+   live ([2026-12-27](verification/2026-12-27-push-notifications-2.md)). Until part 3 the mail
    client's own notices come back after a sign-in only once Posta is opened.
-3. **The scheduled task's card in the panel**, for members too: on/off, what it may do, run history,
-   edit in chat, run now. Today the panel's upcoming rows open nothing, and only an admin gets the link
-   to the full board. To spec.
+3. **The rest of the scheduled task's sheet**: what it may do, and "edit in chat". The sheet itself (on/off, run
+   history, run now, delete, for members too) is Task 5 of [main-chat](plans/2026-12-27-main-chat.md). To spec.
 4. **Memoria, Strumenti and one size of icon** ([spec](specs/2026-12-24-memory-tools-icons-design.md)): the
    memory as a page of sentences to read, correct and forget, in place of the map; Governance as Strumenti,
    in the settings' rows; the settings' icons for the whole cockpit; the small faults of every page. Four
@@ -218,6 +216,19 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
 - **Phone notifications, part 1.** Not run: an iPhone, where a tap probably still asks to sign in (the
   sign-in page asking for a live session first would fix it, and `/shared/` opened from a mail too), and
   days of use. The sound was not listened to.
+- **Phone notifications, part 2.** [What was checked](verification/2026-12-27-push-notifications-2.md). Left:
+  - Not run: the quiet hours over a finished task, a failed task, an iPhone or an iPad, two people on one browser.
+  - One of two reminders due right after a deploy did not arrive, once, unexplained. If it happens again, record the
+    push service's answer for each notice.
+  - A reminder asked for in Telegram while the bot is stopped is told nowhere.
+  - A touch inside Posta's frame does not count as using the cockpit: a notice too many at worst.
+  - Someone who scrolled up in a chat gets no sign of a result that arrived below. One on an older branch, or after an
+    edit the server never took, does not see it.
+  - A message sent before the page shows a result still goes beside it when a version before this one wrote the result.
+  - What `document_search` tells the model about citing changed, and its answers were not measured again.
+  - Links shared before 2026-12-27 still show the line with the task's id until they are updated.
+  - A message typed during an answer whose question had a file reads its effort as if it carried that file
+    (`readTurnContext` in `internal/runner/runner.go`), so nothing learned is reused for it.
 - **Edit before sending.** [What was checked](verification/2026-12-23-edit-before-sending.md). Left:
   - Two orders of answers still lose an approved send, both rare and older than the plan. A card of an
     earlier turn answered before the new turn's message is approved: the turn no longer counts as the last
@@ -292,8 +303,6 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
   - A refused steer, or a dictation that ends, lands in the conversation open by then.
   - The settings' cards still move sideways when their scroll bar comes or goes.
 - **Security scan, issue #398.** The findings left after the sandbox image was cleaned.
-- **A scheduled result appears in an open chat only after a reload.** The conversation polls only while
-  a run is live.
 - **Ended sign-in sessions** are deleted every hour since 2026-12-27, with no cap on a person's devices. Left: count
   the rows on the lab VM an hour after an update (593 on that day, 588 of them ended).
 - **A deferred tool loaded in an earlier run and never called** is accepted but not declared to the

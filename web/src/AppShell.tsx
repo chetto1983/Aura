@@ -34,6 +34,8 @@ import { useSidePanel } from './shell/useSidePanel';
 import { useLogoutSession } from './shell/useLogoutSession';
 import { useMailPage } from './shell/useMailPage';
 import { conversationAddress, useOpenConversation } from './shell/useOpenConversation';
+import { useClearNotices } from './shell/clearNotices';
+import { useInUse } from './shell/useInUse';
 import { usePushNotices } from './shell/usePushNotices';
 import { useRunSignals } from './shell/useRunSignals';
 import { useSharePanel } from './shell/useSharePanel';
@@ -173,6 +175,8 @@ export function AppShell() {
     uncover();
   }, [setSurface, uncover]);
   usePushNotices(followNotice, followMailNotice);
+  useInUse();
+  useClearNotices();
   const mailPage = useMailPage(chatAddress, setSurface, uncover);
   const showList = useCallback(() => {
     openSide({ kind: 'list' });

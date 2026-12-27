@@ -35,6 +35,24 @@ func (s *Store) LatestTurnSeq(ctx context.Context, conversationID string) (int, 
 		})
 }
 
+// LeafAfterRecords returns the turn a message continues when its writer last saw the turn seq: that
+// one, or the last of the records that follow it (a scheduled run's result, a worker's report), which
+// they had not seen yet. A turn of the conversation itself, the person's or an answer's, ends the
+// walk, and so does a turn with more than one child: from there the message is a branch.
+func (s *Store) LeafAfterRecords(ctx context.Context, conversationID string, seq int) (int, error) {
+	return scopedSeq(ctx, s, "leaf after records", "conversation_id", conversationID,
+		func(q *sqlc.Queries, id pgtype.UUID) (int32, error) {
+			return leafAfterRecords(ctx, q, id, seq)
+		})
+}
+
+func leafAfterRecords(ctx context.Context, q *sqlc.Queries, conversationID pgtype.UUID, seq int) (int32, error) {
+	if seq <= 0 || seq > math.MaxInt32 {
+		return 0, fmt.Errorf("records after turn %d: %w", seq, ErrTurnNotFound)
+	}
+	return q.LeafAfterRecords(ctx, sqlc.LeafAfterRecordsParams{Seq: int32(seq), ConversationID: conversationID})
+}
+
 // loadBranchTurns walks the SELECTED branch path (leaf -> root via parent_seq) and
 // returns the turns in root->leaf (seq ASC) order, rehydrating sidecar-spilled content
 // from disk exactly like loadTurns. The reconstruction is a PURE function of the

@@ -39,7 +39,8 @@ type AppendTurnParams struct {
 	Role           string
 	Content        string
 	// DeliveryKey makes an asynchronous append idempotent within its conversation.
-	// Ordinary interactive turns leave it empty.
+	// Ordinary interactive turns leave it empty, so it also tells a record: a turn delivered
+	// from outside the conversation's own turns (LeafAfterRecords).
 	DeliveryKey string
 	ToolCallID  string
 	ToolCalls   []byte
@@ -85,6 +86,10 @@ type AppendTurnParams struct {
 	// Nil continues seq - 1, which is every turn a run appends to itself. A parent named
 	// here must exist (ErrTurnNotFound).
 	ParentSeq *int
+	// AfterRecords says that ParentSeq is the last turn the writer saw: the turn continues the
+	// records that follow it, if any (LeafAfterRecords). That is read under the conversation's row
+	// lock, which every append at the next seq takes, so no record slips in between.
+	AfterRecords bool
 }
 
 // AppendTurn writes one turn AND folds its token/cost delta into the conversation
@@ -156,6 +161,9 @@ func (s *Store) appendAllocated(ctx context.Context, p AppendTurnParams, claim f
 					return err
 				}
 				p.Seq = seq
+				if p.ParentSeq, err = parentAfterRecords(ctx, q, p); err != nil {
+					return err
+				}
 				turn, agg, err := s.appendTurnWrites(p)
 				if err != nil {
 					return err
@@ -169,6 +177,23 @@ func (s *Store) appendAllocated(ctx context.Context, p AppendTurnParams, claim f
 		return 0, fmt.Errorf("append turn %s seq %d: %w", p.ConversationID, p.Seq, err)
 	}
 	return p.Seq, nil
+}
+
+// parentAfterRecords is the parent of p, whose seq is allocated: past the records that follow it for
+// an AfterRecords turn. One that continues the turn written last costs no read.
+func parentAfterRecords(ctx context.Context, q *sqlc.Queries, p AppendTurnParams) (*int, error) {
+	if !p.AfterRecords || p.ParentSeq == nil || *p.ParentSeq >= p.Seq-1 {
+		return p.ParentSeq, nil
+	}
+	id, err := db.ParseUUID("conversation_id", p.ConversationID)
+	if err != nil {
+		return nil, err
+	}
+	leaf, err := leafAfterRecords(ctx, q, id, *p.ParentSeq)
+	if err != nil {
+		return nil, fmt.Errorf("records after the parent: %w", err)
+	}
+	return new(int(leaf)), nil
 }
 
 // AppendTurnTx is the no-spill, tx-inner half of AppendTurn, EXPORTED so the 34-06
@@ -269,14 +294,14 @@ func (s *Store) AppendAssistantTurnWithCacheMetric(ctx context.Context, p Append
 }
 
 // AppendAssistantTurnTx allocates a sequence for an out-of-band assistant turn and
-// appends it in the caller's identity-scoped transaction.
-func (s *Store) AppendAssistantTurnTx(ctx context.Context, q *sqlc.Queries, conversationID, content string) error {
+// appends it in the caller's identity-scoped transaction, once for each deliveryKey.
+func (s *Store) AppendAssistantTurnTx(ctx context.Context, q *sqlc.Queries, conversationID, deliveryKey, content string) error {
 	seq, err := s.allocateTurnSeq(ctx, q, conversationID)
 	if err != nil {
 		return err
 	}
 	return s.AppendTurnTx(ctx, q, AppendTurnParams{
-		ConversationID: conversationID, Seq: seq, Role: "assistant", Content: content,
+		ConversationID: conversationID, Seq: seq, Role: "assistant", Content: content, DeliveryKey: deliveryKey,
 	})
 }
 

@@ -78,7 +78,8 @@ func (t *DocumentSearch) Spec() Spec {
 			"simply not be there YET rather than be absent -- say that, and search again instead of " +
 			"concluding the file does not exist. status \"ready\" means the ingest has caught up, so an " +
 			"empty answer really is an empty answer. " +
-			"Cite ONLY the citation_token and the locator's heading_path returned here. Never cite a section, " +
+			"In an answer to the operator cite ONLY the document's title and the locator's heading_path returned " +
+			"here; the citation_token is for a worker's report and for your own tools. Never cite a section, " +
 			"chapter or page number you read inside the passage text: a passage starts wherever its chunk " +
 			"starts, so the numbering visible in it is usually not its own. heading_path names the " +
 			"section the passage STARTS in, and a long passage runs on past it: it places the passage, " +

@@ -47,15 +47,28 @@ func TestAFramedToolTurnShowsAndRederivesItsResult(t *testing.T) {
 }
 
 // A worker's or a scheduled run's report is recorded framed and reads in the cockpit as it did
-// before: inline, rendered like the rest of the turn, while a mail keeps its plain-text block.
+// before: inline, rendered like the rest of the turn, while a mail keeps its plain-text block. The
+// line that names the run for the model is gone.
 func TestARecordedReportShowsInlineWithoutItsFrame(t *testing.T) {
 	t.Parallel()
 	report := "**Done** & checked <3 pages"
 	for _, source := range []string{steer.SourceWorker, steer.SourceScheduler} {
-		content := "[Scheduled task agent_job t-1]\n" + agent.FrameUntrustedPromptContent(source, report)
-		if got := snapshotContent(llm.Message{Role: llm.RoleAssistant, Content: content}); got != "[Scheduled task agent_job t-1]\n"+report {
+		content := "[Scheduled task agent_job 01a221d9-2502-7170-afd4-b4ae70dbd81c]\n\n" + agent.FrameUntrustedPromptContent(source, report)
+		if got := snapshotContent(llm.Message{Role: llm.RoleAssistant, Content: content}); got != report {
 			t.Errorf("%s record shows %q", source, got)
 		}
+	}
+}
+
+// A reminder is recorded bare, and is hard to recognise without its author line.
+func TestARecordedReminderShowsItsTextAfterTheClock(t *testing.T) {
+	t.Parallel()
+	record := "[Scheduled task reminder 01a2b809-0ae9-70f3-a2ca-7c2534206164]\n\nCall Anna"
+	if got := snapshotContent(llm.Message{Role: llm.RoleAssistant, Content: record}); got != "⏰ Call Anna" {
+		t.Errorf("the reminder shows %q", got)
+	}
+	if got := snapshotContent(llm.Message{Role: llm.RoleUser, Content: record}); got != record {
+		t.Errorf("a person's own message shows %q, want it as they wrote it", got)
 	}
 }
 

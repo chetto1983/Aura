@@ -28,8 +28,8 @@ RUN npm run build
 FROM alpine:3.25 AS craft-official
 ADD --checksum=sha256:0ae1cc078775c692fcdb1f034367024d56f41cd143d9e47086f1b63796f07e4e https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-web-0.20.0.zip /tmp/gridcraft.zip
 ADD --checksum=sha256:b5e754838b000e4ad1633cfe9f73b268a3a1dc905ffcfbfdbadd530c9358dedb https://github.com/storytold/pdfcraft/releases/download/v0.23.2/pdfcraft-web-0.23.2.zip /tmp/pdfcraft.zip
-ADD --checksum=sha256:56bb1f196094694004d5439115df44375d40f852d810f1506e2b443fa4451b3f https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-web-0.21.0.zip /tmp/wordcraft.zip
-ADD --checksum=sha256:43df09982a8472b7abf3519b9018c049f3b5024e77f7983ed7fd9644860e0551 https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-web-0.20.0.zip /tmp/deckcraft.zip
+ADD --checksum=sha256:ea3eeb3b4239964de05b27264e46fe0b2722f68b3bcffb3a2e7425ce5f416b40 https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-web-0.22.0.zip /tmp/wordcraft.zip
+ADD --checksum=sha256:d23f0dc62b087b09fbed2c8cecd2428117efda5f81abfc7efac32fb8e168ef62 https://github.com/storytold/deckcraft/releases/download/v0.21.0/deckcraft-web-0.21.0.zip /tmp/deckcraft.zip
 RUN set -eu; \
     mkdir /apps; \
     for app in gridcraft pdfcraft wordcraft deckcraft; do \

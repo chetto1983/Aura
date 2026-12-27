@@ -106,15 +106,17 @@ var _ RunOutcomeRecorder = (*Store)(nil)
 
 // ConversationRecorder appends a finished run's outcome to the conversation the task
 // was scheduled from, so an operator who asked at their desk finds the answer where
-// they asked rather than only on whatever channel can push to them.
+// they asked rather than only on whatever channel can push to them. A record is written once for
+// each deliveryKey, which also tells it from a turn of the conversation: a message sent before the
+// chat showed it still continues after it.
 type ConversationRecorder interface {
-	AppendAssistantTurn(ctx context.Context, conversationID, text string) error
+	AppendAssistantTurn(ctx context.Context, conversationID, deliveryKey, text string) error
 	// AppendReportTurn records generated text, an agent_job's report, under its author line.
 	// The report reaches a live turn inside the untrusted envelope of its steer copy, so the
 	// recorder stores it in that envelope too; cron cannot mint it without importing the agent.
 	// note is Aura's own text (a failed delivery), recorded after the envelope, outside it; ""
 	// for none.
-	AppendReportTurn(ctx context.Context, conversationID, author, report, note string) error
+	AppendReportTurn(ctx context.Context, conversationID, deliveryKey, author, report, note string) error
 }
 
 // Dispatch routes a claimed task to its handler and owns the run lifecycle. It
@@ -240,7 +242,7 @@ func (d *Dispatch) Dispatch(ctx context.Context, task Task, c *Claim) (err error
 	reported := d.recordOutcome(ctx, task, runErr)
 	notice, record := told.texts(task, summary)
 	undelivered := d.notify(ctx, task, c.RunID, notice, told.offered(reported), reported)
-	d.recordToOrigin(ctx, task, record, reported, undelivered)
+	d.recordToOrigin(ctx, task, c.RunID, record, reported, undelivered)
 	return runErr
 }
 

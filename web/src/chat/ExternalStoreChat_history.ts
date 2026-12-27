@@ -23,7 +23,7 @@ import { withHistory } from './workers/useWorkerReportRefresh';
 
 /** How long a thread's history may take. The cards that wait for the person wait for it, with the
  *  composer locked, so a read that hangs has to end. */
-const HISTORY_READ_MS = 30_000;
+export const HISTORY_READ_MS = 30_000;
 
 export interface HistoryReadiness {
   readonly threadId: string;

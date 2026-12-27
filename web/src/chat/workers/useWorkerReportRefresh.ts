@@ -1,6 +1,7 @@
-import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { keepLiveTimes } from '../liveTimes';
+import { lastSeqOf } from '../messageSeq';
 import { fetchThreadHistory } from '../threadHistory';
 import { useWatchWorker } from './workerWatchControls';
 
@@ -61,12 +62,15 @@ export function useWorkerReportRefresh({
   threadId,
   isRunning,
   historyRequestRef,
+  historySeqRef,
   setMessages,
   onCoordinatorRun,
 }: {
   readonly threadId: string;
   readonly isRunning: boolean;
   readonly historyRequestRef: { readonly current: number };
+  /** Told the last turn of the history put on screen (useWrittenElsewhere). */
+  readonly historySeqRef?: RefObject<number>;
   readonly setMessages: Dispatch<SetStateAction<ThreadMessageLike[]>>;
   readonly onCoordinatorRun?: (threadId: string) => void;
 }) {
@@ -99,11 +103,20 @@ export function useWorkerReportRefresh({
         // existing generation. A late report refresh must never replace that work.
         if (controller.signal.aborted || historyRequestRef.current !== generation) return;
         applied.current = key;
+        if (historySeqRef !== undefined) historySeqRef.current = lastSeqOf(messages);
         setMessages((previous) => withHistory(previous, messages));
       })
       .catch(() => undefined);
     return () => {
       controller.abort();
     };
-  }, [threadId, reported, coordinatorRevision, isRunning, historyRequestRef, setMessages]);
+  }, [
+    threadId,
+    reported,
+    coordinatorRevision,
+    isRunning,
+    historyRequestRef,
+    historySeqRef,
+    setMessages,
+  ]);
 }

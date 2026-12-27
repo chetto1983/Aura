@@ -5,6 +5,7 @@ package runner
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -82,6 +83,36 @@ func TestCrashAfterTheClaimBecomesOutcomeUnknown(t *testing.T) {
 	if c.ran.Load() != 0 || c.status(tokens["G"]) != string(toolapprovals.StatusUnknown) ||
 		lastToolMessage(reqs[0], "G") != gatedUnknown {
 		t.Fatalf("ran = %d, record = %s, G = %q", c.ran.Load(), c.status(tokens["G"]), lastToolMessage(reqs[0], "G"))
+	}
+}
+
+// A result written between the check of the message's branch and its run lands after the parked turn.
+// The message still closes the cards on that line and continues their answers.
+func TestUserMessageClosesAParkedTurnThatAResultFollows(t *testing.T) {
+	c := newContinuation(t, migratedRunnerPool(t), nil, []llm.ToolCall{callG}, agenttest.TextChunks("stop", "ok"))
+	tokens := c.park()
+	checked := c.latestSeq()
+	if err := c.conv.AppendTurn(ownerCtx(), conversations.AppendTurnParams{
+		ConversationID: c.convID, Role: llm.RoleAssistant, Content: "Call the dentist", DeliveryKey: "run:1",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	before := len(c.client.RecordedRequests())
+	if _, err := drain(c.r.Turn(WithBranchLeaf(ownerCtx(), checked), c.convID, new("never mind"))); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.status(tokens["G"]); got != string(toolapprovals.StatusNotRun) {
+		t.Fatalf("G = %s, want not_run", got)
+	}
+	// The result at checked+1, the card's answer at checked+2.
+	if user := c.latestTurn("role='user'"); user.seq != checked+3 || user.parent != checked+2 {
+		t.Fatalf("user turn %d continues %d, want %d continuing %d", user.seq, user.parent, checked+3, checked+2)
+	}
+	req := c.client.RecordedRequests()[before]
+	assertRequestValid(t, req)
+	if !slices.ContainsFunc(req.Messages, func(m llm.Message) bool { return m.Content == "Call the dentist" }) {
+		t.Fatal("the model does not read the result")
 	}
 }
 

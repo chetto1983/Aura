@@ -338,10 +338,10 @@ func TestDispatchPendingNotificationIdentityRoundTrip(t *testing.T) {
 	}
 
 	// A fired one-shot's push may still be owed once its task is gone: the run carries the
-	// conversation it copied at claim (0184).
+	// conversation it answered in, which moved with the task.
 	cleanupTask(t, pool, task.ID)
-	if got := sweptConversation(ctx, t, s, inserted.ID); got != wantConversation {
-		t.Fatalf("with its task gone the push lost its conversation: got %q, want %q", got, wantConversation)
+	if got := sweptConversation(ctx, t, s, inserted.ID); got != rehomed {
+		t.Fatalf("with its task gone the push lost its conversation: got %q, want %q", got, rehomed)
 	}
 }
 

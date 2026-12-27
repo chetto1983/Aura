@@ -82,6 +82,48 @@ func TestRunParentSeq_APendingPauseHoldsOtherBranches(t *testing.T) {
 	}
 }
 
+// A result written since the screen was read ends the paused branch: a message from the turn before
+// it is on that branch, and one from a turn that no result follows is still held.
+func TestRunParentSeq_AResultWrittenSinceStaysOnThePausedBranch(t *testing.T) {
+	for name, tc := range map[string]struct {
+		leaf, want int
+	}{
+		"the result ends the branch":                 {6, http.StatusOK},
+		"one more came after the last turn was read": {7, http.StatusOK},
+		"the result is on another branch":            {4, http.StatusConflict},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := &scriptedRunner{events: textTurn("ok")}
+			s := NewServer(run, &fakeConvStore{
+				known: map[string]bool{goodID: true}, latestSeq: 6, leafAfter: map[int]int{3: tc.leaf},
+			}, ServerConfig{})
+			s.idgen = &fixedIDGen{}
+			s.SetApprovalStore(&fakeApprovalStore{pendings: []askuser.Pending{{ConversationID: goodID, ToolCallID: "call-1"}}})
+			code, body := postOn(t, s, runPayloadOn(goodID, "3"))
+			if code != tc.want || run.turnCalled != (tc.want == http.StatusOK) {
+				t.Fatalf("a message from turn 3 = %d (run started: %t), want %d: %s", code, run.turnCalled, tc.want, body)
+			}
+		})
+	}
+}
+
+// Without the records the message's place is not known: it is refused, never put beside a result.
+func TestRunParentSeq_UnreadableRecordsAreAnError(t *testing.T) {
+	run := &scriptedRunner{events: textTurn("ok")}
+	s := NewServer(run, &fakeConvStore{
+		known: map[string]bool{goodID: true}, latestSeq: 6, leafAfterErr: errors.New("records unreadable"),
+	}, ServerConfig{})
+	s.idgen = &fixedIDGen{}
+	s.SetApprovalStore(&fakeApprovalStore{})
+	if code, body := postOn(t, s, runPayloadOn(goodID, "2")); code != http.StatusInternalServerError || run.turnCalled {
+		t.Fatalf("with the records unreadable = %d (run started: %t), want 500: %s", code, run.turnCalled, body)
+	}
+	// The turn written last has none after it, and needs no read.
+	if code, body := postOn(t, s, runPayloadOn(goodID, "6")); code != http.StatusOK {
+		t.Fatalf("from the turn written last = %d, want 200: %s", code, body)
+	}
+}
+
 // The stream ends with the turn written last, which the cockpit continues from next.
 func TestRun_ReportsTheLeafItEndedOn(t *testing.T) {
 	run := &scriptedRunner{events: textTurn("ok")}

@@ -58,18 +58,6 @@ type delegationConversationRecorder struct {
 	store *conversations.Store
 }
 
-func (r delegationConversationRecorder) AppendAssistantTurn(ctx context.Context, conversationID, text string) error {
-	if r.store == nil {
-		return nil
-	}
-	return r.store.AppendTurn(ctx, conversations.AppendTurnParams{
-		ConversationID: conversationID,
-		Seq:            0,
-		Role:           "assistant",
-		Content:        text,
-	})
-}
-
 func (r delegationConversationRecorder) AppendAssistantTurnIdempotent(ctx context.Context, conversationID, deliveryKey, text string) error {
 	if r.store == nil {
 		return nil

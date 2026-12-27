@@ -19,7 +19,7 @@ var craftRecipeActions = map[string]map[string]mcpActionClass{
 		[]string{"execute", "batch", "new_document", "open_document", "save_document", "type_text", "select_text",
 			"insert_table"}),
 	mcp.CraftRecipeSource("deckcraft"): craftActions(
-		[]string{"list_commands", "inspect_document", "inspect_slide", "render_slide"},
+		[]string{"list_commands", "inspect_document", "inspect_slide", "render_slide", "list_presentations", "agent_folders"},
 		[]string{"run_command", "batch", "new_presentation", "open_presentation", "save_presentation", "export",
 			"add_slide", "go_to_slide", "add_shape", "add_text_box", "set_text", "insert_picture", "insert_table",
 			"insert_chart", "select", "pointer", "select_tool", "key", "type_text"}),

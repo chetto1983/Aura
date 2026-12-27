@@ -23,7 +23,7 @@ import (
 // concurrency proof and the drained-row exclusion live in the steer package's
 // own db_integration tier, where the SQL that enforces them actually runs.
 
-// recordedDeliveryTurn is one AppendAssistantTurn call fakeConversationRecorder
+// recordedDeliveryTurn is one AppendAssistantTurnIdempotent call fakeConversationRecorder
 // captured. identityID is identityctx.IdentityID(ctx) AT CALL TIME -- the RLS
 // carrier the real conversations.Store.AppendTurn reads (defect A, 51-09
 // live-check/d03/RESULTS.md): a caller that binds no identity on ctx would have
@@ -36,7 +36,7 @@ type recordedDeliveryTurn struct {
 	deliveryKey    string
 }
 
-// fakeConversationRecorder captures AppendAssistantTurn calls and can be made
+// fakeConversationRecorder captures AppendAssistantTurnIdempotent calls and can be made
 // to fail once (err), so Deliver's record-before-push ordering and its
 // record-failure contract are observable without a queue.
 type fakeConversationRecorder struct {
@@ -66,18 +66,6 @@ func (f *fakeConversationRecorder) AppendAssistantTurnIdempotent(ctx context.Con
 	return nil
 }
 
-func (f *fakeConversationRecorder) AppendAssistantTurn(ctx context.Context, conversationID, text string) error {
-	if f.err != nil {
-		return f.err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.appended = append(f.appended, recordedDeliveryTurn{
-		conversationID: conversationID, text: text, identityID: identityctx.IdentityID(ctx),
-	})
-	return nil
-}
-
 // TestDeliveryRecordsBeforePush pins the load-bearing order: the conversation
 // record happens BEFORE the steer push, because a push is not a record and the
 // record is the durable copy (SC#1). The recorded copy carries the T-51-38
@@ -89,7 +77,7 @@ func TestDeliveryRecordsBeforePush(t *testing.T) {
 	pub := &fakeSteerPublisher{}
 	d := &DelegationDelivery{Recorder: recorder, Steer: pub}
 
-	recorded, err := d.Deliver(context.Background(), DelegationPayload{Goal: "summarise the inbox", ConversationID: "conv-7"}, "the report")
+	recorded, err := d.Deliver(context.Background(), DelegationPayload{Goal: "summarise the inbox", ConversationID: "conv-7"}, "question:1", "the report")
 	if err != nil {
 		t.Fatalf("Deliver = %v", err)
 	}
@@ -124,7 +112,7 @@ func TestDeliveryAttributesTheRecordedCopy(t *testing.T) {
 	recorder := &fakeConversationRecorder{}
 	d := &DelegationDelivery{Recorder: recorder}
 
-	if _, err := d.Deliver(context.Background(), DelegationPayload{Goal: "check the calendar", ConversationID: "conv-7"}, "raw report body"); err != nil {
+	if _, err := d.Deliver(context.Background(), DelegationPayload{Goal: "check the calendar", ConversationID: "conv-7"}, "question:1", "raw report body"); err != nil {
 		t.Fatalf("Deliver = %v", err)
 	}
 	if len(recorder.appended) != 1 {
@@ -151,7 +139,7 @@ func TestDeliveryEmptyReport(t *testing.T) {
 	d := &DelegationDelivery{Recorder: recorder, Steer: pub}
 
 	for _, text := range []string{"", "   ", "\t\n"} {
-		recorded, err := d.Deliver(context.Background(), DelegationPayload{ConversationID: "conv-7"}, text)
+		recorded, err := d.Deliver(context.Background(), DelegationPayload{ConversationID: "conv-7"}, "question:1", text)
 		if err != nil {
 			t.Fatalf("Deliver(%q) = %v", text, err)
 		}
@@ -172,7 +160,7 @@ func TestDeliveryEmptyReport(t *testing.T) {
 // Deliver refuses rather than quietly dropping the write.
 func TestDeliveryNoRecorderIsAWiringError(t *testing.T) {
 	d := &DelegationDelivery{}
-	_, err := d.Deliver(context.Background(), DelegationPayload{ConversationID: "conv-7"}, "report")
+	_, err := d.Deliver(context.Background(), DelegationPayload{ConversationID: "conv-7"}, "question:1", "report")
 	if err == nil {
 		t.Fatal("Deliver with no Recorder configured = nil error, want a wiring error")
 	}
@@ -187,7 +175,7 @@ func TestDeliveryPushFailureIsAHardError(t *testing.T) {
 	pub := &fakeSteerPublisher{err: errors.New("inbox gone")}
 	d := &DelegationDelivery{Recorder: recorder, Steer: pub}
 
-	recorded, err := d.Deliver(context.Background(), DelegationPayload{ConversationID: "conv-7"}, "report")
+	recorded, err := d.Deliver(context.Background(), DelegationPayload{ConversationID: "conv-7"}, "question:1", "report")
 	if err == nil || !strings.Contains(err.Error(), "push") {
 		t.Fatalf("Deliver = (%v, %v), want the push failure surfaced", recorded, err)
 	}

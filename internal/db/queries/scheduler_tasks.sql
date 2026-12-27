@@ -122,9 +122,14 @@ WHERE id = $1 AND status = 'active';
 -- name: SetTaskOriginRow :execrows
 -- Move a task into the conversation it answers in from now on, when the one it was
 -- scheduled from was deleted. A cancelled task's outbox already targets its origin.
-UPDATE aura.scheduler_tasks
+-- The run that moved it copied the old conversation when it opened, and answers in the new one too.
+WITH answering AS (
+    UPDATE aura.agent_job_runs SET origin_conversation_id = $2
+    WHERE task_id = $1 AND status = 'running'
+)
+UPDATE aura.scheduler_tasks AS t
 SET origin_conversation_id = $2, updated_at = now()
-WHERE id = $1 AND status <> 'cancelled';
+WHERE t.id = $1 AND t.status <> 'cancelled';
 
 -- name: SetTaskDeliveryRow :execrows
 -- Move a live task's delivery: its route, the conversation it answers in and the Telegram users it

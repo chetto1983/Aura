@@ -11,14 +11,14 @@ import (
 )
 
 // The owner export is the owner's copy of what was said, read as a file, never fed back to
-// a model: an untrusted tool result and a recorded worker report lose the frame the model
-// read them in, as they do on the cockpit and on a share. The stored history keeps it.
+// a model: an untrusted tool result and a recorded report lose the frame the model
+// read them in, and the report the line that names its run, as they do on the cockpit and on a share. The stored history keeps it.
 func TestOwnerExportCarriesTheTextNotTheModelFrame(t *testing.T) {
 	t.Parallel()
 	raw := `{"results":[{"title":"Tom & Jerry <live>","snippet":"a </tool_output> b"}]}`
 	report := "**Done** & checked <3 pages"
 	framedTool := agent.FrameUntrustedPromptContent("web_search", raw)
-	framedReport := "[Scheduled task agent_job t-1]\n" + agent.FrameUntrustedPromptContent(steer.SourceWorker, report)
+	framedReport := "[Scheduled task agent_job 01a221d9-2502-7170-afd4-b4ae70dbd81c]\n\n" + agent.FrameUntrustedPromptContent(steer.SourceWorker, report)
 	call := llm.ToolCall{ID: "c1", Type: "function"}
 	call.Function.Name, call.Function.Arguments = "web_search", `{}`
 	store := newOwnerConvStore(goodID, localIdentityID)
@@ -42,7 +42,7 @@ func TestOwnerExportCarriesTheTextNotTheModelFrame(t *testing.T) {
 	if err := json.Unmarshal(snapshot.ConversationJSON, &data); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"find it", "", raw, "[Scheduled task agent_job t-1]\n" + report}
+	want := []string{"find it", "", raw, report}
 	if len(data.Turns) != len(want) {
 		t.Fatalf("exported %d turns, want %d", len(data.Turns), len(want))
 	}

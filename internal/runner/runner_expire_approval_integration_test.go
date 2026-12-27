@@ -205,8 +205,8 @@ func (m storeMessages) ExpireForTask(ctx context.Context, owner, task string) er
 
 type interruptedOriginAppend struct{ store *conversations.Store }
 
-func (f interruptedOriginAppend) AppendAssistantTurnTx(ctx context.Context, q *sqlc.Queries, conversationID, text string) error {
-	if err := f.store.AppendAssistantTurnTx(ctx, q, conversationID, text); err != nil {
+func (f interruptedOriginAppend) AppendAssistantTurnTx(ctx context.Context, q *sqlc.Queries, conversationID, deliveryKey, text string) error {
+	if err := f.store.AppendAssistantTurnTx(ctx, q, conversationID, deliveryKey, text); err != nil {
 		return err
 	}
 	return errors.New("interrupted before committing expiry")
@@ -286,6 +286,11 @@ func requireExpiryRecovery(t *testing.T, replace bool) {
 	}
 	if notices != 1 {
 		t.Fatalf("expected one committed expiry notice, got %d", notices)
+	}
+	if n := countRows(t, x.pool, `SELECT count(*) FROM aura.conversation_turns WHERE conversation_id=$1
+		AND content LIKE '%was not approved in time and did not run%'
+		AND delivery_key IN (SELECT 'run:' || id FROM aura.agent_job_runs)`, home); n != 1 {
+		t.Fatal("the expiry notice does not carry its run's delivery key")
 	}
 	got, err := x.r.messageDrafts.Get(ownerCtx(), localIdentityID, draft.ID)
 	if err != nil || got.Status != messagedrafts.StatusExpired {

@@ -7418,7 +7418,21 @@ What this does not establish:
 - the sound: the phone was on vibrate for the locked run, and nobody listened to the later ones;
 - delivery over days, or to a phone that was off;
 - the notice of a message draft, of a scheduled run or of a Telegram-born conversation: tests only;
-- mail notices, reminders, task results and the list of devices, which are part 2.
+- mail notices, which are part 3. Reminders, task results and the list of devices are measured below.
+
+**2026-12-27, reminders and finished work reach the phone, and a stale notice goes, measured.** A scheduled run that
+answers in a conversation is told 20 seconds later (`aura.push_notices`, kind `run`, ids only). A reminder shows its own
+words and is always told. "Attività finita" and "Attività non riuscita" carry no detail and stay silent while the cockpit
+is in use: the page says so at most once a minute while it is touched, and takes it back when it is hidden. A page on the
+operator's phone did that 0.6 s after the screen locked. The page closes the notices it makes pointless, and a run's only
+once the open chat has read the result, which it now looks for by itself every 20 seconds. A record written outside a
+turn carries a `delivery_key`, and a message sent before the page shows it continues after it. The person's devices are
+listed in Settings: one removed there stays off, and one that signed out is back when the same person signs in. What a
+person reads holds no task id: the author line of a record is for the model alone. Measured on the lab VM and the
+operator's Android phone (`docs/superpowers/verification/2026-12-27-push-notifications-2.md`).
+
+What this does not establish: an iPhone; the quiet hours over a finished task; two people on one browser; and why, once,
+one of two reminders due together right after a deploy did not arrive. The same case tried again delivered both.
 
 **The delegation loops wake on work, measured 2026-12-26** (`verification/2026-12-26-host-sized-limits.md`).
 The claim loop, the fan-out wake and the resume observer read an identity only when it was warmed,

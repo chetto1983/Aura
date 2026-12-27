@@ -11,12 +11,10 @@ import (
 	"time"
 )
 
-// A device its person removed keeps its mark, whoever claims its address; there is one live device
-// for each address. Down takes the marked rows, which would break the older unique address.
-func TestMigratePushDevicesListKeepsMarksAndReverts(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
-	files, err := filepath.Glob("migrations/*_push_devices_list.up.sql")
+// versionOf is the number a migration has, which is given when it lands.
+func versionOf(t *testing.T, name string) int {
+	t.Helper()
+	files, err := filepath.Glob("migrations/*_" + name + ".up.sql")
 	if err != nil || len(files) != 1 {
 		t.Fatalf("the migration is %v, %v; want one file", files, err)
 	}
@@ -25,6 +23,15 @@ func TestMigratePushDevicesListKeepsMarksAndReverts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return version
+}
+
+// A device its person removed keeps its mark, whoever claims its address; there is one live device
+// for each address. Down takes the marked rows, which would break the older unique address.
+func TestMigratePushDevicesListKeepsMarksAndReverts(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	version := versionOf(t, "push_devices_list")
 	admin, migrateURL, appURL := fresh0093Database(t, ctx, "aura_migrate_push_devices_list")
 	migrateToVersion(t, ctx, migrateURL, admin, version-1)
 	insert := func(hash, columns, values string) error {

@@ -175,6 +175,10 @@ func (f *fakeConvStore) LatestTurnSeq(ctx context.Context, id string) (int, erro
 	return f.CountTurns(ctx, id)
 }
 
+func (*fakeConvStore) LeafAfterRecords(_ context.Context, _ string, seq int) (int, error) {
+	return seq, nil
+}
+
 func (*fakeConvStore) MessageTaskAcceptedOnBranch(context.Context, string, string, string, int) (bool, error) {
 	return false, nil
 }

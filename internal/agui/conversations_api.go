@@ -203,6 +203,9 @@ func (s *Server) handleCreateConversation(w http.ResponseWriter, r *http.Request
 type conversationDTO struct {
 	conversations.Conversation
 	LiveRunID string `json:"live_run_id,omitempty"`
+	// LastSeq is the seq of the turn written last: how an open chat learns that a scheduled run
+	// wrote there. Only the single read carries it, since a list would pay one query a row.
+	LastSeq int `json:"last_seq,omitempty"`
 }
 
 // conversationDTOFor stamps the (identity, thread)'s live run id from the in-memory
@@ -243,7 +246,8 @@ func (s *Server) handleListConversations(w http.ResponseWriter, r *http.Request)
 
 // handleGetConversation returns the single Conversation row including the
 // session-cumulative aggregates (Total{Input,Output,Cached}Tokens / TotalCostUSD) —
-// the D-10 footer reload seed — plus the optional live_run_id (amendment #90 point 6).
+// the D-10 footer reload seed — plus the optional live_run_id (amendment #90 point 6)
+// and last_seq.
 func (s *Server) handleGetConversation(w http.ResponseWriter, r *http.Request) {
 	id, ok := parseConvID(w, r)
 	if !ok {
@@ -256,7 +260,12 @@ func (s *Server) handleGetConversation(w http.ResponseWriter, r *http.Request) {
 		writeStoreErr(w, err)
 		return
 	}
-	writeJSON(w, s.conversationDTOFor(r, conv))
+	dto := s.conversationDTOFor(r, conv)
+	if dto.LastSeq, err = s.conv.LatestTurnSeq(scopedCtx(r.Context()), id); err != nil {
+		writeStoreErr(w, err)
+		return
+	}
+	writeJSON(w, dto)
 }
 
 // handleSearchConversations returns SearchConversationTurns(ctx, q, limit) projected

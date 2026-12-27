@@ -9,6 +9,8 @@ import (
 
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/db"
+	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -24,7 +26,15 @@ func TestExpireDue(t *testing.T) {
 	identityID, convID := seedIdentityAndConversation(t, pool)
 	store := NewPostgresStore(pool, Config{Max: 8, MaxBytes: 16384, DelegationResultTTL: time.Millisecond})
 
-	if err := store.PushDelegationResultIdempotent(convID, SourceWorker, "worker report, never delivered", "f-expire", "dk-1"); err != nil {
+	// The report's own record is in the conversation under the row's key, which the trace cannot take.
+	report := uuid.NewString() + ":terminal"
+	owner := identityctx.WithIdentityID(t.Context(), identityID)
+	if err := conv.AppendTurn(owner, conversations.AppendTurnParams{
+		ConversationID: convID, Role: "assistant", Content: "the report's card", DeliveryKey: report,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.PushDelegationResultIdempotent(convID, SourceWorker, "worker report, never delivered", "f-expire", report); err != nil {
 		t.Fatalf("PushDelegationResultIdempotent: %v", err)
 	}
 	time.Sleep(5 * time.Millisecond)
@@ -65,6 +75,15 @@ func TestExpireDue(t *testing.T) {
 	}
 	if !strings.Contains(traceContent, "worker") || !strings.Contains(traceContent, SourceWorker) {
 		t.Errorf("trace content = %q, want it to name the kind (worker) and the source (%s)", traceContent, SourceWorker)
+	}
+	// A message sent before the trace showed goes on after it, and the chat draws the trace: it is not
+	// a worker's report.
+	if leaf, err := conv.LeafAfterRecords(owner, convID, 1); err != nil || leaf != 2 {
+		t.Errorf("a message from the card continues turn %d, %v, want the trace, 2", leaf, err)
+	}
+	turns, err := conv.ListTurnReasoning(owner, convID)
+	if err != nil || len(turns) != 2 || !turns[0].WorkerReport || turns[1].WorkerReport {
+		t.Errorf("turns = %+v, %v; want the card alone taken for a worker's report", turns, err)
 	}
 }
 

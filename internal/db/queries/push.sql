@@ -87,6 +87,16 @@ FROM aura.paused_states p
 WHERE p.token = sqlc.arg(pause_token)
   AND EXISTS (SELECT 1 FROM aura.push_devices d WHERE d.identity_id = p.identity_id AND d.removed_at IS NULL);
 
+-- QueueRunNotice runs once the run's result is in its conversation. The run names its person, since
+-- neither table has row-level security. A run queued twice is told once.
+-- name: QueueRunNotice :exec
+INSERT INTO aura.push_notices (identity_id, kind, ref, due_at, expires_at)
+SELECT sqlc.arg(identity_id)::uuid, 'run', r.id, now() + interval '20 seconds', now() + interval '24 hours'
+FROM aura.agent_job_runs r
+WHERE r.id = sqlc.arg(run_id) AND r.identity_id = sqlc.arg(identity_id)::uuid::text
+  AND EXISTS (SELECT 1 FROM aura.push_devices d WHERE d.identity_id = sqlc.arg(identity_id)::uuid AND d.removed_at IS NULL)
+ON CONFLICT (kind, ref) DO NOTHING;
+
 -- name: DeleteExpiredPushNotices :exec
 DELETE FROM aura.push_notices WHERE expires_at <= now();
 
@@ -101,7 +111,7 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, identity_id, ref, told, floor(extract(epoch FROM expires_at - now()))::integer AS seconds_left;
+RETURNING id, identity_id, kind, ref, told, floor(extract(epoch FROM expires_at - now()))::integer AS seconds_left;
 
 -- name: MarkPushNoticeTold :exec
 UPDATE aura.push_notices SET told = array_append(told, sqlc.arg(device_id)::uuid) WHERE id = sqlc.arg(id);

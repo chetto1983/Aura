@@ -30,6 +30,22 @@ func TestAShareShowsAWatchRecordWithoutItsFrame(t *testing.T) {
 	}
 }
 
+func TestAShareShowsAScheduledRecordWithoutItsTaskID(t *testing.T) {
+	record := "[Scheduled task reminder 01a2b809-0ae9-70f3-a2ca-7c2534206164]\n\nCall Anna"
+	msgs := []llm.Message{{Role: llm.RoleAssistant, Content: record}, {Role: llm.RoleUser, Content: record}}
+
+	snap, err := BuildSnapshot(ConvMeta{Title: "t", Model: "m"}, Branch{Messages: msgs}, nil, time.Now())
+	if err != nil {
+		t.Fatalf("BuildSnapshot: %v", err)
+	}
+	if got := snap.Turns[0].Text; got != "⏰ Call Anna" {
+		t.Fatalf("assistant turn = %q", got)
+	}
+	if got := snap.Turns[1].Text; got != record {
+		t.Fatalf("user turn = %q", got)
+	}
+}
+
 // TestSnapshotKeepsToolNamesDropsArgs asserts both send_file and shell_exec
 // survive in ToolNames while their Arguments JSON (L-01) never appears
 // anywhere in the marshalled snapshot.
