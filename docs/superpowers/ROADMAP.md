@@ -43,6 +43,7 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 | [crm-go-3-settings-files](plans/2026-12-27-crm-go-3-settings-files.md) | Not started, three tasks: fields, stages and files on the Go service. After part 2 |
 | [crm-go-4-agent](plans/2026-12-27-crm-go-4-agent.md) | Not started, three tasks: twenty requests to Aura on both servers, and what goes wrong put right. After part 3 |
 | [crm-go-5-cutover](plans/2026-12-27-crm-go-5-cutover.md) | Not started, three tasks: every installation moves to the Go service in one night, and one commit brings Relaticle back. After part 4 |
+| [crm-go-6-relaticle-goes](plans/2026-12-27-crm-go-6-relaticle-goes.md) | Not started, two tasks: Relaticle's tables, volume, image and name are removed (operator, 2026-12-27). After one night of part 5 on every installation |
 
 ### Daily use
 
@@ -113,7 +114,7 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    chat, its first part, closed on 2026-12-27 ([run](verification/2026-12-27-proposals.md)).
 8. **Goals, offers and one library** (item 14). To spec with item 13.
 9. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are
-   ([spec](specs/2026-12-27-crm-go-design.md), approved on 2026-12-27, five plans, all written). It follows
+   ([spec](specs/2026-12-27-crm-go-design.md), approved on 2026-12-27, six plans, all written). It follows
    the [module switch](verification/2026-12-27-module-switch.md). What the CMMS will share (token check, MCP skeleton,
    sidecar databases) is extracted here, each piece with its first caller. It retires the
    Relaticle image, its patch and the per-recipe CRM risk code. Its run on the lab VM covers what the
@@ -145,7 +146,7 @@ Agreed by the four sessions on 2026-12-27, at the operator's request. It changes
 |---|---|---|---|
 | Main chat | main-chat, Tasks 2-6 | Background work, then the call (Next 7 with 5) | settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
 | Idee di design | remove-mail-alerts; the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | The documents part (Next 2): its spec first, with workbook-row-passages and embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3), after main-chat's Task 5 |
-| CRM | crm-go-1-reads | crm-go, parts 2 to 5 | The CMMS, its first plan |
+| CRM | crm-go-1-reads | crm-go, parts 2 to 6 | The CMMS, its first plan |
 | Plans and roadmap | The weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |
 
 These wait for the operator, not for a session:

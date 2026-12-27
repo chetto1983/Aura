@@ -344,8 +344,8 @@ Relaticle:
 | Kept history older than a year | Relaticle deletes it at its first night. Said in the instructions for going back |
 | **Created the database of a new installation** | **No.** The other 67 tables are not there. A new installation has no way back to Relaticle, and does not need one: it never had it |
 
-The window closes when the operator says so, after the week of real use at the earliest. Then a last
-plan drops the unused tables, the volume `aura-crm-storage` and Relaticle's name from the code.
+The window closes when every installation has run a night on the Go service (decided by the operator, below). Then the
+sixth plan drops the unused tables, the volume `aura-crm-storage` and Relaticle's name from the code.
 
 ### 10. The cutover on installations
 
@@ -428,11 +428,12 @@ before the next.
    `bridge_risk_crm.go` deleted, the whole history, the note about Relaticle removed; CI and the PRD. *On
    the VM:* a whole nightly update from Relaticle to Go with data inside, the way back, and forward
    again; then a new installation from nothing.
+6. **Relaticle goes.** The unused tables, after a last copy, the volume, the images, the recorder and the name. *On the VM:* the same
+   night's update, with the digests of every list before and after.
 
 <a id="after-the-cutover"></a>**After the cutover**, each to be written when its turn comes: the team
 directory, so a task can be given to a colleague who has never opened the CRM (the CMMS needs it too);
-restoring a deleted record and erasing one for good; the inbox that fills the CRM; and the cleaning that
-closes the way back.
+restoring a deleted record and erasing one for good; and the inbox that fills the CRM.
 
 ## Decided by the operator (2026-12-27)
 
@@ -443,6 +444,10 @@ closes the way back.
 2. **The history is kept for good.** Deleting one person's data, history included, will be a button.
 3. **A new customer finds** the fields and stages a new installation gets today, in Italian. The eleven
    stages on the operator's own installation stay there.
+4. **Relaticle goes for good** (decided that evening: "relaticle deve sparire"). The way back is a net for the nights of the
+   cutover and no longer waits for the week of use: once every installation has run a night on the Go service, a sixth plan drops
+   the unused tables, the volume, the image and the name. An installation the service would refuse is brought up to the tables
+   of 3.17.0 first; it is not left behind.
 
 ## Calls made here, to correct while reading
 

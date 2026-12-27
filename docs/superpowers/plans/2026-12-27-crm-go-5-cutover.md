@@ -17,7 +17,7 @@
 - **No customer's record is lost.** The updater writes `aura_crm-before-go.dump` in the backup directory before it starts any container of the new version, and checks that `pg_restore --list` reads it. If that fails, nothing of the CRM is replaced, the update stops for that night, the cockpit says so, and the next night tries again. The copy is not swept with the nightly ones.
 - **A module that is off stays off,** through the update, the way back and the way forward.
 - **The database role, its password, the port 8098, the address `aura-crm:8080` and the bucket do not change.** No new key in `.env`.
-- **The unused tables and the volume `aura-crm-storage` stay** until the operator closes the way back.
+- **The unused tables and the volume `aura-crm-storage` stay** until part 6.
 - **Peers are written to before Task 2** is started and before it is pushed: `compose.yaml`, the updater and the payload manifest are everybody's.
 - **Models:** `opus` for Task 2 with its review and for the final review, `sonnet` for Tasks 1 and 3.
 
@@ -65,10 +65,10 @@
 
 ### Task 3: The night, back, and forward again
 
-- [ ] **Step 1: every real installation read first**, without writing: the version of Relaticle, the columns the service needs, free disk against the size of `aura_crm`. One that would be refused is listed for the operator before the push.
+- [ ] **Step 1: every real installation read first**, without writing: the version of Relaticle, the columns the service needs, free disk against the size of `aura_crm`. One that would be refused gets a step of its own in Task 2: what its tables lack is added before the swap, tested on a copy of its structure.
 - [ ] **Step 2: on the lab VM**, on Relaticle with the synthetic records, digests of the five lists, of the history and of the files taken. The update applied as the night does it, from images under a lab tag. Then: digests the same; two containers fewer; the copy there and readable; memory, image and time to switch on, against the spec's table; the cockpit's CRM, an import, a file, five of part 4's requests.
 - [ ] **Step 3: the way back** as an update: Relaticle opens what Go wrote in the meantime, and its worker and scheduler run again. **Forward again:** the copy of the first time is kept and a new one stands beside it.
 - [ ] **Step 4: with the module off**, the same update: nothing starts; switched on afterwards, it answers.
 - [ ] **Step 5: a new installation from nothing**, in a second compose project: the CRM with its Italian fields and stages, a person and a deal created by Aura.
 - [ ] **Step 6: push**, CI green. The next night on the VM comes from the published images, read in the morning, and then the other installations one by one.
-- [ ] **Step 7: close** as in part 1's last step: PRD §13 describes the CRM as it is now, the roadmap, the memory notes. "Owed by closed plans" gets one line: the way back closes when the operator says so, and what is deleted then.
+- [ ] **Step 7: close** as in part 1's last step: PRD §13 describes the CRM as it is now, the roadmap, the memory notes. Part 6 follows once every installation has run a night.
