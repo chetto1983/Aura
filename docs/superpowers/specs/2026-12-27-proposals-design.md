@@ -22,8 +22,11 @@ That is all. No notification, no settings page, no switch, no tool the person or
 
 ## The few rules
 
-- **A look that nobody would see is not made.** If the person has not opened Aura since the last look, the next
-  one is skipped. This is the only check before the model.
+- **A look that nobody would see is not made.** Aura looks if the person opened the page in the last seven days, and
+  either opened it since the last look or that look was not made today: the morning is always fresh, midday and
+  evening are for who has looked. (Corrected 2026-12-27: "skipped if not opened since the last look" showed
+  yesterday's offers for ever to whoever opens once a day.)
+- **An offer is shown for a day.** When the last look is more than 24 hours old the page shows the starters.
 - **A proposal can carry an hour after which it makes no sense** ("Prepararti per le 15:00"): the page drops it then.
 - **A tapped or set-aside proposal leaves the page.** The next look replaces the ones that are left.
 - **She proposes in her own voice, as Muse does:** "Posso rispondere a Mario Rossi", then one or two lines with why,
@@ -61,7 +64,7 @@ days, or one invented reason, and it goes back to the starters. The cost of a lo
 1. A look on the operator's real account leaves proposals whose reasons are all in the run's record.
 2. A tap starts the work; a mail ends on the approval card, declined in the test.
 3. "Non ora" and a tap survive a reload and hold on another device; the next look does not offer the same again.
-4. No look runs for a person who has not opened Aura since the last one.
+4. No second look runs on the same day for a person who has not opened Aura since the last one.
 5. Phone and desktop, nothing cut at 320 px. Another person signed in sees none of it.
 
 ## Read first

@@ -15,7 +15,7 @@
 - **As plain as Muse** (operator, 2026-12-27): no notification, no switch, no settings, no card between the tap and the start. A rule the spec does not name is not added; if one seems needed, it is reported.
 - **At most three proposals,** none is a good answer.
 - **The look only reads.** Its registry holds no tool that is `Mutating`, and no web tool.
-- **No model call for a person who has not seen the page since the last look.**
+- **No second model call in a day for a person who has not seen the page since the last look, and none after seven days away** (ledger, ruling B).
 - **One migration,** numbered at landing with `ls internal/db/migrations/ | tail -1`. No new env var, no new dependency.
 - **Sizes:** targets at least 44 px (in pixels: `min-h-11` is 42.6 px on a phone), text in `rem` classes that pass `readabilityTokens`, nothing cut at 320 px.
 - **Tests:** Go in WSL, `go test -race -count=1 -run '<names>' ./<touched package>/`; web on Windows, vitest on the touched files, then `npm run typecheck`, `npm run lint`, `npm run deadcode`, `npm run build`. A changed test is named in the commit body with its reason.

@@ -45,7 +45,7 @@ type Item struct {
 func (i Item) current(now time.Time) bool { return i.Until == nil || i.Until.After(now) }
 
 // Page is a person's row: the proposals, the titles last started or set aside (the newest last), and
-// when the last look ended and the page was last opened, zero for never.
+// when the last look that kept its proposals ended and the page was last opened, zero for never.
 type Page struct {
 	Items    []Item
 	Gone     []string
