@@ -97,6 +97,7 @@ a ruling of the plan (R) or a row of the spec's section 8.
 | `*/*argument-nobody-declared` | An argument the tool does not declare is refused, not ignored (spec, Anti-goals) |
 | `records/sort-choice-that-was-moved` | A choice sorts in the order of its options (R10) |
 | `filters/search-apostrophe`, `filters/search-apostrophe-of-a-text` | A note says "Parlato con D'Amico" and a task "Chiedere di D'Amico". Relaticle stores the apostrophe as `&#039;` and finds neither; Go finds both (R11) |
+| `filters/phone-34-with-zero` | A filter reads a phone as a write does, a zero in brackets included (W26) |
 | `overview/pipeline-*` | Sums are exact to the cent (R7). Rows of one count go by label (R8) |
 | `overview/pipeline-*`, `overview/summary-*`, `records/*`, `filters/*` | No internal id for a person (R23): deals of stages that are gone are one row, "Fase eliminata", and a choice whose option is gone is called "Opzione eliminata" |
 | `overview/pipeline-of-a-day-in-rome`, `overview/pipeline-of-the-next-day-in-rome` | The days are the person's (R9); `TestPipelineDaysAreThePersons` says what Go answers |
@@ -111,7 +112,7 @@ Of a scenario the entry names the step (`scenarios/create-tags#07`). The rulings
 | `create-date`, `create-date-time#08` | A day is written year first, `2026-12-31`, and no other way (W7) |
 | `create-name-kept`, `create-title-kept#02`, `create-name-with-blanks-then-found` | A name has no blanks at its edges, so it is found, and one of blanks alone is refused (W8) |
 | `create-phones-refused#01`, `#13` | Two numbers written with a zero in brackets are read (W9) |
-| `create-note-from-*`, `create-task-from-text` | Rich text is Go's own: the attributes in another order, loose text in a paragraph, no style on an image, an address with its scheme in small letters (W10); a number or a yes becomes its text (W25) |
+| `create-note-from-*`, `create-task-from-text` | Rich text is Go's own: the attributes in another order, loose text in a paragraph, a `div` as a paragraph (W28), no style on an image, an address with its scheme in small letters (W10); a number or a yes becomes its text (W25) |
 | `create-company-owner#04`, `create-person-company#03` | An empty reference is none (W14) |
 | `create-tags` | Tags are trimmed, are texts, and one written in other letters is the same tag (W15) |
 | `create-with-fields-that-are-not-there`, `create-task-assignees#10` | An argument or a field that is not there is refused, not ignored (W17) |

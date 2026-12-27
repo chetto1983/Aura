@@ -21,8 +21,11 @@ var renamed = map[atom.Atom]atom.Atom{atom.B: atom.Strong, atom.I: atom.Em, atom
 
 var blocks = []atom.Atom{
 	atom.P, atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6, atom.Ul, atom.Ol, atom.Li, atom.Blockquote, atom.Pre, atom.Hr,
-	atom.Table, atom.Tbody, atom.Tr, atom.Td, atom.Th, atom.Details, atom.Summary,
+	atom.Table, atom.Tbody, atom.Tr, atom.Td, atom.Th, atom.Details, atom.Summary, atom.Div,
 }
+
+// wordsOnly are the blocks that hold no paragraph.
+var wordsOnly = []atom.Atom{atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6, atom.Pre, atom.Summary}
 
 // asRelaticle rewrites what the renderer spells otherwise: <br/>, and the characters as PHP writes
 // them, which a search reads (readable, in search.go). It touches nothing else, because every other
@@ -30,7 +33,8 @@ var blocks = []atom.Atom{
 var asRelaticle = strings.NewReplacer("/>", ">", "&#34;", "&quot;", "&#39;", "&#039;", "&#13;", "\n")
 
 // arranged puts sanitised HTML in Relaticle's form: every tag closed and in its place, one name for
-// bold, italic and strike, no blanks between blocks, the boxes of a checklist. The sanitiser reads
+// bold, italic and strike, no blanks between blocks, a paragraph for each line that a pasted mail has
+// in a div (W28), the boxes of a checklist. The sanitiser reads
 // tag by tag and does none of it.
 func arranged(sanitised string) (string, error) {
 	nodes, err := html.ParseFragment(strings.NewReader(sanitised), element(atom.Body))
@@ -64,6 +68,10 @@ func arrange(parent *html.Node, inPre bool) {
 			}
 			continue
 		}
+		if n.DataAtom == atom.Div {
+			next = openDiv(n)
+			continue
+		}
 		if name, ok := renamed[n.DataAtom]; ok {
 			n.DataAtom, n.Data = name, name.String()
 		}
@@ -76,10 +84,7 @@ func arrange(parent *html.Node, inPre bool) {
 		case atom.A:
 			// The sanitiser lets an address data: through for the images, and cannot tell a link.
 			if address := attribute(n, "href"); address == "" || strings.HasPrefix(address, "data:") {
-				for n.FirstChild != nil {
-					moveBefore(n.FirstChild, n)
-				}
-				parent.RemoveChild(n)
+				unwrap(n)
 			}
 		case atom.Li:
 			if attribute(parent, "data-type") == checklist {
@@ -91,11 +96,60 @@ func arrange(parent *html.Node, inPre bool) {
 	}
 }
 
+// openDiv puts in the place of a div what it holds, each of its lines in a paragraph, and gives the
+// first of it, or what followed when there is nothing.
+func openDiv(div *html.Node) *html.Node {
+	first := div.NextSibling
+	if slices.Contains(wordsOnly, div.Parent.DataAtom) {
+		endLines(div)
+	} else {
+		var next *html.Node
+		for n := div.FirstChild; n != nil; n = next {
+			next = n.NextSibling
+			switch {
+			case isBlank(n):
+				div.RemoveChild(n)
+			case !hasBlock(n):
+				line := intoParagraph(n)
+				next = line.NextSibling
+				withoutLastBreak(line)
+			}
+		}
+	}
+	if div.FirstChild != nil {
+		first = div.FirstChild
+	}
+	unwrap(div)
+	return first
+}
+
+// endLines keeps a div apart from what is around it where there can be no paragraph.
+func endLines(div *html.Node) {
+	line := func() *html.Node { return &html.Node{Type: html.TextNode, Data: "\n"} }
+	if previous := div.PrevSibling; previous != nil && !strings.HasSuffix(previous.Data, "\n") {
+		div.Parent.InsertBefore(line(), div)
+	}
+	if last := div.LastChild; last == nil || last.DataAtom != atom.Div {
+		div.AppendChild(line())
+	}
+}
+
+// withoutLastBreak takes away the break that ends a line, which shows nothing: an editor would show
+// an empty line more.
+func withoutLastBreak(line *html.Node) {
+	for line.LastChild != nil && isBlank(line.LastChild) {
+		line.RemoveChild(line.LastChild)
+	}
+	if last := line.LastChild; last != nil && last.DataAtom == atom.Br {
+		line.RemoveChild(last)
+	}
+}
+
 // trim takes away the blanks of a text beside a block, which nobody sees, and those after a break.
 func trim(n *html.Node) {
 	inBlock := n.Parent.Type == html.DocumentNode || isBlock(n.Parent)
 	previous, next := n.PrevSibling, n.NextSibling
-	if strings.Trim(n.Data, blanks) == "" && inBlock && (previous == nil || next == nil) {
+	if isBlank(n) && inBlock && (previous == nil || next == nil) {
 		n.Data = ""
 	}
 	if previous != nil && (isBlock(previous) || previous.DataAtom == atom.Br) {
@@ -150,9 +204,13 @@ func intoParagraph(n *html.Node) *html.Node {
 	return paragraph
 }
 
-func moveBefore(n, place *html.Node) {
+// unwrap takes n away and leaves what it holds.
+func unwrap(n *html.Node) {
+	for child := n.FirstChild; child != nil; child = n.FirstChild {
+		n.RemoveChild(child)
+		n.Parent.InsertBefore(child, n)
+	}
 	n.Parent.RemoveChild(n)
-	place.Parent.InsertBefore(n, place)
 }
 
 func element(name atom.Atom, attributes ...html.Attribute) *html.Node {
@@ -167,6 +225,8 @@ func attribute(n *html.Node, name string) string {
 	}
 	return ""
 }
+
+func isBlank(n *html.Node) bool { return n.Type == html.TextNode && strings.Trim(n.Data, blanks) == "" }
 
 func isBlock(n *html.Node) bool { return slices.Contains(blocks, n.DataAtom) }
 

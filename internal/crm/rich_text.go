@@ -83,7 +83,7 @@ var (
 func keptHTML() *bluemonday.Policy {
 	p := bluemonday.NewPolicy()
 	p.AllowElements("p", "br", "h1", "h2", "h3", "h4", "h5", "h6", "strong", "b", "em", "i", "s", "strike", "del", "u", "mark",
-		"sub", "sup", "small", "ul", "ol", "li", "blockquote", "pre", "code", "hr", "table", "tr", "th", "td", "a", "img", "details", "summary")
+		"sub", "sup", "small", "ul", "ol", "li", "blockquote", "pre", "code", "hr", "table", "tr", "th", "td", "a", "img", "details", "summary", "div")
 	// A link or an image without its address is left to arranged: the sanitiser would take the
 	// closing tag of the next link for that of the one it dropped.
 	p.AllowNoAttrs().OnElements("a", "img")

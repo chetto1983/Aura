@@ -19,8 +19,9 @@ func TestPhoneIsFoundAsItIsKept(t *testing.T) {
 		{"+39 (0)2 123456", "+3902123456", nil},
 		{"+39 02 123456", "+3902123456", nil},
 		{"+1 202-555-0101 ext. 12", "+12025550101;ext=12", nil},
-		// It refused this one, in a filter and in a record.
-		{"+34 (0)91 123 45 67", "", errNotAPhone},
+		// It refused this one. W26: a filter reads a number as a write does.
+		{"+34 (0)91 123 45 67", "+34911234567", nil},
+		{"+34 (0)91 123 45 678", "", errNotAPhone},
 		// Not valid, but of a length Italy has: it looked for it and found nothing.
 		{"+39 2 123456", "+392123456", nil},
 		// W9: a zero that is no part of the number abroad goes, as when the number is stored.

@@ -16,6 +16,7 @@ var richTextDifferences = map[string]struct{ kept, reason string }{
 		"a text that begins loose is Markdown when it is saved again, and its tags would be shown",
 	},
 	"create-note-from-other-html/3": {"<p>botnti</p>", "the same"},
+	"create-note-from-other-html/4": {"<p>attributi</p><p>d</p>", "W28: a div is a paragraph"},
 	"create-note-from-other-html/5": {
 		`<img src="http://a.example/a.png" width="10" height="20" title="t" loading="lazy"><img src="data:image/png;base64,AAAA">`,
 		"W10: style is never kept, and Relaticle adds one with the sizes; attributes stay in the order they came",
@@ -133,5 +134,64 @@ func TestStoredRichText(t *testing.T) {
 	}
 	if kept, err := storedRichText("a\x00b", false); err == nil {
 		t.Errorf("a NUL is stored: %q", kept)
+	}
+}
+
+// W28: a div is a paragraph, and one that only wraps blocks disappears. The mails are as Gmail and
+// Outlook put them in the clipboard, shortened.
+func TestStoredDivs(t *testing.T) {
+	for _, test := range []struct{ name, given, want string }{
+		{"lines", `<div>uno</div><div>due</div>`, `<p>uno</p><p>due</p>`},
+		{"lines apart", "<div>uno</div>\n  <div>due <b>tre</b> </div>\n", `<p>uno</p><p>due <strong>tre</strong></p>`},
+		{"an empty one is nothing", `<div>uno</div><div> </div><div></div><div>due</div>`, `<p>uno</p><p>due</p>`},
+		{"a break alone is an empty line", `<div>uno</div><div><br></div><div>due<br>tre<br></div>`, `<p>uno</p><p></p><p>due<br>tre</p>`},
+		{"a hard blank is a line", `<div>&nbsp;</div>`, "<p>\u00a0</p>"},
+		{"wrappers", `<div><div><div><h2>a</h2><ul><li><div>b</div></li></ul></div></div></div>`, `<h2>a</h2><ul><li><p>b</p></li></ul>`},
+		{"text among blocks", `<div>uno <i>due</i><p>tre</p>quattro</div>`, `<p>uno <em>due</em></p><p>tre</p><p>quattro</p>`},
+		{"lines all in bold", `<b><div>uno</div><div>due</div></b>`, `<strong><p>uno</p><p>due</p></strong>`},
+		{
+			"a cell", `<table><tr><td><div>a</div><div>b</div></td></tr></table>`,
+			`<table><tbody><tr><td><p>a</p><p>b</p></td></tr></tbody></table>`,
+		},
+		{"a title has no paragraph", `<h1>zero<div>uno</div><div>due</div></h1>`, "<h1>zero\nuno\ndue</h1>"},
+		{"nor has code", `<pre><div><div>if a {</div><div>  b</div></div></pre>`, "<pre>if a {\n  b\n</pre>"},
+		{
+			"Gmail",
+			`<div dir="ltr">Buongiorno Mario,<div><br></div><div>ti mando il <b>prezzo</b>.</div><div><br></div>` +
+				`<div>Anna<br clear="all"><div><br></div><span class="gmail_signature_prefix">-- </span><br>` +
+				`<div dir="ltr" class="gmail_signature"><div dir="ltr">Anna Prova<div>Esempio Srl</div></div></div></div></div>`,
+			`<p>Buongiorno Mario,</p><p></p><p>ti mando il <strong>prezzo</strong>.</p><p></p><p>Anna</p><p></p>` +
+				`<p>-- </p><p>Anna Prova</p><p>Esempio Srl</p>`,
+		},
+		{
+			"Outlook",
+			`<html xmlns:o="urn:schemas-microsoft-com:office:office"><head><style><!-- p.MsoNormal {margin:0cm;} --></style>` +
+				`<!--[if gte mso 9]><xml><o:x/></xml><![endif]--></head><body lang=IT link=blue><div class=WordSection1>` +
+				`<p class=MsoNormal><span style='font-size:11.0pt'>Buongiorno,<o:p></o:p></span></p>` + "\r\n\r\n" +
+				`<p class=MsoNormal><o:p>&nbsp;</o:p></p>` + "\r\n" +
+				`<p class=MsoNormal>vedi <a href="https://a.example/x">qui</a>.<o:p></o:p></p></div></body></html>`,
+			"<p>Buongiorno,</p><p>\u00a0</p><p>vedi <a href=\"https://a.example/x\">qui</a>.</p>",
+		},
+		{
+			"a quote in a quote",
+			`<div dir="ltr">Va bene</div><br><div class="gmail_quote"><div dir="ltr" class="gmail_attr">Il 3 dic ha scritto:<br></div>` +
+				`<blockquote class="gmail_quote" style="margin:0px"><div dir="ltr">Confermi?<div><br></div>` +
+				`<div class="gmail_quote"><div>Prima ancora:</div><blockquote style="border:0"><div><p>Ecco il prezzo</p></div>` +
+				`<div>Anna</div></blockquote></div></div></blockquote></div>`,
+			`<p>Va bene</p><br><p>Il 3 dic ha scritto:</p><blockquote><p>Confermi?</p><p></p><p>Prima ancora:</p>` +
+				`<blockquote><p>Ecco il prezzo</p><p>Anna</p></blockquote></blockquote>`,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			for _, checklists := range []bool{false, true} {
+				kept, err := storedRichText(test.given, checklists)
+				if kept != test.want || err != nil {
+					t.Errorf("%q\n got %q, %v\nwant %q", test.given, kept, err, test.want)
+				}
+				if again, err := storedRichText(kept, checklists); again != kept || err != nil {
+					t.Errorf("saved again\n    %q\n is %q, %v", kept, again, err)
+				}
+			}
+		})
 	}
 }

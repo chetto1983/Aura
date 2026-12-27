@@ -81,10 +81,8 @@ func TestStoredPhone(t *testing.T) {
 		if again, err := storedPhone(kept); again != kept || err != nil {
 			t.Errorf("%q stored again: %q, %v", kept, again, err)
 		}
-		// W9: a number is found however it was written. Only one too long for its country with the zero
-		// in brackets is refused by a filter, because Relaticle was recorded refusing the Spanish one.
-		refused := strings.HasPrefix(test.written, "+1 (0)") || strings.HasPrefix(test.written, "+34 (0)")
-		if asked, err := phone(test.written); refused != errors.Is(err, errNotAPhone) || !refused && asked != kept {
+		// W26: a number is found however it was written.
+		if asked, err := phone(test.written); asked != kept || err != nil {
 			t.Errorf("%q is looked for as %q, %v, and stored as %q", test.written, asked, err, kept)
 		}
 	}
