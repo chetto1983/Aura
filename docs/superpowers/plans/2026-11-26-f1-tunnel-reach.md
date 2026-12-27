@@ -1,7 +1,7 @@
 # F-1, what the tunnel sidecar can reach: implementation plan
 
-**Status:** v1, 2026-11-26. Not started, not reviewed. Task V1 measures on the lab VM before any code;
-the remedy (Task D) is the operator's choice after V1.
+**Status:** v1, 2026-11-26. V1's steps 1 to 4 ran on 2026-12-27
+([measured](../verification/2026-12-27-f1-tunnel-reach-vm.md)). The remedy (Task D) is the operator's choice.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans, task by task. V1 and V4
 > run on the lab VM; T1-T3 run in Aura on `master`. Steps use checkbox syntax.
@@ -45,7 +45,7 @@ https://docs.docker.com/engine/network/firewall-nftables/ (experimental in 29.x,
   (review §F-1, remedy (a), rejected there as a large appliance change). Their `127.0.0.1` binds are already
   out of the tunnel's reach on the 2026-11-26 measurement.
 - **Release through the updater.** The VM is changed only by an update, as acceptance 7 says.
-- **Commits.** One atomic commit per task, ending with the project's `Co-Authored-By` trailer.
+- **Commits.** One atomic commit per task, with no AI attribution (CLAUDE.md, 2026-12-07).
 
 ## Review Focus
 
@@ -96,6 +96,9 @@ it is chosen:
   addresses except `caddy:8080` and the resolver. It is the pattern `docker/aura-egress` already applies to
   the user boxes (`internal/sandbox/usersandbox/egress.go`), so it is reuse, not a new mechanism. It lives in
   Compose and is rebuilt with the container, so a reboot cannot lose it.
+  A restart of cloudflared alone gives it a new namespace, so the helper has to be the one that owns it and stays up,
+  with cloudflared joined to it, as a user's box joins its egress container. V1 also found the local network open,
+  which (a) closes only with a second rule in `FORWARD`.
 - **(c) Nothing on the host path,** if V1 finds no host service and no published port reachable from the
   tunnel. Then T3 is dropped and the plan closes on T1, T2 and V4.
 

@@ -24,7 +24,7 @@ strumenti-1, then proposals, both under "Daily use".
 
 | Plan | What is left |
 |---|---|
-| [f1-tunnel-reach](plans/2026-11-26-f1-tunnel-reach.md) | Not started. Task V1 measures on the VM first |
+| [f1-tunnel-reach](plans/2026-11-26-f1-tunnel-reach.md) | V1 [measured](verification/2026-12-27-f1-tunnel-reach-vm.md) on the VM, but for the restarts: the host's SSH and the local network are reachable. The operator chooses the remedy (Task D) |
 | [cloudflare-tunnel](plans/2026-09-20-cloudflare-tunnel.md) | Waits for f1-tunnel-reach, then the live public, token-refresh and restart journeys |
 | [remote-access-wizard](plans/2026-10-27-remote-access-wizard.md) | Tasks 1-10 done. The attended live suite and acceptance 2, 3 and 5 |
 | [browser-sidecar](plans/2026-10-11-browser-sidecar.md) | Predicates 6 and 8 again, after the fix pass |
