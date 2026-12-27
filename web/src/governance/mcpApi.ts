@@ -113,6 +113,30 @@ export function probeMcpServer(name: string): Promise<McpProbeResult> {
   return getJSON<McpProbeResult>(`${GOV_MCP_PATH}/${encodeURIComponent(name)}/probe`);
 }
 
+/** What Aura does with a tool: uses it alone, asks first, or may not use it. */
+export type ToolAnswer = 'runs' | 'asks' | 'forbidden';
+
+/** One tool of a connector (GET /api/governance/mcp/{name}/tools). */
+export interface ConnectorTool {
+  readonly name: string;
+  /** What its server calls it in words, empty when it gives none. */
+  readonly title: string;
+  readonly answer: ToolAnswer;
+}
+
+/** GET /api/governance/mcp/{name}/tools: the connector's tools, each with the gateway's answer for
+ * the signed-in person. An answer this build does not know reads as asking first. */
+export async function fetchConnectorTools(name: string): Promise<readonly ConnectorTool[]> {
+  const body = await getJSON<{ tools: readonly Record<string, unknown>[] }>(
+    `${GOV_MCP_PATH}/${encodeURIComponent(name)}/tools`,
+  );
+  return body.tools.map(({ name: tool, title, answer }) => ({
+    name: stringValue(tool),
+    title: stringValue(title),
+    answer: answer === 'runs' || answer === 'forbidden' ? answer : 'asks',
+  }));
+}
+
 // === Phase-29 MCP write surface (MCPW-01/02/03) ===
 // The request/response shapes mirror internal/agui/governance_write_seam.go +
 // governance_write_api.go (29-02). Env values NEVER cross the wire — the response carries

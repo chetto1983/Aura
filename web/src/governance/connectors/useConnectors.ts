@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { fetchMcpServers, probeMcpServer } from '../mcpApi';
+import { fetchConnectorTools, fetchMcpServers, probeMcpServer } from '../mcpApi';
 import { fetchMcpAuthorization } from '../mcpAuthApi';
 import { connectorView } from './connectorView';
 
@@ -32,6 +32,18 @@ export function useConnectorProbe(name: string, own = false) {
     retry: false,
     staleTime: 30_000,
     ...(own ? { ...AGAIN, refetchOnMount: 'always' as const } : {}),
+  });
+}
+
+/** What Aura does with a connector's tools. Under the look's key: what changes the one (the switch,
+ * an account linked, a key) can change the other, and is already told there. */
+export function useConnectorTools(name: string) {
+  return useQuery({
+    queryKey: ['governance', 'mcp', 'probe', name, 'tools'],
+    queryFn: () => fetchConnectorTools(name),
+    retry: false,
+    refetchOnMount: 'always',
+    ...AGAIN,
   });
 }
 

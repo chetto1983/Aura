@@ -112,6 +112,7 @@ test.describe('Phase 32 UAT — focusTrap keyboard accessibility (a connector’
     await page.route('**/api/governance/mcp/*/authorization', (r) =>
       r.fulfill(json({ supported: false, authorized: false })),
     );
+    await page.route('**/api/governance/mcp/*/tools', (r) => r.fulfill(json({ tools: [] })));
     await page.route('**/api/governance/skills?*', (r) => r.fulfill(json({ skills: [] })));
     await page.route('**/api/governance/skills/audit*', (r) => r.fulfill(json({ rows: [] })));
     await page.route('**/api/governance/scheduler', (r) => r.fulfill(json({ tasks: [] })));

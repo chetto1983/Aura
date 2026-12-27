@@ -25,15 +25,19 @@ interface SettingsCardProps {
   readonly title?: string;
   /** What holds for the whole card, said under it. */
   readonly hint?: string;
+  /** For who brings the person to the card: it then takes the focus. */
+  readonly cardRef?: Ref<HTMLElement>;
   readonly children: ReactNode;
 }
 
-export function SettingsCard({ title, hint, children }: SettingsCardProps) {
+export function SettingsCard({ title, hint, cardRef, children }: SettingsCardProps) {
   const titleId = useId();
   return (
     <section
+      ref={cardRef}
+      tabIndex={cardRef === undefined ? undefined : -1}
       aria-labelledby={title === undefined ? undefined : titleId}
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-2 outline-none"
     >
       {title === undefined ? null : (
         <h2 id={titleId} className="px-3 text-[0.9rem] font-medium text-text-faint">

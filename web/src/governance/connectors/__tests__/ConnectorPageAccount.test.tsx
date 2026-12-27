@@ -17,6 +17,7 @@ vi.mock('../../../admin/useAdmin', () => ({
 vi.mock('../../mcpApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../mcpApi')>()),
   fetchMcpServers: () => fetchMcpServers() as Promise<readonly McpServerRow[]>,
+  fetchConnectorTools: () => Promise.resolve([]),
   probeMcpServer: (name: string) => probeMcpServer(name) as Promise<McpProbeResult>,
 }));
 vi.mock('../../mcpAuthApi', async (importOriginal) => ({
@@ -209,6 +210,37 @@ describe('“Connect an account”, in the details', () => {
     expect(await within(part).findByDisplayValue(pending.authorizationUrl)).toBeTruthy();
     expect(authApi.startMcpAuthorization).toHaveBeenCalledWith('linear', undefined);
     expect(offer()).toBeNull();
+  });
+
+  // The button goes with its press, and the account's part comes far above it.
+  it('takes the focus and the view to “Your account”, once', async () => {
+    const seen = vi.fn();
+    Element.prototype.scrollIntoView = seen;
+    try {
+      await openPage('linear');
+      const part = await press();
+      expect(part).toHaveFocus();
+      expect(seen.mock.contexts).toEqual([part]);
+      const link = await within(part).findByDisplayValue(pending.authorizationUrl);
+      link.focus();
+      await otherTabAndBack();
+      expect(link).toHaveFocus();
+      expect(seen).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+  });
+
+  it('leaves the focus where it is when the account is there from the start', async () => {
+    states.linear = 'sign_in';
+    await openPage('linear');
+    const part = await screen.findByRole('region', { name: 'Your account' });
+    expect(part.contains(document.activeElement)).toBe(false);
+    const connect = within(part).getByRole('button', { name: 'Connect' });
+    connect.focus();
+    fireEvent.click(connect);
+    await within(part).findByDisplayValue(pending.authorizationUrl);
+    expect(part).not.toHaveFocus();
   });
 
   it('says in “Your account” that the start was refused', async () => {

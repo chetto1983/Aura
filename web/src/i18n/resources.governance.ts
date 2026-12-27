@@ -83,6 +83,14 @@ export const governanceEn = {
         copied: 'Link copied',
         failed: 'The connection did not work. The reason is in Technical details.',
       },
+      tools: {
+        asks: 'Aura asks you first',
+        asksNothing: 'Nothing.',
+        alone: 'Aura does it alone',
+        forbidden: 'Forbidden by you',
+        none: 'The list comes when the connector starts.',
+        failed: 'What Aura does alone and what she asks you first could not be read.',
+      },
       key: {
         refused: 'The access key is missing or was refused.',
         change: 'Change the key',
@@ -278,6 +286,14 @@ export const governanceIt = {
         copyLink: 'Copia link',
         copied: 'Link copiato',
         failed: 'Il collegamento non è riuscito. Il motivo è in Dettagli tecnici.',
+      },
+      tools: {
+        asks: 'Aura ti chiede prima',
+        asksNothing: 'Niente.',
+        alone: 'Aura lo fa da sola',
+        forbidden: 'Vietato da te',
+        none: 'L’elenco arriva quando il connettore si avvia.',
+        failed: 'Non riesco a leggere che cosa Aura fa da sola e che cosa ti chiede prima.',
       },
       key: {
         refused: 'La chiave di accesso manca o è stata rifiutata.',

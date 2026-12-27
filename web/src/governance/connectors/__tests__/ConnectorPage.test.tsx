@@ -20,6 +20,7 @@ vi.mock('../../../admin/useAdmin', () => ({
 vi.mock('../../mcpApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../mcpApi')>()),
   fetchMcpServers: () => fetchMcpServers() as Promise<readonly McpServerRow[]>,
+  fetchConnectorTools: () => Promise.resolve([]),
   probeMcpServer: (name: string) => probeMcpServer(name) as Promise<McpProbeResult>,
   setMcpServerEnabled: (name: string, on: boolean) =>
     setMcpServerEnabled(name, on) as Promise<unknown>,

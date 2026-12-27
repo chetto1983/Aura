@@ -156,6 +156,7 @@ async function installGovernanceWriteRoutes(page: Page, state: ServerState) {
   await page.route('**/api/governance/mcp/*/authorization', (route) =>
     route.fulfill(json({ supported: false, authorized: false })),
   );
+  await page.route('**/api/governance/mcp/*/tools', (route) => route.fulfill(json({ tools: [] })));
 
   // env-edit: echo ONLY key-only redacted chips (NEVER the value).
   await page.route('**/api/governance/mcp/*/env', (route) => {
@@ -303,13 +304,15 @@ test.describe('Phase 29 — Governance write flow (desktop + mobile)', () => {
     await expect(connectorRow(page, 'notes')).toBeVisible();
 
     await connectorRow(page, 'github').click();
+    // The header's badge is a status that says "Ready" too.
+    const stands = page.getByRole('region', { name: 'github' }).getByRole('status');
     const use = page.getByRole('switch', { name: 'Aura can use it' });
     await expect(use).toBeChecked();
     await use.click();
-    await expect(page.getByRole('status').filter({ hasText: 'Off' })).toBeVisible();
+    await expect(stands.filter({ hasText: 'Off' })).toBeVisible();
     await expect(use).not.toBeChecked();
     await use.click();
-    await expect(page.getByRole('status').filter({ hasText: 'Ready' })).toBeVisible();
+    await expect(stands.filter({ hasText: 'Ready' })).toBeVisible();
     await expect(use).toBeChecked();
 
     await technicalDetails(page).click();

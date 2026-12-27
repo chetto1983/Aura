@@ -10,6 +10,7 @@ import {
   connectorView,
   isOff,
   stateLabelKey,
+  toolName,
 } from '../connectorView';
 
 const row = (over: Partial<McpServerRow> = {}): McpServerRow => ({
@@ -97,5 +98,18 @@ describe('connectorView', () => {
       'Spento',
       'Non risponde',
     ]);
+  });
+});
+
+describe('toolName', () => {
+  it.each([
+    ['send_message', 'Send a message', 'Send a message'],
+    ['send_message', '', 'Send message'],
+    ['send_message', '  ', 'Send message'],
+    ['è_pronto__ora', '', 'È pronto  ora'],
+    ['_private', '', 'Private'],
+    ['', '', ''],
+  ])('reads %j titled %j as %j', (name, title, said) => {
+    expect(toolName({ name, title, answer: 'asks' })).toBe(said);
   });
 });

@@ -62,6 +62,15 @@ type need struct {
 	scope      ApprovalScope
 }
 
+// callNeed is what a call needs before its dispatch: needFor's reading on a strict profile, and off
+// it, or with no gateway, only what a message needs.
+func (g *Gateway) callNeed(ctx context.Context, spec tools.Spec, rawArgs json.RawMessage, key ReservationKey, consented bool) need {
+	if g != nil && g.profile.Strict() {
+		return g.needFor(ctx, spec, rawArgs, key, consented)
+	}
+	return messageNeed(ctx, spec, rawArgs, key, consented)
+}
+
 // needFor reads policy, grants and the accept in Decide's order, and writes nothing. consented
 // is whether a run's consent covers the call (consentCheck.covers), read once by the caller. A
 // deny policy and a call that needs a person still refuse a call the consent lists.
@@ -167,12 +176,7 @@ func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessa
 		return Review{Tier: classify(spec, raw), Denied: true}, nil
 	}
 	consented := readConsent(ctx, spec, raw).covers()
-	var n need
-	if g.profile.Strict() {
-		n = g.needFor(ctx, spec, raw, key, consented)
-	} else {
-		n = messageNeed(ctx, spec, raw, key, consented)
-	}
+	n := g.callNeed(ctx, spec, raw, key, consented)
 	if n.kind != needApproval {
 		return Review{Tier: n.tier, Denied: n.kind.refused()}, nil
 	}

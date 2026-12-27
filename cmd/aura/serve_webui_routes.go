@@ -198,7 +198,7 @@ const (
 // governance* are the Phase-28 GOV-01/02/03 read-only governance-board routes (the MCP
 // registry + per-row live probe, the skills lifecycle + audit ledger, the scheduler tasks
 // + run history). Like the graph routes they are SPECIFIC method+path siblings under the
-// "/api/" exclusion carve-out — NEVER a bare "/api/" (T-28-02-05). All seven delegate
+// "/api/" exclusion carve-out — NEVER a bare "/api/" (T-28-02-05). They delegate
 // to the AG-UI handler (the routes live on
 // Server.Mux) and are interposed with RequireCapability(governance.read). These reads run
 // after RequireAuth binds the principal. There is no write/PATCH/DELETE governance
@@ -210,6 +210,7 @@ const (
 const (
 	governanceMCPListRoute  = "GET /api/governance/mcp"
 	governanceMCPProbeRoute = "GET /api/governance/mcp/{name}/probe"
+	governanceMCPToolsRoute = "GET /api/governance/mcp/{name}/tools"
 	// The per-identity MCP authorization surface. The state read and the flow poll are
 	// governance.read; starting a flow and revoking a grant are governance.write.
 	governanceMCPAuthStateRoute = "GET /api/governance/mcp/{name}/authorization"

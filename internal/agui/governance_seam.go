@@ -4,7 +4,9 @@ import (
 	"context"
 	"time"
 
+	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/cron"
+	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/mcp"
 	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
 	"github.com/chetto1983/aura/internal/skills"
@@ -48,6 +50,12 @@ type MCPBoardProvider interface {
 	BoxState(ctx context.Context, server mcp.ManagedServer) (state usersandbox.BoxState, inBox bool, err error)
 	// DeclaredTitle is the name a server gave itself, "" when it gave none.
 	DeclaredTitle(name string) string
+}
+
+// ToolStandingReader is the gateway's reading of a tool before any call of it, for the identity on
+// ctx. *gateway.Gateway satisfies it, a nil one included.
+type ToolStandingReader interface {
+	Standing(ctx context.Context, spec tools.Spec) gateway.Standing
 }
 
 // SkillsBoardProvider is the read-only skills-governance surface (GOV-02): the active
@@ -177,6 +185,10 @@ type OnboardingService interface {
 // routes (registered in Plan 02) answer 503. Kept off the constructor so existing
 // NewServer callers/tests stay unchanged (D-A2-02 narrow seam).
 func (s *Server) SetGovernanceProviders(p GovernanceProviders) { s.governance = p }
+
+// SetToolStanding wires what a connector's page says of its tools. Until set, or without the
+// registry of SetPolicyTools, the route answers 503.
+func (s *Server) SetToolStanding(reader ToolStandingReader) { s.toolStanding = reader }
 
 // SetOnboardingService wires the onboarding provisioning + seed service (ONBD-01/
 // 02). Set by the daemon composition root after NewServer; until set, the onboarding

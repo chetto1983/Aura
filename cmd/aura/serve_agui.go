@@ -143,6 +143,8 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	// The policy form picks from the agent's own tools, MCP mounts included, so it reads the
 	// live registry rather than a list of names that could drift from it.
 	aguiServer.SetPolicyTools(chat.reg)
+	// The gateway that decides the agent's calls also tells a connector's page what it would answer.
+	aguiServer.SetToolStanding(chat.gateway)
 	// The work board the cockpit and the agent's `board` tool share (prd.md §16).
 	aguiServer.SetBoardStore(board.New(chat.pool))
 	if tidy := newMemoryTidy(chat); tidy != nil {

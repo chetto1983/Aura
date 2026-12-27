@@ -179,6 +179,7 @@ type Server struct {
 	data             DataFetcher
 	graph            GraphView
 	governance       GovernanceProviders
+	toolStanding     ToolStandingReader
 	messageCanceller ScheduledMessageCanceller
 	approvalExpirer  ApprovalPauseExpirer
 	governanceWrite  GovernanceWriteProviders

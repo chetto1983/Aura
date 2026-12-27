@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -185,6 +185,16 @@ export function McpAuthorizationPanel({
     }
   };
 
+  // The offer goes as this part comes, far from it on the page, and would take the focus with it.
+  const fromOffer = useRef(false);
+  const bringHere = useCallback((part: HTMLElement | null) => {
+    if (part === null || !fromOffer.current) return;
+    fromOffer.current = false;
+    part.focus();
+    // jsdom, unlike a browser, has no scrollIntoView.
+    if (typeof part.scrollIntoView === 'function') part.scrollIntoView({ block: 'nearest' });
+  }, []);
+
   if (known === undefined) {
     // Only a connector that wants the account has something to lose by the read failing.
     if (!authorization.isError || !refused) return null;
@@ -204,12 +214,16 @@ export function McpAuthorizationPanel({
   const connect = () => {
     start.mutate(undefined);
   };
+  const connectFromOffer = () => {
+    fromOffer.current = true;
+    connect();
+  };
   // A start that failed is under way too: what it says belongs to the account's part.
   const underWay = start.isPending || start.isError || start.data !== undefined || flowId !== null;
   if (!(needed || known.authorized || known.expired || underWay)) {
     return offerIn === null
       ? null
-      : createPortal(<PressRow label={t(`${COPY}offer`)} onPress={connect} />, offerIn);
+      : createPortal(<PressRow label={t(`${COPY}offer`)} onPress={connectFromOffer} />, offerIn);
   }
 
   const linked = known.authorized && !refused;
@@ -218,7 +232,7 @@ export function McpAuthorizationPanel({
   const until = known.expiresAt ? new Date(known.expiresAt).toLocaleString(i18n.language) : '';
 
   return (
-    <SettingsCard title={t(`${COPY}title`)}>
+    <SettingsCard title={t(`${COPY}title`)} cardRef={bringHere}>
       {idle ? (
         <TextRow>
           {linked

@@ -178,6 +178,7 @@ func newServeHandler(aguiHandler http.Handler, auth agui.AuthDeps, authulaProvid
 	// "/api/" fallback exclusion already returns them as backend routes.
 	mux.Handle(governanceMCPListRoute, agui.RequireCapability(aguiHandler, auth, governanceReadCapability))
 	mux.Handle(governanceMCPProbeRoute, agui.RequireCapability(aguiHandler, auth, governanceReadCapability))
+	mux.Handle(governanceMCPToolsRoute, agui.RequireCapability(aguiHandler, auth, governanceReadCapability))
 	mux.Handle(governanceMCPAuthStateRoute, agui.RequireCapability(aguiHandler, auth, governanceReadCapability))
 	mux.Handle("GET /api/governance/sign-in/image", agui.RequireCapability(aguiHandler, auth, governanceReadCapability))
 	mux.Handle(governanceMCPAuthFlowRoute, agui.RequireCapability(aguiHandler, auth, governanceReadCapability))

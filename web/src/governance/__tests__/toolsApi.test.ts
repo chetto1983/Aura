@@ -9,6 +9,7 @@ import {
   runSchedulerTask,
 } from '../schedulerApi';
 import {
+  fetchConnectorTools,
   fetchMcpServers,
   probeMcpServer,
   whatsappConnectLogout,
@@ -147,6 +148,33 @@ describe('the Tools data layer same-origin throwing fetch', () => {
     expect(res.ok).toBe(true);
     const [url] = fetchMock.mock.calls[0] as unknown as [string];
     expect(url).toBe('/api/governance/mcp/a%20b/probe');
+  });
+
+  it('fetchConnectorTools encodes the name, and reads an answer it does not know as asking', async () => {
+    const fetchMock = okJSON({
+      tools: [
+        { name: 'read', title: 'Read', answer: 'runs' },
+        { name: 'wipe', title: null, answer: 'forbidden' },
+        { name: 'send', answer: 'later' },
+        { name: 'bare' },
+      ],
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await fetchConnectorTools('a/b c')).toEqual([
+      { name: 'read', title: 'Read', answer: 'runs' },
+      { name: 'wipe', title: '', answer: 'forbidden' },
+      { name: 'send', title: '', answer: 'asks' },
+      { name: 'bare', title: '', answer: 'asks' },
+    ]);
+    const [url] = fetchMock.mock.calls[0] as unknown as [string];
+    expect(url).toBe('/api/governance/mcp/a%2Fb%20c/tools');
+  });
+
+  // A body with no list is not a connector with no tools.
+  it.each([{}, { tools: null }])('fetchConnectorTools refuses the body %j', async (body) => {
+    vi.stubGlobal('fetch', okJSON(body));
+    await expect(fetchConnectorTools('mail')).rejects.toThrow();
   });
 
   it('fetchSkills passes the stage and unwraps {skills}', async () => {

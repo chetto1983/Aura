@@ -13,7 +13,7 @@ import {
   Table2,
   type LucideIcon,
 } from 'lucide-react';
-import type { ConnectorState, McpProbeResult, McpServerRow } from '../mcpApi';
+import type { ConnectorState, ConnectorTool, McpProbeResult, McpServerRow } from '../mcpApi';
 
 // What a person sees of a connector: its name, one sentence, a drawing and a state in words. The
 // words and the drawing's name come from the server, the same way for every connector.
@@ -55,6 +55,13 @@ export function connectorView(
     about: row.about?.[lang] ?? '',
     icon: (Object.hasOwn(CONNECTOR_ICONS, icon) ? CONNECTOR_ICONS[icon] : undefined) ?? Plug,
   };
+}
+
+/** What a tool is called: its server's words, else its name made readable. */
+export function toolName({ name, title }: ConnectorTool): string {
+  if (title.trim() !== '') return title;
+  const words = name.replaceAll('_', ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** The words for a row's state: its look's answer, "checking" until there is one. A look that

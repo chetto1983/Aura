@@ -562,16 +562,23 @@ func TestServeWebuiApprovalsCapabilityGate(t *testing.T) {
 	}
 
 	t.Run("governance reads require governance.read", func(t *testing.T) {
-		aguiHits = nil
-		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodGet, "/api/governance/mcp", nil)
-		addAuthulaSession(req)
-		handler.ServeHTTP(rec, req)
-		if rec.Code != http.StatusForbidden {
-			t.Fatalf("GET /api/governance/mcp with an uncapable principal = %d, want 403", rec.Code)
-		}
-		if len(aguiHits) != 0 {
-			t.Fatalf("GET /api/governance/mcp reached the AG-UI handler despite denied governance.read: %v", aguiHits)
+		for _, path := range []string{"/api/governance/mcp", "/api/governance/mcp/mail/tools"} {
+			aguiHits = nil
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			addAuthulaSession(req)
+			handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("GET %s with an uncapable principal = %d, want 403", path, rec.Code)
+			}
+			if len(aguiHits) != 0 {
+				t.Fatalf("GET %s reached the AG-UI handler despite denied governance.read: %v", path, aguiHits)
+			}
+			rec = httptest.NewRecorder()
+			handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+			if rec.Code != http.StatusUnauthorized || len(aguiHits) != 0 {
+				t.Fatalf("GET %s with no session = %d, hits %v; want 401 before the handler", path, rec.Code, aguiHits)
+			}
 		}
 	})
 }

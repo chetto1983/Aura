@@ -6,6 +6,7 @@ import { WhatsAppConnect } from '../WhatsAppConnect';
 import { BoardStateView, boardStatus } from '../governanceView';
 import { isWhatsAppServer, setMcpServerEnabled, type McpServerRow } from '../mcpApi';
 import { ConnectorDetails } from './ConnectorDetails';
+import { ConnectorTools } from './ConnectorTools';
 import { connectorView, isOff, stateLabelKey, STATE_LABEL_KEYS } from './connectorView';
 import { useConnectorAccount, useConnectorProbe, useConnectors } from './useConnectors';
 import { HttpError } from '@/api/json';
@@ -14,7 +15,7 @@ import { Item, ItemContent, ItemMedia } from '@/components/ui/item';
 import { cn } from '@/lib/utils';
 
 // The page of one connector: what it is and how it stands, whether Aura can use it, the person's
-// account where it has one, and the technical details, closed.
+// account where it has one, what Aura does alone and asks first, and the technical details, closed.
 
 interface ConnectorPageProps {
   readonly name: string;
@@ -172,7 +173,7 @@ function Connector({
         </SettingsCard>
       ) : null}
 
-      {/* The connector's tools (ConnectorTools, the next task) go here, above the details. */}
+      <ConnectorTools server={server.name} />
 
       <ConnectorDetails
         server={server}

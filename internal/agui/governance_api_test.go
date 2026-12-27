@@ -410,6 +410,7 @@ func TestGovernanceNilProvider503(t *testing.T) {
 	for _, target := range []string{
 		"/api/governance/mcp",
 		"/api/governance/mcp/x/probe",
+		"/api/governance/mcp/x/tools",
 		"/api/governance/skills",
 		"/api/governance/skills/audit",
 		"/api/governance/scheduler",

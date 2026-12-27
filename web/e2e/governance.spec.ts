@@ -88,6 +88,15 @@ const SKILLS_ACTIVE = {
   skills: [{ name: 'golang-testing', description: 'Go test patterns', type: 'instruction' }],
 };
 
+const CONNECTOR_TOOLS = {
+  tools: [
+    { name: 'delete_repository_and_everything_in_it', title: '', answer: 'asks' },
+    { name: 'list_issues', title: 'List issues', answer: 'runs' },
+    { name: 'read_file', title: 'Read a file', answer: 'runs' },
+    { name: 'merge_pull_request', title: 'Merge a pull request', answer: 'forbidden' },
+  ],
+};
+
 const SCHED_TASKS = {
   tasks: [
     {
@@ -170,6 +179,9 @@ async function installGovernanceRoutes(page: Page) {
   await page.route('**/api/governance/mcp/*/authorization', (route) =>
     route.fulfill(json({ supported: false, authorized: false })),
   );
+  await page.route('**/api/governance/mcp/*/tools', (route) =>
+    route.fulfill(json(CONNECTOR_TOOLS)),
+  );
   await page.route('**/api/governance/skills?*', (route) => route.fulfill(json(SKILLS_ACTIVE)));
   await page.route('**/api/governance/skills/audit*', (route) => route.fulfill(json({ rows: [] })));
   await page.route('**/api/governance/scheduler', (route) => route.fulfill(json(SCHED_TASKS)));
@@ -219,6 +231,7 @@ async function dragHandleBy(page: Page, handle: Locator, deltaX: number) {
 const connector = (page: Page, name: string | RegExp) =>
   region(page, 'Connectors').getByRole('button', { name });
 
+const aloneRow = (page: Page) => page.locator('summary', { hasText: 'Aura does it alone' });
 const technicalDetails = (page: Page) => page.locator('summary', { hasText: 'Technical details' });
 
 test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
@@ -393,6 +406,12 @@ test.describe('a connector’s page on a narrow screen', () => {
   test('its rows and controls meet the touch floor, and Back returns', async ({ page }) => {
     await openGovernance(page);
     await connector(page, 'github').click();
+    await expect(
+      region(page, 'Aura asks you first').getByText('Delete repository and everything in it'),
+    ).toBeVisible();
+    await expect(region(page, 'Forbidden by you').getByText('Merge a pull request')).toBeVisible();
+    await expect(page.getByText('Read a file')).toBeHidden();
+    expect((await aloneRow(page).boundingBox())?.height).toBeGreaterThanOrEqual(56);
     await technicalDetails(page).click();
     await expect(page.getByText('GITHUB_TOKEN')).toBeVisible();
     for (const control of [
@@ -487,6 +506,8 @@ for (const width of [320, 360, 1280]) {
       for (const name of ['github', /^averyvery/]) {
         await toolsRow(page, 'Connectors').click();
         await connector(page, name).click();
+        await aloneRow(page).click();
+        await expect(page.getByText('Read a file')).toBeVisible();
         await technicalDetails(page).click();
         await page.getByRole('button', { name: 'Edit environment' }).click();
         await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible();
