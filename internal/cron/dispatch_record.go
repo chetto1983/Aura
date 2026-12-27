@@ -56,7 +56,7 @@ func (d *Dispatch) recordToOrigin(ctx context.Context, task Task, runID, summary
 		}
 	}
 	note := undeliveredNote(task, undelivered)
-	err := d.record(ctx, task, text, note)
+	err := d.record(ctx, task, runID, text, note)
 	if err != nil {
 		slog.Warn("cron: could not record the run outcome in its origin conversation",
 			"kind", task.Kind, "conversation", task.OriginConversationID, "err", err)
@@ -95,12 +95,15 @@ func undeliveredNote(task Task, undelivered error) string {
 // report seam, which frames it as its steer copy is framed live and keeps the note outside the
 // frame, as Aura's own words; until 2026-11-28 it was stored raw and reached every later turn
 // unescaped. A reminder is the operator's own words, and a watch's record frames the mail already.
-func (d *Dispatch) record(ctx context.Context, task Task, text, note string) error {
+func (d *Dispatch) record(ctx context.Context, task Task, runID, text, note string) error {
 	if task.Kind == KindAgentJob || task.Kind == KindMemoryTidy {
-		return d.deps.ConversationRecorder.AppendReportTurn(ctx, task.OriginConversationID, scheduledAuthor(task), text, note)
+		return d.deps.ConversationRecorder.AppendReportTurn(ctx, task.OriginConversationID, runDeliveryKey(runID), scheduledAuthor(task), text, note)
 	}
-	return d.deps.ConversationRecorder.AppendAssistantTurn(ctx, task.OriginConversationID, scheduledRecordText(task, text+note))
+	return d.deps.ConversationRecorder.AppendAssistantTurn(ctx, task.OriginConversationID, runDeliveryKey(runID), scheduledRecordText(task, text+note))
 }
+
+// runDeliveryKey is the delivery key of a run's record.
+func runDeliveryKey(runID string) string { return "run:" + runID }
 
 // steerToOrigin is limited to agent_job: a steer row still queued when a turn ends starts a
 // follow-on turn (Runner.deliverLeftoverSteer), so a watch that runs every few minutes would

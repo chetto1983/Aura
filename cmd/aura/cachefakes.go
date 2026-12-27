@@ -128,6 +128,10 @@ func (m *memConvStore) LatestTurnSeq(ctx context.Context, id string) (int, error
 	return m.CountTurns(ctx, id)
 }
 
+func (*memConvStore) LeafAfterRecords(_ context.Context, _ string, seq int) (int, error) {
+	return seq, nil
+}
+
 func (*memConvStore) MessageTaskAcceptedOnBranch(context.Context, string, string, string, int) (bool, error) {
 	return false, nil
 }

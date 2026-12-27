@@ -20,24 +20,25 @@ type fakeConversationRecorder struct {
 // as the recorder receives them; text joins them the way a reader sees them.
 type recordedTurn struct {
 	conversationID string
+	deliveryKey    string
 	text           string
 	report         string
 	note           string
 }
 
-func (f *fakeConversationRecorder) AppendAssistantTurn(_ context.Context, conversationID, text string) error {
+func (f *fakeConversationRecorder) AppendAssistantTurn(_ context.Context, conversationID, deliveryKey, text string) error {
 	if f.err != nil {
 		return f.err
 	}
-	f.appended = append(f.appended, recordedTurn{conversationID: conversationID, text: text})
+	f.appended = append(f.appended, recordedTurn{conversationID: conversationID, deliveryKey: deliveryKey, text: text})
 	return nil
 }
 
-func (f *fakeConversationRecorder) AppendReportTurn(_ context.Context, conversationID, author, report, note string) error {
+func (f *fakeConversationRecorder) AppendReportTurn(_ context.Context, conversationID, deliveryKey, author, report, note string) error {
 	if f.err != nil {
 		return f.err
 	}
-	f.appended = append(f.appended, recordedTurn{conversationID: conversationID, text: author + "\n\n" + report + note, report: report, note: note})
+	f.appended = append(f.appended, recordedTurn{conversationID: conversationID, deliveryKey: deliveryKey, text: author + "\n\n" + report + note, report: report, note: note})
 	return nil
 }
 
@@ -73,6 +74,9 @@ func TestCompletedRunLandsInItsOriginConversation(t *testing.T) {
 	}
 	if recorder.appended[0].conversationID != "conv-1" {
 		t.Errorf("appended to %q, want the task's origin conversation conv-1", recorder.appended[0].conversationID)
+	}
+	if got := recorder.appended[0].deliveryKey; got != "run:run-1" {
+		t.Errorf("the record's delivery key is %q, want the run's: without one a message sent before the chat shows it leaves it on another branch", got)
 	}
 	if got, want := recorder.appended[0].text, reminderPrefix+"SPIKE101-DELIVERED"; got != want {
 		t.Errorf("appended %q, want the run's summary under its author %q", got, want)

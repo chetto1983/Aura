@@ -169,7 +169,7 @@ func (d *Dispatch) copyUpgradeNotice(ctx context.Context, task Task, text string
 	if retry {
 		note = fmt.Sprintf("\n\nNot delivered via %s yet, Aura will try again: %v", task.NotifyRoute, undelivered)
 	}
-	if err := d.deps.ConversationRecorder.AppendAssistantTurn(ctx, task.OriginConversationID, scheduledRecordText(task, text+note)); err != nil {
+	if err := d.deps.ConversationRecorder.AppendAssistantTurn(ctx, task.OriginConversationID, "upgrade:"+task.ID, scheduledRecordText(task, text+note)); err != nil {
 		slog.Warn("cron: could not record the upgrade notice in the task's conversation",
 			"task", task.ID, "conversation", task.OriginConversationID, "err", err)
 	}

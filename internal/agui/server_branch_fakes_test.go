@@ -23,6 +23,11 @@ func (f *fakeConvStore) LatestTurnSeq(context.Context, string) (int, error) {
 	return f.latestSeq, f.latestErr
 }
 
+// LeafAfterRecords reads leafAfter, the turns records follow; any other turn has none.
+func (f *fakeConvStore) LeafAfterRecords(_ context.Context, _ string, seq int) (int, error) {
+	return max(seq, f.leafAfter[seq]), f.leafAfterErr
+}
+
 // CloseParkedTurnForEdit closes nothing: the fake has no parked turn.
 func (*scriptedRunner) CloseParkedTurnForEdit(context.Context, string, int) error { return nil }
 

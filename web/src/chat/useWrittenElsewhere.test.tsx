@@ -20,13 +20,15 @@ const LOOK = 20_000;
 
 interface Row {
   readonly id: string;
-  readonly parentId?: string | null;
+  readonly parentId: string | null;
   readonly role: 'user' | 'assistant';
   readonly content: string;
 }
 
-const row = (seq: number, role: Row['role'], content: string): Row => ({
+/** A turn after the one before it, as every turn that names no other is written. */
+const row = (seq: number, role: Row['role'], content: string, parent = seq - 1): Row => ({
   id: `msg-${String(seq)}`,
+  parentId: parent > 0 ? `msg-${String(parent)}` : null,
   role,
   content,
 });
@@ -43,6 +45,8 @@ let histories: string[];
 /** The next answers of the history, in place of what the thread holds. */
 let answers: (() => Promise<Response>)[];
 let run: () => Promise<Response>;
+/** The body of the last message sent. */
+let sentBody: string;
 let visibility: DocumentVisibilityState;
 let notices: { readonly tag: string; readonly close: ReturnType<typeof vi.fn> }[];
 
@@ -77,7 +81,10 @@ function server(url: string, init?: RequestInit): Promise<Response> {
       }),
     );
   }
-  if (url === '/agent/run' && init?.method === 'POST') return run();
+  if (url === '/agent/run' && init?.method === 'POST') {
+    sentBody = init.body as string;
+    return run();
+  }
   return Promise.resolve(jsonResponse([]));
 }
 
@@ -163,6 +170,7 @@ beforeEach(() => {
   histories = [];
   answers = [];
   run = () => Promise.resolve(turn('done', 3, 4));
+  sentBody = '';
   visibility = 'visible';
   notices = ['run-c-1', 'run-c-1-r1', 'run-c-2'].map((tag) => ({ tag, close: vi.fn() }));
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
@@ -232,6 +240,44 @@ describe('a result written in the open conversation', () => {
     expect(screen.getByText('I will')).toBeTruthy();
     await pass(LOOK);
     expect(screen.getByText('Call the dentist')).toBeTruthy();
+  });
+
+  it('shows from a history slower than the time between two looks, asked for once', async () => {
+    await opened();
+    const slow = held();
+    answers = [slow.answer];
+    threads['c-1']?.push(reminder);
+    await pass(LOOK);
+    looks = [];
+    await pass(3 * LOOK);
+    expect(looks).toEqual([]);
+    expect(histories).toHaveLength(2);
+    slow.give(history('c-1'));
+    await pass(50);
+    expect(screen.getByText('Call the dentist')).toBeTruthy();
+    // The next look counts from the end of this one.
+    await pass(LOOK - 1000);
+    expect(looks).toEqual([]);
+    await pass(1000);
+    expect(looks).toEqual(['c-1']);
+    expect(histories).toHaveLength(2);
+  });
+
+  it('asks again, from the start, when the page was hidden during a slow read', async () => {
+    await opened();
+    const slow = held();
+    answers = [slow.answer];
+    threads['c-1']?.push(reminder);
+    await pass(LOOK);
+    turnTo('hidden');
+    slow.give(history('c-1'));
+    await pass(2 * LOOK);
+    expect(screen.queryByText('Call the dentist')).toBeNull();
+    expect(histories).toHaveLength(2);
+    turnTo('visible');
+    await pass(50);
+    expect(screen.getByText('Call the dentist')).toBeTruthy();
+    expect(histories).toHaveLength(3);
   });
 
   it('shows in a conversation whose first load failed', async () => {
@@ -309,22 +355,52 @@ describe('a result and a turn of the page', () => {
     expect(screen.queryByText(/^\d \/ \d$/)).toBeNull();
   });
 
-  it('never puts a history asked for before a send over the send', async () => {
+  // The server puts the message after the result (internal/agui/server_run_branch.go).
+  it('shows a result before a message sent without having seen it', async () => {
     await opened();
+    turnTo('hidden');
+    notices = [{ tag: 'run-c-1-r2', close: vi.fn() }];
+    threads['c-1']?.push(reminder);
     const slow = held();
     answers = [slow.answer];
-    threads['c-1']?.push(reminder);
-    await pass(LOOK);
+    turnTo('visible');
+    await pass(50);
+    expect(histories).toHaveLength(2);
     const before = history('c-1');
     const stream = held();
     run = stream.answer;
     sendPrompt('and now?');
     await screen.findByText('and now?');
+    const sent = JSON.parse(sentBody) as { aura: { parent_seq: number } };
+    expect(sent.aura.parent_seq).toBe(2);
+    // The history asked for before the send does not go over it.
     slow.give(before);
     await pass(100);
     expect(screen.getByText('and now?')).toBeTruthy();
+    expect(screen.queryByText('Call the dentist')).toBeNull();
+
+    threads['c-1']?.push(row(4, 'user', 'and now?'), row(5, 'assistant', 'done'));
     stream.give(turn('done', 4, 5));
-    await screen.findByText('done');
+    const done = await screen.findByText('done');
+    // The run says that it ended on the last turn. The result before it is still not on screen.
+    expect(screen.queryByText('Call the dentist')).toBeNull();
+    expect(closed()).toEqual([]);
+
+    await pass(LOOK);
+    const texts = ['remind me', 'I will', 'Call the dentist', 'and now?', 'done'];
+    const places = texts.map((text) => screen.getByText(text));
+    places.slice(1).forEach((place, index) => {
+      expect(places[index]?.compareDocumentPosition(place)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(drawn()).toHaveLength(5);
+    expect(screen.getByText('done')).toBe(done);
+    expect(screen.queryByText(/^\d \/ \d$/)).toBeNull();
+    expect(closed()).toEqual(['run-c-1-r2']);
+
+    run = () => Promise.resolve(turn('fine', 6, 7));
+    sendPrompt('thanks');
+    await screen.findByText('fine');
+    expect((JSON.parse(sentBody) as typeof sent).aura.parent_seq).toBe(5);
   });
 
   it('leaves a run the page does not watch to end', async () => {
@@ -372,17 +448,17 @@ it.each([
 
 it('leaves the person on the branch they went back to', async () => {
   threads['c-1'] = [
-    { ...row(1, 'user', 'first question'), parentId: null },
-    { ...row(2, 'assistant', 'first answer'), parentId: 'msg-1' },
-    { ...row(3, 'user', 'asked again'), parentId: null },
-    { ...row(4, 'assistant', 'second answer'), parentId: 'msg-3' },
+    row(1, 'user', 'first question'),
+    row(2, 'assistant', 'first answer'),
+    row(3, 'user', 'asked again', 0),
+    row(4, 'assistant', 'second answer'),
   ];
   open();
   await screen.findByText('second answer');
   await pass(50);
   fireEvent.click(screen.getByRole('button', { name: 'Previous branch' }));
   await screen.findByText('first answer');
-  threads['c-1'].push({ ...row(5, 'assistant', 'Call the dentist'), parentId: 'msg-4' });
+  threads['c-1'].push(row(5, 'assistant', 'Call the dentist'));
   await pass(2 * LOOK);
   expect(screen.getByText('first answer')).toBeTruthy();
 

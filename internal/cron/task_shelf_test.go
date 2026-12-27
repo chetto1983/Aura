@@ -25,9 +25,9 @@ func (f *shelfRun) ShowTaskConversation(_ context.Context, conversationID, ident
 	return f.shelfErr
 }
 
-func (f *shelfRun) AppendReportTurn(ctx context.Context, conversationID, author, report, note string) error {
+func (f *shelfRun) AppendReportTurn(ctx context.Context, conversationID, deliveryKey, author, report, note string) error {
 	f.steps = append(f.steps, "record "+conversationID)
-	return f.fakeConversationRecorder.AppendReportTurn(ctx, conversationID, author, report, note)
+	return f.fakeConversationRecorder.AppendReportTurn(ctx, conversationID, deliveryKey, author, report, note)
 }
 
 func (f *shelfRun) dispatch(task Task, h Handler) {

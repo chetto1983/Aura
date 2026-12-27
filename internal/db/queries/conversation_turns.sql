@@ -181,6 +181,29 @@ SELECT COALESCE(MAX(seq), 0)::int AS seq
 FROM aura.conversation_turns
 WHERE conversation_id = $1;
 
+-- name: LeafAfterRecords :one
+-- The turn a message continues when its writer last saw the turn seq: that one, or the last of the
+-- records that follow it. A record is a turn delivered from outside the conversation's own turns, a
+-- scheduled run's result or a worker's report: the only turns with a delivery_key. It steps to an
+-- only child: a turn with two has branches, and the one the writer is on is the one they named.
+WITH RECURSIVE chain AS (
+    SELECT sqlc.arg(seq)::int AS seq
+    UNION ALL
+    SELECT record.seq
+    FROM chain
+    JOIN aura.conversation_turns record
+      ON record.conversation_id = sqlc.arg(conversation_id)
+     AND record.parent_seq = chain.seq
+     AND record.delivery_key IS NOT NULL
+    WHERE NOT EXISTS (
+        SELECT 1 FROM aura.conversation_turns sibling
+        WHERE sibling.conversation_id = record.conversation_id
+          AND sibling.parent_seq = record.parent_seq
+          AND sibling.seq <> record.seq
+    )
+)
+SELECT MAX(chain.seq)::int AS seq FROM chain;
+
 -- name: ListTurnsByBranchPath :many
 -- D-09 (CHAT-05): the deterministic leaf->root path walk. Given a selected leaf seq,
 -- follow parent_seq up to the root, then return the turns in root->leaf (seq ASC) order

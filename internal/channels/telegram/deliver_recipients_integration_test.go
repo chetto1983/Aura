@@ -37,12 +37,12 @@ func (silentRoute) Destination(context.Context, cron.NotifyRoute) (string, error
 
 type originRecord struct{ texts []string }
 
-func (r *originRecord) AppendAssistantTurn(_ context.Context, _, text string) error {
+func (r *originRecord) AppendAssistantTurn(_ context.Context, _, _, text string) error {
 	r.texts = append(r.texts, text)
 	return nil
 }
 
-func (r *originRecord) AppendReportTurn(_ context.Context, _, author, report, note string) error {
+func (r *originRecord) AppendReportTurn(_ context.Context, _, _, author, report, note string) error {
 	r.texts = append(r.texts, author+"\n"+report+note)
 	return nil
 }

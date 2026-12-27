@@ -79,7 +79,7 @@ func (r conversationRecorder) moveTaskConversation(ctx context.Context, conversa
 	return err
 }
 
-func (r conversationRecorder) AppendAssistantTurn(ctx context.Context, conversationID, text string) error {
+func (r conversationRecorder) AppendAssistantTurn(ctx context.Context, conversationID, deliveryKey, text string) error {
 	if r.store == nil {
 		return nil
 	}
@@ -87,11 +87,12 @@ func (r conversationRecorder) AppendAssistantTurn(ctx context.Context, conversat
 		ConversationID: conversationID,
 		Role:           "assistant",
 		Content:        text,
+		DeliveryKey:    deliveryKey,
 	})
 }
 
-func (r conversationRecorder) AppendReportTurn(ctx context.Context, conversationID, author, report, note string) error {
-	return r.AppendAssistantTurn(ctx, conversationID, scheduledReportRecord(author, report, note))
+func (r conversationRecorder) AppendReportTurn(ctx context.Context, conversationID, deliveryKey, author, report, note string) error {
+	return r.AppendAssistantTurn(ctx, conversationID, deliveryKey, scheduledReportRecord(author, report, note))
 }
 
 // scheduledReportRecord is an agent_job's record: its author line, then the report in the

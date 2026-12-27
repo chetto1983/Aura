@@ -427,15 +427,15 @@ func (r *Runner) scopeContextToConversation(ctx context.Context, convID string) 
 // decision is written back to exactly that row. The ids ride the context because the
 // ingress (the web chat, Telegram) is where they are known and validated; a turn that
 // attached nothing carries none and the column stays NULL.
-// appendUserTurn appends the user turn under the branch WithBranchLeaf names, or after the
-// turn written last.
+// appendUserTurn appends the user turn under the branch WithBranchLeaf names, past a record written
+// since its last turn was read, or after the turn written last.
 func (r *Runner) appendUserTurn(ctx context.Context, convID, content string) (int, error) {
 	p := conversations.AppendTurnParams{
 		ConversationID: convID, Role: llm.RoleUser, Content: content,
 		AttachmentIDs: assets.TurnAttachments(ctx),
 	}
 	if leaf := branchLeaf(ctx); leaf > 0 {
-		p.ParentSeq = &leaf
+		p.ParentSeq, p.AfterRecords = &leaf, true
 	}
 	seq, err := r.Conv.AppendTurnSeq(ctx, p)
 	if err != nil {

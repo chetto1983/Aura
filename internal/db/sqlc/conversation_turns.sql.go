@@ -235,6 +235,42 @@ func (q *Queries) LatestTurnSeq(ctx context.Context, conversationID pgtype.UUID)
 	return seq, err
 }
 
+const leafAfterRecords = `-- name: LeafAfterRecords :one
+WITH RECURSIVE chain AS (
+    SELECT $1::int AS seq
+    UNION ALL
+    SELECT record.seq
+    FROM chain
+    JOIN aura.conversation_turns record
+      ON record.conversation_id = $2
+     AND record.parent_seq = chain.seq
+     AND record.delivery_key IS NOT NULL
+    WHERE NOT EXISTS (
+        SELECT 1 FROM aura.conversation_turns sibling
+        WHERE sibling.conversation_id = record.conversation_id
+          AND sibling.parent_seq = record.parent_seq
+          AND sibling.seq <> record.seq
+    )
+)
+SELECT MAX(chain.seq)::int AS seq FROM chain
+`
+
+type LeafAfterRecordsParams struct {
+	Seq            int32       `json:"seq"`
+	ConversationID pgtype.UUID `json:"conversation_id"`
+}
+
+// The turn a message continues when its writer last saw the turn seq: that one, or the last of the
+// records that follow it. A record is a turn delivered from outside the conversation's own turns, a
+// scheduled run's result or a worker's report: the only turns with a delivery_key. It steps to an
+// only child: a turn with two has branches, and the one the writer is on is the one they named.
+func (q *Queries) LeafAfterRecords(ctx context.Context, arg LeafAfterRecordsParams) (int32, error) {
+	row := q.db.QueryRow(ctx, leafAfterRecords, arg.Seq, arg.ConversationID)
+	var seq int32
+	err := row.Scan(&seq)
+	return seq, err
+}
+
 const listAssistantTurnReasoning = `-- name: ListAssistantTurnReasoning :many
 SELECT seq, reasoning, reasoning_duration_ms, delivery_key
 FROM aura.conversation_turns

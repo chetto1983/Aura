@@ -13,7 +13,7 @@ import { lastSeqOf } from './messageSeq';
 import { fetchThreadHistory } from './threadHistory';
 import { withHistory } from './workers/useWorkerReportRefresh';
 
-/** How often an open chat asks for the turn written last, and how long an answer may take. */
+/** How long an open chat waits, after one look at the turn written last, before the next. */
 const LOOK_EVERY_MS = 20_000;
 
 interface WrittenElsewhereArgs {
@@ -31,7 +31,9 @@ interface WrittenElsewhereArgs {
 }
 
 /** Shows what a scheduled run writes in the open conversation, and closes the notices of its runs
- *  once the chat holds all that the server does. It asks only while the page is in front. */
+ *  once the chat holds all that the server does. A result the person wrote past shows before their
+ *  message, where the server put it: a turn of this page never moves the mark of what was read. It
+ *  asks only while the page is in front, one look at a time. */
 export function useWrittenElsewhere({
   threadId,
   loaded,
@@ -52,7 +54,8 @@ export function useWrittenElsewhere({
     /** The last turn already asked for: the chat does not draw every one. */
     let asked = 0;
     let cameInFront = true;
-    let look = new AbortController();
+    /** The look on its way. */
+    let look: AbortController | undefined;
     let next: ReturnType<typeof setTimeout> | undefined;
 
     /** Whether the chat now shows all that was written. */
@@ -75,30 +78,37 @@ export function useWrittenElsewhere({
       return true;
     };
 
-    const lookNow = () => {
-      look.abort();
+    const stop = () => {
+      look?.abort();
+      look = undefined;
       clearTimeout(next);
-      if (document.visibilityState !== 'visible') return;
-      next = setTimeout(lookNow, LOOK_EVERY_MS);
-      look = new AbortController();
-      catchUp(look.signal)
+    };
+    const lookNow = () => {
+      const current = new AbortController();
+      look = current;
+      catchUp(current.signal)
         .then((caughtUp) => {
           if (!caughtUp || !cameInFront) return undefined;
           cameInFront = false;
           return clearRunNotices(threadId);
         })
         // The next look tries again.
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => {
+          if (look !== current) return;
+          look = undefined;
+          next = setTimeout(lookNow, LOOK_EVERY_MS);
+        });
     };
     const turned = () => {
+      stop();
       cameInFront = true;
-      lookNow();
+      if (document.visibilityState === 'visible') lookNow();
     };
-    lookNow();
+    turned();
     document.addEventListener('visibilitychange', turned);
     return () => {
-      look.abort();
-      clearTimeout(next);
+      stop();
       document.removeEventListener('visibilitychange', turned);
     };
   }, [threadId, loaded, historySeqRef, historyRequestRef, setMessages]);

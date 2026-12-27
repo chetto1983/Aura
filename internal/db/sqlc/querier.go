@@ -486,6 +486,11 @@ type Querier interface {
 	// scheduled delivery, a channel without a branch picker) and where a reload opens. 0 for a
 	// conversation with no turns.
 	LatestTurnSeq(ctx context.Context, conversationID pgtype.UUID) (int32, error)
+	// The turn a message continues when its writer last saw the turn seq: that one, or the last of the
+	// records that follow it. A record is a turn delivered from outside the conversation's own turns, a
+	// scheduled run's result or a worker's report: the only turns with a delivery_key. It steps to an
+	// only child: a turn with two has branches, and the one the writer is on is the one they named.
+	LeafAfterRecords(ctx context.Context, arg LeafAfterRecordsParams) (int32, error)
 	// Adds accounts to the known set, creating the person's settings row with its defaults if they
 	// never chose any.
 	LearnMailAlertAccounts(ctx context.Context, arg LearnMailAlertAccountsParams) error

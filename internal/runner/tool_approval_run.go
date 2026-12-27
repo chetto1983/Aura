@@ -202,7 +202,8 @@ func (r *Runner) answerOwnSettledDrafts(ctx context.Context, convID string, head
 // prepareForMessage is prepareParkedTurn for a turn with a message: steps 1 to 3, then the leaf
 // follows the answers they appended. Steps 1 to 3 read the path written last, where the records
 // and their results live (T6-I2), never the message's leaf: a stale tab can name the parked turn
-// itself while its call's result already sits after it on the head.
+// itself while its call's result already sits after it on the head. A leaf that only records follow
+// is on that path, and past preHead when one was written since it was read.
 func (r *Runner) prepareForMessage(ctx context.Context, convID string) (context.Context, parkedTurnPlan, error) {
 	leaf := branchLeaf(ctx)
 	if leaf == 0 {
@@ -212,10 +213,15 @@ func (r *Runner) prepareForMessage(ctx context.Context, convID string) (context.
 	if err != nil {
 		return ctx, parkedTurnPlan{}, err
 	}
+	if leaf < preHead {
+		if leaf, err = r.Conv.LeafAfterRecords(ctx, convID, leaf); err != nil {
+			return ctx, parkedTurnPlan{}, err
+		}
+	}
 	if err := r.closeParkedTurnForMessage(ctx, convID); err != nil {
 		return ctx, parkedTurnPlan{}, err
 	}
-	if leaf != preHead {
+	if leaf < preHead {
 		return ctx, parkedTurnPlan{}, nil
 	}
 	head, err := r.Conv.LatestTurnSeq(ctx, convID)

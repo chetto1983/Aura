@@ -22,6 +22,9 @@ type fakeConvStore struct {
 	// latestSeq is what LatestTurnSeq reports: the turn written last. latestErr fails it.
 	latestSeq int
 	latestErr error
+	// leafAfter is, for a turn that records follow, the last of them. leafAfterErr fails its read.
+	leafAfter    map[int]int
+	leafAfterErr error
 	// forks counts ForkBranch calls; forkLeaf is the seq each one answers.
 	forks    atomic.Int32
 	forkLeaf int

@@ -106,7 +106,8 @@ func TestTheShelfArchivesAndBringsBackOnlyItsOwnersConversation(t *testing.T) {
 }
 
 // An open chat learns of a scheduled run's record from the seq of the turn written last, whichever
-// way the record is written (internal/cron/dispatch_record.go).
+// way the record is written (internal/cron/dispatch_record.go). A message sent before the chat shows
+// them continues after both, and a run's record is written once.
 func TestAScheduledRecordRaisesTheTurnWrittenLast(t *testing.T) {
 	homes, _, owner, convID := taskHomes(t)
 	ctx := identityctx.WithIdentityID(t.Context(), owner)
@@ -117,12 +118,21 @@ func TestAScheduledRecordRaisesTheTurnWrittenLast(t *testing.T) {
 		}
 	}
 	last("nothing written", 0)
-	if err := homes.AppendAssistantTurn(ctx, convID, "a reminder"); err != nil {
+	if err := homes.store.AppendTurn(ctx, conversations.AppendTurnParams{ConversationID: convID, Role: "user", Content: "remind me"}); err != nil {
 		t.Fatal(err)
 	}
-	last("a reminder", 1)
-	if err := homes.AppendReportTurn(ctx, convID, "[Scheduled task]", "a report", ""); err != nil {
+	last("a question", 1)
+	for range 2 {
+		if err := homes.AppendAssistantTurn(ctx, convID, "run:1", "a reminder"); err != nil {
+			t.Fatal(err)
+		}
+		last("a reminder", 2)
+	}
+	if err := homes.AppendReportTurn(ctx, convID, "run:2", "[Scheduled task]", "a report", ""); err != nil {
 		t.Fatal(err)
 	}
-	last("a report", 2)
+	last("a report", 3)
+	if leaf, err := homes.store.LeafAfterRecords(ctx, convID, 1); err != nil || leaf != 3 {
+		t.Errorf("a message from the question continues turn %d, %v, want the report, 3", leaf, err)
+	}
 }

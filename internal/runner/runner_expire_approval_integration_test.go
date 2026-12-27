@@ -205,8 +205,8 @@ func (m storeMessages) ExpireForTask(ctx context.Context, owner, task string) er
 
 type interruptedOriginAppend struct{ store *conversations.Store }
 
-func (f interruptedOriginAppend) AppendAssistantTurnTx(ctx context.Context, q *sqlc.Queries, conversationID, text string) error {
-	if err := f.store.AppendAssistantTurnTx(ctx, q, conversationID, text); err != nil {
+func (f interruptedOriginAppend) AppendAssistantTurnTx(ctx context.Context, q *sqlc.Queries, conversationID, deliveryKey, text string) error {
+	if err := f.store.AppendAssistantTurnTx(ctx, q, conversationID, deliveryKey, text); err != nil {
 		return err
 	}
 	return errors.New("interrupted before committing expiry")

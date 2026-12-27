@@ -27,7 +27,7 @@ var _ LapsedApprovalStore = (*Store)(nil)
 
 // LapsedOriginRecorder writes on the same identity-scoped transaction as the expiry.
 type LapsedOriginRecorder interface {
-	AppendAssistantTurnTx(ctx context.Context, q *sqlc.Queries, conversationID, notice string) error
+	AppendAssistantTurnTx(ctx context.Context, q *sqlc.Queries, conversationID, deliveryKey, notice string) error
 }
 
 // PauseClosed is what closing a lapsed task's pause found (decision 36).

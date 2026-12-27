@@ -199,6 +199,9 @@ func (f *steerE2EConvStore) ForkBranch(context.Context, string, int, string, str
 	return 0, nil
 }
 func (f *steerE2EConvStore) LatestTurnSeq(context.Context, string) (int, error) { return 0, nil }
+func (f *steerE2EConvStore) LeafAfterRecords(_ context.Context, _ string, seq int) (int, error) {
+	return seq, nil
+}
 
 func (*steerE2EConvStore) MessageTaskAcceptedOnBranch(context.Context, string, string, string, int) (bool, error) {
 	return false, nil

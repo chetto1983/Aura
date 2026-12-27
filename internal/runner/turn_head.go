@@ -14,8 +14,8 @@ import (
 type branchLeafKey struct{}
 
 // WithBranchLeaf names the last turn of the branch the client has on screen: the user turn
-// a run appends continues it. A seq <= 0 stores nothing, and the run continues the turn
-// written last.
+// a run appends continues it, or the records written after it. A seq <= 0 stores nothing, and
+// the run continues the turn written last.
 func WithBranchLeaf(ctx context.Context, seq int) context.Context {
 	if seq <= 0 {
 		return ctx

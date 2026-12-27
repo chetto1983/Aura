@@ -94,6 +94,10 @@ func (f *cmdConvFake) LatestTurnSeq(ctx context.Context, id string) (int, error)
 	return f.CountTurns(ctx, id)
 }
 
+func (*cmdConvFake) LeafAfterRecords(_ context.Context, _ string, seq int) (int, error) {
+	return seq, nil
+}
+
 func (*cmdConvFake) MessageTaskAcceptedOnBranch(context.Context, string, string, string, int) (bool, error) {
 	return false, nil
 }
