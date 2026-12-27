@@ -94,6 +94,7 @@ func TestIngestAgentFileReusesStableSourceReference(t *testing.T) {
 			IdentityID: serviceIdentityID,
 			ThreadID:   "thread-agent-idempotent",
 			SourceRef:  "swarm-report:job-1:terminal",
+			Folder:     objectstore.FolderReports,
 			FileName:   "worker-1.md",
 			MIMEType:   "text/markdown",
 			SizeBytes:  int64(len("stable report")),
@@ -114,6 +115,11 @@ func TestIngestAgentFileReusesStableSourceReference(t *testing.T) {
 	}
 	if len(store.assets) != 1 {
 		t.Fatalf("asset rows = %d, want exactly one for the stable source_ref", len(store.assets))
+	}
+	// A helper's report opens from its chat and is no document of the person's: its key is in
+	// storage the file manager hides and the ingest skips.
+	if !IsReservedPath(first.ObjectKey) || !strings.HasSuffix(first.ObjectKey, ".md") {
+		t.Fatalf("report key = %q, want a .md under a reserved prefix", first.ObjectKey)
 	}
 }
 

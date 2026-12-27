@@ -22,6 +22,7 @@ import (
 	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/objectstore"
 	"github.com/chetto1983/aura/internal/runner"
 	"github.com/chetto1983/aura/internal/steer"
 	"github.com/chetto1983/aura/internal/swarm"
@@ -224,6 +225,7 @@ func (a delegationReportArchiver) ArchiveReport(ctx context.Context, identityID,
 		IdentityID: identityID,
 		ThreadID:   conversationID,
 		SourceRef:  sourceRef,
+		Folder:     objectstore.FolderReports,
 		FileName:   filename,
 		MIMEType:   "text/markdown",
 		SizeBytes:  int64(len(markdown)),

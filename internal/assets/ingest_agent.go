@@ -33,6 +33,7 @@ type objectIngest struct {
 	sizeBytes     int64
 	reader        io.Reader
 	scope         Scope
+	folder        objectstore.AssetFolder
 	metadata      map[string]any
 	enforceLimits bool
 	process       bool
@@ -70,7 +71,11 @@ func (s *Service) ingestObject(ctx context.Context, in objectIngest) (Asset, err
 	if err != nil {
 		return Asset{}, err
 	}
-	place := objectstore.PlaceAsset(objectAssetID(scope, in.identityID, in.sourceRef, name), name, folderFor(modality))
+	folder := in.folder
+	if folder == "" {
+		folder = folderFor(modality)
+	}
+	place := objectstore.PlaceAsset(objectAssetID(scope, in.identityID, in.sourceRef, name), name, folder)
 	asset, err := s.Store.Create(ctx, CreateRequest{
 		IdentityID:        in.identityID,
 		ThreadID:          in.threadID,
@@ -98,7 +103,7 @@ func (s *Service) ingestObject(ctx context.Context, in objectIngest) (Asset, err
 	if in.sourceRef != "" && asset.Status == StatusAccepted {
 		return asset, nil
 	}
-	place = objectstore.PlaceAsset(asset.ID, asset.FileName, folderFor(asset.Modality))
+	place = objectstore.PlaceAsset(asset.ID, asset.FileName, folder)
 	ref := objectstore.ObjectRef{Bucket: asset.ObjectBucket, Key: asset.ObjectKey}
 	attrs, err := objects.Put(ctx, ref, in.reader,
 		objectstore.PutOptions{MIMEType: mimeType, Size: in.sizeBytes, Metadata: place.Metadata})
@@ -160,6 +165,7 @@ func (s *Service) IngestAgentFile(ctx context.Context, req AgentIngestRequest) (
 		sizeBytes:     req.SizeBytes,
 		reader:        req.Reader,
 		scope:         ScopeThread,
+		folder:        req.Folder,
 		metadata:      metadata,
 		enforceLimits: false,
 		process:       false,

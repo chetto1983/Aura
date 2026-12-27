@@ -4,6 +4,8 @@ package assets
 import (
 	"io"
 	"time"
+
+	"github.com/chetto1983/aura/internal/objectstore"
 )
 
 // Status is the durable lifecycle state for a multimodal asset.
@@ -170,13 +172,15 @@ type DocumentIngestRequest struct {
 // delivered the file: send_file sets it, producers outside a tool call leave it empty. The
 // caller opens the host file and closes the Reader after ingest. BoxPath is the /workspace path
 // a send_file delivery came from; it is recorded in the asset's metadata so deliveries of one path
-// read as versions of one artifact. Empty for a file with no box path.
+// read as versions of one artifact. Empty for a file with no box path. Folder is where the object
+// goes when the file's kind does not say, as a helper's report (objectstore.FolderReports).
 type AgentIngestRequest struct {
 	IdentityID string
 	ThreadID   string
 	SourceRef  string
 	ToolCallID string
 	BoxPath    string
+	Folder     objectstore.AssetFolder
 	FileName   string
 	MIMEType   string
 	Modality   Modality
