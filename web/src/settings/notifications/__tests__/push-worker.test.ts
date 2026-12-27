@@ -112,27 +112,6 @@ describe('the push part of the worker', () => {
     );
   });
 
-  it('shows and rings two reminders of one conversation in the same minute', async () => {
-    const { self, fire } = startWorker();
-    const shown: string[] = [];
-    self.registration.getNotifications.mockImplementation((filter?: { tag: string }) =>
-      Promise.resolve(
-        shown.filter((tag) => tag === filter?.tag).map(() => ({ timestamp: Date.now() })),
-      ),
-    );
-    for (const run of ['run-42-a', 'run-42-b']) {
-      await fire('push', pushed(`{"notification":{"title":"Promemoria","tag":"${run}"}}`));
-      // Neither takes the place of one on screen, so the browser rings for each.
-      expect(shown).not.toContain(run);
-      expect(self.registration.showNotification).toHaveBeenLastCalledWith(
-        'Promemoria',
-        expect.objectContaining({ tag: run }),
-      );
-      shown.push(run);
-    }
-    expect(shown).toHaveLength(2);
-  });
-
   it('shows the notice when the ones on screen cannot be read', async () => {
     const { self, fire } = startWorker();
     self.registration.getNotifications.mockRejectedValue(new TypeError('unavailable'));

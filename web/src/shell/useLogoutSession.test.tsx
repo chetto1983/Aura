@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closePushBrowser, openPushBrowser, PUSH_KEY, PUSH_KEY_BYTES } from '../test/pushBrowser';
 import { keepPushSaved } from '../settings/notifications/pushDevice';
 import { readUnsent, writeUnsent } from '../chat/unsentText';
+import { useInUse } from './useInUse';
 import { useLogoutSession } from './useLogoutSession';
 
 let client = new QueryClient();
@@ -230,6 +231,62 @@ describe('useLogoutSession', () => {
     expect(client.getQueryData(['me'])).toBe('the operator');
     expect(readUnsent('c-1')).toBe('not sent');
     writeUnsent('c-1', '');
+  });
+
+  describe('on a page that told the server it is in use', () => {
+    beforeEach(() => {
+      vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const touch = () => {
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    };
+
+    async function touchThenSignOut() {
+      const { result } = renderHook(
+        () => {
+          useInUse();
+          return useLogoutSession();
+        },
+        { wrapper },
+      );
+      touch();
+      await act(() => result.current.logout());
+    }
+
+    const done = () => Promise.resolve(new Response(null, { status: 204 }));
+
+    it('says it is not, while the session still holds', async () => {
+      const calls = serve(done);
+      await touchThenSignOut();
+      expect(calls.indexOf('DELETE /api/push/in-use')).toBeGreaterThan(-1);
+      expect(calls.indexOf('DELETE /api/push/in-use')).toBeLessThan(
+        calls.indexOf('POST /auth/sign-out'),
+      );
+    });
+
+    it('does not wait for the answer', async () => {
+      const calls = serve(done);
+      const answered = vi.mocked(fetch).getMockImplementation();
+      vi.mocked(fetch).mockImplementation((url, init) => {
+        const answer = answered?.(url, init) ?? done();
+        return url === '/api/push/in-use' && init?.method === 'DELETE'
+          ? new Promise<Response>(() => undefined)
+          : answer;
+      });
+      await touchThenSignOut();
+      expect(calls.at(-1)).toBe('POST /auth/sign-out');
+    });
+
+    it('counts the next touch when the sign-out is refused', async () => {
+      const calls = serve(done, 403);
+      await touchThenSignOut();
+      touch();
+      expect(calls.at(-1)).toBe('POST /api/push/in-use');
+    });
   });
 
   it('ends the session when the removal fails', async () => {

@@ -5,6 +5,7 @@ import { authPost } from '../auth/authConfig';
 import { forgetUnsent } from '../chat/unsentText';
 import { dropPush, keepPushSaved, leavePush } from '../settings/notifications/pushDevice';
 import { PUSH_SUPPORT_KEY } from '../settings/notifications/usePushSupport';
+import { leaveInUse } from './useInUse';
 
 // Kept out of AppShell.tsx, which sits at the 600-line cap.
 
@@ -19,7 +20,7 @@ export interface LogoutSession {
   readonly logout: () => Promise<void>;
 }
 
-// Removes this device's notifications, which needs the session, then posts the Authula sign-out
+// Removes this device's notifications and ends its "in use", which need the session, then posts the Authula sign-out
 // with its CSRF header. Only once the server has ended the session does it route to /login and drop
 // what was read in it. A non-Authula provider, a load failure or a refused sign-out leaves the
 // operator in the cockpit: navigating away would show a logout while the session lives on.
@@ -32,6 +33,8 @@ export function useLogoutSession(): LogoutSession {
     if (logoutPending) return;
     setLogoutPending(true);
     await leavePush();
+    // While the session holds, and not awaited: a reminder due now belongs on their other devices.
+    leaveInUse();
     try {
       if (await endSession()) {
         await dropPush();

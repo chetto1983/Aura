@@ -6,6 +6,13 @@ const PING_EVERY_MS = 60_000;
 const TOUCH_COUNTS_MS = 120_000;
 /** A wheel is how a page is read on a computer; a moving pointer can be a knocked desk. */
 const TOUCHES = ['pointerdown', 'keydown', 'wheel'] as const;
+const LEAVE = 'aura:leave-in-use';
+
+/** Ends this page's "in use", as hiding it does; the next touch counts again. For a sign-out, which
+ * leaves the cockpit with the page still in front. */
+export function leaveInUse(): void {
+  window.dispatchEvent(new Event(LEAVE));
+}
 
 /** Tells the server that its person is using this page, so that their phone is not told of what they
  * can see here: at the first touch, then at most once a minute. A touch within that minute is told at
@@ -59,11 +66,13 @@ export function useInUse() {
       clearTimeout(next);
       document.removeEventListener('visibilitychange', hide);
       window.removeEventListener('pagehide', leave);
+      window.removeEventListener(LEAVE, leave);
       for (const type of TOUCHES) window.removeEventListener(type, touch, true);
     };
 
     document.addEventListener('visibilitychange', hide);
     window.addEventListener('pagehide', leave);
+    window.addEventListener(LEAVE, leave);
     // In the capture phase, so that a surface that keeps its keys to itself still counts.
     for (const type of TOUCHES) {
       window.addEventListener(type, touch, { capture: true, passive: true });
