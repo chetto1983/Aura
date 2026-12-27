@@ -227,6 +227,8 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
   - A message sent before the page shows a result still goes beside it when a version before this one wrote the result.
   - What `document_search` tells the model about citing changed, and its answers were not measured again.
   - Links shared before 2026-12-27 still show the line with the task's id until they are updated.
+  - A message typed during an answer whose question had a file reads its effort as if it carried that file
+    (`readTurnContext` in `internal/runner/runner.go`), so nothing learned is reused for it.
 - **Edit before sending.** [What was checked](verification/2026-12-23-edit-before-sending.md). Left:
   - Two orders of answers still lose an approved send, both rare and older than the plan. A card of an
     earlier turn answered before the new turn's message is approved: the turn no longer counts as the last

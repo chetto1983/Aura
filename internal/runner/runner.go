@@ -427,8 +427,9 @@ func (r *Runner) scopeContextToConversation(ctx context.Context, convID string) 
 // decision is written back to exactly that row. The ids ride the context because the
 // ingress (the web chat, Telegram) is where they are known and validated; a turn that
 // attached nothing carries none and the column stays NULL.
-// appendUserTurn appends the user turn under the branch WithBranchLeaf names, past a record written
-// since its last turn was read, or after the turn written last. A follow-on turn takes neither the
+//
+// The turn goes under the branch WithBranchLeaf names, past a record written since its last turn was
+// read, or after the turn written last. A follow-on turn takes neither the
 // leaf nor the attachments, and so continues the turn written last.
 func (r *Runner) appendUserTurn(ctx context.Context, convID string, input turnInput) (int, error) {
 	p := conversations.AppendTurnParams{ConversationID: convID, Role: llm.RoleUser, Content: *input.visibleUserMsg}
