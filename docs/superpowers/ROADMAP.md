@@ -111,9 +111,10 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    **The Feed page** (item 13) comes after it: every post says why, one free-text box steers it. The offers on the empty
    chat, its first part, closed on 2026-12-27 ([run](verification/2026-12-27-proposals.md)).
 8. **Goals, offers and one library** (item 14). To spec with item 13.
-9. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are. To spec, right after
+9. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are
+   ([spec](specs/2026-12-27-crm-go-design.md), five plans, waiting for the operator's approval). It follows
    [module-switch](plans/2026-12-27-module-switch.md). What the CMMS will share (token check, MCP skeleton,
-   sidecar databases, CSV import) is extracted here, each piece with its first caller. It retires the
+   sidecar databases) is extracted here, each piece with its first caller. It retires the
    Relaticle image, its patch and the per-recipe CRM risk code. Its run on the lab VM covers what the
    closed CRM plans never ran there: the requirements' §14 scenarios with a real model, and a deal
    dragged on a real phone.
