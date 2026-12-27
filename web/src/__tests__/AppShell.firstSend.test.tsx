@@ -171,6 +171,9 @@ describe('AppShell — the first send of the empty page', () => {
     });
     expect(router.state.location.pathname).toBe('/c/made');
     expect(shownOption('Reasoning effort')).toBe('High');
+    // Still there once the page has settled on the chat: nothing reads it again and wipes it.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect(screen.getByText(/agent is away/)).toBeTruthy();
     runStatus = 200;
     await send('do not lose me');
     await screen.findByText('Ciao.', {}, WAIT);
@@ -220,6 +223,9 @@ describe('AppShell — the first send of the empty page', () => {
     await waitFor(async () => {
       expect((await field()).value).toBe('read it');
     });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect(screen.getByText(/agent is away/)).toBeTruthy();
+    expect(screen.getByText('manual.pdf')).toBeTruthy();
   }, 40_000);
 
   it('says offline that the chats did not load, and offers to try again', async () => {

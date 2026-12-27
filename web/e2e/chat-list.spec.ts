@@ -73,3 +73,16 @@ test('keeps the heading and its + in view while the chats scroll', async ({ page
   await expect(plus).toBeInViewport();
   expect((await boxOf(heading)).y).toBeCloseTo(before.y, 0);
 });
+
+test('keeps the heading in view in the phone’s drawer too', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 726 });
+  await openRail(page);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const heading = page.getByRole('heading', { name: 'Secondary chats' });
+  const last = page.getByRole('button', { name: 'Chat number 29' });
+  await expect(heading).toBeInViewport();
+  const before = await boxOf(heading);
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  expect((await boxOf(heading)).y).toBeCloseTo(before.y, 0);
+});

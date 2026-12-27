@@ -108,6 +108,7 @@ export function ExternalStoreChat({
   const activeRunIdRef = useRef<string | null>(null);
   const goesOnRef = useRef<AbortController | null>(null);
   const usageThreadRef = useRef<string | null>(null);
+  const madeThreadRef = useRef<string | null>(null);
   const usageLifecycle = useRunUsageLifecycle(onUsage, allocateUsageRunId);
   const prepareUsageBaseline = useRunUsageBaseline(onUsageBaseline);
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -177,6 +178,7 @@ export function ExternalStoreChat({
     threadId,
     runtimeRef,
     usageThreadRef,
+    madeThreadRef,
     isRunningRef,
     abortRef,
     activeRunIdRef,
@@ -275,6 +277,7 @@ export function ExternalStoreChat({
       try {
         if (runThreadId.length === 0 && onEnsureThread !== undefined) {
           runThreadId = await onEnsureThread(text, effortRef.current);
+          madeThreadRef.current = runThreadId;
           usageThreadRef.current = runThreadId;
           setRunThreadId(runThreadId);
         }
