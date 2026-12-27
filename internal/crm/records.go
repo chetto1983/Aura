@@ -43,7 +43,7 @@ func (s *Store) Get(ctx context.Context, c Caller, e Entity, id string, include 
 	var asked []included
 	for _, name := range include {
 		if one, ok := e.include(name, true); ok {
-			asked = append(asked, one)
+			asked = alsoAsked(asked, one)
 		}
 	}
 	fields, err := s.fields(ctx, c.WorkspaceID)

@@ -110,13 +110,24 @@ func TestHiddenFieldAndLostOptionStillRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, company := range page.Items {
-		fields, _ := company.Attributes["custom_fields"].(map[string]any)
-		for code := range fields {
-			if code != "settore" {
-				t.Fatalf("%s answers the hidden field %s", company.ID, code)
+	shown := map[bool]int{}
+	for _, listed := range page.Items {
+		alone, err := store.Get(t.Context(), caller, companies, listed.ID, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for single, record := range map[bool]crm.Record{false: listed, true: alone} {
+			fields, _ := record.Attributes["custom_fields"].(map[string]any)
+			for code := range fields {
+				if code != "settore" {
+					t.Fatalf("%s answers the hidden field %s", record.ID, code)
+				}
+				shown[single]++
 			}
 		}
+	}
+	if shown[false] == 0 || shown[true] == 0 {
+		t.Fatalf("settore is answered on %d records of the list and %d alone: nothing is proven", shown[false], shown[true])
 	}
 	for _, sort := range []crm.Sort{{}, {Field: "stage"}} {
 		deals, err := store.List(t.Context(), caller, opportunities, crm.ListQuery{Sort: sort, PerPage: 25})
@@ -192,20 +203,25 @@ func TestUnknownIncludeAndSortAreRefusedByName(t *testing.T) {
 	}
 }
 
-// R10: a choice sorts as people see its options, empty last both ways, equal ones by id.
+// R10: a choice sorts as people see its options, which are the last made first when they have one
+// rank, empty last both ways, equal ones by id.
 func TestSortByChoiceFollowsTheOptionsOrder(t *testing.T) {
 	store, caller, pool, _ := recorded(t)
+	if _, err := pool.Exec(t.Context(), `UPDATE custom_field_options SET sort_order = 3 WHERE sort_order IN (4, 5)
+		AND custom_field_id = (SELECT id FROM custom_fields WHERE code = 'stage')`); err != nil {
+		t.Fatal(err)
+	}
 	for _, desc := range []bool{false, true} {
-		direction := "ASC"
+		direction, reversed := "ASC", "DESC"
 		if desc {
-			direction = "DESC"
+			direction, reversed = reversed, direction
 		}
 		rows, err := pool.Query(t.Context(), `SELECT d.id FROM opportunities d
 			LEFT JOIN custom_field_values v ON v.entity_id = d.id
 			  AND v.custom_field_id = (SELECT id FROM custom_fields WHERE code = 'stage')
 			LEFT JOIN custom_field_options o ON o.id = v.string_value
 			WHERE d.deleted_at IS NULL
-			ORDER BY o.sort_order `+direction+` NULLS LAST, o.id `+direction+`, d.id`)
+			ORDER BY o.sort_order `+direction+` NULLS LAST, o.id `+reversed+`, d.id`)
 		if err != nil {
 			t.Fatal(err)
 		}

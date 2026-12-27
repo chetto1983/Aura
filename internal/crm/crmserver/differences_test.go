@@ -17,7 +17,7 @@ type difference struct {
 // accepted is the one list of differences from Relaticle. Whatever is not here is a defect.
 var accepted = []difference{
 	{reason: "R13: the words of a refusal are ours", files: []string{"records/*"}, settle: ourRefusal},
-	{reason: "R13: the explanatory texts of a schema are ours", files: []string{"records/schema-*"}, settle: ourSchemaTexts},
+	{reason: "R13, R16: the explanatory texts of a schema are ours", files: []string{"records/schema-*"}, settle: ourSchemaTexts},
 	{reason: "R14: no conditions on a related record's fields", files: []string{"records/schema-*"}, settle: noRelatedConditions},
 }
 
@@ -59,9 +59,9 @@ func schemas(a *answer) []map[string]any {
 }
 
 // members are the objects among the values of the object at key.
-func members(of map[string]any, key string) map[string]map[string]any {
+func members[V any](of map[string]V, key string) map[string]map[string]any {
 	found := map[string]map[string]any{}
-	object, _ := of[key].(map[string]any)
+	object, _ := any(of[key]).(map[string]any)
 	for name, value := range object {
 		if member, ok := value.(map[string]any); ok {
 			found[name] = member
@@ -70,17 +70,18 @@ func members(of map[string]any, key string) map[string]map[string]any {
 	return found
 }
 
-// sameText blanks a text both sides have, so that one missing is still a difference.
+// sameText blanks a text both sides have, so that one missing, or empty in ours, is still a
+// difference.
 func sameText(want, got map[string]any, key string) {
 	_, inWant := want[key].(string)
-	_, inGot := got[key].(string)
-	if inWant && inGot {
+	ours, _ := got[key].(string)
+	if inWant && ours != "" {
 		want[key], got[key] = "", ""
 	}
 }
 
-// ourSchemaTexts are description, usage and tools_hint of the schema, and the description of each
-// of its own and writable fields. A description under options is a person's, and is compared.
+// ourSchemaTexts are the sentences of a schema. A description under options is a person's, and is
+// compared, as are the names of operators, types and fields.
 func ourSchemaTexts(want, got *answer) {
 	gotten := schemas(got)
 	for i, wanted := range schemas(want) {
@@ -91,10 +92,35 @@ func ourSchemaTexts(want, got *answer) {
 			sameText(wanted, gotten[i], key)
 		}
 		for _, group := range []string{"fields", "writable_relationships"} {
-			ours := members(gotten[i], group)
-			for name, field := range members(wanted, group) {
-				sameText(field, ours[name], "description")
+			sameTexts(members(wanted, group), members(gotten[i], group), "description")
+		}
+		sameTexts(members(wanted, "custom_fields"), members(gotten[i], "custom_fields"), "input_format")
+		counts, _ := wanted["aggregate_includes"].(map[string]any)
+		ourCounts, _ := gotten[i]["aggregate_includes"].(map[string]any)
+		for name := range counts {
+			sameText(counts, ourCounts, name)
+		}
+
+		filters, ourFilters := members(wanted, "filterable_fields"), members(gotten[i], "filterable_fields")
+		for name, field := range filters {
+			// A relation's is R14's.
+			if field["type"] != "relation" {
+				sameText(field, ourFilters[name], "operand")
 			}
+		}
+		types, ourTypes := members(filters, "types"), members(ourFilters, "types")
+		sameTexts(types, ourTypes, "matching", "partial_matching")
+		for name, kind := range types {
+			sameTexts(members(kind, "sub_fields"), members(ourTypes[name], "sub_fields"), "matches")
+		}
+	}
+}
+
+// sameTexts is sameText for some keys of each member.
+func sameTexts(want, got map[string]map[string]any, keys ...string) {
+	for name, member := range want {
+		for _, key := range keys {
+			sameText(member, got[name], key)
 		}
 	}
 }

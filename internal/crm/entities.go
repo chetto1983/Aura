@@ -176,6 +176,18 @@ func (e Entity) include(name string, single bool) (included, bool) {
 	return included{}, false
 }
 
+// alsoAsked adds one thing to those asked. What is asked again of a relation costs nothing more.
+func alsoAsked(asked []included, one included) []included {
+	for i := range asked {
+		if asked[i].relation.include == one.relation.include {
+			asked[i].rows = asked[i].rows || one.rows
+			asked[i].counts = asked[i].counts || one.counts
+			return asked
+		}
+	}
+	return append(asked, one)
+}
+
 // attribute is the name of a relation's count among the attributes.
 func (r relation) attribute() string {
 	if r.include == "accountOwner" {

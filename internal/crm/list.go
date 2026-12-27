@@ -66,17 +66,15 @@ func (s *Store) List(ctx context.Context, c Caller, e Entity, q ListQuery) (Page
 		order.joins + " WHERE " + sql.live("r", e.Table, c.WorkspaceID)
 	// The total is joined to the page, not read from it, so that a page past the end still has it. The
 	// relations are counted outside, as `r`, for the rows of the page only.
-	read, err := s.query(ctx, "WITH matched AS ("+matched+") SELECT n.total, r.*"+sql.counts(c.WorkspaceID, asked)+
-		" FROM (SELECT count(*) AS total FROM matched) n LEFT JOIN (SELECT * FROM matched ORDER BY "+order.by+
-		" LIMIT "+sql.arg(perPage)+" OFFSET "+sql.arg((page-1)*perPage)+") r ON true ORDER BY "+order.by, sql.args)
+	paged := "WITH matched AS (" + matched + ") SELECT n.total, r.*" + sql.counts(c.WorkspaceID, asked) +
+		" FROM (SELECT count(*) AS total FROM matched) n LEFT JOIN (SELECT * FROM matched ORDER BY " + order.by +
+		" LIMIT " + sql.arg(perPage) + " OFFSET " + sql.arg((page-1)*perPage) + ") r ON true ORDER BY " + order.by
+	read, err := s.query(ctx, paged, sql.args)
 	if err != nil {
 		return Page{}, fmt.Errorf("list the %s: %w", e.Table, err)
 	}
-	total := 0
+	total := takeTotal(read)
 	for _, columns := range read {
-		all, _ := columns["total"].(int64)
-		total = int(all)
-		delete(columns, "total")
 		for _, key := range order.keys {
 			delete(columns, key)
 		}
@@ -103,7 +101,7 @@ func (e Entity) listIncludes(names []string) ([]included, error) {
 		one, ok := e.include(name, false)
 		switch {
 		case ok:
-			asked = append(asked, one)
+			asked = alsoAsked(asked, one)
 		case one.relation.include != "" && one.relation.many() && !one.relation.ofActivity():
 			lists = append(lists, name)
 		default:
@@ -134,9 +132,9 @@ func (q *statement) order(e *Entity, fields customFields, workspaceID string, so
 	if sort.Field == "" {
 		sort = Sort{Field: "created_at", Desc: true}
 	}
-	direction := " ASC NULLS LAST"
+	direction, reversed := " ASC NULLS LAST", " DESC NULLS LAST"
 	if sort.Desc {
-		direction = " DESC NULLS LAST"
+		direction, reversed = reversed, direction
 	}
 	natives := []string{e.name, "created_at", "updated_at"}
 	if slices.Contains(natives, sort.Field) {
@@ -161,11 +159,12 @@ func (q *statement) order(e *Entity, fields customFields, workspaceID string, so
 				key: "v." + kind.column + " AS sort_key", joins: joins, by: "sort_key" + direction + ", id", keys: []string{"sort_key"},
 			}, nil
 		}
-		// A choice is ordered as people see its options, not by their ids.
+		// A choice is ordered as people see its options (WorkspaceFields), those of one rank the last
+		// made first.
 		return ordering{
 			key:   "o.sort_order AS sort_key, o.id AS sort_option",
 			joins: joins + " LEFT JOIN custom_field_options o ON o.id = v.string_value AND o.custom_field_id = v.custom_field_id",
-			by:    "sort_key" + direction + ", sort_option" + direction + ", id",
+			by:    "sort_key" + direction + ", sort_option" + reversed + ", id",
 			keys:  []string{"sort_key", "sort_option"},
 		}, nil
 	}

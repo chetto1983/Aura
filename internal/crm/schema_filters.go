@@ -42,7 +42,7 @@ func matchOne(operator string, value any) map[string]any { return map[string]any
 
 func byHost() map[string]filterType {
 	return map[string]filterType{"domain": {
-		Operators: []string{"$in", "$not_in"}, Matches: "the host of each value",
+		Operators: []string{"$in", "$not_in"}, Matches: "the host of any of the values, with or without www",
 		Example: matchOne("domain", matchOne("$in", []string{"acme.com"})),
 	}}
 }
@@ -53,7 +53,7 @@ var filterTypes = map[string]filterType{
 	"number":   {Operators: orderOperators, Example: matchOne("$gte", 42)},
 	"currency": {Operators: orderOperators, Example: matchOne("$gte", 15000)},
 	"date":     {Operators: orderOperators, Example: matchOne("$gte", "2026-09-10")},
-	"date-time": {Operators: orderOperators, Matching: "a date without a time, such as 2026-10-01, as that whole day",
+	"date-time": {Operators: orderOperators, Matching: "a day such as 2026-10-01 is that whole day where the person is",
 		Example: matchOne("$gte", "2025-01-15T10:30:00Z")},
 	"toggle":         {Operators: switchOperators, Example: matchOne("$eq", true)},
 	"checkbox":       {Operators: switchOperators, Example: matchOne("$eq", true)},
@@ -62,23 +62,23 @@ var filterTypes = map[string]filterType{
 	"toggle-buttons": {Operators: oneOperators},
 	"multi-select":   {Operators: manyOperators},
 	"checkbox-list":  {Operators: manyOperators},
-	"tags-input": {Operators: manyOperators, Matching: "the exact stored value",
+	"tags-input": {Operators: manyOperators, Matching: "the whole word, in any letter case",
 		Example: matchOne("$has_any", []string{"priority", "customer"})},
-	"email": {Operators: listOperators, Matching: "in any letter case", Partial: "the address as stored",
+	"email": {Operators: listOperators, Matching: "the whole address, in any letter case", Partial: "the address",
 		SubFields: byHost(), Example: matchOne("$has_any", []string{"user@example.com"})},
-	"phone": {Operators: listOperators, Matching: "in any format, and the operand needs a country code such as +1 415 555 0100",
-		Partial: "the stored number, such as +14155550100, with an extension as ;ext=12 and no spaces",
+	"phone": {Operators: listOperators, Matching: "the number however written, with its country code, such as +39 02 123456",
+		Partial: "the number without spaces, such as +3902123456, an extension after it as ;ext=12",
 		Example: matchOne("$has_any", []string{"+1234567890"})},
-	"link": {Operators: listOperators, Matching: "in any letter case, with or without the scheme",
-		Partial:   "the link as it was saved, which keeps a scheme only when one was typed",
+	"link": {Operators: listOperators, Matching: "the whole address, in any letter case, with or without https://",
+		Partial:   "the address as it was written, with https:// only if it was typed",
 		SubFields: byHost(), Example: matchOne("$has_any", []string{"https://example.com"})},
-	"domain": {Operators: listOperators, Matching: "as a bare host or a full URL, with or without www",
-		Partial: "the bare host, without a scheme or www", Example: matchOne("$has_any", []string{"example.com"})},
+	"domain": {Operators: listOperators, Matching: "the host, also taken from a web address, with or without www",
+		Partial: "the host alone", Example: matchOne("$has_any", []string{"example.com"})},
 }
 
 func members() filterField {
 	return filterField{
-		Type: "members", Operand: "$in, $not_in or $is_empty on workspace member ids only, with no nested conditions",
+		Type: "members", Operand: "ids of colleagues, as who-ami-tool gives them",
 		Operators: idOperators, Example: matchOne("$in", []string{exampleID}),
 	}
 }
@@ -103,7 +103,7 @@ func filterable(e Entity, fields []field) Object {
 			all = append(all, Pair{r.include, members()})
 		default:
 			all = append(all, Pair{r.include, filterField{
-				Type: "relation", Entity: entityOfTable(r.table).Type, Operand: "$in, $not_in or $is_empty on record ids",
+				Type: "relation", Entity: entityOfTable(r.table).Type, Operand: "ids of records, not conditions on their fields",
 				Operators: idOperators, Example: matchOne("$in", []string{exampleID}),
 			}})
 		}
@@ -111,12 +111,12 @@ func filterable(e Entity, fields []field) Object {
 	switch e.Type {
 	case "opportunity":
 		all = append(all, Pair{"stale_days", filterField{
-			Type: "computed", Operand: "$gte with whole days without activity, from 1 to 3650",
+			Type: "computed", Operand: "whole days since anything was saved on the deal, from 1 to 3650",
 			Operators: []string{"$gte"}, Example: matchOne("$gte", 30),
 		}})
 	case "task":
 		all = append(all, Pair{"assigned_to_me", filterField{
-			Type: "computed", Operand: "$eq with true, to list the tasks assigned to you",
+			Type: "computed", Operand: "only true: the tasks the person asking has to do",
 			Operators: []string{"$eq"}, Example: matchOne("$eq", true),
 		}})
 	}

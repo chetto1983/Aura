@@ -48,13 +48,11 @@ func ownColumns(e *Entity) string { return columns(e, "r") + ", r.creator_id" }
 // counts are the columns, each after a comma, that count each relation asked of the row `r`.
 func (q *statement) counts(workspaceID string, asked []included) string {
 	var list strings.Builder
-	seen := map[string]bool{}
 	for _, one := range asked {
 		rel := one.relation
-		if !one.counts || seen[rel.include] {
+		if !one.counts {
 			continue
 		}
-		seen[rel.include] = true
 		list.WriteString(", (SELECT count(*) FROM " + rel.table + " t WHERE " + rel.match + " AND " +
 			q.live("t", rel.table, workspaceID) + ") AS " + rel.attribute())
 	}
@@ -68,6 +66,17 @@ func (s *Store) query(ctx context.Context, sql string, args []any) ([]map[string
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToMap)
+}
+
+// takeTotal reads and removes the `total` each row carries, how many there are in all.
+func takeTotal(rows []map[string]any) int {
+	total := 0
+	for _, columns := range rows {
+		all, _ := columns["total"].(int64)
+		total = int(all)
+		delete(columns, "total")
+	}
+	return total
 }
 
 // row is one record as it was read: its own columns, then what is added to them.

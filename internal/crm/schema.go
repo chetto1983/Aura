@@ -69,8 +69,9 @@ func links(entity string) Object {
 	}
 }
 
-func linkTools(entity string) string {
-	return "After creating a " + entity + ", change what it is linked to with attach-" + entity + "-to-entities and detach-" + entity + "-from-entities."
+func linkHint(entity string) string {
+	return "A " + entity + " can be about companies, people and deals: read them with include on the single " + entity +
+		", or filter the list by their ids."
 }
 
 var entityTexts = map[string]entityText{
@@ -89,7 +90,7 @@ var entityTexts = map[string]entityText{
 	"task": {
 		description: "Things to do, with who has to do them.",
 		fields:      Object{{"title", requiredText}},
-		toolsHint:   linkTools("task"),
+		toolsHint:   linkHint("task"),
 		writable: append(links("task"), Pair{"assignee_ids", map[string]string{
 			"type": "array of user IDs", "description": "Ids of the colleagues who have to do the task, as who-ami-tool gives them.",
 		}}),
@@ -97,17 +98,18 @@ var entityTexts = map[string]entityText{
 	"note": {
 		description: "Notes about companies, people and deals.",
 		fields:      Object{{"title", requiredText}},
-		toolsHint:   linkTools("note"),
+		toolsHint:   linkHint("note"),
 		writable:    links("note"),
 	},
 }
 
-const schemaUsage = "Custom fields are given and returned under \"custom_fields\", keyed by the codes listed here; a choice " +
-	"takes an option's label or id. The list tools take \"filter\": native fields and relations at its top, custom " +
-	"fields under filter.custom_fields, each with an object of operators as listed in filterable_fields. A filter " +
-	"holds at most 20 conditions and 3 levels of $and, $or and $not; a list at most 100 values. $not_in and $has_none " +
-	"also match records where the field is empty, and $is_empty takes true or false. A link to a deleted record counts " +
-	"as none. Example: {\"name\":{\"$contains\":\"Acme\"},\"creation_source\":{\"$in\":[\"api\"]}}."
+const schemaUsage = "Custom fields are read under \"custom_fields\", by the codes listed here. The list tools take " +
+	"\"filter\": native fields and relations at its top, custom fields under filter.custom_fields, each with an object " +
+	"of the operators filterable_fields gives it. All must hold, unless they are in the list of an $or. At most 20 " +
+	"conditions, 3 levels of $and, $or and $not, 100 values in a list. $contains, $starts_with and $ends_with ignore " +
+	"letter case, $eq on a text does not. $not, $not_in and $has_none also match records where the field is empty. A " +
+	"link to a deleted record counts as none. Example: {\"created_at\":{\"$gte\":\"2026-01-01\"}," +
+	"\"creation_source\":{\"$in\":[\"api\"]}}."
 
 // Schema answers what a kind of record holds.
 func (s *Store) Schema(ctx context.Context, c Caller, e Entity) (Schema, error) {
@@ -135,18 +137,20 @@ func (s *Store) Schema(ctx context.Context, c Caller, e Entity) (Schema, error) 
 
 // countedAs is what the count of a list says it counts; a single row has no count worth naming.
 func countedAs(r relation) string {
-	switch {
-	case !r.many():
+	if !r.many() {
 		return ""
-	case r.include == "assignees":
-		return "Count of assigned users"
 	}
-	return "Count of related " + r.include
+	switch r.include {
+	case "assignees":
+		return "how many people have to do it"
+	case "tasks", "notes":
+		return "how many " + r.include + " are about it"
+	}
+	return "how many " + r.include + " it is linked to"
 }
 
 // checklists is what a task's rich text says beyond any other's.
-const checklists = "; bulleted markdown items \"- [ ]\" and \"- [x]\" become a checklist, while numbered items such as \"1. [ ]\"" +
-	" stay a numbered list; read back as li[data-type=\"taskItem\"] with data-checked=\"true\" or \"false\""
+const checklists = "; items such as \"- [ ]\" and \"- [x]\" are a checklist, read as li[data-type=\"taskItem\"] with data-checked"
 
 func described(e Entity, f field) customField {
 	kind := fieldKinds[f.Type]

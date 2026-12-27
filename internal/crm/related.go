@@ -60,8 +60,7 @@ func singles(asked []included) map[string][]relation {
 	tables := map[string][]relation{}
 	for _, one := range asked {
 		rel := one.relation
-		known := slices.ContainsFunc(tables[rel.table], func(r relation) bool { return r.include == rel.include })
-		if one.rows && !rel.many() && !known {
+		if one.rows && !rel.many() {
 			tables[rel.table] = append(tables[rel.table], rel)
 		}
 	}
@@ -92,8 +91,8 @@ func (s *Store) byID(ctx context.Context, c Caller, table string, ids []string) 
 		e = entityOfTable(table)
 		selected = columns(e, "t")
 	}
-	read, err := s.query(ctx, "SELECT "+selected+" FROM "+table+" t WHERE t.id = ANY ("+q.arg(ids)+") AND "+
-		q.live("t", table, c.WorkspaceID), q.args)
+	sql := "SELECT " + selected + " FROM " + table + " t WHERE t.id = ANY (" + q.arg(ids) + ") AND " + q.live("t", table, c.WorkspaceID)
+	read, err := s.query(ctx, sql, q.args)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -133,18 +132,14 @@ func (s *Store) newest(ctx context.Context, c Caller, record *Record, rel relati
 		e = entityOfTable(rel.table)
 		selected, order = columns(e, "t"), "t.created_at DESC NULLS LAST, t.id"
 	}
-	read, err := s.query(ctx, "SELECT "+selected+", count(*) OVER () AS total FROM "+rel.table+" t JOIN "+record.Type+
-		" r ON "+rel.match+" WHERE r.id = "+q.arg(record.ID)+" AND "+q.live("t", rel.table, c.WorkspaceID)+
-		" ORDER BY "+order+" LIMIT "+strconv.Itoa(relatedLimit), q.args)
+	sql := "SELECT " + selected + ", count(*) OVER () AS total FROM " + rel.table + " t JOIN " + record.Type +
+		" r ON " + rel.match + " WHERE r.id = " + q.arg(record.ID) + " AND " + q.live("t", rel.table, c.WorkspaceID) +
+		" ORDER BY " + order + " LIMIT " + strconv.Itoa(relatedLimit)
+	read, err := s.query(ctx, sql, q.args)
 	if err != nil {
 		return nil, err
 	}
-	total := 0
-	for _, columns := range read {
-		all, _ := columns["total"].(int64)
-		total = int(all)
-		delete(columns, "total")
-	}
+	total := takeTotal(read)
 	list, records := asAnswered(e, read)
 	record.Relations[rel.include] = list
 	if record.Truncation == nil {
