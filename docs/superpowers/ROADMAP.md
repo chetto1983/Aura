@@ -18,10 +18,10 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-proposals, under "Daily use". Beside it, module-switch, under "Modules".
+module-switch, under "Modules".
 
-The operator agreed the order on 2026-12-27: proposals, then one main chat (Next, 7),
-then a week of real use with no new page, by the operator and one more person. What nobody touched in that week is
+The operator agreed the order on 2026-12-27: Strumenti and the proposals, both closed that day, then one main chat
+(Next, 7), then a week of real use with no new page, by the operator and one more person. What nobody touched in that week is
 removed, and a new version is cut. settings-redesign-2b and the rest of Next 4 come after that week.
 
 ### Security and continuity
@@ -47,7 +47,6 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 
 | Plan | What is left |
 |---|---|
-| [proposals](plans/2026-12-27-proposals.md) (item 13) | Not started, two tasks: Aura looks three times a day, and the empty chat shows what she would start from |
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
 | [push-notifications-2](plans/2026-12-27-push-notifications-2.md) | Not started, three tasks: the devices that get notifications and how to remove one, a notice for reminders and finished work, no stale notice. Next for the session that closes Gofer's deletions |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
@@ -105,15 +104,12 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    the top, what is said becomes messages below it, and three buttons hang up, mute and enlarge.
 6. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
    into. Small. Done together with 4.
-7. **A proactive Feed** (item 13), in this order: the silent run, the check before the model, the Feed
-   surface, the follow-up review. To spec. Two requirements from the Muse study of 2026-12-23: every
-   item says why it was sent, and one free-text instruction box steers the Feed instead of settings.
-   Asked by the operator on 2026-12-24: the empty chat ("Chiedi ad Aura") is where it shows, in place of
-   the four fixed starters: what waits today, with why, and one tap to begin. First a look at Muse's own
-   home and feed, then a drawing for them to choose.
-   Seen in Muse's app on their phone the same day: one main chat, permanent, where its own messages arrive,
-   and secondary chats for one subject each, which can be renamed, pinned and archived; one memory for all;
-   the result of a job goes back to the chat it started from. They chose one main chat the same evening. To draw first.
+7. **One main chat, and the call inside it**, as in Muse. To draw first, then to spec: a permanent chat where Aura's
+   own messages, results and offers arrive, the others secondary; long work in the background with one line in the
+   chat; a call in place of the box's microphone and of the full-screen voice mode, which stays in the chat, with what
+   is said as messages. It takes item 5 with it. Asked by the operator on 2026-12-24 and 2026-12-27.
+   **The Feed page** (item 13) comes after it: every post says why, one free-text box steers it. The offers on the empty
+   chat, its first part, closed on 2026-12-27 ([run](verification/2026-12-27-proposals.md)).
 8. **Goals, offers and one library** (item 14). To spec with item 13.
 9. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are. To spec, right after
    [module-switch](plans/2026-12-27-module-switch.md). What the CMMS will share (token check, MCP skeleton,
@@ -145,6 +141,12 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
 ## Owed by closed plans
+
+- **Proposals** (closed 2026-12-27, [run](verification/2026-12-27-proposals.md)). Left:
+  - Five days of use: taps, "Non ora", whether the operator keeps them. Within the week of use.
+  - A proposal that ends in a mail and its approval card.
+  - The person's own turn is drawn as markdown, so the browser fetches an image address in it, and the cockpit's page
+    has no Content-Security-Policy for images. Aura's answers do the same.
 
 - **Strumenti, part 1** (closed 2026-12-27, [run](verification/2026-12-24-strumenti-1.md)). Left:
   - A real consent on a connector's page, and a shell box created from nothing.

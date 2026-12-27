@@ -4815,6 +4815,19 @@ what Aura does with it, alone or asking first
 What this does not establish: what a server that annotates its tools wrongly will do (the page repeats it), the
 `server_production` profile, where "Vietato da te" also covers the profile's own refusals, or a box created from nothing.
 
+**2026-12-27, Aura says what she would start from, measured.** Three times a day a quiet run reads the person's mail,
+calendar, chats and memory, and the empty chat shows up to three offers, each with its reason and one button, in place
+of the four fixed starters (`docs/superpowers/verification/2026-12-27-proposals.md`).
+- **A look** took 20 to 41 s, five model calls and about 190,000 tokens in, a third to a half of them cached. It is made
+  if the page was opened in the last seven days, and once a day at least; an offer is shown for a day.
+- **It only reads.** Its registry holds no tool that writes and no web tool, and it stops after two minutes, because a
+  scheduler's tick waits for its runs.
+- **A tap sends what the page shows and nothing else,** the title, the reason and the button's words. The run reads
+  strangers' mail with nobody watching, so no field of its answer may speak as the person unseen.
+
+What this does not establish: that the offers are worth their cost (five days of use), and hostile mail beyond the one
+that was tried.
+
 **2026-12-24: a page of the mail client opens inside Aura, never on its own.** The operator tapped a mail notification
 and met Gofer as a whole page, with no way back: the notification is Gofer's own, and the installed app shows any address
 of its origin. The cockpit has an address for a mail page, `/mail/...`, which shows Posta with the frame on that page.
