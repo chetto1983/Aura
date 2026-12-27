@@ -50,15 +50,18 @@ themselves, and each person can ask the agent for a morning list of what falls d
 - **Webhooks and workflow automation** of Atlas's kind. Aura's agent and scheduler are the
   automation.
 - **The team document space itself** (section 9).
-- **The per-installation module switch.** No mechanism chooses modules per installation today
-  (section 1). This module follows the CRM, and the switch for every sellable module is its own
-  design.
+- **The per-installation module switch.** It is its own design,
+  [2026-12-27](2026-12-27-module-switch-design.md), and comes first. This module is one row of its
+  table. The risk table and the default-on list described below are superseded by the tools' own
+  annotations (operator, 2026-12-14) and by that switch.
 
 ## Anti-goals
 
 - **A second agent or a second UI.** Aura is the agent; the cockpit is the UI.
-- **Open-core traps.** Nothing in this module carries a licence key, a usage cap or a feature
-  gated by payment. Aura is MIT, and the module is too.
+- **Open-core traps.** Nothing in this module carries a usage cap or a feature gated by payment.
+  Aura is MIT, and the module is too. **Amended 2026-12-27:** this line also excluded a licence key.
+  The operator reversed that on 2026-12-14: whether the module may be turned on comes from a signed
+  offline licence ([the module switch](2026-12-27-module-switch-design.md)).
 - **Copying Atlas's code.** Atlas is AGPLv3. Its data model and states are read as a reference,
   and nothing is copied (section "Ecosystem search").
 - **A gate the box already contains.** The register is team data. A write by the person or by the

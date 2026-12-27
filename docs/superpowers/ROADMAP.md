@@ -18,7 +18,7 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-strumenti-1, then proposals, both under "Daily use".
+strumenti-1, then proposals, both under "Daily use". Beside them, module-switch, under "Modules".
 
 ### Security and continuity
 
@@ -28,6 +28,14 @@ strumenti-1, then proposals, both under "Daily use".
 | [cloudflare-tunnel](plans/2026-09-20-cloudflare-tunnel.md) | Waits for f1-tunnel-reach, then the live public, token-refresh and restart journeys |
 | [remote-access-wizard](plans/2026-10-27-remote-access-wizard.md) | Tasks 1-10 done. The attended live suite and acceptance 2, 3 and 5 |
 | [nightly-appliance-update](plans/2026-10-24-nightly-appliance-update.md) | Task 4: a build that waits for 03:00, and one that waits for a job. Then the PRD |
+
+### Modules
+
+The operator put the modules ahead of the week of real use on 2026-12-27.
+
+| Plan | What is left |
+|---|---|
+| [module-switch](plans/2026-12-27-module-switch.md) | In progress, three tasks: the switch, the licence, the page "Moduli". The page waits for strumenti-1 on master. Then the CRM in Go (item 9) |
 
 ### Daily use
 
@@ -103,7 +111,9 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    and secondary chats for one subject each, which can be renamed, pinned and archived; one memory for all;
    the result of a job goes back to the chat it started from. To decide with them whether Aura gets a main chat.
 8. **Goals, offers and one library** (item 14). To spec with item 13.
-9. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are. To spec. It retires the
+9. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are. To spec, right after
+   [module-switch](plans/2026-12-27-module-switch.md). What the CMMS will share (token check, MCP skeleton,
+   sidecar databases, CSV import) is extracted here, each piece with its first caller. It retires the
    Relaticle image, its patch and the per-recipe CRM risk code. Its run on the lab VM covers what the
    closed CRM plans never ran there: the requirements' §14 scenarios with a real model, and a deal
    dragged on a real phone.
