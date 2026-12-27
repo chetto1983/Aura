@@ -5,12 +5,50 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // claim is a value of a field that no other write may bring at the same moment.
 type claim struct {
 	field field
 	value string
+	// shown is what a person reads for it.
+	shown string
+}
+
+// claims are the values that no other record may have: each of a list, or the one there is. A text of
+// blanks alone says nothing.
+func (v value) claims() []claim {
+	var claims []claim
+	for _, one := range v.list() {
+		claims = append(claims, claim{v.field, one, v.field.label(one)})
+	}
+	if v.empty() || claims != nil {
+		return claims
+	}
+	kept := v.logged()
+	one := claim{v.field, fmt.Sprint(opened(kept.Value)), strings.TrimSpace(fmt.Sprint(kept.Label))}
+	if strings.TrimSpace(one.value) == "" {
+		return nil
+	}
+	return []claim{one}
+}
+
+// unedged writes a text as unique ones are compared, letter case and the blanks at its edges aside. Postgres
+// writes both sides, and the lock too, so that they are folded in one way.
+func unedged(value string) string {
+	return lower("btrim(" + value + `, E' \t\n\r\x0b\f\u00a0')`)
+}
+
+// sameKept is whether the row v of custom_field_values holds the value of the claim a.
+var sameKept = "CASE a.kept" +
+	" WHEN '" + jsonColumn + "' THEN EXISTS (SELECT 1 FROM json_array_elements_text(" + asList("v."+jsonColumn) + ") x (value) WHERE " + unedged("x.value") + " = " + unedged("a.value") + ")" +
+	" WHEN '" + textColumn + "' THEN " + unedged("v."+textColumn) + " = " + unedged("a.value") +
+	sameTyped(stringColumn, "text") + sameTyped(booleanColumn, "boolean") + sameTyped(integerColumn, "bigint") +
+	sameTyped(floatColumn, "float8") + sameTyped(dateColumn, "date") + sameTyped(datetimeColumn, "timestamp") + " END"
+
+func sameTyped(column, kind string) string {
+	return " WHEN '" + column + "' THEN v." + column + " = a.value::" + kind
 }
 
 // claim locks the values of the write that belong to one record only and its new tags, then refuses the
@@ -20,9 +58,7 @@ func (s *Store) claim(ctx context.Context, c Caller, e Entity, values []value, w
 	var claims []claim
 	for _, v := range values {
 		if v.field.Unique {
-			for _, one := range v.list() {
-				claims = append(claims, claim{v.field, one})
-			}
+			claims = append(claims, v.claims()...)
 		}
 	}
 	tags := newTags(values)
@@ -63,11 +99,11 @@ func (s *Store) claim(ctx context.Context, c Caller, e Entity, values []value, w
 
 // lockValues holds values of fields to the end of the transaction. Every write that may bring one takes it
 // here: the locks of one call are taken in one order, whatever the order of the values, so that two calls
-// never wait for each other. Letter case does not count, as Postgres folds it.
+// never wait for each other.
 func (s *Store) lockValues(ctx context.Context, e Entity, claims []claim) error {
 	fields, values := columnsOf(claims)
 	_, err := s.db.Exec(ctx, `SELECT pg_advisory_xact_lock(l.key) FROM (
-		SELECT DISTINCT hashtextextended('aura-crm value ' || $1 || ' ' || v.field || ' ' || lower(v.value), 0) AS key
+		SELECT DISTINCT hashtextextended('aura-crm value ' || $1 || ' ' || v.field || ' ' || `+unedged("v.value")+`, 0) AS key
 		  FROM unnest($2::text[], $3::text[]) v (field, value) ORDER BY key) l`, e.Type, fields, values)
 	if err != nil {
 		return fmt.Errorf("lock the values: %w", err)
@@ -75,18 +111,21 @@ func (s *Store) lockValues(ctx context.Context, e Entity, claims []claim) error 
 	return nil
 }
 
-// refuseTaken refuses the values that a live record has, in any letters, and says which record by its name.
+// refuseTaken refuses the values that a live record has, and says which record by its name.
 func (s *Store) refuseTaken(ctx context.Context, c Caller, e Entity, claims []claim, wrong *refusals) error {
 	if len(claims) == 0 {
 		return nil
 	}
 	fields, values := columnsOf(claims)
+	columns := make([]string, len(claims))
+	for i, one := range claims {
+		columns[i] = fieldKinds[one.field.Type].column
+	}
 	q := &statement{}
 	read, err := s.query(ctx, "SELECT DISTINCT ON (a.place) a.place, r."+e.name+" AS holder FROM custom_field_values v JOIN "+e.Table+
 		" r ON r.id = v.entity_id AND "+q.live("r", e.Table, c.WorkspaceID)+
-		" CROSS JOIN LATERAL json_array_elements_text("+asList("v.json_value")+") x (value)"+
-		" JOIN unnest("+q.arg(fields)+"::text[], "+q.arg(values)+"::text[]) WITH ORDINALITY a (field, value, place)"+
-		" ON a.field = v.custom_field_id AND lower(a.value) = lower(x.value)"+
+		" JOIN unnest("+q.arg(fields)+"::text[], "+q.arg(values)+"::text[], "+q.arg(columns)+"::text[]) WITH ORDINALITY a (field, value, kept, place)"+
+		" ON a.field = v.custom_field_id AND "+sameKept+
 		" WHERE v.tenant_id = "+q.arg(c.WorkspaceID)+" AND v.entity_type = "+q.arg(e.Type)+
 		" ORDER BY a.place, r.created_at, r.id", q.args)
 	if err != nil {
@@ -94,7 +133,7 @@ func (s *Store) refuseTaken(ctx context.Context, c Caller, e Entity, claims []cl
 	}
 	for _, row := range read {
 		taken := claims[row["place"].(int64)-1]
-		wrong.add(customFieldsArgument+"."+taken.field.Code, taken.field.Name, "%s è già di %s.", short(taken.value), row["holder"])
+		wrong.add(customFieldsArgument+"."+taken.field.Code, taken.field.Name, "%s è già di %s.", short(taken.shown), row["holder"])
 	}
 	return nil
 }
@@ -115,7 +154,7 @@ func newTags(values []value) []claim {
 		}
 		for _, tag := range v.list() {
 			if v.field.called(tag).ID == "" {
-				tags = append(tags, claim{v.field, tag})
+				tags = append(tags, claim{v.field, tag, tag})
 			}
 		}
 	}

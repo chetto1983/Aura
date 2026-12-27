@@ -209,7 +209,7 @@ func amount(sent any) (float64, error) {
 	if !writtenAmount.MatchString(written) || err != nil || math.Abs(read) > amountLimit {
 		return 0, errNotAmount
 	}
-	return read, nil
+	return read + 0, nil // minus zero becomes zero
 }
 
 // plainNumber writes a number whole, without an exponent.
@@ -298,7 +298,8 @@ func (f field) several(sent any) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		again := func(one string) bool { return one == kept || f.Type == tagsType && folded(one) == folded(kept) }
+		anyLetters := f.Type == tagsType || f.Type == "email"
+		again := func(one string) bool { return one == kept || anyLetters && folded(one) == folded(kept) }
 		if kept != "" && !slices.ContainsFunc(list, again) {
 			list = append(list, kept)
 		}

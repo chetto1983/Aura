@@ -92,6 +92,8 @@ var accepted = []difference{
 		settle: keptAs("custom_field_values", "integer_value", "9223372036854775807")},
 	{reason: "W20: an email in other letters is the same", files: []string{"scenarios/create-emails-of-somebody-else#02"},
 		settle: refusedInstead("Email: ada.esempio@agora.example è già di Ada Esempio.")},
+	{reason: "W32: an address twice in one list, in other letters, is kept once", files: []string{"scenarios/create-emails-twice-in-one-list#02"},
+		settle: keptAs("custom_field_values", "json_value", `["tripla@esempio.example"]`)},
 	{reason: "W22: a yes in the history is Italian", files: []string{"scenarios/create-toggle#*", "scenarios/create-checkbox#*", "scenarios/create-company-every-field#*"},
 		settle: switchesInItalian},
 	{reason: "review of the recording: an amount is written in full", files: []string{"scenarios/create-currency#05"}, settle: reworded("1.0E+15", "1000000000000000")},

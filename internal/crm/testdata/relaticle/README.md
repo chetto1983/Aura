@@ -119,6 +119,7 @@ Of a scenario the entry names the step (`scenarios/create-tags#07`). The rulings
 | `create-encrypted` | An encrypted field is not written from here (W18) |
 | `create-number#06`, `create-number-refused#07` | A whole number is exact (W19) |
 | `create-emails-of-somebody-else#02` | An email in other letters is the same email (W20) |
+| `create-emails-twice-in-one-list#02` | An email twice in one list, in other letters, is kept once, the first as written (W32) |
 | `create-toggle`, `create-checkbox`, `create-company-every-field` | A yes in the history is written "Sì" (W22) |
 | `create-currency` | An amount in the history is written in full, not as `1.0E+15` |
 

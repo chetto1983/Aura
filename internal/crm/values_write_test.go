@@ -101,7 +101,7 @@ func TestRefusalsNameTheField(t *testing.T) {
 	for _, test := range [][2]string{
 		{"tags-input", `["` + long("à", 255) + `"]`}, {"email", `["` + long("l", 244) + `@x.example"]`},
 		{"link", `["https://a.example/` + long("a", 2030) + `"]`}, {"currency", `1000000000000000`}, {"number", `-9223372036854775808`},
-		{"date", `"9999-12-31"`}, {"email", `["a@x.example","","b@x.example"]`}, {"text", `null`}, {"select", `""`},
+		{"date", `"9999-12-31"`}, {"email", `["a@x.example","","b@x.example"]`}, {"email", `["a@x.example","A@X.example","b@x.example"]`}, {"text", `null`}, {"select", `""`},
 	} {
 		if said := refusal(t, test[0], test[1]); said != "" {
 			t.Errorf("%s %.60s is refused: %s", test[0], test[1], said)
