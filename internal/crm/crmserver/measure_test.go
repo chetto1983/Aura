@@ -41,7 +41,7 @@ func TestMeasureALargeCRM(t *testing.T) {
 
 	trace := &statements{}
 	recording := crmtest.ReadRecording(t)
-	ask := asking(t, address, 0, trace, recording)
+	ask, _ := asking(t, address, 0, trace, recording)
 	company := "mc" + fmt.Sprintf("%024d", 2024)
 	calls := []named{
 		tool("companies, a page", "list-companies-tool", `{"include":["peopleCount","opportunitiesCount"]}`),
@@ -53,7 +53,7 @@ func TestMeasureALargeCRM(t *testing.T) {
 		tool("pipeline", "aggregate-opportunities-tool", `{"group_by":"stage"}`),
 		tool("search, a word in the notes", "search", `{"query":"trasmettitore"}`),
 		tool("search, a rare word", "search", `{"query":"pressostato"}`),
-		tool("search, a name", "search", `{"query":"azienda 2024"}`),
+		tool("search, a name", "search", `{"query":"2024 Srl"}`),
 		tool("search, nowhere", "search", `{"query":"zzzz non esiste"}`),
 		tool("search, two letters", "search", `{"query":"zq"}`),
 		{"stages", question{Call: "GET /api/v1/aura/stages"}},
@@ -131,7 +131,7 @@ func fill(t *testing.T, pool *pgxpool.Pool) {
 
 // asking is a service of its own, on a pool of at most `connections` (0 is pgx's own number), each
 // statement bounded in time as the service's are.
-func asking(t *testing.T, address string, connections int, trace pgx.QueryTracer, recording crmtest.Recording) func(question) (answer, error) {
+func asking(t *testing.T, address string, connections int, trace pgx.QueryTracer, recording crmtest.Recording) (func(question) (answer, error), int32) {
 	t.Helper()
 	config, err := pgxpool.ParseConfig(address)
 	if err != nil {
@@ -147,14 +147,14 @@ func asking(t *testing.T, address string, connections int, trace pgx.QueryTracer
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	return serve(t, crm.New(pool, crm.Options{BaseURL: recording.BaseURL}), recording).ask
+	return serve(t, crm.New(pool, crm.Options{BaseURL: recording.BaseURL}), recording).ask, pool.Config().MaxConns
 }
 
 // crowd has eight callers search for a text in the notes without a break, and times a ninth
 // person's list of companies meanwhile.
 func crowd(t *testing.T, address string, connections int, recording crmtest.Recording) {
 	t.Helper()
-	ask := asking(t, address, connections, nil, recording)
+	ask, size := asking(t, address, connections, nil, recording)
 	slow := tool("search", "search", `{"query":"trasmettitore"}`)
 	slow.Person, slow.Role = recording.People[0].Email, recording.People[0].Role
 	list := tool("companies", "list-companies-tool", `{"include":["peopleCount","opportunitiesCount"]}`)
@@ -191,8 +191,8 @@ func crowd(t *testing.T, address string, connections int, recording crmtest.Reco
 	stop.Store(true)
 	callers.Wait()
 	slices.Sort(took)
-	t.Logf("CROWD | pool of %d (0 is pgx's) | companies alone %d ms | with eight searching: median %d, lowest %d, highest %d ms | a search meanwhile %d ms on average over %d",
-		connections, alone.Milliseconds(), took[2].Milliseconds(), took[0].Milliseconds(), took[4].Milliseconds(),
+	t.Logf("CROWD | pool of %d connections | companies alone %d ms | with eight searching: median %d, lowest %d, highest %d ms | a search meanwhile %d ms on average over %d",
+		size, alone.Milliseconds(), took[2].Milliseconds(), took[0].Milliseconds(), took[4].Milliseconds(),
 		time.Duration(total.Load()/max(searches.Load(), 1)).Milliseconds(), searches.Load())
 }
 

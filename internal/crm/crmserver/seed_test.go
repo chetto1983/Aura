@@ -24,12 +24,7 @@ func TestSeedIsWhatRelaticleMakes(t *testing.T) {
 	service := serve(t, crm.New(pool, crm.Options{BaseURL: recording.BaseURL}), recording)
 
 	questions := readQuestions(t, filepath.Join(crmtest.Folder(t), "answers"), "new")
-	differences := []difference{
-		{reason: "ids are made at each installation", files: []string{"new/*"}, settle: idsAside},
-		{reason: "R13, R16: the explanatory texts of a schema are ours", files: []string{"new/schema-*"}, settle: ourSchemaTexts},
-		{reason: "R14: no conditions on a related record's fields", files: []string{"new/schema-*"}, settle: noRelatedConditions},
-	}
-	for _, problem := range compareAll(questions, differences, service.ask) {
+	for _, problem := range compareAll(questions, accepted, service.ask) {
 		t.Error(problem)
 	}
 	if len(questions) != 9 {

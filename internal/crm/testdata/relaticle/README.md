@@ -55,7 +55,8 @@ a ruling of the plan (R) or a row of the spec's section 8.
 | Answers | What differs |
 |---|---|
 | Every refusal | Its words are ours, in Italian; that both refuse is compared, and of a route the status (R13) |
-| `records/schema-*` | Its explanatory sentences are ours (R13, R16), and it offers no condition on a related record's fields (R14) |
+| `new/*` | Ids are made at each installation: that one stands where one stood is compared |
+| `records/schema-*`, `new/schema-*` | Its explanatory sentences are ours (R13, R16), and it offers no condition on a related record's fields (R14) |
 | `filters/left-out-*` | Such a condition is refused (R14) |
 | `records/sort-choice-that-was-moved` | A choice sorts in the order of its options (R10) |
 | `filters/search-apostrophe`, `filters/search-apostrophe-of-a-text` | A note says "Parlato con D'Amico" and a task "Chiedere di D'Amico". Relaticle stores the apostrophe as `&#039;` and finds neither; Go finds both (R11) |

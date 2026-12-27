@@ -157,6 +157,8 @@ embed_env=(AURA_EMBED_BASE_URL="$AURA_EMBED_BASE_URL" AURA_EMBED_DIMENSIONS="${A
 # (.claude/skills/aura-model-in-the-loop/env.e2e.sh): no model is called, and the object store
 # keys are ones a strict boot accepts.
 serve_env=(AURA_PROFILE=single_user_hardened AURA_TIMEZONE=Europe/Rome
+  # Any free port: nothing reads this run's metrics, and 9464 is often another serve's.
+  AURA_METRICS_BIND=127.0.0.1:0
   AURA_LLM_PROVIDER=llamacpp AURA_LLM_MODEL=no-model AURA_LLM_BASE_URL=http://127.0.0.1:18484/v1
   AURA_OBJECTSTORE_BACKEND=filesystem-dev AURA_OBJECTSTORE_ACCESS_KEY=GKe2e0000000000000000000ab
   AURA_OBJECTSTORE_SECRET_KEY=e2e-not-a-sample-secret-0000000000000000000000000000000000000000
