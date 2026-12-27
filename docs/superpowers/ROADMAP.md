@@ -80,10 +80,9 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    list on a desktop, then a visual pass ([spec](specs/2026-12-21-cockpit-shell-muse-layout-design.md)).
    Two questions in the spec are the operator's first. The operator put the shell first on 2026-12-23, the
    phone before the desktop ([spec](specs/2026-12-23-cockpit-phone-frame-design.md)).
-2. **Documents that put themselves in order, as in Paperless-ngx** (operator, 2026-12-27: "modello decisionale lo lasciamo
-   per i documenti come fa paperless-ngx, lì ha senso; adesso la parte dei documenti fa cagare"). To spec, starting from
-   what a person sees. The decision model (`internal/decide`, its setting and its optional sidecar) stays for it and has
-   no caller until then.
+2. **Documents that arrive filled in, as in Paperless-ngx** ([spec](specs/2026-12-27-documents-like-paperless-design.md), measured in
+   `spikes/documents-fill/`). The operator chose to do in Aura what Paperless does, with the decision model for the labels, and approved the drawing on
+   2026-12-27; the text waits for them. Three plans: the fields filled in, the page, the rest. Proposed before the week of real use.
 3. **The rest of the scheduled task's sheet**: what it may do, and "edit in chat". The sheet itself (on/off, run
    history, run now, delete, for members too) is Task 5 of [main-chat](plans/2026-12-27-main-chat.md). To spec.
 4. **Memoria, Strumenti and one size of icon** ([spec](specs/2026-12-24-memory-tools-icons-design.md)): the
