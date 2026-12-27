@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"time"
 
 	"github.com/chetto1983/aura/internal/redact"
 )
@@ -103,4 +104,49 @@ func (c *Client) unlinkedTraces(ctx context.Context, projection ConversationProj
 		seqs[int(rowInt(row, "turn_seq"))] = true
 	}
 	return seqs
+}
+
+const storedConversationStatement = "SELECT source_ref, projected_through_seq FROM " + conversationVertexType +
+	" WHERE identity_id = :identity_id AND conversation_id = :conversation_id"
+
+type storedConversationState struct {
+	exists    bool
+	sourceRef string
+	watermark int
+}
+
+func (c *Client) storedConversation(ctx context.Context, projection ConversationProjection) (storedConversationState, error) {
+	rows, err := c.Query(ctx, storedConversationStatement, map[string]any{
+		"identity_id": projection.IdentityID, "conversation_id": projection.ConversationID,
+	})
+	if err != nil {
+		return storedConversationState{}, fmt.Errorf("arcadedb: read stored conversation: %w", err)
+	}
+	if len(rows) == 0 {
+		return storedConversationState{}, nil
+	}
+	return storedConversationState{
+		exists:    true,
+		sourceRef: rowString(rows[0], "source_ref"),
+		watermark: int(rowInt(rows[0], "projected_through_seq")),
+	}, nil
+}
+
+// current reports whether the conversation vertex holds what its upsert would write, the time
+// of the last write aside.
+func (s storedConversationState) current(projection ConversationProjection) bool {
+	return s.exists && s.sourceRef == conversationSourceRef(projection.ConversationID)
+}
+
+// upsertConversation stamps projection_updated_at: the last time a replay wrote to it.
+func (c *Client) upsertConversation(ctx context.Context, projection ConversationProjection) error {
+	if _, err := c.Command(ctx, upsertConversationProjectionStatement, map[string]any{
+		"identity_id":           projection.IdentityID,
+		"conversation_id":       projection.ConversationID,
+		"source_ref":            conversationSourceRef(projection.ConversationID),
+		"projection_updated_at": time.Now().UTC().Format(time.RFC3339Nano),
+	}); err != nil {
+		return fmt.Errorf("arcadedb: upsert conversation projection: %w", err)
+	}
+	return nil
 }

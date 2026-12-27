@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -69,6 +70,10 @@ func applyAgainst(t *testing.T, p ConversationProjection, graph map[int]*storedT
 		_ = json.Unmarshal(raw, &payload)
 		statements = append(statements, sentStatement{payload.Command, payload.Params})
 		var rows []map[string]any
+		if payload.Command == storedConversationStatement && len(graph) > 0 {
+			rows = append(rows, map[string]any{"source_ref": conversationSourceRef(p.ConversationID),
+				"projected_through_seq": slices.Max(slices.Collect(maps.Keys(graph)))})
+		}
 		for _, turn := range p.Turns {
 			stored, ok := graph[turn.Seq]
 			if !ok {
@@ -121,16 +126,35 @@ func isTurnUpsert(command string) bool {
 	return strings.HasPrefix(command, "UPDATE "+conversationTurnType+" ")
 }
 
-func TestAReplayOfAnUnchangedConversationWritesNoTurn(t *testing.T) {
+func TestAReplayOfAnUnchangedConversationWritesNothing(t *testing.T) {
 	p := skipProjection()
 	statements := applyAgainst(t, p, currentGraph(p))
 	for _, s := range statements {
-		if isTurnUpsert(s.command) || strings.HasPrefix(s.command, "CREATE EDGE") {
-			t.Fatalf("an unchanged turn was written again: %s", s.command)
+		if strings.HasPrefix(s.command, "UPDATE ") || strings.HasPrefix(s.command, "CREATE EDGE") {
+			t.Fatalf("an unchanged conversation was written again: %s", s.command)
 		}
 	}
-	if !slices.ContainsFunc(statements, func(s sentStatement) bool { return strings.Contains(s.command, "projected_through_seq") }) {
-		t.Fatal("the watermark was not raised")
+}
+
+// A new turn writes the conversation once, before the turn its HAS_TURN starts from, and raises
+// the watermark to it.
+func TestAReplayWithANewTurnWritesTheConversationAndRaisesTheWatermark(t *testing.T) {
+	p := skipProjection()
+	graph := currentGraph(p)
+	delete(graph, 3)
+	statements := applyAgainst(t, p, graph)
+	var writes []string
+	for _, s := range statements {
+		if strings.HasPrefix(s.command, "UPDATE ") {
+			writes = append(writes, s.command)
+		}
+	}
+	want := []string{upsertConversationProjectionStatement, "turn", raiseConversationWatermarkStatement}
+	if len(writes) != len(want) || writes[0] != want[0] || !isTurnUpsert(writes[1]) || writes[2] != want[2] {
+		t.Fatalf("writes = %q, want the conversation, turn 3, the watermark", writes)
+	}
+	if got := statements[len(statements)-1].params["projected_through_seq"]; got != float64(3) {
+		t.Fatalf("watermark raised to %v, want 3", got)
 	}
 }
 

@@ -411,7 +411,7 @@ func TestConversationProjectionRaisesTheWatermarkOnlyAfterItsTurns(t *testing.T)
 		t.Fatal("a refused turn write was not reported")
 	}
 	for _, statement := range statements {
-		if strings.Contains(statement, "projected_through_seq") {
+		if strings.HasPrefix(statement, "UPDATE "+conversationVertexType+" ") && strings.Contains(statement, "projected_through_seq") {
 			t.Fatalf("the watermark moved although the turn write failed: %s", statement)
 		}
 	}

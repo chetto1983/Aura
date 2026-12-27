@@ -182,14 +182,9 @@ func (c *Client) ApplyConversationProjection(ctx context.Context, projection Con
 	if err := validateConversationProjection(projection); err != nil {
 		return err
 	}
-	params := map[string]any{
-		"identity_id":           projection.IdentityID,
-		"conversation_id":       projection.ConversationID,
-		"source_ref":            conversationSourceRef(projection.ConversationID),
-		"projection_updated_at": time.Now().UTC().Format(time.RFC3339Nano),
-	}
-	if _, err := c.Command(ctx, upsertConversationProjectionStatement, params); err != nil {
-		return fmt.Errorf("arcadedb: upsert conversation projection: %w", err)
+	conversation, err := c.storedConversation(ctx, projection)
+	if err != nil {
+		return err
 	}
 	answered, err := c.storedTurnVectorHashes(ctx, projection)
 	if err != nil {
@@ -203,6 +198,9 @@ func (c *Client) ApplyConversationProjection(ctx context.Context, projection Con
 		return err
 	}
 	unlinked := c.unlinkedTraces(ctx, projection)
+	// A replay that finds everything current writes nothing: a write here changes the
+	// database's files, and each hourly backup copies them again.
+	upserted := false
 	for index, turn := range projection.Turns {
 		turnParams := map[string]any{
 			"identity_id": turn.IdentityID, "conversation_id": turn.ConversationID,
@@ -214,6 +212,12 @@ func (c *Client) ApplyConversationProjection(ctx context.Context, projection Con
 		turn.Decision.bind(turnParams)
 		vector, needsVector := vectors[index]
 		write := needsVector || !stored.current(turn, turnParams["projection_hash"].(string))
+		if write && !upserted {
+			if err := c.upsertConversation(ctx, projection); err != nil {
+				return err
+			}
+			upserted = true
+		}
 		if write {
 			statement := upsertConversationTurnStatement
 			if needsVector {
@@ -257,9 +261,17 @@ func (c *Client) ApplyConversationProjection(ctx context.Context, projection Con
 				"turn_seq", turn.Seq, "err", redact.Line(err.Error()))
 		}
 	}
+	if !upserted && !conversation.current(projection) {
+		if err := c.upsertConversation(ctx, projection); err != nil {
+			return err
+		}
+	}
 	highWater := 0
 	for _, turn := range projection.Turns {
 		highWater = max(highWater, turn.Seq)
+	}
+	if conversation.exists && highWater <= conversation.watermark {
+		return nil
 	}
 	if _, err := c.Command(ctx, raiseConversationWatermarkStatement, map[string]any{
 		"identity_id": projection.IdentityID, "conversation_id": projection.ConversationID,

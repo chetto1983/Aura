@@ -189,7 +189,7 @@ func TestConversationProjectionLive_AReplayRepairsWhatTheGraphLost(t *testing.T)
 	}
 }
 
-// The state query's shapes are ArcadeDB's: an Apply must leave every turn current, or every
+// The state queries' shapes are ArcadeDB's: an Apply must leave every turn current, or every
 // replay would write them all again. Gaps in the seqs are on purpose.
 func TestConversationProjectionLive_AnAppliedConversationIsCurrent(t *testing.T) {
 	ctx := context.Background()
@@ -210,5 +210,23 @@ func TestConversationProjectionLive_AnAppliedConversationIsCurrent(t *testing.T)
 		if !states.current(turn, turnProjectionHash(turn)) {
 			t.Fatalf("turn %d is not current after its Apply: %+v", turn.Seq, states.turns[turn.Seq])
 		}
+	}
+	// The conversation's stamp moves only when a replay writes, so a replay of what is stored
+	// leaves it where it was.
+	stamp := func() any {
+		rows, err := client.Query(ctx, "SELECT projection_updated_at, projected_through_seq FROM "+conversationVertexType+
+			" WHERE conversation_id = 'conversation-current'", nil)
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("read the conversation: %+v %v", rows, err)
+		}
+		return fmt.Sprint(rows[0]["projection_updated_at"], "/", rows[0]["projected_through_seq"])
+	}
+	before := stamp()
+	time.Sleep(5 * time.Millisecond)
+	if err := client.ApplyConversationProjection(ctx, projection); err != nil {
+		t.Fatalf("ApplyConversationProjection(replay): %v", err)
+	}
+	if after := stamp(); after != before {
+		t.Fatalf("a replay of a current conversation wrote it: %v, then %v", before, after)
 	}
 }
