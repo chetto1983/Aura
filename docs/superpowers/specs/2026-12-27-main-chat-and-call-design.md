@@ -30,10 +30,12 @@ and one line in the chat; a call that stays in the chat, and a held microphone f
    The search and a "…" menu are above all of them, as in Muse. Those that exist stay, none is merged. `+` opens an empty page; the
    chat exists from its first message, so no empty "Senza titolo" is made any more, and those that exist and
    are empty are no longer listed.
-3. **Everything she does on her own arrives in it:** results, reminders and notices, whichever chat they were asked for in (operator, 2026-12-27
-   evening, after Muse's; before, a job answered in the chat it was asked for in). No "⏰" chat is made any more, and those that exist stay, to be read.
-   Two things keep their place: what was asked for on Telegram answers on Telegram, and a scheduled message keeps the chat where its card is. The quiet
-   jobs (memory tidy, offers) keep their hidden chat as the place they work in, and what the tidy has to say is written in the main one.
+3. **What she does on her own goes back to the chat it was asked in** (operator, 2026-12-27 night: "i risultati tornino nella chat dove li hai chiesti, come in Muse"; tried
+   in Muse that night, where a job asked in a secondary chat wrote there and stopped itself. The evening's version, everything in the main chat, rested on a trial made from the main
+   chat only). **The main chat takes what has no such chat:** what was asked outside a chat, what Aura has to say herself, and the tasks whose chat was deleted or archived, which then
+   move for good. No "⏰" chat is made any more; those that exist stay, to be read, and their tasks answer in the main chat. What was asked for on Telegram answers on Telegram,
+   and a scheduled message keeps the chat where its card is. The quiet jobs (memory tidy, offers) keep their hidden chat as the place they work in, and what the tidy has to say
+   is written in the main one. A result that ends while she is answering in that chat stands under the answer, alone and once: it does not enter it, and starts no other.
    **Only the words arrive:** "innaffia il basilico", with no header, no clock and no id. The model still reads who wrote it.
 4. **The offers of the day stand under its last message,** the same block as today. A tap sends the same words, here. When the
    person writes something, what is left of the block folds to one line ("Altre 2 proposte") that opens it again, so it
@@ -135,8 +137,8 @@ Three plans, each live on the lab VM before the next: **main chat**, **backgroun
 ## Acceptance (lab VM and the Android phone; one dated file per plan)
 
 1. A new person and an old one open Aura on the main chat; it cannot be renamed, archived or deleted, by the page or by the API.
-2. A reminder and a scheduled job answer there, with their words alone, also when they were asked for in another chat; one asked for on Telegram answers on
-   Telegram. Each has its card, and the card's sheet pauses it, runs it and deletes it, for a member too.
+2. A reminder and a scheduled job answer in the chat they were asked in, with their words alone, and in the main chat when that one is gone; one asked for on Telegram answers on
+   Telegram. A job told to stop when it is done stops itself, from the main chat and from another. Each has its card, and the card's sheet pauses it, runs it and deletes it, for a member too.
 3. An offer tapped starts there; the rest folds, and opens again. `+` and leaving writes no chat.
    A look on the real account opens WhatsApp chats with one person and no group, and changes no message's read mark.
 4. A main chat with 2,000 stored turns opens on the phone as quickly as a chat of 50 does, and scrolls back to its first message. A message of its first day, found by the search, is on the phone's screen in a second, and the page is as quick afterwards.
@@ -187,7 +189,7 @@ The first candidate is still no dependency at all: a level that follows the room
 
 ## Calls made while writing, for the operator to check
 
-The main chat has no edit and no second answer (1.7). Every task moves to it at its next run (1.3). A result waits its turn (2.3). An answer overtaken by the
+The main chat has no edit and no second answer (1.7). A task whose chat is archived counts as having none, and moves to it (1.3). A result waits its turn (2.3). An answer overtaken by the
 person's own voice is written and not spoken (3.4). The call closes by itself after two minutes, a job running or not (3.6).
 
 ## Left to the builder
