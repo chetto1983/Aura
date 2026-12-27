@@ -8,6 +8,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/approvalgrants"
 	"github.com/chetto1983/aura/internal/approvalpolicies"
+	"github.com/chetto1983/aura/internal/gateway"
 )
 
 // approval_policies_api.go serves the narrowing half of the approval model (prd.md §5, "A
@@ -32,6 +33,7 @@ func (s *Server) registerApprovalPolicyRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/approvals/policies", s.handleListApprovalPolicies)
 	mux.HandleFunc("PUT /api/approvals/policies", s.handleSetApprovalPolicy)
 	mux.HandleFunc("POST /api/approvals/policies/clear", s.handleClearApprovalPolicy)
+	mux.HandleFunc("POST /api/approvals/policies/allow", s.handleAllowTool)
 	mux.HandleFunc("GET /api/approvals/policies/tools", s.handleListPolicyTools)
 }
 
@@ -106,4 +108,42 @@ func (s *Server) handleClearApprovalPolicy(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	removeApprovalSubject(w, r, "cleared", s.approvalPolicies.Clear)
+}
+
+// handleAllowTool makes one connector tool run alone for the authenticated principal: their rule on
+// it goes, then the gateway records the "always" of an approval card where the tool would still ask
+// (gateway.Allow). It answers what stands afterwards, which is not always what was asked. When the
+// grant fails after the rule went, a tool that asks by nature still asks.
+//
+// An ask set meanwhile, in another tab, wins: the grant behind it goes, as it does when an ask is
+// set over one (handleSetApprovalPolicy), or clearing that ask would let the tool run alone again.
+func (s *Server) handleAllowTool(w http.ResponseWriter, r *http.Request) {
+	if s.approvalPolicies == nil || s.approvalGrants == nil || s.policyTools == nil || s.toolStanding == nil {
+		http.Error(w, "tool policies not available", http.StatusServiceUnavailable)
+		return
+	}
+	body, ok := decodeApprovalSubject(w, r)
+	if !ok {
+		return
+	}
+	spec, ok := s.connectorToolSpec(body.Tool)
+	if !ok || body.Action != "" {
+		http.Error(w, "connector tool not found", http.StatusNotFound)
+		return
+	}
+	ctx := scopedCtx(r.Context())
+	identityID := scopedIdentityID(ctx)
+	if _, err := s.approvalPolicies.Clear(ctx, identityID, spec.Name, ""); err != nil {
+		http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
+		return
+	}
+	answer, err := s.toolStanding.Allow(ctx, spec)
+	if err == nil && answer == gateway.StandingAsks {
+		_, err = s.approvalGrants.Revoke(ctx, identityID, spec.Name, "")
+	}
+	if err != nil {
+		http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, map[string]gateway.Standing{"answer": answer})
 }

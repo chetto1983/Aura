@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/identityctx"
 )
 
 // Standing is what a person can expect of a tool before any call of it.
@@ -31,4 +32,22 @@ func (g *Gateway) Standing(ctx context.Context, spec tools.Spec) Standing {
 	default:
 		return StandingRuns
 	}
+}
+
+// Allow makes spec run alone for the identity on ctx, by the "always" an approval card records, and
+// returns what stands afterwards. The grant is written only where the tool's own nature is what
+// asks: none for a tool that runs alone already, none against a rule or with rules that cannot be
+// read, and none on a profile that reads no grant.
+func (g *Gateway) Allow(ctx context.Context, spec tools.Spec) (Standing, error) {
+	n := g.callNeed(WithResponder(ctx), spec, nil, ReservationKey{}, false)
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	if n.kind == needApproval && n.policy == "" && g != nil && g.grants != nil && GrantsApply(g.profile) {
+		identityID := identityctx.IdentityID(ctx)
+		if err := g.writeAlways(ctx, identityID, n.subject, spec.Title, identityID); err != nil {
+			return "", err
+		}
+	}
+	return g.Standing(ctx, spec), nil
 }

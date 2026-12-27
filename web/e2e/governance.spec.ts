@@ -90,10 +90,20 @@ const SKILLS_ACTIVE = {
 
 const CONNECTOR_TOOLS = {
   tools: [
-    { name: 'delete_repository_and_everything_in_it', title: '', answer: 'asks' },
-    { name: 'list_issues', title: 'List issues', answer: 'runs' },
-    { name: 'read_file', title: 'Read a file', answer: 'runs' },
-    { name: 'merge_pull_request', title: 'Merge a pull request', answer: 'forbidden' },
+    {
+      tool: 'github__delete_repository_and_everything_in_it',
+      name: 'delete_repository_and_everything_in_it',
+      title: '',
+      answer: 'asks',
+    },
+    { tool: 'github__list_issues', name: 'list_issues', title: 'List issues', answer: 'runs' },
+    { tool: 'github__read_file', name: 'read_file', title: 'Read a file', answer: 'runs' },
+    {
+      tool: 'github__merge_pull_request',
+      name: 'merge_pull_request',
+      title: 'Merge a pull request',
+      answer: 'forbidden',
+    },
   ],
 };
 
@@ -417,6 +427,7 @@ test.describe('a connector’s page on a narrow screen', () => {
     await technicalDetails(page).click();
     await expect(page.getByText('GITHUB_TOKEN')).toBeVisible();
     for (const control of [
+      ...(await page.getByRole('combobox', { name: /what Aura does$/ }).all()),
       technicalDetails(page),
       page.getByRole('button', { name: 'Edit environment' }),
       page.getByRole('button', { name: 'Remove', exact: true }),
@@ -427,6 +438,27 @@ test.describe('a connector’s page on a narrow screen', () => {
     await page.goBack();
     await expect(connector(page, 'github')).toBeVisible();
     await expect(page.getByText('GITHUB_TOKEN')).toBeHidden();
+  });
+
+  // "Chiede prima" is the longest of the three words, in either language.
+  test('the choices on its tools are whole in Italian too', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 726 });
+    await openGovernance(page);
+    await connector(page, 'github').click();
+    await page.evaluate(() => {
+      localStorage.setItem('aura.language', 'it');
+    });
+    await page.reload();
+    const words = { 'Aura ti chiede prima': 'Chiede prima', 'Aura lo fa da sola': 'Fa da sola' };
+    for (const [answer, word] of Object.entries(words)) {
+      await answerRow(page, answer).click();
+      const shown = page.getByRole('combobox').getByText(word).first();
+      await expect(shown).toBeVisible();
+      expect(
+        await shown.locator('..').evaluate((box) => box.scrollWidth <= box.clientWidth),
+        `"${word}" is cut short`,
+      ).toBe(true);
+    }
   });
 });
 

@@ -118,6 +118,8 @@ export type ToolAnswer = 'runs' | 'asks' | 'forbidden';
 
 /** One tool of a connector (GET /api/governance/mcp/{name}/tools). */
 export interface ConnectorTool {
+  /** The name Aura registered it by, which a rule on it is kept by. */
+  readonly tool: string;
   readonly name: string;
   /** What its server calls it in words, empty when it gives none. */
   readonly title: string;
@@ -130,8 +132,9 @@ export async function fetchConnectorTools(name: string): Promise<readonly Connec
   const body = await getJSON<{ tools: readonly Record<string, unknown>[] }>(
     `${GOV_MCP_PATH}/${encodeURIComponent(name)}/tools`,
   );
-  return body.tools.map(({ name: tool, title, answer }) => ({
-    name: stringValue(tool),
+  return body.tools.map(({ tool, name: ownName, title, answer }) => ({
+    tool: stringValue(tool),
+    name: stringValue(ownName),
     title: stringValue(title),
     answer: answer === 'runs' || answer === 'forbidden' ? answer : 'asks',
   }));

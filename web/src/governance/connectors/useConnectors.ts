@@ -1,9 +1,15 @@
 import { useEffect, useRef } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { fetchConnectorTools, fetchMcpServers, probeMcpServer } from '../mcpApi';
+import { fetchConnectorTools, fetchMcpServers, probeMcpServer, type ToolAnswer } from '../mcpApi';
 import { fetchMcpAuthorization } from '../mcpAuthApi';
 import { connectorView } from './connectorView';
+import { APPROVAL_GRANTS_KEY } from '@/approvals/useApprovalGrants';
+import {
+  allowTool,
+  APPROVAL_POLICIES_KEY,
+  putApprovalPolicy,
+} from '@/approvals/useApprovalPolicies';
 
 /** The page that adds a connector, as an item of the connectors' page. */
 export const ADD_CONNECTOR = '+';
@@ -39,6 +45,8 @@ export function useConnectorProbe(name: string, own = false) {
   });
 }
 
+const toolsKey = (name: string) => ['governance', 'mcp', 'probe', name, 'tools'];
+
 /** What Aura does with a connector's tools. Under the look's key: what changes the one (the switch,
  * an account linked, a key) can change the other, and is already told there.
  *
@@ -46,7 +54,7 @@ export function useConnectorProbe(name: string, own = false) {
  * the list was read (they are, after a consent), so an empty list is read once more for that look. */
 export function useConnectorTools(name: string, answeredAt: number | undefined) {
   const query = useQuery({
-    queryKey: ['governance', 'mcp', 'probe', name, 'tools'],
+    queryKey: toolsKey(name),
     queryFn: () => fetchConnectorTools(name),
     retry: false,
     refetchOnMount: 'always',
@@ -61,6 +69,25 @@ export function useConnectorTools(name: string, answeredAt: number | undefined) 
     void refetch();
   }, [empty, answeredAt, refetch]);
   return query;
+}
+
+/** The person's choice on one tool. It is under way until the list is read again, so what the row
+ * then shows is the gateway's answer. A write that fails can have done its first half: the list is
+ * read again after that too. */
+export function useChooseTool(server: string, tool: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (wanted: ToolAnswer) =>
+      wanted === 'runs'
+        ? allowTool(tool)
+        : putApprovalPolicy({ tool, action: '', policy: wanted === 'asks' ? 'ask' : 'deny' }),
+    onSettled: () =>
+      Promise.all(
+        [[APPROVAL_GRANTS_KEY], [APPROVAL_POLICIES_KEY], toolsKey(server)].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
 }
 
 /** What is known of the person's account on a connector. */

@@ -140,11 +140,11 @@ func TestConnectorToolsAnswerForTheSignedInPerson(t *testing.T) {
 
 	expected := func(appointments, deletes gateway.Standing) []connectorTool {
 		return []connectorTool{
-			{Name: "a_long_name_cut_and_hashed", Answer: gateway.StandingRuns},
-			{Name: "mail__bare", Answer: gateway.StandingRuns},
-			{Name: "list_events", Title: "Appointments", Answer: appointments},
-			{Name: "delete_message", Title: "Delete a message", Answer: deletes},
-			{Name: "send_message", Title: "Send a message", Answer: gateway.StandingAsks},
+			{Tool: "mail__a_long_name_cut_1f2e3d", Name: "a_long_name_cut_and_hashed", Answer: gateway.StandingRuns},
+			{Tool: "mail__bare", Name: "mail__bare", Answer: gateway.StandingRuns},
+			{Tool: "mail__list_events", Name: "list_events", Title: "Appointments", Answer: appointments},
+			{Tool: "mail__delete_message", Name: "delete_message", Title: "Delete a message", Answer: deletes},
+			{Tool: "mail__send_message", Name: "send_message", Title: "Send a message", Answer: gateway.StandingAsks},
 		}
 	}
 	for identity, want := range map[string][]connectorTool{
@@ -177,7 +177,7 @@ func TestConnectorToolsBody(t *testing.T) {
 		body string
 	}{
 		"/api/governance/mcp/sheets/tools":                {200, `{"tools":[]}`},
-		"/api/governance/mcp/a%2Fb%20%22c%22%20d/tools":   {200, `{"tools":[{"name":"read","title":"","answer":"runs"}]}`},
+		"/api/governance/mcp/a%2Fb%20%22c%22%20d/tools":   {200, `{"tools":[{"tool":"a_b__read","name":"read","title":"","answer":"runs"}]}`},
 		"/api/governance/mcp/ghost/tools":                 {404, "mcp server not found"},
 		"/api/governance/mcp/%6Dail%2F..%2Fsheets/tools":  {404, "mcp server not found"},
 		"/api/governance/mcp/shell_exec/tools":            {404, "mcp server not found"},
@@ -232,6 +232,10 @@ func (identityStanding) Standing(ctx context.Context, _ tools.Spec) gateway.Stan
 		return gateway.StandingRuns
 	}
 	return gateway.StandingForbidden
+}
+
+func (s identityStanding) Allow(ctx context.Context, spec tools.Spec) (gateway.Standing, error) {
+	return s.Standing(ctx, spec), nil
 }
 
 func TestConnectorToolsOfTwoPeopleAtOnce(t *testing.T) {

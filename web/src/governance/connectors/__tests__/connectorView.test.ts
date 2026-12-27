@@ -110,6 +110,6 @@ describe('toolName', () => {
     ['_private', '', 'Private'],
     ['', '', ''],
   ])('reads %j titled %j as %j', (name, title, said) => {
-    expect(toolName({ name, title, answer: 'asks' })).toBe(said);
+    expect(toolName({ tool: 'mail__x', name, title, answer: 'asks' })).toBe(said);
   });
 });

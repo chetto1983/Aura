@@ -5,11 +5,14 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/gateway"
 )
 
 // connectorTool is one tool of a connector and what Aura does with it for the signed-in person.
+// Tool is the registered name, which rules and grants are kept by and the page sends back as it is.
 type connectorTool struct {
+	Tool   string           `json:"tool"`
 	Name   string           `json:"name"`
 	Title  string           `json:"title"`
 	Answer gateway.Standing `json:"answer"`
@@ -36,6 +39,7 @@ func (s *Server) handleMCPTools(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		items = append(items, connectorTool{
+			Tool: spec.Name,
 			// The server's own name for it: the registered one may be cut short and hashed.
 			Name:   SanitizeString(cmp.Or(spec.TrustedRecipeTool, spec.Name)),
 			Title:  SanitizeString(spec.Title),
@@ -46,4 +50,15 @@ func (s *Server) handleMCPTools(w http.ResponseWriter, r *http.Request) {
 		return cmp.Or(cmp.Compare(a.Title, b.Title), cmp.Compare(a.Name, b.Name))
 	})
 	writeJSON(w, map[string]any{"tools": items})
+}
+
+// connectorToolSpec is the mounted connector's tool registered under name. Aura's own tools are of
+// no connector.
+func (s *Server) connectorToolSpec(name string) (tools.Spec, bool) {
+	for _, tool := range s.policyTools.All() {
+		if spec := tool.Spec(); spec.Name == name && spec.MCPServer != "" {
+			return spec, true
+		}
+	}
+	return tools.Spec{}, false
 }

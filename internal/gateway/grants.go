@@ -104,16 +104,23 @@ func (g *Gateway) recordAlwaysGrant(ctx context.Context, r GrantRequest, subject
 		slog.Warn("gateway: accept carries no identity; 'always' recorded for this conversation only",
 			"tool", subject.Tool, "action", subject.Action)
 	default:
-		if err := g.grants.Grant(ctx, r.IdentityID, subject.Tool, subject.Action, r.Title, r.OperatorID); err != nil {
+		if err := g.writeAlways(ctx, r.IdentityID, subject, r.Title, r.OperatorID); err != nil {
 			slog.Warn("gateway: durable grant write failed; 'always' recorded for this conversation only",
 				"identity_id", r.IdentityID, "tool", subject.Tool, "action", subject.Action, "err", err)
 			break
 		}
-		slog.Info("gateway: durable approval grant recorded",
-			"identity_id", r.IdentityID, "tool", subject.Tool, "action", subject.Action,
-			"granted_by", r.OperatorID)
 		return ScopeAlways
 	}
 	g.approvals.GrantSession(r.ConversationID, subject, ResolvedApproval{Approved: true, OperatorID: r.OperatorID})
 	return ScopeSession
+}
+
+// writeAlways writes the durable grant and logs it. The caller has checked that there is a store.
+func (g *Gateway) writeAlways(ctx context.Context, identityID string, subject grantSubject, title, operatorID string) error {
+	if err := g.grants.Grant(ctx, identityID, subject.Tool, subject.Action, title, operatorID); err != nil {
+		return err
+	}
+	slog.Info("gateway: durable approval grant recorded",
+		"identity_id", identityID, "tool", subject.Tool, "action", subject.Action, "granted_by", operatorID)
+	return nil
 }

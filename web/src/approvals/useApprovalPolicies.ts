@@ -8,6 +8,7 @@ import { APPROVAL_GRANTS_KEY } from './useApprovalGrants';
 //   GET  /api/approvals/policies        → the authenticated principal's policies
 //   PUT  /api/approvals/policies        → set ask or deny on one subject
 //   POST /api/approvals/policies/clear  → drop one, by its two coordinates
+//   POST /api/approvals/policies/allow  → let one connector tool run alone
 //   GET  /api/approvals/policies/tools  → the tools a policy can name, MCP mounts included
 //
 // Setting ask revokes a standing "always" grant on the same subject server-side, so a PUT
@@ -80,11 +81,22 @@ export function useApprovalPolicies() {
   });
 }
 
-/** PUT /api/approvals/policies — set ask or deny, then refresh policies and grants. */
+/** PUT /api/approvals/policies — set ask or deny on one subject. */
+export function putApprovalPolicy(vars: SetPolicyVars): Promise<unknown> {
+  return send('PUT', POLICIES_PATH, vars);
+}
+
+/** POST /api/approvals/policies/allow — clear the rule on a connector's tool and, where it would
+ *  still ask, record the "always" an approval card records. */
+export function allowTool(tool: string): Promise<unknown> {
+  return send('POST', `${POLICIES_PATH}/allow`, { tool });
+}
+
+/** Set ask or deny, then refresh policies and grants. */
 export function useSetApprovalPolicy() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (vars: SetPolicyVars) => send('PUT', POLICIES_PATH, vars),
+    mutationFn: putApprovalPolicy,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: [APPROVAL_POLICIES_KEY] });
       void queryClient.invalidateQueries({ queryKey: [APPROVAL_GRANTS_KEY] });

@@ -153,8 +153,8 @@ describe('the Tools data layer same-origin throwing fetch', () => {
   it('fetchConnectorTools encodes the name, and reads an answer it does not know as asking', async () => {
     const fetchMock = okJSON({
       tools: [
-        { name: 'read', title: 'Read', answer: 'runs' },
-        { name: 'wipe', title: null, answer: 'forbidden' },
+        { tool: 'a_b__read', name: 'read', title: 'Read', answer: 'runs' },
+        { tool: 'a_b__wipe', name: 'wipe', title: null, answer: 'forbidden' },
         { name: 'send', answer: 'later' },
         { name: 'bare' },
       ],
@@ -162,10 +162,10 @@ describe('the Tools data layer same-origin throwing fetch', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     expect(await fetchConnectorTools('a/b c')).toEqual([
-      { name: 'read', title: 'Read', answer: 'runs' },
-      { name: 'wipe', title: '', answer: 'forbidden' },
-      { name: 'send', title: '', answer: 'asks' },
-      { name: 'bare', title: '', answer: 'asks' },
+      { tool: 'a_b__read', name: 'read', title: 'Read', answer: 'runs' },
+      { tool: 'a_b__wipe', name: 'wipe', title: '', answer: 'forbidden' },
+      { tool: '', name: 'send', title: '', answer: 'asks' },
+      { tool: '', name: 'bare', title: '', answer: 'asks' },
     ]);
     const [url] = fetchMock.mock.calls[0] as unknown as [string];
     expect(url).toBe('/api/governance/mcp/a%2Fb%20c/tools');

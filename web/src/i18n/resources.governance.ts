@@ -89,6 +89,10 @@ export const governanceEn = {
         forbidden: 'Forbidden by you',
         none: 'The list comes when the connector starts.',
         failed: 'What Aura does alone and what she asks you first could not be read.',
+        choiceOf: '{{tool}}: what Aura does',
+        choice: { asks: 'Asks first', runs: 'On her own', forbidden: 'Never' },
+        choiceNote: '“On her own” counts in scheduled work too. The choice is only about you.',
+        choiceFailed: 'The choice was not saved. Try again.',
       },
       key: {
         refused: 'The access key is missing or was refused.',
@@ -291,6 +295,10 @@ export const governanceIt = {
         forbidden: 'Vietato da te',
         none: 'L’elenco arriva quando il connettore si avvia.',
         failed: 'Non riesco a leggere che cosa Aura fa da sola e che cosa ti chiede prima.',
+        choiceOf: '{{tool}}: che cosa fa Aura',
+        choice: { asks: 'Chiede prima', runs: 'Fa da sola', forbidden: 'Mai' },
+        choiceNote: '«Fa da sola» vale anche nei lavori programmati. La scelta riguarda solo te.',
+        choiceFailed: 'La scelta non è stata salvata. Riprova.',
       },
       key: {
         refused: 'La chiave di accesso manca o è stata rifiutata.',

@@ -136,6 +136,7 @@ func newServeHandler(aguiHandler http.Handler, auth agui.AuthDeps, authulaProvid
 	mux.Handle(approvalPoliciesRoute, aguiHandler)
 	mux.Handle(approvalPoliciesClearRoute, aguiHandler)
 	mux.Handle(approvalPoliciesToolsRoute, aguiHandler)
+	mux.Handle(approvalPoliciesAllowRoute, agui.RequireCapability(aguiHandler, auth, agentRunCapability))
 	mux.Handle(assetsPresignRoute, agui.RequireCapability(aguiHandler, auth, agentRunCapability))
 	mux.Handle(assetsFinalizeRoute, agui.RequireCapability(aguiHandler, auth, agentRunCapability))
 	mux.Handle(assetsPromoteRoute, agui.RequireCapability(aguiHandler, auth, agentRunCapability))

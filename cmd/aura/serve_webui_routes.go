@@ -162,6 +162,9 @@ const (
 	// The tools a policy can name, read from the agent's registry: the same list for every
 	// principal, and a read, so it needs nothing beyond RequireAuth either.
 	approvalPoliciesToolsRoute = "/api/approvals/policies/tools"
+	// Letting a tool run alone widens, as "always" on a card does, so it is behind the capability
+	// the card's accept is behind (approvalsResolveRoute).
+	approvalPoliciesAllowRoute = "POST /api/approvals/policies/allow"
 )
 
 // imageProxyRoute is the DISP-05/D-09 SSRF-safe image relay (web_result thumbnails/

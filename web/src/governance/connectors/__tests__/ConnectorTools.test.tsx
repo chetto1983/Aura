@@ -32,6 +32,7 @@ vi.mock('../../mcpAuthApi', async (importOriginal) => ({
 }));
 
 const tool = (name: string, title: string, reply: ToolAnswer): ConnectorTool => ({
+  tool: `mail__${name}`,
   name,
   title,
   answer: reply,

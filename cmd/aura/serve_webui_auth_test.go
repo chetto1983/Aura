@@ -538,6 +538,7 @@ func TestServeWebuiApprovalsCapabilityGate(t *testing.T) {
 		body   string
 	}{
 		{http.MethodPost, "/api/approvals/11111111-1111-1111-1111-111111111111/resolve", `{"action":"accept"}`},
+		{http.MethodPost, "/api/approvals/policies/allow", `{"tool":"mail__send_message"}`},
 		{http.MethodPost, "/agent/run", `{}`},
 		{http.MethodPost, "/api/assets/presign", `{}`},
 		{http.MethodPost, "/api/assets/asset-1/finalize", `{}`},

@@ -54,10 +54,12 @@ type MCPBoardProvider interface {
 	DeclaredTitle(name string) string
 }
 
-// ToolStandingReader is the gateway's reading of a tool before any call of it, for the identity on
-// ctx. *gateway.Gateway satisfies it, a nil one included.
-type ToolStandingReader interface {
+// ToolStanding is what the gateway does with a tool before any call of it, for the identity on ctx:
+// its answer, and the "always" that makes it run alone. *gateway.Gateway satisfies it, a nil one
+// included.
+type ToolStanding interface {
 	Standing(ctx context.Context, spec tools.Spec) gateway.Standing
+	Allow(ctx context.Context, spec tools.Spec) (gateway.Standing, error)
 }
 
 // SkillsBoardProvider is the read-only skills-governance surface (GOV-02): the active
@@ -188,9 +190,9 @@ type OnboardingService interface {
 // NewServer callers/tests stay unchanged (D-A2-02 narrow seam).
 func (s *Server) SetGovernanceProviders(p GovernanceProviders) { s.governance = p }
 
-// SetToolStanding wires what a connector's page says of its tools. Until set, or without the
-// registry of SetPolicyTools, the route answers 503.
-func (s *Server) SetToolStanding(reader ToolStandingReader) { s.toolStanding = reader }
+// SetToolStanding wires what a connector's page says of its tools and lets the person choose. Until
+// set, or without the registry of SetPolicyTools, both routes answer 503.
+func (s *Server) SetToolStanding(standing ToolStanding) { s.toolStanding = standing }
 
 // SetOnboardingService wires the onboarding provisioning + seed service (ONBD-01/
 // 02). Set by the daemon composition root after NewServer; until set, the onboarding
