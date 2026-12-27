@@ -104,8 +104,7 @@ func TestFilterNeverWritesAValueIntoSQL(t *testing.T) {
 }
 
 func FuzzFilterNeverWritesAValueIntoSQL(f *testing.F) {
-	for i, value := range hostile {
-		f.Add(hostile[(i+1)%len(hostile)], value)
-	}
+	// The test above tries the rest of them; each try is thousands of filters.
+	f.Add(hostile[0], hostile[1])
 	f.Fuzz(func(t *testing.T, name, value string) { tryEverywhere(t, name, value) })
 }

@@ -140,6 +140,7 @@ func TestWrongOperandIsRefused(t *testing.T) {
 		{"company", "creator", "$in", `["Anna"]`, "who-ami-tool"},
 		{"company", "creator", "$in", list(`"`+id+`"`, 101), "100"},
 		{"people", "company", "$in", `["Àgorà"]`, "id"},
+		{"people", "company", "$in", `["` + strings.ToUpper(id) + `"]`, "minuscole"},
 		{"people", "company", "$in", `[["` + id + `"]]`, "id"},
 		{"opportunity", "stale_days", "$gte", `0`, "1 a 3650"},
 		{"opportunity", "stale_days", "$gte", `3651`, "1 a 3650"},
@@ -254,7 +255,12 @@ func TestTheSchemasExamplesAreAccepted(t *testing.T) {
 			}
 		}
 		for _, native := range nativeFilters(e) {
-			accepted(map[string]any{native.name: native.says.Example})
+			example := native.says.Example
+			if native.relation != nil {
+				// The id shown there stands for one: those of the CRM are in lower case.
+				example = matchOne("$in", []string{strings.ToLower(exampleID)})
+			}
+			accepted(map[string]any{native.name: example})
 		}
 		for _, f := range set.custom {
 			of := filterTypes[f.Type]

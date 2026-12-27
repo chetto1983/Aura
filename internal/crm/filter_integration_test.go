@@ -49,7 +49,8 @@ func TestNotKeepsWhatTheConditionLeavesOut(t *testing.T) {
 	for _, change := range []string{
 		"UPDATE companies SET created_at = NULL, updated_at = NULL WHERE name = 'Rossi Srl'",
 		"UPDATE opportunities SET created_at = NULL WHERE name = 'Trattativa 03'",
-		// Two ways to hold nothing in a list.
+		// Three ways to hold nothing in a list, the first of a shape no list has.
+		`UPDATE custom_field_values v SET json_value = '"rossi.example"' FROM custom_fields f WHERE f.id = v.custom_field_id AND f.code = 'domains' AND v.json_value::text LIKE '%rossi%'`,
 		`UPDATE custom_field_values v SET json_value = 'null' FROM custom_fields f WHERE f.id = v.custom_field_id AND f.code = 'etichette' AND v.json_value::text LIKE '%cliente%'`,
 		`UPDATE custom_field_values v SET json_value = '[]' FROM custom_fields f WHERE f.id = v.custom_field_id AND f.code = 'sito' AND v.json_value::text LIKE '%damico%'`,
 	} {

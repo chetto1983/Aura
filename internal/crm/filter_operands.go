@@ -140,7 +140,7 @@ func list(at string, operand any, of string) ([]string, error) {
 
 // ids reads the ids of records, or of colleagues.
 func ids(at string, operand any, ofPeople bool) ([]string, error) {
-	of := "id di record"
+	of := "id di record, 26 lettere minuscole e cifre"
 	if ofPeople {
 		of = "id di colleghi, come li dà who-ami-tool"
 	}
@@ -148,9 +148,8 @@ func ids(at string, operand any, ofPeople bool) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	for i, value := range values {
-		// An id is a ULID, kept in lower case and the same in capitals.
-		if values[i] = strings.ToLower(value); !isID(values[i]) {
+	for _, value := range values {
+		if !isID(value) {
 			return nil, wrong(at, "%q non è valido: servono %s.", short(value), of)
 		}
 	}

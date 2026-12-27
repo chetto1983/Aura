@@ -50,9 +50,13 @@ func (s *Store) addCustomFields(ctx context.Context, workspaceID string, fields 
 		answered := map[string]any{}
 		if len(has) > 0 {
 			for _, f := range fields[record.entity.Type] {
-				if answered[f.Code], err = f.value(has[f.ID]); err != nil {
-					return fmt.Errorf("field %s of %s %s: %w", f.Code, record.entity.Type, record.id, err)
+				value, err := f.value(has[f.ID])
+				if err != nil {
+					// Only a list can fail, and a filter takes it as empty too.
+					s.leftOut(f.ID, err)
+					value = []choice{}
 				}
+				answered[f.Code] = value
 			}
 		}
 		record.attrs["custom_fields"] = answered

@@ -119,9 +119,14 @@ func (s *Store) readSettings(id string, raw []byte, into any) {
 		return
 	}
 	if err := json.Unmarshal(raw, into); err != nil {
-		if _, told := s.odd.LoadOrStore(id, true); !told {
-			slog.Warn("crm: settings that cannot be read are left out", "id", id, "error", err)
-		}
+		s.leftOut(id, err)
+	}
+}
+
+// leftOut logs once that something of the field or option id cannot be read.
+func (s *Store) leftOut(id string, err error) {
+	if _, told := s.odd.LoadOrStore(id, true); !told {
+		slog.Warn("crm: what a field holds cannot be read and is left out", "id", id, "error", err)
 	}
 }
 
