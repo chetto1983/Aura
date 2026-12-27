@@ -71,6 +71,8 @@ third sent in the middle of a long answer.
 
 - **What the fix promised holds:** the six turns are on one line in the database, and Aura answered the third
   message knowing the story she had just told ("Faro.").
-- **Two faults seen, and corrected in the commit that adds these lines:** the stored message began with a sentence in
+- **Two faults seen, and corrected in `efbc83875`:** the stored message began with a sentence in
   English meant for the model, and because of it the page no longer knew its messages, so the first one of the chat
-  showed "2 / 2" until a reload. Tried twice, the same both times. Not yet seen corrected on the VM.
+  showed "2 / 2" until a reload. Tried twice, the same both times.
+- **Corrected, seen on `aura:lab-c895c2b12`** (that commit with the main chat on top), the same steps: the message as it
+  was typed, "Mulino" as the answer, and no "2 / 2" at any moment of the run.
