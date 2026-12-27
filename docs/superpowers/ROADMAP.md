@@ -24,7 +24,6 @@ strumenti-1, then proposals, both under "Daily use".
 
 | Plan | What is left |
 |---|---|
-| [codeql-go-triage](plans/2026-12-09-codeql-go-triage.md) | Tasks 1 and 2 ran, and 15 Go alerts are open on 2026-12-23: 717 and 718 from the plan, 13 opened since 2026-12-10 |
 | [f1-tunnel-reach](plans/2026-11-26-f1-tunnel-reach.md) | Not started. Task V1 measures on the VM first |
 | [cloudflare-tunnel](plans/2026-09-20-cloudflare-tunnel.md) | Waits for f1-tunnel-reach, then the live public, token-refresh and restart journeys |
 | [remote-access-wizard](plans/2026-10-27-remote-access-wizard.md) | Tasks 1-10 done. The attended live suite and acceptance 2, 3 and 5 |
@@ -280,7 +279,9 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
   ([measured](verification/2026-12-02-gofer-serves-aura-identities.md)).
 - **Garage can lose the last acknowledged writes on a hard reset** (prd.md §17). The reconciler is
   deferred.
-- **Memory tidy.** The baseline out of sample, and a Sunday run started by the clock.
+- **Memory tidy.** The baseline out of sample, and a Sunday run started by the clock. The run of 2026-12-27 was
+  caught up when the lab VM booted: it failed once, because the memory server was not mounted yet, was tried
+  again by itself two minutes later, and ended with no change and one question.
 - **Side-panel pins, a question for the operator.** Should only HTML artifacts be versioned?
 - **Local sidecars off.** The status reads `unknown` for about 14 s after a boot that stops Kokoro.
 - **OpenRouter provider sort.** Whether it moves a fresh session, and whether 90 s lets a fallback end.

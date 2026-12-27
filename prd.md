@@ -3626,7 +3626,8 @@ What this does not establish:
 (`verification/2026-12-27-quiet-stack-lab-vm.md`). A note she wrote and gave with `send_file` was indexed
 2.8 s after its change row and found from another chat, while she told the operator that no tool of hers
 could add it: the prompt and the tool's description still said so. Both now name `send_file` as the way to
-put a file in the person's documents. A helper's report is stored the same way, and is listed there too.
+put a file in the person's documents. A helper's report was stored the same way and listed there too; the
+operator had it taken out the same day: it goes under `.aura-reports/`, reserved, and opens from its chat.
 Not proven: a file whose type the ingest does not read.
 
 ## 12. Workspace, shell and web

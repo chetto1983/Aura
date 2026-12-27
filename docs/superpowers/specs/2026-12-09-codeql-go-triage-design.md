@@ -1,7 +1,8 @@
 # CodeQL Go alerts: triage of the 23 open ones (2026-12-09)
 
-**Status (2026-12-09):** approach chosen by the operator in chat ("vai con la 1"). Plan:
-`docs/superpowers/plans/2026-12-09-codeql-go-triage.md`.
+**Status (2026-12-27):** closed, with the alerts opened since
+([what was found](../verification/2026-12-27-codeql-go-triage.md)). Approach chosen by the operator in chat on
+2026-12-09 ("vai con la 1").
 
 ## Intent
 

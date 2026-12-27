@@ -45,7 +45,9 @@ its port.
   documents.
 - **Opening the cockpit wakes the browser box** when the page prepares the MCP sessions, with no browser used. It stops
   again after 3.5 minutes. Left as it is.
-- **A helper's report enters the library too,** as `w1-<id>.md`, beside the person's own files. A question for the operator.
+- **A helper's report entered the library too,** as `w1-<id>.md`, beside the person's own files. The operator asked to take
+  them out (`f6863b941`): on `aura:lab-d8fb571af` two new reports open from their chat, and are neither in Documenti nor
+  indexed. Those stored before stay.
 
 - **One message went to another chat than the one meant.** Written on the home page at 10:11, it landed in the memory tidy's
   chat, which the person was reading at about that time. A tapped notification moves an open tab to its chat, and is the
