@@ -88,3 +88,63 @@ func TestAllowedMCPResourceAcceptsCRM(t *testing.T) {
 		}
 	}
 }
+
+func TestNewOAuthServerNeedsItsServicesAndAnAbsoluteAddress(t *testing.T) {
+	_, service := flowServer(t)
+	whole := &mcpTokenPlugin{jwt: service, refresh: acceptingRefreshStore{}, keys: service.jwks}
+	for name, tokens := range map[string]*mcpTokenPlugin{
+		"no plugin":    nil,
+		"no signer":    {refresh: whole.refresh, keys: whole.keys},
+		"no refresher": {jwt: whole.jwt, keys: whole.keys},
+		"no keys":      {jwt: whole.jwt, refresh: whole.refresh},
+	} {
+		if _, err := newOAuthServer("", tokens, nil, nil); err == nil {
+			t.Errorf("%s: a server was built", name)
+		}
+	}
+	for _, address := range []string{"aura.example.test", "/cockpit", "https://", "http://[::1"} {
+		if _, err := newOAuthServer(address, whole, nil, nil); err == nil {
+			t.Errorf("address %q accepted", address)
+		}
+	}
+	if server, err := newOAuthServer("", whole, nil, nil); err != nil || server.publicURL != "" {
+		t.Errorf("without a public address: %v", err)
+	}
+}
+
+func TestTheCockpitCallbackIsAcceptedOnlyOnAurasOwnAddress(t *testing.T) {
+	const callback = "/api/governance/mcp/authorization/callback"
+	public := &OAuthServer{publicURL: "https://aura.example.test"}
+	for raw, want := range map[string]bool{
+		"https://aura.example.test" + callback:       true,
+		"https://AURA.example.test" + callback:       true,
+		"http://aura.example.test" + callback:        false,
+		"https://aura.example.test:8443" + callback:  false,
+		"https://aura.example.test.evil" + callback:  false,
+		"https://aura.example.test/another/callback": false,
+	} {
+		if got := public.redirectAllowed(raw); got != want {
+			t.Errorf("redirectAllowed(%q) = %v, want %v", raw, got, want)
+		}
+	}
+	if (&OAuthServer{}).redirectAllowed("https://aura.example.test" + callback) {
+		t.Error("without a public address a remote callback was accepted")
+	}
+}
+
+func TestSelectScopes(t *testing.T) {
+	const tools, manage = mcp.AuraOAuthToolsScope, mcp.AuraOAuthManageScope
+	for raw, want := range map[string]string{
+		"":                                       tools,
+		"offline_access " + tools:                tools + " offline_access",
+		manage + " " + tools + " " + manage:      tools + " " + manage,
+		"offline_access " + manage + " " + tools: tools + " " + manage + " offline_access",
+	} {
+		if got, ok := selectScopes(raw); !ok || got != want {
+			t.Errorf("selectScopes(%q) = %q %v, want %q", raw, got, ok, want)
+		}
+	}
+	if got, ok := selectScopes(tools + " admin"); ok || got != "" {
+		t.Errorf("an unknown scope gave %q %v", got, ok)
+	}
+}

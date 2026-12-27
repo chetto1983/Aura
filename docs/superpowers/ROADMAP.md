@@ -117,17 +117,12 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    Relaticle image, its patch and the per-recipe CRM risk code. Its run on the lab VM covers what the
    closed CRM plans never ran there: the requirements' §14 scenarios with a real model, and a deal
    dragged on a real phone.
-10. **Tests that bring `internal/webauth` to the 85% floor.** The coverage gate measured 342 of 494
-    statements (69.23%) on 2026-12-23, so at least 78 more are needed. 123 of the 152 missing are the
-    sign-in of outside MCP clients: `mcp_oauth_handlers.go` (88) and `mcp_oauth_server.go` (35). Then the
-    package moves from `baseline` to `target` in `scripts/coverage_package_policy.json`. Asked by the
-    operator on 2026-12-23.
-11. **Open Artifacts, a study** (`openartifactsai/open-artifacts`, Apache-2.0): pages, slides, documents,
+10. **Open Artifacts, a study** (`openartifactsai/open-artifacts`, Apache-2.0): pages, slides, documents,
     sheets and design canvases that people edit and comment and an agent answers over MCP. Tried in a
     container on 2026-12-24 ([what was seen](specs/2026-12-24-change-a-page-design.md)). To measure on the lab
     VM before any plan: its site with Aura's sign-in and two people, the address it needs per artifact, its
     memory, Italian, and what it would replace. The operator chose on 2026-12-24 to study it, not to adopt it.
-12. **One installation for 100 people** ([spec](specs/2026-12-26-hundred-people-design.md)), asked by the
+11. **One installation for 100 people** ([spec](specs/2026-12-26-hundred-people-design.md)), asked by the
     operator on 2026-12-26. It takes four plans: ingestion as a pool of one-shot runs fed by
     `aura.object_changes`, limits sized from the host, onboarding without Telegram, and a 100-person
     acceptance run. Postgres stays the only queue; Redis is not added. Three questions in the spec are the
@@ -297,8 +292,6 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
 - **Security scan, issue #398.** The findings left after the sandbox image was cleaned.
 - **A scheduled result appears in an open chat only after a reload.** The conversation polls only while
   a run is live.
-- **Expired MCP refresh tokens and keys are never purged.** Authula 1.52 moved the cleanup into a loop
-  Aura's own token plugin does not run. Rows pile up; access is not affected.
 - **Ended sign-in sessions are never cleaned up.** Authula's cleanup is off in Aura, so
   `MaxSessionsPerUser` has no effect and expired rows stay.
 - **A deferred tool loaded in an earlier run and never called** is accepted but not declared to the

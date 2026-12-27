@@ -64,9 +64,7 @@ func (s *OAuthServer) RegistrationHandler(w http.ResponseWriter, r *http.Request
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, mcpOAuthBodyLimit)
 	var metadata oauthex.ClientRegistrationMetadata
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&metadata); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&metadata); err != nil {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_client_metadata", "invalid registration metadata")
 		return
 	}

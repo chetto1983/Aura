@@ -176,12 +176,6 @@ func totpCode(t *testing.T, secret string, at time.Time) string {
 	return code
 }
 
-func serve(handler http.Handler, req *http.Request) *httptest.ResponseRecorder {
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	return rec
-}
-
 func setsCookie(rec *httptest.ResponseRecorder, name string) bool {
 	for _, c := range rec.Result().Cookies() {
 		if c.Name == name && c.Value != "" {
