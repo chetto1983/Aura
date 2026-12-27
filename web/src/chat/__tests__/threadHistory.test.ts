@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
-  fetchEarlierHistory,
+  fetchBefore,
   fetchThreadHistory,
+  letGoOfParts,
   openHistory,
+  putAboveEnd,
   putOnScreen,
   shownPart,
 } from '../threadHistory';
@@ -57,10 +59,9 @@ afterEach(() => {
 
 it('a refresh that an earlier part overtakes asks again for all that is on screen', async () => {
   const refresh = fetchThreadHistory('main');
-  const above = fetchEarlierHistory('main', undefined, never);
+  const above = fetchBefore('main', 41, never);
   await give(2, part(21, 40));
-  expect(ids(await above)).toEqual(Array.from({ length: 20 }, (_, i) => 21 + i));
-  putOnScreen(await above);
+  expect(ids(putAboveEnd(await above))).toEqual(Array.from({ length: 20 }, (_, i) => 21 + i));
   await give(1, part(41, 46));
   await give(3, part(21, 46));
   expect(ids(await refresh)).toHaveLength(26);
@@ -71,21 +72,56 @@ it('a refresh that an earlier part overtakes asks again for all that is on scree
   ]);
 });
 
-it('a part read from a turn brings only what stands above', async () => {
-  const above = fetchEarlierHistory('main', 31, never);
+it('a refresh that the letting go of turns overtakes does not bring them back', async () => {
+  const above = fetchBefore('main', 41, never);
+  await give(1, part(1, 40));
+  putAboveEnd(await above);
+  const all = fetchThreadHistory('main');
+  await give(2, part(1, 240));
+  putOnScreen(await all);
+
+  const refresh = fetchThreadHistory('main');
+  expect(letGoOfParts(await all)).toBe('msg-181');
+  expect(shownPart()).toMatchObject({ firstSeq: 181, earlier: true });
+  await give(3, part(1, 242));
+  await give(4, part(181, 242));
+  expect(ids(await refresh)[0]).toBe(181);
+});
+
+it('three parts are not too many', async () => {
+  const above = fetchBefore('main', 41, never);
+  await give(1, part(1, 40));
+  putAboveEnd(await above);
+  const all = fetchThreadHistory('main');
+  await give(2, part(1, 180));
+  putOnScreen(await all);
+  expect(letGoOfParts(await all)).toBeUndefined();
+  expect(shownPart()).toMatchObject({ firstSeq: 1 });
+});
+
+it('turns read together with some of the end bring only what stands above it', async () => {
+  const above = fetchBefore('main', 47, never);
   await give(1, part(31, 46));
-  expect(ids(await above)).toEqual([31, 32, 33, 34, 35, 36, 37, 38, 39, 40]);
+  const read = await above;
   expect(shownPart()).toMatchObject({ firstSeq: 41 });
-  putOnScreen(await above);
+  expect(ids(putAboveEnd(read))).toEqual([31, 32, 33, 34, 35, 36, 37, 38, 39, 40]);
   expect(shownPart()).toMatchObject({ firstSeq: 31, earlier: true });
 });
 
 it('a part that nobody waits for any more changes nothing', async () => {
   const left = new AbortController();
-  const above = fetchEarlierHistory('main', undefined, left.signal);
+  const above = fetchBefore('main', 41, left.signal);
   const refused = expect(above).rejects.toThrow();
   left.abort();
   await give(1, part(21, 40));
   await refused;
   expect(shownPart()).toMatchObject({ firstSeq: 41 });
+});
+
+it('a chat left before it was known which it is, is not read', async () => {
+  openHistory('main', 'unknown');
+  const refused = expect(fetchThreadHistory('main')).rejects.toThrow();
+  openHistory('other', false);
+  await refused;
+  expect(asked).toHaveLength(1);
 });

@@ -335,6 +335,48 @@ func (q *Queries) LeafAfterRecords(ctx context.Context, arg LeafAfterRecordsPara
 	return seq, err
 }
 
+const listAnswersFrom = `-- name: ListAnswersFrom :many
+SELECT t.tool_call_id::text AS tool_call_id
+FROM aura.conversation_turns t
+WHERE t.conversation_id = $1
+  AND t.seq >= $2
+  AND t.role = 'tool'
+  AND t.tool_call_id IS NOT NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM aura.conversation_turns c
+      WHERE c.conversation_id = $1
+        AND c.seq >= $2 AND c.seq < t.seq
+        AND c.role = 'assistant'
+        AND COALESCE(c.tool_calls, 'null') NOT IN ('[]', 'null'))
+`
+
+type ListAnswersFromParams struct {
+	ConversationID pgtype.UUID `json:"conversation_id"`
+	FromSeq        int32       `json:"from_seq"`
+}
+
+// The calls that the turns from a seq on answer, up to the next turn that makes calls of its own: past it
+// no result is for a call before the seq.
+func (q *Queries) ListAnswersFrom(ctx context.Context, arg ListAnswersFromParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listAnswersFrom, arg.ConversationID, arg.FromSeq)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var tool_call_id string
+		if err := rows.Scan(&tool_call_id); err != nil {
+			return nil, err
+		}
+		items = append(items, tool_call_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAssistantTurnReasoning = `-- name: ListAssistantTurnReasoning :many
 SELECT seq, reasoning, reasoning_duration_ms, delivery_key
 FROM aura.conversation_turns

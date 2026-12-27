@@ -1,5 +1,5 @@
 import type { ComposerDraftPrompt } from './Composer';
-import type { MainChat } from './ExternalStoreChat_history';
+import type { MainChat } from './threadHistory';
 import type { RunUsageEvent } from './runUsage';
 import type { RunSessionBaselineListener } from './useRunUsageBaseline';
 

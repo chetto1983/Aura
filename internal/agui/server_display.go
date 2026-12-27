@@ -29,10 +29,11 @@ import (
 type displaySnapshotEvent struct {
 	Type     events.EventType         `json:"type"`
 	Messages []displaySnapshotMessage `json:"messages"`
-	// FirstSeq and Earlier are the place of a part in its chat (server_history_part.go), absent from the
+	// FirstSeq, Earlier and Later are the place of a part in its chat (server_history_part.go), absent from the
 	// answer without parameters.
 	FirstSeq *int  `json:"firstSeq,omitempty"`
 	Earlier  *bool `json:"earlier,omitempty"`
+	Later    bool  `json:"later,omitempty"`
 }
 
 // displaySnapshotMessage mirrors events.Message's wire shape (id/role/content/

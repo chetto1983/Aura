@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
 import { installCalmPrismFixture } from './support/calmPrismFixture';
+import { drawerButton } from './support/openPage';
 import { boxOf, json, NARROW, PHONE, thread } from './support/phoneFrame';
 
 // The main chat never ends: it opens on its last turns, and the rest comes on the way up without
-// moving what is being read. Real layout, which the vitest suites do not have.
+// moving what is being read. An old message opens with those around it. Real layout, which the vitest
+// suites do not have.
 
 test.use({ timezoneId: 'Europe/Rome' });
 
@@ -74,11 +76,19 @@ async function openMain(page: Page, hold: { wait?: Promise<void>; fail?: boolean
       await route.fulfill({ status: 500 });
       return;
     }
-    const end = Number(searchParams.get('before') ?? TURNS + 1);
-    const cut = Number(searchParams.get('from') ?? Math.max(1, end - 60));
-    const first = cut % 2 === 1 ? cut : cut - 1;
+    const question = (seq: number) => (seq % 2 === 1 ? seq : seq - 1);
+    const from = Number(searchParams.get('from') ?? 0);
+    const later = from > 0 && searchParams.has('turns') && question(from + 60) <= TURNS;
+    const end = later ? question(from + 60) : Number(searchParams.get('before') ?? TURNS + 1);
+    const first = question(from || Math.max(1, end - 60));
     const messages = Array.from({ length: end - first }, (_, i) => rows(first + i)).flat();
-    const body = { type: 'MESSAGES_SNAPSHOT', messages, firstSeq: first, earlier: first > 1 };
+    const body = {
+      type: 'MESSAGES_SNAPSHOT',
+      messages,
+      firstSeq: first,
+      earlier: first > 1,
+      ...(later ? { later } : {}),
+    };
     await route.fulfill(json(body));
   });
   await gotoAuthenticated(page, '/');
@@ -171,4 +181,91 @@ test('writes the time where a moment begins, and nowhere else', async ({ page })
   await expect(lines).toHaveCount(2);
   await expect(lines.nth(0).locator('[aria-hidden]')).toHaveText('9:00 AM');
   await expect(lines.nth(1).locator('[aria-hidden]')).toHaveText('1:00 PM');
+});
+
+/** Opens the turn `seq` from the search. */
+async function openHit(page: Page, seq: number) {
+  await page.route('**/api/conversations/search?**', (route) =>
+    route.fulfill(
+      json([{ ConversationID: MAIN, Seq: seq, Content: `Turn ${String(seq)}.`, Similarity: 1 }]),
+    ),
+  );
+  const search = page
+    .getByRole('searchbox', { name: 'Search conversations' })
+    .filter({ visible: true });
+  if (await drawerButton(page).isVisible()) {
+    await drawerButton(page).click();
+    await page.getByRole('button', { name: 'Search conversations' }).click();
+  }
+  await search.fill('turn');
+  await page
+    .locator('li button:visible')
+    .filter({ hasText: `Turn ${String(seq)}.` })
+    .click();
+  await expect(said(page, seq)).toBeInViewport();
+}
+
+for (const size of [PHONE, NARROW, { width: 1440, height: 800 }]) {
+  test(`opens an old message with those around it, ${String(size.width)} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const asked = await openMain(page);
+    await openHit(page, 101);
+    await page.waitForTimeout(500);
+    expect(asked).toEqual(['?turns=60', '?from=91&turns=60']);
+    await expect(page.locator('[data-message-id]')).toHaveCount(60);
+
+    const back = page.getByRole('button', { name: 'Back to the latest' });
+    const pill = await boxOf(back);
+    const chat = await boxOf(thread(page));
+    expect(pill.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(pill.x + pill.width / 2 - (chat.x + chat.width / 2))).toBeLessThan(2);
+    expect(pill.x).toBeGreaterThanOrEqual(chat.x);
+    await expect(page.getByRole('button', { name: 'Go to the last message' })).toHaveCount(0);
+
+    // 30 px from the bottom of what is there: the next part goes under it.
+    await thread(page).evaluate((element) => {
+      element.scrollTop = element.scrollHeight - element.clientHeight - 30;
+    });
+    const before = await boxOf(said(page, 150));
+    await expect(said(page, 210)).toBeAttached();
+    expect(Math.abs((await boxOf(said(page, 150))).y - before.y)).toBeLessThan(1);
+    expect(asked.slice(2)).toEqual(['?from=151&turns=60']);
+
+    await back.click();
+    await expect(said(page, TURNS)).toBeInViewport();
+    await expect(back).toHaveCount(0);
+    await expect(page.locator('[data-message-id]')).toHaveCount(60);
+  });
+}
+
+test('goes down from an old message to the end, and stays where the reader is', async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  const asked = await openMain(page);
+  await openHit(page, 141);
+  await page.waitForTimeout(500);
+  await thread(page).evaluate((element) => {
+    element.scrollTop = element.scrollHeight - element.clientHeight - 30;
+  });
+  const before = await boxOf(said(page, 190));
+  await expect(said(page, TURNS)).toBeAttached();
+  expect(Math.abs((await boxOf(said(page, 190))).y - before.y)).toBeLessThan(1);
+  await expect(page.getByRole('button', { name: 'Back to the latest' })).toHaveCount(0);
+  await expect(page.locator('[data-message-id]')).toHaveCount(TURNS - 130);
+  expect(asked).toEqual(['?turns=60', '?from=131&turns=60', '?from=191&turns=60']);
+  await page.getByRole('button', { name: 'Go to the last message' }).click();
+  await expect(said(page, TURNS)).toBeInViewport();
+});
+
+test('lets go of the past once the reader is back at the end', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await openMain(page);
+  for (const first of [181, 121, 61]) {
+    await scrollTo(page, 0);
+    await expect(said(page, first)).toBeAttached();
+  }
+  await page.getByRole('button', { name: 'Go to the last message' }).click();
+  await expect(page.locator('[data-message-id]')).toHaveCount(60);
+  await expect(said(page, TURNS)).toBeInViewport();
 });

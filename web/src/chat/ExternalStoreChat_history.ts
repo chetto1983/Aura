@@ -17,6 +17,7 @@ import {
   fetchThreadHistoryTree,
   openHistory,
   putOnScreen,
+  type MainChat,
 } from './threadHistory';
 import { showHistory } from './workers/useWorkerReportRefresh';
 
@@ -29,9 +30,6 @@ import { showHistory } from './workers/useWorkerReportRefresh';
 /** How long a thread's history may take. The cards that wait for the person wait for it, with the
  *  composer locked, so a read that hangs has to end. */
 export const HISTORY_READ_MS = 30_000;
-
-/** Whether the thread is the main chat; the list says so, and may not have answered yet. */
-export type MainChat = boolean | 'unknown';
 
 export interface HistoryReadiness {
   readonly threadId: string;
@@ -68,34 +66,6 @@ export interface ThreadHistory {
   readonly afterAnswer: (answeredThread: string, follow: () => Promise<void>) => Promise<void>;
 }
 
-/** Resolves with whether the thread is the main chat, once the list has said so. */
-function useWhenKnown(mainChat: MainChat) {
-  const now = useRef(mainChat);
-  const waiting = useRef<((mainChat: boolean) => void) | null>(null);
-  useLayoutEffect(() => {
-    now.current = mainChat;
-    if (mainChat !== 'unknown') waiting.current?.(mainChat);
-  }, [mainChat]);
-  return useCallback(
-    (signal: AbortSignal) =>
-      new Promise<boolean>((resolve, reject) => {
-        if (now.current !== 'unknown') {
-          resolve(now.current);
-          return;
-        }
-        waiting.current = resolve;
-        signal.addEventListener(
-          'abort',
-          () => {
-            reject(new DOMException('The history is not wanted any more.', 'AbortError'));
-          },
-          { once: true },
-        );
-      }),
-    [],
-  );
-}
-
 export function useThreadHistory({
   threadId,
   mainChat,
@@ -126,7 +96,10 @@ export function useThreadHistory({
     onScreen.current = threadId;
   }, [threadId]);
 
-  const whenKnown = useWhenKnown(mainChat);
+  // In a layout effect: every effect that reads the history runs after it.
+  useLayoutEffect(() => {
+    openHistory(threadId, mainChat);
+  }, [threadId, mainChat]);
   /** The load in flight. */
   const loading = useRef<Promise<void> | null>(null);
   // An event, so that another language does not load the thread again.
@@ -200,11 +173,7 @@ export function useThreadHistory({
     }, HISTORY_READ_MS);
     const abandoned = () =>
       request !== historyRequestRef.current || (isAbortSignalAborted(controller.signal) && !late);
-    const load = whenKnown(controller.signal)
-      .then((isMain) => {
-        openHistory(threadId, isMain);
-        return fetchThreadHistoryTree(threadId, controller.signal);
-      })
+    const load = fetchThreadHistoryTree(threadId, controller.signal)
       .then((tree) => {
         if (abandoned()) {
           dropped();
@@ -247,7 +216,6 @@ export function useThreadHistory({
     historyAbortRef,
     setIsRunning,
     setMessages,
-    whenKnown,
   ]);
 
   const afterAnswer = useCallback(

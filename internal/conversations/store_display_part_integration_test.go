@@ -166,7 +166,7 @@ func TestDisplayPartFromAndBeforeEveryTurn(t *testing.T) {
 	convID := longChat(t, pool, s, turns)
 	whole := wholeOf(t, s, convID)
 	for seq := 1; seq <= len(turns); seq++ {
-		from, err := s.LoadDisplayPart(ownerCtx(), convID, DisplayCut{From: seq, Turns: 5})
+		from, err := s.LoadDisplayPart(ownerCtx(), convID, DisplayCut{From: seq})
 		if err != nil {
 			t.Fatalf("from %d: %v", seq, err)
 		}
@@ -190,6 +190,57 @@ func TestDisplayPartFromAndBeforeEveryTurn(t *testing.T) {
 		joined := append(slices.Clone(before.Turns), from.Turns...)
 		if !reflect.DeepEqual(joined, whole[len(whole)-len(joined):]) {
 			t.Fatalf("the part before %d does not end where the next one begins", from.FirstSeq)
+		}
+	}
+}
+
+// stretchesFrom walks the chat down from the turn seq, n turns at a time, and joins the stretches.
+func stretchesFrom(t *testing.T, s *Store, convID string, seq, n, last int) (joined []DisplayTurn, stretches []DisplayPart) {
+	t.Helper()
+	for asked := seq; ; {
+		part, err := s.LoadDisplayPart(ownerCtx(), convID, DisplayCut{From: asked, Turns: n})
+		if err != nil {
+			t.Fatalf("from %d: %v", asked, err)
+		}
+		next := part.Span().Before
+		if part.FirstSeq > asked || next <= asked || part.Later != (next <= last) {
+			t.Fatalf("the stretch from %d holds turns %d to %d of %d, later = %t", asked, part.FirstSeq, next-1, last, part.Later)
+		}
+		known := 0
+		if len(stretches) > 0 {
+			known = slices.IndexFunc(part.Turns, func(turn DisplayTurn) bool { return turn.SourceSeq() >= asked })
+		}
+		joined, stretches = append(joined, part.Turns[known:]...), append(stretches, part)
+		if !part.Later {
+			return joined, stretches
+		}
+		asked = next
+	}
+}
+
+// A stretch holds the turn asked for and ends where another part begins, whatever it falls on.
+func TestDisplayStretchesJoinedAreTheRestOfTheChat(t *testing.T) {
+	pool := migratedPool(t)
+	s := newStore(t, pool)
+	turns := everyShape(t, 150)
+	convID := longChat(t, pool, s, turns)
+	whole := wholeOf(t, s, convID)
+	for seq := 1; seq <= len(turns); seq++ {
+		joined, _ := stretchesFrom(t, s, convID, seq, 7, len(turns))
+		if !reflect.DeepEqual(joined, whole[len(whole)-min(len(joined), len(whole)):]) {
+			t.Fatalf("the stretches from %d are not the end of the whole chat", seq)
+		}
+	}
+
+	long := everyShape(t, 2000)
+	convID = longChat(t, pool, s, long)
+	joined, stretches := stretchesFrom(t, s, convID, 1, 60, len(long))
+	if !reflect.DeepEqual(joined, wholeOf(t, s, convID)) {
+		t.Error("the stretches from the first turn are not the whole chat")
+	}
+	for _, part := range stretches {
+		if size := part.Span().Before - part.FirstSeq; size > 120 {
+			t.Errorf("the stretch from %d holds %d turns, want 120 at most", part.FirstSeq, size)
 		}
 	}
 }
@@ -226,9 +277,22 @@ func TestDisplayPartCuts(t *testing.T) {
 		}
 	})
 
+	t.Run("a call answered weeks later", func(t *testing.T) {
+		turns := []Turn{said(llm.RoleUser, "send it"), calling(t, "parked")}
+		for range 200 {
+			turns = append(turns, said(llm.RoleAssistant, "a result"))
+		}
+		turns = append(turns, result("parked"), said(llm.RoleAssistant, "sent"), said(llm.RoleUser, "thanks"), said(llm.RoleAssistant, "you are welcome"))
+		convID := longChat(t, pool, s, turns)
+		part, err := s.LoadDisplayPart(ownerCtx(), convID, DisplayCut{From: 1, Turns: 60})
+		if err != nil || part.Later || !reflect.DeepEqual(part.Turns, wholeOf(t, s, convID)) {
+			t.Fatalf("the stretch ends at %d, later %t, %v; want the call with its result", part.Span().Before-1, part.Later, err)
+		}
+	})
+
 	t.Run("the edges", func(t *testing.T) {
 		empty := newConversation(t, s)
-		for _, cut := range []DisplayCut{{Turns: 60}, {Before: 1, Turns: 60}, {From: 9, Turns: 60}} {
+		for _, cut := range []DisplayCut{{Turns: 60}, {Before: 1, Turns: 60}, {From: 9}, {From: 9, Turns: 60}} {
 			if part, err := s.LoadDisplayPart(ownerCtx(), empty, cut); err != nil || len(part.Turns) != 0 || part.FirstSeq != 0 || part.Earlier {
 				t.Errorf("a chat with no turn, %+v = %+v, %v", cut, part, err)
 			}

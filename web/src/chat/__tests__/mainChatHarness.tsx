@@ -5,6 +5,8 @@ import { vi } from 'vitest';
 import type { Approval } from '../../approvals/useApprovals';
 import { ExternalStoreChat } from '../ExternalStoreChat';
 import { THREAD_ATTRIBUTE } from '../useHeldCard';
+import { WorkerWatchContext } from '../workers/workerWatchControls';
+import type { CoordinatorRunStatus } from '../workers/workerStream';
 import { jsonResponse, sseResponse, withTurnSeqs } from './chatTestHarness';
 
 // The pages of a main chat over a server that holds its turns and cuts them as the real one does.
@@ -13,14 +15,19 @@ export interface Turn {
   readonly seq: number;
   readonly role: 'user' | 'assistant';
   readonly content: string;
+  readonly attachmentIds?: readonly string[];
 }
 
 export const MAIN = 'main-1';
 /** The server's part, small enough to draw many. */
 export const PART = 10;
+/** And what it gives from a turn on. */
+const STRETCH = 20;
 /** What the server holds and what it was asked; `reset` empties it before a test. */
 export const server = {
   turns: [] as Turn[],
+  /** Gives as many turns as it is asked for, as the real one does. */
+  whole: false,
   /** What the pages asked the history for, in order. */
   asked: [] as string[],
   /** Answers the next history reads in place of the server, in order. */
@@ -34,6 +41,7 @@ export const server = {
 export function reset() {
   Object.assign(server, {
     turns: talk(40),
+    whole: false,
     asked: [],
     answers: [],
     live: undefined,
@@ -52,9 +60,15 @@ export const talk = (last: number) =>
 
 export function part(query: URLSearchParams) {
   const number = (name: string) => Number(query.get(name) ?? 0);
-  const end = number('before') || server.turns.length + 1;
-  const cut = number('from') || Math.max(1, end - Math.min(number('turns'), PART));
-  const first = server.turns.findLast((t) => t.role === 'user' && t.seq <= cut)?.seq ?? 1;
+  const upTo = (most: number) => (server.whole ? number('turns') : Math.min(number('turns'), most));
+  const beginning = (seq: number) =>
+    server.turns.findLast((t) => t.role === 'user' && t.seq <= seq)?.seq ?? 1;
+  const last = server.turns.length;
+  const from = number('from');
+  let end = number('before') || last + 1;
+  if (from > 0 && query.has('turns') && from + upTo(STRETCH) <= last)
+    end = beginning(from + upTo(STRETCH));
+  const first = beginning(from || Math.max(1, end - upTo(PART)));
   return jsonResponse({
     type: 'MESSAGES_SNAPSHOT',
     messages: server.turns
@@ -64,10 +78,12 @@ export function part(query: URLSearchParams) {
         parentId: t.seq > first ? `msg-${String(t.seq - 1)}` : null,
         role: t.role,
         content: t.content,
+        ...(t.attachmentIds === undefined ? {} : { attachmentIds: t.attachmentIds }),
         createdAt: '2026-12-27T09:00:00Z',
       })),
     firstSeq: server.turns.length === 0 ? 0 : first,
     earlier: server.turns.length > 0 && first > 1,
+    ...(from > 0 && end <= last ? { later: true } : {}),
   });
 }
 
@@ -150,13 +166,24 @@ export function held(give = () => Promise.resolve(new Response('', { status: 500
 type Props = Partial<ComponentProps<typeof ExternalStoreChat>>;
 const DEFAULTS: Props = { mainChat: true };
 
-export function open(props: Props = DEFAULTS) {
+/** `coordinator`: the run the workers' stream reports as the chat opens. */
+export function open(props: Props = DEFAULTS, coordinator?: CoordinatorRunStatus) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
+  const watch = {
+    workers: [],
+    statuses: new Map(),
+    ...(coordinator === undefined ? {} : { coordinator }),
+    registerWorkers: () => () => undefined,
+    watchWorker: () => undefined,
+    viewReport: () => undefined,
+  };
   const chat = (now: Props) => (
     <QueryClientProvider client={client}>
-      <ExternalStoreChat threadId={MAIN} {...now} />
+      <WorkerWatchContext value={watch}>
+        <ExternalStoreChat threadId={MAIN} {...now} />
+      </WorkerWatchContext>
     </QueryClientProvider>
   );
   const view = render(chat(props));

@@ -405,6 +405,7 @@ export function snapshotToThreadMessages(snapshot: unknown): ThreadMessageLike[]
 export interface ThreadPart extends ThreadTree {
   readonly firstSeq: number;
   readonly earlier: boolean;
+  readonly later: boolean;
 }
 
 /** `part` is the query that names the turns wanted (internal/agui/server_history_part.go). */
@@ -429,5 +430,6 @@ export async function fetchThreadPart(
     // A chat with no turn says 0.
     firstSeq: Math.max(1, Number(snapshot?.firstSeq ?? 1)),
     earlier: snapshot?.earlier === true,
+    later: snapshot?.later === true,
   };
 }

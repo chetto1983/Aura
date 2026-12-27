@@ -172,12 +172,17 @@ function isCreditExhausted(message: ThreadMessageLike): boolean {
 export function AssistantMessage({
   conversationId,
   oneLine,
-}: Pick<UserMessageProps, 'oneLine'> & { readonly conversationId: string }) {
+  atEnd = true,
+}: Pick<UserMessageProps, 'oneLine'> & {
+  readonly conversationId: string;
+  /** The last message on screen is the last of the chat. */
+  readonly atEnd?: boolean;
+}) {
   const { t } = useTranslation();
   const message = useAuiState((s) => s.message) as ThreadMessageLike;
   // Only the latest turn shows its browser card, under its last message: the server keeps one
   // viewer per session, and an older turn's would take the page from the current one.
-  const turnMessages = useAuiState((s) => (s.message.isLast ? s.thread.messages : null));
+  const turnMessages = useAuiState((s) => (atEnd && s.message.isLast ? s.thread.messages : null));
   const browser = useMemo(
     () => (turnMessages === null ? null : turnBrowser(turnMessages)),
     [turnMessages],

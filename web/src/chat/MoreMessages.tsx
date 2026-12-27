@@ -1,23 +1,31 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuiState } from '@assistant-ui/react';
-import type { EarlierHistory } from './useEarlierHistory';
+import type { MoreHistory } from './useHistoryParts';
 import { THREAD_ATTRIBUTE } from './useHeldCard';
 import { Button } from '@/components/ui/button';
 
-/** The top of a chat that goes on above: it brings the part before as the reader nears it. The row
- *  is as tall idle as loading, so that nothing on screen moves. */
-export function EarlierMessages({ earlier, loading, failed, load }: EarlierHistory) {
+/** The side of a chat that goes on past what is on screen: it brings the next part as the reader
+ *  nears it. The row is as tall idle as loading, so that nothing on screen moves. */
+export function MoreMessages({
+  side,
+  there,
+  loading,
+  failed,
+  load,
+}: MoreHistory & { readonly side: 'earlier' | 'later' }) {
   const { t } = useTranslation();
   const row = useRef<HTMLDivElement>(null);
   const drawn = useAuiState((s) => s.thread.messages.length);
-  const waits = earlier && !loading && !failed;
+  const waits = there && !loading && !failed;
 
   useEffect(() => {
     const viewport = row.current?.closest(`[${THREAD_ATTRIBUTE}]`);
     if (!viewport || !waits || drawn === 0) return undefined;
     const look = () => {
-      if (viewport.scrollTop < viewport.clientHeight) load();
+      const { scrollTop, clientHeight, scrollHeight } = viewport;
+      const left = side === 'earlier' ? scrollTop : scrollHeight - clientHeight - scrollTop;
+      if (left < clientHeight) load();
     };
     viewport.addEventListener('scroll', look, { passive: true });
     // A part can be shorter than the screen. The second frame: the thread jumps to where it opens
@@ -29,12 +37,12 @@ export function EarlierMessages({ earlier, loading, failed, load }: EarlierHisto
       cancelAnimationFrame(frame);
       viewport.removeEventListener('scroll', look);
     };
-  }, [waits, drawn, load]);
+  }, [side, waits, drawn, load]);
 
-  if (!earlier) return null;
+  if (!there) return null;
   return (
     <div ref={row} className="grid min-h-[44px] place-items-center text-sm text-text-muted">
-      {loading ? <p role="status">{t('chat.earlier.loading')}</p> : null}
+      {loading ? <p role="status">{t(`chat.${side}.loading`)}</p> : null}
       {failed ? (
         <Button
           type="button"
@@ -42,7 +50,7 @@ export function EarlierMessages({ earlier, loading, failed, load }: EarlierHisto
           onClick={load}
           className="h-auto min-h-[44px] max-w-full whitespace-normal"
         >
-          {t('chat.earlier.retry')}
+          {t(`chat.${side}.retry`)}
         </Button>
       ) : null}
     </div>

@@ -3,7 +3,7 @@ import { listThreadAssets } from './attachments/api';
 import type { Asset } from './attachments/types';
 import { attachAssetsToUserMessages } from './ExternalStoreChat_folds';
 import { mapTreeMessages } from './ExternalStoreChat_tree';
-import { backendSeqOf } from './messageSeq';
+import { backendSeqOf, lastSeqOf } from './messageSeq';
 import {
   fetchThreadPart,
   treeHeadPath,
@@ -11,22 +11,30 @@ import {
   type ThreadTree,
 } from './sseAdapter_snapshot';
 
-// threadHistory — what the chat on screen reads of its history. The main chat never ends, so it is
-// read from its end and grows upwards; any other chat is read whole. Every read after the first
-// asks for all that is on screen, so whoever refreshes the chat need not know which kind it is.
+// threadHistory — what the chat on screen reads of its history. The main chat never ends, so its end
+// is read, and grows upwards; any other chat is read whole. Every read after the first asks for all
+// the end holds, so whoever refreshes the chat need not know which kind it is. A stretch of the main
+// chat that does not reach its end is read apart from it (useHistoryParts).
 
 const PART_TURNS = 60;
+/** How many parts the end may hold before the person's return to the last message lets go of them. */
+const PARTS_HELD = 3;
+/** How many turns are read ahead of the one a search hit names. */
+const TURNS_AHEAD = 10;
 
-/** How much of the main chat is on screen. No thread: the chat on screen is read whole. */
+/** Whether a thread is the main chat; the list says so, and may not have answered yet. */
+export type MainChat = boolean | 'unknown';
+
+/** The open chat, and how much of a main one its end holds. */
 interface ShownPart {
   readonly threadId: string;
-  /** Undefined until a first part is read. */
+  readonly mainChat: MainChat;
+  /** Undefined until a first part is read, and in a chat read whole. */
   readonly firstSeq: number | undefined;
   readonly earlier: boolean;
 }
 
-const WHOLE: ShownPart = { threadId: '', firstSeq: undefined, earlier: false };
-let shown = WHOLE;
+let shown: ShownPart = { threadId: '', mainChat: false, firstSeq: undefined, earlier: false };
 const watchers = new Set<() => void>();
 
 export const shownPart = () => shown;
@@ -43,9 +51,34 @@ function show(part: ShownPart) {
   });
 }
 
-/** Names the chat about to be read, before its first read. */
-export function openHistory(threadId: string, mainChat: boolean): void {
-  show(mainChat ? { ...WHOLE, threadId } : WHOLE);
+/** Names the open chat, before anything reads it. */
+export function openHistory(threadId: string, mainChat: MainChat): void {
+  show({ threadId, mainChat, firstSeq: undefined, earlier: false });
+}
+
+/** Resolves once it is known whether the open chat is the main one, and rejects when it is left. */
+function whenKnown(signal?: AbortSignal): Promise<void> {
+  const { threadId } = shown;
+  return new Promise((resolve, reject) => {
+    const leave = () => {
+      stop();
+      reject(new DOMException('The history is not wanted any more.', 'AbortError'));
+    };
+    const unwatch = watchShownPart(() => {
+      if (shown.threadId !== threadId) {
+        leave();
+        return;
+      }
+      if (shown.mainChat === 'unknown') return;
+      stop();
+      resolve();
+    });
+    const stop = () => {
+      unwatch();
+      signal?.removeEventListener('abort', leave);
+    };
+    signal?.addEventListener('abort', leave);
+  });
 }
 
 /**
@@ -77,8 +110,8 @@ function inOneLine(part: ThreadPart): ThreadPart {
   };
 }
 
-/** The part each read of the main chat holds. The read may still be dropped, so it counts as shown
- *  only from putOnScreen on. */
+/** The part each read of the end holds. The read may still be dropped, so it counts as shown only
+ *  from putOnScreen on. */
 const parts = new WeakMap<object, ShownPart>();
 
 /** Call it with what a read gave, as it goes on screen. */
@@ -91,17 +124,22 @@ export async function fetchThreadHistoryTree(
   threadId: string,
   signal?: AbortSignal,
 ): Promise<ThreadTree> {
-  // From the first turn and not without a part: only a read that names one carries the times.
-  if (shown.threadId !== threadId) return readPart(threadId, 'from=1', signal);
+  if (shown.threadId === threadId && shown.mainChat === 'unknown') await whenKnown(signal);
   for (;;) {
-    const first = shown.firstSeq;
-    const wanted = first === undefined ? `turns=${String(PART_TURNS)}` : `from=${String(first)}`;
-    const part = await readPart(threadId, wanted, signal);
+    const { firstSeq, mainChat } = shown;
+    // From the first turn and not without a part: only a read that names one carries the times.
+    if (shown.threadId !== threadId || mainChat !== true)
+      return readPart(threadId, 'from=1', signal);
+    const part = await readPart(
+      threadId,
+      firstSeq === undefined ? `turns=${String(PART_TURNS)}` : `from=${String(firstSeq)}`,
+      signal,
+    );
     const line = inOneLine(part);
     if (shown.threadId !== threadId) return line;
-    // Not when an earlier part came on screen meanwhile: this one would take it away.
-    if (shown.firstSeq === undefined || part.firstSeq <= shown.firstSeq) {
-      parts.set(line, { threadId, firstSeq: part.firstSeq, earlier: part.earlier });
+    // The end grew upwards meanwhile, or let go of turns: this read would undo that.
+    if (shown.firstSeq === firstSeq) {
+      parts.set(line, { ...shown, firstSeq: part.firstSeq, earlier: part.earlier });
       return line;
     }
   }
@@ -119,23 +157,92 @@ export async function fetchThreadHistory(
   return messages;
 }
 
-/** The messages to put above those on screen: the part before them, or all from the turn `from`. */
-export async function fetchEarlierHistory(
+/** Some turns of the main chat, one after the other. */
+export interface Stretch {
+  readonly threadId: string;
+  readonly messages: readonly ThreadMessageLike[];
+  readonly firstSeq: number;
+  readonly lastSeq: number;
+  readonly earlier: boolean;
+  readonly later: boolean;
+}
+
+/** The messages from the turn `seq` on. A part can begin before the turn it was asked from. */
+function startOf(messages: readonly ThreadMessageLike[], seq: number): number {
+  const at = messages.findIndex((message) => (backendSeqOf(message) ?? 0) >= seq);
+  return at < 0 ? messages.length : at;
+}
+
+async function readStretch(
   threadId: string,
-  from: number | undefined,
+  cut: { readonly before: number } | { readonly from: number },
   signal: AbortSignal,
-): Promise<ThreadMessageLike[]> {
-  const first = shown.firstSeq ?? 1;
+): Promise<Stretch> {
+  const [name, seq] = 'from' in cut ? ['from', cut.from] : ['before', cut.before];
   const part = await readPart(
     threadId,
-    from === undefined
-      ? `before=${String(first)}&turns=${String(PART_TURNS)}`
-      : `from=${String(from)}`,
+    `${name}=${String(seq)}&turns=${String(PART_TURNS)}`,
     signal,
   );
   const messages = treeHeadPath(inOneLine(part));
-  const known = messages.findIndex((message) => (backendSeqOf(message) ?? 0) >= first);
-  const above = known < 0 ? messages : messages.slice(0, known);
-  parts.set(above, { threadId, firstSeq: part.firstSeq, earlier: part.earlier });
-  return above;
+  const { firstSeq, earlier, later } = part;
+  const lastSeq = 'from' in cut ? Math.max(cut.from, lastSeqOf(messages)) : cut.before - 1;
+  return { threadId, messages, firstSeq, lastSeq, earlier, later };
+}
+
+/** The turn `seq`, with those around it. */
+export async function fetchStretch(
+  threadId: string,
+  seq: number,
+  signal: AbortSignal,
+): Promise<Stretch> {
+  const around = await readStretch(threadId, { from: Math.max(1, seq - TURNS_AHEAD) }, signal);
+  // One long run can fill the part before it gets there.
+  return around.lastSeq >= seq ? around : readStretch(threadId, { from: seq }, signal);
+}
+
+export function fetchBefore(threadId: string, seq: number, signal: AbortSignal): Promise<Stretch> {
+  return readStretch(threadId, { before: seq }, signal);
+}
+
+export async function fetchAfter(stretch: Stretch, signal: AbortSignal): Promise<Stretch> {
+  const from = stretch.lastSeq + 1;
+  const next = await readStretch(stretch.threadId, { from }, signal);
+  return { ...next, firstSeq: from, messages: next.messages.slice(startOf(next.messages, from)) };
+}
+
+export function joined(above: Stretch, below: Stretch): Stretch {
+  return {
+    ...above,
+    messages: [...above.messages, ...below.messages],
+    lastSeq: below.lastSeq,
+    later: below.later,
+  };
+}
+
+/** Whether nothing stands between the stretch and the end the page holds. */
+export function reachesEnd({ lastSeq, later }: Stretch): boolean {
+  return !later || (shown.firstSeq !== undefined && lastSeq + 1 >= shown.firstSeq);
+}
+
+/** The messages of a stretch that reaches the end, to put above it. */
+export function putAboveEnd(stretch: Stretch): readonly ThreadMessageLike[] {
+  const first = shown.firstSeq ?? 1;
+  if (stretch.threadId !== shown.threadId || stretch.firstSeq >= first) return [];
+  show({ ...shown, firstSeq: stretch.firstSeq, earlier: stretch.earlier });
+  return stretch.messages.slice(0, startOf(stretch.messages, first));
+}
+
+/** Leaves the end its last part, once it holds too many: the message it begins with then. */
+export function letGoOfParts(end: readonly ThreadMessageLike[]): string | undefined {
+  const last = lastSeqOf(end);
+  if (shown.firstSeq === undefined || last - shown.firstSeq < PARTS_HELD * PART_TURNS)
+    return undefined;
+  const begins = end.findLast(
+    (message) =>
+      message.role === 'user' && (backendSeqOf(message) ?? last) <= last - PART_TURNS + 1,
+  );
+  if (begins?.id === undefined) return undefined;
+  show({ ...shown, firstSeq: backendSeqOf(begins), earlier: true });
+  return begins.id;
 }

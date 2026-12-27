@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ThreadPrimitive, useAuiEvent, type ThreadMessageLike } from '@assistant-ui/react';
 import type { ThreadOpenAt } from './ExternalStoreChat_props';
 import { messageIdAtSeq } from './messageSeq';
-import { ThreadScrollToEnd } from './ThreadScrollToEnd';
+import { BackToLatest, ThreadScrollToEnd } from './ThreadScrollToEnd';
 import { THREAD_ATTRIBUTE, useHeldCard } from './useHeldCard';
 
 /** How long the message a search hit opened stays marked ([data-search-hit], motion.css). */
@@ -18,6 +18,12 @@ interface ThreadViewportProps {
   readonly historyReady: boolean;
   /** The card waiting on the operator: the run is parked, so nothing below it is followed. */
   readonly leadCard: string | undefined;
+  /** The run on screen was going on before the reader came down to it: they stay where they are. */
+  readonly cameToRun?: boolean;
+  /** The arrow's press, besides the scroll to the last message. */
+  readonly onToEnd?: () => void;
+  /** Set on turns of the past, which have no end to follow. */
+  readonly onBackToLatest?: (() => void) | undefined;
   readonly children: ReactNode;
 }
 
@@ -32,19 +38,23 @@ export function ThreadViewport({
   messages,
   historyReady,
   leadCard,
+  cameToRun = false,
+  onToEnd,
+  onBackToLatest,
   children,
 }: ThreadViewportProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [released, setReleased] = useState<ThreadOpenAt>();
   useAuiEvent('thread.runStart', () => {
-    setReleased(openAt);
+    if (!cameToRun) setReleased(openAt);
   });
   const pending = openAt !== undefined && openAt !== released;
   const targetId = pending && historyReady ? messageIdAtSeq(messages, openAt.seq) : undefined;
   // A hit on a turn the thread does not draw has nothing to hold the view on.
   const holding = pending && (!historyReady || targetId !== undefined);
   // An empty chat has no end to follow: what it offers is read from the top.
-  const toBottom = !holding && leadCard === undefined && messages.length > 0;
+  const toBottom =
+    !holding && leadCard === undefined && messages.length > 0 && onBackToLatest === undefined;
   const viewportKey = openAt?.nonce ?? 0;
   useHeldCard({ viewportRef, viewportKey, leadCard, ready: historyReady && !holding });
 
@@ -97,11 +107,15 @@ export function ThreadViewport({
         autoScroll={toBottom}
         scrollToBottomOnInitialize={toBottom}
         scrollToBottomOnThreadSwitch={toBottom}
+        scrollToBottomOnRunStart={!cameToRun}
       >
         {children}
       </ThreadPrimitive.Viewport>
       {/* Not while a card waits: the button would lie over the card's answers. */}
-      {leadCard === undefined ? <ThreadScrollToEnd /> : null}
+      {leadCard === undefined && onBackToLatest === undefined ? (
+        <ThreadScrollToEnd onPress={onToEnd} />
+      ) : null}
+      {onBackToLatest === undefined ? null : <BackToLatest onPress={onBackToLatest} />}
     </div>
   );
 }

@@ -245,6 +245,7 @@ export interface MessagesSnapshotFrame {
   /** The first turn of the part read, and whether the chat has turns before it. */
   readonly firstSeq?: unknown;
   readonly earlier?: unknown;
+  readonly later?: unknown;
 }
 
 // ---------------------------------------------------------------------------

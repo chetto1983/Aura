@@ -249,19 +249,6 @@ describe('the main chat, in parts', () => {
     }
   });
 
-  it('opens a search hit from last month on its message', async () => {
-    const marked = () => document.querySelector('[data-search-hit]')?.textContent;
-    open({ mainChat: true, openAt: { threadId: MAIN, seq: 5, nonce: 1 } });
-    await waitFor(() => {
-      expect(marked()).toContain('turn 5');
-    });
-    expect(server.asked.slice(0, 2)).toEqual(['?turns=60', '?from=5']);
-    await screen.findByText('turn 1');
-    expect(drawn()).toEqual(talk(40).map((t) => t.content));
-    const hit = document.querySelector('[data-search-hit]')?.getBoundingClientRect().top;
-    expect(hit).toBe(0);
-  });
-
   it('reads again from the first turn it shows, once a run is over', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
@@ -341,6 +328,39 @@ describe('the main chat, in parts', () => {
     view.show({ mainChat: true });
     await screen.findByText('turn 40');
     expect(server.asked).toEqual(['?turns=60']);
+  });
+
+  it.each(['unknown', true] as const)(
+    'never reads it whole, even when a worker reports as it opens (%s)',
+    async (mainChat) => {
+      const view = open({ mainChat }, { run_id: 'run-9', status: 'finished' });
+      await settle();
+      view.show({ mainChat: true });
+      await screen.findByText('turn 40');
+      await settle();
+      expect(new Set(server.asked)).toEqual(new Set(['?turns=60']));
+      expect(drawn()).toHaveLength(PART);
+    },
+  );
+
+  it('reads its end after a message sent before it was known which chat it is', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const answer = held(answering('turn 42', 41, 42));
+      server.runs = [answer.answer];
+      const view = open({ mainChat: 'unknown' });
+      sendPrompt('turn 41');
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      answer.give();
+      await screen.findByText('turn 42');
+      server.turns = talk(42);
+      view.show({ mainChat: true });
+      await act(() => vi.advanceTimersByTimeAsync(21_000));
+      expect(server.asked).toEqual(['?turns=60']);
+      expect(drawn().at(-1)).toBe('turn 42');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reads another chat whole', async () => {

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -69,7 +70,7 @@ func TestHistoryInPartsSaysWhereItStandsAndWhen(t *testing.T) {
 		"?turns=500":           {Turns: 500},
 		"?before=90&turns=30":  {Before: 90, Turns: 30},
 		"?before=2147483647":   {Before: 2147483647, Turns: 60},
-		"?from=1":              {From: 1, Turns: 60},
+		"?from=1":              {From: 1},
 		"?from=1941&turns=120": {From: 1941, Turns: 120},
 	} {
 		s, store := decoratedChat(t)
@@ -98,6 +99,18 @@ func TestHistoryInPartsSaysWhereItStandsAndWhen(t *testing.T) {
 		}
 		if !got.Messages[2].IsError || got.Messages[3].Reasoning != "it is a 404" {
 			t.Fatalf("%s lost a decoration: %s", query, rec.Body.String())
+		}
+	}
+}
+
+// Only a stretch with more after it says so: every other answer keeps its bytes.
+func TestHistoryStretchSaysThatMoreFollows(t *testing.T) {
+	for _, more := range []bool{true, false} {
+		s, store := decoratedChat(t)
+		store.parts = map[string]conversations.DisplayPart{goodID: {Turns: store.turns[goodID][:1], FirstSeq: 1, Later: more}}
+		body := getHistory(t, s, "?from=1&turns=60").Body.String()
+		if said := strings.Contains(body, `"earlier":false,"later":true}`); said != more || strings.Contains(body, `"later"`) != more {
+			t.Errorf("more follows: %t, and the answer is %s", more, body)
 		}
 	}
 }

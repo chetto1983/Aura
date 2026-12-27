@@ -516,6 +516,9 @@ type Querier interface {
 	// identical across every one of those pauses, so only the fresh token disambiguates THIS
 	// park cycle's pause from an older, already-resumed one.
 	ListAnsweredAwaitingInputJobs(ctx context.Context, arg ListAnsweredAwaitingInputJobsParams) ([]ListAnsweredAwaitingInputJobsRow, error)
+	// The calls that the turns from a seq on answer, up to the next turn that makes calls of its own: past it
+	// no result is for a call before the seq.
+	ListAnswersFrom(ctx context.Context, arg ListAnswersFromParams) ([]string, error)
 	ListAssetsForLibrary(ctx context.Context, arg ListAssetsForLibraryParams) ([]AuraAssets, error)
 	ListAssetsForThread(ctx context.Context, arg ListAssetsForThreadParams) ([]AuraAssets, error)
 	// Amendment #91 (fix-plan 1.12) display-only read: the reasoning columns for every
