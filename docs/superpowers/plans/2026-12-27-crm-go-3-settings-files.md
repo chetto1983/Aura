@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Everything in part 2's Global Constraints holds.
+- The spec's "Rules for every part" hold.
 - **Routes:** `PUT /api/v1/aura/stages`; `POST /api/v1/aura/fields/{people|company|opportunity}`; `PATCH` and `DELETE …/{field}`; `PUT …/{field}/options`; `PUT /mcp/uploads/{upload}`; `GET /media/{uuid}`. **Tools:** `create-upload-url`, `upload-file`, both `destructiveHint: false, openWorldHint: false`.
 - **Only an administrator changes fields and options.** The role is the one of this call's header.
 - **A file:** at most 10 MiB; the types Relaticle takes (pdf, doc, docx, xlsx, pptx and four image types), judged by name and by content; stored in the bucket `AWS_BUCKET` under the path Relaticle gives it.
@@ -72,4 +72,4 @@
 - [ ] **Step 2: implement**: an advisory lock, a first run a minute after the start, then every hour, stopped with the service.
 - [ ] **Step 3: the way back.** `crm_oracle.sh back` also attaches a file on Go and opens it on Relaticle, and leaves one pending that Relaticle's own command removes.
 - [ ] **Step 4: the live tests** of `internal/webauth` on settings and currencies run on the Go image.
-- [ ] **Step 5: close** as in part 1's last step: coverage, PRD §13, the final review by `opus`, push, CI, the roadmap.
+- [ ] **Step 5: close** as the spec's "Rules for every part" say: coverage, PRD §13, the final review by `opus`, push, CI, the roadmap.

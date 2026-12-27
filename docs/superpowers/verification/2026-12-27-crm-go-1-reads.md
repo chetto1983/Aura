@@ -1,6 +1,6 @@
 # The CRM in Go, part 1: the runs on the lab VM
 
-- **Plan:** `docs/superpowers/plans/2026-12-27-crm-go-1-reads.md`. **Spec:** `docs/superpowers/specs/2026-12-27-crm-go-design.md`.
+- **Plan:** `2026-12-27-crm-go-1-reads.md`, closed and read from git. **Spec:** `docs/superpowers/specs/2026-12-27-crm-go-design.md`.
 - **How:** Aura `lab-547c2f7a1` left as it was; only the sidecar named in each part is swapped, with
   `scripts/lab_vm_deploy.sh`, and the published one put back afterwards. The cockpit in the operator's Chrome, a real model.
 

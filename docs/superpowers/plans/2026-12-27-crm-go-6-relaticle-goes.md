@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Everything in part 5's Global Constraints holds, except the way back, which this plan closes.
+- The spec's "Rules for every part" hold, except the way back, which this plan closes.
 - **It starts only when every installation has run on the Go service** for at least one night after part 5, read in its journal, with its lists opened once.
 - **No row of the 18 tables the service uses is touched.** The digests of the five lists, the history and the files are the same before and after.
 - **The last copy** is `aura_crm-before-relaticle-goes.dump`, whole, checked with `pg_restore --list`, beside the one of the cutover. Both stay on the installation until its administrator deletes them.

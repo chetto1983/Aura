@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Everything in part 4's Global Constraints holds.
+- The spec's "Rules for every part" hold.
 - **One commit, and it reverts cleanly.** Task 2 is a single commit; nothing that belongs to it lands before or after. The way back is `git revert` of it plus the pin of Relaticle's last image by digest, `ghcr.io/chetto1983/aura-crm@sha256:…`, written in the verification file before the commit is pushed.
 - **No customer's record is lost.** The updater writes `aura_crm-before-go.dump` in the backup directory before it starts any container of the new version, and checks that `pg_restore --list` reads it. If that fails, nothing of the CRM is replaced, the update stops for that night, the cockpit says so, and the next night tries again. The copy is not swept with the nightly ones.
 - **A module that is off stays off,** through the update, the way back and the way forward.
@@ -71,4 +71,4 @@
 - [ ] **Step 4: with the module off**, the same update: nothing starts; switched on afterwards, it answers.
 - [ ] **Step 5: a new installation from nothing**, in a second compose project: the CRM with its Italian fields and stages, a person and a deal created by Aura.
 - [ ] **Step 6: push**, CI green. The next night on the VM comes from the published images, read in the morning, and then the other installations one by one.
-- [ ] **Step 7: close** as in part 1's last step: PRD §13 describes the CRM as it is now, the roadmap, the memory notes. Part 6 follows once every installation has run a night.
+- [ ] **Step 7: close** as the spec's "Rules for every part" say: PRD §13 describes the CRM as it is now, the roadmap, the memory notes. Part 6 follows once every installation has run a night.

@@ -1,0 +1,47 @@
+{
+ "frozen": "2026-12-27, before any prediction. The author had read the manifest and about fifteen of the documents.",
+ "owner": "Falegnameria Brentasole S.r.l.",
+ "cost_rule": "choose the threshold that maximises right - 5*wrong; on a tie, the higher one. 3 and 10 are reported beside it.",
+ "grid": [0, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95],
+ "tune": "batch-A documents in seeds 6-10",
+ "report": "batch-B and batch-C documents in seeds 1-5; then the two halves are swapped, to see whether the choice holds",
+ "sender_score": "names the right party = the truth's name without its legal form is a word sequence of the chosen text, compared without case, accents and punctuation; exact = nothing else but a legal form is in it",
+ "neighbours": {"vote_k": 3, "narrow_k": 5, "confidence": "highest similarity among the neighbours that carry the winning label"},
+ "learners": {
+  "nb": "multinomial naive Bayes, add-one smoothing, equal class priors; confidence = the posterior with the log-likelihoods divided by the square root of the document's word count, because raw naive Bayes posteriors are nearly always 0 or 1",
+  "lr": "one-vs-rest logistic regression by plain full-batch gradient descent (200 steps of 5, weight decay 0.001, balanced weights) on log(1+count) rows of length 1; confidence = the winner's own probability"
+ },
+ "max_pieces": 15,
+ "max_dates": 20,
+ "questions": {
+  "type": "Which kind of document is this? Choose the option whose description fits the document as a whole.",
+  "sender_known": "Which of these parties is this document exchanged with: the one that issued it or, when the archive's owner issued it, the one it is addressed to? A party that is only mentioned in the text does not count.",
+  "sender_line": "Each option is a piece of text taken from the top of this document. Which one names the firm, office or person that issued the document?",
+  "sender_line_told": "The archive belongs to «{owner}». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «{owner}» issued it, the one it is addressed to?",
+  "date": "Each option is a date written in this document, with the words around it. Which one is the date of the document itself: the day it was issued, written or signed or, for an account statement, the day its period closes? A due date, the start of a period and the date of another document it cites are not.",
+  "tag_name": "Should this document carry the tag '{tag}'?",
+  "tag_described": "Should this document carry the tag '{tag}'? The tag means: {description}"
+ },
+ "none": {
+  "sender_known": "None of these parties.",
+  "sender_line": "None of these pieces of text names them.",
+  "date": "None of these is the date of the document itself."
+ },
+ "variants": {
+  "kept": {"type": "type@brief-none", "date": "date-marked (own line only, the date in square brackets, first wording)", "line-told": "line-told@brief-none"},
+  "why": "added after the smoke on ten batch-A documents: the best named option was right each time, but 'none' took most of the probability. Compared on batch A only; one is kept per question before batches B and C are asked.",
+  "short": {
+   "type": "Which kind of document is this?",
+   "date": "Each option is a date written in this document, with the words around it. Which one is the date of the document?",
+   "line-told": "The archive belongs to «Falegnameria Brentasole S.r.l.». Which of these pieces of text names the other party of the document?"
+  },
+  "brief-none": {"type": "Un altro tipo di documento.", "date": "No date of the document is written.", "line-told": "The other party is not named."}
+ },
+ "tag_descriptions": {
+  "Utenze": "bollette di luce, gas, acqua, telefono e internet",
+  "Capannone": "tutto quello che riguarda il nostro capannone: affitto, lavori, assicurazione, tasse",
+  "Macchinari": "le macchine dell'officina: acquisto, manutenzione, manuali",
+  "Personale": "stipendi, dipendenti e consulente del lavoro",
+  "Furgone": "il furgone: assicurazione, bollo, riparazioni"
+ }
+}

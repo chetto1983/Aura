@@ -18,7 +18,7 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-crm-go-1-reads, under "Modules", and [main-chat](plans/2026-12-27-main-chat.md): one permanent chat per person, six tasks. It is the first of
+crm-go-2-writes, under "Modules", and [main-chat](plans/2026-12-27-main-chat.md): one permanent chat per person, six tasks. It is the first of
 the three plans of its [spec](specs/2026-12-27-main-chat-and-call-design.md); background work and the call follow, each once the one before is live.
 
 The operator agreed the order on 2026-12-27: Strumenti and the proposals, both closed that day, then one main chat
@@ -38,8 +38,7 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 
 | Plan | What is left |
 |---|---|
-| [crm-go-1-reads](plans/2026-12-27-crm-go-1-reads.md) | In progress, six tasks: the Go service reads Relaticle's tables in the lab. Task 1 [run](verification/2026-12-27-crm-go-1-reads.md). No installation changes before the fifth plan |
-| [crm-go-2-writes](plans/2026-12-27-crm-go-2-writes.md) | Not started, four tasks: the Go service writes, with Relaticle still able to read it all. After part 1 |
+| [crm-go-2-writes](plans/2026-12-27-crm-go-2-writes.md) | In progress, four tasks: the Go service writes, with Relaticle still able to read it all. After part 1 |
 | [crm-go-3-settings-files](plans/2026-12-27-crm-go-3-settings-files.md) | Not started, three tasks: fields, stages and files on the Go service. After part 2 |
 | [crm-go-4-agent](plans/2026-12-27-crm-go-4-agent.md) | Not started, three tasks: twenty requests to Aura on both servers, and what goes wrong put right. After part 3 |
 | [crm-go-5-cutover](plans/2026-12-27-crm-go-5-cutover.md) | Not started, three tasks: every installation moves to the Go service in one night, and one commit brings Relaticle back. After part 4 |
@@ -53,6 +52,7 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 |---|---|
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
+| [documents-1-filled-in](plans/2026-12-27-documents-1-filled-in.md) | In progress, six tasks: a paper loaded gets its type, correspondent, date and tags by itself, and the agent finds it by them. First of the three plans of Next 2, all before the week of use |
 | [remove-mail-alerts](plans/2026-12-27-remove-mail-alerts.md) | In progress. Task 1, the alerts gone, [ran on the lab VM](verification/2026-12-27-remove-mail-alerts.md). Left: a followed mail told on the phone where reminders are, after main-chat's Task 3 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
@@ -83,10 +83,9 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    list on a desktop, then a visual pass ([spec](specs/2026-12-21-cockpit-shell-muse-layout-design.md)).
    Two questions in the spec are the operator's first. The operator put the shell first on 2026-12-23, the
    phone before the desktop ([spec](specs/2026-12-23-cockpit-phone-frame-design.md)).
-2. **Documents that put themselves in order, as in Paperless-ngx** (operator, 2026-12-27: "modello decisionale lo lasciamo
-   per i documenti come fa paperless-ngx, lì ha senso; adesso la parte dei documenti fa cagare"). To spec, starting from
-   what a person sees. The decision model (`internal/decide`, its setting and its optional sidecar) stays for it and has
-   no caller until then.
+2. **Documents that arrive filled in, as in Paperless-ngx** ([spec](specs/2026-12-27-documents-like-paperless-design.md), measured in
+   `spikes/documents-fill/`). The operator chose to do in Aura what Paperless does, with the decision model for the labels, and approved all of it on
+   2026-12-27. Three plans, each live before the next: the fields filled in ([in progress](plans/2026-12-27-documents-1-filled-in.md)), the page, the rest.
 3. **The rest of the scheduled task's sheet**: what it may do, and "edit in chat". The sheet itself (on/off, run
    history, run now, delete, for members too) is Task 5 of [main-chat](plans/2026-12-27-main-chat.md). To spec.
 4. **Memoria, Strumenti and one size of icon** ([spec](specs/2026-12-24-memory-tools-icons-design.md)): the
@@ -145,8 +144,8 @@ Agreed by the four sessions on 2026-12-27, at the operator's request. It changes
 | Session | Now | Then | After the week of use |
 |---|---|---|---|
 | Main chat | main-chat, Tasks 2-6 | Background work, then the call (Next 7 with 5) | settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
-| Idee di design | remove-mail-alerts; the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | The documents part (Next 2): its spec first, with workbook-row-passages and embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3), after main-chat's Task 5 |
-| CRM | crm-go-1-reads | crm-go, parts 2 to 6 | The CMMS, its first plan |
+| Idee di design | documents-1-filled-in, with what workbook-row-passages owes on the VM; remove-mail-alerts; the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | The documents part's other two plans (Next 2); embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3), after main-chat's Task 5 |
+| CRM | crm-go-2-writes | crm-go, parts 3 to 6 | The CMMS, its first plan |
 | Plans and roadmap | The weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |
 
 These wait for the operator, not for a session:
@@ -154,12 +153,14 @@ These wait for the operator, not for a session:
 - **Half an hour with them:** cloudflare-tunnel and remote-access-wizard (a code by mail, their phone), browser-takeover (them in the live view), work-board on a phone.
 - **Days of use:** daily-briefing (five working days), work-board (a week). The week of real use can serve both.
 - **Money or an account:** image-video-generation, turn-recall-2-core, sign-in-browser S5.
-- **An answer:** whether the documents redesign is built before the week of real use or after it.
 
 Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, Open Artifacts (Next 10).
 
 ## Owed by closed plans
 
+- **CRM in Go, part 1: it reads** (closed 2026-12-28, [run](verification/2026-12-27-crm-go-1-reads.md)). No installation runs it. Left, all in the
+  parts that follow: the module answers 30 s after its switch, for a first wait of Aura's (part 5); on each installation, before the cutover, encrypted
+  fields, the collation's letter case and tables older than 3.17.0 (part 5). Search takes 1.2 to 2.3 s with 50,000 people and 20,000 notes: accepted.
 - **Module switch** (closed 2026-12-27, [run](verification/2026-12-27-module-switch.md)). Left: an update that changes the CRM's
   image while the module is off, seen in one run. The cutover's plan has it (crm-go-5, Task 3).
 - **Nightly update** (closed 2026-12-27, [run](verification/2026-12-27-nightly-appliance-update.md)). Left: N3 of
@@ -329,9 +330,6 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
   - Hands-free voice and an empty chat's starters replace what was typed.
   - A refused steer, or a dictation that ends, lands in the conversation open by then.
   - The settings' cards still move sideways when their scroll bar comes or goes.
-- **Security scan, issue #398.** The findings left after the sandbox image was cleaned.
-- **Ended sign-in sessions** are deleted every hour since 2026-12-27, with no cap on a person's devices. Left: count
-  the rows on the lab VM an hour after an update (593 on that day, 588 of them ended).
 - **A deferred tool loaded in an earlier run and never called** is accepted but not declared to the
   model, which then sends arrays as strings. It fails closed
   ([measured](verification/2026-12-02-gofer-serves-aura-identities.md)).

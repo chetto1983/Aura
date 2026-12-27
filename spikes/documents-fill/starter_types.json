@@ -1,0 +1,18 @@
+{
+ "frozen": "2026-12-27, before reading any document's text and before any prediction. The author had read the corpus manifest, hence its nine type names; the list was written for anybody's papers, and three entries have no document here.",
+ "none": {"name": "Nessuno di questi", "description": "Il documento non è di nessuno dei tipi elencati, oppure il testo non basta per capirlo."},
+ "types": [
+  {"name": "Fattura", "description": "Chiede il pagamento di beni o servizi: numero, importi, IVA, scadenza. Comprese bollette e parcelle."},
+  {"name": "Ricevuta", "description": "Prova che un pagamento è già stato fatto: scontrino, quietanza, ricevuta di bonifico."},
+  {"name": "Preventivo", "description": "Offerta di prezzo per un lavoro o una merce non ancora ordinati."},
+  {"name": "Documento di trasporto", "description": "Accompagna la merce consegnata: DDT o bolla, con quantità, colli, vettore."},
+  {"name": "Contratto", "description": "Accordo tra due parti, con clausole, durata e firme: affitto, lavoro, assistenza, abbonamento."},
+  {"name": "Busta paga", "description": "Cedolino dello stipendio di un dipendente, con trattenute e netto."},
+  {"name": "Estratto conto", "description": "Elenco dei movimenti e saldo di un conto o di una carta in un periodo."},
+  {"name": "Polizza", "description": "Contratto di assicurazione, con garanzie, massimali e premio."},
+  {"name": "Lettera", "description": "Comunicazione scritta a qualcuno: avviso, richiesta, risposta, disdetta."},
+  {"name": "Manuale", "description": "Istruzioni per usare, montare o mantenere un prodotto."},
+  {"name": "Referto medico", "description": "Esito di una visita o di un esame, ricetta o certificato di un medico."},
+  {"name": "Modulo fiscale", "description": "Dichiarazione o versamento di tasse: F24, 730, Certificazione Unica."}
+ ]
+}

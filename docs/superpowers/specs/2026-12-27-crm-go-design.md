@@ -407,6 +407,25 @@ Same VM, same 220 records, same path through the cockpit, five calls each:
 once per plan and records the same calls, to see a query that does not scale. That number is recorded and
 is not a CI gate.
 
+## Rules for every part
+
+The plans refer here, because a plan is deleted when it closes.
+
+- **Until the cutover no installation runs the Go image.** `compose.yaml`, the updater, the module's row and Aura's CRM code do not change; only the lab VM swaps, and goes back to Relaticle.
+- **Existing rows are never rewritten** except by the write a person or the agent asks for. A write happens whole or not at all, history included.
+- **Written from answers, not from PHP.** Nobody who writes or reviews opens Relaticle's source. Its behaviour is the recording in `internal/crm/testdata/relaticle`; a doubt is a question to record. An accepted difference is an
+  entry, with its reason, in the replay's one list.
+- **Same tool names, arguments and JSON** as Relaticle's, for the tools kept. An argument a tool does not declare is refused, never ignored.
+- **Refusals are Italian,** name the field by its label, say what is accepted, and never carry an internal id.
+- **Limits:** `per_page` at most 25, 20 filter conditions, 3 levels, search `limit` at most 20 of each kind.
+- **Every value is a query parameter; every column and field name comes from a fixed table or from `custom_fields` by id.**
+- **Files under 600 lines, coverage 85% for each package,** in `scripts/coverage_package_policy.json`.
+- **Tests:** Go in WSL; database tests carry `db_integration`, run on a throwaway database, never on `aura_crm`, and learn their environment through `internal/testenv`.
+- **Commits** by pathspec, no AI attribution, no push before a part's end.
+- **The lab VM** is shared: turns are in `D:/tmp/lab-vm.md`, synthetic records are marked `[aura-misura]`.
+- **A part closes** with `bash scripts/coverage_docker.sh`, the dated paragraph in PRD §13 with what it does not prove, the final review by `opus` on the whole diff, the push from WSL with CI green on that SHA, and the
+  roadmap: its row goes, its file with it, and what it owes moves to "Owed by closed plans".
+
 ## Plans
 
 Each has at most six tasks, ends with a run on the lab VM and a stop with the operator, and is pushed

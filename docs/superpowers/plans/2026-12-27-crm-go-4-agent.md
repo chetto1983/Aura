@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Everything in part 3's Global Constraints holds.
+- The spec's "Rules for every part" hold.
 - **The requests are fixed before the first run.** Relaticle runs first. Neither set is changed after seeing a result; a request that turns out to be ambiguous is reported, not rewritten.
 - **The skill must stay true on both servers** until the cutover: installations still run Relaticle. What is true of the Go service alone waits for part 5, in the list this plan leaves there.
 - **Records are marked `[aura-misura]`** and the CRM goes back to its state between one run and the next: a dump of `aura_crm` taken before, restored after, on the lab VM only, with nobody else on it.
@@ -61,4 +61,4 @@
 ### Task 3: By voice, and the close
 
 - [ ] **Step 1:** on the operator's phone, five of the twenty spoken in Italian: names of people and companies as the transcription writes them. What the transcription gets wrong is reported apart from what the CRM gets wrong.
-- [ ] **Step 2: close** as in part 1's last step: coverage, PRD §13, the final review by `opus`, push, CI, the roadmap.
+- [ ] **Step 2: close** as the spec's "Rules for every part" say: coverage, PRD §13, the final review by `opus`, push, CI, the roadmap.

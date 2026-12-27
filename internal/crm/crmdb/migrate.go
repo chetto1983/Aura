@@ -13,7 +13,7 @@ import (
 	"github.com/golang-migrate/migrate/v4/database/postgres"
 	"github.com/golang-migrate/migrate/v4/source"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
-	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -27,11 +27,13 @@ const migrationsTable = "aura_crm_migrations"
 // Migrate makes the tables that are missing from the database at url. Every migration here must be
 // one that can run again on what it has already made: see rerunCutShort.
 func Migrate(ctx context.Context, url string) (err error) {
-	config, err := pgx.ParseConfig(url)
+	// The pool's reading of the address: pgx's own would send Postgres the pool's settings, such as
+	// pool_max_conns, as parameters it does not know.
+	config, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		return fmt.Errorf("the CRM database's address: %w", err)
 	}
-	db := stdlib.OpenDB(*config)
+	db := stdlib.OpenDB(*config.ConnConfig)
 	defer func() { err = errors.Join(err, db.Close()) }()
 	if err := db.PingContext(ctx); err != nil {
 		return fmt.Errorf("reach the CRM database: %w", err)
