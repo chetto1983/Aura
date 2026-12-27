@@ -139,6 +139,16 @@ not added.
 Eight people searching at once hold a pool of four connections, which is what a machine with four cores gets, and a ninth person's list of
 companies goes from 20 ms to between 1 and 2.4 s; with sixteen it stays at 19-59 ms. So the pool has at least ten connections on any machine.
 
+## After the final review (2026-12-27, 23:54, `75be9cf19`)
+
+The review found conditions that a tool ignored without a word: asked for one company's pipeline, the service gave everybody's. Now any argument
+a tool does not declare is refused, with the accepted ones. On the VM, one minute of the module on:
+
+| What was done | What happened |
+|---|---|
+| 48 calls of the cockpit's: lists, schemas, records, histories, settings, search, summary | all answered |
+| "Quanto vale la pipeline dell'azienda Forni Cantù 40, divisa per fase? E cerca il numero di telefono di Elena Conti 37" with a real model | right on both: it lists that company's deals, one of 30,250, and says there is no phone; five CRM calls, none refused |
+
 ## Against the spec's targets
 
 | | Target | Reached |
