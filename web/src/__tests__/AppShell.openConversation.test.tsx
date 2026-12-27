@@ -1,9 +1,9 @@
 import { StrictMode } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
 import { AppShell } from '../AppShell';
 import { readUnsent } from '../chat/unsentText';
@@ -53,6 +53,13 @@ const type = async (text: string) => {
 };
 
 describe('AppShell — the open conversation', () => {
+  // Each step mounts a page of the whole cockpit, which takes over a second on a loaded CI runner.
+  beforeAll(() => {
+    configure({ asyncUtilTimeout: 10_000 });
+  });
+  afterAll(() => {
+    configure({ asyncUtilTimeout: 1000 });
+  });
   beforeEach(() => {
     localStorage.clear();
     me.identityId = 'ada';

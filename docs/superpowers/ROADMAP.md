@@ -227,6 +227,7 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
   - A message sent before the page shows a result still goes beside it when a version before this one wrote the result.
   - What `document_search` tells the model about citing changed, and its answers were not measured again.
   - Links shared before 2026-12-27 still show the line with the task's id until they are updated.
+  - Two messages typed during one answer are stored as one, so the first of them shows "2 / 2" until a reload.
   - A message typed during an answer whose question had a file reads its effort as if it carried that file
     (`readTurnContext` in `internal/runner/runner.go`), so nothing learned is reused for it.
 - **Edit before sending.** [What was checked](verification/2026-12-23-edit-before-sending.md). Left:

@@ -45,8 +45,8 @@ func steerDeltaSteers(ev *agent.Event) []map[string]any {
 // TestLeftoverSteerAutoDeliversAsNextTurn closes STEER-04's substantive
 // correction (D-09): a steer accepted while a run was live but never reached
 // either drain point before the round ended is not returned to the operator
-// to retype -- it is delivered automatically as the very next turn, said out
-// loud via the visible notice line, and reaches the model.
+// to retype -- it is delivered automatically as the very next turn, stored as
+// the person wrote it, and the model is told why it comes late.
 //
 // The push is timed deterministically, no goroutine/sleep involved: it fires
 // from INSIDE the test's own yield callback, synchronously, the instant round
@@ -124,12 +124,12 @@ func TestLeftoverSteerAutoDeliversAsNextTurn(t *testing.T) {
 	}
 	count := 0
 	for _, m := range hist {
-		if m.Role == llm.RoleUser && strings.Contains(m.Content, "switch to plan B") {
+		if m.Role == llm.RoleUser && m.Content == "switch to plan B" {
 			count++
 		}
 	}
 	if count != 1 {
-		t.Fatalf("persisted RoleUser rows carrying the leftover text = %d, want exactly 1: %+v", count, hist)
+		t.Fatalf("persisted RoleUser rows holding the person's words and nothing else = %d, want exactly 1: %+v", count, hist)
 	}
 }
 

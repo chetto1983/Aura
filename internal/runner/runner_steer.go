@@ -131,17 +131,10 @@ const steerAutoDeliverMaxChain = 1
 // be the exact double-write T-52-26 exists to close.
 const steerDeliveryAutoNextTurn = "auto_delivery_next_turn"
 
-// steerAutoDeliveryNotice is the load-bearing, byte-stable line prefixed onto
-// the auto-delivered follow-on turn's content (D-09; wording is Claude's
-// Discretion, the property is not). Both the visible/persisted turn and the
-// model see it — it is what makes STEER-04's truth literally true: "a reload
-// cannot tell an auto-delivered turn from a typed one EXCEPT by the visible
-// line", since both persist through the identical AppendTurn path and this
-// prefix is the one difference. A structural consumer (the cockpit, a future
-// Telegram render) does not need to parse this prose at all: it reads the
-// aura.steer echo frame's per-steer "delivery" field
-// (steerDeliveryAutoNextTurn) instead — this string only ever needs to be
-// read by a human.
+// steerAutoDeliveryNotice tells the model why the follow-on turn's message comes after an answer it
+// may have been meant to change. The model alone reads it, in that turn: the person's message is
+// stored as they wrote it, or the chat shows them words that are not theirs and no longer knows the
+// message it already has on screen. The cockpit reads steerDeliveryAutoNextTurn instead.
 const steerAutoDeliveryNotice = "The previous turn ended before this message could be delivered, so it is being sent now as a new message:"
 
 // deliverLeftoverSteer wraps the iterator turnLocked returns for ONE turn:
@@ -157,7 +150,7 @@ const steerAutoDeliveryNotice = "The previous turn ended before this message cou
 // under the SAME already-held lock ctx passed in by runTurn, NEVER
 // Turn/runTurn, which would attempt a fresh Lock() against a mutex this
 // goroutine already holds and deadlock — whose user message is the leftover
-// text(s) joined FIFO behind the visible notice line. A nil inbox or an empty
+// text(s) joined FIFO. A nil inbox or an empty
 // drain is a total no-op: no extra Event, no extra turn, no extra
 // persistence, no extra LLM call, byte-identical to the no-steering path.
 func (r *Runner) deliverLeftoverSteer(ctx context.Context, convID string, inner iter.Seq2[*agent.Event, error]) iter.Seq2[*agent.Event, error] {
@@ -220,22 +213,20 @@ func leftoverTurnInput(msgs []steer.Message) turnInput {
 	modelText := steerAutoDeliveryNotice + "\n\n" + strings.Join(model, "\n\n")
 	input := turnInput{modelUserMsg: &modelText, followOn: true}
 	if len(visible) > 0 {
-		text := joinSteerLeftovers(visible)
+		text := joinSteerTexts(visible)
 		input.visibleUserMsg, input.writtenAt = &text, visible[len(visible)-1].Arrived
 	}
 	return input
 }
 
-// joinSteerLeftovers joins N leftover steers' RAW text, FIFO, into the SINGLE
-// next-turn message D-09 describes ("delivered automatically as the next
-// user turn", singular) — never N separate follow-on turns — prefixed with
-// the visible notice line so the transcript says out loud what happened.
-func joinSteerLeftovers(msgs []steer.Message) string {
+// joinSteerTexts joins the person's leftover steers, first to last, into the one message of the
+// follow-on turn: never a turn for each.
+func joinSteerTexts(msgs []steer.Message) string {
 	texts := make([]string, 0, len(msgs))
 	for _, m := range msgs {
 		texts = append(texts, m.Text)
 	}
-	return steerAutoDeliveryNotice + "\n\n" + strings.Join(texts, "\n\n")
+	return strings.Join(texts, "\n\n")
 }
 
 // leftoverSteerNoticeEvent builds the aura.steer echo Event for the leftover
